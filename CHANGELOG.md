@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Editing
+
+- In the editing mode, a frame the editor can type into shows a dashed
+  outline, so a reader sees where a slide's, a drawing's or a document's text
+  boxes are. The box carries `odr-text-frame`; the outline is not printed.
+
 ## v7.9.0 - 2026-11-28
 
 ### Documents
