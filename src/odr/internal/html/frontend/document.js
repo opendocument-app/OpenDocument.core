@@ -1621,12 +1621,8 @@
   // Every edit is one of two shapes: a range replaced by some text, or a
   // paragraph split where the caret sits. `text` reads what to put in.
   var replacing = {
-    insertText: function (event) {
-      return event.data === null ? "" : event.data;
-    },
-    insertReplacementText: function (event) {
-      return event.data === null ? "" : event.data;
-    },
+    insertText: inserted,
+    insertReplacementText: inserted,
     deleteContent: empty,
     deleteContentBackward: empty,
     deleteContentForward: empty,
@@ -1642,6 +1638,15 @@
 
   function empty() {
     return "";
+  }
+
+  // In an editable element WebKit hands a picked suggestion or autocorrection
+  // over in `dataTransfer`, with `data` null.
+  function inserted(event) {
+    if (event.data !== null) {
+      return event.data;
+    }
+    return event.dataTransfer ? event.dataTransfer.getData("text/plain") : "";
   }
 
   // no operation carries a soft line break
