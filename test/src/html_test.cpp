@@ -1980,6 +1980,32 @@ TEST(html, a_read_only_render_states_no_editing_scope) {
             std::string::npos);
 }
 
+// The script reads it on load, so a host without one still words the prompt.
+TEST(html, an_editable_render_states_its_frame_prompt) {
+  EXPECT_EQ(render_odt(editing_config()).find(R"(data-odr-frame-prompt=")"),
+            std::string::npos);
+
+  HtmlConfig worded = editing_config();
+  worded.editing_frame_prompt = R"(Tippen "hier" & <los>)";
+  EXPECT_NE(
+      render_odt(worded).find(
+          R"(data-odr-frame-prompt="Tippen &quot;hier&quot; &amp; &lt;los&gt;")"),
+      std::string::npos);
+
+  HtmlConfig silent = editing_config();
+  silent.editing_frame_prompt = "";
+  EXPECT_NE(render_odt(silent).find(R"(data-odr-frame-prompt="")"),
+            std::string::npos);
+}
+
+TEST(html, a_read_only_render_states_no_frame_prompt) {
+  HtmlConfig config;
+  config.editing_frame_prompt = "Tippen";
+
+  EXPECT_EQ(render_odt(config).find(R"(data-odr-frame-prompt=")"),
+            std::string::npos);
+}
+
 // A read-only render carries no state, no lock and no address.
 TEST(html, a_read_only_render_writes_no_editing_scaffolding) {
   const std::string page = render_sheet(

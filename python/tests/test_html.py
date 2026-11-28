@@ -24,6 +24,7 @@ def test_html_config_defaults():
     assert not config.pdf_enforce_permissions
     assert not config.editable
     assert config.editing_scope == pyodr.HtmlEditingScope.document
+    assert config.editing_frame_prompt is None
     assert config.keyboard_navigation
     assert config.keyboard_shortcuts
     assert config.sheet_edit_on_click is None
@@ -153,6 +154,15 @@ def test_editing_scope_reaches_the_html(odt_path):
     config.editable = True
     config.editing_scope = pyodr.HtmlEditingScope.paragraph
     assert 'data-odr-editing-scope="paragraph"' in render(odt_path, config)
+
+
+def test_editing_frame_prompt_reaches_the_html(odt_path):
+    config = pyodr.HtmlConfig()
+    config.editable = True
+    assert 'data-odr-frame-prompt="' not in render(odt_path, config)
+
+    config.editing_frame_prompt = "Tippen"
+    assert 'data-odr-frame-prompt="Tippen"' in render(odt_path, config)
 
 
 def test_min_content_margin_reaches_the_html(odt_path):

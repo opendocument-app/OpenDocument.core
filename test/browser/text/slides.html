@@ -10,6 +10,7 @@
     data-odr-editable="true"
     data-odr-editing-scope="document"
     data-odr-keyboard="navigation shortcuts"
+    data-odr-frame-prompt="Folie"
   >
     <!-- A presentation as `translate` writes an editable one, cut down: two
          slides addressed by `data-odr-page`, then a template per layout and
@@ -125,6 +126,9 @@
         new CustomEvent("odr-chunk-filled", { bubbles: true }));
       check("a lazy slide is marked once it fills",
         frame(8).classList.contains("odr-text-frame-empty"));
+      check("the rendered prompt applies on load",
+        document.body.style.getPropertyValue("--odr-frame-prompt") === '"Folie"',
+        document.body.style.getPropertyValue("--odr-frame-prompt"));
       odr.editing.setFramePrompt('Tippen "hier"');
       check("a host words the prompt",
         document.body.style.getPropertyValue("--odr-frame-prompt") ===

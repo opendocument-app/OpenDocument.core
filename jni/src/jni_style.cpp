@@ -747,6 +747,8 @@ jobject html_config_to_java(JNIEnv *env, const odr::HtmlConfig &config) {
   set_object("editingScope", "Lapp/opendocument/core/HtmlEditingScope;",
              enum_from_code(env, "app/opendocument/core/HtmlEditingScope",
                             static_cast<jint>(config.editing_scope)));
+  set_object("editingFramePrompt", "Ljava/lang/String;",
+             make_string_opt(env, config.editing_frame_prompt));
   set_boolean("keyboardNavigation", config.keyboard_navigation);
   set_boolean("keyboardShortcuts", config.keyboard_shortcuts);
   set_object("sheetEditOnClick", "Ljava/lang/Boolean;",
@@ -892,6 +894,7 @@ odr::HtmlConfig html_config_from_java(JNIEnv *env, jobject config) {
       result.editing_scope = static_cast<odr::HtmlEditingScope>(code);
     }
   }
+  result.editing_frame_prompt = get_string_opt("editingFramePrompt");
   result.keyboard_navigation = get_boolean("keyboardNavigation");
   result.keyboard_shortcuts = get_boolean("keyboardShortcuts");
   {

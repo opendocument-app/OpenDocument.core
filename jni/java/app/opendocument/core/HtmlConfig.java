@@ -27,6 +27,11 @@ public final class HtmlConfig {
   public boolean editable = false;
   /** How far an edit in a document view may reach; the page refuses the rest. */
   public HtmlEditingScope editingScope = HtmlEditingScope.DOCUMENT;
+  /**
+   * What an empty frame on a slide or drawing page shows while editing; {@code null} shows "Add
+   * text", empty shows nothing.
+   */
+  public String editingFramePrompt;
 
   /** Whether the view's scripts take the keys that move the selection. */
   public boolean keyboardNavigation = true;

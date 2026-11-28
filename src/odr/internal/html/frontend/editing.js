@@ -173,7 +173,8 @@
       return editable;
     },
     /// What an empty frame on a slide or drawing page shows while editing,
-    /// "Add text" until a host says otherwise; an empty string shows nothing.
+    /// "Add text" until `HtmlConfig` or a host says otherwise; an empty string
+    /// shows nothing.
     setFramePrompt: function (text) {
       body.style.setProperty("--odr-frame-prompt", JSON.stringify(String(text)));
     },
@@ -328,6 +329,10 @@
       odr.editing.changed();
     },
   };
+
+  if (body.hasAttribute("data-odr-frame-prompt")) {
+    odr.editing.setFramePrompt(body.getAttribute("data-odr-frame-prompt"));
+  }
 
   /// The name the apps and the wasm package call. Same envelope.
   odr.generateDiff = function () {

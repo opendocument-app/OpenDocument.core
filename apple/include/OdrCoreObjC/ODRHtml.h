@@ -108,6 +108,9 @@ NS_SWIFT_NAME(HtmlConfig)
 /// How much of the document editor the page offers; it refuses the rest with
 /// `ODRErrorCode` 1010, `outOfScope`.
 @property(nonatomic) ODRHtmlEditingScope editingScope;
+/// What an empty frame on a slide or drawing page shows while editing; `nil`
+/// shows "Add text", empty shows nothing.
+@property(nonatomic, copy, nullable) NSString *editingFramePrompt;
 /// Whether the view's scripts take the keys that move the selection.
 @property(nonatomic) BOOL keyboardNavigation;
 /// Whether the view's scripts take the editing chords: undo and redo.
