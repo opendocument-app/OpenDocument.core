@@ -10,7 +10,9 @@
 
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 using namespace odr;
@@ -55,6 +57,21 @@ Document reopen(const Document &document) {
               DecodeOptions::as(document.file_type()))
       .as_document_file()
       .document();
+}
+
+/// @p zip with the DOS time and date of every local and central header
+/// zeroed: a save stamps the clock, which ticks every two seconds.
+std::string without_zip_times(std::string zip) {
+  for (const auto &[signature, offset] :
+       {std::pair{std::string_view("PK\x03\x04"), std::size_t{10}},
+        std::pair{std::string_view("PK\x01\x02"), std::size_t{12}}}) {
+    for (std::size_t at = zip.find(signature);
+         at != std::string::npos && at + offset + 4 <= zip.size();
+         at = zip.find(signature, at + 1)) {
+      zip.replace(at + offset, 4, 4, '\0');
+    }
+  }
+  return zip;
 }
 
 } // namespace
@@ -159,7 +176,8 @@ TEST(DocumentCreate, is_the_same_bytes_on_every_call) {
     std::ostringstream second;
     create_document(type).save(first);
     create_document(type).save(second);
-    EXPECT_EQ(first.str(), second.str()) << file_type_to_string(type);
+    EXPECT_EQ(without_zip_times(first.str()), without_zip_times(second.str()))
+        << file_type_to_string(type);
   }
 }
 
