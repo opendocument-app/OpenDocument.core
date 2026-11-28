@@ -16,6 +16,17 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Editing
+
+- In the editing mode, a frame the editor can type into shows a dashed
+  outline, so a reader sees where a slide's, a drawing's or a document's text
+  boxes are. The box carries `odr-text-frame`; the outline is not printed.
+- On a slide or a drawing page, the frame the caret is in is outlined solid
+  (`odr-text-frame-active`), and an empty one the caret is not in shows a
+  prompt in its first paragraph's style (`odr-text-frame-empty`). The prompt
+  reads "Add text" until a host sets its own with
+  `odr.editing.setFramePrompt(text)`; an empty string shows none.
+
 ## v7.9.0 - 2026-11-28
 
 ### Documents

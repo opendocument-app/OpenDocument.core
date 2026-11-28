@@ -173,6 +173,7 @@
     done.push(step);
     undone.length = 0;
     odr.editing.changed();
+    markFrames(selectedPage());
     return step;
   }
 
@@ -1061,7 +1062,63 @@
 
   document.addEventListener("selectionchange", function () {
     reportSelection(false);
+    markActiveFrame();
   });
+
+  // ----------------------------------------------------------------- frames
+
+  // On a slide or a drawing page the frame the caret is in, and every empty
+  // one, are marked for `document.css`. A text document's frames are left
+  // alone: its pages may be a projection that watches the source's attributes.
+
+  var activeFrame = null;
+  var activePage = null;
+
+  function markActiveFrame() {
+    var page = odr.editing.isEnabled() ? selectedPage() : null;
+    // a slide or a text box just inserted is entered before it was marked
+    if (page !== activePage) {
+      markFrames(page);
+      activePage = page;
+    }
+    var node = page === null ? null : window.getSelection().anchorNode;
+    var element = node && (node.nodeType === 1 ? node : node.parentElement);
+    var frame = element ? element.closest(".odr-text-frame") : null;
+    if (frame === activeFrame) {
+      return;
+    }
+    if (activeFrame !== null) {
+      activeFrame.classList.remove("odr-text-frame-active");
+    }
+    if (frame !== null) {
+      frame.classList.add("odr-text-frame-active");
+    }
+    activeFrame = frame;
+  }
+
+  // a lazy slide fills after the mode was turned on
+  document.addEventListener("odr-chunk-filled", function (event) {
+    if (odr.editing.isEnabled()) {
+      markFrames(event.target);
+    }
+  });
+
+  /// Marks the empty frames of @p page, or of every page where it is
+  /// undefined; a null page is none.
+  function markFrames(page) {
+    var scopes = page === undefined ? pages() : page === null ? [] : [page];
+    scopes.forEach(function (scope) {
+      scope.querySelectorAll(".odr-text-frame").forEach(function (frame) {
+        var empty = Array.prototype.every.call(
+          frame.querySelectorAll("x-p"),
+          function (paragraph) {
+            return paragraph.textContent === "";
+          }
+        );
+        frame.classList.toggle("odr-text-frame-empty", empty);
+      });
+    });
+  }
 
   // ------------------------------------------------------------------ caret
 
@@ -2460,11 +2517,14 @@
   odr.editing.attach({
     enable: function () {
       root.setAttribute("contenteditable", "true");
+      markFrames();
+      markActiveFrame();
     },
     disable: function () {
       finishComposition();
       dropPending();
       root.removeAttribute("contenteditable");
+      markActiveFrame();
     },
     operations: operations,
     insertSlide: insertSlide,
@@ -2507,6 +2567,7 @@
         var view = viewAdapter();
         if (view) view.restore(step.selectionBefore);
         odr.editing.changed();
+        markFrames();
         return true;
       });
     },
@@ -2526,6 +2587,7 @@
         var view = viewAdapter();
         if (view) view.restore(step.selectionAfter);
         odr.editing.changed();
+        markFrames();
         return true;
       });
     },

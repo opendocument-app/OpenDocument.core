@@ -742,6 +742,31 @@ std::optional<HtmlWritable> shadow_class(const GraphicStyle &style) {
   return "odr-shadow";
 }
 
+/// Whether @p element holds text of its own, which a group writes no box for.
+bool holds_text(const Element &element) {
+  for (const Element child : element.children()) {
+    if (child.type() == ElementType::paragraph ||
+        child.type() == ElementType::list ||
+        (child.type() == ElementType::group && holds_text(child))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// The classes of a drawing's box: @p classes, and `odr-text-frame` where the
+/// editor can type into it, which the editing mode outlines.
+std::optional<HtmlWritable> frame_class(const Frame &frame, std::string classes,
+                                        const WritingState &state) {
+  if (html::writes_edit_markup(frame, state) && holds_text(frame)) {
+    classes += classes.empty() ? "odr-text-frame" : " odr-text-frame";
+  }
+  if (classes.empty()) {
+    return std::nullopt;
+  }
+  return classes;
+}
+
 /// Whether a shape casts its shadow from a box around its fill layer and svg.
 bool has_shadow_box(const GraphicStyle &style) {
   return style.shadow.has_value() && has_fill_layer(style);
@@ -796,15 +821,14 @@ void translate_plain_frame(const Frame &frame, const GraphicStyle &style,
   // the lines of a hatch cast one
   background += translate_shadow(
       style, solid || style.fill_gradient.has_value(), frame.transform());
-  HtmlElementOptions options;
-  if (!image.empty()) {
-    options.set_class(style.shadow.has_value() ? "odr-fill odr-shadow"
-                                               : "odr-fill");
-  } else {
-    options.set_class(shadow_class(style));
+  std::string classes = image.empty() ? "" : "odr-fill";
+  if (style.shadow.has_value()) {
+    classes += classes.empty() ? "odr-shadow" : " odr-shadow";
   }
   state.out().write_element_begin(
-      "div", options.set_attributes(frame_attributes(frame, state))
+      "div", HtmlElementOptions()
+                 .set_class(frame_class(frame, std::move(classes), state))
+                 .set_attributes(frame_attributes(frame, state))
                  .set_style(translate_frame_properties(frame) +
                             translate_drawing_style(style) + background));
   translate_children(frame.children(), state);
@@ -817,7 +841,8 @@ void translate_simple_shape(const Frame &frame, const GraphicStyle &style,
   state.out().write_element_begin(
       "div",
       HtmlElementOptions()
-          .set_class(shadow_class(style))
+          .set_class(frame_class(
+              frame, style.shadow.has_value() ? "odr-shadow" : "", state))
           .set_attributes(frame_attributes(frame, state))
           .set_style(translate_shape_properties(frame) + shape_style(style)));
   translate_children(frame.children(), state);
@@ -1021,7 +1046,8 @@ void translate_custom_shape(const Frame &frame, const GraphicStyle &style,
   state.out().write_element_begin(
       "div",
       HtmlElementOptions()
-          .set_class(shadow_class(style))
+          .set_class(frame_class(
+              frame, style.shadow.has_value() ? "odr-shadow" : "", state))
           .set_attributes(frame_attributes(frame, state))
           .set_style(translate_shape_properties(frame) + shape_style(style)));
   translate_children(frame.children(), state);

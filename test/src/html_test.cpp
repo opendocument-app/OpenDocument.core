@@ -140,6 +140,18 @@ TEST(html, an_editable_presentation_carries_its_edit_templates) {
   }
 }
 
+// The editing mode outlines a box it can type into (`document.css`).
+TEST(html, an_editable_text_frame_is_marked_for_its_outline) {
+  for (const FileType type : {FileType::opendocument_presentation,
+                              FileType::office_open_xml_presentation}) {
+    const Document document = create_document(type);
+    EXPECT_NE(document_html(document, true).find(R"(class="odr-text-frame")"),
+              std::string::npos);
+    EXPECT_EQ(document_html(document, false).find(R"(class="odr-text-frame")"),
+              std::string::npos);
+  }
+}
+
 TEST(html, an_editable_drawing_carries_a_text_box_template) {
   const std::string editable =
       document_html(open(TestData::test_file_path("odr-public/odg/empty.odg"))

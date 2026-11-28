@@ -172,6 +172,11 @@
     isEditable: function () {
       return editable;
     },
+    /// What an empty frame on a slide or drawing page shows while editing,
+    /// "Add text" until a host says otherwise; an empty string shows nothing.
+    setFramePrompt: function (text) {
+      body.style.setProperty("--odr-frame-prompt", JSON.stringify(String(text)));
+    },
     /// `paragraph` or `document`, as `<body>` states it. Read per edit, so a
     /// host can widen it without a render.
     scope: function () {
