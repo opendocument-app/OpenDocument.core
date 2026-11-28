@@ -16,22 +16,22 @@
          one for a text box, whose ids name layouts, not slides. -->
     <div class="odr-pages" id="pages">
       <div class="odr-page-outer" style="width:28cm;height:15.75cm;" data-odr-page="2">
-        <div style="position:absolute;left:2cm;top:2cm;width:24cm;height:5cm;" data-odr-id="3">
+        <div class="odr-text-frame" style="position:absolute;left:2cm;top:2cm;width:24cm;height:5cm;" data-odr-id="3">
           <x-p style="display:block;" data-odr-id="5"><x-s data-odr-id="6">Hello</x-s><wbr></x-p>
         </div>
       </div>
       <div class="odr-page-outer" style="width:28cm;height:15.75cm;" data-odr-page="7">
-        <div style="position:absolute;left:2cm;top:2cm;width:24cm;height:5cm;" data-odr-id="8">
+        <div class="odr-text-frame" style="position:absolute;left:2cm;top:2cm;width:24cm;height:5cm;" data-odr-id="8">
           <x-p style="display:block;" data-odr-id="10"><br></x-p>
         </div>
       </div>
     </div>
     <template class="odr-slide-template" data-odr-layout="0" data-odr-name="Title Slide" data-odr-frames="11 14" data-odr-paragraphs="13 16">
       <div class="odr-page-outer" style="width:28cm;height:15.75cm;" data-odr-page="9">
-        <div style="position:absolute;left:2cm;top:2cm;width:24cm;height:5cm;" data-odr-id="11">
+        <div class="odr-text-frame" style="position:absolute;left:2cm;top:2cm;width:24cm;height:5cm;" data-odr-id="11">
           <x-p style="display:block;font-size:44pt;" data-odr-id="13"><br></x-p>
         </div>
-        <div style="position:absolute;left:3cm;top:8cm;width:22cm;height:4cm;" data-odr-id="14">
+        <div class="odr-text-frame" style="position:absolute;left:3cm;top:8cm;width:22cm;height:4cm;" data-odr-id="14">
           <x-p style="display:block;font-size:32pt;" data-odr-id="16"><br></x-p>
         </div>
       </div>
@@ -40,7 +40,7 @@
       <div class="odr-page-outer" style="width:28cm;height:15.75cm;" data-odr-page="17"></div>
     </template>
     <template class="odr-text-box-template" data-odr-frame="18" data-odr-paragraph="20">
-      <div style="position:absolute;left:0cm;top:0cm;width:6cm;height:1cm;" data-odr-id="18">
+      <div class="odr-text-frame" style="position:absolute;left:0cm;top:0cm;width:6cm;height:1cm;" data-odr-id="18">
         <x-p style="display:block;font-size:18pt;" data-odr-id="20"><br></x-p>
       </div>
     </template>
@@ -94,6 +94,37 @@
         JSON.stringify(odr.editing.slideLayouts()) ===
           JSON.stringify(["Title Slide", "Blank"]),
         odr.editing.slideLayouts());
+
+      note("frames");
+      function frame(id) {
+        return document.querySelector('[data-odr-id="' + id + '"]');
+      }
+      function moved() {
+        document.dispatchEvent(new Event("selectionchange"));
+      }
+      check("an empty frame is marked on enable",
+        frame(8).classList.contains("odr-text-frame-empty") &&
+          !frame(3).classList.contains("odr-text-frame-empty"));
+      caretIn(document.querySelector('x-p[data-odr-id="5"]'));
+      moved();
+      check("the frame the caret is in is active",
+        frame(3).classList.contains("odr-text-frame-active"));
+      caretIn(document.querySelector('x-p[data-odr-id="10"]'));
+      moved();
+      check("and only that one",
+        frame(8).classList.contains("odr-text-frame-active") &&
+          !frame(3).classList.contains("odr-text-frame-active"));
+      input("insertText", "x");
+      check("typing fills an empty frame",
+        !frame(8).classList.contains("odr-text-frame-empty"));
+      odr.editing.undo();
+      check("and its undo empties it again",
+        frame(8).classList.contains("odr-text-frame-empty") && ops().length === 0);
+      odr.editing.setFramePrompt('Tippen "hier"');
+      check("a host words the prompt",
+        document.body.style.getPropertyValue("--odr-frame-prompt") ===
+          '"Tippen \\"hier\\""',
+        document.body.style.getPropertyValue("--odr-frame-prompt"));
 
       note("a slide after the selected one");
       caretIn(document.querySelector('x-p[data-odr-id="5"]'));

@@ -15,8 +15,12 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
    would not show. */
 .odr-editing x-s{white-space:pre-wrap;text-wrap-mode:inherit}
 /* A box the editor types into shows its bounds while editing, so a reader
-   sees where to tap; inside the box, which a page may clip, and not printed. */
-@media screen{.odr-editing .odr-text-frame{outline:1px dashed rgba(128,128,128,.8);outline-offset:-1px}}
+   sees where to tap; inside the box, which a page may clip, and not printed.
+   The box the caret is in is drawn solid, and an empty one the caret is not
+   in says what it is for over its first paragraph, taking no room. */
+@media screen{.odr-editing .odr-text-frame{outline:1px dashed rgba(128,128,128,.8);outline-offset:-1px}
+.odr-editing .odr-text-frame-active{outline-style:solid}
+.odr-editing .odr-text-frame-empty:not(.odr-text-frame-active)>x-p:first-of-type::before{content:var(--odr-frame-prompt,"Add text");position:absolute;left:0;right:0;color:rgba(128,128,128,.9);pointer-events:none}}
 .odr-background{padding:0;background:#525659}
 /* The page column, sized to the widest page so pages of differing width centre
    against each other, not against the viewport. The page's side margin is part
