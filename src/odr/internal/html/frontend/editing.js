@@ -122,6 +122,15 @@
   }
 
   odr.editing = {
+    /// The text an input event puts in. In an editable element WebKit hands a
+    /// picked suggestion or autocorrection over in `dataTransfer`, with
+    /// `data` null.
+    insertedText: function (event) {
+      if (event.data !== null) {
+        return event.data;
+      }
+      return event.dataTransfer ? event.dataTransfer.getData("text/plain") : "";
+    },
     /// Adjacent code-point boundary for a fallback delete, in UTF-16 offsets.
     characterOffset: function (text, offset, direction) {
       var next = Math.max(0, Math.min(text.length, offset + direction));

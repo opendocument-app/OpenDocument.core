@@ -78,11 +78,12 @@
       }
       /// `"taken"` where the editor did the edit, `"refused"` where it said
       /// no - both cancel the `beforeinput`, as in the document editor.
-      function input(type, data) {
+      function input(type, data, transfer) {
         var before = refusals.length;
         var event = new InputEvent("beforeinput", {
           inputType: type,
           data: data === undefined ? null : data,
+          dataTransfer: transfer === undefined ? null : transfer,
           bubbles: true,
           cancelable: true,
         });
@@ -283,6 +284,21 @@
       check("the log saves the deletion", ops().length === 1 && ops()[0].text === "");
       check("undo restores all the text", odr.editing.undo() && lines() === original.join("|"));
       check("redo deletes it again", odr.editing.redo() && lines() === "");
+
+      // a picked suggestion, as WebKit sends it: the text in dataTransfer
+      odr.editing.undo();
+      var suggestion = new DataTransfer();
+      suggestion.setData("text/plain", "Lines");
+      var word = document.createRange();
+      word.setStart(lineNodes()[0].firstChild, 0);
+      word.setEnd(lineNodes()[0].firstChild, 4);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(word);
+      check(
+        "a suggestion replacing a word is taken",
+        input("insertReplacementText", undefined, suggestion) === "taken"
+      );
+      check("and puts its text in", lineNodes()[0].textContent === "Lines 1");
     </script>
   </body>
 </html>

@@ -217,9 +217,9 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
-- Picking a keyboard suggestion or autocorrection in WebKit puts in the
-  word instead of deleting the one being typed: the editor reads the text
-  from `dataTransfer` where `data` is null
+- Picking a keyboard suggestion or autocorrection in WebKit replaces the
+  word being typed. The text editor deleted the word and put nothing in, and
+  the plain-text editor refused the edit
   (opendocument-app/OpenDocument.ios#233).
 - The edit envelope takes `insertSheet`, `insertSlide` and `insertTextBox`.
   `insertSlide` and `insertTextBox` name the slide, its placeholders and the
