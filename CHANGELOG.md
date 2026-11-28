@@ -16,34 +16,13 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Documents
+
 - Legacy Word (`.doc`) documents render on their page: the first section's
   size and margins, the paragraph styles of the style sheet with their fonts,
   sizes and spacing, and direct paragraph formatting (alignment, indents,
   spacing, line height, page break before). Text that used to fall back to
   10pt now takes the size its style gives it.
-
-- While pagination has layout work queued, its root carries
-  `aria-busy="true"`, so assistive technology and screenshots can wait for the
-  pages to settle. The reference output now renders text documents paginated.
-
-- Opt-in browser pagination formats text progressively near the viewport,
-  splits paragraphs at line boundaries, and honors manual breaks, mixed page
-  sizes and first/continuing headers and footers. Live edits retain the caret
-  and scroll position while reflowing the affected pages. Search and printing
-  temporarily use source flow; oversized indivisible blocks expand visibly.
-  `text_document_pagination` defaults off; page breaks, borders and animation
-  default on. All settings are available in the bindings and through
-  `odr.pagination.setOptions`; progress and page metadata have runtime APIs.
-
-- A source/view adapter lets the text editor target original runs through
-  projected fragments, preserving selection, undo and composition without
-  changing the version 2 editing protocol.
-
-- Text HTML exposes inert page-layout and marginal templates, plus authored
-  master-page transitions and explicit-break markers, for browser pagination.
-  Existing visible page layout is unchanged.
-
-### Documents
 
 - DOCX tables with a fixed layout (`w:tblLayout w:type="fixed"`) keep their
   column widths in HTML, so a wide table nested in a narrow cell is clipped
@@ -156,6 +135,21 @@ The release run heads these entries with the version and opens a fresh
 
 ### Viewing
 
+- Opt-in browser pagination formats text progressively near the viewport,
+  splits paragraphs at line boundaries, and honors manual breaks, mixed page
+  sizes and first/continuing headers and footers. Live edits retain the caret
+  and scroll position while reflowing the affected pages. Search and printing
+  temporarily use source flow; oversized indivisible blocks expand visibly.
+  `text_document_pagination` defaults off; page breaks, borders and animation
+  default on. All settings are available in the bindings and through
+  `odr.pagination.setOptions`; progress and page metadata have runtime APIs.
+- While pagination has layout work queued, its root carries
+  `aria-busy="true"`, so assistive technology and screenshots can wait for the
+  pages to settle. The reference output now renders text documents paginated.
+- Text HTML exposes inert page-layout and marginal templates, plus authored
+  master-page transitions and explicit-break markers, for browser pagination.
+  Existing visible page layout is unchanged.
+
 - PDF pages retain their previous screen height precision, avoiding subpixel
   shifts in Firefox after the WKWebView printing fix.
 - PDF printing in WKWebView no longer inserts a blank sheet after each A4
@@ -217,6 +211,9 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A source/view adapter lets the text editor target original runs through
+  projected fragments, preserving selection, undo and composition without
+  changing the version 2 editing protocol.
 - Picking a keyboard suggestion or autocorrection in WebKit replaces the
   word being typed. The text editor deleted the word and put nothing in, and
   the plain-text editor refused the edit
