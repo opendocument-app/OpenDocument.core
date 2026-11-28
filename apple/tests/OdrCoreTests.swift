@@ -370,6 +370,17 @@ final class HtmlTests: XCTestCase {
     XCTAssertNil(config.sheetEditOnClick)
   }
 
+  func testEditingFramePromptRoundTrips() {
+    let config = HtmlConfig()
+    XCTAssertNil(config.editingFramePrompt)
+
+    config.editingFramePrompt = "Tippen"
+    XCTAssertEqual(config.editingFramePrompt, "Tippen")
+
+    config.editingFramePrompt = nil
+    XCTAssertNil(config.editingFramePrompt)
+  }
+
   func testHostMessageHandlerRoundTrips() {
     let config = HtmlConfig()
     XCTAssertEqual(config.hostMessageHandler, "")

@@ -24,6 +24,7 @@ def test_html_config_defaults():
     assert not config.pdf_enforce_permissions
     assert not config.editable
     assert config.editing_scope == pyodr.HtmlEditingScope.document
+    assert config.editing_frame_prompt is None
     assert config.keyboard_navigation
     assert config.keyboard_shortcuts
     assert config.sheet_edit_on_click is None

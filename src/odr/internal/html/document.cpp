@@ -317,6 +317,11 @@ void write_body_begin(const Document &document, const WritingState &state) {
                   state.document_editable() ? "true" : "readOnly");
               clb("data-odr-editing-scope", std::string(editing_scope_name(
                                                 state.config().editing_scope)));
+              if (const std::optional<std::string> &prompt =
+                      state.config().editing_frame_prompt;
+                  prompt.has_value()) {
+                clb("data-odr-frame-prompt", xml::escape_attribute(*prompt));
+              }
               if (document.document_type() == DocumentType::spreadsheet) {
                 write_sheet_body_attributes(document, state, clb);
               }

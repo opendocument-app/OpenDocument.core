@@ -158,6 +158,10 @@ struct HtmlConfig {
   /// How much of the document editor the page offers; it refuses the rest
   /// with @ref ErrorCode::edit_out_of_scope. Only the document view reads it.
   HtmlEditingScope editing_scope{HtmlEditingScope::document};
+  /// What an empty frame on a slide or drawing page shows while editing.
+  /// Unset shows "Add text", empty shows nothing. The page's
+  /// `odr.editing.setFramePrompt` overrides it.
+  std::optional<std::string> editing_frame_prompt;
 
   /// Whether the view's scripts take the keys that move the selection: the
   /// arrows, Tab, Escape, and the keys that open an editor over it.

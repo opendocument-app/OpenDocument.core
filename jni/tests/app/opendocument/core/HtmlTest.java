@@ -51,6 +51,7 @@ class HtmlTest {
     assertTrue(!config.pdfEnforcePermissions);
     assertTrue(!config.editable);
     assertEquals(HtmlEditingScope.DOCUMENT, config.editingScope);
+    assertNull(config.editingFramePrompt);
     assertEquals(HtmlTableGridlines.SOFT, config.spreadsheetGridlines);
     assertEquals(HtmlViewportMode.AUTOMATIC, config.viewportMode);
     assertNull(config.spreadsheetViewportMode);
@@ -107,6 +108,7 @@ class HtmlTest {
     config.lazyLayout = false;
     config.lazyLoading = true;
     config.sheetEditOnClick = false;
+    config.editingFramePrompt = "Tippen";
     config.pdfAnnotationMarkOnSelection = true;
     config.hostMessageHandler = "reader.postMessage";
 
@@ -123,6 +125,7 @@ class HtmlTest {
     assertFalse(readBack.lazyLayout);
     assertTrue(readBack.lazyLoading);
     assertEquals(Boolean.FALSE, readBack.sheetEditOnClick);
+    assertEquals("Tippen", readBack.editingFramePrompt);
     assertTrue(readBack.pdfAnnotationMarkOnSelection);
     assertEquals("reader.postMessage", readBack.hostMessageHandler);
   }

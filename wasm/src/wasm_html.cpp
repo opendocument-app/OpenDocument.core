@@ -180,6 +180,10 @@ HtmlConfig wasm::to_html_config(const emscripten::val &value) {
   read(value, "allowExternalContent", config.allow_external_content);
   read(value, "editable", config.editable);
   read_enum(value, "editingScope", config.editing_scope);
+  if (const emscripten::val prompt = value["editingFramePrompt"];
+      !prompt.isUndefined() && !prompt.isNull()) {
+    config.editing_frame_prompt = prompt.as<std::string>();
+  }
   read(value, "keyboardNavigation", config.keyboard_navigation);
   read(value, "keyboardShortcuts", config.keyboard_shortcuts);
   if (const emscripten::val on_click = value["sheetEditOnClick"];

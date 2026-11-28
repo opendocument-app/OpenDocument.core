@@ -96,6 +96,9 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
   _relativeResourcePaths = config.relative_resource_paths ? YES : NO;
   _editable = config.editable ? YES : NO;
   _editingScope = static_cast<ODRHtmlEditingScope>(config.editing_scope);
+  _editingFramePrompt = config.editing_frame_prompt.has_value()
+                            ? to_nsstring(*config.editing_frame_prompt)
+                            : nil;
   _keyboardNavigation = config.keyboard_navigation ? YES : NO;
   _keyboardShortcuts = config.keyboard_shortcuts ? YES : NO;
   _sheetEditOnClick = config.sheet_edit_on_click.has_value()
@@ -182,6 +185,11 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
   config.relative_resource_paths = _relativeResourcePaths == YES;
   config.editable = _editable == YES;
   config.editing_scope = static_cast<odr::HtmlEditingScope>(_editingScope);
+  if (_editingFramePrompt != nil) {
+    config.editing_frame_prompt = to_string(_editingFramePrompt);
+  } else {
+    config.editing_frame_prompt.reset();
+  }
   config.keyboard_navigation = _keyboardNavigation == YES;
   config.keyboard_shortcuts = _keyboardShortcuts == YES;
   if (_sheetEditOnClick != nil) {

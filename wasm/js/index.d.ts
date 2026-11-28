@@ -194,6 +194,8 @@ export interface HtmlConfig {
   editable?: boolean;
   /** How far an edit in a document view may reach; the page refuses the rest. */
   editingScope?: number;
+  /** What an empty frame on a slide or drawing page shows while editing; unset shows "Add text". */
+  editingFramePrompt?: string;
   keyboardNavigation?: boolean;
   keyboardShortcuts?: boolean;
   /** Whether a click opens the sheet editor; unset asks the pointer. */

@@ -90,6 +90,8 @@ void odr_python::bind_html(py::module_ &m) {
                      &odr::HtmlConfig::relative_resource_paths)
       .def_readwrite("editable", &odr::HtmlConfig::editable)
       .def_readwrite("editing_scope", &odr::HtmlConfig::editing_scope)
+      .def_readwrite("editing_frame_prompt",
+                     &odr::HtmlConfig::editing_frame_prompt)
       .def_readwrite("keyboard_navigation",
                      &odr::HtmlConfig::keyboard_navigation)
       .def_readwrite("keyboard_shortcuts", &odr::HtmlConfig::keyboard_shortcuts)
