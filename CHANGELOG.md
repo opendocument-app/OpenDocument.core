@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.9.0 - 2026-11-28
+
 ### Documents
 
 - Legacy Word (`.doc`) documents render on their page: the first section's
