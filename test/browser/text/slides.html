@@ -120,6 +120,11 @@
       odr.editing.undo();
       check("and its undo empties it again",
         frame(8).classList.contains("odr-text-frame-empty") && ops().length === 0);
+      frame(8).classList.remove("odr-text-frame-empty");
+      document.querySelector('[data-odr-page="7"]').dispatchEvent(
+        new CustomEvent("odr-chunk-filled", { bubbles: true }));
+      check("a lazy slide is marked once it fills",
+        frame(8).classList.contains("odr-text-frame-empty"));
       odr.editing.setFramePrompt('Tippen "hier"');
       check("a host words the prompt",
         document.body.style.getPropertyValue("--odr-frame-prompt") ===

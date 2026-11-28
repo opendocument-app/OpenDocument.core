@@ -1096,6 +1096,13 @@
     activeFrame = frame;
   }
 
+  // a lazy slide fills after the mode was turned on
+  document.addEventListener("odr-chunk-filled", function (event) {
+    if (odr.editing.isEnabled()) {
+      markFrames(event.target);
+    }
+  });
+
   /// Marks the empty frames of @p page, or of every page where it is
   /// undefined; a null page is none.
   function markFrames(page) {
