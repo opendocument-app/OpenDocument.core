@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.10.0 - 2026-11-28
+
 ### Editing
 
 - In the editing mode, a frame the editor can type into shows a dashed
