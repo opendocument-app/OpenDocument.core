@@ -306,6 +306,16 @@
       check("so is a backspace", input("deleteContentBackward") === "taken");
       check("which took the character", run(11).textContent === "XY run ");
 
+      // a picked suggestion, as WebKit sends it: the text in dataTransfer
+      var suggestion = new DataTransfer();
+      suggestion.setData("text/plain", "Hello");
+      selectRuns(11, 0, 11, 2);
+      check(
+        "a suggestion replacing a word is taken",
+        input("insertReplacementText", undefined, suggestion) === "taken"
+      );
+      check("and puts its text in", run(11).textContent === "Hello run ");
+
       // ---------------------------------------------------------- spaces
 
       reset();

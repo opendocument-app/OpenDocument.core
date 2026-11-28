@@ -1621,12 +1621,8 @@
   // Every edit is one of two shapes: a range replaced by some text, or a
   // paragraph split where the caret sits. `text` reads what to put in.
   var replacing = {
-    insertText: function (event) {
-      return event.data === null ? "" : event.data;
-    },
-    insertReplacementText: function (event) {
-      return event.data === null ? "" : event.data;
-    },
+    insertText: odr.editing.insertedText,
+    insertReplacementText: odr.editing.insertedText,
     deleteContent: empty,
     deleteContentBackward: empty,
     deleteContentForward: empty,

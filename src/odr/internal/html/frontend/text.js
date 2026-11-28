@@ -27,6 +27,17 @@
         self.redo();
       } else if (event.inputType === "insertText") {
         self.insertTextAction(event.data);
+      } else if (event.inputType === "insertReplacementText") {
+        // a picked suggestion, over the word it replaces
+        var target = event.getTargetRanges()[0];
+        if (target !== undefined) {
+          var range = document.createRange();
+          range.setStart(target.startContainer, target.startOffset);
+          range.setEnd(target.endContainer, target.endOffset);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+        }
+        self.insertTextAction(odr.editing.insertedText(event));
       } else if (event.inputType === "insertParagraph") {
         self.insertTextAction("\n");
       } else if (event.inputType === "deleteContentBackward") {
