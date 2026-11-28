@@ -152,6 +152,21 @@ describe('render', () => {
     }
   });
 
+  it('honours a frame prompt', () => {
+    const plain = odr.open(fixture('mixed-layout.odt'), { editable: true });
+    const worded = odr.open(fixture('mixed-layout.odt'), {
+      editable: true,
+      editingFramePrompt: 'Tippen',
+    });
+    try {
+      assert.doesNotMatch(plain.render(0).html, /data-odr-frame-prompt="/);
+      assert.match(worded.render(0).html, /data-odr-frame-prompt="Tippen"/);
+    } finally {
+      plain.close();
+      worded.close();
+    }
+  });
+
   it('honours a page layout', () => {
     const column = odr.open(minimalOds());
     const single = odr.open(minimalOds(), {

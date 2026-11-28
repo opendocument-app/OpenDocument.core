@@ -150,6 +150,16 @@ class HtmlTest {
     assertEquals(HtmlEditingScope.PARAGRAPH, readBack.editingScope);
   }
 
+  @Test
+  void editingFramePromptReachesTheHtml() throws IOException {
+    HtmlConfig config = new HtmlConfig();
+    config.editable = true;
+    assertTrue(!renderOdt(config).contains("data-odr-frame-prompt=\""));
+
+    config.editingFramePrompt = "Tippen";
+    assertTrue(renderOdt(config).contains("data-odr-frame-prompt=\"Tippen\""));
+  }
+
   /** The C++ suite covers where the floor lands; this only proves it crosses JNI. */
   @Test
   void minContentMarginReachesTheHtml() throws IOException {

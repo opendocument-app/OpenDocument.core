@@ -156,6 +156,15 @@ def test_editing_scope_reaches_the_html(odt_path):
     assert 'data-odr-editing-scope="paragraph"' in render(odt_path, config)
 
 
+def test_editing_frame_prompt_reaches_the_html(odt_path):
+    config = pyodr.HtmlConfig()
+    config.editable = True
+    assert 'data-odr-frame-prompt="' not in render(odt_path, config)
+
+    config.editing_frame_prompt = "Tippen"
+    assert 'data-odr-frame-prompt="Tippen"' in render(odt_path, config)
+
+
 def test_min_content_margin_reaches_the_html(odt_path):
     # The C++ suite covers where the floor lands; this only proves it crosses
     # the binding, unset sides and all.

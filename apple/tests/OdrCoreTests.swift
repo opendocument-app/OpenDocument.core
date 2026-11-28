@@ -220,6 +220,20 @@ final class HtmlTests: XCTestCase {
       html.contains("data-odr-editing-scope=\"paragraph\""), "the scope did not reach the html")
   }
 
+  func testEditingFramePromptReachesTheHtml() throws {
+    let config = HtmlConfig()
+    config.editable = true
+    config.editingFramePrompt = "Tippen"
+
+    let file = try DecodedFile.decode(path: try Fixture.odt())
+    let service = try HtmlTranslator.translate(file: file, config: config)
+    var resources: NSArray?
+    let html = try XCTUnwrap(service.views.first).writeHtml(resources: &resources)
+
+    XCTAssertTrue(
+      html.contains("data-odr-frame-prompt=\"Tippen\""), "the prompt did not reach the html")
+  }
+
   func testPaginationConfigReachesTheHtml() throws {
     let config = HtmlConfig()
     XCTAssertFalse(config.textDocumentPagination)
