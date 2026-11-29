@@ -3,6 +3,7 @@
 #include <odr/file.hpp>
 #include <odr/html.hpp>
 #include <odr/odr.hpp>
+#include <odr/text.hpp>
 
 #include <odr/internal/common/path.hpp>
 
@@ -225,6 +226,7 @@ TEST(FileTypeTable, capabilities_build_on_each_other) {
 
     if (!capabilities.open) {
       EXPECT_FALSE(capabilities.translate_html) << file_type_to_string(type);
+      EXPECT_FALSE(capabilities.translate_text) << file_type_to_string(type);
       EXPECT_FALSE(capabilities.edit) << file_type_to_string(type);
       EXPECT_FALSE(capabilities.save) << file_type_to_string(type);
       EXPECT_FALSE(capabilities.annotate) << file_type_to_string(type);
@@ -288,6 +290,46 @@ TEST(FileTypeCapabilities, color_scheme_matches_the_html) {
   }
   if (candidates == 0) {
     GTEST_SKIP() << "No unencrypted corpus files available for rendering";
+  }
+}
+
+/// Holds the declared `translate_text` against what `text::translate` does.
+TEST(FileTypeCapabilities, translate_text_matches_the_engines) {
+  std::size_t candidates = 0;
+  for (const FileType type : every_file_type()) {
+    const FileTypeCapabilities declared = capabilities_by_file_type(type);
+    if (!declared.open) {
+      continue;
+    }
+    const std::size_t before = candidates;
+    bool checked = false;
+    std::string error;
+    for (const TestFile &test_file : TestData::test_files(type)) {
+      if (test_file.password.has_value()) {
+        continue;
+      }
+      ++candidates;
+      try {
+        const DecodedFile file =
+            open(test_file.absolute_path, DecodeOptions::as(type));
+        if (declared.translate_text) {
+          std::ignore = text::translate(file);
+        } else {
+          EXPECT_THROW(std::ignore = text::translate(file), UnsupportedFileType)
+              << test_file.short_path;
+        }
+        checked = true;
+        break;
+      } catch (const std::exception &failure) {
+        error = test_file.short_path + ": " + failure.what();
+      }
+    }
+    if (candidates != before) {
+      EXPECT_TRUE(checked) << file_type_to_string(type) << ": " << error;
+    }
+  }
+  if (candidates == 0) {
+    GTEST_SKIP() << "No unencrypted corpus files available";
   }
 }
 

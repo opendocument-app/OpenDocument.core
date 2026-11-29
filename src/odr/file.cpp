@@ -151,6 +151,8 @@ FileTypeCapabilities DecodedFile::capabilities() const {
   // an encrypted file has to be decrypted before it renders
   result.translate_html =
       result.translate_html && encryption_state() != EncryptionState::encrypted;
+  result.translate_text =
+      result.translate_text && encryption_state() != EncryptionState::encrypted;
   // there is no scheme without html
   result.color_scheme = result.color_scheme && result.translate_html;
   // a file we cannot append to cannot be annotated, whatever the format can do

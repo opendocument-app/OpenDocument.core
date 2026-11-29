@@ -45,6 +45,7 @@ add_library(odr_jni SHARED
         "src/jni_logger.cpp"
         "src/jni_http_server.cpp"
         "src/jni_style.cpp"
+        "src/jni_text.cpp"
 )
 if (NOT ANDROID)
     target_include_directories(odr_jni PRIVATE ${JNI_INCLUDE_DIRS})
@@ -146,6 +147,7 @@ add_jar(odr_java
         "java/app/opendocument/core/Page.java"
         "java/app/opendocument/core/PageLayout.java"
         "java/app/opendocument/core/Paragraph.java"
+        "java/app/opendocument/core/PlainText.java"
         "java/app/opendocument/core/ParagraphStyle.java"
         "java/app/opendocument/core/PdfFile.java"
         "java/app/opendocument/core/PdfPermissions.java"
@@ -218,6 +220,7 @@ if (ODR_TEST AND NOT ANDROID)
             "tests/app/opendocument/core/LoggerTest.java"
             "tests/app/opendocument/core/MetaTest.java"
             "tests/app/opendocument/core/PdfFileTest.java"
+            "tests/app/opendocument/core/PlainTextTest.java"
             "tests/app/opendocument/core/TextEncodingTest.java"
             # shared with the instrumented suite of the AAR, see `android/`
             "testfixtures/app/opendocument/core/TestFiles.java"

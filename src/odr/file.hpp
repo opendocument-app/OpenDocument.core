@@ -197,6 +197,7 @@ struct FileTypeCapabilities final {
   bool decrypt{};           ///< encrypted instances can be decrypted
   bool translate_html{};    ///< @ref html::translate produces html a browser
                             ///< paints
+  bool translate_text{};    ///< @ref text::translate writes its text
   bool color_scheme{};      ///< the view honors @ref HtmlConfig::color_scheme
   bool edit{};              ///< @ref Document::is_editable can be `true`
   bool save{};              ///< @ref Document::save, or for a plain file

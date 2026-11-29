@@ -15,6 +15,12 @@ target_link_libraries(translate
         odr
 )
 
+add_executable(translate_text src/translate_text.cpp)
+target_link_libraries(translate_text
+        PRIVATE
+        odr
+)
+
 add_executable(back_translate src/back_translate.cpp)
 target_link_libraries(back_translate
         PRIVATE

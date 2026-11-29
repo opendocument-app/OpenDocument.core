@@ -38,6 +38,7 @@ pybind11_add_module(pyodr_core
         "src/bind_logger.cpp"
         "${ODR_PYTHON_HTTP_SERVER_SOURCE}"
         "src/bind_style.cpp"
+        "src/bind_text.cpp"
 )
 target_link_libraries(pyodr_core PRIVATE ${ODR_PYTHON_ODR_TARGET})
 # The `$<1:...>` genex keeps multi-config generators from appending a

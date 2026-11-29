@@ -49,6 +49,7 @@ set(ODR_APPLE_PUBLIC_HEADERS
         "include/OdrCoreObjC/ODROdr.h"
         "include/OdrCoreObjC/ODRStyle.h"
         "include/OdrCoreObjC/ODRTable.h"
+        "include/OdrCoreObjC/ODRText.h"
 )
 
 add_library(odr_apple SHARED
@@ -63,6 +64,7 @@ add_library(odr_apple SHARED
         "src/ODROdr.mm"
         "src/ODRStyle.mm"
         "src/ODRTable.mm"
+        "src/ODRText.mm"
 )
 target_include_directories(odr_apple PRIVATE "include" "src")
 target_link_libraries(odr_apple PRIVATE odr "-framework Foundation")

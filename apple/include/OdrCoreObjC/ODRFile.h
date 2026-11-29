@@ -183,6 +183,8 @@ NS_SWIFT_NAME(FileTypeCapabilities)
 @property(nonatomic, readonly) BOOL decrypt;
 /// `ODRHtml` produces output for it.
 @property(nonatomic, readonly) BOOL translateHtml;
+/// `ODRTextTranslator` writes its text.
+@property(nonatomic, readonly) BOOL translateText;
 /// The view it renders as honors `ODRHtmlConfig.colorScheme`.
 @property(nonatomic, readonly) BOOL colorScheme;
 @property(nonatomic, readonly) BOOL edit;

@@ -22,6 +22,9 @@ public final class FileTypeCapabilities {
   /** {@link Html#translate} produces output. */
   public final boolean translateHtml;
 
+  /** {@link PlainText#translate} writes its text. */
+  public final boolean translateText;
+
   /** The view this type renders as honors {@link HtmlConfig#colorScheme}. */
   public final boolean colorScheme;
 
@@ -45,6 +48,7 @@ public final class FileTypeCapabilities {
       boolean open,
       boolean decrypt,
       boolean translateHtml,
+      boolean translateText,
       boolean colorScheme,
       boolean edit,
       boolean save,
@@ -55,6 +59,7 @@ public final class FileTypeCapabilities {
     this.open = open;
     this.decrypt = decrypt;
     this.translateHtml = translateHtml;
+    this.translateText = translateText;
     this.colorScheme = colorScheme;
     this.edit = edit;
     this.save = save;

@@ -52,6 +52,8 @@ export interface Capabilities {
   open: boolean;
   decrypt: boolean;
   translateHtml: boolean;
+  /** `text()` writes its text. */
+  translateText: boolean;
   /** The view this type renders as honors `HtmlConfig.colorScheme`. */
   colorScheme: boolean;
   edit: boolean;
@@ -300,6 +302,10 @@ export declare class Document {
   /** With the default `embedImages`, `html` is self-contained and can go
    * straight into a `blob:` iframe. */
   render(index?: number): Rendered;
+  /** The text in reading order, for speech or search; edits included.
+   * @throws OdrError `UnsupportedFileType` where `capabilities().translateText`
+   * is false. */
+  text(): string;
   read(path: string): Content;
 
   /** `capabilities()` narrowed to this document. */

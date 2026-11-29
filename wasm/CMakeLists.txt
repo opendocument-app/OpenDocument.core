@@ -36,6 +36,7 @@ add_executable(odr_wasm
         "src/wasm_file.cpp"
         "src/wasm_html.cpp"
         "src/wasm_logger.cpp"
+        "src/wasm_text.cpp"
 )
 # `odr_meta_util.hpp` is reused for the meta blob and returns a json object, so
 # the binding needs the header the library keeps private.

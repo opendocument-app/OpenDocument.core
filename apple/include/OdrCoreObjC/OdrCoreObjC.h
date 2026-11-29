@@ -13,3 +13,4 @@
 #import <OdrCoreObjC/ODROdr.h>
 #import <OdrCoreObjC/ODRStyle.h>
 #import <OdrCoreObjC/ODRTable.h>
+#import <OdrCoreObjC/ODRText.h>

@@ -12,9 +12,11 @@
 #include <odr/internal/pdf/pdf_image.hpp>
 #include <odr/internal/util/string_util.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -1125,16 +1127,26 @@ pdf::extract_annotation(const Annotation &annotation, const Logger &logger) {
   return result;
 }
 
-std::vector<pdf::TextElement> pdf::extract_text(const std::string &content,
-                                                const Resources &resources,
-                                                const Logger &logger) {
+std::vector<pdf::TextElement>
+pdf::text_elements(std::vector<PageElement> elements) {
   std::vector<TextElement> result;
-  for (PageElement &element : extract_page(content, resources, logger)) {
+  for (PageElement &element : elements) {
     if (auto *text = std::get_if<TextElement>(&element)) {
       result.push_back(std::move(*text));
+    } else if (const auto *group = std::get_if<GroupElement>(&element);
+               group != nullptr && group->children != nullptr) {
+      // shared and const, so copied
+      std::ranges::move(text_elements(group->children->elements),
+                        std::back_inserter(result));
     }
   }
   return result;
+}
+
+std::vector<pdf::TextElement> pdf::extract_text(const std::string &content,
+                                                const Resources &resources,
+                                                const Logger &logger) {
+  return text_elements(extract_page(content, resources, logger));
 }
 
 } // namespace odr::internal

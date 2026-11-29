@@ -96,6 +96,7 @@ def test_capabilities_by_file_type():
     odt = pyodr.capabilities_by_file_type(pyodr.FileType.opendocument_text)
     assert odt.open
     assert odt.translate_html
+    assert odt.translate_text
     assert odt.color_scheme
     assert odt.edit
     assert odt.create
@@ -105,6 +106,7 @@ def test_capabilities_by_file_type():
     assert wpd.detect_by_content
     assert not wpd.open
     assert not wpd.translate_html
+    assert not wpd.translate_text
     assert not wpd.create
 
     # a sheet cell can be written, and the package written back
@@ -115,6 +117,7 @@ def test_capabilities_by_file_type():
     # a pdf renders, but paints its own page backgrounds
     pdf = pyodr.capabilities_by_file_type(pyodr.FileType.portable_document_format)
     assert pdf.translate_html
+    assert pdf.translate_text
     assert not pdf.color_scheme
 
 

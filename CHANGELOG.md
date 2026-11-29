@@ -16,6 +16,20 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Text output
+
+- `odr::text::translate` (`<odr/text.hpp>`) writes a file's text in reading
+  order, for speech or search, without going through HTML: a paragraph per
+  line, an empty line between slides, drawing pages, sheets and pdf pages, and
+  a sheet row per line with a tab between the cells that hold something. List
+  numbers and heading numbers are kept, bullets, headers, footers and images
+  left out. `FileTypeCapabilities::translate_text` says which types write any:
+  the office formats, iWork, rtf, pdf, txt, csv and md. The bindings carry it
+  as `pyodr.text.translate`, `PlainText.translate` (Java),
+  `TextTranslator.translate` (Swift) and `Document.text()` (wasm), and the
+  capability as `translate_text` / `translateText`.
+- `translate_text <input> [password]` is a CLI that prints it.
+
 ### Editing
 
 - `HtmlConfig::editing_frame_prompt` words the prompt an empty frame on a
