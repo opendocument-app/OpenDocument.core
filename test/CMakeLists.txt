@@ -48,6 +48,7 @@ add_executable(odr_test
         "src/sheet_dependencies_test.cpp"
         "src/sheet_recalculation_test.cpp"
         "src/table_position_test.cpp"
+        "src/text_test.cpp"
 
         "src/internal/html/common_test.cpp"
         "src/internal/html/document_style_test.cpp"
@@ -171,6 +172,7 @@ add_executable(odr_test
         "src/internal/pdf/pdf_object.cpp"
         "src/internal/pdf/pdf_object_parser.cpp"
         "src/internal/pdf/pdf_page_extractor.cpp"
+        "src/internal/pdf/pdf_text.cpp"
         "src/internal/pdf/pdf_shading.cpp"
         "src/internal/pdf/pdf_test_file_builder.cpp"
         "src/internal/pdf/pdf_writer.cpp"

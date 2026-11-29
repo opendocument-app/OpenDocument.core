@@ -10,6 +10,7 @@ void bind_style(pybind11::module_ &m);
 void bind_file(pybind11::module_ &m);
 void bind_document(pybind11::module_ &m);
 void bind_html(pybind11::module_ &m);
+void bind_text(pybind11::module_ &m);
 void bind_http_server(pybind11::module_ &m);
 void bind_functions(pybind11::module_ &m);
 

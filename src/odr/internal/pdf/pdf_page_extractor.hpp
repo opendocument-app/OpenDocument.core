@@ -13,6 +13,10 @@ namespace odr::internal::pdf {
 struct Annotation;
 struct Resources;
 
+/// The text of @p elements, the text inside their groups included, in paint
+/// order.
+std::vector<TextElement> text_elements(std::vector<PageElement> elements);
+
 /// Extracts placed text from decoded content, including glyph advances,
 /// character/word spacing and `TJ` adjustments; excludes graphics.
 std::vector<TextElement> extract_text(const std::string &content,

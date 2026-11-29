@@ -193,6 +193,7 @@ set(ODR_SOURCE_FILES
         "src/odr/style.cpp"
         "src/odr/table_dimension.cpp"
         "src/odr/table_position.cpp"
+        "src/odr/text.cpp"
 
         "src/odr/internal/encoding/detect.cpp"
         "src/odr/internal/encoding/encoding_data.cpp"
@@ -377,6 +378,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/pdf/pdf_object.cpp"
         "src/odr/internal/pdf/pdf_object_parser.cpp"
         "src/odr/internal/pdf/pdf_page_extractor.cpp"
+        "src/odr/internal/pdf/pdf_text.cpp"
         "src/odr/internal/pdf/pdf_shading.cpp"
         "src/odr/internal/pdf/pdf_writer.cpp"
 

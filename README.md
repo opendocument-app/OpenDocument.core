@@ -53,9 +53,12 @@ An editable page records the user's edits as an op log, and
 Detected but not decoded: wpd, xlsb and html. A caller can name them, but
 opening one throws. Saving with a password is not supported for any format.
 
+`odr::text::translate` (`<odr/text.hpp>`) writes the text of a document, a
+pdf or a text file in reading order, for speech or search, without the HTML.
+
 `capabilities_by_file_type(FileType)` says per format whether the library can
-detect, open, decrypt, render, edit, save or encrypt it. It is a declared upper
-bound. `DecodedFile::capabilities()` and `Document::is_editable` answer for a
+detect, open, decrypt, render, write as text, edit, save or encrypt it. It is a
+declared upper bound. `DecodedFile::capabilities()` and `Document::is_editable` answer for a
 concrete file. `file_extensions_by_file_type` and `mimetypes_by_file_type` list
 every accepted extension and MIME type, including aliases such as `docm`,
 `dotx`, `xltx` and `ppsx`.

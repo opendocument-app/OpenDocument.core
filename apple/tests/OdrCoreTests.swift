@@ -92,6 +92,23 @@ final class DecodeTests: XCTestCase {
     XCTAssertEqual(try (decoded as! TextFile).text(), contents)
   }
 
+  func testTextOfADocument() throws {
+    let decoded = try DecodedFile.decode(path: try Fixture.odt())
+    XCTAssertTrue(decoded.capabilities.translateText)
+    let text = try TextTranslator.translate(file: decoded)
+    XCTAssertTrue(text.contains("Landscape"), text)
+
+    let document = try decoded.asDocumentFile().document()
+    XCTAssertEqual(try TextTranslator.translate(document: document), text)
+  }
+
+  func testTextOfASheet() throws {
+    let path = try write("a,b\n1,2\n", as: "table.csv")
+    XCTAssertEqual(
+      try TextTranslator.translate(file: try DecodedFile.decode(path: path)),
+      "a\tb\n1\t2\n")
+  }
+
   /// The failure path has to arrive as a typed Swift error, not a crash and not
   /// a silent nil.
   func testMissingFileThrowsFileNotFound() {

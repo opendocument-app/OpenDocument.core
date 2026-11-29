@@ -103,6 +103,11 @@ export class Document {
     return unwrap(this.#core.renderView(this.#handle, index));
   }
 
+  // The text in reading order, for speech or search.
+  text() {
+    return unwrap(this.#core.text(this.#handle));
+  }
+
   read(path) {
     return unwrap(this.#core.readPath(this.#handle, path));
   }

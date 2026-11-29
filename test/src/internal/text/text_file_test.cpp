@@ -1,6 +1,7 @@
 #include <odr/exceptions.hpp>
 #include <odr/file.hpp>
 #include <odr/odr.hpp>
+#include <odr/text.hpp>
 
 #include <odr/internal/text/text_file.hpp>
 
@@ -96,6 +97,9 @@ TEST(TextFile, an_undecodable_encoding_yields_its_bytes) {
       File::from_memory(content).impl(), TextEncoding::shift_jis));
   EXPECT_FALSE(text_encoding_is_decodable(TextEncoding::shift_jis));
   EXPECT_EQ(file.text(), content);
+  EXPECT_FALSE(file.capabilities().translate_text);
+  EXPECT_THROW(std::ignore = odr::text::translate(file),
+               UnsupportedTextEncoding);
 }
 
 namespace {

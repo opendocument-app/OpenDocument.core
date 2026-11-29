@@ -677,11 +677,12 @@ jobject
 make_file_type_capabilities(JNIEnv *env,
                             const odr::FileTypeCapabilities &capabilities) {
   return new_object(env, "app/opendocument/core/FileTypeCapabilities",
-                    "(ZZZZZZZZZZ)V",
+                    "(ZZZZZZZZZZZ)V",
                     static_cast<jboolean>(capabilities.detect_by_content),
                     static_cast<jboolean>(capabilities.open),
                     static_cast<jboolean>(capabilities.decrypt),
                     static_cast<jboolean>(capabilities.translate_html),
+                    static_cast<jboolean>(capabilities.translate_text),
                     static_cast<jboolean>(capabilities.color_scheme),
                     static_cast<jboolean>(capabilities.edit),
                     static_cast<jboolean>(capabilities.save),

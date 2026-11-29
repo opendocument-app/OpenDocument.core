@@ -11,6 +11,7 @@ PYBIND11_MODULE(_core, m) {
   odr_python::bind_file(m);
   odr_python::bind_document(m);
   odr_python::bind_html(m);
+  odr_python::bind_text(m);
   odr_python::bind_http_server(m);
   odr_python::bind_functions(m);
 }

@@ -115,12 +115,14 @@ describe('smoke', () => {
     assert.ok(odt.extensions.includes('odt'));
     assert.ok(odt.mimeTypes.includes('application/vnd.oasis.opendocument.text'));
     assert.equal(odt.capabilities.translateHtml, true);
+    assert.equal(odt.capabilities.translateText, true);
     assert.equal(odt.capabilities.colorScheme, true);
     assert.equal(odt.capabilities.open, true);
 
     // a pdf renders, but paints its own page backgrounds
     const pdf = types.find((t) => t.name === 'pdf');
     assert.equal(pdf.capabilities.translateHtml, true);
+    assert.equal(pdf.capabilities.translateText, true);
     assert.equal(pdf.capabilities.colorScheme, false);
 
     // both tables are always present, so a caller may concatenate without
@@ -142,6 +144,22 @@ describe('smoke', () => {
       assert.equal(doc.capabilities().translateHtml, true);
     } finally {
       doc.close();
+    }
+  });
+
+  it('writes the text of a document and of a sheet', () => {
+    const odt = odr.open(minimalOdt('hello text'));
+    try {
+      assert.equal(odt.text(), 'hello text\n');
+    } finally {
+      odt.close();
+    }
+
+    const csv = odr.open(new TextEncoder().encode('a,b\n1,2\n'), { name: 'table.csv' });
+    try {
+      assert.equal(csv.text(), 'a\tb\n1\t2\n');
+    } finally {
+      csv.close();
     }
   });
 

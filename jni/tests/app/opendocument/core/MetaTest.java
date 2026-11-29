@@ -74,6 +74,7 @@ class MetaTest {
     FileTypeCapabilities odt = Odr.capabilitiesByFileType(FileType.OPENDOCUMENT_TEXT);
     assertTrue(odt.open);
     assertTrue(odt.translateHtml);
+    assertTrue(odt.translateText);
     assertTrue(odt.colorScheme);
     assertTrue(odt.edit);
     assertTrue(odt.create);
@@ -83,6 +84,7 @@ class MetaTest {
     assertTrue(wpd.detectByContent);
     assertFalse(wpd.open);
     assertFalse(wpd.translateHtml);
+    assertFalse(wpd.translateText);
     assertFalse(wpd.create);
 
     // a sheet cell can be written, and the package written back
@@ -93,6 +95,7 @@ class MetaTest {
     // a pdf renders, but paints its own page backgrounds
     FileTypeCapabilities pdf = Odr.capabilitiesByFileType(FileType.PORTABLE_DOCUMENT_FORMAT);
     assertTrue(pdf.translateHtml);
+    assertTrue(pdf.translateText);
     assertTrue(pdf.annotate);
     assertFalse(pdf.colorScheme);
   }
