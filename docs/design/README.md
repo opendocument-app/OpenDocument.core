@@ -16,9 +16,10 @@
   log, and C++ replays it on save. Elements are addressed by stable ids.
 - [Document editing design](document-editing.md): the editor of the document
   view. Runs, paragraphs and inline formatting.
-- [Collaborative editing proposal](collaborative-editing.md): source files
-  plus validated transactions, operation contracts, optional core feedback,
-  alternatives, checkpoints, mixed core versions and implementation gates.
+- [Collaborative editing design](collaborative-editing.md): an edit session
+  that the HTML service hands out, operations streamed both ways and made
+  invertible, one shared op algebra, checkpoints, mixed versions and
+  implementation gates.
 - [Spreadsheet editing design](spreadsheet-editing.md): cells edited and
   formatted by position, and formulas computed in the page.
 - [Plain-text editing design](txt-editing.md): the editor of the plain-text

@@ -1,8 +1,8 @@
-# Collaborative editing proposal
+# Collaborative editing design
 
-Status: proposed; no protocol or implementation selected. Related:
-[editing](editing.md), [document editing](document-editing.md),
-[structure editing](structure-editing.md), [WASM](../../wasm/README.md).
+Status: direction chosen, not implemented. Related: [editing](editing.md),
+[document editing](document-editing.md), [structure editing](structure-editing.md),
+[WASM](../../wasm/README.md).
 
 ## Scope and invariants
 
@@ -13,313 +13,340 @@ Status: proposed; no protocol or implementation selected. Related:
 - Persist the original package plus accepted operations and verified
   checkpoints. Core edits that package and exports without a connected client.
 - The server owns accepted revisions, conflict resolution and validation.
-  Keep the current ownership split: JS interprets interaction and chooses
-  concrete operations; core validates and applies them through source adapters.
-  The service owns access and persistence. Core need not inspect the DOM.
-- Client representations must preserve source correspondence and emit supported
-  operations. They must not become a lossy whole-file export path. A disposable
-  browser editing model is allowed; a second authoritative document format is
-  not required.
-- Keep existing local editing working. Define a new transaction contract's
-  relationship to version 2 explicitly; never silently reinterpret old ops.
+  The service around core owns access and persistence. Core never inspects
+  the DOM.
+- Client representations preserve source correspondence and emit operations.
+  They never become a whole-file export path.
+- Existing local editing keeps working. Version 2 envelopes keep their meaning;
+  the collaborative operations are a new version, never a reinterpretation.
 
 ## Current gaps
 
-The browser edits addressed DOM runs/paragraphs and coalesces operations for
-`Document::edit` on save. Native apps and WASM use the same frontend.
-
 | Today | Required |
 |---|---|
-| Whole-run `setText` | Revision-relative text changes with explicit conflict outcomes |
-| Decode-local IDs; log-local negative IDs | Session identities and creation mappings across clients/checkpoints |
-| Replay may partially apply before failing | Atomic validation and application |
-| JS mutates DOM; C++ mutates source structure | Precise operation contracts and end-to-end agreement tests |
-| WASM edit returns success, invalidates cached views | Required identity/result mappings; canonical feedback where needed |
-| DOM undo captures old values/nodes; commit clears it | Rebased local undo and bounded retention |
-| Local DOM edits, with browser-owned composition | Remote edits, pending work, selection and IME reconciliation |
-| Same source/behavior assumed | Tested compatibility profiles across core/editor versions |
+| `Document::edit(json)` replays a whole log on save | A stateful edit endpoint that takes transactions as they come |
+| Whole-run `setText` | Offset-relative text changes that keep concurrent intent |
+| Decode-local ids; log-local negative ids | Client-scoped creation ids and a mapping back |
+| Replay may partially apply before failing | Atomic transactions |
+| Undo data lives only in the browser; the wire is one-way | Invertible operations on both sides |
+| JS applies only the ops it chose | JS applies any accepted op, local or remote |
+| Operations are parsed, not reasoned about | Transform, invert and compose, one implementation |
 
-An accepted operation does not prove the browser displays core's result.
-For example, `frontend/document.js::splitParagraph` mirrors source-tree
-splitting in JS; `wasm/src/wasm_html.cpp::edit` returns no resulting state.
-Collaboration increases the cost of maintaining that agreement. Different
-implementations over different trees are not inherently wasteful duplication;
-independent core validation remains necessary for stale or untrusted input.
+## Decisions
 
-## Default: specify and prove the existing boundary
+### 1. Core owns the edit endpoint, as a session the HTML service hands out
 
-Share operation meaning and fixtures first. A paragraph-split contract must
-define the cut, retained/moved children, wrapper handling, new paragraph
-properties (including inheritance, breaks and list context), created identities
-and logical caret outcome. Cover start/end cuts, empty paragraphs and protected
-boundaries; refuse unsupported cases atomically. JS maps logical positions to
-browser selections; core applies source changes without seeing DOM nodes.
-
-Run real browser gestures, collect operations, replay them into core, render
-again and compare editable structure/text/formatting. Separate browser-log and
-core-replay tests do not establish this agreement. Preserve both, adding the
-round trip and save/reopen checks.
-
-Share executable code only where both sides need the same algorithm, such as
-transaction transformation or position mapping. Whole-run replacement can
-accurately reproduce a local edit yet overwrite concurrent intent: retain
-richer text changes before coalescing for collaboration. This does not require
-a new client model or core on every keystroke.
-
-## Architecture alternatives
-
-All viable options retain source-plus-operations persistence. Client models
-and execution placement are separate choices; some options can be combined.
-
-| Approach | Benefit | Cost / assessment |
-|---|---|---|
-| DOM editing + precise operations and conformance tests | Retains existing ownership and source-edit path | Default; add collaboration transactions and required result mappings |
-| DOM editing + canonical affected-state feedback | Detects and repairs runtime disagreement | Add where needed; still requires pending-edit and IME reconciliation |
-| Bounded browser editing model + source operations | Explicit state for rebase, undo, recovery and testing | Revisit if DOM state proves unmanageable; adds schema and adapter |
-| Local core processes every edit and directs DOM updates | Consolidates structural/formatting decisions in native/WASM core | Revisit demonstrated semantic duplication; needs source access or a bounded model, incremental results and speculative-state management |
-| Server processes every edit before display | Centralizes semantics and reduces client-core requirements | Network latency affects typing; adding prediction brings reconciliation back |
-| Generic browser model used to reconstruct the file | Convenient standalone editor representation | Reject: loses source details absent from that model |
-
-### Every edit through core
+The HTML service already knows both ends of the editing protocol: the config
+(`editable`, `editing_scope`), the `data-odr-id` it wrote, the editor script it
+embedded and the document behind them. It hands out an edit session that takes
+operations and saves the result.
 
 ```text
-Browser input + logical selection
-    → local core edit command
-    → document transaction + view changes + selection mapping
-    → JS applies view changes to DOM
-    → server accepts/reconciles transaction → local core/client reconcile
+HtmlService::edit_session() -> HtmlEditSession
+  apply(transaction) -> result      // accepted ops, inverse, id mapping, revision
+  results() -> stream of results    // what other participants applied
+  save(...)
 ```
 
-To remove duplicated editing decisions, core must receive intent such as
-“insert text at this selection” or “split here,” then decide run splitting,
-formatting and structure. Passing the existing JS-decided operation sequence
-through core validates it but leaves those decisions duplicated.
+The names are placeholders. The service stays a read-mostly renderer: views,
+lazy pages and `warmup` keep their const, cacheable shape. The session is the
+one stateful, mutable object. A service that cannot edit (pdf, archives, read-only
+engines) offers no session.
 
-A core component need not manipulate browser DOM objects. It can return
-keyed text/style/structure patches or rendered fragments; JS handles browser
-input, native selection and patch application. Local core uses WASM in a
-browser or native bindings in an app, with no per-edit network round trip.
-Full core also needs the original package: load it into browser WASM, use an
-app's local file, or execute remotely. A smaller shared C++ editing component
-could instead operate on a bounded projection, retaining source references;
-that avoids client file access but adds mapping and constraint requirements.
-Measure worker/WebView latency and main-thread blocking before choosing either.
+`Document::edit` is deprecated, not removed at once: removing it breaks the C++
+API. The wasm, jni, python and apple `edit` entry points move onto the session.
+`Document` keeps its typed edit methods (`split_paragraph`, `Text::set_content`,
+...). The session and [conversion](conversion.md) both write through them.
 
-This can eliminate independently authored document mutation rules, but cannot
-guarantee zero drift: DOM patching, browser composition, renderer dependencies,
-client/server versions and speculative edits remain boundaries to verify.
-Uncancellable composition must be observed and converted into core commands.
-Server reconciliation still needs rollback/rebase of pending local core state.
+**Why:** the page and whatever interprets its operations come from one build,
+so within one client the protocol cannot drift. The same session runs inside a
+collaboration server to order and reconcile competing edits, and inside an app
+to receive a stream of edits. The JSON wire protocol becomes the HTML layer's
+concern instead of the document model's.
 
-### Bounded browser projection
+### 2. Operations stay the wire unit; the browser still chooses them
 
-Represent supported text, formatting, stable source references and opaque
-boundaries, possibly only for loaded regions. Render it to the DOM and emit
-transactions against the original package; never reconstruct that package
-from the projection. Use one transaction path, not independent DOM and model
-writers.
-
-Preserve source distinctions even when runs look identical. Normalizing them
-can lose mappings to different hidden semantics. Unknown content stays in
-core; opaque references alone do not make splitting/deleting across fields,
-bookmarks or wrappers safe. Core must implement or refuse those edits.
-
-## Agreement and optional canonical feedback
-
-Every accepted transaction identifies its revision, accepted operations and
-required creation/identity mappings. Where needed, extend results with canonical
-text/style/structure, affected rendering regions and position mappings for
-selection/pending edits. Such results are derived views, not another persistent
-document model; full fragments per keystroke are not a prerequisite.
-
-The contract to test for a supported transaction `T` and core document `D`:
+The browser interprets input and picks the operations, as today. Core does not
+take intent ("split here") and does not send HTML or DOM patches back.
+Core applies an operation to the model, and JS applies it to the view. These
+are separate concerns with separate implementations, held together by
+conformance tests:
 
 ```text
-project(applyCore(D, T)) == applyClient(project(D), T)
+project(applyCore(D, T)) == applyView(project(D), T)
 ```
 
-Compare supported semantic state, identities and structure, not HTML bytes or
-pixels. Test save/reopen separately. Canonical feedback can provide runtime
-verification/repair; first establish the operation contract and test coverage.
+Compare supported text, formatting, structure and ids, not HTML bytes or
+pixels. Test save and reopen separately.
 
-Internal `translate_element` is a starting point, not a ready fragment API:
-rendering depends on inherited styles, lists, direction, resources and page
-context. Invalidate conservatively, widening from paragraph/container to
-list/page/full view when needed. Prototype semantic results before optimizing
-incremental HTML.
+The new requirement: JS must apply any accepted operation, including one it did
+not originate. Today each op is applied as a side effect of the gesture that
+chose it. A remote op needs an `applyView(op)` per op type, which then also
+serves local gestures, so each op has one view implementation.
 
-A result for revision R cannot overwrite a DOM already showing R plus pending
-work. Reconcile at matching revisions, then rebase/reapply pending edits;
-preserve logical selection anchors and avoid echoing remote changes as local
-ones. Define safe updates around active IME composition: blindly replacing
-HTML loses work, while waiting indefinitely for `compositionend` can stall
-keyboards that keep composition open. Preserve unreconcilable edits for recovery.
+**Why:** re-rendering in core on every keystroke adds a round trip to typing
+(a bridge in apps, the network for a remote client), and reconciling streamed
+HTML with pending input, selection and IME composition is more error-prone than
+applying a small, typed op. Intent in and patches out stays possible later.
+If browser and core decisions duplicate too much logic, share them as C++
+compiled to wasm (decision 5), not as a render round trip.
+
+### 3. The page streams to a host that connects, and takes what it pushes
+
+The page exposes the stream in JavaScript; the host decides where it goes. A
+transaction is one gesture: the three ops of a mid-run Enter travel, apply and
+fail together.
+
+```js
+odr.editing.connect({ submit(transaction) { /* to the host */ } });
+odr.editing.receive(message);   // from the host
+odr.editing.disconnect();
+```
+
+- **Out.** While connected, every local transaction goes to `submit` as soon as
+  the view applied it, with its client-scoped id and base revision.
+- **In.** The host pushes three kinds of message: an acknowledgement (revision
+  and id mapping for a submitted transaction), a refusal (the page rolls the
+  transaction back, decision 4) and a transaction from elsewhere (the page
+  applies it with `applyView`, decision 2).
+- **Not connected.** The page works as today and only records.
+
+Over a WebView, `submit` is the `host_message_handler` bridge from
+[editing](editing.md) decision 2 with a `transaction` message type, and the
+host calls `odr.editing.receive` with a JSON string. In a browser the host
+script wires it to a socket or to a wasm session.
+
+| Host | Flow |
+|---|---|
+| App, local file | connected to the native session, or not connected and saving the final envelope |
+| Browser, wasm | the same, with the wasm session |
+| Collaboration client | connected to the server, which accepts in order and pushes everyone's transactions |
+
+The core session takes both: transactions one by one, and a whole envelope.
+
+**Why:** the page owns the view and the host owns the transport. A host that
+connects gets every edit as it happens and can push edits in. A host that does
+not keeps the one-shot save. [Editing](editing.md) decision 3 ("record
+operations, not a diff") still holds; only the moment the operations cross the
+boundary changes.
+
+### 3b. The final envelope stays, in the new format, compacted
+
+`odr.editing.getOperations()` keeps returning one envelope of everything since
+`committed()`, now in version 3. It is compacted with compose, in JavaScript
+(decision 5), before it leaves the page:
+
+- consecutive text changes to one run fold into one;
+- consecutive style changes to one element fold into one, later keys winning;
+- an element created and removed again drops out with every op that named it;
+- old values come from the first op and new values from the last, so the
+  compacted ops are still invertible.
+
+The compacted envelope has no transaction boundaries and no revisions. It is
+for replay on save, not for collaboration; a connected host needs no final
+envelope.
+
+### 4. Operations become invertible
+
+Each op carries what it replaces. The old value is both the precondition and
+the inverse:
+
+```json
+{"op": "setTextStyle", "id": 41, "from": {"bold": false}, "style": {"bold": true}}
+```
+
+A removal does not ship the removed subtree across the bridge. Core keeps a
+removed element detached under its retired id until the next checkpoint. Its
+inverse is `restoreElement` with that id. Ids are never reused, so the inverse
+cannot name the wrong element.
+
+Inverses are needed for:
+
+- rolling back a pending local transaction the server refused, together with
+  the pending work that depends on it;
+- applying a transaction atomically in core: apply, and invert what was applied
+  on failure;
+- undo in a shared session, as a new transaction built from the inverse and
+  transformed past what others did since;
+- rebasing pending work on the client, where undo-apply-redo is simpler than
+  transforming every remote op past it.
+
+Convergence itself does not need them. A conflict is resolved by transforming
+one op past another (decision 5), not by inverting it.
+
+This supersedes [editing](editing.md) decision 6 (the payload is one-way) and
+decision 7 (no rollback) once the new op version lands. The cost decision 6
+avoided, shipping a removed picture or table, stays avoided through
+`restoreElement`.
+
+**Why now:** the op schema is being revised for offsets and ids anyway. Adding
+inverses later would be a third schema version.
+
+### 5. The op algebra is one shared implementation; applying is not
+
+Transform, invert, compose (save-time coalescing) and position mapping read only
+operations. They need neither the model nor the DOM, and both sides must compute
+them identically. They are one C++ implementation: native in core and the
+server, compiled to wasm for the browser. The
+[formula evaluator](formula-without-exceptions.md) set the precedent for a
+module built to load in any WebView.
+
+Applying stays two implementations, model and view (decision 2).
+
+Compose is the exception for now: it also has a JavaScript implementation, so
+`getOperations()` (decision 3b) works on every editable page without loading
+wasm. Both implementations run the same compose fixtures. The wasm module loads
+only on a connected page, which needs transform and invert.
+
+**Open:** an app would load that wasm module into its WebView beside its native
+core. The alternative is an async call to native core over the bridge per
+remote op. Measure both before choosing.
+
+### 6. The operation set is revised as version 3
+
+- **Text by offset.** `insertText` / `deleteText` at an offset inside a run,
+  next to whole-run `setText`. Whole-run replacement reproduces a local edit
+  but overwrites a concurrent one. This revisits
+  [document editing](document-editing.md) decision 2. The unit (UTF-16 code
+  units, as JS counts, or code points) and the rule for malformed input and
+  surrogate pairs are fixed before implementation.
+- **Old values on every op** (decision 4).
+- **Client-scoped creation ids.** A created element is `{client, n}`, not a
+  log-local negative id, so concurrent creations cannot collide. The result maps
+  each to its registry id, and later ops from any client may name either.
+- **Transactions.** A streamed transaction is applied atomically. A compacted
+  envelope (decision 3b) is one transaction.
+
+Version 2 envelopes keep replaying through the session unchanged.
 
 ## Components
 
 | Component | Responsibility |
 |---|---|
-| Core, native or WASM | Decode/edit/save, transaction validation/application, source constraints and result mappings |
-| Frontend / host bridge | Interpret input, enforce editor constraints, choose operations, update DOM/selection, track pending work and presence |
-| Collaboration service | Authentication, document access, ordered acceptance, durable log, resume, checkpoints and export |
+| Core edit session (native or wasm) | Validate, apply atomically, invert, map ids, stream results, save |
+| Op algebra (C++, native and wasm) | Transform, invert, compose, position mapping |
+| Frontend | Input to ops, `applyView` for local and remote ops, `connect` / `receive` / `getOperations`, pending queue, rebase, selection and IME |
+| Host | Connects the page to a session or a server, or saves the final envelope |
+| Collaboration service | Authentication, access, ordering, durable log, resume, checkpoints, export; a thin wrapper around core sessions |
 
-One authority advances each document revision; multiple service instances
-would need ownership and fencing. Start with one process and a local database.
-Core's existing `HttpServer` serves HTML services and need not become this
-backend. Hosted and self-hosted deployments use the same protocol. Keep the
-contract/conformance fixtures with core; repository/package placement and
-service language/transport remain open. Native apps can retain native core;
-share reconciliation helpers through bindings/WASM only where that removes
-duplicated algorithms. No new client model or WASM editing dependency is assumed.
+Each participant speculates locally in its DOM. The server session is the
+authority for a shared document; an app's native session is the authority for
+local editing. Core's `HttpServer` serves HTML services and need not become the
+collaboration backend. One process with a local database first; several
+instances need document ownership and fencing.
 
-## Transaction protocol
+## Acceptance and recovery
 
-- **Core payload:** typed operations, preconditions and atomic gesture boundary,
-  including multi-op splits. Retain paragraph operations and explicit style
-  values; add revision-relative text insertions/deletions with target checks.
-  Save-time coalescing must retain information needed for rebase and audit.
-- **Envelope:** document, epoch, base revision, unique transaction ID and selected
-  profile. The service supplies authenticated authorship.
-- **Coordinates:** specify UTF-16/UTF-8 conversion and boundaries for emoji,
-  combining characters and malformed input before implementation.
-- **Identity:** map session IDs to registry IDs; distinguish concurrent creations
-  and references from later pending transactions. Preserve full ID/revision
-  precision on the JS wire.
+1. The client applies the transaction to its view and queues it. Initially one
+   transaction in flight per client; later typing queues behind it.
+2. The server checks access, profile, epoch, base revision and transaction id.
+   A reused id with different contents is an error.
+3. The server transforms the transaction past the ones accepted since its base,
+   then applies it atomically. Refusal changes no revision.
+4. Acceptance is recorded durably before it is acknowledged.
+5. The server broadcasts the accepted ops, revision and id mapping. Clients
+   apply them in order, fetch gaps, and do not apply their own twice.
 
-### Acceptance and recovery
+On refusal the client applies the inverse of the refused transaction and of
+the pending work that depends on it, and keeps that work recoverable. Retries
+return the recorded outcome. Outside the retained history a client takes a
+fresh snapshot and offers its pending edits for explicit recovery; it never
+drops them silently.
 
-1. Apply local feedback and queue a transaction. Initially submit one per client
-   at a time; keep subsequent typing queued with its dependencies.
-2. Server checks access, profile, epoch, base revision and transaction identity.
-   Reusing an ID with different contents is an error.
-3. Reconcile against intervening accepted changes; validate shape, preconditions,
-   target liveness, format capabilities and invariants on isolated candidate state.
-4. Durably record acceptance/outcome before acknowledgement. Live-state publication
-   and crash recovery must agree with that record; rejection changes no revision.
-5. Broadcast accepted operations, revision and result mappings. Process revisions
-   in order, detect/fetch gaps, and acknowledge own edits without applying twice.
+## Conflicts and undo
 
-Retries return recorded outcomes; retain deduplication across reconnects and
-checkpoints for the supported retry window. Never clear submitted or unsent
-work as implicit recovery. Outside the history window, obtain a fresh snapshot
-and offer explicit recovery of pending edits.
+Define transform, reported no-op or conflict for: disjoint edits, same-position
+insertions, overlapping deletions, insertion into a deleted range, text against
+split/merge/removal, formatting against text (including at boundaries), and
+undo after remote edits. Ordering alone does not preserve intent. Start with a
+bounded set; refuse other combinations with a structured reason and recoverable
+work, never by overwriting concurrent text.
 
-Initially reconstruct isolated candidate state from checkpoint plus log.
-Copying a public handle shares state and is not isolation. Optimize only while
-preserving atomic acceptance; measure the cost before committing to this strategy.
-
-### Conflicts and undo
-
-Define transform, reported no-op or conflict for disjoint edits, same-position
-insertions, overlapping deletions, insertion into deleted ranges, text against
-split/merge/removal, formatting against text changes (including boundaries),
-and undo after remote edits. Ordering alone does not preserve intent. Start
-with bounded transformations; reject unsupported combinations with structured
-reasons and recoverable work, never silently overwrite concurrent text.
-
-Undo submits a new transaction against current state using operation-specific
-inverse data and reconciliation. It does not reverse server history. Define
-bounded undo retention; checkpoints must not implicitly call today's
-`editing.committed()` and clear it.
+Undo is a new transaction: the inverse of the local transaction, transformed
+past what was accepted since. It never reverses server history. Undo retention
+is bounded; a checkpoint does not clear it the way `editing.committed()` does
+today.
 
 ## Checkpoints, export and audit
 
-A checkpoint is a source package, accepted revision, identity metadata and
-compatibility profile. At a fixed revision: save a candidate, reopen and verify
-supported state/mappings, persist package/metadata, then atomically publish the
-reference. Retain the previous recovery base/log until verification and retention
-rules permit cleanup. Pause acceptance briefly or retain every later transaction.
+A checkpoint is a source package, an accepted revision, id metadata and a
+profile. At a fixed revision: save, reopen, verify supported state and
+mappings, persist, then publish the reference atomically. Keep the previous
+base and log until verification and retention allow cleanup. Detached elements
+held for `restoreElement` are released at a checkpoint, so undo and refusal
+windows cannot reach back past one.
 
-Trigger checkpoints from measured log bytes/count and replay cost. Compaction
-must preserve history, mappings, retry outcomes and inverse data needed within
-disconnect/undo windows. On failure retain acknowledged work; repeated export
-failure must stop new acceptance before recovery/storage limits are exceeded,
-not discard the log.
+Trigger checkpoints by log size and replay cost. On export failure keep
+acknowledged work; repeated failure stops new acceptance before storage limits
+are reached. Successful replay proves neither validity nor fidelity: save,
+reopen and check with independent ODT/DOCX readers, including unknown content.
 
-Export a named accepted revision without clients; distinguish synced state from
-the latest exported file. Preserve unsupported package content through existing
-adapters. Successful replay alone proves neither export validity nor fidelity:
-exercise save/reopen and independent ODT/DOCX readers, including unknown content.
-
-Audit submitted and accepted/reconciled transactions, authenticated authors,
-base/result revisions, profiles and rejection/no-op reasons. Audit retention is
-separate from active replay/reconciliation history.
+Audit submitted and accepted transactions, authors, base and result revisions,
+profiles and refusal reasons, retained separately from replay history.
 
 ## Mixed versions
 
-The same JSON can decode, edit or save differently across builds. Pin a tested
-session profile covering transport, edit schema/semantics (including Unicode,
-transforms and inverses), core/format behavior, frontend bridge/patch behavior,
-and checkpoint/log format. Record actual build IDs for diagnostics; release or
-schema version claims alone do not prove compatibility.
+Within one client, decision 1 fixes the protocol: one build rendered the page
+and interprets its ops. Across clients it does not. Ids agree only when the same
+build decodes the same bytes, because id assignment follows parse order.
 
-- Negotiate profiles/capabilities before enabling edits. Every participant must
-  consume all session operations/results, not merely submit a supported subset.
-  Do not drop unknown ops or silently downgrade a session for an older client.
-- Initially allow only tested core/editor combinations, including equivalent
-  native/WASM builds; their artifact hashes need not match. Expand supported
-  releases through conformance tests. On mismatch preserve pending work and
-  refuse editing; offer read-only only through a compatible rendering path.
-- Never infer cross-version identity from parse order. Verify explicit mappings
-  for independent native/WASM rendering. Server-rendered HTML with authoritative
-  IDs and a compatible frontend is an alternative. Server-supplied JS does not
-  upgrade an app's native core or bridge; bundled versus fetched assets is open.
-- Keep semantics fixed within an epoch. Upgrade by retaining its implementation
-  or stopping new submissions, settling accepted work, verifying a checkpoint
-  with the new core, remapping identities and starting a renegotiated epoch.
-  Old-epoch pending edits require explicit recovery, not silent reinterpretation.
-- Replay recorded semantics using a retained implementation or verified migration.
-  Refuse incompatible recovery. Rollback needs compatible checkpoint/log support
-  or a compatible worker; an older checkpoint omits newer acknowledged edits.
-- Test older/newer clients and servers both ways, native/WASM, and reconnect across
-  upgrades. Compare addressed state and saved/reopened results. Canonical feedback
-  can detect disagreement but does not make incompatible clients safe.
+- A session's profile is the server core build plus the op version. A client
+  edits only if its view came from a compatible build: rendered by the server,
+  or by a local core of a tested-equivalent build.
+- Every participant must apply every op of the session. Never drop unknown ops
+  or downgrade a session for an older client. On mismatch keep pending work and
+  refuse editing; offer read-only only through a compatible render.
+- Semantics are fixed within an epoch. Upgrade by stopping new submissions,
+  settling accepted work, verifying a checkpoint with the new core, remapping
+  ids and starting a new epoch. Pending work from the old epoch needs explicit
+  recovery.
+- Server-supplied JS does not upgrade an app's native core or bridge. Whether
+  assets are bundled or fetched is open.
 
 ## Libraries to evaluate
 
 | Candidate | Investigate |
 |---|---|
-| [Yjs](https://docs.yjs.dev/api/document-updates) | Synchronization, deduplication, editor integration and selective undo; fit with server validation and source operations |
-| [Automerge](https://automerge.org/docs/reference/concepts/) / [rich text](https://automerge.org/docs/reference/documents/rich-text/) | Persistence/sync primitives without replacing source-backed authority |
-| [ShareDB](https://share.github.io/sharedb/types/) | Server-oriented transformation with shared operation types; avoid duplicate semantic rules |
-| [ProseMirror](https://prosemirror.net/docs/guide/) | Model, transactions, position mapping and DOM adapter for a bounded projection; retain source distinctions and opaque boundaries |
-| Core-owned implementation | Bounded rules and command/results API shared through native/WASM |
+| [Yjs](https://docs.yjs.dev/api/document-updates) | Sync, deduplication and awareness transport around our own ops |
+| [ShareDB](https://share.github.io/sharedb/types/) | Server-side OT framework fed with our op type and transform |
+| [Automerge](https://automerge.org/docs/reference/concepts/) | Persistence and sync primitives |
 
-Compare identical adversarial fixtures, integration/maintenance cost, correctness,
-failure recovery, audit, upgrades, native/WASM reuse, performance and licensing.
-Convergence must also preserve intended edits and valid files. No dependency is
-selected; a generic library model is not automatically a suitable exporter.
+The op algebra is core-owned (decision 5). A library is useful for transport,
+sync or presence, not as the document model or the exporter.
 
 ## Implementation gates
 
-1. **Prove the existing boundary before a full service.** Specify paragraph splitting
-   first; drive real browser gestures, replay into core and compare fresh rendered
-   editable state. Cover styled spans, links, protected boundaries, start/end cuts,
-   empty paragraphs, partial formatting, undo, IME, Unicode, save/reopen and unknown
-   content; add remote edits and pending work. Completion: supported effects agree
-   and refusals are explicit. Add canonical feedback for identified recovery needs;
-   prototype alternative models/execution only if demonstrated limitations warrant it.
-2. **Contract and core.** Inventory version 2/undo; specify transaction/result
-   schemas, IDs, coordinates, profiles, errors and supported conflict outcomes.
-   Test malformed/stale targets and incompatible profiles. Implement isolated
-   validation, transformations, inverses and needed bindings. Shared
-   native/WASM fixtures must prove atomic rejection, deterministic results and
-   projection agreement for ODT; add DOCX before broadening format support.
-3. **Minimal service.** Implement access, negotiation, ordered durable acceptance,
-   deduplication, resume, checkpoint remapping and revision-specific export.
-   Inject crashes around acceptance/publication and checkpoint replacement.
-   Completion: every acknowledged edit survives restart and exports without clients.
-4. **Two clients.** Extend the existing editor with remote/pending reconciliation,
-   required recovery, selection/IME, local collaborative undo and transient presence.
-   Test brief disconnects, lost acknowledgements, conflicts, checkpoint transitions
-   and incompatible clients. Completion: responsive clients agree with accepted
-   state and server export without losing pending work.
-5. **Apps and deployment.** Connect native WebView and browser, including deliberate
-   mismatches. Package self-hosting; document upgrades, recovery, export and retention.
-   Measure realistic documents to set replay/checkpoint/disconnect/undo limits.
-   Completion: supported combinations pass; unsupported ones fail explicitly.
+1. **Edit session and streaming over version 2.** `HtmlService` hands out a
+   session that takes v2 ops one by one or as an envelope; `Document::edit` is
+   deprecated; the bindings move onto it. The page gets `connect`, `receive`
+   and `disconnect`, with only local edits flowing out at first. Done when
+   existing edit tests and app flows pass both connected and through the final
+   envelope.
+2. **Version 3 ops and conformance.** Old values, offsets, client-scoped ids,
+   transactions, `restoreElement`, atomic apply, compacted `getOperations`.
+   `applyView` per op type in JS, so `receive` can apply pushed transactions.
+   Corpus: real browser gestures, ops applied to the DOM and to core, rendered
+   again and compared. Paragraph split first: start and end cuts, empty
+   paragraphs, styled spans, links, protected boundaries, Unicode, IME,
+   save and reopen, unknown content.
+3. **Op algebra.** Transform, invert and compose in C++, built native and wasm,
+   tested on the conflict matrix with shared fixtures.
+4. **Minimal service.** Access, profile negotiation, ordered durable
+   acceptance, deduplication, resume, checkpoints and export. Inject crashes
+   around acceptance and checkpoint replacement. Done when every acknowledged
+   edit survives a restart and exports without clients.
+5. **Two clients.** Remote ops, pending work, refusal rollback, selection and
+   IME, collaborative undo, presence. Test disconnects, lost acknowledgements,
+   conflicts and incompatible clients.
+6. **Apps and deployment.** Native WebView and browser together, deliberate
+   mismatches, self-hosting, documented upgrade, recovery and retention limits
+   measured on realistic documents.
 
-Open choices: transaction/results API, IDs/coordinates, shared reconciliation code,
-feedback/invalidation needs, IME/recovery UX, conflict/retention policies, isolation
-cost, rendering/mapping strategy, compatibility/migration support, service placement,
-transport and library reuse. Reconsider client model/execution only on evidence.
+## Open choices
+
+Session API names and ownership; names and message shapes of `connect` and
+`receive`; whether a connected page still offers undo before an acknowledgement;
+text offset unit;
+id mapping shape; wasm op algebra in apps versus bridge calls; retention of
+detached elements; conflict and retention policies; IME and recovery UX;
+transport and library reuse.
