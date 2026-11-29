@@ -153,6 +153,19 @@ FileTypeCapabilities DecodedFile::capabilities() const {
       result.translate_html && encryption_state() != EncryptionState::encrypted;
   result.translate_text =
       result.translate_text && encryption_state() != EncryptionState::encrypted;
+  // text in an encoding nothing decodes has no text to give
+  if (result.translate_text) {
+    std::optional<TextFile> text;
+    if (is_text_file()) {
+      text = as_text_file();
+    } else if (is_csv_file()) {
+      text = as_csv_file().text_file();
+    } else if (is_markdown_file()) {
+      text = as_markdown_file().text_file();
+    }
+    result.translate_text =
+        !text.has_value() || text_encoding_is_decodable(text->encoding());
+  }
   // there is no scheme without html
   result.color_scheme = result.color_scheme && result.translate_html;
   // a file we cannot append to cannot be annotated, whatever the format can do
