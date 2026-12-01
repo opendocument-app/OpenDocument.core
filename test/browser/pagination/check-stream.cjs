@@ -1,7 +1,8 @@
 // A connected page against make-demo.py's core-rendered HTML: native typing,
 // Enter, Backspace, a mark, undo and redo, each streamed as a transaction the
-// host acknowledges. Writes what went out and what the page shows, for
-// replay-stream.py to apply through a core edit session.
+// host acknowledges, and one of another participant's pushed in. Writes what
+// went out and what the page shows, for replay-stream.py to apply through a
+// core edit session.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { run } = require("./browser.cjs");
@@ -73,6 +74,37 @@ run(async ({ page }) => {
   await settle();
   await doc.evaluate(() => odr.editing.undo());
   await settle();
+
+  // another participant's transaction, pushed while nothing is unanswered
+  const pushed = await doc.evaluate(() => {
+    const run = odr.documentView.source.querySelector("x-p x-s[data-odr-id]");
+    const name = run.getAttribute("data-odr-id");
+    const id = /^[0-9]+$/.test(name) ? Number(name) : name;
+    const message = {
+      type: "transaction",
+      revision: odr.editing.revision() + 1,
+      ops: [{ op: "insertText", id: id, offset: 0, text: "@" }],
+    };
+    const taken = odr.editing.receive(message);
+    window.streamed.push({
+      type: "transaction",
+      base: message.revision - 1,
+      version: 3,
+      ops: message.ops,
+    });
+    return {
+      taken,
+      source: run.textContent,
+      shown: Array.from(
+        document.querySelectorAll('[data-odr-source-id="' + name + '"]'),
+      )
+        .map((node) => node.textContent)
+        .join(""),
+    };
+  });
+  assert(pushed.taken, "the page takes a pushed transaction");
+  assert(pushed.source.startsWith("@"), pushed.source);
+  assert.equal(pushed.shown, pushed.source);
 
   const snapshot = await doc.evaluate(() => ({
     transactions: window.streamed,

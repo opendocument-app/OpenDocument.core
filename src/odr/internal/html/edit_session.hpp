@@ -1,14 +1,12 @@
 #pragma once
 
 #include <odr/document.hpp>
-#include <odr/file.hpp>
 
 #include <odr/internal/abstract/html_service.hpp>
 #include <odr/internal/common/edit_replay.hpp>
 
 #include <cstdint>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -27,21 +25,6 @@ public:
 private:
   mutable std::mutex m_mutex;
   EditReplay m_replay;
-  std::uint64_t m_revision{0};
-};
-
-/// The edit session of a rendered plain file: `setContent`, as
-/// `TextFile::edit` takes it.
-class TextEditSession final : public abstract::HtmlEditSession {
-public:
-  explicit TextEditSession(TextFile text_file);
-
-  [[nodiscard]] std::string apply(std::string_view transaction) override;
-  [[nodiscard]] std::uint64_t revision() const override;
-
-private:
-  mutable std::mutex m_mutex;
-  TextFile m_text_file;
   std::uint64_t m_revision{0};
 };
 

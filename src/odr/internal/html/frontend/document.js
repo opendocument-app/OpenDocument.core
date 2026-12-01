@@ -257,8 +257,11 @@
   // what another participant removed, by id, for its restore
   var removedRemotely = new Map();
 
+  /// The element @p id names in the model: the page, or the source a view
+  /// projects.
   function byId(id) {
-    var found = root.querySelector('[data-odr-id="' + String(id) + '"]');
+    var model = viewAdapter() ? odr.documentView.source : root;
+    var found = model.querySelector('[data-odr-id="' + String(id) + '"]');
     if (found === null) {
       throw new Error("no element " + id);
     }
@@ -270,12 +273,17 @@
   function remoteStep(op) {
     switch (op.op) {
       case "setText":
-        return setRunText(byId(op.id), op.text);
+        return setRunText(checkedRun(op.id, 0, op.from, op.from), op.text);
       case "insertText":
       case "deleteText": {
-        var run = byId(op.id);
-        var text = run.textContent;
         var at = op.offset;
+        var run = checkedRun(
+          op.id,
+          at,
+          op.op === "deleteText" ? op.text : "",
+          null
+        );
+        var text = run.textContent;
         return setRunText(
           run,
           op.op === "insertText"
@@ -378,6 +386,22 @@
     }
   }
 
+  /// The run @p id names, checked to hold @p expected at @p offset, or to be
+  /// @p whole where that is not null: a page that differs from the session
+  /// takes no edit made on what it does not show.
+  function checkedRun(id, offset, expected, whole) {
+    var run = byId(id);
+    var text = run.textContent;
+    if (
+      (whole !== null && text !== whole) ||
+      offset > text.length ||
+      text.slice(offset, offset + expected.length) !== expected
+    ) {
+      throw new Error("run " + id + " does not hold what the op replaces");
+    }
+    return run;
+  }
+
   /// Puts back what another participant removed, the element @p id names or
   /// one that holds it.
   function restoreStep(id) {
@@ -415,25 +439,27 @@
   /// all. The page's own undo history ends there.
   function applyRemote(ops) {
     dropPending();
-    var applied = [];
-    try {
-      for (var i = 0; i < ops.length; ++i) {
-        var step = remoteStep(ops[i]);
-        if (step !== null) {
-          step.apply();
-          applied.push(step);
+    return withView(function () {
+      var applied = [];
+      try {
+        for (var i = 0; i < ops.length; ++i) {
+          var step = remoteStep(ops[i]);
+          if (step !== null) {
+            step.apply();
+            applied.push(step);
+          }
         }
+      } catch (error) {
+        for (var j = applied.length - 1; j >= 0; --j) {
+          applied[j].revert();
+        }
+        return false;
       }
-    } catch (error) {
-      for (var j = applied.length - 1; j >= 0; --j) {
-        applied[j].revert();
-      }
-      return false;
-    }
-    done.length = 0;
-    undone.length = 0;
-    markFrames();
-    return true;
+      done.length = 0;
+      undone.length = 0;
+      markFrames();
+      return true;
+    });
   }
 
   /// The ops that take @p steps back, last first; null where one has none.
@@ -2944,7 +2970,7 @@
     },
     acknowledged: function (transaction) {
       sent = sent.filter(function (entry) {
-        return entry.transaction !== null && entry.transaction > transaction;
+        return entry.transaction > transaction;
       });
     },
     /// Takes back what the refused @p transactions sent, newest first.

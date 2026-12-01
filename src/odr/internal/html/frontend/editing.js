@@ -68,11 +68,12 @@
     return keyClasses.indexOf(name) !== -1;
   };
 
-  /// Whether any editor answered @p name; the one attached last is asked first.
-  function ask(name) {
+  /// Whether any editor answered @p name, given @p argument where there is
+  /// one; the one attached last is asked first.
+  function ask(name, argument) {
     for (var i = editors.length - 1; i >= 0; --i) {
       var editor = editors[i];
-      if (typeof editor[name] === "function" && editor[name]()) {
+      if (typeof editor[name] === "function" && editor[name](argument)) {
         return true;
       }
     }
@@ -128,17 +129,6 @@
       : function (task) {
           Promise.resolve().then(task);
         };
-
-  /// Whether any editor answered @p name with @p argument.
-  function askWith(name, argument) {
-    for (var i = editors.length - 1; i >= 0; --i) {
-      var editor = editors[i];
-      if (typeof editor[name] === "function" && editor[name](argument)) {
-        return true;
-      }
-    }
-    return false;
-  }
 
   /// What every editor would hand a save, in the order they attached.
   function operations() {
@@ -494,19 +484,15 @@
       }
       if (message.type === "transaction") {
         tell("settle");
+        // one the session ordered before what this page has unanswered needs
+        // a transform the page does not have yet; either way the host
+        // renders the page again
         if (
           connection.inFlight !== null ||
           connection.queue.length > 0 ||
-          connection.outgoing !== null
+          connection.outgoing !== null ||
+          !ask("applyRemote", message.ops)
         ) {
-          // the session ordered it before what this page has unanswered, and
-          // nothing here transforms the one past the other yet: the host
-          // renders the page again
-          odr.onError(codes.unnameableEdit || 0, messages.unnameableEdit);
-          odr.editing.disconnect();
-          return false;
-        }
-        if (!askWith("applyRemote", message.ops)) {
           odr.onError(codes.unnameableEdit || 0, messages.unnameableEdit);
           odr.editing.disconnect();
           return false;

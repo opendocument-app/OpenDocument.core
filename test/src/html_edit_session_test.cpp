@@ -100,28 +100,16 @@ TEST(HtmlEditSession, a_refused_transaction_leaves_the_revision) {
             "hello");
 }
 
-TEST(HtmlEditSession, a_plain_file_takes_its_content) {
-  const DecodedFile file = open(File::from_memory("one\ntwo\n"),
-                                DecodeOptions::as(FileType::text_file));
-  const HtmlService service = html::translate(file, HtmlConfig());
-  ASSERT_TRUE(service.is_editable());
+TEST(HtmlEditSession, what_renders_no_editable_document_has_none) {
+  for (const DecodedFile &file :
+       {open(File::from_memory("%PDF-1.4\n%%EOF\n")),
+        open(File::from_memory("one\ntwo\n"),
+             DecodeOptions::as(FileType::text_file))}) {
+    const HtmlService service = html::translate(file, HtmlConfig());
 
-  const nlohmann::json result = nlohmann::json::parse(
-      service.edit_session().apply(envelope({{{"op", "setContent"},
-                                              {"from", "one\ntwo\n"},
-                                              {"text", "three\n"}}})));
-
-  EXPECT_EQ(result.at("revision"), 1);
-  EXPECT_EQ(result.at("inverse").at(0).at("text"), "one\ntwo\n");
-  EXPECT_EQ(file.as_text_file().text(), "three\n");
-}
-
-TEST(HtmlEditSession, what_renders_nothing_editable_has_none) {
-  const DecodedFile file = open(File::from_memory("%PDF-1.4\n%%EOF\n"));
-  const HtmlService service = html::translate(file, HtmlConfig());
-
-  EXPECT_FALSE(service.is_editable());
-  EXPECT_THROW(std::ignore = service.edit_session(), UnsupportedOperation);
+    EXPECT_FALSE(service.is_editable());
+    EXPECT_THROW(std::ignore = service.edit_session(), UnsupportedOperation);
+  }
 }
 
 TEST(HtmlEditSession, refuses_a_transaction_on_an_older_revision) {

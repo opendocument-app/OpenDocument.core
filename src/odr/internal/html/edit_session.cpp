@@ -49,32 +49,4 @@ std::uint64_t DocumentEditSession::revision() const {
   return m_revision;
 }
 
-TextEditSession::TextEditSession(TextFile text_file)
-    : m_text_file{std::move(text_file)} {}
-
-std::string TextEditSession::apply(const std::string_view transaction) {
-  std::lock_guard lock(m_mutex);
-  try {
-    check_base(nlohmann::json::parse(transaction), m_revision);
-  } catch (const nlohmann::json::exception &error) {
-    throw std::invalid_argument(error.what());
-  }
-  const std::string before = m_text_file.text();
-  m_text_file.edit(transaction);
-  nlohmann::json inverse = nlohmann::json::array();
-  if (const std::string after = m_text_file.text(); after != before) {
-    inverse.push_back(
-        {{"op", "setContent"}, {"from", after}, {"text", before}});
-  }
-  return nlohmann::json{{"revision", ++m_revision},
-                        {"ids", nlohmann::json::object()},
-                        {"inverse", std::move(inverse)}}
-      .dump();
-}
-
-std::uint64_t TextEditSession::revision() const {
-  std::lock_guard lock(m_mutex);
-  return m_revision;
-}
-
 } // namespace odr::internal::html

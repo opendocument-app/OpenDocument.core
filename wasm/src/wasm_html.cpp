@@ -164,38 +164,43 @@ emscripten::val edit(const Handle handle, const std::string &diff) {
   });
 }
 
-/// Applies one transaction of a connected page to the session's edit
-/// session, and answers what the session answers.
+/// The edit session of what @p handle renders, which outlives a render anew.
+HtmlEditSession &edit_session_of(const Handle handle) {
+  Session &s = warm(handle);
+  if (!s.edit_session.has_value()) {
+    s.edit_session = s.service->edit_session();
+  }
+  return *s.edit_session;
+}
+
+/// Applies one transaction of a connected page, and answers what the session
+/// answers.
 emscripten::val apply_transaction(const Handle handle,
                                   const std::string &transaction) {
   return guarded([&] {
-    Session &s = warm(handle);
-    if (!s.edit_session.has_value()) {
-      s.edit_session = s.service->edit_session();
-    }
+    const HtmlEditSession &edit_session = edit_session_of(handle);
     // a transaction may add a sheet or a slide, which is a new view, and one
     // that failed half way changed the document all the same
-    std::string result;
-    try {
-      result = s.edit_session->apply(transaction);
-    } catch (...) {
+    const auto render_anew = [&] {
+      Session &s = session(handle);
       s.service.reset();
       s.views.clear();
+    };
+    try {
+      const std::string result = edit_session.apply(transaction);
+      render_anew();
+      return ok(emscripten::val(result));
+    } catch (...) {
+      render_anew();
       throw;
     }
-    s.service.reset();
-    s.views.clear();
-    return ok(emscripten::val(result));
   });
 }
 
 emscripten::val edit_revision(const Handle handle) {
   return guarded([&] {
-    Session &s = warm(handle);
-    if (!s.edit_session.has_value()) {
-      s.edit_session = s.service->edit_session();
-    }
-    return ok(emscripten::val(static_cast<double>(s.edit_session->revision())));
+    return ok(emscripten::val(
+        static_cast<double>(edit_session_of(handle).revision())));
   });
 }
 

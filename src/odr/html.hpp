@@ -400,7 +400,7 @@ public:
                                    const std::vector<HtmlView> &views) const;
 
   /// Whether @ref edit_session has one to hand out: the service renders an
-  /// editable document or a savable plain file.
+  /// editable document.
   [[nodiscard]] bool is_editable() const;
   /// The one session that edits what this service renders; every call
   /// answers the same.
