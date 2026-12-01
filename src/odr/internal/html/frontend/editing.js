@@ -389,6 +389,14 @@
     /// `revision` is the session's revision the page was rendered at.
     connect: function (host) {
       host = host || {};
+      // an editor that streams says so; one that does not would drop every
+      // edit, and edits made before connecting never reach the session
+      var streams = editors.some(function (editor) {
+        return typeof editor.connect === "function";
+      });
+      if (!streams || operations().length > 0) {
+        return false;
+      }
       connection = {
         submit:
           typeof host.submit === "function"
@@ -465,6 +473,8 @@
         if (connection.inFlight === null || message.id !== connection.inFlight.id) {
           return false;
         }
+        // an open composition is a step too, and goes out before the rest
+        tell("settle");
         // what was sent after it was made on top of it, so it goes too
         flush();
         var taken = [connection.inFlight.id].concat(
@@ -483,10 +493,17 @@
         return true;
       }
       if (message.type === "transaction") {
-        flush();
-        if (connection.inFlight !== null || connection.queue.length > 0) {
-          // the session ordered it before what this page has in flight, and
-          // nothing here transforms the one past the other yet
+        tell("settle");
+        if (
+          connection.inFlight !== null ||
+          connection.queue.length > 0 ||
+          connection.outgoing !== null
+        ) {
+          // the session ordered it before what this page has unanswered, and
+          // nothing here transforms the one past the other yet: the host
+          // renders the page again
+          odr.onError(codes.unnameableEdit || 0, messages.unnameableEdit);
+          odr.editing.disconnect();
           return false;
         }
         if (!askWith("applyRemote", message.ops)) {

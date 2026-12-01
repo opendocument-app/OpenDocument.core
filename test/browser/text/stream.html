@@ -277,6 +277,42 @@
             texts()
           );
 
+          note("another participant's transaction ahead of this page's own");
+          var raced = [];
+          odr.editing.connect({
+            client: 5,
+            revision: 30,
+            submit: function (message) {
+              raced.push(message);
+            },
+          });
+          caretIn(run(11).firstChild, 0);
+          input("insertText", "#");
+          return settled().then(function () {
+            var errors = 0;
+            var report = odr.onError;
+            odr.onError = function () {
+              errors += 1;
+            };
+            check(
+              "a push while a transaction of its own is unanswered is not taken",
+              raced.length === 1 &&
+                odr.editing.receive({
+                  type: "transaction",
+                  revision: 31,
+                  ops: [{ op: "insertText", id: 21, offset: 0, text: "@" }],
+                }) === false
+            );
+            odr.onError = report;
+            check(
+              "and the page disconnects, telling the host to render it again",
+              !odr.editing.isConnected() && errors === 1
+            );
+            odr.editing.committed();
+          });
+        })
+        .then(function () {
+
           note("the bridge");
           var bridged = [];
           odr.onTransaction = function (message) {
@@ -284,6 +320,13 @@
           };
           odr.editing.disconnect();
           check("a page disconnects", odr.editing.isConnected() === false);
+          caretIn(run(11).firstChild, 0);
+          input("insertText", "-");
+          check(
+            "and does not connect again over edits it has not handed over",
+            odr.editing.connect({ client: 4 }) === false
+          );
+          odr.editing.committed();
           odr.editing.connect({ client: 4 });
           caretIn(run(11).firstChild, 0);
           input("insertText", "Z");

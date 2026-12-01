@@ -151,6 +151,16 @@ HtmlEditSession::apply(transaction) -> {revision, ids, inverse}
   whole length, so a page keeps the id it minted.
 - A pushed transaction clears the page's undo history, until collaborative
   undo (gate 5) transforms a local inverse past it.
+- `connect` refuses on a page whose editor does not stream (sheets and plain
+  files do not yet) and on a page holding edits it has not handed over: what
+  a page made before connecting never reaches the session.
+- An open composition is recorded as a step of its own before the page takes
+  an answer or a pushed transaction.
+- The page's inverse of a merge splits after the paragraph's last addressed
+  element, core's after its last child. A trailing bookmark or line break
+  without an address ends up on different sides of the cut.
+- `apply` and a render of the same service share one document; a host
+  serialises them.
 
 **Why:** the page owns the view and the host owns the transport. A host that
 connects gets every edit as it happens and can push edits in. A host that does

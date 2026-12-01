@@ -292,9 +292,18 @@
           : insertRun(byId(op.before), "before", op.text, op.id);
       case "removeElement": {
         var element = byId(op.id);
-        var step = removeElement(element);
-        removedRemotely.set(String(op.id), element);
-        return step;
+        var removal = removeElement(element);
+        return {
+          ops: removal.ops,
+          apply: function () {
+            removal.apply();
+            removedRemotely.set(String(op.id), element);
+          },
+          revert: function () {
+            removedRemotely.delete(String(op.id));
+            removal.revert();
+          },
+        };
       }
       case "restoreElement":
         return restoreStep(op.id);
@@ -309,15 +318,18 @@
           return split;
         }
         // the paragraph a merge took returns as it was, not as a copy
+        var shell = [];
+        var tail = null;
         return {
           ops: split.ops,
           apply: function () {
             split.apply();
-            var tail = split.tail;
+            tail = split.tail;
             tail.parentNode.insertBefore(back, tail);
-            while (back.firstChild !== null) {
-              back.removeChild(back.firstChild);
-            }
+            shell = Array.prototype.slice.call(back.childNodes);
+            shell.forEach(function (node) {
+              back.removeChild(node);
+            });
             while (tail.firstChild !== null) {
               back.appendChild(tail.firstChild);
             }
@@ -325,7 +337,16 @@
             removedRemotely.delete(String(op.id));
           },
           revert: function () {
-            throw new Error("a remote split is not taken back");
+            back.parentNode.insertBefore(tail, back);
+            while (back.firstChild !== null) {
+              tail.appendChild(back.firstChild);
+            }
+            shell.forEach(function (node) {
+              back.appendChild(node);
+            });
+            back.parentNode.removeChild(back);
+            removedRemotely.set(String(op.id), back);
+            split.revert();
           },
         };
       }
@@ -335,8 +356,18 @@
         if (merged.nextElementSibling !== next) {
           throw new Error("element " + op.next + " does not follow");
         }
-        removedRemotely.set(String(op.next), next);
-        return mergeParagraph(merged);
+        var merge = mergeParagraph(merged);
+        return {
+          ops: merge.ops,
+          apply: function () {
+            merge.apply();
+            removedRemotely.set(String(op.next), next);
+          },
+          revert: function () {
+            removedRemotely.delete(String(op.next));
+            merge.revert();
+          },
+        };
       }
       case "setTextStyle":
         return setRunStyle(byId(op.id), op.style);
@@ -370,11 +401,12 @@
     return {
       ops: [],
       apply: function () {
-        from.parent.insertBefore(element, from.next);
+        putBack(from.parent, element, from.next);
         removedRemotely.delete(key);
       },
       revert: function () {
         element.parentNode.removeChild(element);
+        removedRemotely.set(key, element);
       },
     };
   }
@@ -382,7 +414,6 @@
   /// Applies another participant's transaction to the page, whole or not at
   /// all. The page's own undo history ends there.
   function applyRemote(ops) {
-    finishComposition();
     dropPending();
     var applied = [];
     try {
@@ -395,11 +426,7 @@
       }
     } catch (error) {
       for (var j = applied.length - 1; j >= 0; --j) {
-        try {
-          applied[j].revert();
-        } catch (ignored) {
-          break;
-        }
+        applied[j].revert();
       }
       return false;
     }
@@ -686,9 +713,23 @@
         parent.removeChild(element);
       },
       revert: function () {
-        parent.insertBefore(element, at);
+        putBack(parent, element, at);
       },
     };
+  }
+
+  /// Puts @p element back into @p parent before @p at, or ahead of the line
+  /// box where @p at went: a merge in the same gesture replaces the box.
+  function putBack(parent, element, at) {
+    if (at !== null && at.parentNode === parent) {
+      parent.insertBefore(element, at);
+      return;
+    }
+    var box = parent.nodeName === "X-P" ? lineBoxOf(parent) : null;
+    parent.insertBefore(element, box);
+    if (parent.nodeName === "X-P") {
+      refreshLineBox(parent);
+    }
   }
 
   /// Whether something other than the line box follows @p node.
@@ -2892,6 +2933,12 @@
       sent = [];
     },
     applyRemote: applyRemote,
+    /// Records what an open composition wrote, so it is a step of its own
+    /// before the page takes an answer or another participant's edit.
+    settle: function () {
+      finishComposition();
+      recordWritten();
+    },
     disconnect: function () {
       sent = [];
     },
@@ -2902,7 +2949,6 @@
     },
     /// Takes back what the refused @p transactions sent, newest first.
     rollback: function (transactions) {
-      finishComposition();
       dropPending();
       for (var i = sent.length - 1; i >= 0; --i) {
         if (transactions.indexOf(sent[i].transaction) !== -1) {

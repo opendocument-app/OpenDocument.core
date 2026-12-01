@@ -358,8 +358,11 @@ public:
   /// Applies @p transaction, a version-3 envelope, and answers what it did as
   /// JSON: `{"revision": n, "ids": {"<client>:<n>": id}, "inverse": [op]}`,
   /// `inverse` null where an op has none.
-  /// @throws std::invalid_argument for a transaction it refuses, which leaves
-  /// the revision where it was.
+  /// @throws std::invalid_argument for a transaction it refuses, one stating
+  /// a `base` other than the session's revision included, which leaves the
+  /// revision where it was; `UnsupportedOperation` where the engine cannot
+  /// write an op. Not safe beside a render of the same service: the two read
+  /// and write one document, so a host serialises them.
   [[nodiscard]] std::string apply(std::string_view transaction) const;
   /// The transactions applied so far.
   [[nodiscard]] std::uint64_t revision() const;

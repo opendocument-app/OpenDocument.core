@@ -173,8 +173,16 @@ emscripten::val apply_transaction(const Handle handle,
     if (!s.edit_session.has_value()) {
       s.edit_session = s.service->edit_session();
     }
-    const std::string result = s.edit_session->apply(transaction);
-    // a transaction may add a sheet or a slide, which is a new view
+    // a transaction may add a sheet or a slide, which is a new view, and one
+    // that failed half way changed the document all the same
+    std::string result;
+    try {
+      result = s.edit_session->apply(transaction);
+    } catch (...) {
+      s.service.reset();
+      s.views.clear();
+      throw;
+    }
     s.service.reset();
     s.views.clear();
     return ok(emscripten::val(result));

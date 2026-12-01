@@ -326,7 +326,7 @@ namespace {
 
 Document one_sheet() {
   const Document document = create_document(FileType::opendocument_spreadsheet);
-  document.as_spreadsheet().insert_sheet(1, "B");
+  std::ignore = document.as_spreadsheet().insert_sheet(1, "B");
   return document;
 }
 
@@ -415,7 +415,7 @@ TEST(EditReplay, an_envelope_with_an_op_of_no_inverse_answers_none) {
 
 TEST(EditReplay, a_removed_xlsx_sheet_has_no_inverse) {
   const Document document = create_document(FileType::office_open_xml_workbook);
-  document.as_spreadsheet().insert_sheet(1, "B");
+  std::ignore = document.as_spreadsheet().insert_sheet(1, "B");
   EditReplay replay(document);
 
   const nlohmann::json result =
