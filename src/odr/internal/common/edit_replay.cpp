@@ -290,8 +290,8 @@ private:
     return element;
   }
 
-  /// The element @p field names as the handle @p as makes of it, refusing
-  /// one that is no @p noun.
+  /// The element @p field names, converted with @p as; throws unless it is
+  /// @p noun.
   template <typename Handle>
   [[nodiscard]] Handle handle_of(const nlohmann::json &op, const char *field,
                                  Handle (Element::*as)() const,

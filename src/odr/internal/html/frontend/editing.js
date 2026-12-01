@@ -465,7 +465,7 @@
         }
         // an open composition is a step too, and goes out before the rest
         tell("settle");
-        // what was sent after it was made on top of it, so it goes too
+        // transactions sent after it were made on top of it, so they go too
         flush();
         var taken = [connection.inFlight.id].concat(
           connection.queue.map(function (transaction) {

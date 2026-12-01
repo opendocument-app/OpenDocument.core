@@ -80,8 +80,8 @@ public:
     }
     require_owned_node_(element_id);
     const NodeSpan span = node_span(element_id);
-    // an empty text node prints as nothing, and keeps the place between
-    // whatever the registry does not know about
+    // an empty text node, which prints as nothing, marks the exact place,
+    // also among nodes the registry does not know
     m_registry->parked_markers().emplace(
         m_registry->resolve_id(element_id),
         span.first.parent().insert_child_before(pugi::node_pcdata, span.first));
@@ -99,10 +99,10 @@ public:
     remove_nodes(span);
   }
 
-  /// Brings back the removed element @p element_id is or sits in, where it
-  /// sat and under its ids, and answers that element.
-  /// @throws std::invalid_argument where nothing removed holds it, or where it
-  /// sat is gone.
+  /// Undoes @ref remove: puts the removed element that is or holds
+  /// @p element_id back where it was, with the same ids, and returns its id.
+  /// @throws std::invalid_argument if nothing removed holds @p element_id, or
+  /// if the place it was removed from is gone.
   ElementIdentifier restore(const ElementIdentifier element_id) const {
     const ElementIdentifier root_id = m_registry->parked_root(element_id);
     if (root_id == null_element_id) {
@@ -130,9 +130,9 @@ public:
     return root_id;
   }
 
-  /// Undoes @ref merge_next: brings back the removed @p next_id after
-  /// @p element_id and moves what follows @p after_id into it, as @ref split
-  /// would into a new copy.
+  /// Undoes @ref merge_next: puts back @p next_id, the element the merge
+  /// removed, after @p element_id, and moves everything after @p after_id
+  /// into it, splitting as @ref split does.
   void unmerge(const ElementIdentifier element_id,
                const ElementIdentifier after_id,
                const ElementIdentifier next_id) const {
@@ -225,8 +225,8 @@ private:
     }
   }
 
-  /// @ref split, checked; the last level moves into @p into where it is not
-  /// null, else into a new copy.
+  /// Does @ref split once @ref check_split_ passed. What follows the cut
+  /// moves into @p into if it is not null, else into a new copy.
   ElementIdentifier split_(const ElementIdentifier element_id,
                            const ElementIdentifier after_id,
                            const ElementIdentifier into) const {
@@ -317,8 +317,8 @@ private:
     NodeSpan span{node_span(children.front()).first,
                   node_span(children.back()).last};
     if (span.first.parent() == span.last.parent()) {
-      // one between the cut and the first child moved belongs to the side
-      // that stays: its restore needs the cut undone first anyway
+      // a marker between the cut and the first moved child stays: restoring
+      // its element needs the cut undone first anyway
       while (after_id == null_element_id &&
              is_marker_(span.first.previous_sibling())) {
         span.first = span.first.previous_sibling();

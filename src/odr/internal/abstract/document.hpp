@@ -224,10 +224,10 @@ public:
     throw UnsupportedOperation();
   }
 
-  /// Brings back the removed element @p element_id is or sits in, where it
-  /// sat and under its ids, and answers that element.
-  /// @throws std::invalid_argument where nothing removed holds it, or where
-  /// it sat is gone.
+  /// Undoes @ref element_remove: puts the removed element that is or holds
+  /// @p element_id back where it was, with the same ids, and returns its id.
+  /// @throws std::invalid_argument if nothing removed holds @p element_id,
+  /// or if the place it was removed from is gone.
   virtual ElementIdentifier
   element_restore([[maybe_unused]] const ElementIdentifier element_id) const {
     throw UnsupportedOperation();
@@ -638,9 +638,9 @@ public:
     throw UnsupportedOperation();
   }
 
-  /// Takes back @ref paragraph_merge_next: the removed paragraph @p next_id
-  /// returns after @p element_id with what follows @p after_id, cut as
-  /// @ref paragraph_split cuts.
+  /// Undoes @ref paragraph_merge_next: puts back @p next_id, the paragraph
+  /// the merge removed, after @p element_id, and moves everything after
+  /// @p after_id into it, splitting as @ref paragraph_split does.
   virtual void
   paragraph_unmerge([[maybe_unused]] const ElementIdentifier element_id,
                     [[maybe_unused]] const ElementIdentifier after_id,

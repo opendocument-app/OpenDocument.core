@@ -124,10 +124,11 @@ public:
   /// @throws std::invalid_argument for the last sheet of a workbook.
   void remove(const Element &element) const;
 
-  /// Brings back what @ref remove took, the element @p identifier names or
-  /// sits in, where it sat and under its identifiers, and answers it.
-  /// @throws std::invalid_argument where nothing removed holds it, or where
-  /// it sat is gone.
+  /// Undoes @ref remove: puts the removed element back where it was, with the
+  /// same identifiers, and returns it. @p identifier may also name an element
+  /// inside the removed one.
+  /// @throws std::invalid_argument if nothing removed holds @p identifier, or
+  /// if the place it was removed from is gone.
   Element restore(ElementIdentifier identifier) const;
 
   /// A run beside @p anchor with the same style; may create a format wrapper.
@@ -151,9 +152,9 @@ public:
   /// goes. What @ref split_paragraph undoes.
   void merge_paragraph_with_next(const Paragraph &paragraph) const;
 
-  /// Takes back @ref merge_paragraph_with_next: the paragraph @p next, which
-  /// the merge removed, returns after @p paragraph holding what follows
-  /// @p after, cut as @ref split_paragraph cuts.
+  /// Undoes @ref merge_paragraph_with_next: puts back @p next, the paragraph
+  /// the merge removed, after @p paragraph, and moves everything after
+  /// @p after into it, splitting as @ref split_paragraph does.
   [[nodiscard]] Paragraph unmerge_paragraph(const Paragraph &paragraph,
                                             const Element &after,
                                             ElementIdentifier next) const;
