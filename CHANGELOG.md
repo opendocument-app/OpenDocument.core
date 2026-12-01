@@ -26,6 +26,8 @@ The release run heads these entries with the version and opens a fresh
   in reverse order.
 - Removing an ods sheet leaves the formulas that read it as written: they
   read `#REF!` until the sheet is restored. An xlsx still rewrites them.
+- Removing an odp slide leaves the custom shows that list it as they are;
+  LibreOffice passes over a name no page carries.
 
 ### Text output
 

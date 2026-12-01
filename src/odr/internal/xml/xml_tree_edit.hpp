@@ -297,29 +297,62 @@ private:
   void move_children_(const ElementIdentifier element_id,
                       const ElementIdentifier after_id,
                       const ElementIdentifier target_id) const {
-    ElementIdentifier child_id =
-        after_id == null_element_id
-            ? m_registry->element_at(element_id).first_child_id
-            : m_registry->element_at(after_id).next_sibling_id;
-    while (child_id != null_element_id) {
-      const ElementIdentifier next_id =
-          m_registry->element_at(child_id).next_sibling_id;
-      move_child_(child_id, target_id);
-      child_id = next_id;
+    std::vector<ElementIdentifier> children;
+    for (ElementIdentifier child_id =
+             after_id == null_element_id
+                 ? m_registry->element_at(element_id).first_child_id
+                 : m_registry->element_at(after_id).next_sibling_id;
+         child_id != null_element_id;
+         child_id = m_registry->element_at(child_id).next_sibling_id) {
+      children.push_back(child_id);
+    }
+    if (children.empty()) {
+      return;
+    }
+    // the markers of removed children around and between them go along, so
+    // a restore after the move lands between the same neighbours
+    NodeSpan span{node_span(children.front()).first,
+                  node_span(children.back()).last};
+    if (span.first.parent() == span.last.parent()) {
+      // one between the cut and the first child moved belongs to the side
+      // that stays: its restore needs the cut undone first anyway
+      while (after_id == null_element_id &&
+             is_marker_(span.first.previous_sibling())) {
+        span.first = span.first.previous_sibling();
+      }
+      while (is_marker_(span.last.next_sibling())) {
+        span.last = span.last.next_sibling();
+      }
+      move_span_(span, target_id);
+    } else {
+      for (const ElementIdentifier child_id : children) {
+        move_span_(node_span(child_id), target_id);
+      }
+    }
+    for (const ElementIdentifier child_id : children) {
+      m_registry->unlink_child(child_id);
+      m_registry->append_child(target_id, child_id);
     }
   }
 
-  /// Moves @p child_id to the end of @p target_id's content: after its last
+  /// Whether @p node is the empty text node @ref remove leaves.
+  [[nodiscard]] static bool is_marker_(const pugi::xml_node node) {
+    return node.type() == pugi::node_pcdata && *node.value() == '\0';
+  }
+
+  /// Moves @p span to the end of @p target_id's content: after its last
   /// child, or ahead of what closes an element of no content, as
-  /// `a:endParaRPr` closes an `a:p`.
-  void move_child_(const ElementIdentifier child_id,
-                   const ElementIdentifier target_id) const {
-    const NodeSpan span = node_span(child_id);
+  /// `a:endParaRPr` closes an `a:p`. Before the registry links it.
+  void move_span_(const NodeSpan span,
+                  const ElementIdentifier target_id) const {
     pugi::xml_node target = m_registry->element_at(target_id).node;
     const ElementIdentifier last_id =
         m_registry->element_at(target_id).last_child_id;
     pugi::xml_node after =
         last_id != null_element_id ? node_span(last_id).last : pugi::xml_node();
+    while (after && is_marker_(after.next_sibling())) {
+      after = after.next_sibling();
+    }
     const pugi::xml_node close = target.child("a:endParaRPr");
     // the moves invalidate `next_sibling`, so where the span ends is read
     // first and each step reads its own successor before it moves
@@ -335,8 +368,6 @@ private:
       }
       node = next;
     }
-    m_registry->unlink_child(child_id);
-    m_registry->append_child(target_id, child_id);
   }
 
   /// Whether @p element_id is @p at_id or one of the elements above it.

@@ -426,3 +426,25 @@ TEST(DocumentRestore, pptx_a_merge_and_an_unmerge_keep_end_para_r_pr_last) {
                       R"(<a:endParaRPr lang="de"/></a:p>)"),
             std::string::npos);
 }
+
+TEST_P(DocumentRestore,
+       a_run_removed_before_a_merge_returns_in_place_after_it) {
+  const Document document = three_paragraphs(GetParam());
+  const Paragraph first = paragraphs(document)[0].as_paragraph();
+  const Element b = runs(first).back();
+  const Element cut = runs(first).front();
+
+  // the merge goes the other way: the second paragraph takes nothing, the
+  // first loses `b` and then takes `c`
+  document.remove(b);
+  const Element second = paragraphs(document)[1];
+  document.merge_paragraph_with_next(first);
+  ASSERT_EQ(texts(document), (std::vector<std::string>{"ac", "d"}));
+
+  std::ignore = document.unmerge_paragraph(first, cut, second.identifier());
+  std::ignore = document.restore(b.identifier());
+
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"ab", "c", "d"}));
+  EXPECT_EQ(texts(reopen(document)),
+            (std::vector<std::string>{"ab", "c", "d"}));
+}
