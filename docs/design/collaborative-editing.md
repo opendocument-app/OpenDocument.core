@@ -17,8 +17,9 @@ Status: direction chosen, not implemented. Related: [editing](editing.md),
   the DOM.
 - Client representations preserve source correspondence and emit operations.
   They never become a whole-file export path.
-- Existing local editing keeps working. Version 2 envelopes keep their meaning;
-  the collaborative operations are a new version, never a reinterpretation.
+- Existing local editing keeps working. The envelope is not a stable format:
+  page and core come from one build, so a new version replaces the old one and
+  replay throws on any other version.
 
 ## Current gaps
 
@@ -48,7 +49,9 @@ HtmlService::edit_session() -> HtmlEditSession
   save(...)
 ```
 
-The names are placeholders. The service stays a read-mostly renderer: views,
+The names are placeholders. A transaction or envelope comes in as
+`std::string_view`, not a stream: it is small, removals do not carry their
+subtree, and every binding already holds it as a string. The service stays a read-mostly renderer: views,
 lazy pages and `warmup` keep their const, cacheable shape. The session is the
 one stateful, mutable object. A service that cannot edit (pdf, archives, read-only
 engines) offers no session.
@@ -202,22 +205,26 @@ only on a connected page, which needs transform and invert.
 core. The alternative is an async call to native core over the bridge per
 remote op. Measure both before choosing.
 
-### 6. The operation set is revised as version 3
+### 6. Version 3 replaces version 2
 
 - **Text by offset.** `insertText` / `deleteText` at an offset inside a run,
   next to whole-run `setText`. Whole-run replacement reproduces a local edit
   but overwrites a concurrent one. This revisits
-  [document editing](document-editing.md) decision 2. The unit (UTF-16 code
-  units, as JS counts, or code points) and the rule for malformed input and
-  surrogate pairs are fixed before implementation.
+  [document editing](document-editing.md) decision 2. Offsets and lengths
+  count UTF-16 code units, as JS does; core converts. An offset inside a
+  surrogate pair is refused.
 - **Old values on every op** (decision 4).
 - **Client-scoped creation ids.** A created element is `{client, n}`, not a
   log-local negative id, so concurrent creations cannot collide. The result maps
-  each to its registry id, and later ops from any client may name either.
+  each to its registry id, and later ops from any client may name either. A
+  page that is not connected uses one fixed client.
 - **Transactions.** A streamed transaction is applied atomically. A compacted
   envelope (decision 3b) is one transaction.
 
-Version 2 envelopes keep replaying through the session unchanged.
+Version 2 is dropped, not kept beside it: `Document::edit`, `TextFile::edit`
+and the session throw on it as they do on version 1. Version 3 therefore
+covers every op version 2 had, cells, sheets, slides, text boxes and the
+plain-text `setContent` included, each with its old value and its inverse.
 
 ## Components
 
@@ -316,19 +323,19 @@ sync or presence, not as the document model or the exporter.
 
 ## Implementation gates
 
-1. **Edit session and streaming over version 2.** `HtmlService` hands out a
-   session that takes v2 ops one by one or as an envelope; `Document::edit` is
-   deprecated; the bindings move onto it. The page gets `connect`, `receive`
-   and `disconnect`, with only local edits flowing out at first. Done when
-   existing edit tests and app flows pass both connected and through the final
-   envelope.
-2. **Version 3 ops and conformance.** Old values, offsets, client-scoped ids,
-   transactions, `restoreElement`, atomic apply, compacted `getOperations`.
-   `applyView` per op type in JS, so `receive` can apply pushed transactions.
-   Corpus: real browser gestures, ops applied to the DOM and to core, rendered
-   again and compared. Paragraph split first: start and end cuts, empty
-   paragraphs, styled spans, links, protected boundaries, Unicode, IME,
-   save and reopen, unknown content.
+1. **Version 3 ops and conformance.** Old values, offsets, client-scoped ids,
+   transactions, `restoreElement`, atomic apply, compacted `getOperations`,
+   for every op. Version 2 is removed and refused. The page records version 3,
+   and the fixtures of every binding move to it. Corpus: real browser gestures,
+   ops applied to the DOM and to core, rendered again and compared. Paragraph
+   split first: start and end cuts, empty paragraphs, styled spans, links,
+   protected boundaries, Unicode, IME, save and reopen, unknown content.
+2. **Edit session and streaming.** `HtmlService` hands out a session that
+   takes version 3 transactions one by one or as an envelope;
+   `Document::edit` is deprecated; the bindings move onto it. `applyView` per
+   op type in JS. The page gets `connect`, `receive` and `disconnect`; undo
+   while connected sends the inverse as a new transaction. Done when edit
+   tests and app flows pass both connected and through the final envelope.
 3. **Op algebra.** Transform, invert and compose in C++, built native and wasm,
    tested on the conflict matrix with shared fixtures.
 4. **Minimal service.** Access, profile negotiation, ordered durable
@@ -342,11 +349,30 @@ sync or presence, not as the document model or the exporter.
    mismatches, self-hosting, documented upgrade, recovery and retention limits
    measured on realistic documents.
 
+## Settle before gate 1
+
+- **Restoring a removed element.** Today `Document::remove` frees the XML
+  nodes and invalidates the ids. Instead, the engine unlinks the element from
+  the registry tree but keeps its id, and moves its nodes into a parking
+  element of the same XML document (pugixml moves nodes only within one
+  document), which is never saved. `restoreElement` moves them back and
+  relinks. Masking the nodes in place was considered: every positional read
+  (repeated rows and cells, sheet and slide order, siblings) and the save
+  would have to skip them, and a missed one leaks removed content.
+- **Ops have no side effects beyond what they carry.** Removing a sheet
+  leaves formulas that reference it as written; they evaluate to `#REF!`
+  while it is gone and work again once it is restored. Implicit cleanups,
+  such as `remove_run` dropping a format wrapper it left empty, are recorded
+  in the op's old value or dropped.
+- **Atomic apply in core.** Invert-on-failure only works if every op that
+  applied can be inverted, so restore comes first.
+- **Sheet editor log.** `sheet-editing.js` keeps its own log and undo beside
+  the document editor; both record version 3 and compose.
+
 ## Open choices
 
 Session API names and ownership; names and message shapes of `connect` and
 `receive`; whether a connected page still offers undo before an acknowledgement;
-text offset unit;
 id mapping shape; wasm op algebra in apps versus bridge calls; retention of
 detached elements; conflict and retention policies; IME and recovery UX;
 transport and library reuse.
