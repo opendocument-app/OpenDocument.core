@@ -13,8 +13,6 @@
 #include <string>
 
 using namespace odr;
-using Json = nlohmann::json;
-
 namespace {
 
 const std::string flat_text =
@@ -35,8 +33,8 @@ std::string page_of(const HtmlService &service) {
   return out.str();
 }
 
-std::string envelope(const Json &ops) {
-  return Json{{"version", 3}, {"ops", ops}}.dump();
+std::string envelope(const nlohmann::json &ops) {
+  return nlohmann::json{{"version", 3}, {"ops", ops}}.dump();
 }
 
 } // namespace
@@ -50,11 +48,11 @@ TEST(HtmlEditSession, applies_a_transaction_and_counts_it) {
   const HtmlEditSession session = service.edit_session();
   EXPECT_EQ(session.revision(), 0U);
 
-  const Json result =
-      Json::parse(session.apply(envelope({{{"op", "insertText"},
-                                           {"id", first_run(document)},
-                                           {"offset", 5},
-                                           {"text", " world"}}})));
+  const nlohmann::json result = nlohmann::json::parse(
+      session.apply(envelope({{{"op", "insertText"},
+                               {"id", first_run(document)},
+                               {"offset", 5},
+                               {"text", " world"}}})));
 
   EXPECT_EQ(result.at("revision"), 1);
   EXPECT_EQ(result.at("inverse").at(0).at("op"), "deleteText");
@@ -67,7 +65,7 @@ TEST(HtmlEditSession, every_call_hands_out_the_same_session) {
       open(File::from_memory(flat_text)).as_document_file().document();
   const HtmlService service = html::translate(document, HtmlConfig());
 
-  const Json created = Json::parse(
+  const nlohmann::json created = nlohmann::json::parse(
       service.edit_session().apply(envelope({{{"op", "insertRun"},
                                               {"after", first_run(document)},
                                               {"text", "!"},
@@ -108,8 +106,10 @@ TEST(HtmlEditSession, a_plain_file_takes_its_content) {
   const HtmlService service = html::translate(file, HtmlConfig());
   ASSERT_TRUE(service.is_editable());
 
-  const Json result = Json::parse(service.edit_session().apply(envelope(
-      {{{"op", "setContent"}, {"from", "one\ntwo\n"}, {"text", "three\n"}}})));
+  const nlohmann::json result = nlohmann::json::parse(
+      service.edit_session().apply(envelope({{{"op", "setContent"},
+                                              {"from", "one\ntwo\n"},
+                                              {"text", "three\n"}}})));
 
   EXPECT_EQ(result.at("revision"), 1);
   EXPECT_EQ(result.at("inverse").at(0).at("text"), "one\ntwo\n");
@@ -130,13 +130,13 @@ TEST(HtmlEditSession, refuses_a_transaction_on_an_older_revision) {
   const HtmlEditSession session =
       html::translate(document, HtmlConfig()).edit_session();
   const auto typed = [&](const std::uint64_t base, const std::string &text) {
-    return Json{{"version", 3},
-                {"base", base},
-                {"ops",
-                 {{{"op", "insertText"},
-                   {"id", first_run(document)},
-                   {"offset", 0},
-                   {"text", text}}}}}
+    return nlohmann::json{{"version", 3},
+                          {"base", base},
+                          {"ops",
+                           {{{"op", "insertText"},
+                             {"id", first_run(document)},
+                             {"offset", 0},
+                             {"text", text}}}}}
         .dump();
   };
 

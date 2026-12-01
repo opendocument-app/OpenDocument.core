@@ -473,11 +473,11 @@ TEST(EditReplay, a_split_redone_brings_back_the_paragraph_it_created) {
   const ElementIdentifier first = paragraph_id(document, 0);
   const ElementIdentifier one = run_id(document, 0, 0);
   EditReplay replay(document);
-  const Json split = envelope({{{"op", "splitParagraph"},
-                                {"paragraph", first},
-                                {"after", one},
-                                {"id", "0:1"}}});
-  const Json created = replay.apply(split);
+  const nlohmann::json split = envelope({{{"op", "splitParagraph"},
+                                          {"paragraph", first},
+                                          {"after", one},
+                                          {"id", "0:1"}}});
+  const nlohmann::json created = replay.apply(split);
   const ElementIdentifier tail = created.at("ids").at("0:1");
 
   replay.apply(envelope(
