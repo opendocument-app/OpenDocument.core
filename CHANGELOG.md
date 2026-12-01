@@ -25,7 +25,9 @@ The release run heads these entries with the version and opens a fresh
   each gesture as a transaction (`odr.onTransaction` over the host bridge)
   and takes `ack`, `refuse` and other participants' transactions through
   `odr.editing.receive`. wasm carries it as `Document.applyTransaction` and
-  `editRevision`, python as `HtmlService.edit_session`. See
+  `editRevision`, python as `HtmlService.edit_session`. A transaction made
+  on an earlier revision is transformed past what the session applied
+  since, and refused only where the two conflict. See
   `docs/design/collaborative-editing.md`.
 
 - `Document::edit` and `TextFile::edit` take edit envelope version 3 and refuse every other

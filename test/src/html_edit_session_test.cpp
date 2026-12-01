@@ -112,28 +112,55 @@ TEST(HtmlEditSession, what_renders_no_editable_document_has_none) {
   }
 }
 
-TEST(HtmlEditSession, refuses_a_transaction_on_an_older_revision) {
+TEST(HtmlEditSession,
+     takes_a_transaction_on_an_older_revision_past_what_came_since) {
   const Document document =
       open(File::from_memory(flat_text)).as_document_file().document();
   const HtmlEditSession session =
       html::translate(document, HtmlConfig()).edit_session();
-  const auto typed = [&](const std::uint64_t base, const std::string &text) {
+  const auto typed = [&](const std::uint64_t base, const std::uint64_t offset,
+                         const std::string &text) {
     return nlohmann::json{{"version", 3},
                           {"base", base},
                           {"ops",
                            {{{"op", "insertText"},
                              {"id", first_run(document)},
-                             {"offset", 0},
+                             {"offset", offset},
                              {"text", text}}}}}
         .dump();
   };
 
-  std::ignore = session.apply(typed(0, "a"));
-  EXPECT_THROW(std::ignore = session.apply(typed(0, "b")),
-               std::invalid_argument);
-  std::ignore = session.apply(typed(1, "c"));
+  std::ignore = session.apply(typed(0, 0, ">"));
+  // made on revision 0 at the end of `hello`, which is now one further
+  const nlohmann::json late =
+      nlohmann::json::parse(session.apply(typed(0, 5, "!")));
 
-  EXPECT_EQ(session.revision(), 2U);
+  EXPECT_EQ(late.at("revision"), 2);
+  EXPECT_EQ(late.at("ops").at(0).at("offset"), 6);
   EXPECT_EQ(document.element_by_id(first_run(document)).as_text().content(),
-            "cahello");
+            ">hello!");
+  EXPECT_THROW(std::ignore = session.apply(typed(5, 0, "x")),
+               std::invalid_argument);
+}
+
+TEST(HtmlEditSession, refuses_a_late_transaction_that_conflicts) {
+  const Document document =
+      open(File::from_memory(flat_text)).as_document_file().document();
+  const HtmlEditSession session =
+      html::translate(document, HtmlConfig()).edit_session();
+  std::ignore = session.apply(nlohmann::json{
+      {"version", 3},
+      {"ops", {{{"op", "removeElement"}, {"id", first_run(document)}}}}}
+                                  .dump());
+
+  EXPECT_THROW(std::ignore = session.apply(nlohmann::json{
+                   {"version", 3},
+                   {"base", 0},
+                   {"ops",
+                    {{{"op", "insertText"},
+                      {"id", first_run(document)},
+                      {"offset", 0},
+                      {"text", "x"}}}}}.dump()),
+               std::invalid_argument);
+  EXPECT_EQ(session.revision(), 1U);
 }

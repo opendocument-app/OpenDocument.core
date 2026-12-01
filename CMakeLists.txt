@@ -212,6 +212,7 @@ set(ODR_SOURCE_FILES
 
         "src/odr/internal/common/document.cpp"
         "src/odr/internal/common/edit_replay.cpp"
+        "src/odr/internal/common/edit_transform.cpp"
         "src/odr/internal/common/file.cpp"
         "src/odr/internal/common/filesystem.cpp"
         "src/odr/internal/common/image_file.cpp"

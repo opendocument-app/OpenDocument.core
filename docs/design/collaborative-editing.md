@@ -1,7 +1,8 @@
 # Collaborative editing design
 
-Status: gate 1 landed; gate 2 landed for the document editor, with pushed
-transactions applied in the page and no transform yet. Related: [editing](editing.md),
+Status: gates 1 and 2 landed for the document editor. Of gate 3, the
+transform landed in C++ and the session uses it; the page does not transform
+yet. Related: [editing](editing.md),
 [document editing](document-editing.md), [structure editing](structure-editing.md),
 [WASM](../../wasm/README.md).
 
@@ -135,14 +136,19 @@ page -> host   {type: "transaction", client, id, base, version: 3, ops}
 host -> page   {type: "ack", id, revision}
                {type: "refuse", id, reason}
                {type: "transaction", revision, ops}       // another client's
-HtmlEditSession::apply(transaction) -> {revision, ids, inverse}
+HtmlEditSession::apply(transaction) -> {revision, ops, ids, inverse}
 ```
 
 - A gesture's steps are recorded in one task and go out as one transaction
   at its end. One transaction is in flight; the next waits for its answer.
-- `base` is the revision the page last heard of. The session refuses a
-  transaction on another revision, because nothing transforms one past what
-  was applied since (gate 3).
+- `base` is the revision the page last heard of. The session transforms a
+  transaction on an earlier revision past what it applied since
+  (`internal::transform`, decision 5), and answers the ops as applied, which
+  is what a host broadcasts. It keeps the last 1000 transactions for that.
+- A page that has a transaction of its own unanswered when another
+  participant's arrives does not take it and disconnects: the page has no
+  transform yet. That needs the op algebra in the page (decision 5's open
+  question: the wasm module, or a call over the bridge).
 - A refusal takes back the transaction and every one queued after it.
 - Undo while connected sends the inverse of the gesture; redo sends the
   inverse of that inverse, which restores what the gesture created instead
@@ -297,6 +303,16 @@ drops them silently.
 
 ## Conflicts and undo
 
+The bounded set that landed: text ops of one run shift, split or merge by
+UTF-16 offset, and an insertion into a deleted range lands where the range
+was; a mark or a cell write wins over an earlier one of the same target and
+takes over its `from`; cell positions follow row and column inserts, sheet
+positions follow sheet inserts, removals and moves. A conflict, refused: an
+op naming what another removed or merged away, `setText` against any other
+text change of its run, two structural changes of one paragraph, two
+structural changes of one sheet axis, a cell a row or column delete took,
+and two ops that place slides.
+
 Define transform, reported no-op or conflict for: disjoint edits, same-position
 insertions, overlapping deletions, insertion into a deleted range, text against
 split/merge/removal, formatting against text (including at boundaries), and
@@ -372,7 +388,9 @@ sync or presence, not as the document model or the exporter.
    while connected sends the inverse as a new transaction. Done when edit
    tests and app flows pass both connected and through the final envelope.
 3. **Op algebra.** Transform, invert and compose in C++, built native and wasm,
-   tested on the conflict matrix with shared fixtures.
+   tested on the conflict matrix with shared fixtures. Landed: `transform`
+   in C++ for the bounded set below, used by the session, with a randomized
+   convergence check of concurrent text edits. Open: the page side.
 4. **Minimal service.** Access, profile negotiation, ordered durable
    acceptance, deduplication, resume, checkpoints and export. Inject crashes
    around acceptance and checkpoint replacement. Done when every acknowledged

@@ -279,7 +279,7 @@ def test_an_edit_session_applies_transactions(odt_path):
     assert service.edit_session().revision() == 1
     assert run.as_text().content().startswith(">")
     with pytest.raises(ValueError):
-        session.apply('{"version":3,"base":0,"ops":[]}')
+        session.apply('{"version":3,"base":5,"ops":[]}')
 
 
 def test_what_renders_nothing_editable_has_no_session(pdf_path):
