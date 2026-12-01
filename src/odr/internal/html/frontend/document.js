@@ -268,8 +268,8 @@
     return found;
   }
 
-  /// The step another participant's @p op makes of this page. Throws where
-  /// the page cannot name what it names.
+  /// The step that applies another participant's @p op to this page. Throws
+  /// if the page lacks an element the op names.
   function remoteStep(op) {
     switch (op.op) {
       case "setText":
@@ -386,9 +386,9 @@
     }
   }
 
-  /// The run @p id names, checked to hold @p expected at @p offset, or to be
-  /// @p whole where that is not null: a page that differs from the session
-  /// takes no edit made on what it does not show.
+  /// The run @p id, checked to hold @p expected at @p offset, and to be
+  /// exactly @p whole unless that is null. A page that differs from the
+  /// session must not apply an edit made on text it does not show.
   function checkedRun(id, offset, expected, whole) {
     var run = byId(id);
     var text = run.textContent;
@@ -643,7 +643,7 @@
     ) {
       ++end;
     }
-    // a cut through a surrogate pair is no offset core takes
+    // core refuses an offset inside a surrogate pair
     if (start > 0 && /[\uDC00-\uDFFF]/.test(before[start])) {
       --start;
     }

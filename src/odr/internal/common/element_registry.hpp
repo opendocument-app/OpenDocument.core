@@ -142,7 +142,7 @@ public:
     self.m_parked.insert_or_assign(self.resolve_id(id), parked);
   }
 
-  /// The parked element @p id is or sits in, null where there is none.
+  /// The parked element that is @p id or contains it; null if there is none.
   [[nodiscard]] ElementIdentifier parked_root(this const auto &self,
                                               const ElementIdentifier id) {
     ElementIdentifier at = self.resolve_id(id);

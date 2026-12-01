@@ -2469,8 +2469,8 @@
   }
 
   /// A style op on a cell, or on a row or a column where @p column or @p row
-  /// is null; @p shown is what the cell, or the first of the row or column,
-  /// showed before, the keys of @p style of which are the op's `from`.
+  /// is null. @p shown is the style the cell, or the first cell of the row or
+  /// column, showed before; the op's `from` takes @p style's keys from it.
   function styleOp(kind, column, row, style, shown) {
     var op = { op: kind, sheet: sheet };
     if (column !== null) {

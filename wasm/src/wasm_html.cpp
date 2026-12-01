@@ -164,7 +164,8 @@ emscripten::val edit(const Handle handle, const std::string &diff) {
   });
 }
 
-/// The edit session of what @p handle renders, which outlives a render anew.
+/// The edit session of what @p handle renders; it survives the service being
+/// rebuilt.
 HtmlEditSession &edit_session_of(const Handle handle) {
   Session &s = warm(handle);
   if (!s.edit_session.has_value()) {
