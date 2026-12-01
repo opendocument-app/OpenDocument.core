@@ -1,4 +1,7 @@
+import json
 from pathlib import Path
+
+import pytest
 
 import pyodr
 
@@ -244,3 +247,41 @@ def test_pagination_config_reaches_the_html(odt_path):
     assert 'data-odr-page-breaks="false"' in html
     assert 'data-odr-page-borders="false"' in html
     assert 'data-odr-page-animation="false"' in html
+
+
+def test_an_edit_session_applies_transactions(odt_path):
+    document = pyodr.open(str(odt_path)).as_document_file().document()
+    service = pyodr.html.translate(document, pyodr.HtmlConfig())
+    assert service.is_editable()
+    session = service.edit_session()
+    run = document.root_element().first_child().first_child()
+
+    result = json.loads(
+        session.apply(
+            json.dumps(
+                {
+                    "version": 3,
+                    "base": 0,
+                    "ops": [
+                        {
+                            "op": "insertText",
+                            "id": run.identifier(),
+                            "offset": 0,
+                            "text": ">",
+                        }
+                    ],
+                }
+            )
+        )
+    )
+
+    assert result["revision"] == 1
+    assert service.edit_session().revision() == 1
+    assert run.as_text().content().startswith(">")
+    with pytest.raises(ValueError):
+        session.apply('{"version":3,"base":0,"ops":[]}')
+
+
+def test_what_renders_nothing_editable_has_no_session(pdf_path):
+    service = pyodr.html.translate(pyodr.open(str(pdf_path)), pyodr.HtmlConfig())
+    assert not service.is_editable()

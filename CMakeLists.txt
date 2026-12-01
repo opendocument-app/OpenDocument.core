@@ -256,6 +256,7 @@ set(ODR_SOURCE_FILES
 
         "src/odr/internal/html/common.cpp"
         "src/odr/internal/html/document.cpp"
+        "src/odr/internal/html/edit_session.cpp"
         "src/odr/internal/html/document_style.cpp"
         "src/odr/internal/html/document_element.cpp"
         "src/odr/internal/html/filesystem.cpp"

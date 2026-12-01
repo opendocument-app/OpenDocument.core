@@ -164,6 +164,46 @@ emscripten::val edit(const Handle handle, const std::string &diff) {
   });
 }
 
+/// The edit session of what @p handle renders, which outlives a render anew.
+HtmlEditSession &edit_session_of(const Handle handle) {
+  Session &s = warm(handle);
+  if (!s.edit_session.has_value()) {
+    s.edit_session = s.service->edit_session();
+  }
+  return *s.edit_session;
+}
+
+/// Applies one transaction of a connected page, and answers what the session
+/// answers.
+emscripten::val apply_transaction(const Handle handle,
+                                  const std::string &transaction) {
+  return guarded([&] {
+    const HtmlEditSession &edit_session = edit_session_of(handle);
+    // a transaction may add a sheet or a slide, which is a new view, and one
+    // that failed half way changed the document all the same
+    const auto render_anew = [&] {
+      Session &s = session(handle);
+      s.service.reset();
+      s.views.clear();
+    };
+    try {
+      const std::string result = edit_session.apply(transaction);
+      render_anew();
+      return ok(emscripten::val(result));
+    } catch (...) {
+      render_anew();
+      throw;
+    }
+  });
+}
+
+emscripten::val edit_revision(const Handle handle) {
+  return guarded([&] {
+    return ok(emscripten::val(
+        static_cast<double>(edit_session_of(handle).revision())));
+  });
+}
+
 } // namespace
 
 } // namespace odr::wasm
@@ -266,4 +306,6 @@ EMSCRIPTEN_BINDINGS(odr_html) {
   emscripten::function("renderView", &odr::wasm::render_view);
   emscripten::function("readPath", &odr::wasm::read_path);
   emscripten::function("edit", &odr::wasm::edit);
+  emscripten::function("applyTransaction", &odr::wasm::apply_transaction);
+  emscripten::function("editRevision", &odr::wasm::edit_revision);
 }

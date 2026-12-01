@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Render the interactive example with the `pyodr` on `PYTHONPATH`."""
+
 from pathlib import Path
 from xml.sax.saxutils import escape
 

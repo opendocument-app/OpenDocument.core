@@ -326,7 +326,7 @@ namespace {
 
 Document one_sheet() {
   const Document document = create_document(FileType::opendocument_spreadsheet);
-  document.as_spreadsheet().insert_sheet(1, "B");
+  std::ignore = document.as_spreadsheet().insert_sheet(1, "B");
   return document;
 }
 
@@ -415,7 +415,7 @@ TEST(EditReplay, an_envelope_with_an_op_of_no_inverse_answers_none) {
 
 TEST(EditReplay, a_removed_xlsx_sheet_has_no_inverse) {
   const Document document = create_document(FileType::office_open_xml_workbook);
-  document.as_spreadsheet().insert_sheet(1, "B");
+  std::ignore = document.as_spreadsheet().insert_sheet(1, "B");
   EditReplay replay(document);
 
   const nlohmann::json result =
@@ -466,4 +466,25 @@ TEST(EditReplay, an_op_missing_a_field_refuses_as_an_invalid_argument) {
   EXPECT_THROW(EditReplay(sheets).apply(envelope(
                    {{{"op", "moveSheet"}, {"sheet", 0}, {"index", 9}}})),
                std::invalid_argument);
+}
+
+TEST(EditReplay, a_split_redone_brings_back_the_paragraph_it_created) {
+  const Document document = text_document();
+  const ElementIdentifier first = paragraph_id(document, 0);
+  const ElementIdentifier one = run_id(document, 0, 0);
+  EditReplay replay(document);
+  const nlohmann::json split = envelope({{{"op", "splitParagraph"},
+                                          {"paragraph", first},
+                                          {"after", one},
+                                          {"id", "0:1"}}});
+  const nlohmann::json created = replay.apply(split);
+  const ElementIdentifier tail = created.at("ids").at("0:1");
+
+  replay.apply(envelope(
+      {{{"op", "mergeParagraph"}, {"paragraph", first}, {"next", "0:1"}}}));
+  replay.apply(split);
+
+  EXPECT_EQ(texts(document),
+            (std::vector<std::string>{"one ", "two", "three"}));
+  EXPECT_EQ(paragraph_id(document, 1), tail);
 }

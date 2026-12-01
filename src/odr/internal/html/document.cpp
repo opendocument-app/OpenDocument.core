@@ -1,4 +1,5 @@
 #include <odr/internal/html/document.hpp>
+#include <odr/internal/html/edit_session.hpp>
 
 #include <odr/document.hpp>
 #include <odr/document_element.hpp>
@@ -753,6 +754,17 @@ public:
                   });
   }
 
+  std::shared_ptr<abstract::HtmlEditSession> edit_session() const override {
+    if (!m_document.is_editable()) {
+      return nullptr;
+    }
+    std::lock_guard lock(m_mutex);
+    if (m_edit_session == nullptr) {
+      m_edit_session = std::make_shared<DocumentEditSession>(m_document);
+    }
+    return m_edit_session;
+  }
+
 protected:
   Document m_document;
   std::vector<std::shared_ptr<HtmlFragmentBase>> m_fragments;
@@ -760,6 +772,7 @@ protected:
   HtmlViews m_views;
 
   mutable std::mutex m_mutex;
+  mutable std::shared_ptr<abstract::HtmlEditSession> m_edit_session;
   mutable bool m_warm = false;
   mutable HtmlResources m_resources;
 };

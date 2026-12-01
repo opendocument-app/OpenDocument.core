@@ -49,6 +49,9 @@ struct Session final {
   std::optional<Document> document;
   std::optional<HtmlService> service;
   HtmlViews views;
+  /// Outlives `service`, which an edit renders anew, so the ids its
+  /// transactions created stay nameable.
+  std::optional<HtmlEditSession> edit_session;
 };
 
 Logger &default_logger();

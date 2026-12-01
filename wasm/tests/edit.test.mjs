@@ -652,4 +652,34 @@ describe('edit', () => {
       doc.close();
     }
   });
+
+  it('applies the transactions of a connected page, counting them', () => {
+    const doc = odr.open(minimalOdt('hello'), { editable: true });
+    try {
+      const id = firstEditableRunId(doc.render(0).html);
+      assert.equal(doc.editRevision(), 0);
+      const typed = doc.applyTransaction({
+        version: 3, client: 1, id: 1, base: 0,
+        ops: [{ op: 'insertRun', after: id, text: '!', id: '1:1' }],
+      });
+      assert.equal(typed.revision, 1);
+      assert.equal(typeof typed.ids['1:1'], 'number');
+      assert.deepEqual(typed.inverse, [{ op: 'removeElement', id: typed.ids['1:1'] }]);
+
+      // a later transaction names what an earlier one created
+      doc.applyTransaction(JSON.stringify({
+        version: 3,
+        ops: [{ op: 'insertText', id: '1:1', offset: 1, text: '?' }],
+      }));
+      assert.match(doc.render(0).html, />!\?</);
+
+      assert.throws(() => doc.applyTransaction({
+        version: 3,
+        ops: [{ op: 'deleteText', id, offset: 0, text: 'x' }],
+      }), OdrError);
+      assert.equal(doc.editRevision(), 2);
+    } finally {
+      doc.close();
+    }
+  });
 });

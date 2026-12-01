@@ -1,6 +1,7 @@
 # Collaborative editing design
 
-Status: direction chosen, not implemented. Related: [editing](editing.md),
+Status: gate 1 landed; gate 2 landed for the document editor, with pushed
+transactions applied in the page and no transform yet. Related: [editing](editing.md),
 [document editing](document-editing.md), [structure editing](structure-editing.md),
 [WASM](../../wasm/README.md).
 
@@ -126,6 +127,40 @@ script wires it to a socket or to a wasm session.
 | Collaboration client | connected to the server, which accepts in order and pushes everyone's transactions |
 
 The core session takes both: transactions one by one, and a whole envelope.
+
+What landed, `HtmlService::edit_session()` and `odr.editing`:
+
+```text
+page -> host   {type: "transaction", client, id, base, version: 3, ops}
+host -> page   {type: "ack", id, revision}
+               {type: "refuse", id, reason}
+               {type: "transaction", revision, ops}       // another client's
+HtmlEditSession::apply(transaction) -> {revision, ids, inverse}
+```
+
+- A gesture's steps are recorded in one task and go out as one transaction
+  at its end. One transaction is in flight; the next waits for its answer.
+- `base` is the revision the page last heard of. The session refuses a
+  transaction on another revision, because nothing transforms one past what
+  was applied since (gate 3).
+- A refusal takes back the transaction and every one queued after it.
+- Undo while connected sends the inverse of the gesture; redo sends the
+  inverse of that inverse, which restores what the gesture created instead
+  of creating it again.
+- Created ids are never renamed: the session maps `<client>:<n>` for its
+  whole length, so a page keeps the id it minted.
+- A pushed transaction clears the page's undo history, until collaborative
+  undo (gate 5) transforms a local inverse past it.
+- `connect` refuses on a page whose editor does not stream (sheets and plain
+  files do not yet) and on a page holding edits it has not handed over: what
+  a page made before connecting never reaches the session.
+- An open composition is recorded as a step of its own before the page takes
+  an answer or a pushed transaction.
+- The page's inverse of a merge splits after the paragraph's last addressed
+  element, core's after its last child. A trailing bookmark or line break
+  without an address ends up on different sides of the cut.
+- `apply` and a render of the same service share one document; a host
+  serialises them.
 
 **Why:** the page owns the view and the host owns the transport. A host that
 connects gets every edit as it happens and can push edits in. A host that does
@@ -371,8 +406,7 @@ sync or presence, not as the document model or the exporter.
 
 ## Open choices
 
-Session API names and ownership; names and message shapes of `connect` and
-`receive`; whether a connected page still offers undo before an acknowledgement;
-id mapping shape; wasm op algebra in apps versus bridge calls; retention of
+Whether a connected page still offers undo before an acknowledgement; whether
+`Document::edit` gains a deprecation attribute once the bindings moved; wasm op algebra in apps versus bridge calls; retention of
 detached elements; conflict and retention policies; IME and recovery UX;
 transport and library reuse.

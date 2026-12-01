@@ -18,6 +18,16 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- `HtmlService::edit_session()` hands out the one `HtmlEditSession` of an
+  editable document: `apply` takes a transaction, a version-3 envelope,
+  whole or not at all, and answers its revision, the ids it created and its
+  inverse. A document page connects with `odr.editing.connect`, then sends
+  each gesture as a transaction (`odr.onTransaction` over the host bridge)
+  and takes `ack`, `refuse` and other participants' transactions through
+  `odr.editing.receive`. wasm carries it as `Document.applyTransaction` and
+  `editRevision`, python as `HtmlService.edit_session`. See
+  `docs/design/collaborative-editing.md`.
+
 - `Document::edit` and `TextFile::edit` take edit envelope version 3 and refuse every other
   version. Every op states what it replaces (`from`, or the text it deletes),
   text changes travel as `insertText` and `deleteText` at UTF-16 offsets, a
