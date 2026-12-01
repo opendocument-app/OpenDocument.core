@@ -82,7 +82,8 @@ class FileTest {
 
       byte[] edited =
           text.writeEdited(
-              "{\"version\":2,\"ops\":[{\"op\":\"setContent\",\"text\":\"rewritten\"}]}");
+              "{\"version\":3,\"ops\":[{\"op\":\"setContent\",\"from\":\"\","
+                  + "\"text\":\"rewritten\"}]}");
 
       assertEquals("rewritten", new String(edited, java.nio.charset.StandardCharsets.UTF_8));
     }
@@ -93,7 +94,8 @@ class FileTest {
     Path txt = TestFiles.txtFile(tempDir);
     try (DecodedFile file = Odr.open(txt.toString())) {
       TextFile text = file.asTextFile();
-      text.edit("{\"version\":2,\"ops\":[{\"op\":\"setContent\",\"text\":\"rewritten\"}]}");
+      text.edit("{\"version\":3,\"ops\":[{\"op\":\"setContent\",\"from\":\"\","
+          + "\"text\":\"rewritten\"}]}");
 
       assertEquals("rewritten", text.text());
       assertEquals(

@@ -98,95 +98,6 @@ Measure parse_font_size(const std::string &text) {
   return size;
 }
 
-/// The `style` of a `setTextStyle` op: a toggle as a bool, a colour as
-/// `#rrggbb`, `null` for no highlight (`docs/design/document-editing.md`).
-TextStyle parse_text_style(const Json &json) {
-  TextStyle style;
-  for (const auto &[key, value] : json.items()) {
-    if (key == "bold") {
-      style.font_weight =
-          value.get<bool>() ? FontWeight::bold : FontWeight::normal;
-    } else if (key == "italic") {
-      style.font_style =
-          value.get<bool>() ? FontStyle::italic : FontStyle::normal;
-    } else if (key == "underline") {
-      style.font_underline = value.get<bool>();
-    } else if (key == "strikethrough") {
-      style.font_line_through = value.get<bool>();
-    } else if (key == "highlight") {
-      style.background_color = value.is_null()
-                                   ? Color(0, 0, 0, 0)
-                                   : parse_color(value.get<std::string>());
-    } else if (key == "color") {
-      style.font_color = parse_color(value.get<std::string>());
-    } else if (key == "size") {
-      style.font_size = parse_font_size(value.get<std::string>());
-    } else {
-      throw std::invalid_argument("unknown text style property " + key);
-    }
-  }
-  return style;
-}
-
-/// The `style` of a `setCellStyle` op: the keys of `setTextStyle` but
-/// `highlight`, and `fill` and `align`.
-std::pair<TableCellStyle, TextStyle> parse_cell_style(const Json &json) {
-  TableCellStyle cell_style;
-  Json text_keys = Json::object();
-  for (const auto &[key, value] : json.items()) {
-    if (key == "fill") {
-      cell_style.background_color = value.is_null()
-                                        ? Color(0, 0, 0, 0)
-                                        : parse_color(value.get<std::string>());
-    } else if (key == "align") {
-      if (value.is_null()) {
-        cell_style.horizontal_align = HorizontalAlign::general;
-        continue;
-      }
-      const auto align = value.get<std::string>();
-      if (align == "left") {
-        cell_style.horizontal_align = HorizontalAlign::left;
-      } else if (align == "center") {
-        cell_style.horizontal_align = HorizontalAlign::center;
-      } else if (align == "right") {
-        cell_style.horizontal_align = HorizontalAlign::right;
-      } else {
-        throw std::invalid_argument("unknown alignment " + align);
-      }
-    } else if (key == "highlight") {
-      throw std::invalid_argument(
-          "a cell has no highlight; `fill` is its ground");
-    } else {
-      text_keys[key] = value;
-    }
-  }
-  return {cell_style, parse_text_style(text_keys)};
-}
-
-/// The `style` of a `setParagraphStyle` op: `align` as `left`, `center`,
-/// `right` or `justify`.
-ParagraphStyle parse_paragraph_style(const Json &json) {
-  ParagraphStyle style;
-  for (const auto &[key, value] : json.items()) {
-    if (key != "align") {
-      throw std::invalid_argument("unknown paragraph style property " + key);
-    }
-    const auto align = value.get<std::string>();
-    if (align == "left") {
-      style.text_align = TextAlign::left;
-    } else if (align == "center") {
-      style.text_align = TextAlign::center;
-    } else if (align == "right") {
-      style.text_align = TextAlign::right;
-    } else if (align == "justify") {
-      style.text_align = TextAlign::justify;
-    } else {
-      throw std::invalid_argument("unknown alignment " + align);
-    }
-  }
-  return style;
-}
-
 /// The @p ordinal -th sheet in document order, which is how an op names one.
 Sheet sheet_at(const Element &root, const std::uint32_t ordinal) {
   std::uint32_t seen = 0;
@@ -886,3 +797,91 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
 }
 
 } // namespace odr::internal
+
+namespace odr {
+
+TextStyle internal::parse_text_style(const nlohmann::json &json) {
+  TextStyle style;
+  for (const auto &[key, value] : json.items()) {
+    if (key == "bold") {
+      style.font_weight =
+          value.get<bool>() ? FontWeight::bold : FontWeight::normal;
+    } else if (key == "italic") {
+      style.font_style =
+          value.get<bool>() ? FontStyle::italic : FontStyle::normal;
+    } else if (key == "underline") {
+      style.font_underline = value.get<bool>();
+    } else if (key == "strikethrough") {
+      style.font_line_through = value.get<bool>();
+    } else if (key == "highlight") {
+      style.background_color = value.is_null()
+                                   ? Color(0, 0, 0, 0)
+                                   : parse_color(value.get<std::string>());
+    } else if (key == "color") {
+      style.font_color = parse_color(value.get<std::string>());
+    } else if (key == "size") {
+      style.font_size = parse_font_size(value.get<std::string>());
+    } else {
+      throw std::invalid_argument("unknown text style property " + key);
+    }
+  }
+  return style;
+}
+
+std::pair<TableCellStyle, TextStyle>
+internal::parse_cell_style(const nlohmann::json &json) {
+  TableCellStyle cell_style;
+  nlohmann::json text_keys = nlohmann::json::object();
+  for (const auto &[key, value] : json.items()) {
+    if (key == "fill") {
+      cell_style.background_color = value.is_null()
+                                        ? Color(0, 0, 0, 0)
+                                        : parse_color(value.get<std::string>());
+    } else if (key == "align") {
+      if (value.is_null()) {
+        cell_style.horizontal_align = HorizontalAlign::general;
+        continue;
+      }
+      const auto align = value.get<std::string>();
+      if (align == "left") {
+        cell_style.horizontal_align = HorizontalAlign::left;
+      } else if (align == "center") {
+        cell_style.horizontal_align = HorizontalAlign::center;
+      } else if (align == "right") {
+        cell_style.horizontal_align = HorizontalAlign::right;
+      } else {
+        throw std::invalid_argument("unknown alignment " + align);
+      }
+    } else if (key == "highlight") {
+      throw std::invalid_argument(
+          "a cell has no highlight; `fill` is its ground");
+    } else {
+      text_keys[key] = value;
+    }
+  }
+  return {cell_style, parse_text_style(text_keys)};
+}
+
+ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {
+  ParagraphStyle style;
+  for (const auto &[key, value] : json.items()) {
+    if (key != "align") {
+      throw std::invalid_argument("unknown paragraph style property " + key);
+    }
+    const auto align = value.get<std::string>();
+    if (align == "left") {
+      style.text_align = TextAlign::left;
+    } else if (align == "center") {
+      style.text_align = TextAlign::center;
+    } else if (align == "right") {
+      style.text_align = TextAlign::right;
+    } else if (align == "justify") {
+      style.text_align = TextAlign::justify;
+    } else {
+      throw std::invalid_argument("unknown alignment " + align);
+    }
+  }
+  return style;
+}
+
+} // namespace odr

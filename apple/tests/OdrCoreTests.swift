@@ -859,8 +859,8 @@ final class DocumentSaveTests: XCTestCase {
     let document = try DecodedFile.decode(path: path.path).asDocumentFile().document()
 
     try document.edit(
-      operations: #"{"version":2,"ops":[{"op":"setCell","sheet":0,"column":0,"row":0,"#
-        + #""value":{"type":"number","number":5,"text":"5"}}]}"#)
+      operations: #"{"version":3,"ops":[{"op":"setCell","sheet":0,"column":0,"row":0,"#
+        + #""from":{"type":"empty"},"value":{"type":"number","number":5,"text":"5"}}]}"#)
     let result = try document.asSpreadsheet().recalculate()
 
     XCTAssertEqual(result.changed, [SheetPosition(sheet: 0, column: 1, row: 0)])
@@ -1010,7 +1010,7 @@ final class TextFileEditTests: XCTestCase {
 
     let edited = try XCTUnwrap(
       try file.writeEdited(
-        operations: #"{"version":2,"ops":[{"op":"setContent","text":"rewritten"}]}"#))
+        operations: #"{"version":3,"ops":[{"op":"setContent","from":"","text":"rewritten"}]}"#))
 
     XCTAssertEqual(String(data: edited, encoding: .utf8), "rewritten")
   }
@@ -1020,7 +1020,7 @@ final class TextFileEditTests: XCTestCase {
     let file = try DecodedFile.decode(path: path).asTextFile()
 
     try file.edit(
-      operations: #"{"version":2,"ops":[{"op":"setContent","text":"rewritten"}]}"#)
+      operations: #"{"version":3,"ops":[{"op":"setContent","from":"","text":"rewritten"}]}"#)
 
     XCTAssertEqual(try file.text(), "rewritten")
     XCTAssertEqual(String(data: try file.saveToMemory(), encoding: .utf8), "rewritten")

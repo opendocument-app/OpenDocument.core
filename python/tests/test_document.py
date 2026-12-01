@@ -1,3 +1,4 @@
+import json
 import gc
 import pyodr
 import pytest
@@ -151,9 +152,18 @@ def test_save_to_memory_carries_an_edit(odt_path, tmp_path):
     document = pyodr.open(str(odt_path)).as_document_file().document()
 
     run = document.root_element().first_child().first_child()
-    diff = (
-        '{"version":2,"ops":[{"op":"setText","id":%d,'
-        '"text":"edited in python"}]}' % run.identifier()
+    diff = json.dumps(
+        {
+            "version": 3,
+            "ops": [
+                {
+                    "op": "setText",
+                    "id": run.identifier(),
+                    "from": run.as_text().content(),
+                    "text": "edited in python",
+                }
+            ],
+        }
     )
     document.edit(diff)
 
@@ -420,7 +430,8 @@ def test_a_created_sheet_takes_an_edit(tmp_path):
     assert sheet.name() == "Sheet1"
 
     document.edit(
-        '{"version":2,"ops":[{"op":"setCell","sheet":0,"column":1,"row":2,'
+        '{"version":3,"ops":[{"op":"setCell","sheet":0,"column":1,"row":2,'
+        '"from":{"type":"empty"},'
         '"value":{"type":"number","number":12.5,"text":"12.5"}}]}'
     )
 
@@ -647,7 +658,8 @@ def test_recalculate_computes_the_stale_formulas(tmp_path):
     document = pyodr.open(str(path)).as_document_file().document()
 
     document.edit(
-        '{"version":2,"ops":[{"op":"setCell","sheet":0,"column":0,"row":0,'
+        '{"version":3,"ops":[{"op":"setCell","sheet":0,"column":0,"row":0,'
+        '"from":{"type":"empty"},'
         '"value":{"type":"number","number":5,"text":"5"}}]}'
     )
     result = document.as_spreadsheet().recalculate()

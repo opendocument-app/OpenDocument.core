@@ -5,10 +5,28 @@
 
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include <nlohmann/json_fwd.hpp>
 
+namespace odr {
+struct ParagraphStyle;
+struct TableCellStyle;
+struct TextStyle;
+} // namespace odr
+
 namespace odr::internal {
+
+/// The `style` of a `setTextStyle` op: a toggle as a bool, a colour as
+/// `#rrggbb`, `null` for no highlight (`docs/design/document-editing.md`).
+TextStyle parse_text_style(const nlohmann::json &json);
+/// The `style` of a `setCellStyle` op: the keys of `setTextStyle` but
+/// `highlight`, and `fill` and `align`.
+std::pair<TableCellStyle, TextStyle>
+parse_cell_style(const nlohmann::json &json);
+/// The `style` of a `setParagraphStyle` op: `align` as `left`, `center`,
+/// `right` or `justify`.
+ParagraphStyle parse_paragraph_style(const nlohmann::json &json);
 
 /// Applies version-3 edit envelopes to one document; see
 /// `docs/design/document-editing.md`. The ids an envelope creates stay
