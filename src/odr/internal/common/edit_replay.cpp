@@ -27,9 +27,7 @@ namespace odr::internal {
 
 namespace {
 
-using Json = nlohmann::json;
-
-template <typename T> T integer(const Json &value) {
+template <typename T> T integer(const nlohmann::json &value) {
   if (value.is_number_unsigned()) {
     const auto number = value.get<std::uint64_t>();
     if (std::in_range<T>(number)) {
@@ -48,7 +46,7 @@ template <typename T> T integer(const Json &value) {
 /// same with days since 1899-12-30, or `"string"` with the text alone, or
 /// `"empty"` for a cell stating nothing, or `"formula"` with the expression
 /// in the syntax of the file.
-CellValue parse_cell_value(const Json &json) {
+CellValue parse_cell_value(const nlohmann::json &json) {
   const auto type = json.at("type").get<std::string>();
   if (type == "empty") {
     return {};
@@ -161,7 +159,7 @@ std::uint64_t utf16_length(const std::string &text) {
 }
 
 /// The keys of @p style and @p from must be the same.
-void check_same_keys(const Json &style, const Json &from) {
+void check_same_keys(const nlohmann::json &style, const nlohmann::json &from) {
   if (!style.is_object() || !from.is_object() || style.size() != from.size()) {
     throw std::invalid_argument("`from` states other keys than `style`");
   }
@@ -181,7 +179,7 @@ public:
 
   /// Applies @p op, and answers its inverse, or nothing for an op that has
   /// none.
-  std::optional<Json> apply(const Json &op) {
+  std::optional<nlohmann::json> apply(const nlohmann::json &op) {
     const auto name = op.at("op").get<std::string>();
     if (name == "setText") {
       return set_text(op);
@@ -269,7 +267,7 @@ private:
   std::vector<std::string> m_names;
 
   /// The id @p value names: a number the page wrote, or a created id.
-  [[nodiscard]] ElementIdentifier id_of(const Json &value) const {
+  [[nodiscard]] ElementIdentifier id_of(const nlohmann::json &value) const {
     if (value.is_string()) {
       const auto name = value.get<std::string>();
       const auto entry = m_created->find(name);
@@ -283,8 +281,9 @@ private:
   }
 
   /// The element @p field names, checked to be one this document holds.
-  [[nodiscard]] Element element_of(const Json &op, const char *field) const {
-    const Json &address = op.at(field);
+  [[nodiscard]] Element element_of(const nlohmann::json &op,
+                                   const char *field) const {
+    const nlohmann::json &address = op.at(field);
     const Element element = m_document->element_by_id(id_of(address));
     if (!element) {
       throw std::invalid_argument("element " + address.dump() + " not found");
@@ -295,7 +294,7 @@ private:
   /// The element @p field names as the handle @p as makes of it, refusing
   /// one that is no @p noun.
   template <typename Handle>
-  [[nodiscard]] Handle handle_of(const Json &op, const char *field,
+  [[nodiscard]] Handle handle_of(const nlohmann::json &op, const char *field,
                                  Handle (Element::*as)() const,
                                  const char *noun) const {
     const Element element = element_of(op, field);
@@ -308,26 +307,28 @@ private:
     return handle;
   }
 
-  [[nodiscard]] Text text_of(const Json &op, const char *field) const {
+  [[nodiscard]] Text text_of(const nlohmann::json &op,
+                             const char *field) const {
     return handle_of(op, field, &Element::as_text, "a text element");
   }
 
-  [[nodiscard]] Paragraph paragraph_of(const Json &op,
+  [[nodiscard]] Paragraph paragraph_of(const nlohmann::json &op,
                                        const char *field) const {
     return handle_of(op, field, &Element::as_paragraph, "a paragraph");
   }
 
-  [[nodiscard]] Slide slide_of(const Json &op, const char *field) const {
+  [[nodiscard]] Slide slide_of(const nlohmann::json &op,
+                               const char *field) const {
     return handle_of(op, field, &Element::as_slide, "a slide");
   }
 
-  [[nodiscard]] Sheet sheet_of(const Json &op) const {
+  [[nodiscard]] Sheet sheet_of(const nlohmann::json &op) const {
     return sheet_at(m_document->root_element(),
                     integer<std::uint32_t>(op.at("sheet")));
   }
 
   /// The created id @p value states, checked to be new.
-  [[nodiscard]] std::string reserve_name(const Json &value) const {
+  [[nodiscard]] std::string reserve_name(const nlohmann::json &value) const {
     if (!value.is_string() || !is_created_name(value.get<std::string>())) {
       throw std::invalid_argument("a created element needs an id "
                                   "`<client>:<n>`, not " +
@@ -348,10 +349,10 @@ private:
 
   /// Every created id an op lists, checked to be distinct.
   [[nodiscard]] std::vector<std::string>
-  reserve_names(const std::span<const Json *const> values) const {
+  reserve_names(const std::span<const nlohmann::json *const> values) const {
     std::vector<std::string> result;
     result.reserve(values.size());
-    for (const Json *value : values) {
+    for (const nlohmann::json *value : values) {
       result.push_back(reserve_name(*value));
     }
     std::vector<std::string> sorted = result;
@@ -365,24 +366,24 @@ private:
   }
 
   /// The created ids @p field lists, empty where the op leaves it out.
-  [[nodiscard]] static std::vector<const Json *> list_of(const Json &op,
-                                                         const char *field) {
-    std::vector<const Json *> result;
+  [[nodiscard]] static std::vector<const nlohmann::json *>
+  list_of(const nlohmann::json &op, const char *field) {
+    std::vector<const nlohmann::json *> result;
     if (!op.contains(field)) {
       return result;
     }
-    const Json &list = op.at(field);
+    const nlohmann::json &list = op.at(field);
     if (!list.is_array()) {
       throw std::invalid_argument(std::string("`") + field +
                                   "` must be an array");
     }
-    for (const Json &value : list) {
+    for (const nlohmann::json &value : list) {
       result.push_back(&value);
     }
     return result;
   }
 
-  Json set_text(const Json &op) const {
+  nlohmann::json set_text(const nlohmann::json &op) const {
     const Text text = text_of(op, "id");
     const auto from = op.at("from").get<std::string>();
     const auto to = op.at("text").get<std::string>();
@@ -397,7 +398,7 @@ private:
             {"text", from}};
   }
 
-  Json insert_text(const Json &op) const {
+  nlohmann::json insert_text(const nlohmann::json &op) const {
     const Text text = text_of(op, "id");
     const auto offset = integer<std::uint64_t>(op.at("offset"));
     const auto inserted = op.at("text").get<std::string>();
@@ -411,7 +412,7 @@ private:
             {"text", inserted}};
   }
 
-  Json delete_text(const Json &op) const {
+  nlohmann::json delete_text(const nlohmann::json &op) const {
     const Text text = text_of(op, "id");
     const auto offset = integer<std::uint64_t>(op.at("offset"));
     const auto deleted = op.at("text").get<std::string>();
@@ -430,7 +431,7 @@ private:
             {"text", deleted}};
   }
 
-  Json insert_run(const Json &op) {
+  nlohmann::json insert_run(const nlohmann::json &op) {
     const auto text = op.at("text").get<std::string>();
     const std::string name = reserve_name(op.at("id"));
     Text created;
@@ -454,22 +455,22 @@ private:
     return {{"op", "removeElement"}, {"id", created.identifier()}};
   }
 
-  Json remove_element(const Json &op) const {
+  nlohmann::json remove_element(const nlohmann::json &op) const {
     const Element element = element_of(op, "id");
     m_document->remove(element);
     return {{"op", "restoreElement"}, {"id", element.identifier()}};
   }
 
-  Json restore_element(const Json &op) const {
+  nlohmann::json restore_element(const nlohmann::json &op) const {
     const Element restored = m_document->restore(id_of(op.at("id")));
     return {{"op", "removeElement"}, {"id", restored.identifier()}};
   }
 
-  Json split_paragraph(const Json &op) {
+  nlohmann::json split_paragraph(const nlohmann::json &op) {
     const Paragraph paragraph = paragraph_of(op, "paragraph");
     const Element after =
         op.contains("after") ? element_of(op, "after") : Element();
-    const Json &id = op.at("id");
+    const nlohmann::json &id = op.at("id");
     ElementIdentifier next_id = null_element_id;
     if (id.is_string()) {
       const std::string name = reserve_name(id);
@@ -486,7 +487,7 @@ private:
             {"next", next_id}};
   }
 
-  Json merge_paragraph(const Json &op) const {
+  nlohmann::json merge_paragraph(const nlohmann::json &op) const {
     const Paragraph paragraph = paragraph_of(op, "paragraph");
     const Element next = element_of(op, "next");
     if (paragraph.next_sibling() != next) {
@@ -499,16 +500,16 @@ private:
       last = child;
     }
     m_document->merge_paragraph_with_next(paragraph);
-    Json inverse = {{"op", "splitParagraph"},
-                    {"paragraph", paragraph.identifier()},
-                    {"id", next.identifier()}};
+    nlohmann::json inverse = {{"op", "splitParagraph"},
+                              {"paragraph", paragraph.identifier()},
+                              {"id", next.identifier()}};
     if (last) {
       inverse["after"] = last.identifier();
     }
     return inverse;
   }
 
-  Json insert_paragraph(const Json &op) {
+  nlohmann::json insert_paragraph(const nlohmann::json &op) {
     const std::string name = reserve_name(op.at("id"));
     const Paragraph created =
         m_document->insert_paragraph_after(paragraph_of(op, "after"));
@@ -516,7 +517,7 @@ private:
     return {{"op", "removeElement"}, {"id", created.identifier()}};
   }
 
-  Json set_text_style(const Json &op) const {
+  nlohmann::json set_text_style(const nlohmann::json &op) const {
     const Text text = text_of(op, "id");
     check_same_keys(op.at("style"), op.at("from"));
     std::ignore = parse_text_style(op.at("from"));
@@ -527,7 +528,7 @@ private:
             {"style", op.at("from")}};
   }
 
-  Json set_paragraph_style(const Json &op) const {
+  nlohmann::json set_paragraph_style(const nlohmann::json &op) const {
     const Paragraph paragraph = paragraph_of(op, "id");
     check_same_keys(op.at("style"), op.at("from"));
     std::ignore = parse_paragraph_style(op.at("from"));
@@ -538,18 +539,19 @@ private:
             {"style", op.at("from")}};
   }
 
-  Json set_cell(const Json &op) const {
+  nlohmann::json set_cell(const nlohmann::json &op) const {
     std::ignore = parse_cell_value(op.at("from"));
     sheet_of(op).set_cell(integer<std::uint32_t>(op.at("column")),
                           integer<std::uint32_t>(op.at("row")),
                           parse_cell_value(op.at("value")));
-    Json inverse = op;
+    nlohmann::json inverse = op;
     inverse["from"] = op.at("value");
     inverse["value"] = op.at("from");
     return inverse;
   }
 
-  Json set_sheet_style(const Json &op, const std::string &name) const {
+  nlohmann::json set_sheet_style(const nlohmann::json &op,
+                                 const std::string &name) const {
     check_same_keys(op.at("style"), op.at("from"));
     std::ignore = parse_cell_style(op.at("from"));
     const auto [cell_style, text_style] = parse_cell_style(op.at("style"));
@@ -565,14 +567,14 @@ private:
       sheet.set_column_style(integer<std::uint32_t>(op.at("column")),
                              cell_style, text_style);
     }
-    Json inverse = op;
+    nlohmann::json inverse = op;
     inverse["from"] = op.at("style");
     inverse["style"] = op.at("from");
     return inverse;
   }
 
-  std::optional<Json> move_cells(const Json &op,
-                                 const std::string &name) const {
+  std::optional<nlohmann::json> move_cells(const nlohmann::json &op,
+                                           const std::string &name) const {
     const Sheet sheet = sheet_of(op);
     const bool rows = name.ends_with("Rows");
     const char *axis = rows ? "row" : "column";
@@ -590,13 +592,13 @@ private:
     if (name.starts_with("delete")) {
       return std::nullopt;
     }
-    return Json{{"op", rows ? "deleteRows" : "deleteColumns"},
-                {"sheet", op.at("sheet")},
-                {axis, at},
-                {"count", count}};
+    return nlohmann::json{{"op", rows ? "deleteRows" : "deleteColumns"},
+                          {"sheet", op.at("sheet")},
+                          {axis, at},
+                          {"count", count}};
   }
 
-  Json insert_sheet(const Json &op) const {
+  nlohmann::json insert_sheet(const nlohmann::json &op) const {
     const auto index = integer<std::uint32_t>(op.at("index"));
     std::ignore = m_document->as_spreadsheet().insert_sheet(
         index, op.value("name", std::string()));
@@ -612,25 +614,26 @@ private:
            type == FileType::opendocument_graphics;
   }
 
-  std::optional<Json> remove_sheet(const Json &op) const {
+  std::optional<nlohmann::json> remove_sheet(const nlohmann::json &op) const {
     const Sheet sheet = sheet_of(op);
     m_document->remove(sheet);
     if (!keeps_removed_parts()) {
       return std::nullopt;
     }
-    return Json{{"op", "restoreElement"}, {"id", sheet.identifier()}};
+    return nlohmann::json{{"op", "restoreElement"}, {"id", sheet.identifier()}};
   }
 
-  Json move_sheet(const Json &op) const {
+  nlohmann::json move_sheet(const nlohmann::json &op) const {
     const auto index = integer<std::uint32_t>(op.at("index"));
     m_document->as_spreadsheet().move_sheet(sheet_of(op), index);
     return {{"op", "moveSheet"}, {"sheet", index}, {"index", op.at("sheet")}};
   }
 
-  Json insert_slide(const Json &op) {
-    std::vector<const Json *> names{&op.at("id")};
-    const std::vector<const Json *> frames = list_of(op, "frames");
-    const std::vector<const Json *> paragraphs = list_of(op, "paragraphs");
+  nlohmann::json insert_slide(const nlohmann::json &op) {
+    std::vector<const nlohmann::json *> names{&op.at("id")};
+    const std::vector<const nlohmann::json *> frames = list_of(op, "frames");
+    const std::vector<const nlohmann::json *> paragraphs =
+        list_of(op, "paragraphs");
     names.insert(std::end(names), std::begin(frames), std::end(frames));
     names.insert(std::end(names), std::begin(paragraphs), std::end(paragraphs));
     const std::vector<std::string> reserved = reserve_names(names);
@@ -670,16 +673,16 @@ private:
     return {{"op", "removeSlide"}, {"page", slide.identifier()}};
   }
 
-  std::optional<Json> remove_slide(const Json &op) const {
+  std::optional<nlohmann::json> remove_slide(const nlohmann::json &op) const {
     const Slide slide = slide_of(op, "page");
     m_document->remove(slide);
     if (!keeps_removed_parts()) {
       return std::nullopt;
     }
-    return Json{{"op", "restoreElement"}, {"id", slide.identifier()}};
+    return nlohmann::json{{"op", "restoreElement"}, {"id", slide.identifier()}};
   }
 
-  Json move_slide(const Json &op) const {
+  nlohmann::json move_slide(const nlohmann::json &op) const {
     const Slide slide = slide_of(op, "page");
     const std::uint32_t from = ordinal_of(slide);
     if (integer<std::uint32_t>(op.at("from")) != from) {
@@ -694,8 +697,8 @@ private:
             {"index", from}};
   }
 
-  Json insert_text_box(const Json &op) {
-    std::vector<const Json *> names{&op.at("id")};
+  nlohmann::json insert_text_box(const nlohmann::json &op) {
+    std::vector<const nlohmann::json *> names{&op.at("id")};
     if (op.contains("paragraph")) {
       names.push_back(&op.at("paragraph"));
     }
@@ -734,14 +737,14 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   }
 
   Replay replay(m_document, m_created);
-  std::vector<Json> inverses;
+  std::vector<nlohmann::json> inverses;
   bool irreversible = false;
   try {
-    for (const Json &op : envelope.at("ops")) {
-      std::optional<Json> inverse;
+    for (const nlohmann::json &op : envelope.at("ops")) {
+      std::optional<nlohmann::json> inverse;
       try {
         inverse = replay.apply(op);
-      } catch (const Json::exception &error) {
+      } catch (const nlohmann::json::exception &error) {
         // a field missing or of the wrong kind is a refused op like any other
         throw std::invalid_argument(error.what());
       } catch (const std::out_of_range &error) {
@@ -760,7 +763,7 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
     std::unordered_map<std::string, ElementIdentifier> none;
     Replay rollback(m_document, none);
     bool restored = !irreversible;
-    for (const Json &inverse : std::ranges::reverse_view(inverses)) {
+    for (const nlohmann::json &inverse : std::ranges::reverse_view(inverses)) {
       try {
         std::ignore = rollback.apply(inverse);
       } catch (const std::exception &) {
@@ -778,15 +781,15 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
     throw;
   }
 
-  Json ids = Json::object();
+  nlohmann::json ids = nlohmann::json::object();
   for (const std::string &name : replay.created()) {
     ids[name] = m_created.at(name);
   }
   // an op without an inverse leaves none for the envelope as a whole
-  Json inverse = nullptr;
+  nlohmann::json inverse = nullptr;
   if (!irreversible) {
-    inverse = Json::array();
-    for (Json &op : std::ranges::reverse_view(inverses)) {
+    inverse = nlohmann::json::array();
+    for (nlohmann::json &op : std::ranges::reverse_view(inverses)) {
       inverse.push_back(std::move(op));
     }
   }

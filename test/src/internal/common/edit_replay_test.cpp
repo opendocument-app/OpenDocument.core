@@ -15,8 +15,6 @@
 
 using namespace odr;
 using namespace odr::internal;
-using Json = nlohmann::json;
-
 namespace {
 
 /// Two paragraphs, `one two` as two runs and `three`.
@@ -71,7 +69,9 @@ std::vector<std::string> texts(const Document &document) {
   return result;
 }
 
-Json envelope(Json ops) { return {{"version", 3}, {"ops", std::move(ops)}}; }
+nlohmann::json envelope(nlohmann::json ops) {
+  return {{"version", 3}, {"ops", std::move(ops)}};
+}
 
 ElementIdentifier run_id(const Document &document, const std::size_t paragraph,
                          const std::size_t run) {
@@ -138,7 +138,7 @@ TEST(EditReplay, answers_the_ids_it_created) {
   const Document document = text_document();
   EditReplay replay(document);
 
-  const Json result =
+  const nlohmann::json result =
       replay.apply(envelope({{{"op", "insertParagraph"},
                               {"after", paragraph_id(document, 1)},
                               {"id", "0:1"}},
@@ -177,8 +177,10 @@ TEST(EditReplay, refuses_a_created_id_that_is_not_client_and_number) {
   const Document document = text_document();
   EditReplay replay(document);
 
-  for (const Json &id : {Json(-1), Json("x"), Json("1:"), Json(":2"),
-                         Json("1:2:3"), Json("-1:2")}) {
+  for (const nlohmann::json &id :
+       {nlohmann::json(-1), nlohmann::json("x"), nlohmann::json("1:"),
+        nlohmann::json(":2"), nlohmann::json("1:2:3"),
+        nlohmann::json("-1:2")}) {
     EXPECT_THROW(replay.apply(envelope({{{"op", "insertParagraph"},
                                          {"after", paragraph_id(document, 0)},
                                          {"id", id}}})),
@@ -195,7 +197,7 @@ TEST(EditReplay, the_inverse_takes_an_envelope_back) {
   const ElementIdentifier two = run_id(document, 0, 1);
   EditReplay replay(document);
 
-  const Json result = replay.apply(envelope(
+  const nlohmann::json result = replay.apply(envelope(
       {{{"op", "deleteText"}, {"id", one}, {"offset", 2}, {"text", "e "}},
        {{"op", "insertRun"}, {"after", one}, {"text", "e "}, {"id", "0:1"}},
        {{"op", "splitParagraph"},
@@ -269,13 +271,13 @@ TEST(EditReplay, a_removed_element_is_restored_by_an_op) {
   replay.apply(envelope({{{"op", "removeElement"}, {"id", second}}}));
   ASSERT_EQ(texts(document), (std::vector<std::string>{"one two"}));
 
-  const Json result =
+  const nlohmann::json result =
       replay.apply(envelope({{{"op", "restoreElement"}, {"id", second}}}));
 
   EXPECT_EQ(texts(document), (std::vector<std::string>{"one two", "three"}));
   EXPECT_EQ(result.at("inverse"),
-            Json::parse(R"([{"op":"removeElement","id":)" +
-                        std::to_string(second) + "}]"));
+            nlohmann::json::parse(R"([{"op":"removeElement","id":)" +
+                                  std::to_string(second) + "}]"));
 }
 
 namespace {
@@ -299,7 +301,7 @@ TEST(EditReplay, a_slide_move_states_where_it_was) {
       replay.apply(envelope(
           {{{"op", "moveSlide"}, {"page", first}, {"from", 1}, {"index", 1}}})),
       std::invalid_argument);
-  const Json result = replay.apply(envelope(
+  const nlohmann::json result = replay.apply(envelope(
       {{{"op", "moveSlide"}, {"page", first}, {"from", 0}, {"index", 1}}}));
   EXPECT_NE((*document.root_element().children().begin()).identifier(), first);
 
@@ -313,7 +315,7 @@ TEST(EditReplay, a_removed_slide_comes_back) {
       (*document.root_element().children().begin()).identifier();
   EditReplay replay(document);
 
-  const Json result =
+  const nlohmann::json result =
       replay.apply(envelope({{{"op", "removeSlide"}, {"page", first}}}));
   replay.apply(envelope(result.at("inverse")));
 
@@ -345,7 +347,7 @@ TEST(EditReplay, a_cell_write_takes_back_through_its_from) {
   const Document document = one_sheet();
   EditReplay replay(document);
 
-  const Json result = replay.apply(
+  const nlohmann::json result = replay.apply(
       envelope({{{"op", "setCell"},
                  {"sheet", 0},
                  {"column", 1},
@@ -368,7 +370,7 @@ TEST(EditReplay, a_removed_sheet_comes_back) {
                           {"from", {{"type", "empty"}}},
                           {"value", {{"type", "string"}, {"text", "kept"}}}}}));
 
-  const Json result =
+  const nlohmann::json result =
       replay.apply(envelope({{{"op", "removeSheet"}, {"sheet", 1}}}));
   replay.apply(envelope(result.at("inverse")));
 
@@ -399,7 +401,7 @@ TEST(EditReplay, an_envelope_with_an_op_of_no_inverse_answers_none) {
   const Document document = one_sheet();
   EditReplay replay(document);
 
-  const Json result = replay.apply(envelope(
+  const nlohmann::json result = replay.apply(envelope(
       {{{"op", "setCell"},
         {"sheet", 0},
         {"column", 0},
@@ -416,7 +418,7 @@ TEST(EditReplay, a_removed_xlsx_sheet_has_no_inverse) {
   document.as_spreadsheet().insert_sheet(1, "B");
   EditReplay replay(document);
 
-  const Json result =
+  const nlohmann::json result =
       replay.apply(envelope({{{"op", "removeSheet"}, {"sheet", 1}}}));
 
   EXPECT_TRUE(result.at("inverse").is_null());
@@ -437,7 +439,7 @@ TEST(EditReplay, a_merge_taken_back_keeps_a_removed_run_in_place) {
       runs(paragraphs(document)[1])[1].parent().identifier();
   EditReplay replay(document);
 
-  const Json result =
+  const nlohmann::json result =
       replay.apply(envelope({{{"op", "removeElement"}, {"id", two}},
                              {{"op", "mergeParagraph"},
                               {"paragraph", paragraph_id(document, 0)},
@@ -458,7 +460,8 @@ TEST(EditReplay, an_op_missing_a_field_refuses_as_an_invalid_argument) {
                                        {"id", run_id(document, 1, 0)},
                                        {"text", "x"}}})),
                std::invalid_argument);
-  EXPECT_THROW(replay.apply(envelope({Json(7)})), std::invalid_argument);
+  EXPECT_THROW(replay.apply(envelope({nlohmann::json(7)})),
+               std::invalid_argument);
   const Document sheets = one_sheet();
   EXPECT_THROW(EditReplay(sheets).apply(envelope(
                    {{{"op", "moveSheet"}, {"sheet", 0}, {"index", 9}}})),
