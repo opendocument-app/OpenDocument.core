@@ -52,11 +52,17 @@ public:
   [[nodiscard]] ListType list_type(ElementIdentifier id) const;
   [[nodiscard]] const ListMarker &list_marker(ElementIdentifier id) const;
 
+  /// Where `xml::TreeEditor` left the marker of each element it removed.
+  [[nodiscard]] SideTable<pugi::xml_node> &parked_markers() {
+    return m_parked_markers;
+  }
+
 private:
   SideTable<Table> m_tables;
   SideTable<Text> m_texts;
   SideTable<ListType> m_list_types;
   SideTable<ListMarker> m_list_markers;
+  SideTable<pugi::xml_node> m_parked_markers;
 };
 
 } // namespace odr::internal::ooxml::text

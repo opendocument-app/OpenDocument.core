@@ -34,6 +34,8 @@ public:
     return m_entries.insert_or_assign(id, std::move(value)).first->second;
   }
 
+  void erase(const ElementIdentifier id) { m_entries.erase(id); }
+
   [[nodiscard]] auto *find(this auto &self, const ElementIdentifier id) {
     const auto it = self.m_entries.find(id);
     return it != std::end(self.m_entries) ? &it->second : nullptr;
@@ -128,15 +130,13 @@ public:
   }
 
   /// Unlinks @p id and retires it with its descendants, remembering where it
-  /// sat so @ref unpark can link it back under the same id. @p marker is the
-  /// engine's handle on where its content sat, which @ref unpark answers.
-  void park(this auto &self, const ElementIdentifier id, void *const marker) {
+  /// sat so @ref unpark can link it back under the same id.
+  void park(this auto &self, const ElementIdentifier id) {
     const auto &element = self.element_at(id);
     const Parked parked{.type = element.type,
                         .parent_id = element.parent_id,
                         .previous_sibling_id = element.previous_sibling_id,
-                        .next_sibling_id = element.next_sibling_id,
-                        .marker = marker};
+                        .next_sibling_id = element.next_sibling_id};
     self.unlink_child(id);
     self.invalidate(id);
     self.m_parked.insert_or_assign(self.resolve_id(id), parked);
@@ -161,11 +161,10 @@ public:
     return null_element_id;
   }
 
-  /// Links the parked @p id back between the siblings it sat between, and
-  /// answers the marker @ref park was given.
+  /// Links the parked @p id back between the siblings it sat between.
   /// @throws std::invalid_argument where its parent is gone or those siblings
   /// are no longer side by side, as after a restore out of order.
-  void *unpark(this auto &self, const ElementIdentifier id) {
+  void unpark(this auto &self, const ElementIdentifier id) {
     const ElementIdentifier index = self.resolve_id(id);
     const auto entry = self.m_parked.find(index);
     if (entry == std::end(self.m_parked)) {
@@ -209,11 +208,10 @@ public:
     } else {
       self.append_child(parked.parent_id, index);
     }
-    return parked.marker;
   }
 
   void invalidate_children(this auto &self, const ElementIdentifier id) {
-    // the rewrite that follows frees what the children's markers sat in
+    // the rewrite that follows frees where the children sat
     const ElementIdentifier index = self.resolve_id(id);
     std::erase_if(self.m_parked, [&](const auto &entry) {
       return entry.second.parent_id == index;
@@ -375,7 +373,6 @@ private:
     Id parent_id{null_element_id};
     Id previous_sibling_id{null_element_id};
     Id next_sibling_id{null_element_id};
-    void *marker{nullptr};
   };
 
   bool m_has_removed{false};

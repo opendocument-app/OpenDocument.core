@@ -56,6 +56,7 @@ inline void move_nodes(const NodeSpan span, pugi::xml_node target) {
 /// Splices the element tree of a registry whose elements carry a
 /// `pugi::xml_node`, keeping the dom and the registry links in step. Every
 /// engine holding its dom does this the same way, so nothing here names a tag.
+/// The registry keeps `parked_markers()`, where what was removed sat.
 template <typename Registry> class TreeEditor final {
 public:
   explicit TreeEditor(Registry &registry) : m_registry{&registry} {}
@@ -81,9 +82,10 @@ public:
     const NodeSpan span = node_span(element_id);
     // an empty text node prints as nothing, and keeps the place between
     // whatever the registry does not know about
-    pugi::xml_node marker =
-        span.first.parent().insert_child_before(pugi::node_pcdata, span.first);
-    m_registry->park(element_id, marker.internal_object());
+    m_registry->parked_markers().emplace(
+        m_registry->resolve_id(element_id),
+        span.first.parent().insert_child_before(pugi::node_pcdata, span.first));
+    m_registry->park(element_id);
     move_nodes(span, parking_of(span.first));
   }
 
@@ -107,8 +109,9 @@ public:
       throw std::invalid_argument("element " + std::to_string(element_id) +
                                   " has not been removed");
     }
-    pugi::xml_node marker(
-        static_cast<pugi::xml_node_struct *>(m_registry->unpark(root_id)));
+    m_registry->unpark(root_id);
+    const pugi::xml_node marker = m_registry->parked_markers().at(root_id);
+    m_registry->parked_markers().erase(root_id);
     const NodeSpan span = node_span(root_id);
     // the parking holds removed spans one after another, so the span is read
     // out before any of it moves

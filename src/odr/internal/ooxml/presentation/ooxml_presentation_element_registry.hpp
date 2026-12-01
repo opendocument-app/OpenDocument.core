@@ -45,9 +45,15 @@ public:
 
   void append_column(ElementIdentifier table_id, ElementIdentifier column_id);
 
+  /// Where `xml::TreeEditor` left the marker of each element it removed.
+  [[nodiscard]] SideTable<pugi::xml_node> &parked_markers() {
+    return m_parked_markers;
+  }
+
 private:
   SideTable<Table> m_tables;
   SideTable<Text> m_texts;
+  SideTable<pugi::xml_node> m_parked_markers;
 };
 
 } // namespace odr::internal::ooxml::presentation
