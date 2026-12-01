@@ -130,7 +130,8 @@ trusts it.
 | `insertTextBox` | `page`, `x`, `y`, `width`, `height`, `id`, `paragraph` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeElement` |
 
 An op without an inverse is the last op core can take back: a failure after
-one leaves the document changed, and the error says so.
+one leaves the document changed, and the error says so. An envelope holding
+one answers no inverse at all.
 
 ### The four reader gestures, as ops
 

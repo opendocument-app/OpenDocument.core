@@ -233,7 +233,7 @@ std::pair<std::size_t, std::size_t> byte_range(const std::string &text,
     const std::vector<std::size_t> offsets =
         util::string::utf16_offsets(text, indices);
     return {offsets[0], offsets[1]};
-  } catch (const std::runtime_error &) {
+  } catch (const std::exception &) {
     throw std::invalid_argument("offset " + std::to_string(to) +
                                 " is no boundary of the run");
   }
@@ -241,7 +241,11 @@ std::pair<std::size_t, std::size_t> byte_range(const std::string &text,
 
 /// The length of @p text in UTF-16 code units.
 std::uint64_t utf16_length(const std::string &text) {
-  return util::string::string_to_u16string(text).size();
+  try {
+    return util::string::string_to_u16string(text).size();
+  } catch (const std::exception &) {
+    throw std::invalid_argument("the text to delete is no UTF-8");
+  }
 }
 
 /// The keys of @p style and @p from must be the same.
@@ -691,10 +695,22 @@ private:
     return {{"op", "removeSheet"}, {"sheet", index}};
   }
 
-  Json remove_sheet(const Json &op) const {
+  /// Whether a removed sheet or slide comes back: odf keeps it, an xlsx
+  /// sheet and a pptx slide take parts of the package with them.
+  [[nodiscard]] bool keeps_removed_parts() const {
+    const FileType type = m_document->file_type();
+    return type == FileType::opendocument_spreadsheet ||
+           type == FileType::opendocument_presentation ||
+           type == FileType::opendocument_graphics;
+  }
+
+  std::optional<Json> remove_sheet(const Json &op) const {
     const Sheet sheet = sheet_of(op);
     m_document->remove(sheet);
-    return {{"op", "restoreElement"}, {"id", sheet.identifier()}};
+    if (!keeps_removed_parts()) {
+      return std::nullopt;
+    }
+    return Json{{"op", "restoreElement"}, {"id", sheet.identifier()}};
   }
 
   Json move_sheet(const Json &op) const {
@@ -746,10 +762,13 @@ private:
     return {{"op", "removeSlide"}, {"page", slide.identifier()}};
   }
 
-  Json remove_slide(const Json &op) const {
+  std::optional<Json> remove_slide(const Json &op) const {
     const Slide slide = slide_of(op, "page");
     m_document->remove(slide);
-    return {{"op", "restoreElement"}, {"id", slide.identifier()}};
+    if (!keeps_removed_parts()) {
+      return std::nullopt;
+    }
+    return Json{{"op", "restoreElement"}, {"id", slide.identifier()}};
   }
 
   Json move_slide(const Json &op) const {
@@ -811,7 +830,16 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   bool irreversible = false;
   try {
     for (const Json &op : envelope.at("ops")) {
-      if (std::optional<Json> inverse = replay.apply(op); inverse.has_value()) {
+      std::optional<Json> inverse;
+      try {
+        inverse = replay.apply(op);
+      } catch (const Json::exception &error) {
+        // a field missing or of the wrong kind is a refused op like any other
+        throw std::invalid_argument(error.what());
+      } catch (const std::out_of_range &error) {
+        throw std::invalid_argument(error.what());
+      }
+      if (inverse.has_value()) {
         inverses.push_back(*std::move(inverse));
       } else {
         irreversible = true;
@@ -821,7 +849,6 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   } catch (const std::exception &error) {
     // what the ops did is taken back in reverse; a failed take-back, or an op
     // without an inverse, leaves the document changed
-    replay.forget_created();
     std::unordered_map<std::string, ElementIdentifier> none;
     Replay rollback(m_document, none);
     bool restored = !irreversible;
@@ -834,10 +861,12 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
       }
     }
     if (!restored) {
+      // what stayed keeps its names, so a later envelope can still reach it
       throw std::invalid_argument(
           std::string(error.what()) +
           "; the edits before it could not be taken back");
     }
+    replay.forget_created();
     throw;
   }
 
@@ -845,9 +874,13 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   for (const std::string &name : replay.created()) {
     ids[name] = m_created.at(name);
   }
-  Json inverse = Json::array();
-  for (Json &op : std::ranges::reverse_view(inverses)) {
-    inverse.push_back(std::move(op));
+  // an op without an inverse leaves none for the envelope as a whole
+  Json inverse = nullptr;
+  if (!irreversible) {
+    inverse = Json::array();
+    for (Json &op : std::ranges::reverse_view(inverses)) {
+      inverse.push_back(std::move(op));
+    }
   }
   return {{"ids", std::move(ids)}, {"inverse", std::move(inverse)}};
 }

@@ -394,3 +394,73 @@ TEST(EditReplay, a_refusal_after_a_row_delete_says_it_cannot_take_it_back) {
               std::string::npos);
   }
 }
+
+TEST(EditReplay, an_envelope_with_an_op_of_no_inverse_answers_none) {
+  const Document document = one_sheet();
+  EditReplay replay(document);
+
+  const Json result = replay.apply(envelope(
+      {{{"op", "setCell"},
+        {"sheet", 0},
+        {"column", 0},
+        {"row", 3},
+        {"from", {{"type", "empty"}}},
+        {"value", {{"type", "string"}, {"text", "x"}}}},
+       {{"op", "deleteRows"}, {"sheet", 0}, {"row", 0}, {"count", 1}}}));
+
+  EXPECT_TRUE(result.at("inverse").is_null());
+}
+
+TEST(EditReplay, a_removed_xlsx_sheet_has_no_inverse) {
+  const Document document = create_document(FileType::office_open_xml_workbook);
+  document.as_spreadsheet().insert_sheet(1, "B");
+  EditReplay replay(document);
+
+  const Json result =
+      replay.apply(envelope({{{"op", "removeSheet"}, {"sheet", 1}}}));
+
+  EXPECT_TRUE(result.at("inverse").is_null());
+}
+
+TEST(EditReplay, a_merge_taken_back_keeps_a_removed_run_in_place) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text">)"
+      R"(<office:body><office:text>)"
+      R"(<text:p>head</text:p>)"
+      R"(<text:p>one<text:span text:style-name="s">two</text:span></text:p>)"
+      R"(</office:text></office:body></office:document>)";
+  const Document document =
+      open(File::from_memory(source)).as_document_file().document();
+  const ElementIdentifier two =
+      runs(paragraphs(document)[1])[1].parent().identifier();
+  EditReplay replay(document);
+
+  const Json result =
+      replay.apply(envelope({{{"op", "removeElement"}, {"id", two}},
+                             {{"op", "mergeParagraph"},
+                              {"paragraph", paragraph_id(document, 0)},
+                              {"next", paragraph_id(document, 1)}}}));
+  replay.apply(envelope(result.at("inverse")));
+
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"head", "onetwo"}));
+  const Document saved =
+      open(document.save_to_memory()).as_document_file().document();
+  EXPECT_EQ(texts(saved), (std::vector<std::string>{"head", "onetwo"}));
+}
+
+TEST(EditReplay, an_op_missing_a_field_refuses_as_an_invalid_argument) {
+  const Document document = text_document();
+  EditReplay replay(document);
+
+  EXPECT_THROW(replay.apply(envelope({{{"op", "setText"},
+                                       {"id", run_id(document, 1, 0)},
+                                       {"text", "x"}}})),
+               std::invalid_argument);
+  EXPECT_THROW(replay.apply(envelope({Json(7)})), std::invalid_argument);
+  const Document sheets = one_sheet();
+  EXPECT_THROW(EditReplay(sheets).apply(envelope(
+                   {{{"op", "moveSheet"}, {"sheet", 0}, {"index", 9}}})),
+               std::invalid_argument);
+}

@@ -19,7 +19,8 @@ public:
 
   /// Applies @p envelope whole or not at all. Answers
   /// `{"ids": {"<client>:<n>": id}, "inverse": [op]}`: the ids it created
-  /// and the ops that take it back, in the order they apply.
+  /// and the ops that take it back, in the order they apply; `inverse` is
+  /// null where an op has none.
   /// @throws std::invalid_argument for an envelope or an op it refuses; the
   /// document is as it was unless the message says otherwise.
   nlohmann::json apply(const nlohmann::json &envelope);
