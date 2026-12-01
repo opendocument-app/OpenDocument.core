@@ -163,7 +163,9 @@
           ops()[0].sheet === 1 &&
           ops()[0].column === 0 &&
           ops()[0].row === 0 &&
-          ops()[0].style.fill === "#ffff00"
+          ops()[0].style.fill === "#ffff00" &&
+          ops()[0].from.fill === null,
+        ops()
       );
       check("the report says the fill", last().fill === "#ffff00", last());
 

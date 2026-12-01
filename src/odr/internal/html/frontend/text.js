@@ -420,9 +420,15 @@
     return;
   }
   var editor = new TextEditor(textBody);
+  // the text the file holds, which `setContent` replaces: read when editing
+  // starts, and again at every save
+  var base = null;
 
   odr.editing.attach({
     enable: function () {
+      if (base === null) {
+        base = editor.text();
+      }
       textBody.setAttribute("contenteditable", "true");
     },
     disable: function () {
@@ -433,7 +439,7 @@
       if (editor.past.length === 0) {
         return [];
       }
-      return [{ op: "setContent", text: editor.text() }];
+      return [{ op: "setContent", from: base, text: editor.text() }];
     },
     canUndo: function () {
       return editor.past.length > 0;
@@ -448,6 +454,7 @@
       return editor.redo();
     },
     committed: function () {
+      base = editor.text();
       editor.past = [];
       editor.future = [];
     },

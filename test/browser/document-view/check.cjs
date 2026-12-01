@@ -48,7 +48,9 @@ const { chromium, firefox } = require(
     assert.equal(await text(), initial.slice(0, 8) + "X" + initial.slice(8));
     const ops = await page.evaluate(() => JSON.parse(odr.generateDiff()).ops);
     assert.equal(ops.length, 1);
-    assert.equal(ops[0].op, "setText");
+    assert.equal(ops[0].op, "insertText");
+    assert.equal(ops[0].offset, 8);
+    assert.equal(ops[0].text, "X");
     await page.evaluate(() => odr.editing.undo());
     assert.equal(await text(), initial);
     await page.evaluate(() => odr.editing.redo());
@@ -152,11 +154,14 @@ const { chromium, firefox } = require(
           () => JSON.parse(odr.generateDiff()).ops,
         );
         assert.equal(ops.length, 1);
-        assert.equal(ops[0].text, after);
-        assert.equal(
-          ops[0].op,
-          mode === "empty-paragraph" ? "insertText" : "setText",
-        );
+        if (mode === "empty-paragraph") {
+          assert.equal(ops[0].op, "insertRun");
+          assert.equal(ops[0].text, after);
+        } else {
+          assert.equal(ops[0].op, "insertText");
+          assert.equal(ops[0].offset, offset);
+          assert.equal(ops[0].text, "漢");
+        }
         await page.evaluate(() => odr.editing.undo());
         assert.equal(await text(), before);
         await page.evaluate(() => odr.editing.redo());

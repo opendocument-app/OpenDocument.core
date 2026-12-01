@@ -144,9 +144,11 @@
       var op = ops()[0];
       check("the log states it with fresh ids for its placeholders",
         ops().length === 1 && op.op === "insertSlide" && op.index === 1 &&
-          op.layout === 0 && op.id < 0 && op.frames.length === 2 &&
+          op.layout === 0 && /^0:[0-9]+$/.test(op.id) && op.frames.length === 2 &&
           op.paragraphs.length === 2 &&
-          op.frames.concat(op.paragraphs).every(function (id) { return id < 0; }),
+          op.frames.concat(op.paragraphs).every(function (id) {
+            return /^0:[0-9]+$/.test(id);
+          }),
         op);
       check("the page carries the slide's id",
         added.getAttribute("data-odr-page") === String(op.id));
@@ -163,7 +165,7 @@
         title.textContent);
       var typed = ops()[1];
       check("as a run its paragraph's fresh id names",
-        ops().length === 2 && typed.op === "insertText" &&
+        ops().length === 2 && typed.op === "insertRun" &&
           typed.parent === op.paragraphs[0] && typed.text === "Agenda", ops());
 
       odr.editing.undo();
@@ -200,7 +202,7 @@
       check("the log states it on the page's id",
         box.op === "insertTextBox" && box.page === 7 && box.x === "2cm" &&
           box.y === "3cm" && box.width === "10cm" && box.height === "1.5cm" &&
-          box.id < 0 && box.paragraph < 0, box);
+          typeof box.id === "string" && typeof box.paragraph === "string", box);
       var frame = page.querySelector('[data-odr-id="' + box.id + '"]');
       check("it sits where it was put",
         frame !== null && frame.style.left === "2cm" && frame.style.top === "3cm" &&
@@ -231,7 +233,8 @@
 
       note("a move");
       function pageOf(slide) {
-        return Number(slide.getAttribute("data-odr-page"));
+        var page = slide.getAttribute("data-odr-page");
+        return /^[0-9]+$/.test(page) ? Number(page) : page;
       }
       var order = slides();
       count = ops().length;
@@ -240,7 +243,8 @@
         slides()[3] === order[0] && slides()[0] === order[1] && slides().length === 4);
       var move = ops()[count];
       check("the log states the page's id and its place",
-        move.op === "moveSlide" && move.page === pageOf(order[0]) && move.index === 3, move);
+        move.op === "moveSlide" && move.page === pageOf(order[0]) && move.from === 0 &&
+          move.index === 3, move);
       odr.editing.undo();
       check("undo puts it back", slides()[0] === order[0] && ops().length === count);
       odr.editing.redo();

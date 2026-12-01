@@ -286,17 +286,23 @@
       check("and the editor wrote it", run(11).textContent === "firstX run ");
       check("leaving the caret after it", caret() === "11:6");
       check(
-        "as one setText naming the run",
+        "as one insertText at the caret",
         ops().length === 1 &&
-          ops()[0].op === "setText" &&
+          ops()[0].op === "insertText" &&
           ops()[0].id === 11 &&
-          ops()[0].text === "firstX run "
+          ops()[0].offset === 5 &&
+          ops()[0].text === "X"
       );
 
       select(run(11).firstChild, 6);
       input("insertText", "Y");
       check("a second keystroke folds into the same op", ops().length === 1);
-      check("carrying the text the run ends at", ops()[0].text === "firstXY run ");
+      check(
+        "a setText from the text the run started at to the one it ends at",
+        ops()[0].op === "setText" &&
+          ops()[0].from === "first run " &&
+          ops()[0].text === "firstXY run "
+      );
 
       selectRuns(11, 0, 11, 5);
       check("replacing a stretch is taken", input("insertText", "F") === "taken");
@@ -354,14 +360,17 @@
       check("the caret sits where the text went in", caret() === "11:6");
       var across = ops();
       check(
-        "as setText on each end and a removeElement between",
+        "as a text change on each end and a removeElement between",
         across.length === 3 &&
           across[0].op === "setText" &&
           across[0].id === 11 &&
+          across[0].from === "first run " &&
+          across[0].text === "first-" &&
           across[1].op === "removeElement" &&
           across[1].id === 12 &&
-          across[2].op === "setText" &&
-          across[2].id === 13
+          across[2].op === "deleteText" &&
+          across[2].id === 13,
+        across
       );
 
       // ------------------------------------------- across two paragraphs
@@ -401,10 +410,12 @@
       check("and the caret opens the new paragraph", caret().indexOf(":0") > 0);
       var split = ops();
       check(
-        "as a setText, an insertText and a splitParagraph",
+        "as a deleteText, an insertRun and a splitParagraph",
         split.length === 3 &&
-          split[0].op === "setText" &&
-          split[1].op === "insertText" &&
+          split[0].op === "deleteText" &&
+          split[0].offset === 5 &&
+          split[0].text === " run " &&
+          split[1].op === "insertRun" &&
           split[1].after === 11 &&
           split[2].op === "splitParagraph" &&
           split[2].paragraph === 10 &&
@@ -412,7 +423,9 @@
       );
       check(
         "the created elements carrying ids of their own",
-        split[1].id < 0 && split[2].id < 0 && split[1].id !== split[2].id
+        /^0:[0-9]+$/.test(split[1].id) &&
+          /^0:[0-9]+$/.test(split[2].id) &&
+          split[1].id !== split[2].id
       );
       check("and both paragraphs ending in a line box", boxes() === "wbr wbr wbr wbr wbr");
 
@@ -427,7 +440,10 @@
       check("whose line box says it holds nothing", boxes() === "wbr br wbr wbr wbr");
 
       check("typing into it opens a run", input("insertText", "new") === "taken");
-      check("which the log states by its parent", ops()[1].op === "insertText" && ops()[1].parent < 0);
+      check(
+        "which the log states by its parent",
+        ops()[1].op === "insertRun" && typeof ops()[1].parent === "string"
+      );
       check("and the page holds the text", texts() === "first run a link and a tail|new|bold|third|");
       check("with the line box back to holding something", boxes() === "wbr wbr wbr wbr wbr");
 
@@ -447,7 +463,8 @@
         "as one mergeParagraph",
         ops().length === 1 &&
           ops()[0].op === "mergeParagraph" &&
-          ops()[0].paragraph === 10
+          ops()[0].paragraph === 10 &&
+          ops()[0].next === 20
       );
 
       note("Fallback deletes keep surrogate pairs whole");
@@ -466,8 +483,10 @@
           input(type);
           check(type + " removes the whole emoji, across runs=" + acrossRuns,
             paragraph(10).textContent === before.replace("😀", ""));
-          check("the replay text has no surrogate left",
-            ops().every(function (op) { return !/[\ud800-\udfff]/.test(op.text || ""); }));
+          check("the replay text cuts no surrogate pair",
+            ops().every(function (op) {
+              return !/[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/.test(op.text || "");
+            }));
           odr.editing.undo();
           check("undo restores the emoji", paragraph(10).textContent === before);
         });
@@ -656,12 +675,13 @@
       );
       var cut = ops();
       check(
-        "as a setText, an insertText and a setTextStyle naming the head",
+        "as a deleteText, an insertRun and a setTextStyle naming the head",
         cut.length === 3 &&
-          cut[0].op === "setText" &&
+          cut[0].op === "deleteText" &&
           cut[0].id === 11 &&
-          cut[0].text === "first" &&
-          cut[1].op === "insertText" &&
+          cut[0].offset === 5 &&
+          cut[0].text === " run " &&
+          cut[1].op === "insertRun" &&
           cut[1].after === 11 &&
           cut[1].text === " run " &&
           cut[2].op === "setTextStyle" &&
@@ -670,8 +690,8 @@
       );
       check(
         "the tail carrying the id the log created",
-        cut[1].id < 0 &&
-          run(11).nextSibling.getAttribute("data-odr-id") === String(cut[1].id)
+        typeof cut[1].id === "string" &&
+          run(11).nextSibling.getAttribute("data-odr-id") === cut[1].id
       );
       check(
         "and the selection covers the marked text",
@@ -851,22 +871,27 @@
       );
       check("with the caret inside it", caret() === typed.getAttribute("data-odr-id") + ":1");
       check(
-        "as an insertText and a setTextStyle on the new run",
+        "as an insertRun and a setTextStyle on the new run",
         ops().some(function (op) {
-          return op.op === "insertText" && op.text === "X" && op.id < 0;
+          return op.op === "insertRun" && op.text === "X" && typeof op.id === "string";
         }) &&
           ops().some(function (op) {
-            return op.op === "setTextStyle" && op.id < 0 && op.style.bold === true;
+            return (
+              op.op === "setTextStyle" &&
+              typeof op.id === "string" &&
+              op.style.bold === true &&
+              op.from.bold === false
+            );
           })
       );
       check("more typing stays bold", input("insertText", "Y") === "taken" && typed.textContent === "XY");
       check(
         "and folds into the insert",
         ops().filter(function (op) {
-          return op.op === "insertText";
+          return op.op === "insertRun";
         }).length === 1 &&
           ops().filter(function (op) {
-            return op.op === "insertText";
+            return op.op === "insertRun";
           })[0].text === "XY"
       );
 
@@ -1092,10 +1117,12 @@
         ops().every(function (op) {
           return (
             op.op === "setText" ||
+            op.op === "insertText" ||
+            op.op === "deleteText" ||
             op.op === "setTextStyle" ||
             op.op === "setParagraphStyle" ||
             op.op === "removeElement" ||
-            op.op === "insertText"
+            op.op === "insertRun"
           );
         })
       );
@@ -1134,8 +1161,11 @@
       compose(31, "thirdx");
       check("what the browser wrote is on the log", ops().length === 1, ops());
       check(
-        "as the run's new text",
-        ops()[0].op === "setText" && ops()[0].id === 31 && ops()[0].text === "thirdx",
+        "as the text it put in",
+        ops()[0].op === "insertText" &&
+          ops()[0].id === 31 &&
+          ops()[0].offset === 5 &&
+          ops()[0].text === "x",
         ops()
       );
       check("and the host hears of it", changes.length > 0 && changes[changes.length - 1].canUndo);
@@ -1163,7 +1193,14 @@
       document.body.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
       run(11).firstChild.data = "first rune ";
       document.body.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
-      check("the end of the composition reads the run back", ops().length === 1 && ops()[0].text === "first rune ", ops());
+      check(
+        "the end of the composition reads the run back",
+        ops().length === 1 &&
+          ops()[0].op === "insertText" &&
+          ops()[0].offset === 9 &&
+          ops()[0].text === "e",
+        ops()
+      );
 
       reset();
       select(run(11).firstChild, 5);
@@ -1548,7 +1585,7 @@
         "Delete stated up to a leading picture joins the paragraphs",
         input("deleteContentForward") === "taken" &&
           paragraph(90).querySelector('div[data-odr-id="93"] img') !== null &&
-          JSON.stringify(ops()) === '[{"op":"mergeParagraph","paragraph":90}]',
+          JSON.stringify(ops()) === '[{"op":"mergeParagraph","paragraph":90,"next":92}]',
         JSON.stringify(ops())
       );
       reset();
@@ -1558,7 +1595,7 @@
         input("deleteContentBackward") === "taken" &&
           paragraph(98).querySelector('div[data-odr-id="100"] img') !== null &&
           paragraph(98).textContent === "closedonetwo" &&
-          JSON.stringify(ops()) === '[{"op":"mergeParagraph","paragraph":98}]',
+          JSON.stringify(ops()) === '[{"op":"mergeParagraph","paragraph":98,"next":95}]',
         JSON.stringify(ops())
       );
 
@@ -1592,7 +1629,7 @@
 
       check(
         "the envelope states the version the library takes",
-        JSON.parse(odr.editing.getOperations()).version === 2
+        JSON.parse(odr.editing.getOperations()).version === 3
       );
 
       odr.editing.committed();

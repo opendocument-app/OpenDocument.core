@@ -127,6 +127,7 @@
         "the log is one setContent naming the whole file",
         ops().length === 1 &&
           ops()[0].op === "setContent" &&
+          ops()[0].from === "first line\nsecond line\nthird line" &&
           ops()[0].text === "firstX line\nsecond line\nthird line"
       );
       check("with no id, because a plain file has no elements", ops()[0].id === undefined);
@@ -239,7 +240,7 @@
       var envelope = JSON.parse(odr.editing.getOperations());
       check(
         "the envelope states the version the library takes",
-        envelope.version === 2 && envelope.ops.length === 1
+        envelope.version === 3 && envelope.ops.length === 1
       );
       odr.editing.committed();
       check("committing clears the log", ops().length === 0);

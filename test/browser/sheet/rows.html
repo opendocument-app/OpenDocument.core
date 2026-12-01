@@ -225,7 +225,7 @@
       var at = odr.sheet.positionOf(sum);
       write(0, at.row - 1, "9");
       check("a write after it still reaches the moved sum", staleNow() === at.column + "," + at.row + " 1," + (at.row + 1), staleNow());
-      check("the envelope carries row ops", JSON.parse(odr.editing.getOperations()).version === 2);
+      check("the envelope carries row ops", JSON.parse(odr.editing.getOperations()).version === 3);
     </script>
   </body>
 </html>

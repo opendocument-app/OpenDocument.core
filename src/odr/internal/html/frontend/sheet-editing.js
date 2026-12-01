@@ -242,10 +242,16 @@
           result.push(op);
         } else if (styles) {
           result[at] = Object.assign({}, op, {
+            from: Object.assign({}, op.from, result[at].from),
             style: Object.assign({}, result[at].style, op.style),
           });
         } else {
-          result[at] = op;
+          // the first write's `from`, as the cell held it before the log
+          var folded = Object.assign({}, op, { from: result[at].from });
+          if (written.has(op)) {
+            written.set(folded, written.get(op));
+          }
+          result[at] = folded;
         }
         if (styles) {
           byKey.forEach(function (index, other) {
@@ -573,6 +579,26 @@
     }
   }
 
+  /// What a cell held as an op's `from`: its formula where it states one,
+  /// else its value as `setCell` spells one.
+  function fromValue(before, formula) {
+    if (formula.formula !== null) {
+      return { type: "formula", formula: formula.formula };
+    }
+    switch (before.type) {
+      case "empty":
+      case "number":
+      case "date":
+      case "time":
+      case "string":
+        return before;
+      case "boolean":
+        return { type: "number", number: before.number ? 1 : 0 };
+      default:
+        return { type: "string", text: before.text || "" };
+    }
+  }
+
   /// The formula a cell states, and what it reads, both null for none.
   function formulaOf(cell) {
     return {
@@ -648,6 +674,7 @@
       sheet: sheet,
       column: column,
       row: row,
+      from: fromValue(before, formulaBefore),
       value: value,
     };
     if (formula.formula !== null) {
@@ -2442,14 +2469,26 @@
   }
 
   /// A style op on a cell, or on a row or a column where @p column or @p row
-  /// is null.
-  function styleOp(kind, column, row, style) {
+  /// is null; @p shown is what the cell, or the first of the row or column,
+  /// showed before, the keys of @p style of which are the op's `from`.
+  function styleOp(kind, column, row, style, shown) {
     var op = { op: kind, sheet: sheet };
     if (column !== null) {
       op.column = column;
     }
     if (row !== null) {
       op.row = row;
+    }
+    op.from = {};
+    Object.keys(style).forEach(function (key) {
+      op.from[key] = shown[key];
+    });
+    // the wire has no null colour and no unsized cell
+    if (op.from.color === null) {
+      op.from.color = "#000000";
+    }
+    if (op.from.size === null) {
+      op.from.size = "11pt";
     }
     op.style = Object.assign({}, style);
     return op;
@@ -2536,16 +2575,18 @@
           pin.row === null ? "setColumnStyle" : "setRowStyle",
           pin.column,
           pin.row,
-          style
+          style,
+          styleOf(cells[0].cell)
         )
       );
     }
     cells.forEach(function (at) {
+      var shown = styleOf(at.cell);
       befores.push(snapshot(at.cell));
       paintCell(at.cell, style);
       afters.push(snapshot(at.cell));
       if (!header) {
-        ops.push(styleOp("setCellStyle", at.column, at.row, style));
+        ops.push(styleOp("setCellStyle", at.column, at.row, style, shown));
       }
       rows.add(at.row);
     });
