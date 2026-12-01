@@ -20,6 +20,11 @@
   that the HTML service hands out, operations streamed both ways and made
   invertible, one shared op algebra, checkpoints, mixed versions and
   implementation gates.
+- [Presence design](presence.md): the other participants' carets, selected
+  ranges, frames and cells, in their colors with a label, moved by the edits
+  after them and gliding while their owner types.
+- [Read-aloud design](read-aloud.md): the page picks the blocks to read and
+  highlights the spoken word; the host's native voice speaks them.
 - [Spreadsheet editing design](spreadsheet-editing.md): cells edited and
   formatted by position, and formulas computed in the page.
 - [Plain-text editing design](txt-editing.md): the editor of the plain-text
