@@ -79,12 +79,65 @@
     return false;
   }
 
-  function tell(name) {
+  function tell(name, argument) {
     for (var i = 0; i < editors.length; ++i) {
       if (typeof editors[i][name] === "function") {
-        editors[i][name]();
+        editors[i][name](argument);
       }
     }
+  }
+
+  // -------------------------------------------------------------- streaming
+
+  // The host this page streams its transactions to, while one is connected:
+  // the one transaction it waits on, the ones queued behind it and the one
+  // the running task gathers. See `docs/design/collaborative-editing.md`
+  // decision 3.
+  var connection = null;
+
+  function send() {
+    if (connection.inFlight !== null || connection.queue.length === 0) {
+      return;
+    }
+    var transaction = connection.queue.shift();
+    connection.inFlight = transaction;
+    connection.submit({
+      type: "transaction",
+      client: connection.client,
+      id: transaction.id,
+      base: connection.revision,
+      version: 3,
+      ops: transaction.ops,
+    });
+  }
+
+  /// Ends the transaction the running task gathered: a gesture's steps are
+  /// recorded in one task, and travel, apply and fail together.
+  function flush() {
+    if (connection === null || connection.outgoing === null) {
+      return;
+    }
+    connection.queue.push(connection.outgoing);
+    connection.outgoing = null;
+    send();
+  }
+
+  var later =
+    typeof queueMicrotask === "function"
+      ? queueMicrotask
+      : function (task) {
+          Promise.resolve().then(task);
+        };
+
+  /// Whether any editor answered @p name with @p argument.
+  function askWith(name, argument) {
+    for (var i = editors.length - 1; i >= 0; --i) {
+      var editor = editors[i];
+      if (typeof editor[name] === "function" && editor[name](argument)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// What every editor would hand a save, in the order they attached.
@@ -327,6 +380,125 @@
     committed: function () {
       tell("committed");
       odr.editing.changed();
+    },
+
+    /// Streams every local transaction to @p host's `submit` as the page
+    /// applies it, instead of only recording it. Without a `submit` it goes
+    /// to `odr.onTransaction`, which the host bridge carries as a
+    /// `transaction` message. `client` names this page's created ids,
+    /// `revision` is the session's revision the page was rendered at.
+    connect: function (host) {
+      host = host || {};
+      connection = {
+        submit:
+          typeof host.submit === "function"
+            ? host.submit
+            : function (message) {
+                fire("onTransaction", message);
+              },
+        client: typeof host.client === "number" ? host.client : 0,
+        revision: typeof host.revision === "number" ? host.revision : 0,
+        next: 1,
+        outgoing: null,
+        inFlight: null,
+        queue: [],
+      };
+      tell("connect", connection.client);
+      return true;
+    },
+
+    /// Goes back to recording only; what is still unanswered stays applied.
+    disconnect: function () {
+      if (connection !== null) {
+        connection = null;
+        tell("disconnect");
+      }
+    },
+
+    isConnected: function () {
+      return connection !== null;
+    },
+
+    /// The revision of the session the page last heard of.
+    revision: function () {
+      return connection === null ? null : connection.revision;
+    },
+
+    /// Called by an editor with the ops of a step it applied; answers the id
+    /// of the transaction they travel in, null where nothing is connected.
+    submit: function (ops) {
+      if (connection === null || ops.length === 0) {
+        return null;
+      }
+      if (connection.outgoing === null) {
+        connection.outgoing = { id: connection.next++, ops: [] };
+        later(flush);
+      }
+      for (var i = 0; i < ops.length; ++i) {
+        connection.outgoing.ops.push(ops[i]);
+      }
+      return connection.outgoing.id;
+    },
+
+    /// What the host pushes, as an object or its JSON: `ack` of the
+    /// transaction in flight with the session's revision, `refuse` of it, or
+    /// a `transaction` another participant made. False for one the page
+    /// cannot take, which ends the connection.
+    receive: function (message) {
+      if (typeof message === "string") {
+        message = JSON.parse(message);
+      }
+      if (connection === null || message === null || typeof message !== "object") {
+        return false;
+      }
+      if (message.type === "ack") {
+        if (connection.inFlight === null || message.id !== connection.inFlight.id) {
+          return false;
+        }
+        connection.revision = message.revision;
+        connection.inFlight = null;
+        tell("acknowledged", message.id);
+        send();
+        return true;
+      }
+      if (message.type === "refuse") {
+        if (connection.inFlight === null || message.id !== connection.inFlight.id) {
+          return false;
+        }
+        // what was sent after it was made on top of it, so it goes too
+        flush();
+        var taken = [connection.inFlight.id].concat(
+          connection.queue.map(function (transaction) {
+            return transaction.id;
+          })
+        );
+        connection.inFlight = null;
+        connection.queue = [];
+        tell("rollback", taken);
+        odr.editing.refuse("unsupportedEdit", {
+          transaction: message.id,
+          detail: message.reason === undefined ? null : message.reason,
+        });
+        odr.editing.changed();
+        return true;
+      }
+      if (message.type === "transaction") {
+        flush();
+        if (connection.inFlight !== null || connection.queue.length > 0) {
+          // the session ordered it before what this page has in flight, and
+          // nothing here transforms the one past the other yet
+          return false;
+        }
+        if (!askWith("applyRemote", message.ops)) {
+          odr.onError(codes.unnameableEdit || 0, messages.unnameableEdit);
+          odr.editing.disconnect();
+          return false;
+        }
+        connection.revision = message.revision;
+        odr.editing.changed();
+        return true;
+      }
+      return false;
     },
   };
 

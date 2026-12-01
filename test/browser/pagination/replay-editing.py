@@ -1,41 +1,16 @@
 #!/usr/bin/env python3
 """Replay check-editing.cjs's export, then compare saved/reopened text and style."""
+
 import json
 from pathlib import Path
 import sys
 
 import pyodr
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from replay_snapshot import snapshot  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
-
-
-def walk(element):
-    yield element
-    for child in element.children():
-        yield from walk(child)
-
-
-def snapshot(document):
-    elements = list(walk(document.root_element()))
-    paragraphs = [e for e in elements if e.type() == pyodr.ElementType.paragraph]
-    runs = [e.as_text() for e in elements if e.type() == pyodr.ElementType.text]
-    return {
-        "paragraphs": [
-            "".join(
-                e.as_text().content()
-                for e in walk(p)
-                if e.type() == pyodr.ElementType.text
-            )
-            for p in paragraphs
-        ],
-        "runs": [
-            {
-                "text": run.content(),
-                "bold": run.style().font_weight == pyodr.FontWeight.bold,
-            }
-            for run in runs
-        ],
-    }
 
 
 expected = json.loads(Path(sys.argv[1]).read_text())

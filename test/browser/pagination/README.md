@@ -39,7 +39,15 @@ a local browser; `BROWSER=firefox` switches engines (the default is Chromium).
 node test/browser/pagination/check-editing.cjs /tmp/paginated-edit.json
 PYTHONPATH=cmake-build-relwithdebinfo/python python \
   test/browser/pagination/replay-editing.py /tmp/paginated-edit.json
+node test/browser/pagination/check-stream.cjs /tmp/paginated-stream.json
+PYTHONPATH=cmake-build-relwithdebinfo/python python \
+  test/browser/pagination/replay-stream.py /tmp/paginated-stream.json
 ```
+
+`check-stream.cjs` connects the page (`odr.editing.connect`) to a host that
+acknowledges every transaction, and `replay-stream.py` applies the
+transactions one by one through a core `HtmlEditSession`: the session must
+hold what the page shows, also after a save and a reopen.
 
 The first command checks real typing, cursor movement, Backspace, Enter and
 undo/redo; Chromium additionally exercises native IME updates and replacement

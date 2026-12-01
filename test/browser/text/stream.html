@@ -1,0 +1,301 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: a connected page</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <!-- Two paragraphs of one run each. The host is the page itself: it
+         keeps what the editor submits and answers as a session would. -->
+    <div class="odr-text-flow" id="flow">
+      <x-p data-odr-id="10" style="display:block"
+        ><x-s data-odr-id="11">hello</x-s><wbr></x-p
+      >
+      <x-p data-odr-id="20" style="display:block"
+        ><x-s data-odr-id="21">world</x-s><wbr></x-p
+      >
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="document.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason);
+      };
+      var flow = document.getElementById("flow");
+      var source = flow.innerHTML;
+
+      function run(id) {
+        return document.querySelector('x-s[data-odr-id="' + id + '"]');
+      }
+      function texts() {
+        return Array.prototype.map
+          .call(flow.querySelectorAll("x-p[data-odr-id]"), function (p) {
+            return p.textContent;
+          })
+          .join("|");
+      }
+      function caretIn(node, offset) {
+        var range = document.createRange();
+        range.setStart(node, offset);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+      }
+      function input(type, data) {
+        var event = new InputEvent("beforeinput", {
+          inputType: type,
+          data: data === undefined ? null : data,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.body.dispatchEvent(event);
+      }
+      /// What the editor sent, once the task that recorded it is over.
+      function settled() {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }
+
+      var sent = [];
+      odr.editing.enable();
+      check(
+        "a page connects to a host",
+        odr.editing.connect({
+          client: 3,
+          revision: 7,
+          submit: function (message) {
+            sent.push(message);
+          },
+        }) === true && odr.editing.isConnected()
+      );
+
+      caretIn(run(11).firstChild, 5);
+      input("insertText", "X");
+      check("nothing goes out within the task that typed", sent.length === 0);
+
+      settled()
+        .then(function () {
+          check(
+            "the keystroke goes out as one transaction",
+            sent.length === 1 &&
+              sent[0].type === "transaction" &&
+              sent[0].version === 3 &&
+              sent[0].client === 3 &&
+              sent[0].id === 1 &&
+              sent[0].base === 7 &&
+              JSON.stringify(sent[0].ops) ===
+                '[{"op":"insertText","id":11,"offset":5,"text":"X"}]',
+            sent
+          );
+          caretIn(run(11).firstChild, 6);
+          input("insertText", "Y");
+          return settled();
+        })
+        .then(function () {
+          check("the next waits for the first to be answered", sent.length === 1, sent);
+          check(
+            "an answer to another transaction is not taken",
+            odr.editing.receive({ type: "ack", id: 9, revision: 8 }) === false
+          );
+          check(
+            "an acknowledgement is taken",
+            odr.editing.receive(JSON.stringify({ type: "ack", id: 1, revision: 8 })) === true &&
+              odr.editing.revision() === 8
+          );
+          check(
+            "and sends what waited, on the new revision",
+            sent.length === 2 &&
+              sent[1].id === 2 &&
+              sent[1].base === 8 &&
+              sent[1].ops[0].offset === 6,
+            sent[1]
+          );
+          odr.editing.receive({ type: "ack", id: 2, revision: 9 });
+
+          note("a refusal");
+          caretIn(run(11).firstChild, 3);
+          input("insertParagraph");
+          return settled();
+        })
+        .then(function () {
+          var enter = sent[2];
+          check(
+            "Enter goes out as one transaction of its three ops",
+            enter.ops.length === 3 &&
+              enter.ops[0].op === "deleteText" &&
+              enter.ops[1].op === "insertRun" &&
+              enter.ops[1].id === "3:1" &&
+              enter.ops[2].op === "splitParagraph" &&
+              enter.ops[2].id === "3:2",
+            enter.ops
+          );
+          check("the page shows it", texts() === "hel|loXY|world", texts());
+          check(
+            "a refusal of it is taken",
+            odr.editing.receive({ type: "refuse", id: enter.id, reason: "stale" }) === true
+          );
+          check("and takes it back", texts() === "helloXY|world", texts());
+          check("telling the host", refusals.pop() === "unsupportedEdit");
+          check("the revision stays", odr.editing.revision() === 9);
+
+          note("undo while connected");
+          check("undo is taken", odr.editing.undo() === true);
+          check("and takes the last keystroke back", texts() === "helloX|world", texts());
+          return settled();
+        })
+        .then(function () {
+          var undo = sent[sent.length - 1];
+          check(
+            "sending its inverse as a transaction",
+            JSON.stringify(undo.ops) ===
+              '[{"op":"deleteText","id":11,"offset":6,"text":"Y"}]',
+            undo.ops
+          );
+          odr.editing.receive({ type: "ack", id: undo.id, revision: 10 });
+          check("redo is taken", odr.editing.redo() === true && texts() === "helloXY|world");
+          return settled();
+        })
+        .then(function () {
+          var redo = sent[sent.length - 1];
+          check(
+            "and sends the keystroke again",
+            JSON.stringify(redo.ops) ===
+              '[{"op":"insertText","id":11,"offset":6,"text":"Y"}]',
+            redo.ops
+          );
+          odr.editing.receive({ type: "ack", id: redo.id, revision: 11 });
+
+          note("a merge undone and redone");
+          caretIn(run(21).firstChild, 0);
+          input("deleteContentBackward");
+          return settled();
+        })
+        .then(function () {
+          var merge = sent[sent.length - 1];
+          check(
+            "Backspace at a paragraph start names the one it takes",
+            JSON.stringify(merge.ops) ===
+              '[{"op":"mergeParagraph","paragraph":10,"next":20}]',
+            merge.ops
+          );
+          odr.editing.receive({ type: "ack", id: merge.id, revision: 12 });
+          odr.editing.undo();
+          return settled();
+        })
+        .then(function () {
+          var split = sent[sent.length - 1];
+          check(
+            "its undo splits after the run the paragraph ended with, into the one it took",
+            JSON.stringify(split.ops) ===
+              '[{"op":"splitParagraph","paragraph":10,"id":20,"after":11}]',
+            split.ops
+          );
+          odr.editing.receive({ type: "ack", id: split.id, revision: 13 });
+          odr.editing.redo();
+          return settled();
+        })
+        .then(function () {
+          var again = sent[sent.length - 1];
+          check(
+            "and its redo merges again",
+            JSON.stringify(again.ops) ===
+              '[{"op":"mergeParagraph","paragraph":10,"next":20}]',
+            again.ops
+          );
+          odr.editing.receive({ type: "ack", id: again.id, revision: 14 });
+          check("the page keeps its save envelope", odr.editing.getOperations().indexOf('"version":3') !== -1);
+
+          note("another participant's transactions");
+          check(
+            "a pushed transaction is taken",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 15,
+              ops: [
+                { op: "insertText", id: 21, offset: 5, text: "!" },
+                { op: "insertRun", after: 21, text: "new", id: "9:1" },
+                { op: "splitParagraph", paragraph: 10, after: 21, id: "9:2" },
+                { op: "setTextStyle", id: "9:1", from: { bold: false }, style: { bold: true } },
+              ],
+            }) === true
+          );
+          check("and the page shows it", texts() === "helloXYworld!|new", texts());
+          check(
+            "under the ids it was created with",
+            run("9:1") !== null &&
+              run("9:1").style.fontWeight === "bold" &&
+              document.querySelector('x-p[data-odr-id="9:2"]') !== null
+          );
+          check("at the session's revision", odr.editing.revision() === 15);
+          check("and this page's undo history ends there", odr.editing.undo() === false);
+
+          odr.editing.receive({ type: "transaction", revision: 16, ops: [{ op: "removeElement", id: "9:1" }] });
+          check("a removal is shown", texts() === "helloXYworld!|", texts());
+          odr.editing.receive({ type: "transaction", revision: 17, ops: [{ op: "restoreElement", id: "9:1" }] });
+          check("and its restore", texts() === "helloXYworld!|new", texts());
+          odr.editing.receive({
+            type: "transaction",
+            revision: 18,
+            ops: [{ op: "mergeParagraph", paragraph: 10, next: "9:2" }],
+          });
+          check("a merge is shown", texts() === "helloXYworld!new", texts());
+          odr.editing.receive({
+            type: "transaction",
+            revision: 19,
+            ops: [{ op: "splitParagraph", paragraph: 10, after: 21, id: "9:2" }],
+          });
+          check(
+            "and a split into the paragraph it took brings that one back",
+            texts() === "helloXYworld!|new" &&
+              document.querySelectorAll('x-p[data-odr-id="9:2"]').length === 1,
+            texts()
+          );
+          check(
+            "a transaction naming what the page lacks is not taken",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 20,
+              ops: [
+                { op: "insertText", id: 21, offset: 0, text: "?" },
+                { op: "insertText", id: 999, offset: 0, text: "?" },
+              ],
+            }) === false
+          );
+          check(
+            "and leaves the page as it was, disconnected",
+            texts() === "helloXYworld!|new" && !odr.editing.isConnected(),
+            texts()
+          );
+
+          note("the bridge");
+          var bridged = [];
+          odr.onTransaction = function (message) {
+            bridged.push(message);
+          };
+          odr.editing.disconnect();
+          check("a page disconnects", odr.editing.isConnected() === false);
+          odr.editing.connect({ client: 4 });
+          caretIn(run(11).firstChild, 0);
+          input("insertText", "Z");
+          return settled().then(function () {
+            check(
+              "without a submit, a transaction goes to onTransaction",
+              bridged.length === 1 && bridged[0].client === 4,
+              bridged
+            );
+            odr.editing.disconnect();
+          });
+        });
+    </script>
+  </body>
+</html>

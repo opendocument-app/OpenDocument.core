@@ -185,8 +185,16 @@ void odr_python::bind_html(py::module_ &m) {
       .def("bring_offline", &odr::HtmlView::bring_offline,
            py::arg("output_path"), py::call_guard<py::gil_scoped_release>());
 
+  py::class_<odr::HtmlEditSession>(m, "HtmlEditSession")
+      .def("apply", &odr::HtmlEditSession::apply, py::arg("transaction"),
+           py::call_guard<py::gil_scoped_release>(),
+           "Apply one version-3 transaction; returns its result as JSON.")
+      .def("revision", &odr::HtmlEditSession::revision);
+
   py::class_<odr::HtmlService>(m, "HtmlService")
       .def("config", &odr::HtmlService::config)
+      .def("is_editable", &odr::HtmlService::is_editable)
+      .def("edit_session", &odr::HtmlService::edit_session)
       .def("list_views",
            [](const py::object &self) {
              const auto &service = self.cast<const odr::HtmlService &>();

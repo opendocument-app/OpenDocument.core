@@ -59,11 +59,13 @@
   // ---------------------------------------------------------------- address
 
   // ids for the elements this page creates, `<client>:<n>`; the render wrote
-  // numbers, and replay tells the two apart by the type
+  // numbers, and replay tells the two apart by the type. A page that is not
+  // connected is client 0.
+  var client = 0;
   var lastMinted = 0;
 
   function mint() {
-    return "0:" + ++lastMinted;
+    return client + ":" + ++lastMinted;
   }
 
   /// The id @p text spells: a number the render wrote, else a created id.
@@ -177,13 +179,261 @@
   }
 
   /// Puts @p step on the log without applying it: the page shows it already.
+  /// A connected page sends its ops at once.
   function record(step) {
     step.gesture = gesture;
     done.push(step);
     undone.length = 0;
+    remember(odr.editing.submit(step.ops), function () {
+      step.revert();
+      done.splice(done.lastIndexOf(step), 1);
+    });
     odr.editing.changed();
     markFrames(selectedPage());
     return step;
+  }
+
+  // ------------------------------------------------------------- streaming
+
+  // what this page sent and the session has not answered yet, oldest first,
+  // each with how to take it back should the session refuse it
+  var sent = [];
+
+  /// Keeps how to take back what went out in @p transaction; nothing where
+  /// the page is not connected.
+  function remember(transaction, takeBack) {
+    if (transaction !== null) {
+      sent.push({ transaction: transaction, takeBack: takeBack });
+    }
+  }
+
+  // the run a merge's paragraph ended with, which its inverse splits after
+  var merges = new WeakMap();
+
+  /// The op that takes @p op back, null for one that has none. See
+  /// `docs/design/document-editing.md`.
+  function invertOp(op) {
+    switch (op.op) {
+      case "setText":
+        return { op: "setText", id: op.id, from: op.text, text: op.from };
+      case "insertText":
+        return { op: "deleteText", id: op.id, offset: op.offset, text: op.text };
+      case "deleteText":
+        return { op: "insertText", id: op.id, offset: op.offset, text: op.text };
+      case "insertRun":
+      case "insertParagraph":
+      case "insertTextBox":
+      case "restoreElement":
+        return { op: "removeElement", id: op.id };
+      case "removeElement":
+        return { op: "restoreElement", id: op.id };
+      case "insertSlide":
+        return { op: "removeSlide", page: op.id };
+      case "removeSlide":
+        return { op: "restoreElement", id: op.page };
+      case "moveSlide":
+        return { op: "moveSlide", page: op.page, from: op.index, index: op.from };
+      case "splitParagraph": {
+        var merge = { op: "mergeParagraph", paragraph: op.paragraph, next: op.id };
+        merges.set(merge, op.after === undefined ? null : op.after);
+        return merge;
+      }
+      case "mergeParagraph": {
+        var split = { op: "splitParagraph", paragraph: op.paragraph, id: op.next };
+        var after = merges.get(op);
+        if (after !== undefined && after !== null) {
+          split.after = after;
+        }
+        return split;
+      }
+      case "setTextStyle":
+      case "setParagraphStyle":
+        return { op: op.op, id: op.id, from: op.style, style: op.from };
+      default:
+        return null;
+    }
+  }
+
+  // what another participant removed, by id, for its restore
+  var removedRemotely = new Map();
+
+  function byId(id) {
+    var found = root.querySelector('[data-odr-id="' + String(id) + '"]');
+    if (found === null) {
+      throw new Error("no element " + id);
+    }
+    return found;
+  }
+
+  /// The step another participant's @p op makes of this page. Throws where
+  /// the page cannot name what it names.
+  function remoteStep(op) {
+    switch (op.op) {
+      case "setText":
+        return setRunText(byId(op.id), op.text);
+      case "insertText":
+      case "deleteText": {
+        var run = byId(op.id);
+        var text = run.textContent;
+        var at = op.offset;
+        return setRunText(
+          run,
+          op.op === "insertText"
+            ? text.slice(0, at) + op.text + text.slice(at)
+            : text.slice(0, at) + text.slice(at + op.text.length)
+        );
+      }
+      case "insertRun":
+        if (op.parent !== undefined) {
+          return appendRun(byId(op.parent), op.text, op.id);
+        }
+        return op.after !== undefined
+          ? insertRun(byId(op.after), "after", op.text, op.id)
+          : insertRun(byId(op.before), "before", op.text, op.id);
+      case "removeElement": {
+        var element = byId(op.id);
+        var step = removeElement(element);
+        removedRemotely.set(String(op.id), element);
+        return step;
+      }
+      case "restoreElement":
+        return restoreStep(op.id);
+      case "insertParagraph":
+        return insertParagraph(byId(op.after), op.id);
+      case "splitParagraph": {
+        var paragraph = byId(op.paragraph);
+        var after = op.after === undefined ? null : byId(op.after);
+        var back = removedRemotely.get(String(op.id));
+        var split = splitParagraph(paragraph, after, op.id);
+        if (back === undefined) {
+          return split;
+        }
+        // the paragraph a merge took returns as it was, not as a copy
+        return {
+          ops: split.ops,
+          apply: function () {
+            split.apply();
+            var tail = split.tail;
+            tail.parentNode.insertBefore(back, tail);
+            while (back.firstChild !== null) {
+              back.removeChild(back.firstChild);
+            }
+            while (tail.firstChild !== null) {
+              back.appendChild(tail.firstChild);
+            }
+            tail.parentNode.removeChild(tail);
+            removedRemotely.delete(String(op.id));
+          },
+          revert: function () {
+            throw new Error("a remote split is not taken back");
+          },
+        };
+      }
+      case "mergeParagraph": {
+        var merged = byId(op.paragraph);
+        var next = byId(op.next);
+        if (merged.nextElementSibling !== next) {
+          throw new Error("element " + op.next + " does not follow");
+        }
+        removedRemotely.set(String(op.next), next);
+        return mergeParagraph(merged);
+      }
+      case "setTextStyle":
+        return setRunStyle(byId(op.id), op.style);
+      case "setParagraphStyle":
+        return setParagraphStyle(byId(op.id), op.style);
+      default:
+        throw new Error("no view of " + op.op);
+    }
+  }
+
+  /// Puts back what another participant removed, the element @p id names or
+  /// one that holds it.
+  function restoreStep(id) {
+    var key = String(id);
+    var element = removedRemotely.get(key);
+    if (element === undefined) {
+      removedRemotely.forEach(function (candidate, candidateKey) {
+        if (
+          element === undefined &&
+          candidate.querySelector('[data-odr-id="' + key + '"]') !== null
+        ) {
+          element = candidate;
+          key = candidateKey;
+        }
+      });
+    }
+    if (element === undefined || element.odrRemovedFrom === undefined) {
+      throw new Error("no removed element " + id);
+    }
+    var from = element.odrRemovedFrom;
+    return {
+      ops: [],
+      apply: function () {
+        from.parent.insertBefore(element, from.next);
+        removedRemotely.delete(key);
+      },
+      revert: function () {
+        element.parentNode.removeChild(element);
+      },
+    };
+  }
+
+  /// Applies another participant's transaction to the page, whole or not at
+  /// all. The page's own undo history ends there.
+  function applyRemote(ops) {
+    finishComposition();
+    dropPending();
+    var applied = [];
+    try {
+      for (var i = 0; i < ops.length; ++i) {
+        var step = remoteStep(ops[i]);
+        if (step !== null) {
+          step.apply();
+          applied.push(step);
+        }
+      }
+    } catch (error) {
+      for (var j = applied.length - 1; j >= 0; --j) {
+        try {
+          applied[j].revert();
+        } catch (ignored) {
+          break;
+        }
+      }
+      return false;
+    }
+    done.length = 0;
+    undone.length = 0;
+    markFrames();
+    return true;
+  }
+
+  /// The ops that take @p steps back, last first; null where one has none.
+  function inverseOf(steps) {
+    var ops = [];
+    for (var i = steps.length - 1; i >= 0; --i) {
+      for (var j = steps[i].ops.length - 1; j >= 0; --j) {
+        var inverse = invertOp(steps[i].ops[j]);
+        if (inverse === null) {
+          return null;
+        }
+        ops.push(inverse);
+      }
+    }
+    return ops;
+  }
+
+  /// The ops that do @p steps again after their inverse, which brings back
+  /// what they created rather than creating it twice.
+  function redoOf(steps) {
+    var ops = [];
+    for (var i = 0; i < steps.length; ++i) {
+      for (var j = 0; j < steps[i].ops.length; ++j) {
+        ops.push(invertOp(invertOp(steps[i].ops[j])));
+      }
+    }
+    return ops;
   }
 
   /// A copy of @p op carrying @p text: folding must not write into the
@@ -380,8 +630,10 @@
 
   /// A run beside @p anchor, cloned from it so it lands in the same parent -
   /// which is what gives it the same style on replay.
-  function insertRun(anchor, where, text) {
-    var id = mint();
+  /// @p given is the id another participant created it under; else a fresh
+  /// one. The same holds for every builder that creates.
+  function insertRun(anchor, where, text, given) {
+    var id = given === undefined ? mint() : given;
     var run = shellCopy(anchor, id);
     run.textContent = text;
     var op = { op: "insertRun", text: text, id: id };
@@ -403,8 +655,8 @@
 
   /// The first run of a paragraph that holds none: what a reader types into
   /// after Enter.
-  function appendRun(paragraph, text) {
-    var id = mint();
+  function appendRun(paragraph, text, given) {
+    var id = given === undefined ? mint() : given;
     var run = document.createElement("x-s");
     run.setAttribute("data-odr-id", String(id));
     run.textContent = text;
@@ -429,6 +681,8 @@
     return {
       ops: [{ op: "removeElement", id: idOf(element) }],
       apply: function () {
+        // where it sat, for a restore another participant sends
+        element.odrRemovedFrom = { parent: parent, next: at };
         parent.removeChild(element);
       },
       revert: function () {
@@ -489,8 +743,8 @@
     return op;
   }
 
-  function splitParagraph(paragraph, after) {
-    var id = mint();
+  function splitParagraph(paragraph, after, given) {
+    var id = given === undefined ? mint() : given;
     var undoLog = [];
     var tail = null;
 
@@ -530,14 +784,24 @@
   function mergeParagraph(paragraph) {
     var next = null;
     var undoLog = [];
+    var op = {
+      op: "mergeParagraph",
+      paragraph: idOf(paragraph),
+      next: idOf(paragraph.nextElementSibling),
+    };
+    // its own, not one of a text box it holds
+    var addressed = Array.prototype.filter.call(
+      paragraph.querySelectorAll("[data-odr-id]"),
+      function (element) {
+        return element.parentElement.closest("x-p[data-odr-id]") === paragraph;
+      }
+    );
+    merges.set(
+      op,
+      addressed.length === 0 ? null : idOf(addressed[addressed.length - 1])
+    );
     return {
-      ops: [
-        {
-          op: "mergeParagraph",
-          paragraph: idOf(paragraph),
-          next: idOf(paragraph.nextElementSibling),
-        },
-      ],
+      ops: [op],
       apply: function () {
         undoLog = [];
         next = paragraph.nextElementSibling;
@@ -631,8 +895,8 @@
     };
   }
 
-  function insertParagraph(after) {
-    var id = mint();
+  function insertParagraph(after, given) {
+    var id = given === undefined ? mint() : given;
     var paragraph = shellCopy(after, id);
     paragraph.appendChild(document.createElement("br"));
     return {
@@ -2623,6 +2887,31 @@
       markActiveFrame();
     },
     operations: operations,
+    connect: function (id) {
+      client = id;
+      sent = [];
+    },
+    applyRemote: applyRemote,
+    disconnect: function () {
+      sent = [];
+    },
+    acknowledged: function (transaction) {
+      sent = sent.filter(function (entry) {
+        return entry.transaction !== null && entry.transaction > transaction;
+      });
+    },
+    /// Takes back what the refused @p transactions sent, newest first.
+    rollback: function (transactions) {
+      finishComposition();
+      dropPending();
+      for (var i = sent.length - 1; i >= 0; --i) {
+        if (transactions.indexOf(sent[i].transaction) !== -1) {
+          sent[i].takeBack();
+          sent.splice(i, 1);
+        }
+      }
+      markFrames();
+    },
     insertSlide: insertSlide,
     insertTextBox: insertTextBox,
     removeSlide: removeSlide,
@@ -2655,11 +2944,27 @@
           return false;
         }
         var taken = done[done.length - 1].gesture;
+        var steps = [];
+        for (var at = done.length - 1; at >= 0 && done[at].gesture === taken; --at) {
+          steps.unshift(done[at]);
+        }
+        var inverse = odr.editing.isConnected() ? inverseOf(steps) : [];
+        if (inverse === null) {
+          odr.editing.refuse("unsupportedEdit", null);
+          return false;
+        }
         while (done.length > 0 && done[done.length - 1].gesture === taken) {
           var step = done.pop();
           step.revert();
           undone.push(step);
         }
+        remember(odr.editing.submit(inverse), function () {
+          for (var i = 0; i < steps.length; ++i) {
+            steps[i].apply();
+            undone.splice(undone.lastIndexOf(steps[i]), 1);
+            done.push(steps[i]);
+          }
+        });
         var view = viewAdapter();
         if (view) view.restore(step.selectionBefore);
         odr.editing.changed();
@@ -2675,11 +2980,20 @@
           return false;
         }
         var given = undone[undone.length - 1].gesture;
+        var steps = [];
         while (undone.length > 0 && undone[undone.length - 1].gesture === given) {
           var step = undone.pop();
           step.apply();
           done.push(step);
+          steps.push(step);
         }
+        remember(odr.editing.submit(redoOf(steps)), function () {
+          for (var i = steps.length - 1; i >= 0; --i) {
+            steps[i].revert();
+            done.splice(done.lastIndexOf(steps[i]), 1);
+            undone.push(steps[i]);
+          }
+        });
         var view = viewAdapter();
         if (view) view.restore(step.selectionAfter);
         odr.editing.changed();
