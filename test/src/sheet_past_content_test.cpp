@@ -48,9 +48,9 @@ std::string text_at(const Sheet &sheet, const std::uint32_t column,
 
 void set_cell(const Document &document, const std::uint32_t column,
               const std::uint32_t row, const std::string &value) {
-  document.edit(R"({"version":2,"ops":[{"op":"setCell","sheet":0,"column":)" +
+  document.edit(R"({"version":3,"ops":[{"op":"setCell","sheet":0,"column":)" +
                 std::to_string(column) + R"(,"row":)" + std::to_string(row) +
-                R"(,"value":)" + value + "}]}");
+                R"(,"from":{"type":"empty"},"value":)" + value + "}]}");
 }
 
 struct Case final {

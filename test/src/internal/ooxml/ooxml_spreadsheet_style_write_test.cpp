@@ -218,8 +218,9 @@ TEST(OoxmlSpreadsheetStyleWrite, the_op_carries_the_fill_and_the_text_keys) {
   const Document document = decode(workbook(one_string));
 
   document.edit(
-      R"({"version": 2, "ops": [{"op": "setCellStyle", "sheet": 0,)"
+      R"({"version": 3, "ops": [{"op": "setCellStyle", "sheet": 0,)"
       R"( "column": 0, "row": 0,)"
+      R"( "from": {"fill": null, "bold": false, "align": null},)"
       R"( "style": {"fill": "#ffff00", "bold": true, "align": "center"}}]})");
 
   const Sheet sheet = first_sheet(document);
@@ -231,11 +232,11 @@ TEST(OoxmlSpreadsheetStyleWrite, the_op_carries_the_fill_and_the_text_keys) {
 TEST(OoxmlSpreadsheetStyleWrite, align_null_is_general_again) {
   const Document document = decode(workbook(one_string));
 
-  document.edit(R"({"version": 2, "ops": [)"
+  document.edit(R"({"version": 3, "ops": [)"
                 R"({"op": "setCellStyle", "sheet": 0, "column": 0, "row": 0,)"
-                R"( "style": {"align": "right"}},)"
+                R"( "from": {"align": null}, "style": {"align": "right"}},)"
                 R"({"op": "setCellStyle", "sheet": 0, "column": 0, "row": 0,)"
-                R"( "style": {"align": null}}]})");
+                R"( "from": {"align": "right"}, "style": {"align": null}}]})");
 
   EXPECT_EQ(
       first_sheet(saved_document(document)).cell_style(0, 0).horizontal_align,
@@ -373,11 +374,11 @@ TEST(OoxmlSpreadsheetStyleWrite, a_col_of_several_columns_is_cut) {
 TEST(OoxmlSpreadsheetStyleWrite, the_ops_name_a_row_and_a_column) {
   const Document document = rows_and_columns();
 
-  document.edit(R"({"version": 2, "ops": [)"
+  document.edit(R"({"version": 3, "ops": [)"
                 R"({"op": "setRowStyle", "sheet": 0, "row": 2,)"
-                R"( "style": {"fill": "#00ff00"}},)"
+                R"( "from": {"fill": null}, "style": {"fill": "#00ff00"}},)"
                 R"({"op": "setColumnStyle", "sheet": 0, "column": 4,)"
-                R"( "style": {"fill": "#0000ff"}}]})");
+                R"( "from": {"fill": null}, "style": {"fill": "#0000ff"}}]})");
 
   const Document saved = saved_document(document);
   const Sheet sheet = first_sheet(saved);

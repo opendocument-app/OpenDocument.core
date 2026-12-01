@@ -6,9 +6,11 @@
 #include <odr/file.hpp>
 #include <odr/quantity.hpp>
 
+#include <odr/internal/common/edit_replay.hpp>
 #include <odr/internal/util/document_util.hpp>
 
 #include <emscripten/bind.h>
+#include <nlohmann/json.hpp>
 
 #include <cstdint>
 #include <sstream>
@@ -155,67 +157,77 @@ emscripten::val append_text(const Handle handle, const double parent,
   });
 }
 
-/// Replays a style operation through the shared editor envelope parser.
-emscripten::val edit_style(const Handle handle, const std::string &op,
-                           const std::string &place,
-                           const emscripten::val style) {
-  Session &s = session(handle);
+/// @p style, a JS object, as the style ops of an envelope spell it.
+nlohmann::json style_json(const emscripten::val style) {
   if (style.isUndefined() || style.isNull() ||
       style.typeOf().as<std::string>() != "object") {
-    throw std::invalid_argument(op + " takes a style object");
+    throw std::invalid_argument("a style takes an object");
   }
-  const std::string json =
-      emscripten::val::global("JSON").call<std::string>("stringify", style);
-  document_of(s).edit(R"({"version":2,"ops":[{"op":")" + op + R"(",)" + place +
-                      R"(,"style":)" + json + "}]}");
-  return ok();
+  return nlohmann::json::parse(
+      emscripten::val::global("JSON").call<std::string>("stringify", style));
+}
+
+std::uint32_t index_of(const double index) {
+  return checked_integer<std::uint32_t>(index);
+}
+
+/// The @p ordinal -th sheet, as an op names one.
+Sheet sheet_at(Session &s, const double ordinal) {
+  std::uint32_t seen = 0;
+  const std::uint32_t wanted = index_of(ordinal);
+  for (const Element child : document_of(s).root_element().children()) {
+    if (child.type() == ElementType::sheet && seen++ == wanted) {
+      return child.as_sheet();
+    }
+  }
+  throw std::invalid_argument("sheet " + std::to_string(wanted) + " not found");
 }
 
 emscripten::val set_text_style(const Handle handle, const double id,
                                const emscripten::val style) {
   return guarded([&] {
-    return edit_style(
-        handle, "setTextStyle",
-        "\"id\":" +
-            std::to_string(element_of(session(handle), id).identifier()),
-        style);
+    const Text text = element_of(session(handle), id).as_text();
+    if (!text) {
+      throw std::invalid_argument("not a text element");
+    }
+    text.set_style(internal::parse_text_style(style_json(style)));
+    return ok();
   });
 }
 
 emscripten::val set_paragraph_style(const Handle handle, const double id,
                                     const emscripten::val style) {
   return guarded([&] {
-    return edit_style(
-        handle, "setParagraphStyle",
-        "\"id\":" +
-            std::to_string(element_of(session(handle), id).identifier()),
-        style);
+    const Paragraph paragraph = element_of(session(handle), id).as_paragraph();
+    if (!paragraph) {
+      throw std::invalid_argument("not a paragraph");
+    }
+    paragraph.set_style(internal::parse_paragraph_style(style_json(style)));
+    return ok();
   });
-}
-
-std::string index_field(const std::string &name, const double index) {
-  return '"' + name + R"(":)" +
-         std::to_string(checked_integer<std::uint32_t>(index));
 }
 
 emscripten::val set_cell_style(const Handle handle, const double sheet,
                                const double column, const double row,
                                const emscripten::val style) {
   return guarded([&] {
-    return edit_style(handle, "setCellStyle",
-                      index_field("sheet", sheet) + "," +
-                          index_field("column", column) + "," +
-                          index_field("row", row),
-                      style);
+    const auto [cell_style, text_style] =
+        internal::parse_cell_style(style_json(style));
+    sheet_at(session(handle), sheet)
+        .set_cell_style(index_of(column), index_of(row), cell_style,
+                        text_style);
+    return ok();
   });
 }
 
 emscripten::val set_row_style(const Handle handle, const double sheet,
                               const double row, const emscripten::val style) {
   return guarded([&] {
-    return edit_style(
-        handle, "setRowStyle",
-        index_field("sheet", sheet) + "," + index_field("row", row), style);
+    const auto [cell_style, text_style] =
+        internal::parse_cell_style(style_json(style));
+    sheet_at(session(handle), sheet)
+        .set_row_style(index_of(row), cell_style, text_style);
+    return ok();
   });
 }
 
@@ -223,46 +235,53 @@ emscripten::val set_column_style(const Handle handle, const double sheet,
                                  const double column,
                                  const emscripten::val style) {
   return guarded([&] {
-    return edit_style(handle, "setColumnStyle",
-                      index_field("sheet", sheet) + "," +
-                          index_field("column", column),
-                      style);
+    const auto [cell_style, text_style] =
+        internal::parse_cell_style(style_json(style));
+    sheet_at(session(handle), sheet)
+        .set_column_style(index_of(column), cell_style, text_style);
+    return ok();
   });
 }
 
-/// Replays a row or column operation; @p axis names its index.
+/// A row or column operation; @p axis names its index.
 emscripten::val edit_structure(const Handle handle, const std::string &op,
-                               const std::string &axis, const double sheet,
-                               const double index, const double count) {
+                               const double sheet, const double index,
+                               const double count) {
   return guarded([&] {
-    document_of(session(handle))
-        .edit(R"({"version":2,"ops":[{"op":")" + op + R"(",)" +
-              index_field("sheet", sheet) + "," + index_field(axis, index) +
-              "," + index_field("count", count) + "}]}");
+    const Sheet target = sheet_at(session(handle), sheet);
+    const std::uint32_t at = index_of(index);
+    const std::uint32_t n = index_of(count);
+    if (op == "insertRows") {
+      target.insert_rows(at, n);
+    } else if (op == "deleteRows") {
+      target.delete_rows(at, n);
+    } else if (op == "insertColumns") {
+      target.insert_columns(at, n);
+    } else {
+      target.delete_columns(at, n);
+    }
     return ok();
   });
 }
 
 emscripten::val insert_rows(const Handle handle, const double sheet,
                             const double row, const double count) {
-  return edit_structure(handle, "insertRows", "row", sheet, row, count);
+  return edit_structure(handle, "insertRows", sheet, row, count);
 }
 
 emscripten::val delete_rows(const Handle handle, const double sheet,
                             const double row, const double count) {
-  return edit_structure(handle, "deleteRows", "row", sheet, row, count);
+  return edit_structure(handle, "deleteRows", sheet, row, count);
 }
 
 emscripten::val insert_columns(const Handle handle, const double sheet,
                                const double column, const double count) {
-  return edit_structure(handle, "insertColumns", "column", sheet, column,
-                        count);
+  return edit_structure(handle, "insertColumns", sheet, column, count);
 }
 
 emscripten::val delete_columns(const Handle handle, const double sheet,
                                const double column, const double count) {
-  return edit_structure(handle, "deleteColumns", "column", sheet, column,
-                        count);
+  return edit_structure(handle, "deleteColumns", sheet, column, count);
 }
 
 /// @p after of 0 is `null_element_id`: split before every child.
@@ -306,13 +325,11 @@ emscripten::val insert_sheet(const Handle handle, const double index,
   });
 }
 
-/// Sheets have no ids here, so these replay the envelope ops that address
-/// one by its position.
+/// Sheets have no ids here, so these name one by its position.
 emscripten::val remove_sheet(const Handle handle, const double sheet) {
   return guarded([&] {
     Session &s = session(handle);
-    document_of(s).edit(R"({"version":2,"ops":[{"op":"removeSheet",)" +
-                        index_field("sheet", sheet) + "}]}");
+    document_of(s).remove(sheet_at(s, sheet));
     drop_views(s);
     return ok();
   });
@@ -322,9 +339,8 @@ emscripten::val move_sheet(const Handle handle, const double sheet,
                            const double index) {
   return guarded([&] {
     Session &s = session(handle);
-    document_of(s).edit(R"({"version":2,"ops":[{"op":"moveSheet",)" +
-                        index_field("sheet", sheet) + "," +
-                        index_field("index", index) + "}]}");
+    document_of(s).as_spreadsheet().move_sheet(sheet_at(s, sheet),
+                                               index_of(index));
     drop_views(s);
     return ok();
   });

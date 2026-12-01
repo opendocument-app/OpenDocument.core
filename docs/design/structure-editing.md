@@ -81,17 +81,19 @@ creation rules are in [document creation](document-creation.md).
 | `removeSheet` | `sheet` |
 | `moveSheet` | `sheet`, `index` |
 | `removeSlide` | `page` |
-| `moveSlide` | `page`, `index` |
+| `moveSlide` | `page`, `from`, `index` |
 
-- `id`, `frames` and `paragraphs` are the negative ids of what the op
-  creates, so later ops can type into it:
-  `{"op": "insertText", "parent": -4, "text": "Agenda", "id": -6}`.
+- `id`, `frames` and `paragraphs` are the created ids (`"<client>:<n>"`) of
+  what the op creates, so later ops can type into it:
+  `{"op": "insertRun", "parent": "0:4", "text": "Agenda", "id": "0:6"}`.
   `frames` and `paragraphs` are optional. A list whose length is not the
   layout's placeholder count throws before the slide is made: the page drew
   a different slide than replay would make.
 - A sheet is addressed by position, counted as the ops before it left the
-  sheets. `page` is a slide id, negative for one inserted earlier in the
-  envelope.
+  sheets. `page` is a slide id, or the created id of one inserted earlier.
+  `moveSlide` states the index the slide leaves, `from`, as its inverse.
+- A removed odp slide or ods sheet comes back with `restoreElement`; a pptx
+  slide and an xlsx sheet do not yet.
 - A move's `index` is where the element ends up, counted after the move.
 - Lengths are `Measure` strings, such as `"2.5cm"`.
 
@@ -103,7 +105,7 @@ editable presentation or drawing view carries what it needs to draw one.
 - A `<template>` per layout (`odr-slide-template`) and one for a text box
   (`odr-text-box-template`), each rendered from what replay copies, so the
   script needs no second model. `data-odr-frames` and `data-odr-paragraphs`
-  name the elements that take a fresh negative id; every other id in a
+  name the elements that take a fresh created id; every other id in a
   clone is dropped.
 - A slide carries its id as `data-odr-page`, not `data-odr-id`, so a range
   cannot select a slide and remove it.

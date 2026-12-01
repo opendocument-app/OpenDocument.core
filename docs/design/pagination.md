@@ -109,7 +109,7 @@ selected logical paragraphs so page splits do not introduce extra paragraph
 breaks. Layout operations never append editing operations.
 
 The [source/view adapter](paginated-editing.md) maps commands and logical
-selection through the fragments, preserving original IDs and version 2 editing
+selection through the fragments, preserving original IDs and version 3 editing
 operations. Headers and footers remain outside the editable projection.
 
 Edits invalidate pages from the affected paragraph/page onward. Text-only edits

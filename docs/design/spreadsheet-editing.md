@@ -57,8 +57,8 @@ text never had.
 
 ### 1. A cell is the unit of editing, addressed by position
 
-The op is `setCell {sheet, column, row, value}`, not an element id and not a
-path.
+The op is `setCell {sheet, column, row, from, value}`, not an element id and
+not a path. `from` is the value the cell held, the op's inverse.
 
 **Why:** an empty cell, and a repeated ODS cell, has no element, so an id
 cannot name it. A position can, and it is what the file itself uses. Nothing
@@ -66,28 +66,32 @@ is renumbered when the only op replaces a cell's whole content, so the
 id-stability question of `editing.md` does not arise for a sheet. Ids stay the
 answer for text, where an insertion point inside a paragraph has no position.
 
-Coalescing is a map keyed by position, last write wins. Undo keeps the previous
-value beside the op. The log is idempotent.
+Coalescing is a map keyed by position: the first write's `from` and the last
+write's `value`. The log is idempotent.
 
 ### 2. One op-log envelope
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "ops": [
     {"op": "setCell", "sheet": 0, "column": 1, "row": 2,
+     "from": {"type": "empty"},
      "value": {"type": "number", "number": 12.5, "text": "12.5"}},
     {"op": "setCell", "sheet": 0, "column": 1, "row": 3,
+     "from": {"type": "empty"},
      "value": {"type": "string", "text": "total"}},
     {"op": "setCell", "sheet": 0, "column": 1, "row": 4,
+     "from": {"type": "string", "text": "old"},
      "value": {"type": "empty"}}
   ]
 }
 ```
 
-`Document::edit` throws on the first op it cannot apply and leaves the ones
-before it applied. A host replays onto a fresh decode, so a failed replay
-costs nothing. `version` is the wire version. A document stamp (`editing.md`
+`Document::edit` applies an envelope whole or not at all. A style op carries
+`from` the same way, with the keys of its `style`. `deleteRows` and
+`deleteColumns` have no inverse yet: an envelope that fails after one leaves
+the document changed, and says so. `version` is the wire version. A document stamp (`editing.md`
 decision 7) is not needed for a sheet: a position is meaningful against any
 decode of the same file.
 

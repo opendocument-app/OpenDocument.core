@@ -18,6 +18,15 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- `Document::edit` and `TextFile::edit` take edit envelope version 3 and refuse every other
+  version. Every op states what it replaces (`from`, or the text it deletes),
+  text changes travel as `insertText` and `deleteText` at UTF-16 offsets, a
+  new run is `insertRun`, a created element is named `"<client>:<n>"`, and
+  `restoreElement` brings back a removed one. An envelope applies whole or
+  not at all. A page records version 3 itself, so a host that passes
+  `getOperations()` through changes nothing. See
+  `docs/design/document-editing.md`.
+
 - `Document::restore` brings back what `Document::remove` took, under the
   same ids, and `Document::unmerge_paragraph` takes back
   `merge_paragraph_with_next`. A removed element is kept until the document

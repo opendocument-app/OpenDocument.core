@@ -58,16 +58,25 @@
 
   // ---------------------------------------------------------------- address
 
-  // ids for the elements this session creates; the render wrote the positive
-  // ones, and replay tells the two apart by the sign
+  // ids for the elements this page creates, `<client>:<n>`; the render wrote
+  // numbers, and replay tells the two apart by the type
   var lastMinted = 0;
 
   function mint() {
-    return --lastMinted;
+    return "0:" + ++lastMinted;
+  }
+
+  /// The id @p text spells: a number the render wrote, else a created id.
+  function idFrom(text) {
+    return /^[0-9]+$/.test(text) ? Number(text) : text;
   }
 
   function idOf(element) {
-    return element === null ? null : Number(element.getAttribute("data-odr-id"));
+    return element === null ? null : idFrom(element.getAttribute("data-odr-id"));
+  }
+
+  function pageIdOf(page) {
+    return idFrom(page.getAttribute("data-odr-page"));
   }
 
   /// The run @p node sits in, or null where it sits outside every run. A
@@ -239,37 +248,62 @@
     return result;
   }
 
-  function withStyle(op, style) {
-    return { op: op.op, id: op.id, style: merged(op.style, style) };
+  /// @p earlier with @p later's keys written over it: the first value each
+  /// key had, and the last it was given.
+  function withStyle(earlier, later) {
+    return {
+      op: earlier.op,
+      id: earlier.id,
+      from: merged(later.from, earlier.from),
+      style: merged(earlier.style, later.style),
+    };
   }
 
-  /// Folds what a save need not carry: several edits to one run are the text
-  /// it ends at, a run created and typed into is one insert, and two marks on
-  /// one run, or two alignments of one paragraph, are one where the later
-  /// keys win.
+  // what a text op's run held before and after the step that made it, by op
+  var texts = new WeakMap();
+
+  var TEXT_OPS = ["setText", "insertText", "deleteText"];
+
+  /// The text @p op's run held before it, a fold of earlier ones included.
+  function textBefore(op) {
+    return op.op === "setText" ? op.from : texts.get(op).before;
+  }
+
+  /// Folds what a save need not carry: several edits to one run are one
+  /// `setText` from the text it started at to the one it ends at, a run
+  /// created and typed into is one insert, and two marks on one run, or two
+  /// alignments of one paragraph, are one where the later keys win. The
+  /// result is still invertible.
   function coalesce(ops) {
     var result = [];
     for (var i = 0; i < ops.length; ++i) {
       var op = ops[i];
       var at = -1;
-      if (op.op === "setText") {
-        at = foldable(result, op, ["setText", "insertText"], ["setTextStyle"]);
+      if (TEXT_OPS.indexOf(op.op) !== -1) {
+        at = foldable(result, op, ["insertRun"].concat(TEXT_OPS), [
+          "setTextStyle",
+        ]);
         if (at !== -1) {
-          result[at] = withText(result[at], op.text);
+          var after = texts.get(op).after;
+          var earlier = result[at];
+          result[at] =
+            earlier.op === "insertRun"
+              ? withText(earlier, after)
+              : { op: "setText", id: op.id, from: textBefore(earlier), text: after };
           continue;
         }
       }
       if (op.op === "setTextStyle") {
-        at = foldable(result, op, ["setTextStyle"], ["setText"]);
+        at = foldable(result, op, ["setTextStyle"], TEXT_OPS);
         if (at !== -1) {
-          result[at] = withStyle(result[at], op.style);
+          result[at] = withStyle(result[at], op);
           continue;
         }
       }
       if (op.op === "setParagraphStyle") {
         at = foldable(result, op, ["setParagraphStyle"], []);
         if (at !== -1) {
-          result[at] = withStyle(result[at], op.style);
+          result[at] = withStyle(result[at], op);
           continue;
         }
       }
@@ -290,13 +324,51 @@
 
   // -------------------------------------------------------------- mutations
 
+  /// The `deleteText` and `insertText` that turn @p before into @p after in
+  /// run @p id: what lies between the prefix and the suffix the two share.
+  /// Offsets count UTF-16 code units, as a string does here.
+  function textOps(id, before, after) {
+    var start = 0;
+    var limit = Math.min(before.length, after.length);
+    while (start < limit && before[start] === after[start]) {
+      ++start;
+    }
+    var end = 0;
+    while (
+      end < limit - start &&
+      before[before.length - 1 - end] === after[after.length - 1 - end]
+    ) {
+      ++end;
+    }
+    // a cut through a surrogate pair is no offset core takes
+    if (start > 0 && /[\uDC00-\uDFFF]/.test(before[start])) {
+      --start;
+    }
+    if (end > 0 && /[\uD800-\uDBFF]/.test(before[before.length - end - 1])) {
+      --end;
+    }
+    var ops = [];
+    var deleted = before.slice(start, before.length - end);
+    var inserted = after.slice(start, after.length - end);
+    if (deleted !== "") {
+      ops.push({ op: "deleteText", id: id, offset: start, text: deleted });
+    }
+    if (inserted !== "") {
+      ops.push({ op: "insertText", id: id, offset: start, text: inserted });
+    }
+    ops.forEach(function (op) {
+      texts.set(op, { before: before, after: after });
+    });
+    return ops;
+  }
+
   function setRunText(run, text) {
     var before = run.textContent;
     if (text === before) {
       return null; // an edit that changes nothing is not an operation
     }
     return {
-      ops: [{ op: "setText", id: idOf(run), text: text }],
+      ops: textOps(idOf(run), before, text),
       apply: function () {
         run.textContent = text;
       },
@@ -312,7 +384,7 @@
     var id = mint();
     var run = shellCopy(anchor, id);
     run.textContent = text;
-    var op = { op: "insertText", text: text, id: id };
+    var op = { op: "insertRun", text: text, id: id };
     op[where] = idOf(anchor);
     return {
       run: run,
@@ -338,7 +410,7 @@
     run.textContent = text;
     return {
       run: run,
-      ops: [{ op: "insertText", parent: idOf(paragraph), text: text, id: id }],
+      ops: [{ op: "insertRun", parent: idOf(paragraph), text: text, id: id }],
       apply: function () {
         // ahead of the line box, which is the paragraph's last child
         paragraph.insertBefore(run, paragraph.lastChild);
@@ -459,7 +531,13 @@
     var next = null;
     var undoLog = [];
     return {
-      ops: [{ op: "mergeParagraph", paragraph: idOf(paragraph) }],
+      ops: [
+        {
+          op: "mergeParagraph",
+          paragraph: idOf(paragraph),
+          next: idOf(paragraph.nextElementSibling),
+        },
+      ],
       apply: function () {
         undoLog = [];
         next = paragraph.nextElementSibling;
@@ -510,8 +588,22 @@
   /// attribute back as it was.
   function setRunStyle(run, style) {
     var before = run.getAttribute("style");
+    var shown = styleOf(run);
+    var from = {};
+    for (var key in style) {
+      if (Object.prototype.hasOwnProperty.call(style, key)) {
+        from[key] = shown[key];
+      }
+    }
+    // the wire has no null colour and no unsized run
+    if (from.color === null) {
+      from.color = "#000000";
+    }
+    if (from.size === null) {
+      from.size = "12pt";
+    }
     return {
-      ops: [{ op: "setTextStyle", id: idOf(run), style: style }],
+      ops: [{ op: "setTextStyle", id: idOf(run), from: from, style: style }],
       apply: function () {
         paint(run, style);
       },
@@ -525,8 +617,11 @@
   /// it; undo puts the attribute back as it was.
   function setParagraphStyle(paragraph, style) {
     var before = paragraph.getAttribute("style");
+    var from = { align: alignOf(paragraph) || "left" };
     return {
-      ops: [{ op: "setParagraphStyle", id: idOf(paragraph), style: style }],
+      ops: [
+        { op: "setParagraphStyle", id: idOf(paragraph), from: from, style: style },
+      ],
       apply: function () {
         paragraph.style.textAlign = style.align;
       },
@@ -1965,9 +2060,9 @@
     record({
       selectionBefore: before,
       selectionAfter: viewAdapter() ? odr.documentView.capture() : null,
-      ops: changes.map(function (change) {
-        return { op: "setText", id: idOf(change.run), text: change.after };
-      }),
+      ops: changes.reduce(function (ops, change) {
+        return ops.concat(textOps(idOf(change.run), change.before, change.after));
+      }, []),
       apply: function () {
         changes.forEach(function (change) {
           change.run.textContent = change.after;
@@ -2231,7 +2326,7 @@
     return element === null ? null : element.closest("[data-odr-page]");
   }
 
-  /// A clone of @p template: a fresh negative id on each element its
+  /// A clone of @p template: a fresh created id on each element its
   /// @p attributes list, every other id dropped.
   function instantiate(template, attributes) {
     var fragment = template.content.cloneNode(true);
@@ -2385,7 +2480,7 @@
     var next = slide.nextSibling;
     var neighbour = slide.nextElementSibling || slide.previousElementSibling;
     perform({
-      ops: [{ op: "removeSlide", page: Number(slide.getAttribute("data-odr-page")) }],
+      ops: [{ op: "removeSlide", page: pageIdOf(slide) }],
       apply: function () {
         parent.removeChild(slide);
       },
@@ -2438,7 +2533,8 @@
       ops: [
         {
           op: "moveSlide",
-          page: Number(slide.getAttribute("data-odr-page")),
+          page: pageIdOf(slide),
+          from: from,
           index: index,
         },
       ],
@@ -2494,7 +2590,7 @@
       ops: [
         {
           op: "insertTextBox",
-          page: Number(page.getAttribute("data-odr-page")),
+          page: pageIdOf(page),
           x: request.x,
           y: request.y,
           width: request.width,

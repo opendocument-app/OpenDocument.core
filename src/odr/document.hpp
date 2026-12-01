@@ -98,11 +98,12 @@ public:
   /// as `de-DE`. Nothing where it states none; only odf states one.
   [[nodiscard]] std::optional<std::string> locale() const;
 
-  /// Applies the version-2 edit envelope in order; see
+  /// Applies the version-3 edit envelope whole or not at all; see
   /// `docs/design/document-editing.md` and
   /// `docs/design/spreadsheet-editing.md`.
-  /// @throws std::invalid_argument on the first invalid operation; earlier
-  /// operations remain applied.
+  /// @throws std::invalid_argument for an envelope or an operation it
+  /// refuses. The document is as it was, unless the message says the edits
+  /// before the refusal could not be taken back.
   void edit(std::string_view operations,
             const Logger &logger = Logger::null()) const;
 

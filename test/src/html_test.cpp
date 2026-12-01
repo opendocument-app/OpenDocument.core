@@ -792,7 +792,7 @@ TEST(html, a_text_file_renders_the_text_of_an_edit) {
   service.write_html("text.html", before);
 
   file.as_text_file().edit(
-      R"({"version":2,"ops":[{"op":"setContent","text":"edited"}]})");
+      R"({"version":3,"ops":[{"op":"setContent","from":"","text":"edited"}]})");
   std::ostringstream after;
   service.write_html("text.html", after);
   EXPECT_NE(after.str().find(">edited<"), std::string::npos);

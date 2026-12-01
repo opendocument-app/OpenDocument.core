@@ -34,8 +34,9 @@ describe('edit', () => {
       assert.equal(doc.locale(), null);
       doc.render();
       doc.edit(JSON.stringify({
-        version: 2,
+        version: 3,
         ops: [{ op: 'setCell', sheet: 0, column: 0, row: 0,
+          from: { type: 'string', text: 'a' },
           value: { type: 'string', text: 'edited' } }],
       }));
       assert.match(doc.render().html, /edited/);
@@ -62,8 +63,8 @@ describe('edit', () => {
       const { html } = doc.render(0);
       const id = firstEditableRunId(html);
       doc.edit(JSON.stringify({
-        version: 2,
-        ops: [{ op: 'setText', id, text: 'edited in the browser' }],
+        version: 3,
+        ops: [{ op: 'setText', id, from: 'hello', text: 'edited in the browser' }],
       }));
 
       // the edit is in the document, so the same service renders it
@@ -90,9 +91,10 @@ describe('edit', () => {
     const doc = odr.open(minimalOds('hello'));
     try {
       doc.edit(JSON.stringify({
-        version: 2,
+        version: 3,
         ops: [{
           op: 'setCell', sheet: 0, column: 0, row: 0,
+          from: { type: 'empty' },
           value: { type: 'number', number: 12.5, text: '12.5' },
         }],
       }));
@@ -194,8 +196,8 @@ describe('edit', () => {
     );
     try {
       doc.edit(
-        '{"version":2,"ops":[{"op":"setCell","sheet":0,"column":0,"row":0,' +
-          '"value":{"type":"number","number":5,"text":"5"}}]}',
+        '{"version":3,"ops":[{"op":"setCell","sheet":0,"column":0,"row":0,' +
+          '"from":{"type":"empty"},"value":{"type":"number","number":5,"text":"5"}}]}',
       );
       const result = doc.asSpreadsheet().recalculate();
       assert.deepEqual(result.changed, [{ sheet: 0, column: 1, row: 0 }]);
@@ -389,8 +391,8 @@ describe('edit', () => {
 
       assert.match(doc.render(0).html, /lorem ipsum/);
       doc.edit(JSON.stringify({
-        version: 2,
-        ops: [{ op: 'setContent', text: 'edited in the browser' }],
+        version: 3,
+        ops: [{ op: 'setContent', from: 'lorem ipsum', text: 'edited in the browser' }],
       }));
       assert.equal(doc.fileName, 'notes.txt');
       assert.match(doc.render(0).html, /edited in the browser/);
@@ -419,7 +421,7 @@ describe('edit', () => {
       assert.equal(doc.isEditable(), false);
       assert.equal(doc.isSavable(), false);
       assert.match(doc.render(0).html, /data-odr-editable="readOnly"/);
-      for (const call of [() => doc.save(), () => doc.edit('{"version":2,"ops":[]}')]) {
+      for (const call of [() => doc.save(), () => doc.edit('{"version":3,"ops":[]}')]) {
         assert.throws(call, (error) => {
           assert.equal(error.name, 'UnsupportedOperation');
           return true;
@@ -438,7 +440,7 @@ describe('edit', () => {
         assert.equal(error.name, 'NoDocumentFile');
         return true;
       });
-      assert.throws(() => doc.edit('{"version":2,"ops":[]}'), OdrError);
+      assert.throws(() => doc.edit('{"version":3,"ops":[]}'), OdrError);
     } finally {
       doc.close();
     }
@@ -622,8 +624,8 @@ describe('edit', () => {
     try {
       const views = doc.listViews().length;
       doc.edit(JSON.stringify({
-        version: 2,
-        ops: [{ op: 'insertSlide', index: 1, layout: 5, id: -1 }],
+        version: 3,
+        ops: [{ op: 'insertSlide', index: 1, layout: 5, id: '0:1' }],
       }));
       assert.equal(doc.listViews().length, views + 1);
     } finally {
@@ -636,8 +638,8 @@ describe('edit', () => {
     try {
       const id = firstEditableParagraphId(doc.render(0).html);
       doc.edit(JSON.stringify({
-        version: 2,
-        ops: [{ op: 'insertText', parent: id, text: 'typed in the browser', id: -1 }],
+        version: 3,
+        ops: [{ op: 'insertRun', parent: id, text: 'typed in the browser', id: '0:1' }],
       }));
 
       const reopened = odr.open(doc.save());

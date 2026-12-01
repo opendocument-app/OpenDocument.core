@@ -523,7 +523,7 @@ std::string edited(
     const DecodeOptions &options = DecodeOptions::as_csv({.separator = ','})) {
   const Document document =
       open(File::from_memory(content), options).as_csv_file().document();
-  document.edit(R"({"version":2,"ops":[)" + ops + "]}");
+  document.edit(R"({"version":3,"ops":[)" + ops + "]}");
   std::ostringstream out;
   document.save(out);
   return std::move(out).str();
@@ -540,31 +540,39 @@ TEST(CsvDocument, an_unedited_file_saves_as_it_reads) {
 }
 
 TEST(CsvDocument, a_cell_is_written_and_saved) {
-  EXPECT_EQ(edited("a,b\n1,2\n",
-                   R"({"op":"setCell","sheet":0,"column":1,"row":1,)"
-                   R"("value":{"type":"number","number":2.5,"text":"2.5"}},)"
-                   R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
-                   R"("value":{"type":"empty"}})"),
-            ",b\n1,2.5\n");
+  EXPECT_EQ(
+      edited(
+          "a,b\n1,2\n",
+          R"({"op":"setCell","sheet":0,"column":1,"row":1,)"
+          R"("from":{"type":"empty"},"value":{"type":"number","number":2.5,"text":"2.5"}},)"
+          R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
+          R"("from":{"type":"empty"},"value":{"type":"empty"}})"),
+      ",b\n1,2.5\n");
 }
 
 TEST(CsvDocument, a_field_is_quoted_only_where_it_has_to_be) {
   // msvc cannot read an escape inside a raw string in a macro argument
-  const std::string quoted =
-      edited("a,b\n", R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
-                      R"("value":{"type":"string","text":"x, \"y\""}})");
+  const std::string quoted = edited(
+      "a,b\n",
+      R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
+      R"("from":{"type":"empty"},"value":{"type":"string","text":"x, \"y\""}})");
   EXPECT_EQ(quoted, "\"x, \"\"y\"\"\",b\n");
-  EXPECT_EQ(edited("a;b\n",
-                   R"({"op":"setCell","sheet":0,"column":1,"row":0,)"
-                   R"("value":{"type":"string","text":"1,5"}})",
-                   DecodeOptions::as_csv({.separator = ';'})),
-            "a;1,5\n");
+  EXPECT_EQ(
+      edited(
+          "a;b\n",
+          R"({"op":"setCell","sheet":0,"column":1,"row":0,)"
+          R"("from":{"type":"empty"},"value":{"type":"string","text":"1,5"}})",
+          DecodeOptions::as_csv({.separator = ';'})),
+      "a;1,5\n");
 }
 
 TEST(CsvDocument, a_write_past_the_end_grows_the_sheet) {
-  EXPECT_EQ(edited("a,b\n", R"({"op":"setCell","sheet":0,"column":2,"row":2,)"
-                            R"("value":{"type":"string","text":"c"}})"),
-            "a,b\n,,\n,,c\n");
+  EXPECT_EQ(
+      edited(
+          "a,b\n",
+          R"({"op":"setCell","sheet":0,"column":2,"row":2,)"
+          R"("from":{"type":"empty"},"value":{"type":"string","text":"c"}})"),
+      "a,b\n,,\n,,c\n");
 
   const Document document = open(File::from_memory("a,b\n"),
                                  DecodeOptions::as_csv({.separator = ','}))

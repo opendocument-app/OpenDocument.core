@@ -32,30 +32,29 @@ one in a `std::deque` that only grows and no op renumbers. An id holds for one
 fresh decode of the same bytes, which assigns the same ids because parsing is
 deterministic.
 
-### 2. The wire carries no character offsets
+### 2. Text changes travel as offsets, in UTF-16 code units
 
-An op names whole elements and whole strings. JavaScript counts UTF-16 code
-units and `std::string` counts bytes, so an offset needs a conversion and a
-rule about which side does it. The browser owns the model, so it knows the
-text each run ends up with and sends that. The log is coalesced before it is
-emitted, so the cost is one whole run per changed run per save.
+`insertText` and `deleteText` name a run and an offset into it, so two
+participants typing into one run both keep their text. Offsets count UTF-16
+code units, as JavaScript does; core converts to the bytes of its UTF-8
+string, and refuses an offset inside a surrogate pair. Whole-run `setText`
+stays for a composition the editor reads back as a whole.
 
 ### 3. A split point is a run boundary, so `splitParagraph` needs no offset
 
-Enter in the middle of a run is three ops: `setText` keeps the head in the
-run, `insertText` puts the tail in a new run after it, `splitParagraph` splits
+Enter in the middle of a run is three ops: `deleteText` takes the tail out of
+the run, `insertRun` puts it in a new run after it, `splitParagraph` splits
 after the first run. ODF and OOXML both store a styled stretch as its own run,
 so the split of the paragraph is then a move of whole children.
 
-### 4. A created element is addressed by a negative id
+### 4. A created element is addressed by a client-scoped id
 
-An op that creates an element carries `"id": -1`, `-2`, and so on. A later op
-in the same log names it by that number. Replay stays a pure function of the
-log, with no minted ids sent back to the browser. A sign needs no per-engine
-argument about a reserved range: odf already spends the top bit of the 64-bit
-id on a positional cell id. Replay keeps a per-log map from the negative
-number to the minted id. A number used before it is created, or created twice,
-throws.
+An op that creates an element names it `"<client>:<n>"`, a string, where a
+page's own elements are numbers. A later op names it by that string. Replay
+keeps the map from the string to the minted id for the length of an envelope;
+a session keeps it for its length. Two clients cannot collide, and a page that
+is not connected is client 0. A string used before it is created, or created
+twice, throws.
 
 ### 5. Formatting fits this schema unchanged
 
@@ -92,66 +91,81 @@ eight identical throwing bodies.
 
 ## The op envelope
 
-Version 2. Version 1 addressed by path, and replay refuses it.
+Version 3. Replay refuses every other version: the envelope is not a stable
+format, page and core come from one build.
 
 ```json
-{"version": 2, "ops": [{"op": "setText", "id": 41, "text": "typed"}]}
+{"version": 3, "ops": [{"op": "insertText", "id": 41, "offset": 3, "text": "x"}]}
 ```
 
-| op | fields | what it does |
-|---|---|---|
-| `setText` | `id`, `text` | replaces the whole text of one run |
-| `insertText` | `after` or `before`, `text`, `id` | a new run beside the named one with the same style; may create a format wrapper |
-| `removeElement` | `id` | unlinks the element and removes its nodes |
-| `splitParagraph` | `paragraph`, `after` (optional), `id` | the children after `after` move into a new paragraph that copies the style; no `after` moves all of them |
-| `mergeParagraph` | `paragraph` | takes the children of the next sibling paragraph and removes it |
-| `insertParagraph` | `after`, `id` | a fresh empty paragraph after the named one, copying its style |
-| `setTextStyle` | `id`, `style` | states the listed properties on one run; see [Inline formatting](#inline-formatting) |
-| `setParagraphStyle` | `id`, `style` | states the alignment of one paragraph; see [Paragraph alignment](#paragraph-alignment) |
-| `setCell` | `sheet`, `column`, `row`, `value` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) |
-| `insertSheet` | `index`, `name` (optional) | see [`structure-editing.md`](structure-editing.md) |
-| `insertSlide` | `index`, `layout`, `id`, `frames`, `paragraphs` (optional) | see [`structure-editing.md`](structure-editing.md) |
-| `insertTextBox` | `page`, `x`, `y`, `width`, `height`, `id`, `paragraph` (optional) | see [`structure-editing.md`](structure-editing.md) |
-| `removeSheet` | `sheet` | see [`structure-editing.md`](structure-editing.md) |
-| `moveSheet` | `sheet`, `index` | see [`structure-editing.md`](structure-editing.md) |
-| `removeSlide` | `page` | see [`structure-editing.md`](structure-editing.md) |
-| `moveSlide` | `page`, `index` | see [`structure-editing.md`](structure-editing.md) |
+An envelope is one transaction: it applies whole or not at all. Every op
+carries what it replaces (`from`, or the text it deletes), so every op has an
+inverse that needs no other state. Core checks the old value where the model
+states it exactly, the text of a run, and refuses a mismatch; elsewhere it
+trusts it.
 
-Every `id` on an op that creates an element is negative (decision 4). Every
-other id is one the page wrote.
+| op | fields | what it does | inverse |
+|---|---|---|---|
+| `setText` | `id`, `from`, `text` | replaces the whole text of one run | `setText`, swapped |
+| `insertText` | `id`, `offset`, `text` | inserts into one run | `deleteText` |
+| `deleteText` | `id`, `offset`, `text` | deletes `text`, which must be there | `insertText` |
+| `insertRun` | `after`, `before` or `parent`, `text`, `id` | a new run beside the named one with the same style, or the last in `parent`; may create a format wrapper | `removeElement` |
+| `removeElement` | `id` | unlinks the element and keeps it for a restore | `restoreElement` |
+| `restoreElement` | `id` | brings back the removed element `id` is or sits in, where it sat | `removeElement` |
+| `splitParagraph` | `paragraph`, `after` (optional), `id` | the children after `after` move into a new paragraph that copies the style; no `after` moves all of them. A removed paragraph's `id` brings that one back instead | `mergeParagraph` |
+| `mergeParagraph` | `paragraph`, `next` | takes the children of `next`, the following paragraph, and removes it | `splitParagraph` into `next` |
+| `insertParagraph` | `after`, `id` | a fresh empty paragraph after the named one, copying its style | `removeElement` |
+| `setTextStyle` | `id`, `from`, `style` | states the listed properties on one run; `from` holds the same keys | `setTextStyle`, swapped |
+| `setParagraphStyle` | `id`, `from`, `style` | states the alignment of one paragraph | `setParagraphStyle`, swapped |
+| `setCell` | `sheet`, `column`, `row`, `from`, `value` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | `setCell`, swapped |
+| `setCellStyle`, `setRowStyle`, `setColumnStyle` | as there, `from` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | swapped |
+| `insertRows`, `insertColumns` | `sheet`, `row` or `column`, `count` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | the delete |
+| `deleteRows`, `deleteColumns` | `sheet`, `row` or `column`, `count` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | none yet |
+| `insertSheet` | `index`, `name` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeSheet` |
+| `removeSheet` | `sheet` | see [`structure-editing.md`](structure-editing.md) | `restoreElement`; ods only |
+| `moveSheet` | `sheet`, `index` | see [`structure-editing.md`](structure-editing.md) | `moveSheet`, swapped |
+| `insertSlide` | `index`, `layout`, `id`, `frames`, `paragraphs` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeSlide` |
+| `removeSlide` | `page` | see [`structure-editing.md`](structure-editing.md) | `restoreElement`; odp only |
+| `moveSlide` | `page`, `from`, `index` | see [`structure-editing.md`](structure-editing.md) | `moveSlide`, swapped |
+| `insertTextBox` | `page`, `x`, `y`, `width`, `height`, `id`, `paragraph` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeElement` |
+
+An op without an inverse is the last op core can take back: a failure after
+one leaves the document changed, and the error says so. An envelope holding
+one answers no inverse at all.
 
 ### The four reader gestures, as ops
 
 Type over a selection spanning two runs, `a[bc` to `de]f` becoming `aXf`:
 
 ```json
-[{"op": "setText", "id": 10, "text": "aX"},
- {"op": "setText", "id": 11, "text": "f"}]
+[{"op": "deleteText", "id": 10, "offset": 1, "text": "bc"},
+ {"op": "insertText", "id": 10, "offset": 1, "text": "X"},
+ {"op": "deleteText", "id": 11, "offset": 0, "text": "de"}]
 ```
 
 Enter in the middle of a run (decision 3):
 
 ```json
-[{"op": "setText", "id": 10, "text": "head"},
- {"op": "insertText", "after": 10, "text": "tail", "id": -1},
- {"op": "splitParagraph", "paragraph": 9, "after": 10, "id": -2}]
+[{"op": "deleteText", "id": 10, "offset": 4, "text": "tail"},
+ {"op": "insertRun", "after": 10, "text": "tail", "id": "0:1"},
+ {"op": "splitParagraph", "paragraph": 9, "after": 10, "id": "0:2"}]
 ```
 
 Backspace at the start of a paragraph:
 
 ```json
-[{"op": "mergeParagraph", "paragraph": 9}]
+[{"op": "mergeParagraph", "paragraph": 9, "next": 12}]
 ```
 
 Delete a selection spanning three paragraphs:
 
 ```json
-[{"op": "setText", "id": 10, "text": "head"},
+[{"op": "deleteText", "id": 10, "offset": 4, "text": "rest"},
  {"op": "removeElement", "id": 11},
  {"op": "removeElement", "id": 20},
- {"op": "setText", "id": 31, "text": "tail"},
- {"op": "mergeParagraph", "paragraph": 9},
- {"op": "mergeParagraph", "paragraph": 9}]
+ {"op": "deleteText", "id": 31, "offset": 0, "text": "lead"},
+ {"op": "mergeParagraph", "paragraph": 9, "next": 19},
+ {"op": "mergeParagraph", "paragraph": 9, "next": 30}]
 ```
 
 ## The C++ side
@@ -197,9 +211,9 @@ of a span leaves an empty copy of that span, which is valid in both formats.
 Every edit is one of two shapes:
 
 - A range replaced by some text: typing, replacing a selection, every delete,
-  each line of a paste. Inside one run it is a `setText`. Across runs it is a
-  `setText` on each end and a `removeElement` between. Across paragraphs it is
-  that plus a `mergeParagraph`.
+  each line of a paste. Inside one run it is a `deleteText` and an
+  `insertText`. Across runs it is that on each end and a `removeElement`
+  between. Across paragraphs it is that plus a `mergeParagraph`.
 - A split where the caret sits: Enter, and every line break in a paste. The
   run is cut in two first (decision 3) unless the caret is at a run boundary.
 
@@ -277,7 +291,7 @@ is that cut, shared by the three engines: a split before the run and one after
 it, each copying the container's shell. docx and pptx apply the delta to the
 copy of `w:rPr` or `a:rPr`. ODF wraps a bare run in a new `text:span` and
 gives the span a fresh automatic style (decision 12). Marking part of a run is
-decision 5: `setText` and `insertText` split it, `setTextStyle` names the
+decision 5: `deleteText` and `insertRun` split it, `setTextStyle` names the
 middle.
 
 ### 12. ODF reaches a mark through a fresh automatic style

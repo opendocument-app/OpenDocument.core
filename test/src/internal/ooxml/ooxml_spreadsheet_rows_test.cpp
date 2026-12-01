@@ -279,7 +279,7 @@ TEST(OoxmlSpreadsheetRows, the_calc_chain_moves_with_the_cells) {
 TEST(OoxmlSpreadsheetRows, the_ops_name_a_row_and_a_count) {
   const Document document = decode(workbook(abc));
 
-  document.edit(R"({"version": 2, "ops": [)"
+  document.edit(R"({"version": 3, "ops": [)"
                 R"({"op": "insertRows", "sheet": 0, "row": 0, "count": 1},)"
                 R"({"op": "deleteRows", "sheet": 0, "row": 2, "count": 1}]})");
 

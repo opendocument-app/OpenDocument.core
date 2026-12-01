@@ -130,9 +130,10 @@ class DocumentTest {
 
     Element paragraph = document.rootElement().firstChild();
     long text = paragraph.firstChild().identifier();
+    String from = paragraph.firstChild().asText().content();
 
-    document.edit("{\"version\":2,\"ops\":[{\"op\":\"setText\",\"id\":"
-        + text + ",\"text\":\"edited by the diff\"}]}");
+    document.edit("{\"version\":3,\"ops\":[{\"op\":\"setText\",\"id\":"
+        + text + ",\"from\":\"" + from + "\",\"text\":\"edited by the diff\"}]}");
 
     assertTrue(walkText(document.rootElement()).contains("edited by the diff"));
   }
@@ -143,8 +144,9 @@ class DocumentTest {
 
     Element paragraph = document.rootElement().firstChild();
     long text = paragraph.firstChild().identifier();
-    document.edit("{\"version\":2,\"ops\":[{\"op\":\"setText\",\"id\":"
-        + text + ",\"text\":\"saved to memory\"}]}");
+    String from = paragraph.firstChild().asText().content();
+    document.edit("{\"version\":3,\"ops\":[{\"op\":\"setText\",\"id\":"
+        + text + ",\"from\":\"" + from + "\",\"text\":\"saved to memory\"}]}");
 
     byte[] saved = document.saveToMemory();
     assertTrue(saved.length > 0);
@@ -673,8 +675,8 @@ class DocumentTest {
     Document document = Odr.open(path.toString()).asDocumentFile().document();
 
     document.edit(
-        "{\"version\":2,\"ops\":[{\"op\":\"setCell\",\"sheet\":0,\"column\":0,\"row\":0,"
-            + "\"value\":{\"type\":\"number\",\"number\":5,\"text\":\"5\"}}]}");
+        "{\"version\":3,\"ops\":[{\"op\":\"setCell\",\"sheet\":0,\"column\":0,\"row\":0,"
+            + "\"from\":{\"type\":\"empty\"},\"value\":{\"type\":\"number\",\"number\":5,\"text\":\"5\"}}]}");
     Recalculation result = document.asSpreadsheet().recalculate();
 
     assertEquals(List.of(new SheetPosition(0, 1, 0)), result.changed());

@@ -185,6 +185,11 @@
         "and the position still names one op",
         ops().length === 1 && ops()[0].value.type === "string" && ops()[0].value.text === "12"
       );
+      check(
+        "whose from is what the cell held before the first write",
+        ops()[0].from.type === "string" && ops()[0].from.text === "edit me",
+        ops()[0].from
+      );
       odr.editing.editAt(0, 3);
       check("a string that reads as a number opens with its quote", editor().value === "'12");
       press(editor(), "Enter");
