@@ -152,22 +152,75 @@ std::vector<nlohmann::json> taken_by(const nlohmann::json &op) {
   return {};
 }
 
-/// Where @p op names a row or a column on @p sheet, shifted past
-/// @p applied, a row or column insert or delete. Nothing where a delete took
-/// it.
+bool is_axis_op(const std::string &name) {
+  return name == "insertRows" || name == "deleteRows" ||
+         name == "insertColumns" || name == "deleteColumns";
+}
+
+/// @p op shifted past @p applied, a row or column insert or delete: what it
+/// names on that sheet and axis moves with the rows or columns. Nothing where
+/// the two cannot both keep their intent: @p op names what a delete took, or
+/// two inserts and deletes of the axis overlap. @p first breaks the tie of
+/// two inserts at one place.
 std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
-                                        const nlohmann::json &applied) {
-  const std::string name = applied.at("op").get<std::string>();
-  const char *axis = name.ends_with("Rows") ? "row" : "column";
+                                        const nlohmann::json &applied,
+                                        const bool first) {
+  const std::string over = applied.at("op").get<std::string>();
+  const char *axis = over.ends_with("Rows") ? "row" : "column";
   if (!op.contains("sheet") || op.at("sheet") != applied.at("sheet") ||
       !op.contains(axis)) {
     return op;
   }
   const auto at = applied.at(axis).get<std::uint64_t>();
   const auto count = applied.at("count").get<std::uint64_t>();
+  const bool inserts = over.starts_with("insert");
   const auto index = op.at(axis).get<std::uint64_t>();
   nlohmann::json result = op;
-  if (name.starts_with("insert")) {
+
+  if (const std::string name = op.at("op").get<std::string>();
+      is_axis_op(name) &&
+      name.ends_with(over.ends_with("Rows") ? "Rows" : "Columns")) {
+    // two changes of one axis: an insert is a place, a delete a range
+    const bool op_inserts = name.starts_with("insert");
+    const std::uint64_t end = index + op.at("count").get<std::uint64_t>();
+    if (inserts && op_inserts) {
+      if (at < index || (at == index && !first)) {
+        result[axis] = index + count;
+      }
+      return result;
+    }
+    if (op_inserts) {
+      // into a deleted range has no place left
+      if (index <= at) {
+        return result;
+      }
+      if (index >= at + count) {
+        result[axis] = index - count;
+        return result;
+      }
+      return std::nullopt;
+    }
+    if (inserts) {
+      if (at <= index) {
+        result[axis] = index + count;
+        return result;
+      }
+      if (at >= end) {
+        return result;
+      }
+      return std::nullopt;
+    }
+    if (end <= at) {
+      return result;
+    }
+    if (at + count <= index) {
+      result[axis] = index - count;
+      return result;
+    }
+    return std::nullopt;
+  }
+
+  if (inserts) {
     if (index >= at) {
       result[axis] = index + count;
     }
@@ -209,12 +262,22 @@ std::vector<nlohmann::json> past(const nlohmann::json &op,
   }
   if (same_target && name == over &&
       (name == "setTextStyle" || name == "setParagraphStyle")) {
-    // the later keys win, and the inverse puts back what the earlier wrote
+    // the keys of the one the session ordered later win: an earlier op drops
+    // them, a later one takes over what the other wrote as its `from`
     nlohmann::json result = op;
     for (const auto &[key, value] : applied.at("style").items()) {
-      if (result.at("from").contains(key)) {
+      if (!result.at("style").contains(key)) {
+        continue;
+      }
+      if (first) {
+        result["style"].erase(key);
+        result["from"].erase(key);
+      } else {
         result["from"][key] = value;
       }
+    }
+    if (result.at("style").empty()) {
+      return {};
     }
     return {result};
   }
@@ -226,28 +289,22 @@ std::vector<nlohmann::json> past(const nlohmann::json &op,
     conflict(op, applied);
   }
 
-  if (over == "insertRows" || over == "deleteRows" || over == "insertColumns" ||
-      over == "deleteColumns") {
-    const std::optional<nlohmann::json> shifted = past_axis(op, applied);
+  if (is_axis_op(over)) {
+    const std::optional<nlohmann::json> shifted = past_axis(op, applied, first);
     if (!shifted.has_value()) {
       conflict(op, applied);
     }
     return {*shifted};
   }
-  if (name == "insertRows" || name == "deleteRows" || name == "insertColumns" ||
-      name == "deleteColumns") {
-    // a structural change of a sheet against an edit of it keeps its place;
-    // against another structural change of the same axis there is no order
-    if ((over.ends_with("Rows") || over.ends_with("Columns")) &&
-        op.at("sheet") == applied.at("sheet")) {
-      conflict(op, applied);
-    }
-  }
   if (name == "setCell" && over == "setCell" &&
       op.at("sheet") == applied.at("sheet") &&
       op.at("column") == applied.at("column") &&
       op.at("row") == applied.at("row")) {
-    // the later value wins over the cell, and its inverse puts the earlier
+    // the value the session ordered later wins, and its inverse puts the
+    // earlier one back
+    if (first) {
+      return {};
+    }
     nlohmann::json result = op;
     result["from"] = applied.at("value");
     return {result};

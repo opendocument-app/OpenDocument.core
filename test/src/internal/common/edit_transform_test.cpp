@@ -218,6 +218,28 @@ TEST(EditTransform, the_later_mark_wins_and_takes_back_to_the_earlier) {
   EXPECT_EQ(moved.at(0).at("style").at("bold"), false);
 }
 
+TEST(EditTransform, the_mark_ordered_first_gives_way_either_way_round) {
+  const ElementIdentifier id = run_id(text_document(), 0);
+  const nlohmann::json first = {{"op", "setTextStyle"},
+                                {"id", id},
+                                {"from", {{"bold", false}, {"italic", false}}},
+                                {"style", {{"bold", true}, {"italic", true}}}};
+  const nlohmann::json second = {{"op", "setTextStyle"},
+                                 {"id", id},
+                                 {"from", {{"bold", false}}},
+                                 {"style", {{"bold", false}}}};
+
+  // ordered first and applied after the second, it keeps only what the
+  // second left alone
+  const nlohmann::json moved = transform(
+      nlohmann::json::array({first}), nlohmann::json::array({second}), false);
+
+  EXPECT_EQ(moved,
+            nlohmann::json::parse(
+                R"([{"op":"setTextStyle","id":)" + std::to_string(id) +
+                R"(,"from":{"italic":false},"style":{"italic":true}}])"));
+}
+
 TEST(EditTransform, a_cell_follows_the_rows_inserted_above_it) {
   const nlohmann::json cell = {{"op", "setCell"},
                                {"sheet", 0},
@@ -316,4 +338,89 @@ TEST(EditTransform, concurrent_text_edits_of_one_run_converge) {
     const auto [one, other] = both_orders(a, b);
     ASSERT_EQ(one, other) << a.dump() << " / " << b.dump();
   }
+}
+
+namespace {
+
+/// One sheet whose first column holds `1` to `5`.
+Document five_rows() {
+  const Document document = create_document(FileType::opendocument_spreadsheet);
+  const Sheet sheet = (*document.root_element().children().begin()).as_sheet();
+  for (std::uint32_t row = 0; row < 5; ++row) {
+    sheet.set_cell(0, row, CellValue(std::to_string(row + 1)));
+  }
+  return document;
+}
+
+std::vector<std::string> column_of(const Document &document) {
+  const Sheet sheet = (*document.root_element().children().begin()).as_sheet();
+  std::vector<std::string> result;
+  for (std::uint32_t row = 0; row < 10; ++row) {
+    const CellValue value = sheet.cell(0, row).value();
+    result.push_back(value.has_text() ? value.text() : "");
+  }
+  return result;
+}
+
+/// The two orders of @p a and @p b on the sheet, @p a ordered first.
+std::pair<std::vector<std::string>, std::vector<std::string>>
+both_orders_on_rows(const nlohmann::json &a, const nlohmann::json &b) {
+  const Document first = five_rows();
+  EditReplay one(first);
+  one.apply(envelope(a));
+  one.apply(envelope(transform(b, a)));
+
+  const Document second = five_rows();
+  EditReplay other(second);
+  other.apply(envelope(b));
+  other.apply(envelope(transform(a, b, false)));
+
+  return {column_of(first), column_of(second)};
+}
+
+nlohmann::json rows(const char *op, const std::uint32_t row,
+                    const std::uint32_t count) {
+  return {{"op", op}, {"sheet", 0}, {"row", row}, {"count", count}};
+}
+
+nlohmann::json cell(const std::uint32_t row, const std::string &from,
+                    const std::string &text) {
+  return {{"op", "setCell"},
+          {"sheet", 0},
+          {"column", 0},
+          {"row", row},
+          {"from", {{"type", "string"}, {"text", from}}},
+          {"value", {{"type", "string"}, {"text", text}}}};
+}
+
+} // namespace
+
+TEST(EditTransform, row_changes_and_cell_writes_converge_either_way_round) {
+  const std::vector<std::pair<nlohmann::json, nlohmann::json>> pairs{
+      {nlohmann::json::array({rows("insertRows", 2, 1)}),
+       nlohmann::json::array({rows("insertRows", 2, 2)})},
+      {nlohmann::json::array({rows("deleteRows", 0, 2)}),
+       nlohmann::json::array({rows("insertRows", 4, 1)})},
+      {nlohmann::json::array({rows("deleteRows", 3, 2)}),
+       nlohmann::json::array({rows("insertRows", 3, 1)})},
+      {nlohmann::json::array({cell(1, "2", "a")}),
+       nlohmann::json::array({cell(1, "2", "b")})},
+      {nlohmann::json::array({cell(4, "5", "a")}),
+       nlohmann::json::array({rows("insertRows", 0, 2)})},
+  };
+  for (const auto &[a, b] : pairs) {
+    const auto [one, other] = both_orders_on_rows(a, b);
+    EXPECT_EQ(one, other) << a.dump() << " / " << b.dump();
+  }
+}
+
+TEST(EditTransform, overlapping_row_changes_conflict) {
+  EXPECT_THROW(std::ignore =
+                   transform(nlohmann::json::array({rows("deleteRows", 0, 3)}),
+                             nlohmann::json::array({rows("deleteRows", 2, 2)})),
+               EditConflict);
+  EXPECT_THROW(std::ignore =
+                   transform(nlohmann::json::array({rows("insertRows", 3, 1)}),
+                             nlohmann::json::array({rows("deleteRows", 2, 2)})),
+               EditConflict);
 }

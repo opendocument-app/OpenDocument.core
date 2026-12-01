@@ -303,15 +303,23 @@ drops them silently.
 
 ## Conflicts and undo
 
-The bounded set that landed: text ops of one run shift, split or merge by
-UTF-16 offset, and an insertion into a deleted range lands where the range
-was; a mark or a cell write wins over an earlier one of the same target and
-takes over its `from`; cell positions follow row and column inserts, sheet
-positions follow sheet inserts, removals and moves. A conflict, refused: an
-op naming what another removed or merged away, `setText` against any other
-text change of its run, two structural changes of one paragraph, two
-structural changes of one sheet axis, a cell a row or column delete took,
-and two ops that place slides.
+The bounded set that landed. Where two ops touch one place, the one the
+session ordered later wins, whichever way round the transform runs, so both
+orders converge:
+
+- Text ops of one run shift, split or merge by UTF-16 offset; an insertion
+  into a deleted range lands where the range was; two insertions at one
+  place keep the session's order.
+- Of two marks on one run, or two writes to one cell, the later one's keys
+  or value win; the earlier gives way, and the later takes over its `from`.
+- Cell positions follow row and column inserts and deletes, and two of
+  those on one axis shift past each other where their ranges do not meet.
+- Sheet positions follow sheet inserts, removals and moves.
+
+Refused as a conflict: an op naming what another removed or merged away,
+`setText` against any other text change of its run, two structural changes
+of one paragraph, row or column changes whose ranges meet, a cell a delete
+took, and two ops that place slides.
 
 Define transform, reported no-op or conflict for: disjoint edits, same-position
 insertions, overlapping deletions, insertion into a deleted range, text against
