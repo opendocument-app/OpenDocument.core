@@ -83,8 +83,8 @@ std::uint64_t past_delete(const std::uint64_t at, const TextEdit &over) {
   return over.offset;
 }
 
-/// @p op, a text op, past @p applied, a text op on the same run. @p first
-/// says @p op goes first where both insert at one place.
+/// Rewrites @p op to run after @p applied, both text ops on one run. @p first
+/// is true where the session ordered @p op first.
 std::vector<nlohmann::json> text_past_text(const nlohmann::json &op,
                                            const nlohmann::json &applied,
                                            const bool first) {
@@ -236,7 +236,8 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
   return result;
 }
 
-/// @p op past @p applied, where @p first says @p op goes first at a tie.
+/// Rewrites @p op to run after @p applied, both made on the same document.
+/// @p first is true where the session ordered @p op first.
 std::vector<nlohmann::json> past(const nlohmann::json &op,
                                  const nlohmann::json &applied,
                                  const bool first) {
@@ -360,9 +361,10 @@ std::vector<nlohmann::json> past(const nlohmann::json &op,
 
 using Ops = std::vector<nlohmann::json>;
 
-/// @p ops past @p applied, and @p applied past @p ops: what each becomes to
-/// apply after the other.
-/// @p first says @p ops go first where an op of each inserts at one place.
+/// Rewrites each list to run after the other: @p ops after @p applied, and
+/// @p applied after @p ops. Each op of a list is rewritten past every op of
+/// the other, so the ops after it see what it did. @p first is true where
+/// the session ordered @p ops first.
 std::pair<Ops, Ops> pair(const Ops &ops, const Ops &applied, const bool first) {
   if (ops.empty() || applied.empty()) {
     return {ops, applied};

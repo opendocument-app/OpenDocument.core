@@ -14,12 +14,12 @@ public:
   explicit EditConflict(const std::string &message);
 };
 
-/// @p ops, made on a state, rewritten to apply after @p applied, made on the
-/// same state and applied first. Both are version-3 op arrays whose ids are
-/// resolved: an id created before the state is a number. Where an op of each
-/// inserts at one place, the side the session ordered first goes first:
-/// @p applied where @p applied_first, else @p ops, so both orders converge.
-/// @throws EditConflict where an op of @p ops cannot keep its intent.
+/// Rewrites @p ops to run after @p applied. Both were made on the same
+/// document; @p applied has already run. Ops compare by the ids they carry.
+/// @p applied_first says which side the session ordered first: where both
+/// insert at one place, that side's text goes first; where both write one
+/// place, the other side's write wins.
+/// @throws EditConflict where no rewrite keeps what an op of @p ops meant.
 nlohmann::json transform(const nlohmann::json &ops,
                          const nlohmann::json &applied,
                          bool applied_first = true);
