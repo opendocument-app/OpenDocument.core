@@ -123,6 +123,12 @@ public:
   /// @throws std::invalid_argument for the last sheet of a workbook.
   void remove(const Element &element) const;
 
+  /// Brings back what @ref remove took, the element @p identifier names or
+  /// sits in, where it sat and under its identifiers, and answers it.
+  /// @throws std::invalid_argument where nothing removed holds it, or where
+  /// it sat is gone.
+  Element restore(ElementIdentifier identifier) const;
+
   /// A run beside @p anchor with the same style; may create a format wrapper.
   [[nodiscard]] Text insert_text_before(const Text &anchor,
                                         const std::string &text) const;
@@ -143,6 +149,13 @@ public:
   /// @p paragraph takes the children of the paragraph after it, which then
   /// goes. What @ref split_paragraph undoes.
   void merge_paragraph_with_next(const Paragraph &paragraph) const;
+
+  /// Takes back @ref merge_paragraph_with_next: the paragraph @p next, which
+  /// the merge removed, returns after @p paragraph holding what follows
+  /// @p after, cut as @ref split_paragraph cuts.
+  [[nodiscard]] Paragraph unmerge_paragraph(const Paragraph &paragraph,
+                                            const Element &after,
+                                            ElementIdentifier next) const;
 
   /// An empty paragraph after @p paragraph, of the same style.
   [[nodiscard]] Paragraph

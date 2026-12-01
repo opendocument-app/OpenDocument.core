@@ -588,8 +588,7 @@ void Document::save(std::ostream &out) const {
     std::ostringstream content;
     // pugixml is never asked to parse the declaration, so it writes none back
     content << R"(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>)";
-    m_xml_documents_and_relations.at(path).first.print(content, "",
-                                                       pugi::format_raw);
+    xml::print_document(m_xml_documents_and_relations.at(path).first, content);
     archive.insert_file(std::end(archive), path.rebase(AbsPath("/")),
                         std::make_shared<MemoryFile>(content.str()));
   }

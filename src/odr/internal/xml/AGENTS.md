@@ -10,6 +10,11 @@ xml does differently, and why. Open work is in [`PLAN.md`](PLAN.md).
   writers `set_attribute` and `insert_in_sequence`. odf, ooxml, svg and the
   html writer go through it. It depends on no other engine.
 - `xml_tree_edit` is the node editing the odf and ooxml write sides share.
+  `TreeEditor::remove` parks what it removes rather than freeing it: the
+  nodes move under an `odr:parked` element beside the document's root, the
+  registry remembers where the element sat, and `restore` moves both back
+  under the same ids. Every writer prints through `print_document`, which
+  leaves the parking out. `discard` frees, for a rewrite no edit takes back.
 - `xml_file` is the format: xml opened as a file of its own and rendered as a
   source view. The rest of this file is about it.
 

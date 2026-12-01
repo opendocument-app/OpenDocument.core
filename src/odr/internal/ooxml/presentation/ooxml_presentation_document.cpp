@@ -235,7 +235,7 @@ void Document::save(std::ostream &out) const {
       // pugixml is never asked to parse the declaration, so it writes none
       content << R"(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>)";
     }
-    xml.print(content, "", pugi::format_raw);
+    xml::print_document(xml, content);
     archive.insert_file(std::end(archive), path.rebase(AbsPath("/")),
                         std::make_shared<MemoryFile>(content.str()));
   };
@@ -1188,6 +1188,12 @@ public:
     }
     TreeEditor(*m_registry).remove(element_id);
   }
+
+  ElementIdentifier
+  element_restore(const ElementIdentifier element_id) const override {
+    return TreeEditor(*m_registry).restore(element_id);
+  }
+
   /// Cuts the `a:r` around the run, each part keeping the `a:rPr`, and
   /// writes into the part that holds the run.
   void text_set_style(const ElementIdentifier element_id,
@@ -1221,6 +1227,12 @@ public:
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
     TreeEditor(*m_registry).merge_next(element_id);
+  }
+
+  void paragraph_unmerge(const ElementIdentifier element_id,
+                         const ElementIdentifier after_id,
+                         const ElementIdentifier next_id) const override {
+    TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
   }
 
   [[nodiscard]] ElementIdentifier

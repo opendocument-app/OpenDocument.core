@@ -16,6 +16,14 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Editing
+
+- `Document::restore` brings back what `Document::remove` took, under the
+  same ids, and `Document::unmerge_paragraph` takes back
+  `merge_paragraph_with_next`. A removed element is kept until the document
+  closes; a save leaves it out. odt, docx and the shapes and text of pptx
+  restore; a removed xlsx sheet and pptx slide do not yet.
+
 ### Text output
 
 - `odr::text::translate` (`<odr/text.hpp>`) writes a file's text in reading

@@ -250,10 +250,11 @@ void Document::save(std::ostream &out) const {
     throw UnsupportedOperation();
   }
 
-  // no package to rebuild: a flat document is the one tree, and `save` puts
-  // back the declaration the parse dropped
+  // no package to rebuild: a flat document is the one tree, with the
+  // declaration the parse dropped
   if (m_files == nullptr) {
-    m_content_xml.save(out, "", pugi::format_raw);
+    out << R"(<?xml version="1.0"?>)";
+    xml::print_document(m_content_xml, out);
     return;
   }
 
@@ -279,7 +280,7 @@ void Document::save(std::ostream &out) const {
     }
     if (const auto part = m_parts.find(abs_path); part != m_parts.end()) {
       std::stringstream content;
-      part->second.print(content, "", pugi::format_raw);
+      xml::print_document(part->second, content);
       archive.insert_file(std::end(archive), rel_path,
                           std::make_shared<MemoryFile>(content.str()));
       continue;
@@ -287,8 +288,9 @@ void Document::save(std::ostream &out) const {
     if (abs_path == Path("/content.xml") || abs_path == Path("/styles.xml")) {
       // TODO stream
       std::stringstream content;
-      (abs_path == Path("/content.xml") ? m_content_xml : m_styles_xml)
-          .print(content, "", pugi::format_raw);
+      xml::print_document(abs_path == Path("/content.xml") ? m_content_xml
+                                                           : m_styles_xml,
+                          content);
       auto tmp = std::make_shared<MemoryFile>(content.str());
       archive.insert_file(std::end(archive), rel_path, tmp);
       continue;
@@ -1905,7 +1907,7 @@ public:
       }
     }
     for (const ElementIdentifier paragraph : paragraphs) {
-      element_remove(paragraph);
+      TreeEditor(*m_registry).discard(paragraph);
     }
   }
 
@@ -2156,6 +2158,12 @@ public:
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
     TreeEditor(*m_registry).merge_next(element_id);
+  }
+
+  void paragraph_unmerge(const ElementIdentifier element_id,
+                         const ElementIdentifier after_id,
+                         const ElementIdentifier next_id) const override {
+    TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
   }
 
   [[nodiscard]] ElementIdentifier
@@ -2438,6 +2446,16 @@ public:
       drop_from_shows(get_node(element_id));
     }
     TreeEditor(*m_registry).remove(element_id);
+  }
+
+  ElementIdentifier
+  element_restore(const ElementIdentifier element_id) const override {
+    const ElementIdentifier restored_id =
+        TreeEditor(*m_registry).restore(element_id);
+    if (element_type(restored_id) == ElementType::sheet) {
+      m_edits.note_moved();
+    }
+    return restored_id;
   }
 
   /// ODF 1.3 part 3, 9.6.3: a custom show lists its pages by name.
@@ -3302,7 +3320,7 @@ private:
     for (ElementIdentifier next_id = element_next_sibling(paragraph_id);
          next_id != null_element_id;
          next_id = element_next_sibling(paragraph_id)) {
-      element_remove(next_id);
+      TreeEditor(*m_registry).discard(next_id);
     }
 
     for (std::size_t start = first_end; start != std::string_view::npos;) {
