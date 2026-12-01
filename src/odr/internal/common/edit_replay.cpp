@@ -13,7 +13,6 @@
 #include <cstdlib>
 #include <optional>
 #include <ranges>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -347,28 +346,11 @@ private:
     m_names.push_back(name);
   }
 
-  /// Every created id an op lists, checked to be distinct.
-  [[nodiscard]] std::vector<std::string>
-  reserve_names(const std::span<const nlohmann::json *const> values) const {
+  /// The created ids @p field lists, each checked to be new; empty where
+  /// the op leaves it out.
+  [[nodiscard]] std::vector<std::string> reserve_list(const nlohmann::json &op,
+                                                      const char *field) const {
     std::vector<std::string> result;
-    result.reserve(values.size());
-    for (const nlohmann::json *value : values) {
-      result.push_back(reserve_name(*value));
-    }
-    std::vector<std::string> sorted = result;
-    std::ranges::sort(sorted);
-    if (const auto twice = std::ranges::adjacent_find(sorted);
-        twice != std::end(sorted)) {
-      throw std::invalid_argument("element " + *twice +
-                                  " has been created twice");
-    }
-    return result;
-  }
-
-  /// The created ids @p field lists, empty where the op leaves it out.
-  [[nodiscard]] static std::vector<const nlohmann::json *>
-  list_of(const nlohmann::json &op, const char *field) {
-    std::vector<const nlohmann::json *> result;
     if (!op.contains(field)) {
       return result;
     }
@@ -377,10 +359,21 @@ private:
       throw std::invalid_argument(std::string("`") + field +
                                   "` must be an array");
     }
+    result.reserve(list.size());
     for (const nlohmann::json &value : list) {
-      result.push_back(&value);
+      result.push_back(reserve_name(value));
     }
     return result;
+  }
+
+  /// Refuses an op that creates two elements under one id.
+  static void check_distinct(std::vector<std::string> names) {
+    std::ranges::sort(names);
+    if (const auto twice = std::ranges::adjacent_find(names);
+        twice != std::end(names)) {
+      throw std::invalid_argument("element " + *twice +
+                                  " has been created twice");
+    }
   }
 
   nlohmann::json set_text(const nlohmann::json &op) const {
@@ -630,13 +623,13 @@ private:
   }
 
   nlohmann::json insert_slide(const nlohmann::json &op) {
-    std::vector<const nlohmann::json *> names{&op.at("id")};
-    const std::vector<const nlohmann::json *> frames = list_of(op, "frames");
-    const std::vector<const nlohmann::json *> paragraphs =
-        list_of(op, "paragraphs");
+    const std::string name = reserve_name(op.at("id"));
+    const std::vector<std::string> frames = reserve_list(op, "frames");
+    const std::vector<std::string> paragraphs = reserve_list(op, "paragraphs");
+    std::vector<std::string> names{name};
     names.insert(std::end(names), std::begin(frames), std::end(frames));
     names.insert(std::end(names), std::begin(paragraphs), std::end(paragraphs));
-    const std::vector<std::string> reserved = reserve_names(names);
+    check_distinct(std::move(names));
 
     const auto layout = integer<std::uint32_t>(op.at("layout"));
     // the page drew the slide it expected, and a different one would leave
@@ -657,17 +650,17 @@ private:
     }
     const Slide slide = presentation.insert_slide(
         integer<std::uint32_t>(op.at("index")), layout);
-    mint(reserved[0], slide.identifier());
+    mint(name, slide.identifier());
 
     std::vector<Element> placeholders;
     for (const Element child : slide.children()) {
       placeholders.push_back(child);
     }
     for (std::size_t i = 0; i < frames.size(); ++i) {
-      mint(reserved[1 + i], placeholders[i].identifier());
+      mint(frames[i], placeholders[i].identifier());
     }
     for (std::size_t i = 0; i < paragraphs.size(); ++i) {
-      mint(reserved[1 + frames.size() + i],
+      mint(paragraphs[i],
            util::document::first_paragraph_in(placeholders[i]).identifier());
     }
     return {{"op", "removeSlide"}, {"page", slide.identifier()}};
@@ -698,11 +691,12 @@ private:
   }
 
   nlohmann::json insert_text_box(const nlohmann::json &op) {
-    std::vector<const nlohmann::json *> names{&op.at("id")};
+    const std::string name = reserve_name(op.at("id"));
+    std::optional<std::string> paragraph;
     if (op.contains("paragraph")) {
-      names.push_back(&op.at("paragraph"));
+      paragraph = reserve_name(op.at("paragraph"));
+      check_distinct({name, *paragraph});
     }
-    const std::vector<std::string> reserved = reserve_names(names);
     const auto measure = [&](const char *field) {
       return Measure(op.at(field).get<std::string>());
     };
@@ -715,9 +709,9 @@ private:
             : m_document->as_drawing().insert_text_box(
                   page, measure("x"), measure("y"), measure("width"),
                   measure("height"));
-    mint(reserved[0], frame.identifier());
-    if (reserved.size() > 1) {
-      mint(reserved[1], util::document::first_paragraph_in(frame).identifier());
+    mint(name, frame.identifier());
+    if (paragraph.has_value()) {
+      mint(*paragraph, util::document::first_paragraph_in(frame).identifier());
     }
     return {{"op", "removeElement"}, {"id", frame.identifier()}};
   }
