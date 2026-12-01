@@ -1,5 +1,7 @@
 #include <odr/internal/common/edit_transform.hpp>
 
+#include <odr/exceptions.hpp>
+
 #include <odr/internal/util/string_util.hpp>
 
 #include <algorithm>
@@ -7,6 +9,7 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -17,6 +20,9 @@
 namespace odr::internal {
 
 namespace {
+
+/// A list of ops, as `transform` takes and answers them.
+using Ops = std::vector<nlohmann::json>;
 
 /// The fields an op names an element by.
 constexpr std::array<std::string_view, 7> id_fields{
@@ -85,9 +91,8 @@ std::uint64_t past_delete(const std::uint64_t at, const TextEdit &over) {
 
 /// Rewrites @p op to run after @p applied, both text ops on one run. @p first
 /// is true where the session ordered @p op first.
-std::vector<nlohmann::json> text_past_text(const nlohmann::json &op,
-                                           const nlohmann::json &applied,
-                                           const bool first) {
+Ops text_past_text(const nlohmann::json &op, const nlohmann::json &applied,
+                   const bool first) {
   const TextEdit a = text_edit_of(op);
   const TextEdit b = text_edit_of(applied);
 
@@ -114,7 +119,7 @@ std::vector<nlohmann::json> text_past_text(const nlohmann::json &op,
             text_op(op, false, a.offset + b.length,
                     utf16_slice(a.text, cut, a.length))};
   }
-  // two deletions: what the first left of this one
+  // two deletions: delete what the other left of this one's range
   const std::uint64_t start = std::max(a.offset, b.offset);
   const std::uint64_t end = std::min(a.offset + a.length, b.offset + b.length);
   std::string kept = a.text;
@@ -136,8 +141,7 @@ bool names(const nlohmann::json &op, const nlohmann::json &id) {
   });
 }
 
-/// The ids @p op makes unreachable or moves away from where an op made
-/// before it would look.
+/// The ids @p op removes: an op made before it can no longer name them.
 std::vector<nlohmann::json> taken_by(const nlohmann::json &op) {
   const std::string name = op.at("op").get<std::string>();
   if (name == "removeElement") {
@@ -157,11 +161,11 @@ bool is_axis_op(const std::string &name) {
          name == "insertColumns" || name == "deleteColumns";
 }
 
-/// @p op shifted past @p applied, a row or column insert or delete: what it
-/// names on that sheet and axis moves with the rows or columns. Nothing where
-/// the two cannot both keep their intent: @p op names what a delete took, or
-/// two inserts and deletes of the axis overlap. @p first breaks the tie of
-/// two inserts at one place.
+/// Rewrites @p op to run after @p applied, a row or column insert or delete:
+/// a row or column @p op names on that sheet moves along. Nothing where both
+/// cannot be kept: @p op names a row or column the delete removed, or two
+/// inserts and deletes of the same axis overlap. @p first is true where the
+/// session ordered @p op first.
 std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
                                         const nlohmann::json &applied,
                                         const bool first) {
@@ -238,9 +242,8 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
 
 /// Rewrites @p op to run after @p applied, both made on the same document.
 /// @p first is true where the session ordered @p op first.
-std::vector<nlohmann::json> past(const nlohmann::json &op,
-                                 const nlohmann::json &applied,
-                                 const bool first) {
+Ops past(const nlohmann::json &op, const nlohmann::json &applied,
+         const bool first) {
   const std::string name = op.at("op").get<std::string>();
   const std::string over = applied.at("op").get<std::string>();
 
@@ -311,7 +314,8 @@ std::vector<nlohmann::json> past(const nlohmann::json &op,
     return {result};
   }
 
-  // sheets are named by their place
+  // ops name a sheet by its position, which inserts, removals and moves
+  // shift
   if (over == "insertSheet" || over == "removeSheet" || over == "moveSheet") {
     if (name == "insertSheet" || name == "removeSheet" || name == "moveSheet") {
       conflict(op, applied);
@@ -347,7 +351,7 @@ std::vector<nlohmann::json> past(const nlohmann::json &op,
     return {result};
   }
 
-  // slides are placed by index
+  // two ops that place slides by index have no common order
   const auto places_slides = [](const std::string &kind) {
     return kind == "insertSlide" || kind == "moveSlide" ||
            kind == "removeSlide";
@@ -358,8 +362,6 @@ std::vector<nlohmann::json> past(const nlohmann::json &op,
 
   return {op};
 }
-
-using Ops = std::vector<nlohmann::json>;
 
 /// Rewrites each list to run after the other: @p ops after @p applied, and
 /// @p applied after @p ops. Each op of a list is rewritten past every op of
@@ -388,9 +390,6 @@ std::pair<Ops, Ops> pair(const Ops &ops, const Ops &applied, const bool first) {
 }
 
 } // namespace
-
-EditConflict::EditConflict(const std::string &message)
-    : std::invalid_argument(message) {}
 
 } // namespace odr::internal
 

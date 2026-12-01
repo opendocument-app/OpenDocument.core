@@ -358,11 +358,12 @@ public:
   /// Applies @p transaction, a version-3 envelope, and answers what it did as
   /// JSON: `{"revision": n, "ops": [op], "ids": {"<client>:<n>": id},
   /// "inverse": [op]}`, `ops` as applied, `inverse` null where an op has
-  /// none. A transaction stating a `base` revision before the session's goes
-  /// past what was applied since.
-  /// @throws std::invalid_argument for a transaction it refuses, a conflict
-  /// with what was applied since included, which leaves the revision where
-  /// it was; `UnsupportedOperation` where the engine cannot write an op.
+  /// none. Where its `base` names an earlier revision, it is first rewritten
+  /// to run after the transactions applied since.
+  /// @throws EditConflict where a transaction on an earlier revision cannot
+  /// run after what was applied since, std::invalid_argument for any other
+  /// it refuses, both leaving the revision where it was;
+  /// `UnsupportedOperation` where the engine cannot write an op.
   /// Not safe beside a render of the same service: the two read and write
   /// one document, so a host serialises them.
   [[nodiscard]] std::string apply(std::string_view transaction) const;

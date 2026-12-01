@@ -73,6 +73,7 @@ std::vector<std::pair<ErrorCode, const char *>> thrown_codes() {
       {of(ServerSocketDenied("h", 1)), "ServerSocketDenied"},
       {of(WrongDocumentType(DocumentType::spreadsheet, DocumentType::text)),
        "WrongDocumentType"},
+      {of(EditConflict("c")), "EditConflict"},
   };
 }
 

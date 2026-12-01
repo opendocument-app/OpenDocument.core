@@ -90,6 +90,9 @@ UnsupportedEndian::UnsupportedEndian() : CodedException("unsupported endian") {}
 MsUnsupportedCryptoAlgorithm::MsUnsupportedCryptoAlgorithm()
     : CodedException("unsupported crypto algorithm") {}
 
+EditConflict::EditConflict(const std::string &message)
+    : CodedException(message) {}
+
 UnknownDocumentType::UnknownDocumentType()
     : CodedException("unknown document type") {}
 

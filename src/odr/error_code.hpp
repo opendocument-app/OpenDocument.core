@@ -65,6 +65,7 @@ enum class ErrorCode : std::int32_t {
   unauthenticated_read_error = 52,
   server_socket_denied = 53,
   wrong_document_type = 54,
+  edit_conflict = 55, ///< Two concurrent edits that cannot both be kept.
 
   /// The editing scripts report these through `odr.onEditRefused` and
   /// `odr.onError`.

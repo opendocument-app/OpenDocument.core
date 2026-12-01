@@ -26,8 +26,9 @@ std::string DocumentEditSession::apply(const std::string_view transaction) {
   }
   std::lock_guard lock(m_mutex);
 
-  // made on an earlier revision, it goes past what was applied since; every
-  // participant names an element the same way, so ops compare as they are
+  // a transaction made on an earlier revision is rewritten to run after the
+  // ones applied since; every participant names an element by the same id,
+  // so ops compare as they are
   nlohmann::json ops = parsed.at("ops");
   if (parsed.contains("base")) {
     const nlohmann::json &stated = parsed.at("base");

@@ -236,6 +236,13 @@ struct WrongDocumentType final
   WrongDocumentType(DocumentType expected, DocumentType actual);
 };
 
+/// A transaction made on an earlier revision that cannot run after what an
+/// edit session applied since: no rewrite of it keeps what it meant. See
+/// `docs/design/collaborative-editing.md`, "Conflicts and undo".
+struct EditConflict final : CodedException<ErrorCode::edit_conflict> {
+  explicit EditConflict(const std::string &message);
+};
+
 /// A value asked of something that states none, e.g. `CellValue::number` on a
 /// cell holding a string
 struct ValueNotStated final : CodedException<ErrorCode::value_not_stated> {

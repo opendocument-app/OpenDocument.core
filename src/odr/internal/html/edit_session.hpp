@@ -18,7 +18,7 @@ namespace odr::internal::html {
 
 /// The edit session of a rendered document: version-3 transactions applied
 /// one by one, each whole or not at all, counted by a revision. One made on
-/// an earlier revision goes past what was applied since. See
+/// an earlier revision is rewritten to run after those applied since. See
 /// `docs/design/collaborative-editing.md` decision 1.
 class DocumentEditSession final : public abstract::HtmlEditSession {
 public:

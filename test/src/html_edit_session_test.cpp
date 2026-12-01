@@ -148,19 +148,18 @@ TEST(HtmlEditSession, refuses_a_late_transaction_that_conflicts) {
       open(File::from_memory(flat_text)).as_document_file().document();
   const HtmlEditSession session =
       html::translate(document, HtmlConfig()).edit_session();
+  const ElementIdentifier run = first_run(document);
   std::ignore = session.apply(nlohmann::json{
-      {"version", 3},
-      {"ops", {{{"op", "removeElement"}, {"id", first_run(document)}}}}}
+      {"version", 3}, {"ops", {{{"op", "removeElement"}, {"id", run}}}}}
                                   .dump());
 
-  EXPECT_THROW(std::ignore = session.apply(nlohmann::json{
-                   {"version", 3},
-                   {"base", 0},
-                   {"ops",
-                    {{{"op", "insertText"},
-                      {"id", first_run(document)},
-                      {"offset", 0},
-                      {"text", "x"}}}}}.dump()),
-               std::invalid_argument);
+  EXPECT_THROW(
+      std::ignore = session.apply(nlohmann::json{
+          {"version", 3},
+          {"base", 0},
+          {"ops",
+           {{{"op", "insertText"}, {"id", run}, {"offset", 0}, {"text", "x"}}}}}
+                                      .dump()),
+      EditConflict);
   EXPECT_EQ(session.revision(), 1U);
 }

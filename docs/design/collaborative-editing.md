@@ -316,7 +316,8 @@ orders converge:
   those on one axis shift past each other where their ranges do not meet.
 - Sheet positions follow sheet inserts, removals and moves.
 
-Refused as a conflict: an op naming what another removed or merged away,
+Refused as `EditConflict`, which a host can tell from a bad transaction by
+its error code: an op naming what another removed or merged away,
 `setText` against any other text change of its run, two structural changes
 of one paragraph, row or column changes whose ranges meet, a cell a delete
 took, and two ops that place slides.
