@@ -112,7 +112,7 @@ trusts it.
 | `insertRun` | `after`, `before` or `parent`, `text`, `id` | a new run beside the named one with the same style, or the last in `parent`; may create a format wrapper | `removeElement` |
 | `removeElement` | `id` | unlinks the element and keeps it for a restore | `restoreElement` |
 | `restoreElement` | `id` | brings back the removed element `id` is or sits in, where it sat | `removeElement` |
-| `splitParagraph` | `paragraph`, `after` (optional), `id` | the children after `after` move into a new paragraph that copies the style; no `after` moves all of them. A removed paragraph's `id` brings that one back instead | `mergeParagraph` |
+| `splitParagraph` | `paragraph`, `after` (optional), `id` | the children after `after` move into a new paragraph that copies the style; no `after` moves all of them. An `id` that names a removed paragraph, a number or a created id, brings that one back instead | `mergeParagraph` |
 | `mergeParagraph` | `paragraph`, `next` | takes the children of `next`, the following paragraph, and removes it | `splitParagraph` into `next` |
 | `insertParagraph` | `after`, `id` | a fresh empty paragraph after the named one, copying its style | `removeElement` |
 | `setTextStyle` | `id`, `from`, `style` | states the listed properties on one run; `from` holds the same keys | `setTextStyle`, swapped |

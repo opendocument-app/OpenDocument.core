@@ -1,3 +1,4 @@
+#include <odr/internal/html/edit_session.hpp>
 #include <odr/internal/html/text_file.hpp>
 
 #include <odr/exceptions.hpp>
@@ -140,6 +141,17 @@ public:
   }
 
   void warmup() const override {}
+
+  [[nodiscard]] std::shared_ptr<abstract::HtmlEditSession>
+  edit_session() const override {
+    if (!m_text_file.is_savable()) {
+      return nullptr;
+    }
+    std::call_once(m_edit_session_once, [this] {
+      m_edit_session = std::make_shared<TextEditSession>(m_text_file);
+    });
+    return m_edit_session;
+  }
 
   [[nodiscard]] const HtmlViews &list_views() const override { return m_views; }
 
@@ -421,6 +433,9 @@ protected:
 
   mutable std::once_flag m_lines_once;
   mutable Lines m_lines;
+
+  mutable std::once_flag m_edit_session_once;
+  mutable std::shared_ptr<abstract::HtmlEditSession> m_edit_session;
 
   TextFile m_text_file;
   /// The css and js this view links; empty of locations when the config embeds

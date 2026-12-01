@@ -2,8 +2,12 @@
 
 #include <odr/html.hpp>
 
+#include <cstdint>
 #include <iosfwd>
+#include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 
 namespace odr {
 class File;
@@ -15,6 +19,14 @@ class HtmlWriter;
 }
 
 namespace odr::internal::abstract {
+
+class HtmlEditSession {
+public:
+  virtual ~HtmlEditSession() = default;
+
+  [[nodiscard]] virtual std::string apply(std::string_view transaction) = 0;
+  [[nodiscard]] virtual std::uint64_t revision() const = 0;
+};
 
 class HtmlService {
 public:
@@ -32,6 +44,12 @@ public:
   virtual void write(const std::string &path, std::ostream &out) const = 0;
   virtual HtmlResources write_html(const std::string &path,
                                    html::HtmlWriter &out) const = 0;
+
+  /// The one session that edits what this service renders, null where it
+  /// renders nothing editable.
+  [[nodiscard]] virtual std::shared_ptr<HtmlEditSession> edit_session() const {
+    return nullptr;
+  }
 };
 
 class HtmlView {

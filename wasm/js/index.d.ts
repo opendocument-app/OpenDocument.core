@@ -133,6 +133,14 @@ export interface InsertedSlide {
   paragraphs: number[];
 }
 
+/** What `Document.applyTransaction` did: the session's revision after it,
+ * the ids it created and the ops that take it back, null where one has none. */
+export interface EditResult {
+  revision: number;
+  ids: Record<string, number>;
+  inverse: object[] | null;
+}
+
 /** What `Document.insertTextBox` made. */
 export interface InsertedTextBox {
   id: number;
@@ -318,6 +326,12 @@ export declare class Document {
    * text file takes its `setContent` envelope, and the next render shows it.
    * @throws OdrError `NoDocumentFile` for a file that is neither */
   edit(diff: string): this;
+  /** Applies one transaction a connected page submitted
+   * (`odr.editing.connect`), whole or not at all, and answers what it did.
+   * @throws OdrError for one it refuses, which leaves the revision as it was */
+  applyTransaction(transaction: string | object): EditResult;
+  /** The transactions `applyTransaction` applied so far. */
+  editRevision(): number;
 
   /**
    * Structural edits, by the id the render wrote into the page as

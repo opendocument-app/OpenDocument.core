@@ -465,14 +465,14 @@ private:
         op.contains("after") ? element_of(op, "after") : Element();
     const nlohmann::json &id = op.at("id");
     ElementIdentifier next_id = null_element_id;
-    if (id.is_string()) {
+    // an id that names a paragraph already, a page's own or one created
+    // before, brings back the one a merge removed: a redo, not a new one
+    if (id.is_string() && !m_created->contains(id.get<std::string>())) {
       const std::string name = reserve_name(id);
       next_id = m_document->split_paragraph(paragraph, after).identifier();
       mint(name, next_id);
     } else {
-      next_id = m_document
-                    ->unmerge_paragraph(paragraph, after,
-                                        integer<ElementIdentifier>(id))
+      next_id = m_document->unmerge_paragraph(paragraph, after, id_of(id))
                     .identifier();
     }
     return {{"op", "mergeParagraph"},

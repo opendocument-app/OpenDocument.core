@@ -173,7 +173,42 @@ Html HtmlService::bring_offline(const std::string &output_path,
   return {config(), std::move(pages)};
 }
 
+bool HtmlService::is_editable() const {
+  return deref(m_impl).edit_session() != nullptr;
+}
+
+HtmlEditSession HtmlService::edit_session() const {
+  std::shared_ptr<abstract::HtmlEditSession> session =
+      deref(m_impl).edit_session();
+  if (session == nullptr) {
+    throw UnsupportedOperation();
+  }
+  return HtmlEditSession(std::move(session));
+}
+
 const std::shared_ptr<abstract::HtmlService> &HtmlService::impl() const {
+  return m_impl;
+}
+
+HtmlEditSession::HtmlEditSession() = default;
+
+HtmlEditSession::HtmlEditSession(
+    std::shared_ptr<abstract::HtmlEditSession> impl)
+    : m_impl{std::move(impl)} {
+  static_cast<void>(deref(m_impl));
+}
+
+std::string HtmlEditSession::apply(const std::string_view transaction) const {
+  static_cast<void>(deref(m_impl));
+  return m_impl->apply(transaction);
+}
+
+std::uint64_t HtmlEditSession::revision() const {
+  return deref(m_impl).revision();
+}
+
+const std::shared_ptr<abstract::HtmlEditSession> &
+HtmlEditSession::impl() const {
   return m_impl;
 }
 

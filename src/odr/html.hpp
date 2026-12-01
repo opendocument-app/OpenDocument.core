@@ -6,6 +6,7 @@
 #include <odr/style.hpp>
 #include <odr/table_dimension.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -14,6 +15,7 @@
 #include <vector>
 
 namespace odr::internal::abstract {
+class HtmlEditSession;
 class HtmlService;
 class HtmlView;
 class HtmlResource;
@@ -343,6 +345,32 @@ private:
 
 using HtmlViews = std::vector<HtmlView>;
 
+/// Edits what a service renders: transactions of edit envelope version 3,
+/// each applied whole or not at all and counted by a revision; see
+/// `docs/design/collaborative-editing.md`. Copies share one session.
+class HtmlEditSession final {
+public:
+  /// Empty handle; accessing it throws `NullPointerError`.
+  HtmlEditSession();
+  explicit HtmlEditSession(
+      std::shared_ptr<internal::abstract::HtmlEditSession> impl);
+
+  /// Applies @p transaction, a version-3 envelope, and answers what it did as
+  /// JSON: `{"revision": n, "ids": {"<client>:<n>": id}, "inverse": [op]}`,
+  /// `inverse` null where an op has none.
+  /// @throws std::invalid_argument for a transaction it refuses, which leaves
+  /// the revision where it was.
+  [[nodiscard]] std::string apply(std::string_view transaction) const;
+  /// The transactions applied so far.
+  [[nodiscard]] std::uint64_t revision() const;
+
+  [[nodiscard]] const std::shared_ptr<internal::abstract::HtmlEditSession> &
+  impl() const;
+
+private:
+  std::shared_ptr<internal::abstract::HtmlEditSession> m_impl;
+};
+
 /// A whole document, rendered. Its @ref list_views are the pages, and it
 /// serves them and their resources by path — what @ref odr::HttpServer
 /// puts on a socket.
@@ -367,6 +395,14 @@ public:
   [[nodiscard]] Html bring_offline(const std::string &output_path) const;
   [[nodiscard]] Html bring_offline(const std::string &output_path,
                                    const std::vector<HtmlView> &views) const;
+
+  /// Whether @ref edit_session has one to hand out: the service renders an
+  /// editable document or a savable plain file.
+  [[nodiscard]] bool is_editable() const;
+  /// The one session that edits what this service renders; every call
+  /// answers the same.
+  /// @throws UnsupportedOperation where @ref is_editable is false.
+  [[nodiscard]] HtmlEditSession edit_session() const;
 
   [[nodiscard]] const std::shared_ptr<internal::abstract::HtmlService> &
   impl() const;

@@ -31,6 +31,7 @@ add_executable(odr_test
         "src/document_structure_test.cpp"
         "src/document_edit_test.cpp"
         "src/document_restore_test.cpp"
+        "src/html_edit_session_test.cpp"
         "src/sheet_past_content_test.cpp"
         "src/document_list_test.cpp"
         "src/enum_ordinals_test.cpp"

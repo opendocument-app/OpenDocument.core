@@ -164,6 +164,33 @@ emscripten::val edit(const Handle handle, const std::string &diff) {
   });
 }
 
+/// Applies one transaction of a connected page to the session's edit
+/// session, and answers what the session answers.
+emscripten::val apply_transaction(const Handle handle,
+                                  const std::string &transaction) {
+  return guarded([&] {
+    Session &s = warm(handle);
+    if (!s.edit_session.has_value()) {
+      s.edit_session = s.service->edit_session();
+    }
+    const std::string result = s.edit_session->apply(transaction);
+    // a transaction may add a sheet or a slide, which is a new view
+    s.service.reset();
+    s.views.clear();
+    return ok(emscripten::val(result));
+  });
+}
+
+emscripten::val edit_revision(const Handle handle) {
+  return guarded([&] {
+    Session &s = warm(handle);
+    if (!s.edit_session.has_value()) {
+      s.edit_session = s.service->edit_session();
+    }
+    return ok(emscripten::val(static_cast<double>(s.edit_session->revision())));
+  });
+}
+
 } // namespace
 
 } // namespace odr::wasm
@@ -266,4 +293,6 @@ EMSCRIPTEN_BINDINGS(odr_html) {
   emscripten::function("renderView", &odr::wasm::render_view);
   emscripten::function("readPath", &odr::wasm::read_path);
   emscripten::function("edit", &odr::wasm::edit);
+  emscripten::function("applyTransaction", &odr::wasm::apply_transaction);
+  emscripten::function("editRevision", &odr::wasm::edit_revision);
 }

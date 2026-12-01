@@ -132,6 +132,18 @@ export class Document {
     return this;
   }
 
+  // Applies one transaction a connected page submitted, whole or not at all,
+  // and answers `{revision, ids, inverse}`; see `odr.editing.connect`.
+  applyTransaction(transaction) {
+    const text = typeof transaction === 'string' ? transaction : JSON.stringify(transaction);
+    return JSON.parse(unwrap(this.#core.applyTransaction(this.#handle, text)));
+  }
+
+  // The transactions `applyTransaction` applied so far.
+  editRevision() {
+    return unwrap(this.#core.editRevision(this.#handle));
+  }
+
   // Structural edits, by the id the render wrote into the page as
   // `data-odr-id`. Each returns the id of what it created; nothing crosses as
   // a handle. `edit()` above is the same operations as one batch.
