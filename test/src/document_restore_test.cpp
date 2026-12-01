@@ -1,14 +1,25 @@
 #include <odr/document.hpp>
 #include <odr/document_element.hpp>
 #include <odr/file.hpp>
+#include <odr/logger.hpp>
 #include <odr/odr.hpp>
+
+#include <odr/internal/abstract/filesystem.hpp>
+#include <odr/internal/common/file.hpp>
+#include <odr/internal/common/path.hpp>
+#include <odr/internal/open_strategy.hpp>
+#include <odr/internal/util/stream_util.hpp>
+#include <odr/internal/zip/zip_archive.hpp>
+#include <odr/internal/zip/zip_file.hpp>
 
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 using namespace odr;
@@ -250,4 +261,168 @@ TEST_P(DocumentRestore, an_unmerge_refuses_a_paragraph_that_is_there) {
                    first, Element(), paragraphs(document)[1].identifier()),
                std::invalid_argument);
   EXPECT_EQ(texts(document), (std::vector<std::string>{"ab", "c", "d"}));
+}
+
+TEST_P(DocumentRestore, refuses_a_restore_out_of_order) {
+  const Document document = three_paragraphs(GetParam());
+  const Element second = paragraphs(document)[1];
+  const Element third = paragraphs(document)[2];
+
+  document.remove(second);
+  document.remove(third);
+
+  // both sat after the first paragraph, and only the order taken back keeps
+  // them where they were
+  EXPECT_THROW(std::ignore = document.restore(second.identifier()),
+               std::invalid_argument);
+  std::ignore = document.restore(third.identifier());
+  std::ignore = document.restore(second.identifier());
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"ab", "c", "d"}));
+}
+
+namespace {
+
+using Part = std::pair<std::string, std::string>;
+
+Document package_of(const std::vector<Part> &parts) {
+  internal::zip::ZipArchive archive;
+  for (const auto &[path, content] : parts) {
+    archive.insert_file(std::end(archive), internal::RelPath(path),
+                        std::make_shared<internal::MemoryFile>(content));
+  }
+  std::stringstream out;
+  archive.save(out);
+  return DecodedFile(internal::open_strategy::open_file(
+                         std::make_shared<internal::MemoryFile>(out.str()), {},
+                         Logger::null()))
+      .as_document_file()
+      .document();
+}
+
+Document docx_of(const std::string &body) {
+  return package_of(
+      {{"_rels/.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>)"
+        R"(</Relationships>)"},
+       {"word/document.xml",
+        R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>)" +
+            body + R"(</w:body></w:document>)"}});
+}
+
+Document pptx_of(const std::string &paragraphs) {
+  return package_of(
+      {{"ppt/presentation.xml",
+        R"(<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" )"
+        R"(xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">)"
+        R"(<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>)"},
+       {"ppt/_rels/presentation.xml.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>)"},
+       {"ppt/slides/slide1.xml",
+        R"(<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" )"
+        R"(xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">)"
+        R"(<p:cSld><p:spTree><p:sp><p:txBody>)" +
+            paragraphs + R"(</p:txBody></p:sp></p:spTree></p:cSld></p:sld>)"}});
+}
+
+std::string part_of(const Document &document, const std::string &path) {
+  const std::shared_ptr<internal::abstract::File> saved =
+      std::make_shared<internal::MemoryFile>(
+          std::string(document.save_to_memory().memory_data().value()));
+  return internal::util::stream::read(*internal::zip::ZipFile(saved)
+                                           .archive()
+                                           ->as_filesystem()
+                                           ->open(internal::AbsPath("/" + path))
+                                           ->stream());
+}
+
+Element nth_of_type(const Element &root, const ElementType type,
+                    std::uint32_t &ordinal) {
+  if (root.type() == type && ordinal-- == 0) {
+    return root;
+  }
+  for (const Element child : root.children()) {
+    if (const Element found = nth_of_type(child, type, ordinal)) {
+      return found;
+    }
+  }
+  return {};
+}
+
+Element nth_of_type(const Document &document, const ElementType type,
+                    std::uint32_t ordinal) {
+  return nth_of_type(document.root_element(), type, ordinal);
+}
+
+} // namespace
+
+TEST(DocumentRestore, docx_a_paragraph_after_a_list_returns_after_it) {
+  const std::string item =
+      R"(<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>)";
+  const Document document = docx_of(
+      R"(<w:p><w:r><w:t>P1</w:t></w:r></w:p>)"
+      "<w:p>" +
+      item + R"(<w:r><w:t>A</w:t></w:r></w:p>)" + "<w:p>" + item +
+      R"(<w:r><w:t>B</w:t></w:r></w:p><w:p><w:r><w:t>P2</w:t></w:r></w:p>)");
+  Element last;
+  for (const Element child : document.root_element().children()) {
+    last = child;
+  }
+
+  document.remove(last);
+  std::ignore = document.restore(last.identifier());
+
+  const std::string saved = part_of(document, "word/document.xml");
+  EXPECT_LT(saved.find(">B<"), saved.find(">P2<"));
+}
+
+TEST(DocumentRestore, docx_the_only_paragraph_returns_ahead_of_sect_pr) {
+  const Document document =
+      docx_of(R"(<w:p><w:r><w:t>P1</w:t></w:r></w:p><w:sectPr/>)");
+  const Element paragraph = nth_of_type(document, ElementType::paragraph, 0);
+
+  document.remove(paragraph);
+  std::ignore = document.restore(paragraph.identifier());
+
+  EXPECT_NE(part_of(document, "word/document.xml")
+                .find(R"(<w:p><w:r><w:t>P1</w:t></w:r></w:p><w:sectPr/>)"),
+            std::string::npos);
+}
+
+TEST(DocumentRestore, pptx_the_only_run_returns_ahead_of_end_para_r_pr) {
+  const Document document = pptx_of(
+      R"(<a:p><a:r><a:t>one</a:t></a:r><a:endParaRPr lang="en"/></a:p>)");
+  const Element run = nth_of_type(document, ElementType::text, 0);
+
+  document.remove(run);
+  std::ignore = document.restore(run.identifier());
+
+  EXPECT_NE(part_of(document, "ppt/slides/slide1.xml")
+                .find(R"(<a:p><a:r><a:t>one</a:t></a:r>)"
+                      R"(<a:endParaRPr lang="en"/></a:p>)"),
+            std::string::npos);
+}
+
+TEST(DocumentRestore, pptx_a_merge_and_an_unmerge_keep_end_para_r_pr_last) {
+  const Document document = pptx_of(
+      R"(<a:p><a:r><a:t>one</a:t></a:r><a:endParaRPr lang="en"/></a:p>)"
+      R"(<a:p><a:r><a:t>two</a:t></a:r><a:endParaRPr lang="de"/></a:p>)");
+  const Paragraph first =
+      nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+  const Element second = nth_of_type(document, ElementType::paragraph, 1);
+  const Element cut = nth_of_type(document, ElementType::span, 0);
+
+  document.merge_paragraph_with_next(first);
+  EXPECT_NE(part_of(document, "ppt/slides/slide1.xml")
+                .find(R"(<a:r><a:t>two</a:t></a:r><a:endParaRPr lang="en"/>)"),
+            std::string::npos);
+  std::ignore = document.unmerge_paragraph(first, cut, second.identifier());
+
+  EXPECT_NE(part_of(document, "ppt/slides/slide1.xml")
+                .find(R"(<a:p><a:r><a:t>one</a:t></a:r>)"
+                      R"(<a:endParaRPr lang="en"/></a:p>)"
+                      R"(<a:p><a:r><a:t>two</a:t></a:r>)"
+                      R"(<a:endParaRPr lang="de"/></a:p>)"),
+            std::string::npos);
 }

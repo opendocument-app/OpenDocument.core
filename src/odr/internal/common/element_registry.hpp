@@ -128,14 +128,15 @@ public:
   }
 
   /// Unlinks @p id and retires it with its descendants, remembering where it
-  /// sat so @ref unpark can link it back under the same id. @p holder is the
-  /// engine's handle on what held its content, which @ref unpark answers.
-  void park(this auto &self, const ElementIdentifier id, void *const holder) {
+  /// sat so @ref unpark can link it back under the same id. @p marker is the
+  /// engine's handle on where its content sat, which @ref unpark answers.
+  void park(this auto &self, const ElementIdentifier id, void *const marker) {
     const auto &element = self.element_at(id);
     const Parked parked{.type = element.type,
                         .parent_id = element.parent_id,
                         .previous_sibling_id = element.previous_sibling_id,
-                        .holder = holder};
+                        .next_sibling_id = element.next_sibling_id,
+                        .marker = marker};
     self.unlink_child(id);
     self.invalidate(id);
     self.m_parked.insert_or_assign(self.resolve_id(id), parked);
@@ -160,9 +161,10 @@ public:
     return null_element_id;
   }
 
-  /// Links the parked @p id back where it sat: after the sibling it followed,
-  /// or first under its parent. Answers the holder @ref park was given.
-  /// @throws std::invalid_argument where that sibling or parent is gone.
+  /// Links the parked @p id back between the siblings it sat between, and
+  /// answers the marker @ref park was given.
+  /// @throws std::invalid_argument where its parent is gone or those siblings
+  /// are no longer side by side, as after a restore out of order.
   void *unpark(this auto &self, const ElementIdentifier id) {
     const ElementIdentifier index = self.resolve_id(id);
     const auto entry = self.m_parked.find(index);
@@ -178,29 +180,44 @@ public:
         return false;
       }
     };
-    if (!live(parked.parent_id) ||
-        (parked.previous_sibling_id != null_element_id &&
-         (!live(parked.previous_sibling_id) ||
-          self.m_elements[parked.previous_sibling_id - 1].parent_id !=
-              parked.parent_id))) {
+    const auto gone = [] {
       throw std::invalid_argument(
           "ElementRegistry::unpark: where it sat is gone");
+    };
+    if (!live(parked.parent_id)) {
+      gone();
+    }
+    const auto &parent = self.m_elements[parked.parent_id - 1];
+    if (parked.previous_sibling_id != null_element_id) {
+      if (!live(parked.previous_sibling_id)) {
+        gone();
+      }
+      const auto &previous = self.m_elements[parked.previous_sibling_id - 1];
+      if (previous.parent_id != parked.parent_id ||
+          previous.next_sibling_id != parked.next_sibling_id) {
+        gone();
+      }
+    } else if (parent.first_child_id != parked.next_sibling_id) {
+      gone();
     }
     self.m_parked.erase(entry);
     self.m_elements[index - 1].type = parked.type;
     if (parked.previous_sibling_id != null_element_id) {
       self.insert_sibling_after(parked.previous_sibling_id, index);
-    } else if (const Id first_id =
-                   self.m_elements[parked.parent_id - 1].first_child_id;
-               first_id != null_element_id) {
-      self.insert_sibling_before(first_id, index);
+    } else if (parked.next_sibling_id != null_element_id) {
+      self.insert_sibling_before(parked.next_sibling_id, index);
     } else {
       self.append_child(parked.parent_id, index);
     }
-    return parked.holder;
+    return parked.marker;
   }
 
   void invalidate_children(this auto &self, const ElementIdentifier id) {
+    // the rewrite that follows frees what the children's markers sat in
+    const ElementIdentifier index = self.resolve_id(id);
+    std::erase_if(self.m_parked, [&](const auto &entry) {
+      return entry.second.parent_id == index;
+    });
     Element &parent = self.element_at(id);
     for (ElementIdentifier child = parent.first_child_id;
          child != null_element_id;) {
@@ -357,7 +374,8 @@ private:
     ElementType type{ElementType::none};
     Id parent_id{null_element_id};
     Id previous_sibling_id{null_element_id};
-    void *holder{nullptr};
+    Id next_sibling_id{null_element_id};
+    void *marker{nullptr};
   };
 
   bool m_has_removed{false};

@@ -2476,31 +2476,9 @@ public:
     }
   }
 
-  /// The `table:table` goes, and every reference to it becomes `#REF!`: the
-  /// rewrite of a delete of every row, then of every column, which leaves
-  /// no reference to the sheet standing.
+  /// The `table:table` goes and a reference to it stays as written: it reads
+  /// `#REF!` until a restore brings the sheet back.
   void remove_sheet(const ElementIdentifier element_id) const {
-    const std::string name = sheet_name(element_id);
-    std::vector<std::string> sheet_order;
-    for (const pugi::xml_node table :
-         get_node(element_id).parent().children("table:table")) {
-      sheet_order.emplace_back(table.attribute("table:name").value());
-    }
-    std::vector<SheetPosition> touched;
-    for (const formula::Axis axis :
-         {formula::Axis::row, formula::Axis::column}) {
-      std::ranges::move(
-          move_references(get_node(element_id).parent(),
-                          {.sheet = name,
-                           .axis = axis,
-                           .count = std::numeric_limits<std::uint32_t>::max(),
-                           .insert = false,
-                           .sheet_order = sheet_order}),
-          std::back_inserter(touched));
-    }
-    // the positions count the sheet, so the results go while it is there
-    drop_moved_results(std::move(touched));
-
     TreeEditor(*m_registry).remove(element_id);
     m_edits.note_moved();
   }

@@ -79,7 +79,11 @@ public:
     }
     require_owned_node_(element_id);
     const NodeSpan span = node_span(element_id);
-    m_registry->park(element_id, span.first.parent().internal_object());
+    // an empty text node prints as nothing, and keeps the place between
+    // whatever the registry does not know about
+    pugi::xml_node marker =
+        span.first.parent().insert_child_before(pugi::node_pcdata, span.first);
+    m_registry->park(element_id, marker.internal_object());
     move_nodes(span, parking_of(span.first));
   }
 
@@ -103,10 +107,9 @@ public:
       throw std::invalid_argument("element " + std::to_string(element_id) +
                                   " has not been removed");
     }
-    pugi::xml_node holder(
+    pugi::xml_node marker(
         static_cast<pugi::xml_node_struct *>(m_registry->unpark(root_id)));
     const NodeSpan span = node_span(root_id);
-    const auto &element = m_registry->element_at(root_id);
     // the parking holds removed spans one after another, so the span is read
     // out before any of it moves
     std::vector<pugi::xml_node> nodes;
@@ -116,23 +119,11 @@ public:
         break;
       }
     }
-    pugi::xml_node at;
-    bool before = false;
-    if (element.previous_sibling_id != null_element_id) {
-      at = node_span(element.previous_sibling_id).last;
-    } else if (element.next_sibling_id != null_element_id) {
-      at = node_span(element.next_sibling_id).first;
-      before = true;
-    }
+    pugi::xml_node parent = marker.parent();
     for (const pugi::xml_node node : nodes) {
-      if (!at) {
-        at = holder.append_move(node);
-      } else if (before) {
-        at.parent().insert_move_before(node, at);
-      } else {
-        at = at.parent().insert_move_after(node, at);
-      }
+      parent.insert_move_before(node, marker);
     }
+    parent.remove_child(marker);
     return root_id;
   }
 
@@ -318,9 +309,32 @@ private:
     }
   }
 
+  /// Moves @p child_id to the end of @p target_id's content: after its last
+  /// child, or ahead of what closes an element of no content, as
+  /// `a:endParaRPr` closes an `a:p`.
   void move_child_(const ElementIdentifier child_id,
                    const ElementIdentifier target_id) const {
-    move_nodes(node_span(child_id), m_registry->element_at(target_id).node);
+    const NodeSpan span = node_span(child_id);
+    pugi::xml_node target = m_registry->element_at(target_id).node;
+    const ElementIdentifier last_id =
+        m_registry->element_at(target_id).last_child_id;
+    pugi::xml_node after =
+        last_id != null_element_id ? node_span(last_id).last : pugi::xml_node();
+    const pugi::xml_node close = target.child("a:endParaRPr");
+    // the moves invalidate `next_sibling`, so where the span ends is read
+    // first and each step reads its own successor before it moves
+    const pugi::xml_node end = span.last.next_sibling();
+    for (pugi::xml_node node = span.first; node != end;) {
+      const pugi::xml_node next = node.next_sibling();
+      if (after) {
+        after = after.parent().insert_move_after(node, after);
+      } else if (close) {
+        target.insert_move_before(node, close);
+      } else {
+        target.append_move(node);
+      }
+      node = next;
+    }
     m_registry->unlink_child(child_id);
     m_registry->append_child(target_id, child_id);
   }

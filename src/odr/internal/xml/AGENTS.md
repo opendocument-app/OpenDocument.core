@@ -11,9 +11,11 @@ xml does differently, and why. Open work is in [`PLAN.md`](PLAN.md).
   html writer go through it. It depends on no other engine.
 - `xml_tree_edit` is the node editing the odf and ooxml write sides share.
   `TreeEditor::remove` parks what it removes rather than freeing it: the
-  nodes move under an `odr:parked` element beside the document's root, the
-  registry remembers where the element sat, and `restore` moves both back
-  under the same ids. Every writer prints through `print_document`, which
+  nodes move under an `odr:parked` element beside the document's root, an
+  empty text node marks where they sat, and the registry remembers the
+  siblings around the element. `restore` moves both back under the same ids,
+  and refuses where those siblings are no longer side by side, so removals
+  come back in reverse order. Every writer prints through `print_document`, which
   leaves the parking out. `discard` frees, for a rewrite no edit takes back.
 - `xml_file` is the format: xml opened as a file of its own and rendered as a
   source view. The rest of this file is about it.
