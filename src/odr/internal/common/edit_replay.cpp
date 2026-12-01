@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -291,38 +292,33 @@ private:
     return element;
   }
 
-  [[nodiscard]] Text text_of(const Json &op, const char *field) const {
+  /// The element @p field names as the handle @p as makes of it, refusing
+  /// one that is no @p noun.
+  template <typename Handle>
+  [[nodiscard]] Handle handle_of(const Json &op, const char *field,
+                                 Handle (Element::*as)() const,
+                                 const char *noun) const {
     const Element element = element_of(op, field);
-    const Text text = element.as_text();
-    if (!text) {
+    const Handle handle = (element.*as)();
+    if (!handle) {
       throw std::invalid_argument("element " +
                                   std::to_string(element.identifier()) +
-                                  " is not a text element");
+                                  " is not " + noun);
     }
-    return text;
+    return handle;
+  }
+
+  [[nodiscard]] Text text_of(const Json &op, const char *field) const {
+    return handle_of(op, field, &Element::as_text, "a text element");
   }
 
   [[nodiscard]] Paragraph paragraph_of(const Json &op,
                                        const char *field) const {
-    const Element element = element_of(op, field);
-    const Paragraph paragraph = element.as_paragraph();
-    if (!paragraph) {
-      throw std::invalid_argument("element " +
-                                  std::to_string(element.identifier()) +
-                                  " is not a paragraph");
-    }
-    return paragraph;
+    return handle_of(op, field, &Element::as_paragraph, "a paragraph");
   }
 
   [[nodiscard]] Slide slide_of(const Json &op, const char *field) const {
-    const Element element = element_of(op, field);
-    const Slide slide = element.as_slide();
-    if (!slide) {
-      throw std::invalid_argument("element " +
-                                  std::to_string(element.identifier()) +
-                                  " is not a slide");
-    }
-    return slide;
+    return handle_of(op, field, &Element::as_slide, "a slide");
   }
 
   [[nodiscard]] Sheet sheet_of(const Json &op) const {
@@ -352,8 +348,9 @@ private:
 
   /// Every created id an op lists, checked to be distinct.
   [[nodiscard]] std::vector<std::string>
-  reserve_names(const std::vector<const Json *> &values) const {
+  reserve_names(const std::span<const Json *const> values) const {
     std::vector<std::string> result;
+    result.reserve(values.size());
     for (const Json *value : values) {
       result.push_back(reserve_name(*value));
     }

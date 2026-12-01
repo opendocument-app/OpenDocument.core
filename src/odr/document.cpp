@@ -14,13 +14,11 @@
 #include <odr/internal/common/sheet_dependencies.hpp>
 #include <odr/internal/common/sheet_edits.hpp>
 #include <odr/internal/common/sheet_recalculation.hpp>
-#include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/file_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 
 #include <algorithm>
 #include <cstdint>
-#include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -30,7 +28,6 @@
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 

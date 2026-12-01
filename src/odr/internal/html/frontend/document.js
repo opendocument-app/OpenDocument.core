@@ -284,19 +284,12 @@
           "setTextStyle",
         ]);
         if (at !== -1) {
-          var after = op.op === "setText" ? op.text : texts.get(op).after;
+          var after = texts.get(op).after;
           var earlier = result[at];
-          if (earlier.op === "insertRun") {
-            result[at] = withText(earlier, after);
-          } else {
-            var folded = {
-              op: "setText",
-              id: op.id,
-              from: textBefore(earlier),
-              text: after,
-            };
-            result[at] = folded;
-          }
+          result[at] =
+            earlier.op === "insertRun"
+              ? withText(earlier, after)
+              : { op: "setText", id: op.id, from: textBefore(earlier), text: after };
           continue;
         }
       }
