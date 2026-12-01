@@ -7,6 +7,7 @@
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/common/text_cursor.hpp>
 #include <odr/internal/util/stream_util.hpp>
+#include <odr/internal/xml/xml_tree_edit.hpp>
 
 #include <pugixml.hpp>
 
@@ -148,6 +149,15 @@ pugi::xml_document xml::parse(std::istream &in) {
   check_depth(result);
   drop_line_indentation(result);
   return result;
+}
+
+void xml::print_document(const pugi::xml_document &document,
+                         std::ostream &out) {
+  for (const pugi::xml_node child : document.children()) {
+    if (std::string_view(child.name()) != parking_name) {
+      child.print(out, "", pugi::format_raw);
+    }
+  }
 }
 
 void xml::set_attribute(pugi::xml_node node, const char *name,

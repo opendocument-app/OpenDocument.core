@@ -770,6 +770,10 @@ void Document::remove(const Element &element) const {
   m_impl->element_adapter()->element_remove(identifier);
 }
 
+Element Document::restore(const ElementIdentifier identifier) const {
+  return element_by_id(m_impl->element_adapter()->element_restore(identifier));
+}
+
 void Spreadsheet::move_sheet(const Sheet &sheet,
                              const std::uint32_t index) const {
   const ElementIdentifier identifier = check_(sheet);
@@ -852,6 +856,19 @@ Paragraph Document::split_paragraph(const Paragraph &paragraph,
 void Document::merge_paragraph_with_next(const Paragraph &paragraph) const {
   ElementIdentifier paragraph_id{};
   paragraphs_(paragraph, paragraph_id)->paragraph_merge_next(paragraph_id);
+}
+
+Paragraph Document::unmerge_paragraph(const Paragraph &paragraph,
+                                      const Element &after,
+                                      const ElementIdentifier next) const {
+  ElementIdentifier paragraph_id{};
+  const internal::abstract::ParagraphAdapter *paragraphs =
+      paragraphs_(paragraph, paragraph_id);
+  const ElementIdentifier after_id = after ? check_(after) : null_element_id;
+  paragraphs->paragraph_unmerge(paragraph_id, after_id, next);
+
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  return {adapter, next, adapter->paragraph_adapter(next)};
 }
 
 Paragraph Document::insert_paragraph_after(const Paragraph &paragraph) const {

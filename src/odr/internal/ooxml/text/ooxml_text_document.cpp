@@ -154,7 +154,7 @@ void Document::save(std::ostream &out) const {
     if (abs_path == AbsPath("/word/document.xml")) {
       // TODO stream
       std::stringstream content;
-      m_document_xml.print(content, "", pugi::format_raw);
+      xml::print_document(m_document_xml, content);
       auto tmp = std::make_shared<MemoryFile>(content.str());
       archive.insert_file(std::end(archive), rel_path, tmp);
       continue;
@@ -390,6 +390,12 @@ public:
     TreeEditor(*m_registry).merge_next(element_id);
   }
 
+  void paragraph_unmerge(const ElementIdentifier element_id,
+                         const ElementIdentifier after_id,
+                         const ElementIdentifier next_id) const override {
+    TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
+  }
+
   [[nodiscard]] ElementIdentifier
   paragraph_insert_after(const ElementIdentifier element_id) const override {
     return TreeEditor(*m_registry).insert_sibling_after(element_id);
@@ -521,6 +527,11 @@ public:
 
   void element_remove(const ElementIdentifier element_id) const override {
     TreeEditor(*m_registry).remove(element_id);
+  }
+
+  ElementIdentifier
+  element_restore(const ElementIdentifier element_id) const override {
+    return TreeEditor(*m_registry).restore(element_id);
   }
 
   [[nodiscard]] TextStyle

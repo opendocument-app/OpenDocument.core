@@ -165,6 +165,9 @@ TEST_P(DocumentInsertSheet, refuses_to_remove_the_last_sheet) {
 
 TEST_P(DocumentInsertSheet, a_reference_to_a_removed_sheet_is_lost) {
   const Document document = create_document(GetParam());
+  if (GetParam() == FileType::opendocument_spreadsheet) {
+    GTEST_SKIP() << "ods keeps the reference for a restore";
+  }
   const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");
   data.set_cell(0, 0, CellValue(7.0));
   sheet_at(document, 0)
@@ -180,6 +183,27 @@ TEST_P(DocumentInsertSheet, a_reference_to_a_removed_sheet_is_lost) {
   EXPECT_EQ(value.type(), ValueType::error);
   EXPECT_EQ(value.formula(),
             formula_of(document, "of:=#REF!*2+#REF!", "#REF!*2+#REF!"));
+}
+
+TEST(DocumentStructure, an_ods_keeps_a_reference_to_a_removed_sheet) {
+  const Document document = create_document(FileType::opendocument_spreadsheet);
+  const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");
+  data.set_cell(0, 0, CellValue(7.0));
+  sheet_at(document, 0)
+      .set_cell(0, 0, CellValue().with_formula("of:=[$Data.A1]*2"));
+
+  document.remove(data);
+  std::ignore = document.as_spreadsheet().recalculate();
+  const CellValue gone = sheet_at(reopen(document), 0).cell(0, 0).value();
+  EXPECT_FALSE(gone.has_number());
+  EXPECT_EQ(gone.formula(), "of:=[$Data.A1]*2");
+
+  std::ignore = document.restore(data.identifier());
+  std::ignore = document.as_spreadsheet().recalculate();
+  const CellValue back = sheet_at(reopen(document), 0).cell(0, 0).value();
+  EXPECT_EQ(back.formula(), "of:=[$Data.A1]*2");
+  ASSERT_TRUE(back.has_number());
+  EXPECT_DOUBLE_EQ(back.number(), 14);
 }
 
 TEST_P(DocumentInsertSheet, moves_a_sheet_both_ways_and_survives_a_save) {
@@ -201,6 +225,9 @@ TEST_P(DocumentInsertSheet, moves_a_sheet_both_ways_and_survives_a_save) {
 
 TEST_P(DocumentInsertSheet, deleting_endpoints_contracts_a_3d_range) {
   const Document document = create_document(GetParam());
+  if (GetParam() == FileType::opendocument_spreadsheet) {
+    GTEST_SKIP() << "ods keeps the reference for a restore";
+  }
   const Sheet first = document.as_spreadsheet().insert_sheet(1, "First");
   const Sheet middle = document.as_spreadsheet().insert_sheet(2, "Middle");
   const Sheet last = document.as_spreadsheet().insert_sheet(3, "Last");

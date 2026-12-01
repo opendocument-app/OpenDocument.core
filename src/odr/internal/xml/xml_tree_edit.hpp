@@ -5,10 +5,15 @@
 #include <odr/exceptions.hpp>
 
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 #include <pugixml.hpp>
 
 namespace odr::internal::xml {
+
+/// The top-level element @ref TreeEditor parks removed nodes under.
+inline constexpr const char *parking_name = "odr:parked";
 
 /// The nodes one element owns: a run spans several, everything else is one.
 struct NodeSpan final {
@@ -28,9 +33,30 @@ inline void remove_nodes(const NodeSpan span) {
   }
 }
 
+/// Where @ref TreeEditor keeps what it removed: a second top-level element of
+/// @p node's document, which @ref print_document leaves out.
+inline pugi::xml_node parking_of(const pugi::xml_node node) {
+  pugi::xml_node root = node.root();
+  pugi::xml_node parking = root.child(parking_name);
+  return parking ? parking : root.append_child(parking_name);
+}
+
+/// Moves @p span to the end of @p target.
+inline void move_nodes(const NodeSpan span, pugi::xml_node target) {
+  // the moves invalidate `next_sibling`, so where the span ends is read first
+  // and each step reads its own successor before it moves
+  const pugi::xml_node end = span.last.next_sibling();
+  for (pugi::xml_node node = span.first; node != end;) {
+    const pugi::xml_node next = node.next_sibling();
+    target.append_move(node);
+    node = next;
+  }
+}
+
 /// Splices the element tree of a registry whose elements carry a
 /// `pugi::xml_node`, keeping the dom and the registry links in step. Every
 /// engine holding its dom does this the same way, so nothing here names a tag.
+/// The registry keeps `parked_markers()`, where what was removed sat.
 template <typename Registry> class TreeEditor final {
 public:
   explicit TreeEditor(Registry &registry) : m_registry{&registry} {}
@@ -46,7 +72,7 @@ public:
   }
 
   /// Removes @p element_id and its subtree; it keeps its id and stops being
-  /// reachable.
+  /// reachable until @ref restore brings it back.
   void remove(const ElementIdentifier element_id) const {
     const ElementType type = m_registry->element_at(element_id).type;
     if (type == ElementType::sheet_cell || type == ElementType::table_column) {
@@ -54,9 +80,75 @@ public:
     }
     require_owned_node_(element_id);
     const NodeSpan span = node_span(element_id);
+    // an empty text node prints as nothing, and keeps the place between
+    // whatever the registry does not know about
+    m_registry->parked_markers().emplace(
+        m_registry->resolve_id(element_id),
+        span.first.parent().insert_child_before(pugi::node_pcdata, span.first));
+    m_registry->park(element_id);
+    move_nodes(span, parking_of(span.first));
+  }
+
+  /// Removes @p element_id and frees its nodes, for a rewrite no edit takes
+  /// back; its id stays taken.
+  void discard(const ElementIdentifier element_id) const {
+    require_owned_node_(element_id);
+    const NodeSpan span = node_span(element_id);
     m_registry->unlink_child(element_id);
     m_registry->invalidate(element_id);
     remove_nodes(span);
+  }
+
+  /// Brings back the removed element @p element_id is or sits in, where it
+  /// sat and under its ids, and answers that element.
+  /// @throws std::invalid_argument where nothing removed holds it, or where it
+  /// sat is gone.
+  ElementIdentifier restore(const ElementIdentifier element_id) const {
+    const ElementIdentifier root_id = m_registry->parked_root(element_id);
+    if (root_id == null_element_id) {
+      throw std::invalid_argument("element " + std::to_string(element_id) +
+                                  " has not been removed");
+    }
+    m_registry->unpark(root_id);
+    const pugi::xml_node marker = m_registry->parked_markers().at(root_id);
+    m_registry->parked_markers().erase(root_id);
+    const NodeSpan span = node_span(root_id);
+    // the parking holds removed spans one after another, so the span is read
+    // out before any of it moves
+    std::vector<pugi::xml_node> nodes;
+    for (pugi::xml_node node = span.first;; node = node.next_sibling()) {
+      nodes.push_back(node);
+      if (node == span.last) {
+        break;
+      }
+    }
+    pugi::xml_node parent = marker.parent();
+    for (const pugi::xml_node node : nodes) {
+      parent.insert_move_before(node, marker);
+    }
+    parent.remove_child(marker);
+    return root_id;
+  }
+
+  /// Undoes @ref merge_next: brings back the removed @p next_id after
+  /// @p element_id and moves what follows @p after_id into it, as @ref split
+  /// would into a new copy.
+  void unmerge(const ElementIdentifier element_id,
+               const ElementIdentifier after_id,
+               const ElementIdentifier next_id) const {
+    if (m_registry->parked_root(next_id) != m_registry->resolve_id(next_id)) {
+      throw std::invalid_argument("element " + std::to_string(next_id) +
+                                  " has not been removed");
+    }
+    check_split_(element_id, after_id);
+    static_cast<void>(restore(next_id));
+    if (m_registry->element_at(next_id).previous_sibling_id !=
+        m_registry->resolve_id(element_id)) {
+      remove(next_id);
+      throw std::invalid_argument(
+          "TreeEditor::unmerge: the removed element did not follow");
+    }
+    static_cast<void>(split_(element_id, after_id, next_id));
   }
 
   /// Splits @p element_id after @p after_id - one of its descendants, or null
@@ -65,34 +157,8 @@ public:
   /// it will split through.
   ElementIdentifier split(const ElementIdentifier element_id,
                           const ElementIdentifier after_id) const {
-    require_owned_node_(element_id);
-    ElementIdentifier stays_id = after_id;
-    ElementIdentifier level_id = element_id;
-
-    if (after_id != null_element_id) {
-      level_id = m_registry->element_at(after_id).parent_id;
-      if (!is_ancestor_(element_id, level_id)) {
-        throw std::invalid_argument(
-            "TreeEditor::split: the element to split after is not a "
-            "descendant");
-      }
-      for (ElementIdentifier at_id = level_id; at_id != element_id;
-           at_id = m_registry->element_at(at_id).parent_id) {
-        const ElementType type = m_registry->element_at(at_id).type;
-        if (type != ElementType::span && type != ElementType::link) {
-          throw UnsupportedOperation();
-        }
-      }
-    }
-
-    while (level_id != element_id) {
-      if (m_registry->element_at(stays_id).next_sibling_id != null_element_id) {
-        split_level_(level_id, stays_id);
-      }
-      stays_id = level_id;
-      level_id = m_registry->element_at(level_id).parent_id;
-    }
-    return split_level_(element_id, stays_id);
+    check_split_(element_id, after_id);
+    return split_(element_id, after_id, null_element_id);
   }
 
   /// Cuts the parent of @p element_id around it and answers the part holding
@@ -134,6 +200,54 @@ public:
 
 private:
   Registry *m_registry{nullptr};
+
+  /// Refuses a split of @p element_id after @p after_id that @ref split would
+  /// not make, before anything moves.
+  void check_split_(const ElementIdentifier element_id,
+                    const ElementIdentifier after_id) const {
+    require_owned_node_(element_id);
+    if (after_id == null_element_id) {
+      return;
+    }
+    const ElementIdentifier level_id =
+        m_registry->element_at(after_id).parent_id;
+    if (!is_ancestor_(element_id, level_id)) {
+      throw std::invalid_argument(
+          "TreeEditor::split: the element to split after is not a "
+          "descendant");
+    }
+    for (ElementIdentifier at_id = level_id; at_id != element_id;
+         at_id = m_registry->element_at(at_id).parent_id) {
+      const ElementType type = m_registry->element_at(at_id).type;
+      if (type != ElementType::span && type != ElementType::link) {
+        throw UnsupportedOperation();
+      }
+    }
+  }
+
+  /// @ref split, checked; the last level moves into @p into where it is not
+  /// null, else into a new copy.
+  ElementIdentifier split_(const ElementIdentifier element_id,
+                           const ElementIdentifier after_id,
+                           const ElementIdentifier into) const {
+    ElementIdentifier stays_id = after_id;
+    ElementIdentifier level_id =
+        after_id == null_element_id
+            ? element_id
+            : ElementIdentifier{m_registry->element_at(after_id).parent_id};
+    while (level_id != element_id) {
+      if (m_registry->element_at(stays_id).next_sibling_id != null_element_id) {
+        split_level_(level_id, stays_id);
+      }
+      stays_id = level_id;
+      level_id = m_registry->element_at(level_id).parent_id;
+    }
+    if (into != null_element_id) {
+      move_children_(element_id, stays_id, into);
+      return into;
+    }
+    return split_level_(element_id, stays_id);
+  }
 
   /// Synthetic wrappers share a node and need format-specific structural edits.
   void require_owned_node_(const ElementIdentifier id) const {
@@ -186,33 +300,84 @@ private:
   void move_children_(const ElementIdentifier element_id,
                       const ElementIdentifier after_id,
                       const ElementIdentifier target_id) const {
-    ElementIdentifier child_id =
-        after_id == null_element_id
-            ? m_registry->element_at(element_id).first_child_id
-            : m_registry->element_at(after_id).next_sibling_id;
-    while (child_id != null_element_id) {
-      const ElementIdentifier next_id =
-          m_registry->element_at(child_id).next_sibling_id;
-      move_child_(child_id, target_id);
-      child_id = next_id;
+    std::vector<ElementIdentifier> children;
+    for (ElementIdentifier child_id =
+             after_id == null_element_id
+                 ? m_registry->element_at(element_id).first_child_id
+                 : m_registry->element_at(after_id).next_sibling_id;
+         child_id != null_element_id;
+         child_id = m_registry->element_at(child_id).next_sibling_id) {
+      children.push_back(child_id);
+    }
+    if (children.empty()) {
+      return;
+    }
+    // the markers of removed children around and between them go along, so
+    // a restore after the move lands between the same neighbours
+    NodeSpan span{node_span(children.front()).first,
+                  node_span(children.back()).last};
+    if (span.first.parent() == span.last.parent()) {
+      // one between the cut and the first child moved belongs to the side
+      // that stays: its restore needs the cut undone first anyway
+      while (after_id == null_element_id &&
+             is_marker_(span.first.previous_sibling())) {
+        span.first = span.first.previous_sibling();
+      }
+      while (is_marker_(span.last.next_sibling())) {
+        span.last = span.last.next_sibling();
+      }
+      move_span_(span, target_id);
+      for (const ElementIdentifier child_id : children) {
+        relink_(child_id, target_id);
+      }
+      return;
+    }
+    // each lands after the one before, so each is linked before the next
+    for (const ElementIdentifier child_id : children) {
+      move_span_(node_span(child_id), target_id);
+      relink_(child_id, target_id);
     }
   }
 
-  void move_child_(const ElementIdentifier child_id,
-                   const ElementIdentifier target_id) const {
-    const NodeSpan span = node_span(child_id);
+  void relink_(const ElementIdentifier child_id,
+               const ElementIdentifier target_id) const {
+    m_registry->unlink_child(child_id);
+    m_registry->append_child(target_id, child_id);
+  }
+
+  /// Whether @p node is the empty text node @ref remove leaves.
+  [[nodiscard]] static bool is_marker_(const pugi::xml_node node) {
+    return node.type() == pugi::node_pcdata && *node.value() == '\0';
+  }
+
+  /// Moves @p span to the end of @p target_id's content: after its last
+  /// child, or ahead of what closes an element of no content, as
+  /// `a:endParaRPr` closes an `a:p`. Before the registry links it.
+  void move_span_(const NodeSpan span,
+                  const ElementIdentifier target_id) const {
     pugi::xml_node target = m_registry->element_at(target_id).node;
+    const ElementIdentifier last_id =
+        m_registry->element_at(target_id).last_child_id;
+    pugi::xml_node after =
+        last_id != null_element_id ? node_span(last_id).last : pugi::xml_node();
+    while (after && is_marker_(after.next_sibling())) {
+      after = after.next_sibling();
+    }
+    const pugi::xml_node close = target.child("a:endParaRPr");
     // the moves invalidate `next_sibling`, so where the span ends is read
     // first and each step reads its own successor before it moves
     const pugi::xml_node end = span.last.next_sibling();
     for (pugi::xml_node node = span.first; node != end;) {
       const pugi::xml_node next = node.next_sibling();
-      target.append_move(node);
+      if (after) {
+        after = after.parent().insert_move_after(node, after);
+      } else if (close) {
+        target.insert_move_before(node, close);
+      } else {
+        target.append_move(node);
+      }
       node = next;
     }
-
-    m_registry->unlink_child(child_id);
-    m_registry->append_child(target_id, child_id);
   }
 
   /// Whether @p element_id is @p at_id or one of the elements above it.

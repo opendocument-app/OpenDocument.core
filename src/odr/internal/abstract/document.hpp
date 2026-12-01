@@ -224,6 +224,15 @@ public:
     throw UnsupportedOperation();
   }
 
+  /// Brings back the removed element @p element_id is or sits in, where it
+  /// sat and under its ids, and answers that element.
+  /// @throws std::invalid_argument where nothing removed holds it, or where
+  /// it sat is gone.
+  virtual ElementIdentifier
+  element_restore([[maybe_unused]] const ElementIdentifier element_id) const {
+    throw UnsupportedOperation();
+  }
+
   /// A run holding @p text as the last child of @p element_id. What a
   /// paragraph holding no run at all is typed into.
   /// @throws UnsupportedOperation where the engine cannot write.
@@ -626,6 +635,16 @@ public:
   /// Takes the children of the paragraph after @p element_id and removes it.
   virtual void paragraph_merge_next(
       [[maybe_unused]] const ElementIdentifier element_id) const {
+    throw UnsupportedOperation();
+  }
+
+  /// Takes back @ref paragraph_merge_next: the removed paragraph @p next_id
+  /// returns after @p element_id with what follows @p after_id, cut as
+  /// @ref paragraph_split cuts.
+  virtual void
+  paragraph_unmerge([[maybe_unused]] const ElementIdentifier element_id,
+                    [[maybe_unused]] const ElementIdentifier after_id,
+                    [[maybe_unused]] const ElementIdentifier next_id) const {
     throw UnsupportedOperation();
   }
 

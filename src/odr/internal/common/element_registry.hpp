@@ -34,6 +34,8 @@ public:
     return m_entries.insert_or_assign(id, std::move(value)).first->second;
   }
 
+  void erase(const ElementIdentifier id) { m_entries.erase(id); }
+
   [[nodiscard]] auto *find(this auto &self, const ElementIdentifier id) {
     const auto it = self.m_entries.find(id);
     return it != std::end(self.m_entries) ? &it->second : nullptr;
@@ -127,7 +129,93 @@ public:
     self.m_has_removed = true;
   }
 
+  /// Unlinks @p id and retires it with its descendants, remembering where it
+  /// sat so @ref unpark can link it back under the same id.
+  void park(this auto &self, const ElementIdentifier id) {
+    const auto &element = self.element_at(id);
+    const Parked parked{.type = element.type,
+                        .parent_id = element.parent_id,
+                        .previous_sibling_id = element.previous_sibling_id,
+                        .next_sibling_id = element.next_sibling_id};
+    self.unlink_child(id);
+    self.invalidate(id);
+    self.m_parked.insert_or_assign(self.resolve_id(id), parked);
+  }
+
+  /// The parked element @p id is or sits in, null where there is none.
+  [[nodiscard]] ElementIdentifier parked_root(this const auto &self,
+                                              const ElementIdentifier id) {
+    ElementIdentifier at = self.resolve_id(id);
+    if (at == null_element_id || at - 1 >= self.m_elements.size()) {
+      return null_element_id;
+    }
+    while (at != null_element_id) {
+      if (self.m_parked.contains(at)) {
+        return at;
+      }
+      if (self.m_elements[at - 1].type == ElementType::none) {
+        return null_element_id;
+      }
+      at = self.m_elements[at - 1].parent_id;
+    }
+    return null_element_id;
+  }
+
+  /// Links the parked @p id back between the siblings it sat between.
+  /// @throws std::invalid_argument where its parent is gone or those siblings
+  /// are no longer side by side, as after a restore out of order.
+  void unpark(this auto &self, const ElementIdentifier id) {
+    const ElementIdentifier index = self.resolve_id(id);
+    const auto entry = self.m_parked.find(index);
+    if (entry == std::end(self.m_parked)) {
+      throw std::invalid_argument("ElementRegistry::unpark: not parked");
+    }
+    const Parked parked = entry->second;
+    const auto live = [&](const ElementIdentifier at) {
+      try {
+        self.check_element_id(at);
+        return true;
+      } catch (const std::out_of_range &) {
+        return false;
+      }
+    };
+    const auto gone = [] {
+      throw std::invalid_argument(
+          "ElementRegistry::unpark: where it sat is gone");
+    };
+    if (!live(parked.parent_id)) {
+      gone();
+    }
+    const auto &parent = self.m_elements[parked.parent_id - 1];
+    if (parked.previous_sibling_id != null_element_id) {
+      if (!live(parked.previous_sibling_id)) {
+        gone();
+      }
+      const auto &previous = self.m_elements[parked.previous_sibling_id - 1];
+      if (previous.parent_id != parked.parent_id ||
+          previous.next_sibling_id != parked.next_sibling_id) {
+        gone();
+      }
+    } else if (parent.first_child_id != parked.next_sibling_id) {
+      gone();
+    }
+    self.m_parked.erase(entry);
+    self.m_elements[index - 1].type = parked.type;
+    if (parked.previous_sibling_id != null_element_id) {
+      self.insert_sibling_after(parked.previous_sibling_id, index);
+    } else if (parked.next_sibling_id != null_element_id) {
+      self.insert_sibling_before(parked.next_sibling_id, index);
+    } else {
+      self.append_child(parked.parent_id, index);
+    }
+  }
+
   void invalidate_children(this auto &self, const ElementIdentifier id) {
+    // the rewrite that follows frees where the children sat
+    const ElementIdentifier index = self.resolve_id(id);
+    std::erase_if(self.m_parked, [&](const auto &entry) {
+      return entry.second.parent_id == index;
+    });
     Element &parent = self.element_at(id);
     for (ElementIdentifier child = parent.first_child_id;
          child != null_element_id;) {
@@ -280,7 +368,15 @@ protected:
   std::deque<Element> m_elements;
 
 private:
+  struct Parked final {
+    ElementType type{ElementType::none};
+    Id parent_id{null_element_id};
+    Id previous_sibling_id{null_element_id};
+    Id next_sibling_id{null_element_id};
+  };
+
   bool m_has_removed{false};
+  std::unordered_map<ElementIdentifier, Parked> m_parked;
 };
 
 } // namespace odr::internal

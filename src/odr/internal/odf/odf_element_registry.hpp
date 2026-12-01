@@ -215,6 +215,11 @@ public:
   void append_shape(ElementIdentifier sheet_id, ElementIdentifier shape_id);
   void append_sheet_cell(ElementIdentifier sheet_id, ElementIdentifier cell_id);
 
+  /// Where `xml::TreeEditor` left the marker of each element it removed.
+  [[nodiscard]] SideTable<pugi::xml_node> &parked_markers() {
+    return m_parked_markers;
+  }
+
 private:
   /// The sheets in document order, so a cell id can name one in 15 bits.
   std::vector<StoredId> m_sheet_ids;
@@ -227,6 +232,7 @@ private:
   // out of id order: written when a list is resolved, not when it is parsed
   SideTable<ListType> m_list_types;
   SideTable<ListMarker> m_list_markers;
+  SideTable<pugi::xml_node> m_parked_markers;
 };
 
 } // namespace odr::internal::odf

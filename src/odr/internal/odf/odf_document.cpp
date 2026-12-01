@@ -250,10 +250,11 @@ void Document::save(std::ostream &out) const {
     throw UnsupportedOperation();
   }
 
-  // no package to rebuild: a flat document is the one tree, and `save` puts
-  // back the declaration the parse dropped
+  // no package to rebuild: a flat document is the one tree, with the
+  // declaration the parse dropped
   if (m_files == nullptr) {
-    m_content_xml.save(out, "", pugi::format_raw);
+    out << R"(<?xml version="1.0"?>)";
+    xml::print_document(m_content_xml, out);
     return;
   }
 
@@ -279,7 +280,7 @@ void Document::save(std::ostream &out) const {
     }
     if (const auto part = m_parts.find(abs_path); part != m_parts.end()) {
       std::stringstream content;
-      part->second.print(content, "", pugi::format_raw);
+      xml::print_document(part->second, content);
       archive.insert_file(std::end(archive), rel_path,
                           std::make_shared<MemoryFile>(content.str()));
       continue;
@@ -287,8 +288,9 @@ void Document::save(std::ostream &out) const {
     if (abs_path == Path("/content.xml") || abs_path == Path("/styles.xml")) {
       // TODO stream
       std::stringstream content;
-      (abs_path == Path("/content.xml") ? m_content_xml : m_styles_xml)
-          .print(content, "", pugi::format_raw);
+      xml::print_document(abs_path == Path("/content.xml") ? m_content_xml
+                                                           : m_styles_xml,
+                          content);
       auto tmp = std::make_shared<MemoryFile>(content.str());
       archive.insert_file(std::end(archive), rel_path, tmp);
       continue;
@@ -1905,7 +1907,7 @@ public:
       }
     }
     for (const ElementIdentifier paragraph : paragraphs) {
-      element_remove(paragraph);
+      TreeEditor(*m_registry).discard(paragraph);
     }
   }
 
@@ -2156,6 +2158,12 @@ public:
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
     TreeEditor(*m_registry).merge_next(element_id);
+  }
+
+  void paragraph_unmerge(const ElementIdentifier element_id,
+                         const ElementIdentifier after_id,
+                         const ElementIdentifier next_id) const override {
+    TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
   }
 
   [[nodiscard]] ElementIdentifier
@@ -2429,62 +2437,25 @@ public:
     return new_id;
   }
 
+  /// Nothing else changes with it, so a restore brings back all it took: a
+  /// reference to a removed sheet reads `#REF!` meanwhile, and a custom show
+  /// keeps naming a removed slide, which LibreOffice passes over.
   void element_remove(const ElementIdentifier element_id) const override {
-    if (element_type(element_id) == ElementType::sheet) {
-      remove_sheet(element_id);
-      return;
-    }
-    if (element_type(element_id) == ElementType::slide) {
-      drop_from_shows(get_node(element_id));
-    }
+    const bool sheet = element_type(element_id) == ElementType::sheet;
     TreeEditor(*m_registry).remove(element_id);
-  }
-
-  /// ODF 1.3 part 3, 9.6.3: a custom show lists its pages by name.
-  static void drop_from_shows(const pugi::xml_node page) {
-    const std::string name = page.attribute("draw:name").value();
-    for (const pugi::xml_node show : page.parent()
-                                         .child("presentation:settings")
-                                         .children("presentation:show")) {
-      pugi::xml_attribute pages = show.attribute("presentation:pages");
-      std::string kept;
-      for (const std::string &listed :
-           util::string::split(pages.value(), ",")) {
-        if (listed != name) {
-          kept += (kept.empty() ? "" : ",") + listed;
-        }
-      }
-      pages.set_value(kept.c_str());
+    if (sheet) {
+      m_edits.note_moved();
     }
   }
 
-  /// The `table:table` goes, and every reference to it becomes `#REF!`: the
-  /// rewrite of a delete of every row, then of every column, which leaves
-  /// no reference to the sheet standing.
-  void remove_sheet(const ElementIdentifier element_id) const {
-    const std::string name = sheet_name(element_id);
-    std::vector<std::string> sheet_order;
-    for (const pugi::xml_node table :
-         get_node(element_id).parent().children("table:table")) {
-      sheet_order.emplace_back(table.attribute("table:name").value());
+  ElementIdentifier
+  element_restore(const ElementIdentifier element_id) const override {
+    const ElementIdentifier restored_id =
+        TreeEditor(*m_registry).restore(element_id);
+    if (element_type(restored_id) == ElementType::sheet) {
+      m_edits.note_moved();
     }
-    std::vector<SheetPosition> touched;
-    for (const formula::Axis axis :
-         {formula::Axis::row, formula::Axis::column}) {
-      std::ranges::move(
-          move_references(get_node(element_id).parent(),
-                          {.sheet = name,
-                           .axis = axis,
-                           .count = std::numeric_limits<std::uint32_t>::max(),
-                           .insert = false,
-                           .sheet_order = sheet_order}),
-          std::back_inserter(touched));
-    }
-    // the positions count the sheet, so the results go while it is there
-    drop_moved_results(std::move(touched));
-
-    TreeEditor(*m_registry).remove(element_id);
-    m_edits.note_moved();
+    return restored_id;
   }
 
   void spreadsheet_move_sheet(const ElementIdentifier sheet,
@@ -3302,7 +3273,7 @@ private:
     for (ElementIdentifier next_id = element_next_sibling(paragraph_id);
          next_id != null_element_id;
          next_id = element_next_sibling(paragraph_id)) {
-      element_remove(next_id);
+      TreeEditor(*m_registry).discard(next_id);
     }
 
     for (std::size_t start = first_end; start != std::string_view::npos;) {
