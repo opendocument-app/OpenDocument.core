@@ -2437,14 +2437,15 @@ public:
     return new_id;
   }
 
+  /// Nothing else changes with it, so a restore brings back all it took: a
+  /// reference to a removed sheet reads `#REF!` meanwhile, and a custom show
+  /// keeps naming a removed slide, which LibreOffice passes over.
   void element_remove(const ElementIdentifier element_id) const override {
-    if (element_type(element_id) == ElementType::sheet) {
-      remove_sheet(element_id);
-      return;
-    }
-    // a custom show keeps naming a removed slide, so a restore needs nothing
-    // more; LibreOffice passes over a name no page carries
+    const bool sheet = element_type(element_id) == ElementType::sheet;
     TreeEditor(*m_registry).remove(element_id);
+    if (sheet) {
+      m_edits.note_moved();
+    }
   }
 
   ElementIdentifier
@@ -2455,13 +2456,6 @@ public:
       m_edits.note_moved();
     }
     return restored_id;
-  }
-
-  /// The `table:table` goes and a reference to it stays as written: it reads
-  /// `#REF!` until a restore brings the sheet back.
-  void remove_sheet(const ElementIdentifier element_id) const {
-    TreeEditor(*m_registry).remove(element_id);
-    m_edits.note_moved();
   }
 
   void spreadsheet_move_sheet(const ElementIdentifier sheet,

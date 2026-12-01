@@ -324,15 +324,22 @@ private:
         span.last = span.last.next_sibling();
       }
       move_span_(span, target_id);
-    } else {
       for (const ElementIdentifier child_id : children) {
-        move_span_(node_span(child_id), target_id);
+        relink_(child_id, target_id);
       }
+      return;
     }
+    // each lands after the one before, so each is linked before the next
     for (const ElementIdentifier child_id : children) {
-      m_registry->unlink_child(child_id);
-      m_registry->append_child(target_id, child_id);
+      move_span_(node_span(child_id), target_id);
+      relink_(child_id, target_id);
     }
+  }
+
+  void relink_(const ElementIdentifier child_id,
+               const ElementIdentifier target_id) const {
+    m_registry->unlink_child(child_id);
+    m_registry->append_child(target_id, child_id);
   }
 
   /// Whether @p node is the empty text node @ref remove leaves.

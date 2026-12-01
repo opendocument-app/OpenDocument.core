@@ -55,9 +55,9 @@ A compact example is `rtf/rtf_element_registry.*` plus `rtf/rtf_document.cpp`.
   from `internal::ElementAdapter` and writes its own navigation.
 
 Removing XML elements retires their ids until a restore brings them back
-(`xml/AGENTS.md`). After the first removal, registry
-lookups check ancestors too, covering off-tree cells and table columns without
-adding a liveness field to every stored node.
+(`xml/AGENTS.md`). After the first removal, registry lookups check ancestors
+too, covering off-tree cells and table columns without adding a liveness field
+to every stored node.
 
 Two model rules that every engine follows:
 
