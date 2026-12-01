@@ -876,8 +876,9 @@ TEST(OdfSheetWrite, a_date_and_a_time_are_written) {
 TEST(OdfSheetWrite, a_date_takes_the_date_style_of_its_cell) {
   const Document document = dated_sheet();
 
-  document.edit(R"({"version": 2, "ops": [{"op": "setCell", "sheet": 0,)"
-                R"( "column": 0, "row": 0, "value": {"type": "date",)"
+  document.edit(R"({"version": 3, "ops": [{"op": "setCell", "sheet": 0,)"
+                R"( "column": 0, "row": 0, "from": {"type": "empty"},)"
+                R"( "value": {"type": "date",)"
                 R"( "number": 45659, "text": "1/2/2025"}}]})");
 
   EXPECT_NE(saved_of(document).find(R"(office:date-value="2025-01-02")"

@@ -116,31 +116,34 @@ std::string edited(const odr::TextFile &file, const std::string &operations) {
   return std::move(out).str();
 }
 
-std::string set_content(const std::string &text) {
-  return nlohmann::json{{"version", 2},
-                        {"ops", {{{"op", "setContent"}, {"text", text}}}}}
+std::string set_content(const std::string &from, const std::string &text) {
+  return nlohmann::json{
+      {"version", 3},
+      {"ops", {{{"op", "setContent"}, {"from", from}, {"text", text}}}}}
       .dump();
 }
 
 } // namespace
 
 TEST(TextFile, an_edit_writes_the_text_it_states) {
-  EXPECT_EQ(edited(opened("one\ntwo\n"), set_content("one\nTWO\n")),
-            "one\nTWO\n");
+  EXPECT_EQ(
+      edited(opened("one\ntwo\n"), set_content("one\ntwo\n", "one\nTWO\n")),
+      "one\nTWO\n");
 }
 
 /// A host that saves without an edit gets the file back as it was.
 TEST(TextFile, an_envelope_of_no_ops_writes_the_file_back) {
-  EXPECT_EQ(edited(opened("one\ntwo\n"), R"({"version":2,"ops":[]})"),
+  EXPECT_EQ(edited(opened("one\ntwo\n"), R"({"version":3,"ops":[]})"),
             "one\ntwo\n");
 }
 
 TEST(TextFile, the_last_op_wins) {
   const std::string ops =
-      nlohmann::json{{"version", 2},
-                     {"ops",
-                      {{{"op", "setContent"}, {"text", "first"}},
-                       {{"op", "setContent"}, {"text", "second"}}}}}
+      nlohmann::json{
+          {"version", 3},
+          {"ops",
+           {{{"op", "setContent"}, {"from", "one"}, {"text", "first"}},
+            {{"op", "setContent"}, {"from", "first"}, {"text", "second"}}}}}
           .dump();
   EXPECT_EQ(edited(opened("one"), ops), "second");
 }
@@ -150,13 +153,19 @@ TEST(TextFile, an_unknown_version_or_op_refuses) {
 
   EXPECT_THROW((void)edited(file, R"({"version":1,"ops":[]})"),
                std::invalid_argument);
+  EXPECT_THROW((void)edited(file, R"({"version":2,"ops":[]})"),
+               std::invalid_argument);
+  EXPECT_THROW(
+      (void)edited(file,
+                   R"({"version":3,"ops":[{"op":"setContent","text":"x"}]})"),
+      std::invalid_argument);
   EXPECT_THROW((void)edited(file, R"({"version":4294967298,"ops":[]})"),
                std::invalid_argument);
-  EXPECT_THROW((void)edited(file, R"({"version":2.5,"ops":[]})"),
+  EXPECT_THROW((void)edited(file, R"({"version":3.5,"ops":[]})"),
                std::invalid_argument);
-  EXPECT_THROW((void)edited(file, R"({"version":2,"ops":null})"),
+  EXPECT_THROW((void)edited(file, R"({"version":3,"ops":null})"),
                std::invalid_argument);
-  EXPECT_THROW((void)edited(file, R"({"version":2,"ops":[{"op":"setText"}]})"),
+  EXPECT_THROW((void)edited(file, R"({"version":3,"ops":[{"op":"setText"}]})"),
                std::invalid_argument);
 }
 
@@ -170,9 +179,9 @@ TEST(TextFile, a_file_we_cannot_decode_is_not_savable) {
       TextEncoding::shift_jis));
   EXPECT_FALSE(shift_jis.is_savable());
   std::ostringstream out;
-  EXPECT_THROW(shift_jis.write_edited(set_content("x"), out),
+  EXPECT_THROW(shift_jis.write_edited(set_content("", "x"), out),
                UnsupportedOperation);
-  EXPECT_THROW(shift_jis.edit(set_content("x")), UnsupportedOperation);
+  EXPECT_THROW(shift_jis.edit(set_content("", "x")), UnsupportedOperation);
   EXPECT_THROW(shift_jis.save(out), UnsupportedOperation);
 }
 
@@ -180,7 +189,7 @@ TEST(TextFile, an_edit_stays_in_the_file_until_it_is_saved) {
   const DecodedFile file =
       open(File::from_memory(std::string("one\ntwo\n"), "notes.txt"),
            DecodeOptions::as(FileType::text_file));
-  file.as_text_file().edit(set_content("one\nTWO\n"));
+  file.as_text_file().edit(set_content("one\ntwo\n", "one\nTWO\n"));
 
   // a second handle over the same file sees the edit
   const odr::TextFile text = file.as_text_file();
@@ -201,7 +210,7 @@ TEST(TextFile, json_is_not_savable) {
   ASSERT_TRUE(json.is_text_file());
   EXPECT_FALSE(json.as_text_file().is_savable());
   std::ostringstream out;
-  EXPECT_THROW(json.as_text_file().write_edited(set_content("x"), out),
+  EXPECT_THROW(json.as_text_file().write_edited(set_content("", "x"), out),
                UnsupportedOperation);
 }
 
@@ -214,6 +223,6 @@ TEST(TextFile, a_decodable_encoding_saves_as_utf8) {
   EXPECT_EQ(latin1.text(), "caf\u00e9");
 
   std::ostringstream out;
-  latin1.write_edited(R"({"version":2,"ops":[]})", out);
+  latin1.write_edited(R"({"version":3,"ops":[]})", out);
   EXPECT_EQ(std::move(out).str(), "caf\u00e9");
 }

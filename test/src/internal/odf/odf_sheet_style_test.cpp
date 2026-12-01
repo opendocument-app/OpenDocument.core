@@ -328,8 +328,9 @@ TEST(OdfSheetStyle, the_op_carries_the_fill_and_the_text_keys) {
   const Document document = document_of(flat_sheet(string_cell("a")));
 
   document.edit(
-      R"({"version": 2, "ops": [{"op": "setCellStyle", "sheet": 0,)"
+      R"({"version": 3, "ops": [{"op": "setCellStyle", "sheet": 0,)"
       R"( "column": 0, "row": 0,)"
+      R"( "from": {"fill": null, "bold": false, "align": null},)"
       R"( "style": {"fill": "#ffff00", "bold": true, "align": "center"}}]})");
 
   const Sheet sheet = first_sheet(document);
@@ -338,8 +339,9 @@ TEST(OdfSheetStyle, the_op_carries_the_fill_and_the_text_keys) {
 
   EXPECT_THROW(
       document.edit(
-          R"({"version": 2, "ops": [{"op": "setCellStyle", "sheet": 0,)"
-          R"( "column": 0, "row": 0, "style": {"highlight": "#ffff00"}}]})"),
+          R"({"version": 3, "ops": [{"op": "setCellStyle", "sheet": 0,)"
+          R"( "column": 0, "row": 0, "from": {"highlight": null},)"
+          R"( "style": {"highlight": "#ffff00"}}]})"),
       std::invalid_argument);
 }
 
@@ -464,11 +466,11 @@ TEST(OdfSheetStyle, a_column_past_the_declared_ones_is_declared) {
 TEST(OdfSheetStyle, the_ops_name_a_row_and_a_column) {
   const Document document = document_of(rows_and_columns());
 
-  document.edit(R"({"version": 2, "ops": [)"
+  document.edit(R"({"version": 3, "ops": [)"
                 R"({"op": "setRowStyle", "sheet": 0, "row": 1,)"
-                R"( "style": {"fill": "#00ff00"}},)"
+                R"( "from": {"fill": null}, "style": {"fill": "#00ff00"}},)"
                 R"({"op": "setColumnStyle", "sheet": 0, "column": 2,)"
-                R"( "style": {"bold": true}}]})");
+                R"( "from": {"bold": false}, "style": {"bold": true}}]})");
 
   const Sheet sheet = first_sheet(document);
   EXPECT_EQ(fill_at(sheet, 0, 1), 0x00ff00u);

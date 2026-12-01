@@ -18,11 +18,13 @@ and callbacks. The view emits `data-odr-editable` and `data-odr-keyboard`.
 The coalesced log contains at most one operation with the complete text:
 
 ```json
-{"version": 2, "ops": [{"op": "setContent", "text": "…"}]}
+{"version": 3, "ops": [{"op": "setContent", "from": "…", "text": "…"}]}
 ```
 
 No line IDs or character offsets cross the bridge. An empty envelope makes
-no edit. The whole text crosses the bridge on save.
+no edit. The whole text crosses the bridge on save, with the text it replaces
+as `from`, the op's inverse. Core does not check `from`: the page's lines need
+not end as the file's did.
 
 **Why not a line at a time:** a line number is a path, which an inserted line
 shifts, and a plain file has no registry for ids. An offset inside a line

@@ -68,11 +68,13 @@ Element run_of_cell(const Document &document, const std::uint32_t column) {
 TEST(DocumentEdit, the_ops_are_applied_in_order) {
   const Document document = three_cell_sheet();
 
-  document.edit(R"({"version":2,"ops":[)"
-                R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
-                R"("value":{"type":"string","text":"first"}},)"
-                R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
-                R"("value":{"type":"string","text":"second"}}]})");
+  document.edit(
+      R"({"version":3,"ops":[)"
+      R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
+      R"("from":{"type":"string","text":"a"},"value":{"type":"string","text":"first"}},)"
+      R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
+      R"("from":{"type":"string","text":"first"},)"
+      R"("value":{"type":"string","text":"second"}}]})");
 
   EXPECT_EQ(first_sheet(document).cell(0, 0).value().text(), "second");
 }
@@ -80,9 +82,10 @@ TEST(DocumentEdit, the_ops_are_applied_in_order) {
 TEST(DocumentEdit, a_number_op_states_the_number_and_the_text) {
   const Document document = three_cell_sheet();
 
-  document.edit(R"({"version":2,"ops":[)"
-                R"({"op":"setCell","sheet":0,"column":1,"row":0,)"
-                R"("value":{"type":"number","number":12.5,"text":"12,50"}}]})");
+  document.edit(
+      R"({"version":3,"ops":[)"
+      R"({"op":"setCell","sheet":0,"column":1,"row":0,"from":{"type":"string","text":"b"},)"
+      R"("value":{"type":"number","number":12.5,"text":"12,50"}}]})");
 
   const CellValue value = first_sheet(document).cell(1, 0).value();
   EXPECT_EQ(value.type(), ValueType::float_number);
@@ -95,9 +98,10 @@ TEST(DocumentEdit, a_number_op_states_the_number_and_the_text) {
 TEST(DocumentEdit, a_number_op_without_text_spells_itself) {
   const Document document = three_cell_sheet();
 
-  document.edit(R"({"version":2,"ops":[)"
-                R"({"op":"setCell","sheet":0,"column":1,"row":0,)"
-                R"("value":{"type":"number","number":12.5}}]})");
+  document.edit(
+      R"({"version":3,"ops":[)"
+      R"({"op":"setCell","sheet":0,"column":1,"row":0,"from":{"type":"string","text":"b"},)"
+      R"("value":{"type":"number","number":12.5}}]})");
 
   EXPECT_EQ(first_sheet(document).cell(1, 0).value().text(), "12.5");
 }
@@ -105,9 +109,10 @@ TEST(DocumentEdit, a_number_op_without_text_spells_itself) {
 TEST(DocumentEdit, an_empty_op_clears_the_cell) {
   const Document document = three_cell_sheet();
 
-  document.edit(R"({"version":2,"ops":[)"
-                R"({"op":"setCell","sheet":0,"column":2,"row":0,)"
-                R"("value":{"type":"empty"}}]})");
+  document.edit(
+      R"({"version":3,"ops":[)"
+      R"({"op":"setCell","sheet":0,"column":2,"row":0,"from":{"type":"string","text":"c"},)"
+      R"("value":{"type":"empty"}}]})");
 
   EXPECT_EQ(first_sheet(document).cell(2, 0).value().text(), "");
 }
@@ -117,9 +122,10 @@ TEST(DocumentEdit, an_empty_op_clears_the_cell) {
 TEST(DocumentEdit, a_formula_op_writes_the_formula) {
   const Document document = three_cell_sheet();
 
-  document.edit(R"({"version":2,"ops":[)"
-                R"({"op":"setCell","sheet":0,"column":2,"row":0,)"
-                R"("value":{"type":"formula","formula":"of:=[.A1]&[.B1]"}}]})");
+  document.edit(
+      R"({"version":3,"ops":[)"
+      R"({"op":"setCell","sheet":0,"column":2,"row":0,"from":{"type":"string","text":"c"},)"
+      R"("value":{"type":"formula","formula":"of:=[.A1]&[.B1]"}}]})");
 
   EXPECT_EQ(first_sheet(document).cell(2, 0).value().formula(),
             "of:=[.A1]&[.B1]");
@@ -142,8 +148,9 @@ TEST(DocumentEdit, a_formula_op_into_a_csv_refuses) {
           .document();
 
   EXPECT_THROW(
-      document.edit(R"({"version":2,"ops":[)"
+      document.edit(R"({"version":3,"ops":[)"
                     R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
+                    R"("from":{"type":"string","text":"old"},)"
                     R"("value":{"type":"formula","formula":"1+1"}}]})"),
       UnsupportedOperation);
 }
@@ -152,8 +159,9 @@ TEST(DocumentEdit, a_text_op_names_its_element_by_id) {
   const Document document = three_cell_sheet();
   const Element run = run_of_cell(document, 0);
 
-  document.edit(R"({"version":2,"ops":[{"op":"setText","id":)" +
-                std::to_string(run.identifier()) + R"(,"text":"typed"}]})");
+  document.edit(R"({"version":3,"ops":[{"op":"setText","id":)" +
+                std::to_string(run.identifier()) +
+                R"(,"from":"a","text":"typed"}]})");
 
   EXPECT_EQ(first_sheet(document).cell(0, 0).value().text(), "typed");
 }
@@ -161,11 +169,13 @@ TEST(DocumentEdit, a_text_op_names_its_element_by_id) {
 TEST(DocumentEdit, a_text_op_naming_an_element_that_is_not_there_refuses) {
   const Document document = three_cell_sheet();
 
-  EXPECT_THROW(document.edit(R"({"version":2,"ops":[)"
-                             R"({"op":"setText","id":9999,"text":"typed"}]})"),
+  EXPECT_THROW(document.edit(R"({"version":3,"ops":[)"
+                             R"({"op":"setText","id":9999,"from":"",)"
+                             R"("text":"typed"}]})"),
                std::invalid_argument);
-  EXPECT_THROW(document.edit(R"({"version":2,"ops":[)"
-                             R"({"op":"setText","id":0,"text":"typed"}]})"),
+  EXPECT_THROW(document.edit(R"({"version":3,"ops":[)"
+                             R"({"op":"setText","id":0,"from":"",)"
+                             R"("text":"typed"}]})"),
                std::invalid_argument);
 }
 
@@ -173,8 +183,9 @@ TEST(DocumentEdit, a_text_op_naming_something_that_is_not_a_run_refuses) {
   const Document document = three_cell_sheet();
   const ElementIdentifier cell = first_sheet(document).cell(0, 0).identifier();
 
-  EXPECT_THROW(document.edit(R"({"version":2,"ops":[{"op":"setText","id":)" +
-                             std::to_string(cell) + R"(,"text":"typed"}]})"),
+  EXPECT_THROW(document.edit(R"({"version":3,"ops":[{"op":"setText","id":)" +
+                             std::to_string(cell) +
+                             R"(,"from":"","text":"typed"}]})"),
                std::invalid_argument);
 }
 
@@ -183,7 +194,9 @@ TEST(DocumentEdit, an_unknown_version_refuses) {
 
   EXPECT_THROW(document.edit(R"({"version":1,"ops":[]})"),
                std::invalid_argument);
-  EXPECT_THROW(document.edit(R"({"version":3,"ops":[]})"),
+  EXPECT_THROW(document.edit(R"({"version":2,"ops":[]})"),
+               std::invalid_argument);
+  EXPECT_THROW(document.edit(R"({"version":4,"ops":[]})"),
                std::invalid_argument);
   EXPECT_THROW(document.edit(R"({"ops":[]})"), std::invalid_argument);
 }
@@ -194,6 +207,7 @@ TEST(DocumentEdit, invalid_integer_arguments_do_not_target_another_cell) {
                            {"sheet", 0},
                            {"column", 0},
                            {"row", 0},
+                           {"from", {{"type", "string"}, {"text", "a"}}},
                            {"value", {{"type", "string"}, {"text", "wrong"}}}};
   for (const char *field : {"sheet", "column", "row"}) {
     for (const auto &value :
@@ -201,7 +215,7 @@ TEST(DocumentEdit, invalid_integer_arguments_do_not_target_another_cell) {
       operation[field] = value;
       EXPECT_THROW(
           document.edit(
-              nlohmann::json{{"version", 2}, {"ops", {operation}}}.dump()),
+              nlohmann::json{{"version", 3}, {"ops", {operation}}}.dump()),
           std::invalid_argument);
       EXPECT_EQ(first_sheet(document).cell(0, 0).value().text(), "a");
     }
@@ -209,40 +223,43 @@ TEST(DocumentEdit, invalid_integer_arguments_do_not_target_another_cell) {
   }
   EXPECT_THROW(document.edit(R"({"version":4294967298,"ops":[]})"),
                std::invalid_argument);
-  EXPECT_THROW(document.edit(R"({"version":2.5,"ops":[]})"),
+  EXPECT_THROW(document.edit(R"({"version":3.5,"ops":[]})"),
                std::invalid_argument);
-  EXPECT_THROW(document.edit(R"({"version":2,"ops":null})"),
+  EXPECT_THROW(document.edit(R"({"version":3,"ops":null})"),
                std::invalid_argument);
 }
 
 TEST(DocumentEdit, an_unknown_op_refuses) {
   const Document document = three_cell_sheet();
 
-  EXPECT_THROW(document.edit(R"({"version":2,"ops":[{"op":"setStyle"}]})"),
+  EXPECT_THROW(document.edit(R"({"version":3,"ops":[{"op":"setStyle"}]})"),
                std::invalid_argument);
 }
 
 TEST(DocumentEdit, an_op_naming_a_sheet_that_is_not_there_refuses) {
   const Document document = three_cell_sheet();
 
-  EXPECT_THROW(document.edit(R"({"version":2,"ops":[)"
-                             R"({"op":"setCell","sheet":3,"column":0,"row":0,)"
-                             R"("value":{"type":"empty"}}]})"),
-               std::invalid_argument);
+  EXPECT_THROW(
+      document.edit(R"({"version":3,"ops":[)"
+                    R"({"op":"setCell","sheet":3,"column":0,"row":0,)"
+                    R"("from":{"type":"empty"},"value":{"type":"empty"}}]})"),
+      std::invalid_argument);
 }
 
-/// It throws on the first op it cannot apply, so the ones before it stand.
-TEST(DocumentEdit, the_ops_before_a_refusal_are_applied) {
+/// An envelope is one transaction: a refusal takes back the ops before it.
+TEST(DocumentEdit, a_refusal_takes_back_the_ops_before_it) {
   const Document document = three_cell_sheet();
 
-  EXPECT_ANY_THROW(
-      document.edit(R"({"version":2,"ops":[)"
-                    R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
-                    R"("value":{"type":"string","text":"written"}},)"
-                    R"({"op":"setCell","sheet":9,"column":0,"row":0,)"
-                    R"("value":{"type":"string","text":"absent"}}]})"));
+  EXPECT_THROW(document.edit(R"({"version":3,"ops":[)"
+                             R"({"op":"setCell","sheet":0,"column":0,"row":0,)"
+                             R"("from":{"type":"string","text":"a"},)"
+                             R"("value":{"type":"string","text":"written"}},)"
+                             R"({"op":"setCell","sheet":9,"column":0,"row":0,)"
+                             R"("from":{"type":"empty"},)"
+                             R"("value":{"type":"string","text":"absent"}}]})"),
+               std::invalid_argument);
 
-  EXPECT_EQ(first_sheet(document).cell(0, 0).value().text(), "written");
+  EXPECT_EQ(first_sheet(document).cell(0, 0).value().text(), "a");
 }
 
 namespace {
@@ -307,7 +324,7 @@ Element run_at(const Document &document, const std::uint32_t paragraph,
 }
 
 std::string ops(const std::string &body) {
-  return R"({"version":2,"ops":[)" + body + "]}";
+  return R"({"version":3,"ops":[)" + body + "]}";
 }
 
 std::string id_of(const Element element) {
@@ -319,9 +336,9 @@ std::string id_of(const Element element) {
 TEST(DocumentEdit, a_run_is_inserted_after_the_one_it_names) {
   const Document document = two_paragraph_text();
 
-  document.edit(ops(R"({"op":"insertText","after":)" +
+  document.edit(ops(R"({"op":"insertRun","after":)" +
                     id_of(run_at(document, 0, 0)) +
-                    R"(,"text":"and ","id":-1})"));
+                    R"(,"text":"and ","id":"0:1"})"));
 
   EXPECT_EQ(text_of(paragraph_at(document, 0)), "one and two three");
 }
@@ -329,8 +346,9 @@ TEST(DocumentEdit, a_run_is_inserted_after_the_one_it_names) {
 TEST(DocumentEdit, a_run_is_inserted_before_the_one_it_names) {
   const Document document = two_paragraph_text();
 
-  document.edit(ops(R"({"op":"insertText","before":)" +
-                    id_of(run_at(document, 0, 2)) + R"(,"text":"!","id":-1})"));
+  document.edit(ops(R"({"op":"insertRun","before":)" +
+                    id_of(run_at(document, 0, 2)) +
+                    R"(,"text":"!","id":"0:1"})"));
 
   EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two! three");
 }
@@ -339,8 +357,8 @@ TEST(DocumentEdit, a_run_inserted_beside_a_styled_one_shares_its_parent) {
   const Document document = two_paragraph_text();
   const Element styled = run_at(document, 0, 1);
 
-  document.edit(ops(R"({"op":"insertText","after":)" + id_of(styled) +
-                    R"(,"text":"!","id":-1})"));
+  document.edit(ops(R"({"op":"insertRun","after":)" + id_of(styled) +
+                    R"(,"text":"!","id":"0:1"})"));
 
   EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two! three");
   EXPECT_EQ(run_at(document, 0, 2).parent(), styled.parent());
@@ -368,11 +386,11 @@ TEST(DocumentEdit, a_removed_span_takes_its_subtree_with_it) {
 TEST(DocumentEdit, an_edit_across_three_runs_is_three_ops) {
   const Document document = two_paragraph_text();
 
-  document.edit(ops(R"({"op":"setText","id":)" + id_of(run_at(document, 0, 0)) +
-                    R"(,"text":"oX"},)" + R"({"op":"removeElement","id":)" +
-                    id_of(run_at(document, 0, 1)) + "}," +
-                    R"({"op":"setText","id":)" + id_of(run_at(document, 0, 2)) +
-                    R"(,"text":"ree"})"));
+  document.edit(
+      ops(R"({"op":"setText","id":)" + id_of(run_at(document, 0, 0)) +
+          R"(,"from":"one ","text":"oX"},)" + R"({"op":"removeElement","id":)" +
+          id_of(run_at(document, 0, 1)) + "}," + R"({"op":"setText","id":)" +
+          id_of(run_at(document, 0, 2)) + R"(,"from":" three","text":"ree"})"));
 
   EXPECT_EQ(text_of(paragraph_at(document, 0)), "oXree");
 }
@@ -380,10 +398,11 @@ TEST(DocumentEdit, an_edit_across_three_runs_is_three_ops) {
 TEST(DocumentEdit, a_later_op_names_a_run_an_earlier_one_created) {
   const Document document = two_paragraph_text();
 
-  document.edit(ops(R"({"op":"insertText","after":)" +
+  document.edit(ops(R"({"op":"insertRun","after":)" +
                     id_of(run_at(document, 0, 2)) +
-                    R"(,"text":"four","id":-1},)" +
-                    R"({"op":"setText","id":-1,"text":"FOUR"})"));
+                    R"(,"text":"four","id":"0:1"},)" +
+                    R"({"op":"setText","id":"0:1","from":"four",)"
+                    R"("text":"FOUR"})"));
 
   EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threeFOUR");
 }
@@ -391,36 +410,38 @@ TEST(DocumentEdit, a_later_op_names_a_run_an_earlier_one_created) {
 TEST(DocumentEdit, an_op_naming_a_created_element_that_is_not_there_refuses) {
   const Document document = two_paragraph_text();
 
-  EXPECT_THROW(document.edit(ops(R"({"op":"setText","id":-1,"text":"x"})")),
-               std::invalid_argument);
+  EXPECT_THROW(
+      document.edit(ops(R"({"op":"setText","id":"0:1","from":"","text":"x"})")),
+      std::invalid_argument);
 }
 
 TEST(DocumentEdit, an_unsigned_id_does_not_alias_a_created_element) {
   const Document document = two_paragraph_text();
   EXPECT_THROW(
       document.edit(
-          ops(R"({"op":"insertText","after":)" + id_of(run_at(document, 0, 2)) +
-              R"(,"text":"four","id":-1},)" +
-              R"({"op":"setText","id":18446744073709551615,"text":"wrong"})")),
+          ops(R"({"op":"insertRun","after":)" + id_of(run_at(document, 0, 2)) +
+              R"(,"text":"four","id":"0:1"},)" +
+              R"({"op":"setText","id":18446744073709551615,"from":"",)"
+              R"("text":"wrong"})")),
       std::invalid_argument);
-  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threefour");
+  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two three");
 }
 
 TEST(DocumentEdit, creating_two_elements_under_one_id_refuses) {
   const Document document = two_paragraph_text();
   const std::string anchor = id_of(run_at(document, 0, 0));
 
-  EXPECT_THROW(document.edit(ops(R"({"op":"insertText","after":)" + anchor +
-                                 R"(,"text":"a","id":-1},)" +
-                                 R"({"op":"insertText","after":)" + anchor +
-                                 R"(,"text":"b","id":-1})")),
+  EXPECT_THROW(document.edit(ops(R"({"op":"insertRun","after":)" + anchor +
+                                 R"(,"text":"a","id":"0:1"},)" +
+                                 R"({"op":"insertRun","after":)" + anchor +
+                                 R"(,"text":"b","id":"0:1"})")),
                std::invalid_argument);
 }
 
 TEST(DocumentEdit, a_created_element_with_a_positive_id_refuses) {
   const Document document = two_paragraph_text();
 
-  EXPECT_THROW(document.edit(ops(R"({"op":"insertText","after":)" +
+  EXPECT_THROW(document.edit(ops(R"({"op":"insertRun","after":)" +
                                  id_of(run_at(document, 0, 0)) +
                                  R"(,"text":"a","id":7})")),
                std::invalid_argument);
@@ -430,12 +451,13 @@ TEST(DocumentEdit, an_insert_naming_neither_side_or_both_refuses) {
   const Document document = two_paragraph_text();
   const std::string anchor = id_of(run_at(document, 0, 0));
 
-  EXPECT_THROW(document.edit(ops(R"({"op":"insertText","text":"a","id":-1})")),
-               std::invalid_argument);
   EXPECT_THROW(
-      document.edit(ops(R"({"op":"insertText","after":)" + anchor +
-                        R"(,"before":)" + anchor + R"(,"text":"a","id":-1})")),
+      document.edit(ops(R"({"op":"insertRun","text":"a","id":"0:1"})")),
       std::invalid_argument);
+  EXPECT_THROW(document.edit(ops(R"({"op":"insertRun","after":)" + anchor +
+                                 R"(,"before":)" + anchor +
+                                 R"(,"text":"a","id":"0:1"})")),
+               std::invalid_argument);
 }
 
 /// Rtf throws its source away as it parses, so its model is read-only.
@@ -453,8 +475,8 @@ TEST(DocumentEdit, a_read_only_engine_refuses_a_structural_op) {
   EXPECT_THROW(
       document.edit(ops(R"({"op":"removeElement","id":)" + id_of(run) + "}")),
       UnsupportedOperation);
-  EXPECT_THROW(document.edit(ops(R"({"op":"insertText","after":)" + id_of(run) +
-                                 R"(,"text":"x","id":-1})")),
+  EXPECT_THROW(document.edit(ops(R"({"op":"insertRun","after":)" + id_of(run) +
+                                 R"(,"text":"x","id":"0:1"})")),
                UnsupportedOperation);
 }
 
@@ -496,7 +518,7 @@ TEST(DocumentEdit, a_paragraph_splits_after_the_run_it_names) {
 
   document.edit(ops(R"({"op":"splitParagraph","paragraph":)" +
                     id_of(paragraph_at(document, 0)) + R"(,"after":)" +
-                    id_of(run_at(document, 0, 0)) + R"(,"id":-1})"));
+                    id_of(run_at(document, 0, 0)) + R"(,"id":"0:1"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"one ", "two three", "second"}));
@@ -507,7 +529,7 @@ TEST(DocumentEdit, a_paragraph_naming_nothing_to_split_after_moves_everything) {
   const Document document = two_paragraph_text();
 
   document.edit(ops(R"({"op":"splitParagraph","paragraph":)" +
-                    id_of(paragraph_at(document, 0)) + R"(,"id":-1})"));
+                    id_of(paragraph_at(document, 0)) + R"(,"id":"0:1"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"", "one two three", "second"}));
@@ -519,7 +541,7 @@ TEST(DocumentEdit, a_split_after_the_last_run_leaves_an_empty_paragraph) {
 
   document.edit(ops(R"({"op":"splitParagraph","paragraph":)" +
                     id_of(paragraph_at(document, 0)) + R"(,"after":)" +
-                    id_of(run_at(document, 0, 2)) + R"(,"id":-1})"));
+                    id_of(run_at(document, 0, 2)) + R"(,"id":"0:1"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"one two three", "", "second"}));
@@ -529,11 +551,11 @@ TEST(DocumentEdit, a_split_inside_a_span_leaves_the_span_in_both_halves) {
   const Document document = two_paragraph_text();
   const Element styled = run_at(document, 0, 1);
 
-  document.edit(ops(R"({"op":"insertText","after":)" + id_of(styled) +
-                    R"(,"text":"TWO","id":-1},)" +
+  document.edit(ops(R"({"op":"insertRun","after":)" + id_of(styled) +
+                    R"(,"text":"TWO","id":"0:1"},)" +
                     R"({"op":"splitParagraph","paragraph":)" +
                     id_of(paragraph_at(document, 0)) + R"(,"after":)" +
-                    id_of(styled) + R"(,"id":-2})"));
+                    id_of(styled) + R"(,"id":"0:2"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"one two", "TWO three", "second"}));
@@ -546,12 +568,13 @@ TEST(DocumentEdit, enter_in_the_middle_of_a_run_is_three_ops) {
   const Document document = two_paragraph_text();
   const Element run = run_at(document, 0, 0);
 
-  document.edit(ops(R"({"op":"setText","id":)" + id_of(run) +
-                    R"(,"text":"on"},)" + R"({"op":"insertText","after":)" +
-                    id_of(run) + R"(,"text":"e ","id":-1},)" +
+  document.edit(ops(R"({"op":"deleteText","id":)" + id_of(run) +
+                    R"(,"offset":2,"text":"e "},)" +
+                    R"({"op":"insertRun","after":)" + id_of(run) +
+                    R"(,"text":"e ","id":"0:1"},)" +
                     R"({"op":"splitParagraph","paragraph":)" +
                     id_of(paragraph_at(document, 0)) + R"(,"after":)" +
-                    id_of(run) + R"(,"id":-2})"));
+                    id_of(run) + R"(,"id":"0:2"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"on", "e two three", "second"}));
@@ -561,10 +584,23 @@ TEST(DocumentEdit, a_paragraph_takes_the_one_after_it) {
   const Document document = two_paragraph_text();
 
   document.edit(ops(R"({"op":"mergeParagraph","paragraph":)" +
-                    id_of(paragraph_at(document, 0)) + "}"));
+                    id_of(paragraph_at(document, 0)) + R"(,"next":)" +
+                    id_of(paragraph_at(document, 1)) + "}"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"one two threesecond"}));
+}
+
+TEST(DocumentEdit, a_merge_refuses_a_next_that_does_not_follow) {
+  const Document document = two_paragraph_text();
+
+  EXPECT_THROW(
+      document.edit(ops(R"({"op":"mergeParagraph","paragraph":)" +
+                        id_of(paragraph_at(document, 0)) + R"(,"next":)" +
+                        id_of(run_at(document, 1, 0)) + "}")),
+      std::invalid_argument);
+  EXPECT_EQ(paragraph_texts(document),
+            (std::vector<std::string>{"one two three", "second"}));
 }
 
 /// Backspace at the start of a paragraph and then Enter again puts it back.
@@ -572,10 +608,11 @@ TEST(DocumentEdit, a_merge_and_a_split_undo_each_other) {
   const Document document = two_paragraph_text();
   const std::string first = id_of(paragraph_at(document, 0));
 
-  document.edit(ops(R"({"op":"mergeParagraph","paragraph":)" + first + "}," +
+  document.edit(ops(R"({"op":"mergeParagraph","paragraph":)" + first +
+                    R"(,"next":)" + id_of(paragraph_at(document, 1)) + "}," +
                     R"({"op":"splitParagraph","paragraph":)" + first +
                     R"(,"after":)" + id_of(run_at(document, 0, 2)) +
-                    R"(,"id":-1})"));
+                    R"(,"id":"0:1"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"one two three", "second"}));
@@ -584,18 +621,20 @@ TEST(DocumentEdit, a_merge_and_a_split_undo_each_other) {
 TEST(DocumentEdit, a_merge_with_nothing_after_it_refuses) {
   const Document document = two_paragraph_text();
 
-  EXPECT_THROW(document.edit(ops(R"({"op":"mergeParagraph","paragraph":)" +
-                                 id_of(paragraph_at(document, 1)) + "}")),
-               std::invalid_argument);
+  EXPECT_THROW(
+      document.edit(ops(R"({"op":"mergeParagraph","paragraph":)" +
+                        id_of(paragraph_at(document, 1)) + R"(,"next":)" +
+                        id_of(paragraph_at(document, 0)) + "}")),
+      std::invalid_argument);
 }
 
 TEST(DocumentEdit, a_new_paragraph_is_inserted_after_the_one_it_names) {
   const Document document = two_paragraph_text();
 
-  document.edit(ops(R"({"op":"insertParagraph","after":)" +
-                    id_of(paragraph_at(document, 0)) + R"(,"id":-1},)" +
-                    R"({"op":"insertText","before":)" +
-                    id_of(run_at(document, 0, 0)) + R"(,"text":"x","id":-2})"));
+  document.edit(ops(
+      R"({"op":"insertParagraph","after":)" + id_of(paragraph_at(document, 0)) +
+      R"(,"id":"0:1"},)" + R"({"op":"insertRun","before":)" +
+      id_of(run_at(document, 0, 0)) + R"(,"text":"x","id":"0:2"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"xone two three", "", "second"}));
@@ -605,8 +644,8 @@ TEST(DocumentEdit, a_later_op_names_a_paragraph_an_earlier_one_created) {
   const Document document = two_paragraph_text();
 
   document.edit(ops(R"({"op":"insertParagraph","after":)" +
-                    id_of(paragraph_at(document, 0)) + R"(,"id":-1},)" +
-                    R"({"op":"insertParagraph","after":-1,"id":-2})"));
+                    id_of(paragraph_at(document, 0)) + R"(,"id":"0:1"},)" +
+                    R"({"op":"insertParagraph","after":"0:1","id":"0:2"})"));
 
   EXPECT_EQ(paragraph_texts(document).size(), 4U);
 }
@@ -615,7 +654,8 @@ TEST(DocumentEdit, an_op_naming_a_paragraph_that_is_not_one_refuses) {
   const Document document = two_paragraph_text();
 
   EXPECT_THROW(document.edit(ops(R"({"op":"mergeParagraph","paragraph":)" +
-                                 id_of(run_at(document, 0, 0)) + "}")),
+                                 id_of(run_at(document, 0, 0)) + R"(,"next":)" +
+                                 id_of(paragraph_at(document, 1)) + "}")),
                std::invalid_argument);
 }
 
@@ -625,7 +665,7 @@ TEST(DocumentEdit, a_split_after_something_outside_the_paragraph_refuses) {
   EXPECT_THROW(
       document.edit(ops(R"({"op":"splitParagraph","paragraph":)" +
                         id_of(paragraph_at(document, 0)) + R"(,"after":)" +
-                        id_of(run_at(document, 1, 0)) + R"(,"id":-1})")),
+                        id_of(run_at(document, 1, 0)) + R"(,"id":"0:1"})")),
       std::invalid_argument);
 }
 
@@ -655,11 +695,11 @@ TEST(DocumentEdit, a_split_inside_a_link_leaves_the_link_in_both_halves) {
       nested_text(R"(<text:a xlink:href="https://x.example">two</text:a>)");
   const Element linked = run_at(document, 0, 1);
 
-  document.edit(ops(R"({"op":"insertText","after":)" + id_of(linked) +
-                    R"(,"text":"TWO","id":-1},)" +
+  document.edit(ops(R"({"op":"insertRun","after":)" + id_of(linked) +
+                    R"(,"text":"TWO","id":"0:1"},)" +
                     R"({"op":"splitParagraph","paragraph":)" +
                     id_of(paragraph_at(document, 0)) + R"(,"after":)" +
-                    id_of(linked) + R"(,"id":-2})"));
+                    id_of(linked) + R"(,"id":"0:2"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"one two", "TWO three"}));
@@ -679,7 +719,7 @@ TEST(DocumentEdit, a_split_through_something_that_is_not_a_span_refuses) {
   EXPECT_THROW(
       document.edit(ops(R"({"op":"splitParagraph","paragraph":)" +
                         id_of(paragraph_at(document, 0)) + R"(,"after":)" +
-                        id_of(inner) + R"(,"id":-1})")),
+                        id_of(inner) + R"(,"id":"0:1"})")),
       UnsupportedOperation);
 }
 
@@ -716,9 +756,29 @@ Document styled_text() {
       .document();
 }
 
+/// The `from` of a style op over @p style's keys. Replay trusts it, so any
+/// value it can parse serves a test that takes nothing back.
+std::string from_of(const std::string &style) {
+  nlohmann::json from = nlohmann::json::object();
+  for (const auto &[key, value] : nlohmann::json::parse(style).items()) {
+    if (key == "highlight" || key == "fill") {
+      from[key] = nullptr;
+    } else if (key == "color") {
+      from[key] = "#000000";
+    } else if (key == "size") {
+      from[key] = "12pt";
+    } else if (key == "align") {
+      from[key] = "left";
+    } else {
+      from[key] = false;
+    }
+  }
+  return from.dump();
+}
+
 std::string style_op(const Element run, const std::string &style) {
-  return R"({"op":"setTextStyle","id":)" + id_of(run) + R"(,"style":)" + style +
-         "}";
+  return R"({"op":"setTextStyle","id":)" + id_of(run) + R"(,"from":)" +
+         from_of(style) + R"(,"style":)" + style + "}";
 }
 
 } // namespace
@@ -832,11 +892,13 @@ TEST(DocumentEdit, a_style_op_on_a_split_run_marks_the_middle_only) {
   const Element run = run_at(document, 1, 0);
 
   // the browser splits `one` into `o`, `n`, `e` and marks the `n`
-  document.edit(ops(R"({"op":"setText","id":)" + id_of(run) +
-                    R"(,"text":"o"},)" + R"({"op":"insertText","after":)" +
-                    id_of(run) + R"(,"text":"n","id":-1},)" +
-                    R"({"op":"insertText","after":-1,"text":"e","id":-2},)" +
-                    R"({"op":"setTextStyle","id":-1,"style":{"bold":true}})"));
+  document.edit(
+      ops(R"({"op":"deleteText","id":)" + id_of(run) +
+          R"(,"offset":1,"text":"ne"},)" + R"({"op":"insertRun","after":)" +
+          id_of(run) + R"(,"text":"n","id":"0:1"},)" +
+          R"({"op":"insertRun","after":"0:1","text":"e","id":"0:2"},)" +
+          R"({"op":"setTextStyle","id":"0:1",)"
+          R"("from":{"bold":false},"style":{"bold":true}})"));
 
   EXPECT_EQ(text_of(paragraph_at(document, 1)), "onetwothree four");
   EXPECT_EQ(run_at(document, 1, 0).as_text().style().font_weight, std::nullopt);
@@ -1051,11 +1113,13 @@ TEST(DocumentEdit, docx_a_mark_on_part_of_a_w_r_cuts_it) {
   const Document document = docx_of(docx_paragraphs);
   const Element run = nth_run(document, 0);
 
-  document.edit(ops(R"({"op":"setText","id":)" + id_of(run) +
-                    R"(,"text":"o"},)" + R"({"op":"insertText","after":)" +
-                    id_of(run) + R"(,"text":"n","id":-1},)" +
-                    R"({"op":"insertText","after":-1,"text":"e","id":-2},)" +
-                    R"({"op":"setTextStyle","id":-1,"style":{"bold":true}})"));
+  document.edit(
+      ops(R"({"op":"deleteText","id":)" + id_of(run) +
+          R"(,"offset":1,"text":"ne"},)" + R"({"op":"insertRun","after":)" +
+          id_of(run) + R"(,"text":"n","id":"0:1"},)" +
+          R"({"op":"insertRun","after":"0:1","text":"e","id":"0:2"},)" +
+          R"({"op":"setTextStyle","id":"0:1",)"
+          R"("from":{"bold":false},"style":{"bold":true}})"));
 
   EXPECT_EQ(text_of(document.root_element()), "oneboldordered");
   EXPECT_EQ(nth_run(document, 0).as_text().style().font_weight, std::nullopt);
@@ -1154,9 +1218,10 @@ TEST(DocumentEdit, docx_text_typed_into_an_empty_paragraph_gets_a_w_r) {
   const Document document = docx_of(R"(<w:p/>)");
   const Element paragraph = nth_of_type(document, ElementType::paragraph, 0);
 
-  document.edit(ops(R"({"op":"insertText","parent":)" + id_of(paragraph) +
-                    R"(,"text":"typed","id":-1},)" +
-                    R"({"op":"setTextStyle","id":-1,"style":{"bold":true}})"));
+  document.edit(ops(R"({"op":"insertRun","parent":)" + id_of(paragraph) +
+                    R"(,"text":"typed","id":"0:1"},)" +
+                    R"({"op":"setTextStyle","id":"0:1",)"
+                    R"("from":{"bold":false},"style":{"bold":true}})"));
 
   EXPECT_NE(part_of(document, "word/document.xml")
                 .find(R"(<w:p><w:r><w:rPr><w:b/><w:bCs/></w:rPr>)"
@@ -1170,9 +1235,10 @@ TEST(DocumentEdit, pptx_text_typed_into_an_empty_paragraph_gets_an_a_r) {
   const Document document = pptx_of(R"(<a:p><a:endParaRPr lang="en"/></a:p>)");
   const Element paragraph = nth_of_type(document, ElementType::paragraph, 0);
 
-  document.edit(ops(R"({"op":"insertText","parent":)" + id_of(paragraph) +
-                    R"(,"text":"typed","id":-1},)" +
-                    R"({"op":"setTextStyle","id":-1,"style":{"bold":true}})"));
+  document.edit(ops(R"({"op":"insertRun","parent":)" + id_of(paragraph) +
+                    R"(,"text":"typed","id":"0:1"},)" +
+                    R"({"op":"setTextStyle","id":"0:1",)"
+                    R"("from":{"bold":false},"style":{"bold":true}})"));
 
   EXPECT_NE(
       part_of(document, "ppt/slides/slide1.xml")
@@ -1186,8 +1252,8 @@ TEST(DocumentEdit, docx_text_typed_into_a_paragraph_takes_the_marks_style) {
       R"(<w:p><w:pPr><w:rPr><w:ins w:id="1" w:author="a"/><w:b/></w:rPr></w:pPr></w:p>)");
   const Element paragraph = nth_of_type(document, ElementType::paragraph, 0);
 
-  document.edit(ops(R"({"op":"insertText","parent":)" + id_of(paragraph) +
-                    R"(,"text":"typed","id":-1})"));
+  document.edit(ops(R"({"op":"insertRun","parent":)" + id_of(paragraph) +
+                    R"(,"text":"typed","id":"0:1"})"));
 
   EXPECT_EQ(nth_run(document, 0).as_text().style().font_weight,
             FontWeight::bold);
@@ -1201,8 +1267,8 @@ TEST(DocumentEdit, pptx_text_typed_into_a_paragraph_takes_the_marks_style) {
       pptx_of(R"(<a:p><a:endParaRPr lang="en" sz="4000"/></a:p>)");
   const Element paragraph = nth_of_type(document, ElementType::paragraph, 0);
 
-  document.edit(ops(R"({"op":"insertText","parent":)" + id_of(paragraph) +
-                    R"(,"text":"typed","id":-1})"));
+  document.edit(ops(R"({"op":"insertRun","parent":)" + id_of(paragraph) +
+                    R"(,"text":"typed","id":"0:1"})"));
 
   const TextStyle style = nth_run(document, 0).as_text().style();
   ASSERT_TRUE(style.font_size.has_value());
@@ -1264,11 +1330,13 @@ TEST(DocumentEdit, pptx_a_mark_on_part_of_an_a_r_cuts_it) {
   const Document document = pptx_of(pptx_paragraphs);
   const Element run = nth_run(document, 0);
 
-  document.edit(ops(R"({"op":"setText","id":)" + id_of(run) +
-                    R"(,"text":"o"},)" + R"({"op":"insertText","after":)" +
-                    id_of(run) + R"(,"text":"n","id":-1},)" +
-                    R"({"op":"insertText","after":-1,"text":"e","id":-2},)" +
-                    R"({"op":"setTextStyle","id":-1,"style":{"bold":true}})"));
+  document.edit(
+      ops(R"({"op":"deleteText","id":)" + id_of(run) +
+          R"(,"offset":1,"text":"ne"},)" + R"({"op":"insertRun","after":)" +
+          id_of(run) + R"(,"text":"n","id":"0:1"},)" +
+          R"({"op":"insertRun","after":"0:1","text":"e","id":"0:2"},)" +
+          R"({"op":"setTextStyle","id":"0:1",)"
+          R"("from":{"bold":false},"style":{"bold":true}})"));
 
   EXPECT_EQ(text_of(document.root_element()), "oneplain");
   EXPECT_EQ(nth_run(document, 0).as_text().style().font_weight, std::nullopt);
@@ -1312,9 +1380,9 @@ TEST(DocumentEdit, a_run_is_appended_into_a_paragraph_that_holds_none) {
   const Document document = two_paragraph_text();
 
   document.edit(ops(R"({"op":"insertParagraph","after":)" +
-                    id_of(paragraph_at(document, 0)) + R"(,"id":-1},)" +
-                    R"({"op":"insertText","parent":-1,"text":"typed",)"
-                    R"("id":-2})"));
+                    id_of(paragraph_at(document, 0)) + R"(,"id":"0:1"},)" +
+                    R"({"op":"insertRun","parent":"0:1","text":"typed",)"
+                    R"("id":"0:2"})"));
 
   EXPECT_EQ(paragraph_texts(document),
             (std::vector<std::string>{"one two three", "typed", "second"}));
@@ -1323,11 +1391,12 @@ TEST(DocumentEdit, a_run_is_appended_into_a_paragraph_that_holds_none) {
 TEST(DocumentEdit, an_insert_naming_a_parent_and_a_run_to_sit_beside_refuses) {
   const Document document = two_paragraph_text();
 
-  EXPECT_THROW(document.edit(ops(
-                   R"({"op":"insertText","parent":)" +
-                   id_of(paragraph_at(document, 0)) + R"(,"after":)" +
-                   id_of(run_at(document, 0, 0)) + R"(,"text":"x","id":-1})")),
-               std::invalid_argument);
+  EXPECT_THROW(
+      document.edit(ops(R"({"op":"insertRun","parent":)" +
+                        id_of(paragraph_at(document, 0)) + R"(,"after":)" +
+                        id_of(run_at(document, 0, 0)) +
+                        R"(,"text":"x","id":"0:1"})")),
+      std::invalid_argument);
 }
 
 namespace {
@@ -1362,7 +1431,7 @@ Document aligned_text() {
 
 std::string align_op(const Element paragraph, const std::string &align) {
   return R"({"op":"setParagraphStyle","id":)" + id_of(paragraph) +
-         R"(,"style":{"align":")" + align + R"("}})";
+         R"(,"from":{"align":"left"},"style":{"align":")" + align + R"("}})";
 }
 
 std::optional<TextAlign> align_of(const Element paragraph) {
@@ -1443,10 +1512,10 @@ TEST(DocumentEdit, an_align_op_with_an_unknown_value_refuses) {
 
   EXPECT_THROW(document.edit(ops(align_op(paragraph, "middle"))),
                std::invalid_argument);
-  EXPECT_THROW(
-      document.edit(ops(R"({"op":"setParagraphStyle","id":)" +
-                        id_of(paragraph) + R"(,"style":{"indent":"1in"}})")),
-      std::invalid_argument);
+  EXPECT_THROW(document.edit(ops(
+                   R"({"op":"setParagraphStyle","id":)" + id_of(paragraph) +
+                   R"(,"from":{"indent":"0in"},"style":{"indent":"1in"}})")),
+               std::invalid_argument);
   EXPECT_THROW(document.edit(ops(align_op(run_at(document, 3, 0), "left"))),
                std::invalid_argument);
   EXPECT_EQ(align_of(paragraph), std::nullopt);

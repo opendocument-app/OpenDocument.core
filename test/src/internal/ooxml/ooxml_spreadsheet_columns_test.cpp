@@ -197,7 +197,7 @@ TEST(OoxmlSpreadsheetColumns, the_ops_name_a_column_and_a_count) {
   const Document document = decode(workbook(abc));
 
   document.edit(
-      R"({"version": 2, "ops": [)"
+      R"({"version": 3, "ops": [)"
       R"({"op": "insertColumns", "sheet": 0, "column": 0, "count": 1},)"
       R"({"op": "deleteColumns", "sheet": 0, "column": 2, "count": 1}]})");
 

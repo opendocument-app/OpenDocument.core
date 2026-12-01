@@ -1,0 +1,396 @@
+#include <odr/internal/common/edit_replay.hpp>
+
+#include <odr/document.hpp>
+#include <odr/document_element.hpp>
+#include <odr/file.hpp>
+#include <odr/odr.hpp>
+
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+using namespace odr;
+using namespace odr::internal;
+using Json = nlohmann::json;
+
+namespace {
+
+/// Two paragraphs, `one two` as two runs and `three`.
+Document text_document() {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text">)"
+      R"(<office:body><office:text>)"
+      R"(<text:p>one <text:span text:style-name="s">two</text:span></text:p>)"
+      R"(<text:p>three</text:p>)"
+      R"(</office:text></office:body></office:document>)";
+  return open(File::from_memory(source)).as_document_file().document();
+}
+
+std::vector<Element> paragraphs(const Document &document) {
+  std::vector<Element> result;
+  for (const Element child : document.root_element().children()) {
+    if (child.type() == ElementType::paragraph) {
+      result.push_back(child);
+    }
+  }
+  return result;
+}
+
+std::vector<Element> runs(const Element &element) {
+  std::vector<Element> result;
+  for (const Element child : element.children()) {
+    if (child.type() == ElementType::text) {
+      result.push_back(child);
+    }
+    for (const Element &run : runs(child)) {
+      result.push_back(run);
+    }
+  }
+  return result;
+}
+
+std::string text_of(const Element &element) {
+  std::string result;
+  for (const Element &run : runs(element)) {
+    result += run.as_text().content();
+  }
+  return result;
+}
+
+std::vector<std::string> texts(const Document &document) {
+  std::vector<std::string> result;
+  for (const Element &paragraph : paragraphs(document)) {
+    result.push_back(text_of(paragraph));
+  }
+  return result;
+}
+
+Json envelope(Json ops) { return {{"version", 3}, {"ops", std::move(ops)}}; }
+
+ElementIdentifier run_id(const Document &document, const std::size_t paragraph,
+                         const std::size_t run) {
+  return runs(paragraphs(document)[paragraph])[run].identifier();
+}
+
+ElementIdentifier paragraph_id(const Document &document,
+                               const std::size_t paragraph) {
+  return paragraphs(document)[paragraph].identifier();
+}
+
+} // namespace
+
+TEST(EditReplay, text_is_inserted_and_deleted_at_utf16_offsets) {
+  const Document document = text_document();
+  const ElementIdentifier id = run_id(document, 1, 0);
+  EditReplay replay(document);
+
+  // `é` is one code unit in two bytes, `😀` two code units in four bytes
+  replay.apply(envelope(
+      {{{"op", "insertText"}, {"id", id}, {"offset", 2}, {"text", "é😀"}},
+       {{"op", "insertText"}, {"id", id}, {"offset", 5}, {"text", "|"}},
+       {{"op", "deleteText"}, {"id", id}, {"offset", 0}, {"text", "th"}}}));
+
+  EXPECT_EQ(texts(document)[1], "é😀|ree");
+}
+
+TEST(EditReplay, refuses_an_offset_inside_a_surrogate_pair_or_past_the_end) {
+  const Document document = text_document();
+  const ElementIdentifier id = run_id(document, 1, 0);
+  EditReplay replay(document);
+  replay.apply(envelope(
+      {{{"op", "insertText"}, {"id", id}, {"offset", 0}, {"text", "😀"}}}));
+
+  EXPECT_THROW(
+      replay.apply(envelope(
+          {{{"op", "insertText"}, {"id", id}, {"offset", 1}, {"text", "x"}}})),
+      std::invalid_argument);
+  EXPECT_THROW(
+      replay.apply(envelope(
+          {{{"op", "insertText"}, {"id", id}, {"offset", 8}, {"text", "x"}}})),
+      std::invalid_argument);
+  EXPECT_EQ(texts(document)[1], "😀three");
+}
+
+TEST(EditReplay, refuses_text_that_is_not_where_the_op_says) {
+  const Document document = text_document();
+  const ElementIdentifier id = run_id(document, 1, 0);
+  EditReplay replay(document);
+
+  EXPECT_THROW(
+      replay.apply(envelope(
+          {{{"op", "deleteText"}, {"id", id}, {"offset", 1}, {"text", "x"}}})),
+      std::invalid_argument);
+  EXPECT_THROW(replay.apply(envelope({{{"op", "setText"},
+                                       {"id", id},
+                                       {"from", "four"},
+                                       {"text", "five"}}})),
+               std::invalid_argument);
+  EXPECT_EQ(texts(document)[1], "three");
+}
+
+TEST(EditReplay, answers_the_ids_it_created) {
+  const Document document = text_document();
+  EditReplay replay(document);
+
+  const Json result =
+      replay.apply(envelope({{{"op", "insertParagraph"},
+                              {"after", paragraph_id(document, 1)},
+                              {"id", "0:1"}},
+                             {{"op", "insertRun"},
+                              {"parent", "0:1"},
+                              {"text", "four"},
+                              {"id", "0:2"}}}));
+
+  ASSERT_TRUE(result.at("ids").contains("0:1"));
+  EXPECT_EQ(result.at("ids").at("0:1").get<ElementIdentifier>(),
+            paragraph_id(document, 2));
+  EXPECT_EQ(result.at("ids").at("0:2").get<ElementIdentifier>(),
+            run_id(document, 2, 0));
+}
+
+TEST(EditReplay, a_later_envelope_names_what_an_earlier_one_created) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  replay.apply(envelope({{{"op", "insertRun"},
+                          {"after", run_id(document, 1, 0)},
+                          {"text", "!"},
+                          {"id", "1:7"}}}));
+
+  replay.apply(envelope(
+      {{{"op", "insertText"}, {"id", "1:7"}, {"offset", 1}, {"text", "?"}}}));
+
+  EXPECT_EQ(texts(document)[1], "three!?");
+  EXPECT_THROW(replay.apply(envelope({{{"op", "insertRun"},
+                                       {"after", run_id(document, 1, 0)},
+                                       {"text", "x"},
+                                       {"id", "1:7"}}})),
+               std::invalid_argument);
+}
+
+TEST(EditReplay, refuses_a_created_id_that_is_not_client_and_number) {
+  const Document document = text_document();
+  EditReplay replay(document);
+
+  for (const Json &id : {Json(-1), Json("x"), Json("1:"), Json(":2"),
+                         Json("1:2:3"), Json("-1:2")}) {
+    EXPECT_THROW(replay.apply(envelope({{{"op", "insertParagraph"},
+                                         {"after", paragraph_id(document, 0)},
+                                         {"id", id}}})),
+                 std::invalid_argument)
+        << id.dump();
+  }
+  EXPECT_EQ(paragraphs(document).size(), 2U);
+}
+
+TEST(EditReplay, the_inverse_takes_an_envelope_back) {
+  const Document document = text_document();
+  const ElementIdentifier first = paragraph_id(document, 0);
+  const ElementIdentifier one = run_id(document, 0, 0);
+  const ElementIdentifier two = run_id(document, 0, 1);
+  EditReplay replay(document);
+
+  const Json result = replay.apply(envelope(
+      {{{"op", "deleteText"}, {"id", one}, {"offset", 2}, {"text", "e "}},
+       {{"op", "insertRun"}, {"after", one}, {"text", "e "}, {"id", "0:1"}},
+       {{"op", "splitParagraph"},
+        {"paragraph", first},
+        {"after", one},
+        {"id", "0:2"}},
+       {{"op", "setTextStyle"},
+        {"id", two},
+        {"from", {{"bold", false}}},
+        {"style", {{"bold", true}}}},
+       {{"op", "mergeParagraph"},
+        {"paragraph", "0:2"},
+        {"next", paragraph_id(document, 1)}},
+       {{"op", "removeElement"}, {"id", "0:1"}}}));
+  ASSERT_EQ(texts(document), (std::vector<std::string>{"on", "twothree"}));
+
+  replay.apply(envelope(result.at("inverse")));
+
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"one two", "three"}));
+  EXPECT_EQ(run_id(document, 0, 0), one);
+  EXPECT_EQ(run_id(document, 0, 1), two);
+  EXPECT_EQ(runs(paragraphs(document)[0]).size(), 2U);
+}
+
+TEST(EditReplay, a_refusal_takes_back_every_op_before_it) {
+  const Document document = text_document();
+  const ElementIdentifier first = paragraph_id(document, 0);
+  EditReplay replay(document);
+
+  EXPECT_THROW(
+      replay.apply(envelope(
+          {{{"op", "removeElement"}, {"id", run_id(document, 0, 1)}},
+           {{"op", "mergeParagraph"},
+            {"paragraph", first},
+            {"next", paragraph_id(document, 1)}},
+           {{"op", "insertParagraph"}, {"after", first}, {"id", "0:1"}},
+           {{"op", "setText"}, {"id", 99999}, {"from", ""}, {"text", "x"}}})),
+      std::invalid_argument);
+
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"one two", "three"}));
+  // what the refused envelope created is not nameable afterwards
+  EXPECT_THROW(replay.apply(envelope({{{"op", "insertRun"},
+                                       {"parent", "0:1"},
+                                       {"text", "x"},
+                                       {"id", "0:2"}}})),
+               std::invalid_argument);
+}
+
+TEST(EditReplay, a_split_into_a_removed_paragraph_brings_it_back) {
+  const Document document = text_document();
+  const ElementIdentifier first = paragraph_id(document, 0);
+  const ElementIdentifier second = paragraph_id(document, 1);
+  const ElementIdentifier two = run_id(document, 0, 1);
+  EditReplay replay(document);
+  replay.apply(envelope(
+      {{{"op", "mergeParagraph"}, {"paragraph", first}, {"next", second}}}));
+
+  replay.apply(envelope({{{"op", "splitParagraph"},
+                          {"paragraph", first},
+                          {"after", two},
+                          {"id", second}}}));
+
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"one two", "three"}));
+  EXPECT_EQ(paragraph_id(document, 1), second);
+}
+
+TEST(EditReplay, a_removed_element_is_restored_by_an_op) {
+  const Document document = text_document();
+  const ElementIdentifier second = paragraph_id(document, 1);
+  EditReplay replay(document);
+  replay.apply(envelope({{{"op", "removeElement"}, {"id", second}}}));
+  ASSERT_EQ(texts(document), (std::vector<std::string>{"one two"}));
+
+  const Json result =
+      replay.apply(envelope({{{"op", "restoreElement"}, {"id", second}}}));
+
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"one two", "three"}));
+  EXPECT_EQ(result.at("inverse"),
+            Json::parse(R"([{"op":"removeElement","id":)" +
+                        std::to_string(second) + "}]"));
+}
+
+namespace {
+
+Document two_slides() {
+  const Document document =
+      create_document(FileType::opendocument_presentation);
+  std::ignore = document.as_presentation().insert_slide(1, 5);
+  return document;
+}
+
+} // namespace
+
+TEST(EditReplay, a_slide_move_states_where_it_was) {
+  const Document document = two_slides();
+  const ElementIdentifier first =
+      (*document.root_element().children().begin()).identifier();
+  EditReplay replay(document);
+
+  EXPECT_THROW(
+      replay.apply(envelope(
+          {{{"op", "moveSlide"}, {"page", first}, {"from", 1}, {"index", 1}}})),
+      std::invalid_argument);
+  const Json result = replay.apply(envelope(
+      {{{"op", "moveSlide"}, {"page", first}, {"from", 0}, {"index", 1}}}));
+  EXPECT_NE((*document.root_element().children().begin()).identifier(), first);
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ((*document.root_element().children().begin()).identifier(), first);
+}
+
+TEST(EditReplay, a_removed_slide_comes_back) {
+  const Document document = two_slides();
+  const ElementIdentifier first =
+      (*document.root_element().children().begin()).identifier();
+  EditReplay replay(document);
+
+  const Json result =
+      replay.apply(envelope({{{"op", "removeSlide"}, {"page", first}}}));
+  replay.apply(envelope(result.at("inverse")));
+
+  EXPECT_EQ((*document.root_element().children().begin()).identifier(), first);
+}
+
+namespace {
+
+Document one_sheet() {
+  const Document document = create_document(FileType::opendocument_spreadsheet);
+  document.as_spreadsheet().insert_sheet(1, "B");
+  return document;
+}
+
+std::string cell_text(const Document &document, const std::uint32_t sheet,
+                      const std::uint32_t column, const std::uint32_t row) {
+  std::uint32_t seen = 0;
+  for (const Element child : document.root_element().children()) {
+    if (seen++ == sheet) {
+      return child.as_sheet().cell(column, row).value().text();
+    }
+  }
+  return {};
+}
+
+} // namespace
+
+TEST(EditReplay, a_cell_write_takes_back_through_its_from) {
+  const Document document = one_sheet();
+  EditReplay replay(document);
+
+  const Json result = replay.apply(
+      envelope({{{"op", "setCell"},
+                 {"sheet", 0},
+                 {"column", 1},
+                 {"row", 2},
+                 {"from", {{"type", "empty"}}},
+                 {"value", {{"type", "string"}, {"text", "x"}}}}}));
+  ASSERT_EQ(cell_text(document, 0, 1, 2), "x");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(cell_text(document, 0, 1, 2), "");
+}
+
+TEST(EditReplay, a_removed_sheet_comes_back) {
+  const Document document = one_sheet();
+  EditReplay replay(document);
+  replay.apply(envelope({{{"op", "setCell"},
+                          {"sheet", 1},
+                          {"column", 0},
+                          {"row", 0},
+                          {"from", {{"type", "empty"}}},
+                          {"value", {{"type", "string"}, {"text", "kept"}}}}}));
+
+  const Json result =
+      replay.apply(envelope({{{"op", "removeSheet"}, {"sheet", 1}}}));
+  replay.apply(envelope(result.at("inverse")));
+
+  EXPECT_EQ(cell_text(document, 1, 0, 0), "kept");
+}
+
+TEST(EditReplay, a_refusal_after_a_row_delete_says_it_cannot_take_it_back) {
+  const Document document = one_sheet();
+  EditReplay replay(document);
+
+  try {
+    replay.apply(envelope(
+        {{{"op", "deleteRows"}, {"sheet", 0}, {"row", 0}, {"count", 1}},
+         {{"op", "setCell"},
+          {"sheet", 9},
+          {"column", 0},
+          {"row", 0},
+          {"from", {{"type", "empty"}}},
+          {"value", {{"type", "empty"}}}}}));
+    FAIL();
+  } catch (const std::invalid_argument &error) {
+    EXPECT_NE(std::string(error.what()).find("could not be taken back"),
+              std::string::npos);
+  }
+}

@@ -324,7 +324,7 @@ namespace {
 /// The text @p operations set, or none where they state no operation.
 std::optional<std::string> content_of(const std::string_view operations) {
   const nlohmann::json json = nlohmann::json::parse(operations);
-  if (json.value("version", nlohmann::json{}) != 2) {
+  if (json.value("version", nlohmann::json{}) != 3) {
     throw std::invalid_argument("unsupported edit version");
   }
 
@@ -334,11 +334,18 @@ std::optional<std::string> content_of(const std::string_view operations) {
 
   std::optional<std::string> content;
   for (const nlohmann::json &operation : json.at("ops")) {
-    const auto name = operation.at("op").get<std::string>();
-    if (name != "setContent") {
-      throw std::invalid_argument("unknown operation " + name);
+    try {
+      const auto name = operation.at("op").get<std::string>();
+      if (name != "setContent") {
+        throw std::invalid_argument("unknown operation " + name);
+      }
+      // the page's lines need not end as the file's did, so `from` is the
+      // inverse only, not a check
+      std::ignore = operation.at("from").get<std::string>();
+      content = operation.at("text").get<std::string>();
+    } catch (const nlohmann::json::exception &error) {
+      throw std::invalid_argument(error.what());
     }
-    content = operation.at("text").get<std::string>();
   }
   return content;
 }

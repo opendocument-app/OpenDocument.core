@@ -9,7 +9,7 @@ Shared editing behavior for the [document](document-editing.md),
   addresses and the format's editor script.
 - `frontend/editing.js` owns `odr.editing`: mode, operation log, undo/redo,
   refusal codes and host callbacks. Format editors attach to it.
-- `Document::edit` replays version 2 envelopes. Document operations address
+- `Document::edit` replays version 3 envelopes. Document operations address
   runs and paragraphs; spreadsheet operations address sheets and coordinates.
   `TextFile::edit` handles plain text.
 - ODF and OOXML adapters apply document edits. CSV supports cell values and
@@ -48,7 +48,7 @@ takes no object.
 
 ### 3. Record operations, do not compute a diff
 
-The wire payload is a coalesced operation log. Undo data stays in the browser.
+The wire payload is a coalesced operation log.
 
 **Why:** a diff is ambiguous (edited, or deleted and reinserted?). An op
 replays with no interpretation step.
@@ -64,25 +64,26 @@ path. An id does not move.
 
 ### 5. The schema addresses locations and ranges, not only elements
 
-Inserts name an anchor. Wire operations use whole runs and strings, with no
-character offsets. The browser splits a partially selected run before
-formatting it. See [document editing](document-editing.md).
+Inserts name an anchor, and text changes name an offset into a run in UTF-16
+code units. The browser splits a partially selected run before formatting it.
+See [document editing](document-editing.md).
 
-### 6. The payload is one-way; undo lives in the browser
+### 6. Every op carries its inverse
 
-The browser retains inverse data for undo/redo. The coalesced payload sent to
-C++ is not invertible and does not implement persistent change tracking.
+Each op states what it replaces, so it can be taken back without other state:
+by core when a later op of its envelope fails, and by a collaborating page
+([collaborative editing](collaborative-editing.md) decision 4). A removal does
+not carry the removed payload: core keeps the removed element, and
+`restoreElement` brings it back under its ids. Persistent change tracking
+still belongs to `<text:tracked-changes>`, `w:ins` and `w:del`.
 
-**Why:** C++ never replays backward, because the user still has the original
-file. An invertible removal would carry the removed payload (an image, a
-table) across the bridge for nothing. Change tracking belongs to
-`<text:tracked-changes>`, `w:ins` and `w:del`.
+### 7. C++ validates each operation and applies an envelope whole
 
-### 7. C++ validates each operation during replay
-
-Replay accepts version 2 only and validates every operation. A failure leaves
-earlier operations applied; there is no rollback. Browser checks provide
-feedback but do not replace replay validation.
+Replay accepts version 3 only and validates every operation. A failure takes
+back the operations before it, so a refused envelope leaves the document as
+it was; the few ops without an inverse are listed in
+[document editing](document-editing.md). Browser checks provide feedback but
+do not replace replay validation.
 
 Saving is separate. Path saves write a temporary file beside the destination
 and replace it after a successful close. Before replacement, `release_source`

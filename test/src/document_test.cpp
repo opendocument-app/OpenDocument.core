@@ -146,10 +146,12 @@ std::string set_text_ops(const Document &document, const TextEdits &edits) {
     if (!element) {
       throw std::runtime_error("no element at " + path);
     }
-    ops.push_back(
-        {{"op", "setText"}, {"id", element.identifier()}, {"text", text}});
+    ops.push_back({{"op", "setText"},
+                   {"id", element.identifier()},
+                   {"from", element.as_text().content()},
+                   {"text", text}});
   }
-  return nlohmann::json{{"version", 2}, {"ops", ops}}.dump();
+  return nlohmann::json{{"version", 3}, {"ops", ops}}.dump();
 }
 
 /// Applies what @p make_ops states against the opened document, saves to
@@ -542,17 +544,20 @@ std::string rewrite_paragraph_ops(const std::vector<Element> &runs) {
   nlohmann::json ops = nlohmann::json::array();
   ops.push_back({{"op", "setText"},
                  {"id", runs.front().identifier()},
+                 {"from", runs.front().as_text().content()},
                  {"text", "head "}});
   for (std::size_t at = 1; at + 1 < runs.size(); ++at) {
     ops.push_back({{"op", "removeElement"}, {"id", runs[at].identifier()}});
   }
-  ops.push_back(
-      {{"op", "setText"}, {"id", runs.back().identifier()}, {"text", "tail"}});
-  ops.push_back({{"op", "insertText"},
+  ops.push_back({{"op", "setText"},
+                 {"id", runs.back().identifier()},
+                 {"from", runs.back().as_text().content()},
+                 {"text", "tail"}});
+  ops.push_back({{"op", "insertRun"},
                  {"after", runs.back().identifier()},
                  {"text", " and more"},
-                 {"id", -1}});
-  return nlohmann::json{{"version", 2}, {"ops", ops}}.dump();
+                 {"id", "0:1"}});
+  return nlohmann::json{{"version", 3}, {"ops", ops}}.dump();
 }
 
 /// Rewrites a paragraph of @p path's document across its runs, saves and
@@ -607,19 +612,20 @@ split_a_paragraph(const std::string &path, const std::string &output_name) {
         }
         paragraph_path = path_of(paragraph);
         const std::vector<Element> runs = runs_of(paragraph);
-        return nlohmann::json{{"version", 2},
+        return nlohmann::json{{"version", 3},
                               {"ops",
                                {{{"op", "setText"},
                                  {"id", runs.front().identifier()},
+                                 {"from", runs.front().as_text().content()},
                                  {"text", "head"}},
                                 {{"op", "splitParagraph"},
                                  {"paragraph", paragraph.identifier()},
                                  {"after", runs.front().identifier()},
-                                 {"id", -1}},
-                                {{"op", "insertText"},
+                                 {"id", "0:1"}},
+                                {{"op", "insertRun"},
                                  {"before", runs[1].identifier()},
                                  {"text", "tail "},
-                                 {"id", -2}}}}}
+                                 {"id", "0:2"}}}}}
             .dump();
       },
       output_name);
@@ -705,15 +711,16 @@ TEST(Document, edit_pptx_splits_a_paragraph) {
         }
         paragraph_path = path_of(paragraph);
         const std::vector<Element> runs = runs_of(paragraph);
-        return nlohmann::json{{"version", 2},
+        return nlohmann::json{{"version", 3},
                               {"ops",
                                {{{"op", "setText"},
                                  {"id", runs.front().identifier()},
+                                 {"from", runs.front().as_text().content()},
                                  {"text", "head"}},
                                 {{"op", "splitParagraph"},
                                  {"paragraph", paragraph.identifier()},
                                  {"after", runs.front().identifier()},
-                                 {"id", -1}}}}}
+                                 {"id", "0:1"}}}}}
             .dump();
       },
       "pptx_edit_split.pptx");

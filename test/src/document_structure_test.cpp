@@ -687,11 +687,11 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_P(DocumentStructureEnvelope, types_into_a_slide_it_inserted) {
   const Document document = create_document(GetParam());
 
-  document.edit(R"({"version": 2, "ops": [
-    {"op": "insertSlide", "index": 1, "layout": 1, "id": -1,
-     "frames": [-2, -3], "paragraphs": [-4, -5]},
-    {"op": "insertText", "parent": -4, "text": "Agenda", "id": -6},
-    {"op": "insertText", "parent": -5, "text": "First point", "id": -7}
+  document.edit(R"({"version": 3, "ops": [
+    {"op": "insertSlide", "index": 1, "layout": 1, "id":"0:1",
+     "frames": ["0:2", "0:3"], "paragraphs": ["0:4", "0:5"]},
+    {"op": "insertRun", "parent":"0:4", "text": "Agenda", "id":"0:6"},
+    {"op": "insertRun", "parent":"0:5", "text": "First point", "id":"0:7"}
   ]})");
 
   const Document saved = reopen(document);
@@ -706,8 +706,8 @@ TEST_P(DocumentStructureEnvelope, types_into_a_slide_it_inserted) {
 TEST_P(DocumentStructureEnvelope, a_slide_without_ids_for_its_placeholders) {
   const Document document = create_document(GetParam());
 
-  document.edit(R"({"version": 2, "ops": [
-    {"op": "insertSlide", "index": 0, "layout": 5, "id": -1}
+  document.edit(R"({"version": 3, "ops": [
+    {"op": "insertSlide", "index": 0, "layout": 5, "id":"0:1"}
   ]})");
 
   EXPECT_EQ(children_of(document.root_element()).size(), 2);
@@ -717,19 +717,19 @@ TEST_P(DocumentStructureEnvelope, refuses_ids_for_other_placeholders) {
   const Document document = create_document(GetParam());
 
   // Title Only holds one placeholder
-  EXPECT_THROW(document.edit(R"({"version": 2, "ops": [
-    {"op": "insertSlide", "index": 1, "layout": 4, "id": -1,
-     "frames": [-2, -3]}
+  EXPECT_THROW(document.edit(R"({"version": 3, "ops": [
+    {"op": "insertSlide", "index": 1, "layout": 4, "id":"0:1",
+     "frames": ["0:2", "0:3"]}
   ]})"),
                std::invalid_argument);
-  EXPECT_THROW(document.edit(R"({"version": 2, "ops": [
-    {"op": "insertSlide", "index": 1, "layout": 1, "id": -1,
-     "frames": [-2, -1]}
+  EXPECT_THROW(document.edit(R"({"version": 3, "ops": [
+    {"op": "insertSlide", "index": 1, "layout": 1, "id":"0:1",
+     "frames": ["0:2", "0:1"]}
   ]})"),
                std::invalid_argument);
-  EXPECT_THROW(document.edit(R"({"version": 2, "ops": [
-    {"op": "insertSlide", "index": 1, "layout": 1, "id": -1,
-     "frames": [-2, 3]}
+  EXPECT_THROW(document.edit(R"({"version": 3, "ops": [
+    {"op": "insertSlide", "index": 1, "layout": 1, "id":"0:1",
+     "frames": ["0:2", 3]}
   ]})"),
                std::invalid_argument);
   EXPECT_EQ(children_of(document.root_element()).size(), 1);
@@ -739,12 +739,12 @@ TEST_P(DocumentStructureEnvelope, types_into_a_text_box_it_inserted) {
   const Document document = create_document(GetParam());
   const Element slide = *document.root_element().children().begin();
 
-  document.edit(R"({"version": 2, "ops": [
+  document.edit(R"({"version": 3, "ops": [
     {"op": "insertTextBox", "page": )" +
                 std::to_string(slide.identifier()) +
                 R"(, "x": "2cm", "y": "3cm", "width": "10cm",
-     "height": "1.5cm", "id": -1, "paragraph": -2},
-    {"op": "insertText", "parent": -2, "text": "note", "id": -3}
+     "height": "1.5cm", "id":"0:1", "paragraph":"0:2"},
+    {"op": "insertRun", "parent":"0:2", "text": "note", "id":"0:3"}
   ]})");
 
   const Document saved = reopen(document);
@@ -759,11 +759,11 @@ TEST_P(DocumentStructureEnvelope, types_into_a_text_box_it_inserted) {
 TEST_P(DocumentStructureEnvelope, a_text_box_on_a_slide_it_inserted) {
   const Document document = create_document(GetParam());
 
-  document.edit(R"({"version": 2, "ops": [
-    {"op": "insertSlide", "index": 1, "layout": 5, "id": -1},
-    {"op": "insertTextBox", "page": -1, "x": "1in", "y": "1in",
-     "width": "3in", "height": "1in", "id": -2, "paragraph": -3},
-    {"op": "insertText", "parent": -3, "text": "free", "id": -4}
+  document.edit(R"({"version": 3, "ops": [
+    {"op": "insertSlide", "index": 1, "layout": 5, "id":"0:1"},
+    {"op": "insertTextBox", "page":"0:1", "x": "1in", "y": "1in",
+     "width": "3in", "height": "1in", "id":"0:2", "paragraph":"0:3"},
+    {"op": "insertRun", "parent":"0:3", "text": "free", "id":"0:4"}
   ]})");
 
   const Document saved = reopen(document);
@@ -778,18 +778,18 @@ TEST_P(DocumentStructureEnvelope, refuses_a_text_box_of_no_size) {
   const Document document = create_document(GetParam());
   const Element slide = *document.root_element().children().begin();
 
-  EXPECT_THROW(document.edit(R"({"version": 2, "ops": [
+  EXPECT_THROW(document.edit(R"({"version": 3, "ops": [
     {"op": "insertTextBox", "page": )" +
                              std::to_string(slide.identifier()) +
                              R"(, "x": "2cm", "y": "3cm", "width": "0cm",
-     "height": "1cm", "id": -1}
+     "height": "1cm", "id":"0:1"}
   ]})"),
                std::invalid_argument);
-  EXPECT_THROW(document.edit(R"({"version": 2, "ops": [
+  EXPECT_THROW(document.edit(R"({"version": 3, "ops": [
     {"op": "insertTextBox", "page": )" +
                              std::to_string(slide.identifier()) +
                              R"(, "x": "2cm", "y": "3cm", "width": "1cm",
-     "height": "1cm", "id": -1, "paragraph": -1}
+     "height": "1cm", "id":"0:1", "paragraph":"0:1"}
   ]})"),
                std::invalid_argument);
 }
@@ -797,11 +797,11 @@ TEST_P(DocumentStructureEnvelope, refuses_a_text_box_of_no_size) {
 TEST_P(DocumentInsertSheet, an_envelope_inserts_and_fills_a_sheet) {
   const Document document = create_document(GetParam());
 
-  document.edit(R"({"version": 2, "ops": [
+  document.edit(R"({"version": 3, "ops": [
     {"op": "insertSheet", "index": 0, "name": "Front"},
     {"op": "insertSheet", "index": 2},
     {"op": "setCell", "sheet": 0, "column": 0, "row": 0,
-     "value": {"type": "string", "text": "cover"}}
+     "from": {"type": "empty"}, "value": {"type": "string", "text": "cover"}}
   ]})");
 
   const Document saved = reopen(document);
@@ -814,7 +814,7 @@ TEST_P(DocumentInsertSheet, an_envelope_inserts_and_fills_a_sheet) {
 TEST_P(DocumentInsertSheet, an_envelope_moves_and_removes_sheets) {
   const Document document = create_document(GetParam());
 
-  document.edit(R"({"version": 2, "ops": [
+  document.edit(R"({"version": 3, "ops": [
     {"op": "insertSheet", "index": 1, "name": "B"},
     {"op": "insertSheet", "index": 2, "name": "C"},
     {"op": "moveSheet", "sheet": 2, "index": 0},
@@ -828,7 +828,7 @@ TEST_P(DocumentInsertSheet, an_envelope_moves_and_removes_sheets) {
 TEST_P(DocumentInsertSheet, an_envelope_refuses_to_remove_the_last_sheet) {
   const Document document = create_document(GetParam());
 
-  EXPECT_THROW(document.edit(R"({"version": 2, "ops": [
+  EXPECT_THROW(document.edit(R"({"version": 3, "ops": [
     {"op": "removeSheet", "sheet": 0}
   ]})"),
                std::invalid_argument);
@@ -839,12 +839,12 @@ TEST_P(DocumentStructureEnvelope, moves_and_removes_slides_by_page) {
   const std::string first =
       std::to_string(children_of(document.root_element())[0].identifier());
 
-  document.edit(R"({"version": 2, "ops": [
-    {"op": "insertSlide", "index": 1, "layout": 1, "id": -1,
-     "frames": [-2, -3], "paragraphs": [-4, -5]},
-    {"op": "insertText", "parent": -4, "text": "moved", "id": -6},
-    {"op": "insertSlide", "index": 2, "layout": 5, "id": -7},
-    {"op": "moveSlide", "page": -1, "index": 0},
+  document.edit(R"({"version": 3, "ops": [
+    {"op": "insertSlide", "index": 1, "layout": 1, "id":"0:1",
+     "frames": ["0:2", "0:3"], "paragraphs": ["0:4", "0:5"]},
+    {"op": "insertRun", "parent":"0:4", "text": "moved", "id":"0:6"},
+    {"op": "insertSlide", "index": 2, "layout": 5, "id":"0:7"},
+    {"op": "moveSlide", "page":"0:1", "from": 1, "index": 0},
     {"op": "removeSlide", "page": )" +
                 first + R"(}
   ]})");
@@ -860,10 +860,10 @@ TEST_P(DocumentStructureEnvelope, refuses_to_move_what_is_no_slide) {
   const Document document = create_document(GetParam());
   const Element frame = children_of(children_of(document.root_element())[0])[0];
 
-  EXPECT_THROW(document.edit(R"({"version": 2, "ops": [
+  EXPECT_THROW(document.edit(R"({"version": 3, "ops": [
     {"op": "moveSlide", "page": )" +
                              std::to_string(frame.identifier()) +
-                             R"(, "index": 0}
+                             R"(, "from": 0, "index": 0}
   ]})"),
                std::invalid_argument);
 }

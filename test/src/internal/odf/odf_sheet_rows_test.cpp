@@ -214,7 +214,7 @@ TEST(OdfSheetRows, an_insert_pushing_a_cell_off_the_grid_refuses) {
 TEST(OdfSheetRows, the_ops_name_a_row_and_a_count) {
   const Document document = document_of(flat_spreadsheet(abc()));
 
-  document.edit(R"({"version": 2, "ops": [)"
+  document.edit(R"({"version": 3, "ops": [)"
                 R"({"op": "insertRows", "sheet": 0, "row": 0, "count": 2},)"
                 R"({"op": "deleteRows", "sheet": 0, "row": 3, "count": 1}]})");
 
