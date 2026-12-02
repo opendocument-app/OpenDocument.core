@@ -163,9 +163,15 @@ HtmlEditSession::apply(transaction) -> {revision, ops, ids, inverse}
   whole length, so a page keeps the id it minted.
 - A pushed transaction clears the page's undo history, until collaborative
   undo (gate 5) transforms a local inverse past it.
-- `connect` refuses on a page whose editor does not stream (sheets and plain
-  files do not yet) and on a page holding edits it has not handed over: what
-  a page made before connecting never reaches the session.
+- The document, sheet and plain-text editors stream. `connect` refuses on a
+  page holding edits it has not handed over: what a page made before
+  connecting never reaches the session.
+- A sheet applies another participant's ops through its own paths, so its
+  formulas move and compute as for a local edit. A deleted row or column has
+  no inverse, so undoing one while connected is refused; a sheet insert,
+  removal or move it cannot show ends the connection.
+- A plain file has no elements: its ops are `insertText` and `deleteText` at
+  UTF-16 offsets into the whole text, the lines joined by `\n`, with no id.
 - An open composition is recorded as a step of its own before the page takes
   an answer or a pushed transaction.
 - The page's inverse of a merge splits after the paragraph's last addressed

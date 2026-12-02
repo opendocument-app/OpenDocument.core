@@ -32,6 +32,22 @@ needs a rule between UTF-16 code units and bytes. If a large file makes the
 whole text too costly, one `replaceLines {from, to, text}` hunk stays one
 operation with no schema change.
 
+## Streaming
+
+A connected page sends each change as it happens, at its UTF-16 offset into
+the whole text, a line break counting one:
+
+```json
+{"op": "insertText", "offset": 11, "text": "X"}
+```
+
+The op names no element; two such ops transform as two ops of one run. The
+session (`TextEditSession`) holds the text as the view shows it, the lines
+joined by `\n`, so a file's `\r\n` becomes `\n` once an edit applies, as
+a save of `setContent` does too. Another participant's change keeps the
+reader's caret in its text. See
+[collaborative editing](collaborative-editing.md) decision 3.
+
 ## C++ API
 
 ```cpp

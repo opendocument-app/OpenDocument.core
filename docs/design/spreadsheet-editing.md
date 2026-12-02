@@ -350,6 +350,13 @@ commits name.
 - A formula the dependency graph cannot resolve is in
   `Spreadsheet::unresolved_formulas` and keeps its cached result.
 
+## Streaming
+
+A connected sheet page sends every step as a transaction and applies another
+participant's `setCell`, styles and row and column ops through the editor's
+own paths, onto the history the formula log reads. Undo stops at them. See
+[collaborative editing](collaborative-editing.md) decision 3.
+
 ## Open work
 
 Sheet-level edits are in [structure editing](structure-editing.md#open-work).
