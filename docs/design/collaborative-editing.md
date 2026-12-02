@@ -409,10 +409,13 @@ concrete reason over our own code; none has one yet.
 1. **Version 3 ops and conformance.** Old values, offsets, client-scoped ids,
    transactions, `restoreElement`, atomic apply, compacted `getOperations`,
    for every op. Version 2 is removed and refused. The page records version 3,
-   and the fixtures of every binding move to it. Corpus: real browser gestures,
-   ops applied to the DOM and to core, rendered again and compared. Paragraph
-   split first: start and end cuts, empty paragraphs, styled spans, links,
-   protected boundaries, Unicode, IME, save and reopen, unknown content.
+   and the fixtures of every binding move to it. Corpus
+   (`test/browser/corpus`): real browser gestures in Chromium, the page's
+   envelope and transactions applied to core, compared with what the page
+   shows, also after a save and a reopen. Paragraph splits at start, middle
+   and end, empty paragraphs, styled spans, links, merges, Unicode, IME,
+   selections, marks, undo and redo, and content the editor does not know;
+   `python/tests` replays the recording in CI.
 2. **Edit session and streaming.** `HtmlService` hands out a session that
    takes version 3 transactions one by one or as an envelope;
    `Document::edit` is deprecated; the bindings move onto it. `applyView` per
