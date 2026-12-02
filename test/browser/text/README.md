@@ -24,10 +24,10 @@ module compiles in real time, so drive it over the DevTools protocol, not
 `presence.html` plays the host of one connected page: what it sends of its
 selection and when, and where it shows the others' as edits move them.
 
-`serve` serves `document.css`, `editing.js`, `document.js` and `search.js` out
-of `src/odr/internal/html/frontend/`, and `checks.js` out of `test/browser/`,
-so the checks run the file the library embeds. `editing.js` goes first, as the
-library writes it. `error-codes.js` is built from `src/odr/error_code.{hpp,cpp}`
+`serve` serves `document.css`, `editing.js`, `document.js`, `blocks.js` and
+`search.js` out of `src/odr/internal/html/frontend/`, and `checks.js` out of
+`test/browser/`, so the checks run the file the library embeds. `editing.js`
+goes first, as the library writes it. `error-codes.js` is built from `src/odr/error_code.{hpp,cpp}`
 by `test/browser/serve.py`.
 
 `empty.html` is a new document: one addressed paragraph and no run. The

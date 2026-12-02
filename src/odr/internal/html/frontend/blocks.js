@@ -104,7 +104,7 @@
     for (var node = walk.nextNode(); node !== null; node = walk.nextNode()) {
       var owner = blockOf(node);
       if (open === null || owner !== block) {
-        open = { owner: owner, text: "", pieces: [] };
+        open = { text: "", pieces: [] };
         block = owner;
         result.push(open);
       }
@@ -120,7 +120,6 @@
   }
 
   odr.blocks = {
-    isInline: isInline,
     blockOf: blockOf,
     hidden: hidden,
     walker: walker,
