@@ -104,7 +104,7 @@ jobs:
           -DODR_TEST=ON
 
       - name: cmake build
-        run: cmake --build build --target odr_wasm odr_formula_wasm
+        run: cmake --build build --target odr_wasm odr_page_wasm
 
       # Only the default branch saves: its entries are the only ones other
       # branches can restore.
@@ -187,13 +187,13 @@ jobs:
             echo "::error::brotli'd wasm is ${br} bytes, over the 1.75 M ratchet"
             exit 1
           fi
-          formula=build/wasm/formula/odr-formula.js
+          formula=build/wasm/page/odr-page.js
           formula_raw=$(stat -c%s "$formula")
-          echo "| \`odr-formula.js\` | $formula_raw |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| \`odr-page.js\` | $formula_raw |" >> "$GITHUB_STEP_SUMMARY"
           # The same kind of ratchet: a page that computes carries the module,
           # which sat at ~530 K when this was written.
           if [ "$formula_raw" -gt 786432 ]; then
-            echo "::error::odr-formula.js is ${formula_raw} bytes, over the 768 K ratchet"
+            echo "::error::odr-page.js is ${formula_raw} bytes, over the 768 K ratchet"
             exit 1
           fi
 
@@ -238,13 +238,13 @@ jobs:
           path: ${{ env.BUNDLE }}
           if-no-files-found: error
 
-      # The page resource of `wasm/formula`, for a build from a push. A release
+      # The page resource of `wasm/page`, for a build from a push. A release
       # takes the one `release.yml` attached.
-      - name: upload the formula module
+      - name: upload the page module
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: odr-formula
-          path: build/wasm/formula/odr-formula.js
+          name: odr-page
+          path: build/wasm/page/odr-page.js
           if-no-files-found: error
 
       # Uploaded here rather than collected by `release.yml` as a

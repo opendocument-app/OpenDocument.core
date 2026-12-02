@@ -2142,7 +2142,7 @@ TEST(html, a_linked_host_bridge_is_served) {
   }
 }
 
-// Without the formula module a formula cell is locked: overwriting it would
+// Without the page module a formula cell is locked: overwriting it would
 // leave its dependants stale.
 TEST(html, a_formula_cell_states_its_lock_expression_and_dependencies) {
   const std::string page = render_sheet(
@@ -2782,7 +2782,7 @@ TEST(html, pagination_exports_reachable_layouts_and_marginals_once) {
 }
 
 TEST(html, a_collaborative_page_carries_the_transform_module) {
-  // only the module itself names it; the page scripts call `createOdrFormula`
+  // only the module itself names it; the page scripts call `createOdrPage`
   const std::string module = "WebAssembly";
   HtmlConfig config;
   config.editable = true;

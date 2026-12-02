@@ -166,7 +166,7 @@ struct HtmlConfig {
   std::optional<std::string> editing_frame_prompt;
   /// Write the module that takes another participant's edits past the page's
   /// own unanswered ones, about 730 KB, and empty where the build carries no
-  /// formula module. Without it a connected page that has edits unanswered
+  /// page module. Without it a connected page that has edits unanswered
   /// when another participant's arrive disconnects. Needs @ref editable.
   bool collaborative_editing{false};
 

@@ -75,13 +75,14 @@ void write_pagination_script(const WritingState &state);
 void write_spreadsheet_script(const WritingState &state);
 /// The sheet's editor, attached to the mode. Written where the config edits.
 void write_sheet_editing_script(const WritingState &state);
-/// Whether the build embeds the evaluator of `wasm/formula`, so a sheet's
+/// Whether the build embeds the module of `wasm/page`, so a sheet's
 /// editor takes formula input.
-bool carries_formula_module();
-/// `createOdrFormula`, the evaluator of `wasm/formula`, for a sheet's editor to
-/// compute its formula cells and take formula input with. Written ahead of
-/// the editor, and nothing where the build has no module.
-void write_formula_script(const WritingState &state);
+bool carries_page_module();
+/// `createOdrPage`, the module of `wasm/page`: the formula evaluator a
+/// sheet's editor computes with, and the transform a connected page keeps
+/// its edits with. Written ahead of the editors, and nothing where the build
+/// has no module.
+void write_page_script(const WritingState &state);
 void write_text_script(const WritingState &state);
 /// `odr.search()`, `searchNext()`, `searchPrevious()`, `resetSearch()`,
 /// `searchDone()` and the `onSearchChange` callback — the rest of that object,

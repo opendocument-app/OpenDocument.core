@@ -30,7 +30,7 @@ The release run heads these entries with the version and opens a fresh
   since, and refused with the new `EditConflict` (`ErrorCode::edit_conflict`)
   only where the two cannot both be kept. See
   `docs/design/collaborative-editing.md`.
-- `HtmlConfig::collaborative_editing` writes the formula module, which now
+- `HtmlConfig::collaborative_editing` writes the page module, which now
   transforms ops too, into an editable document page (about 730 KB). A
   connected page then keeps its unanswered edits when another participant's
   arrive, rewriting both, and takes back at once one that conflicts,
@@ -55,6 +55,15 @@ The release run heads these entries with the version and opens a fresh
   read `#REF!` until the sheet is restored. An xlsx still rewrites them.
 - Removing an odp slide leaves the custom shows that list it as they are;
   LibreOffice passes over a name no page carries.
+
+### Build and packaging
+
+- The formula module is the page module now, since it also carries the op
+  transform: `odr-page.js` with `createOdrPage`, the wasm target
+  `odr_page_wasm` in `wasm/page`, and the release asset `odr-page-<tag>.js`.
+  A page written with external resources loads `odr-page.js`.
+  `ODR_PAGE_MODULE` names the module to embed; `ODR_FORMULA_MODULE`, as an
+  option or in the environment, still works and is deprecated.
 
 ### Text output
 

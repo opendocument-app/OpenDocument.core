@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { before, describe, it } from 'node:test';
 
-// `ODR_FORMULA_WASM` is set by ctest, empty where the build has no module.
-const path = process.env.ODR_FORMULA_WASM ?? '';
+// `ODR_PAGE_WASM` is set by ctest, empty where the build has no module.
+const path = process.env.ODR_PAGE_WASM ?? '';
 
 const insert = (offset, text) => ({ op: 'insertText', id: 7, offset, text });
 
-describe('transform in the formula module',
-  { skip: path === '' && 'no odr-formula.js' }, () => {
+describe('transform in the page module',
+  { skip: path === '' && 'no odr-page.js' }, () => {
     let transform;
     before(async () => {
       const module = await createRequire(import.meta.url)(path)();

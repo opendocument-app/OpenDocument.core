@@ -3,9 +3,9 @@
 #
 # Run in script mode:
 #   cmake -DASSET_DIR=<dir> -DASSETS=<name|name|…> -DOUTPUT=<header> \
-#         [-DFORMULA_MODULE=<odr-formula.js>] -P cmake/frontend_assets.cmake
+#         [-DPAGE_MODULE=<odr-page.js>] -P cmake/frontend_assets.cmake
 #
-# `odr_formula_js` is the formula module of `wasm/formula`, and empty where the
+# `odr_page_js` is the page module of `wasm/page`, and empty where the
 # build has none.
 #
 # Byte arrays avoid MSVC's 16380-byte string-literal limit.
@@ -59,13 +59,13 @@ foreach (_asset IN LISTS ASSETS)
     embed("${_name}" "${_path}")
 endforeach ()
 
-if (DEFINED FORMULA_MODULE AND NOT FORMULA_MODULE STREQUAL "")
-    if (NOT EXISTS "${FORMULA_MODULE}")
-        message(FATAL_ERROR "no such formula module: ${FORMULA_MODULE}")
+if (DEFINED PAGE_MODULE AND NOT PAGE_MODULE STREQUAL "")
+    if (NOT EXISTS "${PAGE_MODULE}")
+        message(FATAL_ERROR "no such page module: ${PAGE_MODULE}")
     endif ()
-    embed(odr_formula_js "${FORMULA_MODULE}")
+    embed(odr_page_js "${PAGE_MODULE}")
 else ()
-    string(APPEND _views "inline constexpr std::string_view odr_formula_js{};\n")
+    string(APPEND _views "inline constexpr std::string_view odr_page_js{};\n")
 endif ()
 
 set(_content "// Generated from src/odr/internal/html/frontend/ by\n\

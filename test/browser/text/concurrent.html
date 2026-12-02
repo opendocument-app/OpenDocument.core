@@ -9,12 +9,12 @@
          fakes: it orders what they submit, transforms a late one with the
          module core's session builds from, and pushes it to the other. A
          message waits in a queue until the checks deliver it, so edits
-         cross. Needs `ODR_FORMULA_WASM` for `serve`. -->
+         cross. Needs `ODR_PAGE_WASM` for `serve`. -->
     <iframe id="a" src="peer.html"></iframe>
     <iframe id="b" src="peer.html"></iframe>
     <div id="out"><div id="report"></div></div>
     <script src="checks.js"></script>
-    <script src="odr-formula.js"></script>
+    <script src="odr-page.js"></script>
     <script>
       var peers = [document.getElementById("a"), document.getElementById("b")];
       function page(i) {
@@ -185,7 +185,7 @@
       Promise.all(peers.map(loaded))
         .then(function () {
           transform = null;
-          return createOdrFormula();
+          return createOdrPage();
         })
         .then(function (module) {
           transform = module.transform;

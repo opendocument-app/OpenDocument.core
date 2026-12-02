@@ -154,8 +154,8 @@ frame on `<body>` with `data-odr-editable` and `data-odr-keyboard`, where
   its booleans in, and the pair of the one word it shows: `WAHR` for a page
   that shows `FALSCH`, also in a French document.
 
-  The formula pages load `odr-formula.js`, which the wasm build writes:
-  `ODR_FORMULA_WASM=build-wasm/wasm/formula/odr-formula.js
+  The formula pages load `odr-page.js`, which the wasm build writes:
+  `ODR_PAGE_WASM=build-wasm/wasm/page/odr-page.js
   test/browser/sheet/serve`. Without it the first check fails.
 - `sorting.html`: the same questions after the sort control moved every row.
   Nothing is merged, because a merged sheet gets no sort control. A row is

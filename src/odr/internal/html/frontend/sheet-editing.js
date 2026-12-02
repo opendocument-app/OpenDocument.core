@@ -978,12 +978,12 @@
     return shown;
   }
 
-  /// The evaluator of `wasm/formula`, where the page carries one: `<body>`
+  /// The evaluator of `wasm/page`, where the page carries one: `<body>`
   /// states the syntax and the settings it computes with. `module` is null
   /// until it has loaded.
   var formulas = (function () {
     var syntax = document.body.getAttribute("data-odr-formula-syntax");
-    if (syntax === null || typeof window.createOdrFormula !== "function") {
+    if (syntax === null || typeof window.createOdrPage !== "function") {
       return null;
     }
     var settings = {};

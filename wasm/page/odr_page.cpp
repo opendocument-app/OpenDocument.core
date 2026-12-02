@@ -449,7 +449,7 @@ val transform_ops(const std::string &ops, const std::string &applied,
 
 } // namespace
 
-EMSCRIPTEN_BINDINGS(odr_formula) {
+EMSCRIPTEN_BINDINGS(odr_page) {
   emscripten::function("evaluate", &evaluate);
   emscripten::function("evaluateArray", &evaluate_array);
   emscripten::function("format", &format);

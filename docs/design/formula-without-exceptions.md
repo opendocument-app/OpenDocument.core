@@ -1,11 +1,11 @@
 # The formula evaluator without exceptions
 
 Status: done. Related: [`spreadsheet-editing.md`](spreadsheet-editing.md)
-decision 5, which builds the evaluator as the formula module of a page.
+decision 5, which builds the evaluator into the page module.
 
 ## Problem
 
-The native builds embed the evaluator as `odr-formula.js`, which an app runs
+The native builds embed the evaluator as `odr-page.js`, which an app runs
 in whatever WebView the device has. The evaluator throws, so the module needs
 an exception mode:
 
@@ -71,14 +71,14 @@ Each step builds and passes the suite.
 2. **The functions, one PR for each file:** math, logic, text, date, lookup.
    A function returns `Result<Value>`, and its `throw`s and `require()`s
    become returns.
-3. **The module.** `require()` and the catches go. `formula.yml` builds the
+3. **The module.** `require()` and the catches go. `page.yml` builds the
    module with the profile `emscripten-wasm-no-eh`, which replaces the JS
    exception profile of #1283.
 
 ## How the module builds
 
 - **The formula code** is its own library, `odr_formula_oz`, built with
-  `-fno-exceptions`, and so is `wasm/formula/odr_formula.cpp`. A `throw` or a
+  `-fno-exceptions`, and so is `wasm/page/odr_page.cpp`. A `throw` or a
   `catch` there fails every wasm build, the npm one too.
 - **The rest it links** (`odr_oz`: the number formats, the string helpers)
   still throws, so it cannot build with `-fno-exceptions`. The profile builds

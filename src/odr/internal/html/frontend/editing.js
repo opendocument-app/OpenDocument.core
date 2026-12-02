@@ -486,8 +486,8 @@
     /// transform: a promise, loaded on first ask, or null where the page
     /// carries none.
     module: function () {
-      if (module === null && typeof window.createOdrFormula === "function") {
-        module = window.createOdrFormula();
+      if (module === null && typeof window.createOdrPage === "function") {
+        module = window.createOdrPage();
       }
       return module;
     },

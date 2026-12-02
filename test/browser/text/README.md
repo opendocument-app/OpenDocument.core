@@ -8,7 +8,7 @@ test/browser/text/serve          # serves on :8734
 open http://localhost:8734/tests.html
 open http://localhost:8734/empty.html
 open http://localhost:8734/slides.html
-ODR_FORMULA_WASM=<build>/wasm/formula/odr-formula.js test/browser/text/serve
+ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/text/serve
 open http://localhost:8734/concurrent.html   # ?seed=N repeats a run
 ```
 

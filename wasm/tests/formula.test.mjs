@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { before, describe, it } from 'node:test';
 
-// `ODR_FORMULA_WASM` is set by ctest, empty where the build has no module.
-const path = process.env.ODR_FORMULA_WASM ?? '';
+// `ODR_PAGE_WASM` is set by ctest, empty where the build has no module.
+const path = process.env.ODR_PAGE_WASM ?? '';
 
 const num = (number) => ({ type: 'number', number });
 const str = (text) => ({ type: 'string', text });
@@ -33,7 +33,7 @@ function sheetOf(module, cells, settings = {}, syntax = 'ooxml') {
     module.evaluate(formula, syntax, 0, column, row, settings, source);
 }
 
-describe('formula module', { skip: path === '' && 'no odr-formula.js' }, () => {
+describe('formulas in the page module', { skip: path === '' && 'no odr-page.js' }, () => {
   let module;
   before(async () => {
     module = await createRequire(import.meta.url)(path)();
