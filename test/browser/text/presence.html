@@ -352,7 +352,7 @@
           );
           check(
             "another's frame is taken",
-            odr.editing.receive(presence(9, 1, 5, { frame: 32 })) && same(peer(9).selection, { frame: 32 })
+            odr.editing.receive(presence(10, 1, 6, { frame: 32 })) && same(peer(10).selection, { frame: 32 })
           );
           return frames();
         })
@@ -379,10 +379,10 @@
             "a frame another removes is gone",
             odr.editing.receive({
               type: "transaction",
-              revision: 6,
+              revision: 7,
               ops: [{ op: "removeElement", id: 32 }],
-            }) && peer(9).selection === null,
-            peer(9)
+            }) && peer(10).selection === null,
+            peer(10)
           );
         });
     </script>

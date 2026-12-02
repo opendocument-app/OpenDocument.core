@@ -735,7 +735,9 @@
         // `historyFrom`
         history: [],
         historyFrom: typeof host.revision === "number" ? host.revision : 0,
-        presence: null,
+        // what the host was last told, as JSON: a page with no selection
+        // says nothing
+        presence: "null",
         presenceSeq: 0,
         ahead: new Map(),
       };

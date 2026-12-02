@@ -76,8 +76,6 @@
     CSS.highlights.set("odr-" + key, highlight);
   }
 
-  /// Draws @p mark as its `resolve` finds it now: the page may have laid
-  /// its text out anew since.
   /// Outlines the boxes of @p elements in @p mark's color; answers the
   /// first that shows, or null.
   function outline(mark, elements) {
@@ -110,6 +108,8 @@
     return first;
   }
 
+  /// Draws @p mark as its `resolve` finds it now: the page may have laid
+  /// its text out anew since.
   function place(mark, key) {
     var found = mark.resolve() || {};
     tint(key, found.ranges || []);
@@ -200,7 +200,8 @@
     /// Marks under @p key, a CSS identifier, in @p mark's `color`: what its
     /// `resolve` answers each time the layer draws, `{ranges, caret, boxes}`,
     /// DOM ranges to tint, a collapsed range or null for a caret labelled
-    /// with `label`, and elements to outline. A changed `where` shows the label again for a while.
+    /// with `label`, and elements to outline. A changed `where` shows the
+    /// label again for a while.
     set: function (key, mark) {
       var shown = marks.get(key);
       if (shown === undefined) {
