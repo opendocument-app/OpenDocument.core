@@ -220,7 +220,8 @@ void write_error_codes(const WritingState &state) {
   out << "\nwindow.odr = window.odr || {};\nwindow.odr.errorCodes = {";
   bool first = true;
   for (const ErrorCode code : all_error_codes()) {
-    if (code < ErrorCode::edit_new_line) {
+    // a conflict the page finds itself, before the session refuses it
+    if (code < ErrorCode::edit_new_line && code != ErrorCode::edit_conflict) {
       continue;
     }
     out << (first ? "\n" : ",\n") << "  \"" << error_code_name(code)

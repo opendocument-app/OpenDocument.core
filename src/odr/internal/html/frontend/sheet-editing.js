@@ -15,13 +15,9 @@
   var shared = {
     history: [],
     undone: [],
-    module: null,
-    // one evaluator for every sheet of the page
+    // one evaluator for every sheet of the page, and for the stream
     formulaModule: function () {
-      if (shared.module === null) {
-        shared.module = window.createOdrFormula();
-      }
-      return shared.module;
+      return odr.editing.module();
     },
   };
   var editors = Array.prototype.map.call(tables, function (table) {

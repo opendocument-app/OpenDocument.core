@@ -184,7 +184,7 @@
     step.gesture = gesture;
     done.push(step);
     undone.length = 0;
-    remember(odr.editing.submit(step.ops), function () {
+    remember(odr.editing.submit(step.ops), step.ops, function () {
       step.revert();
       done.splice(done.lastIndexOf(step), 1);
     });
@@ -196,14 +196,22 @@
   // ------------------------------------------------------------- streaming
 
   // what this page sent and the session has not answered yet, oldest first,
-  // each with how to take it back should the session refuse it
+  // each with how to take it back should the session refuse it: `takeBack`
+  // puts the page back, until another participant's edit lands after it;
+  // then `inverse`, the ops that take it back, rewritten past that edit,
+  // null where one of them has none
   var sent = [];
 
-  /// Keeps how to take back what went out in @p transaction; nothing where
-  /// the page is not connected.
-  function remember(transaction, takeBack) {
+  /// Keeps how to take back @p ops, which went out in @p transaction;
+  /// nothing where the page is not connected.
+  function remember(transaction, ops, takeBack) {
     if (transaction !== null) {
-      sent.push({ transaction: transaction, takeBack: takeBack });
+      var inverse = [];
+      for (var i = ops.length - 1; i >= 0 && inverse !== null; --i) {
+        var op = invertOp(ops[i]);
+        inverse = op === null ? null : inverse.concat([op]);
+      }
+      sent.push({ transaction: transaction, takeBack: takeBack, inverse: inverse });
     }
   }
 
@@ -2973,16 +2981,51 @@
         return entry.transaction > transaction;
       });
     },
+    /// One take-back for what @p event's transaction sent, its inverse
+    /// rewritten past the ops another participant's edit ran as after it.
+    rebase: function (event) {
+      var inverse = [];
+      var at = -1;
+      for (var i = sent.length - 1; i >= 0; --i) {
+        if (sent[i].transaction === event.transaction) {
+          inverse =
+            inverse === null || sent[i].inverse === null
+              ? null
+              : inverse.concat(sent[i].inverse);
+          sent.splice(i, 1);
+          at = i;
+        }
+      }
+      if (at === -1) {
+        return;
+      }
+      if (inverse !== null) {
+        var moved = event.transform(inverse, event.ops, true);
+        inverse = moved === null || moved.conflict ? null : moved.ops;
+      }
+      sent.splice(at, 0, {
+        transaction: event.transaction,
+        takeBack: null,
+        inverse: inverse,
+      });
+    },
     /// Takes back what the refused @p transactions sent, newest first.
+    /// False where one has no inverse past another participant's edit.
     rollback: function (transactions) {
       dropPending();
+      var taken = true;
       for (var i = sent.length - 1; i >= 0; --i) {
         if (transactions.indexOf(sent[i].transaction) !== -1) {
-          sent[i].takeBack();
+          if (sent[i].takeBack !== null) {
+            sent[i].takeBack();
+          } else if (sent[i].inverse === null || !applyRemote(sent[i].inverse)) {
+            taken = false;
+          }
           sent.splice(i, 1);
         }
       }
       markFrames();
+      return taken;
     },
     insertSlide: insertSlide,
     insertTextBox: insertTextBox,
@@ -3030,7 +3073,7 @@
           step.revert();
           undone.push(step);
         }
-        remember(odr.editing.submit(inverse), function () {
+        remember(odr.editing.submit(inverse), inverse, function () {
           for (var i = 0; i < steps.length; ++i) {
             steps[i].apply();
             undone.splice(undone.lastIndexOf(steps[i]), 1);
@@ -3059,7 +3102,8 @@
           done.push(step);
           steps.push(step);
         }
-        remember(odr.editing.submit(redoOf(steps)), function () {
+        var again = redoOf(steps);
+        remember(odr.editing.submit(again), again, function () {
           for (var i = steps.length - 1; i >= 0; --i) {
             steps[i].revert();
             done.splice(done.lastIndexOf(steps[i]), 1);

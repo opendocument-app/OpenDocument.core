@@ -9,4 +9,8 @@ sys.path.insert(0, str(HERE.parent))
 
 from serve import serve  # noqa: E402
 
-serve(8734, HERE, ("tests.html", "empty.html", "slides.html", "stream.html"))
+serve(
+    8734,
+    HERE,
+    ("tests.html", "empty.html", "slides.html", "stream.html", "concurrent.html"),
+)
