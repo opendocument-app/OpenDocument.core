@@ -199,6 +199,8 @@
   window.addEventListener("resize", schedule);
   // the text moved under the marks
   document.addEventListener("odr-pagination-change", schedule);
+  // a single-page layout shows another page, with no scroll
+  document.addEventListener("odr-page-change", schedule);
   document.addEventListener("odr-chunk-filled", schedule);
 
   odr.highlight = {
