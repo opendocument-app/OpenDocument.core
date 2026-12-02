@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace odr::internal::pdf {
@@ -17,6 +18,11 @@ class Object;
 struct Annotation;
 struct Font;
 struct XObject;
+struct TextElement;
+struct PathElement;
+struct ImageElement;
+struct ShadingElement;
+struct GroupElement;
 } // namespace odr::internal::pdf
 
 namespace odr {
@@ -59,6 +65,26 @@ struct PdfRect final {
   [[nodiscard]] double height() const noexcept { return y2 - y1; }
 };
 
+/// A transformation matrix `[a b c d e f]` (ISO 32000-1 8.3.4), mapping a
+/// point `(x, y)` to `(a x + c y + e, b x + d y + f)`.
+struct PdfMatrix final {
+  double a{1};
+  double b{0};
+  double c{0};
+  double d{1};
+  double e{0};
+  double f{0};
+
+  bool operator==(const PdfMatrix &rhs) const = default;
+};
+
+struct PdfPoint final {
+  double x{0};
+  double y{0};
+
+  bool operator==(const PdfPoint &rhs) const = default;
+};
+
 enum class PdfObjectType {
   null,
   boolean,
@@ -69,6 +95,56 @@ enum class PdfObjectType {
   array,
   dictionary, ///< a stream too: its dictionary
   reference,
+};
+
+/// `Tr` (ISO 32000-1 9.3.6).
+enum class PdfTextRenderingMode {
+  fill = 0,
+  stroke = 1,
+  fill_stroke = 2,
+  invisible = 3,
+  fill_clip = 4,
+  stroke_clip = 5,
+  fill_stroke_clip = 6,
+  clip = 7,
+};
+
+/// `J` (ISO 32000-1 8.4.3.3).
+enum class PdfLineCap {
+  butt = 0,
+  round = 1,
+  projecting_square = 2,
+};
+
+/// `j` (ISO 32000-1 8.4.3.4).
+enum class PdfLineJoin {
+  miter = 0,
+  round = 1,
+  bevel = 2,
+};
+
+enum class PdfPathSegmentType {
+  line,
+  cubic,
+};
+
+/// One segment of a subpath, in user space.
+struct PdfPathSegment final {
+  PdfPathSegmentType type{PdfPathSegmentType::line};
+  PdfPoint control1; ///< a cubic's first control point
+  PdfPoint control2; ///< a cubic's second control point
+  PdfPoint end;
+
+  bool operator==(const PdfPathSegment &rhs) const = default;
+};
+
+/// A subpath (ISO 32000-1 8.5.2.1), in user space.
+struct PdfSubpath final {
+  PdfPoint start;
+  std::vector<PdfPathSegment> segments;
+  bool closed{false};
+
+  bool operator==(const PdfSubpath &rhs) const = default;
 };
 
 /// @brief An object of a pdf, as the parsed file holds it.
@@ -177,6 +253,146 @@ private:
   const internal::pdf::XObject *m_image{nullptr};
 };
 
+/// A run of text one show-text operator paints (ISO 32000-1 9.4.3).
+class PdfText final {
+public:
+  PdfText(const std::shared_ptr<internal::pdf::ParsedFile> &file,
+          internal::pdf::TextElement &&text);
+
+  /// Text space to user space, without the font size.
+  [[nodiscard]] const PdfMatrix &transform() const noexcept;
+  /// False where the font the run names is not in the resources.
+  [[nodiscard]] bool has_font() const noexcept;
+  /// @throws ValueNotStated if @ref has_font is false.
+  [[nodiscard]] PdfFont font() const;
+  [[nodiscard]] double size() const noexcept;
+  /// Empty where the file maps the codes to no Unicode.
+  [[nodiscard]] const std::string &text() const noexcept;
+  /// The advance in text space.
+  [[nodiscard]] double width() const noexcept;
+  [[nodiscard]] PdfTextRenderingMode rendering_mode() const noexcept;
+  [[nodiscard]] Color fill_color() const noexcept;
+  [[nodiscard]] Color stroke_color() const noexcept;
+  [[nodiscard]] double fill_alpha() const noexcept;
+  [[nodiscard]] double stroke_alpha() const noexcept;
+
+private:
+  PdfMatrix m_transform;
+  std::shared_ptr<internal::pdf::ParsedFile> m_file;
+  const internal::pdf::Font *m_font{nullptr};
+  double m_size{0};
+  std::string m_text;
+  double m_width{0};
+  PdfTextRenderingMode m_rendering_mode{PdfTextRenderingMode::fill};
+  Color m_fill_color;
+  Color m_stroke_color;
+  double m_fill_alpha{1};
+  double m_stroke_alpha{1};
+};
+
+/// A path one painting operator paints (ISO 32000-1 8.5.3).
+class PdfPath final {
+public:
+  explicit PdfPath(const internal::pdf::PathElement &path);
+
+  [[nodiscard]] const std::vector<PdfSubpath> &subpaths() const noexcept;
+  [[nodiscard]] bool fill() const noexcept;
+  [[nodiscard]] bool stroke() const noexcept;
+  /// The even-odd rule fills, else the nonzero winding number rule.
+  [[nodiscard]] bool even_odd() const noexcept;
+  /// Whether a pattern fills, which @ref fill_color does not describe.
+  [[nodiscard]] bool has_fill_pattern() const noexcept;
+  [[nodiscard]] Color fill_color() const noexcept;
+  [[nodiscard]] Color stroke_color() const noexcept;
+  [[nodiscard]] double fill_alpha() const noexcept;
+  [[nodiscard]] double stroke_alpha() const noexcept;
+  /// In user space; 0 is the thinnest line a device draws.
+  [[nodiscard]] double line_width() const noexcept;
+  [[nodiscard]] PdfLineCap line_cap() const noexcept;
+  [[nodiscard]] PdfLineJoin line_join() const noexcept;
+  [[nodiscard]] double miter_limit() const noexcept;
+  /// In user space; empty for a solid line.
+  [[nodiscard]] const std::vector<double> &dash_array() const noexcept;
+  [[nodiscard]] double dash_phase() const noexcept;
+
+private:
+  std::vector<PdfSubpath> m_subpaths;
+  bool m_fill{false};
+  bool m_stroke{false};
+  bool m_even_odd{false};
+  bool m_fill_pattern{false};
+  Color m_fill_color;
+  Color m_stroke_color;
+  double m_fill_alpha{1};
+  double m_stroke_alpha{1};
+  double m_line_width{1};
+  PdfLineCap m_line_cap{PdfLineCap::butt};
+  PdfLineJoin m_line_join{PdfLineJoin::miter};
+  double m_miter_limit{10};
+  std::vector<double> m_dash_array;
+  double m_dash_phase{0};
+};
+
+/// An image painted by `Do` or written inline (ISO 32000-1 8.9.5, 8.9.7).
+class PdfImageDraw final {
+public:
+  PdfImageDraw(const std::shared_ptr<internal::pdf::ParsedFile> &file,
+               internal::pdf::ImageElement &&image);
+
+  /// The image's unit square to user space.
+  [[nodiscard]] const PdfMatrix &transform() const noexcept;
+  [[nodiscard]] double alpha() const noexcept;
+  /// As @ref PdfImage::data, with a stencil mask painted in its colour.
+  [[nodiscard]] const std::string &data() const noexcept;
+  [[nodiscard]] const std::string &mime_type() const noexcept;
+  /// False for an inline image and a stencil mask.
+  [[nodiscard]] bool has_image() const noexcept;
+  /// @throws ValueNotStated if @ref has_image is false.
+  [[nodiscard]] PdfImage image() const;
+
+private:
+  PdfMatrix m_transform;
+  double m_alpha{1};
+  std::string m_data;
+  std::string m_mime_type;
+  std::shared_ptr<internal::pdf::ParsedFile> m_file;
+  const internal::pdf::XObject *m_image{nullptr};
+};
+
+/// A shading painted over the clip by `sh` (ISO 32000-1 8.7.4.2).
+class PdfShadingFill final {
+public:
+  explicit PdfShadingFill(const internal::pdf::ShadingElement &shading);
+
+  /// Shading space to user space.
+  [[nodiscard]] const PdfMatrix &transform() const noexcept;
+  [[nodiscard]] double alpha() const noexcept;
+
+private:
+  PdfMatrix m_transform;
+  double m_alpha{1};
+};
+
+class PdfGroup;
+
+/// One thing a page paints, in paint order.
+using PdfContent =
+    std::variant<PdfText, PdfPath, PdfImageDraw, PdfShadingFill, PdfGroup>;
+
+/// A transparency group, painted as a unit (ISO 32000-1 11.6.6).
+class PdfGroup final {
+public:
+  PdfGroup(const std::shared_ptr<internal::pdf::ParsedFile> &file,
+           const internal::pdf::GroupElement &group);
+
+  [[nodiscard]] const std::vector<PdfContent> &content() const noexcept;
+  [[nodiscard]] double alpha() const noexcept;
+
+private:
+  std::shared_ptr<const std::vector<PdfContent>> m_content;
+  double m_alpha{1};
+};
+
 /// An annotation of a page (ISO 32000-1 12.5).
 class PdfAnnotation final {
 public:
@@ -203,6 +419,9 @@ public:
   [[nodiscard]] bool has_color() const;
   /// @throws ValueNotStated if @ref has_color is false.
   [[nodiscard]] Color color() const;
+  /// What its normal appearance paints, in the page's user space. Empty for
+  /// a hidden annotation or one without an appearance.
+  [[nodiscard]] std::vector<PdfContent> content() const;
   [[nodiscard]] PdfObject object() const;
 
 private:
@@ -233,6 +452,9 @@ public:
   /// The images its resources name, by resource name. Not those of a form it
   /// paints.
   [[nodiscard]] std::vector<PdfImage> images() const;
+  /// What its content stream paints, in paint order. Extracted on each call.
+  /// Without its annotations, see @ref PdfAnnotation::content.
+  [[nodiscard]] std::vector<PdfContent> content() const;
   [[nodiscard]] PdfObject object() const;
 
 private:
