@@ -46,7 +46,9 @@ The release run heads these entries with the version and opens a fresh
   participants are: a caret in each one's color with its name, a tint over
   what it selected, and an outline around a picture it selected whole; in a
   sheet, its cell outlined, solid while its editor is open, and its range
-  tinted; on a slide but in none of its text, that slide outlined. The
+  tinted; on a slide but in none of its text, that slide outlined. One out
+  of view is a marker on the edge of the view, which scrolls or turns to it
+  when clicked. The
   page sends its own selection as a `presence` message
   (`odr.onPresence` over the host bridge) and takes the others' through
   `odr.editing.receive`; a host relays them and adds `name` and `color`.

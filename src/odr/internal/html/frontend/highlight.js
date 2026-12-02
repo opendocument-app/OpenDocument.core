@@ -113,8 +113,85 @@
     return first;
   }
 
+  var ARROWS = { top: "\u2191", bottom: "\u2193", left: "\u2190", right: "\u2192" };
+  var MARGIN = 6;
+
+  /// Which edge of the view @p rect lies past, null for none: it shows.
+  function edgePast(rect) {
+    if (rect.bottom < 0) {
+      return "top";
+    }
+    if (rect.top > window.innerHeight) {
+      return "bottom";
+    }
+    if (rect.right < 0) {
+      return "left";
+    }
+    if (rect.left > window.innerWidth) {
+      return "right";
+    }
+    return null;
+  }
+
+  /// Where a mark lies that nothing of shows: @p target's box, or where its
+  /// page is beside the one shown, which a single-page layout hides. Null
+  /// where it shows or there is nothing to tell.
+  function awayOf(target, away) {
+    if (away) {
+      return { edge: away, rect: null };
+    }
+    if (!target || !target.isConnected) {
+      return null;
+    }
+    var rect = target.getBoundingClientRect();
+    if (rect.width > 0 || rect.height > 0) {
+      var edge = edgePast(rect);
+      return edge === null ? null : { edge: edge, rect: rect };
+    }
+    var page = target.closest(".odr-page");
+    var shown = document.querySelector(".odr-page-current");
+    if (page === null || shown === null || page === shown) {
+      return null;
+    }
+    var before = page.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return { edge: before ? "top" : "bottom", rect: null };
+  }
+
+  /// Pins @p mark's marker to the edge of the view @p away names, across
+  /// from where it is along that edge.
+  function placeMarker(mark, away) {
+    var marker = mark.marker;
+    if (away === null) {
+      marker.style.display = "none";
+      return;
+    }
+    marker.textContent = ARROWS[away.edge] + (mark.label.textContent ? " " + mark.label.textContent : "");
+    marker.style.background = mark.color;
+    marker.style.display = "";
+    var width = marker.offsetWidth;
+    var height = marker.offsetHeight;
+    var clamp = function (value, size, limit) {
+      return Math.max(MARGIN, Math.min(value, limit - size - MARGIN));
+    };
+    var rect = away.rect;
+    var left =
+      away.edge === "left"
+        ? MARGIN
+        : away.edge === "right"
+          ? window.innerWidth - width - MARGIN
+          : clamp(rect === null ? (window.innerWidth - width) / 2 : rect.left, width, window.innerWidth);
+    var top =
+      away.edge === "top"
+        ? MARGIN
+        : away.edge === "bottom"
+          ? window.innerHeight - height - MARGIN
+          : clamp(rect === null ? (window.innerHeight - height) / 2 : rect.top, height, window.innerHeight);
+    marker.style.transform = "translate(" + left + "px," + top + "px)";
+  }
+
   /// Draws @p mark as its `resolve` finds it now: the page may have laid
-  /// its text out anew since.
+  /// its text out anew since. Where none of it is in view, a marker on the
+  /// edge of the view says which way it is.
   function place(mark, key) {
     var found = mark.resolve() || {};
     tint(key, found.ranges || []);
@@ -125,6 +202,20 @@
     if (rect === null && framed !== null) {
       rect = { left: framed.left + 1, top: framed.top, height: 0 };
     }
+    var away =
+      rect === null
+        ? awayOf(found.target, found.away)
+        : (function () {
+            var bounds = {
+              left: rect.left,
+              right: rect.left + 2,
+              top: rect.top,
+              bottom: rect.top + Math.max(rect.height, 1),
+            };
+            var edge = edgePast(bounds);
+            return edge === null ? null : { edge: edge, rect: bounds };
+          })();
+    placeMarker(mark, away);
     if (rect === null) {
       mark.element.style.display = "none";
       return;
@@ -183,9 +274,20 @@
       "color:#fff;padding:0 4px;border-radius:3px 3px 3px 0;transition:opacity 300ms";
     element.appendChild(label);
     layer.appendChild(element);
-    return {
+    var marker = document.createElement("div");
+    marker.className = "odr-highlight-marker";
+    marker.setAttribute("data-odr-highlight-marker", key);
+    marker.setAttribute("role", "button");
+    marker.style.cssText =
+      "position:absolute;left:0;top:0;display:none;white-space:nowrap;font:12px/1.6 sans-serif;" +
+      "color:#fff;padding:0 6px;border-radius:9px;cursor:pointer;pointer-events:auto;" +
+      "box-shadow:0 1px 3px rgba(0,0,0,.3)";
+    layer.appendChild(marker);
+    var created = {
       element: element,
       label: label,
+      marker: marker,
+      reveal: null,
       color: null,
       where: null,
       resolve: null,
@@ -193,6 +295,12 @@
       at: null,
       fade: 0,
     };
+    marker.addEventListener("click", function () {
+      if (typeof created.reveal === "function") {
+        created.reveal();
+      }
+    });
+    return created;
   }
 
   window.addEventListener("scroll", schedule, { capture: true, passive: true });
@@ -208,8 +316,10 @@
     /// `resolve` answers each time the layer draws, `{ranges, caret, boxes}`,
     /// DOM ranges to tint, a collapsed range or null for a caret labelled
     /// with `label`, and boxes to outline (`outline`), the label on the
-    /// first where there is no caret. A changed `where` shows the label
-    /// again for a while.
+    /// first where there is no caret. Where none of that is in view, a
+    /// marker on the edge points to `target`, an element, or to the edge
+    /// `away` names; clicking it calls the mark's `reveal`. A changed `where`
+    /// shows the label again for a while.
     set: function (key, mark) {
       var shown = marks.get(key);
       if (shown === undefined) {
@@ -217,6 +327,7 @@
         marks.set(key, shown);
       }
       shown.resolve = mark.resolve;
+      shown.reveal = mark.reveal || null;
       if (shown.color !== mark.color) {
         shown.color = mark.color;
         shown.element.style.background = mark.color;
@@ -238,6 +349,7 @@
       }
       clearTimeout(shown.fade);
       shown.element.parentNode.removeChild(shown.element);
+      shown.marker.parentNode.removeChild(shown.marker);
       shown.boxes.forEach(function (box) {
         box.parentNode.removeChild(box);
       });

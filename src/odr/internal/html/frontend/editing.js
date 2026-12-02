@@ -278,6 +278,9 @@
         resolve: function () {
           return peer.selection === null ? null : editor.resolveSelection(peer.selection);
         },
+        reveal: function () {
+          reveal(editor, peer);
+        },
       });
     });
     odr.highlight.keys().forEach(function (key) {
@@ -285,11 +288,30 @@
         odr.highlight.remove(key);
       }
     });
-    var followed = following === null ? undefined : peers.get(following);
-    var shown = followed && followed.selection && editor.resolveSelection(followed.selection);
-    var target = shown && (shown.caret ? shown.caret.startContainer : (shown.boxes || [])[0]);
-    if (target) {
-      (target.nodeType === 1 ? target : target.parentElement).scrollIntoView({
+    if (following !== null && peers.has(following)) {
+      reveal(editor, peers.get(following));
+    }
+  }
+
+  /// Brings @p peer's selection into view: its page turned to and its chunk
+  /// laid out first, where it is in one the page has not.
+  function reveal(editor, peer) {
+    var shown = peer.selection === null ? null : editor.resolveSelection(peer.selection);
+    if (!shown) {
+      return;
+    }
+    if (shown.target && odr.chunks !== undefined) {
+      odr.chunks.show(shown.target);
+      shown = editor.resolveSelection(peer.selection);
+    }
+    var box = (shown.boxes || [])[0];
+    var node = shown.caret
+      ? shown.caret.startContainer
+      : box && box.nodeType === 1
+        ? box
+        : shown.target;
+    if (node) {
+      (node.nodeType === 1 ? node : node.parentElement).scrollIntoView({
         block: "nearest",
         inline: "nearest",
       });

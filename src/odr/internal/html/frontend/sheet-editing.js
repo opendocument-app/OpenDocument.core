@@ -2603,7 +2603,20 @@
         });
       }
     });
-    return { ranges: [], caret: null, boxes: boxes };
+    var last = selection.ranges[selection.ranges.length - 1];
+    var target = last === undefined ? null : sheetApi.cellAt(last.focus.column, last.focus.row);
+    // a row in a chunk the page has not filled yet; it fills them downwards
+    var unfilled = last !== undefined && target === null && sheetApi.rectOf(
+      [last.focus.column, last.focus.column],
+      [last.focus.row, last.focus.row]
+    ) === null;
+    return {
+      ranges: [],
+      caret: null,
+      boxes: boxes,
+      target: target || table,
+      away: unfilled && table.getBoundingClientRect().height > 0 ? "bottom" : undefined,
+    };
   }
 
   /// The `style` attribute of the cell and of each element in it, which is
