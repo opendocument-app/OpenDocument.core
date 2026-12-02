@@ -113,6 +113,10 @@ constexpr Asset blocks_js_asset{HtmlResourceType::js, "text/javascript",
 /// Text search over the rendered page, format-agnostic: it walks text nodes.
 constexpr Asset search_js_asset{HtmlResourceType::js, "text/javascript",
                                 "search.js", frontend_assets::search_js};
+/// What a host's voice reads next, and the highlight of where it is.
+constexpr Asset read_aloud_js_asset{HtmlResourceType::js, "text/javascript",
+                                    "read-aloud.js",
+                                    frontend_assets::read_aloud_js};
 /// Highlights the row and column under the pointer, and pins them on a click.
 /// A column has no `:hover` selector, so one generated `:nth-child` rule lights
 /// it — free per cell, but only correct while cell and column line up.
@@ -401,6 +405,10 @@ void html::write_search_script(const WritingState &state) {
   write_script(search_js_asset, state);
 }
 
+void html::write_read_aloud_script(const WritingState &state) {
+  write_script(read_aloud_js_asset, state);
+}
+
 void html::write_spreadsheet_script(const WritingState &state) {
   write_script(spreadsheet_js_asset, state);
 }
@@ -452,9 +460,10 @@ void html::write_host_bridge_script(const WritingState &state) {
 HtmlResources html::locate_document_resources(const HtmlConfig &config,
                                               const DocumentType type) {
   const bool spreadsheet = type == DocumentType::spreadsheet;
-  static constexpr std::array assets{
-      document_css_asset, search_css_asset,   blocks_js_asset,  search_js_asset,
-      editing_js_asset,   highlight_js_asset, viewport_js_asset};
+  static constexpr std::array assets{document_css_asset,  search_css_asset,
+                                     blocks_js_asset,     search_js_asset,
+                                     read_aloud_js_asset, editing_js_asset,
+                                     highlight_js_asset,  viewport_js_asset};
   static constexpr std::array dark{document_dark_css_asset,
                                    search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
@@ -499,8 +508,9 @@ HtmlResources html::locate_filesystem_resources(const HtmlConfig &config) {
 
 HtmlResources html::locate_text_resources(const HtmlConfig &config) {
   static constexpr std::array assets{
-      text_css_asset,   search_css_asset,   blocks_js_asset, search_js_asset,
-      editing_js_asset, highlight_js_asset, text_js_asset,   viewport_js_asset};
+      text_css_asset,     search_css_asset,    blocks_js_asset,
+      search_js_asset,    read_aloud_js_asset, editing_js_asset,
+      highlight_js_asset, text_js_asset,       viewport_js_asset};
   static constexpr std::array dark{text_dark_css_asset, search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
   if (config.editable && config.collaborative_editing &&
@@ -524,6 +534,11 @@ HtmlResources html::locate_xml_resources(const HtmlConfig &config) {
 HtmlResources html::locate_search_resources(const HtmlConfig &config) {
   static constexpr std::array assets{search_css_asset, blocks_js_asset,
                                      search_js_asset};
+  return locate_all(assets, config);
+}
+
+HtmlResources html::locate_read_aloud_resources(const HtmlConfig &config) {
+  static constexpr std::array assets{read_aloud_js_asset};
   return locate_all(assets, config);
 }
 

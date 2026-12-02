@@ -43,6 +43,7 @@
   odr.onChunksLoaded = forward("chunksLoaded");
   odr.onTransaction = forward("transaction");
   odr.onPresence = forward("presence");
+  odr.onReadAloud = forward("readAloud");
   odr.onError = function (code, message) {
     send({ type: "error", detail: { code: code, message: message } });
   };

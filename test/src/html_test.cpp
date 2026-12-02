@@ -514,6 +514,31 @@ TEST(html, flowing_text_is_inset_from_the_screen_edge) {
   EXPECT_NE(page.find(".odr-text-flow{padding:"), std::string::npos);
 }
 
+// The text a host's voice reads comes from the page, which knows its blocks
+// and where they are shown (`read-aloud.md` decision 1).
+TEST(html, a_reading_view_carries_read_aloud) {
+  const HtmlConfig config;
+  for (const std::string path :
+       {"odr-public/odt/about.odt", "odr-public/ods/empty.ods",
+        "odr-public/odp/style-various-1.odp", "odr-public/txt/lorem ipsum.txt",
+        "odr-public/pdf/empty.pdf"}) {
+    SCOPED_TRACE(path);
+    const std::string page = render(path, config);
+    EXPECT_EQ(occurrences(page, "odr.blocks = {"), 1);
+    EXPECT_EQ(occurrences(page, "odr.readAloud = {"), 1);
+    // after the walker it takes
+    EXPECT_LT(page.find("odr.blocks = {"), page.find("odr.readAloud = {"));
+  }
+
+  const DecodedFile archive =
+      open(TestData::test_file_path("odr-public/odt/about.odt"),
+           DecodeOptions::as(FileType::zip), Logger::null());
+  std::ostringstream listing;
+  html::translate(archive, config).list_views().at(0).write_html(listing);
+  EXPECT_EQ(occurrences(listing.str(), "odr.blocks = {"), 1);
+  EXPECT_EQ(listing.str().find("odr.readAloud = {"), std::string::npos);
+}
+
 // Every view that insets its content declares the floor it was given; unset it
 // declares nothing, which leaves the shipped stylesheets alone.
 TEST(html, min_content_margin_reaches_every_view) {

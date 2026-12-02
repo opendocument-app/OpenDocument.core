@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>read-aloud checks: lines</title>
+  </head>
+  <body>
+    <!-- A pdf page's two layers as the dual-layer renderer writes them, the
+         glyphs hidden and the text a line per `div`, and a plain-text file's
+         lines. A line is no paragraph. -->
+    <div class="d">
+      <div class="p odr-page" data-odr-page="0">
+        <div class="pc">
+          <div class="vis" aria-hidden="true"><div class="t"><span class="g">glyphs</span></div></div>
+          <div class="sel">
+            <div class="t"><span class="sr">A heading:</span></div>
+            <div class="t"><span class="sr">The first sentence runs</span><span class="sg"> </span></div>
+            <div class="t"><span class="sr">over two lines.</span></div>
+            <div class="t"><span class="sr">A hyphen-</span></div>
+            <div class="t"><span class="sr">ated word ends</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="p odr-page" data-odr-page="1">
+        <div class="pc">
+          <div class="sel">
+            <div class="t"><span class="sr">on the next page.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="odr-text">
+      <div class="odr-text-body">
+        <div class="odr-text-lines">
+          <div>first line</div>
+          <div>still the first paragraph</div>
+          <div></div>
+          <div>second paragraph</div>
+        </div>
+      </div>
+    </div>
+
+    <div aria-hidden="true"><div id="report"></div></div>
+    <script src="blocks.js"></script>
+    <script src="search.js"></script>
+    <script src="read-aloud.js"></script>
+    <script src="checks.js"></script>
+    <script src="host.js"></script>
+    <script>
+      host.start("start");
+      host.readAll().then(function (texts) {
+        check(
+          "lines are read on to the end of a sentence, not across a page or an empty line",
+          JSON.stringify(texts) ===
+            JSON.stringify([
+              "A heading: The first sentence runs over two lines.",
+              "A hyphen-ated word ends",
+              "on the next page.",
+              "first line still the first paragraph",
+              "second paragraph",
+            ]),
+          texts
+        );
+      });
+    </script>
+  </body>
+</html>

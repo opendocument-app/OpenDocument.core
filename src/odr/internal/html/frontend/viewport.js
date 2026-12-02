@@ -590,6 +590,12 @@
       }
       showChunk(element);
     },
+    // Loads the chunk @p element is, or is in, without showing it. Resolves
+    // once its script has filled it, at once where there is nothing to load.
+    load: function (element) {
+      var chunk = element.closest(".odr-chunk");
+      return chunk === null ? Promise.resolve() : load(chunk);
+    },
     // Puts the content of chunk @p index in, which its script states.
     fill: function (index, html) {
       var chunk = document.querySelector('[data-odr-chunk="' + index + '"]');

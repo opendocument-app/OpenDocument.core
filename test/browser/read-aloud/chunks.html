@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>read-aloud checks: chunks</title>
+    <!-- what `write_chunk_style` writes -->
+    <style>
+      .odr-chunk{content-visibility:hidden}
+      .odr-chunk-near{content-visibility:visible}
+    </style>
+  </head>
+  <body>
+    <!-- Chunks as `HtmlConfig::lazy_loading` writes them, far from the
+         viewport: one whose script fills it, and one whose script is
+         missing. -->
+    <x-p style="display:block"><x-s>before</x-s></x-p>
+    <div style="height:400vh"></div>
+    <div class="odr-chunk" id="chunk" data-odr-chunk="1" data-odr-chunk-src="chunk-1.js" style="min-height:40px"></div>
+    <div style="height:400vh"></div>
+    <div class="odr-chunk" id="broken" data-odr-chunk="2" data-odr-chunk-src="missing.js" style="min-height:40px"></div>
+    <x-p style="display:block"><x-s>after</x-s></x-p>
+
+    <div aria-hidden="true"><div id="report"></div></div>
+    <script src="blocks.js"></script>
+    <script src="search.js"></script>
+    <script src="read-aloud.js"></script>
+    <script src="viewport.js"></script>
+    <script src="checks.js"></script>
+    <script src="host.js"></script>
+    <script>
+      check("the chunk has not loaded", document.getElementById("chunk").hasAttribute("data-odr-chunk-src"));
+      host.start("start");
+      host.readAll().then(function (texts) {
+        check(
+          "reading loads a chunk before it reads it, and passes over one that does not load",
+          JSON.stringify(texts) === JSON.stringify(["before", "loaded first", "loaded second", "after"]),
+          texts
+        );
+        check("the end is a null", host.last() === null);
+      });
+    </script>
+  </body>
+</html>

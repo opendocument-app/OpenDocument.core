@@ -136,6 +136,7 @@ set(ODR_FRONTEND_ASSETS
         "highlight.js"
         "blocks.js"
         "search.js"
+        "read-aloud.js"
         "spreadsheet.js"
         "sheet-editing.js"
         "text.js"

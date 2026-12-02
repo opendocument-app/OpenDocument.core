@@ -1,0 +1,233 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>read-aloud checks: a document</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body">
+    <!-- A text document as the renderer writes one without pagination: a
+         paragraph is an `x-p`, a picture a frame around an `img`. -->
+    <div class="odr-text-flow">
+      <div class="odr-page-header"><x-p style="display:block"><x-s>Running header</x-s></x-p></div>
+      <x-p style="display:block" id="title"><x-s>Title</x-s><wbr></x-p>
+      <x-p style="display:block"><br></x-p>
+      <x-p style="display:block" id="first"><x-s id="run">First </x-s><x-s id="second">paragraph.</x-s><wbr></x-p>
+      <x-p style="display:block"><x-s>line one</x-s><br><x-s>line two</x-s><wbr></x-p>
+      <table>
+        <tr><td><x-p><x-s>a</x-s></x-p></td><td><x-p><x-s>b</x-s></x-p></td></tr>
+        <tr><td><x-p><x-s>c</x-s></x-p></td><td><x-p><x-s>d</x-s></x-p></td></tr>
+      </table>
+      <div class="odr-list" role="list">
+        <div class="odr-list-item" role="listitem"><x-p><x-s class="odr-list-marker">●</x-s><x-s>apples</x-s></x-p></div>
+        <div class="odr-list-item" role="listitem"><x-p><x-s class="odr-list-marker">2.</x-s><x-s>pears</x-s></x-p></div>
+      </div>
+      <x-p style="display:block"><x-s>A </x-s><div style="position:relative;display:inline-block"><img alt="red bicycle" width="8" height="8" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" /></div><x-s>and </x-s><div style="position:relative;display:inline-block"><img alt="Error: image not found or unsupported" width="8" height="8" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" /></div><x-s>nothing.</x-s><wbr></x-p>
+      <div aria-hidden="true">not read</div>
+      <x-p style="display:block" id="long"><x-s id="long-run"></x-s><wbr></x-p>
+      <div style="height:150vh"></div>
+      <x-p style="display:block" id="last"><x-s>The end.</x-s><wbr></x-p>
+      <div class="odr-page-footer"><x-p style="display:block"><x-s>Running footer</x-s></x-p></div>
+    </div>
+
+    <div aria-hidden="true"><div id="report"></div></div>
+    <script src="blocks.js"></script>
+    <script src="search.js"></script>
+    <script src="read-aloud.js"></script>
+    <script src="viewport.js"></script>
+    <script src="checks.js"></script>
+    <script src="host.js"></script>
+    <script>
+      var sentence = "Every sentence of this paragraph is the same length on purpose. ";
+      var long = "";
+      for (var i = 0; i < 25; ++i) {
+        long += sentence;
+      }
+      long = long.trim();
+      document.getElementById("long-run").textContent = long;
+
+      function select(id, offset) {
+        var range = document.createRange();
+        range.setStart(document.getElementById(id).firstChild, offset);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+      }
+
+      note("reading through");
+      host.start("start");
+      host
+        .readAll()
+        .then(function (texts) {
+          check(
+            "a block at a time, table cells row by row, a picture by its description",
+            JSON.stringify(texts.slice(0, 10)) ===
+              JSON.stringify([
+                "Title",
+                "First paragraph.",
+                "line one line two",
+                "a",
+                "b",
+                "c",
+                "d",
+                "apples",
+                "pears",
+                "A  red bicycle and nothing.",
+              ]),
+            texts
+          );
+          check(
+            "a long block in parts, each ending a sentence",
+            texts.length === 13 &&
+              texts[10].length <= 1000 &&
+              /\.\s*$/.test(texts[10]) &&
+              texts[10] + texts[11] === long,
+            texts.slice(10, 12).map(function (text) {
+              return text.length;
+            })
+          );
+          check("then the last paragraph, and no header or footer", texts[12] === "The end.", texts[12]);
+          check("the end is a null", host.last() === null);
+          var utterances = host.sent.filter(function (detail) {
+            return detail !== null;
+          });
+          check(
+            "the first is sent to flush the host's queue, the rest to follow it",
+            utterances[0].flush === true &&
+              utterances.slice(1).every(function (detail) {
+                return detail.flush === undefined;
+              }),
+            utterances.slice(0, 3)
+          );
+          check(
+            "each with an id of its own and no language the page does not know",
+            new Set(utterances.map(function (detail) {
+              return detail.id;
+            })).size === utterances.length && utterances[0].lang === null,
+            utterances[0]
+          );
+
+          note("what the host says");
+          host.sent.length = 0;
+          window.scrollTo(0, 0);
+          host.start("start");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("a new start reads from the start again", text === "Title" && host.sent[0].flush === true, host.sent);
+          return host.until(function () {
+            return host.sent.length >= 2;
+          });
+        })
+        .then(function () {
+          check("and sends the next as soon as the first goes out", host.sent[1].text === "First paragraph.", host.sent);
+          return host.frames();
+        })
+        .then(function () {
+          var at = odr.readAloud.current();
+          check("the host says where it is", odr.readAloud.progress(at.id, 1, 4));
+          check("and of nothing else", !odr.readAloud.progress("r0", 1, 4) && !odr.readAloud.done("r0"));
+          odr.readAloud.done(odr.readAloud.current().id);
+          return host.frames();
+        })
+        .then(function () {
+          check(
+            "a done utterance hands over to the one the host has queued, with nothing sent",
+            odr.readAloud.current().text === "First paragraph." && host.sent.length === 3 && host.sent[2].text === "line one line two",
+            host.sent
+          );
+          document.getElementById("second").firstChild.appendData("!");
+          return host.frames();
+        })
+        .then(function () {
+          var at = odr.readAloud.current();
+          check("an edit in the block makes what the host reports of it stale", !odr.readAloud.progress(at.id, 0, 5));
+
+          note("steps");
+          var count = host.sent.length;
+          odr.readAloud.next();
+          return host.until(function () {
+            return host.sent.length > count;
+          }).then(function () {
+            return count;
+          });
+        })
+        .then(function (count) {
+          var told = host.sent[count];
+          check(
+            "next skips to what follows, flushing",
+            told.flush === true && told.text === "line one line two" && odr.readAloud.current().text === "line one line two",
+            host.sent.slice(count)
+          );
+          count = host.sent.length;
+          odr.readAloud.previous();
+          return host.until(function () {
+            return host.sent.length > count;
+          }).then(function () {
+            return count;
+          });
+        })
+        .then(function (count) {
+          var told = host.sent[count];
+          check("previous goes back", told.flush === true && told.text === "First paragraph.!", told);
+          count = host.sent.length;
+          odr.readAloud.previous();
+          return host.until(function () {
+            return host.sent.length > count;
+          }).then(function () {
+            return count;
+          });
+        })
+        .then(function (count) {
+          check("and back again", host.sent[count].text === "Title" && host.sent[count].flush === true, host.sent.slice(count));
+          var count = host.sent.length;
+          odr.readAloud.previous();
+          return host.until(function () {
+            return host.sent.length > count;
+          }).then(function () {
+            return count;
+          });
+        })
+        .then(function (count) {
+          check("before the first it reads the first again", host.sent[count].text === "Title", host.sent.slice(count));
+          odr.readAloud.stop();
+          return host.frames();
+        })
+        .then(function () {
+          check(
+            "stop forgets it all",
+            odr.readAloud.current() === null && !odr.readAloud.next()
+          );
+
+          note("where it starts");
+          select("second", 3);
+          host.start("selection");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("from the selection, at the start of its block", text === "First paragraph.!", text);
+          var count = host.sent.length;
+          odr.readAloud.previous();
+          return host.until(function () {
+            return host.sent.length > count;
+          }).then(function () {
+            check("previous goes back past where it started, over an empty paragraph", host.sent[count].text === "Title", host.sent.slice(count));
+          });
+        })
+        .then(function () {
+          window.getSelection().removeAllRanges();
+          host.start("selection");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("without one, from the view", text === "Title", text);
+          document.getElementById("last").scrollIntoView({ block: "start" });
+          host.start("view");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("from the first block in view", text === "The end.", text);
+          odr.readAloud.stop();
+        });
+    </script>
+  </body>
+</html>
