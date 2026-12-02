@@ -304,8 +304,12 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
     }
   }
 
-  const bool same_target = op.contains("id") && applied.contains("id") &&
-                           op.at("id") == applied.at("id");
+  // two text ops naming no element both edit a plain file's whole text
+  const bool same_target = op.contains("id") && applied.contains("id")
+                               ? op.at("id") == applied.at("id")
+                               : !op.contains("id") &&
+                                     !applied.contains("id") &&
+                                     is_text_op(name) && is_text_op(over);
 
   if (same_target && is_text_op(name) && is_text_op(over)) {
     return text_past_text(op, applied, first);

@@ -7,6 +7,7 @@
 
 #include <odr/internal/common/null_stream.hpp>
 #include <odr/internal/html/common.hpp>
+#include <odr/internal/html/edit_session.hpp>
 #include <odr/internal/html/frontend.hpp>
 #include <odr/internal/html/html_service.hpp>
 #include <odr/internal/html/html_writer.hpp>
@@ -15,6 +16,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -396,6 +398,17 @@ protected:
     }
   };
 
+  std::shared_ptr<abstract::HtmlEditSession> edit_session() const override {
+    if (!m_text_file.is_savable()) {
+      return nullptr;
+    }
+    std::lock_guard lock(m_edit_mutex);
+    if (m_edit_session == nullptr) {
+      m_edit_session = std::make_shared<TextEditSession>(m_text_file);
+    }
+    return m_edit_session;
+  }
+
   [[nodiscard]] Lines read_lines() const {
     Lines result;
     result.text = m_text_file.text();
@@ -423,6 +436,8 @@ protected:
   mutable Lines m_lines;
 
   TextFile m_text_file;
+  mutable std::mutex m_edit_mutex;
+  mutable std::shared_ptr<abstract::HtmlEditSession> m_edit_session;
   /// The css and js this view links; empty of locations when the config embeds
   /// them.
   HtmlResources m_resources;
