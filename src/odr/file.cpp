@@ -4,6 +4,7 @@
 #include <odr/document.hpp>
 #include <odr/exceptions.hpp>
 #include <odr/odr.hpp>
+#include <odr/pdf.hpp>
 
 #include <odr/internal/abstract/file.hpp>
 #include <odr/internal/common/file.hpp>
@@ -499,6 +500,10 @@ PdfPermissions PdfFile::permissions() const {
 void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
                        const Logger &logger) const {
   m_impl->annotate(annotations, out, logger);
+}
+
+PdfDocument PdfFile::document(const Logger &logger) const {
+  return PdfDocument(m_impl->parse(logger));
 }
 
 std::shared_ptr<internal::abstract::PdfFile> PdfFile::impl() const {

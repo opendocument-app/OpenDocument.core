@@ -25,7 +25,7 @@ using namespace odr::internal;
 using namespace odr::test;
 using odr::internal::pdf::DocumentParser;
 using odr::internal::pdf::Page;
-using PdfDocument = odr::internal::pdf::Document;
+using InternalDocument = odr::internal::pdf::Document;
 
 namespace {
 
@@ -42,7 +42,7 @@ std::string annotate(const std::string &json) {
 }
 
 std::vector<Page *> pages_of(DocumentParser &parser,
-                             std::unique_ptr<PdfDocument> &document) {
+                             std::unique_ptr<InternalDocument> &document) {
   document = parser.parse_document();
   return document->collect_pages();
 }
@@ -109,7 +109,7 @@ TEST(PdfAnnotate, writes_a_highlight) {
   const std::string result = annotate(std::string(one_highlight));
 
   DocumentParser parser(std::make_unique<std::istringstream>(result));
-  std::unique_ptr<PdfDocument> document;
+  std::unique_ptr<InternalDocument> document;
   const std::vector<Page *> pages = pages_of(parser, document);
   ASSERT_EQ(pages.size(), 2);
 
@@ -139,7 +139,7 @@ TEST(PdfAnnotate, writes_every_type) {
   })json");
 
   DocumentParser parser(std::make_unique<std::istringstream>(result));
-  std::unique_ptr<PdfDocument> document;
+  std::unique_ptr<InternalDocument> document;
   const std::vector<Page *> pages = pages_of(parser, document);
   ASSERT_EQ(pages.size(), 2);
 
@@ -175,7 +175,7 @@ TEST(PdfAnnotate, author_and_contents_reach_the_file) {
   })json");
 
   DocumentParser parser(std::make_unique<std::istringstream>(result));
-  std::unique_ptr<PdfDocument> document;
+  std::unique_ptr<InternalDocument> document;
   const std::vector<Page *> pages = pages_of(parser, document);
   const auto &dictionary = pages[0]->annotations.back()->object.as_dictionary();
   EXPECT_EQ(dictionary.get("T").as_string(), "a reviewer");
@@ -189,7 +189,7 @@ TEST(PdfAnnotate, empty_payload_is_a_no_op_update) {
       annotate(R"json({"version": 1, "annotations": []})json");
 
   DocumentParser parser(std::make_unique<std::istringstream>(result));
-  std::unique_ptr<PdfDocument> document;
+  std::unique_ptr<InternalDocument> document;
   const std::vector<Page *> pages = pages_of(parser, document);
   EXPECT_EQ(pages.size(), 2);
 }

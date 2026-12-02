@@ -1,0 +1,124 @@
+#include <odr/exceptions.hpp>
+#include <odr/file.hpp>
+#include <odr/odr.hpp>
+#include <odr/pdf.hpp>
+
+#include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/pdf/pdf_encryption.hpp>
+
+#include <internal/pdf/pdf_test_file_builder.hpp>
+#include <test_util.hpp>
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+using namespace odr;
+using namespace odr::test;
+
+namespace {
+
+/// Two pages under one inheriting `Pages`; the first paints a line, a curve,
+/// a run of text and an image, and carries two annotations.
+std::string two_pages() {
+  return pdf::PdfFileBuilder()
+      .object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 "
+              "/MediaBox [0 0 200 300] >>")
+      .object("<< /Type /Page /Parent 2 0 R /CropBox [190 290 10 10] "
+              "/Rotate 90 /Resources << /Font << /F1 5 0 R >> "
+              "/XObject << /Im1 7 0 R >> >> /Contents 6 0 R "
+              "/Annots [8 0 R << /Type /Annot /Subtype /Link "
+              "/Rect [0 0 1 1] /Contents <FEFF00E4> >>] >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] "
+              "/Resources << >> >>")
+      .object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+      .stream_object("", "q 1 0 0 RG 2 w 1 J 10 10 m 50 50 l S Q\n"
+                         "q 0 0 1 rg 10 10 m 20 30 30 30 40 10 c f Q\n"
+                         "BT /F1 12 Tf 20 30 Td (Hello) Tj ET\n"
+                         "q 10 0 0 10 60 60 cm /Im1 Do Q\n")
+      .stream_object("/Type /XObject /Subtype /Image /Width 1 /Height 1 "
+                     "/ColorSpace /DeviceRGB /BitsPerComponent 8",
+                     std::string("\xff\x00\x00", 3))
+      .object("<< /Type /Annot /Subtype /Highlight /Rect [100 50 10 20] "
+              "/Contents (Note) /C [1 0 0] >>")
+      .trailer("/Root 1 0 R")
+      .build_classic();
+}
+
+/// One page under a revision 2 `/Encrypt` with the user password `secret`.
+std::string locked_page() {
+  namespace security = internal::pdf::standard_security;
+  const std::string o(32, 'o');
+  const std::string id0 = "0123456789abcdef";
+  const std::string key =
+      security::compute_key_r2_r4("secret", o, -4, id0, 2, 5, true);
+  const std::string u = security::compute_u_r2_r4(key, id0, 2);
+  const std::string id = "<" + internal::crypto::util::hex_encode(id0) + ">";
+  return pdf::PdfFileBuilder()
+      .object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>")
+      .object("<< /Filter /Standard /V 1 /R 2 /O <" +
+              internal::crypto::util::hex_encode(o) + "> /U <" +
+              internal::crypto::util::hex_encode(u) + "> /P -4 >>")
+      .trailer("/Root 1 0 R /Encrypt 4 0 R /ID [" + id + " " + id + "]")
+      .build_classic();
+}
+
+PdfDocument open_document(const std::string &bytes) {
+  return open(File::from_memory(bytes)).as_pdf_file().document();
+}
+
+} // namespace
+
+TEST(PdfDocument, reads_objects) {
+  const PdfDocument document = open_document(two_pages());
+
+  const PdfObject root = document.trailer().get("Root");
+  ASSERT_EQ(root.type(), PdfObjectType::reference);
+  EXPECT_EQ(root.as_reference(), PdfObjectReference(1, 0));
+  EXPECT_EQ(root.as_reference().to_string(), "1 0 R");
+
+  const PdfObject catalog = document.catalog();
+  EXPECT_EQ(catalog.type(), PdfObjectType::dictionary);
+  EXPECT_EQ(catalog.keys(), (std::vector<std::string>{"Pages", "Type"}));
+  EXPECT_TRUE(catalog.has_key("Pages"));
+  EXPECT_TRUE(catalog.get("Missing").is_null());
+
+  const PdfObject pages = catalog.get("Pages").resolve();
+  EXPECT_EQ(pages.get("Count").as_integer(), 2);
+  EXPECT_EQ(pages.get("Count").as_real(), 2.0);
+  EXPECT_EQ(pages.get("Kids").size(), 2);
+  EXPECT_EQ(pages.get("Kids").at(1).as_reference(), PdfObjectReference(4, 0));
+  EXPECT_THROW(std::ignore = pages.get("Kids").at(2), std::out_of_range);
+  EXPECT_EQ(pages.get("MediaBox").at(3).as_integer(), 300);
+
+  const PdfObject font = document.object({5, 0});
+  EXPECT_EQ(font.get("BaseFont").as_name(), "Helvetica");
+  EXPECT_THROW(std::ignore = font.get("BaseFont").as_string(), ValueNotStated);
+  EXPECT_THROW(std::ignore = font.get("BaseFont").as_integer(), ValueNotStated);
+  EXPECT_THROW(std::ignore = font.get("BaseFont").get("x"), ValueNotStated);
+
+  EXPECT_TRUE(document.object({99, 0}).is_null());
+  EXPECT_EQ(document.object({8, 0}).get("Contents").as_string(), "Note");
+}
+
+TEST(PdfDocument, a_locked_file_parses_once_decrypted) {
+  const PdfFile file = open(File::from_memory(locked_page())).as_pdf_file();
+  ASSERT_TRUE(file.password_encrypted());
+  EXPECT_THROW(std::ignore = file.document(), FileEncryptedError);
+  EXPECT_EQ(
+      file.decrypt("secret").document().trailer().get("Root").as_reference(),
+      PdfObjectReference(1, 0));
+}
+
+TEST(PdfDocument, objects_outlive_the_file_and_document) {
+  PdfObject kids = [] {
+    const PdfDocument document = open_document(two_pages());
+    return document.catalog().get("Pages").resolve().get("Kids");
+  }();
+  EXPECT_EQ(kids.at(0).resolve().get("Rotate").as_integer(), 90);
+}

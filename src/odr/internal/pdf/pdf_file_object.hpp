@@ -106,7 +106,7 @@ struct Xref {
 
 /// One member of a decoded object stream: its object id and parsed value.
 struct ObjectStreamMember {
-  std::uint64_t id{};
+  std::uint32_t id{};
   Object object;
 };
 

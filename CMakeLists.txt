@@ -199,6 +199,7 @@ set(ODR_SOURCE_FILES
         "src/odr/html.cpp"
         "src/odr/logger.cpp"
         "src/odr/odr.cpp"
+        "src/odr/pdf.cpp"
         "src/odr/quantity.cpp"
         "src/odr/sheet_position.cpp"
         "src/odr/style.cpp"

@@ -136,7 +136,7 @@ IncrementalWriter::IncrementalWriter(DocumentParser &parser)
 
 ObjectReference IncrementalWriter::mint_object() {
   checked_file_index(m_next_id, UINT32_MAX - 1);
-  return ObjectReference(m_next_id++, 0);
+  return ObjectReference(static_cast<std::uint32_t>(m_next_id++), 0);
 }
 
 void IncrementalWriter::set_object(const ObjectReference &reference,
@@ -154,17 +154,16 @@ void IncrementalWriter::set_stream_object(const ObjectReference &reference,
 void IncrementalWriter::set_entry(const ObjectReference &reference,
                                   Entry entry) {
   checked_file_index(reference.id, UINT32_MAX - 1);
-  checked_file_index(reference.gen, UINT16_MAX);
   if (reference.id == 0) {
     throw std::runtime_error("PDF object zero is reserved");
   }
   const auto existing = m_entries.lower_bound(ObjectReference{reference.id, 0});
   if (existing != m_entries.end() && existing->first.id == reference.id &&
-      existing->first.gen != reference.gen) {
+      existing->first.generation != reference.generation) {
     throw std::runtime_error("conflicting PDF object generations");
   }
   m_entries[reference] = std::move(entry);
-  m_next_id = std::max(m_next_id, reference.id + 1);
+  m_next_id = std::max<std::uint64_t>(m_next_id, reference.id + 1ULL);
 }
 
 Dictionary
@@ -212,8 +211,8 @@ void IncrementalWriter::write(std::ostream &out) const {
   Placements placements;
   for (const auto &[reference, entry] : m_entries) {
     placements[reference.id] =
-        Placement{position(), static_cast<std::uint32_t>(reference.gen)};
-    update += fmt::format("{} {} obj\n", reference.id, reference.gen);
+        Placement{position(), static_cast<std::uint32_t>(reference.generation)};
+    update += fmt::format("{} {} obj\n", reference.id, reference.generation);
     update += entry.object.to_string();
     if (entry.stream.has_value()) {
       update += "\nstream\n";
@@ -268,7 +267,7 @@ void IncrementalWriter::write(std::ostream &out) const {
     dictionary["Index"] = Object(std::move(index));
     dictionary["Length"] = Object(static_cast<Integer>(table.size()));
 
-    update += fmt::format("{} {} obj\n", reference.id, reference.gen);
+    update += fmt::format("{} {} obj\n", reference.id, reference.generation);
     update += Object(std::move(dictionary)).to_string();
     update += "\nstream\n";
     update += table;

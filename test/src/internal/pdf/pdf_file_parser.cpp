@@ -113,7 +113,7 @@ TEST(FileParser, walks_the_xref_chain_to_the_catalog) {
   parser.in().seekg(root_pos);
   IndirectObject root = parser.read_indirect_object();
   EXPECT_EQ(root.reference.id, root_ref.id);
-  EXPECT_EQ(root.reference.gen, root_ref.gen);
+  EXPECT_EQ(root.reference.generation, root_ref.generation);
   const ObjectReference root_pages_ref =
       root.object.as_dictionary()["Pages"].as_reference();
   EXPECT_TRUE(xref.table.contains(root_pages_ref));
@@ -128,10 +128,10 @@ TEST(IndirectObject, reference_body) {
 
   const IndirectObject object = parser.read_indirect_object();
   EXPECT_EQ(object.reference.id, 5u);
-  EXPECT_EQ(object.reference.gen, 0u);
+  EXPECT_EQ(object.reference.generation, 0u);
   ASSERT_TRUE(object.object.is_reference());
   EXPECT_EQ(object.object.as_reference().id, 12u);
-  EXPECT_EQ(object.object.as_reference().gen, 0u);
+  EXPECT_EQ(object.object.as_reference().generation, 0u);
 }
 
 // A comment is white space in the gaps around an object's body (7.2.4).

@@ -85,30 +85,6 @@ std::string Name::to_string() const {
   return ss.str();
 }
 
-bool ObjectReference::operator<(const ObjectReference &rhs) const {
-  return id != rhs.id ? id < rhs.id : gen < rhs.gen;
-}
-
-bool ObjectReference::operator==(const ObjectReference &rhs) const {
-  return id == rhs.id && gen == rhs.gen;
-}
-
-std::size_t ObjectReference::hash() const noexcept {
-  std::size_t result = 0;
-  util::hash::hash_combine(result, gen, id);
-  return result;
-}
-
-void ObjectReference::to_stream(std::ostream &out) const {
-  out << fmt::format("{} {} R", id, gen);
-}
-
-std::string ObjectReference::to_string() const {
-  std::ostringstream ss;
-  to_stream(ss);
-  return ss.str();
-}
-
 Object::Object(Array array) : m_holder{std::move(array)} {}
 
 Object::Object(Dictionary dictionary) : m_holder{std::move(dictionary)} {}
@@ -193,7 +169,7 @@ void Object::to_stream(std::ostream &out) const {
   } else if (is_dictionary()) {
     as_dictionary().to_stream(out);
   } else if (is_reference()) {
-    as_reference().to_stream(out);
+    out << as_reference().to_string();
   } else {
     throw std::runtime_error("unhandled type");
   }
@@ -265,12 +241,6 @@ std::ostream &pdf::operator<<(std::ostream &out, const Name &name) {
   return out;
 }
 
-std::ostream &pdf::operator<<(std::ostream &out,
-                              const ObjectReference &object_reference) {
-  object_reference.to_stream(out);
-  return out;
-}
-
 std::ostream &pdf::operator<<(std::ostream &out, const Object &object) {
   object.to_stream(out);
   return out;
@@ -288,7 +258,7 @@ std::ostream &pdf::operator<<(std::ostream &out, const Dictionary &dictionary) {
 
 } // namespace odr::internal
 
-std::size_t std::hash<odr::internal::pdf::ObjectReference>::operator()(
-    const odr::internal::pdf::ObjectReference &k) const noexcept {
-  return k.hash();
+std::ostream &odr::operator<<(std::ostream &out,
+                              const PdfObjectReference &reference) {
+  return out << reference.to_string();
 }

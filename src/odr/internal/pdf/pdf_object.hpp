@@ -1,5 +1,7 @@
 #pragma once
 
+#include <odr/pdf.hpp>
+
 #include <any>
 #include <cstdint>
 #include <iosfwd>
@@ -43,22 +45,7 @@ struct Name final {
   [[nodiscard]] std::string to_string() const;
 };
 
-struct ObjectReference final {
-  std::uint64_t id{};
-  std::uint64_t gen{};
-
-  ObjectReference() = default;
-  ObjectReference(const std::uint64_t _id, const std::uint64_t _gen)
-      : id{_id}, gen{_gen} {}
-
-  [[nodiscard]] bool operator<(const ObjectReference &rhs) const;
-  [[nodiscard]] bool operator==(const ObjectReference &rhs) const;
-
-  [[nodiscard]] std::size_t hash() const noexcept;
-
-  void to_stream(std::ostream &) const;
-  [[nodiscard]] std::string to_string() const;
-};
+using ObjectReference = PdfObjectReference;
 
 class Array;
 class Dictionary;
@@ -336,14 +323,12 @@ private:
 std::ostream &operator<<(std::ostream &, const StandardString &);
 std::ostream &operator<<(std::ostream &, const HexString &);
 std::ostream &operator<<(std::ostream &, const Name &);
-std::ostream &operator<<(std::ostream &, const ObjectReference &);
 std::ostream &operator<<(std::ostream &, const Object &);
 std::ostream &operator<<(std::ostream &, const Array &);
 std::ostream &operator<<(std::ostream &, const Dictionary &);
 
 } // namespace odr::internal::pdf
 
-template <> struct std::hash<odr::internal::pdf::ObjectReference> {
-  std::size_t
-  operator()(const odr::internal::pdf::ObjectReference &k) const noexcept;
-};
+namespace odr {
+std::ostream &operator<<(std::ostream &, const PdfObjectReference &);
+} // namespace odr

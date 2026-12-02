@@ -125,6 +125,14 @@ The release run heads these entries with the version and opens a fresh
 - `odr.chunks.load(element)` loads the chunk an element is in, and resolves
   once it is filled.
 
+### PDF inspection
+
+- `PdfFile::document()` parses a pdf into a read-only `PdfDocument`
+  (`<odr/pdf.hpp>`), whose handles share the parse and stay valid for as long
+  as one is held. It reads the trailer, the catalog and any object by its
+  `PdfObjectReference`, each as a `PdfObject`. C++ only for now; the bindings
+  follow. See `docs/design/pdf-inspection.md`.
+
 ### Editing
 
 - `HtmlConfig::editing_frame_prompt` words the prompt an empty frame on a

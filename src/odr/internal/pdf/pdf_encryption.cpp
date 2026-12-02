@@ -382,8 +382,8 @@ std::string Decryptor::object_key(const ObjectReference &reference,
   input += static_cast<char>(reference.id & 0xff);
   input += static_cast<char>((reference.id >> 8) & 0xff);
   input += static_cast<char>((reference.id >> 16) & 0xff);
-  input += static_cast<char>(reference.gen & 0xff);
-  input += static_cast<char>((reference.gen >> 8) & 0xff);
+  input += static_cast<char>(reference.generation & 0xff);
+  input += static_cast<char>((reference.generation >> 8) & 0xff);
   if (method == EncryptionMethod::aes_v2) {
     input += "sAlT";
   }

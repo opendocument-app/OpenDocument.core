@@ -65,7 +65,7 @@ TEST(html, copied_views_keep_the_service_alive_without_cycles) {
   check(html::translate(open(File::from_memory("hello", "hello.txt")), {}));
 
   const std::string pdf =
-      pdf::PdfFileBuilder()
+      test::pdf::PdfFileBuilder()
           .object("<< /Type /Catalog /Pages 2 0 R >>")
           .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
           .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>")

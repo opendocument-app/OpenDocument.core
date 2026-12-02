@@ -215,13 +215,19 @@ above. So each run is raised by one font ascent:
 | `pdf_graphics_operator*.*` | Operator enum, `GraphicsOperator`, content-stream tokenizer |
 | `pdf_graphics_state.*` | `GraphicsState`: state stack, `execute(op)`, CTM, `Tm`, `Tlm`, `text_placement_transform()`, `advance_text()`, `TextClipRun` |
 | `pdf_page_element.hpp`, `pdf_page_extractor.*` | `extract_text`: content to placed text, path, image, shading and pattern elements; `Do` recursion; marked content; space inference |
-| `pdf_file.*` | `abstract::PdfFile`: probes encryption at construction, carries the `Decryptor` forward; `annotate` parses the json wire format |
+| `pdf_file.*` | `abstract::PdfFile`: probes encryption at construction, carries the `Decryptor` forward; `annotate` parses the json wire format; `parse` builds a `ParsedFile` |
+| `pdf_parsed_file.hpp` | `ParsedFile`: parser, element arena and pages, shared by the public handles of `odr/pdf.hpp` |
 | `pdf_writer.*` | `IncrementalWriter`: copies the source through and appends the changed objects under their own xref in the file's flavour. Refuses a recovered or encrypted file |
 | `pdf_annotation.*` | The markup and ink annotations and their appearance streams. Only the highlight blends Multiply (11.6.4.1) |
 | `util/math_util.hpp` | `util::math::Transform2D`, PDF row-vector convention |
 | `util/color_util.*` | `util::color`: the sRGB transfer, a channel to a byte, HSL and Oklab |
 
-Consumers outside the module: `open_strategy.cpp` and `html/pdf_file.cpp`
+`PdfObjectReference` is a public type (`odr/pdf.hpp`) the module uses
+directly; see
+[`pdf-inspection.md`](../../../../docs/design/pdf-inspection.md).
+
+Consumers outside the module: `odr/pdf.cpp` (the public handles),
+`open_strategy.cpp` and `html/pdf_file.cpp`
 (`create_pdf_service`; the per-font PUA re-encode, OTF wrap and `@font-face`;
 the dual-layer glyph and Unicode spans; uses `font/` `sfnt_*`, `cff_*`,
 `type1_*`).
@@ -244,6 +250,7 @@ functions, shadings, images, the three codecs, the writer and the annotations.
 fixture is skipped when the test data is not fetched.
 
 Above the module: `test/src/pdf_annotate_test.cpp` (the `annotate` API),
+`test/src/pdf_document_test.cpp` (the public handles),
 `test/src/html_test.cpp` (text clips), and `test/browser/annotation/` for the
 browser side. The span emission and CSS transform mapping have no assertion
 test. The snapshot test guards them.

@@ -11,6 +11,7 @@
 #include <odr/internal/pdf/pdf_encoding.hpp>
 #include <odr/internal/pdf/pdf_encryption.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
+#include <odr/internal/pdf/pdf_parsed_file.hpp>
 #include <odr/internal/pdf/pdf_writer.hpp>
 
 #include <array>
@@ -204,6 +205,18 @@ bool PdfFile::is_decodable() const noexcept {
 
 DocumentParser PdfFile::create_parser(const Logger &logger) const {
   return DocumentParser(m_file->stream(), m_decryptor, logger);
+}
+
+std::shared_ptr<ParsedFile> PdfFile::parse(const Logger &logger) const {
+  if (!is_decodable()) {
+    throw FileEncryptedError();
+  }
+  auto result = std::make_shared<ParsedFile>();
+  result->logger = logger;
+  result->parser = std::make_unique<DocumentParser>(create_parser(logger));
+  result->document = result->parser->parse_document();
+  result->pages = result->document->collect_pages();
+  return result;
 }
 
 namespace {
