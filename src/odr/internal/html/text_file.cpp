@@ -319,6 +319,7 @@ public:
     out.write_element_end("div");
 
     write_search_script(state);
+    write_read_aloud_script(state);
     write_editing_script(state);
     write_text_script(state);
     if (state.config().editable && state.config().collaborative_editing) {

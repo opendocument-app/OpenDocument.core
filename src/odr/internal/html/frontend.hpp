@@ -88,6 +88,9 @@ void write_text_script(const WritingState &state);
 /// `searchDone()` and the `onSearchChange` callback — the rest of that object,
 /// for every view rendering text, whatever the format.
 void write_search_script(const WritingState &state);
+/// `odr.readAloud` and the `onReadAloud` callback: what a host's voice reads
+/// next, and where it is. After the search script, whose walker it shares.
+void write_read_aloud_script(const WritingState &state);
 
 /// `odr.annotation`: the pending markup a viewer draws on a pdf page, and
 /// `getAnnotations()`, the payload @ref odr::PdfFile::annotate takes.
@@ -113,6 +116,7 @@ HtmlResources locate_text_resources(const HtmlConfig &config);
 HtmlResources locate_xml_resources(const HtmlConfig &config);
 HtmlResources locate_media_resources(const HtmlConfig &config);
 HtmlResources locate_search_resources(const HtmlConfig &config);
+HtmlResources locate_read_aloud_resources(const HtmlConfig &config);
 HtmlResources locate_viewport_resources(const HtmlConfig &config);
 HtmlResources locate_pdf_annotation_resources(const HtmlConfig &config);
 

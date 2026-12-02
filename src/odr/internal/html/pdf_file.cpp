@@ -1328,6 +1328,9 @@ public:
   HtmlServiceImpl(PdfFile pdf_file, HtmlConfig config, const Logger &logger)
       : HtmlService(std::move(config), logger), m_pdf_file{std::move(pdf_file)},
         m_resources{locate_search_resources(this->config())} {
+    for (auto &&resource : locate_read_aloud_resources(this->config())) {
+      m_resources.emplace_back(std::move(resource));
+    }
     for (auto &&resource : locate_pdf_annotation_resources(this->config())) {
       m_resources.emplace_back(std::move(resource));
     }
@@ -2440,6 +2443,7 @@ public:
     }
     out.write_element_end("div"); // .d
     write_search_script(state);
+    write_read_aloud_script(state);
     write_viewport_script(state);
     write_pdf_annotation_script(state);
     write_host_bridge_script(state);
@@ -2933,6 +2937,7 @@ public:
     }
     out.write_element_end("div"); // .d
     write_search_script(state);
+    write_read_aloud_script(state);
     write_viewport_script(state);
     write_pdf_annotation_script(state);
     write_host_bridge_script(state);

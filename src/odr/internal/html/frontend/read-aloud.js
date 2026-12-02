@@ -1,0 +1,673 @@
+// `odr.readAloud`: what is read next. The host speaks; the page walks its
+// own text, a block at a time (`docs/design/read-aloud.md`).
+(function () {
+  "use strict";
+
+  var odr = (window.odr = window.odr || {});
+
+  // UTF-16 units: under what any engine takes at once (Android's is 4000),
+  // and short enough that `previous` does not go back far. A longer block
+  // goes in parts, cut at the end of a sentence.
+  var LIMIT = 1000;
+  var CHUNK_TIMEOUT = 10000;
+
+  // what the renderer writes where the document describes no picture
+  var PLACEHOLDERS = {
+    "Error: image not found or unsupported": true,
+    "external image not loaded": true,
+  };
+  var MARGINALS =
+    ".odr-page-header, .odr-page-footer, .odr-pagination-header, .odr-pagination-footer";
+  var SENTENCE_END = /[.!?…。！？]["'”’»)\]]*\s*$/;
+
+  var blocks = odr.blocks;
+
+  // Headers and footers are left out, and a list's markers: a voice
+  // spells a bullet's glyph, and runs a number into the item's first word.
+  function reject(element) {
+    return (
+      element.hidden ||
+      element.style.display === "none" ||
+      element.matches(MARGINALS) ||
+      element.classList.contains("odr-list-marker")
+    );
+  }
+
+  // A picture is read by its description, a line break as the space it
+  // shows. A chunk that has not loaded is visited for nothing, so the walk
+  // can load it before it goes on.
+  function atom(element) {
+    if (element.hasAttribute("data-odr-chunk-src")) {
+      return "";
+    }
+    if (element.nodeName === "BR") {
+      return " ";
+    }
+    if (element.nodeName === "IMG") {
+      var alt = (element.getAttribute("alt") || "").trim();
+      return alt === "" || PLACEHOLDERS[alt] === true ? null : " " + alt + " ";
+    }
+    return null;
+  }
+
+  var options = { reject: reject, atom: atom };
+
+  function pending(node) {
+    return node.nodeType === Node.ELEMENT_NODE && node.hasAttribute("data-odr-chunk-src");
+  }
+
+  /// What is read: the source of a paginated view, which holds all of the
+  /// text and never changes for a relayout; else the page.
+  function rootOf() {
+    var view = odr.documentView;
+    return view !== undefined && view.source ? view.source : document.body;
+  }
+
+  function lastDescendant(node) {
+    while (node.lastChild !== null) {
+      node = node.lastChild;
+    }
+    return node;
+  }
+
+  function loadChunk(chunk) {
+    if (odr.chunks === undefined || typeof odr.chunks.load !== "function") {
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve) {
+      var timer = setTimeout(resolve, CHUNK_TIMEOUT);
+      function finished() {
+        clearTimeout(timer);
+        resolve();
+      }
+      odr.chunks.load(chunk).then(finished, finished);
+    });
+  }
+
+  /// The next node @p walk visits, a chunk that has not loaded loaded first
+  /// and walked into. A chunk that does not load is passed over.
+  function step(walk, forward) {
+    var node = forward ? walk.nextNode() : walk.previousNode();
+    if (node === null || !pending(node)) {
+      return Promise.resolve(node);
+    }
+    return loadChunk(node).then(function () {
+      walk.currentNode = node;
+      if (!forward && !pending(node)) {
+        // into it from its end
+        var inner = blocks.walker(node, options);
+        var last = null;
+        for (var each = inner.nextNode(); each !== null; each = inner.nextNode()) {
+          last = each;
+        }
+        if (last !== null) {
+          walk.currentNode = last;
+          return last;
+        }
+      }
+      return step(walk, forward);
+    });
+  }
+
+  /// Whether the walk over @p root visits @p node.
+  function readable(root, node) {
+    if (!root.contains(node)) {
+      return false;
+    }
+    for (var element = node.parentElement; element !== null && element !== root; element = element.parentElement) {
+      if (blocks.hidden(element) || reject(element)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function visited(node) {
+    return node.nodeType === Node.TEXT_NODE ? node.nodeValue.length > 0 : atom(node) !== null;
+  }
+
+  /// The block @p first begins, @p walk standing on it: the nodes after it
+  /// that flow in the same box.
+  function blockFrom(walk, first) {
+    var owner = blocks.blockOf(first);
+    var block = { owners: [owner], text: "", pieces: [], first: first, last: first };
+    function add(node) {
+      var text = blocks.textOf(node, options);
+      block.pieces.push({ node: node, begin: block.text.length, end: block.text.length + text.length });
+      block.text += text;
+      block.last = node;
+    }
+    add(first);
+    function more() {
+      return step(walk, true).then(function (node) {
+        if (node === null || blocks.blockOf(node) !== owner) {
+          return block;
+        }
+        add(node);
+        return more();
+      });
+    }
+    return more();
+  }
+
+  /// The first block with words after @p after, a node in @p root, or from
+  /// the start of @p root where it is null.
+  function blockAfter(root, after) {
+    var walk = blocks.walker(root, options);
+    if (after !== null) {
+      walk.currentNode = after;
+    }
+    return step(walk, true).then(function (node) {
+      if (node === null) {
+        return null;
+      }
+      return blockFrom(walk, node).then(function (block) {
+        return block.text.trim() === "" ? blockAfter(root, block.last) : block;
+      });
+    });
+  }
+
+  /// The block @p node is in, from its start, or the first after it; one
+  /// without words passed over unless @p empty.
+  function blockAt(root, node, empty) {
+    var walk = blocks.walker(root, options);
+    walk.currentNode = node;
+    // a chunk that has not loaded is walked into once it has
+    var found = visited(node) && !pending(node)
+      ? Promise.resolve(node)
+      : (pending(node) ? loadChunk(node) : Promise.resolve()).then(function () {
+          walk.currentNode = node;
+          return step(walk, true);
+        });
+    return found.then(function (first) {
+      if (first === null) {
+        return null;
+      }
+      var owner = blocks.blockOf(first);
+      walk.currentNode = first;
+      for (var back = walk.previousNode(); back !== null && !pending(back) && blocks.blockOf(back) === owner; back = walk.previousNode()) {
+        first = back;
+      }
+      walk.currentNode = first;
+      return blockFrom(walk, first).then(function (block) {
+        return block.text.trim() === "" && !empty ? blockAfter(root, block.last) : block;
+      });
+    });
+  }
+
+  /// The block with words before the one @p first begins.
+  function blockBefore(root, first) {
+    var walk = blocks.walker(root, options);
+    walk.currentNode = first;
+    function back() {
+      return step(walk, false).then(function (node) {
+        if (node === null) {
+          return null;
+        }
+        return blockAt(root, node, true).then(function (block) {
+          if (block === null || block.text.trim() !== "") {
+            return block;
+          }
+          walk.currentNode = block.first;
+          return back();
+        });
+      });
+    }
+    return back();
+  }
+
+  /// A line of a pdf or of a plain-text file is no paragraph: the lines
+  /// that follow on in the same box are read with it, up to the end of a
+  /// sentence.
+  function lineOf(owner) {
+    var parent = owner === null ? null : owner.parentElement;
+    return (
+      parent !== null &&
+      (parent.classList.contains("sel") || parent.classList.contains("odr-text-lines"))
+    );
+  }
+
+  function grow(root, block) {
+    if (block === null || !lineOf(block.owners[0])) {
+      return Promise.resolve(block);
+    }
+    function more() {
+      if (SENTENCE_END.test(block.text) || block.text.length >= LIMIT) {
+        return block;
+      }
+      return blockAfter(root, block.last).then(function (next) {
+        var line = block.owners[block.owners.length - 1];
+        if (next === null || next.owners[0] !== line.nextElementSibling) {
+          return block;
+        }
+        if (!/[-\s]$/.test(block.text)) {
+          block.pieces.push({ node: null, begin: block.text.length, end: block.text.length + 1 });
+          block.text += " ";
+        }
+        var base = block.text.length;
+        next.pieces.forEach(function (piece) {
+          block.pieces.push({ node: piece.node, begin: base + piece.begin, end: base + piece.end });
+        });
+        block.text += next.text;
+        block.owners.push(next.owners[0]);
+        block.last = next.last;
+        return more();
+      });
+    }
+    return more();
+  }
+
+  /// Where a part of @p text from @p from ends: all of it where it fits,
+  /// else the end of the last sentence that does, else of the last word.
+  function partEnd(text, from) {
+    if (text.length - from <= LIMIT) {
+      return text.length;
+    }
+    var window_ = text.slice(from, from + LIMIT);
+    var cut = 0;
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      var segments = new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(window_);
+      for (var each of segments) {
+        if (each.index > 0) {
+          cut = each.index;
+        }
+      }
+    } else {
+      var sentence = /[.!?…。！？]["'”’»)\]]*\s+/g;
+      for (var match = sentence.exec(window_); match !== null; match = sentence.exec(window_)) {
+        if (match.index + match[0].length < window_.length) {
+          cut = match.index + match[0].length;
+        }
+      }
+    }
+    if (cut === 0) {
+      cut = window_.lastIndexOf(" ") + 1;
+    }
+    if (cut === 0) {
+      cut = LIMIT;
+      var unit = text.charCodeAt(from + cut - 1);
+      if (unit >= 0xd800 && unit <= 0xdbff) {
+        --cut;
+      }
+    }
+    return from + cut;
+  }
+
+  var counter = 0;
+
+  /// An utterance: the part of @p block from @p from, each piece of its
+  /// text with the node it came from and where in that node it starts.
+  function part(block, from) {
+    var to = partEnd(block.text, from);
+    var pieces = [];
+    block.pieces.forEach(function (piece) {
+      if (piece.end <= from || piece.begin >= to) {
+        return;
+      }
+      pieces.push({
+        node: piece.node,
+        begin: Math.max(piece.begin, from) - from,
+        end: Math.min(piece.end, to) - from,
+        offset: Math.max(from - piece.begin, 0),
+      });
+    });
+    return {
+      id: "r" + ++counter,
+      text: block.text.slice(from, to),
+      pieces: pieces,
+      block: block,
+      from: from,
+      to: to,
+      word: null,
+      stale: false,
+    };
+  }
+
+  /// Where the walk goes on after @p block. Undefined where an edit took
+  /// away all of it, so there is nothing to go on from.
+  function resume(root, block) {
+    if (block.last.isConnected && root.contains(block.last)) {
+      return block.last;
+    }
+    var owner = block.owners[block.owners.length - 1];
+    return owner !== null && owner.isConnected && root.contains(owner) ? lastDescendant(owner) : undefined;
+  }
+
+  /// The utterance after @p utterance, null at the end.
+  function after(root, utterance) {
+    var block = utterance.block;
+    if (block.text.slice(utterance.to).trim() !== "") {
+      return Promise.resolve(part(block, utterance.to));
+    }
+    var from = resume(root, block);
+    if (from === undefined) {
+      return Promise.resolve(null);
+    }
+    return blockAfter(root, from)
+      .then(function (next) {
+        return grow(root, next);
+      })
+      .then(function (next) {
+        return next === null ? null : part(next, 0);
+      });
+  }
+
+  // - the reading -
+
+  /// While reading: `root`, what is read; `current`, the utterance the host
+  /// speaks; `next`, the one sent after it, null at the end and undefined
+  /// while it is worked out; `history`, what was read, for `previous()`.
+  var state = null;
+  var generation = 0;
+
+  function send(detail) {
+    if (typeof odr.onReadAloud === "function") {
+      odr.onReadAloud(detail);
+    }
+  }
+
+  function langOf(utterance) {
+    var owner = utterance.block.owners[0];
+    var marked = owner === null ? null : owner.closest("[lang]");
+    var lang = marked !== null ? marked.lang : document.documentElement.lang;
+    return lang || null;
+  }
+
+  function message(utterance, flush) {
+    var detail = { id: utterance.id, text: utterance.text, lang: langOf(utterance) };
+    if (flush) {
+      detail.flush = true;
+    }
+    return detail;
+  }
+
+  /// An edit inside what is read makes it stale: the offsets the host
+  /// reports count into the text as it was.
+  function edited(records) {
+    if (state === null) {
+      return;
+    }
+    [state.current, state.next].forEach(function (utterance) {
+      if (!utterance) {
+        return;
+      }
+      for (var i = 0; i < records.length; ++i) {
+        var target = records[i].target;
+        if (utterance.block.owners.some(function (owner) {
+          return owner !== null && (owner === target || owner.contains(target));
+        })) {
+          utterance.stale = true;
+          utterance.word = null;
+          return;
+        }
+      }
+    });
+  }
+
+  /// Works out what follows the current utterance and sends it, so the
+  /// host has it queued before the current one ends.
+  function prefetch() {
+    var token = generation;
+    var from = state.current;
+    state.next = undefined;
+    after(state.root, from).then(function (next) {
+      if (token !== generation || state === null || state.current !== from) {
+        return;
+      }
+      state.next = next;
+      if (next !== null) {
+        send(message(next, false));
+      }
+      if (state.waiting) {
+        advance();
+      }
+    });
+  }
+
+  /// The host speaks @p utterance now; @p flush, in place of what it has
+  /// queued.
+  function speak(utterance, flush) {
+    ++generation;
+    state.current = utterance;
+    state.next = undefined;
+    state.waiting = false;
+    send(message(utterance, flush));
+    prefetch();
+  }
+
+  /// The current utterance is done: the next one, sent already, is spoken.
+  function advance() {
+    if (state.next === undefined) {
+      state.waiting = true;
+      return;
+    }
+    state.waiting = false;
+    state.history.push(state.current);
+    var next = state.next;
+    if (next !== null) {
+      state.current = next;
+      state.next = undefined;
+      prefetch();
+      return;
+    }
+    finish();
+  }
+
+  function finish() {
+    end();
+    send(null);
+  }
+
+  function end() {
+    ++generation;
+    if (state !== null) {
+      state.observer.disconnect();
+    }
+    state = null;
+  }
+
+  /// The node reading from the selection starts at: where the selection
+  /// starts, in the source of a paginated view.
+  function selected(root) {
+    var selection = window.getSelection();
+    if (selection === null || selection.rangeCount === 0) {
+      return null;
+    }
+    var range = selection.getRangeAt(0);
+    return inSource(root, range.startContainer, range.startOffset);
+  }
+
+  function inSource(root, node, offset) {
+    var view = odr.documentView;
+    if (view !== undefined && view.active() && !view.source.contains(node)) {
+      var point = view.sourceBoundary(view.sourcePoint(node, offset));
+      if (point === null) {
+        return null;
+      }
+      node = point[0];
+      offset = point[1];
+    }
+    if (node.nodeType === Node.ELEMENT_NODE && offset < node.childNodes.length) {
+      node = node.childNodes[offset];
+    }
+    return readable(root, node) ? node : null;
+  }
+
+  function caretAt(x, y) {
+    if (typeof document.caretPositionFromPoint === "function") {
+      var position = document.caretPositionFromPoint(x, y);
+      return position === null ? null : [position.offsetNode, position.offset];
+    }
+    if (typeof document.caretRangeFromPoint === "function") {
+      var range = document.caretRangeFromPoint(x, y);
+      return range === null ? null : [range.startContainer, range.startOffset];
+    }
+    return null;
+  }
+
+  /// The first text from the top of the view, or the page shown. Tried a
+  /// line apart, so a short block at the top is not stepped over.
+  function firstInView(root) {
+    for (var y = 4; y < window.innerHeight; y += 16) {
+      for (var x = 0.1; x < 1; x += 0.4) {
+        var hit = caretAt(window.innerWidth * x, y);
+        var node = hit === null ? null : inSource(root, hit[0], hit[1]);
+        if (node !== null && node.nodeType === Node.TEXT_NODE) {
+          return node;
+        }
+      }
+    }
+    var page = document.querySelector(".odr-page-current");
+    return page !== null && root.contains(page) ? page : null;
+  }
+
+  odr.readAloud = {
+    /// Reads from @p from: `"selection"`, `"view"` or `"start"`. A
+    /// selection falls back to the view.
+    start: function (from) {
+      end();
+      var root = rootOf();
+      state = {
+        root: root,
+        current: null,
+        next: undefined,
+        waiting: false,
+        history: [],
+        observer: new MutationObserver(edited),
+      };
+      state.observer.observe(root, { subtree: true, childList: true, characterData: true });
+      var token = ++generation;
+      var node = from === "start" ? null : (from === "selection" ? selected(root) : null) || firstInView(root);
+      var found = node === null ? blockAfter(root, null) : blockAt(root, node);
+      found
+        .then(function (block) {
+          return grow(root, block);
+        })
+        .then(function (block) {
+          if (token !== generation) {
+            return;
+          }
+          if (block === null) {
+            finish();
+            return;
+          }
+          speak(part(block, 0), true);
+        });
+      return true;
+    },
+
+    /// Skips to the next utterance.
+    next: function () {
+      if (state === null) {
+        return false;
+      }
+      if (state.current === null) {
+        // still finding where to start
+        return false;
+      }
+      if (state.next) {
+        state.history.push(state.current);
+        speak(state.next, true);
+        return true;
+      }
+      var token = ++generation;
+      var from = state.current;
+      after(state.root, from).then(function (next) {
+        if (token !== generation || state === null) {
+          return;
+        }
+        if (next === null) {
+          finish();
+          return;
+        }
+        state.history.push(from);
+        speak(next, true);
+      });
+      return true;
+    },
+
+    /// Goes back an utterance, before where reading started too.
+    previous: function () {
+      if (state === null) {
+        return false;
+      }
+      var token = ++generation;
+      var root = state.root;
+      var back = state.history.pop();
+      if (back !== undefined) {
+        // as the block reads now, an edit since included
+        var first = back.block.first;
+        (first.isConnected && root.contains(first) ? blockAt(root, first) : Promise.resolve(null))
+          .then(function (block) {
+            return grow(root, block);
+          })
+          .then(function (block) {
+            if (token !== generation || state === null) {
+              return;
+            }
+            if (block === null) {
+              speak(part(back.block, back.from), true);
+              return;
+            }
+            // what is left of the block from there, else all of it
+            var from = block.text.slice(back.from).trim() === "" ? 0 : back.from;
+            speak(part(block, from), true);
+          });
+        return true;
+      }
+      var at = state.current;
+      if (at === null) {
+        return false;
+      }
+      blockBefore(root, at.block.first)
+        .then(function (block) {
+          return grow(root, block);
+        })
+        .then(function (block) {
+          if (token !== generation || state === null) {
+            return;
+          }
+          speak(block === null ? part(at.block, at.from) : part(block, 0), true);
+        });
+      return true;
+    },
+
+    stop: function () {
+      end();
+    },
+
+    /// The host: the voice is at `[begin, end)` of utterance @p id, in
+    /// UTF-16 units of its text.
+    progress: function (id, begin, end) {
+      if (state === null) {
+        return false;
+      }
+      if (state.current !== null && state.current.id !== id && state.next && state.next.id === id) {
+        // the host moved on before it said the last one was done
+        advance();
+      }
+      var utterance = state.current;
+      if (utterance === null || utterance.id !== id || utterance.stale) {
+        return false;
+      }
+      utterance.word = [begin, end];
+      return true;
+    },
+
+    /// The host: utterance @p id was spoken to its end.
+    done: function (id) {
+      if (state === null || state.current === null || state.current.id !== id) {
+        return false;
+      }
+      advance();
+      return true;
+    },
+
+    /// The utterance spoken, `{id, text}`, or null.
+    current: function () {
+      return state === null || state.current === null
+        ? null
+        : { id: state.current.id, text: state.current.text };
+    },
+  };
+})();
