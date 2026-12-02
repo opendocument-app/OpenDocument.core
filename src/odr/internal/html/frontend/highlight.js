@@ -133,6 +133,13 @@
     return null;
   }
 
+  /// The edge of the view @p rect lies past with that rect, null where it
+  /// shows.
+  function awayFrom(rect) {
+    var edge = edgePast(rect);
+    return edge === null ? null : { edge: edge, rect: rect };
+  }
+
   /// Where a mark lies that nothing of shows: @p target's box, or where its
   /// page is beside the one shown, which a single-page layout hides. Null
   /// where it shows or there is nothing to tell.
@@ -145,8 +152,7 @@
     }
     var rect = target.getBoundingClientRect();
     if (rect.width > 0 || rect.height > 0) {
-      var edge = edgePast(rect);
-      return edge === null ? null : { edge: edge, rect: rect };
+      return awayFrom(rect);
     }
     var page = target.closest(".odr-page");
     var shown = document.querySelector(".odr-page-current");
@@ -202,20 +208,17 @@
     if (rect === null && framed !== null) {
       rect = { left: framed.left + 1, top: framed.top, height: 0 };
     }
-    var away =
+    placeMarker(
+      mark,
       rect === null
         ? awayOf(found.target, found.away)
-        : (function () {
-            var bounds = {
-              left: rect.left,
-              right: rect.left + 2,
-              top: rect.top,
-              bottom: rect.top + Math.max(rect.height, 1),
-            };
-            var edge = edgePast(bounds);
-            return edge === null ? null : { edge: edge, rect: bounds };
-          })();
-    placeMarker(mark, away);
+        : awayFrom({
+            left: rect.left,
+            right: rect.left + 2,
+            top: rect.top,
+            bottom: rect.top + Math.max(rect.height, 1),
+          })
+    );
     if (rect === null) {
       mark.element.style.display = "none";
       return;
@@ -277,7 +280,6 @@
     var marker = document.createElement("div");
     marker.className = "odr-highlight-marker";
     marker.setAttribute("data-odr-highlight-marker", key);
-    marker.setAttribute("role", "button");
     marker.style.cssText =
       "position:absolute;left:0;top:0;display:none;white-space:nowrap;font:12px/1.6 sans-serif;" +
       "color:#fff;padding:0 6px;border-radius:9px;cursor:pointer;pointer-events:auto;" +
