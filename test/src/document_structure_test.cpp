@@ -179,10 +179,35 @@ TEST_P(DocumentInsertSheet, a_reference_to_a_removed_sheet_is_lost) {
   document.remove(data);
   std::ignore = document.as_spreadsheet().recalculate();
 
-  const CellValue value = sheet_at(document, 0).cell(0, 0).value();
-  EXPECT_EQ(value.type(), ValueType::error);
-  EXPECT_EQ(value.formula(),
+  EXPECT_FALSE(sheet_at(document, 0).cell(0, 0).value().has_number());
+  // the save writes what reads it as `#REF!`, and the document keeps it
+  EXPECT_EQ(sheet_at(reopen(document), 0).cell(0, 0).value().formula(),
             formula_of(document, "of:=#REF!*2+#REF!", "#REF!*2+#REF!"));
+  EXPECT_EQ(sheet_at(document, 0).cell(0, 0).value().formula(),
+            formula_of(document, "of:=[$Data.A1]*2+[$Data.B:.B]",
+                       "Data!A1*2+Data!B:B"));
+}
+
+TEST_P(DocumentInsertSheet, a_restored_sheet_is_read_again) {
+  const Document document = create_document(GetParam());
+  const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");
+  data.set_cell(0, 0, CellValue(7.0));
+  sheet_at(document, 0)
+      .set_cell(0, 0,
+                CellValue().with_formula(
+                    formula_of(document, "of:=[$Data.A1]*2", "Data!A1*2")));
+  const std::string before = sheet_at(document, 0).cell(0, 0).value().formula();
+
+  document.remove(data);
+  std::ignore = reopen(document);
+  EXPECT_EQ(document.restore(data.identifier()).identifier(),
+            data.identifier());
+  std::ignore = document.as_spreadsheet().recalculate();
+
+  const Document saved = reopen(document);
+  EXPECT_EQ(sheet_at(saved, 1).name(), "Data");
+  EXPECT_EQ(sheet_at(saved, 0).cell(0, 0).value().formula(), before);
+  EXPECT_EQ(sheet_at(document, 0).cell(0, 0).value().number(), 14.0);
 }
 
 TEST(DocumentStructure, an_ods_keeps_a_reference_to_a_removed_sheet) {
@@ -251,8 +276,8 @@ TEST_P(DocumentInsertSheet, deleting_endpoints_contracts_a_3d_range) {
             formula_of(document, "of:=SUM([$Middle.A1:$Middle.A1])",
                        "SUM(Middle!A1)"));
   document.remove(middle);
-  EXPECT_EQ(sheet_at(reopen(document), 0).cell(0, 0).value().type(),
-            ValueType::error);
+  EXPECT_EQ(sheet_at(reopen(document), 0).cell(0, 0).value().formula(),
+            "SUM(#REF!)");
 }
 
 TEST_P(DocumentInsertSheet, a_formula_reads_a_moved_sheet) {

@@ -486,7 +486,8 @@ void Document::renumber_sheets_(const std::optional<std::uint32_t> from,
 }
 
 void Document::remove_sheet(const ElementIdentifier sheet,
-                            const std::uint32_t index) {
+                            const std::uint32_t index,
+                            const std::string &name) {
   const AbsPath workbook_path("/xl/workbook.xml");
   pugi::xml_node relationships = part(AbsPath("/xl/_rels/workbook.xml.rels"));
   pugi::xml_node types = part(AbsPath("/[Content_Types].xml"));
@@ -499,30 +500,114 @@ void Document::remove_sheet(const ElementIdentifier sheet,
     throw UnsupportedOperation();
   }
 
-  const std::string id = entry.attribute("r:id").value();
+  RemovedSheet removed;
+  removed.sheet = sheet;
+  removed.name = name;
+  removed.sheet_id = entry.attribute("sheetId").value();
+  removed.relationship_id = entry.attribute("r:id").value();
+  removed.index = index;
   Relations &workbook_relations =
       m_xml_documents_and_relations.at(workbook_path).second;
-  const AbsPath sheet_path =
-      resolve_part_path(workbook_path, workbook_relations.at(id));
-  sheets.remove_child(entry);
-  relationships.remove_child(
-      relationships.find_child_by_attribute("Relationship", "Id", id.c_str()));
-  workbook_relations.erase(id);
-  types.remove_child(types.find_child_by_attribute(
-      "Override", "PartName", sheet_path.string().c_str()));
+  removed.target = workbook_relations.at(removed.relationship_id);
+  removed.path = resolve_part_path(workbook_path, removed.target);
+  removed.written =
+      std::ranges::find(m_written_parts, removed.path) != m_written_parts.end();
+
+  // aside in the parking of each part, which no save writes
+  removed.parked = xml::parking_of(entry).append_child("odr:sheet");
+  removed.parked.append_move(entry);
+  for (pugi::xml_node local :
+       workbook().child("definedNames").children("definedName")) {
+    if (local.attribute("localSheetId") &&
+        local.attribute("localSheetId").as_uint() == index) {
+      removed.parked.append_copy(local);
+    }
+  }
+  removed.relationship =
+      xml::parking_of(relationships)
+          .append_move(relationships.find_child_by_attribute(
+              "Relationship", "Id", removed.relationship_id.c_str()));
+  removed.content_type =
+      xml::parking_of(types).append_move(types.find_child_by_attribute(
+          "Override", "PartName", removed.path.string().c_str()));
+  workbook_relations.erase(removed.relationship_id);
 
   // the dom stays, because the registry holds nodes in it
-  std::erase(m_written_parts, sheet_path);
-  for (const AbsPath &path : {sheet_path, relationships_path(sheet_path)}) {
+  std::erase(m_written_parts, removed.path);
+  for (const AbsPath &path : {removed.path, relationships_path(removed.path)}) {
     if (m_files->is_file(path)) {
       m_dropped_parts.push_back(path);
     }
   }
 
   renumber_sheets_(index, std::nullopt);
+  m_element_registry.park(sheet);
+  m_removed_sheets.push_back(std::move(removed));
+}
 
-  m_element_registry.unlink_child(sheet);
-  m_element_registry.invalidate(sheet);
+void Document::restore_sheet(const ElementIdentifier sheet) {
+  const auto found =
+      std::ranges::find(m_removed_sheets, sheet, &RemovedSheet::sheet);
+  if (found == m_removed_sheets.end()) {
+    throw std::invalid_argument("sheet " + std::to_string(sheet) +
+                                " was not removed");
+  }
+  m_element_registry.unpark(sheet);
+  RemovedSheet removed = std::move(*found);
+  m_removed_sheets.erase(found);
+
+  // where the registry put it back, which sheets removed or moved since
+  // decide
+  std::uint32_t index = 0;
+  for (ElementIdentifier id =
+           m_element_registry.element_at(m_root_element).first_child_id;
+       id != sheet; id = m_element_registry.element_at(id).next_sibling_id) {
+    ++index;
+  }
+  renumber_sheets_(std::nullopt, index);
+
+  pugi::xml_node sheets = workbook().child("sheets");
+  pugi::xml_node before = sheets.child("sheet");
+  for (std::uint32_t i = 0; i < index && before; ++i) {
+    before = before.next_sibling("sheet");
+  }
+  const pugi::xml_node entry = removed.parked.child("sheet");
+  if (before) {
+    sheets.insert_move_before(entry, before);
+  } else {
+    sheets.append_move(entry);
+  }
+  if (removed.parked.child("definedName")) {
+    pugi::xml_node names = workbook().child("definedNames");
+    if (!names) {
+      // ECMA-376 18.2.27: the names follow the sheets and their references
+      pugi::xml_node after = sheets;
+      for (const char *preceding : {"functionGroups", "externalReferences"}) {
+        if (const pugi::xml_node node = workbook().child(preceding)) {
+          after = node;
+        }
+      }
+      names = workbook().insert_child_after("definedNames", after);
+    }
+    while (const pugi::xml_node local = removed.parked.child("definedName")) {
+      local.attribute("localSheetId").set_value(index);
+      names.append_move(local);
+    }
+  }
+  removed.parked.parent().remove_child(removed.parked);
+
+  pugi::xml_node relationships = part(AbsPath("/xl/_rels/workbook.xml.rels"));
+  relationships.append_move(removed.relationship);
+  part(AbsPath("/[Content_Types].xml")).append_move(removed.content_type);
+  m_xml_documents_and_relations.at(AbsPath("/xl/workbook.xml"))
+      .second.emplace(removed.relationship_id, removed.target);
+
+  for (const AbsPath &path : {removed.path, relationships_path(removed.path)}) {
+    std::erase(m_dropped_parts, path);
+  }
+  if (removed.written) {
+    m_written_parts.push_back(removed.path);
+  }
 }
 
 void Document::move_sheet(const ElementIdentifier sheet,
@@ -571,6 +656,162 @@ bool Document::is_savable(const bool encrypted) const noexcept {
   return !encrypted && !is_decrypted();
 }
 
+namespace {
+
+/// Drops the cached result of each formula cell of @p copy whose formula
+/// differs from @p live's, and of the cells sharing such a formula: a reader
+/// computes them again rather than show what the old formula gave.
+void drop_stale_results(const pugi::xml_node live, const pugi::xml_node copy) {
+  const auto drop = [](pugi::xml_node cell) {
+    cell.remove_child("v");
+    cell.remove_attribute("t");
+  };
+  std::vector<std::string> shared;
+  pugi::xml_node live_row = live.child("sheetData").child("row");
+  for (pugi::xml_node row : copy.child("sheetData").children("row")) {
+    pugi::xml_node live_cell = live_row.child("c");
+    for (pugi::xml_node cell : row.children("c")) {
+      const pugi::xml_node formula = cell.child("f");
+      if (formula && std::string_view(formula.text().get()) !=
+                         live_cell.child("f").text().get()) {
+        drop(cell);
+        if (std::string_view(formula.attribute("t").value()) == "shared") {
+          shared.emplace_back(formula.attribute("si").value());
+        }
+      }
+      live_cell = live_cell.next_sibling("c");
+    }
+    live_row = live_row.next_sibling("row");
+  }
+  if (shared.empty()) {
+    return;
+  }
+  for (pugi::xml_node row : copy.child("sheetData").children("row")) {
+    for (pugi::xml_node cell : row.children("c")) {
+      if (std::ranges::find(shared, cell.child("f").attribute("si").value()) !=
+          shared.end()) {
+        drop(cell);
+      }
+    }
+  }
+}
+
+} // namespace
+
+std::unordered_map<AbsPath, pugi::xml_document>
+Document::without_removed_sheets_() const {
+  std::unordered_map<AbsPath, pugi::xml_document> copies;
+  if (m_removed_sheets.empty()) {
+    return copies;
+  }
+  const auto copy = [&](const AbsPath &path) {
+    auto [it, made] = copies.try_emplace(path);
+    if (made) {
+      if (const auto parsed = m_xml_documents_and_relations.find(path);
+          parsed != m_xml_documents_and_relations.end()) {
+        it->second.reset(parsed->second.first);
+      } else {
+        it->second = xml::parse(*m_files, path);
+      }
+    }
+    return it->second.document_element();
+  };
+
+  // what can read a sheet: every sheet's cells and tables, and every chart
+  std::vector<std::string> names;
+  std::vector<NamedWorksheet> worksheets;
+  std::vector<NamedWorksheet> tables;
+  std::vector<pugi::xml_node> charts;
+  // each sheet's dom and its copy
+  std::vector<std::pair<pugi::xml_node, pugi::xml_node>> rewritten;
+  for (ElementIdentifier id =
+           m_element_registry.element_at(m_root_element).first_child_id;
+       id != null_element_id;
+       id = m_element_registry.element_at(id).next_sibling_id) {
+    const std::string &name = m_element_registry.sheet_element_at(id).name;
+    const ElementRegistry::ElementRelations &relations =
+        *m_element_registry.element_relations(id);
+    const pugi::xml_node worksheet = copy(relations.origin);
+    rewritten.emplace_back(m_xml_documents_and_relations.at(relations.origin)
+                               .first.document_element(),
+                           worksheet);
+    names.push_back(name);
+    worksheets.push_back({.name = name, .node = worksheet});
+    for (const AbsPath &table :
+         parse_relationship_targets(*m_files, relations.origin, "table")) {
+      tables.push_back({.name = name, .node = copy(table)});
+    }
+    const auto drawing = relations.relations->find(
+        worksheet.child("drawing").attribute("r:id").value());
+    if (drawing == relations.relations->end()) {
+      continue;
+    }
+    const AbsPath drawing_path =
+        resolve_part_path(relations.origin, drawing->second);
+    const Relations drawing_relations =
+        parse_relationships(*m_files, drawing_path);
+    for (const pugi::xpath_node chart :
+         copy(drawing_path).select_nodes("//*[local-name()='chart']")) {
+      if (const auto target =
+              drawing_relations.find(chart.node().attribute("r:id").value());
+          target != drawing_relations.end()) {
+        charts.push_back(copy(resolve_part_path(drawing_path, target->second)));
+      }
+    }
+  }
+
+  // a reference over a range of sheets counts them in their order at each
+  // removal: the sheets as they were, taken out again one by one
+  for (const RemovedSheet &removed : std::views::reverse(m_removed_sheets)) {
+    names.insert(names.begin() +
+                     std::min<std::ptrdiff_t>(removed.index, std::ssize(names)),
+                 removed.name);
+  }
+  const AbsPath workbook_path("/xl/workbook.xml");
+  for (const RemovedSheet &removed : m_removed_sheets) {
+    formula::SheetEdit rows{.sheet = removed.name,
+                            .count = std::numeric_limits<std::uint32_t>::max(),
+                            .insert = false,
+                            .sheet_order = names};
+    std::erase(names, removed.name);
+    formula::SheetEdit columns = rows;
+    columns.axis = formula::Axis::column;
+    for (const formula::SheetEdit &edit : {rows, columns}) {
+      move_workbook_references(copy(workbook_path), worksheets,
+                               pugi::xml_node(), removed.sheet_id, edit);
+      for (const pugi::xml_node chart : charts) {
+        move_chart(chart, edit);
+      }
+      for (const NamedWorksheet &table : tables) {
+        move_table_formulas(table.node, table.name, edit);
+      }
+    }
+  }
+
+  for (const auto &[live, written] : rewritten) {
+    drop_stale_results(live, written);
+  }
+
+  // the calculation chain names cells that changed; Excel rebuilds it, as
+  // `fullCalcOnLoad` asks it to anyway
+  if (const std::optional<AbsPath> chain =
+          parse_relationship_target(*m_files, workbook_path, "calcChain")) {
+    copies[*chain].reset();
+    pugi::xml_node relationships = copy(AbsPath("/xl/_rels/workbook.xml.rels"));
+    for (pugi::xml_node relationship : relationships.children("Relationship")) {
+      if (std::string_view(relationship.attribute("Type").value())
+              .ends_with("/calcChain")) {
+        relationships.remove_child(relationship);
+        break;
+      }
+    }
+    pugi::xml_node types = copy(AbsPath("/[Content_Types].xml"));
+    types.remove_child(types.find_child_by_attribute("Override", "PartName",
+                                                     chain->string().c_str()));
+  }
+  return copies;
+}
+
 void Document::save(std::ostream &out) const {
   if (!is_savable(false)) {
     throw UnsupportedOperation();
@@ -581,22 +822,37 @@ void Document::save(std::ostream &out) const {
   calc_node.remove_attribute("fullCalcOnLoad");
   calc_node.append_attribute("fullCalcOnLoad").set_value("1");
 
+  const std::unordered_map<AbsPath, pugi::xml_document> copies =
+      without_removed_sheets_();
+
   // TODO this would decrypt/inflate and encrypt/deflate again
   zip::ZipArchive archive;
 
-  for (const AbsPath &path : m_written_parts) {
+  const auto write = [&](const AbsPath &path, const pugi::xml_document &xml) {
     std::ostringstream content;
     // pugixml is never asked to parse the declaration, so it writes none back
     content << R"(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>)";
-    xml::print_document(m_xml_documents_and_relations.at(path).first, content);
+    xml::print_document(xml, content);
     archive.insert_file(std::end(archive), path.rebase(AbsPath("/")),
                         std::make_shared<MemoryFile>(content.str()));
+  };
+  for (const AbsPath &path : m_written_parts) {
+    if (!copies.contains(path)) {
+      write(path, m_xml_documents_and_relations.at(path).first);
+    }
+  }
+  // a copy without a root is a part the save leaves out
+  for (const auto &[path, xml] : copies) {
+    if (xml.document_element()) {
+      write(path, xml);
+    }
   }
   for (auto walker = m_files->file_walker(AbsPath("/")); !walker->end();
        walker->next()) {
     const AbsPath &path = walker->path();
     if (std::ranges::find(m_written_parts, path) != m_written_parts.end() ||
-        std::ranges::find(m_dropped_parts, path) != m_dropped_parts.end()) {
+        std::ranges::find(m_dropped_parts, path) != m_dropped_parts.end() ||
+        copies.contains(path)) {
       continue;
     }
     const RelPath relative = path.rebase(AbsPath("/"));
@@ -715,10 +971,10 @@ public:
     return sheet;
   }
 
-  /// A reference to the sheet becomes `#REF!`: the rewrite of a delete of
-  /// every row, then of every column, which leaves none standing. A sheet
-  /// holding a table or a pivot table, or one a pivot cache reads, is
-  /// refused: what names them is not rewritten.
+  /// References to the sheet stay as written and read `#REF!` while it is
+  /// gone; `save` writes them so, as the rewrite of a delete of every row,
+  /// then of every column. A sheet holding a table or a pivot table, or one
+  /// a pivot cache reads, is refused: what names them is not rewritten.
   void element_remove(const ElementIdentifier element_id) const override {
     if (element_type(element_id) != ElementType::sheet) {
       throw UnsupportedOperation();
@@ -747,37 +1003,20 @@ public:
         })) {
       throw UnsupportedOperation();
     }
+    // what the save rewrites must parse
     const Readers readers = readers_of(element_id);
-    for (const NamedWorksheet &worksheet : readers.worksheets) {
-      rows.sheet_order.push_back(worksheet.name);
-    }
-    formula::SheetEdit columns = rows;
-    columns.axis = formula::Axis::column;
     const auto index = static_cast<std::uint32_t>(
         std::ranges::find(readers.sheet_ids, element_id) -
         readers.sheet_ids.begin());
-
-    const std::string sheet_id = sheet_id_of(element_id);
-    for (const formula::SheetEdit &edit : {rows, columns}) {
-      move_workbook_references(
-          m_document->workbook(), readers.worksheets,
-          m_document->related_part(AbsPath("/xl/workbook.xml"), "calcChain"),
-          sheet_id, edit);
-      for (const pugi::xml_node chart : readers.charts) {
-        move_chart(chart, edit);
-      }
-      for (const NamedWorksheet &table : readers.other_tables) {
-        move_table_formulas(table.node, table.name, edit);
-      }
-    }
-    m_document->drop_empty_calc_chain();
-    m_document->remove_sheet(element_id, index);
+    m_document->remove_sheet(element_id, index, rows.sheet);
     m_edits.note_moved();
-    for (const ElementIdentifier id : readers.sheet_ids) {
-      if (id != element_id) {
-        index_shared_formulas(m_registry->sheet_element_at(id));
-      }
-    }
+  }
+
+  ElementIdentifier
+  element_restore(const ElementIdentifier element_id) const override {
+    m_document->restore_sheet(element_id);
+    m_edits.note_moved();
+    return element_id;
   }
 
   void spreadsheet_move_sheet(const ElementIdentifier sheet,

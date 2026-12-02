@@ -92,8 +92,10 @@ creation rules are in [document creation](document-creation.md).
 - A sheet is addressed by position, counted as the ops before it left the
   sheets. `page` is a slide id, or the created id of one inserted earlier.
   `moveSlide` states the index the slide leaves, `from`, as its inverse.
-- A removed odp slide or ods sheet comes back with `restoreElement`; a pptx
-  slide and an xlsx sheet do not yet.
+- A removed odp slide, ods or xlsx sheet comes back with `restoreElement`; a
+  pptx slide does not yet. A removed xlsx sheet's references stay as written
+  in the document; the save writes them as `#REF!` on copies of the parts,
+  so a restore finds them as they were.
 - A move's `index` is where the element ends up, counted after the move.
 - Lengths are `Measure` strings, such as `"2.5cm"`.
 

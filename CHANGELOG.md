@@ -54,11 +54,13 @@ The release run heads these entries with the version and opens a fresh
 - `Document::restore` brings back what `Document::remove` took, under the
   same ids, and `Document::unmerge_paragraph` takes back
   `merge_paragraph_with_next`. A removed element is kept until the document
-  closes; a save leaves it out. odt, docx and the shapes and text of pptx
-  restore; a removed xlsx sheet and pptx slide do not yet. Removals come back
+  closes; a save leaves it out. odt, docx, xlsx sheets and the shapes and
+  text of pptx restore; a removed pptx slide does not yet. Removals come back
   in reverse order.
-- Removing an ods sheet leaves the formulas that read it as written: they
-  read `#REF!` until the sheet is restored. An xlsx still rewrites them.
+- Removing an ods or xlsx sheet leaves the formulas that read it as written:
+  they read `#REF!` until the sheet is restored. An xlsx save writes them as
+  `#REF!` while the sheet is gone, with their cached results dropped, and
+  leaves out the calculation chain, which Excel rebuilds.
 - Removing an odp slide leaves the custom shows that list it as they are;
   LibreOffice passes over a name no page carries.
 

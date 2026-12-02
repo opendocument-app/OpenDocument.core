@@ -598,13 +598,14 @@ private:
     return {{"op", "removeSheet"}, {"sheet", index}};
   }
 
-  /// Whether a removed sheet or slide comes back: odf keeps it, an xlsx
-  /// sheet and a pptx slide take parts of the package with them.
+  /// Whether a removed sheet or slide comes back: odf and xlsx keep it, a
+  /// pptx slide takes parts of the package with it.
   [[nodiscard]] bool keeps_removed_parts() const {
     const FileType type = m_document->file_type();
     return type == FileType::opendocument_spreadsheet ||
            type == FileType::opendocument_presentation ||
-           type == FileType::opendocument_graphics;
+           type == FileType::opendocument_graphics ||
+           type == FileType::office_open_xml_workbook;
   }
 
   std::optional<nlohmann::json> remove_sheet(const nlohmann::json &op) const {

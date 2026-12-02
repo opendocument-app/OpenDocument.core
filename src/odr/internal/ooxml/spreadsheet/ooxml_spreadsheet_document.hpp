@@ -9,6 +9,7 @@
 #include <iosfwd>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -58,10 +59,15 @@ public:
   /// An empty worksheet named @p name at @p index among the sheets, with its
   /// part, relationship, content type and `sheet` entry.
   ElementIdentifier insert_sheet(std::uint32_t index, const std::string &name);
-  /// Takes the sheet @p sheet, the @p index -th, out of the workbook: its
-  /// `sheet` entry, relationship, content type, part and the names local to
-  /// it. References to it are the caller's.
-  void remove_sheet(ElementIdentifier sheet, std::uint32_t index);
+  /// Takes the sheet @p sheet, the @p index -th, named @p name, out of the
+  /// workbook: its `sheet` entry, relationship, content type, part and the
+  /// names local to it go aside for @ref restore_sheet. References to it stay
+  /// as written; `save` writes them as `#REF!` while it is gone.
+  void remove_sheet(ElementIdentifier sheet, std::uint32_t index,
+                    const std::string &name);
+  /// Puts back what @ref remove_sheet took of @p sheet, where it was.
+  /// @throws std::invalid_argument for a sheet it did not take.
+  void restore_sheet(ElementIdentifier sheet);
   /// Puts the sheet @p sheet at @p index among the sheets, counted after the
   /// move, with what counts sheets by position.
   void move_sheet(ElementIdentifier sheet, std::uint32_t index);
@@ -80,6 +86,26 @@ private:
   /// The parts of the package `save` leaves out.
   std::vector<AbsPath> m_dropped_parts;
 
+  /// What @ref remove_sheet took aside, in the order it took it.
+  struct RemovedSheet final {
+    ElementIdentifier sheet{null_element_id};
+    std::string name;
+    /// The workbook's `sheetId`, which a calculation chain names it by.
+    std::string sheet_id;
+    std::string relationship_id;
+    std::string target;
+    /// Where it sat among the sheets, for what counts sheets by position.
+    std::uint32_t index{0};
+    AbsPath path;
+    bool written{false};
+    /// Holds its `sheet` entry and its local names, in the workbook's
+    /// parking.
+    pugi::xml_node parked;
+    pugi::xml_node relationship;
+    pugi::xml_node content_type;
+  };
+  std::vector<RemovedSheet> m_removed_sheets;
+
   ElementRegistry m_element_registry;
   StyleRegistry m_style_registry;
   number_format::Epoch m_epoch{number_format::Epoch::from_1900};
@@ -91,6 +117,10 @@ private:
   /// @p to; no @p from is an insert, no @p to a removal.
   void renumber_sheets_(std::optional<std::uint32_t> from,
                         std::optional<std::uint32_t> to);
+  /// Copies of the parts that read a removed sheet, with every reference to
+  /// it written as `#REF!`, by path; empty while none is removed.
+  [[nodiscard]] std::unordered_map<AbsPath, pugi::xml_document>
+  without_removed_sheets_() const;
 };
 
 } // namespace odr::internal::ooxml::spreadsheet
