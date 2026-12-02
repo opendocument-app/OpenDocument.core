@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -413,15 +414,22 @@ TEST(EditReplay, an_envelope_with_an_op_of_no_inverse_answers_none) {
   EXPECT_TRUE(result.at("inverse").is_null());
 }
 
-TEST(EditReplay, a_removed_xlsx_sheet_has_no_inverse) {
+TEST(EditReplay, a_removed_xlsx_sheet_comes_back_by_its_inverse) {
   const Document document = create_document(FileType::office_open_xml_workbook);
-  std::ignore = document.as_spreadsheet().insert_sheet(1, "B");
+  const Sheet b = document.as_spreadsheet().insert_sheet(1, "B");
   EditReplay replay(document);
 
   const nlohmann::json result =
       replay.apply(envelope({{{"op", "removeSheet"}, {"sheet", 1}}}));
+  EXPECT_EQ(result.at("inverse"),
+            nlohmann::json::array(
+                {{{"op", "restoreElement"}, {"id", b.identifier()}}}));
 
-  EXPECT_TRUE(result.at("inverse").is_null());
+  std::ignore = replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ((*std::next(document.root_element().children().begin()))
+                .as_sheet()
+                .name(),
+            "B");
 }
 
 TEST(EditReplay, a_merge_taken_back_keeps_a_removed_run_in_place) {

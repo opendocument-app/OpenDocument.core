@@ -151,7 +151,7 @@ TEST(OoxmlSpreadsheetSheets, names_and_views_follow_a_move) {
   EXPECT_LT(workbook.find(R"(name="u")"), workbook.find(R"(name="s")"));
 }
 
-TEST(OoxmlSpreadsheetSheets, the_calc_chain_loses_the_removed_sheet) {
+TEST(OoxmlSpreadsheetSheets, the_calc_chain_goes_while_a_sheet_is_removed) {
   const Document document =
       decode(three_sheets(R"(<row r="1"><c r="A1"><f>1+1</f></c></row>)", "",
                           R"(<c r="A1" i="3"/><c r="A1" i="7"/>)"
@@ -159,9 +159,13 @@ TEST(OoxmlSpreadsheetSheets, the_calc_chain_loses_the_removed_sheet) {
 
   document.remove(sheet_at(document, 1));
 
-  const std::string chain = saved_part(document, "/xl/calcChain.xml");
-  EXPECT_TRUE(contains(chain, R"(i="3")"));
-  EXPECT_FALSE(contains(chain, R"(i="7")"));
+  // Excel rebuilds it, as `fullCalcOnLoad` asks it to anyway
+  EXPECT_FALSE(
+      saved_document(document).as_filesystem().exists("/xl/calcChain.xml"));
+  EXPECT_FALSE(contains(saved_part(document, "/xl/_rels/workbook.xml.rels"),
+                        "calcChain"));
+  EXPECT_FALSE(
+      contains(saved_part(document, "/[Content_Types].xml"), "calcChain"));
 }
 
 TEST(OoxmlSpreadsheetSheets, refuses_to_remove_a_sheet_holding_a_table) {
