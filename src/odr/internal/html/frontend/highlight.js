@@ -158,6 +158,9 @@
 
   window.addEventListener("scroll", schedule, { capture: true, passive: true });
   window.addEventListener("resize", schedule);
+  // the text moved under the marks
+  document.addEventListener("odr-pagination-change", schedule);
+  document.addEventListener("odr-chunk-filled", schedule);
 
   odr.highlight = {
     /// Marks under @p key, a CSS identifier, in @p mark's `color`: what its
@@ -202,9 +205,5 @@
     keys: function () {
       return Array.from(marks.keys());
     },
-
-    /// Draws every mark again, once per frame: after the page changed or
-    /// moved.
-    refresh: schedule,
   };
 })();

@@ -265,11 +265,16 @@
   // what another participant removed, by id, for its restore
   var removedRemotely = new Map();
 
-  /// The element @p id names in the model: the page, or the source a view
-  /// projects.
-  function byId(id) {
+  /// The element @p id names in the model, the page or the source a view
+  /// projects; null where there is none.
+  function addressed(id) {
     var model = viewAdapter() ? odr.documentView.source : root;
-    var found = model.querySelector('[data-odr-id="' + String(id) + '"]');
+    return model.querySelector('[data-odr-id="' + String(id) + '"]');
+  }
+
+  /// The element @p id names in the model; throws where there is none.
+  function byId(id) {
+    var found = addressed(id);
     if (found === null) {
       throw new Error("no element " + id);
     }
@@ -2950,12 +2955,6 @@
   }
 
   // --------------------------------------------------------------- presence
-
-  /// The element @p id names in the model, or null.
-  function addressed(id) {
-    var model = viewAdapter() ? odr.documentView.source : root;
-    return model.querySelector('[data-odr-id="' + String(id) + '"]');
-  }
 
   /// The DOM point (@p container, @p offset) as a selection travels:
   /// `{element, offset}`, a run and an offset into its text, or a paragraph

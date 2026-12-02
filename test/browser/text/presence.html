@@ -291,6 +291,17 @@
         .then(function () {
           check("its caret shows nowhere", caretOf(8) !== null && caretOf(8).style.display === "none");
           check("one that leaves is gone", odr.editing.receive(presence(8, 2, 5, null)) && peer(8) === null);
+          odr.editing.receive(presence(9, 1, 6, span(11, 0, 0)));
+          odr.editing.receive(presence(9, 2, 5, null));
+          check(
+            "and stays gone where its last update waited",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 6,
+              ops: [{ op: "insertText", id: 11, offset: 0, text: "+" }],
+            }) && peer(9) === null,
+            peer(9)
+          );
           return frames();
         })
         .then(function () {
@@ -306,12 +317,12 @@
           odr.onPresence = function (message) {
             bridged.push(message);
           };
-          odr.editing.connect({ client: 6, revision: 5 });
+          odr.editing.connect({ client: 6, revision: 6 });
           caretAt(11, 1);
           return frames().then(function () {
             check(
               "without a submit, presence goes to onPresence",
-              bridged.length === 1 && bridged[0].client === 6 && bridged[0].base === 5,
+              bridged.length === 1 && bridged[0].client === 6 && bridged[0].base === 6,
               bridged
             );
           });

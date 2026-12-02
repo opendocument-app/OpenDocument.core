@@ -368,9 +368,9 @@
     }
     var peer = peers.get(message.client);
     if (message.selection === null) {
-      if (peer !== undefined) {
-        peers.delete(message.client);
-        connection.ahead.delete(message.client);
+      // an update that waited for a revision must not bring it back
+      connection.ahead.delete(message.client);
+      if (peers.delete(message.client)) {
         schedulePeers();
       }
       return true;
@@ -390,8 +390,9 @@
     }
     peer.seq = message.seq;
     peer.name = typeof message.name === "string" ? message.name : "";
+    // the color goes into a stylesheet
     peer.color =
-      typeof message.color === "string"
+      typeof message.color === "string" && CSS.supports("color", message.color)
         ? message.color
         : COLORS[Math.abs(message.client) % COLORS.length];
     peer.selection = since === null ? null : moved(message.selection, since);

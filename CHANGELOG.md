@@ -50,7 +50,6 @@ The release run heads these entries with the version and opens a fresh
   in view. A pushed transaction that names its `client` moves that
   participant's caret with what it typed. The page module gains
   `transformPosition`. See `docs/design/presence.md`.
-- The host bridge forwards `odr.onTransaction`, which it did not before.
 
 - `Document::edit` and `TextFile::edit` take edit envelope version 3 and refuse every other
   version. Every op states what it replaces (`from`, or the text it deletes),
