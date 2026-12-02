@@ -245,10 +245,22 @@
           );
           check("the session refuses it too, quietly", odr.editing.receive({ type: "refuse", id: styled.id }) && refusals.length === 0);
 
+          check(
+            "a value a cell holds already is taken",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 12,
+              ops: [setCell(0, 3, number(20), number(20))],
+            }) &&
+              odr.editing.isConnected() &&
+              column(0) === ",,8,20,3,,",
+            column(0)
+          );
+
           note("what the page cannot show");
           check(
             "a sheet op the page cannot apply ends the connection",
-            odr.editing.receive({ type: "transaction", revision: 12, ops: [{ op: "insertSheet", index: 0 }] }) === false &&
+            odr.editing.receive({ type: "transaction", revision: 13, ops: [{ op: "insertSheet", index: 0 }] }) === false &&
               !odr.editing.isConnected() &&
               errors.length === 1
           );

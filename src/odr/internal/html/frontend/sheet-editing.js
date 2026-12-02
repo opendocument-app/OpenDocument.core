@@ -2962,10 +2962,21 @@
       if (editingAt !== null && editingAt.column === op.column && editingAt.row === op.row) {
         close();
       }
-      if (!write(op.column, op.row, op.value, made) && made !== null) {
+      if (write(op.column, op.row, op.value, made)) {
+        return true;
+      }
+      // nothing written is right only where the cell holds the value already
+      var cell = sheetApi.cellAt(op.column, op.row);
+      var holds =
+        cell !== null &&
+        (op.value.type === "formula"
+          ? formulaOf(cell).formula === op.value.formula
+          : formulaOf(cell).formula === null &&
+            same(sheetApi.valueAt(op.column, op.row), op.value));
+      if (made !== null) {
         sheetApi.unmaterialize(made);
       }
-      return true;
+      return holds;
     }
     if (STYLE_OPS.indexOf(op.op) === -1 || !styles || !valid(op.style)) {
       return false;
