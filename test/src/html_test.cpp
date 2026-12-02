@@ -130,7 +130,7 @@ TEST(html, an_editable_presentation_carries_its_edit_templates) {
               std::string::npos);
     EXPECT_EQ(occurrences(editable, R"(class="odr-text-box-template")"), 1);
     // the slide, then one per layout
-    EXPECT_EQ(occurrences(editable, "data-odr-page="), 7);
+    EXPECT_EQ(occurrences(editable, R"( data-odr-page=")"), 7);
     // rendering the templates inserts no slide
     EXPECT_EQ(document.root_element().first_child().next_sibling(), Element());
 
