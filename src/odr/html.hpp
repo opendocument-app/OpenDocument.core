@@ -165,9 +165,11 @@ struct HtmlConfig {
   /// `odr.editing.setFramePrompt` overrides it.
   std::optional<std::string> editing_frame_prompt;
   /// Write the module that takes another participant's edits past the page's
-  /// own unanswered ones, about 730 KB, and empty where the build carries no
-  /// page module. Without it a connected page that has edits unanswered
-  /// when another participant's arrive disconnects. Needs @ref editable.
+  /// own unanswered ones into a document or sheet page, about 730 KB, and
+  /// empty where the build carries no page module. An editable sheet of a
+  /// format with formulas carries it anyway. Without it a connected page that
+  /// has edits unanswered when another participant's arrive disconnects. Needs
+  /// @ref editable.
   bool collaborative_editing{false};
 
   /// Whether the view's scripts take the keys that move the selection: the
