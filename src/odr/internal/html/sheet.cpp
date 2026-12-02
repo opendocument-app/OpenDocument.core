@@ -1351,7 +1351,8 @@ void html::write_sheet_scripts(const WritingState &state) {
   write_spreadsheet_script(state);
   if (state.config().editable) {
     // a sheet without a formula takes one as typed input
-    if (state.document_editable() && state.formula_syntax().has_value()) {
+    if ((state.document_editable() && state.formula_syntax().has_value()) ||
+        state.config().collaborative_editing) {
       write_formula_script(state);
     }
     write_sheet_editing_script(state);
