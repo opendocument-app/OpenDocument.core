@@ -3,6 +3,7 @@
 #include <odr/internal/common/edit_transform.hpp>
 #include <odr/internal/util/string_util.hpp>
 
+#include <algorithm>
 #include <array>
 #include <stdexcept>
 #include <string>
@@ -147,11 +148,8 @@ nlohmann::json TextEditSession::apply_ops(const nlohmann::json &envelope) {
       {"ops", {{{"op", "setContent"}, {"from", m_text}, {"text", text}}}}}
                   .dump());
   m_text = std::move(text);
-  nlohmann::json inverse = nlohmann::json::array();
-  for (auto it = inverses.rbegin(); it != inverses.rend(); ++it) {
-    inverse.push_back(std::move(*it));
-  }
-  return {{"ids", nlohmann::json::object()}, {"inverse", std::move(inverse)}};
+  std::ranges::reverse(inverses);
+  return {{"ids", nlohmann::json::object()}, {"inverse", std::move(inverses)}};
 }
 
 } // namespace odr::internal::html
