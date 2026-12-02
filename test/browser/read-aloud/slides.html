@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>read-aloud checks: slides</title>
+    <link rel="stylesheet" href="document.css" />
+    <!-- what the renderer writes for a single-page layout -->
+    <style>
+      @media screen {
+        [data-odr-page-current] .odr-page:not(.odr-page-current) {
+          display: none;
+        }
+      }
+      .odr-page { width: 15cm; height: 8cm; position: relative; }
+    </style>
+  </head>
+  <body class="odr-body odr-background" data-odr-page-layout="single">
+    <!-- Three slides as the renderer writes a presentation, one shown at a
+         time; a text frame each for the title and the body. -->
+    <div class="odr-pages">
+      <div class="odr-page-outer odr-page">
+        <div class="odr-text-frame"><x-p><x-s>title1</x-s><wbr></x-p></div>
+        <div class="odr-text-frame"><x-p><x-s>subtitle</x-s><wbr></x-p></div>
+      </div>
+      <div class="odr-page-outer odr-page">
+        <div class="odr-text-frame"><x-p><x-s>title2</x-s><wbr></x-p></div>
+        <div class="odr-text-frame">
+          <div class="odr-list" role="list">
+            <div class="odr-list-item" role="listitem"><x-p><x-s class="odr-list-marker">●</x-s><x-s>point1</x-s><wbr></x-p></div>
+            <div class="odr-list-item" role="listitem"><x-p><x-s class="odr-list-marker">●</x-s><x-s>point2</x-s><wbr></x-p></div>
+          </div>
+        </div>
+      </div>
+      <div class="odr-page-outer odr-page">
+        <div class="odr-text-frame"><x-p><x-s>title3</x-s><wbr></x-p></div>
+      </div>
+    </div>
+
+    <div aria-hidden="true"><div id="report"></div></div>
+    <script src="blocks.js"></script>
+    <script src="search.js"></script>
+    <script src="read-aloud.js"></script>
+    <script src="viewport.js"></script>
+    <script src="checks.js"></script>
+    <script src="host.js"></script>
+    <script>
+      host.start("start");
+      host
+        .readAll()
+        .then(function (texts) {
+          check("a slide is read, and then reading waits", JSON.stringify(texts) === JSON.stringify(["title1", "subtitle"]), texts);
+          check("the host hears a null", host.last() === null && odr.readAloud.current() === null);
+          check("with nothing highlighted", host.highlight("odr-read-block") === null);
+          var count = host.sent.length;
+          check("next goes on with the next slide", odr.readAloud.next() && host.sent[count].text === "title2" && host.sent[count].flush === true, host.sent.slice(count));
+          return host.frames();
+        })
+        .then(function () {
+          check("and turns to it", odr.getPage() === 1, odr.getPage());
+          return host.readAll();
+        })
+        .then(function (texts) {
+          check("its list without the bullets", JSON.stringify(texts) === JSON.stringify(["title2", "point1", "point2"]), texts);
+          odr.readAloud.previous();
+          return host.until(function () {
+            return odr.readAloud.current() !== null;
+          });
+        })
+        .then(function () {
+          check("previous from the end of a slide reads its last again", odr.readAloud.current().text === "point2", odr.readAloud.current());
+          host.start("start", { continuous: true });
+          return host.readAll();
+        })
+        .then(function (texts) {
+          check(
+            "continuous reads on through the slides",
+            JSON.stringify(texts) === JSON.stringify(["title1", "subtitle", "title2", "point1", "point2", "title3"]),
+            texts
+          );
+          check("turning the pages", odr.getPage() === 2, odr.getPage());
+        });
+    </script>
+  </body>
+</html>

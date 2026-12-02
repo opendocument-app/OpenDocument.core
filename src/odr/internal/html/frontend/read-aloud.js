@@ -59,11 +59,46 @@
     return node.nodeType === Node.ELEMENT_NODE && node.hasAttribute("data-odr-chunk-src");
   }
 
-  /// What is read: the source of a paginated view, which holds all of the
-  /// text and never changes for a relayout; else the page.
+  /// What is read: the sheet shown, of a workbook; the source of a
+  /// paginated view, which holds all of the text and never changes for a
+  /// relayout; else the page.
   function rootOf() {
+    if (odr.sheet !== undefined && odr.sheet !== null) {
+      return sheetShown().table;
+    }
     var view = odr.documentView;
     return view !== undefined && view.source ? view.source : document.body;
+  }
+
+  /// The sheet pinned, else the first in view, else the one `odr.sheet`
+  /// names: in a continuous layout every sheet shows, one under the other.
+  function sheetShown() {
+    var sheets = odr.sheets || [];
+    for (var i = 0; i < sheets.length; ++i) {
+      if (sheets[i].pinned() !== null) {
+        return sheets[i];
+      }
+    }
+    for (var j = 0; j < sheets.length; ++j) {
+      var rect = sheets[j].table.getBoundingClientRect();
+      if (rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
+        return sheets[j];
+      }
+    }
+    return odr.sheet;
+  }
+
+  /// A slide, which a presentation reads one at a time. A pdf page or a
+  /// sheet is not in `.odr-pages`.
+  function slideOf(node) {
+    var element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    var page = element === null ? null : element.closest(".odr-page");
+    return page !== null &&
+      page.parentElement !== null &&
+      page.parentElement.classList.contains("odr-pages") &&
+      !page.parentElement.classList.contains("odr-pagination-column")
+      ? page
+      : null;
   }
 
   function lastDescendant(node) {
@@ -405,6 +440,11 @@
     return ranges;
   }
 
+  function cellOf(utterance) {
+    var owner = utterance.block.owners[0];
+    return owner !== null && owner.closest(".odr-sheet") !== null ? owner.closest("td") : null;
+  }
+
   var tints = typeof CSS !== "undefined" && CSS.highlights !== undefined && typeof Highlight === "function";
   var layer = null;
   var boxes = [];
@@ -438,8 +478,8 @@
     document.documentElement.appendChild(layer);
   }
 
-  /// Boxes over @p rects: the block where the browser paints no
-  /// highlight.
+  /// Boxes over @p rects: a sheet's cell, outlined as a selection is, and
+  /// the block where the browser paints no highlight.
   function place(rects) {
     var used = 0;
     rects.forEach(function (given) {
@@ -454,7 +494,8 @@
         layer.appendChild(box);
         boxes.push(box);
       }
-      box.style.background = "rgba(255,213,0,.25)";
+      box.style.border = given.outline ? "2px solid rgb(255,170,0)" : "none";
+      box.style.background = given.outline ? "none" : "rgba(255,213,0,.25)";
       box.style.width = rect.width + "px";
       box.style.height = rect.height + "px";
       box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
@@ -492,10 +533,14 @@
       paint("odr-read-word", word);
     }
     var rects = [];
+    var cell = utterance === null ? null : cellOf(utterance);
+    if (cell !== null) {
+      rects.push({ rect: cell.getBoundingClientRect(), outline: true });
+    }
     if (!tints) {
       block.forEach(function (range) {
         Array.prototype.forEach.call(range.getClientRects(), function (rect) {
-          rects.push({ rect: rect });
+          rects.push({ rect: rect, outline: false });
         });
       });
     }
@@ -606,7 +651,8 @@
 
   /// While reading: `root`, what is read; `current`, the utterance the host
   /// speaks; `next`, the one sent after it, null at the end and undefined
-  /// while it is worked out; `history`, what was read, for `previous()`.
+  /// while it is worked out; `held`, the first of the next slide, which waits
+  /// for `next()`; `history`, what was read, for `previous()`.
   var state = null;
   var generation = 0;
 
@@ -655,6 +701,14 @@
     });
   }
 
+  function breaksSlide(from, to) {
+    return (
+      !state.continuous &&
+      slideOf(to.block.owners[0]) !== null &&
+      slideOf(to.block.owners[0]) !== slideOf(from.block.owners[0])
+    );
+  }
+
   /// Works out what follows the current utterance and sends it, so the
   /// host has it queued before the current one ends.
   function prefetch() {
@@ -664,6 +718,10 @@
     after(state.root, from).then(function (next) {
       if (token !== generation || state === null || state.current !== from) {
         return;
+      }
+      if (next !== null && breaksSlide(from, next)) {
+        state.held = next;
+        next = null;
       }
       state.next = next;
       if (next !== null) {
@@ -681,6 +739,7 @@
     ++generation;
     state.current = utterance;
     state.next = undefined;
+    state.held = null;
     state.waiting = false;
     send(message(utterance, flush));
     show();
@@ -709,6 +768,16 @@
       prefetch();
       return;
     }
+    if (state.held !== null) {
+      // the slide is read: the next waits for `next()`
+      var held = state.held;
+      state.current = null;
+      state.next = undefined;
+      clear();
+      send(null);
+      state.held = held;
+      return;
+    }
     finish();
   }
 
@@ -726,9 +795,19 @@
     clear();
   }
 
-  /// The node reading from the selection starts at: where the selection
-  /// starts, in the source of a paginated view.
+  /// The node reading from the selection starts at: a sheet's pinned cell,
+  /// or where the selection starts, in the source of a paginated view.
   function selected(root) {
+    if (odr.sheet !== undefined && odr.sheet !== null) {
+      var pin = sheetShown().pinned();
+      var cell = pin === null ? null : pin.cell;
+      if (cell !== null && blocks.hidden(cell)) {
+        // a header, which is not read: a row's starts at its row, a column's
+        // from the view
+        cell = cell.classList.contains("odr-sheet-row-header") ? cell.parentElement : null;
+      }
+      return cell !== null && root.contains(cell) ? cell : null;
+    }
     var selection = window.getSelection();
     if (selection === null || selection.rangeCount === 0) {
       return null;
@@ -783,14 +862,17 @@
 
   odr.readAloud = {
     /// Reads from @p from: `"selection"`, `"view"` or `"start"`. A
-    /// selection falls back to the view.
-    start: function (from) {
+    /// selection falls back to the view. Of @p options, `continuous` reads
+    /// on past the end of a slide rather than waiting for `next()`.
+    start: function (from, options) {
       end();
       var root = rootOf();
       state = {
         root: root,
+        continuous: !!(options && options.continuous),
         current: null,
         next: undefined,
+        held: null,
         waiting: false,
         history: [],
         observer: new MutationObserver(edited),
@@ -816,10 +898,14 @@
       return true;
     },
 
-    /// Skips to the next utterance.
+    /// Skips to the next utterance, or to the next slide where one waits.
     next: function () {
       if (state === null) {
         return false;
+      }
+      if (state.current === null && state.held !== null) {
+        speak(state.held, true);
+        return true;
       }
       if (state.current === null) {
         // still finding where to start
@@ -875,7 +961,7 @@
           });
         return true;
       }
-      var at = state.current;
+      var at = state.current || state.held;
       if (at === null) {
         return false;
       }
