@@ -37,6 +37,23 @@
           texts
         );
         check("the end is a null", host.last() === null);
+        host.start("start");
+        return host.spoken();
+      }).then(function () {
+        odr.readAloud.next();
+        return host.until(function () {
+          return odr.readAloud.current() !== null && odr.readAloud.current().text === "loaded first";
+        });
+      }).then(function () {
+        return host.frames();
+      }).then(function () {
+        var rect = document.getElementById("chunk").getBoundingClientRect();
+        check(
+          "and scrolls to what it reads",
+          rect.top >= 0 && rect.top < window.innerHeight && host.highlight("odr-read-block") === "loaded first",
+          [rect.top, host.highlight("odr-read-block")]
+        );
+        odr.readAloud.stop();
       });
     </script>
   </body>

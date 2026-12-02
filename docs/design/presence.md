@@ -5,7 +5,7 @@ with markers for what is out of view (steps 1 to 4 below).
 Part of gate 5 of
 [collaborative editing](collaborative-editing.md). Related:
 [document editing](document-editing.md), [spreadsheet editing](spreadsheet-editing.md),
-[read-aloud](read-aloud.md) (shares the highlight layer).
+[read-aloud](read-aloud.md) (paints with the same API, on a layer of its own).
 
 ## Goal
 

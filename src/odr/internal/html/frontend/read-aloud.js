@@ -1,5 +1,6 @@
-// `odr.readAloud`: what is read next. The host speaks; the page walks its
-// own text, a block at a time (`docs/design/read-aloud.md`).
+// `odr.readAloud`: what is read next, and where the voice is. The host
+// speaks; the page walks its own text, a block at a time, and highlights
+// what the host says it is at (`docs/design/read-aloud.md`).
 (function () {
   "use strict";
 
@@ -10,6 +11,8 @@
   // goes in parts, cut at the end of a sentence.
   var LIMIT = 1000;
   var CHUNK_TIMEOUT = 10000;
+  // the reader's own scroll wins over following the voice for this long
+  var SCROLLED_AWAY = 5000;
 
   // what the renderer writes where the document describes no picture
   var PLACEHOLDERS = {
@@ -352,6 +355,256 @@
       });
   }
 
+  // - where it is shown -
+
+  /// Where the pages a paginated view projects show a point of its source,
+  /// null where they do not yet.
+  function shown(node, offset) {
+    var view = odr.documentView;
+    if (view === undefined || !view.active() || !view.source.contains(node)) {
+      return [node, offset];
+    }
+    var point = view.sourcePoint(node, offset);
+    return point === null ? null : view.viewPoint(point);
+  }
+
+  function edge(piece, at) {
+    var node = piece.node;
+    if (node.nodeType === Node.TEXT_NODE) {
+      return shown(node, piece.offset + at - piece.begin);
+    }
+    var parent = node.parentNode;
+    var index = Array.prototype.indexOf.call(parent.childNodes, node);
+    return shown(parent, at > piece.begin ? index + 1 : index);
+  }
+
+  /// The DOM ranges `[begin, end)` of @p utterance covers, as shown: one
+  /// for each node it came from, so what lies between, a list's marker or
+  /// the space between two lines, is not painted.
+  function rangesOf(utterance, begin, end) {
+    var ranges = [];
+    utterance.pieces.forEach(function (piece) {
+      if (piece.node === null || !piece.node.isConnected || piece.end <= begin || piece.begin >= end) {
+        return;
+      }
+      var start = edge(piece, Math.max(begin, piece.begin));
+      var stop = edge(piece, Math.min(end, piece.end));
+      if (start === null || stop === null) {
+        return;
+      }
+      var range = document.createRange();
+      try {
+        range.setStart(start[0], start[1]);
+        range.setEnd(stop[0], stop[1]);
+      } catch (error) {
+        // an edit took the offset away
+        return;
+      }
+      ranges.push(range);
+    });
+    return ranges;
+  }
+
+  var tints = typeof CSS !== "undefined" && CSS.highlights !== undefined && typeof Highlight === "function";
+  var layer = null;
+  var boxes = [];
+  var frame = 0;
+
+  var styled = false;
+
+  function ensureStyle() {
+    if (styled) {
+      return;
+    }
+    styled = true;
+    var style = document.createElement("style");
+    style.textContent =
+      "::highlight(odr-read-block){background-color:rgba(255,213,0,.25)}" +
+      "::highlight(odr-read-word){background-color:rgba(255,170,0,.55)}" +
+      ".odr-read-box{position:absolute;left:0;top:0;box-sizing:border-box;border-radius:2px}";
+    document.head.appendChild(style);
+  }
+
+  function ensureLayer() {
+    if (layer !== null) {
+      return;
+    }
+    // past `<body>`, the editable root, and fixed, so a scroll only moves
+    // what is placed in it
+    layer = document.createElement("div");
+    layer.className = "odr-read-layer";
+    layer.setAttribute("aria-hidden", "true");
+    layer.style.cssText = "position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2147483645";
+    document.documentElement.appendChild(layer);
+  }
+
+  /// Boxes over @p rects: the block where the browser paints no
+  /// highlight.
+  function place(rects) {
+    var used = 0;
+    rects.forEach(function (given) {
+      var rect = given.rect;
+      if (rect.width === 0 && rect.height === 0) {
+        return;
+      }
+      var box = boxes[used];
+      if (box === undefined) {
+        box = document.createElement("div");
+        box.className = "odr-read-box";
+        layer.appendChild(box);
+        boxes.push(box);
+      }
+      box.style.background = "rgba(255,213,0,.25)";
+      box.style.width = rect.width + "px";
+      box.style.height = rect.height + "px";
+      box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
+      box.style.display = "";
+      ++used;
+    });
+    for (var i = used; i < boxes.length; ++i) {
+      boxes[i].style.display = "none";
+    }
+  }
+
+  function paint(name, ranges) {
+    if (ranges.length === 0) {
+      CSS.highlights.delete(name);
+      return;
+    }
+    var highlight = new Highlight();
+    ranges.forEach(function (range) {
+      highlight.add(range);
+    });
+    CSS.highlights.set(name, highlight);
+  }
+
+  function draw() {
+    frame = 0;
+    ensureStyle();
+    var utterance = state === null ? null : state.current;
+    var block = utterance === null ? [] : rangesOf(utterance, 0, utterance.text.length);
+    var word =
+      utterance === null || utterance.stale || utterance.word === null
+        ? []
+        : rangesOf(utterance, utterance.word[0], utterance.word[1]);
+    if (tints) {
+      paint("odr-read-block", block);
+      paint("odr-read-word", word);
+    }
+    var rects = [];
+    if (!tints) {
+      block.forEach(function (range) {
+        Array.prototype.forEach.call(range.getClientRects(), function (rect) {
+          rects.push({ rect: rect });
+        });
+      });
+    }
+    if (rects.length > 0 || layer !== null) {
+      ensureLayer();
+      place(rects);
+    }
+  }
+
+  function schedule() {
+    if (frame === 0) {
+      frame = requestAnimationFrame(draw);
+    }
+  }
+
+  function clear() {
+    if (frame !== 0) {
+      cancelAnimationFrame(frame);
+    }
+    frame = 0;
+    if (tints) {
+      CSS.highlights.delete("odr-read-block");
+      CSS.highlights.delete("odr-read-word");
+    }
+    if (layer !== null) {
+      place([]);
+    }
+  }
+
+  var scrolledAt = -Infinity;
+  function scrolled() {
+    scrolledAt = Date.now();
+  }
+  window.addEventListener("wheel", scrolled, { capture: true, passive: true });
+  window.addEventListener("touchmove", scrolled, { capture: true, passive: true });
+  window.addEventListener(
+    "keydown",
+    function (event) {
+      // in text being edited, a key moves the caret, not the view
+      var target = event.target;
+      var editing = target !== null && target.nodeType === Node.ELEMENT_NODE &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName));
+      if (!editing && /^(Page(Up|Down)|Home|End|Arrow(Up|Down)| )$/.test(event.key)) {
+        scrolled();
+      }
+    },
+    true
+  );
+
+  function inView(range) {
+    var rects = range.getClientRects();
+    if (rects.length === 0) {
+      return false;
+    }
+    var rect = rects[0];
+    return (
+      (rect.width > 0 || rect.height > 0) &&
+      rect.top >= 0 &&
+      rect.bottom <= window.innerHeight &&
+      rect.left >= 0 &&
+      rect.right <= window.innerWidth
+    );
+  }
+
+  /// Brings the first of @p ranges into view, turning to its page, unless
+  /// the reader scrolled away a moment ago. One in view stays where it is.
+  function follow(ranges) {
+    var range = ranges.length === 0 ? null : ranges[0];
+    if (range === null || Date.now() - scrolledAt < SCROLLED_AWAY) {
+      return;
+    }
+    var node = range.startContainer;
+    var element = node.nodeType === Node.ELEMENT_NODE ? node.childNodes[range.startOffset] || node : node.parentElement;
+    if (element === null || element.nodeType !== Node.ELEMENT_NODE) {
+      element = node.parentElement;
+    }
+    if (element === null) {
+      return;
+    }
+    if (inView(range)) {
+      return;
+    }
+    // a page a single-page layout hides, or a chunk not laid out
+    if (odr.chunks !== undefined && typeof odr.chunks.show === "function") {
+      odr.chunks.show(element);
+    }
+    if (!inView(range)) {
+      element.scrollIntoView({ block: "center", inline: "nearest" });
+    }
+  }
+
+  window.addEventListener("scroll", function () {
+    if (boxes.length > 0) {
+      schedule();
+    }
+  }, { capture: true, passive: true });
+  window.addEventListener("resize", schedule);
+  // the text moved under the highlight
+  document.addEventListener("odr-pagination-change", function () {
+    if (state !== null) {
+      schedule();
+    }
+  });
+  document.addEventListener("odr-page-change", function () {
+    if (state !== null) {
+      schedule();
+    }
+  });
+
   // - the reading -
 
   /// While reading: `root`, what is read; `current`, the utterance the host
@@ -381,8 +634,8 @@
     return detail;
   }
 
-  /// An edit inside what is read makes it stale: the offsets the host
-  /// reports count into the text as it was.
+  /// An edit inside what is read takes its word highlight: the offsets the
+  /// host reports count into the text as it was.
   function edited(records) {
     if (state === null) {
       return;
@@ -398,6 +651,7 @@
         })) {
           utterance.stale = true;
           utterance.word = null;
+          schedule();
           return;
         }
       }
@@ -432,7 +686,14 @@
     state.next = undefined;
     state.waiting = false;
     send(message(utterance, flush));
+    show();
     prefetch();
+  }
+
+  function show() {
+    schedule();
+    var utterance = state.current;
+    follow(rangesOf(utterance, 0, Math.min(utterance.text.length, 1)));
   }
 
   /// The current utterance is done: the next one, sent already, is spoken.
@@ -447,6 +708,7 @@
     if (next !== null) {
       state.current = next;
       state.next = undefined;
+      show();
       prefetch();
       return;
     }
@@ -464,6 +726,7 @@
       state.observer.disconnect();
     }
     state = null;
+    clear();
   }
 
   /// The node reading from the selection starts at: where the selection
@@ -651,6 +914,8 @@
         return false;
       }
       utterance.word = [begin, end];
+      schedule();
+      follow(rangesOf(utterance, begin, end));
       return true;
     },
 

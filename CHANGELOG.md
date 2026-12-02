@@ -110,16 +110,16 @@ The release run heads these entries with the version and opens a fresh
 ### Reading aloud
 
 - Document, pdf and plain-text pages carry `odr.readAloud`, in the new shipped
-  script `read-aloud.js`: the page says what to read next, and the host
-  speaks. `start("selection" | "view" | "start")`, `next()`, `previous()` and
-  `stop()` drive it; the host reports `progress(id, begin, end)` and
-  `done(id)`. The page sends `{id, text, lang, flush}` through
-  `odr.onReadAloud` (`readAloud` over the host bridge), the next one as soon
-  as the one before goes out, and `null` where nothing is left. One utterance
-  is a block: a paragraph, a table cell, a list item, a pdf's or plain-text
-  file's lines up to the end of a sentence; longer than 1000 UTF-16 units, it
-  goes in parts. Headers, footers and list markers are left out; a picture is
-  read by its description. See `docs/design/read-aloud.md`.
+  script `read-aloud.js`: the page says what to read next and highlights where
+  the voice is, and the host speaks. `start("selection" | "view" | "start")`,
+  `next()`, `previous()` and `stop()` drive it; the host reports `progress(id,
+  begin, end)` and `done(id)`. The page sends `{id, text, lang, flush}`
+  through `odr.onReadAloud` (`readAloud` over the host bridge), the next one
+  as soon as the one before goes out, and `null` where nothing is left. One
+  utterance is a block: a paragraph, a table cell, a list item, a pdf's or
+  plain-text file's lines up to the end of a sentence; longer than 1000 UTF-16
+  units, it goes in parts. Headers, footers and list markers are left out; a
+  picture is read by its description. See `docs/design/read-aloud.md`.
 - `odr.chunks.load(element)` loads the chunk an element is in, and resolves
   once it is filled.
 

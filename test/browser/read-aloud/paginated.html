@@ -1,0 +1,123 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>read-aloud checks: a paginated document</title>
+    <link rel="stylesheet" href="document.css" />
+    <style>x-p{display:block;height:90px;margin:0}body{overflow-anchor:none}</style>
+  </head>
+  <body class="odr-body">
+    <!-- A text document the page lays out into pages itself, each with a
+         header and a footer from its template. The source holds the text;
+         the pages show copies of it. -->
+    <div data-odr-pagination="true" data-odr-page-animation="false">
+      <div class="odr-pagination-original"><div class="odr-text-flow" id="source"></div></div>
+      <template data-odr-page-template="root" data-odr-next-layout="root" data-odr-master-page="normal">
+        <div class="odr-page-outer odr-pagination-page odr-page" style="width:300px;height:400px">
+          <div class="odr-pagination-inner" style="margin:20px">
+            <div class="odr-pagination-header" style="height:30px">Running header</div>
+            <div class="odr-pagination-body"></div>
+            <div class="odr-pagination-footer" style="height:30px">Running footer</div>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div aria-hidden="true"><div id="report"></div></div>
+    <script>
+      var source = document.getElementById("source");
+      for (var n = 0; n < 12; ++n) {
+        var paragraph = document.createElement("x-p");
+        paragraph.setAttribute("data-odr-id", String(2 * n + 1));
+        var run = document.createElement("x-s");
+        run.setAttribute("data-odr-id", String(2 * n + 2));
+        run.textContent = "Paragraph " + n + ".";
+        paragraph.appendChild(run);
+        source.appendChild(paragraph);
+      }
+    </script>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="blocks.js"></script>
+    <script src="search.js"></script>
+    <script src="read-aloud.js"></script>
+    <script src="document-view.js"></script>
+    <script src="pagination.js"></script>
+    <script src="viewport.js"></script>
+    <script src="checks.js"></script>
+    <script src="host.js"></script>
+    <script>
+      var column = document.querySelector(".odr-pagination-column");
+      function projected(name) {
+        var found = CSS.highlights.get(name);
+        var all = [];
+        if (found !== undefined) {
+          found.forEach(function (range) {
+            all.push(column.contains(range.startContainer));
+          });
+        }
+        return all.length > 0 && all.every(Boolean);
+      }
+
+      host
+        .until(function () {
+          return odr.pagination.getState().complete;
+        })
+        .then(function () {
+          check("the pages are laid out", odr.pagination.getState().pageCount >= 3, odr.pagination.getState());
+          host.start("start");
+          return host.readAll();
+        })
+        .then(function (texts) {
+          var expected = [];
+          for (var n = 0; n < 12; ++n) {
+            expected.push("Paragraph " + n + ".");
+          }
+          check("the source is read once, without the pages' headers and footers", JSON.stringify(texts) === JSON.stringify(expected), texts);
+          window.scrollTo(0, 0);
+          host.start("start");
+          return host.spoken();
+        })
+        .then(function () {
+          odr.readAloud.progress(odr.readAloud.current().id, 0, 9);
+          return host.frames();
+        })
+        .then(function () {
+          check(
+            "the highlight is on the pages",
+            host.highlight("odr-read-block") === "Paragraph 0." && projected("odr-read-block"),
+            host.highlight("odr-read-block")
+          );
+          check("and the word", host.highlight("odr-read-word") === "Paragraph" && projected("odr-read-word"), host.highlight("odr-read-word"));
+          var steps = [];
+          for (var n = 0; n < 9; ++n) {
+            steps.push(n);
+          }
+          return steps.reduce(function (done) {
+            return done.then(function () {
+              var before = odr.readAloud.current().text;
+              odr.readAloud.next();
+              return host.until(function () {
+                return odr.readAloud.current() !== null && odr.readAloud.current().text !== before;
+              });
+            });
+          }, Promise.resolve());
+        })
+        .then(function () {
+          return host.frames();
+        })
+        .then(function () {
+          var ranges = [];
+          CSS.highlights.get("odr-read-block").forEach(function (range) {
+            ranges.push(range.getBoundingClientRect());
+          });
+          check(
+            "reading on a later page scrolls to it",
+            odr.readAloud.current().text === "Paragraph 9." && ranges[0].top >= 0 && ranges[0].bottom <= window.innerHeight,
+            [odr.readAloud.current(), ranges[0] && ranges[0].top]
+          );
+          odr.readAloud.stop();
+        });
+    </script>
+  </body>
+</html>
