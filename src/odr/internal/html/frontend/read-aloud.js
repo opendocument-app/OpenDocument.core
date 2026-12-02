@@ -800,7 +800,13 @@
   function selected(root) {
     if (odr.sheet !== undefined && odr.sheet !== null) {
       var pin = sheetShown().pinned();
-      return pin !== null && pin.cell !== null && root.contains(pin.cell) ? pin.cell : null;
+      var cell = pin === null ? null : pin.cell;
+      if (cell !== null && blocks.hidden(cell)) {
+        // a header, which is not read: a row's starts at its row, a column's
+        // from the view
+        cell = cell.classList.contains("odr-sheet-row-header") ? cell.parentElement : null;
+      }
+      return cell !== null && root.contains(cell) ? cell : null;
     }
     var selection = window.getSelection();
     if (selection === null || selection.rangeCount === 0) {
