@@ -41,10 +41,15 @@ public:
   /// A copy of the @p layout -th of @ref slide_layouts at @p index: a new part
   /// with its relationships and content type, and an entry in `p:sldIdLst`.
   ElementIdentifier insert_slide(std::uint32_t index, std::uint32_t layout);
-  /// Takes the slide @p slide_id out: its entry in `p:sldIdLst`, custom shows
-  /// and sections, incoming links and outline entries, its relationship,
-  /// content type, part and notes slide.
+  /// Takes the slide @p slide_id out of `p:sldIdLst` and the registry, for
+  /// @ref restore_slide. Everything else that names it stays as written;
+  /// `save` leaves out its custom-show and section entries, incoming links
+  /// and outline entries, relationship, content type, part and notes slide
+  /// while it is gone.
   void remove_slide(ElementIdentifier slide_id);
+  /// Puts back the slide @ref remove_slide took, where the registry relinks
+  /// it; false for an element it did not take.
+  bool restore_slide(ElementIdentifier slide_id);
   /// Puts the slide @p slide_id at @p index among the slides, counted after
   /// the move, into the section of the slide it then follows.
   void move_slide(ElementIdentifier slide_id, std::uint32_t index);
@@ -101,8 +106,33 @@ private:
   /// Leaves the part at @p path and its relationships part out of `save`,
   /// with the content type of the part.
   void drop_part_(const AbsPath &path);
-  void remove_slide_references_(const AbsPath &slide,
-                                const std::optional<AbsPath> &notes);
+  /// What @ref remove_slide took out of `p:sldIdLst`, in the order it did.
+  struct RemovedSlide final {
+    ElementIdentifier slide{null_element_id};
+    std::string relationship_id;
+    /// The `id` the sections name it by.
+    std::string number;
+    AbsPath path;
+    std::optional<AbsPath> notes;
+    pugi::xml_node entry;
+  };
+  std::vector<RemovedSlide> m_removed_slides;
+
+  /// The parts a save writes otherwise while slides are removed: copies,
+  /// by path, of those it changed, and the parts it leaves out.
+  struct WithoutRemoved final {
+    std::map<AbsPath, pugi::xml_document> copies;
+    std::vector<AbsPath> left_out;
+  };
+  [[nodiscard]] WithoutRemoved without_removed_slides_() const;
+  /// A copy in @p parts of the part at @p path, from its dom where the
+  /// document holds one, else from the package; null where there is none.
+  pugi::xml_node copy_part_(const AbsPath &path, WithoutRemoved &parts) const;
+  /// Cuts the links and outline entries that lead to @p slide or @p notes
+  /// out of copies in @p parts.
+  void cut_slide_references_(const AbsPath &slide,
+                             const std::optional<AbsPath> &notes,
+                             WithoutRemoved &parts) const;
 };
 
 } // namespace odr::internal::ooxml::presentation

@@ -494,6 +494,21 @@ TEST_P(DocumentInsertSlide, removes_a_slide_and_survives_a_save) {
             (std::vector<std::string>{"0", "2", "3"}));
 }
 
+TEST_P(DocumentInsertSlide, a_restored_slide_comes_back_in_its_place) {
+  const Document document = numbered_slides(GetParam());
+  const Slide removed = slide_at(document, 1);
+
+  document.remove(removed);
+  std::ignore = reopen(document);
+  EXPECT_EQ(document.restore(removed.identifier()).identifier(),
+            removed.identifier());
+
+  EXPECT_EQ(slide_texts(document),
+            (std::vector<std::string>{"0", "1", "2", "3"}));
+  EXPECT_EQ(slide_texts(reopen(document)),
+            (std::vector<std::string>{"0", "1", "2", "3"}));
+}
+
 TEST_P(DocumentInsertSlide, removes_every_slide) {
   const Document document = create_document(GetParam());
 

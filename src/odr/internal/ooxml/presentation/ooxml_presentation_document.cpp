@@ -240,14 +240,37 @@ void Document::save(std::ostream &out) const {
                         std::make_shared<MemoryFile>(content.str()));
   };
 
+  const WithoutRemoved without = without_removed_slides_();
+  const auto left_out = [&](const AbsPath &path) {
+    return std::ranges::find(without.left_out, path) != without.left_out.end();
+  };
+  // a part a removed slide changed is written from its copy
+  const auto written = [&](const AbsPath &path,
+                           const pugi::xml_document &xml) -> auto & {
+    const auto copied = without.copies.find(path);
+    return copied != without.copies.end() ? copied->second : xml;
+  };
+
   for (const auto &[path, id] : m_slide_ids_by_path) {
-    write(path, m_slides_xml.at(id), false);
+    if (!left_out(path)) {
+      write(path, written(path, m_slides_xml.at(id)), false);
+    }
   }
   for (const auto &[path, xml] : m_written_parts) {
-    write(path, xml, true);
+    if (!left_out(path)) {
+      write(path, written(path, xml), true);
+    }
   }
   if (m_presentation_changed) {
-    write(AbsPath("/ppt/presentation.xml"), m_document_xml, true);
+    write(AbsPath("/ppt/presentation.xml"),
+          written(AbsPath("/ppt/presentation.xml"), m_document_xml), true);
+  }
+  for (const auto &[path, xml] : without.copies) {
+    if (!m_slide_ids_by_path.contains(path) &&
+        !m_written_parts.contains(path) &&
+        path != AbsPath("/ppt/presentation.xml")) {
+      write(path, xml, true);
+    }
   }
 
   for (auto walker = m_files->file_walker(AbsPath("/")); !walker->end();
@@ -257,7 +280,8 @@ void Document::save(std::ostream &out) const {
         m_written_parts.contains(abs_path) ||
         std::ranges::find(m_dropped_parts, abs_path) != m_dropped_parts.end() ||
         (m_presentation_changed &&
-         abs_path == AbsPath("/ppt/presentation.xml"))) {
+         abs_path == AbsPath("/ppt/presentation.xml")) ||
+        without.copies.contains(abs_path) || left_out(abs_path)) {
       continue;
     }
     const RelPath rel_path = abs_path.rebase(AbsPath("/"));
@@ -633,12 +657,47 @@ bool remove_slide_reference(const pugi::xml_node node,
 
 } // namespace
 
-void Document::remove_slide_references_(const AbsPath &slide,
-                                        const std::optional<AbsPath> &notes) {
+pugi::xml_node Document::copy_part_(const AbsPath &path,
+                                    WithoutRemoved &parts) const {
+  if (const auto copied = parts.copies.find(path);
+      copied != parts.copies.end()) {
+    return copied->second.document_element();
+  }
+  pugi::xml_document copy;
+  if (const auto slide = m_slide_ids_by_path.find(path);
+      slide != m_slide_ids_by_path.end()) {
+    copy.reset(m_slides_xml.at(slide->second));
+  } else if (path == AbsPath("/ppt/presentation.xml")) {
+    copy.reset(m_document_xml);
+  } else if (const auto written = m_written_parts.find(path);
+             written != m_written_parts.end()) {
+    copy.reset(written->second);
+  } else if (m_files->is_file(path) &&
+             std::ranges::find(m_dropped_parts, path) ==
+                 m_dropped_parts.end()) {
+    try {
+      copy = xml::parse(*m_files, path);
+    } catch (const NoXmlFile &) {
+      return {};
+    }
+  } else {
+    return {};
+  }
+  return parts.copies.emplace(path, std::move(copy))
+      .first->second.document_element();
+}
+
+void Document::cut_slide_references_(const AbsPath &slide,
+                                     const std::optional<AbsPath> &notes,
+                                     WithoutRemoved &parts) const {
   const auto read = [&](const AbsPath &path, pugi::xml_document &xml) {
     if (const auto it = m_written_parts.find(path);
         it != m_written_parts.end()) {
       return it->second.document_element();
+    }
+    if (const auto loaded = m_slide_ids_by_path.find(path);
+        loaded != m_slide_ids_by_path.end()) {
+      return m_slides_xml.at(loaded->second).document_element();
     }
     if (m_files->is_file(path)) {
       try {
@@ -675,117 +734,155 @@ void Document::remove_slide_references_(const AbsPath &slide,
         RelPath(filename.substr(0, filename.size() - 5)));
     if (source == slide || (notes.has_value() && source == *notes) ||
         source == AbsPath("/ppt/presentation.xml") ||
-        !source.basename().ends_with(".xml")) {
+        !source.basename().ends_with(".xml") ||
+        std::ranges::find(parts.left_out, source) != parts.left_out.end()) {
       continue;
     }
     pugi::xml_document relations_xml;
-    pugi::xml_node relations = read(path, relations_xml);
-    std::vector<pugi::xml_node> incoming;
+    const pugi::xml_node relations = read(path, relations_xml);
+    // the id of each relationship leading to the slide, and whether it is a
+    // hyperlink
+    std::vector<std::pair<std::string, bool>> incoming;
     for (const pugi::xml_node relation : relations.children("Relationship")) {
       const std::string_view type = relation.attribute("Type").value();
+      const bool hyperlink =
+          type == "http://schemas.openxmlformats.org/officeDocument/2006/"
+                  "relationships/hyperlink";
       if (std::string_view(relation.attribute("TargetMode").value()) ==
               "External" ||
-          (type != "http://schemas.openxmlformats.org/officeDocument/2006/"
-                   "relationships/slide" &&
+          (!hyperlink &&
            type != "http://schemas.openxmlformats.org/officeDocument/2006/"
-                   "relationships/hyperlink")) {
+                   "relationships/slide")) {
         continue;
       }
       const AbsPath target =
           resolve_part_path(source, relation.attribute("Target").value());
       if (target == slide || (notes.has_value() && target == *notes)) {
-        incoming.push_back(relation);
+        incoming.emplace_back(relation.attribute("Id").value(), hyperlink);
       }
     }
     if (incoming.empty()) {
       continue;
     }
     pugi::xml_document part_xml;
-    const auto loaded = m_slide_ids_by_path.find(source);
-    const pugi::xml_node part =
-        loaded != m_slide_ids_by_path.end()
-            ? m_slides_xml.at(loaded->second).document_element()
-            : read(source, part_xml);
-    const std::string_view name = part.name();
+    const std::string_view name = read(source, part_xml).name();
     if (name != "p:sld" && name != "p:sldLayout" && name != "p:sldMaster" &&
         name != "p:viewPr" && name != "p:notes") {
       continue;
     }
-    bool part_changed = false;
-    bool relations_changed = false;
-    for (const pugi::xml_node relation : incoming) {
+    for (const auto &[id, hyperlink] : incoming) {
       // A notes slide's back-reference is ownership, not a hyperlink.
-      if (name == "p:notes" &&
-          !std::string_view(relation.attribute("Type").value())
-               .ends_with("/hyperlink")) {
+      if (name == "p:notes" && !hyperlink) {
         continue;
       }
       bool used = false;
-      part_changed = remove_slide_reference(
-                         part, relation.attribute("Id").value(), used) ||
-                     part_changed;
+      std::ignore = remove_slide_reference(copy_part_(source, parts), id, used);
       if (!used) {
-        relations.remove_child(relation);
-        relations_changed = true;
+        pugi::xml_node copied = copy_part_(path, parts);
+        copied.remove_child(
+            copied.find_child_by_attribute("Relationship", "Id", id.c_str()));
       }
     }
-    if (part_changed && part_xml.document_element()) {
-      m_written_parts.emplace(source, std::move(part_xml));
-    }
-    if (relations_changed && relations_xml.document_element()) {
-      m_written_parts.emplace(path, std::move(relations_xml));
+  }
+}
+
+Document::WithoutRemoved Document::without_removed_slides_() const {
+  WithoutRemoved parts;
+  for (const RemovedSlide &removed : m_removed_slides) {
+    for (const std::optional<AbsPath> &path :
+         {std::optional(removed.path), removed.notes}) {
+      if (path.has_value()) {
+        parts.left_out.push_back(*path);
+        parts.left_out.push_back(relationships_path(*path));
+      }
     }
   }
+  for (const RemovedSlide &removed : m_removed_slides) {
+    const pugi::xml_node root =
+        copy_part_(AbsPath("/ppt/presentation.xml"), parts);
+    if (const pugi::xml_node sections = section_list(root)) {
+      if (const pugi::xml_node listed =
+              section_entry(sections, removed.number)) {
+        listed.parent().remove_child(listed);
+      }
+    }
+    for (const pugi::xml_node show :
+         root.child("p:custShowLst").children("p:custShow")) {
+      pugi::xml_node slides = show.child("p:sldLst");
+      while (const pugi::xml_node shown = slides.find_child_by_attribute(
+                 "p:sld", "r:id", removed.relationship_id.c_str())) {
+        slides.remove_child(shown);
+      }
+    }
+    pugi::xml_node relationships =
+        copy_part_(AbsPath("/ppt/_rels/presentation.xml.rels"), parts);
+    relationships.remove_child(relationships.find_child_by_attribute(
+        "Relationship", "Id", removed.relationship_id.c_str()));
+    pugi::xml_node types = copy_part_(AbsPath("/[Content_Types].xml"), parts);
+    for (const std::optional<AbsPath> &path :
+         {std::optional(removed.path), removed.notes}) {
+      if (path.has_value()) {
+        types.remove_child(types.find_child_by_attribute(
+            "Override", "PartName", path->string().c_str()));
+      }
+    }
+    cut_slide_references_(removed.path, removed.notes, parts);
+  }
+  return parts;
 }
 
 void Document::remove_slide(const ElementIdentifier slide_id) {
   const AbsPath presentation_path("/ppt/presentation.xml");
   const std::string id = slide_relationship_id_(slide_id);
-  pugi::xml_node relationships =
-      written_part_(AbsPath("/ppt/_rels/presentation.xml.rels"));
-  pugi::xml_node root = m_document_xml.document_element();
-  pugi::xml_node list = root.child("p:sldIdLst");
+  pugi::xml_node list = m_document_xml.document_element().child("p:sldIdLst");
   const pugi::xml_node entry =
       list.find_child_by_attribute("p:sldId", "r:id", id.c_str());
-  if (!relationships || !entry) {
+  if (!entry) {
     throw UnsupportedOperation();
   }
   const AbsPath slide_path =
       resolve_part_path(presentation_path, m_relations.at(id));
-
+  RemovedSlide removed;
+  removed.slide = slide_id;
+  removed.relationship_id = id;
+  removed.number = entry.attribute("id").value();
+  removed.path = slide_path;
   // the notes slide is the slide's alone, and refers back to it
-  const std::optional<AbsPath> notes =
-      parse_relationship_target(*m_files, slide_path, "notesSlide");
-  remove_slide_references_(slide_path, notes);
-
-  const std::string number = entry.attribute("id").value();
-  if (const pugi::xml_node sections = section_list(root)) {
-    if (const pugi::xml_node listed = section_entry(sections, number)) {
-      listed.parent().remove_child(listed);
-    }
-  }
-  for (const pugi::xml_node show :
-       root.child("p:custShowLst").children("p:custShow")) {
-    pugi::xml_node slides = show.child("p:sldLst");
-    while (const pugi::xml_node shown =
-               slides.find_child_by_attribute("p:sld", "r:id", id.c_str())) {
-      slides.remove_child(shown);
-    }
-  }
-  list.remove_child(entry);
+  removed.notes = parse_relationship_target(*m_files, slide_path, "notesSlide");
+  removed.entry = xml::parking_of(entry).append_move(entry);
   m_presentation_changed = true;
+  m_element_registry.park(slide_id);
+  m_removed_slides.push_back(std::move(removed));
+}
 
-  relationships.remove_child(
-      relationships.find_child_by_attribute("Relationship", "Id", id.c_str()));
-  m_relations.erase(id);
-  m_slide_ids_by_path.erase(slide_path);
-  drop_part_(slide_path);
-  if (notes.has_value()) {
-    drop_part_(*notes);
+bool Document::restore_slide(const ElementIdentifier slide_id) {
+  const auto found =
+      std::ranges::find(m_removed_slides, slide_id, &RemovedSlide::slide);
+  if (found == m_removed_slides.end()) {
+    return false;
   }
-
-  m_element_registry.unlink_child(slide_id);
-  m_element_registry.invalidate(slide_id);
+  m_element_registry.unpark(slide_id);
+  // where the registry put it back, which slides removed or moved since
+  // decide
+  std::uint32_t index = 0;
+  for (ElementIdentifier id =
+           m_element_registry.element_at(m_root_element).first_child_id;
+       id != slide_id; id = m_element_registry.element_at(id).next_sibling_id) {
+    ++index;
+  }
+  pugi::xml_node list = m_document_xml.document_element().child("p:sldIdLst");
+  pugi::xml_node before = list.child("p:sldId");
+  for (std::uint32_t i = 0; i < index && before; ++i) {
+    before = before.next_sibling("p:sldId");
+  }
+  if (before) {
+    list.insert_move_before(found->entry, before);
+  } else {
+    list.append_move(found->entry);
+  }
+  m_removed_slides.erase(found);
+  m_presentation_changed = true;
+  return true;
 }
 
 void Document::move_slide(const ElementIdentifier slide_id,
@@ -1191,6 +1288,9 @@ public:
 
   ElementIdentifier
   element_restore(const ElementIdentifier element_id) const override {
+    if (m_document->restore_slide(element_id)) {
+      return element_id;
+    }
     return TreeEditor(*m_registry).restore(element_id);
   }
 
