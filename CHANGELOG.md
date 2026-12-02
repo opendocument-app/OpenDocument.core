@@ -30,6 +30,11 @@ The release run heads these entries with the version and opens a fresh
   since, and refused with the new `EditConflict` (`ErrorCode::edit_conflict`)
   only where the two cannot both be kept. See
   `docs/design/collaborative-editing.md`.
+- `HtmlConfig::collaborative_editing` writes the formula module, which now
+  transforms ops too, into an editable document page (about 730 KB). A
+  connected page then keeps its unanswered edits when another participant's
+  arrive, rewriting both, and takes back at once one that conflicts,
+  reporting `EditConflict`. Without it such a page disconnects, as before.
 
 - `Document::edit` and `TextFile::edit` take edit envelope version 3 and refuse every other
   version. Every op states what it replaces (`from`, or the text it deletes),
