@@ -61,6 +61,24 @@
             ]),
           texts
         );
+        host.start("start");
+        return host.spoken();
+      }).then(function () {
+        odr.readAloud.next();
+        return host.until(function () {
+          return odr.readAloud.current() !== null && odr.readAloud.current().text === "A hyphen-ated word ends";
+        });
+      }).then(function () {
+        var at = odr.readAloud.current();
+        odr.readAloud.progress(at.id, 2, 13);
+        return host.frames();
+      }).then(function () {
+        check(
+          "a word across two lines is highlighted on both",
+          host.highlight("odr-read-word") === "hyphen-|ated",
+          host.highlight("odr-read-word")
+        );
+        odr.readAloud.stop();
       });
     </script>
   </body>

@@ -9,4 +9,4 @@ sys.path.insert(0, str(HERE.parent))
 
 from serve import serve  # noqa: E402
 
-serve(8738, HERE, ("document.html", "chunks.html", "lines.html"))
+serve(8738, HERE, ("document.html", "chunks.html", "lines.html", "paginated.html"))

@@ -105,8 +105,9 @@
             })).size === utterances.length && utterances[0].lang === null,
             utterances[0]
           );
+          check("and nothing stays highlighted", host.highlight("odr-read-block") === null);
 
-          note("what the host says");
+          note("where the voice is");
           host.sent.length = 0;
           window.scrollTo(0, 0);
           host.start("start");
@@ -123,9 +124,22 @@
           return host.frames();
         })
         .then(function () {
+          check("the block is highlighted", host.highlight("odr-read-block") === "Title", host.highlight("odr-read-block"));
+          check(
+            "in a style the page has",
+            Array.prototype.some.call(document.styleSheets, function (sheet) {
+              return Array.prototype.some.call(sheet.cssRules, function (rule) {
+                return rule.cssText.indexOf("::highlight(odr-read-block)") !== -1;
+              });
+            })
+          );
           var at = odr.readAloud.current();
           check("the host says where it is", odr.readAloud.progress(at.id, 1, 4));
           check("and of nothing else", !odr.readAloud.progress("r0", 1, 4) && !odr.readAloud.done("r0"));
+          return host.frames();
+        })
+        .then(function () {
+          check("and that is highlighted", host.highlight("odr-read-word") === "itl", host.highlight("odr-read-word"));
           odr.readAloud.done(odr.readAloud.current().id);
           return host.frames();
         })
@@ -135,12 +149,23 @@
             odr.readAloud.current().text === "First paragraph." && host.sent.length === 3 && host.sent[2].text === "line one line two",
             host.sent
           );
+          check("the word goes with it", host.highlight("odr-read-word") === null);
+          var at = odr.readAloud.current();
+          odr.readAloud.progress(at.id, 6, 15);
+          return host.frames();
+        })
+        .then(function () {
+          check("a word across two runs", host.highlight("odr-read-word") === "paragraph", host.highlight("odr-read-word"));
           document.getElementById("second").firstChild.appendData("!");
           return host.frames();
         })
         .then(function () {
           var at = odr.readAloud.current();
-          check("an edit in the block makes what the host reports of it stale", !odr.readAloud.progress(at.id, 0, 5));
+          check(
+            "an edit in the block takes its word highlight",
+            !odr.readAloud.progress(at.id, 0, 5) && host.highlight("odr-read-word") === null,
+            host.highlight("odr-read-word")
+          );
 
           note("steps");
           var count = host.sent.length;
@@ -195,7 +220,7 @@
         .then(function () {
           check(
             "stop forgets it all",
-            odr.readAloud.current() === null && !odr.readAloud.next()
+            odr.readAloud.current() === null && host.highlight("odr-read-block") === null && !odr.readAloud.next()
           );
 
           note("where it starts");
@@ -226,6 +251,29 @@
         })
         .then(function (text) {
           check("from the first block in view", text === "The end.", text);
+          window.scrollTo(0, 0);
+          host.start("start");
+          return host.until(function () {
+            return odr.readAloud.current() !== null && odr.readAloud.current().text === "Title";
+          });
+        })
+        .then(function () {
+          document.getElementById("last").scrollIntoView({ block: "start" });
+          window.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
+          odr.readAloud.next();
+          return host.until(function () {
+            return odr.readAloud.current().text === "First paragraph.!";
+          });
+        })
+        .then(function () {
+          return host.frames();
+        })
+        .then(function () {
+          check(
+            "a reader who scrolled away is not pulled back",
+            document.getElementById("first").getBoundingClientRect().bottom < 0,
+            document.getElementById("first").getBoundingClientRect().top
+          );
           odr.readAloud.stop();
         });
     </script>
