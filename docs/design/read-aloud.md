@@ -1,7 +1,7 @@
 # Read-aloud design
 
-Status: steps 1 and 2 below have landed; steps 3 to 5 have not.
-Related: [lazy loading](lazy-loading.md),
+Status: the page side landed (steps 1, 2 and 5 below); the hosts (steps 3
+and 4) have not. Related: [lazy loading](lazy-loading.md),
 [editing](editing.md) decision 2 (the host bridge),
 [presence](presence.md).
 
@@ -147,7 +147,7 @@ implementation serves Android, iOS (`AVSpeechSynthesizer`) and the browser
    `onRangeStart`; `PageView.getParagraph` and its injected script go. A
    droid PR, drafted, referencing this design.
 4. iOS with `AVSpeechSynthesizer`; the web viewer with `speechSynthesis`.
-5. Sheets and slides as in decision 3.
+5. Done: sheets and slides as in decision 3.
 
 ## Settled choices
 

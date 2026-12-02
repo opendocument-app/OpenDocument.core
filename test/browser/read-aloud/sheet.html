@@ -1,0 +1,121 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>read-aloud checks: a workbook</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+  </head>
+  <body class="odr-body odr-gridlines-soft">
+    <!-- Two sheets as `translate_sheet` writes them, the first in two
+         chunks of rows. A workbook is read a sheet at a time. -->
+    <div class="odr-sheet" data-odr-sheet="0" style="--odr-sheet-gutter:calc(1ch + 14px)">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width:80px" />
+        <col style="width:80px" />
+        <col style="width:80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+            <th class="odr-sheet-column-header">C</th>
+          </tr>
+        </thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" />
+        <col style="width:80px" />
+        <col style="width:80px" />
+        <col style="width:80px" />
+        <tbody>
+          <tr><th class="odr-sheet-row-header">1</th><td class="odr-value-type-float" style="max-width:0">5</td><td style="max-width:0">r1</td><td style="max-width:0"></td></tr>
+          <tr><th class="odr-sheet-row-header">2</th><td class="odr-value-type-float" style="max-width:0">3</td><td style="max-width:0">r2</td><td style="max-width:0"></td></tr>
+        </tbody>
+      </table>
+      <table class="odr-sheet-rows odr-chunk">
+        <col class="odr-sheet-gutter" />
+        <col style="width:80px" />
+        <col style="width:80px" />
+        <col style="width:80px" />
+        <tbody>
+          <tr><th class="odr-sheet-row-header">3</th><td class="odr-value-type-float" style="max-width:0">4</td><td style="max-width:0"><x-p>r3</x-p></td><td style="max-width:0">c3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="height:150vh"></div>
+    <div class="odr-sheet" data-odr-sheet="1">
+      <table class="odr-sheet-head"><thead><tr><th class="odr-sheet-corner"></th><th class="odr-sheet-column-header">A</th></tr></thead></table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near"><tbody><tr><th class="odr-sheet-row-header">1</th><td>other sheet</td></tr></tbody></table>
+    </div>
+    <div style="height:150vh"></div>
+
+    <div aria-hidden="true"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="blocks.js"></script>
+    <script src="search.js"></script>
+    <script src="read-aloud.js"></script>
+    <script src="viewport.js"></script>
+    <script src="checks.js"></script>
+    <script src="host.js"></script>
+    <script>
+      function box() {
+        var shown = Array.prototype.filter.call(document.querySelectorAll(".odr-read-box"), function (each) {
+          return each.style.display !== "none";
+        });
+        return shown.length === 1 ? shown[0].getBoundingClientRect() : null;
+      }
+
+      host.start("start");
+      host
+        .readAll()
+        .then(function (texts) {
+          check(
+            "a sheet is read cell by cell, row by row, and not into the next sheet",
+            JSON.stringify(texts) === JSON.stringify(["5", "r1", "3", "r2", "4", "r3", "c3"]),
+            texts
+          );
+          odr.sheet.pin({ column: 1, row: 1 });
+          host.start("selection");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("from the pinned cell", text === "r2", text);
+          return host.frames();
+        })
+        .then(function () {
+          var cell = odr.sheet.cellAt(1, 1).getBoundingClientRect();
+          var outline = box();
+          check(
+            "which is outlined",
+            outline !== null && Math.abs(outline.left - cell.left) < 1 && Math.abs(outline.top - cell.top) < 1,
+            [outline, cell]
+          );
+          check("and its text highlighted", host.highlight("odr-read-block") === "r2", host.highlight("odr-read-block"));
+          odr.readAloud.stop();
+          return host.frames();
+        })
+        .then(function () {
+          check("stop takes the outline", box() === null);
+          odr.sheet.pin(null);
+          window.scrollTo(0, 0);
+          host.start("view");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("from the view, its first cell and not a header", text === "5", text);
+          odr.readAloud.stop();
+          document.querySelector('[data-odr-sheet="1"]').scrollIntoView({ block: "start" });
+          host.start("view");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("the sheet in view is the one read", text === "other sheet", text);
+          odr.readAloud.stop();
+        });
+    </script>
+  </body>
+</html>
