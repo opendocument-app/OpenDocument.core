@@ -567,15 +567,15 @@
     if (range === null || Date.now() - scrolledAt < SCROLLED_AWAY) {
       return;
     }
-    var node = range.startContainer;
-    var element = node.nodeType === Node.ELEMENT_NODE ? node.childNodes[range.startOffset] || node : node.parentElement;
-    if (element === null || element.nodeType !== Node.ELEMENT_NODE) {
-      element = node.parentElement;
-    }
-    if (element === null) {
+    if (inView(range)) {
       return;
     }
-    if (inView(range)) {
+    var node = range.startContainer;
+    var element = node.nodeType === Node.ELEMENT_NODE ? node.childNodes[range.startOffset] || node : node;
+    if (element.nodeType !== Node.ELEMENT_NODE) {
+      element = element.parentElement;
+    }
+    if (element === null) {
       return;
     }
     // a page a single-page layout hides, or a chunk not laid out
@@ -592,18 +592,15 @@
       schedule();
     }
   }, { capture: true, passive: true });
-  window.addEventListener("resize", schedule);
   // the text moved under the highlight
-  document.addEventListener("odr-pagination-change", function () {
+  function moved() {
     if (state !== null) {
       schedule();
     }
-  });
-  document.addEventListener("odr-page-change", function () {
-    if (state !== null) {
-      schedule();
-    }
-  });
+  }
+  window.addEventListener("resize", moved);
+  document.addEventListener("odr-pagination-change", moved);
+  document.addEventListener("odr-page-change", moved);
 
   // - the reading -
 

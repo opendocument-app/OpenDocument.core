@@ -1,7 +1,7 @@
 # Read-aloud design
 
-Status: steps 1 and 2 below have landed, without the highlight; steps 3
-to 5 have not. Related: [lazy loading](lazy-loading.md),
+Status: steps 1 and 2 below have landed; steps 3 to 5 have not.
+Related: [lazy loading](lazy-loading.md),
 [editing](editing.md) decision 2 (the host bridge),
 [presence](presence.md).
 
@@ -141,9 +141,8 @@ implementation serves Android, iOS (`AVSpeechSynthesizer`) and the browser
 
 1. Done: `blocks()` moved out of `search.js` into `blocks.js`; search
    works unchanged.
-2. `odr.readAloud` with utterances and highlights, checked by
-   `test/browser/read-aloud/` with a host the checks play. The utterances
-   are done; the highlights are not.
+2. Done: `odr.readAloud` with utterances and highlights, checked by
+   `test/browser/read-aloud/` with a host the checks play.
 3. Android: `TtsActionModeCallback` speaks what the page sends and reports
    `onRangeStart`; `PageView.getParagraph` and its injected script go. A
    droid PR, drafted, referencing this design.
