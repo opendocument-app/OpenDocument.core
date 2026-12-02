@@ -77,8 +77,6 @@ private:
   bool m_presentation_changed{false};
   /// the other parts an edit changed or made, which `save` writes
   std::map<AbsPath, pugi::xml_document> m_written_parts;
-  /// the parts of the package `save` leaves out
-  std::vector<AbsPath> m_dropped_parts;
   /// by the `r:id` the slide-id list names, which is how a slide is reached
   std::unordered_map<std::string, pugi::xml_document> m_slides_xml;
   /// the other way round, which is what `save` walks
@@ -103,9 +101,6 @@ private:
   /// The `r:id` the slide-id list names the slide @p slide_id by.
   [[nodiscard]] std::string
   slide_relationship_id_(ElementIdentifier slide_id) const;
-  /// Leaves the part at @p path and its relationships part out of `save`,
-  /// with the content type of the part.
-  void drop_part_(const AbsPath &path);
   /// What @ref remove_slide took out of `p:sldIdLst`, in the order it did.
   struct RemovedSlide final {
     ElementIdentifier slide{null_element_id};

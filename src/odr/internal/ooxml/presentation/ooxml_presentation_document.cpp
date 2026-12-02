@@ -278,7 +278,6 @@ void Document::save(std::ostream &out) const {
     const AbsPath &abs_path = walker->path();
     if (m_slide_ids_by_path.contains(abs_path) ||
         m_written_parts.contains(abs_path) ||
-        std::ranges::find(m_dropped_parts, abs_path) != m_dropped_parts.end() ||
         (m_presentation_changed &&
          abs_path == AbsPath("/ppt/presentation.xml")) ||
         without.copies.contains(abs_path) || left_out(abs_path)) {
@@ -573,19 +572,6 @@ Document::slide_relationship_id_(const ElementIdentifier slide_id) const {
   throw UnsupportedOperation();
 }
 
-void Document::drop_part_(const AbsPath &path) {
-  for (const AbsPath &dropped : {path, relationships_path(path)}) {
-    m_written_parts.erase(dropped);
-    if (m_files->is_file(dropped)) {
-      m_dropped_parts.push_back(dropped);
-    }
-  }
-  if (pugi::xml_node types = written_part_(AbsPath("/[Content_Types].xml"))) {
-    types.remove_child(types.find_child_by_attribute("Override", "PartName",
-                                                     path.string().c_str()));
-  }
-}
-
 namespace {
 
 /// [MS-PPTX] 2.3.17 `p14:sectionLst`, in the extension list of the
@@ -672,9 +658,7 @@ pugi::xml_node Document::copy_part_(const AbsPath &path,
   } else if (const auto written = m_written_parts.find(path);
              written != m_written_parts.end()) {
     copy.reset(written->second);
-  } else if (m_files->is_file(path) &&
-             std::ranges::find(m_dropped_parts, path) ==
-                 m_dropped_parts.end()) {
+  } else if (m_files->is_file(path)) {
     try {
       copy = xml::parse(*m_files, path);
     } catch (const NoXmlFile &) {
@@ -723,8 +707,7 @@ void Document::cut_slide_references_(const AbsPath &slide,
        walker->next()) {
     const AbsPath path = walker->path();
     if (walker->is_file() && is_relationships(path) &&
-        !m_written_parts.contains(path) &&
-        std::ranges::find(m_dropped_parts, path) == m_dropped_parts.end()) {
+        !m_written_parts.contains(path)) {
       paths.push_back(path);
     }
   }
