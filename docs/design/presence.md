@@ -1,6 +1,8 @@
 # Presence design
 
-Status: plan, not implemented. Part of gate 5 of
+Status: carets and text selections in a document page landed (steps 1, 2
+and 4 below, for text); frames, plain text, sheets and slides are open.
+Part of gate 5 of
 [collaborative editing](collaborative-editing.md). Related:
 [document editing](document-editing.md), [spreadsheet editing](spreadsheet-editing.md),
 [read-aloud](read-aloud.md) (shares the highlight layer).
@@ -20,15 +22,21 @@ highlighted cell or range in a sheet; a marked slide in a presentation.
 - It travels next to transactions on the same `connect` / `receive` stream:
 
 ```text
-page -> host  {type: "presence", seq, base, selection}
+page -> host  {type: "presence", client, seq, base, selection}
 host -> page  {type: "presence", client, name, color, seq, base, selection}
               {type: "presence", client, selection: null}   // left or hid
 ```
 
 - `name` and `color` come from the service, not the page: the page does not
   know who is logged in, and colors must not collide within a session.
-- The page sends at most one update per animation frame, and only when the
-  selection changed. A host may throttle further.
+- The page sends at most one update per animation frame, only when the
+  selection changed, and only while the session has answered all its
+  transactions: then its selection is taken at exactly `base`. While it
+  types, its transactions move its caret instead (decision 5), and the
+  acknowledgement of the last lets the update out. A host may throttle
+  further.
+- Without a `submit`, an update goes to `odr.onPresence`, which the host
+  bridge carries as a `presence` message.
 - Core's `HtmlEditSession` does not take presence. It is the host's (the
   server's) to relay. Core only provides the transform of decision 4.
 
@@ -83,11 +91,18 @@ receiving page shows lie transactions, possibly its own pending ones.
   edge).
 - An element that is gone parks the caret at the marker the removal left;
   if that cannot be found, the selection is hidden until the next update.
-- The page needs this transform itself. It is the same open question as
-  pending work (collaborative editing decision 5: wasm module or a bridge
-  call); presence adds a `transformPosition` entry point to whichever wins.
-  Until then the page drops a presence update whose `base` is not the
-  revision it shows, and waits for the next.
+- The page module's `transformPosition` (`internal::transform_position`)
+  moves one end past an op list. The page keeps the last 200 transactions
+  the session ordered and moves an update past those after its `base`, then
+  past what it has not had answered. An update with a `base` older than
+  that is dropped, one with a `base` the page has not reached waits for the
+  transaction that gets it there.
+- Every local step and every applied transaction moves the selections the
+  page shows. A refusal that takes the page's own edits back does not; the
+  next update puts them right.
+- An end in an element that an op removed is null and the selection hidden.
+  One whose element went with a parent, as a run with its paragraph, is
+  hidden when it is drawn. The marker the removal left is not used yet.
 
 ### 5. A typing peer's caret moves with the text, not with its updates
 
@@ -95,7 +110,8 @@ Presence updates arrive at most once a frame and may lag the transactions or
 cross them. A caret that only jumps to each update stutters while its owner
 types.
 
-- A remote transaction moves its author's caret too: after `insertText` it
+- A pushed transaction may name its author's `client`; the host knows it.
+  Such a transaction moves its author's caret too: after `insertText` it
   sits at the end of the inserted text, after `deleteText` at the cut, after
   `splitParagraph` at the start of the new paragraph. The page places the
   caret from the transaction as it applies it, and a presence update then
@@ -118,10 +134,14 @@ types.
   highlight per participant (`::highlight(odr-peer-<n>)`), the color set
   through a custom property. It does not touch the DOM, so `beforeinput`,
   the selection, search marks and op recording are undisturbed.
-- The caret and the label are absolutely positioned elements in one
-  overlay, outside every editable root, placed from
-  `Range.getClientRects()`. The label fades after a few seconds without
-  movement and shows again on hover.
+- The caret and the label are absolutely positioned elements in one fixed
+  overlay after `<body>`, outside every editable root, placed from
+  `Range.getClientRects()`. The label fades after three seconds without
+  movement and shows again when the caret moves; it does not take the
+  pointer, so hovering does not bring it back.
+- `highlight.js` (`odr.highlight`) holds both and knows nothing of peers: a
+  mark resolves its ranges and caret each time it draws, so a paginated
+  view that laid its pages out anew draws them where they are now.
 - A sheet draws a colored cell border and a tinted range on its existing
   selection layer; the label sits on the cell's top edge.
 - A selection inside a chunk that has not loaded, or on another page or
@@ -141,12 +161,13 @@ types.
 
 ## Steps
 
-1. The overlay and the highlight layer, fed by a test page with fake peers
-   (shared with read-aloud's highlight).
-2. Sending and receiving presence on the stream, dropping stale `base`;
+1. Done: the overlay and the highlight layer (`highlight.js`), checked in
+   `test/browser/text/presence.html`.
+2. Done for a document page: sending and receiving presence on the stream;
    carets moved by their author's transactions (decision 5).
-3. Ranges and frames (decision 3), then sheets and slides.
-4. `transformPosition`, with the op algebra in the page.
+3. Text ranges done; frames (decision 3), plain text, then sheets and
+   slides, and the edge markers of decision 6, are open.
+4. Done: `transformPosition` in the page module.
 
 ## Open choices
 

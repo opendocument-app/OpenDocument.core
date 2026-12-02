@@ -489,3 +489,50 @@ TEST(EditTransform,
   EXPECT_EQ(transform(italic, row), italic);
   EXPECT_EQ(transform(elsewhere, row), elsewhere);
 }
+
+TEST(EditTransform, a_position_moves_with_the_text_before_it) {
+  const nlohmann::json at = {{"element", 7}, {"offset", 5}};
+  const auto moved = [&](const nlohmann::json &op, const bool with_insert) {
+    return transform_position(at, nlohmann::json::array({op}), with_insert)
+        ->at("offset");
+  };
+
+  EXPECT_EQ(moved(insert(7, 2, "ab"), false), 7);
+  EXPECT_EQ(moved(insert(7, 6, "ab"), false), 5);
+  EXPECT_EQ(moved(insert(8, 2, "ab"), false), 5);
+  // an edge does not grow
+  EXPECT_EQ(moved(insert(7, 5, "ab"), false), 5);
+  EXPECT_EQ(moved(insert(7, 5, "ab"), true), 7);
+  EXPECT_EQ(moved(erase(7, 1, "ab"), false), 3);
+  // inside a deleted range: at its start
+  EXPECT_EQ(moved(erase(7, 3, "abcd"), false), 3);
+  EXPECT_EQ(moved(insert(7, 0, "\xF0\x9F\x98\x80"), false), 7);
+}
+
+TEST(EditTransform, a_position_in_a_removed_element_is_gone) {
+  const nlohmann::json at = {{"element", 7}, {"offset", 5}};
+
+  EXPECT_FALSE(transform_position(
+      at, nlohmann::json::array({{{"op", "removeElement"}, {"id", 7}}}),
+      false));
+  EXPECT_FALSE(transform_position(
+      at,
+      nlohmann::json::array(
+          {{{"op", "mergeParagraph"}, {"paragraph", 6}, {"next", 7}}}),
+      false));
+  EXPECT_EQ(transform_position(
+                at,
+                nlohmann::json::array({{{"op", "removeElement"}, {"id", 8}}}),
+                false),
+            at);
+}
+
+TEST(EditTransform, a_plain_file_position_counts_into_the_whole_text) {
+  const nlohmann::json at = {{"offset", 5}};
+  const nlohmann::json typed = {
+      {"op", "insertText"}, {"offset", 0}, {"text", "ab\ncd"}};
+
+  EXPECT_EQ(transform_position(at, nlohmann::json::array({typed}), false)
+                ->at("offset"),
+            10);
+}

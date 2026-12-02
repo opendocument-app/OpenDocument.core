@@ -447,6 +447,25 @@ val transform_ops(const std::string &ops, const std::string &applied,
   return val::global("JSON").call<val>("parse", answer.dump());
 }
 
+/// Where the JSON @p position lands once the JSON op array @p ops ran
+/// (`internal::transform_position`), or null where they removed its element
+/// or either is not what it takes.
+val move_position(const std::string &position, const std::string &ops,
+                  const bool moves_with_insert) {
+  const nlohmann::json parsed_position =
+      nlohmann::json::parse(position, nullptr, false);
+  const nlohmann::json parsed_ops = nlohmann::json::parse(ops, nullptr, false);
+  if (!parsed_position.is_object() || !parsed_ops.is_array()) {
+    return val::null();
+  }
+  const std::optional<nlohmann::json> moved = internal::transform_position(
+      parsed_position, parsed_ops, moves_with_insert);
+  if (!moved.has_value()) {
+    return val::null();
+  }
+  return val::global("JSON").call<val>("parse", moved->dump());
+}
+
 } // namespace
 
 EMSCRIPTEN_BINDINGS(odr_page) {
@@ -462,4 +481,5 @@ EMSCRIPTEN_BINDINGS(odr_page) {
   emscripten::function("move", &move);
   emscripten::function("booleanWords", &boolean_words);
   emscripten::function("transform", &transform_ops);
+  emscripten::function("transformPosition", &move_position);
 }

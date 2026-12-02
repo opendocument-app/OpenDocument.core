@@ -41,6 +41,8 @@
   odr.onPageChange = forward("pageChange");
   odr.onPaginationChange = forward("paginationChange");
   odr.onChunksLoaded = forward("chunksLoaded");
+  odr.onTransaction = forward("transaction");
+  odr.onPresence = forward("presence");
   odr.onError = function (code, message) {
     send({ type: "error", detail: { code: code, message: message } });
   };
