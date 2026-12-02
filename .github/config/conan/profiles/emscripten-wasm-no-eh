@@ -1,5 +1,5 @@
-{# The WebAssembly slice without exception handling, for the formula module
-   that the native builds embed (`formula.yml`). Native wasm exceptions need
+{# The WebAssembly slice without exception handling, for the page module
+   that the native builds embed (`page.yml`). Native wasm exceptions need
    Chrome 95, and an Android WebView can be older.
 
    `-fignore-exceptions` is what emscripten does without a flag: a `throw`

@@ -2,12 +2,12 @@
 """Fails where an emscripten script carries wasm with native exceptions.
 
 Native wasm exceptions live in a tag section (id 13), and a browser before
-Chrome 95 refuses a module that has one. The formula module that the native
-builds embed is built without exception handling (`formula.yml`), so it
+Chrome 95 refuses a module that has one. The page module that the native
+builds embed is built without exception handling (`page.yml`), so it
 must have none. The wasm sits in the script as one base64 data url
 (`-sSINGLE_FILE`).
 
-    scripts/wasm_has_no_native_eh.py build/wasm/formula/odr-formula.js
+    scripts/wasm_has_no_native_eh.py build/wasm/page/odr-page.js
 """
 
 import base64

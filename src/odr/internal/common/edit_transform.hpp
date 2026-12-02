@@ -1,5 +1,8 @@
 #pragma once
 
+#include <expected>
+#include <string>
+
 #include <nlohmann/json_fwd.hpp>
 
 namespace odr::internal {
@@ -14,5 +17,12 @@ namespace odr::internal {
 nlohmann::json transform(const nlohmann::json &ops,
                          const nlohmann::json &applied,
                          bool applied_first = true);
+
+/// @ref transform for a caller that cannot catch, the page's wasm module: a
+/// conflict is the reason @ref transform throws. @p ops and @p applied must
+/// be op arrays.
+std::expected<nlohmann::json, std::string>
+try_transform(const nlohmann::json &ops, const nlohmann::json &applied,
+              bool applied_first = true);
 
 } // namespace odr::internal

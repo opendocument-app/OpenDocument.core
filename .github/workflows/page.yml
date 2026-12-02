@@ -1,9 +1,9 @@
 name: formula
 
-# The formula module of `wasm/formula`, which only emscripten builds. Every
+# The page module of `wasm/page`, which only emscripten builds. Every
 # native release build embeds the one of its version
 # (`docs/design/spreadsheet-editing.md` decision 5), so `release.yml` builds
-# it before the draft and attaches it as `odr-formula-<tag>.js`.
+# it before the draft and attaches it as `odr-page-<tag>.js`.
 #
 # Built without exception handling (`emscripten-wasm-no-eh`): a page of an app
 # runs in whatever WebView the device has, and native wasm exceptions need
@@ -106,21 +106,21 @@ jobs:
           -DODR_TEST=OFF
 
       - name: cmake build
-        run: cmake --build build --target odr_formula_wasm
+        run: cmake --build build --target odr_page_wasm
 
       - name: check the module has no native exceptions
-        run: scripts/wasm_has_no_native_eh.py build/wasm/formula/odr-formula.js
+        run: scripts/wasm_has_no_native_eh.py build/wasm/page/odr-page.js
 
-      - name: name the formula module
+      - name: name the page module
         env:
           VERSION: ${{ inputs.version }}
-        run: cp build/wasm/formula/odr-formula.js "odr-formula-${VERSION}.js"
+        run: cp build/wasm/page/odr-page.js "odr-page-${VERSION}.js"
 
       # `release.yml` attaches every `release-asset-*` artifact of the run, and
       # the apple build of the run downloads this one
       - name: upload as a release asset
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: release-asset-formula
-          path: odr-formula-${{ inputs.version }}.js
+          name: release-asset-page
+          path: odr-page-${{ inputs.version }}.js
           if-no-files-found: error

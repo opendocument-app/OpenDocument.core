@@ -502,10 +502,11 @@
       var liveOps = JSON.parse(w.odr.generateDiff()).ops;
       check(
         liveOps.length === 1 &&
-          liveOps[0].op === "setText" &&
+          liveOps[0].op === "insertText" &&
           liveOps[0].id === 3003 &&
-          liveOps[0].text === run.textContent,
-        "fragment editing exports one complete setText with the original id",
+          liveOps[0].offset === splitOffset &&
+          liveOps[0].text === run.textContent.slice(splitOffset, splitOffset + 4),
+        "fragment editing exports one insertText with the original id",
       );
       w.odr.editing.undo();
       check(

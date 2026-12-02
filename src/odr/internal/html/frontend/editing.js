@@ -33,6 +33,7 @@
     sheetCut: "the sheet reaches past what this page renders",
     formulaInvalid: "the formula does not parse",
     array: "cell is part of an array formula",
+    EditConflict: "another participant's edit took what this one changed",
   };
 
   /// Falls back to `readOnly` for a reason no script here states.
@@ -96,6 +97,9 @@
   // decision 3.
   var connection = null;
 
+  // the page's wasm module, a promise once something asked for it
+  var module = null;
+
   function send() {
     if (connection.inFlight !== null || connection.queue.length === 0) {
       return;
@@ -110,6 +114,58 @@
       version: 3,
       ops: transaction.ops,
     });
+  }
+
+  /// The transactions the page has not had answered, oldest first.
+  function unanswered() {
+    return (connection.inFlight === null ? [] : [connection.inFlight]).concat(
+      connection.queue
+    );
+  }
+
+  /// Rewrites the unanswered transactions to run after @p remote, which the
+  /// session ordered before them, and answers @p remote rewritten to run
+  /// after them, with where the first that conflicts sits, -1 for none. The
+  /// session refuses that one, and the page takes it back with all after it;
+  /// @p remote then runs after the ones before it.
+  function rebase(remote) {
+    var pending = unanswered();
+    for (var i = 0; i < pending.length; ++i) {
+      var mine = connection.transform(pending[i].ops, remote, true);
+      var theirs = connection.transform(remote, pending[i].ops, false);
+      if (mine === null || theirs === null || mine.conflict || theirs.conflict) {
+        var reason = (mine && mine.conflict) || (theirs && theirs.conflict) || null;
+        return { ops: remote, conflict: i, reason: reason };
+      }
+      pending[i].ops = mine.ops;
+      remote = theirs.ops;
+      // a transaction's inverse runs where the remote ops past it do
+      tell("rebase", {
+        transaction: pending[i].id,
+        ops: remote,
+        transform: connection.transform,
+      });
+    }
+    return { ops: remote, conflict: -1 };
+  }
+
+  /// Takes back @p transactions, newest first; false where an editor could
+  /// not, which ends the connection.
+  function rollback(transactions) {
+    var taken = true;
+    for (var i = 0; i < editors.length; ++i) {
+      if (
+        typeof editors[i].rollback === "function" &&
+        editors[i].rollback(transactions) === false
+      ) {
+        taken = false;
+      }
+    }
+    if (!taken) {
+      odr.onError(codes.unnameableEdit || 0, messages.unnameableEdit);
+      odr.editing.disconnect();
+    }
+    return taken;
   }
 
   /// Ends the transaction the running task gathered: a gesture's steps are
@@ -400,9 +456,40 @@
         outgoing: null,
         inFlight: null,
         queue: [],
+        // the module's transform once it loaded; a module from before it
+        // has none, and the page then cannot keep edits that cross
+        transform: null,
+        // the transactions in flight the page took back before the session
+        // answered them, whose refusals it waits for
+        refused: [],
       };
+      var connected = connection;
+      var loading = odr.editing.module();
+      if (loading !== null) {
+        loading.then(function (instance) {
+          if (typeof instance.transform === "function") {
+            connected.transform = function (ops, applied, appliedFirst) {
+              return instance.transform(
+                JSON.stringify(ops),
+                JSON.stringify(applied),
+                appliedFirst
+              );
+            };
+          }
+        });
+      }
       tell("connect", connection.client);
       return true;
+    },
+
+    /// The page's wasm module, which holds the formula evaluator and the op
+    /// transform: a promise, loaded on first ask, or null where the page
+    /// carries none.
+    module: function () {
+      if (module === null && typeof window.createOdrPage === "function") {
+        module = window.createOdrPage();
+      }
+      return module;
     },
 
     /// Goes back to recording only; what is still unanswered stays applied.
@@ -450,6 +537,12 @@
         return false;
       }
       if (message.type === "ack") {
+        if (connection.refused.indexOf(message.id) !== -1) {
+          // the page and the session disagree on what conflicts
+          odr.onError(codes.EditConflict || 0, messages.EditConflict);
+          odr.editing.disconnect();
+          return false;
+        }
         if (connection.inFlight === null || message.id !== connection.inFlight.id) {
           return false;
         }
@@ -460,6 +553,10 @@
         return true;
       }
       if (message.type === "refuse") {
+        if (connection.refused.indexOf(message.id) !== -1) {
+          connection.refused.splice(connection.refused.indexOf(message.id), 1);
+          return true;
+        }
         if (connection.inFlight === null || message.id !== connection.inFlight.id) {
           return false;
         }
@@ -467,14 +564,14 @@
         tell("settle");
         // transactions sent after it were made on top of it, so they go too
         flush();
-        var taken = [connection.inFlight.id].concat(
-          connection.queue.map(function (transaction) {
-            return transaction.id;
-          })
-        );
+        var taken = unanswered().map(function (transaction) {
+          return transaction.id;
+        });
         connection.inFlight = null;
         connection.queue = [];
-        tell("rollback", taken);
+        if (!rollback(taken)) {
+          return false;
+        }
         odr.editing.refuse("unsupportedEdit", {
           transaction: message.id,
           detail: message.reason === undefined ? null : message.reason,
@@ -484,20 +581,46 @@
       }
       if (message.type === "transaction") {
         tell("settle");
-        // one the session ordered before what this page has unanswered needs
-        // a transform the page does not have yet; either way the host
-        // renders the page again
-        if (
-          connection.inFlight !== null ||
-          connection.queue.length > 0 ||
-          connection.outgoing !== null ||
-          !ask("applyRemote", message.ops)
-        ) {
+        flush();
+        var remote = { ops: message.ops, conflict: -1 };
+        if (unanswered().length > 0) {
+          if (connection.transform === null) {
+            // the session ordered it before what this page has unanswered,
+            // and the page has no transform: the host renders it again
+            odr.onError(codes.unnameableEdit || 0, messages.unnameableEdit);
+            odr.editing.disconnect();
+            return false;
+          }
+          remote = rebase(message.ops);
+        }
+        if (remote.conflict !== -1) {
+          var pending = unanswered();
+          var dropped = pending.slice(remote.conflict);
+          if (dropped[0] === connection.inFlight) {
+            connection.refused.push(connection.inFlight.id);
+            connection.inFlight = null;
+          }
+          connection.queue = connection.queue.filter(function (transaction) {
+            return dropped.indexOf(transaction) === -1;
+          });
+          var ids = dropped.map(function (transaction) {
+            return transaction.id;
+          });
+          if (!rollback(ids)) {
+            return false;
+          }
+          odr.editing.refuse("EditConflict", {
+            transaction: ids[0],
+            detail: remote.reason,
+          });
+        }
+        if (!ask("applyRemote", remote.ops)) {
           odr.onError(codes.unnameableEdit || 0, messages.unnameableEdit);
           odr.editing.disconnect();
           return false;
         }
         connection.revision = message.revision;
+        send();
         odr.editing.changed();
         return true;
       }

@@ -16,7 +16,7 @@ is a complete HTML document whose JS is pure DOM.
 | `CMakeLists.txt` | The `odr_wasm` target, behind `ODR_WASM`. Fails without Emscripten and with `BUILD_SHARED_LIBS`. |
 | `src/` | The bindings, one unit per public-API area. `odr_wasm.{hpp,cpp}` holds the session registry, the result envelope and the exception mapping. |
 | `js/` | The hand-written half of the package: `index.js`, `index.d.ts`, `package.json`. Copied next to the generated glue at build time. |
-| `formula/` | The `odr_formula_wasm` target: the formula evaluator alone, one script with the wasm inside, for a page that computes its formula cells (`docs/design/spreadsheet-editing.md`). Not part of the npm package. |
+| `page/` | The `odr_page_wasm` target: the formula evaluator and the op transform, one script with the wasm inside, for a page that computes its formula cells (`docs/design/spreadsheet-editing.md`) or takes another participant's edits past its own (`docs/design/collaborative-editing.md`). Not part of the npm package. |
 | `tests/` | `node --test` suite, run by ctest as `odr_wasm_node`. |
 | `testfixtures/` | The two documents the suite cannot build in memory. |
 | `example/` | A no-bundler page. `wasm.yml` repoints its import and ships it in the release zip, so keep that import a plain relative path. |
@@ -81,14 +81,14 @@ Emscripten only. See [`README.md`](README.md) for the conan invocation and
 - `-fwasm-exceptions` lives in the profile's `[conf] tools.build:*flags`, not
   in CMake flags. The EH mode is an ABI, so every dependency needs the same
   one.
-- The formula module that the native builds embed is the exception:
-  `formula.yml` builds it with `emscripten-wasm-no-eh`, because an app's
+- The page module that the native builds embed is the exception:
+  `page.yml` builds it with `emscripten-wasm-no-eh`, because an app's
   WebView may predate native wasm exceptions (Chrome 95). That profile builds
   without exception handling (`-fignore-exceptions`: a `throw` ends the call
   as a JavaScript exception, a `catch` never runs), and names its flags in the
   package id, or conan would reuse the dependencies built with
   `-fwasm-exceptions`. `scripts/wasm_has_no_native_eh.py` checks the result.
-- The formula code (`odr_formula_oz`) and `formula/odr_formula.cpp` build
+- The formula code (`odr_formula_oz`) and `page/odr_page.cpp` build
   with `-fno-exceptions` in every wasm build, so a `throw` or a `catch` there
   fails it. The rest of the library they link (`odr_oz`) still throws.
 - `compiler.threads` is omitted from the profile, not set to `null`. A profile

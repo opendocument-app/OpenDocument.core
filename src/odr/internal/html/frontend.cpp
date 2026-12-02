@@ -115,11 +115,11 @@ constexpr Asset spreadsheet_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset sheet_editing_js_asset{HtmlResourceType::js, "text/javascript",
                                        "sheet-editing.js",
                                        frontend_assets::sheet_editing_js};
-/// One script with the wasm inside, about 540 KB, so a sheet carries it only
-/// where it edits a format that takes formulas.
-constexpr Asset formula_js_asset{HtmlResourceType::js, "text/javascript",
-                                 "odr-formula.js",
-                                 frontend_assets::odr_formula_js};
+/// One script with the wasm inside, about 730 KB, so a page carries it only
+/// where it edits a format that takes formulas, or takes another
+/// participant's edits.
+constexpr Asset page_js_asset{HtmlResourceType::js, "text/javascript",
+                              "odr-page.js", frontend_assets::odr_page_js};
 /// Every input is applied to the line `<div>`s by hand, so the line numbers
 /// stay in step and undo/redo replay changes instead of the browser's history.
 constexpr Asset text_js_asset{HtmlResourceType::js, "text/javascript",
@@ -219,7 +219,8 @@ void write_error_codes(const WritingState &state) {
   out << "\nwindow.odr = window.odr || {};\nwindow.odr.errorCodes = {";
   bool first = true;
   for (const ErrorCode code : all_error_codes()) {
-    if (code < ErrorCode::edit_new_line) {
+    // a conflict the page finds itself, before the session refuses it
+    if (code < ErrorCode::edit_new_line && code != ErrorCode::edit_conflict) {
       continue;
     }
     out << (first ? "\n" : ",\n") << "  \"" << error_code_name(code)
@@ -397,13 +398,11 @@ void html::write_sheet_editing_script(const WritingState &state) {
   write_script(sheet_editing_js_asset, state);
 }
 
-bool html::carries_formula_module() {
-  return !formula_js_asset.content.empty();
-}
+bool html::carries_page_module() { return !page_js_asset.content.empty(); }
 
-void html::write_formula_script(const WritingState &state) {
-  if (carries_formula_module()) {
-    write_script(formula_js_asset, state);
+void html::write_page_script(const WritingState &state) {
+  if (carries_page_module()) {
+    write_script(page_js_asset, state);
   }
 }
 
@@ -462,8 +461,8 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
     }
     locate(spreadsheet_js_asset, config, resources);
     if (config.editable) {
-      if (!formula_js_asset.content.empty()) {
-        locate(formula_js_asset, config, resources);
+      if (!page_js_asset.content.empty()) {
+        locate(page_js_asset, config, resources);
       }
       locate(sheet_editing_js_asset, config, resources);
     }

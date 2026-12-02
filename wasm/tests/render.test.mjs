@@ -195,7 +195,7 @@ describe('render', () => {
     }
   });
 
-  it('carries the formula module where a sheet edits', () => {
+  it('carries the page module where a sheet edits', () => {
     const withFormula = new TextEncoder().encode(
       '<?xml version="1.0" encoding="UTF-8"?>' +
         '<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"' +
@@ -212,7 +212,7 @@ describe('render', () => {
       const doc = odr.open(bytes, { editable });
       try {
         // the module's definition, not a script that names the factory
-        return doc.render(0).html.includes('var createOdrFormula = ');
+        return doc.render(0).html.includes('var createOdrPage = ');
       } finally {
         doc.close();
       }

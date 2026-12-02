@@ -8,7 +8,15 @@ test/browser/text/serve          # serves on :8734
 open http://localhost:8734/tests.html
 open http://localhost:8734/empty.html
 open http://localhost:8734/slides.html
+ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/text/serve
+open http://localhost:8734/concurrent.html   # ?seed=N repeats a run
 ```
+
+`concurrent.html` connects two copies of `peer.html` to a session it fakes
+with the transform of the wasm module, the code core's session runs. Messages
+wait until the checks deliver them, so edits cross; 400 random ones must leave
+both pages showing what the session holds. The module compiles in real time,
+so drive it over the DevTools protocol, not `--virtual-time-budget`.
 
 `serve` serves `document.css`, `editing.js`, `document.js` and `search.js` out
 of `src/odr/internal/html/frontend/`, and `checks.js` out of `test/browser/`,

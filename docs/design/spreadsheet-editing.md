@@ -47,7 +47,7 @@ text never had.
 | Browser: sheet script | `html/frontend/spreadsheet.js` owns pin, raise, sort and the position map, and publishes `odr.sheet` |
 | Browser: the mode | `html/frontend/editing.js` owns `odr.editing`, the refusals, the log and the `odr.on*` callbacks |
 | Browser: sheet editor | `html/frontend/sheet-editing.js` attaches the cell overlay and the stale marks to the mode |
-| Browser: formula module | `wasm/formula/odr_formula.cpp` binds `formula::evaluate` and the formatter through embind, over a `CellSource` of JavaScript callbacks. `odr-formula.js` carries the wasm inside |
+| Browser: page module | `wasm/page/odr_page.cpp` binds `formula::evaluate` and the formatter through embind, over a `CellSource` of JavaScript callbacks. `odr-page.js` carries the wasm inside |
 | Wire format | `document.cpp::Document::edit` dispatches the op envelope |
 | CSV write and save | `csv_document.cpp`: `set_cell` grows the rows, `save` writes UTF-8 with the line end and the `sep=` line the file had |
 | Capabilities | `file_type_table.cpp`: `ods`, `xlsx` and `csv` declare `edit` and `save` |
@@ -100,7 +100,7 @@ decode of the same file.
 `odr.editing.enable()` and `disable()` switch the mode without a second
 translate. The page carries only what the browser cannot work out itself:
 `data-odr-lock` on a cell that refuses a write, with its reason (`formula`
-where the build has no formula module, `rich` for a link or anything else
+where the build has no page module, `rich` for a link or anything else
 past text and line breaks, `shapes` where the cell is nothing but its anchored
 drawings, `array` for every cell of an array formula's range, as Excel edits
 no part of one), and `data-odr-editable` on `<body>`. Every other cell is
@@ -132,7 +132,7 @@ optional exponent is a number. Anything else is a string. A leading `'` forces
 a string, and the editor opens a string cell with one where the grammar would
 read it otherwise.
 
-A leading `=` is a formula, where the page carries the formula module. The
+A leading `=` is a formula, where the page carries the page module (`odr-page.js`). The
 user types it as Excel spells it, and with `;` between the arguments and `,`
 as the decimal sign where that is the decimal sign of the locale. An array
 constant keeps the spelling of an `<f>`, `{1,2;3,4}`, in every locale. The
@@ -168,7 +168,7 @@ value.
 
 The C++ evaluator computes every result. A save recomputes in process. The
 page computes the cells an edit reaches with the same evaluator, built as
-`odr-formula.js` (`wasm/formula`). It reads the cells off the page, so a page
+`odr-page.js` (`wasm/page`). It reads the cells off the page, so a page
 with no host computes too.
 
 **Why not JavaScript generated from the tree:** two function libraries that
@@ -181,10 +181,10 @@ about 20% slower: one evaluation takes about 8 µs, which an edit does not
 notice. As base64 it adds about 540 KB to a page, so a page carries it
 only where it edits an ods or xlsx sheet. Only the emscripten build makes
 it, and it must match the core that renders the page. So `release.yml`
-builds it first (`formula.yml`) and attaches it to the draft as
-`odr-formula-<tag>.js`. The apple build of the same run embeds it, and the
+builds it first (`page.yml`) and attaches it to the draft as
+`odr-page-<tag>.js`. The apple build of the same run embeds it, and the
 android, python and conan workflows download it from the release they
-publish. A build names it with `ODR_FORMULA_MODULE`, as a CMake option or in
+publish. A build names it with `ODR_PAGE_MODULE`, as a CMake option or in
 the environment, and each release workflow checks that its binary carries it.
 That module is built without exception handling, because a WebView before
 Chrome 95 cannot compile native wasm exceptions. The evaluator returns its
@@ -331,7 +331,7 @@ commits name.
     after an edit recalculates. A cell without an answer has no result in
     an ods and keeps its old one in an xlsx, which keeps `fullCalcOnLoad`.
 - **Live formulas in the page** (decision 5)
-  - An editable ods or xlsx sheet embeds `odr-formula.js` and states what
+  - An editable ods or xlsx sheet embeds `odr-page.js` and states what
     it reads: the syntax, the `Settings`, the names, and each cell's format
     code, type, `data-odr-formula` and `data-odr-reads`.
   - A commit, undo or redo computes the formula cells it reaches, in

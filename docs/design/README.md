@@ -43,7 +43,7 @@
   drawn by the page up to the format's last row and column, selected there,
   and edited there in a second step.
 - [The formula evaluator without exceptions](formula-without-exceptions.md):
-  stops as `std::expected` values, so the formula module builds with
+  stops as `std::expected` values, so the page module builds with
   `-fno-exceptions` and loads in any WebView.
 - [Document types design](document-types.md): one public handle per document
   type (`Spreadsheet`, `Presentation`, `Drawing`, `TextDocument`), holding

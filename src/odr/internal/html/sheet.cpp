@@ -290,7 +290,7 @@ cell_reads(const std::string &formula, const formula::Syntax syntax,
 /// formula is locked where the page has no evaluator to open it with.
 const char *cell_lock(const CellValue &value, const SheetCell &cell,
                       const bool anchors_shapes) {
-  if (value.has_formula() && !html::carries_formula_module()) {
+  if (value.has_formula() && !html::carries_page_module()) {
     return "formula";
   }
   // its drawings are what the cell is, and an overlay would cover them
@@ -414,7 +414,7 @@ void translate_cell_children(const SheetCell &cell,
 }
 
 /// `formula::Settings` as the page's evaluator reads them
-/// (`wasm/formula/odr_formula.cpp`).
+/// (`wasm/page/odr_page.cpp`).
 std::string formula_settings_json(const formula::Settings &settings) {
   nlohmann::json result{
       {"dialect", settings.dialect == formula::Dialect::libreoffice
@@ -1351,8 +1351,9 @@ void html::write_sheet_scripts(const WritingState &state) {
   write_spreadsheet_script(state);
   if (state.config().editable) {
     // a sheet without a formula takes one as typed input
-    if (state.document_editable() && state.formula_syntax().has_value()) {
-      write_formula_script(state);
+    if ((state.document_editable() && state.formula_syntax().has_value()) ||
+        state.config().collaborative_editing) {
+      write_page_script(state);
     }
     write_sheet_editing_script(state);
   }

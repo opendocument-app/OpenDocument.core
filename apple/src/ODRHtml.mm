@@ -101,6 +101,7 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
                             : nil;
   _keyboardNavigation = config.keyboard_navigation ? YES : NO;
   _keyboardShortcuts = config.keyboard_shortcuts ? YES : NO;
+  _collaborativeEditing = config.collaborative_editing ? YES : NO;
   _sheetEditOnClick = config.sheet_edit_on_click.has_value()
                           ? @(*config.sheet_edit_on_click)
                           : nil;
@@ -192,6 +193,7 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
   }
   config.keyboard_navigation = _keyboardNavigation == YES;
   config.keyboard_shortcuts = _keyboardShortcuts == YES;
+  config.collaborative_editing = _collaborativeEditing == YES;
   if (_sheetEditOnClick != nil) {
     config.sheet_edit_on_click = _sheetEditOnClick.boolValue == YES;
   } else {

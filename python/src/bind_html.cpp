@@ -92,6 +92,8 @@ void odr_python::bind_html(py::module_ &m) {
       .def_readwrite("editing_scope", &odr::HtmlConfig::editing_scope)
       .def_readwrite("editing_frame_prompt",
                      &odr::HtmlConfig::editing_frame_prompt)
+      .def_readwrite("collaborative_editing",
+                     &odr::HtmlConfig::collaborative_editing)
       .def_readwrite("keyboard_navigation",
                      &odr::HtmlConfig::keyboard_navigation)
       .def_readwrite("keyboard_shortcuts", &odr::HtmlConfig::keyboard_shortcuts)

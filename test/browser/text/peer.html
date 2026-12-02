@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: one participant of concurrent.html</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <!-- What `concurrent.html` loads twice: the same two paragraphs, edited
+         by a hand of its own, connected to the session it fakes. -->
+    <div class="odr-text-flow" id="flow">
+      <x-p data-odr-id="10" style="display:block"
+        ><x-s data-odr-id="11">hello</x-s><wbr></x-p
+      >
+      <x-p data-odr-id="20" style="display:block"
+        ><x-s data-odr-id="21">world</x-s><wbr></x-p
+      >
+    </div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="document.js"></script>
+    <script src="odr-page.js"></script>
+    <script>
+      var flow = document.getElementById("flow");
+      var refusals = [];
+      var errors = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason);
+      };
+      odr.onError = function (code, message) {
+        errors.push(message);
+      };
+
+      function run(id) {
+        return document.querySelector('x-s[data-odr-id="' + id + '"]');
+      }
+      function texts() {
+        return Array.prototype.map
+          .call(flow.querySelectorAll("x-p[data-odr-id]"), function (p) {
+            return p.textContent;
+          })
+          .join("|");
+      }
+      function input(id, offset, type, data) {
+        var range = document.createRange();
+        range.setStart(run(id).firstChild, offset);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", {
+            inputType: type,
+            data: data === undefined ? null : data,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      }
+      function type(id, offset, text) {
+        input(id, offset, "insertText", text);
+      }
+      /// Deletes the character before @p offset.
+      function erase(id, offset) {
+        input(id, offset, "deleteContentBackward");
+      }
+      odr.editing.enable();
+    </script>
+  </body>
+</html>

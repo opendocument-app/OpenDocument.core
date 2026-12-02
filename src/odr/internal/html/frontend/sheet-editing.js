@@ -15,13 +15,9 @@
   var shared = {
     history: [],
     undone: [],
-    module: null,
-    // one evaluator for every sheet of the page
+    // one evaluator for every sheet of the page, and for the stream
     formulaModule: function () {
-      if (shared.module === null) {
-        shared.module = window.createOdrFormula();
-      }
-      return shared.module;
+      return odr.editing.module();
     },
   };
   var editors = Array.prototype.map.call(tables, function (table) {
@@ -982,12 +978,12 @@
     return shown;
   }
 
-  /// The evaluator of `wasm/formula`, where the page carries one: `<body>`
+  /// The evaluator of `wasm/page`, where the page carries one: `<body>`
   /// states the syntax and the settings it computes with. `module` is null
   /// until it has loaded.
   var formulas = (function () {
     var syntax = document.body.getAttribute("data-odr-formula-syntax");
-    if (syntax === null || typeof window.createOdrFormula !== "function") {
+    if (syntax === null || typeof window.createOdrPage !== "function") {
       return null;
     }
     var settings = {};

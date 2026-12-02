@@ -65,8 +65,8 @@
     <script src="error-codes.js"></script>
     <script src="editing.js"></script>
     <script src="spreadsheet.js"></script>
-    <!-- `serve.py` serves the module `ODR_FORMULA_WASM` names -->
-    <script src="odr-formula.js"></script>
+    <!-- `serve.py` serves the module `ODR_PAGE_WASM` names -->
+    <script src="odr-page.js"></script>
     <script src="sheet-editing.js"></script>
     <script src="checks.js"></script>
     <script>
@@ -99,7 +99,7 @@
         return actual === expected || (console.log(actual), false);
       }
 
-      check("the page carries the module", typeof createOdrFormula === "function");
+      check("the page carries the module", typeof createOdrPage === "function");
       odr.editing.enable();
       odr.editing.loadFormulas().then(function (computes) {
         check("and computes with it", computes === true);

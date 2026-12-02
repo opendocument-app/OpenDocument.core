@@ -2142,7 +2142,7 @@ TEST(html, a_linked_host_bridge_is_served) {
   }
 }
 
-// Without the formula module a formula cell is locked: overwriting it would
+// Without the page module a formula cell is locked: overwriting it would
 // leave its dependants stale.
 TEST(html, a_formula_cell_states_its_lock_expression_and_dependencies) {
   const std::string page = render_sheet(
@@ -2779,4 +2779,32 @@ TEST(html, pagination_exports_reachable_layouts_and_marginals_once) {
   ASSERT_NE(end, std::string::npos);
   EXPECT_EQ(page.substr(begin, end - begin).find("data-odr-id"),
             std::string::npos);
+}
+
+TEST(html, a_collaborative_page_carries_the_transform_module) {
+  // only the module itself names it; the page scripts call `createOdrPage`
+  const std::string module = "WebAssembly";
+  HtmlConfig config;
+  config.editable = true;
+  EXPECT_EQ(render_odt(config).find(module), std::string::npos);
+
+  // the module an editable sheet carries, where the build has one
+  const bool carried =
+      render_sheet(fods_file(fods_row(fods_cell("one"))), config)
+          .find(module) != std::string::npos;
+  config.collaborative_editing = true;
+  const std::string text = render_odt(config);
+  EXPECT_EQ(text.find(module) != std::string::npos, carried);
+
+  // once, though a sheet with a formula carries it for its own sake too
+  const auto count = [&](const std::string &page) {
+    std::size_t result = 0;
+    for (std::size_t at = page.find(module); at != std::string::npos;
+         at = page.find(module, at + 1)) {
+      ++result;
+    }
+    return result;
+  };
+  EXPECT_EQ(count(render_sheet(fods_file(fods_row(fods_cell("one"))), config)),
+            count(text));
 }

@@ -22,8 +22,16 @@ option(ODR_APPLE "Build Objective-C bindings as a framework" OFF)
 option(ODR_WASM "Build WebAssembly bindings" OFF)
 # The environment names it too, so a build that goes through conan, a wheel or
 # a script gets it without a flag of its own.
+set(ODR_PAGE_MODULE "$ENV{ODR_PAGE_MODULE}" CACHE FILEPATH
+        "The odr-page.js an editable page computes formulas and takes others' edits with")
 set(ODR_FORMULA_MODULE "$ENV{ODR_FORMULA_MODULE}" CACHE FILEPATH
-        "The odr-formula.js an editable sheet page computes its formulas with")
+        "Deprecated, ODR_PAGE_MODULE")
+if (NOT ODR_FORMULA_MODULE STREQUAL "")
+    message(DEPRECATION "ODR_FORMULA_MODULE is ODR_PAGE_MODULE now")
+    if (ODR_PAGE_MODULE STREQUAL "")
+        set(ODR_PAGE_MODULE "${ODR_FORMULA_MODULE}")
+    endif ()
+endif ()
 
 if (ODR_CLANG_TIDY)
     find_program(CLANG_TIDY_COMMAND NAMES clang-tidy)
@@ -142,31 +150,31 @@ set(ODR_FRONTEND_ASSET_PATHS "")
 foreach (ODR_FRONTEND_ASSET IN LISTS ODR_FRONTEND_ASSETS)
     list(APPEND ODR_FRONTEND_ASSET_PATHS "${ODR_FRONTEND_ASSET_DIRECTORY}/${ODR_FRONTEND_ASSET}")
 endforeach ()
-# The formula module needs emscripten, so only the wasm build makes it. Another
+# The page module needs emscripten, so only the wasm build makes it. Another
 # build takes the file the release of its version carries, or goes without:
 # its pages then mark a formula stale rather than compute it.
-set(ODR_FORMULA_MODULE_PATH "${ODR_FORMULA_MODULE}")
-set(ODR_FORMULA_MODULE_DEPENDS "")
-if (ODR_FORMULA_MODULE_PATH STREQUAL "" AND ODR_WASM)
-    set(ODR_FORMULA_MODULE_PATH "${CMAKE_CURRENT_BINARY_DIR}/wasm/formula/odr-formula.js")
-    set(ODR_FORMULA_MODULE_DEPENDS odr_formula_wasm)
+set(ODR_PAGE_MODULE_PATH "${ODR_PAGE_MODULE}")
+set(ODR_PAGE_MODULE_DEPENDS "")
+if (ODR_PAGE_MODULE_PATH STREQUAL "" AND ODR_WASM)
+    set(ODR_PAGE_MODULE_PATH "${CMAKE_CURRENT_BINARY_DIR}/wasm/page/odr-page.js")
+    set(ODR_PAGE_MODULE_DEPENDS odr_page_wasm)
 endif ()
-if (NOT ODR_FORMULA_MODULE_PATH STREQUAL "")
-    list(APPEND ODR_FORMULA_MODULE_DEPENDS "${ODR_FORMULA_MODULE_PATH}")
+if (NOT ODR_PAGE_MODULE_PATH STREQUAL "")
+    list(APPEND ODR_PAGE_MODULE_DEPENDS "${ODR_PAGE_MODULE_PATH}")
 endif ()
 # A `;` in a `-D` argument would split it into several, so the list travels
 # joined.
 string(JOIN "|" ODR_FRONTEND_ASSETS_ARGUMENT ${ODR_FRONTEND_ASSETS})
-# Writes @p header with @p formula_module, which may be empty. The rest of the
+# Writes @p header with @p page_module, which may be empty. The rest of the
 # arguments are what the header depends on beside the assets.
-function(odr_frontend_assets_header header formula_module)
+function(odr_frontend_assets_header header page_module)
     add_custom_command(
             OUTPUT "${header}"
             COMMAND "${CMAKE_COMMAND}"
             "-DASSET_DIR=${ODR_FRONTEND_ASSET_DIRECTORY}"
             "-DASSETS=${ODR_FRONTEND_ASSETS_ARGUMENT}"
             "-DOUTPUT=${header}"
-            "-DFORMULA_MODULE=${formula_module}"
+            "-DPAGE_MODULE=${page_module}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_assets.cmake"
             DEPENDS ${ODR_FRONTEND_ASSET_PATHS} ${ARGN}
             "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_assets.cmake"
@@ -175,7 +183,7 @@ function(odr_frontend_assets_header header formula_module)
     )
 endfunction()
 odr_frontend_assets_header("${ODR_FRONTEND_ASSETS_HEADER}"
-        "${ODR_FORMULA_MODULE_PATH}" ${ODR_FORMULA_MODULE_DEPENDS})
+        "${ODR_PAGE_MODULE_PATH}" ${ODR_PAGE_MODULE_DEPENDS})
 
 set(ODR_SOURCE_FILES
         "src/odr/archive.cpp"
@@ -468,10 +476,10 @@ add_library(odr ${ODR_SOURCE_FILES} "${ODR_FRONTEND_ASSETS_HEADER}")
 set_target_properties(odr PROPERTIES OUTPUT_NAME odr)
 odr_configure_library(odr "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-# The library again at `-Oz`, for `wasm/formula`. The linker keeps only what
-# the formula module calls. `-Oz` is 30% smaller than `-O2` and about 20%
+# The library again at `-Oz`, for `wasm/page`. The linker keeps only what
+# the page module calls. `-Oz` is 30% smaller than `-O2` and about 20%
 # slower, which an edit does not notice (`docs/design/spreadsheet-editing.md`).
-# It embeds no formula module, because the module links it.
+# It embeds no page module, because the module links it.
 #
 # The formula code is `odr_formula_oz`, built with `-fno-exceptions`, so a
 # `throw` or a `catch` in it fails the build

@@ -206,6 +206,8 @@ export interface HtmlConfig {
   editingScope?: number;
   /** What an empty frame on a slide or drawing page shows while editing; unset shows "Add text". */
   editingFramePrompt?: string;
+  /** Carry the module that takes another participant's edits past the page's own. */
+  collaborativeEditing?: boolean;
   keyboardNavigation?: boolean;
   keyboardShortcuts?: boolean;
   /** Whether a click opens the sheet editor; unset asks the pointer. */

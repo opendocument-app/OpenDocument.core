@@ -122,7 +122,7 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
 - CMake options: `ODR_TEST`, `ODR_TEST_FETCH_DATA`, `ODR_CLI`,
   `ODR_WITH_HTTP_SERVER`, `ODR_CLANG_TIDY`, `ODR_PYTHON`, `ODR_JNI`,
   `ODR_APPLE`, `ODR_WASM`. Add a new `.cpp` to `ODR_SOURCE_FILES`.
-- `ODR_FORMULA_MODULE` names an `odr-formula.js` (`wasm/formula`) to embed,
+- `ODR_PAGE_MODULE` names an `odr-page.js` (`wasm/page`) to embed,
   so an editable sheet computes its formulas in the page. The wasm build
   embeds the one it builds. Without one, the page marks a formula stale.
 - Test data is fetched, not vendored. `-DODR_TEST_FETCH_DATA=ON` makes
@@ -251,9 +251,9 @@ Both run by hand, and `--dry-run` mutates nothing.
   ruleset.
 - A job attaches something to the release by naming its artifact
   `release-asset-*`.
-- `formula.yml` builds the formula module before the draft, as the asset
-  `odr-formula-<tag>.js`. Every native release build embeds it through
-  `ODR_FORMULA_MODULE`: apple from the run, android, python and conan from the
+- `page.yml` builds the page module before the draft, as the asset
+  `odr-page-<tag>.js`. Every native release build embeds it through
+  `ODR_PAGE_MODULE`: apple from the run, android, python and conan from the
   release.
 - `release_status.yml` waits for the publish workflows and fails if one failed
   or never started. `EXPECTED` in `scripts/release_status.py` lists the

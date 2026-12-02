@@ -1,0 +1,300 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: two participants</title>
+  </head>
+  <body>
+    <!-- Two pages of one document, each connected to the session this page
+         fakes: it orders what they submit, transforms a late one with the
+         module core's session builds from, and pushes it to the other. A
+         message waits in a queue until the checks deliver it, so edits
+         cross. Needs `ODR_PAGE_WASM` for `serve`. -->
+    <iframe id="a" src="peer.html"></iframe>
+    <iframe id="b" src="peer.html"></iframe>
+    <div id="out"><div id="report"></div></div>
+    <script src="checks.js"></script>
+    <script src="odr-page.js"></script>
+    <script>
+      var peers = [document.getElementById("a"), document.getElementById("b")];
+      function page(i) {
+        return peers[i].contentWindow;
+      }
+      function settled() {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }
+      /// Until @p frame's page ran its script: an iframe is `about:blank`,
+      /// and complete, before it navigates.
+      function loaded(frame) {
+        return new Promise(function (resolve) {
+          (function poll() {
+            var window = frame.contentWindow;
+            if (window && typeof window.texts === "function") {
+              resolve();
+            } else {
+              setTimeout(poll, 10);
+            }
+          })();
+        });
+      }
+
+      // ------------------------------------------------------- the session
+
+      // the document as the session holds it: the runs of each paragraph
+      var paragraphs = [
+        { id: 10, runs: [11] },
+        { id: 20, runs: [21] },
+      ];
+      var runs = { 11: "hello", 21: "world" };
+      var accepted = [];
+      var outbox = [[], []];
+      var inbox = [[], []];
+      var transform = null;
+      // transactions a page received while it had its own unanswered
+      var crossed = 0;
+      var unanswered = [0, 0];
+
+      function sessionTexts() {
+        return paragraphs
+          .map(function (paragraph) {
+            return paragraph.runs
+              .map(function (id) {
+                return runs[id];
+              })
+              .join("");
+          })
+          .join("|");
+      }
+
+      function applyToSession(ops) {
+        ops.forEach(function (op) {
+          var text = runs[op.id];
+          if (op.op === "insertText") {
+            runs[op.id] = text.slice(0, op.offset) + op.text + text.slice(op.offset);
+          } else if (op.op === "deleteText") {
+            if (text.slice(op.offset, op.offset + op.text.length) !== op.text) {
+              throw new Error("the session holds no " + JSON.stringify(op));
+            }
+            runs[op.id] = text.slice(0, op.offset) + text.slice(op.offset + op.text.length);
+          } else if (op.op === "removeElement") {
+            paragraphs.forEach(function (paragraph) {
+              paragraph.runs = paragraph.runs.filter(function (id) {
+                return id !== op.id;
+              });
+            });
+          } else {
+            throw new Error("the session fakes no " + op.op);
+          }
+        });
+      }
+
+      /// What `HtmlEditSession::apply` does with @p message from participant
+      /// @p from, -1 for one outside both pages.
+      function process(message, from) {
+        var ops = message.ops;
+        if (message.base < accepted.length) {
+          var since = [].concat.apply([], accepted.slice(message.base));
+          var moved = transform(JSON.stringify(ops), JSON.stringify(since), true);
+          if (moved.conflict) {
+            inbox[from].push({ type: "refuse", id: message.id, reason: moved.conflict });
+            return;
+          }
+          ops = moved.ops;
+        }
+        applyToSession(ops);
+        accepted.push(ops);
+        for (var i = 0; i < inbox.length; ++i) {
+          inbox[i].push(
+            i === from
+              ? { type: "ack", id: message.id, revision: accepted.length }
+              : { type: "transaction", revision: accepted.length, ops: ops }
+          );
+        }
+      }
+
+      function up(i) {
+        process(outbox[i].shift(), i);
+      }
+      function down(i) {
+        var message = inbox[i].shift();
+        if (message.type === "transaction") {
+          crossed += unanswered[i] > 0 ? 1 : 0;
+        } else {
+          --unanswered[i];
+        }
+        if (!page(i).odr.editing.receive(message)) {
+          check("page " + i + " takes " + JSON.stringify(message), false);
+        }
+      }
+
+      // ------------------------------------------------------------ checks
+
+      // mulberry32: a failure names the seed that reproduces it
+      var seed = Number(new URLSearchParams(location.search).get("seed")) || 1;
+      var state = seed;
+      function random() {
+        state = (state + 0x6d2b79f5) | 0;
+        var t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      }
+      function pick(count) {
+        return Math.floor(random() * count);
+      }
+
+      function edit(i) {
+        var window = page(i);
+        var id = [11, 21][pick(2)];
+        var length = window.run(id).textContent.length;
+        if (length < 2 || random() < 0.6) {
+          window.type(id, pick(length + 1), "abcdefgh"[pick(8)]);
+        } else {
+          window.erase(id, 1 + pick(length));
+        }
+        return settled();
+      }
+
+      function drain() {
+        var busy = false;
+        for (var i = 0; i < 2; ++i) {
+          while (outbox[i].length > 0) {
+            up(i);
+            busy = true;
+          }
+          while (inbox[i].length > 0) {
+            down(i);
+            busy = true;
+          }
+        }
+        return settled().then(function () {
+          return busy ? drain() : undefined;
+        });
+      }
+
+      function converged(name) {
+        var expected = sessionTexts();
+        check(
+          name,
+          page(0).texts() === expected && page(1).texts() === expected,
+          [expected, page(0).texts(), page(1).texts(), "seed " + seed]
+        );
+      }
+
+      Promise.all(peers.map(loaded))
+        .then(function () {
+          transform = null;
+          return createOdrPage();
+        })
+        .then(function (module) {
+          transform = module.transform;
+          peers.forEach(function (frame, i) {
+            page(i).odr.editing.connect({
+              client: i + 1,
+              revision: 0,
+              submit: function (message) {
+                outbox[i].push(message);
+                ++unanswered[i];
+              },
+            });
+          });
+          return Promise.all([0, 1].map(function (i) {
+            return page(i).odr.editing.module();
+          }));
+        })
+        .then(settled)
+        .then(function () {
+          note("random edits, crossing in random order");
+          var steps = [];
+          for (var n = 0; n < 400; ++n) {
+            steps.push(pick(6));
+          }
+          return steps.reduce(function (done, step) {
+            return done.then(function () {
+              var i = step % 2;
+              if (step < 2) {
+                return edit(i);
+              }
+              if (step < 4 && outbox[i].length > 0) {
+                up(i);
+              } else if (inbox[i].length > 0) {
+                down(i);
+              }
+              return settled();
+            });
+          }, Promise.resolve());
+        })
+        .then(drain)
+        .then(function () {
+          check("edits crossed", crossed > 20, crossed);
+          converged("both pages show what the session holds");
+          check(
+            "with nothing refused and both connected",
+            page(0).refusals.length + page(1).refusals.length === 0 &&
+              page(0).errors.length + page(1).errors.length === 0 &&
+              page(0).odr.editing.isConnected() &&
+              page(1).odr.editing.isConnected(),
+            [page(0).refusals, page(0).errors, page(1).refusals, page(1).errors]
+          );
+
+          note("a refusal after another participant's edit");
+          page(0).type(11, page(0).run(11).textContent.length, "X");
+          return settled();
+        })
+        .then(function () {
+          page(1).type(11, 0, "Q");
+          return settled();
+        })
+        .then(function () {
+          up(1);
+          down(1);
+          down(0);
+          check(
+            "the page shows both",
+            page(0).texts().indexOf("Q") === 0 && page(0).texts().indexOf("X|") !== -1,
+            page(0).texts()
+          );
+          var refused = outbox[0].shift();
+          check(
+            "and a refusal takes its own back past the other",
+            page(0).odr.editing.receive({ type: "refuse", id: refused.id }) &&
+              page(0).texts() === sessionTexts(),
+            [page(0).texts(), sessionTexts()]
+          );
+          check("telling the host", page(0).refusals.pop() === "unsupportedEdit");
+
+          note("a conflict the page finds");
+          page(0).type(21, 0, "Z");
+          return settled();
+        })
+        .then(function () {
+          process({ base: accepted.length, ops: [{ op: "removeElement", id: 21 }] }, -1);
+          down(0);
+          check("the page takes its edit back", page(0).texts() === sessionTexts(), [
+            page(0).texts(),
+            sessionTexts(),
+          ]);
+          check("and tells the host", page(0).refusals.pop() === "EditConflict");
+          up(0);
+          check(
+            "the session refuses it too, and the page takes that quietly",
+            inbox[0].length === 1 &&
+              inbox[0][0].type === "refuse" &&
+              page(0).odr.editing.receive(inbox[0].shift()) &&
+              page(0).refusals.length === 0 &&
+              page(0).odr.editing.isConnected()
+          );
+          return drain();
+        })
+        .then(function () {
+          converged("and both pages agree again");
+          page(0).type(11, 0, "!");
+          return settled().then(drain);
+        })
+        .then(function () {
+          converged("editing goes on");
+        });
+    </script>
+  </body>
+</html>

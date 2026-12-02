@@ -118,22 +118,22 @@ jobs:
           restore-keys: |
             ccache-${{ env.CACHE_FLAVOR }}-${{ matrix.profile }}-${{ env.CCACHE_KEY_SUFFIX }}-
 
-      # A release embeds the formula module that `release.yml` built in this run,
+      # A release embeds the page module that `release.yml` built in this run,
       # so its sheet pages compute what is typed into them.
-      - name: download the formula module
+      - name: download the page module
         if: inputs.version
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: release-asset-formula
-          path: ${{ runner.temp }}/formula
-      - name: name the formula module
+          name: release-asset-page
+          path: ${{ runner.temp }}/page
+      - name: name the page module
         if: inputs.version
         env:
           VERSION: ${{ inputs.version }}
         run: |
-          module="$RUNNER_TEMP/formula/odr-formula-${VERSION}.js"
+          module="$RUNNER_TEMP/page/odr-page-${VERSION}.js"
           test -s "$module"
-          echo "ODR_FORMULA_MODULE=$module" >> "$GITHUB_ENV"
+          echo "ODR_PAGE_MODULE=$module" >> "$GITHUB_ENV"
 
       # Identify by the tag, not by the commit: the commit that carries the
       # checksum does not exist yet, and would change the binary if it did.
@@ -147,7 +147,7 @@ jobs:
         run: python apple/build_xcframework.py slice --profile ${{ matrix.profile }}
 
       # `readyPromiseResolve` is in the emscripten glue of the module alone
-      - name: check the formula module is embedded
+      - name: check the page module is embedded
         if: inputs.version
         run: grep -rqa readyPromiseResolve "apple/build/${{ matrix.profile }}/cmake/apple/OdrCoreObjC.framework"
 

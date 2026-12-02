@@ -225,6 +225,7 @@ HtmlConfig wasm::to_html_config(const emscripten::val &value) {
       !prompt.isUndefined() && !prompt.isNull()) {
     config.editing_frame_prompt = prompt.as<std::string>();
   }
+  read(value, "collaborativeEditing", config.collaborative_editing);
   read(value, "keyboardNavigation", config.keyboard_navigation);
   read(value, "keyboardShortcuts", config.keyboard_shortcuts);
   if (const emscripten::val on_click = value["sheetEditOnClick"];

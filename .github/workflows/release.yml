@@ -78,11 +78,11 @@ jobs:
           VERSION: ${{ steps.derive.outputs.version }}
         run: scripts/release.py changelog --version "$VERSION" > /dev/null
 
-  # The formula module every native build embeds: apple takes it from this
+  # The page module every native build embeds: apple takes it from this
   # run, the publish workflows from the release.
   formula:
     needs: version
-    uses: ./.github/workflows/formula.yml
+    uses: ./.github/workflows/page.yml
     with:
       version: ${{ needs.version.outputs.version }}
 
@@ -142,7 +142,7 @@ jobs:
       - name: verify required release assets
         run: |
           test -s "$RUNNER_TEMP/assets/OdrCoreObjC.xcframework.zip"
-          test -s "$RUNNER_TEMP/assets/odr-formula-${VERSION}.js"
+          test -s "$RUNNER_TEMP/assets/odr-page-${VERSION}.js"
 
       # Whatever the release has to record about itself is written into the tree
       # here; `stamp` commits all of it as one commit.

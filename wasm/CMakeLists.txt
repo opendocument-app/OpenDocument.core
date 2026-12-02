@@ -80,26 +80,27 @@ target_link_options(odr_wasm PRIVATE
         -sDYNAMIC_EXECUTION=0
 )
 
-# The evaluator alone, for a page that computes its formula cells as the user
-# edits. It links `odr_formula_oz`, so it needs the source tree. Like the
-# formula code, it builds without exceptions.
+# The page module: the formula evaluator, for a page that computes its formula
+# cells as the user edits, and the op transform, for a page that keeps its
+# edits when another participant's arrive. It links `odr_formula_oz`, so it
+# needs the source tree. Like the formula code, it builds without exceptions.
 if (TARGET odr_formula_oz)
-    add_executable(odr_formula_wasm "formula/odr_formula.cpp")
-    target_link_libraries(odr_formula_wasm PRIVATE odr_formula_oz odr_oz embind)
-    target_compile_options(odr_formula_wasm PRIVATE -Oz -flto -fno-exceptions)
+    add_executable(odr_page_wasm "page/odr_page.cpp")
+    target_link_libraries(odr_page_wasm PRIVATE odr_formula_oz odr_oz nlohmann_json::nlohmann_json embind)
+    target_compile_options(odr_page_wasm PRIVATE -Oz -flto -fno-exceptions)
     # One script with the wasm inside, because a page opened from `file://`
     # cannot fetch a second file.
-    set_target_properties(odr_formula_wasm PROPERTIES
-            OUTPUT_NAME "odr-formula"
+    set_target_properties(odr_page_wasm PROPERTIES
+            OUTPUT_NAME "odr-page"
             SUFFIX ".js"
-            RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/formula>"
+            RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_CURRENT_BINARY_DIR}/page>"
     )
-    target_link_options(odr_formula_wasm PRIVATE
+    target_link_options(odr_page_wasm PRIVATE
             -Oz
             -flto
             --no-entry
             -sMODULARIZE=1
-            -sEXPORT_NAME=createOdrFormula
+            -sEXPORT_NAME=createOdrPage
             -sSINGLE_FILE=1
             -sENVIRONMENT=web,node
             -sALLOW_MEMORY_GROWTH=1
@@ -151,7 +152,7 @@ if (ODR_TEST)
         add_test(NAME odr_wasm_node COMMAND "${ODR_WASM_NODE}" --test)
         set_tests_properties(odr_wasm_node PROPERTIES
                 WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/tests"
-                ENVIRONMENT "ODR_WASM_DIST=${CMAKE_CURRENT_BINARY_DIR}/dist;ODR_FORMULA_WASM=$<$<TARGET_EXISTS:odr_formula_wasm>:${CMAKE_CURRENT_BINARY_DIR}/formula/odr-formula.js>")
+                ENVIRONMENT "ODR_WASM_DIST=${CMAKE_CURRENT_BINARY_DIR}/dist;ODR_PAGE_WASM=$<$<TARGET_EXISTS:odr_page_wasm>:${CMAKE_CURRENT_BINARY_DIR}/page/odr-page.js>")
     else ()
         # Left as a warning rather than an error so a contributor without node
         # can still build. CI passes `--no-tests=error` to ctest, so skipping
