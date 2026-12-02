@@ -76,14 +76,16 @@
     CSS.highlights.set("odr-" + key, highlight);
   }
 
-  /// Outlines the boxes of @p elements in @p mark's color; answers the
-  /// first that shows, or null.
-  function outline(mark, elements) {
+  /// Outlines @p boxes in @p mark's color, each an element or `{rect, fill,
+  /// dashed}` with `rect` a function answering where it is on screen, null
+  /// for nowhere; `fill` tints it. Answers the first that shows, or null.
+  function outline(mark, boxes) {
     var first = null;
     var used = 0;
-    elements.forEach(function (element) {
-      var rect = element.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) {
+    boxes.forEach(function (given) {
+      var element = given.nodeType === 1;
+      var rect = element ? given.getBoundingClientRect() : given.rect();
+      if (rect === null || (rect.width === 0 && rect.height === 0)) {
         return;
       }
       first = first || rect;
@@ -95,7 +97,10 @@
         layer.appendChild(box);
         mark.boxes.push(box);
       }
-      box.style.border = "2px solid " + mark.color;
+      box.style.border =
+        !element && given.fill ? "none" : "2px " + (given.dashed ? "dashed " : "solid ") + mark.color;
+      box.style.background =
+        !element && given.fill ? "color-mix(in srgb," + mark.color + " 18%,transparent)" : "none";
       box.style.width = rect.width + "px";
       box.style.height = rect.height + "px";
       box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
@@ -200,8 +205,9 @@
     /// Marks under @p key, a CSS identifier, in @p mark's `color`: what its
     /// `resolve` answers each time the layer draws, `{ranges, caret, boxes}`,
     /// DOM ranges to tint, a collapsed range or null for a caret labelled
-    /// with `label`, and elements to outline. A changed `where` shows the
-    /// label again for a while.
+    /// with `label`, and boxes to outline (`outline`), the label on the
+    /// first where there is no caret. A changed `where` shows the label
+    /// again for a while.
     set: function (key, mark) {
       var shown = marks.get(key);
       if (shown === undefined) {

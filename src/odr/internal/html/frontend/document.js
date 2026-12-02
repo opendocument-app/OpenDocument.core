@@ -3004,13 +3004,8 @@
     return frame !== null && removableWhole(frame) ? frame : null;
   }
 
-  /// The local selection as `docs/design/presence.md` decision 2 addresses
-  /// it, null where it is not in the text.
-  function presence() {
-    var selection = window.getSelection();
-    if (selection === null || selection.anchorNode === null) {
-      return null;
-    }
+  /// The local selection in the text, or a frame, null for neither.
+  function selectionInText(selection) {
     if (!selection.isCollapsed) {
       var view = viewAdapter();
       var range = view ? view.inputRange(selection.getRangeAt(0)) : selection.getRangeAt(0);
@@ -3024,6 +3019,22 @@
     return anchor === null || focus === null
       ? null
       : { ranges: [{ anchor: anchor, focus: focus }] };
+  }
+
+  /// The local selection as `docs/design/presence.md` decision 2 addresses
+  /// it, with the slide it is on; null where it is in neither text nor a
+  /// slide.
+  function presence() {
+    var selection = window.getSelection();
+    if (selection === null || selection.anchorNode === null) {
+      return null;
+    }
+    var found = selectionInText(selection);
+    var page = selectedPage();
+    if (page === null) {
+      return found;
+    }
+    return Object.assign({ slide: pageIdOf(page) }, found);
   }
 
   /// The model's DOM point @p position names, null where the page lacks its
@@ -3094,6 +3105,11 @@
     var caret = null;
     if (selection.frame !== undefined) {
       return { ranges: ranges, caret: caret, boxes: shownElements(selection.frame) };
+    }
+    if (selection.ranges === undefined) {
+      // on a slide, but in none of its text
+      var slide = document.querySelector('[data-odr-page="' + String(selection.slide) + '"]');
+      return { ranges: ranges, caret: caret, boxes: slide === null ? [] : [slide] };
     }
     selection.ranges.forEach(function (range) {
       var anchor = shownPoint(range.anchor);

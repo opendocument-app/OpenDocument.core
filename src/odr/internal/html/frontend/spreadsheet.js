@@ -1290,6 +1290,63 @@
     return { left: header.offsetLeft, width: header.offsetWidth };
   }
 
+  /// Where column @p column starts and ends on screen: its cell in row
+  /// @p row, where no merge spans it, else its header; past the last one by
+  /// the grid's cell width.
+  function columnEdges(column, row) {
+    var columns = contentColumns();
+    if (column < columns) {
+      var cell = merged ? null : cellAt(column, row);
+      var rect = (cell || headerRow.cells[column + 1]).getBoundingClientRect();
+      return { start: rect.left, end: rect.right };
+    }
+    var last = headerRow.cells[columns].getBoundingClientRect();
+    var width = cellWidth() * view().factor;
+    var start = last.right + (column - columns) * width;
+    return { start: start, end: start + width };
+  }
+
+  /// Where row @p row starts and ends on screen; null for a row the page
+  /// has not laid out.
+  function rowEdges(row) {
+    var entry = indexed().rows.get(row);
+    if (entry !== undefined) {
+      var rect = entry.tr.getBoundingClientRect();
+      return { start: rect.top, end: rect.bottom };
+    }
+    if (layers === null || row < contentRows) {
+      return null;
+    }
+    var box = rowBox(row);
+    var shown = view();
+    var top = shown.box.top + box.top * shown.factor;
+    return { start: top, end: top + box.height * shown.factor };
+  }
+
+  /// Where columns @p columns and rows @p rows, each `[first, last]`, show
+  /// on screen, cut at what the page can show; null where a row of them is
+  /// not laid out.
+  function rectOf(columns, rows) {
+    // a sheet drawn without the grid knows no extent but what it renders
+    var reached = reach();
+    var lastColumnShown = Math.max(reached.column, lastColumn());
+    var lastRowShown = Math.max(reached.row, lastRow());
+    var top = rowEdges(Math.min(rows[0], lastRowShown));
+    var bottom = rowEdges(Math.min(rows[1], lastRowShown));
+    if (top === null || bottom === null) {
+      return null;
+    }
+    var row = Math.min(rows[0], lastRowShown);
+    var left = columnEdges(Math.min(columns[0], lastColumnShown), row);
+    var right = columnEdges(Math.min(columns[1], lastColumnShown), row);
+    return {
+      left: left.start,
+      top: top.start,
+      width: right.end - left.start,
+      height: bottom.end - top.start,
+    };
+  }
+
   function placeMark() {
     var mark = layers.mark;
     var row = emptyPin === null ? null : rowBox(emptyPin.row);
@@ -1686,6 +1743,7 @@
     reflow: reflow,
     selection: selectionOf,
     select: select,
+    rectOf: rectOf,
     selectedCells: selectedCells,
     insertRows: insertRows,
     deleteRows: deleteRows,

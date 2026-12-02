@@ -245,6 +245,13 @@
       });
     },
     applyRemote: applyRemote,
+    presence: function () {
+      return active().presence();
+    },
+    resolveSelection: function (selection) {
+      var editor = selection.sheet === undefined ? null : editorOf(selection.sheet);
+      return editor === null ? null : editor.resolveSelection(selection);
+    },
     /// One take-back for what @p event's transaction sent, its inverse
     /// rewritten past the ops another participant's edit ran as after it.
     rebase: function (event) {
@@ -1975,6 +1982,7 @@
     overlay.addEventListener("input", grow);
     overlay.addEventListener("blur", finish);
     overlay.focus();
+    odr.editing.selectionMoved();
     if (typed === null) {
       overlay.select();
     }
@@ -1985,6 +1993,7 @@
     var input = overlay;
     overlay = null;
     editingAt = null;
+    odr.editing.selectionMoved();
     if (input !== null) {
       input.remove();
     }
@@ -2540,7 +2549,62 @@
 
   table.addEventListener("odr-sheet-select", function () {
     reportSelection(false);
+    odr.editing.selectionMoved();
   });
+
+  /// The pin and the focus as `docs/design/presence.md` decision 2 addresses
+  /// them; a header's row or column spans what the page renders. Null where
+  /// nothing is pinned.
+  function presence() {
+    var range = sheetApi.selection();
+    if (range === null) {
+      return null;
+    }
+    var pin = sheetApi.pinned();
+    var anchor =
+      range.focus === null
+        ? { column: range.columns[0], row: range.rows[0] }
+        : { column: pin.column, row: pin.row };
+    var focus =
+      range.focus === null
+        ? { column: range.columns[1], row: range.rows[1] }
+        : range.focus;
+    return {
+      sheet: sheet,
+      ranges: [{ anchor: anchor, focus: focus }],
+      editing: editingAt !== null,
+    };
+  }
+
+  /// Where @p selection shows: its focus cell outlined, dashed until its
+  /// owner has the editor open, and a range wider than that cell tinted.
+  function resolveSelection(selection) {
+    var boxes = [];
+    selection.ranges.forEach(function (range) {
+      var focus = range.focus;
+      boxes.push({
+        rect: function () {
+          return sheetApi.rectOf([focus.column, focus.column], [focus.row, focus.row]);
+        },
+        dashed: !selection.editing,
+      });
+      var columns = [range.anchor.column, focus.column].sort(function (a, b) {
+        return a - b;
+      });
+      var rows = [range.anchor.row, focus.row].sort(function (a, b) {
+        return a - b;
+      });
+      if (columns[0] !== columns[1] || rows[0] !== rows[1]) {
+        boxes.push({
+          rect: function () {
+            return sheetApi.rectOf(columns, rows);
+          },
+          fill: true,
+        });
+      }
+    });
+    return { ranges: [], caret: null, boxes: boxes };
+  }
 
   /// The `style` attribute of the cell and of each element in it, which is
   /// all a format writes.
@@ -3062,6 +3126,8 @@
     sheet: sheetApi,
     index: sheet,
     apply: applyOp,
+    presence: presence,
+    resolveSelection: resolveSelection,
     close: close,
     coalesced: coalesced,
     loadFormulas: loadFormulas,

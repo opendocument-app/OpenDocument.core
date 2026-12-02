@@ -311,14 +311,36 @@
     if (connection.movePosition === null) {
       return null;
     }
-    if (selection.frame !== undefined) {
-      // a frame stays until an op takes it
-      var kept = connection.movePosition({ element: selection.frame, offset: 0 }, ops, false);
-      return kept === null ? null : selection;
+    // a frame and a slide stay until an op takes them
+    var holders = [selection.frame, selection.slide].filter(function (id) {
+      return id !== undefined;
+    });
+    for (var h = 0; h < holders.length; ++h) {
+      if (connection.movePosition({ element: holders[h], offset: 0 }, ops, false) === null) {
+        return null;
+      }
     }
+    if (selection.ranges === undefined) {
+      return selection;
+    }
+    var sheet = selection.sheet;
     var ranges = [];
     for (var i = 0; i < selection.ranges.length; ++i) {
       var range = selection.ranges[i];
+      if (sheet !== undefined) {
+        // a cell moves with its rows, columns and sheet
+        var from = connection.movePosition(Object.assign({ sheet: sheet }, range.anchor), ops, false);
+        var to = connection.movePosition(Object.assign({ sheet: sheet }, range.focus), ops, false);
+        if (from === null || to === null) {
+          return null;
+        }
+        sheet = from.sheet;
+        ranges.push({
+          anchor: { column: from.column, row: from.row },
+          focus: { column: to.column, row: to.row },
+        });
+        continue;
+      }
       var collapsed = JSON.stringify(range.anchor) === JSON.stringify(range.focus);
       // an edge does not grow: text typed at the start lands before it
       var anchorFirst =
@@ -332,7 +354,11 @@
       }
       ranges.push({ anchor: anchor, focus: focus });
     }
-    return Object.assign({}, selection, { ranges: ranges });
+    var result = Object.assign({}, selection, { ranges: ranges });
+    if (sheet !== undefined) {
+      result.sheet = sheet;
+    }
+    return result;
   }
 
   /// Every peer's selection moved past @p ops, which the page just applied.
@@ -768,6 +794,12 @@
       tell("connect", connection.client);
       schedulePresence();
       return true;
+    },
+
+    /// Called by an editor whose selection moved where the browser's does
+    /// not follow, as a sheet's pin: a host hears of it as of any other.
+    selectionMoved: function () {
+      schedulePresence();
     },
 
     /// The other participants a host told of, `{client, name, color,

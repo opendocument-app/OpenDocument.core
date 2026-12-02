@@ -30,7 +30,9 @@ try_transform(const nlohmann::json &ops, const nlohmann::json &applied,
 /// of the run `element` names, lands once @p ops ran. A plain file's has no
 /// `element`, its offset counts into the whole text. Text inserted right at
 /// it goes after it, unless @p moves_with_insert. Nothing where @p ops
-/// remove the element.
+/// remove the element. A cell, `{sheet, column, row}`, moves with the rows,
+/// columns and sheets @p ops insert, delete and move; nothing where they
+/// remove its sheet.
 std::optional<nlohmann::json> transform_position(const nlohmann::json &position,
                                                  const nlohmann::json &ops,
                                                  bool moves_with_insert);

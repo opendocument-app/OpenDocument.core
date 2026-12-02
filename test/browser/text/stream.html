@@ -74,7 +74,10 @@
           client: 3,
           revision: 7,
           submit: function (message) {
-            sent.push(message);
+            // what a selection is, `presence.html` checks
+            if (message.type !== "presence") {
+              sent.push(message);
+            }
           },
         }) === true && odr.editing.isConnected()
       );
@@ -283,7 +286,10 @@
             client: 5,
             revision: 30,
             submit: function (message) {
-              raced.push(message);
+              // what a selection is, `presence.html` checks
+              if (message.type !== "presence") {
+                raced.push(message);
+              }
             },
           });
           caretIn(run(11).firstChild, 0);

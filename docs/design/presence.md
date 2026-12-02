@@ -1,8 +1,7 @@
 # Presence design
 
-Status: carets, text selections and pictures in a document page, and carets
-and selections in a plain file, landed (steps 1, 2 and 4 below); sheets and
-slides are open.
+Status: landed for document, plain-text, sheet and presentation pages
+(steps 1 to 4 below); the edge markers of decision 6 are open.
 Part of gate 5 of
 [collaborative editing](collaborative-editing.md). Related:
 [document editing](document-editing.md), [spreadsheet editing](spreadsheet-editing.md),
@@ -53,7 +52,7 @@ document  {ranges: [{anchor: {element, offset}, focus: {element, offset}}]}   //
           {frame: element}                                                    // a picture or text box
 plain     {ranges: [{anchor: {offset}, focus: {offset}}]}                     // into the whole text, as its ops
 sheet     {sheet, ranges: [{anchor: {column, row}, focus: {column, row}}], editing}
-slides    {slide, frame?: element}
+slides    {slide, ranges?, frame?}                                     // a document's, on that slide
 ```
 
 - `element` is a `data-odr-id` or a created `"<client>:<n>"` id. A caret is
@@ -74,9 +73,13 @@ slides    {slide, frame?: element}
   document page sends one where its selection covers an addressed element
   that holds no run and no text beside it, which is what a range removes
   whole. A text box has no such gesture: a caret in it is a text selection.
-- In a sheet, `editing` says the peer has the cell editor open: the cell
-  border turns solid and shows a caret inside the cell text once the
-  peer's typing reaches the cell.
+- In a sheet, the focus cell is outlined, dashed, and a range wider than it
+  tinted. A whole row or column, pinned by its header, spans what the page
+  renders. `editing` says the peer has the cell editor open: the border
+  turns solid. A caret inside the cell text is not drawn.
+- On a presentation or drawing page, a selection carries the `slide` it is
+  on. In none of its text, it outlines that slide; a host can mark its
+  thumbnail from `peers()`.
 - Edges do not grow: text typed at either edge of a remote range lands
   outside it. A range whose text is all deleted collapses to a caret at the
   cut.
@@ -94,6 +97,10 @@ receiving page shows lie transactions, possibly its own pending ones.
   merge. A cell follows row and column ops, a slide `moveSlide`.
 - Each end of a range moves on its own (decision 3 says which way at an
   edge).
+- A cell moves with the rows, columns and sheets inserted, deleted and
+  moved before it; one in deleted rows or columns lands on what takes their
+  place, one on a removed sheet is hidden. A frame or slide stays until an
+  op removes it.
 - An element that is gone parks the caret at the marker the removal left;
   if that cannot be found, the selection is hidden until the next update.
 - The page module's `transformPosition` (`internal::transform_position`)
@@ -150,8 +157,10 @@ types.
   draws them where they are now. `editing.js` hands it every peer; an
   editor answers only `presence()`, its own selection, and
   `resolveSelection(selection)`, where one shows.
-- A sheet draws a colored cell border and a tinted range on its existing
-  selection layer; the label sits on the cell's top edge.
+- A sheet's boxes are drawn on the same overlay, from where the rendered
+  cells are, past them by the grid's cell size; the label sits on the focus
+  cell's top edge. A box is a rectangle with an optional tint and a dashed
+  or solid border.
 - A selection inside a chunk that has not loaded, or on another page or
   sheet, is shown as a marker on the edge of the view, or on the sheet tab
   or slide thumbnail.
@@ -173,8 +182,9 @@ types.
    `test/browser/text/presence.html`.
 2. Done for a document page: sending and receiving presence on the stream;
    carets moved by their author's transactions (decision 5).
-3. Done: text ranges, frames and plain files. Sheets and slides, and the
-   edge markers of decision 6, are open.
+3. Done: text ranges, frames and plain files (`plaintext/presence.html`),
+   sheets (`sheet/presence.html`) and slides (`text/slide-presence.html`).
+   The edge markers of decision 6 are open.
 4. Done: `transformPosition` in the page module.
 
 ## Open choices

@@ -1,0 +1,261 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet checks: presence</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+  </head>
+  <body
+    class="odr-body odr-gridlines-soft"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+    data-odr-formula-syntax="opendocument"
+  >
+    <!-- Sheet 2 of `stream.html`, connected to a host the checks play, which
+         tells where the others are. Needs `ODR_PAGE_WASM` for `serve`. -->
+    <div class="odr-sheet" data-odr-sheet="2">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+            <th class="odr-sheet-column-header">C</th>
+          </tr>
+        </thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <tbody>
+          <tr>
+            <th class="odr-sheet-row-header">1</th>
+            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">1</td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">2</th>
+            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">2</td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">3</th>
+            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">3</td>
+            <td class="odr-value-type-float odr-locked" data-odr-lock="formula" data-odr-formula="of:=SUM([.A1:.A3])" data-odr-reads="2,0,0,0,2" style="max-width:0;white-space:nowrap">6</td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">4</th>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">5</th>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="highlight.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function frames() {
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              setTimeout(resolve, 0);
+            });
+          });
+        });
+      }
+      function cell(column, row) {
+        return { column: column, row: row };
+      }
+      function cells(anchor, focus, editing) {
+        return { sheet: 2, ranges: [{ anchor: anchor, focus: focus }], editing: editing };
+      }
+      function same(a, b) {
+        return JSON.stringify(a) === JSON.stringify(b);
+      }
+      function peer(client) {
+        return (
+          odr.editing.peers().filter(function (each) {
+            return each.client === client;
+          })[0] || null
+        );
+      }
+      /// The boxes the layer shows, as `{left, top, width, height, dashed,
+      /// filled}`.
+      function boxes() {
+        return Array.prototype.filter
+          .call(document.querySelectorAll(".odr-highlight-box"), function (box) {
+            return box.style.display !== "none";
+          })
+          .map(function (box) {
+            var moved = /translate\(([-0-9.]+)px, *([-0-9.]+)px\)/.exec(box.style.transform);
+            return {
+              left: Number(moved[1]),
+              top: Number(moved[2]),
+              width: parseFloat(box.style.width),
+              height: parseFloat(box.style.height),
+              dashed: box.style.borderStyle === "dashed",
+              filled: box.style.background.indexOf("color-mix") !== -1,
+            };
+          });
+      }
+      /// Whether @p box covers cells @p from to @p to.
+      function covers(box, from, to) {
+        var first = odr.sheet.cellAt(from.column, from.row).getBoundingClientRect();
+        var last = odr.sheet.cellAt(to.column, to.row).getBoundingClientRect();
+        return (
+          !!box &&
+          Math.abs(box.left - first.left) < 2 &&
+          Math.abs(box.top - first.top) < 2 &&
+          Math.abs(box.left + box.width - last.right) < 2 &&
+          Math.abs(box.top + box.height - last.bottom) < 2
+        );
+      }
+
+      var sent = [];
+      function told() {
+        var found = sent.filter(function (message) {
+          return message.type === "presence";
+        });
+        return found[found.length - 1] || null;
+      }
+      odr.editing.enable();
+      var connected = odr.editing.connect({
+        client: 5,
+        revision: 3,
+        submit: function (message) {
+          sent.push(message);
+        },
+      });
+      odr.editing
+        .loadFormulas()
+        .then(function () {
+          return odr.editing.module();
+        })
+        .then(frames)
+        .then(function () {
+          check("a sheet page connects", connected);
+          note("out");
+          odr.sheet.pin({ column: 1, row: 0 });
+          return frames();
+        })
+        .then(function () {
+          check(
+            "it tells which cell is pinned, on which sheet",
+            same(told().selection, cells(cell(1, 0), cell(1, 0), false)) && told().base === 3,
+            told()
+          );
+          odr.sheet.select({ column: 2, row: 3 });
+          return frames();
+        })
+        .then(function () {
+          check(
+            "and a range from the pin to the focus",
+            same(told().selection, cells(cell(1, 0), cell(2, 3), false)),
+            told()
+          );
+          odr.editing.editAt(0, 4);
+          return frames();
+        })
+        .then(function () {
+          check(
+            "and that its editor is open",
+            same(told().selection, cells(cell(0, 4), cell(0, 4), true)),
+            told()
+          );
+          document
+            .querySelector(".odr-sheet-editor")
+            .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          return frames();
+        })
+        .then(function () {
+          check("and closed", told().selection.editing === false, told());
+
+          note("in");
+          check(
+            "a participant's range is taken",
+            odr.editing.receive({
+              type: "presence",
+              client: 7,
+              name: "Ada",
+              color: "#1a73e8",
+              seq: 1,
+              base: 3,
+              selection: cells(cell(0, 0), cell(1, 1), false),
+            })
+          );
+          return frames();
+        })
+        .then(function () {
+          var shown = boxes();
+          check(
+            "its focus cell is outlined, dashed",
+            shown.length === 2 && shown[0].dashed && covers(shown[0], cell(1, 1), cell(1, 1)),
+            shown
+          );
+          check("its range tinted", covers(shown[1], cell(0, 0), cell(1, 1)) && shown[1].filled, shown);
+
+          check(
+            "a row inserted above moves it",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 4,
+              ops: [{ op: "insertRows", sheet: 2, row: 0, count: 1 }],
+            }) && same(peer(7).selection, cells(cell(0, 1), cell(1, 2), false)),
+            peer(7).selection
+          );
+          check(
+            "and its editor opening is taken",
+            odr.editing.receive({
+              type: "presence",
+              client: 7,
+              seq: 2,
+              base: 4,
+              selection: cells(cell(1, 2), cell(1, 2), true),
+            })
+          );
+          return frames();
+        })
+        .then(function () {
+          var shown = boxes();
+          check(
+            "its cell then outlined solid",
+            shown.length === 1 && !shown[0].dashed && covers(shown[0], cell(1, 2), cell(1, 2)),
+            shown
+          );
+          check(
+            "a selection in deleted rows lands on what takes their place",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 5,
+              ops: [{ op: "deleteRows", sheet: 2, row: 1, count: 2 }],
+            }) && same(peer(7).selection, cells(cell(1, 1), cell(1, 1), true)),
+            peer(7).selection
+          );
+        });
+    </script>
+  </body>
+</html>
