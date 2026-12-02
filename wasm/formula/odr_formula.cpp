@@ -1,3 +1,4 @@
+#include <odr/internal/common/edit_transform.hpp>
 #include <odr/internal/formula/formula_dependencies.hpp>
 #include <odr/internal/formula/formula_evaluator.hpp>
 #include <odr/internal/formula/formula_function_names.hpp>
@@ -12,7 +13,10 @@
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 
+#include <nlohmann/json.hpp>
+
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <random>
 #include <string>
@@ -424,6 +428,25 @@ val boolean_words(const std::string &locale, const std::string &shown_true,
   return result;
 }
 
+/// The ops of the JSON array @p ops rewritten to run after those of
+/// @p applied, as `{ops}`, or `{conflict}` with the reason the session would
+/// refuse them for (`internal::transform`). Null where either is no op array.
+val transform_ops(const std::string &ops, const std::string &applied,
+                  const bool applied_first) {
+  const nlohmann::json parsed_ops = nlohmann::json::parse(ops, nullptr, false);
+  const nlohmann::json parsed_applied =
+      nlohmann::json::parse(applied, nullptr, false);
+  if (!parsed_ops.is_array() || !parsed_applied.is_array()) {
+    return val::null();
+  }
+  const std::expected<nlohmann::json, std::string> result =
+      internal::try_transform(parsed_ops, parsed_applied, applied_first);
+  const nlohmann::json answer =
+      result.has_value() ? nlohmann::json{{"ops", *result}}
+                         : nlohmann::json{{"conflict", result.error()}};
+  return val::global("JSON").call<val>("parse", answer.dump());
+}
+
 } // namespace
 
 EMSCRIPTEN_BINDINGS(odr_formula) {
@@ -438,4 +461,5 @@ EMSCRIPTEN_BINDINGS(odr_formula) {
   emscripten::function("reads", &reads);
   emscripten::function("move", &move);
   emscripten::function("booleanWords", &boolean_words);
+  emscripten::function("transform", &transform_ops);
 }

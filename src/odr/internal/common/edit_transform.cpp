@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <expected>
 #include <iterator>
 #include <optional>
 #include <stdexcept>
@@ -23,6 +24,8 @@ namespace {
 
 /// A list of ops, as `transform` takes and answers them.
 using Ops = std::vector<nlohmann::json>;
+/// The ops of a rewrite, or why it conflicts.
+using Rewritten = std::expected<Ops, std::string>;
 
 /// The fields an op names an element by.
 constexpr std::array<std::string_view, 7> id_fields{
@@ -49,10 +52,11 @@ std::string utf16_slice(const std::string &text, const std::uint64_t from,
   return text.substr(bytes[0], bytes[1] - bytes[0]);
 }
 
-[[noreturn]] void conflict(const nlohmann::json &op,
-                           const nlohmann::json &applied) {
-  throw EditConflict(op.at("op").get<std::string>() + " conflicts with " +
-                     applied.at("op").get<std::string>() + " applied before");
+std::unexpected<std::string> conflict(const nlohmann::json &op,
+                                      const nlohmann::json &applied) {
+  return std::unexpected(op.at("op").get<std::string>() + " conflicts with " +
+                         applied.at("op").get<std::string>() +
+                         " applied before");
 }
 
 bool is_text_op(const std::string &name) {
@@ -242,14 +246,14 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
 
 /// Rewrites @p op to run after @p applied, both made on the same document.
 /// @p first is true where the session ordered @p op first.
-Ops past(const nlohmann::json &op, const nlohmann::json &applied,
-         const bool first) {
+Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
+               const bool first) {
   const std::string name = op.at("op").get<std::string>();
   const std::string over = applied.at("op").get<std::string>();
 
   for (const nlohmann::json &id : taken_by(applied)) {
     if (names(op, id)) {
-      conflict(op, applied);
+      return conflict(op, applied);
     }
   }
 
@@ -262,7 +266,7 @@ Ops past(const nlohmann::json &op, const nlohmann::json &applied,
   if (same_target && (name == "setText" || over == "setText") &&
       (is_text_op(name) || is_text_op(over) || name == over)) {
     // a whole-run replacement and any other text change overwrite each other
-    conflict(op, applied);
+    return conflict(op, applied);
   }
   if (same_target && name == over &&
       (name == "setTextStyle" || name == "setParagraphStyle")) {
@@ -281,24 +285,24 @@ Ops past(const nlohmann::json &op, const nlohmann::json &applied,
       }
     }
     if (result.at("style").empty()) {
-      return {};
+      return Ops{};
     }
-    return {result};
+    return Ops{result};
   }
 
   // two structural changes of one paragraph have no common order
   if ((name == "splitParagraph" || name == "mergeParagraph") &&
       (over == "splitParagraph" || over == "mergeParagraph") &&
       op.at("paragraph") == applied.at("paragraph")) {
-    conflict(op, applied);
+    return conflict(op, applied);
   }
 
   if (is_axis_op(over)) {
     const std::optional<nlohmann::json> shifted = past_axis(op, applied, first);
     if (!shifted.has_value()) {
-      conflict(op, applied);
+      return conflict(op, applied);
     }
-    return {*shifted};
+    return Ops{*shifted};
   }
   if (name == "setCell" && over == "setCell" &&
       op.at("sheet") == applied.at("sheet") &&
@@ -307,21 +311,21 @@ Ops past(const nlohmann::json &op, const nlohmann::json &applied,
     // the value the session ordered later wins, and its inverse puts the
     // earlier one back
     if (first) {
-      return {};
+      return Ops{};
     }
     nlohmann::json result = op;
     result["from"] = applied.at("value");
-    return {result};
+    return Ops{result};
   }
 
   // ops name a sheet by its position, which inserts, removals and moves
   // shift
   if (over == "insertSheet" || over == "removeSheet" || over == "moveSheet") {
     if (name == "insertSheet" || name == "removeSheet" || name == "moveSheet") {
-      conflict(op, applied);
+      return conflict(op, applied);
     }
     if (!op.contains("sheet")) {
-      return {op};
+      return Ops{op};
     }
     const auto sheet = op.at("sheet").get<std::uint64_t>();
     nlohmann::json result = op;
@@ -332,7 +336,7 @@ Ops past(const nlohmann::json &op, const nlohmann::json &applied,
     } else if (over == "removeSheet") {
       const auto removed = applied.at("sheet").get<std::uint64_t>();
       if (sheet == removed) {
-        conflict(op, applied);
+        return conflict(op, applied);
       }
       if (sheet > removed) {
         result["sheet"] = sheet - 1;
@@ -348,7 +352,7 @@ Ops past(const nlohmann::json &op, const nlohmann::json &applied,
         result["sheet"] = sheet + 1;
       }
     }
-    return {result};
+    return Ops{result};
   }
 
   // two ops that place slides by index have no common order
@@ -357,36 +361,61 @@ Ops past(const nlohmann::json &op, const nlohmann::json &applied,
            kind == "removeSlide";
   };
   if (places_slides(name) && places_slides(over) && name != "removeSlide") {
-    conflict(op, applied);
+    return conflict(op, applied);
   }
 
-  return {op};
+  return Ops{op};
 }
+
+/// Both lists of `pair`, or why they conflict.
+using Pair = std::expected<std::pair<Ops, Ops>, std::string>;
 
 /// Rewrites each list to run after the other: @p ops after @p applied, and
 /// @p applied after @p ops. Each op of a list is rewritten past every op of
 /// the other, so the ops after it see what it did. @p first is true where
 /// the session ordered @p ops first.
-std::pair<Ops, Ops> pair(const Ops &ops, const Ops &applied, const bool first) {
+Pair pair(const Ops &ops, const Ops &applied, const bool first) {
   if (ops.empty() || applied.empty()) {
-    return {ops, applied};
+    return std::pair{ops, applied};
   }
   if (ops.size() == 1 && applied.size() == 1) {
-    return {past(ops.front(), applied.front(), first),
-            past(applied.front(), ops.front(), !first)};
+    Rewritten moved = past(ops.front(), applied.front(), first);
+    if (!moved.has_value()) {
+      return std::unexpected(std::move(moved.error()));
+    }
+    Rewritten over = past(applied.front(), ops.front(), !first);
+    if (!over.has_value()) {
+      return std::unexpected(std::move(over.error()));
+    }
+    return std::pair{*std::move(moved), *std::move(over)};
   }
   if (ops.size() > 1) {
-    auto [head, over] = pair({ops.front()}, applied, first);
-    auto [tail, rest] =
-        pair(Ops(std::next(std::begin(ops)), std::end(ops)), over, first);
-    head.insert(std::end(head), std::begin(tail), std::end(tail));
-    return {std::move(head), std::move(rest)};
+    Pair head = pair({ops.front()}, applied, first);
+    if (!head.has_value()) {
+      return head;
+    }
+    Pair tail = pair(Ops(std::next(std::begin(ops)), std::end(ops)),
+                     head->second, first);
+    if (!tail.has_value()) {
+      return tail;
+    }
+    head->first.insert(std::end(head->first), std::begin(tail->first),
+                       std::end(tail->first));
+    return std::pair{std::move(head->first), std::move(tail->second)};
   }
-  auto [moved, head] = pair(ops, {applied.front()}, first);
-  auto [result, tail] = pair(
-      moved, Ops(std::next(std::begin(applied)), std::end(applied)), first);
-  head.insert(std::end(head), std::begin(tail), std::end(tail));
-  return {std::move(result), std::move(head)};
+  Pair head = pair(ops, {applied.front()}, first);
+  if (!head.has_value()) {
+    return head;
+  }
+  Pair tail =
+      pair(head->first, Ops(std::next(std::begin(applied)), std::end(applied)),
+           first);
+  if (!tail.has_value()) {
+    return tail;
+  }
+  head->second.insert(std::end(head->second), std::begin(tail->second),
+                      std::end(tail->second));
+  return std::pair{std::move(tail->first), std::move(head->second)};
 }
 
 } // namespace
@@ -395,24 +424,39 @@ std::pair<Ops, Ops> pair(const Ops &ops, const Ops &applied, const bool first) {
 
 namespace odr {
 
+std::expected<nlohmann::json, std::string>
+internal::try_transform(const nlohmann::json &ops,
+                        const nlohmann::json &applied,
+                        const bool applied_first) {
+  Pair rewritten =
+      pair(Ops(std::begin(ops), std::end(ops)),
+           Ops(std::begin(applied), std::end(applied)), !applied_first);
+  if (!rewritten.has_value()) {
+    return std::unexpected(std::move(rewritten.error()));
+  }
+  nlohmann::json result = nlohmann::json::array();
+  for (nlohmann::json &op : rewritten->first) {
+    result.push_back(std::move(op));
+  }
+  return result;
+}
+
 nlohmann::json internal::transform(const nlohmann::json &ops,
                                    const nlohmann::json &applied,
                                    const bool applied_first) {
   if (!ops.is_array() || !applied.is_array()) {
     throw std::invalid_argument("a transform takes two op arrays");
   }
+  std::expected<nlohmann::json, std::string> result;
   try {
-    nlohmann::json result = nlohmann::json::array();
-    for (nlohmann::json &op :
-         pair(Ops(std::begin(ops), std::end(ops)),
-              Ops(std::begin(applied), std::end(applied)), !applied_first)
-             .first) {
-      result.push_back(std::move(op));
-    }
-    return result;
+    result = try_transform(ops, applied, applied_first);
   } catch (const nlohmann::json::exception &error) {
     throw std::invalid_argument(error.what());
   }
+  if (!result.has_value()) {
+    throw EditConflict(result.error());
+  }
+  return *std::move(result);
 }
 
 } // namespace odr

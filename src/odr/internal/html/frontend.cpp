@@ -115,8 +115,9 @@ constexpr Asset spreadsheet_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset sheet_editing_js_asset{HtmlResourceType::js, "text/javascript",
                                        "sheet-editing.js",
                                        frontend_assets::sheet_editing_js};
-/// One script with the wasm inside, about 540 KB, so a sheet carries it only
-/// where it edits a format that takes formulas.
+/// One script with the wasm inside, about 730 KB, so a page carries it only
+/// where it edits a format that takes formulas, or takes another
+/// participant's edits.
 constexpr Asset formula_js_asset{HtmlResourceType::js, "text/javascript",
                                  "odr-formula.js",
                                  frontend_assets::odr_formula_js};

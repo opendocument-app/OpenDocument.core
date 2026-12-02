@@ -85,7 +85,7 @@ target_link_options(odr_wasm PRIVATE
 # formula code, it builds without exceptions.
 if (TARGET odr_formula_oz)
     add_executable(odr_formula_wasm "formula/odr_formula.cpp")
-    target_link_libraries(odr_formula_wasm PRIVATE odr_formula_oz odr_oz embind)
+    target_link_libraries(odr_formula_wasm PRIVATE odr_formula_oz odr_oz nlohmann_json::nlohmann_json embind)
     target_compile_options(odr_formula_wasm PRIVATE -Oz -flto -fno-exceptions)
     # One script with the wasm inside, because a page opened from `file://`
     # cannot fetch a second file.

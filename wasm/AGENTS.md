@@ -16,7 +16,7 @@ is a complete HTML document whose JS is pure DOM.
 | `CMakeLists.txt` | The `odr_wasm` target, behind `ODR_WASM`. Fails without Emscripten and with `BUILD_SHARED_LIBS`. |
 | `src/` | The bindings, one unit per public-API area. `odr_wasm.{hpp,cpp}` holds the session registry, the result envelope and the exception mapping. |
 | `js/` | The hand-written half of the package: `index.js`, `index.d.ts`, `package.json`. Copied next to the generated glue at build time. |
-| `formula/` | The `odr_formula_wasm` target: the formula evaluator alone, one script with the wasm inside, for a page that computes its formula cells (`docs/design/spreadsheet-editing.md`). Not part of the npm package. |
+| `formula/` | The `odr_formula_wasm` target: the formula evaluator and the op transform, one script with the wasm inside, for a page that computes its formula cells (`docs/design/spreadsheet-editing.md`) or takes another participant's edits past its own (`docs/design/collaborative-editing.md`). Not part of the npm package. |
 | `tests/` | `node --test` suite, run by ctest as `odr_wasm_node`. |
 | `testfixtures/` | The two documents the suite cannot build in memory. |
 | `example/` | A no-bundler page. `wasm.yml` repoints its import and ships it in the release zip, so keep that import a plain relative path. |
