@@ -74,6 +74,28 @@ PdfDocument open_document(const std::string &bytes) {
 
 } // namespace
 
+TEST(PdfDocument, reads_the_page_tree) {
+  const PdfDocument document = open_document(two_pages());
+
+  ASSERT_EQ(document.page_count(), 2);
+  const PdfPage first = document.page(0);
+  EXPECT_EQ(first.index(), 0);
+  EXPECT_EQ(first.reference(), PdfObjectReference(3, 0));
+  EXPECT_EQ(first.media_box(), (PdfRect{0, 0, 200, 300}));
+  EXPECT_EQ(first.crop_box(), (PdfRect{10, 10, 190, 290}));
+  EXPECT_EQ(first.rotation(), 90);
+
+  const PdfPage second = document.pages()[1];
+  EXPECT_EQ(second.media_box(), (PdfRect{0, 0, 100, 100}));
+  EXPECT_EQ(second.crop_box(), second.media_box());
+  EXPECT_EQ(second.rotation(), 0);
+  EXPECT_TRUE(second.annotations().empty());
+
+  EXPECT_EQ(document.page(0), first);
+  EXPECT_FALSE(first == second);
+  EXPECT_THROW(std::ignore = document.page(2), std::out_of_range);
+}
+
 TEST(PdfDocument, reads_objects) {
   const PdfDocument document = open_document(two_pages());
 
@@ -106,19 +128,50 @@ TEST(PdfDocument, reads_objects) {
   EXPECT_EQ(document.object({8, 0}).get("Contents").as_string(), "Note");
 }
 
+TEST(PdfDocument, reads_annotations) {
+  const std::vector<PdfAnnotation> annotations =
+      open_document(two_pages()).page(0).annotations();
+  ASSERT_EQ(annotations.size(), 2);
+
+  const PdfAnnotation &highlight = annotations[0];
+  EXPECT_TRUE(highlight.has_reference());
+  EXPECT_EQ(highlight.reference(), PdfObjectReference(8, 0));
+  EXPECT_EQ(highlight.subtype(), "Highlight");
+  ASSERT_TRUE(highlight.has_rect());
+  EXPECT_EQ(highlight.rect(), (PdfRect{10, 20, 100, 50}));
+  ASSERT_TRUE(highlight.has_contents());
+  EXPECT_EQ(highlight.contents(), "Note");
+  ASSERT_TRUE(highlight.has_color());
+  EXPECT_EQ(highlight.color().rgb(), 0xff0000);
+  EXPECT_EQ(highlight.object().get("Subtype").as_name(), "Highlight");
+
+  const PdfAnnotation &link = annotations[1];
+  EXPECT_FALSE(link.has_reference());
+  EXPECT_THROW(std::ignore = link.reference(), ValueNotStated);
+  EXPECT_EQ(link.subtype(), "Link");
+  EXPECT_EQ(link.contents(), "\xc3\xa4");
+  EXPECT_FALSE(link.has_color());
+  EXPECT_THROW(std::ignore = link.color(), ValueNotStated);
+}
+
 TEST(PdfDocument, a_locked_file_parses_once_decrypted) {
   const PdfFile file = open(File::from_memory(locked_page())).as_pdf_file();
   ASSERT_TRUE(file.password_encrypted());
   EXPECT_THROW(std::ignore = file.document(), FileEncryptedError);
-  EXPECT_EQ(
-      file.decrypt("secret").document().trailer().get("Root").as_reference(),
-      PdfObjectReference(1, 0));
+  EXPECT_EQ(file.decrypt("secret").document().page_count(), 1);
 }
 
-TEST(PdfDocument, objects_outlive_the_file_and_document) {
+TEST(PdfDocument, handles_outlive_the_file_and_document) {
+  std::vector<PdfAnnotation> annotations;
   PdfObject kids = [] {
     const PdfDocument document = open_document(two_pages());
     return document.catalog().get("Pages").resolve().get("Kids");
   }();
+  {
+    const PdfDocument document = open_document(two_pages());
+    annotations = document.page(0).annotations();
+  }
   EXPECT_EQ(kids.at(0).resolve().get("Rotate").as_integer(), 90);
+  ASSERT_EQ(annotations.size(), 2);
+  EXPECT_EQ(annotations[0].contents(), "Note");
 }

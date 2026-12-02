@@ -38,6 +38,16 @@ pdf::Object resolved(pdf::ParsedFile &file, const pdf::Object &object) {
   return file.parser->resolve_object_copy(object);
 }
 
+/// An entry of @p element's dictionary, resolved; null where there is none.
+pdf::Object entry(pdf::ParsedFile &file, const pdf::Element &element,
+                  const std::string &key) {
+  const pdf::Dictionary *dictionary = element.object.as_dictionary_ptr();
+  if (dictionary == nullptr) {
+    return {};
+  }
+  return resolved(file, dictionary->get(key));
+}
+
 } // namespace
 
 std::string PdfObjectReference::to_string() const {
@@ -188,8 +198,174 @@ PdfObject PdfObject::resolve() const {
   return copied_object(m_file, resolved(*m_file, *m_object));
 }
 
+PdfAnnotation::PdfAnnotation(std::shared_ptr<internal::pdf::ParsedFile> file,
+                             const internal::pdf::Annotation *annotation)
+    : m_file{std::move(file)}, m_annotation{annotation} {}
+
+bool PdfAnnotation::operator==(const PdfAnnotation &rhs) const noexcept {
+  return m_file == rhs.m_file && m_annotation == rhs.m_annotation;
+}
+
+bool PdfAnnotation::has_reference() const noexcept {
+  return m_annotation->object_reference.id != 0;
+}
+
+PdfObjectReference PdfAnnotation::reference() const {
+  if (!has_reference()) {
+    throw ValueNotStated();
+  }
+  return m_annotation->object_reference;
+}
+
+std::string PdfAnnotation::subtype() const {
+  const pdf::Object subtype = entry(*m_file, *m_annotation, "Subtype");
+  return subtype.is_name() ? subtype.as_name() : std::string();
+}
+
+bool PdfAnnotation::has_rect() const {
+  return pdf::read_rect(*m_file->parser, entry(*m_file, *m_annotation, "Rect"))
+      .has_value();
+}
+
+PdfRect PdfAnnotation::rect() const {
+  const std::optional<PdfRect> rect =
+      pdf::read_rect(*m_file->parser, entry(*m_file, *m_annotation, "Rect"));
+  if (!rect.has_value()) {
+    throw ValueNotStated();
+  }
+  return *rect;
+}
+
+bool PdfAnnotation::has_contents() const {
+  const pdf::Object contents = entry(*m_file, *m_annotation, "Contents");
+  return contents.is_standard_string() || contents.is_hex_string();
+}
+
+std::string PdfAnnotation::contents() const {
+  const pdf::Object contents = entry(*m_file, *m_annotation, "Contents");
+  if (!contents.is_standard_string() && !contents.is_hex_string()) {
+    throw ValueNotStated();
+  }
+  return pdf::decode_text_string(contents.as_string());
+}
+
+namespace {
+
+/// `/C` (ISO 32000-1 Table 164): 0 components transparent, 1 grey, 3 RGB,
+/// 4 CMYK.
+std::optional<Color> annotation_color(pdf::ParsedFile &file,
+                                      const pdf::Annotation &annotation) {
+  const pdf::Object color = entry(file, annotation, "C");
+  if (!color.is_array()) {
+    return std::nullopt;
+  }
+  std::vector<double> components;
+  for (const pdf::Object &component : color.as_array()) {
+    const std::optional<double> value = resolved(file, component).as_real_opt();
+    if (!value.has_value()) {
+      return std::nullopt;
+    }
+    components.push_back(*value);
+  }
+  pdf::GraphicsState::Color result;
+  switch (components.size()) {
+  case 1:
+    result.space = pdf::ColorSpace::device_grey;
+    result.grey = components[0];
+    break;
+  case 3:
+    result.space = pdf::ColorSpace::device_rgb;
+    std::ranges::copy(components, result.rgb.begin());
+    break;
+  case 4:
+    result.space = pdf::ColorSpace::device_cmyk;
+    std::ranges::copy(components, result.cmyk.begin());
+    break;
+  default:
+    return std::nullopt;
+  }
+  return pdf::to_color(result);
+}
+
+} // namespace
+
+bool PdfAnnotation::has_color() const {
+  return annotation_color(*m_file, *m_annotation).has_value();
+}
+
+Color PdfAnnotation::color() const {
+  const std::optional<Color> color = annotation_color(*m_file, *m_annotation);
+  if (!color.has_value()) {
+    throw ValueNotStated();
+  }
+  return *color;
+}
+
+PdfObject PdfAnnotation::object() const {
+  return owned_object(m_file, m_annotation->object);
+}
+
+PdfPage::PdfPage(std::shared_ptr<internal::pdf::ParsedFile> file,
+                 const std::size_t index)
+    : m_file{std::move(file)}, m_index{index} {}
+
+bool PdfPage::operator==(const PdfPage &rhs) const noexcept {
+  return m_file == rhs.m_file && m_index == rhs.m_index;
+}
+
+std::size_t PdfPage::index() const noexcept { return m_index; }
+
+PdfObjectReference PdfPage::reference() const noexcept {
+  return m_file->pages[m_index]->object_reference;
+}
+
+PdfRect PdfPage::media_box() const noexcept {
+  return m_file->pages[m_index]->media_box;
+}
+
+PdfRect PdfPage::crop_box() const noexcept {
+  return m_file->pages[m_index]->crop_box;
+}
+
+std::int32_t PdfPage::rotation() const noexcept {
+  return static_cast<std::int32_t>(m_file->pages[m_index]->rotate);
+}
+
+std::vector<PdfAnnotation> PdfPage::annotations() const {
+  std::vector<PdfAnnotation> result;
+  for (const pdf::Annotation *annotation :
+       m_file->pages[m_index]->annotations) {
+    result.emplace_back(m_file, annotation);
+  }
+  return result;
+}
+
+PdfObject PdfPage::object() const {
+  return owned_object(m_file, m_file->pages[m_index]->object);
+}
+
 PdfDocument::PdfDocument(std::shared_ptr<internal::pdf::ParsedFile> file)
     : m_file{std::move(file)} {}
+
+std::size_t PdfDocument::page_count() const noexcept {
+  return m_file->pages.size();
+}
+
+PdfPage PdfDocument::page(const std::size_t index) const {
+  if (index >= m_file->pages.size()) {
+    throw std::out_of_range("pdf page index out of range");
+  }
+  return {m_file, index};
+}
+
+std::vector<PdfPage> PdfDocument::pages() const {
+  std::vector<PdfPage> result;
+  result.reserve(m_file->pages.size());
+  for (std::size_t i = 0; i < m_file->pages.size(); ++i) {
+    result.emplace_back(m_file, i);
+  }
+  return result;
+}
 
 PdfObject PdfDocument::trailer() const {
   return copied_object(m_file, pdf::Object(m_file->parser->trailer()));

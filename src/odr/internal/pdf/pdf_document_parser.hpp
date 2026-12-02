@@ -170,4 +170,9 @@ private:
   std::set<ObjectReference> m_active_object_streams;
 };
 
+/// @p object as a rectangle (7.9.5), its corners resolved and normalized.
+/// Empty unless it is an array of four numbers.
+[[nodiscard]] std::optional<PdfRect> read_rect(DocumentParser &parser,
+                                               const Object &object);
+
 } // namespace odr::internal::pdf

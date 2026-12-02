@@ -133,7 +133,7 @@ TEST(IncrementalWriter, rewrites_page_rotate) {
     ASSERT_EQ(page->contents_reference.size(), 1);
     EXPECT_EQ(parser.read_decoded_stream(page->contents_reference.front()),
               "BT ET");
-    EXPECT_EQ(page->media_box.as_array()[2].as_real(), 612.0);
+    EXPECT_EQ(page->media_box.x2, 612.0);
   }
 }
 
