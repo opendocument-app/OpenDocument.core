@@ -760,7 +760,8 @@ Document styled_text() {
 /// value it can parse serves a test that takes nothing back.
 std::string from_of(const std::string &style) {
   nlohmann::json from = nlohmann::json::object();
-  for (const auto &[key, value] : nlohmann::json::parse(style).items()) {
+  const nlohmann::json keys = nlohmann::json::parse(style);
+  for (const auto &[key, value] : keys.items()) {
     if (key == "highlight" || key == "fill") {
       from[key] = nullptr;
     } else if (key == "color") {
