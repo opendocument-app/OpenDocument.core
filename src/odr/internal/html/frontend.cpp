@@ -106,6 +106,10 @@ constexpr Asset editing_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset highlight_js_asset{HtmlResourceType::js, "text/javascript",
                                    "highlight.js",
                                    frontend_assets::highlight_js};
+/// The text of the page as the boxes it flows in, which search and read-aloud
+/// walk.
+constexpr Asset blocks_js_asset{HtmlResourceType::js, "text/javascript",
+                                "blocks.js", frontend_assets::blocks_js};
 /// Text search over the rendered page, format-agnostic: it walks text nodes.
 constexpr Asset search_js_asset{HtmlResourceType::js, "text/javascript",
                                 "search.js", frontend_assets::search_js};
@@ -393,6 +397,7 @@ void html::write_document_script(const WritingState &state) {
 }
 
 void html::write_search_script(const WritingState &state) {
+  write_script(blocks_js_asset, state);
   write_script(search_js_asset, state);
 }
 
@@ -447,9 +452,9 @@ void html::write_host_bridge_script(const WritingState &state) {
 HtmlResources html::locate_document_resources(const HtmlConfig &config,
                                               const DocumentType type) {
   const bool spreadsheet = type == DocumentType::spreadsheet;
-  static constexpr std::array assets{document_css_asset, search_css_asset,
-                                     search_js_asset,    editing_js_asset,
-                                     highlight_js_asset, viewport_js_asset};
+  static constexpr std::array assets{
+      document_css_asset, search_css_asset,   blocks_js_asset,  search_js_asset,
+      editing_js_asset,   highlight_js_asset, viewport_js_asset};
   static constexpr std::array dark{document_dark_css_asset,
                                    search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
@@ -483,7 +488,8 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
 
 HtmlResources html::locate_filesystem_resources(const HtmlConfig &config) {
   static constexpr std::array assets{filesystem_css_asset, search_css_asset,
-                                     search_js_asset, viewport_js_asset};
+                                     blocks_js_asset, search_js_asset,
+                                     viewport_js_asset};
   static constexpr std::array dark{filesystem_dark_css_asset,
                                    search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
@@ -493,8 +499,8 @@ HtmlResources html::locate_filesystem_resources(const HtmlConfig &config) {
 
 HtmlResources html::locate_text_resources(const HtmlConfig &config) {
   static constexpr std::array assets{
-      text_css_asset,     search_css_asset, search_js_asset,  editing_js_asset,
-      highlight_js_asset, text_js_asset,    viewport_js_asset};
+      text_css_asset,   search_css_asset,   blocks_js_asset, search_js_asset,
+      editing_js_asset, highlight_js_asset, text_js_asset,   viewport_js_asset};
   static constexpr std::array dark{text_dark_css_asset, search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
   if (config.editable && config.collaborative_editing &&
@@ -507,7 +513,8 @@ HtmlResources html::locate_text_resources(const HtmlConfig &config) {
 
 HtmlResources html::locate_xml_resources(const HtmlConfig &config) {
   static constexpr std::array assets{xml_css_asset, search_css_asset,
-                                     search_js_asset, viewport_js_asset};
+                                     blocks_js_asset, search_js_asset,
+                                     viewport_js_asset};
   static constexpr std::array dark{xml_dark_css_asset, search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
   locate_host_bridge(config, resources);
@@ -515,7 +522,8 @@ HtmlResources html::locate_xml_resources(const HtmlConfig &config) {
 }
 
 HtmlResources html::locate_search_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{search_css_asset, search_js_asset};
+  static constexpr std::array assets{search_css_asset, blocks_js_asset,
+                                     search_js_asset};
   return locate_all(assets, config);
 }
 

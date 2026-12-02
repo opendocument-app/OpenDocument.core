@@ -89,6 +89,9 @@ The release run heads these entries with the version and opens a fresh
   A page written with external resources loads `odr-page.js`.
   `ODR_PAGE_MODULE` names the module to embed; `ODR_FORMULA_MODULE`, as an
   option or in the environment, still works and is deprecated.
+- `blocks.js` is a new shipped script: the walk over the page's text that
+  `search.js` takes, written before it. A host that links the resources
+  (`embed_shipped_resources = false`) serves it beside the others.
 
 ### Text output
 
