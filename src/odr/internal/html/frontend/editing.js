@@ -458,9 +458,9 @@
         // the module's transform once it loaded; a module from before it
         // has none, and the page then cannot keep edits that cross
         transform: null,
-        // the transaction in flight the page took back before the session
-        // answered it, whose refusal it waits for
-        refused: null,
+        // the transactions in flight the page took back before the session
+        // answered them, whose refusals it waits for
+        refused: [],
       };
       var connected = connection;
       var loading = odr.editing.module();
@@ -536,7 +536,7 @@
         return false;
       }
       if (message.type === "ack") {
-        if (message.id === connection.refused) {
+        if (connection.refused.indexOf(message.id) !== -1) {
           // the page and the session disagree on what conflicts
           odr.onError(codes.EditConflict || 0, messages.EditConflict);
           odr.editing.disconnect();
@@ -552,8 +552,8 @@
         return true;
       }
       if (message.type === "refuse") {
-        if (message.id === connection.refused) {
-          connection.refused = null;
+        if (connection.refused.indexOf(message.id) !== -1) {
+          connection.refused.splice(connection.refused.indexOf(message.id), 1);
           return true;
         }
         if (connection.inFlight === null || message.id !== connection.inFlight.id) {
@@ -596,7 +596,7 @@
           var pending = unanswered();
           var dropped = pending.slice(remote.conflict);
           if (dropped[0] === connection.inFlight) {
-            connection.refused = connection.inFlight.id;
+            connection.refused.push(connection.inFlight.id);
             connection.inFlight = null;
           }
           connection.queue = connection.queue.filter(function (transaction) {
