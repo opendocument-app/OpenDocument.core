@@ -1,6 +1,7 @@
 #pragma once
 
 #include <expected>
+#include <optional>
 #include <string>
 
 #include <nlohmann/json_fwd.hpp>
@@ -24,5 +25,14 @@ nlohmann::json transform(const nlohmann::json &ops,
 std::expected<nlohmann::json, std::string>
 try_transform(const nlohmann::json &ops, const nlohmann::json &applied,
               bool applied_first = true);
+
+/// Where @p position, `{element, offset}` with a UTF-16 offset into the text
+/// of the run `element` names, lands once @p ops ran. A plain file's has no
+/// `element`, its offset counts into the whole text. Text inserted right at
+/// it goes after it, unless @p moves_with_insert. Nothing where @p ops
+/// remove the element.
+std::optional<nlohmann::json> transform_position(const nlohmann::json &position,
+                                                 const nlohmann::json &ops,
+                                                 bool moves_with_insert);
 
 } // namespace odr::internal

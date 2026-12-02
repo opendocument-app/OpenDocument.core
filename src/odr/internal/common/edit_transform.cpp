@@ -487,6 +487,42 @@ internal::try_transform(const nlohmann::json &ops,
   return result;
 }
 
+std::optional<nlohmann::json>
+internal::transform_position(const nlohmann::json &position,
+                             const nlohmann::json &ops,
+                             const bool moves_with_insert) {
+  const auto element = position.find("element");
+  const bool plain = element == std::end(position);
+  auto at = position.at("offset").get<std::uint64_t>();
+  for (const nlohmann::json &op : ops) {
+    if (!plain) {
+      const std::vector<nlohmann::json> taken = taken_by(op);
+      if (std::ranges::find(taken, *element) != std::end(taken)) {
+        return std::nullopt;
+      }
+    }
+    const auto target = op.find("id");
+    if (plain ? target != std::end(op)
+              : target == std::end(op) || *target != *element) {
+      continue;
+    }
+    const std::string name = op.at("op").get<std::string>();
+    if (is_text_op(name)) {
+      const TextEdit edit = text_edit_of(op);
+      if (!edit.insert) {
+        at = past_delete(at, edit);
+      } else if (edit.offset < at || (edit.offset == at && moves_with_insert)) {
+        at += edit.length;
+      }
+    } else if (name == "setText") {
+      at = std::min(at, utf16_length(op.at("text").get<std::string>()));
+    }
+  }
+  nlohmann::json result = position;
+  result["offset"] = at;
+  return result;
+}
+
 nlohmann::json internal::transform(const nlohmann::json &ops,
                                    const nlohmann::json &applied,
                                    const bool applied_first) {

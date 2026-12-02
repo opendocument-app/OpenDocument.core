@@ -259,6 +259,7 @@
     },
     sourcePoint: sourcePoint,
     sourceBoundary: sourceBoundary,
+    viewPoint: viewBoundary,
     capture: readSelection,
     restore: restore,
     connect: function (renderer) {

@@ -21,6 +21,9 @@ run(async ({ page }) => {
       client: 1,
       revision: 0,
       submit(message) {
+        if (message.type === "presence") {
+          return;
+        }
         window.streamed.push(message);
         // a session that takes everything, answering after the task
         setTimeout(() =>

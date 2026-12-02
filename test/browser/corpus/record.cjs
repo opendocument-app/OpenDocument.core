@@ -79,6 +79,9 @@ run(async ({ page }) => {
         client: 1,
         revision: 0,
         submit(message) {
+          if (message.type === "presence") {
+            return;
+          }
           window.streamed.push(message);
           setTimeout(() =>
             odr.editing.receive({ type: "ack", id: message.id, revision: ++revision }),

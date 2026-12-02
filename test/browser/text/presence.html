@@ -1,0 +1,332 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: presence</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <!-- A connected page told where the others are, by a host the checks
+         play. Needs `ODR_PAGE_WASM` for `serve`. -->
+    <div class="odr-text-flow" id="flow">
+      <x-p data-odr-id="10" style="display:block"
+        ><x-s data-odr-id="11">hello</x-s><wbr></x-p
+      >
+      <x-p data-odr-id="20" style="display:block"
+        ><x-s data-odr-id="21">world</x-s><wbr></x-p
+      >
+    </div>
+
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="highlight.js"></script>
+    <script src="document.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function run(id) {
+        return document.querySelector('x-s[data-odr-id="' + id + '"]');
+      }
+      function caretAt(id, offset) {
+        var range = document.createRange();
+        range.setStart(run(id).firstChild, offset);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+      }
+      function type(id, offset, text) {
+        caretAt(id, offset);
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", {
+            inputType: "insertText",
+            data: text,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      }
+      /// After the frames a presence update and a redraw wait for.
+      function frames() {
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              setTimeout(resolve, 0);
+            });
+          });
+        });
+      }
+      function at(element, offset) {
+        return { element: element, offset: offset };
+      }
+      function span(element, from, to) {
+        return { ranges: [{ anchor: at(element, from), focus: at(element, to) }] };
+      }
+      function presence(client, seq, base, selection) {
+        return {
+          type: "presence",
+          client: client,
+          name: "Ada",
+          color: "#1a73e8",
+          seq: seq,
+          base: base,
+          selection: selection,
+        };
+      }
+      function peer(client) {
+        return (
+          odr.editing.peers().filter(function (each) {
+            return each.client === client;
+          })[0] || null
+        );
+      }
+      function same(a, b) {
+        return JSON.stringify(a) === JSON.stringify(b);
+      }
+      function caretOf(client) {
+        return document.querySelector('[data-odr-highlight="peer-' + client + '"]');
+      }
+      /// Where a caret at @p offset into run @p id sits on screen.
+      function rectAt(id, offset) {
+        var range = document.createRange();
+        range.setStart(run(id).firstChild, offset);
+        var rects = range.getClientRects();
+        return rects[rects.length - 1];
+      }
+      function placedAt(client, id, offset) {
+        var shown = caretOf(client);
+        var rect = rectAt(id, offset);
+        if (shown === null || shown.style.display === "none") {
+          return false;
+        }
+        var moved = /translate\(([-0-9.]+)px, *([-0-9.]+)px\)/.exec(shown.style.transform);
+        return (
+          moved !== null &&
+          Math.abs(Number(moved[1]) - rect.left) < 1 &&
+          Math.abs(Number(moved[2]) - rect.top) < 1
+        );
+      }
+      function tinted(client) {
+        if (typeof CSS === "undefined" || CSS.highlights === undefined) {
+          return null;
+        }
+        var highlight = CSS.highlights.get("odr-peer-" + client);
+        var texts = [];
+        if (highlight !== undefined) {
+          highlight.forEach(function (range) {
+            texts.push(range.toString());
+          });
+        }
+        return texts.join(",");
+      }
+
+      var sent = [];
+      function last(type) {
+        var found = sent.filter(function (message) {
+          return message.type === type;
+        });
+        return found[found.length - 1] || null;
+      }
+      function ackAll(from) {
+        var revision = from;
+        sent.forEach(function (message) {
+          if (message.type === "transaction" && !message.answered) {
+            message.answered = true;
+            odr.editing.receive({ type: "ack", id: message.id, revision: ++revision });
+          }
+        });
+        return revision;
+      }
+
+      odr.editing.enable();
+      caretAt(11, 2);
+      var module = odr.editing.module();
+      var connected = odr.editing.connect({
+        client: 5,
+        revision: 0,
+        submit: function (message) {
+          sent.push(message);
+        },
+      });
+      module
+        .then(frames)
+        .then(function () {
+          check("a page connects", connected);
+          note("out");
+          var told = last("presence");
+          check(
+            "it tells where its caret is, at the revision it shows",
+            told !== null &&
+              told.client === 5 &&
+              told.seq === 1 &&
+              told.base === 0 &&
+              same(told.selection, span(11, 2, 2)),
+            told
+          );
+          window.getSelection().setBaseAndExtent(run(21).firstChild, 4, run(21).firstChild, 1);
+          return frames();
+        })
+        .then(function () {
+          var told = last("presence");
+          check(
+            "and a selection, anchor and focus",
+            told.seq === 2 && same(told.selection, span(21, 4, 1)),
+            told
+          );
+          var count = sent.length;
+          window.getSelection().setBaseAndExtent(run(21).firstChild, 4, run(21).firstChild, 1);
+          return frames().then(function () {
+            check("but not the same twice", sent.length === count, sent.slice(count));
+          });
+        })
+        .then(function () {
+          type(11, 5, "!");
+          caretAt(11, 1);
+          return frames();
+        })
+        .then(function () {
+          check(
+            "nothing while a transaction is unanswered",
+            last("presence").seq === 2 && last("transaction") !== null,
+            sent
+          );
+          ackAll(0);
+          return frames();
+        })
+        .then(function () {
+          var told = last("presence");
+          check(
+            "the answer lets it out, at the new revision",
+            told.seq === 3 && told.base === 1 && same(told.selection, span(11, 1, 1)),
+            told
+          );
+
+          note("in");
+          check("a participant's selection is taken", odr.editing.receive(presence(7, 1, 1, span(21, 1, 4))));
+          var shown = peer(7);
+          check(
+            "and listed",
+            shown !== null && shown.name === "Ada" && shown.color === "#1a73e8" && same(shown.selection, span(21, 1, 4)),
+            shown
+          );
+          return frames();
+        })
+        .then(function () {
+          check("its caret sits at its focus", placedAt(7, 21, 4), caretOf(7) && caretOf(7).style.cssText);
+          check("its range is tinted", tinted(7) === null || tinted(7) === "orl", tinted(7));
+
+          type(21, 0, "X");
+          type(21, 2, "Y");
+          type(21, 6, "Z");
+          check(
+            "typing before it moves it, typing at an edge does not grow it",
+            run(21).textContent === "XwYorlZd" && same(peer(7).selection, span(21, 3, 6)),
+            [run(21).textContent, peer(7).selection]
+          );
+          return frames();
+        })
+        .then(function () {
+          check("and the caret follows", placedAt(7, 21, 6) && (tinted(7) === null || tinted(7) === "orl"), tinted(7));
+          check("a repeated update is dropped", odr.editing.receive(presence(7, 1, 1, span(11, 0, 0))) && same(peer(7).selection, span(21, 3, 6)));
+          check(
+            "one taken before what is unanswered is moved past it",
+            odr.editing.receive(presence(7, 2, 1, span(21, 0, 1))) && same(peer(7).selection, span(21, 1, 2)),
+            peer(7).selection
+          );
+          var revision = ackAll(1);
+          check(
+            "and so is one taken before what the session ordered since",
+            revision === 2 &&
+              odr.editing.receive(presence(7, 3, 1, span(21, 4, 5))) &&
+              same(peer(7).selection, span(21, 7, 8)),
+            [revision, peer(7).selection]
+          );
+
+          note("a participant typing");
+          check(
+            "its transaction puts its caret after what it typed",
+            odr.editing.receive({
+              type: "transaction",
+              client: 7,
+              revision: 3,
+              ops: [{ op: "insertText", id: 11, offset: 6, text: "?" }],
+            }) && same(peer(7).selection, span(11, 7, 7)),
+            peer(7).selection
+          );
+          check(
+            "an update it sent before is not pulled back",
+            odr.editing.receive(presence(7, 4, 2, span(21, 0, 0))) && same(peer(7).selection, span(11, 7, 7)),
+            peer(7).selection
+          );
+          check(
+            "an update ahead of the page waits",
+            odr.editing.receive(presence(7, 5, 4, span(11, 0, 0))) && same(peer(7).selection, span(11, 7, 7))
+          );
+          check(
+            "for the transaction it follows",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 4,
+              ops: [{ op: "insertText", id: 21, offset: 0, text: "-" }],
+            }) && same(peer(7).selection, span(11, 0, 0)),
+            peer(7).selection
+          );
+
+          note("leaving");
+          odr.editing.receive(presence(8, 1, 4, span(21, 2, 2)));
+          check(
+            "a selection in what another removes is hidden",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 5,
+              ops: [{ op: "removeElement", id: 20 }],
+            }) && peer(8) !== null && peer(8).selection !== null,
+            peer(8)
+          );
+          return frames();
+        })
+        .then(function () {
+          check("its caret shows nowhere", caretOf(8) !== null && caretOf(8).style.display === "none");
+          check("one that leaves is gone", odr.editing.receive(presence(8, 2, 5, null)) && peer(8) === null);
+          odr.editing.receive(presence(9, 1, 6, span(11, 0, 0)));
+          odr.editing.receive(presence(9, 2, 5, null));
+          check(
+            "and stays gone where its last update waited",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 6,
+              ops: [{ op: "insertText", id: 11, offset: 0, text: "+" }],
+            }) && peer(9) === null,
+            peer(9)
+          );
+          return frames();
+        })
+        .then(function () {
+          check("with its caret", caretOf(8) === null);
+          odr.editing.disconnect();
+          return frames();
+        })
+        .then(function () {
+          check("a disconnect forgets everyone", odr.editing.peers().length === 0 && caretOf(7) === null);
+
+          note("bridge");
+          var bridged = [];
+          odr.onPresence = function (message) {
+            bridged.push(message);
+          };
+          odr.editing.connect({ client: 6, revision: 6 });
+          caretAt(11, 1);
+          return frames().then(function () {
+            check(
+              "without a submit, presence goes to onPresence",
+              bridged.length === 1 && bridged[0].client === 6 && bridged[0].base === 6,
+              bridged
+            );
+          });
+        });
+    </script>
+  </body>
+</html>

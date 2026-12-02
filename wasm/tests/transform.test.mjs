@@ -9,9 +9,10 @@ const insert = (offset, text) => ({ op: 'insertText', id: 7, offset, text });
 
 describe('transform in the page module',
   { skip: path === '' && 'no odr-page.js' }, () => {
+    let module;
     let transform;
     before(async () => {
-      const module = await createRequire(import.meta.url)(path)();
+      module = await createRequire(import.meta.url)(path)();
       transform = (ops, applied, appliedFirst) => module.transform(
         JSON.stringify(ops), JSON.stringify(applied), appliedFirst);
     });
@@ -35,5 +36,14 @@ describe('transform in the page module',
 
     it('answers null for what is no op array', () => {
       assert.equal(transform({}, [], true), null);
+    });
+
+    it('moves a position past ops', () => {
+      const at = { element: 7, offset: 1 };
+      const moved = (ops, movesWithInsert) => module.transformPosition(
+        JSON.stringify(at), JSON.stringify(ops), movesWithInsert);
+      assert.deepEqual(moved([insert(1, 'ab')], false), at);
+      assert.deepEqual(moved([insert(1, 'ab')], true), { element: 7, offset: 3 });
+      assert.equal(moved([{ op: 'removeElement', id: 7 }], false), null);
     });
   });

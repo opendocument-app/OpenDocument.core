@@ -186,6 +186,232 @@
           Promise.resolve().then(task);
         };
 
+  // --------------------------------------------------------------- presence
+
+  // Where the other participants are, as each last said and moved since by
+  // what the page applied. See `docs/design/presence.md`.
+  var peers = new Map();
+  var following = null;
+  var presenceFrame = 0;
+  var drawFrame = 0;
+
+  // as many of the session's last transactions as a late presence update
+  // may have to be moved past
+  var HISTORY = 200;
+
+  var COLORS = [
+    "#d93025",
+    "#1a73e8",
+    "#188038",
+    "#e37400",
+    "#9334e6",
+    "#007b83",
+    "#c5221f",
+    "#b06000",
+  ];
+
+  /// What a host is told of the local selection: at most once a frame, only
+  /// when it changed, and only while every transaction is answered, so that
+  /// it is taken at the revision it names.
+  function sendPresence() {
+    presenceFrame = 0;
+    if (connection === null || unanswered().length > 0 || connection.outgoing !== null) {
+      return;
+    }
+    // an editor that cannot say where its selection is says nothing
+    var tells = editors.filter(function (editor) {
+      return typeof editor.presence === "function";
+    });
+    if (tells.length === 0) {
+      return;
+    }
+    var selection = null;
+    for (var i = tells.length - 1; i >= 0 && selection === null; --i) {
+      selection = tells[i].presence();
+    }
+    var key = JSON.stringify(selection);
+    if (key === connection.presence) {
+      return;
+    }
+    connection.presence = key;
+    connection.submit({
+      type: "presence",
+      client: connection.client,
+      seq: ++connection.presenceSeq,
+      base: connection.revision,
+      selection: selection,
+    });
+  }
+
+  function schedulePresence() {
+    if (connection !== null && presenceFrame === 0) {
+      presenceFrame = requestAnimationFrame(sendPresence);
+    }
+  }
+
+  function drawPeers() {
+    drawFrame = 0;
+    var shown = [];
+    peers.forEach(function (peer) {
+      shown.push(peer);
+    });
+    tell("showPeers", shown);
+    if (following !== null && peers.has(following)) {
+      ask("reveal", peers.get(following).selection);
+    }
+  }
+
+  function schedulePeers() {
+    if (drawFrame === 0) {
+      drawFrame = requestAnimationFrame(drawPeers);
+    }
+  }
+
+  /// @p selection moved past @p ops; null where an op took what it names, or
+  /// where the page has no transform and @p ops are not empty.
+  function moved(selection, ops) {
+    if (selection === null || ops.length === 0) {
+      return selection;
+    }
+    if (connection.movePosition === null) {
+      return null;
+    }
+    var ranges = [];
+    for (var i = 0; i < selection.ranges.length; ++i) {
+      var range = selection.ranges[i];
+      var collapsed = JSON.stringify(range.anchor) === JSON.stringify(range.focus);
+      // an edge does not grow: text typed at the start lands before it
+      var anchorFirst =
+        range.anchor.element === range.focus.element
+          ? range.anchor.offset <= range.focus.offset
+          : ask("precedes", [range.anchor, range.focus]);
+      var anchor = connection.movePosition(range.anchor, ops, !collapsed && anchorFirst);
+      var focus = connection.movePosition(range.focus, ops, !collapsed && !anchorFirst);
+      if (anchor === null || focus === null) {
+        return null;
+      }
+      ranges.push({ anchor: anchor, focus: focus });
+    }
+    return Object.assign({}, selection, { ranges: ranges });
+  }
+
+  /// Every peer's selection moved past @p ops, which the page just applied.
+  function movePeers(ops) {
+    peers.forEach(function (peer) {
+      peer.selection = moved(peer.selection, ops);
+    });
+    if (peers.size > 0) {
+      schedulePeers();
+    }
+  }
+
+  /// Where @p ops leave their author's caret, null where they say nothing of
+  /// it.
+  function caretAfter(ops) {
+    var op = ops[ops.length - 1];
+    var offset;
+    switch (op.op) {
+      case "insertText":
+        offset = op.offset + op.text.length;
+        break;
+      case "deleteText":
+        offset = op.offset;
+        break;
+      case "insertRun":
+        offset = op.text.length;
+        break;
+      case "splitParagraph":
+      case "insertParagraph":
+        offset = 0;
+        break;
+      default:
+        return null;
+    }
+    // a plain file's ops name no element
+    var at = op.id === undefined ? { offset: offset } : { element: op.id, offset: offset };
+    return { ranges: [{ anchor: at, focus: at }] };
+  }
+
+  /// The ops the page applied after revision @p base, in order: what the
+  /// session ordered since, then what it has not answered. Null where the
+  /// page no longer knows.
+  function appliedSince(base) {
+    var history = connection.history;
+    if (base < connection.historyFrom) {
+      return null;
+    }
+    var ops = [];
+    for (var i = 0; i < history.length; ++i) {
+      if (history[i].revision > base) {
+        ops = ops.concat(history[i].ops);
+      }
+    }
+    unanswered().forEach(function (transaction) {
+      ops = ops.concat(transaction.ops);
+    });
+    if (connection.outgoing !== null) {
+      ops = ops.concat(connection.outgoing.ops);
+    }
+    return ops;
+  }
+
+  function remember(revision, ops) {
+    connection.history.push({ revision: revision, ops: ops });
+    if (connection.history.length > HISTORY) {
+      connection.historyFrom = connection.history.shift().revision;
+    }
+  }
+
+  function takePresence(message) {
+    if (message.client === connection.client) {
+      return true;
+    }
+    var peer = peers.get(message.client);
+    if (message.selection === null) {
+      // an update that waited for a revision must not bring it back
+      connection.ahead.delete(message.client);
+      if (peers.delete(message.client)) {
+        schedulePeers();
+      }
+      return true;
+    }
+    if (peer !== undefined && (message.seq <= peer.seq || message.base < peer.movedAt)) {
+      return true;
+    }
+    if (message.base > connection.revision) {
+      // it overtook a transaction it was taken after
+      connection.ahead.set(message.client, message);
+      return true;
+    }
+    var since = appliedSince(message.base);
+    if (peer === undefined) {
+      peer = { client: message.client, movedAt: -1 };
+      peers.set(message.client, peer);
+    }
+    peer.seq = message.seq;
+    peer.name = typeof message.name === "string" ? message.name : "";
+    // the color goes into a stylesheet
+    peer.color =
+      typeof message.color === "string" && CSS.supports("color", message.color)
+        ? message.color
+        : COLORS[Math.abs(message.client) % COLORS.length];
+    peer.selection = since === null ? null : moved(message.selection, since);
+    schedulePeers();
+    return true;
+  }
+
+  /// Takes the presence updates that waited for the revision they name.
+  function takeAhead() {
+    connection.ahead.forEach(function (message, client) {
+      if (message.base <= connection.revision) {
+        connection.ahead.delete(client);
+        takePresence(message);
+      }
+    });
+  }
+
+  document.addEventListener("selectionchange", schedulePresence);
+
   /// What every editor would hand a save, in the order they attached.
   function operations() {
     var ops = [];
@@ -430,8 +656,9 @@
 
     /// Streams every local transaction to @p host's `submit` as the page
     /// applies it, instead of only recording it. Without a `submit` it goes
-    /// to `odr.onTransaction`, which the host bridge carries as a
-    /// `transaction` message. `client` names this page's created ids,
+    /// to `odr.onTransaction`, and a presence update to `odr.onPresence`,
+    /// which the host bridge carries as `transaction` and `presence`
+    /// messages. `client` names this page's created ids,
     /// `revision` is the session's revision the page was rendered at.
     connect: function (host) {
       host = host || {};
@@ -448,7 +675,7 @@
           typeof host.submit === "function"
             ? host.submit
             : function (message) {
-                fire("onTransaction", message);
+                fire(message.type === "presence" ? "onPresence" : "onTransaction", message);
               },
         client: typeof host.client === "number" ? host.client : 0,
         revision: typeof host.revision === "number" ? host.revision : 0,
@@ -462,6 +689,15 @@
         // the transactions in flight the page took back before the session
         // answered them, whose refusals it waits for
         refused: [],
+        // the module's `transformPosition` once it loaded
+        movePosition: null,
+        // what the session ordered, as `{revision, ops}`, complete after
+        // `historyFrom`
+        history: [],
+        historyFrom: typeof host.revision === "number" ? host.revision : 0,
+        presence: null,
+        presenceSeq: 0,
+        ahead: new Map(),
       };
       var connected = connection;
       var loading = odr.editing.module();
@@ -476,10 +712,42 @@
               );
             };
           }
+          if (typeof instance.transformPosition === "function") {
+            connected.movePosition = function (position, ops, movesWithInsert) {
+              return instance.transformPosition(
+                JSON.stringify(position),
+                JSON.stringify(ops),
+                movesWithInsert
+              );
+            };
+          }
         });
       }
       tell("connect", connection.client);
+      schedulePresence();
       return true;
+    },
+
+    /// The other participants a host told of, `{client, name, color,
+    /// selection}`, their selections where this page shows them now.
+    peers: function () {
+      return Array.from(peers.values()).map(function (peer) {
+        return {
+          client: peer.client,
+          name: peer.name,
+          color: peer.color,
+          selection: peer.selection,
+        };
+      });
+    },
+
+    /// Keeps @p client's selection in view as it moves; null stops.
+    follow: function (client) {
+      following = client === null || client === undefined ? null : client;
+      if (following !== null) {
+        schedulePeers();
+      }
+      return following === null || peers.has(following);
     },
 
     /// The page's wasm module, which holds the formula evaluator and the op
@@ -496,6 +764,9 @@
     disconnect: function () {
       if (connection !== null) {
         connection = null;
+        peers.clear();
+        following = null;
+        tell("showPeers", []);
         tell("disconnect");
       }
     },
@@ -522,6 +793,7 @@
       for (var i = 0; i < ops.length; ++i) {
         connection.outgoing.ops.push(ops[i]);
       }
+      movePeers(ops);
       return connection.outgoing.id;
     },
 
@@ -546,10 +818,13 @@
         if (connection.inFlight === null || message.id !== connection.inFlight.id) {
           return false;
         }
+        remember(message.revision, connection.inFlight.ops);
         connection.revision = message.revision;
         connection.inFlight = null;
         tell("acknowledged", message.id);
         send();
+        takeAhead();
+        schedulePresence();
         return true;
       }
       if (message.type === "refuse") {
@@ -619,10 +894,25 @@
           odr.editing.disconnect();
           return false;
         }
+        remember(message.revision, message.ops);
         connection.revision = message.revision;
+        movePeers(remote.ops);
+        var author = peers.get(message.client);
+        if (author !== undefined && remote.ops.length > 0) {
+          // its caret goes with what it typed, not with its next update
+          var caret = caretAfter(remote.ops);
+          if (caret !== null) {
+            author.selection = caret;
+          }
+          author.movedAt = message.revision;
+        }
         send();
+        takeAhead();
         odr.editing.changed();
         return true;
+      }
+      if (message.type === "presence") {
+        return takePresence(message);
       }
       return false;
     },

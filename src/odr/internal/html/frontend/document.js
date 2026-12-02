@@ -265,11 +265,16 @@
   // what another participant removed, by id, for its restore
   var removedRemotely = new Map();
 
-  /// The element @p id names in the model: the page, or the source a view
-  /// projects.
-  function byId(id) {
+  /// The element @p id names in the model, the page or the source a view
+  /// projects; null where there is none.
+  function addressed(id) {
     var model = viewAdapter() ? odr.documentView.source : root;
-    var found = model.querySelector('[data-odr-id="' + String(id) + '"]');
+    return model.querySelector('[data-odr-id="' + String(id) + '"]');
+  }
+
+  /// The element @p id names in the model; throws where there is none.
+  function byId(id) {
+    var found = addressed(id);
     if (found === null) {
       throw new Error("no element " + id);
     }
@@ -2949,6 +2954,169 @@
     return true;
   }
 
+  // --------------------------------------------------------------- presence
+
+  /// The DOM point (@p container, @p offset) as a selection travels:
+  /// `{element, offset}`, a run and an offset into its text, or a paragraph
+  /// that holds none. Null outside both.
+  function addressOf(container, offset) {
+    var view = viewAdapter();
+    if (view) {
+      var point = view.sourceBoundary(view.sourcePoint(container, offset));
+      if (!point) {
+        return null;
+      }
+      container = point[0];
+      offset = point[1];
+    }
+    var place = placeOf(container, offset, "start");
+    if (place === null) {
+      return null;
+    }
+    return place.run !== null
+      ? { element: idOf(place.run), offset: place.offset }
+      : { element: idOf(place.paragraph), offset: 0 };
+  }
+
+  /// The local selection as `docs/design/presence.md` decision 2 addresses
+  /// it, null where it is not in the text.
+  function presence() {
+    var selection = window.getSelection();
+    if (selection === null || selection.anchorNode === null) {
+      return null;
+    }
+    var anchor = addressOf(selection.anchorNode, selection.anchorOffset);
+    var focus = addressOf(selection.focusNode, selection.focusOffset);
+    return anchor === null || focus === null
+      ? null
+      : { ranges: [{ anchor: anchor, focus: focus }] };
+  }
+
+  /// The model's DOM point @p position names, null where the page lacks its
+  /// element. A paragraph stands for the start of its first run.
+  function pointOf(position) {
+    var element = addressed(position.element);
+    if (element === null) {
+      return null;
+    }
+    var offset = position.offset;
+    if (element.tagName === "X-P") {
+      var first = runsOf(element)[0];
+      if (first === undefined) {
+        return [element, 0];
+      }
+      element = first;
+      offset = 0;
+    }
+    var walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    var last = null;
+    while (walker.nextNode()) {
+      var node = walker.currentNode;
+      if (offset <= node.data.length) {
+        return [node, offset];
+      }
+      offset -= node.data.length;
+      last = node;
+    }
+    return last === null ? [element, 0] : [last, last.data.length];
+  }
+
+  /// Where @p position shows: in the pages a view projects, or the model.
+  function shownPoint(position) {
+    var point = pointOf(position);
+    var view = viewAdapter();
+    if (point === null || !view) {
+      return point;
+    }
+    var node = point[0].nodeType === 1 ? point[0] : point[0].parentElement;
+    var owner = node.closest("x-s[data-odr-id], x-p[data-odr-id]");
+    return view.viewPoint({
+      element: owner,
+      offset: view.offsetIn(owner, point[0], point[1]),
+    });
+  }
+
+  function collapsedAt(point) {
+    var range = document.createRange();
+    range.setStart(point[0], point[1]);
+    return range;
+  }
+
+  /// The ranges and caret @p selection shows now, for `odr.highlight`.
+  function shownSelection(selection) {
+    var ranges = [];
+    var caret = null;
+    if (selection === null) {
+      return { ranges: ranges, caret: caret };
+    }
+    selection.ranges.forEach(function (range) {
+      var anchor = shownPoint(range.anchor);
+      var focus = shownPoint(range.focus);
+      if (anchor === null || focus === null) {
+        return;
+      }
+      caret = collapsedAt(focus);
+      var tinted = collapsedAt(anchor);
+      if (tinted.comparePoint(focus[0], focus[1]) < 0) {
+        tinted.setStart(focus[0], focus[1]);
+        tinted.setEnd(anchor[0], anchor[1]);
+      } else {
+        tinted.setEnd(focus[0], focus[1]);
+      }
+      if (!tinted.collapsed) {
+        ranges.push(tinted);
+      }
+    });
+    return { ranges: ranges, caret: caret };
+  }
+
+  /// Whether position @p pair[0] comes before @p pair[1] in the text.
+  function precedes(pair) {
+    var first = pointOf(pair[0]);
+    var second = pointOf(pair[1]);
+    return (
+      first !== null &&
+      second !== null &&
+      collapsedAt(first).comparePoint(second[0], second[1]) >= 0
+    );
+  }
+
+  function showPeers(peers) {
+    if (odr.highlight === undefined) {
+      return;
+    }
+    var keys = {};
+    peers.forEach(function (peer) {
+      var key = "peer-" + String(peer.client).replace(/[^0-9A-Za-z_-]/g, "_");
+      keys[key] = true;
+      odr.highlight.set(key, {
+        color: peer.color,
+        label: peer.name,
+        where: JSON.stringify(peer.selection),
+        resolve: function () {
+          return shownSelection(peer.selection);
+        },
+      });
+    });
+    odr.highlight.keys().forEach(function (key) {
+      if (/^peer-/.test(key) && !keys[key]) {
+        odr.highlight.remove(key);
+      }
+    });
+  }
+
+  /// Scrolls @p selection's caret into view.
+  function reveal(selection) {
+    var shown = shownSelection(selection);
+    if (shown.caret === null) {
+      return false;
+    }
+    var node = shown.caret.startContainer;
+    var element = node.nodeType === 1 ? node : node.parentElement;
+    element.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return true;
+  }
+
   odr.editing.attach({
     enable: function () {
       root.setAttribute("contenteditable", "true");
@@ -2967,6 +3135,10 @@
       sent = [];
     },
     applyRemote: applyRemote,
+    presence: presence,
+    precedes: precedes,
+    showPeers: showPeers,
+    reveal: reveal,
     /// Records what an open composition wrote, so it is a step of its own
     /// before the page takes an answer or another participant's edit.
     settle: function () {

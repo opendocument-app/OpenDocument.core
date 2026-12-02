@@ -133,7 +133,8 @@ What landed, `HtmlService::edit_session()` and `odr.editing`:
 page -> host   {type: "transaction", client, id, base, version: 3, ops}
 host -> page   {type: "ack", id, revision}
                {type: "refuse", id, reason}
-               {type: "transaction", revision, ops}       // another client's
+               {type: "transaction", revision, ops, client?}  // another client's
+both ways      {type: "presence", ...}                    // presence.md
 HtmlEditSession::apply(transaction) -> {revision, ops, ids, inverse}
 ```
 

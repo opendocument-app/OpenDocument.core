@@ -133,6 +133,7 @@ set(ODR_FRONTEND_ASSETS
         "pagination.js"
         "document-view.js"
         "editing.js"
+        "highlight.js"
         "search.js"
         "spreadsheet.js"
         "sheet-editing.js"

@@ -194,6 +194,14 @@
               client: i + 1,
               revision: 0,
               submit: function (message) {
+                if (message.type === "presence") {
+                  // at once, so it often overtakes the transactions it was
+                  // taken after
+                  if (!page(1 - i).odr.editing.receive(message)) {
+                    check("page " + (1 - i) + " takes " + JSON.stringify(message), false);
+                  }
+                  return;
+                }
                 outbox[i].push(message);
                 ++unanswered[i];
               },
@@ -294,6 +302,22 @@
         })
         .then(function () {
           converged("editing goes on");
+          return new Promise(function (resolve) {
+            setTimeout(resolve, 100);
+          });
+        })
+        .then(function () {
+          var where = [0, 1].map(function (i) {
+            var peers = page(i).odr.editing.peers();
+            return peers.length === 1 && peers[0].client === 2 - i ? peers[0].selection : undefined;
+          });
+          check(
+            "each page knows where the other is",
+            where.every(function (selection) {
+              return selection !== undefined;
+            }),
+            where
+          );
         });
     </script>
   </body>
