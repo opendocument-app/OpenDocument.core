@@ -2780,3 +2780,18 @@ TEST(html, pagination_exports_reachable_layouts_and_marginals_once) {
   EXPECT_EQ(page.substr(begin, end - begin).find("data-odr-id"),
             std::string::npos);
 }
+
+TEST(html, a_collaborative_page_carries_the_transform_module) {
+  // only the module itself names it; the page scripts call `createOdrFormula`
+  const std::string module = "WebAssembly";
+  HtmlConfig config;
+  config.editable = true;
+  EXPECT_EQ(render_odt(config).find(module), std::string::npos);
+
+  // the module an editable sheet carries, where the build has one
+  const bool carried =
+      render_sheet(fods_file(fods_row(fods_cell("one"))), config)
+          .find(module) != std::string::npos;
+  config.collaborative_editing = true;
+  EXPECT_EQ(render_odt(config).find(module) != std::string::npos, carried);
+}

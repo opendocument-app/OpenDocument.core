@@ -33,6 +33,12 @@ public final class HtmlConfig {
    */
   public String editingFramePrompt;
 
+  /**
+   * Whether the page carries the module that takes another participant's edits past its own
+   * unanswered ones, about 730 KB. Needs {@link #editable}.
+   */
+  public boolean collaborativeEditing;
+
   /** Whether the view's scripts take the keys that move the selection. */
   public boolean keyboardNavigation = true;
   /** Whether the view's scripts take the editing chords: undo and redo. */

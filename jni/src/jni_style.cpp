@@ -750,6 +750,7 @@ jobject html_config_to_java(JNIEnv *env, const odr::HtmlConfig &config) {
                             static_cast<jint>(config.editing_scope)));
   set_object("editingFramePrompt", "Ljava/lang/String;",
              make_string_opt(env, config.editing_frame_prompt));
+  set_boolean("collaborativeEditing", config.collaborative_editing);
   set_boolean("keyboardNavigation", config.keyboard_navigation);
   set_boolean("keyboardShortcuts", config.keyboard_shortcuts);
   set_object("sheetEditOnClick", "Ljava/lang/Boolean;",
@@ -896,6 +897,7 @@ odr::HtmlConfig html_config_from_java(JNIEnv *env, jobject config) {
     }
   }
   result.editing_frame_prompt = get_string_opt("editingFramePrompt");
+  result.collaborative_editing = get_boolean("collaborativeEditing");
   result.keyboard_navigation = get_boolean("keyboardNavigation");
   result.keyboard_shortcuts = get_boolean("keyboardShortcuts");
   {

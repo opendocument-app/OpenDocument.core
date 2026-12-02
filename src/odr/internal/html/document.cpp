@@ -377,6 +377,9 @@ void write_body_end(const Document &document, const WritingState &state) {
   }
   if (state.config().editable) {
     write_document_script(state);
+    if (state.config().collaborative_editing) {
+      write_formula_script(state);
+    }
   }
   if (document.document_type() == DocumentType::spreadsheet) {
     write_sheet_scripts(state);

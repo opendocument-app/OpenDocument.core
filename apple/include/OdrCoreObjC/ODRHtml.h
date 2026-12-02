@@ -111,6 +111,9 @@ NS_SWIFT_NAME(HtmlConfig)
 /// What an empty frame on a slide or drawing page shows while editing; `nil`
 /// shows "Add text", empty shows nothing.
 @property(nonatomic, copy, nullable) NSString *editingFramePrompt;
+/// Whether the page carries the module that takes another participant's
+/// edits past its own unanswered ones, about 730 KB. Needs `editable`.
+@property(nonatomic) BOOL collaborativeEditing;
 /// Whether the view's scripts take the keys that move the selection.
 @property(nonatomic) BOOL keyboardNavigation;
 /// Whether the view's scripts take the editing chords: undo and redo.

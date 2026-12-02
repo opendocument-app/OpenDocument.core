@@ -30,6 +30,7 @@ def test_html_config_defaults():
     assert config.editing_frame_prompt is None
     assert config.keyboard_navigation
     assert config.keyboard_shortcuts
+    assert not config.collaborative_editing
     assert config.sheet_edit_on_click is None
     assert config.host_message_handler == ""
     assert not config.pdf_annotation_mark_on_selection
