@@ -7,6 +7,9 @@ like the rest of `test/browser/`.
 ```bash
 test/browser/plaintext/serve     # serves on :8735
 open http://localhost:8735/tests.html
+ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/plaintext/serve
+open http://localhost:8735/stream.html
+open http://localhost:8735/presence.html
 ```
 
 `serve` serves `text.css`, `editing.js` and `text.js` out of
@@ -18,6 +21,10 @@ the library writes that table into the page.
 `tests.html` is three lines in two chunks, without
 `contenteditable`. The mode puts that on. It also deletes 513 lines across
 three chunks and checks the save log, undo and redo.
+
+`stream.html` and `presence.html` connect the page to a host the checks play:
+its transactions, and the other participants' carets and selections, as
+offsets into the whole text.
 
 Rules the checks follow:
 

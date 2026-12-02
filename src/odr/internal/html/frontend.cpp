@@ -460,6 +460,10 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
   if (config.editable) {
     locate(document_js_asset, config, resources);
   }
+  if (config.editable && config.collaborative_editing && !spreadsheet &&
+      carries_page_module()) {
+    locate(page_js_asset, config, resources);
+  }
   if (spreadsheet) {
     locate(spreadsheet_css_asset, config, resources);
     if (writes_dark_style(config)) {
@@ -493,6 +497,10 @@ HtmlResources html::locate_text_resources(const HtmlConfig &config) {
       highlight_js_asset, text_js_asset,    viewport_js_asset};
   static constexpr std::array dark{text_dark_css_asset, search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
+  if (config.editable && config.collaborative_editing &&
+      carries_page_module()) {
+    locate(page_js_asset, config, resources);
+  }
   locate_host_bridge(config, resources);
   return resources;
 }

@@ -321,6 +321,9 @@ public:
     write_search_script(state);
     write_editing_script(state);
     write_text_script(state);
+    if (state.config().editable && state.config().collaborative_editing) {
+      write_page_script(state);
+    }
     write_viewport_script(state);
     write_host_bridge_script(state);
 

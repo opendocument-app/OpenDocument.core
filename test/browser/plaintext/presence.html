@@ -1,0 +1,188 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>plain-text editing checks: presence</title>
+    <link rel="stylesheet" href="text.css" />
+  </head>
+  <body data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- A connected `.txt` view told where the others are, by a host the
+         checks play. Offsets count into the whole text, the lines joined by
+         `\n`. Needs `ODR_PAGE_WASM` for `serve`. -->
+    <div class="odr-text" style="--odr-text-digits:1">
+      <div class="odr-text-body odr-text-wrap">
+        <div class="odr-text-lines odr-chunk odr-chunk-near">
+          <div style="counter-reset:odr-line 0">first line</div>
+          <div>second line</div>
+        </div>
+        <div class="odr-text-lines odr-chunk" style="--odr-text-lines:1">
+          <div style="counter-reset:odr-line 2">third line</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="highlight.js"></script>
+    <script src="text.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var body = document.querySelector(".odr-text-body");
+      function line(index) {
+        return body.querySelectorAll(".odr-text-lines > div")[index];
+      }
+      function caretAt(index, offset) {
+        var range = document.createRange();
+        range.setStart(line(index).firstChild, offset);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+      }
+      function type(index, offset, text) {
+        caretAt(index, offset);
+        body.dispatchEvent(
+          new InputEvent("beforeinput", {
+            inputType: "insertText",
+            data: text,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      }
+      function frames() {
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              setTimeout(resolve, 0);
+            });
+          });
+        });
+      }
+      function span(from, to) {
+        return { ranges: [{ anchor: { offset: from }, focus: { offset: to } }] };
+      }
+      function same(a, b) {
+        return JSON.stringify(a) === JSON.stringify(b);
+      }
+      function peer(client) {
+        return (
+          odr.editing.peers().filter(function (each) {
+            return each.client === client;
+          })[0] || null
+        );
+      }
+      function caretOf(client) {
+        return document.querySelector('[data-odr-highlight="peer-' + client + '"]');
+      }
+      /// Whether the caret of @p client sits at @p offset into line @p index.
+      function placedAt(client, index, offset) {
+        var range = document.createRange();
+        range.setStart(line(index).firstChild, offset);
+        var rects = range.getClientRects();
+        var rect = rects[rects.length - 1];
+        var shown = caretOf(client);
+        var moved =
+          shown && /translate\(([-0-9.]+)px, *([-0-9.]+)px\)/.exec(shown.style.transform);
+        return (
+          !!moved &&
+          shown.style.display !== "none" &&
+          Math.abs(Number(moved[1]) - rect.left) < 1 &&
+          Math.abs(Number(moved[2]) - rect.top) < 1
+        );
+      }
+      function tinted(client) {
+        if (typeof CSS === "undefined" || CSS.highlights === undefined) {
+          return null;
+        }
+        var texts = [];
+        var highlight = CSS.highlights.get("odr-peer-" + client);
+        if (highlight !== undefined) {
+          highlight.forEach(function (range) {
+            texts.push(range.toString());
+          });
+        }
+        return texts.join(",");
+      }
+
+      var sent = [];
+      odr.editing.enable();
+      caretAt(1, 3);
+      var module = odr.editing.module();
+      var connected = odr.editing.connect({
+        client: 2,
+        revision: 0,
+        submit: function (message) {
+          sent.push(message);
+        },
+      });
+      module
+        .then(frames)
+        .then(function () {
+          check("a plain-text page connects", connected);
+          var told = sent[sent.length - 1];
+          check(
+            "it tells where its caret is, counted into the whole text",
+            told.type === "presence" && same(told.selection, span(14, 14)),
+            told
+          );
+          window
+            .getSelection()
+            .setBaseAndExtent(line(2).firstChild, 5, line(0).firstChild, 6);
+          return frames();
+        })
+        .then(function () {
+          check(
+            "and a selection across lines, anchor and focus",
+            same(sent[sent.length - 1].selection, span(28, 6)),
+            sent[sent.length - 1]
+          );
+
+          check(
+            "a participant's selection is taken",
+            odr.editing.receive({
+              type: "presence",
+              client: 3,
+              name: "Ada",
+              color: "#d93025",
+              seq: 1,
+              base: 0,
+              selection: span(18, 22),
+            })
+          );
+          return frames();
+        })
+        .then(function () {
+          check("shown at its focus", placedAt(3, 1, 11));
+          check("with its text tinted", tinted(3) === null || tinted(3) === "line", tinted(3));
+
+          type(0, 0, ">");
+          check(
+            "typing before it moves it",
+            same(peer(3).selection, span(19, 23)),
+            peer(3).selection
+          );
+          return frames();
+        })
+        .then(function () {
+          check("and the caret with it", placedAt(3, 1, 11));
+          check(
+            "a participant's typing puts its caret after it",
+            odr.editing.receive({ type: "ack", id: sent.filter(function (m) { return m.type === "transaction"; })[0].id, revision: 1 }) &&
+              odr.editing.receive({
+                type: "transaction",
+                client: 3,
+                revision: 2,
+                ops: [{ op: "insertText", offset: 2, text: "ab" }],
+              }) &&
+              same(peer(3).selection, span(4, 4)),
+            peer(3).selection
+          );
+          return frames();
+        })
+        .then(function () {
+          check("on the line it typed into", placedAt(3, 0, 4));
+        });
+    </script>
+  </body>
+</html>

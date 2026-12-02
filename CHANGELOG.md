@@ -50,6 +50,11 @@ The release run heads these entries with the version and opens a fresh
   in view. A pushed transaction that names its `client` moves that
   participant's caret with what it typed. The page module gains
   `transformPosition`. See `docs/design/presence.md`.
+- Presence covers a picture selected whole, outlined in its owner's color,
+  and plain-text pages, whose selections are offsets into the whole text.
+- `HtmlConfig::collaborative_editing` writes the page module into a plain
+  file's page too, and lists it among the resources of a page that links
+  them; before, such a page disconnected when edits crossed.
 
 - `Document::edit` and `TextFile::edit` take edit envelope version 3 and refuse every other
   version. Every op states what it replaces (`from`, or the text it deletes),

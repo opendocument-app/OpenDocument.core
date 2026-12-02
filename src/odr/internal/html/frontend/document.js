@@ -2978,12 +2978,46 @@
       : { element: idOf(place.paragraph), offset: 0 };
   }
 
+  /// The picture or drawing @p range covers whole, with no text beside it;
+  /// null for any other range.
+  function frameOf(range) {
+    var fragment = range.cloneContents();
+    if (fragment.textContent !== "") {
+      return null;
+    }
+    // the edges of the runs and paragraphs around it are cloned too
+    var whole = Array.prototype.filter.call(
+      fragment.querySelectorAll("[data-odr-id]"),
+      function (element) {
+        return element.tagName !== "X-S" && element.tagName !== "X-P";
+      }
+    );
+    if (
+      whole.length === 0 ||
+      !whole.every(function (element) {
+        return whole[0].contains(element);
+      })
+    ) {
+      return null;
+    }
+    var frame = addressed(whole[0].getAttribute("data-odr-id"));
+    return frame !== null && removableWhole(frame) ? frame : null;
+  }
+
   /// The local selection as `docs/design/presence.md` decision 2 addresses
   /// it, null where it is not in the text.
   function presence() {
     var selection = window.getSelection();
     if (selection === null || selection.anchorNode === null) {
       return null;
+    }
+    if (!selection.isCollapsed) {
+      var view = viewAdapter();
+      var range = view ? view.inputRange(selection.getRangeAt(0)) : selection.getRangeAt(0);
+      var frame = range ? frameOf(range) : null;
+      if (frame !== null) {
+        return { frame: idOf(frame) };
+      }
     }
     var anchor = addressOf(selection.anchorNode, selection.anchorOffset);
     var focus = addressOf(selection.focusNode, selection.focusOffset);
@@ -3042,12 +3076,24 @@
     return range;
   }
 
-  /// The ranges and caret @p selection shows now, for `odr.highlight`.
+  /// What shows @p id: in the pages a view projects, every piece of it.
+  function shownElements(id) {
+    if (!viewAdapter()) {
+      var element = addressed(id);
+      return element === null ? [] : [element];
+    }
+    return Array.prototype.slice.call(
+      document.querySelectorAll('[data-odr-source-id="' + String(id) + '"]')
+    );
+  }
+
+  /// The ranges, caret and outlined boxes @p selection shows now, for
+  /// `odr.highlight`.
   function shownSelection(selection) {
     var ranges = [];
     var caret = null;
-    if (selection === null) {
-      return { ranges: ranges, caret: caret };
+    if (selection.frame !== undefined) {
+      return { ranges: ranges, caret: caret, boxes: shownElements(selection.frame) };
     }
     selection.ranges.forEach(function (range) {
       var anchor = shownPoint(range.anchor);
@@ -3081,42 +3127,6 @@
     );
   }
 
-  function showPeers(peers) {
-    if (odr.highlight === undefined) {
-      return;
-    }
-    var keys = {};
-    peers.forEach(function (peer) {
-      var key = "peer-" + String(peer.client).replace(/[^0-9A-Za-z_-]/g, "_");
-      keys[key] = true;
-      odr.highlight.set(key, {
-        color: peer.color,
-        label: peer.name,
-        where: JSON.stringify(peer.selection),
-        resolve: function () {
-          return shownSelection(peer.selection);
-        },
-      });
-    });
-    odr.highlight.keys().forEach(function (key) {
-      if (/^peer-/.test(key) && !keys[key]) {
-        odr.highlight.remove(key);
-      }
-    });
-  }
-
-  /// Scrolls @p selection's caret into view.
-  function reveal(selection) {
-    var shown = shownSelection(selection);
-    if (shown.caret === null) {
-      return false;
-    }
-    var node = shown.caret.startContainer;
-    var element = node.nodeType === 1 ? node : node.parentElement;
-    element.scrollIntoView({ block: "nearest", inline: "nearest" });
-    return true;
-  }
-
   odr.editing.attach({
     enable: function () {
       root.setAttribute("contenteditable", "true");
@@ -3137,8 +3147,7 @@
     applyRemote: applyRemote,
     presence: presence,
     precedes: precedes,
-    showPeers: showPeers,
-    reveal: reveal,
+    resolveSelection: shownSelection,
     /// Records what an open composition wrote, so it is a step of its own
     /// before the page takes an answer or another participant's edit.
     settle: function () {
