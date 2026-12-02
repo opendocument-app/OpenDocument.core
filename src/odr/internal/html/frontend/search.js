@@ -77,105 +77,31 @@
     return { text: folded, map: map };
   }
 
-  var inlineTags = {
-    A: true, ABBR: true, AUDIO: true, B: true, BDI: true, BDO: true,
-    BIG: true, BR: true, CITE: true, CODE: true, DATA: true, DEL: true,
-    DFN: true, EM: true, FONT: true, I: true, IMG: true, INS: true, KBD: true,
-    LABEL: true, MARK: true, Q: true, S: true, SAMP: true, SMALL: true,
-    SPAN: true, STRONG: true, SUB: true, SUP: true, TIME: true, U: true,
-    VAR: true, VIDEO: true, WBR: true,
+  // A search's own marks are not text it searches: a chunk that loads while
+  // a keyword is highlighted is marked beside the marks of the others.
+  var options = {
+    reject: function (element) {
+      return element.nodeName === "MARK";
+    },
   };
 
-  // Whether an element flows inline, from its own style, the one class the
-  // frontend css makes a block of, and its tag. Not `getComputedStyle`,
-  // which computes the style of a whole chunk the browser does not lay out.
-  // An svg element and a custom element other than `x-p` flow inline, as in
-  // the browser.
-  function isInline(element) {
-    var display = element.style.display;
-    if (display !== "") {
-      return display.indexOf("inline") === 0 || display === "contents";
-    }
-    if (element.namespaceURI !== "http://www.w3.org/1999/xhtml") {
-      return true;
-    }
-    if (element.classList.contains("odr-sheet-raised-box")) {
-      return false;
-    }
-    var name = element.nodeName;
-    return inlineTags[name] === true || (name.indexOf("-") !== -1 && name !== "X-P");
-  }
-
-  // The box a text node flows in. Text under one reads as a run; text under two
-  // does not, and a keyword must not match across the break between them.
-  function blockOf(node) {
-    var element = node.parentElement;
-    while (element !== null && isInline(element)) {
-      element = element.parentElement;
-    }
-    return element;
-  }
-
-  // Rejected by the subtree, `aria-hidden` included: that is what keeps a pdf's
-  // glyph layer out of a search of the same page's text layer. The numbers and
-  // letters of a sheet label its rows and columns; they are not its content.
-  function textNodes(root) {
-    var walker = document.createTreeWalker(
-      root,
-      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-      {
-        acceptNode: function (node) {
-          if (node.nodeType !== Node.TEXT_NODE) {
-            var name = node.nodeName;
-            return name === "SCRIPT" ||
-              name === "STYLE" ||
-              name === "MARK" ||
-              node.getAttribute("aria-hidden") === "true" ||
-              (name === "TH" &&
-                (node.classList.contains("odr-sheet-row-header") ||
-                  node.classList.contains("odr-sheet-column-header")))
-              ? NodeFilter.FILTER_REJECT
-              : NodeFilter.FILTER_SKIP;
-          }
-          return node.nodeValue.length > 0
-            ? NodeFilter.FILTER_ACCEPT
-            : NodeFilter.FILTER_REJECT;
-        },
-      }
-    );
-    var nodes = [];
-    while (walker.nextNode()) {
-      nodes.push(walker.currentNode);
-    }
-    return nodes;
-  }
-
-  // One folded string per block, with the piece of it each text node
-  // contributed. A pdf writes a word per span and a slide a run per span, so a
-  // keyword spanning several of them is the ordinary case, not the exception.
+  // One folded string per block (`odr.blocks`), each piece of it mapped back
+  // onto the text node it came from.
   function blocks(root) {
-    var nodes = textNodes(root);
-    var result = [];
-    var block = null;
-    var open = null;
-    for (var i = 0; i < nodes.length; ++i) {
-      var node = nodes[i];
-      var owner = blockOf(node);
-      if (open === null || owner !== block) {
-        open = { text: "", pieces: [] };
-        block = owner;
-        result.push(open);
-      }
-      var folded = fold(node.nodeValue);
-      open.pieces.push({
-        node: node,
-        begin: open.text.length,
-        end: open.text.length + folded.text.length,
-        map: folded.map,
+    return odr.blocks.collect(root, options).map(function (block) {
+      var folded = { text: "", pieces: [] };
+      block.pieces.forEach(function (piece) {
+        var text = fold(piece.node.nodeValue);
+        folded.pieces.push({
+          node: piece.node,
+          begin: folded.text.length,
+          end: folded.text.length + text.text.length,
+          map: text.map,
+        });
+        folded.text += text.text;
       });
-      open.text += folded.text;
-    }
-    return result;
+      return folded;
+    });
   }
 
   // Wraps `[from, to)` of a text node. Applied back to front within a node, so
