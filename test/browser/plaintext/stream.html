@@ -1,0 +1,194 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>plain-text editing checks: a connected page</title>
+    <link rel="stylesheet" href="text.css" />
+  </head>
+  <body data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- The host is the page itself: it answers as a session would and
+         pushes what another participant did. Needs `ODR_PAGE_WASM` for
+         `serve`. A `.txt` view as `translate` writes one: the lines in chunks, the
+         first line of each stating the number it counts from, and no
+         `contenteditable` - the mode puts that on. A chunk holds 256 lines;
+         two lines here put the chunk boundary inside the checks. -->
+    <div class="odr-text" style="--odr-text-digits:1">
+      <div class="odr-text-body odr-text-wrap">
+        <div class="odr-text-lines odr-chunk odr-chunk-near">
+          <div style="counter-reset:odr-line 0">first line</div>
+          <div>second line</div>
+        </div>
+        <div class="odr-text-lines odr-chunk" style="--odr-text-lines:1">
+          <div style="counter-reset:odr-line 2">third line</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Not editable: the report is the harness, not the file. -->
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <!-- the table the library writes into a page, ahead of the script
+         that reads it; `serve.py` builds it from `odr/error_code.*` -->
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="text.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      var changes = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason + " " + event.code);
+      };
+      odr.onEditChange = function (event) {
+        changes.push(event);
+      };
+
+      var body = document.querySelector(".odr-text-body");
+
+      function lineNodes() {
+        return body.querySelectorAll(".odr-text-lines > div");
+      }
+      function lines() {
+        return Array.prototype.map
+          .call(lineNodes(), function (line) {
+            return line.textContent;
+          })
+          .join("|");
+      }
+      /// The number each chunk counts from.
+      function starts() {
+        return Array.prototype.map
+          .call(body.children, function (chunk) {
+            return chunk.firstElementChild.style.counterReset.replace(
+              "odr-line ",
+              ""
+            );
+          })
+          .join("|");
+      }
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      /// Puts the caret at an offset in one of the lines.
+      function caretAt(lineNr, offset) {
+        var line = lineNodes()[lineNr];
+        var range = document.createRange();
+        range.setStart(line.firstChild, offset);
+        range.collapse(true);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      /// `"taken"` where the editor did the edit, `"refused"` where it said
+      /// no - both cancel the `beforeinput`, as in the document editor.
+      function input(type, data, transfer) {
+        var before = refusals.length;
+        var event = new InputEvent("beforeinput", {
+          inputType: type,
+          data: data === undefined ? null : data,
+          dataTransfer: transfer === undefined ? null : transfer,
+          bubbles: true,
+          cancelable: true,
+        });
+        body.dispatchEvent(event);
+        return refusals.length > before ? "refused" : "taken";
+      }
+
+      function settled() {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }
+      function op(name, offset, text) {
+        return { op: name, offset: offset, text: text };
+      }
+      var errors = [];
+      odr.onError = function (code, message) {
+        errors.push(message);
+      };
+
+      var sent = [];
+      odr.editing.enable();
+      check(
+        "a plain-text page connects",
+        odr.editing.connect({
+          client: 2,
+          revision: 0,
+          submit: function (message) {
+            sent.push(message);
+          },
+        }) === true
+      );
+      odr.editing
+        .module()
+        .then(settled)
+        .then(function () {
+          note("out");
+          caretAt(1, 0);
+          input("insertText", "X");
+          return settled();
+        })
+        .then(function () {
+          check(
+            "a keystroke goes out at its offset in the whole text",
+            sent.length === 1 &&
+              JSON.stringify(sent[0].ops) === JSON.stringify([op("insertText", 11, "X")]),
+            sent
+          );
+          odr.editing.receive({ type: "ack", id: sent[0].id, revision: 1 });
+
+          note("in");
+          caretAt(1, 3);
+          check(
+            "another participant's text is taken",
+            odr.editing.receive({ type: "transaction", revision: 2, ops: [op("insertText", 0, "A")] }) &&
+              lines() === "Afirst line|Xsecond line|third line",
+            lines()
+          );
+          var selection = window.getSelection();
+          check(
+            "the caret stays in its text",
+            selection.anchorNode.parentNode === lineNodes()[1] && selection.anchorOffset === 3,
+            [selection.anchorOffset]
+          );
+          check(
+            "a delete across a line end joins the lines",
+            odr.editing.receive({ type: "transaction", revision: 3, ops: [op("deleteText", 7, "line\nX")] }) &&
+              lines() === "Afirst second line|third line",
+            lines()
+          );
+          check("this page's undo history ends there", odr.editing.undo() === false);
+
+          note("crossing");
+          caretAt(1, 5);
+          input("insertText", "!");
+          return settled();
+        })
+        .then(function () {
+          var mine = sent[sent.length - 1];
+          check("one in flight", mine.ops[0].offset === 24 && mine.base === 3, mine);
+          check(
+            "another's insert before it is taken",
+            odr.editing.receive({ type: "transaction", revision: 4, ops: [op("insertText", 0, ">")] }) &&
+              lines() === ">Afirst second line|third! line",
+            lines()
+          );
+          check(
+            "and a refusal takes its own back where it went",
+            odr.editing.receive({ type: "refuse", id: mine.id }) &&
+              lines() === ">Afirst second line|third line",
+            lines()
+          );
+
+          note("what the page cannot show");
+          check(
+            "a delete of what the page does not hold ends the connection",
+            odr.editing.receive({ type: "transaction", revision: 5, ops: [op("deleteText", 0, "zz")] }) === false &&
+              !odr.editing.isConnected() &&
+              errors.length === 1 &&
+              lines() === ">Afirst second line|third line"
+          );
+        });
+    </script>
+  </body>
+</html>

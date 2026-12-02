@@ -2792,6 +2792,9 @@ TEST(html, a_collaborative_page_carries_the_transform_module) {
   const bool carried =
       render_sheet(fods_file(fods_row(fods_cell("one"))), config)
           .find(module) != std::string::npos;
+  EXPECT_EQ(render_sheet(csv_file(2, 2), config).find(module),
+            std::string::npos);
+
   config.collaborative_editing = true;
   const std::string text = render_odt(config);
   EXPECT_EQ(text.find(module) != std::string::npos, carried);
@@ -2807,4 +2810,7 @@ TEST(html, a_collaborative_page_carries_the_transform_module) {
   };
   EXPECT_EQ(count(render_sheet(fods_file(fods_row(fods_cell("one"))), config)),
             count(text));
+  EXPECT_EQ(render_sheet(csv_file(2, 2), config).find(module) !=
+                std::string::npos,
+            carried);
 }

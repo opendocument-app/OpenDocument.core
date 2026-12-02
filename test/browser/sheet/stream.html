@@ -1,0 +1,270 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet checks: a connected page</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+  </head>
+  <body
+    class="odr-body odr-gridlines-soft"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+    data-odr-formula-syntax="opendocument"
+  >
+    <!-- Sheet 2: A1:A3 hold 1, 2, 3 and B3 sums them. The host is the page
+         itself; it answers as a session would and pushes what another
+         participant did. Needs `ODR_PAGE_WASM` for `serve`. -->
+    <div class="odr-sheet" data-odr-sheet="2">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+            <th class="odr-sheet-column-header">C</th>
+          </tr>
+        </thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <tbody>
+          <tr>
+            <th class="odr-sheet-row-header">1</th>
+            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">1</td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">2</th>
+            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">2</td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">3</th>
+            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">3</td>
+            <td class="odr-value-type-float odr-locked" data-odr-lock="formula" data-odr-formula="of:=SUM([.A1:.A3])" data-odr-reads="2,0,0,0,2" style="max-width:0;white-space:nowrap">6</td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">4</th>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">5</th>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      var errors = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason);
+      };
+      odr.onError = function (code, message) {
+        errors.push(message);
+      };
+      var sum = document.querySelector("[data-odr-formula]");
+
+      function column(index) {
+        var texts = [];
+        for (var row = 0; odr.sheet.cellAt(index, row) !== null; ++row) {
+          texts.push(odr.sheet.cellAt(index, row).textContent);
+        }
+        return texts.join(",");
+      }
+      function write(column, row, text) {
+        odr.editing.editAt(column, row);
+        var editor = document.querySelector(".odr-sheet-editor");
+        editor.value = text;
+        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      }
+      function settled() {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }
+      function number(value) {
+        return { type: "number", number: value, text: String(value) };
+      }
+      function setCell(column, row, from, value) {
+        return { op: "setCell", sheet: 2, column: column, row: row, from: from, value: value };
+      }
+
+      var sent = [];
+      odr.editing.enable();
+      odr.editing
+        .loadFormulas()
+        .then(function () {
+          check(
+            "a sheet page connects",
+            odr.editing.connect({
+              client: 5,
+              revision: 3,
+              submit: function (message) {
+                sent.push(message);
+              },
+            }) === true
+          );
+          return odr.editing.module();
+        })
+        .then(settled)
+        .then(function () {
+          note("out");
+          write(0, 0, "7");
+          return settled();
+        })
+        .then(function () {
+          check(
+            "a write goes out as one transaction",
+            sent.length === 1 &&
+              sent[0].base === 3 &&
+              sent[0].ops.length === 1 &&
+              sent[0].ops[0].op === "setCell" &&
+              sent[0].ops[0].sheet === 2 &&
+              sent[0].ops[0].row === 0 &&
+              sent[0].ops[0].value.number === 7,
+            sent
+          );
+          check("and is acknowledged", odr.editing.receive({ type: "ack", id: sent[0].id, revision: 4 }));
+
+          note("in");
+          check(
+            "another participant's write is taken",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 5,
+              ops: [setCell(0, 1, number(2), number(20))],
+            })
+          );
+          check("and shown, with the sum computed again", column(0) === "7,20,3,," && sum.textContent === "30", [column(0), sum.textContent]);
+          check("this page's undo history ends there", odr.editing.undo() === false && column(0) === "7,20,3,,");
+          check(
+            "a row another inserts moves the cells and the formula",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 6,
+              ops: [{ op: "insertRows", sheet: 2, row: 0, count: 1 }],
+            }) &&
+              column(0) === ",7,20,3,," &&
+              odr.sheet.positionOf(sum).row === 3 &&
+              sum.getAttribute("data-odr-formula") === "of:=SUM([.A2:.A4])",
+            [column(0), sum.getAttribute("data-odr-formula")]
+          );
+
+          note("crossing");
+          write(0, 1, "8");
+          return settled();
+        })
+        .then(function () {
+          write(0, 2, "9");
+          return settled();
+        })
+        .then(function () {
+          check("one in flight, one waiting", sent.length === 2 && sent[1].ops[0].row === 1, sent);
+          check(
+            "a row inserted above both is taken",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 7,
+              ops: [{ op: "insertRows", sheet: 2, row: 0, count: 1 }],
+            }) && column(0) === ",,8,9,3,,",
+            column(0)
+          );
+          check(
+            "the waiting one goes out below it, on the new revision",
+            odr.editing.receive({ type: "ack", id: sent[1].id, revision: 8 }) &&
+              sent.length === 3 &&
+              sent[2].base === 8 &&
+              sent[2].ops[0].row === 3 &&
+              sent[2].ops[0].value.number === 9,
+            sent[2]
+          );
+          check(
+            "a refusal of it takes it back where it went",
+            odr.editing.receive({ type: "refuse", id: sent[2].id }) && column(0) === ",,8,20,3,,",
+            column(0)
+          );
+          check("telling the host", refusals.pop() === "unsupportedEdit");
+
+          note("a conflict");
+          odr.sheet.pin({ column: 2, row: 4 });
+          odr.editing.format({ bold: true });
+          return settled();
+        })
+        .then(function () {
+          var styled = sent[sent.length - 1];
+          check("a style goes out", styled.ops[0].op === "setCellStyle", styled);
+          var cell = odr.sheet.cellAt(2, 4);
+          check(
+            "a row style crossing it is taken",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 9,
+              ops: [{ op: "setRowStyle", sheet: 2, row: 4, from: { italic: false }, style: { italic: true } }],
+            }) === true
+          );
+          check("different keys go together", refusals.length === 0 && cell.style.fontWeight === "bold", cell.style.cssText);
+          odr.editing.receive({ type: "ack", id: styled.id, revision: 10 });
+          odr.editing.format({ bold: false });
+          return settled();
+        })
+        .then(function () {
+          var styled = sent[sent.length - 1];
+          var cell = odr.sheet.cellAt(2, 4);
+          check(
+            "one key in common conflicts",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 11,
+              ops: [{ op: "setRowStyle", sheet: 2, row: 4, from: { bold: true }, style: { bold: true } }],
+            }) && refusals.pop() === "EditConflict",
+            refusals
+          );
+          check("the session refuses it too, quietly", odr.editing.receive({ type: "refuse", id: styled.id }) && refusals.length === 0);
+
+          check(
+            "a value a cell holds already is taken",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 12,
+              ops: [setCell(0, 3, number(20), number(20))],
+            }) &&
+              odr.editing.isConnected() &&
+              column(0) === ",,8,20,3,,",
+            column(0)
+          );
+
+          note("what the page cannot show");
+          check(
+            "a sheet op the page cannot apply ends the connection",
+            odr.editing.receive({ type: "transaction", revision: 13, ops: [{ op: "insertSheet", index: 0 }] }) === false &&
+              !odr.editing.isConnected() &&
+              errors.length === 1
+          );
+        });
+    </script>
+  </body>
+</html>

@@ -28,6 +28,7 @@ serve(
         "cut.html",
         "csv.html",
         "lines.html",
+        "stream.html",
         "locale.html",
         "dates.html",
         "rows.html",

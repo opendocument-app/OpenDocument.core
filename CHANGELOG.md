@@ -35,6 +35,12 @@ The release run heads these entries with the version and opens a fresh
   connected page then keeps its unanswered edits when another participant's
   arrive, rewriting both, and takes back at once one that conflicts,
   reporting `EditConflict`. Without it such a page disconnects, as before.
+- Sheet and plain-text pages connect and stream too. A sheet applies another
+  participant's cell writes, styles and row and column changes through its
+  own paths, so formulas move and compute. A plain file's session takes
+  `insertText` and `deleteText` at UTF-16 offsets into its whole text, with
+  no id. Concurrent styles of one cell, row or column keep the later keys; a
+  row or column style crossing a cell's on a shared key is an `EditConflict`.
 
 - `Document::edit` and `TextFile::edit` take edit envelope version 3 and refuse every other
   version. Every op states what it replaces (`from`, or the text it deletes),

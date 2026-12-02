@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <cstdint>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -101,15 +102,74 @@ TEST(HtmlEditSession, a_refused_transaction_leaves_the_revision) {
 }
 
 TEST(HtmlEditSession, what_renders_no_editable_document_has_none) {
-  for (const DecodedFile &file :
-       {open(File::from_memory("%PDF-1.4\n%%EOF\n")),
-        open(File::from_memory("one\ntwo\n"),
-             DecodeOptions::as(FileType::text_file))}) {
-    const HtmlService service = html::translate(file, HtmlConfig());
+  const HtmlService service = html::translate(
+      open(File::from_memory("%PDF-1.4\n%%EOF\n")), HtmlConfig());
 
-    EXPECT_FALSE(service.is_editable());
-    EXPECT_THROW(std::ignore = service.edit_session(), UnsupportedOperation);
-  }
+  EXPECT_FALSE(service.is_editable());
+  EXPECT_THROW(std::ignore = service.edit_session(), UnsupportedOperation);
+}
+
+namespace {
+
+nlohmann::json text_op(const char *op, const std::uint64_t offset,
+                       const std::string &text) {
+  return {{"op", op}, {"offset", offset}, {"text", text}};
+}
+
+} // namespace
+
+TEST(HtmlEditSession, a_plain_file_takes_text_at_offsets_of_its_whole_text) {
+  const TextFile file = open(File::from_memory("one\r\ntwo\n"),
+                             DecodeOptions::as(FileType::text_file))
+                            .as_text_file();
+  const HtmlService service = html::translate(file, HtmlConfig());
+  ASSERT_TRUE(service.is_editable());
+  const HtmlEditSession session = service.edit_session();
+
+  // a line ends with one `\n`, as the view joins its lines
+  const nlohmann::json result = nlohmann::json::parse(session.apply(envelope(
+      {text_op("deleteText", 3, "\nt"), text_op("insertText", 3, " ")})));
+
+  EXPECT_EQ(file.text(), "one wo\n");
+  EXPECT_EQ(result.at("inverse"),
+            nlohmann::json::array({text_op("deleteText", 3, " "),
+                                   text_op("insertText", 3, "\nt")}));
+}
+
+TEST(HtmlEditSession, a_plain_file_refuses_a_delete_of_what_it_does_not_hold) {
+  const TextFile file =
+      open(File::from_memory("abc"), DecodeOptions::as(FileType::text_file))
+          .as_text_file();
+  const HtmlEditSession session =
+      html::translate(file, HtmlConfig()).edit_session();
+
+  EXPECT_THROW(std::ignore =
+                   session.apply(envelope({text_op("insertText", 0, "x"),
+                                           text_op("deleteText", 1, "z")})),
+               std::invalid_argument);
+  EXPECT_THROW(std::ignore =
+                   session.apply(envelope({text_op("insertText", 9, "x")})),
+               std::invalid_argument);
+  EXPECT_EQ(file.text(), "abc");
+  EXPECT_EQ(session.revision(), 0U);
+}
+
+TEST(HtmlEditSession, a_late_text_edit_of_a_plain_file_moves_past_the_rest) {
+  const TextFile file =
+      open(File::from_memory("abc"), DecodeOptions::as(FileType::text_file))
+          .as_text_file();
+  const HtmlEditSession session =
+      html::translate(file, HtmlConfig()).edit_session();
+
+  std::ignore = session.apply(
+      envelope(nlohmann::json::array({text_op("insertText", 0, "12")})));
+  std::ignore = session.apply(nlohmann::json{
+      {"version", 3},
+      {"base", 0},
+      {"ops", nlohmann::json::array({text_op("insertText", 3, "!")})}}
+                                  .dump());
+
+  EXPECT_EQ(file.text(), "12abc!");
 }
 
 TEST(HtmlEditSession,

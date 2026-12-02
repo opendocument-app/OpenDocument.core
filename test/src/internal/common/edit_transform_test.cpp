@@ -13,6 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <random>
 #include <string>
 #include <utility>
@@ -424,4 +425,67 @@ TEST(EditTransform, overlapping_row_changes_conflict) {
                    transform(nlohmann::json::array({rows("insertRows", 3, 1)}),
                              nlohmann::json::array({rows("deleteRows", 2, 2)})),
                EditConflict);
+}
+
+namespace {
+
+nlohmann::json style(const char *op, const std::optional<std::uint32_t> column,
+                     const std::optional<std::uint32_t> row,
+                     nlohmann::json from, nlohmann::json to) {
+  nlohmann::json result = {
+      {"op", op}, {"sheet", 0}, {"from", std::move(from)}, {"style", to}};
+  if (column.has_value()) {
+    result["column"] = *column;
+  }
+  if (row.has_value()) {
+    result["row"] = *row;
+  }
+  return result;
+}
+
+/// The keys one cell ends with after @p ops, each overwriting the last.
+nlohmann::json styled(const nlohmann::json &ops) {
+  nlohmann::json result = nlohmann::json::object();
+  for (const nlohmann::json &op : ops) {
+    result.update(op.at("style"));
+  }
+  return result;
+}
+
+} // namespace
+
+TEST(EditTransform, two_styles_of_one_cell_keep_the_later_keys) {
+  const nlohmann::json a = nlohmann::json::array(
+      {style("setCellStyle", 1, 1, {{"bold", false}}, {{"bold", true}})});
+  const nlohmann::json b = nlohmann::json::array(
+      {style("setCellStyle", 1, 1, {{"bold", false}, {"italic", false}},
+             {{"bold", false}, {"italic", true}})});
+
+  nlohmann::json one = a;
+  const nlohmann::json later = transform(b, a);
+  one.insert(one.end(), later.begin(), later.end());
+  nlohmann::json other = b;
+  const nlohmann::json earlier = transform(a, b, false);
+  other.insert(other.end(), earlier.begin(), earlier.end());
+
+  EXPECT_EQ(styled(one), styled(other));
+  EXPECT_EQ(styled(one), (nlohmann::json{{"bold", false}, {"italic", true}}));
+  // the later takes over the earlier's value as what it replaces
+  EXPECT_EQ(later[0].at("from").at("bold"), true);
+}
+
+TEST(EditTransform,
+     a_row_style_crossing_a_cell_style_conflicts_on_a_shared_key) {
+  const nlohmann::json row = nlohmann::json::array({style(
+      "setRowStyle", std::nullopt, 1, {{"bold", false}}, {{"bold", true}})});
+  const nlohmann::json bold = nlohmann::json::array(
+      {style("setCellStyle", 3, 1, {{"bold", false}}, {{"bold", true}})});
+  const nlohmann::json italic = nlohmann::json::array(
+      {style("setCellStyle", 3, 1, {{"italic", false}}, {{"italic", true}})});
+  const nlohmann::json elsewhere = nlohmann::json::array(
+      {style("setCellStyle", 3, 2, {{"bold", false}}, {{"bold", true}})});
+
+  EXPECT_THROW(std::ignore = transform(bold, row), EditConflict);
+  EXPECT_EQ(transform(italic, row), italic);
+  EXPECT_EQ(transform(elsewhere, row), elsewhere);
 }
