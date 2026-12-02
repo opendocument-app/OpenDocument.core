@@ -2,27 +2,16 @@
 
 #include <odr/exceptions.hpp>
 
-#include <odr/internal/pdf/pdf_color.hpp>
 #include <odr/internal/pdf/pdf_document.hpp>
 #include <odr/internal/pdf/pdf_document_element.hpp>
 #include <odr/internal/pdf/pdf_document_parser.hpp>
-#include <odr/internal/pdf/pdf_encoding.hpp>
-#include <odr/internal/pdf/pdf_graphics_state.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
-#include <odr/internal/pdf/pdf_page_element.hpp>
-#include <odr/internal/pdf/pdf_page_extractor.hpp>
 #include <odr/internal/pdf/pdf_parsed_file.hpp>
-#include <odr/internal/util/color_util.hpp>
 #include <odr/internal/util/hash_util.hpp>
 
 #include <fmt/format.h>
 
-#include <algorithm>
-#include <array>
-#include <optional>
 #include <stdexcept>
-#include <type_traits>
-#include <unordered_map>
 #include <utility>
 
 namespace odr {
