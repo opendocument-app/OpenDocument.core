@@ -76,17 +76,50 @@
     CSS.highlights.set("odr-" + key, highlight);
   }
 
+  /// Outlines the boxes of @p elements in @p mark's color; answers the
+  /// first that shows, or null.
+  function outline(mark, elements) {
+    var first = null;
+    var used = 0;
+    elements.forEach(function (element) {
+      var rect = element.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        return;
+      }
+      first = first || rect;
+      var box = mark.boxes[used];
+      if (box === undefined) {
+        box = document.createElement("div");
+        box.className = "odr-highlight-box";
+        box.style.cssText = "position:absolute;left:0;top:0;box-sizing:border-box";
+        layer.appendChild(box);
+        mark.boxes.push(box);
+      }
+      box.style.border = "2px solid " + mark.color;
+      box.style.width = rect.width + "px";
+      box.style.height = rect.height + "px";
+      box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
+      box.style.display = "";
+      ++used;
+    });
+    for (var i = used; i < mark.boxes.length; ++i) {
+      mark.boxes[i].style.display = "none";
+    }
+    return first;
+  }
+
   /// Draws @p mark as its `resolve` finds it now: the page may have laid
   /// its text out anew since.
   function place(mark, key) {
-    var found = mark.resolve() || { ranges: [], caret: null };
+    var found = mark.resolve() || {};
     tint(key, found.ranges || []);
+    var framed = outline(mark, found.boxes || []);
     var caret = found.caret || null;
-    if (caret === null) {
-      mark.element.style.display = "none";
-      return;
+    var rect = caret === null ? null : rectOf(caret);
+    // a frame's label sits on its top edge, where a caret of no height goes
+    if (rect === null && framed !== null) {
+      rect = { left: framed.left + 1, top: framed.top, height: 0 };
     }
-    var rect = rectOf(caret);
     if (rect === null) {
       mark.element.style.display = "none";
       return;
@@ -151,6 +184,7 @@
       color: null,
       where: null,
       resolve: null,
+      boxes: [],
       at: null,
       fade: 0,
     };
@@ -164,9 +198,10 @@
 
   odr.highlight = {
     /// Marks under @p key, a CSS identifier, in @p mark's `color`: what its
-    /// `resolve` answers each time the layer draws, `{ranges, caret}`, DOM
-    /// ranges to tint and a collapsed range or null for a caret labelled
-    /// with `label`. A changed `where` shows the label again for a while.
+    /// `resolve` answers each time the layer draws, `{ranges, caret, boxes}`,
+    /// DOM ranges to tint, a collapsed range or null for a caret labelled
+    /// with `label`, and elements to outline. A changed `where` shows the
+    /// label again for a while.
     set: function (key, mark) {
       var shown = marks.get(key);
       if (shown === undefined) {
@@ -195,6 +230,9 @@
       }
       clearTimeout(shown.fade);
       shown.element.parentNode.removeChild(shown.element);
+      shown.boxes.forEach(function (box) {
+        box.parentNode.removeChild(box);
+      });
       marks.delete(key);
       if (tints) {
         CSS.highlights.delete("odr-" + key);

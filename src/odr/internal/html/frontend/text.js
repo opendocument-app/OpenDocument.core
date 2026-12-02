@@ -383,6 +383,73 @@
     return null;
   };
 
+  /// The DOM point at @p offset into the whole text, null past its end.
+  TextEditor.prototype.pointAt = function (offset) {
+    var position = this.positionAt(offset);
+    if (position === null) {
+      return null;
+    }
+    var line = this.getLine(position.line);
+    var left = position.offset;
+    var walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (left <= walker.currentNode.data.length) {
+        return [walker.currentNode, left];
+      }
+      left -= walker.currentNode.data.length;
+    }
+    return [line, 0];
+  };
+
+  /// The local selection as offsets into the whole text, null outside it.
+  TextEditor.prototype.presence = function () {
+    var selection = window.getSelection();
+    if (
+      selection === null ||
+      selection.anchorNode === null ||
+      !this.textBody.contains(selection.anchorNode) ||
+      !this.textBody.contains(selection.focusNode)
+    ) {
+      return null;
+    }
+    var anchor = this.getPosition(selection.anchorNode, selection.anchorOffset);
+    var focus = this.getPosition(selection.focusNode, selection.focusOffset);
+    if (anchor.line === -1 || focus.line === -1) {
+      return null;
+    }
+    return {
+      ranges: [
+        { anchor: { offset: this.offsetOf(anchor) }, focus: { offset: this.offsetOf(focus) } },
+      ],
+    };
+  };
+
+  /// Where @p selection shows now, for `odr.highlight`.
+  TextEditor.prototype.shownSelection = function (selection) {
+    var ranges = [];
+    var caret = null;
+    var self = this;
+    selection.ranges.forEach(function (range) {
+      var from = Math.min(range.anchor.offset, range.focus.offset);
+      var to = Math.max(range.anchor.offset, range.focus.offset);
+      var start = self.pointAt(from);
+      var end = self.pointAt(to);
+      var focus = self.pointAt(range.focus.offset);
+      if (start === null || end === null) {
+        return;
+      }
+      caret = document.createRange();
+      caret.setStart(focus[0], focus[1]);
+      if (from < to) {
+        var tinted = document.createRange();
+        tinted.setStart(start[0], start[1]);
+        tinted.setEnd(end[0], end[1]);
+        ranges.push(tinted);
+      }
+    });
+    return { ranges: ranges, caret: caret };
+  };
+
   /// The op @p change is on the wire.
   TextEditor.prototype.opOf = function (change) {
     return {
@@ -596,6 +663,12 @@
     },
     applyRemote: function (ops) {
       return editor.applyOps(ops);
+    },
+    presence: function () {
+      return editor.presence();
+    },
+    resolveSelection: function (selection) {
+      return editor.shownSelection(selection);
     },
     /// The take-back of @p event's transaction, its inverse rewritten past
     /// the ops another participant's edit ran as after it.

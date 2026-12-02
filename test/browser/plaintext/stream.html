@@ -115,7 +115,9 @@
           client: 2,
           revision: 0,
           submit: function (message) {
-            sent.push(message);
+            if (message.type === "transaction") {
+              sent.push(message);
+            }
           },
         }) === true
       );

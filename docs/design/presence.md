@@ -1,7 +1,8 @@
 # Presence design
 
-Status: carets and text selections in a document page landed (steps 1, 2
-and 4 below, for text); frames, plain text, sheets and slides are open.
+Status: carets, text selections and pictures in a document page, and carets
+and selections in a plain file, landed (steps 1, 2 and 4 below); sheets and
+slides are open.
 Part of gate 5 of
 [collaborative editing](collaborative-editing.md). Related:
 [document editing](document-editing.md), [spreadsheet editing](spreadsheet-editing.md),
@@ -50,6 +51,7 @@ The same addresses transactions use, so that the same transform moves them:
 ```text
 document  {ranges: [{anchor: {element, offset}, focus: {element, offset}}]}   // UTF-16, as insertText
           {frame: element}                                                    // a picture or text box
+plain     {ranges: [{anchor: {offset}, focus: {offset}}]}                     // into the whole text, as its ops
 sheet     {sheet, ranges: [{anchor: {column, row}, focus: {column, row}}], editing}
 slides    {slide, frame?: element}
 ```
@@ -68,7 +70,10 @@ slides    {slide, frame?: element}
   selection with Ctrl. A whole row or column is a range up to the format's
   last row or column, drawn on the header too.
 - A picture or text box selected as a whole is a `frame`: an outline in the
-  owner's color, not a tint of its text.
+  owner's color, not a tint of its text, with the label on its top edge. A
+  document page sends one where its selection covers an addressed element
+  that holds no run and no text beside it, which is what a range removes
+  whole. A text box has no such gesture: a caret in it is a text selection.
 - In a sheet, `editing` says the peer has the cell editor open: the cell
   border turns solid and shows a caret inside the cell text once the
   peer's typing reaches the cell.
@@ -139,9 +144,12 @@ types.
   `Range.getClientRects()`. The label fades after three seconds without
   movement and shows again when the caret moves; it does not take the
   pointer, so hovering does not bring it back.
-- `highlight.js` (`odr.highlight`) holds both and knows nothing of peers: a
-  mark resolves its ranges and caret each time it draws, so a paginated
-  view that laid its pages out anew draws them where they are now.
+- `highlight.js` (`odr.highlight`) holds both and the outlines of frames,
+  and knows nothing of peers: a mark resolves its ranges, caret and boxes
+  each time it draws, so a paginated view that laid its pages out anew
+  draws them where they are now. `editing.js` hands it every peer; an
+  editor answers only `presence()`, its own selection, and
+  `resolveSelection(selection)`, where one shows.
 - A sheet draws a colored cell border and a tinted range on its existing
   selection layer; the label sits on the cell's top edge.
 - A selection inside a chunk that has not loaded, or on another page or
@@ -165,8 +173,8 @@ types.
    `test/browser/text/presence.html`.
 2. Done for a document page: sending and receiving presence on the stream;
    carets moved by their author's transactions (decision 5).
-3. Text ranges done; frames (decision 3), plain text, then sheets and
-   slides, and the edge markers of decision 6, are open.
+3. Done: text ranges, frames and plain files. Sheets and slides, and the
+   edge markers of decision 6, are open.
 4. Done: `transformPosition` in the page module.
 
 ## Open choices

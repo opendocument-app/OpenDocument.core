@@ -31,7 +31,8 @@ The release run heads these entries with the version and opens a fresh
   only where the two cannot both be kept. See
   `docs/design/collaborative-editing.md`.
 - `HtmlConfig::collaborative_editing` writes the page module, which now
-  transforms ops too, into an editable document page (about 730 KB). A
+  transforms ops too, into an editable document or plain-text page (about
+  730 KB). A
   connected page then keeps its unanswered edits when another participant's
   arrive, rewriting both, and takes back at once one that conflicts,
   reporting `EditConflict`. Without it such a page disconnects, as before.
@@ -41,9 +42,10 @@ The release run heads these entries with the version and opens a fresh
   `insertText` and `deleteText` at UTF-16 offsets into its whole text, with
   no id. Concurrent styles of one cell, row or column keep the later keys; a
   row or column style crossing a cell's on a shared key is an `EditConflict`.
-- A connected document page shows where the other participants are: a
-  caret in each one's color with its name, and a tint over what it
-  selected. The page sends its own selection as a `presence` message
+- A connected document or plain-text page shows where the other
+  participants are: a caret in each one's color with its name, a tint over
+  what it selected, and an outline around a picture it selected whole. The
+  page sends its own selection as a `presence` message
   (`odr.onPresence` over the host bridge) and takes the others' through
   `odr.editing.receive`; a host relays them and adds `name` and `color`.
   `odr.editing.peers()` lists them, `odr.editing.follow(client)` keeps one

@@ -249,15 +249,50 @@
     }
   }
 
+  /// The editor that shows a selection on the page, null for none.
+  function resolver() {
+    for (var i = editors.length - 1; i >= 0; --i) {
+      if (typeof editors[i].resolveSelection === "function") {
+        return editors[i];
+      }
+    }
+    return null;
+  }
+
+  /// Hands every peer to `odr.highlight`, which asks the editor each time it
+  /// draws where the selection shows: `{ranges, caret, boxes}`.
   function drawPeers() {
     drawFrame = 0;
-    var shown = [];
+    var editor = resolver();
+    if (odr.highlight === undefined || editor === null) {
+      return;
+    }
+    var keys = {};
     peers.forEach(function (peer) {
-      shown.push(peer);
+      var key = "peer-" + String(peer.client).replace(/[^0-9A-Za-z_-]/g, "_");
+      keys[key] = true;
+      odr.highlight.set(key, {
+        color: peer.color,
+        label: peer.name,
+        where: JSON.stringify(peer.selection),
+        resolve: function () {
+          return peer.selection === null ? null : editor.resolveSelection(peer.selection);
+        },
+      });
     });
-    tell("showPeers", shown);
-    if (following !== null && peers.has(following)) {
-      ask("reveal", peers.get(following).selection);
+    odr.highlight.keys().forEach(function (key) {
+      if (/^peer-/.test(key) && !keys[key]) {
+        odr.highlight.remove(key);
+      }
+    });
+    var followed = following === null ? undefined : peers.get(following);
+    var shown = followed && followed.selection && editor.resolveSelection(followed.selection);
+    var target = shown && (shown.caret ? shown.caret.startContainer : (shown.boxes || [])[0]);
+    if (target) {
+      (target.nodeType === 1 ? target : target.parentElement).scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
     }
   }
 
@@ -275,6 +310,11 @@
     }
     if (connection.movePosition === null) {
       return null;
+    }
+    if (selection.frame !== undefined) {
+      // a frame stays until an op takes it
+      var kept = connection.movePosition({ element: selection.frame, offset: 0 }, ops, false);
+      return kept === null ? null : selection;
     }
     var ranges = [];
     for (var i = 0; i < selection.ranges.length; ++i) {
@@ -695,7 +735,9 @@
         // `historyFrom`
         history: [],
         historyFrom: typeof host.revision === "number" ? host.revision : 0,
-        presence: null,
+        // what the host was last told, as JSON: a page with no selection
+        // says nothing
+        presence: "null",
         presenceSeq: 0,
         ahead: new Map(),
       };
@@ -766,7 +808,7 @@
         connection = null;
         peers.clear();
         following = null;
-        tell("showPeers", []);
+        drawPeers();
         tell("disconnect");
       }
     },

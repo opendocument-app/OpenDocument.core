@@ -2813,4 +2813,12 @@ TEST(html, a_collaborative_page_carries_the_transform_module) {
   EXPECT_EQ(render_sheet(csv_file(2, 2), config).find(module) !=
                 std::string::npos,
             carried);
+
+  const HtmlService plain =
+      html::translate(open(File::from_memory("one\ntwo"),
+                           DecodeOptions::as(FileType::text_file)),
+                      config, Logger::null());
+  std::ostringstream out;
+  plain.write("text.html", out);
+  EXPECT_EQ(out.str().find(module) != std::string::npos, carried);
 }

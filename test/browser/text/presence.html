@@ -19,6 +19,16 @@
       <x-p data-odr-id="20" style="display:block"
         ><x-s data-odr-id="21">world</x-s><wbr></x-p
       >
+      <x-p data-odr-id="30" style="display:block"
+        ><x-s data-odr-id="31">a </x-s
+        ><div data-odr-id="32" style="position:relative;display:inline-block"><img
+            alt=""
+            width="16"
+            height="16"
+            src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+          /></div
+        ><x-s data-odr-id="33"> picture</x-s><wbr></x-p
+      >
     </div>
 
     <div id="report"></div>
@@ -325,7 +335,55 @@
               bridged.length === 1 && bridged[0].client === 6 && bridged[0].base === 6,
               bridged
             );
+
+            note("frames");
+            var paragraph = document.querySelector('x-p[data-odr-id="30"]');
+            window.getSelection().setBaseAndExtent(paragraph, 1, paragraph, 2);
+            return frames().then(function () {
+              return bridged;
+            });
           });
+        })
+        .then(function (bridged) {
+          check(
+            "a picture selected whole goes as a frame",
+            same(bridged[bridged.length - 1].selection, { frame: 32 }),
+            bridged[bridged.length - 1]
+          );
+          check(
+            "another's frame is taken",
+            odr.editing.receive(presence(10, 1, 6, { frame: 32 })) && same(peer(10).selection, { frame: 32 })
+          );
+          return frames();
+        })
+        .then(function () {
+          var boxes = Array.prototype.filter.call(
+            document.querySelectorAll(".odr-highlight-box"),
+            function (box) {
+              return box.style.display !== "none";
+            }
+          );
+          var picture = document.querySelector('[data-odr-id="32"]').getBoundingClientRect();
+          var moved = boxes.length === 1 && /translate\(([-0-9.]+)px, *([-0-9.]+)px\)/.exec(boxes[0].style.transform);
+          check(
+            "and outlined in its color",
+            !!moved &&
+              Math.abs(Number(moved[1]) - picture.left) < 1 &&
+              Math.abs(Number(moved[2]) - picture.top) < 1 &&
+              boxes[0].style.borderColor !== "",
+            boxes.map(function (box) {
+              return box.style.cssText;
+            })
+          );
+          check(
+            "a frame another removes is gone",
+            odr.editing.receive({
+              type: "transaction",
+              revision: 7,
+              ops: [{ op: "removeElement", id: 32 }],
+            }) && peer(10).selection === null,
+            peer(10)
+          );
         });
     </script>
   </body>
