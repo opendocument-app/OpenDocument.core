@@ -447,7 +447,9 @@
         ranges.push(tinted);
       }
     });
-    return { ranges: ranges, caret: caret };
+    var last = selection.ranges[selection.ranges.length - 1];
+    var at = last === undefined ? null : this.positionAt(last.focus.offset);
+    return { ranges: ranges, caret: caret, target: at === null ? null : this.getLine(at.line) };
   };
 
   /// The op @p change is on the wire.

@@ -1,7 +1,7 @@
 # Presence design
 
-Status: landed for document, plain-text, sheet and presentation pages
-(steps 1 to 4 below); the edge markers of decision 6 are open.
+Status: landed for document, plain-text, sheet and presentation pages,
+with markers for what is out of view (steps 1 to 4 below).
 Part of gate 5 of
 [collaborative editing](collaborative-editing.md). Related:
 [document editing](document-editing.md), [spreadsheet editing](spreadsheet-editing.md),
@@ -161,9 +161,14 @@ types.
   cells are, past them by the grid's cell size; the label sits on the focus
   cell's top edge. A box is a rectangle with an optional tint and a dashed
   or solid border.
-- A selection inside a chunk that has not loaded, or on another page or
-  sheet, is shown as a marker on the edge of the view, or on the sheet tab
-  or slide thumbnail.
+- A selection out of view is a marker on the edge of the view it lies past:
+  an arrow and the name in the owner's color. One on a page a single-page
+  layout hides points up or down by page order; one in pages a paginated
+  view has not laid out yet, or rows a sheet has not filled, points down,
+  since both fill from the start. Clicking it turns to the page, lays the
+  chunk out (`odr.chunks.show`) and scrolls the selection into view, as
+  `follow` does. A sheet tab or slide thumbnail is the host's: `peers()`
+  says which sheet or slide.
 - Positions are recomputed after every applied transaction, on resize and
   zoom, and when a chunk loads.
 
@@ -184,7 +189,7 @@ types.
    carets moved by their author's transactions (decision 5).
 3. Done: text ranges, frames and plain files (`plaintext/presence.html`),
    sheets (`sheet/presence.html`) and slides (`text/slide-presence.html`).
-   The edge markers of decision 6 are open.
+   Edge markers (`text/presence-edges.html`).
 4. Done: `transformPosition` in the page module.
 
 ## Open choices

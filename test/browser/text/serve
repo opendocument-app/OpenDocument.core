@@ -20,5 +20,6 @@ serve(
         "concurrent.html",
         "presence.html",
         "slide-presence.html",
+        "presence-edges.html",
     ),
 )

@@ -1,0 +1,140 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: presence off screen</title>
+    <link rel="stylesheet" href="document.css" />
+    <!-- what the renderer writes for a single-page layout -->
+    <style>
+      @media screen {
+        [data-odr-page-current] .odr-page:not(.odr-page-current) {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+    data-odr-page-layout="single"
+  >
+    <!-- Two pages, one shown at a time, the first taller than the view: the
+         others' selections out of view, by scrolling or on the page hidden,
+         are markers on the edge. Needs `ODR_PAGE_WASM` for `serve`. -->
+    <div class="odr-page" style="width:15cm">
+      <x-p data-odr-id="10" style="display:block"><x-s data-odr-id="11">top</x-s><wbr></x-p>
+      <div style="height:4000px"></div>
+      <x-p data-odr-id="20" style="display:block"><x-s data-odr-id="21">bottom</x-s><wbr></x-p>
+    </div>
+    <div class="odr-page" style="width:15cm">
+      <x-p data-odr-id="30" style="display:block"><x-s data-odr-id="31">second page</x-s><wbr></x-p>
+    </div>
+
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="highlight.js"></script>
+    <script src="document.js"></script>
+    <script src="viewport.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function frames() {
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              setTimeout(resolve, 50);
+            });
+          });
+        });
+      }
+      function caretIn(element) {
+        var at = { element: element, offset: 1 };
+        return { ranges: [{ anchor: at, focus: at }] };
+      }
+      function presence(client, name, element) {
+        return {
+          type: "presence",
+          client: client,
+          name: name,
+          color: "#1a73e8",
+          seq: 1,
+          base: 0,
+          selection: caretIn(element),
+        };
+      }
+      function marker(client) {
+        var found = document.querySelector('[data-odr-highlight-marker="peer-' + client + '"]');
+        if (found === null || found.style.display === "none") {
+          return null;
+        }
+        var rect = found.getBoundingClientRect();
+        return {
+          text: found.textContent,
+          top: rect.top,
+          bottom: rect.bottom,
+          element: found,
+        };
+      }
+      function caretShown(client) {
+        var caret = document.querySelector('[data-odr-highlight="peer-' + client + '"]');
+        if (caret === null || caret.style.display === "none") {
+          return false;
+        }
+        var moved = /translate\(([-0-9.]+)px, *([-0-9.]+)px\)/.exec(caret.style.transform);
+        var top = Number(moved[2]);
+        return top >= 0 && top <= window.innerHeight;
+      }
+
+      odr.editing.enable();
+      var connected = odr.editing.connect({ client: 5, revision: 0, submit: function () {} });
+      odr.editing
+        .module()
+        .then(frames)
+        .then(function () {
+          check("a page connects", connected);
+          odr.editing.receive(presence(7, "Ada", 21));
+          odr.editing.receive(presence(8, "Grace", 31));
+          return frames();
+        })
+        .then(function () {
+          var below = marker(7);
+          check(
+            "a caret below the view is a marker on its bottom edge",
+            below !== null &&
+              below.text === "↓ Ada" &&
+              Math.abs(below.bottom - window.innerHeight) < 10,
+            below
+          );
+          check("with no caret drawn", !caretShown(7));
+          var hidden = marker(8);
+          check(
+            "one on a page after the one shown points down too",
+            hidden !== null && hidden.text === "↓ Grace",
+            hidden
+          );
+          below.element.click();
+          return frames();
+        })
+        .then(function () {
+          check("clicking a marker scrolls to the caret", caretShown(7) && marker(7) === null, marker(7));
+          marker(8).element.click();
+          return frames();
+        })
+        .then(function () {
+          check(
+            "and turns to the page it is on",
+            odr.getPage() === 1 && caretShown(8) && marker(8) === null,
+            [odr.getPage(), marker(8)]
+          );
+          var above = marker(7);
+          check(
+            "one on a page before the one shown points up",
+            above !== null && above.text === "↑ Ada" && above.top < 10,
+            above
+          );
+        });
+    </script>
+  </body>
+</html>

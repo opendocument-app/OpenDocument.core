@@ -3104,12 +3104,18 @@
     var ranges = [];
     var caret = null;
     if (selection.frame !== undefined) {
-      return { ranges: ranges, caret: caret, boxes: shownElements(selection.frame) };
+      var shown = shownElements(selection.frame);
+      return {
+        ranges: ranges,
+        caret: caret,
+        boxes: shown,
+        target: shown[0] || addressed(selection.frame),
+      };
     }
     if (selection.ranges === undefined) {
       // on a slide, but in none of its text
       var slide = document.querySelector('[data-odr-page="' + String(selection.slide) + '"]');
-      return { ranges: ranges, caret: caret, boxes: slide === null ? [] : [slide] };
+      return { ranges: ranges, caret: caret, boxes: slide === null ? [] : [slide], target: slide };
     }
     selection.ranges.forEach(function (range) {
       var anchor = shownPoint(range.anchor);
@@ -3129,7 +3135,14 @@
         ranges.push(tinted);
       }
     });
-    return { ranges: ranges, caret: caret };
+    var last = selection.ranges[selection.ranges.length - 1];
+    var at = last === undefined ? null : pointOf(last.focus);
+    if (caret === null && at !== null && viewAdapter()) {
+      // a view lays its pages out from the start, so what it has not is below
+      return { ranges: ranges, caret: caret, away: "bottom" };
+    }
+    var target = at === null ? null : at[0].nodeType === 1 ? at[0] : at[0].parentElement;
+    return { ranges: ranges, caret: caret, target: target };
   }
 
   /// Whether position @p pair[0] comes before @p pair[1] in the text.
