@@ -134,7 +134,8 @@
       var mine = connection.transform(pending[i].ops, remote, true);
       var theirs = connection.transform(remote, pending[i].ops, false);
       if (mine === null || theirs === null || mine.conflict || theirs.conflict) {
-        return { ops: remote, conflict: i, reason: (mine && mine.conflict) || null };
+        var reason = (mine && mine.conflict) || (theirs && theirs.conflict) || null;
+        return { ops: remote, conflict: i, reason: reason };
       }
       pending[i].ops = mine.ops;
       remote = theirs.ops;
