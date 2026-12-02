@@ -129,6 +129,14 @@
             !!moved && Math.abs(Number(moved[1]) - rect.left) < 1 && Math.abs(Number(moved[2]) - rect.top) < 1,
             caret.style.cssText
           );
+          // as a single-page layout does when it shows another slide
+          document.querySelector('[data-odr-page="2"]').style.display = "none";
+          document.dispatchEvent(new CustomEvent("odr-page-change"));
+          return frames();
+        })
+        .then(function () {
+          var caret = document.querySelector('[data-odr-highlight="peer-7"]');
+          check("a slide no longer shown takes its caret along", caret.style.display === "none", caret.style.cssText);
         });
     </script>
   </body>
