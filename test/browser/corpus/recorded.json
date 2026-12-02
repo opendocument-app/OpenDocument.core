@@ -1,0 +1,1654 @@
+{
+ "split-middle": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "deleteText",
+     "id": 3,
+     "offset": 5,
+     "text": " world"
+    },
+    {
+     "op": "insertRun",
+     "text": " world",
+     "id": "1:1",
+     "after": 3
+    },
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:2",
+     "after": 3
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 5,
+      "text": " world"
+     },
+     {
+      "op": "insertRun",
+      "text": " world",
+      "id": "1:1",
+      "after": 3
+     },
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:2",
+      "after": 3
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hello",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": " world",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "second line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "split-start": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:1"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:1"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [],
+   [
+    {
+     "text": "hello world",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "second line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "split-end": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:1",
+     "after": 3
+    },
+    {
+     "op": "insertRun",
+     "parent": "1:1",
+     "text": "new",
+     "id": "1:2"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:1",
+      "after": 3
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertRun",
+      "parent": "1:1",
+      "text": "new",
+      "id": "1:2"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hello world",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "new",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "second line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "split-empty": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "insertParagraph",
+     "after": 4,
+     "id": "1:1"
+    },
+    {
+     "op": "insertRun",
+     "parent": "1:1",
+     "text": "x",
+     "id": "1:2"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertParagraph",
+      "after": 4,
+      "id": "1:1"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertRun",
+      "parent": "1:1",
+      "text": "x",
+      "id": "1:2"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "before",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [],
+   [
+    {
+     "text": "x",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "after",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "split-styled": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "deleteText",
+     "id": 5,
+     "offset": 4,
+     "text": " part"
+    },
+    {
+     "op": "insertRun",
+     "text": " part",
+     "id": "1:1",
+     "after": 5
+    },
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:2",
+     "after": 5
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 5,
+      "offset": 4,
+      "text": " part"
+     },
+     {
+      "op": "insertRun",
+      "text": " part",
+      "id": "1:1",
+      "after": 5
+     },
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:2",
+      "after": 5
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "plain ",
+     "bold": false,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": "bold",
+     "bold": true,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": " part",
+     "bold": true,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": " tail",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "split-styled-edge": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:1",
+     "after": 3
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:1",
+      "after": 3
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "plain ",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "bold part",
+     "bold": true,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": " tail",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "split-link": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "deleteText",
+     "id": 5,
+     "offset": 4,
+     "text": " here"
+    },
+    {
+     "op": "insertRun",
+     "text": " here",
+     "id": "1:1",
+     "after": 5
+    },
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:2",
+     "after": 5
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 5,
+      "offset": 4,
+      "text": " here"
+     },
+     {
+      "op": "insertRun",
+      "text": " here",
+      "id": "1:1",
+      "after": 5
+     },
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:2",
+      "after": 5
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "go ",
+     "bold": false,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": "over",
+     "bold": false,
+     "italic": false,
+     "link": true
+    }
+   ],
+   [
+    {
+     "text": " here",
+     "bold": false,
+     "italic": false,
+     "link": true
+    },
+    {
+     "text": " now",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "split-twice": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "deleteText",
+     "id": 3,
+     "offset": 3,
+     "text": "lo world"
+    },
+    {
+     "op": "insertRun",
+     "text": "midlo world",
+     "id": "1:1",
+     "after": 3
+    },
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:2",
+     "after": 3
+    },
+    {
+     "op": "splitParagraph",
+     "paragraph": "1:2",
+     "id": "1:3"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 3,
+      "text": "lo world"
+     },
+     {
+      "op": "insertRun",
+      "text": "lo world",
+      "id": "1:1",
+      "after": 3
+     },
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:2",
+      "after": 3
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "splitParagraph",
+      "paragraph": "1:2",
+      "id": "1:3"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 3,
+    "base": 2,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": "1:1",
+      "offset": 0,
+      "text": "mid"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hel",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [],
+   [
+    {
+     "text": "midlo world",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "second line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "merge-backspace": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "mergeParagraph",
+     "paragraph": 2,
+     "next": 4
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "mergeParagraph",
+      "paragraph": 2,
+      "next": 4
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hello worldsecond line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "merge-delete": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "mergeParagraph",
+     "paragraph": 2,
+     "next": 4
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "mergeParagraph",
+      "paragraph": 2,
+      "next": 4
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hello worldsecond line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "merge-styled": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "mergeParagraph",
+     "paragraph": 2,
+     "next": 7
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "mergeParagraph",
+      "paragraph": 2,
+      "next": 7
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "plain ",
+     "bold": false,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": "bold part",
+     "bold": true,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": " tailnext",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "type-unicode": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "setText",
+     "id": 3,
+     "from": "a😀b",
+     "text": "a😀éb"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 3,
+      "text": "é🌍"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 4,
+      "text": "🌍"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "a😀éb",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "type-in-bold": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "insertText",
+     "id": 5,
+     "offset": 2,
+     "text": "XY"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 5,
+      "offset": 2,
+      "text": "XY"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "plain ",
+     "bold": false,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": "boXYld part",
+     "bold": true,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": " tail",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "type-in-link": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "insertText",
+     "id": 5,
+     "offset": 2,
+     "text": "!"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 5,
+      "offset": 2,
+      "text": "!"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "go ",
+     "bold": false,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": "ov!er here",
+     "bold": false,
+     "italic": false,
+     "link": true
+    },
+    {
+     "text": " now",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "replace-across": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "setText",
+     "id": 3,
+     "from": "hello world",
+     "text": "hello Z"
+    },
+    {
+     "op": "deleteText",
+     "id": 5,
+     "offset": 0,
+     "text": "second"
+    },
+    {
+     "op": "mergeParagraph",
+     "paragraph": 2,
+     "next": 4
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 6,
+      "text": "world"
+     },
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 6,
+      "text": "Z"
+     },
+     {
+      "op": "deleteText",
+      "id": 5,
+      "offset": 0,
+      "text": "second"
+     },
+     {
+      "op": "mergeParagraph",
+      "paragraph": 2,
+      "next": 4
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hello Z line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "delete-range": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "deleteText",
+     "id": 3,
+     "offset": 3,
+     "text": "in "
+    },
+    {
+     "op": "deleteText",
+     "id": 5,
+     "offset": 0,
+     "text": "bold p"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 3,
+      "text": "in "
+     },
+     {
+      "op": "deleteText",
+      "id": 5,
+      "offset": 0,
+      "text": "bold p"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "pla",
+     "bold": false,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": "art",
+     "bold": true,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": " tail",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "compose": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "setText",
+     "id": 3,
+     "from": "hello world",
+     "text": "hello漢 world"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 5,
+      "text": "k"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 5,
+      "text": "k"
+     },
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 5,
+      "text": "か"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 3,
+    "base": 2,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 6,
+      "text": "ん"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 4,
+    "base": 3,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 5,
+      "text": "かん"
+     },
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 5,
+      "text": "漢"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hello漢 world",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "second line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "mark-bold": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "deleteText",
+     "id": 3,
+     "offset": 6,
+     "text": "world"
+    },
+    {
+     "op": "insertRun",
+     "text": "world",
+     "id": "1:1",
+     "after": 3
+    },
+    {
+     "op": "setTextStyle",
+     "id": "1:1",
+     "from": {
+      "bold": false
+     },
+     "style": {
+      "bold": true
+     }
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 6,
+      "text": "world"
+     },
+     {
+      "op": "insertRun",
+      "text": "world",
+      "id": "1:1",
+      "after": 3
+     },
+     {
+      "op": "setTextStyle",
+      "id": "1:1",
+      "from": {
+       "bold": false
+      },
+      "style": {
+       "bold": true
+      }
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hello ",
+     "bold": false,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": "world",
+     "bold": true,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "second line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "mark-italic-across": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "deleteText",
+     "id": 3,
+     "offset": 2,
+     "text": "llo world"
+    },
+    {
+     "op": "insertRun",
+     "text": "llo world",
+     "id": "1:1",
+     "after": 3
+    },
+    {
+     "op": "deleteText",
+     "id": 5,
+     "offset": 3,
+     "text": "ond line"
+    },
+    {
+     "op": "insertRun",
+     "text": "ond line",
+     "id": "1:2",
+     "after": 5
+    },
+    {
+     "op": "setTextStyle",
+     "id": "1:1",
+     "from": {
+      "italic": false
+     },
+     "style": {
+      "italic": true
+     }
+    },
+    {
+     "op": "setTextStyle",
+     "id": 5,
+     "from": {
+      "italic": false
+     },
+     "style": {
+      "italic": true
+     }
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 2,
+      "text": "llo world"
+     },
+     {
+      "op": "insertRun",
+      "text": "llo world",
+      "id": "1:1",
+      "after": 3
+     },
+     {
+      "op": "deleteText",
+      "id": 5,
+      "offset": 3,
+      "text": "ond line"
+     },
+     {
+      "op": "insertRun",
+      "text": "ond line",
+      "id": "1:2",
+      "after": 5
+     },
+     {
+      "op": "setTextStyle",
+      "id": "1:1",
+      "from": {
+       "italic": false
+      },
+      "style": {
+       "italic": true
+      }
+     },
+     {
+      "op": "setTextStyle",
+      "id": 5,
+      "from": {
+       "italic": false
+      },
+      "style": {
+       "italic": true
+      }
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "he",
+     "bold": false,
+     "italic": false,
+     "link": false
+    },
+    {
+     "text": "llo world",
+     "bold": false,
+     "italic": true,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "sec",
+     "bold": false,
+     "italic": true,
+     "link": false
+    },
+    {
+     "text": "ond line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "undo-redo": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "insertText",
+     "id": 3,
+     "offset": 5,
+     "text": "ab"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 5,
+      "text": "ab"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 7,
+      "text": " world"
+     },
+     {
+      "op": "insertRun",
+      "text": " world",
+      "id": "1:1",
+      "after": 3
+     },
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:2",
+      "after": 3
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 3,
+    "base": 2,
+    "version": 3,
+    "ops": [
+     {
+      "op": "mergeParagraph",
+      "paragraph": 2,
+      "next": "1:2"
+     },
+     {
+      "op": "removeElement",
+      "id": "1:1"
+     },
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 7,
+      "text": " world"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 4,
+    "base": 3,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 5,
+      "text": "ab"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 5,
+    "base": 4,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 5,
+      "text": "ab"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "helloab world",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "second line",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "around-a-bookmark": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:1",
+     "after": 3
+    },
+    {
+     "op": "insertText",
+     "id": 5,
+     "offset": 0,
+     "text": "x"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:1",
+      "after": 3
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 5,
+      "offset": 0,
+      "text": "x"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "one",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "xtwo",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "around-a-break-and-tab": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "insertText",
+     "id": 5,
+     "offset": 2,
+     "text": "!"
+    },
+    {
+     "op": "deleteText",
+     "id": 3,
+     "offset": 1,
+     "text": "ne"
+    },
+    {
+     "op": "insertRun",
+     "text": "ne",
+     "id": "1:1",
+     "after": 3
+    },
+    {
+     "op": "splitParagraph",
+     "paragraph": 2,
+     "id": "1:2",
+     "after": 3
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 5,
+      "offset": 2,
+      "text": "!"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 1,
+      "text": "ne"
+     },
+     {
+      "op": "insertRun",
+      "text": "ne",
+      "id": "1:1",
+      "after": 3
+     },
+     {
+      "op": "splitParagraph",
+      "paragraph": 2,
+      "id": "1:2",
+      "after": 3
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "o",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ],
+   [
+    {
+     "text": "netw!o\tthree",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ }
+}
