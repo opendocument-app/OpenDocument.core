@@ -29,6 +29,7 @@ serve(
         "csv.html",
         "lines.html",
         "stream.html",
+        "presence.html",
         "locale.html",
         "dates.html",
         "rows.html",

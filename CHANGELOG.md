@@ -42,9 +42,11 @@ The release run heads these entries with the version and opens a fresh
   `insertText` and `deleteText` at UTF-16 offsets into its whole text, with
   no id. Concurrent styles of one cell, row or column keep the later keys; a
   row or column style crossing a cell's on a shared key is an `EditConflict`.
-- A connected document or plain-text page shows where the other
+- A connected document, plain-text or sheet page shows where the other
   participants are: a caret in each one's color with its name, a tint over
-  what it selected, and an outline around a picture it selected whole. The
+  what it selected, and an outline around a picture it selected whole; in a
+  sheet, its cell outlined, solid while its editor is open, and its range
+  tinted; on a slide, the slide it is on. The
   page sends its own selection as a `presence` message
   (`odr.onPresence` over the host bridge) and takes the others' through
   `odr.editing.receive`; a host relays them and adds `name` and `color`.

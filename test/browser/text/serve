@@ -19,5 +19,6 @@ serve(
         "stream.html",
         "concurrent.html",
         "presence.html",
+        "slide-presence.html",
     ),
 )

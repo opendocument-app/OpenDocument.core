@@ -124,7 +124,10 @@
               client: 5,
               revision: 3,
               submit: function (message) {
-                sent.push(message);
+                // what a selection is, `presence.html` checks
+                if (message.type !== "presence") {
+                  sent.push(message);
+                }
               },
             }) === true
           );

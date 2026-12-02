@@ -536,3 +536,31 @@ TEST(EditTransform, a_plain_file_position_counts_into_the_whole_text) {
                 ->at("offset"),
             10);
 }
+
+TEST(EditTransform, a_cell_moves_with_its_rows_columns_and_sheet) {
+  const nlohmann::json at = {{"sheet", 1}, {"column", 2}, {"row", 5}};
+  const auto moved = [&](const nlohmann::json &op) {
+    return transform_position(at, nlohmann::json::array({op}), false);
+  };
+  const auto axis = [](const std::string &name, const std::string &field,
+                       const std::uint64_t sheet, const std::uint64_t index,
+                       const std::uint64_t count) {
+    return nlohmann::json{
+        {"op", name}, {"sheet", sheet}, {field, index}, {"count", count}};
+  };
+
+  EXPECT_EQ(moved(axis("insertRows", "row", 1, 5, 2))->at("row"), 7);
+  EXPECT_EQ(moved(axis("insertRows", "row", 1, 6, 2))->at("row"), 5);
+  EXPECT_EQ(moved(axis("insertRows", "row", 0, 0, 2))->at("row"), 5);
+  EXPECT_EQ(moved(axis("deleteRows", "row", 1, 0, 2))->at("row"), 3);
+  // a deleted cell lands on what takes its place
+  EXPECT_EQ(moved(axis("deleteRows", "row", 1, 4, 3))->at("row"), 4);
+  EXPECT_EQ(moved(axis("insertColumns", "column", 1, 0, 1))->at("column"), 3);
+  EXPECT_EQ(moved(axis("deleteColumns", "column", 1, 0, 1))->at("column"), 1);
+
+  EXPECT_EQ(moved({{"op", "insertSheet"}, {"index", 0}})->at("sheet"), 2);
+  EXPECT_EQ(
+      moved({{"op", "moveSheet"}, {"sheet", 1}, {"index", 3}})->at("sheet"), 3);
+  EXPECT_FALSE(moved({{"op", "removeSheet"}, {"sheet", 1}}));
+  EXPECT_EQ(moved({{"op", "removeSheet"}, {"sheet", 0}})->at("sheet"), 0);
+}

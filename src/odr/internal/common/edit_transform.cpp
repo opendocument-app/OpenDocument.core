@@ -291,6 +291,69 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
   return result;
 }
 
+/// Where sheet @p sheet goes when @p applied inserts, removes or moves one;
+/// nothing where it removes that one.
+std::optional<std::uint64_t> sheet_past(const std::uint64_t sheet,
+                                        const nlohmann::json &applied) {
+  const std::string over = applied.at("op").get<std::string>();
+  if (over == "insertSheet") {
+    return sheet >= applied.at("index").get<std::uint64_t>() ? sheet + 1
+                                                             : sheet;
+  }
+  if (over == "removeSheet") {
+    const auto removed = applied.at("sheet").get<std::uint64_t>();
+    if (sheet == removed) {
+      return std::nullopt;
+    }
+    return sheet > removed ? sheet - 1 : sheet;
+  }
+  const auto from = applied.at("sheet").get<std::uint64_t>();
+  const auto to = applied.at("index").get<std::uint64_t>();
+  if (sheet == from) {
+    return to;
+  }
+  if (from < sheet && sheet <= to) {
+    return sheet - 1;
+  }
+  if (to <= sheet && sheet < from) {
+    return sheet + 1;
+  }
+  return sheet;
+}
+
+/// Where @p cell, `{sheet, column, row}`, goes past @p op: along with the
+/// rows, columns and sheets it inserts, removes or moves. A cell in deleted
+/// rows or columns lands on the one that takes their place. Nothing where
+/// its sheet is removed.
+std::optional<nlohmann::json> cell_past(nlohmann::json cell,
+                                        const nlohmann::json &op) {
+  const std::string name = op.at("op").get<std::string>();
+  if (name == "insertSheet" || name == "removeSheet" || name == "moveSheet") {
+    const std::optional<std::uint64_t> sheet =
+        sheet_past(cell.at("sheet").get<std::uint64_t>(), op);
+    if (!sheet.has_value()) {
+      return std::nullopt;
+    }
+    cell["sheet"] = *sheet;
+    return cell;
+  }
+  if (!is_axis_op(name) || op.at("sheet") != cell.at("sheet")) {
+    return cell;
+  }
+  const char *axis = name.ends_with("Rows") ? "row" : "column";
+  const auto at = op.at(axis).get<std::uint64_t>();
+  const auto count = op.at("count").get<std::uint64_t>();
+  const auto index = cell.at(axis).get<std::uint64_t>();
+  if (name.starts_with("insert")) {
+    cell[axis] = index >= at ? index + count : index;
+  } else if (index >= at + count) {
+    cell[axis] = index - count;
+  } else if (index >= at) {
+    cell[axis] = at;
+  }
+  return cell;
+}
+
 /// Rewrites @p op to run after @p applied, both made on the same document.
 /// @p first is true where the session ordered @p op first.
 Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
@@ -373,31 +436,13 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
     if (!op.contains("sheet")) {
       return Ops{op};
     }
-    const auto sheet = op.at("sheet").get<std::uint64_t>();
-    nlohmann::json result = op;
-    if (over == "insertSheet") {
-      if (sheet >= applied.at("index").get<std::uint64_t>()) {
-        result["sheet"] = sheet + 1;
-      }
-    } else if (over == "removeSheet") {
-      const auto removed = applied.at("sheet").get<std::uint64_t>();
-      if (sheet == removed) {
-        return conflict(op, applied);
-      }
-      if (sheet > removed) {
-        result["sheet"] = sheet - 1;
-      }
-    } else {
-      const auto from = applied.at("sheet").get<std::uint64_t>();
-      const auto to = applied.at("index").get<std::uint64_t>();
-      if (sheet == from) {
-        result["sheet"] = to;
-      } else if (from < sheet && sheet <= to) {
-        result["sheet"] = sheet - 1;
-      } else if (to <= sheet && sheet < from) {
-        result["sheet"] = sheet + 1;
-      }
+    const std::optional<std::uint64_t> sheet =
+        sheet_past(op.at("sheet").get<std::uint64_t>(), applied);
+    if (!sheet.has_value()) {
+      return conflict(op, applied);
     }
+    nlohmann::json result = op;
+    result["sheet"] = *sheet;
     return Ops{result};
   }
 
@@ -491,6 +536,16 @@ std::optional<nlohmann::json>
 internal::transform_position(const nlohmann::json &position,
                              const nlohmann::json &ops,
                              const bool moves_with_insert) {
+  if (position.contains("sheet")) {
+    std::optional<nlohmann::json> cell = position;
+    for (const nlohmann::json &op : ops) {
+      cell = cell_past(*std::move(cell), op);
+      if (!cell.has_value()) {
+        return std::nullopt;
+      }
+    }
+    return cell;
+  }
   const auto element = position.find("element");
   const bool plain = element == std::end(position);
   auto at = position.at("offset").get<std::uint64_t>();
