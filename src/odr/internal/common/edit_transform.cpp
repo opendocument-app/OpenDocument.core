@@ -160,6 +160,53 @@ std::vector<nlohmann::json> taken_by(const nlohmann::json &op) {
   return {};
 }
 
+/// Rewrites @p op past @p applied, two style ops of one kind on one target:
+/// the keys of the one the session ordered later win. An earlier @p op drops
+/// them, a later one takes over what the other wrote as its `from`. @p first
+/// is true where the session ordered @p op first.
+Ops past_style(const nlohmann::json &op, const nlohmann::json &applied,
+               const bool first) {
+  nlohmann::json result = op;
+  for (const auto &[key, value] : applied.at("style").items()) {
+    if (!result.at("style").contains(key)) {
+      continue;
+    }
+    if (first) {
+      result["style"].erase(key);
+      result["from"].erase(key);
+    } else {
+      result["from"][key] = value;
+    }
+  }
+  if (result.at("style").empty()) {
+    return {};
+  }
+  return {result};
+}
+
+bool is_sheet_style_op(const std::string &name) {
+  return name == "setCellStyle" || name == "setRowStyle" ||
+         name == "setColumnStyle";
+}
+
+/// Whether two sheet style ops on one sheet reach a cell in common: a row
+/// style reaches every cell of its row, a column style of its column.
+bool styles_meet(const nlohmann::json &op, const nlohmann::json &applied) {
+  for (const char *axis : {"column", "row"}) {
+    if (op.contains(axis) && applied.contains(axis) &&
+        op.at(axis) != applied.at(axis)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool shares_a_key(const nlohmann::json &op, const nlohmann::json &applied) {
+  return std::ranges::any_of(
+      applied.at("style").items(),
+      [&](const auto &entry) { return op.at("style").contains(entry.key()); });
+}
+
 bool is_axis_op(const std::string &name) {
   return name == "insertRows" || name == "deleteRows" ||
          name == "insertColumns" || name == "deleteColumns";
@@ -270,24 +317,19 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
   }
   if (same_target && name == over &&
       (name == "setTextStyle" || name == "setParagraphStyle")) {
-    // the keys of the one the session ordered later win: an earlier op drops
-    // them, a later one takes over what the other wrote as its `from`
-    nlohmann::json result = op;
-    for (const auto &[key, value] : applied.at("style").items()) {
-      if (!result.at("style").contains(key)) {
-        continue;
-      }
-      if (first) {
-        result["style"].erase(key);
-        result["from"].erase(key);
-      } else {
-        result["from"][key] = value;
-      }
+    return past_style(op, applied, first);
+  }
+  if (is_sheet_style_op(name) && is_sheet_style_op(over) &&
+      op.at("sheet") == applied.at("sheet") && styles_meet(op, applied)) {
+    if (name == over) {
+      return past_style(op, applied, first);
     }
-    if (result.at("style").empty()) {
-      return Ops{};
+    // a row or column style against a cell or line it crosses: what the cell
+    // shows depends on the order, so only different keys go together
+    if (shares_a_key(op, applied)) {
+      return conflict(op, applied);
     }
-    return Ops{result};
+    return Ops{op};
   }
 
   // two structural changes of one paragraph have no common order

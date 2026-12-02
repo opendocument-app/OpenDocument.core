@@ -324,14 +324,16 @@ orders converge:
 - Text ops of one run shift, split or merge by UTF-16 offset; an insertion
   into a deleted range lands where the range was; two insertions at one
   place keep the session's order.
-- Of two marks on one run, or two writes to one cell, the later one's keys
-  or value win; the earlier gives way, and the later takes over its `from`.
+- Of two marks on one run, two styles of one cell, row or column, or two
+  writes to one cell, the later one's keys or value win; the earlier gives
+  way, and the later takes over its `from`.
 - Cell positions follow row and column inserts and deletes, and two of
   those on one axis shift past each other where their ranges do not meet.
 - Sheet positions follow sheet inserts, removals and moves.
 
 Refused as `EditConflict`, which a host can tell from a bad transaction by
-its error code: an op naming what another removed or merged away,
+its error code: an op naming what another removed or merged away, a row or
+column style and a style of a cell or line it crosses that share a key,
 `setText` against any other text change of its run, two structural changes
 of one paragraph, row or column changes whose ranges meet, a cell a delete
 took, and two ops that place slides.
