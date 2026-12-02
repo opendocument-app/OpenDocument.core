@@ -1,8 +1,6 @@
 # Collaborative editing design
 
-Status: gates 1 and 2 landed for the document editor. Of gate 3, the
-transform landed in C++ and the session uses it; the page does not transform
-yet. Related: [editing](editing.md),
+Status: gates 1 to 3 landed for the document editor. Related: [editing](editing.md),
 [document editing](document-editing.md), [structure editing](structure-editing.md),
 [WASM](../../wasm/README.md).
 
@@ -145,10 +143,18 @@ HtmlEditSession::apply(transaction) -> {revision, ops, ids, inverse}
   transaction on an earlier revision past what it applied since
   (`internal::transform`, decision 5), and answers the ops as applied, which
   is what a host broadcasts. It keeps the last 1000 transactions for that.
-- A page that has a transaction of its own unanswered when another
-  participant's arrives does not take it and disconnects: the page has no
-  transform yet. That needs the op algebra in the page (decision 5's open
-  question: the wasm module, or a call over the bridge).
+- A participant's transaction that arrives while the page has its own
+  unanswered was ordered before them. The page rewrites its unanswered
+  transactions to run after it, and it to run after them, with the
+  transform of decision 5, and shows the result. A refusal after that takes
+  a transaction back by its inverse, rewritten the same way.
+- Where the transform finds a conflict, the session will refuse that
+  transaction too. The page takes it and every one after it back at once,
+  reports `EditConflict`, and takes the session's refusal quietly; an
+  acknowledgement instead means the two disagree, and ends the connection.
+- A page without the transform (no `HtmlConfig::collaborative_editing`, or
+  a module from before it) disconnects instead, and the host renders it
+  again.
 - A refusal takes back the transaction and every one queued after it.
 - Undo while connected sends the inverse of the gesture; redo sends the
   inverse of that inverse, which restores what the gesture created instead
@@ -228,23 +234,31 @@ inverses later would be a third schema version.
 
 ### 5. The op algebra is one shared implementation; applying is not
 
-Transform, invert, compose (save-time coalescing) and position mapping read only
-operations. They need neither the model nor the DOM, and both sides must compute
-them identically. They are one C++ implementation: native in core and the
-server, compiled to wasm for the browser. The
-[formula evaluator](formula-without-exceptions.md) set the precedent for a
-module built to load in any WebView.
+Transform reads only operations, and every participant must compute it
+identically, or they diverge. It is one C++ implementation
+(`internal::transform`): native in the session, and compiled into the
+[formula evaluator](formula-without-exceptions.md)'s wasm module for the
+page, which `HtmlConfig::collaborative_editing` writes into an editable
+document page. The module builds without exception handling, so a conflict is
+a value there (`internal::try_transform`).
 
-Applying stays two implementations, model and view (decision 2).
+**Why the module in the page, not a call over the bridge:** a browser has no
+native core, so it needs the module anyway; one path serves every host. And
+the page must answer a pushed transaction before the reader's next
+keystroke lands; a synchronous transform keeps that ordering trivial, where
+an async bridge call per remote transaction would let local edits slip in
+between. The cost is about 80 KB on the module, and 730 KB on a page that
+asks for it.
 
-Compose is the exception for now: it also has a JavaScript implementation, so
-`getOperations()` (decision 3b) works on every editable page without loading
-wasm. Both implementations run the same compose fixtures. The wasm module loads
-only on a connected page, which needs transform and invert.
+Applying stays two implementations, model and view (decision 2). So does
+invert: core answers an op's inverse as it applies it, from the model, and
+the page from the ops it made. Neither needs to match the other: each side
+only applies inverses it computed, and a page's undo travels as ops the
+session transforms like any other.
 
-**Open:** an app would load that wasm module into its WebView beside its native
-core. The alternative is an async call to native core over the bridge per
-remote op. Measure both before choosing.
+Compose stays in JavaScript, where `getOperations()` (decision 3b) folds the
+save envelope. A C++ compose comes with checkpoints (gate 4), its first
+caller.
 
 ### 6. Version 3 replaces version 2
 
@@ -378,8 +392,9 @@ build decodes the same bytes, because id assignment follows parse order.
 | [ShareDB](https://share.github.io/sharedb/types/) | Server-side OT framework fed with our op type and transform |
 | [Automerge](https://automerge.org/docs/reference/concepts/) | Persistence and sync primitives |
 
-The op algebra is core-owned (decision 5). A library is useful for transport,
-sync or presence, not as the document model or the exporter.
+The op algebra is core-owned (decision 5). A library could serve transport,
+sync or presence, never the document model or the exporter, and only with a
+concrete reason over our own code; none has one yet.
 
 ## Implementation gates
 
@@ -396,10 +411,11 @@ sync or presence, not as the document model or the exporter.
    op type in JS. The page gets `connect`, `receive` and `disconnect`; undo
    while connected sends the inverse as a new transaction. Done when edit
    tests and app flows pass both connected and through the final envelope.
-3. **Op algebra.** Transform, invert and compose in C++, built native and wasm,
-   tested on the conflict matrix with shared fixtures. Landed: `transform`
-   in C++ for the bounded set below, used by the session, with a randomized
-   convergence check of concurrent text edits. Open: the page side.
+3. **Op algebra.** Landed: `transform` in C++ for the bounded set below, used
+   by the session and, through the wasm module, by the page, with a
+   randomized convergence check of concurrent text edits in C++ and one of
+   two pages in a browser (`test/browser/text/concurrent.html`). Invert and
+   compose stay where they are computed (decision 5).
 4. **Minimal service.** Access, profile negotiation, ordered durable
    acceptance, deduplication, resume, checkpoints and export. Inject crashes
    around acceptance and checkpoint replacement. Done when every acknowledged
@@ -433,7 +449,12 @@ sync or presence, not as the document model or the exporter.
 
 ## Open choices
 
-Whether a connected page still offers undo before an acknowledgement; whether
-`Document::edit` gains a deprecation attribute once the bindings moved; wasm op algebra in apps versus bridge calls; retention of
-detached elements; conflict and retention policies; IME and recovery UX;
-transport and library reuse.
+Whether a connected page still offers undo before an acknowledgement;
+retention of detached elements; conflict and retention policies; IME and
+recovery UX; transport.
+
+Decided: `Document::edit` is deprecated as soon as everything that calls it
+has the session to move to. The CLI's back-translation and Python's
+`Document.edit` have no `HtmlService`, so that waits for a session a document
+hands out without one. A library is used only where it gives a concrete
+reason over our own code.
