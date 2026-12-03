@@ -58,10 +58,10 @@ archive.
   `guarded` for a caller with an `NSError **`, `guarded_value` for a property
   and `guarded_void` for a `void` method. Pick a fallback that keeps the
   caller sane, such as `YES` for a walker's `end`.
-- `ODRError` is the head of `odr::ErrorCode` with the same numbers, so
-  `error_code()` is a cast and `ODRInternal.mm` static_asserts it. A new code
-  needs an enumerator here too. A code past the list reports
-  `ODRErrorUnknown`.
+- `ODRError` is the head of `odr::ErrorCode`, plus `value_not_stated`, with
+  the same numbers, so `error_code()` is a cast and `ODRInternal.mm`
+  static_asserts it. A new code needs an enumerator here too, and a case in
+  `error_code()`. A code not listed reports `ODRErrorUnknown`.
 - Elements carry their owner. `odr::Element` holds a bare pointer into the
   document's adapter and `odr::HtmlView` one into its service. So every
   `ODRElement` keeps a strong reference to its `ODRDocument`, navigation goes

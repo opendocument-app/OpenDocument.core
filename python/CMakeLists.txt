@@ -36,6 +36,7 @@ pybind11_add_module(pyodr_core
         "src/bind_file.cpp"
         "src/bind_html.cpp"
         "src/bind_logger.cpp"
+        "src/bind_pdf.cpp"
         "${ODR_PYTHON_HTTP_SERVER_SOURCE}"
         "src/bind_style.cpp"
         "src/bind_text.cpp"

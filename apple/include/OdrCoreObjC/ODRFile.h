@@ -5,6 +5,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @class ODRDocument;
+@class ODRPdfDocument;
 @class ODRLogger;
 
 @class ODRTextFile;
@@ -491,6 +492,12 @@ NS_SWIFT_NAME(PdfFile)
                         error:(NSError **)error NS_SWIFT_NAME(annotate(_:));
 - (nullable ODRPdfFile *)decryptWithPassword:(NSString *)password
                                        error:(NSError **)error;
+/// Parses the file again, for a read-only view of its pages and objects.
+- (nullable ODRPdfDocument *)documentWithError:(NSError **)error
+    NS_SWIFT_NAME(document());
+- (nullable ODRPdfDocument *)documentWithLogger:(ODRLogger *)logger
+                                          error:(NSError **)error
+    NS_SWIFT_NAME(document(logger:));
 @end
 
 /// A decoded font file — `odr::FontFile`.

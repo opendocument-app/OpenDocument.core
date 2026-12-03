@@ -15,6 +15,11 @@ export interface EnumTables {
   HtmlPageLayout: Record<string, number>;
   HtmlEditingScope: Record<string, number>;
   PdfTextMode: Record<string, number>;
+  PdfObjectType: Record<string, number>;
+  PdfTextRenderingMode: Record<string, number>;
+  PdfLineCap: Record<string, number>;
+  PdfLineJoin: Record<string, number>;
+  PdfPathSegmentType: Record<string, number>;
   EncryptionState: Record<string, number>;
   LogLevel: Record<string, number>;
 }
@@ -194,6 +199,228 @@ export interface PdfPermissions {
   copyForAccessibility: boolean;
   assemble: boolean;
   printHighQuality: boolean;
+}
+
+/** An indirect object's number and generation. */
+export interface PdfObjectReference {
+  id: number;
+  generation: number;
+}
+
+/** In user space, normalized so that `x1 <= x2` and `y1 <= y2`. */
+export interface PdfRect {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** Maps `(x, y)` to `(a x + c y + e, b x + d y + f)`. */
+export interface PdfMatrix {
+  a: number;
+  b: number;
+  c: number;
+  d: number;
+  e: number;
+  f: number;
+}
+
+export interface PdfPoint {
+  x: number;
+  y: number;
+}
+
+export interface PdfColor {
+  red: number;
+  green: number;
+  blue: number;
+  alpha: number;
+}
+
+export interface PdfPathSegment {
+  /** One of `enums.PdfPathSegmentType`. */
+  type: number;
+  /** A cubic's first control point. */
+  control1: PdfPoint;
+  /** A cubic's second control point. */
+  control2: PdfPoint;
+  end: PdfPoint;
+}
+
+export interface PdfSubpath {
+  start: PdfPoint;
+  segments: PdfPathSegment[];
+  closed: boolean;
+}
+
+/**
+ * An object as the parsed file holds it. A reference stays a reference; read
+ * what it points to with `PdfDocument.object`.
+ */
+export type PdfObject =
+  | { type: number; value: null }
+  | { type: number; value: boolean }
+  | { type: number; value: number }
+  /** a string, decrypted */
+  | { type: number; value: Uint8Array }
+  /** a name */
+  | { type: number; value: string }
+  | { type: number; value: PdfObject[] }
+  /** a dictionary, a stream's too; the record has no prototype */
+  | { type: number; value: Record<string, PdfObject> }
+  | { type: number; value: PdfObjectReference };
+
+/** A font a page names in its resources. */
+export interface PdfFont {
+  /** `null` for a font written directly into its resource dictionary. */
+  reference: PdfObjectReference | null;
+  /** `/Subtype`: `Type1`, `TrueType`, `Type0`, `Type3`, … */
+  subtype: string;
+  /** `/BaseFont`, with a subset's tag. */
+  name: string | null;
+  isEmbedded: boolean;
+}
+
+/** An image XObject. */
+export interface PdfImage {
+  reference: PdfObjectReference;
+  /** In samples; 0 where the file states none. */
+  width: number;
+  height: number;
+  /** A jpeg as the file has it, anything else as a png. Empty for a stencil
+   * mask and where the image cannot be decoded. */
+  data: Uint8Array;
+  /** `image/jpeg` or `image/png`; empty with `data`. */
+  mimeType: string;
+}
+
+/** A run of text one show-text operator paints. */
+export interface PdfText {
+  kind: 'text';
+  /** Text space to user space, without the font size. */
+  transform: PdfMatrix;
+  /** `null` where the font the run names is not in the resources. */
+  font: PdfFont | null;
+  size: number;
+  /** Empty where the file maps the codes to no Unicode. */
+  text: string;
+  /** The advance in text space. */
+  width: number;
+  /** One of `enums.PdfTextRenderingMode`. */
+  renderingMode: number;
+  fillColor: PdfColor;
+  strokeColor: PdfColor;
+  fillAlpha: number;
+  strokeAlpha: number;
+}
+
+/** A path one painting operator paints. */
+export interface PdfPath {
+  kind: 'path';
+  subpaths: PdfSubpath[];
+  fill: boolean;
+  stroke: boolean;
+  /** The even-odd rule fills, else the nonzero winding number rule. */
+  evenOdd: boolean;
+  /** Whether a pattern fills, which `fillColor` does not describe. */
+  hasFillPattern: boolean;
+  fillColor: PdfColor;
+  strokeColor: PdfColor;
+  fillAlpha: number;
+  strokeAlpha: number;
+  /** In user space; 0 is the thinnest line a device draws. */
+  lineWidth: number;
+  /** One of `enums.PdfLineCap`. */
+  lineCap: number;
+  /** One of `enums.PdfLineJoin`. */
+  lineJoin: number;
+  miterLimit: number;
+  /** In user space; empty for a solid line. */
+  dashArray: number[];
+  dashPhase: number;
+}
+
+/** An image painted by `Do` or written inline. */
+export interface PdfImageDraw {
+  kind: 'image';
+  /** The image's unit square to user space. */
+  transform: PdfMatrix;
+  alpha: number;
+  /** As `PdfImage.data`, with a stencil mask painted in its colour. */
+  data: Uint8Array;
+  mimeType: string;
+  /** `null` for an inline image and a stencil mask. */
+  image: PdfImage | null;
+}
+
+/** A shading painted over the clip by `sh`. */
+export interface PdfShadingFill {
+  kind: 'shading';
+  /** Shading space to user space. */
+  transform: PdfMatrix;
+  alpha: number;
+}
+
+/** A transparency group, painted as a unit. */
+export interface PdfGroup {
+  kind: 'group';
+  content: PdfContent[];
+  alpha: number;
+}
+
+/** One thing a page paints, in paint order. */
+export type PdfContent = PdfText | PdfPath | PdfImageDraw | PdfShadingFill | PdfGroup;
+
+/**
+ * A parsed pdf, read-only. It addresses its document's session, so closing
+ * the document ends it.
+ */
+export declare class PdfDocument {
+  pageCount(): number;
+  /** @throws OdrError past the last page */
+  page(index: number): PdfPage;
+  pages(): PdfPage[];
+  trailer(): PdfObject;
+  catalog(): PdfObject;
+  /** A null object for a free or absent reference. */
+  object(reference: { id: number; generation?: number }): PdfObject;
+}
+
+export declare class PdfPage {
+  /** Its place in the document, from 0. */
+  index(): number;
+  reference(): PdfObjectReference;
+  /** Inherited where the page states none; US Letter where no ancestor does. */
+  mediaBox(): PdfRect;
+  /** What a viewer shows; the media box where the page states none. */
+  cropBox(): PdfRect;
+  /** Clockwise, as displayed: 0, 90, 180 or 270. */
+  rotation(): number;
+  annotations(): PdfAnnotation[];
+  /** The fonts its resources name, by resource name. */
+  fonts(): PdfFont[];
+  /** The images its resources name, by resource name. */
+  images(): PdfImage[];
+  /** What its content stream paints, in paint order. Extracted on each call. */
+  content(): PdfContent[];
+  object(): PdfObject;
+  equals(other: unknown): boolean;
+}
+
+export declare class PdfAnnotation {
+  /** `null` for an annotation written directly into the page's `/Annots`. */
+  reference(): PdfObjectReference | null;
+  /** `/Subtype`; empty where the file states none. */
+  subtype(): string;
+  rect(): PdfRect | null;
+  /** `/Contents`. */
+  contents(): string | null;
+  /** `null` where `/C` is absent or empty, which means transparent. */
+  color(): PdfColor | null;
+  /** What its normal appearance paints, in the page's user space. */
+  content(): PdfContent[];
+  object(): PdfObject;
+  equals(other: unknown): boolean;
 }
 
 /** Anything omitted keeps the library's default. */
@@ -423,6 +650,12 @@ export declare class Document {
    *   `odr.annotation.getAnnotations()` collected.
    */
   annotate(annotations: string): Uint8Array;
+
+  /**
+   * A read-only view of a pdf's pages and objects, sharing this session.
+   * @throws OdrError `NoPdfFile` for another file
+   */
+  pdfDocument(): PdfDocument;
   /** The document's bytes, not the rendered html. A plain text file saves as
    * UTF-8, whatever its source encoding.
    * @throws OdrError `UnsupportedOperation` where the format cannot be saved */

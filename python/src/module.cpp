@@ -8,6 +8,7 @@ PYBIND11_MODULE(_core, m) {
   odr_python::bind_core(m);
   odr_python::bind_logger(m);
   odr_python::bind_style(m);
+  odr_python::bind_pdf(m);
   odr_python::bind_file(m);
   odr_python::bind_document(m);
   odr_python::bind_html(m);

@@ -27,7 +27,9 @@ emscripten::val opened(DecodedFile file, const emscripten::val &config) {
             .config = to_html_config(config),
             .document = {},
             .service = {},
-            .views = {}};
+            .views = {},
+            .edit_session = {},
+            .pdf = {}};
   return ok(emscripten::val(add_session(std::move(s))));
 }
 
@@ -107,6 +109,7 @@ emscripten::val decrypt(const Handle handle, const std::string &password) {
     s.document.reset();
     s.service.reset();
     s.views.clear();
+    s.pdf.reset();
     return ok();
   });
 }

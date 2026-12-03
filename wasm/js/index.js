@@ -251,6 +251,13 @@ export class Document {
     return unwrap(this.#core.annotate(this.#handle, annotations));
   }
 
+  // A read-only view of a pdf's pages and objects. It shares this session:
+  // closing the document closes the view.
+  pdfDocument() {
+    unwrap(this.#core.pdfPageCount(this.#handle));
+    return new PdfDocument(this.#core, this.#handle);
+  }
+
   // The document's bytes, not the rendered html.
   save(password) {
     return password === undefined
@@ -264,6 +271,157 @@ export class Document {
 
   [Symbol.dispose]() {
     this.close();
+  }
+}
+
+// The pdf view addresses the session's one parse by page and annotation
+// index, so it holds nothing to close. Fonts, images, content and objects are
+// plain values.
+export class PdfDocument {
+  #core;
+  #handle;
+
+  constructor(core, handle) {
+    this.#core = core;
+    this.#handle = handle;
+  }
+
+  pageCount() {
+    return unwrap(this.#core.pdfPageCount(this.#handle));
+  }
+
+  // Throws past the last page.
+  page(index) {
+    return new PdfPage(this.#core, this.#handle, unwrap(this.#core.pdfPage(this.#handle, index)));
+  }
+
+  pages() {
+    return Array.from({ length: this.pageCount() }, (_, index) => this.page(index));
+  }
+
+  trailer() {
+    return unwrap(this.#core.pdfTrailer(this.#handle));
+  }
+
+  catalog() {
+    return unwrap(this.#core.pdfCatalog(this.#handle));
+  }
+
+  // A null object for a free or absent reference.
+  object({ id, generation = 0 }) {
+    return unwrap(this.#core.pdfObject(this.#handle, id, generation));
+  }
+}
+
+export class PdfPage {
+  #core;
+  #handle;
+  #info;
+
+  constructor(core, handle, info) {
+    this.#core = core;
+    this.#handle = handle;
+    this.#info = info;
+  }
+
+  index() {
+    return this.#info.index;
+  }
+
+  reference() {
+    return this.#info.reference;
+  }
+
+  mediaBox() {
+    return this.#info.mediaBox;
+  }
+
+  cropBox() {
+    return this.#info.cropBox;
+  }
+
+  rotation() {
+    return this.#info.rotation;
+  }
+
+  annotations() {
+    return unwrap(this.#core.pdfPageAnnotations(this.#handle, this.#info.index)).map(
+      (info, index) => new PdfAnnotation(this.#core, this.#handle, this.#info.index, index, info),
+    );
+  }
+
+  fonts() {
+    return unwrap(this.#core.pdfPageFonts(this.#handle, this.#info.index));
+  }
+
+  images() {
+    return unwrap(this.#core.pdfPageImages(this.#handle, this.#info.index));
+  }
+
+  // Extracted on each call.
+  content() {
+    return unwrap(this.#core.pdfPageContent(this.#handle, this.#info.index));
+  }
+
+  object() {
+    return unwrap(this.#core.pdfPageObject(this.#handle, this.#info.index));
+  }
+
+  equals(other) {
+    return other instanceof PdfPage && other.#handle === this.#handle && other.#info.index === this.#info.index;
+  }
+}
+
+export class PdfAnnotation {
+  #core;
+  #handle;
+  #page;
+  #index;
+  #info;
+
+  constructor(core, handle, page, index, info) {
+    this.#core = core;
+    this.#handle = handle;
+    this.#page = page;
+    this.#index = index;
+    this.#info = info;
+  }
+
+  reference() {
+    return this.#info.reference;
+  }
+
+  subtype() {
+    return this.#info.subtype;
+  }
+
+  rect() {
+    return this.#info.rect;
+  }
+
+  contents() {
+    return this.#info.contents;
+  }
+
+  color() {
+    return this.#info.color;
+  }
+
+  content() {
+    return unwrap(this.#core.pdfAnnotationContent(this.#handle, this.#page, this.#index));
+  }
+
+  object() {
+    return unwrap(this.#core.pdfAnnotationObject(this.#handle, this.#page, this.#index));
+  }
+
+  equals(other) {
+    return (
+      other instanceof PdfAnnotation &&
+      other.#handle === this.#handle &&
+      other.#page === this.#page &&
+      other.#index === this.#index
+    );
   }
 }
 

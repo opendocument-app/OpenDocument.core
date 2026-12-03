@@ -1065,6 +1065,166 @@ final class PdfAnnotationTests: XCTestCase {
   }
 }
 
+final class PdfDocumentTests: XCTestCase {
+  private func open() throws -> PdfDocument {
+    try DecodedFile.decode(path: try Fixture.twoPagePdf()).asPdfFile().document()
+  }
+
+  private func assertRect(
+    _ rect: PdfRect?, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    XCTAssertEqual(rect?.x1, x1, file: file, line: line)
+    XCTAssertEqual(rect?.y1, y1, file: file, line: line)
+    XCTAssertEqual(rect?.x2, x2, file: file, line: line)
+    XCTAssertEqual(rect?.y2, y2, file: file, line: line)
+  }
+
+  func testReadsThePageTree() throws {
+    let document = try open()
+
+    XCTAssertEqual(document.pageCount, 2)
+    let first = try document.page(0)
+    XCTAssertEqual(first.index, 0)
+    XCTAssertEqual(first.reference.objectId, 3)
+    assertRect(first.mediaBox, 0, 0, 200, 300)
+    assertRect(first.cropBox, 10, 10, 190, 290)
+    XCTAssertEqual(first.cropBox.width, 180)
+    XCTAssertEqual(first.rotation, 90)
+
+    let second = try document.pages()[1]
+    assertRect(second.cropBox, 0, 0, 100, 100)
+    XCTAssertTrue(try second.annotations().isEmpty)
+    XCTAssertTrue(try second.content().isEmpty)
+
+    XCTAssertEqual(first, try document.page(0))
+    XCTAssertNotEqual(first, second)
+    XCTAssertThrowsError(try document.page(2))
+  }
+
+  func testReadsObjects() throws {
+    let document = try open()
+
+    let root = try document.trailer().get("Root")
+    XCTAssertEqual(root.type, .reference)
+    XCTAssertEqual(try root.asReference().objectId, 1)
+    XCTAssertEqual(try root.asReference().stringValue, "1 0 R")
+
+    let catalog = try document.catalog()
+    XCTAssertEqual(try catalog.keys(), ["Pages", "Type"])
+    XCTAssertTrue(try catalog.get("Missing").isNull)
+
+    let pages = try catalog.get("Pages").resolve()
+    XCTAssertEqual(try pages.get("Count").asInteger(), 2)
+    XCTAssertEqual(try pages.get("Kids").size(), 2)
+    XCTAssertEqual(try pages.get("Kids").at(1).asReference().objectId, 4)
+    XCTAssertThrowsError(try pages.get("Kids").at(2))
+
+    let font = try document.object(PdfObjectReference(objectId: 5, generation: 0))
+    XCTAssertEqual(try font.get("BaseFont").asName(), "Helvetica")
+    XCTAssertThrowsError(try font.get("BaseFont").asString()) { error in
+      XCTAssertEqual((error as NSError).code, ODRError.valueNotStated.rawValue)
+    }
+
+    XCTAssertTrue(
+      try document.object(PdfObjectReference(objectId: 99, generation: 0)).isNull)
+    XCTAssertEqual(
+      try document.object(PdfObjectReference(objectId: 8, generation: 0))
+        .get("Contents").asString(),
+      Data("Note".utf8))
+  }
+
+  func testReadsAnnotations() throws {
+    let annotations = try open().page(0).annotations()
+    XCTAssertEqual(annotations.count, 2)
+
+    let highlight = annotations[0]
+    XCTAssertEqual(highlight.reference?.objectId, 8)
+    XCTAssertEqual(highlight.subtype, "Highlight")
+    assertRect(highlight.rect, 10, 20, 100, 50)
+    XCTAssertEqual(highlight.contents, "Note")
+    XCTAssertEqual(highlight.color?.red, 255)
+    XCTAssertEqual(highlight.color?.green, 0)
+    XCTAssertTrue(try highlight.content().isEmpty)
+    XCTAssertEqual(try highlight.object().get("Subtype").asName(), "Highlight")
+
+    let link = annotations[1]
+    XCTAssertNil(link.reference)
+    XCTAssertEqual(link.subtype, "Link")
+    XCTAssertEqual(link.contents, "\u{e4}")
+    XCTAssertNil(link.color)
+  }
+
+  func testReadsFontsAndImages() throws {
+    let page = try open().page(0)
+
+    let fonts = try page.fonts()
+    XCTAssertEqual(fonts.count, 1)
+    XCTAssertEqual(fonts[0].reference?.objectId, 5)
+    XCTAssertEqual(fonts[0].subtype, "Type1")
+    XCTAssertEqual(fonts[0].name, "Helvetica")
+    XCTAssertFalse(fonts[0].isEmbedded)
+
+    let images = try page.images()
+    XCTAssertEqual(images.count, 1)
+    XCTAssertEqual(images[0].reference.objectId, 7)
+    XCTAssertEqual(images[0].width, 1)
+    XCTAssertEqual(images[0].height, 1)
+    XCTAssertEqual(images[0].mimeType, "image/png")
+    XCTAssertEqual(images[0].data.first, 0x89)
+    XCTAssertEqual(try images[0].object().get("Subtype").asName(), "Image")
+  }
+
+  func testReadsPageContent() throws {
+    let page = try open().page(0)
+    let content = try page.content()
+    XCTAssertEqual(content.count, 4)
+
+    let line = try XCTUnwrap(content[0] as? PdfPath)
+    XCTAssertTrue(line.stroke)
+    XCTAssertFalse(line.fill)
+    XCTAssertEqual(line.strokeColor.red, 255)
+    XCTAssertEqual(line.lineWidth, 2)
+    XCTAssertEqual(line.lineCap, .round)
+    XCTAssertEqual(line.subpaths.count, 1)
+    XCTAssertEqual(line.subpaths[0].start.x, 10)
+    XCTAssertEqual(line.subpaths[0].segments[0].type, .line)
+    XCTAssertEqual(line.subpaths[0].segments[0].end.x, 50)
+
+    let curve = try XCTUnwrap(content[1] as? PdfPath)
+    XCTAssertTrue(curve.fill)
+    XCTAssertFalse(curve.hasFillPattern)
+    XCTAssertEqual(curve.fillColor.blue, 255)
+    let cubic = curve.subpaths[0].segments[0]
+    XCTAssertEqual(cubic.type, .cubic)
+    XCTAssertEqual(cubic.control1.x, 20)
+    XCTAssertEqual(cubic.control1.y, 30)
+
+    let text = try XCTUnwrap(content[2] as? PdfText)
+    XCTAssertEqual(text.text, "Hello")
+    XCTAssertEqual(text.size, 12)
+    XCTAssertEqual(text.transform.e, 20)
+    XCTAssertEqual(text.transform.f, 30)
+    XCTAssertGreaterThan(text.width, 0)
+    XCTAssertEqual(text.renderingMode, .fill)
+    XCTAssertEqual(text.font, try page.fonts()[0])
+
+    let draw = try XCTUnwrap(content[3] as? PdfImageDraw)
+    XCTAssertEqual(draw.transform.a, 10)
+    XCTAssertEqual(draw.transform.e, 60)
+    XCTAssertEqual(draw.image, try page.images()[0])
+    XCTAssertEqual(draw.data, try page.images()[0].data)
+  }
+
+  func testHandlesOutliveTheFileAndDocument() throws {
+    var annotations: [PdfAnnotation] = []
+    do {
+      annotations = try open().page(0).annotations()
+    }
+    XCTAssertEqual(annotations[0].contents, "Note")
+  }
+}
+
 final class MeasureTests: XCTestCase {
   func testConstructionReturnsNilOnFailure() throws {
     let parsed = try XCTUnwrap(Measure(string: "2.5cm"))

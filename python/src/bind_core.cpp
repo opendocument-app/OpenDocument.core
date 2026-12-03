@@ -61,6 +61,7 @@ void odr_python::bind_core(py::module_ &m) {
   py::register_exception<odr::NotEncryptedError>(m, "NotEncryptedError", error);
   py::register_exception<odr::FileEncryptedError>(m, "FileEncryptedError",
                                                   error);
+  py::register_exception<odr::ValueNotStated>(m, "ValueNotStatedError", error);
   py::register_exception<odr::DocumentCopyProtectedException>(
       m, "DocumentCopyProtectedError", error);
 }

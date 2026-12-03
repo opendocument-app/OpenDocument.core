@@ -6,6 +6,7 @@
 #include <odr/html.hpp>
 #include <odr/logger.hpp>
 #include <odr/odr.hpp>
+#include <odr/pdf.hpp>
 
 #include <emscripten/bind.h>
 
@@ -139,6 +140,36 @@ emscripten::val enum_tables() {
   result.set("PdfTextMode",
              table(entry("dual_layer", PdfTextMode::dual_layer),
                    entry("single_layer", PdfTextMode::single_layer)));
+  result.set("PdfObjectType",
+             table(entry("null", PdfObjectType::null),
+                   entry("boolean", PdfObjectType::boolean),
+                   entry("integer", PdfObjectType::integer),
+                   entry("real", PdfObjectType::real),
+                   entry("string", PdfObjectType::string),
+                   entry("name", PdfObjectType::name),
+                   entry("array", PdfObjectType::array),
+                   entry("dictionary", PdfObjectType::dictionary),
+                   entry("reference", PdfObjectType::reference)));
+  result.set(
+      "PdfTextRenderingMode",
+      table(entry("fill", PdfTextRenderingMode::fill),
+            entry("stroke", PdfTextRenderingMode::stroke),
+            entry("fill_stroke", PdfTextRenderingMode::fill_stroke),
+            entry("invisible", PdfTextRenderingMode::invisible),
+            entry("fill_clip", PdfTextRenderingMode::fill_clip),
+            entry("stroke_clip", PdfTextRenderingMode::stroke_clip),
+            entry("fill_stroke_clip", PdfTextRenderingMode::fill_stroke_clip),
+            entry("clip", PdfTextRenderingMode::clip)));
+  result.set("PdfLineCap",
+             table(entry("butt", PdfLineCap::butt),
+                   entry("round", PdfLineCap::round),
+                   entry("projecting_square", PdfLineCap::projecting_square)));
+  result.set("PdfLineJoin", table(entry("miter", PdfLineJoin::miter),
+                                  entry("round", PdfLineJoin::round),
+                                  entry("bevel", PdfLineJoin::bevel)));
+  result.set("PdfPathSegmentType",
+             table(entry("line", PdfPathSegmentType::line),
+                   entry("cubic", PdfPathSegmentType::cubic)));
   result.set("EncryptionState",
              table(entry("unknown", EncryptionState::unknown),
                    entry("not_encrypted", EncryptionState::not_encrypted),

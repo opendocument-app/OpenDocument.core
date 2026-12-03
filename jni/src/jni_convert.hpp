@@ -15,6 +15,11 @@
 
 namespace odr_jni {
 
+/// `NewObject` of @p class_name through the constructor of @p signature;
+/// nullptr with a pending exception where that fails.
+jobject new_object(JNIEnv *env, const char *class_name, const char *signature,
+                   ...);
+
 // C++ to Java; optionals map to null.
 jstring make_string_opt(JNIEnv *env, const std::optional<std::string> &value);
 jobject make_integer_opt(JNIEnv *env, const std::optional<std::int32_t> &value);

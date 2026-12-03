@@ -137,8 +137,17 @@ The release run heads these entries with the version and opens a fresh
   and what its appearance paints; `PdfFont` and `PdfImage` their reference
   and what the parser read. Each handle has `object()`, the raw dictionary as
   a `PdfObject`, and `PdfDocument::object` reads any object by its
-  `PdfObjectReference`. C++ only for now; the bindings follow. See
-  `docs/design/pdf-inspection.md`.
+  `PdfObjectReference`. See `docs/design/pdf-inspection.md`.
+- pyodr, Java, Swift and npm bind the view by one set of rules: a value the
+  file need not state is `None`, `null` or `nil` rather than a `has_*` pair,
+  and the content kinds are classes, or plain objects with a `kind` in npm.
+  npm's `Document.pdfDocument()` addresses the session's one parse by page
+  and annotation index, and hands out fonts, images, content and objects as
+  plain values that survive `postMessage`.
+- The parser no longer fails every reference in a consumer built with
+  hidden visibility on Apple arm64, such as a pybind11 module: its objects no
+  longer depend on `type_info`.
+- Swift names `ODRErrorValueNotStated`; Python raises `ValueNotStatedError`.
 
 ### Editing
 
