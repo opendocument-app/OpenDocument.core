@@ -11,6 +11,7 @@ open http://localhost:8732/grid.html
 open http://localhost:8732/grid-cut.html
 open http://localhost:8732/grid-keys.html
 open http://localhost:8732/sheets.html
+open http://localhost:8732/sheet-gestures.html
 open http://localhost:8732/chunks.html
 open http://localhost:8732/nochunks.html
 open http://localhost:8732/positions.html
@@ -57,6 +58,10 @@ column wash naming its sheet, `setPage` choosing the sheet `odr.sheet`
 answers for, writes on both in one log in the order taken, one undo history
 across them, a row insert undone while the other sheet is shown, one pin on
 the page, and an edit past the content touching only its own sheet.
+
+`sheet-gestures.html` is the same workbook with the template of a new sheet:
+sheets inserted, moved and removed, what the log names them by, the undo of
+each, and what is refused.
 
 `serve` serves `document.css`, `spreadsheet.css`, `editing.js`,
 `spreadsheet.js`, `sheet-editing.js` and `viewport.js` out of

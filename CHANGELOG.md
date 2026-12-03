@@ -53,6 +53,9 @@ The release run heads these entries with the version and opens a fresh
 - `odr.editing.supports("insertTextBox")` says whether a page takes that call,
   for every `odr.editing` gesture: a csv takes no `format`, a page of one slide
   no `insertTextBox`.
+- `odr.editing.insertSheet`, `removeSheet` and `moveSheet` edit the sheets of a
+  workbook in its whole-document page, each one undo step. `sheetNames()`
+  answers their names in order.
 - `odr.onAnnotationToolChange({tool})` reports the armed pdf marking tool, also
   over the host bridge, as `annotationToolChange`.
 

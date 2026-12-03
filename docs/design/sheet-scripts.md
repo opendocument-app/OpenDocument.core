@@ -71,6 +71,9 @@ of sheets. Its steps are one history, in the order taken.
 | `setSheetOptions`, `enable`, `disable` | every sheet |
 | `loadFormulas` | every sheet, one module for all of them |
 
+A sheet that is inserted, removed or moved rebinds the list through
+`odr.followSheets`; a sheet keeps its interface and its editor for an undo.
+
 ## Left
 
 - **Formulas across sheets in the page.** A write on one sheet does not

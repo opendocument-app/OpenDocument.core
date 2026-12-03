@@ -1,0 +1,149 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet gesture checks</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <!-- what `write_page_layout_style` writes -->
+    <style>
+      @media screen{[data-odr-page-current] .odr-page:not(.odr-page-current){display:none}}
+    </style>
+  </head>
+  <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts" data-odr-page-layout="single">
+    <!-- A workbook with two sheets, edited as a whole (`structure-editing.md`). -->
+    <div class="odr-sheet odr-page" data-odr-sheet="0" data-odr-sheet-name="one" data-odr-sheet-extent="2,2" data-odr-sheet-max="6,8" data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter:30px;--odr-sheet-width:190px">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" /><col style="width: 80px" /><col style="width: 80px" />
+        <thead><tr><th class="odr-sheet-corner"></th><th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" /><col style="width: 80px" /><col style="width: 80px" />
+        <tbody>
+          <tr><th class="odr-sheet-row-header">1</th><td>a1</td><td>b1</td></tr>
+          <tr><th class="odr-sheet-row-header">2</th><td>a2</td><td>b2</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="odr-sheet odr-page" data-odr-sheet="1" data-odr-sheet-name="two" data-odr-sheet-extent="2,2" data-odr-sheet-max="6,8" data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter:30px;--odr-sheet-width:190px">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" /><col style="width: 80px" /><col style="width: 80px" />
+        <thead><tr><th class="odr-sheet-corner"></th><th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" /><col style="width: 80px" /><col style="width: 80px" />
+        <tbody>
+          <tr><th class="odr-sheet-row-header">1</th><td>x1</td><td>y1</td></tr>
+          <tr><th class="odr-sheet-row-header">2</th><td>x2</td><td>y2</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- what `write_sheet_template` writes; the second sheet cannot be removed -->
+    <template class="odr-sheet-template" data-odr-kept="1">
+      <div class="odr-sheet odr-page" data-odr-sheet="0" data-odr-sheet-name="Sheet1" data-odr-sheet-extent="1,1" data-odr-sheet-max="6,8" data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter:30px;--odr-sheet-width:110px">
+        <table class="odr-sheet-head">
+          <col class="odr-sheet-gutter" /><col style="width: 80px" />
+          <thead><tr><th class="odr-sheet-corner"></th><th class="odr-sheet-column-header">A</th></tr></thead>
+        </table>
+        <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+          <col class="odr-sheet-gutter" /><col style="width: 80px" />
+          <tbody><tr><th class="odr-sheet-row-header">1</th><td></td></tr></tbody>
+        </table>
+      </div>
+    </template>
+
+    <div id="report" style="margin-top:40px"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="viewport.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function names() {
+        return odr.editing.sheetNames().join(" ");
+      }
+      function press(target, key) {
+        target.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true }));
+      }
+      function write(text) {
+        odr.sheet.pin({ column: 0, row: 0 });
+        press(document.body, "q");
+        var editor = document.querySelector(".odr-sheet-editor");
+        editor.value = text;
+        press(editor, "Enter");
+      }
+      var refused = [];
+      odr.onEditRefused = function (detail) {
+        refused.push(detail);
+      };
+      function settled() {
+        return new Promise(function (resolve) {
+          window.setTimeout(resolve, 0);
+        });
+      }
+
+      note("before the mode is on");
+      check("the page takes the gestures", ["insertSheet", "removeSheet", "moveSheet"].every(odr.editing.supports));
+      check("and does nothing yet", odr.editing.insertSheet() === false && names() === "one two");
+      odr.editing.enable();
+
+      note("an insert");
+      check("goes after the sheet shown", odr.editing.insertSheet() === true && names() === "one Sheet3 two", names());
+      check("and shows", odr.sheet === odr.sheets[1] && odr.getPage() === 1, odr.getPage());
+      write("new");
+      check("a cell of it can be written", odr.sheet.cellAt(0, 0).textContent === "new");
+      var log = ops();
+      check(
+        "the log names it by its place",
+        log.length === 2 && log[0].op === "insertSheet" && log[0].index === 1 && log[0].name === "Sheet3" && log[1].sheet === 1,
+        log
+      );
+
+      note("a move");
+      check("moves the sheet shown", odr.editing.moveSheet({ index: 0 }) === true && names() === "Sheet3 one two", names());
+      write("moved");
+      log = ops();
+      check("a write after it names the new place", log.length === 4 && log[1].sheet === 1 && log[2].op === "moveSheet" && log[3].sheet === 0, log);
+      check("undo takes the write back", odr.editing.undo() && odr.sheets[0].cellAt(0, 0).textContent === "new");
+      check("then the move", odr.editing.undo() && names() === "one Sheet3 two", names());
+      check("redo moves it again", odr.editing.redo() && names() === "Sheet3 one two", names());
+
+      note("a removal");
+      check("a sheet core keeps stays", odr.editing.removeSheet({ sheet: 2 }) === false && refused.length === 1 && names() === "Sheet3 one two", refused);
+      check("another goes", odr.editing.removeSheet({ sheet: 1 }) === true && names() === "Sheet3 two" && odr.sheets.length === 2);
+      check("the last op says which", ops()[ops().length - 1].op === "removeSheet" && ops()[ops().length - 1].sheet === 1, ops());
+      check("undo brings it back with its cells", odr.editing.undo() && names() === "Sheet3 one two" && odr.sheets[1].cellAt(0, 0).textContent === "a1");
+
+      note("what is refused");
+      refused = [];
+      check(
+        "a taken name, a bad one and a place past the end",
+        !odr.editing.insertSheet({ name: "TWO" }) &&
+          !odr.editing.insertSheet({ name: "a/b" }) &&
+          !odr.editing.insertSheet({ index: 9 }) &&
+          !odr.editing.moveSheet({ index: 3 }) &&
+          refused.length > 0 &&
+          names() === "Sheet3 one two",
+        refused
+      );
+
+      note("removing the sheet shown");
+      settled()
+        .then(function () {
+          odr.setPage(0);
+          check("takes the one shown", odr.editing.removeSheet() === true && names() === "one two", names());
+          return settled();
+        })
+        .then(function () {
+          check("and shows the one now in its place", odr.getPage() === 0 && odr.sheet === odr.sheets[0], odr.getPage());
+          while (odr.editing.undo()) {}
+          check("undo of everything leaves the workbook as it was", names() === "one two" && ops().length === 0, [names(), ops()]);
+        });
+    </script>
+  </body>
+</html>

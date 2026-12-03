@@ -2390,6 +2390,11 @@ public:
     return frame_id;
   }
 
+  [[nodiscard]] bool
+  spreadsheet_is_removable(const ElementIdentifier /*sheet*/) const override {
+    return true;
+  }
+
   /// A `table:table` with one column and one row, as a new document has
   /// (ODF 1.3 part 3, 9.1.2), before the sheet at @p index or after the last.
   [[nodiscard]] ElementIdentifier

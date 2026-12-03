@@ -678,6 +678,36 @@
       return delegate("moveSlide", request || {});
     },
 
+    /// The names of the workbook's sheets, in order; empty where the page does
+    /// not hold them all.
+    sheetNames: function () {
+      return document.querySelector("template.odr-sheet-template") === null
+        ? []
+        : Array.prototype.map.call(
+            document.querySelectorAll(".odr-sheet"),
+            function (sheet) {
+              return sheet.getAttribute("data-odr-sheet-name");
+            }
+          );
+    },
+
+    /// Inserts an empty sheet at `index`, else after the one shown, named
+    /// `name`, else by its number. False where refused.
+    insertSheet: function (request) {
+      return delegate("insertSheet", request || {});
+    },
+
+    /// Removes the `sheet`-th sheet, else the one shown. False where refused.
+    removeSheet: function (request) {
+      return delegate("removeSheet", request || {});
+    },
+
+    /// Puts the `sheet`-th sheet, else the one shown, at `index` among the
+    /// sheets, counted after the move. False where refused.
+    moveSheet: function (request) {
+      return delegate("moveSheet", request || {});
+    },
+
     /// Removes the rows the selection spans. False where refused.
     deleteRows: function () {
       return delegate("deleteRows");
