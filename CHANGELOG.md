@@ -81,6 +81,12 @@ The release run heads these entries with the version and opens a fresh
   custom shows and sections, the links and outline entries that lead to it,
   its relationship, content type, part and notes slide while it is gone.
 
+- `HtmlConfig::editing_frame_prompt` words the prompt an empty frame on a
+  slide or drawing page shows, at render time; unset keeps "Add text", an
+  empty string shows none. `odr.editing.setFramePrompt` still overrides it.
+  The bindings carry it as `editing_frame_prompt` (Python) and
+  `editingFramePrompt` (Java, Swift, wasm).
+
 ### Build and packaging
 
 - The formula module is the page module now, since it also carries the op
@@ -144,18 +150,7 @@ The release run heads these entries with the version and opens a fresh
   npm's `Document.pdfDocument()` addresses the session's one parse by page
   and annotation index, and hands out fonts, images, content and objects as
   plain values that survive `postMessage`.
-- The parser no longer fails every reference in a consumer built with
-  hidden visibility on Apple arm64, such as a pybind11 module: its objects no
-  longer depend on `type_info`.
 - Swift names `ODRErrorValueNotStated`; Python raises `ValueNotStatedError`.
-
-### Editing
-
-- `HtmlConfig::editing_frame_prompt` words the prompt an empty frame on a
-  slide or drawing page shows, at render time; unset keeps "Add text", an
-  empty string shows none. `odr.editing.setFramePrompt` still overrides it.
-  The bindings carry it as `editing_frame_prompt` (Python) and
-  `editingFramePrompt` (Java, Swift, wasm).
 
 ## v7.10.0 - 2026-11-28
 
