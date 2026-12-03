@@ -37,6 +37,10 @@ The release run heads these entries with the version and opens a fresh
 
 ### File types
 
+- `DecodeOptions::file_name` says what a document is called where the file opened
+  is a cached copy under another name. Detection needs it for Markdown.
+- A pdf with other data before its header, such as a saved HTTP response header,
+  is detected as pdf.
 - `file_type_by_mimetype` and `file_type_by_file_extension` ignore case, and
   know the other MIME names that mail and file apps send for doc, xls and ppt,
   such as `application/x-msword`.

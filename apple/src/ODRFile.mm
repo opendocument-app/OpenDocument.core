@@ -386,6 +386,9 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
     }
     native.csv.separator = csv_delimiter(options.csv.separator);
     native.csv.quote = csv_delimiter(options.csv.quote);
+    if (options.fileName != nil) {
+      native.file_name = to_string(options.fileName);
+    }
     return [ODRDecodedFile
         decodedFileWithHandle:odr::open(to_string(path), native)];
   });

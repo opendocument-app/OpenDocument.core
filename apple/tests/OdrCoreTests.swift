@@ -140,6 +140,13 @@ final class DecodeTests: XCTestCase {
     XCTAssertNotNil(root.firstDescendant(ofType: Sheet.self))
   }
 
+  func testOptionsNameTheDocument() throws {
+    let options = DecodeOptions()
+    options.fileName = "readme.md"
+    let path = try write("# title\n", as: "cache-7")
+    XCTAssertEqual(try DecodedFile.decode(path: path, options: options).fileType, .markdown)
+  }
+
   func testCsvDelimitersMustBeSingleBytes() throws {
     let path = try write("a;b\nc;d\n", as: "table.csv")
     let options = DecodeOptions()

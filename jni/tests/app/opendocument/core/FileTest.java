@@ -171,6 +171,17 @@ class FileTest {
   }
 
   @Test
+  void openTakesTheNameOfTheDocument() throws IOException {
+    Path path = Files.writeString(tempDir.resolve("cache-7"), "# title\n");
+    DecodeOptions options = new DecodeOptions();
+    options.fileName = "readme.md";
+
+    try (DecodedFile file = Odr.open(path.toString(), options)) {
+      assertEquals(FileType.MARKDOWN, file.fileType());
+    }
+  }
+
+  @Test
   void listFileTypes() throws IOException {
     Path odt = TestFiles.odtFile(tempDir);
     assertTrue(Odr.listFileTypes(odt.toString()).contains(FileType.OPENDOCUMENT_TEXT));

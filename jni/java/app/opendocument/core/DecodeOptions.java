@@ -17,6 +17,12 @@ public final class DecodeOptions {
   /** Format-specific overrides for a file decoded as csv. */
   public CsvOptions csv = new CsvOptions();
 
+  /**
+   * What the file is called, where its own name is not the document's, such as a cached copy;
+   * {@code null} for its own.
+   */
+  public String fileName;
+
   // Flattened for the native layer.
   int asFileTypeNative() {
     return asFileType == null ? -1 : asFileType.toNative();

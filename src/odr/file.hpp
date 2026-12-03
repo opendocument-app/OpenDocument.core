@@ -304,6 +304,9 @@ struct DecodeOptions final {
   std::vector<FileType> file_type_priority;
   /// Format-specific overrides for a file decoded as csv.
   CsvOptions csv;
+  /// What the file is called, where its own name is not the document's, such
+  /// as a cached copy. Detection asks it what the content cannot tell.
+  std::string file_name;
 
   /// Decode as exactly @p type, skipping detection.
   [[nodiscard]] static DecodeOptions as(FileType type);

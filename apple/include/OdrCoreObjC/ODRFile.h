@@ -247,6 +247,9 @@ NS_SWIFT_NAME(DecodeOptions)
 @property(nonatomic, copy) NSArray<NSNumber *> *fileTypePriority;
 /// Format-specific overrides for a file decoded as csv.
 @property(nonatomic, strong) ODRCsvOptions *csv;
+/// What the file is called, where its own name is not the document's, such as a
+/// cached copy. `nil` for its own.
+@property(nonatomic, copy, nullable) NSString *fileName;
 @end
 
 /// A file, decoded or not — `odr::File`.

@@ -269,3 +269,10 @@ def test_image_read_rejects_archive_corruption():
     image = pyodr.open(archive.as_filesystem().open("/image.png")).as_image_file()
     with pytest.raises(RuntimeError, match="stream read failed"):
         image.read()
+
+
+def test_options_name_the_document(tmp_path):
+    path = tmp_path / "cache-7"
+    path.write_text("# title\n")
+    options = pyodr.DecodeOptions(file_name="readme.md")
+    assert pyodr.open(str(path), options).file_type() == pyodr.FileType.markdown

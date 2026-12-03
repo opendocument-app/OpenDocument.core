@@ -258,9 +258,10 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_Odr_openWithOptionsNative(
     JNIEnv *env, jclass, jstring path, jint as_file_type,
     jintArray file_type_priority, jint csv_encoding, jint csv_separator,
-    jint csv_quote) {
+    jint csv_quote, jstring file_name) {
   return guarded(env, [&] {
     odr::DecodeOptions options;
+    options.file_name = to_string(env, file_name);
     if (as_file_type >= 0) {
       options.as_file_type = static_cast<odr::FileType>(as_file_type);
     }

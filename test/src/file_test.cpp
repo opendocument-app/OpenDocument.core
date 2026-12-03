@@ -128,6 +128,33 @@ TEST(File, from_memory_is_unnamed_unless_told) {
 }
 
 /// Reading a file into memory drops its path but not what it is called.
+TEST(File, options_name_a_file_whose_own_name_is_not_the_document_s) {
+  const File file = File::from_memory("# title\n", "cache-7");
+  DecodeOptions options;
+  EXPECT_EQ(open(file, options).file_type(), FileType::text_file);
+
+  options.file_name = "Read/Me.MD";
+  EXPECT_EQ(open(file, options).file_type(), FileType::markdown);
+  options.file_type_priority = {FileType::markdown};
+  EXPECT_EQ(open(file, options).file_type(), FileType::markdown);
+}
+
+TEST(File, a_pdf_is_found_past_data_before_its_header) {
+  const std::string pdf = internal::util::file::read(
+      TestData::test_file_path("odr-public/pdf/style-various-1.pdf"));
+  for (const std::string prefix :
+       {"HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n\r\n",
+        "\xef\xbb\xbf"}) {
+    const File file = File::from_memory(prefix + pdf);
+    EXPECT_EQ(open(file).file_type(), FileType::portable_document_format);
+    EXPECT_EQ(mimetype(file), "application/pdf");
+  }
+
+  EXPECT_EQ(open(File::from_memory("a pdf starts with\n%PDF-1.4\n%%EOF\n"))
+                .file_type(),
+            FileType::text_file);
+}
+
 TEST(File, a_file_read_into_memory_keeps_its_name) {
   const internal::DiskFile on_disk(
       TestData::test_file_path("odr-public/odt/about.odt"));

@@ -25,12 +25,14 @@
 #include <odr/internal/rtf/rtf_file.hpp>
 #include <odr/internal/svg/svg_file.hpp>
 #include <odr/internal/svm/svm_file.hpp>
+#include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/xml/xml_file.hpp>
 #include <odr/internal/zip/zip_file.hpp>
 
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <string>
 
 namespace odr::internal {
 
@@ -52,17 +54,39 @@ template <typename T> auto priority_comparator(const std::vector<T> &priority) {
   };
 }
 
-/// The type @p file's name claims that no content probe can produce
-/// (`detect_by_content == false`), or `unknown`. A name only ever adds a
-/// candidate the bytes already allow — it never claims them.
-FileType file_type_by_name(const abstract::File &file) {
-  const std::string name = file.name();
+/// The type @p file_name, else the name of @p file, claims that no content
+/// probe can produce (`detect_by_content == false`), or `unknown`. A name only
+/// ever adds a candidate the bytes already allow — it never claims them.
+FileType file_type_by_name(const abstract::File &file,
+                           const std::string &file_name) {
+  const std::string path = file_name.empty() ? file.name() : file_name;
+  const std::string name = path.substr(path.find_last_of('/') + 1);
   if (name.empty()) {
     return FileType::unknown;
   }
   const FileType type = file_type_by_file_extension(RelPath(name).extension());
   return capabilities_by_file_type(type).detect_by_content ? FileType::unknown
                                                            : type;
+}
+
+/// The pdf in @p file where other data comes before its header, such as a saved
+/// HTTP response header; null where there is none. Readers take the header
+/// within the first 1024 bytes (ISO 32000-1 annex H, note 13).
+std::unique_ptr<pdf::PdfFile>
+open_pdf_past_prefix(const std::shared_ptr<abstract::File> &file) {
+  if (!util::stream::read(*file->stream(), 1024).contains("%PDF-")) {
+    return nullptr;
+  }
+  try {
+    auto result = std::make_unique<pdf::PdfFile>(file);
+    // the parser recovers from anything, also a text that names the header
+    const FileMeta meta = result->file_meta();
+    return meta.entry_count.has_value() || meta.password_encrypted
+               ? std::move(result)
+               : nullptr;
+  } catch (...) {
+    return nullptr;
+  }
 }
 
 /// Whether @p file is the ooxml that was asked for. An encrypted one names no
@@ -329,7 +353,8 @@ open_file_as(const std::shared_ptr<abstract::File> &file, const FileType as,
 
 std::vector<FileType>
 open_strategy::list_file_types(const std::shared_ptr<abstract::File> &file,
-                               const Logger &logger) {
+                               const Logger &logger,
+                               const std::string &file_name) {
   if (file == nullptr) {
     throw NullPointerError("file");
   }
@@ -405,6 +430,10 @@ open_strategy::list_file_types(const std::shared_ptr<abstract::File> &file,
     } catch (...) {
       ODR_VERBOSE(logger, "failed to open as svm");
     }
+  } else if (file_type == FileType::unknown &&
+             open_pdf_past_prefix(file) != nullptr) {
+    ODR_VERBOSE(logger, "pdf with data before its header");
+    result.push_back(FileType::portable_document_format);
   } else if (file_type == FileType::unknown) {
     try {
       ODR_VERBOSE(logger, "try open as text");
@@ -447,7 +476,7 @@ open_strategy::list_file_types(const std::shared_ptr<abstract::File> &file,
       // last, so it outranks the probes: markdown has no signature and every
       // text file is valid markdown, leaving the name the only thing that can
       // say so
-      if (const FileType by_name = file_type_by_name(*file);
+      if (const FileType by_name = file_type_by_name(*file, file_name);
           by_name != FileType::unknown) {
         ODR_VERBOSE(logger,
                     "name says " << file_type_to_string(by_name) << ", adding");
@@ -563,6 +592,12 @@ open_by_cascade(const std::shared_ptr<abstract::File> &file,
   if (file_type == FileType::unknown) {
     ODR_VERBOSE(logger, "handle unknown file type");
 
+    if (std::unique_ptr<pdf::PdfFile> pdf_file = open_pdf_past_prefix(file);
+        pdf_file != nullptr) {
+      ODR_VERBOSE(logger, "pdf with data before its header");
+      return pdf_file;
+    }
+
     try {
       ODR_VERBOSE(logger, "try open as text");
 
@@ -570,7 +605,7 @@ open_by_cascade(const std::shared_ptr<abstract::File> &file,
 
       // before the probes: a markdown file parsing as csv is still markdown,
       // and the name is the only thing that can say so
-      if (const FileType by_name = file_type_by_name(*file);
+      if (const FileType by_name = file_type_by_name(*file, options.file_name);
           by_name != FileType::unknown) {
         ODR_VERBOSE(logger,
                     "name says " << file_type_to_string(by_name) << ", try it");
@@ -641,7 +676,7 @@ open_by_probe(const std::shared_ptr<abstract::File> &file,
               const DecodeOptions &options, const Logger &logger) {
   ODR_VERBOSE(logger, "probe file types");
   std::vector<FileType> probe_types =
-      open_strategy::list_file_types(file, logger);
+      open_strategy::list_file_types(file, logger, options.file_name);
   auto probe_types_end = std::ranges::unique(probe_types).begin();
   probe_types.erase(probe_types_end, probe_types.end());
   // more specific file types are further down the list, so we bring them up
