@@ -2825,9 +2825,9 @@
     return true;
   }
 
-  /// The slide a removal or a move takes: the @p page -th, else
-  /// `gesturePage`. Null on a page without slide templates, which is no presentation
-  /// or a view of one slide.
+  /// The slide a removal or a move takes: the @p page -th, else `gesturePage`.
+  /// Null on a page without slide templates, which is no presentation or a view
+  /// of one slide.
   function slideOf(request) {
     if (slideTemplates().length === 0) {
       return null;
@@ -2937,15 +2937,11 @@
     var page =
       request.page === undefined ? gesturePage() : pages()[request.page];
     var template = document.querySelector("template.odr-text-box-template");
-    var lengths = [request.x, request.y, request.width, request.height];
-    var placed = lengths.some(function (length) {
-      return length !== undefined;
+    var placed = ["x", "y", "width", "height"].some(function (key) {
+      return request[key] !== undefined;
     });
-    var box = request;
-    if (!placed && page) {
-      box = defaultBox(page);
-      lengths = [box.x, box.y, box.width, box.height];
-    }
+    var box = placed || !page ? request : defaultBox(page);
+    var lengths = [box.x, box.y, box.width, box.height];
     var valid =
       page !== null &&
       page !== undefined &&

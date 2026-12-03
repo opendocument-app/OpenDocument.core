@@ -931,6 +931,7 @@
     }
     var hash = link.getAttribute("href");
     var target = hashedElement(hash);
+    var index = hashedPage(hash);
     if (target !== null) {
       odr.chunks.show(target);
       taken();
@@ -944,8 +945,8 @@
     if (target !== null) {
       target.scrollIntoView({ block: "start", inline: "nearest" });
       remember();
-    } else if (hashedPage(hash) !== null) {
-      odr.setPage(hashedPage(hash));
+    } else if (index !== null) {
+      odr.setPage(index);
     }
   });
 })();
