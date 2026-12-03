@@ -2390,9 +2390,9 @@ public:
     return frame_id;
   }
 
-  [[nodiscard]] bool
-  spreadsheet_is_removable(const ElementIdentifier /*sheet*/) const override {
-    return true;
+  [[nodiscard]] std::vector<ElementIdentifier>
+  spreadsheet_kept_sheets() const override {
+    return {};
   }
 
   /// A `table:table` with one column and one row, as a new document has

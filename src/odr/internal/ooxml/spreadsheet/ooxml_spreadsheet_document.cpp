@@ -971,27 +971,45 @@ public:
     return sheet;
   }
 
-  [[nodiscard]] bool
-  spreadsheet_is_removable(const ElementIdentifier sheet) const override {
-    const ElementRegistry::ElementRelations &relations =
-        *m_registry->element_relations(sheet);
-    const formula::SheetEdit rows{
-        .sheet = m_registry->sheet_element_at(sheet).name,
-        .count = std::numeric_limits<std::uint32_t>::max(),
-        .insert = false};
-    try {
-      return m_document->related_parts(relations.origin, "pivotTable")
-                 .empty() &&
-             !get_node(sheet).child("tableParts").child("tablePart") &&
-             std::ranges::none_of(
-                 m_document->related_parts(AbsPath("/xl/workbook.xml"),
-                                           "pivotCacheDefinition"),
-                 [&](const pugi::xml_node cache) {
-                   return loses_pivot_source(cache, rows);
-                 });
-    } catch (const std::exception &) {
-      return false;
+  /// Those holding a table or a pivot table, and those a pivot cache reads.
+  /// Reads the file, not `related_parts`, which marks a part as written. Every
+  /// sheet where a part does not parse.
+  [[nodiscard]] std::vector<ElementIdentifier>
+  spreadsheet_kept_sheets() const override {
+    std::vector<ElementIdentifier> all;
+    std::vector<ElementIdentifier> result;
+    for (ElementIdentifier id = element_first_child(m_document->root_element());
+         id != null_element_id; id = element_next_sibling(id)) {
+      all.push_back(id);
     }
+    try {
+      const std::shared_ptr<abstract::ReadableFilesystem> files =
+          m_document->as_filesystem();
+      std::vector<pugi::xml_document> caches;
+      for (const AbsPath &path : parse_relationship_targets(
+               *files, AbsPath("/xl/workbook.xml"), "pivotCacheDefinition")) {
+        caches.push_back(xml::parse(*files, path));
+      }
+      for (const ElementIdentifier id : all) {
+        const formula::SheetEdit rows{
+            .sheet = m_registry->sheet_element_at(id).name,
+            .count = std::numeric_limits<std::uint32_t>::max(),
+            .insert = false};
+        if (get_node(id).child("tableParts").child("tablePart") ||
+            !parse_relationship_targets(
+                 *files, m_registry->element_relations(id)->origin,
+                 "pivotTable")
+                 .empty() ||
+            std::ranges::any_of(caches, [&](const pugi::xml_document &cache) {
+              return loses_pivot_source(cache.document_element(), rows);
+            })) {
+          result.push_back(id);
+        }
+      }
+    } catch (const std::exception &) {
+      return all;
+    }
+    return result;
   }
 
   /// References to the sheet stay as written and read `#REF!` while it is
@@ -1003,7 +1021,8 @@ public:
       throw UnsupportedOperation();
     }
     // decided before anything is written
-    if (!spreadsheet_is_removable(element_id)) {
+    const std::vector<ElementIdentifier> kept = spreadsheet_kept_sheets();
+    if (std::ranges::find(kept, element_id) != kept.end()) {
       throw UnsupportedOperation();
     }
     // what the save rewrites must parse

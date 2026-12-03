@@ -119,6 +119,18 @@
       check("the last op says which", ops()[ops().length - 1].op === "removeSheet" && ops()[ops().length - 1].sheet === 1, ops());
       check("undo brings it back with its cells", odr.editing.undo() && names() === "Sheet3 one two" && odr.sheets[1].cellAt(0, 0).textContent === "a1");
 
+      note("the grid of a new sheet");
+      odr.sheets[0].setGrid(false);
+      odr.editing.insertSheet({ index: 1 });
+      check("does not follow one sheet's", odr.sheets[1].hasGrid() === true);
+      odr.editing.undo();
+      odr.sheets[0].setGrid(true);
+      odr.editing.setSheetOptions({ grid: false });
+      odr.editing.insertSheet({ index: 1 });
+      check("follows what the host set on all", odr.sheets[1].hasGrid() === false);
+      odr.editing.undo();
+      odr.editing.setSheetOptions({ grid: true });
+
       note("what is refused");
       refused = [];
       check(
