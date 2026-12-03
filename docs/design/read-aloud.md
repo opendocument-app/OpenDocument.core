@@ -50,8 +50,9 @@ page -> host  {type: "readAloud", detail: {id, text, lang, flush}}  // speak thi
 - `null` comes at the end, and at the end of a slide when the reading is
   not `continuous` (decision 3). `next()` then goes on with the next slide.
 - `selection` starts at the block the selection starts in, or a sheet's
-  pinned cell. Without either it starts from the view: the first text from
-  the top of the view, or the page a single-page layout shows.
+  pinned cell. Without either it starts from the view: the first text in
+  reading order that shows, the page a single-page layout shows, or the first
+  text after the view.
 - One utterance is one block: a paragraph, a heading, a list item, a table
   cell, a slide's text box. Blocks come from the walk search uses, which
   skips hidden glyph layers, sheet headers and scripts: `odr.blocks` in

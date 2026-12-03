@@ -832,32 +832,76 @@
     return readable(root, node) ? node : null;
   }
 
-  function caretAt(x, y) {
-    if (typeof document.caretPositionFromPoint === "function") {
-      var position = document.caretPositionFromPoint(x, y);
-      return position === null ? null : [position.offsetNode, position.offset];
+  /// What of the window shows content. A sheet's headers stick over its cells,
+  /// and only a sheet is read from the column scrolled to.
+  function viewport(root) {
+    var corner = root.querySelector(":scope>.odr-sheet-head .odr-sheet-corner");
+    if (corner === null) {
+      return { top: 0, left: -Infinity, bottom: window.innerHeight, right: Infinity };
     }
-    if (typeof document.caretRangeFromPoint === "function") {
-      var range = document.caretRangeFromPoint(x, y);
-      return range === null ? null : [range.startContainer, range.startOffset];
-    }
-    return null;
+    var rect = corner.getBoundingClientRect();
+    return {
+      top: Math.max(0, rect.bottom),
+      left: Math.max(0, rect.right),
+      bottom: window.innerHeight,
+      right: window.innerWidth,
+    };
   }
 
-  /// The first text from the top of the view, or the page shown. Tried a
-  /// line apart, so a short block at the top is not stepped over.
+  /// The lines of @p text that are not above the view, by their middle.
+  function linesFrom(text, port) {
+    var range = document.createRange();
+    range.selectNodeContents(text);
+    return Array.prototype.filter.call(range.getClientRects(), function (rect) {
+      return rect.width > 0 && (rect.top + rect.bottom) / 2 > port.top;
+    });
+  }
+
+  function shows(rect, port) {
+    return rect.top < port.bottom && rect.right > port.left && rect.left < port.right;
+  }
+
+  /// The first text in reading order that shows, or a chunk in view that has
+  /// not loaded; else the page shown, else the first text after the view.
   function firstInView(root) {
-    for (var y = 4; y < window.innerHeight; y += 16) {
-      for (var x = 0.1; x < 1; x += 0.4) {
-        var hit = caretAt(window.innerWidth * x, y);
-        var node = hit === null ? null : inSource(root, hit[0], hit[1]);
-        if (node !== null && node.nodeType === Node.TEXT_NODE) {
-          return node;
+    var view = odr.documentView;
+    var paginated = view !== undefined && view.active() && view.source === root;
+    var port = viewport(root);
+    var following = null;
+    var walk = blocks.walker(paginated ? document.body : root, {
+      reject: function (element) {
+        if (reject(element)) {
+          return true;
         }
+        // asking for the text of a chunk out of view would lay it out
+        if (!element.matches(".odr-chunk, .odr-pagination-chunk")) {
+          return false;
+        }
+        var rect = element.getBoundingClientRect();
+        if (rect.top >= port.bottom && following === null) {
+          following = inSource(root, element, 0);
+        }
+        return rect.bottom <= port.top || rect.top >= port.bottom;
+      },
+      atom: atom,
+    });
+    for (var node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+      var text = node.nodeType === Node.TEXT_NODE;
+      if (text ? node.nodeValue.trim() === "" : !pending(node)) {
+        continue;
       }
+      var lines = text ? linesFrom(node, port) : [];
+      var found = text && lines.length === 0 ? null : inSource(root, node, 0);
+      if (found === null) {
+        continue;
+      }
+      if (!text || lines.some(function (rect) { return shows(rect, port); })) {
+        return found;
+      }
+      following = following || found;
     }
     var page = document.querySelector(".odr-page-current");
-    return page !== null && root.contains(page) ? page : null;
+    return page !== null && root.contains(page) ? page : following;
   }
 
   odr.readAloud = {
