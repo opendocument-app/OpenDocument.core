@@ -327,5 +327,13 @@ jobs:
     needs: [matrix, framework, xcframework, test, resolve]
     runs-on: ubuntu-slim
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      # A job no runner picked up is neither `failure` nor `cancelled`.
+      # `test` runs on main and a dispatch only, and a release builds nothing.
+      - if: >-
+          needs.matrix.result != 'success'
+          || needs.resolve.result != 'success'
+          || (github.event_name != 'release' && needs.framework.result != 'success')
+          || (github.event_name != 'release' && needs.matrix.outputs.full == 'true' && needs.test.result != 'success')
+        run: |
+          echo "${{ join(needs.*.result, ',') }}"
+          exit 1
