@@ -10,7 +10,12 @@ os=Windows
 [conf]
 tools.build:compiler_executables={'c': 'msvc', 'cpp': 'msvc'}
 tools.cmake.cmaketoolchain:extra_variables={'CMAKE_CXX_COMPILER_LAUNCHER': 'ccache', 'CMAKE_C_COMPILER_LAUNCHER': 'ccache'}
+# `msvc` names no executable; the Visual Studio generator ignores it, but
+# Botan's configure runs what it is given.
+botan/*:tools.build:compiler_executables={'c': 'cl', 'cpp': 'cl'}
 
 [buildenv]
 CC=ccache msvc
 CXX=ccache msvc
+botan/*:CC=cl
+botan/*:CXX=cl

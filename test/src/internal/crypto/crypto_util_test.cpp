@@ -22,6 +22,12 @@ TEST(CryptoUtil, block_ciphers_reject_partial_blocks) {
         decrypt_triple_des(std::string(24, '\0'), std::string(8, '\0'), input),
         std::invalid_argument);
   }
+  EXPECT_EQ(decrypt_aes_cbc(key, iv, ""), "");
+  EXPECT_EQ(encrypt_aes_cbc(key, iv, ""), "");
+  EXPECT_EQ(decrypt_aes_ecb(key, ""), "");
+  EXPECT_EQ(decrypt_triple_des(std::string(24, '\0'), std::string(8, '\0'), ""),
+            "");
+  EXPECT_EQ(decrypt_blowfish(key, std::string(8, '\0'), ""), "");
   // CFB is a stream mode: an ODF Blowfish stream has any length.
   EXPECT_EQ(
       decrypt_blowfish(key, std::string(8, '\0'), std::string(13, '\0')).size(),

@@ -16,6 +16,14 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Build and packaging
+
+- The crypto behind encrypted documents is [Botan 3](https://botan.randombit.net/)
+  instead of Crypto++, whose last release, 8.9.0 from 2023, does not build with
+  Visual Studio 2026. The conan package requires `botan/3.14.1`, built with only
+  the modules odrcore uses, and no longer `cryptopp`. Decryption is faster where
+  the CPU has AES and SHA instructions, and the native library is smaller.
+
 ## v7.11.0 - 2026-12-03
 
 ### Editing

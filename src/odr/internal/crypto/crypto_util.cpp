@@ -1,142 +1,129 @@
 #include <odr/internal/crypto/crypto_util.hpp>
 
-#include <odr/internal/crypto/crypto_argon2.hpp>
-
-#include <array>
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <memory>
+#include <span>
 #include <stdexcept>
+#include <string>
 
-// RC4 and MD5 are retained in Crypto++ only for legacy formats (here: the PDF
-// standard security handler, R 2-4); opt in to the Weak:: namespace.
-#define CRYPTOPP_ENABLE_NAMESPACE_WEAK 1
-
-#include <cryptopp/aes.h>
-#include <cryptopp/arc4.h>
-#include <cryptopp/base64.h>
-#include <cryptopp/blowfish.h>
-#include <cryptopp/des.h>
-#include <cryptopp/filters.h>
-#include <cryptopp/gcm.h>
-#include <cryptopp/hex.h>
-#include <cryptopp/hmac.h>
-#include <cryptopp/md5.h>
-#include <cryptopp/modes.h>
-#include <cryptopp/pwdbased.h>
-#include <cryptopp/sha.h>
+#include <botan/base64.h>
+#include <botan/block_cipher.h>
+#include <botan/cipher_mode.h>
+#include <botan/exceptn.h>
+#include <botan/hash.h>
+#include <botan/hex.h>
+#include <botan/mac.h>
+#include <botan/pwdhash.h>
+#include <botan/stream_cipher.h>
 
 namespace odr::internal::crypto {
 
-using byte = std::uint8_t;
-
 namespace {
 
-std::string process(CryptoPP::StreamTransformation &cipher,
-                    const std::string_view input) {
-  if (input.size() % cipher.MandatoryBlockSize() != 0) {
+using byte = std::uint8_t;
+
+std::span<const byte> bytes(const std::string_view input) {
+  return {reinterpret_cast<const byte *>(input.data()), input.size()};
+}
+
+std::span<byte> writable(std::string &output) {
+  return {reinterpret_cast<byte *>(output.data()), output.size()};
+}
+
+template <typename Bytes> std::string to_string(const Bytes &input) {
+  return {reinterpret_cast<const char *>(input.data()), input.size()};
+}
+
+std::string hash(const std::string_view name, const std::string_view input) {
+  return to_string(
+      Botan::HashFunction::create_or_throw(name)->process(bytes(input)));
+}
+
+/// "AES-128", "AES-192" or "AES-256" after the key; any other size throws.
+std::string aes(const std::string_view key) {
+  return "AES-" + std::to_string(key.size() * 8);
+}
+
+void check_whole_blocks(const std::string_view input,
+                        const std::size_t block_size) {
+  if (input.size() % block_size != 0) {
     throw std::invalid_argument("cipher input is not a whole number of blocks");
   }
-  std::string result(input.size(), '\0');
-  cipher.ProcessData(reinterpret_cast<byte *>(result.data()),
-                     reinterpret_cast<const byte *>(input.data()),
-                     input.size());
-  return result;
 }
+
+std::string run(const std::string &algorithm, const Botan::Cipher_Dir direction,
+                const std::string_view key, const std::string_view iv,
+                const std::string_view input) {
+  // Botan's CBC refuses an empty message, which is a whole number of blocks.
+  if (input.empty()) {
+    return {};
+  }
+  const auto mode = Botan::Cipher_Mode::create_or_throw(algorithm, direction);
+  mode->set_key(bytes(key));
+  mode->start(bytes(iv));
+  Botan::secure_vector<byte> buffer(input.begin(), input.end());
+  mode->finish(buffer);
+  return to_string(buffer);
+}
+
+constexpr std::size_t max_uint32 = std::numeric_limits<std::uint32_t>::max();
 
 } // namespace
 
 std::string util::base64_encode(const std::string_view in) {
-  std::string out;
-  CryptoPP::Base64Encoder b(new CryptoPP::StringSink(out), false);
-  b.Put(reinterpret_cast<const byte *>(in.data()), in.size());
-  b.MessageEnd();
-  return out;
+  return Botan::base64_encode(bytes(in));
 }
 
 std::string util::base64_decode(const std::string_view in) {
-  std::string out;
-  CryptoPP::Base64Decoder b(new CryptoPP::StringSink(out));
-  b.Put(reinterpret_cast<const byte *>(in.data()), in.size());
-  b.MessageEnd();
-  return out;
+  return to_string(Botan::base64_decode(in));
 }
 
 std::string util::hex_encode(const std::string_view in) {
-  std::string out;
-  CryptoPP::HexEncoder e(new CryptoPP::StringSink(out), false);
-  e.Put(reinterpret_cast<const byte *>(in.data()), in.size());
-  e.MessageEnd();
-  return out;
+  return Botan::hex_encode(bytes(in), false);
 }
 
 std::string util::hex_decode(const std::string_view in) {
-  if (in.size() % 2 != 0) {
-    throw std::invalid_argument("hex_decode: odd number of digits");
+  try {
+    return to_string(Botan::hex_decode(in, false));
+  } catch (const Botan::Exception &e) {
+    throw std::invalid_argument(std::string("hex_decode: ") + e.what());
   }
-  std::string out;
-  CryptoPP::HexDecoder d(new CryptoPP::StringSink(out));
-  d.Put(reinterpret_cast<const byte *>(in.data()), in.size());
-  d.MessageEnd();
-  // HexDecoder silently drops anything outside [0-9A-Fa-f] (including
-  // whitespace), so a short result is the only signal of a bad digit.
-  if (out.size() * 2 != in.size()) {
-    throw std::invalid_argument("hex_decode: invalid hex digit");
-  }
-  return out;
 }
 
-std::string util::md5(const std::string_view in) {
-  std::array<byte, CryptoPP::Weak::MD5::DIGESTSIZE> out;
-  CryptoPP::Weak::MD5().CalculateDigest(
-      out.data(), reinterpret_cast<const byte *>(in.data()), in.size());
-  return {reinterpret_cast<char *>(out.data()), out.size()};
-}
+std::string util::md5(const std::string_view in) { return hash("MD5", in); }
 
-std::string util::sha1(const std::string_view in) {
-  std::array<byte, CryptoPP::SHA1::DIGESTSIZE> out;
-  CryptoPP::SHA1().CalculateDigest(
-      out.data(), reinterpret_cast<const byte *>(in.data()), in.size());
-  return {reinterpret_cast<char *>(out.data()), out.size()};
-}
+std::string util::sha1(const std::string_view in) { return hash("SHA-1", in); }
 
 std::string util::hmac_sha1(const std::string_view key,
                             const std::string_view message) {
-  CryptoPP::HMAC<CryptoPP::SHA1> hmac(
-      reinterpret_cast<const byte *>(key.data()), key.size());
-  std::array<byte, CryptoPP::HMAC<CryptoPP::SHA1>::DIGESTSIZE> out;
-  hmac.CalculateDigest(out.data(),
-                       reinterpret_cast<const byte *>(message.data()),
-                       message.size());
-  return {reinterpret_cast<char *>(out.data()), out.size()};
+  const auto hmac =
+      Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-1)");
+  hmac->set_key(bytes(key));
+  hmac->update(bytes(message));
+  return to_string(hmac->final());
 }
 
 std::string util::sha256(const std::string_view in) {
-  std::array<byte, CryptoPP::SHA256::DIGESTSIZE> out;
-  CryptoPP::SHA256().CalculateDigest(
-      out.data(), reinterpret_cast<const byte *>(in.data()), in.size());
-  return {reinterpret_cast<char *>(out.data()), out.size()};
+  return hash("SHA-256", in);
 }
 
 std::string util::sha384(const std::string_view in) {
-  std::array<byte, CryptoPP::SHA384::DIGESTSIZE> out;
-  CryptoPP::SHA384().CalculateDigest(
-      out.data(), reinterpret_cast<const byte *>(in.data()), in.size());
-  return {reinterpret_cast<char *>(out.data()), out.size()};
+  return hash("SHA-384", in);
 }
 
 std::string util::sha512(const std::string_view in) {
-  std::array<byte, CryptoPP::SHA512::DIGESTSIZE> out;
-  CryptoPP::SHA512().CalculateDigest(
-      out.data(), reinterpret_cast<const byte *>(in.data()), in.size());
-  return {reinterpret_cast<char *>(out.data()), out.size()};
+  return hash("SHA-512", in);
 }
 
 std::string util::rc4(const std::string_view key,
                       const std::string_view input) {
-  CryptoPP::Weak::ARC4 rc4(reinterpret_cast<const byte *>(key.data()),
-                           key.size());
-  return process(rc4, input);
+  const auto rc4 = Botan::StreamCipher::create_or_throw("RC4");
+  rc4->set_key(bytes(key));
+  std::string result(input);
+  rc4->cipher1(writable(result));
+  return result;
 }
 
 std::string util::pbkdf2(const std::size_t key_size,
@@ -147,109 +134,106 @@ std::string util::pbkdf2(const std::size_t key_size,
       iteration_count > std::numeric_limits<unsigned int>::max()) {
     throw std::invalid_argument("PBKDF2 iteration count out of range");
   }
+  const auto pbkdf2 =
+      Botan::PasswordHashFamily::create_or_throw("PBKDF2(SHA-1)")
+          ->from_params(iteration_count);
   std::string result(key_size, '\0');
-  const CryptoPP::PKCS5_PBKDF2_HMAC<CryptoPP::SHA1> pbkdf2;
-  pbkdf2.DeriveKey(reinterpret_cast<byte *>(result.data()), result.size(),
-                   false, reinterpret_cast<const byte *>(start_key.data()),
-                   start_key.size(),
-                   reinterpret_cast<const byte *>(salt.data()), salt.size(),
-                   static_cast<unsigned int>(iteration_count));
+  pbkdf2->hash(writable(result), start_key, bytes(salt));
   return result;
 }
 
+// RFC 9106 3.1 bounds, checked here so a bad manifest fails the same way on
+// every Botan version.
 std::string util::argon2id(const std::size_t key_size,
                            const std::string_view start_key,
                            const std::string_view salt,
                            const std::size_t iteration_count,
                            const std::size_t memory, const std::size_t lanes) {
-  return argon2::id(key_size, start_key, salt, iteration_count, memory, lanes);
+  if (key_size < 4 || key_size > max_uint32) {
+    throw std::invalid_argument("argon2id: tag size out of range");
+  }
+  if (salt.size() < 8 || salt.size() > max_uint32 ||
+      start_key.size() > max_uint32) {
+    throw std::invalid_argument(
+        "argon2id: password or salt length out of range");
+  }
+  if (iteration_count < 1 || iteration_count > max_uint32) {
+    throw std::invalid_argument("argon2id: iterations out of range");
+  }
+  if (lanes < 1 || lanes > 0xffffff) {
+    throw std::invalid_argument("argon2id: lanes out of range");
+  }
+  if (memory < 8 * lanes || memory > max_uint32) {
+    throw std::invalid_argument("argon2id: memory out of range");
+  }
+  const auto argon2 = Botan::PasswordHashFamily::create_or_throw("Argon2id")
+                          ->from_params(memory, iteration_count, lanes);
+  std::string result(key_size, '\0');
+  argon2->hash(writable(result), start_key, bytes(salt));
+  return result;
 }
 
 std::string util::decrypt_aes_ecb(const std::string_view key,
                                   const std::string_view input) {
-  CryptoPP::ECB_Mode<CryptoPP::AES>::Decryption decryption;
-  decryption.SetKey(reinterpret_cast<const byte *>(key.data()), key.size());
-  return process(decryption, input);
+  const auto cipher = Botan::BlockCipher::create_or_throw(aes(key));
+  check_whole_blocks(input, cipher->block_size());
+  cipher->set_key(bytes(key));
+  std::string result(input);
+  cipher->decrypt(writable(result));
+  return result;
 }
 
 std::string util::decrypt_aes_cbc(const std::string_view key,
                                   const std::string_view iv,
                                   const std::string_view input) {
-  CryptoPP::CBC_Mode<CryptoPP::AES>::Decryption decryption;
-  decryption.SetKeyWithIV(reinterpret_cast<const byte *>(key.data()),
-                          key.size(), reinterpret_cast<const byte *>(iv.data()),
-                          iv.size());
-  return process(decryption, input);
+  check_whole_blocks(input, 16);
+  return run(aes(key) + "/CBC/NoPadding", Botan::Cipher_Dir::Decryption, key,
+             iv, input);
 }
 
 std::string util::encrypt_aes_cbc(const std::string_view key,
                                   const std::string_view iv,
                                   const std::string_view input) {
-  CryptoPP::CBC_Mode<CryptoPP::AES>::Encryption encryption;
-  encryption.SetKeyWithIV(reinterpret_cast<const byte *>(key.data()),
-                          key.size(), reinterpret_cast<const byte *>(iv.data()),
-                          iv.size());
-  return process(encryption, input);
+  check_whole_blocks(input, 16);
+  return run(aes(key) + "/CBC/NoPadding", Botan::Cipher_Dir::Encryption, key,
+             iv, input);
 }
 
 std::string util::decrypt_aes_gcm(const std::string_view key,
                                   const std::string_view iv,
                                   const std::string_view input) {
   // follows https://www.w3.org/TR/xmlenc-core1/#sec-AES-GCM
+  constexpr std::size_t tag_size = 16;
 
-  const std::size_t iv_size = iv.size();
-  constexpr std::size_t mac_size = 16;
-
-  // The input is IV || ciphertext || tag; anything shorter would wrap
-  // `cipher_size`. `memcmp`, not `strncmp` — both operands are binary.
-  if (input.size() < iv_size + mac_size) {
+  // The input is IV || ciphertext || tag; anything shorter would wrap.
+  // `memcmp`, not `strncmp` — both operands are binary.
+  if (input.size() < iv.size() + tag_size) {
     throw std::runtime_error("GCM input too short");
   }
-  if (std::memcmp(iv.data(), input.data(), iv_size) != 0) {
+  if (std::memcmp(iv.data(), input.data(), iv.size()) != 0) {
     throw std::runtime_error("IV mismatch");
   }
 
-  const std::size_t cipher_size = input.size() - iv_size - mac_size;
-  std::string result(cipher_size, '\0');
-  auto *message = reinterpret_cast<byte *>(result.data());
-  const auto *mac =
-      reinterpret_cast<const byte *>(input.data() + input.size() - mac_size);
-  const auto *iv_ = reinterpret_cast<const byte *>(input.data());
-  const auto *cipher = reinterpret_cast<const byte *>(input.data() + iv_size);
-
-  CryptoPP::GCM<CryptoPP::AES>::Decryption decryption;
-  decryption.SetKeyWithIV(reinterpret_cast<const byte *>(key.data()),
-                          key.size(), reinterpret_cast<const byte *>(iv.data()),
-                          iv.size());
-  const bool check = decryption.DecryptAndVerify(
-      message, mac, mac_size, iv_, static_cast<int>(iv_size), nullptr, 0,
-      cipher, cipher_size);
-
-  if (!check) {
+  try {
+    return run(aes(key) + "/GCM(16)", Botan::Cipher_Dir::Decryption, key, iv,
+               input.substr(iv.size()));
+  } catch (const Botan::Invalid_Authentication_Tag &) {
     throw std::runtime_error("GCM decryption failed");
   }
-
-  return result;
 }
 
 std::string util::decrypt_triple_des(const std::string_view key,
                                      const std::string_view iv,
                                      const std::string_view input) {
-  CryptoPP::CBC_Mode<CryptoPP::DES_EDE3>::Decryption decryption;
-  decryption.SetKeyWithIV(reinterpret_cast<const byte *>(key.data()),
-                          key.size(), reinterpret_cast<const byte *>(iv.data()),
-                          iv.size());
-  return process(decryption, input);
+  check_whole_blocks(input, 8);
+  return run("TripleDES/CBC/NoPadding", Botan::Cipher_Dir::Decryption, key, iv,
+             input);
 }
 
 std::string util::decrypt_blowfish(const std::string_view key,
                                    const std::string_view iv,
                                    const std::string_view input) {
-  CryptoPP::CFB_Mode<CryptoPP::Blowfish>::Decryption decryption;
-  decryption.SetKeyWithIV(reinterpret_cast<const byte *>(key.data()),
-                          key.size(), reinterpret_cast<const byte *>(iv.data()),
-                          iv.size());
-  return process(decryption, input);
+  return run("Blowfish/CFB", Botan::Cipher_Dir::Decryption, key, iv, input);
 }
 
 } // namespace odr::internal::crypto

@@ -224,7 +224,7 @@ target_link_libraries(odr_test
         PRIVATE
         pugixml::pugixml
         miniz::miniz
-        cryptopp::cryptopp
+        botan::botan
         nlohmann_json::nlohmann_json
         uchardet::uchardet
         GTest::gtest

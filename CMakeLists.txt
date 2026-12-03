@@ -87,7 +87,7 @@ set_property(TARGET pugixml::pugixml APPEND PROPERTY
         INTERFACE_COMPILE_DEFINITIONS PUGIXML_COMPACT)
 find_package(md4c REQUIRED)
 find_package(miniz REQUIRED)
-find_package(cryptopp REQUIRED)
+find_package(botan REQUIRED)
 find_package(fmt REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(OpenJPEG REQUIRED)
@@ -247,7 +247,6 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/common/temporary_file.cpp"
         "src/odr/internal/common/text_cursor.cpp"
 
-        "src/odr/internal/crypto/crypto_argon2.cpp"
         "src/odr/internal/crypto/crypto_util.cpp"
 
         "src/odr/internal/csv/csv_document.cpp"
@@ -471,7 +470,7 @@ function(odr_configure_library target generated)
             pugixml::pugixml
             md4c::md4c
             miniz::miniz
-            cryptopp::cryptopp
+            botan::botan
             fmt::fmt
             nlohmann_json::nlohmann_json
             openjp2
