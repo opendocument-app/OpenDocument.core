@@ -58,5 +58,9 @@ jobs:
     needs: [build, spotless]
     runs-on: ubuntu-slim
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
+      # A job no runner picked up is neither `failure` nor `cancelled`.
+      - env:
+          RESULTS: ${{ join(needs.*.result, ',') }}
+        run: |
+          echo "$RESULTS"
+          [[ "$RESULTS" =~ ^success(,success)*$ ]]
