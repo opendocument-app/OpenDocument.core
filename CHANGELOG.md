@@ -42,6 +42,14 @@ The release run heads these entries with the version and opens a fresh
 - `odr.readAloud.start("view")` starts at the first text in reading order that
   shows. It could skip a title, most often on the pages of a read-only document.
 
+### Host page API
+
+- `odr.editing.supports("insertTextBox")` says whether a page takes that call,
+  for every `odr.editing` gesture: a csv takes no `format`, a page of one slide
+  no `insertTextBox`.
+- `odr.onAnnotationToolChange({tool})` reports the armed pdf marking tool, also
+  over the host bridge, as `annotationToolChange`.
+
 ### Build and packaging
 
 - The crypto behind encrypted documents is [Botan 3](https://botan.randombit.net/)

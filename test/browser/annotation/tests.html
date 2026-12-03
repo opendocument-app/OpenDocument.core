@@ -111,6 +111,21 @@
   async function run() {
     check("the api is exposed", typeof api.getAnnotations === "function");
 
+    // --- the armed tool is reported -----------------------------------------
+    const tools = [];
+    window.odr.onAnnotationToolChange = (event) => tools.push(event.tool);
+    api.setTool("ink");
+    api.setTool("ink");
+    api.press("ink");
+    api.press("underline");
+    api.setTool(null);
+    check(
+      "each change of the armed tool is reported once",
+      JSON.stringify(tools) === '["ink",null,"underline",null]',
+      tools,
+    );
+    window.odr.onAnnotationToolChange = null;
+
     // --- nothing is marked until the host asks ----------------------------
     api.clear();
     api.setTool("highlight");

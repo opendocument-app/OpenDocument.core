@@ -599,9 +599,24 @@
         : "document";
     },
 
-    /// Registers an editor; only `operations` is required.
+    /// Registers an editor; only `operations` is required. Its `supports` says
+    /// which of its gestures this page has no use for.
     attach: function (editor) {
       editors.push(editor);
+    },
+
+    /// Whether this page takes @p gesture, the name of a call below, such as
+    /// `"format"` or `"insertTextBox"`. What is selected can still refuse it.
+    supports: function (gesture) {
+      if (!editable) {
+        return false;
+      }
+      for (var i = editors.length - 1; i >= 0; --i) {
+        if (typeof editors[i][gesture] === "function") {
+          return !editors[i].supports || editors[i].supports(gesture);
+        }
+      }
+      return false;
     },
 
     /// Formats the selection; false if refused. Text accepts `bold`, `italic`,

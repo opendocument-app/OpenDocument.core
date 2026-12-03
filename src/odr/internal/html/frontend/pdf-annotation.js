@@ -35,6 +35,9 @@
   /// Raised as the pending count changes; a stroke counts once it ends.
   odr.onAnnotationChange = function () {};
 
+  /// Raised as another tool is armed, or none: `{tool}`, as `getTool` answers.
+  odr.onAnnotationToolChange = function () {};
+
   var reported = 0;
 
   function changed() {
@@ -427,11 +430,15 @@
   }
 
   function arm(value) {
+    var before = tool;
     tool = value || null;
     pages().forEach(function (page) {
       page.classList.toggle("an-draw", tool === "ink");
     });
     document.documentElement.classList.toggle("an-drawing", tool === "ink");
+    if (tool !== before && typeof odr.onAnnotationToolChange === "function") {
+      odr.onAnnotationToolChange({ tool: tool });
+    }
   }
 
   function rgbOf(value) {

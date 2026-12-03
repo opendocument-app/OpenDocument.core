@@ -37,6 +37,7 @@
   odr.onCellsStale = forward("cellsStale");
   odr.onSelectionChange = forward("selectionChange");
   odr.onAnnotationChange = forward("annotationChange");
+  odr.onAnnotationToolChange = forward("annotationToolChange");
   odr.onSearchChange = forward("searchChange");
   odr.onPageChange = forward("pageChange");
   odr.onPaginationChange = forward("paginationChange");

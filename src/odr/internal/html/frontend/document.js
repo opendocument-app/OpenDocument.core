@@ -3275,6 +3275,19 @@
       markFrames();
       return taken;
     },
+    supports: function (gesture) {
+      var needs = {
+        insertTextBox: "template.odr-text-box-template",
+        insertSlide: "template.odr-slide-template",
+        removeSlide: "template.odr-slide-template",
+        moveSlide: "template.odr-slide-template",
+      }[gesture];
+      return (
+        needs === undefined ||
+        (odr.editing.scope() !== "paragraph" &&
+          document.querySelector(needs) !== null)
+      );
+    },
     insertSlide: insertSlide,
     insertTextBox: insertTextBox,
     removeSlide: removeSlide,

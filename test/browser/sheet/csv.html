@@ -59,6 +59,9 @@
       }
 
       check("the mode turns on", odr.editing.enable() === true);
+      check("the page takes rows, and no format",
+        odr.editing.supports("insertRows") && !odr.editing.supports("format") &&
+          !odr.editing.supports("toggle") && !odr.editing.supports("insertTextBox"));
       odr.sheet.pin({ column: 0, row: 0 });
       check("a fill is refused", odr.editing.format({ fill: "#ffff00" }) === false);
       check("as unsupported", refusals.length === 1 && refusals[0] === "unsupportedEdit");
