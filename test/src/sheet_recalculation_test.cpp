@@ -2,6 +2,7 @@
 #include <odr/document_element.hpp>
 #include <odr/exceptions.hpp>
 #include <odr/file.hpp>
+#include <odr/html.hpp>
 #include <odr/logger.hpp>
 #include <odr/sheet_position.hpp>
 
@@ -238,6 +239,27 @@ TEST(SheetRecalculation, a_save_recalculates_an_edit) {
   const Document saved = reloaded(document);
 
   EXPECT_EQ(value_at(saved, 1, 0).number(), 42);
+}
+
+TEST(SheetRecalculation, a_render_recalculates_an_edit) {
+  const Document document = ods(row(number("1")));
+  const HtmlService service = html::translate(document, HtmlConfig());
+  const auto render = [&service] {
+    std::ostringstream out;
+    service.list_views().front().write_html(out);
+    return std::move(out).str();
+  };
+  EXPECT_NE(render().find(R"(data-odr-sheet-extent="1,1")"), std::string::npos);
+
+  document.edit(
+      R"({"version":3,"ops":[{"op":"setCell","sheet":0,"column":2,"row":3,)"
+      R"("from":{"type":"empty"},)"
+      R"("value":{"type":"formula","formula":"=1+41"}}]})");
+
+  const std::string page = render();
+  EXPECT_NE(page.find(R"(data-odr-sheet-extent="3,4")"), std::string::npos);
+  EXPECT_NE(page.find(">42<"), std::string::npos);
+  EXPECT_TRUE(document.as_spreadsheet().recalculate().changed().empty());
 }
 
 TEST(SheetRecalculation, an_xlsx_result_replaces_the_stale_one) {

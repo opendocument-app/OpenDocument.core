@@ -200,8 +200,6 @@ protected:
 private:
   std::shared_ptr<internal::abstract::Document> m_impl;
 
-  /// Recalculates formulas made stale by edits before saving.
-  void recalculate_edits_() const;
   void save_file_(const std::string &path, const char *password) const;
 
   [[nodiscard]] Text insert_text_(const Text &anchor, Placement where,
@@ -255,8 +253,8 @@ public:
   [[nodiscard]] std::vector<SheetPosition> unresolved_formulas() const;
 
   /// Recomputes stale formulas: edited dependencies, missing results and
-  /// untracked reads. Structural edits invalidate all formulas; save
-  /// recalculates after edits.
+  /// untracked reads. Structural edits invalidate all formulas. A save and an
+  /// HTML render recalculate after edits, so ask before them for what changed.
   /// @throws UnsupportedOperation if repeated formulas exceed the
   /// recalculation limit.
   Recalculation recalculate() const;

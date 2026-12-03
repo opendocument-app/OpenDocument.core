@@ -27,7 +27,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -102,7 +101,7 @@ void Document::save_file_(const std::string &path, const char *password) const {
   if (!m_impl->is_savable(password != nullptr)) {
     throw UnsupportedOperation();
   }
-  recalculate_edits_();
+  internal::recalculate_edits(*m_impl);
   m_impl->release_source(internal::AbsPath(std::filesystem::absolute(path)));
   internal::util::file::write_atomic(path, [&](std::ostream &out) {
     if (password == nullptr) {
@@ -117,7 +116,7 @@ void Document::save(std::ostream &out) const {
   if (!m_impl->is_savable(false)) {
     throw UnsupportedOperation();
   }
-  recalculate_edits_();
+  internal::recalculate_edits(*m_impl);
   m_impl->save(out);
 }
 
@@ -125,7 +124,7 @@ void Document::save(std::ostream &out, const std::string &password) const {
   if (!m_impl->is_savable(true)) {
     throw UnsupportedOperation();
   }
-  recalculate_edits_();
+  internal::recalculate_edits(*m_impl);
   m_impl->save(out, password.c_str());
 }
 
@@ -542,18 +541,6 @@ std::vector<SheetPosition> Document::unresolved_formulas() const {
 
 Recalculation Document::recalculate() const {
   return Spreadsheet(*this).recalculate();
-}
-
-void Document::recalculate_edits_() const {
-  if (!internal::is_edited(*m_impl)) {
-    return;
-  }
-  // a document a recalculation cannot read saves what its edits left
-  try {
-    std::ignore = Spreadsheet(*this).recalculate();
-  } catch (const UnsupportedOperation &) {
-    return;
-  }
 }
 
 Recalculation::Recalculation(std::vector<SheetPosition> changed,
