@@ -1,0 +1,16 @@
+[settings]
+arch=x86_64
+build_type=Release
+compiler=clang
+compiler.version=22
+compiler.cppstd=23
+compiler.libcxx=libstdc++11
+os=Linux
+
+[conf]
+tools.build:compiler_executables={'c': 'clang-22', 'cpp': 'clang++-22'}
+tools.cmake.cmaketoolchain:extra_variables={'CMAKE_CXX_COMPILER_LAUNCHER': 'ccache', 'CMAKE_C_COMPILER_LAUNCHER': 'ccache'}
+
+[buildenv]
+CC=ccache clang-22
+CXX=ccache clang++-22

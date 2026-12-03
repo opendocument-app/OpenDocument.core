@@ -43,10 +43,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, build_profile: ubuntu-24.04-clang-20, host_profile: ubuntu-24.04-clang-20, bindings: true }
-          - { os: ubuntu-24.04, build_profile: ubuntu-24.04-gcc-14, host_profile: ubuntu-24.04-gcc-14 }
-          - { os: macos-15, build_profile: macos-15-armv8-clang-14, host_profile: macos-15-armv8-clang-14 }
-          - { os: macos-26, build_profile: macos-26-armv8-clang-14, host_profile: macos-26-armv8-clang-14, bindings: true }
+          - { os: ubuntu-26.04, build_profile: ubuntu-26.04-clang-22, host_profile: ubuntu-26.04-clang-22, bindings: true }
+          - { os: ubuntu-26.04, build_profile: ubuntu-26.04-gcc-15, host_profile: ubuntu-26.04-gcc-15 }
+          - { os: macos-26, build_profile: macos-26-armv8-clang-17, host_profile: macos-26-armv8-clang-17, bindings: true }
+          # Not windows-2025: its Visual Studio 2026 dropped the
+          # stdext::make_checked_array_iterator that cryptopp 8.9.0 uses. The
+          # fix (weidai11/cryptopp b5242667) is in no release yet.
           - { os: windows-2022, build_profile: windows-2022-msvc-1940, host_profile: windows-2022-msvc-1940 }
           # android is covered by `android.yml`, which cross compiles the core
           # *and* the JNI bindings for every ABI the AAR ships and runs them on
@@ -55,11 +57,11 @@ jobs:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
-      - name: ubuntu install ccache and clang-20
+      - name: ubuntu install ccache and clang-22
         if: runner.os == 'Linux'
         run: |
           sudo apt update
-          sudo apt install -y ccache clang-20
+          sudo apt install -y ccache clang-22
           ccache -V
       - name: macos install ccache
         if: runner.os == 'macOS'
@@ -196,7 +198,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, host_profile: ubuntu-24.04-clang-20 }
+          - { os: ubuntu-26.04, host_profile: ubuntu-26.04-clang-22 }
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -256,9 +258,9 @@ jobs:
           # Disabled while pdf2htmlEX was still built; that blocker is gone, but
           # the reference output is generated on macOS, so re-enabling needs a
           # cross-platform comparison run first.
-          #- { os: ubuntu-24.04, host_profile: ubuntu-24.04-clang-20 }
-          #- { os: ubuntu-24.04, host_profile: ubuntu-24.04-gcc-14 }
-          - { os: macos-26, host_profile: macos-26-armv8-clang-14 }
+          #- { os: ubuntu-26.04, host_profile: ubuntu-26.04-clang-22 }
+          #- { os: ubuntu-26.04, host_profile: ubuntu-26.04-gcc-15 }
+          - { os: macos-26, host_profile: macos-26-armv8-clang-17 }
           # Windows test disabled because:
           # Running main() from C:\Users\runneradmin\.conan2\p\b\gtestdd9407d368b89\b\src\googletest\src\gtest_main.cc
           # [ FATAL ] C:/Users/runneradmin/.conan2/p/gtest28fa6787e7f6e/p/include\gtest/internal/gtest-param-util.h(585):: Condition IsValidParamName(param_name) failed. Parameterized test name 'odr_private\docx\03_smpldap_docx' is invalid, in D:\a\OpenDocument.core\OpenDocument.core\test\src\html_output_test.cpp line 129
@@ -373,16 +375,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, build_profile: ubuntu-24.04-clang-20, host_profile: ubuntu-24.04-clang-20 }
+          - { os: ubuntu-26.04, build_profile: ubuntu-26.04-clang-22, host_profile: ubuntu-26.04-clang-22 }
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
-      - name: ubuntu install ccache and clang-20
+      - name: ubuntu install ccache and clang-22
         if: runner.os == 'Linux'
         run: |
           sudo apt update
-          sudo apt install -y ccache clang-20
+          sudo apt install -y ccache clang-22
           ccache -V
       - name: macos install ccache
         if: runner.os == 'macOS'

@@ -27,7 +27,7 @@ jobs:
   # Separate because the version is an input to everything below: an artifact
   # that records its own identity has to know the tag before the tag exists.
   version:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       version: ${{ steps.derive.outputs.version }}
     steps:
@@ -101,7 +101,7 @@ jobs:
 
   release:
     needs: [version, formula, apple]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write # the draft
     env:

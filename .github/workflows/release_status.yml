@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   status:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # android runs an emulator, python builds every wheel; the script's own
     # timeout is shorter so it reports rather than being killed mid-write
     timeout-minutes: 120

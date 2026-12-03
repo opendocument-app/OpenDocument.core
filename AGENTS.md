@@ -150,9 +150,10 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
     `std::ranges::to`, `std::expected`, `std::string::resize_and_overwrite`,
     `views::zip`, `ranges::fold_left`, monadic `std::optional`. Not available:
     `views::enumerate`, `std::generator`, `std::move_only_function`,
-    `std::flat_map`. `std::mdspan` is missing in libstdc++ (the gcc-14 job).
-    libstdc++ gives `std::expected` only to clang 19 and later, so the linux
-    clang jobs use clang 20.
+    `std::flat_map`. `std::mdspan` is missing in libstdc++ (the gcc-15 job).
+    libstdc++ gives `std::expected` only to clang 19 and later: the linux
+    jobs use clang 22, the linux wheel clang 20 (it builds on 24.04 for an
+    older glibc).
   - `std::format` is unusable. It needs a floating-point `std::to_chars` that
     macOS 13.3 and iOS 16.3 introduced, and the apple slices deploy to macOS 12
     and iOS 15. Use `fmt`.
