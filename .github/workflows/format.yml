@@ -49,3 +49,14 @@ jobs:
       - name: spotless
         working-directory: android
         run: ./gradlew spotlessCheck -Podr.abis=
+
+  # The one check branch rules require from this workflow, so the rule never
+  # names a matrix entry. `always()` because a skipped required check passes.
+  ok:
+    name: format
+    if: always()
+    needs: [build, spotless]
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
