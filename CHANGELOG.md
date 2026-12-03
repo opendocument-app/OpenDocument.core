@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.11.0 - 2026-12-03
+
 ### Editing
 
 - `HtmlService::edit_session()` hands out the one `HtmlEditSession` of an
