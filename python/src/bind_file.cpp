@@ -6,6 +6,7 @@
 #include <odr/filesystem.hpp>
 #include <odr/logger.hpp>
 #include <odr/odr.hpp>
+#include <odr/pdf.hpp>
 
 #include <pybind11/stl.h>
 
@@ -418,7 +419,12 @@ void odr_python::bind_file(py::module_ &m) {
           py::arg("annotations"),
           "Apply markup annotations and return the annotated pdf.")
       .def("decrypt", &odr::PdfFile::decrypt, py::arg("password"),
-           py::call_guard<py::gil_scoped_release>());
+           py::call_guard<py::gil_scoped_release>())
+      .def("document", &odr::PdfFile::document,
+           py::arg("logger") = odr::Logger::null(),
+           py::call_guard<py::gil_scoped_release>(),
+           "Parses the file again, for a read-only view of its pages and "
+           "objects.");
 
   py::class_<odr::FontFile, odr::DecodedFile>(m, "FontFile")
       .def("read", [](const odr::FontFile &file) {

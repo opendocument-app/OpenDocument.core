@@ -32,8 +32,18 @@ class PdfFont;
 class PdfImage;
 class PdfPage;
 
+// The parser keeps a reference in a `std::any`, which compares `type_info`.
+// On Apple arm64 a copy emitted with hidden visibility, as a pybind11 module
+// or any `-fvisibility=hidden` consumer emits it, compares unequal to the
+// library's, so every reference the parser reads would fail its cast.
+#if defined(__GNUC__) || defined(__clang__)
+#define ODR_PDF_SHARED_TYPEINFO __attribute__((visibility("default")))
+#else
+#define ODR_PDF_SHARED_TYPEINFO
+#endif
+
 /// An indirect object's number and generation (ISO 32000-1 7.3.10).
-struct PdfObjectReference final {
+struct ODR_PDF_SHARED_TYPEINFO PdfObjectReference final {
   std::uint32_t id{0};
   std::uint16_t generation{0};
 
@@ -50,6 +60,8 @@ struct PdfObjectReference final {
   [[nodiscard]] std::string to_string() const;
   [[nodiscard]] std::size_t hash() const noexcept;
 };
+
+#undef ODR_PDF_SHARED_TYPEINFO
 
 /// A rectangle in user space (ISO 32000-1 7.9.5), its corners normalized so
 /// that `x1 <= x2` and `y1 <= y2`.

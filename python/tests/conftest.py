@@ -163,18 +163,21 @@ def outline_odt_path(tmp_path):
     return path
 
 
-def _mini_pdf() -> bytes:
-    """A one-page pdf, offsets computed so the cross-reference table is right."""
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-        b"/Resources << >> /Contents 4 0 R >>",
-        b"<< /Length 5 >>\nstream\nBT ET\nendstream",
-    ]
+def _pdf(objects) -> bytes:
+    """A pdf of `objects`, offsets computed so the cross-reference table is right.
+
+    An object given as a `(dictionary entries, data)` pair is a stream.
+    """
     out = bytearray(b"%PDF-1.7\n")
     offsets = []
     for index, body in enumerate(objects):
+        if isinstance(body, tuple):
+            entries, data = body
+            body = (
+                b"<< %s /Length %d >>\nstream\n" % (entries, len(data))
+                + data
+                + b"\nendstream"
+            )
         offsets.append(len(out))
         out += b"%d 0 obj\n" % (index + 1) + body + b"\nendobj\n"
     start = len(out)
@@ -184,6 +187,54 @@ def _mini_pdf() -> bytes:
     out += b"trailer\n<< /Size %d /Root 1 0 R >>\n" % (len(objects) + 1)
     out += b"startxref\n%d\n%%%%EOF\n" % start
     return bytes(out)
+
+
+def _mini_pdf() -> bytes:
+    """A one-page pdf."""
+    return _pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Resources << >> /Contents 4 0 R >>",
+            b"<< /Length 5 >>\nstream\nBT ET\nendstream",
+        ]
+    )
+
+
+def two_page_pdf() -> bytes:
+    """Two pages under one inheriting `Pages`; the first paints a line, a curve,
+    a run of text and an image, and carries two annotations. The same file as
+    `two_pages()` in `test/src/pdf_document_test.cpp`."""
+    return _pdf(
+        [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 "
+            b"/MediaBox [0 0 200 300] >>",
+            b"<< /Type /Page /Parent 2 0 R /CropBox [190 290 10 10] "
+            b"/Rotate 90 /Resources << /Font << /F1 5 0 R >> "
+            b"/XObject << /Im1 7 0 R >> >> /Contents 6 0 R "
+            b"/Annots [8 0 R << /Type /Annot /Subtype /Link "
+            b"/Rect [0 0 1 1] /Contents <FEFF00E4> >>] >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] "
+            b"/Resources << >> >>",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+            (
+                b"",
+                b"q 1 0 0 RG 2 w 1 J 10 10 m 50 50 l S Q\n"
+                b"q 0 0 1 rg 10 10 m 20 30 30 30 40 10 c f Q\n"
+                b"BT /F1 12 Tf 20 30 Td (Hello) Tj ET\n"
+                b"q 10 0 0 10 60 60 cm /Im1 Do Q\n",
+            ),
+            (
+                b"/Type /XObject /Subtype /Image /Width 1 /Height 1 "
+                b"/ColorSpace /DeviceRGB /BitsPerComponent 8",
+                b"\xff\x00\x00",
+            ),
+            b"<< /Type /Annot /Subtype /Highlight /Rect [100 50 10 20] "
+            b"/Contents (Note) /C [1 0 0] >>",
+        ]
+    )
 
 
 @pytest.fixture
@@ -211,4 +262,11 @@ def txt_path(tmp_path):
 def json_path(tmp_path):
     path = tmp_path / "data.json"
     path.write_text('{\n  "name": "pyodr",\n  "values": [1, 2, 3]\n}\n')
+    return path
+
+
+@pytest.fixture
+def two_page_pdf_path(tmp_path):
+    path = tmp_path / "two-pages.pdf"
+    path.write_bytes(two_page_pdf())
     return path

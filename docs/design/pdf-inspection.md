@@ -149,10 +149,35 @@ every pdf in `test/data/input`, lists every page's content, fonts, images and
 annotations, and checks the page count against `/Count` where the file
 meta has one.
 
+## Bindings
+
+pyodr, Java, Swift and npm bind the view with the same rules, so a test on
+one reads like a test on the others.
+
+| C++ | pyodr | Java | Swift | npm |
+|-----|-------|------|-------|-----|
+| `PdfFile::document()` | `document()` | `document()` | `document()` | `pdfDocument()` |
+| handle | class over the C++ handle | `NativeResource` | class over the C++ handle | class addressing the session |
+| struct (`PdfRect`, ...) | read-only attributes | final fields | read-only properties | plain object |
+| content item | class, getters | final class, getters | read-only properties | plain object |
+| `has_x()` and `x()` | `x()` or `None` | `x()` or `null` | `x` or `nil` | `x` or `null` |
+| `PdfContent` | one of five classes | `PdfContent`, five classes | `PdfContent`, five classes | `{kind: 'text' \| 'path' \| 'image' \| 'shading' \| 'group', ...}` |
+| a pdf string, image bytes | `bytes` | `byte[]` | `Data` | `Uint8Array` |
+| enum | enum | enum | enum | ordinal, as every enum |
+
+- A handle shares the parse in each binding as it does in C++, so a page
+  needs no owner chain: closing a Java `PdfDocument` frees that wrapper only.
+- What C++ throws, every binding throws: `ValueNotStated` from `as_*`,
+  `std::out_of_range` from `page()` and `at()`.
+- `PdfObjectReference.id` is `objectId` in Swift, where `id` is taken.
+- npm cannot hand out a handle (`wasm/AGENTS.md`), so its `PdfDocument`,
+  `PdfPage` and `PdfAnnotation` are JavaScript classes that address the
+  session's one parse by page and annotation index. Its fonts and images are
+  plain objects, and an object is a plain tree, `{type, value}`, whose
+  references stay unresolved; `object(reference)` reads one.
+
 ## Open work
 
-- The bindings: pyodr, Java, Swift and npm. The handles are flat, so each
-  mirrors them one to one.
 - The decoded bytes of a stream object.
 - The document outline (`/Outlines`) and XMP metadata. The parser reads
   neither yet; both are on the pdf roadmap.
