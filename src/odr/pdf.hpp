@@ -14,7 +14,6 @@
 namespace odr::internal::pdf {
 struct ParsedFile;
 class Object;
-struct Page;
 struct Annotation;
 struct Font;
 struct XObject;
