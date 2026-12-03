@@ -158,7 +158,7 @@ one reads like a test on the others.
 |-----|-------|------|-------|-----|
 | `PdfFile::document()` | `document()` | `document()` | `document()` | `pdfDocument()` |
 | handle | class over the C++ handle | `NativeResource` | class over the C++ handle | class addressing the session |
-| struct (`PdfRect`, ...) | read-only attributes | final fields | read-only properties | plain object |
+| struct (`PdfRect`, ...) | read-only attributes | final fields | C struct | plain object |
 | content item | class, getters | final class, getters | read-only properties | plain object |
 | `has_x()` and `x()` | `x()` or `None` | `x()` or `null` | `x` or `nil` | `x` or `null` |
 | `PdfContent` | one of five classes | `PdfContent`, five classes | `PdfContent`, five classes | `{kind: 'text' \| 'path' \| 'image' \| 'shading' \| 'group', ...}` |

@@ -5,21 +5,41 @@
 #include <pybind11/operators.h>
 #include <pybind11/stl.h>
 
+#include <iterator>
 #include <optional>
 #include <string>
+#include <type_traits>
+#include <vector>
 
 namespace py = pybind11;
 
 namespace {
 
+/// A pdf name is bytes, not always UTF-8, which pybind11's own conversion
+/// raises on.
+py::str to_str(const std::string &string) {
+  return py::reinterpret_steal<py::str>(
+      PyUnicode_DecodeUTF8(string.data(), std::ssize(string), "replace"));
+}
+
+template <typename Handle> auto string_of(std::string (Handle::*get)() const) {
+  return [get](const Handle &handle) { return to_str((handle.*get)()); };
+}
+
 /// A `has_x` and `x` pair, as one getter that answers `None`.
 template <typename Handle, typename Value>
 auto optional_of(bool (Handle::*has)() const, Value (Handle::*get)() const) {
-  return [has, get](const Handle &handle) -> std::optional<Value> {
+  using Result =
+      std::conditional_t<std::is_same_v<Value, std::string>, py::str, Value>;
+  return [has, get](const Handle &handle) -> std::optional<Result> {
     if (!(handle.*has)()) {
       return std::nullopt;
     }
-    return (handle.*get)();
+    if constexpr (std::is_same_v<Value, std::string>) {
+      return to_str((handle.*get)());
+    } else {
+      return (handle.*get)();
+    }
   };
 }
 
@@ -130,11 +150,18 @@ void odr_python::bind_pdf(py::module_ &m) {
             return py::bytes(object.as_string());
           },
           "The bytes, decrypted.")
-      .def("as_name", &odr::PdfObject::as_name)
+      .def("as_name", string_of(&odr::PdfObject::as_name))
       .def("as_reference", &odr::PdfObject::as_reference)
       .def("size", &odr::PdfObject::size)
       .def("at", &odr::PdfObject::at, py::arg("index"))
-      .def("keys", &odr::PdfObject::keys)
+      .def("keys",
+           [](const odr::PdfObject &object) {
+             std::vector<py::str> result;
+             for (const std::string &key : object.keys()) {
+               result.push_back(to_str(key));
+             }
+             return result;
+           })
       .def("has_key", &odr::PdfObject::has_key, py::arg("key"))
       .def("get", &odr::PdfObject::get, py::arg("key"),
            "A null object where the dictionary has no `key`.")
@@ -145,7 +172,7 @@ void odr_python::bind_pdf(py::module_ &m) {
       .def("reference",
            optional_of(&odr::PdfFont::has_reference, &odr::PdfFont::reference),
            "`None` for a font written directly into its resources.")
-      .def("subtype", &odr::PdfFont::subtype)
+      .def("subtype", string_of(&odr::PdfFont::subtype))
       .def("name", optional_of(&odr::PdfFont::has_name, &odr::PdfFont::name),
            "`/BaseFont`, or `None` where the font states none.")
       .def("is_embedded", &odr::PdfFont::is_embedded)
@@ -215,7 +242,7 @@ void odr_python::bind_pdf(py::module_ &m) {
            optional_of(&odr::PdfAnnotation::has_reference,
                        &odr::PdfAnnotation::reference),
            "`None` for an annotation written directly into `/Annots`.")
-      .def("subtype", &odr::PdfAnnotation::subtype)
+      .def("subtype", string_of(&odr::PdfAnnotation::subtype))
       .def("rect", optional_of(&odr::PdfAnnotation::has_rect,
                                &odr::PdfAnnotation::rect))
       .def("contents", optional_of(&odr::PdfAnnotation::has_contents,

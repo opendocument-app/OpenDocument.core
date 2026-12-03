@@ -130,6 +130,16 @@ def test_reads_page_content(document):
     assert draw.data() == page.images()[0].data()
 
 
+def test_reads_a_name_that_is_no_utf8(two_page_pdf_path):
+    data = two_page_pdf_path.read_bytes()
+    two_page_pdf_path.write_bytes(data.replace(b"/Helvetica", b"/#CB#CE#CC"))
+    document = pyodr.open(str(two_page_pdf_path)).as_pdf_file().document()
+
+    (font,) = document.page(0).fonts()
+    assert font.name() == "\ufffd\ufffd\ufffd"
+    assert font.object().get("BaseFont").as_name() == font.name()
+
+
 def test_handles_outlive_the_file_and_document(two_page_pdf_path):
     def first_page_annotations():
         file = pyodr.open(str(two_page_pdf_path)).as_pdf_file()

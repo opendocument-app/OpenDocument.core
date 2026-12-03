@@ -98,7 +98,11 @@ jobjectArray to_array(JNIEnv *env, const char *element_class,
     return nullptr;
   }
   for (std::size_t i = 0; i < values.size(); ++i) {
-    jobject element = wrap_one(std::move(values[i]));
+    // An element may build objects of its own, such as a segment its points.
+    if (env->PushLocalFrame(8) != JNI_OK) {
+      return nullptr;
+    }
+    jobject element = env->PopLocalFrame(wrap_one(std::move(values[i])));
     if (element == nullptr) {
       return nullptr;
     }

@@ -225,9 +225,12 @@ struct ContentVisitor {
     result.set("kind", std::string("image"));
     result.set("transform", to_val(draw.transform()));
     result.set("alpha", draw.alpha());
-    result.set("data", to_uint8_array(draw.data()));
+    // The draw of an image XObject has its bytes: one copy serves both.
+    const val image = draw.has_image() ? to_val(draw.image()) : val::null();
+    result.set("data",
+               draw.has_image() ? image["data"] : to_uint8_array(draw.data()));
     result.set("mimeType", draw.mime_type());
-    result.set("image", draw.has_image() ? to_val(draw.image()) : val::null());
+    result.set("image", image);
     return result;
   }
 
