@@ -332,6 +332,32 @@
       cell(1, 2).classList.add("odr-value-type-float");
       check("a later number follows its type", computed(cell(1, 2)).textAlign === "right");
 
+      note("the colours of the document");
+      var rules = document.createElement("style");
+      // an interned cell style, what dark mode shows instead, a page's own rule
+      rules.textContent =
+        ".c1.c1.c1{color:#123456;background-color:#abcdef;--odr-dark-fill:#222222}" +
+        "td{color:#e6edf3!important}.odr-own{color:#010203}";
+      document.head.appendChild(rules);
+      cell(0, 0).style.backgroundColor = "#fedcba";
+      cell(0, 1).style.backgroundColor = "rgba(9, 9, 9, 0.5)";
+      var colors = odr.editing.documentColors();
+      check(
+        "are those of a cell and of an interned style",
+        ["#123456", "#abcdef", "#fedcba"].every(function (color) {
+          return colors.indexOf(color) !== -1;
+        }),
+        colors
+      );
+      check(
+        "not those of dark mode, of the page or half transparent",
+        ["#222222", "#e6edf3", "#010203", "#090909"].every(function (color) {
+          return colors.indexOf(color) === -1;
+        }),
+        colors
+      );
+      rules.remove();
+
       odr.editing.committed();
       check("a save resets the log", ops().length === 0);
     </script>

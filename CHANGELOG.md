@@ -56,6 +56,10 @@ The release run heads these entries with the version and opens a fresh
 
 ### Host page API
 
+- `odr.editing.documentColors()` answers the text, highlight and fill colours
+  the document states, for a colour picker.
+- `odr.editing.enable()` also reaches an editor whose script runs after it, so a
+  host need not wait for the page to load.
 - `odr.editing.supports("insertTextBox")` says whether a page takes that call,
   for every `odr.editing` gesture: a csv takes no `format`, a page of one slide
   no `insertTextBox`.

@@ -6,6 +6,7 @@ so these checks run by hand and not in `odr_test`.
 ```bash
 test/browser/text/serve          # serves on :8734
 open http://localhost:8734/tests.html
+open http://localhost:8734/early.html
 open http://localhost:8734/empty.html
 open http://localhost:8734/slides.html
 ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/text/serve

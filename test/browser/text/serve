@@ -14,6 +14,7 @@ serve(
     HERE,
     (
         "tests.html",
+        "early.html",
         "empty.html",
         "slides.html",
         "stream.html",
