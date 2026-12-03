@@ -85,7 +85,7 @@ struct NoZipFile final : CodedException<ErrorCode::no_zip_file> {
   NoZipFile();
 };
 
-/// ZIP save error base; `internal::zip::MinizSaveError` refines it.
+/// ZIP save error base; `internal::zip::ZipWriteError` refines it.
 struct ZipSaveError : CodedException<ErrorCode::zip_save_error> {
   ZipSaveError();
 };

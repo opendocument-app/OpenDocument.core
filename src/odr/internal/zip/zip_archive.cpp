@@ -5,16 +5,13 @@
 #include <odr/internal/abstract/file.hpp>
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/filesystem.hpp>
-#include <odr/internal/zip/zip_exceptions.hpp>
 #include <odr/internal/zip/zip_util.hpp>
 
 #include <algorithm>
-#include <limits>
+#include <chrono>
 #include <ostream>
 #include <string>
 #include <utility>
-
-#include <miniz/miniz.h>
 
 namespace odr::internal::zip {
 
@@ -79,86 +76,25 @@ std::shared_ptr<abstract::Filesystem> ZipArchive::as_filesystem() const {
   return filesystem;
 }
 
-namespace {
-
-struct Writer {
-  mz_zip_archive archive{};
-  ~Writer() { mz_zip_end(&archive); }
-};
-
-struct WriteSink {
-  std::ostream *out{};
-  std::streamoff base{};
-};
-
-} // namespace
-
 void ZipArchive::save(std::ostream &out) const {
-  bool state{};
   const auto time =
       std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 
-  // miniz addresses the output by absolute offset and rewrites local headers.
-  WriteSink sink{&out, static_cast<std::streamoff>(out.tellp())};
-  if (sink.base < 0) {
-    throw ZipSaveError();
-  }
-
-  Writer writer;
-  auto &archive = writer.archive;
-  archive.m_pIO_opaque = &sink;
-  archive.m_pWrite = [](void *opaque, const std::uint64_t offset,
-                        const void *buffer, const std::size_t size) {
-    const auto s = static_cast<WriteSink *>(opaque);
-    std::ostream &o = *s->out;
-    if (offset > static_cast<std::uint64_t>(
-                     std::numeric_limits<std::streamoff>::max() - s->base) ||
-        !std::in_range<std::streamsize>(size)) {
-      return std::size_t{0};
-    }
-    const std::streamoff position =
-        s->base + static_cast<std::streamoff>(offset);
-    if (static_cast<std::streamoff>(o.tellp()) != position) {
-      o.seekp(position);
-    }
-    o.write(static_cast<const char *>(buffer),
-            static_cast<std::streamsize>(size));
-    // A short write has to surface, or the archive is silently truncated.
-    return o.good() ? size : std::size_t{0};
-  };
-  state = mz_zip_writer_init(&archive, 0);
-  if (!state) {
-    throw MinizSaveError(archive);
-  }
-
+  util::Writer writer(out);
   for (auto &&entry : *this) {
-    RelPath path = entry.path().make_relative();
-
+    const std::string path = entry.path().make_relative().string();
     if (entry.is_file()) {
       const auto file = entry.file();
-      auto istream = file->stream();
-      const auto size = file->size();
-
-      state = util::append_file(archive, path.string(), *istream, size, time,
-                                "", entry.compression_level());
-      if (!state) {
-        throw MinizSaveError(archive);
-      }
+      const auto istream = file->stream();
+      writer.add_file(path, *istream, file->size(), time,
+                      entry.compression_level());
     } else if (entry.is_directory()) {
-      state = mz_zip_writer_add_mem(&archive, (path.string() + "/").c_str(),
-                                    nullptr, 0, 0);
-      if (!state) {
-        throw MinizSaveError(archive);
-      }
+      writer.add_directory(path);
     } else {
       throw ZipSaveError();
     }
   }
-
-  state = mz_zip_writer_finalize_archive(&archive);
-  if (!state) {
-    throw MinizSaveError(archive);
-  }
+  writer.finish();
 }
 
 ZipArchive::Iterator ZipArchive::begin() const {

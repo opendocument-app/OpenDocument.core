@@ -1,5 +1,5 @@
 #include <odr/internal/common/file.hpp>
-#include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/deflate/deflate_util.hpp>
 #include <odr/internal/pdf/pdf_file_object.hpp>
 #include <odr/internal/pdf/pdf_file_parser.hpp>
 
@@ -57,7 +57,9 @@ TEST(FileParser, reads_every_entry_linearly) {
     const Dictionary &dictionary = object.object.as_dictionary();
     if (dictionary.has_key("Filter") &&
         dictionary["Filter"].as_string() == "FlateDecode") {
-      EXPECT_FALSE(crypto::util::zlib_inflate(stream).empty());
+      EXPECT_FALSE(odr::internal::deflate::inflate(
+                       stream, odr::internal::deflate::Format::zlib)
+                       .data.empty());
       ++inflated_streams;
     }
   }

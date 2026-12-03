@@ -1,6 +1,7 @@
 #include <internal/png/png_test_util.hpp>
 
 #include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/deflate/deflate_util.hpp>
 
 #include <stdexcept>
 
@@ -90,7 +91,9 @@ png::DecodedPng png::decode_png(const std::string_view data) {
   const std::uint64_t channels = result.colour_type == 6 ? 4 : 3;
   const std::uint64_t bits = indexed ? result.bit_depth : channels * 8;
   const std::uint64_t stride = (result.width * bits + 7) / 8;
-  const std::string raw = internal::crypto::util::zlib_inflate(idat);
+  const std::string raw = odr::internal::deflate::inflate(
+                              idat, odr::internal::deflate::Format::zlib)
+                              .data;
   require(result.height <= raw.size() / (stride + 1) &&
               (stride + 1) * result.height == raw.size(),
           "invalid PNG pixel data length");

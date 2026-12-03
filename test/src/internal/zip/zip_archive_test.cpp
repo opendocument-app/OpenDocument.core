@@ -4,6 +4,7 @@
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
 #include <odr/internal/zip/zip_file.hpp>
+#include <odr/internal/zip/zip_reader.hpp>
 #include <odr/internal/zip/zip_util.hpp>
 
 #include <test_util.hpp>
@@ -312,7 +313,7 @@ TEST(ZipArchive, extraction_releases_buffers_on_completion_and_early_close) {
       const std::string data(size, 'x');
       const auto zip = std::make_shared<util::Archive>(
           std::make_shared<MemoryFile>(entry_archive(data, level)));
-      AllocationProbe allocations(zip->zip());
+      AllocationProbe allocations(&zip->reader().zip);
       const auto file = zip->begin()->file();
       {
         const auto stream = file->stream();
@@ -387,5 +388,5 @@ TEST(ZipArchive, concurrent_corrupt_reads_fail_independently) {
   for (auto &reader : readers) {
     reader.join();
   }
-  EXPECT_EQ(zip->zip()->m_last_error, MZ_ZIP_NO_ERROR);
+  EXPECT_EQ(zip->reader().zip.m_last_error, MZ_ZIP_NO_ERROR);
 }

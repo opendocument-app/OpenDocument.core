@@ -1,6 +1,7 @@
 #include <odr/internal/png/png_util.hpp>
 
 #include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/deflate/deflate_util.hpp>
 #include <odr/internal/util/byte_string.hpp>
 
 #include <algorithm>
@@ -57,7 +58,7 @@ std::string assemble(const std::string &rows, const std::size_t stride,
   if (!palette.empty()) {
     write_chunk(out, "PLTE", palette);
   }
-  const std::string compressed = crypto::util::zlib_deflate(raw);
+  const std::string compressed = deflate::deflate(raw, deflate::Format::zlib);
   std::string_view remaining = compressed;
   // PNG 5.3 limits chunk lengths to 2^31-1; small chunks avoid narrowing.
   constexpr std::size_t chunk_size = std::size_t{64} * 1024;

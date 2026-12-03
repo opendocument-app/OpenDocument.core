@@ -1,6 +1,6 @@
 #include <odr/internal/pdf/pdf_filter.hpp>
 
-#include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/deflate/deflate_util.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
 
 #include <array>
@@ -10,7 +10,6 @@
 #include <gtest/gtest.h>
 
 using namespace odr::internal::pdf;
-using namespace odr::internal::crypto::util;
 
 namespace {
 
@@ -199,13 +198,17 @@ TEST(PdfFilter, decode_no_filter) {
 
 TEST(PdfFilter, decode_flate) {
   const DecodeResult result =
-      decode(name("FlateDecode"), Object(), zlib_deflate("hello"));
+      decode(name("FlateDecode"), Object(),
+             odr::internal::deflate::deflate(
+                 "hello", odr::internal::deflate::Format::zlib));
   EXPECT_EQ(result.data, "hello");
 }
 
 TEST(PdfFilter, decode_flate_abbreviation) {
   const DecodeResult result =
-      decode(name("Fl"), Object(), zlib_deflate("hello"));
+      decode(name("Fl"), Object(),
+             odr::internal::deflate::deflate(
+                 "hello", odr::internal::deflate::Format::zlib));
   EXPECT_EQ(result.data, "hello");
 }
 
@@ -218,7 +221,8 @@ TEST(PdfFilter, decode_flate_with_png_predictor) {
       decode(name("FlateDecode"),
              dictionary({{"Predictor", Object(Integer(12))},
                          {"Columns", Object(Integer(4))}}),
-             zlib_deflate(predicted));
+             odr::internal::deflate::deflate(
+                 predicted, odr::internal::deflate::Format::zlib));
   EXPECT_EQ(result.data, std::string("\x01\x01\x01\x01\x02\x02\x02\x02", 8));
 }
 
@@ -231,9 +235,10 @@ TEST(PdfFilter, decode_chain) {
 
 TEST(PdfFilter, decode_stops_at_image_codec) {
   const Object parms = dictionary({{"ColorTransform", Object(Integer(0))}});
-  const DecodeResult result =
-      decode(array({name("FlateDecode"), name("DCTDecode")}),
-             array({Object(), parms}), zlib_deflate("jpeg payload"));
+  const DecodeResult result = decode(
+      array({name("FlateDecode"), name("DCTDecode")}), array({Object(), parms}),
+      odr::internal::deflate::deflate("jpeg payload",
+                                      odr::internal::deflate::Format::zlib));
   ASSERT_TRUE(result.stopped_at_filter.has_value());
   EXPECT_EQ(*result.stopped_at_filter, "DCTDecode");
   EXPECT_EQ(result.data, "jpeg payload");
@@ -252,9 +257,10 @@ TEST(PdfFilter, decode_ccitt_fax) {
   const Object parms = dictionary({{"K", Object(Integer(-1))},
                                    {"Columns", Object(Integer(16))},
                                    {"BlackIs1", Object(Boolean(true))}});
-  const DecodeResult result =
-      decode(array({name("FlateDecode"), name("CCF")}),
-             array({Object(), parms}), zlib_deflate(g4));
+  const DecodeResult result = decode(
+      array({name("FlateDecode"), name("CCF")}), array({Object(), parms}),
+      odr::internal::deflate::deflate(g4,
+                                      odr::internal::deflate::Format::zlib));
   EXPECT_FALSE(result.stopped_at_filter.has_value());
   EXPECT_EQ(result.data, std::string("\x00\x00\x0f\xf0\x18\x18\x33\xcc"
                                      "\x33\xcc\x18\x18\x0f\xf0\x80\x01",
