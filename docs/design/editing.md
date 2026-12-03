@@ -106,7 +106,9 @@ map onto the element model.
 
 `odr.editing` exposes mode controls (`enable`, `disable`, `isEnabled`,
 `isEditable`), operations (`getOperations`, `undo`, `redo`, `committed`), and
-formatting (`format`, `toggle`). `odr.onEditChange` reports `dirty`, `canUndo`
+formatting (`format`, `toggle`). `odr.editing.supports(name)` says whether the
+page takes the call of that name, so a host can hide its control.
+`odr.onEditChange` reports `dirty`, `canUndo`
 and `canRedo`; `odr.onSelectionChange` reports selection state.
 
 A presentation or drawing page also takes `slideLayouts`, `insertSlide` and
@@ -214,4 +216,4 @@ limit at a run would stop in the middle of uniform text.
   logs; `document_edit_test.cpp` tests replay separately.
 - Per-element refusal reasons; `element_is_editable` currently returns a bool.
 - PDF annotation uses `odr.annotation`, `PdfFile::annotate` and
-  `odr.onAnnotationChange`; PDF pages do not include `editing.js`.
+  `odr.onAnnotationChange` and `odr.onAnnotationToolChange`; PDF pages do not include `editing.js`.

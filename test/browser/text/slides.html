@@ -192,6 +192,15 @@
           refusedSince(before) === "unsupportedEdit");
       check("nothing was added", slides().length === 4 && ops().length === 3);
 
+      note("what the page takes");
+      check("slides and text boxes",
+        ["format", "insertTextBox", "insertSlide", "removeSlide", "moveSlide"].every(odr.editing.supports));
+      check("no rows", !odr.editing.supports("insertRows") && !odr.editing.supports("nothing"));
+      document.body.setAttribute("data-odr-editing-scope", "paragraph");
+      check("under scope paragraph, only formatting",
+        odr.editing.supports("format") && !odr.editing.supports("insertTextBox"));
+      document.body.setAttribute("data-odr-editing-scope", "document");
+
       note("a text box");
       var count = 0;
       var page = slides()[3];

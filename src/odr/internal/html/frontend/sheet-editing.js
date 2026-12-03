@@ -304,6 +304,12 @@
       odr.editing.changed();
       return taken;
     },
+    supports: function (gesture) {
+      return (
+        (gesture !== "format" && gesture !== "toggle") ||
+        document.body.getAttribute("data-odr-sheet-styles") !== "false"
+      );
+    },
     format: onActive("format"),
     toggle: onActive("toggle"),
     insertRows: onActive("insertRows"),
