@@ -11,8 +11,8 @@
 
 namespace odr::internal::deflate {
 
-/// The inflated content of another stream. Reading throws
-/// `std::runtime_error` if the source is corrupt or ends early.
+/// The inflated content of another stream. A corrupt or truncated source sets
+/// `badbit`, or throws `std::runtime_error` under `exceptions(badbit)`.
 class InflatingIstream final : public std::istream {
 public:
   InflatingIstream(std::unique_ptr<std::istream> source, Format format);

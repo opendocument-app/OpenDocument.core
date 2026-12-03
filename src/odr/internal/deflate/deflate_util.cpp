@@ -113,11 +113,9 @@ Inflater::Step Inflater::inflate(std::string_view input) {
     if (status != MZ_OK && status != MZ_BUF_ERROR) {
       throw std::runtime_error("deflate: corrupt stream");
     }
-    // Room left in the output means the input ran out.
-    if (stream.avail_out != 0 && input.empty()) {
-      return step;
-    }
-    if (status == MZ_BUF_ERROR && stream.avail_out != 0) {
+    // Room left in the output: the input ran out, or no more of it fits
+    // before the next call.
+    if (stream.avail_out != 0 && (input.empty() || taken == 0)) {
       return step;
     }
   }

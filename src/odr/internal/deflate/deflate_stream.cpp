@@ -25,6 +25,9 @@ InflatingIstream::Buffer::int_type InflatingIstream::Buffer::underflow() {
       m_pending = std::string_view(m_input.data(), count);
     }
     Inflater::Step step = m_inflater.inflate(m_pending);
+    if (step.consumed == 0 && step.output.empty() && !m_inflater.finished()) {
+      throw std::runtime_error("deflate: stream makes no progress");
+    }
     m_pending.remove_prefix(step.consumed);
     if (!step.output.empty()) {
       m_output = std::move(step.output);
