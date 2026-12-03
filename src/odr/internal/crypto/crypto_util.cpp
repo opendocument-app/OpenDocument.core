@@ -16,7 +16,6 @@
 #include <cryptopp/arc4.h>
 #include <cryptopp/base64.h>
 #include <cryptopp/blowfish.h>
-#include <cryptopp/crc.h>
 #include <cryptopp/des.h>
 #include <cryptopp/filters.h>
 #include <cryptopp/gcm.h>
@@ -26,8 +25,6 @@
 #include <cryptopp/modes.h>
 #include <cryptopp/pwdbased.h>
 #include <cryptopp/sha.h>
-#include <cryptopp/zinflate.h>
-#include <cryptopp/zlib.h>
 
 namespace odr::internal::crypto {
 
@@ -87,17 +84,6 @@ std::string util::hex_decode(const std::string_view in) {
     throw std::invalid_argument("hex_decode: invalid hex digit");
   }
   return out;
-}
-
-std::uint32_t util::crc32(const std::string_view in) {
-  std::array<byte, CryptoPP::CRC32::DIGESTSIZE> out;
-  CryptoPP::CRC32().CalculateDigest(
-      out.data(), reinterpret_cast<const byte *>(in.data()), in.size());
-  // Crypto++ emits the checksum in host byte order, so copying the bytes back
-  // into a word reproduces the value portably.
-  std::uint32_t value;
-  std::memcpy(&value, out.data(), out.size());
-  return value;
 }
 
 std::string util::md5(const std::string_view in) {
@@ -264,75 +250,6 @@ std::string util::decrypt_blowfish(const std::string_view key,
                           key.size(), reinterpret_cast<const byte *>(iv.data()),
                           iv.size());
   return process(decryption, input);
-}
-
-namespace {
-/// discard non deflated content caused by padding
-class MyInflator final : public CryptoPP::Inflator {
-public:
-  explicit MyInflator(BufferedTransformation *attachment = nullptr)
-      : Inflator(attachment, false, -1) {}
-
-  std::size_t GetPadding() const { return m_padding; }
-
-protected:
-  void ProcessPoststreamTail() override {
-    m_padding = m_inQueue.CurrentSize();
-    m_inQueue.Clear();
-  }
-
-private:
-  std::size_t m_padding{0};
-};
-} // namespace
-
-std::string util::inflate(const std::string_view input) {
-  std::string result;
-  MyInflator inflator(new CryptoPP::StringSink(result));
-  inflator.Put(reinterpret_cast<const byte *>(input.data()), input.size());
-  inflator.MessageEnd();
-  return result;
-}
-
-std::size_t util::padding(const std::string_view input) {
-  MyInflator inflator;
-  inflator.Put(reinterpret_cast<const byte *>(input.data()), input.size());
-  inflator.MessageEnd();
-  return inflator.GetPadding();
-}
-
-namespace {
-/// Drops the ADLER32 check (RFC 1950 2.2), which real producers truncate, and
-/// clears the queue so trailing bytes stay out of the output.
-class UncheckedZlibDecompressor final : public CryptoPP::ZlibDecompressor {
-public:
-  explicit UncheckedZlibDecompressor(BufferedTransformation *attachment)
-      : ZlibDecompressor(attachment) {}
-
-  /// The full 32 KiB window, as zlib keeps it: producers declare a smaller
-  /// `CINFO` in the header than the distances they use.
-  [[nodiscard]] unsigned int GetLog2WindowSize() const override { return 15; }
-
-protected:
-  void ProcessPoststreamTail() override { m_inQueue.Clear(); }
-};
-} // namespace
-
-std::string util::zlib_inflate(const std::string_view input) {
-  std::string result;
-  UncheckedZlibDecompressor inflator(new CryptoPP::StringSink(result));
-  inflator.Put(reinterpret_cast<const byte *>(input.data()), input.size());
-  inflator.MessageEnd();
-  return result;
-}
-
-std::string util::zlib_deflate(const std::string_view input) {
-  std::string out;
-  CryptoPP::ZlibCompressor compressor(new CryptoPP::StringSink(out));
-  compressor.Put(reinterpret_cast<const CryptoPP::byte *>(input.data()),
-                 input.size());
-  compressor.MessageEnd();
-  return out;
 }
 
 } // namespace odr::internal::crypto

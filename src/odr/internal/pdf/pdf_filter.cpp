@@ -1,6 +1,6 @@
 #include <odr/internal/pdf/pdf_filter.hpp>
 
-#include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/deflate/deflate_util.hpp>
 #include <odr/internal/pdf/pdf_ccitt.hpp>
 #include <odr/internal/pdf/pdf_jbig2.hpp>
 #include <odr/internal/pdf/pdf_object_parser.hpp>
@@ -83,7 +83,7 @@ std::string apply_filter(const std::string &name, const Object &parms,
                          std::string data) {
   if (name == "FlateDecode" || name == "LZWDecode") {
     if (name == "FlateDecode") {
-      data = crypto::util::zlib_inflate(data);
+      data = deflate::inflate(data, deflate::Format::zlib).data;
     } else {
       data = lzw_decode(data, parms_integer(parms, "EarlyChange", 1));
     }

@@ -254,6 +254,9 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/csv/csv_file.cpp"
         "src/odr/internal/csv/csv_util.cpp"
 
+        "src/odr/internal/deflate/deflate_stream.cpp"
+        "src/odr/internal/deflate/deflate_util.cpp"
+
         "src/odr/internal/formula/formula_ast.cpp"
         "src/odr/internal/formula/formula_dependencies.cpp"
         "src/odr/internal/formula/formula_evaluator.cpp"

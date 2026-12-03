@@ -77,6 +77,7 @@ add_executable(odr_test
         "src/internal/crypto/crypto_util_test.cpp"
 
         "src/internal/csv/csv_file_test.cpp"
+        "src/internal/deflate/deflate_util_test.cpp"
         "src/internal/encoding/text_encoding_test.cpp"
         "src/internal/formula/formula_evaluator_test.cpp"
         "src/internal/formula/formula_functions_date_test.cpp"

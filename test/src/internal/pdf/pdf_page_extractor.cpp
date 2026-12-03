@@ -2,7 +2,7 @@
 
 #include <odr/logger.hpp>
 
-#include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/deflate/deflate_util.hpp>
 #include <odr/internal/pdf/pdf_color.hpp>
 #include <odr/internal/pdf/pdf_document_element.hpp>
 #include <odr/internal/pdf/pdf_encoding.hpp>
@@ -1572,7 +1572,9 @@ TEST(PdfPageExtractor, inline_image_flate) {
   const std::string samples = raw_bytes({10, 20, 30, 40, 50, 60});
   const std::string content =
       "BI /W 2 /H 1 /CS /RGB /BPC 8 /F /Fl ID " +
-      odr::internal::crypto::util::zlib_deflate(samples) + "\nEI";
+      odr::internal::deflate::deflate(samples,
+                                      odr::internal::deflate::Format::zlib) +
+      "\nEI";
   const auto page = extract_page(content, Resources{}, Logger::null());
   ASSERT_EQ(page.size(), 1);
   const ImageElement &img = std::get<ImageElement>(page[0]);
@@ -1591,7 +1593,9 @@ TEST(PdfPageExtractor, inline_image_flate_predictor_drops_separator) {
   const std::string content =
       "BI /W 2 /H 1 /CS /RGB /BPC 8 /F /Fl "
       "/DP <</Predictor 15 /Colors 3 /Columns 2 /BitsPerComponent 8>> ID " +
-      odr::internal::crypto::util::zlib_deflate(row) + "\nEI";
+      odr::internal::deflate::deflate(row,
+                                      odr::internal::deflate::Format::zlib) +
+      "\nEI";
   const auto page = extract_page(content, Resources{}, Logger::null());
   ASSERT_EQ(page.size(), 1);
   const ImageElement &img = std::get<ImageElement>(page[0]);

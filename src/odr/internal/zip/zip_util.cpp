@@ -4,6 +4,8 @@
 
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/common/temporary_file.hpp>
+#include <odr/internal/zip/zip_exceptions.hpp>
+#include <odr/internal/zip/zip_reader.hpp>
 
 #include <algorithm>
 #include <array>
@@ -18,11 +20,25 @@ namespace odr::internal::zip::util {
 
 namespace {
 
+void open_from_file(mz_zip_archive &archive, const abstract::File &file,
+                    ReadSource &source) {
+  archive.m_pIO_opaque = &source;
+  archive.m_pRead = [](void *opaque, const std::uint64_t offset, void *buffer,
+                       const std::size_t size) {
+    return static_cast<const ReadSource *>(opaque)->read(offset, buffer, size);
+  };
+  const bool state = mz_zip_reader_init(
+      &archive, file.size(), MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY);
+  if (!state) {
+    throw NoZipFile();
+  }
+}
+
 class ReaderBuffer final : public std::streambuf {
 public:
   ReaderBuffer(std::shared_ptr<const Archive> archive,
                const std::uint32_t index)
-      : m_archive{std::move(archive)}, m_zip{*m_archive->zip()},
+      : m_archive{std::move(archive)}, m_zip{m_archive->reader().zip},
         m_iter{mz_zip_reader_extract_iter_new(&m_zip, index, 0),
                mz_zip_reader_extract_iter_free} {
     if (m_iter == nullptr) {
@@ -104,7 +120,7 @@ public:
     return m_archive->file()->location();
   }
   [[nodiscard]] std::size_t size() const override {
-    auto zip = *m_archive->zip();
+    mz_zip_archive zip = m_archive->reader().zip;
     mz_zip_archive_file_stat stat{};
     if (!mz_zip_reader_file_stat(&zip, m_index, &stat) ||
         !std::in_range<std::size_t>(stat.m_uncomp_size)) {
@@ -123,7 +139,7 @@ public:
   }
 
   [[nodiscard]] std::unique_ptr<std::istream> stream() const override {
-    auto zip = *m_archive->zip();
+    mz_zip_archive zip = m_archive->reader().zip;
     if (mz_zip_reader_is_file_encrypted(&zip, m_index)) {
       throw UnsupportedOperation("cannot read encrypted zip entry");
     }
@@ -145,12 +161,12 @@ private:
 bool Archive::Entry::is_file() const { return !is_directory(); }
 
 bool Archive::Entry::is_directory() const {
-  auto zip = *m_archive->zip();
+  mz_zip_archive zip = m_archive->reader().zip;
   return mz_zip_reader_is_file_a_directory(&zip, m_index);
 }
 
 RelPath Archive::Entry::path() const {
-  auto zip = *m_archive->zip();
+  mz_zip_archive zip = m_archive->reader().zip;
   const mz_uint size = mz_zip_reader_get_filename(&zip, m_index, nullptr, 0);
   if (size == 0) {
     throw FileReadError();
@@ -169,7 +185,7 @@ RelPath Archive::Entry::path() const {
 }
 
 Method Archive::Entry::method() const {
-  auto zip = *m_archive->zip();
+  mz_zip_archive zip = m_archive->reader().zip;
   mz_zip_archive_file_stat stat{};
   if (!mz_zip_reader_file_stat(&zip, m_index, &stat)) {
     throw FileReadError();
@@ -266,21 +282,17 @@ Archive::Archive(std::shared_ptr<abstract::File> file)
     throw NullPointerError("Archive: file is nullptr");
   }
   m_source = std::make_unique<ReadSource>(m_file);
-  try {
-    open_from_file(m_zip, *m_file, *m_source);
-  } catch (...) {
-    mz_zip_end(&m_zip);
-    throw;
-  }
+  m_reader = std::make_unique<Reader>();
+  open_from_file(m_reader->zip, *m_file, *m_source);
 }
 
-Archive::~Archive() { mz_zip_end(&m_zip); }
+Archive::~Archive() = default;
 
 void Archive::release_source(const AbsPath &path) const {
   m_source->release_source(path);
 }
 
-mz_zip_archive *Archive::zip() const { return &m_zip; }
+Archive::Reader &Archive::reader() const { return *m_reader; }
 
 std::shared_ptr<abstract::File> Archive::file() const noexcept {
   return m_file;
@@ -289,7 +301,7 @@ std::shared_ptr<abstract::File> Archive::file() const noexcept {
 Archive::Iterator Archive::begin() const { return {*this, 0}; }
 
 Archive::Iterator Archive::end() const {
-  return {*this, mz_zip_reader_get_num_files(&m_zip)};
+  return {*this, mz_zip_reader_get_num_files(&m_reader->zip)};
 }
 
 Archive::Iterator Archive::find(const RelPath &path) const {
@@ -300,42 +312,99 @@ Archive::Iterator Archive::find(const RelPath &path) const {
 
 } // namespace odr::internal::zip::util
 
-namespace odr::internal::zip {
+namespace odr::internal::zip::util {
 
-void util::open_from_file(mz_zip_archive &archive, const abstract::File &file,
-                          ReadSource &source) {
-  archive.m_pIO_opaque = &source;
-  archive.m_pRead = [](void *opaque, const std::uint64_t offset, void *buffer,
-                       const std::size_t size) {
-    return static_cast<const ReadSource *>(opaque)->read(offset, buffer, size);
-  };
-  const bool state = mz_zip_reader_init(
-      &archive, file.size(), MZ_ZIP_FLAG_DO_NOT_SORT_CENTRAL_DIRECTORY);
-  if (!state) {
-    throw NoZipFile();
+namespace {
+
+struct WriteSink {
+  std::ostream *out{nullptr};
+  std::streamoff base{};
+};
+
+std::size_t write_at(void *opaque, const std::uint64_t offset,
+                     const void *buffer, const std::size_t size) {
+  const auto sink = static_cast<WriteSink *>(opaque);
+  std::ostream &out = *sink->out;
+  if (offset > static_cast<std::uint64_t>(
+                   std::numeric_limits<std::streamoff>::max() - sink->base) ||
+      !std::in_range<std::streamsize>(size)) {
+    return 0;
+  }
+  const std::streamoff position =
+      sink->base + static_cast<std::streamoff>(offset);
+  if (static_cast<std::streamoff>(out.tellp()) != position) {
+    out.seekp(position);
+  }
+  out.write(static_cast<const char *>(buffer),
+            static_cast<std::streamsize>(size));
+  // A short write has to surface, or the archive is silently truncated.
+  return out.good() ? size : 0;
+}
+
+std::size_t read_from(void *opaque, std::uint64_t /*offset*/, void *buffer,
+                      const std::size_t size) {
+  const auto in = static_cast<std::istream *>(opaque);
+  if (!std::in_range<std::streamsize>(size)) {
+    return 0;
+  }
+  in->read(static_cast<char *>(buffer), static_cast<std::streamsize>(size));
+  return in->bad() ? 0 : static_cast<std::size_t>(in->gcount());
+}
+
+[[noreturn]] void throw_error(mz_zip_archive &archive) {
+  throw ZipWriteError(mz_zip_get_error_string(mz_zip_get_last_error(&archive)));
+}
+
+} // namespace
+
+struct Writer::State {
+  WriteSink sink;
+  mz_zip_archive archive{};
+
+  explicit State(std::ostream &out)
+      : sink{&out, static_cast<std::streamoff>(out.tellp())} {
+    if (sink.base < 0) {
+      throw ZipSaveError();
+    }
+    // miniz addresses the output by absolute offset and rewrites local headers.
+    archive.m_pIO_opaque = &sink;
+    archive.m_pWrite = write_at;
+    if (!mz_zip_writer_init(&archive, 0)) {
+      throw_error(archive);
+    }
+  }
+  State(const State &) = delete;
+  State &operator=(const State &) = delete;
+  ~State() { mz_zip_end(&archive); }
+};
+
+Writer::Writer(std::ostream &out) : m_state{std::make_unique<State>(out)} {}
+
+Writer::~Writer() = default;
+
+void Writer::add_file(const std::string &path, std::istream &in,
+                      const std::size_t size, const std::time_t time,
+                      const std::uint32_t level) {
+  // Without the flag the size only lands in a trailing data descriptor, which
+  // LibreOffice rejects on a stored entry.
+  if (!mz_zip_writer_add_read_buf_callback(
+          &m_state->archive, path.c_str(), read_from, &in, size, &time, "", 0,
+          level | MZ_ZIP_FLAG_WRITE_HEADER_SET_SIZE, "", 0, "", 0)) {
+    throw_error(m_state->archive);
   }
 }
 
-bool util::append_file(mz_zip_archive &archive, const std::string &path,
-                       std::istream &istream, const std::size_t size,
-                       const std::time_t &time, const std::string &comment,
-                       const std::uint32_t level_and_flags) {
-  auto read_callback = [](void *opaque, std::uint64_t /*offset*/, void *buffer,
-                          const std::size_t s) -> std::size_t {
-    const auto in = static_cast<std::istream *>(opaque);
-    if (!std::in_range<std::streamsize>(s)) {
-      return 0;
-    }
-    in->read(static_cast<char *>(buffer), static_cast<std::streamsize>(s));
-    return in->bad() ? 0 : static_cast<std::size_t>(in->gcount());
-  };
-
-  // Without the flag the size only lands in a trailing data descriptor, which
-  // LibreOffice rejects on a stored entry.
-  return mz_zip_writer_add_read_buf_callback(
-      &archive, path.c_str(), read_callback, &istream, size, &time,
-      comment.c_str(), comment.size(),
-      level_and_flags | MZ_ZIP_FLAG_WRITE_HEADER_SET_SIZE, "", 0, "", 0);
+void Writer::add_directory(const std::string &path) {
+  if (!mz_zip_writer_add_mem(&m_state->archive, (path + "/").c_str(), nullptr,
+                             0, 0)) {
+    throw_error(m_state->archive);
+  }
 }
 
-} // namespace odr::internal::zip
+void Writer::finish() {
+  if (!mz_zip_writer_finalize_archive(&m_state->archive)) {
+    throw_error(m_state->archive);
+  }
+}
+
+} // namespace odr::internal::zip::util

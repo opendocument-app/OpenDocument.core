@@ -6,6 +6,7 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/deflate/deflate_util.hpp>
 #include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
 #include <odr/internal/zip/zip_file.hpp>
@@ -101,7 +102,8 @@ bool odf::validate_password(const Manifest::Entry &entry,
   }
 
   try {
-    const std::size_t padding = crypto::util::padding(decrypted);
+    const std::size_t padding =
+        deflate::inflate(decrypted, deflate::Format::raw).trailing;
     decrypted = decrypted.substr(0, decrypted.size() - padding);
     const std::string checksum = hash(decrypted, entry.checksum->type);
     return checksum == entry.checksum->value;
@@ -149,8 +151,10 @@ public:
     // TODO stream
     const auto source = m_parent->open(path)->stream();
     const std::string input = util::stream::read(*source);
-    std::string result = crypto::util::inflate(
-        derive_key_and_decrypt(it->second, m_start_key, input));
+    std::string result =
+        deflate::inflate(derive_key_and_decrypt(it->second, m_start_key, input),
+                         deflate::Format::raw)
+            .data;
     return std::make_shared<MemoryFile>(result);
   }
 
@@ -175,8 +179,10 @@ odf::decrypt(const std::shared_ptr<abstract::ReadableFilesystem> &filesystem,
       const std::string start_key = odf::start_key(it->second, password);
       const std::string input =
           util::stream::read(*filesystem->open(it->first)->stream());
-      std::string decrypt = crypto::util::inflate(
-          derive_key_and_decrypt(it->second, start_key, input));
+      std::string decrypt =
+          deflate::inflate(derive_key_and_decrypt(it->second, start_key, input),
+                           deflate::Format::raw)
+              .data;
 
       const auto memory_file = std::make_shared<MemoryFile>(std::move(decrypt));
       return zip::ZipFile(memory_file).archive()->as_filesystem();

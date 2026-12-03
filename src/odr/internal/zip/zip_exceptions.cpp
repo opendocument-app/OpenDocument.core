@@ -2,15 +2,8 @@
 
 namespace odr::internal::zip {
 
-MinizSaveError::MinizSaveError(mz_zip_archive &archive) {
-  error = mz_zip_get_last_error(&archive);
-  error_string = mz_zip_get_error_string(error);
-}
+ZipWriteError::ZipWriteError(const char *message) : m_message{message} {}
 
-MinizSaveError::MinizSaveError(mz_zip_error _error) : error{_error} {
-  error_string = mz_zip_get_error_string(_error);
-}
-
-const char *MinizSaveError::what() const noexcept { return error_string; }
+const char *ZipWriteError::what() const noexcept { return m_message; }
 
 } // namespace odr::internal::zip

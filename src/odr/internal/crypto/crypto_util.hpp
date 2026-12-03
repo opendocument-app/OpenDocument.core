@@ -14,8 +14,6 @@ std::string base64_decode(std::string_view);
 std::string hex_encode(std::string_view);
 std::string hex_decode(std::string_view);
 
-/// CRC-32 (ISO 3309 / PNG Annex D, polynomial 0xEDB88320).
-std::uint32_t crc32(std::string_view input);
 std::string md5(std::string_view);
 std::string sha1(std::string_view);
 std::string sha256(std::string_view);
@@ -49,12 +47,5 @@ std::string decrypt_triple_des(std::string_view key, std::string_view iv,
                                std::string_view input);
 std::string decrypt_blowfish(std::string_view key, std::string_view iv,
                              std::string_view input);
-
-std::string inflate(std::string_view input);
-std::size_t padding(std::string_view input);
-
-/// Inflates a zlib stream, ignoring its ADLER32 trailer.
-std::string zlib_inflate(std::string_view input);
-std::string zlib_deflate(std::string_view input);
 
 } // namespace odr::internal::crypto::util
