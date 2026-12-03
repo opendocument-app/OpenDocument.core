@@ -165,8 +165,9 @@ public:
   [[nodiscard]] std::int64_t width() const;
   /// In samples, `/Height`; 0 where the file states none.
   [[nodiscard]] std::int64_t height() const;
-  /// The image as a browser shows it: a jpeg as the file has it, anything
-  /// else as a png. Empty where the image cannot be decoded.
+  /// The image as a browser shows it: a jpeg as the file has it, without its
+  /// soft mask, anything else as a png with its mask applied. Empty for a
+  /// stencil mask and where the image cannot be decoded.
   [[nodiscard]] const std::string &data() const noexcept;
   /// `image/jpeg` or `image/png`; empty with @ref data.
   [[nodiscard]] const std::string &mime_type() const noexcept;
