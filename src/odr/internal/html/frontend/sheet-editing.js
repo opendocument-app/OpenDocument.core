@@ -51,6 +51,8 @@
   });
 
   var template = document.querySelector("template.odr-sheet-template");
+  /// What a host set on every sheet, for one that comes later.
+  var sheetOptions = {};
   /// The next `data-odr-sheet`, which a sheet keeps wherever it moves.
   var nextId = tables.length;
 
@@ -63,7 +65,7 @@
       if (editor === undefined) {
         editor = bindEditor(api.table, shared);
         editorOfTable.set(api.table, editor);
-        editor.setOptions(editors[0].getOptions());
+        editor.setOptions(sheetOptions);
         if (odr.editing.isEnabled()) {
           editor.enable();
         }
@@ -74,11 +76,7 @@
   }
 
   function takeSheet(table) {
-    var editor = editorOfTable.get(table);
-    if (editor !== undefined) {
-      editor.close();
-      editor.sheet.pin(null);
-    }
+    odr.sheetFor(table).pin(null);
     table.remove();
     followSheets();
   }
@@ -182,6 +180,8 @@
       return null;
     }
     table = editors[op.sheet].sheet.table;
+    // a table that leaves its place blurs the cell editor, which would commit
+    editors[op.sheet].close();
     if (op.op === "removeSheet") {
       var kept = (template.getAttribute("data-odr-kept") || "").split(" ");
       if (
@@ -325,7 +325,7 @@
     shared.remote = true;
     try {
       for (var i = 0; i < ops.length && applied; ++i) {
-        if (/^(insert|remove|move)Sheet$/.test(ops[i].op)) {
+        if (/Sheet$/.test(ops[i].op)) {
           applied = runSheetOp(ops[i]) !== null;
           continue;
         }
@@ -388,7 +388,10 @@
     });
   };
   /// Merged into what is set, on every sheet; an unknown key throws.
-  odr.editing.setSheetOptions = onEach("setOptions");
+  odr.editing.setSheetOptions = function (value) {
+    onEach("setOptions")(value);
+    Object.assign(sheetOptions, value);
+  };
   odr.editing.getSheetOptions = onActive("getOptions");
   /// The lock on the cell at (@p column, @p row), or null where it has none.
   odr.editing.lockAt = onActive("lockAt");

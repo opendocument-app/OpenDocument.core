@@ -2,6 +2,7 @@
 #include <odr/document_element.hpp>
 #include <odr/exceptions.hpp>
 #include <odr/filesystem.hpp>
+#include <odr/html.hpp>
 
 #include <internal/ooxml/ooxml_spreadsheet_test_util.hpp>
 
@@ -10,6 +11,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <tuple>
 
 using namespace odr;
 using namespace odr::test::ooxml;
@@ -125,4 +127,25 @@ TEST(OoxmlSpreadsheetPivots, a_source_in_another_workbook_stays) {
   EXPECT_TRUE(
       contains(saved_part(document, "/xl/pivotCache/pivotCacheDefinition1.xml"),
                R"(<worksheetSource ref="A1:B3" sheet="s" r:id="rId1"/>)"));
+}
+
+TEST(OoxmlSpreadsheetPivots,
+     a_render_states_the_kept_sheet_and_writes_no_part) {
+  // double quotes once written again
+  const std::string source = "<worksheetSource ref='A1:B3' sheet='s'/>";
+  const Document document = decode(with_pivot(source));
+  std::ignore = document.as_spreadsheet().insert_sheet(0, "new");
+
+  HtmlConfig config;
+  config.editable = true;
+  std::ostringstream out;
+  html::translate(document, config, Logger::null())
+      .write_html(config.document_output_file_name, out);
+
+  EXPECT_TRUE(contains(out.str(), R"(data-odr-kept="1")"));
+  EXPECT_TRUE(
+      contains(saved_part(document, "/xl/pivotCache/pivotCacheDefinition1.xml"),
+               source));
+  EXPECT_THROW(document.remove(first_sheet(document).next_sibling()),
+               UnsupportedOperation);
 }

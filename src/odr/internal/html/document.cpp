@@ -478,10 +478,13 @@ std::string identifiers(const std::span<const ElementIdentifier> list) {
 void write_sheet_template(const Document &document,
                           const abstract::SpreadsheetAdapter &sheets,
                           const WritingState &state) {
+  const std::vector<ElementIdentifier> kept_sheets =
+      sheets.spreadsheet_kept_sheets();
   std::string kept;
   std::uint32_t index = 0;
   for (const Element sheet : document.root_element().children()) {
-    if (!sheets.spreadsheet_is_removable(sheet.identifier())) {
+    if (std::ranges::find(kept_sheets, sheet.identifier()) !=
+        kept_sheets.end()) {
       kept += (kept.empty() ? "" : " ") + std::to_string(index);
     }
     ++index;

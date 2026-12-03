@@ -132,10 +132,9 @@ public:
   virtual ElementIdentifier
   spreadsheet_insert_sheet(std::uint32_t index,
                            const std::string &name) const = 0;
-  /// Whether @p sheet can be removed, as far as a look at its parts tells; what
-  /// reads it can still refuse.
-  [[nodiscard]] virtual bool
-  spreadsheet_is_removable(ElementIdentifier sheet) const = 0;
+  /// The sheets whose removal is always refused, whatever reads them.
+  [[nodiscard]] virtual std::vector<ElementIdentifier>
+  spreadsheet_kept_sheets() const = 0;
   /// Puts @p sheet at @p index among the sheets, counted after the move. The
   /// caller checked @p index.
   /// @throws UnsupportedOperation where the engine cannot write.
