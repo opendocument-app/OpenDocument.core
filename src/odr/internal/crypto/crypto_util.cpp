@@ -28,6 +28,10 @@ std::span<const byte> bytes(const std::string_view input) {
   return {reinterpret_cast<const byte *>(input.data()), input.size()};
 }
 
+std::span<byte> writable(std::string &output) {
+  return {reinterpret_cast<byte *>(output.data()), output.size()};
+}
+
 template <typename Bytes> std::string to_string(const Bytes &input) {
   return {reinterpret_cast<const char *>(input.data()), input.size()};
 }
@@ -118,7 +122,7 @@ std::string util::rc4(const std::string_view key,
   const auto rc4 = Botan::StreamCipher::create_or_throw("RC4");
   rc4->set_key(bytes(key));
   std::string result(input);
-  rc4->cipher1(reinterpret_cast<byte *>(result.data()), result.size());
+  rc4->cipher1(writable(result));
   return result;
 }
 
@@ -134,8 +138,7 @@ std::string util::pbkdf2(const std::size_t key_size,
       Botan::PasswordHashFamily::create_or_throw("PBKDF2(SHA-1)")
           ->from_params(iteration_count);
   std::string result(key_size, '\0');
-  pbkdf2->hash(std::span(reinterpret_cast<byte *>(result.data()), key_size),
-               start_key, bytes(salt));
+  pbkdf2->hash(writable(result), start_key, bytes(salt));
   return result;
 }
 
@@ -166,8 +169,7 @@ std::string util::argon2id(const std::size_t key_size,
   const auto argon2 = Botan::PasswordHashFamily::create_or_throw("Argon2id")
                           ->from_params(memory, iteration_count, lanes);
   std::string result(key_size, '\0');
-  argon2->hash(std::span(reinterpret_cast<byte *>(result.data()), key_size),
-               start_key, bytes(salt));
+  argon2->hash(writable(result), start_key, bytes(salt));
   return result;
 }
 
@@ -177,9 +179,7 @@ std::string util::decrypt_aes_ecb(const std::string_view key,
   check_whole_blocks(input, cipher->block_size());
   cipher->set_key(bytes(key));
   std::string result(input);
-  cipher->decrypt_n(reinterpret_cast<byte *>(result.data()),
-                    reinterpret_cast<byte *>(result.data()),
-                    result.size() / cipher->block_size());
+  cipher->decrypt(writable(result));
   return result;
 }
 
