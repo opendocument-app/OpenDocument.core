@@ -263,6 +263,12 @@
         })
         .then(function (text) {
           check("from the first block in view", text === "The end.", text);
+          window.scrollTo(0, document.getElementById("long").getBoundingClientRect().bottom + window.scrollY + 10);
+          host.start("view");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("with no text in view, from the first after it", text === "The end.", text);
           window.scrollTo(0, 0);
           host.start("start");
           return host.until(function () {

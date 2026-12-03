@@ -848,22 +848,26 @@
     };
   }
 
-  /// Whether a line of @p text shows, by its middle.
-  function lineShows(text, port) {
+  /// The lines of @p text that are not above the view, by their middle.
+  function linesFrom(text, port) {
     var range = document.createRange();
     range.selectNodeContents(text);
-    return Array.prototype.some.call(range.getClientRects(), function (rect) {
-      var middle = (rect.top + rect.bottom) / 2;
-      return rect.width > 0 && middle >= port.top && middle < port.bottom && rect.right > port.left && rect.left < port.right;
+    return Array.prototype.filter.call(range.getClientRects(), function (rect) {
+      return rect.width > 0 && (rect.top + rect.bottom) / 2 > port.top;
     });
   }
 
+  function shows(rect, port) {
+    return rect.top < port.bottom && rect.right > port.left && rect.left < port.right;
+  }
+
   /// The first text in reading order that shows, or a chunk in view that has
-  /// not loaded; else the page shown.
+  /// not loaded; else the page shown, else the first text after the view.
   function firstInView(root) {
     var view = odr.documentView;
     var paginated = view !== undefined && view.active() && view.source === root;
     var port = viewport(root);
+    var following = null;
     var walk = blocks.walker(paginated ? document.body : root, {
       reject: function (element) {
         if (reject(element)) {
@@ -874,19 +878,30 @@
           return false;
         }
         var rect = element.getBoundingClientRect();
+        if (rect.top >= port.bottom && following === null) {
+          following = inSource(root, element, 0);
+        }
         return rect.bottom <= port.top || rect.top >= port.bottom;
       },
       atom: atom,
     });
     for (var node = walk.nextNode(); node !== null; node = walk.nextNode()) {
-      var shows = node.nodeType === Node.TEXT_NODE ? node.nodeValue.trim() !== "" && lineShows(node, port) : pending(node);
-      var found = shows ? inSource(root, node, 0) : null;
-      if (found !== null) {
+      var text = node.nodeType === Node.TEXT_NODE;
+      if (text ? node.nodeValue.trim() === "" : !pending(node)) {
+        continue;
+      }
+      var lines = text ? linesFrom(node, port) : [];
+      var found = text && lines.length === 0 ? null : inSource(root, node, 0);
+      if (found === null) {
+        continue;
+      }
+      if (!text || lines.some(function (rect) { return shows(rect, port); })) {
         return found;
       }
+      following = following || found;
     }
     var page = document.querySelector(".odr-page-current");
-    return page !== null && root.contains(page) ? page : null;
+    return page !== null && root.contains(page) ? page : following;
   }
 
   odr.readAloud = {

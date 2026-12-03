@@ -119,6 +119,19 @@
             document.querySelector(".odr-sheet-grid-ruler").textContent.indexOf("D") !== -1
           );
           odr.readAloud.stop();
+          document.body.style.width = "4000px";
+          window.scrollTo(1500, 0);
+          return host.frames();
+        })
+        .then(function () {
+          check("the cells are scrolled out sideways", odr.sheet.cellAt(2, 0).getBoundingClientRect().right < 0);
+          host.start("view");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("and reading starts at the first row in view", text === "5", text);
+          odr.readAloud.stop();
+          document.body.style.width = "";
           document.querySelector('[data-odr-sheet="1"]').scrollIntoView({ block: "start" });
           host.start("view");
           return host.spoken();
