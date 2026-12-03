@@ -10,6 +10,9 @@ os=Windows
 [conf]
 tools.build:compiler_executables={'c': 'msvc', 'cpp': 'msvc'}
 tools.cmake.cmaketoolchain:extra_variables={'CMAKE_CXX_COMPILER_LAUNCHER': 'ccache', 'CMAKE_C_COMPILER_LAUNCHER': 'ccache'}
+# The Visual Studio 2026 generator names cryptopp's .asm objects after their
+# absolute source path, and ml64 cannot write there. Ninja names them plainly.
+cryptopp/*:tools.cmake.cmaketoolchain:generator=Ninja
 
 [buildenv]
 CC=ccache msvc
