@@ -287,6 +287,41 @@
         odr.editing.removeSlide({ page: 9 }) === false &&
           refusedSince(before) === "unsupportedEdit" && ops().length === count);
 
+      note("without a selection");
+      window.getSelection().removeAllRanges();
+      count = ops().length;
+      check("without a current page, a text box is refused",
+        odr.editing.insertTextBox() === false && ops().length === count);
+      odr.getPage = function () {
+        return 1;
+      };
+      check("a text box goes on the current page",
+        odr.editing.insertTextBox() === true && ops()[count].page === pageOf(slides()[1]),
+        ops()[count]);
+      var middle = ops()[count];
+      check("in the middle, two thirds as wide",
+        middle.x === "4.67cm" && middle.width === "18.67cm" && middle.height === "2.54cm" &&
+          Math.abs(parseFloat(middle.y) - 6.6) < 0.02, middle);
+      window.getSelection().removeAllRanges();
+      order = slides();
+      check("a move takes the current slide",
+        odr.editing.moveSlide({ index: 0 }) === true && slides()[0] === order[1]);
+      window.getSelection().removeAllRanges();
+      check("a new slide follows the current one",
+        odr.editing.insertSlide({ layout: 1 }) === true && slides().indexOf(order[0]) === 1 &&
+          slides().length === order.length + 1 && order.indexOf(slides()[2]) === -1);
+      window.getSelection().removeAllRanges();
+      order = slides();
+      check("a removal takes the current slide",
+        odr.editing.removeSlide() === true && slides().indexOf(order[1]) === -1);
+      caretIn(slides()[0].querySelector("x-p"));
+      slides()[0].style.display = "none";
+      order = slides();
+      check("a selection on a hidden slide is passed over",
+        odr.editing.removeSlide() === true && slides().indexOf(order[1]) === -1 &&
+          slides()[0] === order[0]);
+      slides()[0].style.display = "";
+
       note("scope paragraph");
       var shown = slides().length;
       document.body.setAttribute("data-odr-editing-scope", "paragraph");

@@ -118,11 +118,13 @@ editable presentation or drawing view carries what it needs to draw one.
 | Script | What it does |
 |---|---|
 | `odr.editing.slideLayouts()` | the template names, in `insertSlide` order |
-| `odr.editing.insertSlide({index, layout})` | before the `index`-th slide; without `index`, after the selected one, else last |
-| `odr.editing.insertTextBox({page, x, y, width, height})` | on the `page`-th page or the selected one; CSS lengths in a fixed unit |
+| `odr.editing.insertSlide({index, layout})` | before the `index`-th slide; without `index`, after the selected one |
+| `odr.editing.insertTextBox({page, x, y, width, height})` | on the `page`-th page or the selected one; CSS lengths in a fixed unit, or none of the four for a box in the middle |
 | `odr.editing.removeSlide({page})` | the `page`-th slide or the selected one |
 | `odr.editing.moveSlide({page, index})` | the `page`-th slide or the selected one, to `index` |
 
+- Without a selection, the selected page is the current one
+  (`odr.getPage()`).
 - One call is one undo step. A move to where the slide is records nothing.
 - Under scope `paragraph` every gesture refuses with `outOfScope`; a bad
   index, layout, page or length with `unsupportedEdit`. A view of one slide

@@ -2670,6 +2670,35 @@
     return element === null ? null : element.closest("[data-odr-page]");
   }
 
+  /// The page a gesture without one takes: the selected one, else the current
+  /// one. A selection can stay behind on a slide `single` no longer shows.
+  function gesturePage() {
+    var selected = selectedPage();
+    if (selected !== null && selected.getClientRects().length > 0) {
+      return selected;
+    }
+    var index = typeof odr.getPage === "function" ? odr.getPage() : null;
+    return (index === null ? selected : pages()[index]) || null;
+  }
+
+  /// A box in the middle of @p page, two thirds as wide.
+  function defaultBox(page) {
+    var style = getComputedStyle(page);
+    var width = parseFloat(style.width);
+    var height = parseFloat(style.height);
+    var boxWidth = (width * 2) / 3;
+    var boxHeight = Math.min(height / 4, 96);
+    function cm(pixels) {
+      return Math.round((pixels / 96) * 254) / 100 + "cm";
+    }
+    return {
+      x: cm((width - boxWidth) / 2),
+      y: cm((height - boxHeight) / 2),
+      width: cm(boxWidth),
+      height: cm(boxHeight),
+    };
+  }
+
   /// A clone of @p template: a fresh created id on each element its
   /// @p attributes list, every other id dropped.
   function instantiate(template, attributes) {
@@ -2725,7 +2754,7 @@
   }
 
   /// A slide of the @p layout -th template at @p index among the slides;
-  /// without an index, after the selected slide, else last.
+  /// without an index, after `gesturePage`, else last.
   function insertSlide(request) {
     var layout = request.layout === undefined ? 0 : request.layout;
     var detail = { layout: layout };
@@ -2733,7 +2762,7 @@
       return false;
     }
     var all = pages();
-    var selected = selectedPage();
+    var selected = gesturePage();
     var index =
       request.index !== undefined
         ? request.index
@@ -2796,18 +2825,18 @@
     return true;
   }
 
-  /// The slide a removal or a move takes: the @p page -th, else the selected
-  /// one. Null on a page without slide templates, which is no presentation
+  /// The slide a removal or a move takes: the @p page -th, else
+  /// `gesturePage`. Null on a page without slide templates, which is no presentation
   /// or a view of one slide.
   function slideOf(request) {
     if (slideTemplates().length === 0) {
       return null;
     }
-    var slide = request.page === undefined ? selectedPage() : pages()[request.page];
+    var slide = request.page === undefined ? gesturePage() : pages()[request.page];
     return slide === undefined ? null : slide;
   }
 
-  /// Removes the @p page -th slide, else the selected one.
+  /// Removes the @p page -th slide, else `gesturePage`.
   function removeSlide(request) {
     var detail = { page: request.page === undefined ? null : request.page };
     if (!structureAllowed(detail)) {
@@ -2838,7 +2867,7 @@
     return true;
   }
 
-  /// Puts the @p page -th slide, else the selected one, at @p index among the
+  /// Puts the @p page -th slide, else `gesturePage`, at @p index among the
   /// slides, counted after the move.
   function moveSlide(request) {
     var detail = {
@@ -2897,17 +2926,26 @@
     return true;
   }
 
-  /// A text box on the @p page -th page, or the selected one, at @p x and
-  /// @p y and @p width by @p height, each a CSS length in a fixed unit.
+  /// A text box on the @p page -th page, else `gesturePage`, at @p x and @p y
+  /// and @p width by @p height, each a CSS length in a fixed unit; without any
+  /// of the four, `defaultBox`.
   function insertTextBox(request) {
     var detail = { page: request.page === undefined ? null : request.page };
     if (!structureAllowed(detail)) {
       return false;
     }
     var page =
-      request.page === undefined ? selectedPage() : pages()[request.page];
+      request.page === undefined ? gesturePage() : pages()[request.page];
     var template = document.querySelector("template.odr-text-box-template");
     var lengths = [request.x, request.y, request.width, request.height];
+    var placed = lengths.some(function (length) {
+      return length !== undefined;
+    });
+    var box = request;
+    if (!placed && page) {
+      box = defaultBox(page);
+      lengths = [box.x, box.y, box.width, box.height];
+    }
     var valid =
       page !== null &&
       page !== undefined &&
@@ -2915,32 +2953,32 @@
       lengths.every(function (length) {
         return typeof length === "string" && FIXED_LENGTH.test(length);
       }) &&
-      parseFloat(request.width) > 0 &&
-      parseFloat(request.height) > 0;
+      parseFloat(box.width) > 0 &&
+      parseFloat(box.height) > 0;
     if (!valid) {
       odr.editing.refuse("unsupportedEdit", detail);
       return false;
     }
 
     gesture += 1;
-    var box = instantiate(template, ["data-odr-frame", "data-odr-paragraph"]);
-    var frameId = box.ids["data-odr-frame"][0];
-    var frame = box.elements[frameId];
-    frame.style.left = request.x;
-    frame.style.top = request.y;
-    frame.style.width = request.width;
-    frame.style.height = request.height;
+    var made = instantiate(template, ["data-odr-frame", "data-odr-paragraph"]);
+    var frameId = made.ids["data-odr-frame"][0];
+    var frame = made.elements[frameId];
+    frame.style.left = box.x;
+    frame.style.top = box.y;
+    frame.style.width = box.width;
+    frame.style.height = box.height;
     perform({
       ops: [
         {
           op: "insertTextBox",
           page: pageIdOf(page),
-          x: request.x,
-          y: request.y,
-          width: request.width,
-          height: request.height,
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
           id: frameId,
-          paragraph: box.ids["data-odr-paragraph"][0],
+          paragraph: made.ids["data-odr-paragraph"][0],
         },
       ],
       apply: function () {

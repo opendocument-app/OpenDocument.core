@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Editing
+
+- `odr.editing.insertTextBox`, `insertSlide`, `removeSlide` and `moveSlide` take
+  the current page where nothing is selected. `insertTextBox` without `x`, `y`,
+  `width` and `height` puts the box in the middle of the page.
+
 ### Viewing
 
 - Pagination of text documents works in Chromium and WebView before 86. With
