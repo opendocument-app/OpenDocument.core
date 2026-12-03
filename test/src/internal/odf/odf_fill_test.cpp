@@ -19,6 +19,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace odr;
@@ -100,6 +101,18 @@ std::string render(const std::string &path,
   std::ostringstream html;
   html::translate(odr::open(path), config).list_views().at(0).write_html(html);
   return html.str();
+}
+
+/// The body of @p page without its scripts, which may name any css.
+std::string body_markup(const std::string &page) {
+  std::string result;
+  std::size_t at = page.find("<body");
+  for (std::size_t script = page.find("<script", at);
+       script != std::string::npos; script = page.find("<script", at)) {
+    result += page.substr(at, script - at);
+    at = page.find("</script>", script) + std::string_view("</script>").size();
+  }
+  return result + page.substr(at);
 }
 
 } // namespace
@@ -424,15 +437,15 @@ TEST(OdfShadow, a_shape_with_a_fill_layer_casts_one_shadow) {
                 R"(svg:width="4cm" svg:height="2cm" svg:viewBox="0 0 400 200" )"
                 R"(svg:d="M0 0 L400 200"/>)");
 
-  const std::string page = render(path);
+  const std::string page = body_markup(render(path));
 
   // from a box around the layer and the svg, which the layer's mask does not
   // clip; none on the shape's own box
-  EXPECT_EQ(page.find("box-shadow", page.find("<body")), std::string::npos);
+  EXPECT_EQ(page.find("box-shadow"), std::string::npos);
   const std::string shadow = "filter:drop-shadow(0.1cm 0cm 0cm #000000)";
   std::size_t shadows = 0;
-  for (std::size_t at = page.find(shadow, page.find("<body"));
-       at != std::string::npos; at = page.find(shadow, at + 1)) {
+  for (std::size_t at = page.find(shadow); at != std::string::npos;
+       at = page.find(shadow, at + 1)) {
     ++shadows;
   }
   EXPECT_EQ(shadows, 2U);
