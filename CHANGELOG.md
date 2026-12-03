@@ -24,6 +24,10 @@ The release run heads these entries with the version and opens a fresh
 - An ods sheet draws the empty grid past its content, up to the format's
   16,384 columns and 1,048,576 rows, whatever size the file states. Many ods
   files state only their content and had no grid.
+- A link to a place in the document (`#p2`) scrolls there in an `about:srcdoc`
+  frame, instead of navigating the frame to the page that embeds it. Under
+  `HtmlPageLayout::single` it turns to the page of its target. While editing, it
+  is not followed.
 
 ### Read-aloud
 

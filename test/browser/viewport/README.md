@@ -13,6 +13,7 @@ open http://localhost:8731/search-early.html
 open http://localhost:8731/search-many.html
 open http://localhost:8731/pages.html
 open http://localhost:8731/pages-continuous.html
+open http://localhost:8731/links.html
 ```
 
 `serve` serves `viewport.js` out of `src/odr/internal/html/frontend/`, so the
@@ -67,6 +68,9 @@ report is text of the page too, so no check names a keyword.
 `search-early.html` fills a chunk before the index has counted it.
 `search-many.html` loads a chunk with 150,000 hits, beyond the browser's
 function argument limit, and checks selection and navigation.
+
+`links.html` clicks fragment links in a `srcdoc` frame, which must stay on its
+document, and in a page with a URL of its own, which the browser scrolls.
 
 `load-all.html` checks completion before printing, concurrent and in-flight
 loads, failures and retries, and the host bridge without turning pages.
