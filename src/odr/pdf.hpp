@@ -14,13 +14,16 @@
 namespace odr::internal::pdf {
 struct ParsedFile;
 class Object;
-struct Page;
 struct Annotation;
+struct Font;
+struct XObject;
 } // namespace odr::internal::pdf
 
 namespace odr {
 
 class PdfAnnotation;
+class PdfFont;
+class PdfImage;
 class PdfPage;
 
 /// An indirect object's number and generation (ISO 32000-1 7.3.10).
@@ -121,6 +124,59 @@ private:
   const internal::pdf::Object *m_object{nullptr};
 };
 
+/// A font a page names in its resources.
+class PdfFont final {
+public:
+  PdfFont(std::shared_ptr<internal::pdf::ParsedFile> file,
+          const internal::pdf::Font *font);
+
+  bool operator==(const PdfFont &rhs) const noexcept;
+
+  /// False for a font written directly into its resource dictionary.
+  [[nodiscard]] bool has_reference() const noexcept;
+  /// @throws ValueNotStated if @ref has_reference is false.
+  [[nodiscard]] PdfObjectReference reference() const;
+  /// `/Subtype`: `Type1`, `TrueType`, `Type0`, `Type3`, ...
+  [[nodiscard]] std::string subtype() const;
+  [[nodiscard]] bool has_name() const;
+  /// `/BaseFont`, with a subset's `ABCDEF+` tag.
+  /// @throws ValueNotStated if @ref has_name is false.
+  [[nodiscard]] std::string name() const;
+  /// Whether the file carries the font program, or a Type3 font its glyphs.
+  [[nodiscard]] bool is_embedded() const noexcept;
+  [[nodiscard]] PdfObject object() const;
+
+private:
+  std::shared_ptr<internal::pdf::ParsedFile> m_file;
+  const internal::pdf::Font *m_font{nullptr};
+};
+
+/// An image XObject.
+class PdfImage final {
+public:
+  PdfImage(std::shared_ptr<internal::pdf::ParsedFile> file,
+           const internal::pdf::XObject *image);
+
+  bool operator==(const PdfImage &rhs) const noexcept;
+
+  [[nodiscard]] PdfObjectReference reference() const noexcept;
+  /// In samples, `/Width`; 0 where the file states none.
+  [[nodiscard]] std::int64_t width() const;
+  /// In samples, `/Height`; 0 where the file states none.
+  [[nodiscard]] std::int64_t height() const;
+  /// The image as a browser shows it: a jpeg as the file has it, without its
+  /// soft mask, anything else as a png with its mask applied. Empty for a
+  /// stencil mask and where the image cannot be decoded.
+  [[nodiscard]] const std::string &data() const noexcept;
+  /// `image/jpeg` or `image/png`; empty with @ref data.
+  [[nodiscard]] const std::string &mime_type() const noexcept;
+  [[nodiscard]] PdfObject object() const;
+
+private:
+  std::shared_ptr<internal::pdf::ParsedFile> m_file;
+  const internal::pdf::XObject *m_image{nullptr};
+};
+
 /// An annotation of a page (ISO 32000-1 12.5).
 class PdfAnnotation final {
 public:
@@ -171,6 +227,12 @@ public:
   /// Clockwise, as displayed: 0, 90, 180 or 270.
   [[nodiscard]] std::int32_t rotation() const noexcept;
   [[nodiscard]] std::vector<PdfAnnotation> annotations() const;
+  /// The fonts its resources name, by resource name. Not those of a form it
+  /// paints.
+  [[nodiscard]] std::vector<PdfFont> fonts() const;
+  /// The images its resources name, by resource name. Not those of a form it
+  /// paints.
+  [[nodiscard]] std::vector<PdfImage> images() const;
   [[nodiscard]] PdfObject object() const;
 
 private:

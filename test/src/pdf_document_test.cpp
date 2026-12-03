@@ -154,6 +154,27 @@ TEST(PdfDocument, reads_annotations) {
   EXPECT_THROW(std::ignore = link.color(), ValueNotStated);
 }
 
+TEST(PdfDocument, reads_fonts_and_images) {
+  const PdfPage page = open_document(two_pages()).page(0);
+
+  const std::vector<PdfFont> fonts = page.fonts();
+  ASSERT_EQ(fonts.size(), 1);
+  EXPECT_EQ(fonts[0].reference(), PdfObjectReference(5, 0));
+  EXPECT_EQ(fonts[0].subtype(), "Type1");
+  ASSERT_TRUE(fonts[0].has_name());
+  EXPECT_EQ(fonts[0].name(), "Helvetica");
+  EXPECT_FALSE(fonts[0].is_embedded());
+
+  const std::vector<PdfImage> images = page.images();
+  ASSERT_EQ(images.size(), 1);
+  EXPECT_EQ(images[0].reference(), PdfObjectReference(7, 0));
+  EXPECT_EQ(images[0].width(), 1);
+  EXPECT_EQ(images[0].height(), 1);
+  EXPECT_EQ(images[0].mime_type(), "image/png");
+  EXPECT_FALSE(images[0].data().empty());
+  EXPECT_EQ(images[0].object().get("Subtype").as_name(), "Image");
+}
+
 TEST(PdfDocument, a_locked_file_parses_once_decrypted) {
   const PdfFile file = open(File::from_memory(locked_page())).as_pdf_file();
   ASSERT_TRUE(file.password_encrypted());

@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <optional>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -203,6 +204,82 @@ PdfObject PdfObject::resolve() const {
   return copied_object(m_file, resolved(*m_file, *m_object));
 }
 
+PdfFont::PdfFont(std::shared_ptr<internal::pdf::ParsedFile> file,
+                 const internal::pdf::Font *font)
+    : m_file{std::move(file)}, m_font{font} {}
+
+bool PdfFont::operator==(const PdfFont &rhs) const noexcept {
+  return m_file == rhs.m_file && m_font == rhs.m_font;
+}
+
+bool PdfFont::has_reference() const noexcept {
+  return m_font->object_reference.id != 0;
+}
+
+PdfObjectReference PdfFont::reference() const {
+  if (!has_reference()) {
+    throw ValueNotStated();
+  }
+  return m_font->object_reference;
+}
+
+std::string PdfFont::subtype() const {
+  const pdf::Object subtype = entry(*m_file, *m_font, "Subtype");
+  return subtype.is_name() ? subtype.as_name() : std::string();
+}
+
+bool PdfFont::has_name() const {
+  return entry(*m_file, *m_font, "BaseFont").is_name();
+}
+
+std::string PdfFont::name() const {
+  const pdf::Object name = entry(*m_file, *m_font, "BaseFont");
+  if (!name.is_name()) {
+    throw ValueNotStated();
+  }
+  return name.as_name();
+}
+
+bool PdfFont::is_embedded() const noexcept {
+  return m_font->embedded_font != nullptr || m_font->type3.has_value();
+}
+
+PdfObject PdfFont::object() const {
+  return owned_object(m_file, m_font->object);
+}
+
+PdfImage::PdfImage(std::shared_ptr<internal::pdf::ParsedFile> file,
+                   const internal::pdf::XObject *image)
+    : m_file{std::move(file)}, m_image{image} {}
+
+bool PdfImage::operator==(const PdfImage &rhs) const noexcept {
+  return m_file == rhs.m_file && m_image == rhs.m_image;
+}
+
+PdfObjectReference PdfImage::reference() const noexcept {
+  return m_image->object_reference;
+}
+
+std::int64_t PdfImage::width() const {
+  return entry(*m_file, *m_image, "Width").as_integer_opt().value_or(0);
+}
+
+std::int64_t PdfImage::height() const {
+  return entry(*m_file, *m_image, "Height").as_integer_opt().value_or(0);
+}
+
+const std::string &PdfImage::data() const noexcept {
+  return m_image->image_data;
+}
+
+const std::string &PdfImage::mime_type() const noexcept {
+  return m_image->image_mime;
+}
+
+PdfObject PdfImage::object() const {
+  return owned_object(m_file, m_image->object);
+}
+
 PdfAnnotation::PdfAnnotation(std::shared_ptr<internal::pdf::ParsedFile> file,
                              const internal::pdf::Annotation *annotation)
     : m_file{std::move(file)}, m_annotation{annotation} {}
@@ -341,6 +418,56 @@ std::vector<PdfAnnotation> PdfPage::annotations() const {
   for (const pdf::Annotation *annotation :
        m_file->pages[m_index]->annotations) {
     result.emplace_back(m_file, annotation);
+  }
+  return result;
+}
+
+namespace {
+
+/// The entries of @p table, by name.
+template <typename T>
+std::vector<std::pair<std::string, T *>>
+by_name(const std::unordered_map<std::string, T *> &table) {
+  std::vector<std::pair<std::string, T *>> result(table.begin(), table.end());
+  std::ranges::sort(result, {}, &std::pair<std::string, T *>::first);
+  return result;
+}
+
+} // namespace
+
+std::vector<PdfFont> PdfPage::fonts() const {
+  const pdf::Resources *resources = m_file->pages[m_index]->resources;
+  std::vector<PdfFont> result;
+  if (resources == nullptr) {
+    return result;
+  }
+  for (const auto &[name, font] : by_name(resources->font)) {
+    if (font == nullptr) {
+      continue;
+    }
+    PdfFont handle(m_file, font);
+    if (std::ranges::find(result, handle) == result.end()) {
+      result.push_back(std::move(handle));
+    }
+  }
+  return result;
+}
+
+std::vector<PdfImage> PdfPage::images() const {
+  const pdf::Resources *resources = m_file->pages[m_index]->resources;
+  std::vector<PdfImage> result;
+  if (resources == nullptr) {
+    return result;
+  }
+  for (const auto &[name, x_object] : by_name(resources->x_object)) {
+    if (x_object == nullptr ||
+        x_object->subtype != pdf::XObject::Subtype::image) {
+      continue;
+    }
+    PdfImage handle(m_file, x_object);
+    if (std::ranges::find(result, handle) == result.end()) {
+      result.push_back(std::move(handle));
+    }
   }
   return result;
 }
