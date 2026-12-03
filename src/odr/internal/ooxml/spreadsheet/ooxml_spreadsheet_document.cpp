@@ -971,6 +971,29 @@ public:
     return sheet;
   }
 
+  [[nodiscard]] bool
+  spreadsheet_is_removable(const ElementIdentifier sheet) const override {
+    const ElementRegistry::ElementRelations &relations =
+        *m_registry->element_relations(sheet);
+    const formula::SheetEdit rows{
+        .sheet = m_registry->sheet_element_at(sheet).name,
+        .count = std::numeric_limits<std::uint32_t>::max(),
+        .insert = false};
+    try {
+      return m_document->related_parts(relations.origin, "pivotTable")
+                 .empty() &&
+             !get_node(sheet).child("tableParts").child("tablePart") &&
+             std::ranges::none_of(
+                 m_document->related_parts(AbsPath("/xl/workbook.xml"),
+                                           "pivotCacheDefinition"),
+                 [&](const pugi::xml_node cache) {
+                   return loses_pivot_source(cache, rows);
+                 });
+    } catch (const std::exception &) {
+      return false;
+    }
+  }
+
   /// References to the sheet stay as written and read `#REF!` while it is
   /// gone; `save` writes them so, as the rewrite of a delete of every row,
   /// then of every column. A sheet holding a table or a pivot table, or one
@@ -979,28 +1002,8 @@ public:
     if (element_type(element_id) != ElementType::sheet) {
       throw UnsupportedOperation();
     }
-    const ElementRegistry::ElementRelations &relations =
-        *m_registry->element_relations(element_id);
-    formula::SheetEdit rows{.sheet =
-                                m_registry->sheet_element_at(element_id).name,
-                            .count = std::numeric_limits<std::uint32_t>::max(),
-                            .insert = false};
-
     // decided before anything is written
-    std::vector<pugi::xml_node> pivots;
-    std::vector<pugi::xml_node> caches;
-    try {
-      pivots = m_document->related_parts(relations.origin, "pivotTable");
-      caches = m_document->related_parts(AbsPath("/xl/workbook.xml"),
-                                         "pivotCacheDefinition");
-    } catch (const std::exception &) {
-      throw UnsupportedOperation();
-    }
-    if (!pivots.empty() ||
-        get_node(element_id).child("tableParts").child("tablePart") ||
-        std::ranges::any_of(caches, [&](const pugi::xml_node cache) {
-          return loses_pivot_source(cache, rows);
-        })) {
+    if (!spreadsheet_is_removable(element_id)) {
       throw UnsupportedOperation();
     }
     // what the save rewrites must parse
@@ -1008,7 +1011,8 @@ public:
     const auto index = static_cast<std::uint32_t>(
         std::ranges::find(readers.sheet_ids, element_id) -
         readers.sheet_ids.begin());
-    m_document->remove_sheet(element_id, index, rows.sheet);
+    m_document->remove_sheet(element_id, index,
+                             m_registry->sheet_element_at(element_id).name);
     m_edits.note_moved();
   }
 

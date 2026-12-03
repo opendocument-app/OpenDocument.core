@@ -141,6 +141,19 @@ TEST(html, an_editable_presentation_carries_its_edit_templates) {
   }
 }
 
+TEST(html, an_editable_workbook_carries_a_sheet_template) {
+  for (const FileType type : {FileType::opendocument_spreadsheet,
+                              FileType::office_open_xml_workbook}) {
+    const Document document = create_document(type);
+    const std::string editable = document_html(document, true);
+    EXPECT_EQ(occurrences(editable, R"(<template class="odr-sheet-template">)"),
+              1);
+    EXPECT_EQ(occurrences(editable, R"( data-odr-sheet=")"), 2);
+    EXPECT_EQ(document_html(document, false).find("<template"),
+              std::string::npos);
+  }
+}
+
 // The editing mode outlines a box it can type into (`document.css`).
 TEST(html, an_editable_text_frame_is_marked_for_its_outline) {
   for (const FileType type : {FileType::opendocument_presentation,

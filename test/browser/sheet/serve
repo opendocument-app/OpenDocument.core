@@ -18,6 +18,7 @@ serve(
         "grid-cut.html",
         "grid-keys.html",
         "sheets.html",
+        "sheet-gestures.html",
         "chunks.html",
         "nochunks.html",
         "positions.html",

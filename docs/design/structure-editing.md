@@ -20,7 +20,8 @@ creation rules are in [document creation](document-creation.md).
   `Spreadsheet::move_sheet(sheet, index)` and
   `Presentation::move_slide(slide, index)`.
 - **Ops:** see the table below.
-- **The page:** slide and text-box templates and five `odr.editing` gestures.
+- **The page:** sheet, slide and text-box templates and their `odr.editing`
+  gestures.
 - **Bindings:** python, java, swift and npm.
 
 ## Rules
@@ -129,8 +130,22 @@ editable presentation or drawing view carries what it needs to draw one.
 - Under scope `paragraph` every gesture refuses with `outOfScope`; a bad
   index, layout, page or length with `unsupportedEdit`. A view of one slide
   or one drawing page carries no templates, so the gestures refuse there.
-- There is no sheet gesture: a sheet view shows one sheet, so a host edits
-  sheets through the API or the ops and renders again.
+
+A workbook's whole-document view takes sheet gestures. It carries the template
+of an empty sheet (`odr-sheet-template`), which also lists the sheets that
+cannot be removed (`data-odr-kept`). A view of one sheet carries none.
+
+| Script | What it does |
+|---|---|
+| `odr.editing.sheetNames()` | the names, in order, for a host's tab bar |
+| `odr.editing.insertSheet({index, name})` | an empty sheet at `index`, else after the active one; without `name`, the first free `SheetN` |
+| `odr.editing.removeSheet({sheet})` | the `sheet`-th sheet or the active one |
+| `odr.editing.moveSheet({sheet, index})` | the `sheet`-th sheet or the active one, to `index` |
+
+- One call is one undo step, in the history the cells are in. While connected,
+  a removal has no undo, as a deleted row has none.
+- An op names a sheet by its position at that time. `data-odr-sheet` is the
+  position it was rendered at, which its formulas' reads name, so it stays.
 
 ### Bindings
 
@@ -155,8 +170,10 @@ Sheets:
 - Rename a sheet, rewriting every formula, name and chart range that names
   it. The removal rewrite already finds those references.
 - Duplicate and hide a sheet.
-- A page gesture for sheets: the view needs to show more than one sheet, or
-  a host-side tab bar calls the ops.
+- In the page, a formula that reads a removed sheet keeps its result until the
+  save or the next render.
+- An inserted sheet shows a new workbook's default cell style until the next
+  render, not this workbook's.
 - xlsx: removing a sheet holding a table or a pivot table, or one a pivot
   cache reads, is refused with `UnsupportedOperation`. The parts only a
   removed sheet refers to, such as its drawing, stay unreferenced.

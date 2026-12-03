@@ -6,6 +6,7 @@
 #include <odr/exceptions.hpp>
 #include <odr/file.hpp>
 #include <odr/html.hpp>
+#include <odr/odr.hpp>
 #include <odr/style.hpp>
 
 #include <odr/internal/abstract/document.hpp>
@@ -469,10 +470,42 @@ std::string identifiers(const std::span<const ElementIdentifier> list) {
   return result;
 }
 
+/// The `<template>` of an inserted sheet, rendered from a new workbook. It also
+/// states the sheets that cannot be removed.
+void write_sheet_template(const Document &document,
+                          const abstract::SpreadsheetAdapter &sheets,
+                          const WritingState &state) {
+  std::string kept;
+  std::uint32_t index = 0;
+  for (const Element sheet : document.root_element().children()) {
+    if (!sheets.spreadsheet_is_removable(sheet.identifier())) {
+      kept += (kept.empty() ? "" : " ") + std::to_string(index);
+    }
+    ++index;
+  }
+  HtmlAttributesVector attributes;
+  if (!kept.empty()) {
+    attributes.emplace_back("data-odr-kept", kept);
+  }
+
+  const Document blank = create_document(document.file_type());
+  state.out().write_element_begin("template",
+                                  HtmlElementOptions()
+                                      .set_class("odr-sheet-template")
+                                      .set_attributes(std::move(attributes)));
+  translate_sheet(blank.root_element().first_child().as_sheet(), state);
+  state.out().write_element_end("template");
+}
+
 /// A `<template>` per slide layout and one for a text box, rendered from what
 /// an insert copies, so the page draws what replay makes.
 void write_edit_templates(const Document &document, const WritingState &state) {
   const abstract::Document &impl = *document.impl();
+  if (const abstract::SpreadsheetAdapter *sheets = impl.spreadsheet_adapter();
+      sheets != nullptr) {
+    write_sheet_template(document, *sheets, state);
+    return;
+  }
   ElementIdentifier box_id = null_element_id;
   if (const abstract::PresentationAdapter *slides = impl.presentation_adapter();
       slides != nullptr) {

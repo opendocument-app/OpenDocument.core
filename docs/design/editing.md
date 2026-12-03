@@ -112,7 +112,8 @@ page takes the call of that name, so a host can hide its control.
 and `canRedo`; `odr.onSelectionChange` reports selection state.
 
 A presentation or drawing page also takes `slideLayouts`, `insertSlide` and
-`insertTextBox`, and a presentation `removeSlide` and `moveSlide`; see
+`insertTextBox`, and a presentation `removeSlide` and `moveSlide`. A workbook's
+page takes `sheetNames`, `insertSheet`, `removeSheet` and `moveSheet`. See
 [structure editing](structure-editing.md).
 
 Editors call `odr.editing.attach({name, enable, disable, operations, undo,
