@@ -603,6 +603,45 @@
     /// which of its gestures this page has no use for.
     attach: function (editor) {
       editors.push(editor);
+      if (editing && typeof editor.enable === "function") {
+        editor.enable();
+      }
+    },
+
+    /// The text, highlight and fill colours the document states, as `#rrggbb`,
+    /// also where the page shows others in dark mode.
+    documentColors: function () {
+      var colors = new Set();
+      function read(style) {
+        [style.color, style.backgroundColor, style.fill].forEach(function (value) {
+          var rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
+          if (rgb !== null) {
+            colors.add(
+              "#" +
+                rgb
+                  .slice(1)
+                  .map(function (part) {
+                    return ("0" + Number(part).toString(16)).slice(-2);
+                  })
+                  .join("")
+            );
+          }
+        });
+      }
+      body
+        .querySelectorAll("[style]:not(.odr-sheet-editor)")
+        .forEach(function (element) {
+          read(element.style);
+        });
+      // a sheet's cell styles, which `StyleRegistry` writes as `.c0.c0.c0`
+      document.querySelectorAll("style").forEach(function (element) {
+        Array.prototype.forEach.call(element.sheet.cssRules, function (rule) {
+          if (/^(\.\w+)\1\1$/.test(rule.selectorText || "")) {
+            read(rule.style);
+          }
+        });
+      });
+      return Array.from(colors);
     },
 
     /// Whether this page takes @p gesture, the name of a call below, such as

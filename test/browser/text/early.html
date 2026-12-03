@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>early editing checks</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <div class="odr-text-flow"><x-p data-odr-id="10" style="display:block"><x-s data-odr-id="11">text</x-s><wbr></x-p></div>
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <!-- a host that does not wait for the page to load -->
+    <script>
+      odr.editing.enable();
+    </script>
+    <script src="document.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      check("an editor that attaches after enable() is enabled", document.body.getAttribute("contenteditable") !== null);
+      odr.editing.disable();
+      check("and disabled with the mode", document.body.getAttribute("contenteditable") === null);
+    </script>
+  </body>
+</html>

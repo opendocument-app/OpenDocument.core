@@ -116,8 +116,12 @@ A presentation or drawing page also takes `slideLayouts`, `insertSlide` and
 page takes `sheetNames`, `insertSheet`, `removeSheet` and `moveSheet`. See
 [structure editing](structure-editing.md).
 
+`odr.editing.documentColors()` answers the colours the document states, for a
+host's colour picker.
+
 Editors call `odr.editing.attach({name, enable, disable, operations, undo,
-redo, ...})`; only `operations` is required. Operations are concatenated,
+redo, ...})`; only `operations` is required. One that attaches while the mode is
+on is enabled at once. Operations are concatenated,
 and undo tries each editor in turn. Refusals use `odr.onEditRefused` with
 `odr::ErrorCode` values exposed as `odr.errorCodes`.
 
