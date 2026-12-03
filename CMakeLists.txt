@@ -91,7 +91,6 @@ find_package(botan REQUIRED)
 find_package(fmt REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(OpenJPEG REQUIRED)
-find_package(uchardet REQUIRED)
 find_package(utf8cpp REQUIRED)
 
 set(PRE_CONFIGURE_FILE "src/odr/internal/git_info.cpp.in")
@@ -213,6 +212,7 @@ set(ODR_SOURCE_FILES
         "src/odr/text.cpp"
 
         "src/odr/internal/encoding/detect.cpp"
+        "src/odr/internal/encoding/detect_data.cpp"
         "src/odr/internal/encoding/encoding_data.cpp"
         "src/odr/internal/encoding/text_encoding_table.cpp"
         "src/odr/internal/encoding/transcode.cpp"
@@ -474,7 +474,6 @@ function(odr_configure_library target generated)
             fmt::fmt
             nlohmann_json::nlohmann_json
             openjp2
-            uchardet::uchardet
             utf8::cpp
     )
     # pugixml is linked PRIVATE, but the installed internal headers expose its

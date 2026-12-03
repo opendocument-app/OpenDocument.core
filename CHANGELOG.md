@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Viewing
+
+- Pagination of text documents works in Chromium and WebView before 86. With
+  `text_document_margin` the document came out blank there, without it the
+  pages vanished on the next layout.
+
 ### Read-aloud
 
 - `odr.readAloud` and search pass over the column letters and row numbers of
@@ -30,6 +36,11 @@ The release run heads these entries with the version and opens a fresh
   Visual Studio 2026. The conan package requires `botan/3.14.1`, built with only
   the modules odrcore uses, and no longer `cryptopp`. Decryption is faster where
   the CPU has AES and SHA instructions, and the native library is smaller.
+- Text encoding detection is built in instead of
+  [uchardet](https://www.freedesktop.org/wiki/Software/uchardet/), so the conan
+  package no longer requires `uchardet`. It also names UTF-16 and UTF-32
+  without a byte-order mark, Mac Roman, KOI8-U, Turkish and Korean text, which
+  uchardet misnamed or left unknown.
 
 ## v7.11.0 - 2026-12-03
 
