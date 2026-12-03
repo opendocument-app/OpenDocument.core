@@ -318,3 +318,14 @@ jobs:
             exit 1
           fi
           echo "tag, url and checksum agree"
+
+  # The one check branch rules require from this workflow, so the rule never
+  # names a matrix entry. `always()` because a skipped required check passes.
+  ok:
+    name: apple
+    if: always()
+    needs: [matrix, framework, xcframework, test, resolve]
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

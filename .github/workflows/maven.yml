@@ -104,3 +104,14 @@ jobs:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.SIGNING_PASS }}
+
+  # The one check branch rules require from this workflow, so the rule never
+  # names a matrix entry. `always()` because a skipped required check passes.
+  ok:
+    name: maven
+    if: always()
+    needs: [build]
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

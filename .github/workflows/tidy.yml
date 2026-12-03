@@ -81,3 +81,14 @@ jobs:
       # a time unless told otherwise, and each one runs clang-tidy.
       - name: clang-tidy
         run: cmake --build build --parallel "$(nproc)"
+
+  # The one check branch rules require from this workflow, so the rule never
+  # names a matrix entry. `always()` because a skipped required check passes.
+  ok:
+    name: tidy
+    if: always()
+    needs: [build]
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

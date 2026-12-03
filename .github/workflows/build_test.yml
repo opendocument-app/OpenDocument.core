@@ -473,3 +473,14 @@ jobs:
       - name: run
         if: matrix.build_profile == matrix.host_profile && runner.os == 'Windows'
         run: test/downstream/build/Release/odr-test-downstream.exe
+
+  # The one check branch rules require from this workflow, so the rule never
+  # names a matrix entry. `always()` because a skipped required check passes.
+  ok:
+    name: build-test
+    if: always()
+    needs: [build, docker, test, build-test-downstream]
+    runs-on: ubuntu-slim
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
