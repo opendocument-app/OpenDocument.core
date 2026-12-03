@@ -32,6 +32,21 @@ public final class PdfFile extends DecodedFile {
     return annotateNative(handle(), annotations);
   }
 
+  /** Parses the file again, for a read-only view of its pages and objects. */
+  public PdfDocument document() {
+    return new PdfDocument(documentNative(handle(), 0));
+  }
+
+  public PdfDocument document(Logger logger) {
+    try {
+      return new PdfDocument(documentNative(handle(), logger.handle()));
+    } finally {
+      logger.keepAlive();
+    }
+  }
+
+  private native long documentNative(long handle, long logger);
+
   private native long decryptPdfFileNative(long handle, String password);
 
   private native byte[] annotateNative(long handle, String annotations);

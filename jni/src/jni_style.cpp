@@ -9,8 +9,6 @@
 
 namespace odr_jni {
 
-namespace {
-
 jobject new_object(JNIEnv *env, const char *class_name, const char *signature,
                    ...) {
   jclass cls = env->FindClass(class_name);
@@ -29,6 +27,8 @@ jobject new_object(JNIEnv *env, const char *class_name, const char *signature,
   env->DeleteLocalRef(cls);
   return result;
 }
+
+namespace {
 
 jobject call_static_object(JNIEnv *env, const char *class_name,
                            const char *method, const char *signature, ...) {
