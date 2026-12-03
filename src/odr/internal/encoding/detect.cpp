@@ -339,8 +339,11 @@ Tally tally_euc_kr(const std::string_view probe, const bool cut_off) {
       },
       [](const std::uint32_t code) {
         const auto trail = static_cast<std::uint8_t>(code);
-        if (!in(trail, 0x41, 0x5a) && !in(trail, 0x61, 0x7a) &&
-            !in(trail, 0x81, 0xfe)) {
+        // windows-949 extends the trail bytes only for leads up to 0xc6
+        const bool extended = code >> 8 <= 0xc6 &&
+                              (in(trail, 0x41, 0x5a) || in(trail, 0x61, 0x7a) ||
+                               in(trail, 0x81, 0xa0));
+        if (!extended && !in(trail, 0xa1, 0xfe)) {
           return Class::invalid;
         }
         if (in_rows(code, 0xa1, 0xa3, 0xa1, 0xfe) ||
@@ -396,9 +399,10 @@ encoding_by_multi_byte(const std::string_view probe, const bool cut_off) {
   }
   // KS X 1001 hangul sits where GB2312 has its first half of common hanzi, so
   // Korean reads as Chinese too; Chinese uses the second half just as much
+  const Candidate &korean = candidates[4];
   if (best->encoding == TextEncoding::gb18030 &&
-      share(candidates.back()) >= 0.95 * best_share) {
-    best = &candidates.back();
+      share(korean) >= 0.95 * best_share) {
+    best = &korean;
   }
   return *best;
 }

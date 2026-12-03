@@ -147,7 +147,9 @@ def kind_of(c: str) -> str:
     category = unicodedata.category(c)
     if category == "Cc":
         return "invalid"
-    if c in NEUTRAL or category == "Zs":
+    # format characters such as the Persian zero-width non-joiner and the
+    # direction marks sit inside words
+    if c in NEUTRAL or category in ("Zs", "Cf"):
         return "neutral"
     if category in ("Lu", "Lt"):
         return "upper"
