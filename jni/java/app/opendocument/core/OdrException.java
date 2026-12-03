@@ -197,4 +197,17 @@ public class OdrException extends RuntimeException {
       super(message, code);
     }
   }
+
+  /** The platform refuses the app any socket, as without network permission. */
+  public static final class ServerSocketDenied extends OdrException {
+    private static final long serialVersionUID = 1L;
+
+    public ServerSocketDenied(String message) {
+      super(message);
+    }
+
+    public ServerSocketDenied(String message, int code) {
+      super(message, code);
+    }
+  }
 }

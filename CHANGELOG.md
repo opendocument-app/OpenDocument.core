@@ -59,6 +59,11 @@ The release run heads these entries with the version and opens a fresh
 - `odr.onAnnotationToolChange({tool})` reports the armed pdf marking tool, also
   over the host bridge, as `annotationToolChange`.
 
+### Bindings
+
+- Java: `OdrException.ServerSocketDenied` for code 53, where an Android app has
+  no network permission.
+
 ### Build and packaging
 
 - The crypto behind encrypted documents is [Botan 3](https://botan.randombit.net/)
