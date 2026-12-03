@@ -1,28 +1,27 @@
 # Crypto implementation
 
-Thin wrappers over [Crypto++](https://www.cryptopp.com/) in `crypto_util.*`,
-plus one algorithm Crypto++ does not ship: Argon2id.
+Thin wrappers over [Botan 3](https://botan.randombit.net/) in `crypto_util.*`:
+the ciphers, hashes and key derivations of the encrypted formats. Deflate and
+CRC-32 are in [deflate](../deflate/README.md).
+
+`conanfile.py` builds Botan with only the modules these wrappers use, each with
+its CPU-specific variants; Botan's configure drops the variants a target cannot
+run. A new algorithm needs its module added there, or `create_or_throw` throws
+at run time.
+
+Legacy algorithms the formats still need: RC4 and MD5 (PDF standard security
+handler, R 2-4; legacy Office), Blowfish (ODF before 1.2), 3DES (legacy Office).
+Botan marks RC4 and MD5 deprecated, so a major release may drop them.
 
 ## Argon2id
 
-`crypto_argon2.*` implements Argon2id per [RFC 9106], version `0x13`, without
-secret or associated data. It uses Crypto++ for BLAKE2b. Lanes are computed
-sequentially, so any `p` is correct but not parallel.
+LibreOffice's package encryption (LibreOffice 24.8+, ODF 1.5) derives its key
+with Argon2id per [RFC 9106], version `0x13`, without secret or associated data:
+it writes `t=3`, `m=65536` KiB and `p=4`. Botan's `Argon2id` computes it; the
+wrapper checks the parameters against the RFC's bounds first, so a bad manifest
+fails with `std::invalid_argument`.
 
-[ODF](../odf/README.md) uses it for LibreOffice's package encryption
-(LibreOffice 24.8+, ODF 1.5), which writes `t=3`, `m=65536` KiB and `p=4`.
-
-Why it is own code:
-
-- Crypto++ has no Argon2.
-- The reference implementation, [P-H-C/phc-winner-argon2], does not
-  cross-compile for Android, and ConanCenter [declined the fix][cci-pr].
-- libsodium hardcodes `p=1`, so it cannot read the files above.
-- Botan and OpenSSL would be a second full crypto library.
-
-`crypto_util_test.cpp` checks the output against the reference
-implementation's published vectors.
+`crypto_util_test.cpp` checks the output against the reference implementation's
+published vectors, and vectors for more lanes generated with it.
 
 [RFC 9106]: https://www.rfc-editor.org/rfc/rfc9106
-[P-H-C/phc-winner-argon2]: https://github.com/P-H-C/phc-winner-argon2
-[cci-pr]: https://github.com/conan-io/conan-center-index/pull/27800

@@ -98,7 +98,7 @@ Emscripten only. See [`README.md`](README.md) for the conan invocation and
   object parser all recurse. The failure at 64 KB does not look like a stack
   overflow.
 
-Every dependency cross-compiles unpatched, cryptopp included. Output is
+Every dependency cross-compiles unpatched, Botan included. Output is
 byte-identical to the native build across every format, including encrypted
 docx, ods and odt. The whole library is about 2.9 MB of wasm, about 830 KB
 with brotli, so splitting PDF into a lazily loaded bundle is not worth it.

@@ -38,6 +38,20 @@ class OpenDocumentCoreConan(ConanFile):
         # paired with PUGIXML_COMPACT in CMakeLists.txt: no prebuilt library
         # to mismatch against the node layout the define changes
         "pugixml/*:header_only": True,
+        # only what `crypto_util.cpp` uses. Each algorithm lists its CPU
+        # variants; configure drops the ones the target cannot run.
+        "botan/*:enable_modules": ",".join([
+            "aes", "aes_hwaes", "aes_vaes", "aes_vperm",
+            "blowfish", "des", "rc4",
+            "cbc", "cfb", "gcm", "ghash_cpu", "ghash_vperm", "ghash_avx512_clmul",
+            "md5",
+            "sha1", "sha1_armv8", "sha1_avx2", "sha1_simd", "sha1_x86",
+            "sha2_32", "sha2_32_armv8", "sha2_32_avx2", "sha2_32_simd", "sha2_32_x86",
+            "sha2_64", "sha2_64_armv8", "sha2_64_avx2", "sha2_64_avx512", "sha2_64_x86",
+            "hmac", "pbkdf2",
+            "argon2", "argon2_simd64", "argon2_simd4x64", "argon2_avx512",
+            "base64", "hex",
+        ]),
     }
 
     exports_sources = ["LICENSE", "apple/*", "cli/*", "cmake/*", "jni/*", "python/*", "resources/dist/*", "wasm/*", "src/*", "CMakeLists.txt"]
@@ -48,7 +62,7 @@ class OpenDocumentCoreConan(ConanFile):
 
     def requirements(self):
         self.requires("pugixml/1.15")
-        self.requires("cryptopp/8.9.0")
+        self.requires("botan/3.14.1")
         self.requires("fmt/11.2.0")
         self.requires("md4c/0.5.2")
         self.requires("miniz/3.1.1")
