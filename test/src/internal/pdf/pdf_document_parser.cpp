@@ -208,9 +208,9 @@ TEST(DocumentParser, inherited_page_attributes) {
   // page 4: own MediaBox, Rotate inherited from inner Pages, CropBox ←
   // MediaBox default, Resources inherited from root
   const Page *page4 = pages[0];
-  EXPECT_EQ(page4->media_box.as_array()[2].as_real(), 200.0);
-  EXPECT_EQ(page4->media_box.as_array()[3].as_real(), 300.0);
-  EXPECT_EQ(page4->crop_box.as_array()[2].as_real(),
+  EXPECT_EQ(page4->media_box.x2, 200.0);
+  EXPECT_EQ(page4->media_box.y2, 300.0);
+  EXPECT_EQ(page4->crop_box.x2,
             200.0); // CropBox ← MediaBox
   EXPECT_EQ(page4->rotate, 180);
   ASSERT_NE(page4->resources, nullptr);
@@ -218,14 +218,14 @@ TEST(DocumentParser, inherited_page_attributes) {
   // page 5: explicit null entries count as absent (7.3.9), so everything
   // still inherits (MediaBox/Resources from root, Rotate from inner Pages)
   const Page *page5 = pages[1];
-  EXPECT_EQ(page5->media_box.as_array()[2].as_real(), 400.0);
-  EXPECT_EQ(page5->media_box.as_array()[3].as_real(), 500.0);
+  EXPECT_EQ(page5->media_box.x2, 400.0);
+  EXPECT_EQ(page5->media_box.y2, 500.0);
   EXPECT_EQ(page5->rotate, 180);
   ASSERT_NE(page5->resources, nullptr);
 
   // page 6: MediaBox/Rotate inherited from root only
   const Page *page6 = pages[2];
-  EXPECT_EQ(page6->media_box.as_array()[2].as_real(), 400.0);
+  EXPECT_EQ(page6->media_box.x2, 400.0);
   EXPECT_EQ(page6->rotate, 90);
 }
 
@@ -587,7 +587,7 @@ TEST(DocumentParser, recovery_last_definition_wins) {
     const std::vector<Page *> pages = document->collect_pages();
 
     ASSERT_EQ(pages.size(), 1);
-    EXPECT_EQ(pages[0]->media_box.as_array()[2].as_real(), 200.0);
+    EXPECT_EQ(pages[0]->media_box.x2, 200.0);
     if (generation == "1") {
       EXPECT_TRUE(parser.read_object(ObjectReference{3, 0}).object.is_null());
     }
@@ -618,7 +618,7 @@ TEST(DocumentParser, recovery_skips_same_line_stream_body) {
   ASSERT_EQ(pages.size(), 1);
   // the real catalog (object 1) survived; the decoy inside the stream did not
   // clobber it
-  EXPECT_EQ(pages[0]->media_box.as_array()[2].as_real(), 612.0);
+  EXPECT_EQ(pages[0]->media_box.x2, 612.0);
 }
 
 // Recovery: the page tree lives in an (uncompressed) object stream. After the
@@ -652,7 +652,7 @@ TEST(DocumentParser, recovers_object_stream_members) {
   const std::vector<Page *> pages = document->collect_pages();
 
   ASSERT_EQ(pages.size(), 1);
-  EXPECT_EQ(pages[0]->media_box.as_array()[2].as_real(), 612.0);
+  EXPECT_EQ(pages[0]->media_box.x2, 612.0);
   EXPECT_EQ(parser.read_decoded_stream(pages[0]->contents_reference.front()),
             "BT ET");
 }
@@ -684,9 +684,9 @@ TEST(DocumentParser, missing_media_box_defaults_to_us_letter) {
   ASSERT_EQ(pages.size(), 1);
   const Page *page = pages[0];
   // no MediaBox anywhere → US Letter, and CropBox follows it
-  EXPECT_EQ(page->media_box.as_array()[2].as_real(), 612.0);
-  EXPECT_EQ(page->media_box.as_array()[3].as_real(), 792.0);
-  EXPECT_EQ(page->crop_box.as_array()[2].as_real(), 612.0);
+  EXPECT_EQ(page->media_box.x2, 612.0);
+  EXPECT_EQ(page->media_box.y2, 792.0);
+  EXPECT_EQ(page->crop_box.x2, 612.0);
   EXPECT_EQ(page->rotate, 0);
   ASSERT_NE(page->resources, nullptr); // missing /Resources → empty dict
 }

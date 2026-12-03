@@ -75,8 +75,8 @@ struct Page final : Element {
   std::vector<Annotation *> annotations;
 
   // resolved inheritable attributes (ISO 32000-1 7.7.3.3, Table 30)
-  Object media_box;  // rectangle array
-  Object crop_box;   // rectangle array (defaults to media_box)
+  PdfRect media_box;
+  PdfRect crop_box;  ///< the media box where the page states none
   Integer rotate{0}; // normalized to {0, 90, 180, 270}
 
   /// The `/Contents` streams to paint, in order.

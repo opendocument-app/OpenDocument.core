@@ -129,14 +129,8 @@ Integer normalize_rotate(Integer rotate) {
 /// `/Parent` — no cycle risk, no re-reads. Each slot holds the nearest
 /// ancestor's value, possibly still an indirect reference; null = unset.
 struct PageAttributes {
-  /// US Letter, the lenience for a page tree that declares no `MediaBox` at
-  /// all. (`Object` is not a literal type, hence not `constexpr`.)
-  static const Object &default_media_box() {
-    static const auto value =
-        Object(Array({Object(Integer(0)), Object(Integer(0)),
-                      Object(Integer(612)), Object(Integer(792))}));
-    return value;
-  }
+  /// US Letter, the lenience for a page tree that declares no `MediaBox`.
+  static constexpr PdfRect default_media_box{0, 0, 612, 792};
 
   Object resources;
   Object media_box;
@@ -161,18 +155,16 @@ struct PageAttributes {
   /// object for the caller to parse (7.7.3.4). Applies the Table-30 defaults.
   Object resolve_into(Page &page, DocumentParser &parser,
                       const ObjectReference &reference) const {
-    page.media_box = parser.resolve_object_copy(media_box);
-    if (!page.media_box.is_array()) {
+    if (const std::optional<PdfRect> box = read_rect(parser, media_box);
+        box.has_value()) {
+      page.media_box = *box;
+    } else {
       ODR_WARNING(parser.logger(),
                   "pdf: page " << reference
                                << " has no /MediaBox, defaulting to US Letter");
-      page.media_box = default_media_box();
+      page.media_box = default_media_box;
     }
-
-    page.crop_box = parser.resolve_object_copy(crop_box);
-    if (!page.crop_box.is_array()) {
-      page.crop_box = page.media_box;
-    }
+    page.crop_box = read_rect(parser, crop_box).value_or(page.media_box);
 
     const Object resolved_rotate = parser.resolve_object_copy(rotate);
     page.rotate = resolved_rotate.is_integer()
@@ -2045,3 +2037,23 @@ std::unique_ptr<Document> DocumentParser::parse_document() {
 }
 
 } // namespace odr::internal::pdf
+
+std::optional<odr::PdfRect>
+odr::internal::pdf::read_rect(DocumentParser &parser, const Object &object) {
+  Object rect = parser.resolve_object_copy(object);
+  if (!rect.is_array() || rect.as_array().size() != 4) {
+    return std::nullopt;
+  }
+  std::array<double, 4> corners{};
+  for (std::size_t i = 0; i < corners.size(); ++i) {
+    const std::optional<Real> value =
+        parser.resolve_object_copy(rect.as_array()[i]).as_real_opt();
+    if (!value.has_value()) {
+      return std::nullopt;
+    }
+    corners[i] = *value;
+  }
+  return PdfRect{
+      std::min(corners[0], corners[2]), std::min(corners[1], corners[3]),
+      std::max(corners[0], corners[2]), std::max(corners[1], corners[3])};
+}

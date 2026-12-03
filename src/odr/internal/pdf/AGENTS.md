@@ -222,8 +222,8 @@ above. So each run is raised by one font ascent:
 | `util/math_util.hpp` | `util::math::Transform2D`, PDF row-vector convention |
 | `util/color_util.*` | `util::color`: the sRGB transfer, a channel to a byte, HSL and Oklab |
 
-`PdfObjectReference` is a public type (`odr/pdf.hpp`) the module uses
-directly; see
+`PdfObjectReference` and `PdfRect` are public types (`odr/pdf.hpp`) the module
+uses directly; see
 [`pdf-inspection.md`](../../../../docs/design/pdf-inspection.md).
 
 Consumers outside the module: `odr/pdf.cpp` (the public handles),

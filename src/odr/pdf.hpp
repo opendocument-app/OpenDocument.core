@@ -1,5 +1,7 @@
 #pragma once
 
+#include <odr/style.hpp>
+
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -12,9 +14,14 @@
 namespace odr::internal::pdf {
 struct ParsedFile;
 class Object;
+struct Page;
+struct Annotation;
 } // namespace odr::internal::pdf
 
 namespace odr {
+
+class PdfAnnotation;
+class PdfPage;
 
 /// An indirect object's number and generation (ISO 32000-1 7.3.10).
 struct PdfObjectReference final {
@@ -33,6 +40,20 @@ struct PdfObjectReference final {
   /// `12 0 R`, as a file writes it.
   [[nodiscard]] std::string to_string() const;
   [[nodiscard]] std::size_t hash() const noexcept;
+};
+
+/// A rectangle in user space (ISO 32000-1 7.9.5), its corners normalized so
+/// that `x1 <= x2` and `y1 <= y2`.
+struct PdfRect final {
+  double x1{0};
+  double y1{0};
+  double x2{0};
+  double y2{0};
+
+  bool operator==(const PdfRect &rhs) const = default;
+
+  [[nodiscard]] double width() const noexcept { return x2 - x1; }
+  [[nodiscard]] double height() const noexcept { return y2 - y1; }
 };
 
 enum class PdfObjectType {
@@ -100,6 +121,63 @@ private:
   const internal::pdf::Object *m_object{nullptr};
 };
 
+/// An annotation of a page (ISO 32000-1 12.5).
+class PdfAnnotation final {
+public:
+  PdfAnnotation(std::shared_ptr<internal::pdf::ParsedFile> file,
+                const internal::pdf::Annotation *annotation);
+
+  bool operator==(const PdfAnnotation &rhs) const noexcept;
+
+  /// False for an annotation written directly into the page's `/Annots`.
+  [[nodiscard]] bool has_reference() const noexcept;
+  /// @throws ValueNotStated if @ref has_reference is false.
+  [[nodiscard]] PdfObjectReference reference() const;
+  /// `/Subtype`: `Highlight`, `Link`, `Widget`, ...; empty where the file
+  /// states none.
+  [[nodiscard]] std::string subtype() const;
+  [[nodiscard]] bool has_rect() const;
+  /// @throws ValueNotStated if @ref has_rect is false.
+  [[nodiscard]] PdfRect rect() const;
+  [[nodiscard]] bool has_contents() const;
+  /// `/Contents`, as UTF-8.
+  /// @throws ValueNotStated if @ref has_contents is false.
+  [[nodiscard]] std::string contents() const;
+  /// False where `/C` is absent or empty, which means transparent.
+  [[nodiscard]] bool has_color() const;
+  /// @throws ValueNotStated if @ref has_color is false.
+  [[nodiscard]] Color color() const;
+  [[nodiscard]] PdfObject object() const;
+
+private:
+  std::shared_ptr<internal::pdf::ParsedFile> m_file;
+  const internal::pdf::Annotation *m_annotation{nullptr};
+};
+
+/// A page (ISO 32000-1 7.7.3.3).
+class PdfPage final {
+public:
+  PdfPage(std::shared_ptr<internal::pdf::ParsedFile> file, std::size_t index);
+
+  bool operator==(const PdfPage &rhs) const noexcept;
+
+  /// Its place in the document, from 0.
+  [[nodiscard]] std::size_t index() const noexcept;
+  [[nodiscard]] PdfObjectReference reference() const noexcept;
+  /// Inherited where the page states none; US Letter where no ancestor does.
+  [[nodiscard]] PdfRect media_box() const noexcept;
+  /// What a viewer shows; the media box where the page states none.
+  [[nodiscard]] PdfRect crop_box() const noexcept;
+  /// Clockwise, as displayed: 0, 90, 180 or 270.
+  [[nodiscard]] std::int32_t rotation() const noexcept;
+  [[nodiscard]] std::vector<PdfAnnotation> annotations() const;
+  [[nodiscard]] PdfObject object() const;
+
+private:
+  std::shared_ptr<internal::pdf::ParsedFile> m_file;
+  std::size_t m_index{0};
+};
+
 /// @brief A parsed pdf, read-only.
 ///
 /// Its handles share the parse. The parser fills its caches as they read, so
@@ -107,6 +185,11 @@ private:
 class PdfDocument final {
 public:
   explicit PdfDocument(std::shared_ptr<internal::pdf::ParsedFile> file);
+
+  [[nodiscard]] std::size_t page_count() const noexcept;
+  /// @throws std::out_of_range past the last page.
+  [[nodiscard]] PdfPage page(std::size_t index) const;
+  [[nodiscard]] std::vector<PdfPage> pages() const;
 
   [[nodiscard]] PdfObject trailer() const;
   [[nodiscard]] PdfObject catalog() const;

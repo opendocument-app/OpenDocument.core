@@ -20,7 +20,6 @@
 #include <odr/internal/html/html_service.hpp>
 #include <odr/internal/html/html_writer.hpp>
 #include <odr/internal/html/style_registry.hpp>
-#include <odr/internal/pdf/pdf_color.hpp>
 #include <odr/internal/pdf/pdf_document.hpp>
 #include <odr/internal/pdf/pdf_document_element.hpp>
 #include <odr/internal/pdf/pdf_document_parser.hpp>
@@ -321,31 +320,11 @@ void write_page_links(HtmlWriter &out, const std::vector<LinkOut> &links) {
 /// A PDF device color as CSS `rgb(...)`. Other spaces are already converted at
 /// extract time; only `unknown` reaches here, falling back to black.
 std::string device_color_to_css(const pdf::GraphicsState::Color &color) {
-  std::int32_t r = 0;
-  std::int32_t g = 0;
-  std::int32_t b = 0;
-  switch (color.space) {
-  case pdf::ColorSpace::device_grey:
-    r = g = b = util::color::to_byte(color.grey);
-    break;
-  case pdf::ColorSpace::device_rgb:
-    r = util::color::to_byte(color.rgb[0]);
-    g = util::color::to_byte(color.rgb[1]);
-    b = util::color::to_byte(color.rgb[2]);
-    break;
-  case pdf::ColorSpace::device_cmyk: {
-    const std::array<double, 3> rgb = pdf::cmyk_to_rgb(
-        color.cmyk[0], color.cmyk[1], color.cmyk[2], color.cmyk[3]);
-    r = util::color::to_byte(rgb[0]);
-    g = util::color::to_byte(rgb[1]);
-    b = util::color::to_byte(rgb[2]);
-    break;
-  }
-  case pdf::ColorSpace::unknown:
-    break;
-  }
+  const Color rgb = pdf::to_color(color);
   std::ostringstream s;
-  s << "rgb(" << r << ',' << g << ',' << b << ')';
+  s << "rgb(" << static_cast<std::int32_t>(rgb.red) << ','
+    << static_cast<std::int32_t>(rgb.green) << ','
+    << static_cast<std::int32_t>(rgb.blue) << ')';
   return std::move(s).str();
 }
 
@@ -3093,16 +3072,11 @@ public:
   template <typename AddClass>
   static PageBox begin_page(const pdf::Page &page, AddClass &&add_class) {
     // The crop box is what a viewer shows (14.11.2); it falls back to the media
-    // box. Its corners may be given in either order (7.9.5).
-    const pdf::Array &page_box = page.crop_box.as_array();
-    const double box_x0 =
-        std::min(page_box[0].as_real(), page_box[2].as_real());
-    const double box_y0 =
-        std::min(page_box[1].as_real(), page_box[3].as_real());
-    const double box_width =
-        std::max(page_box[0].as_real(), page_box[2].as_real()) - box_x0;
-    const double box_height =
-        std::max(page_box[1].as_real(), page_box[3].as_real()) - box_y0;
+    // box, and its corners are normalized.
+    const double box_x0 = page.crop_box.x1;
+    const double box_y0 = page.crop_box.y1;
+    const double box_width = page.crop_box.width();
+    const double box_height = page.crop_box.height();
 
     // `/Rotate` turns the page clockwise as displayed (7.7.3.3), so a quarter
     // turn swaps what the reader sees as its width and height.

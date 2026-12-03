@@ -1,6 +1,8 @@
 #include <odr/internal/pdf/pdf_graphics_state.hpp>
 
+#include <odr/internal/pdf/pdf_color.hpp>
 #include <odr/internal/pdf/pdf_graphics_operator.hpp>
+#include <odr/internal/util/color_util.hpp>
 
 #include <cstddef>
 
@@ -386,3 +388,25 @@ void GraphicsState::execute(const GraphicsOperator &op) {
 }
 
 } // namespace odr::internal::pdf
+
+odr::Color odr::internal::pdf::to_color(const GraphicsState::Color &color) {
+  switch (color.space) {
+  case ColorSpace::device_grey: {
+    const std::uint8_t grey = util::color::to_byte(color.grey);
+    return {grey, grey, grey};
+  }
+  case ColorSpace::device_rgb:
+    return {util::color::to_byte(color.rgb[0]),
+            util::color::to_byte(color.rgb[1]),
+            util::color::to_byte(color.rgb[2])};
+  case ColorSpace::device_cmyk: {
+    const std::array<double, 3> rgb =
+        cmyk_to_rgb(color.cmyk[0], color.cmyk[1], color.cmyk[2], color.cmyk[3]);
+    return {util::color::to_byte(rgb[0]), util::color::to_byte(rgb[1]),
+            util::color::to_byte(rgb[2])};
+  }
+  case ColorSpace::unknown:
+    break;
+  }
+  return {0, 0, 0};
+}

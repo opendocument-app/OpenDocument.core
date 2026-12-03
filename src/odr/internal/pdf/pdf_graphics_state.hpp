@@ -1,5 +1,7 @@
 #pragma once
 
+#include <odr/pdf.hpp>
+
 #include <odr/internal/util/math_util.hpp>
 
 #include <array>
@@ -246,5 +248,9 @@ private:
   /// Lowest stack size a `Q` may pop to; raised by `ContentScope`.
   std::size_t m_restore_floor{1};
 };
+
+/// @p color in sRGB, opaque. CMYK converts as Adobe does; the other spaces
+/// were converted as the operator ran.
+[[nodiscard]] odr::Color to_color(const GraphicsState::Color &color);
 
 } // namespace odr::internal::pdf
