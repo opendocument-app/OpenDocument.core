@@ -56,6 +56,11 @@ if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR
     # using clang or gcc
 
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
+    # libstdc++ 15 puts `#pragma GCC unroll 4` on the loop of std::find_if,
+    # which clang cannot honour for every iterator.
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-pass-failed")
+    endif ()
     set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -O0 -g")
     set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3")
     # debugging

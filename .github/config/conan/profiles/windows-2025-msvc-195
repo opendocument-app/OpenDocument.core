@@ -14,3 +14,8 @@ tools.cmake.cmaketoolchain:extra_variables={'CMAKE_CXX_COMPILER_LAUNCHER': 'ccac
 [buildenv]
 CC=ccache msvc
 CXX=ccache msvc
+
+# Recipes that pin cmake below 4 (cryptopp) get 3.31, which has no
+# Visual Studio 2026 generator.
+[replace_tool_requires]
+cmake/*: cmake/4.3.2
