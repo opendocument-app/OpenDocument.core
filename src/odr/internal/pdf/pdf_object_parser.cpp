@@ -33,7 +33,7 @@ ObjectReference checked_reference(const Id id, const Gen gen) {
   if (!std::in_range<std::uint32_t>(id) || !std::in_range<std::uint16_t>(gen)) {
     throw std::runtime_error("out-of-range PDF object reference");
   }
-  return {static_cast<std::uint64_t>(id), static_cast<std::uint64_t>(gen)};
+  return {static_cast<std::uint32_t>(id), static_cast<std::uint16_t>(gen)};
 }
 
 } // namespace

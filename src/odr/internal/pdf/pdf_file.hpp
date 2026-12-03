@@ -11,6 +11,7 @@
 namespace odr::internal::pdf {
 
 class DocumentParser;
+struct ParsedFile;
 class Decryptor;
 
 class PdfFile final : public abstract::PdfFile {
@@ -33,6 +34,9 @@ public:
 
   void annotate(std::string_view annotations, std::ostream &out,
                 const Logger &logger) const override;
+
+  [[nodiscard]] std::shared_ptr<ParsedFile>
+  parse(const Logger &logger) const override;
 
   [[nodiscard]] DocumentParser
   create_parser(const Logger &logger = Logger::null()) const;

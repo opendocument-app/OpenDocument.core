@@ -44,6 +44,7 @@ add_executable(odr_test
         "src/malformed_corpus_test.cpp"
         "src/odr_test.cpp"
         "src/pdf_annotate_test.cpp"
+        "src/pdf_document_test.cpp"
         "src/quantity_test.cpp"
         "src/save_corpus_test.cpp"
         "src/formula_corpus_test.cpp"

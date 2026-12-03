@@ -297,8 +297,7 @@ TEST(IncrementalWriter, rejects_invalid_or_conflicting_references) {
   DocumentParser parser(stream_of(mini_pdf(true)));
   IncrementalWriter writer(parser);
   for (const ObjectReference reference :
-       {ObjectReference{0, 0}, ObjectReference{0x100000000ULL, 0},
-        ObjectReference{0xffffffff, 0}, ObjectReference{1, 65536}}) {
+       {ObjectReference{0, 0}, ObjectReference{0xffffffff, 0}}) {
     EXPECT_THROW(writer.set_object(reference, Object(Integer{1})),
                  std::runtime_error);
     EXPECT_THROW(writer.set_stream_object(reference, Dictionary{}, ""),

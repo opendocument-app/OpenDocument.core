@@ -38,10 +38,10 @@ ObjectParser &FileParser::parser() { return m_parser; }
 IndirectObject FileParser::read_indirect_object() {
   IndirectObject result;
 
-  result.reference.id = m_parser.read_unsigned_integer();
+  result.reference.id = checked_file_index(m_parser.read_unsigned_integer());
   m_parser.skip_whitespace_and_comments();
-  result.reference.gen =
-      checked_file_index(m_parser.read_unsigned_integer(), 65535);
+  result.reference.generation = static_cast<std::uint16_t>(
+      checked_file_index(m_parser.read_unsigned_integer(), 65535));
   m_parser.skip_whitespace_and_comments();
   // `obj` is not necessarily followed by a newline; some producers keep the
   // object on the same line
@@ -135,7 +135,9 @@ Xref FileParser::read_xref() {
       const Xref::Entry entry =
           in_use ? Xref::Entry(Xref::UsedEntry{field1})
                  : Xref::Entry(Xref::FreeEntry{field1, field2});
-      result.table.emplace(ObjectReference(first_id + i, field2), entry);
+      result.table.emplace(
+          ObjectReference(first_id + i, static_cast<std::uint16_t>(field2)),
+          entry);
     }
   }
 }
@@ -223,12 +225,13 @@ ObjectStream FileParser::read_object_stream(const std::uint32_t n,
   if (first > size || n > first / 3) {
     throw std::runtime_error("invalid PDF object stream header bounds");
   }
-  std::vector<std::pair<std::uint64_t, std::uint32_t>> offsets;
+  std::vector<std::pair<std::uint32_t, std::uint32_t>> offsets;
   offsets.reserve(n);
   {
     for (std::uint32_t i = 0; i < n; ++i) {
       parser().skip_whitespace_and_comments();
-      const std::uint64_t id = parser().read_unsigned_integer();
+      const std::uint32_t id =
+          checked_file_index(parser().read_unsigned_integer());
       parser().skip_whitespace_and_comments();
       const std::uint64_t offset = parser().read_unsigned_integer();
       if (offset >= size - first) {
@@ -385,13 +388,15 @@ Xref FileParser::read_xref_stream_table(
       switch (type) {
       case XrefStreamType::free:
         result.table.emplace(
-            ObjectReference(id, checked_file_index(third, 65535)),
+            ObjectReference(id, static_cast<std::uint16_t>(
+                                    checked_file_index(third, 65535))),
             Xref::FreeEntry{checked_file_index(second),
                             checked_file_index(third)});
         break;
       case XrefStreamType::uncompressed:
         result.table.emplace(
-            ObjectReference(id, checked_file_index(third, 65535)),
+            ObjectReference(id, static_cast<std::uint16_t>(
+                                    checked_file_index(third, 65535))),
             Xref::UsedEntry{checked_file_index(second)});
         break;
       case XrefStreamType::compressed:
@@ -457,7 +462,11 @@ match_object_start(const std::string_view content) {
       (std::isalnum(static_cast<std::uint8_t>(tail[3])) || tail[3] == '.')) {
     return std::nullopt;
   }
-  return ObjectReference(id, gen);
+  if (!std::in_range<std::uint32_t>(id) || !std::in_range<std::uint16_t>(gen)) {
+    return std::nullopt;
+  }
+  return ObjectReference(static_cast<std::uint32_t>(id),
+                         static_cast<std::uint16_t>(gen));
 }
 
 /// True if the trimmed `content` ends with the `stream` keyword on a word

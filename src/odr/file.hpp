@@ -34,6 +34,7 @@ class FontFile;
 
 class Archive;
 class Document;
+class PdfDocument;
 
 /// Collection of file types.
 enum class FileType {
@@ -591,6 +592,12 @@ public:
   /// @throws std::runtime_error if @ref is_annotatable is false.
   void annotate(std::string_view annotations, std::ostream &out,
                 const Logger &logger = Logger::null()) const;
+
+  /// A parse of its own: the page tree, and the objects as asked for.
+  /// @throws FileEncryptedError before @ref decrypt for a file with a user
+  /// password.
+  [[nodiscard]] PdfDocument
+  document(const Logger &logger = Logger::null()) const;
 
   [[nodiscard]] std::shared_ptr<internal::abstract::PdfFile> impl() const;
 

@@ -10,6 +10,10 @@
 
 namespace odr::internal {
 class AbsPath;
+} // namespace odr::internal
+
+namespace odr::internal::pdf {
+struct ParsedFile;
 }
 
 namespace odr::internal::abstract {
@@ -165,6 +169,11 @@ public:
   /// Empty without an `/Encrypt` that states `/P`.
   [[nodiscard]] virtual std::optional<PdfPermissions>
   permissions() const noexcept = 0;
+
+  /// A parse of its own, for the public handles.
+  /// @throws FileEncryptedError before a decrypt.
+  [[nodiscard]] virtual std::shared_ptr<pdf::ParsedFile>
+  parse(const Logger &logger) const = 0;
 };
 
 class FontFile : public DecodedFile {
