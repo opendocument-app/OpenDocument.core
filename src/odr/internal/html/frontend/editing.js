@@ -643,20 +643,22 @@
       return delegate("insertSlide", request || {});
     },
 
-    /// Inserts a text box on the `page`-th page, else the selected one; `x`,
-    /// `y`, `width`, `height` in cm, mm, in, pt, pc or px. False where refused.
+    /// Inserts a text box on the `page`-th page, else the selected one, else
+    /// the current one; `x`, `y`, `width`, `height` in cm, mm, in, pt, pc or
+    /// px, or none of them for the middle of the page. False where refused.
     insertTextBox: function (request) {
       return delegate("insertTextBox", request || {});
     },
 
-    /// Removes the `page`-th slide, else the selected one. False where
-    /// refused.
+    /// Removes the `page`-th slide, else the selected one, else the current
+    /// one. False where refused.
     removeSlide: function (request) {
       return delegate("removeSlide", request || {});
     },
 
-    /// Puts the `page`-th slide, else the selected one, at `index` among the
-    /// slides, counted after the move. False where refused.
+    /// Puts the `page`-th slide, else the selected one, else the current one,
+    /// at `index` among the slides, counted after the move. False where
+    /// refused.
     moveSlide: function (request) {
       return delegate("moveSlide", request || {});
     },
