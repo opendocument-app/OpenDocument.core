@@ -34,6 +34,14 @@ std::string text(const std::size_t size) {
 
 } // namespace
 
+// The CRC-32 check value (RFC 3720 B.4 lists it for its own polynomial; this
+// is the ISO 3309 one every zlib documents).
+TEST(Deflate, crc32) {
+  EXPECT_EQ(crc32(""), 0x00000000);
+  EXPECT_EQ(crc32("123456789"), 0xcbf43926);
+  EXPECT_EQ(crc32("IEND"), 0xae426082);
+}
+
 TEST(Deflate, round_trips) {
   for (const Format format : {Format::raw, Format::zlib}) {
     for (const std::string &data : {std::string(), std::string("a"),

@@ -25,6 +25,9 @@ struct Inflated {
   std::size_t trailing{0};
 };
 
+/// CRC-32 as zlib, gzip, ZIP and PNG use it (ISO 3309, polynomial 0xEDB88320).
+[[nodiscard]] std::uint32_t crc32(std::string_view input);
+
 /// Throws `std::runtime_error` if @p input is corrupt or ends early.
 [[nodiscard]] Inflated inflate(std::string_view input, Format format);
 [[nodiscard]] std::string deflate(std::string_view input, Format format,

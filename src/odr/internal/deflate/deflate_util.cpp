@@ -194,6 +194,16 @@ std::string Deflater::finish() { return m_state->run({}, MZ_FINISH); }
 
 namespace odr::internal {
 
+std::uint32_t deflate::crc32(std::string_view input) {
+  mz_ulong crc = MZ_CRC32_INIT;
+  while (!input.empty()) {
+    const std::size_t size = clamp(input.size());
+    crc = mz_crc32(crc, bytes(input), size);
+    input.remove_prefix(size);
+  }
+  return static_cast<std::uint32_t>(crc);
+}
+
 deflate::Inflated deflate::inflate(const std::string_view input,
                                    const Format format) {
   Inflater inflater(format);

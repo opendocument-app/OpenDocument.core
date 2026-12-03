@@ -1,6 +1,5 @@
 #include <odr/internal/png/png_util.hpp>
 
-#include <odr/internal/crypto/crypto_util.hpp>
 #include <odr/internal/deflate/deflate_util.hpp>
 #include <odr/internal/util/byte_string.hpp>
 
@@ -20,7 +19,7 @@ void write_chunk(std::string &out, const std::string_view type,
   out.append(type);
   out.append(data);
   util::byte_string::put_u32_be(
-      out, crypto::util::crc32(std::string_view(out).substr(crc_start)));
+      out, deflate::crc32(std::string_view(out).substr(crc_start)));
 }
 
 /// Signature, `IHDR`, optional `PLTE`, `IDAT` chunks and `IEND`. Every

@@ -1,6 +1,5 @@
 #include <internal/png/png_test_util.hpp>
 
-#include <odr/internal/crypto/crypto_util.hpp>
 #include <odr/internal/deflate/deflate_util.hpp>
 
 #include <stdexcept>
@@ -53,7 +52,7 @@ png::DecodedPng png::decode_png(const std::string_view data) {
     const auto type = data.substr(at + 4, 4);
     const auto payload = data.substr(at + 8, length);
     require(be32(data, at + 8 + length) ==
-                internal::crypto::util::crc32(data.substr(at + 4, length + 4)),
+                internal::deflate::crc32(data.substr(at + 4, length + 4)),
             "invalid PNG chunk CRC");
     require(result.width != 0 || type == "IHDR", "missing PNG header");
     if (type == "IHDR") {
