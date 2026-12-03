@@ -286,7 +286,6 @@ void Document::save(std::ostream &out) const {
       continue;
     }
     if (abs_path == Path("/content.xml") || abs_path == Path("/styles.xml")) {
-      // TODO stream
       std::stringstream content;
       xml::print_document(abs_path == Path("/content.xml") ? m_content_xml
                                                            : m_styles_xml,
