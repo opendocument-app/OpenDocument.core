@@ -1,12 +1,12 @@
 #pragma once
 
+#include <odr/internal/util/boxed.hpp>
 #include <odr/pdf.hpp>
 
 #include <concepts>
 #include <cstdint>
 #include <iosfwd>
 #include <map>
-#include <memory>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -60,39 +60,11 @@ concept ObjectType = std::same_as<T, Boolean> || std::same_as<T, Integer> ||
                      std::same_as<T, Array> || std::same_as<T, Dictionary> ||
                      std::same_as<T, ObjectReference>;
 
-/// A `T` on the heap with value semantics, so @ref Object can hold the types
-/// that hold it.
-template <typename T> class Boxed final {
-public:
-  explicit Boxed(T value) : m_value{std::make_unique<T>(std::move(value))} {}
-  Boxed(const Boxed &other) : m_value{std::make_unique<T>(*other.m_value)} {}
-  Boxed(Boxed &&) noexcept;
-  ~Boxed();
-
-  Boxed &operator=(Boxed other) noexcept {
-    m_value = std::move(other.m_value);
-    return *this;
-  }
-
-  [[nodiscard]] T &operator*() { return *m_value; }
-  [[nodiscard]] const T &operator*() const { return *m_value; }
-
-private:
-  std::unique_ptr<T> m_value;
-};
-
-// Defaulted in the class they would be constexpr, and instantiated while `T`
-// is incomplete.
-template <typename T> Boxed<T>::Boxed(Boxed &&) noexcept = default;
-template <typename T> Boxed<T>::~Boxed() = default;
-
 class Object final {
 public:
-  /// Not `std::any`: on Apple arm64 its `type_info` comparison fails for a
-  /// public type a consumer built with hidden visibility names too.
   using Holder = std::variant<std::monostate, Boolean, Integer, Real,
                               StandardString, HexString, Name, ObjectReference,
-                              Boxed<Array>, Boxed<Dictionary>>;
+                              util::Boxed<Array>, util::Boxed<Dictionary>>;
 
   static const Object &null() {
     static const Object cache{};
@@ -251,7 +223,7 @@ private:
   static constexpr bool is_boxed =
       std::same_as<T, Array> || std::same_as<T, Dictionary>;
   template <typename T>
-  using Stored = std::conditional_t<is_boxed<T>, Boxed<T>, T>;
+  using Stored = std::conditional_t<is_boxed<T>, util::Boxed<T>, T>;
 
   template <typename T> static auto &unboxed(auto &stored) {
     if constexpr (is_boxed<T>) {

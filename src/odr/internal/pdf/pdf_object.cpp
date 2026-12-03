@@ -85,10 +85,10 @@ std::string Name::to_string() const {
   return ss.str();
 }
 
-Object::Object(Array array) : m_holder{Boxed(std::move(array))} {}
+Object::Object(Array array) : m_holder{util::Boxed(std::move(array))} {}
 
 Object::Object(Dictionary dictionary)
-    : m_holder{Boxed(std::move(dictionary))} {}
+    : m_holder{util::Boxed(std::move(dictionary))} {}
 
 const std::string &Object::as_string() const & {
   if (is_standard_string()) {

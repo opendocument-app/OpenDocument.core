@@ -43,13 +43,13 @@ output.
   zero-padded. Identity-H/V fixes two-byte codes regardless of `/ToUnicode`;
   other composite codes split by the codespace, as `Font::codes` does.
 - **`std::variant` object model.** `Object` holds its value in a
-  `std::variant` with typed `is_*` and `as_*` accessors; `Array` and
-  `Dictionary` are boxed, as they hold objects. Not `std::any`, which breaks
-  on a consumer's `type_info` (see `Object::Holder`). Accidental copies are
-  easy, and a moved-from array or dictionary must not be read.
-  `resolve_object_copy`
-  exists because rvalue access does not work (`TODO why rvalue not working?`
-  in `pdf_document_parser.cpp`).
+  `std::variant` with typed `is_*` and `as_*` accessors. `Array` and
+  `Dictionary` hold objects themselves, so they are `util::Boxed`. Not
+  `std::any`: it compares `type_info`, which on Apple arm64 fails for a public
+  type that a consumer built with hidden visibility names too. Accidental
+  copies are easy, and a moved-from array or dictionary must not be read.
+  `resolve_object_copy` exists because rvalue access does not work (`TODO why
+  rvalue not working?` in `pdf_document_parser.cpp`).
 - **References are recognized by lookahead, without rewind.** `n g R` reads as
   plain integers until `R` appears, so `read_object` returns the id integer and
   the enclosing context folds it in. `read_array` reacts at the `R` token.
