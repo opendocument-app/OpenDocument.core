@@ -39,13 +39,13 @@ renderer states a few facts, and the page draws the rest.
 | `data-odr-cut` | the whole content where `spreadsheet_limit` or the cell budget cut the sheet (`HtmlSheetCut`); written for the grid too now, not only for an editable render |
 
 - **The maximum** is the format's: 1,048,576 × 16,384 for xlsx, ods and csv,
-  65,536 × 256 for xls, 1,000,000 × 1,000 for Numbers. An ods states its grid
-  as its dimensions, so its own dimensions win where they are smaller; an xlsx states only its used range,
-  so its dimensions say nothing about the maximum.
+  65,536 × 256 for xls, 1,000,000 × 1,000 for Numbers. The file's own
+  dimensions say nothing about it: an xlsx states only its used range, and so
+  do many ods files.
 - **The default size** is what the file states for the first column and the
   first row past the content, else the application's (Excel: 8.43
-  characters by 15 pt; LibreOffice: 2.26 cm by 0.45 cm). An ods declares its
-  trailing columns and rows with their style, so it always states them; an
+  characters by 15 pt; LibreOffice: 2.26 cm by 0.45 cm). An ods that
+  declares its trailing columns and rows with their style states them; an
   xlsx does where a `col` range or a `row` covers the position.
 - **No grid past a cut.** Where the render is cut, the area past the
   rendered cells holds content the page does not show. Drawing empty cells

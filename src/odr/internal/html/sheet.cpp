@@ -1027,7 +1027,7 @@ struct SheetGrid final {
   double row_pixels{0};
 };
 
-SheetGrid application_grid(const Sheet &sheet, const FileType type) {
+SheetGrid application_grid(const FileType type) {
   // Excel's 8.43 characters by 15pt
   constexpr double excel_column = 64;
   constexpr double excel_row = 20;
@@ -1036,13 +1036,9 @@ SheetGrid application_grid(const Sheet &sheet, const FileType type) {
     return {256, 65536, excel_column, excel_row};
   case FileType::iwork_numbers:
     return {1000, 1000000, excel_column, excel_row};
-  case FileType::opendocument_spreadsheet: {
-    // an ods states its grid as its extent; LibreOffice's 2.26cm by 0.45cm
-    const TableDimensions stated = sheet.dimensions();
-    return {std::min<std::uint32_t>(16384, stated.columns),
-            std::min<std::uint32_t>(1048576, stated.rows), 2.26 / 2.54 * 96,
-            0.45 / 2.54 * 96};
-  }
+  case FileType::opendocument_spreadsheet:
+    // LibreOffice's 2.26cm by 0.45cm
+    return {16384, 1048576, 2.26 / 2.54 * 96, 0.45 / 2.54 * 96};
   default:
     return {16384, 1048576, excel_column, excel_row};
   }
@@ -1054,7 +1050,7 @@ SheetGrid application_grid(const Sheet &sheet, const FileType type) {
 SheetGrid sheet_grid(const Sheet &sheet, const FileType type,
                      const std::uint32_t end_column,
                      const std::uint32_t end_row) {
-  SheetGrid result = application_grid(sheet, type);
+  SheetGrid result = application_grid(type);
   if (const std::optional<double> width =
           html::css_pixels(sheet.column_style(end_column).width);
       width.has_value() && *width > 0) {

@@ -1798,11 +1798,22 @@ TEST(html, a_sheet_states_what_its_grid_is_drawn_from) {
 
   const std::string ods = page(
       open(TestData::test_file_path("odr-public/ods/file_example_ODS_10.ods")));
-  // an ods states its grid, LibreOffice's 1024 columns here
-  EXPECT_NE(ods.find(R"(data-odr-sheet-max="1024,1048576")"),
+  // the format's, not the 1024 columns the file states
+  EXPECT_NE(ods.find(R"(data-odr-sheet-max="16384,1048576")"),
             std::string::npos);
   // the size of the columns and rows the file declares past its content
   EXPECT_NE(ods.find(R"(data-odr-sheet-default-size="85.34,19.54")"),
+            std::string::npos);
+
+  // a file that states only its used range has the same grid, at the
+  // application's size
+  const std::string used_range = page(fods_file(
+      fods_row(R"(<table:table-cell><text:p>a</text:p></table:table-cell>)")));
+  EXPECT_NE(used_range.find(R"(data-odr-sheet-extent="1,1")"),
+            std::string::npos);
+  EXPECT_NE(used_range.find(R"(data-odr-sheet-max="16384,1048576")"),
+            std::string::npos);
+  EXPECT_NE(used_range.find(R"(data-odr-sheet-default-size="85.42,17.01")"),
             std::string::npos);
 
   config.spreadsheet_grid = false;
