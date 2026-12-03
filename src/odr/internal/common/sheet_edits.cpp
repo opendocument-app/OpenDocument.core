@@ -41,4 +41,6 @@ void SheetEdits::forget() noexcept {
   m_moved = false;
 }
 
+std::mutex &SheetEdits::mutex() noexcept { return m_mutex; }
+
 } // namespace odr::internal

@@ -4,6 +4,7 @@
 #include <odr/table_position.hpp>
 
 #include <memory>
+#include <mutex>
 #include <utility>
 #include <vector>
 
@@ -44,11 +45,15 @@ public:
   /// Clears the edits handled by recalculation.
   void forget() noexcept;
 
+  /// Held while the edits are recalculated, as renders run in parallel.
+  [[nodiscard]] std::mutex &mutex() noexcept;
+
 private:
   const abstract::Document *m_document{nullptr};
   std::unique_ptr<SheetDependencies> m_dependencies;
   std::vector<std::pair<ElementIdentifier, TablePosition>> m_written;
   bool m_moved{false};
+  std::mutex m_mutex;
 };
 
 } // namespace odr::internal

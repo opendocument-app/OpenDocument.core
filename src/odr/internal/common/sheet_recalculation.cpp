@@ -18,9 +18,11 @@
 #include <ctime>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <random>
 #include <ranges>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -464,14 +466,22 @@ CellValue cell_value_of(const formula::Value &value) {
 
 namespace odr {
 
-bool internal::is_edited(const abstract::Document &document) {
+void internal::recalculate_edits(const abstract::Document &document) {
   const abstract::SpreadsheetAdapter *spreadsheet =
       document.spreadsheet_adapter();
   if (spreadsheet == nullptr) {
-    return false;
+    return;
   }
-  const SheetEdits &edits = spreadsheet->spreadsheet_edits();
-  return edits.moved() || !edits.written().empty();
+  SheetEdits &edits = spreadsheet->spreadsheet_edits();
+  const std::lock_guard lock(edits.mutex());
+  if (!edits.moved() && edits.written().empty()) {
+    return;
+  }
+  try {
+    std::ignore = recalculate(document);
+  } catch (const UnsupportedOperation &) {
+    return;
+  }
 }
 
 internal::SheetRecalculation

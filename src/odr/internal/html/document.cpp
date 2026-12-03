@@ -12,6 +12,7 @@
 #include <odr/internal/abstract/html_service.hpp>
 #include <odr/internal/common/null_stream.hpp>
 #include <odr/internal/common/page_anchor.hpp>
+#include <odr/internal/common/sheet_recalculation.hpp>
 #include <odr/internal/formula/formula_parser.hpp>
 #include <odr/internal/html/common.hpp>
 #include <odr/internal/html/document_element.hpp>
@@ -400,6 +401,8 @@ HtmlResources
 render(const Document &document, const HtmlConfig &config, const Logger &logger,
        HtmlWriter &out, const std::string &name,
        const std::optional<double> content_pixels, Write &&write) {
+  recalculate_edits(*document.impl());
+
   HtmlResources resources =
       locate_document_resources(config, document.document_type());
 

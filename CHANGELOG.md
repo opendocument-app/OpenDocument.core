@@ -42,6 +42,12 @@ The release run heads these entries with the version and opens a fresh
 - `odr.readAloud.start("view")` starts at the first text in reading order that
   shows. It could skip a title, most often on the pages of a read-only document.
 
+### Formulas
+
+- An HTML render computes the formulas an edit left stale, as a save does.
+  Before, a formula set through `Document::edit` showed an empty cell until
+  `recalculate`. Ask `recalculate` before a render for what changed.
+
 ### Host page API
 
 - `odr.editing.supports("insertTextBox")` says whether a page takes that call,

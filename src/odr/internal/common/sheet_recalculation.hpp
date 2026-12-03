@@ -24,7 +24,8 @@ struct SheetRecalculation final {
 /// `docs/design/spreadsheet-editing.md` for invalidation rules.
 SheetRecalculation recalculate(const abstract::Document &document);
 
-/// Whether an edit since the last recalculation left a formula stale.
-[[nodiscard]] bool is_edited(const abstract::Document &document);
+/// Recalculates where an edit since the last recalculation left a formula
+/// stale. A document a recalculation cannot read keeps what its edits left.
+void recalculate_edits(const abstract::Document &document);
 
 } // namespace odr::internal
