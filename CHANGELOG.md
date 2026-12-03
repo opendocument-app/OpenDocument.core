@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Viewing
+
+- Pagination of text documents works in Chromium and WebView before 86. With
+  `text_document_margin` the document came out blank there, without it the
+  pages vanished on the next layout.
+
 ### Build and packaging
 
 - The crypto behind encrypted documents is [Botan 3](https://botan.randombit.net/)

@@ -59,7 +59,9 @@
       template("normal", "normal", 300, 400, "Running header") +
       template("wide-first", "wide", 500, 300, "Wide header") +
       template("wide", "wide", 500, 300, "Wide header") +
-      '</div><script src="blocks.js"><\/script><script src="search.js"><\/script><script src="editing.js"><\/script><script src="document-view.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
+      // WebViews before 86 lack it
+      "</div><script>delete Element.prototype.replaceChildren<\/script>" +
+      '<script src="blocks.js"><\/script><script src="search.js"><\/script><script src="editing.js"><\/script><script src="document-view.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
     try {
       await until(function () {
         return frame.contentWindow.odr && frame.contentWindow.odr.pagination;
@@ -68,6 +70,10 @@
         d = w.document,
         api = w.odr.pagination,
         source = d.getElementById("source");
+      function fill() {
+        source.textContent = "";
+        source.append.apply(source, arguments);
+      }
       function rendered(node) {
         return Array.from(
           d.querySelectorAll(".odr-pagination-body > [data-odr-fragment]"),
@@ -192,7 +198,7 @@
         d.querySelectorAll("[data-odr-id]").length === 2000,
         "no duplicate editing identities",
       );
-      source.replaceChildren.apply(source, originals.slice(0, 9));
+      fill.apply(null, originals.slice(0, 9));
       originals[1].style.breakBefore = "page";
       originals[3].setAttribute("data-odr-master-page", "wide");
       api.setOptions({ enabled: true });
@@ -308,7 +314,7 @@
       run.textContent =
         "Words across pages with emoji 😀 and accents café. ".repeat(70);
       paragraph.appendChild(run);
-      source.replaceChildren(paragraph);
+      fill(paragraph);
       var text = paragraph.textContent,
         originalTextNode = paragraph.lastChild.firstChild;
       w.getSelection().setBaseAndExtent(
@@ -694,7 +700,7 @@
       secondParagraph.setAttribute("data-odr-master-page", "normal");
       var sheet = d.createElement("style");
       sheet.textContent = ".unused{color:red}";
-      source.replaceChildren(sheet, firstParagraph, secondParagraph);
+      fill(sheet, firstParagraph, secondParagraph);
       api.setOptions({ enabled: true });
       await until(function () {
         w.scrollTo(0, 100000);
@@ -716,7 +722,7 @@
       var bookmark = d.createElement("span");
       bookmark.id = "kept-bookmark";
       paragraph.insertBefore(bookmark, paragraph.firstChild);
-      source.replaceChildren(paragraph);
+      fill(paragraph);
       api.setOptions({ enabled: true });
       await until(function () {
         w.scrollTo(0, 100000);
@@ -732,7 +738,7 @@
       var zeroHeight = d.createElement("x-p");
       zeroHeight.style.cssText = "height:900px;font-size:0;line-height:0";
       zeroHeight.textContent = "Text with no measurable glyph height";
-      source.replaceChildren(zeroHeight);
+      fill(zeroHeight);
       api.setOptions({ enabled: true });
       await until(function () {
         w.scrollTo(0, 100000);
@@ -750,7 +756,7 @@
       full.textContent = "First block";
       shrinking.style.height = "90px";
       shrinking.textContent = "Shrinking block";
-      source.replaceChildren(full, shrinking);
+      fill(full, shrinking);
       api.setOptions({ enabled: true });
       await finish();
       check(
@@ -787,7 +793,7 @@
       var emptyParagraph = d.createElement("x-p");
       emptyParagraph.setAttribute("data-odr-id", "9000");
       emptyParagraph.innerHTML = "<br>";
-      source.replaceChildren(emptyParagraph);
+      fill(emptyParagraph);
       api.setOptions({ enabled: true });
       w.odr.editing.enable();
       await finish();
