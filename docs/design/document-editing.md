@@ -122,10 +122,10 @@ trusts it.
 | `insertRows`, `insertColumns` | `sheet`, `row` or `column`, `count` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | the delete |
 | `deleteRows`, `deleteColumns` | `sheet`, `row` or `column`, `count` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | none yet |
 | `insertSheet` | `index`, `name` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeSheet` |
-| `removeSheet` | `sheet` | see [`structure-editing.md`](structure-editing.md) | `restoreElement`; ods only |
+| `removeSheet` | `sheet` | see [`structure-editing.md`](structure-editing.md) | `restoreElement` |
 | `moveSheet` | `sheet`, `index` | see [`structure-editing.md`](structure-editing.md) | `moveSheet`, swapped |
 | `insertSlide` | `index`, `layout`, `id`, `frames`, `paragraphs` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeSlide` |
-| `removeSlide` | `page` | see [`structure-editing.md`](structure-editing.md) | `restoreElement`; odp only |
+| `removeSlide` | `page` | see [`structure-editing.md`](structure-editing.md) | `restoreElement` |
 | `moveSlide` | `page`, `from`, `index` | see [`structure-editing.md`](structure-editing.md) | `moveSlide`, swapped |
 | `insertTextBox` | `page`, `x`, `y`, `width`, `height`, `id`, `paragraph` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeElement` |
 
