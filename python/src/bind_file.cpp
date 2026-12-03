@@ -184,19 +184,17 @@ void odr_python::bind_file(py::module_ &m) {
                                  "optional; the default detects everything.")
       .def(py::init([](std::optional<odr::FileType> as_file_type,
                        std::vector<odr::FileType> file_type_priority,
-                       odr::CsvOptions csv, std::string file_name) {
-             return odr::DecodeOptions{as_file_type,
-                                       std::move(file_type_priority),
-                                       std::move(csv), std::move(file_name)};
+                       odr::CsvOptions csv) {
+             return odr::DecodeOptions{
+                 as_file_type, std::move(file_type_priority), std::move(csv)};
            }),
            py::arg("as_file_type") = py::none(),
            py::arg("file_type_priority") = std::vector<odr::FileType>{},
-           py::arg("csv") = odr::CsvOptions{}, py::arg("file_name") = "")
+           py::arg("csv") = odr::CsvOptions{})
       .def_readwrite("as_file_type", &odr::DecodeOptions::as_file_type)
       .def_readwrite("file_type_priority",
                      &odr::DecodeOptions::file_type_priority)
-      .def_readwrite("csv", &odr::DecodeOptions::csv)
-      .def_readwrite("file_name", &odr::DecodeOptions::file_name);
+      .def_readwrite("csv", &odr::DecodeOptions::csv);
 
   py::class_<odr::FileMeta>(m, "FileMeta")
       .def(py::init<>())
@@ -237,7 +235,9 @@ void odr_python::bind_file(py::module_ &m) {
       .def(py::init<>())
       .def(py::init<const std::string &>(), py::arg("path"))
       .def_static("from_disk", &odr::File::from_disk, py::arg("path"),
-                  "A file read from `path` on disk.")
+                  py::arg("name") = std::string(),
+                  "A file read from `path` on disk; `name` is what it is "
+                  "called, where that is not its name on disk.")
       .def_static(
           "from_memory",
           [](const py::bytes &data, std::string name) {

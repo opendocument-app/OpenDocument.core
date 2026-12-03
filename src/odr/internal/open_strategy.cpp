@@ -54,13 +54,11 @@ template <typename T> auto priority_comparator(const std::vector<T> &priority) {
   };
 }
 
-/// The type @p file_name, else the name of @p file, claims that no content
-/// probe can produce (`detect_by_content == false`), or `unknown`. A name only
-/// ever adds a candidate the bytes already allow — it never claims them.
-FileType file_type_by_name(const abstract::File &file,
-                           const std::string &file_name) {
-  const std::string path = file_name.empty() ? file.name() : file_name;
-  const std::string name = path.substr(path.find_last_of('/') + 1);
+/// The type @p file's name claims that no content probe can produce
+/// (`detect_by_content == false`), or `unknown`. A name only ever adds a
+/// candidate the bytes already allow — it never claims them.
+FileType file_type_by_name(const abstract::File &file) {
+  const std::string name = file.name();
   if (name.empty()) {
     return FileType::unknown;
   }
@@ -353,8 +351,7 @@ open_file_as(const std::shared_ptr<abstract::File> &file, const FileType as,
 
 std::vector<FileType>
 open_strategy::list_file_types(const std::shared_ptr<abstract::File> &file,
-                               const Logger &logger,
-                               const std::string &file_name) {
+                               const Logger &logger) {
   if (file == nullptr) {
     throw NullPointerError("file");
   }
@@ -476,7 +473,7 @@ open_strategy::list_file_types(const std::shared_ptr<abstract::File> &file,
       // last, so it outranks the probes: markdown has no signature and every
       // text file is valid markdown, leaving the name the only thing that can
       // say so
-      if (const FileType by_name = file_type_by_name(*file, file_name);
+      if (const FileType by_name = file_type_by_name(*file);
           by_name != FileType::unknown) {
         ODR_VERBOSE(logger,
                     "name says " << file_type_to_string(by_name) << ", adding");
@@ -605,7 +602,7 @@ open_by_cascade(const std::shared_ptr<abstract::File> &file,
 
       // before the probes: a markdown file parsing as csv is still markdown,
       // and the name is the only thing that can say so
-      if (const FileType by_name = file_type_by_name(*file, options.file_name);
+      if (const FileType by_name = file_type_by_name(*file);
           by_name != FileType::unknown) {
         ODR_VERBOSE(logger,
                     "name says " << file_type_to_string(by_name) << ", try it");
@@ -676,7 +673,7 @@ open_by_probe(const std::shared_ptr<abstract::File> &file,
               const DecodeOptions &options, const Logger &logger) {
   ODR_VERBOSE(logger, "probe file types");
   std::vector<FileType> probe_types =
-      open_strategy::list_file_types(file, logger, options.file_name);
+      open_strategy::list_file_types(file, logger);
   auto probe_types_end = std::ranges::unique(probe_types).begin();
   probe_types.erase(probe_types_end, probe_types.end());
   // more specific file types are further down the list, so we bring them up

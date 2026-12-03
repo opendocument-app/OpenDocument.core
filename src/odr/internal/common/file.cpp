@@ -14,7 +14,9 @@ DiskFile::DiskFile(const char *path) : DiskFile{AbsPath(path)} {}
 
 DiskFile::DiskFile(const std::string &path) : DiskFile{AbsPath(path)} {}
 
-DiskFile::DiskFile(AbsPath path) : m_path{std::move(path)} {
+DiskFile::DiskFile(AbsPath path, std::string name)
+    : m_path{std::move(path)},
+      m_name{name.empty() ? m_path.basename() : std::move(name)} {
   if (!std::filesystem::is_regular_file(m_path.path())) {
     throw FileNotFound();
   }
@@ -26,7 +28,7 @@ std::size_t DiskFile::size() const {
   return std::filesystem::file_size(m_path.string());
 }
 
-std::string DiskFile::name() const { return m_path.basename(); }
+std::string DiskFile::name() const { return m_name; }
 
 std::optional<AbsPath> DiskFile::disk_path() const { return m_path; }
 

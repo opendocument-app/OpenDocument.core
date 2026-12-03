@@ -127,16 +127,20 @@ TEST(File, from_memory_is_unnamed_unless_told) {
   EXPECT_EQ(File::from_memory("hello", "greeting.txt").name(), "greeting.txt");
 }
 
-/// Reading a file into memory drops its path but not what it is called.
-TEST(File, options_name_a_file_whose_own_name_is_not_the_document_s) {
-  const File file = File::from_memory("# title\n", "cache-7");
-  DecodeOptions options;
-  EXPECT_EQ(open(file, options).file_type(), FileType::text_file);
+TEST(File, a_file_on_disk_can_be_called_something_else) {
+  const std::string path = TestData::test_file_path("odr-public/odt/about.odt");
+  const File file = File::from_disk(path, "/storage/Read.Me.MD");
+  EXPECT_EQ(file.name(), "Read.Me.MD");
+  EXPECT_EQ(file.disk_path(), File::from_disk(path).disk_path());
+}
 
-  options.file_name = "Read/Me.MD";
-  EXPECT_EQ(open(file, options).file_type(), FileType::markdown);
-  options.file_type_priority = {FileType::markdown};
-  EXPECT_EQ(open(file, options).file_type(), FileType::markdown);
+TEST(File, a_name_is_what_says_markdown) {
+  EXPECT_EQ(open(File::from_memory("# title\n", "cache-7")).file_type(),
+            FileType::text_file);
+
+  const File file = File::from_memory("# title\n", "/storage/Read.Me.MD");
+  EXPECT_EQ(open(file).file_type(), FileType::markdown);
+  EXPECT_EQ(list_file_types(file).back(), FileType::markdown);
 }
 
 TEST(File, a_pdf_is_found_past_data_before_its_header) {
@@ -155,6 +159,7 @@ TEST(File, a_pdf_is_found_past_data_before_its_header) {
             FileType::text_file);
 }
 
+/// Reading a file into memory drops its path but not what it is called.
 TEST(File, a_file_read_into_memory_keeps_its_name) {
   const internal::DiskFile on_disk(
       TestData::test_file_path("odr-public/odt/about.odt"));

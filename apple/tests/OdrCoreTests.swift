@@ -140,13 +140,6 @@ final class DecodeTests: XCTestCase {
     XCTAssertNotNil(root.firstDescendant(ofType: Sheet.self))
   }
 
-  func testOptionsNameTheDocument() throws {
-    let options = DecodeOptions()
-    options.fileName = "readme.md"
-    let path = try write("# title\n", as: "cache-7")
-    XCTAssertEqual(try DecodedFile.decode(path: path, options: options).fileType, .markdown)
-  }
-
   func testCsvDelimitersMustBeSingleBytes() throws {
     let path = try write("a;b\nc;d\n", as: "table.csv")
     let options = DecodeOptions()
@@ -183,6 +176,12 @@ final class FileNameTests: XCTestCase {
   func testFileOnDiskIsNamedByItsPath() throws {
     let path = try write("hello", as: "note.txt")
     XCTAssertEqual(try File(path: path).name, "note.txt")
+  }
+
+  func testFileOnDiskCanBeCalledSomethingElse() throws {
+    let file = try File(path: try write("# title\n", as: "cache-7"), name: "readme.md")
+    XCTAssertEqual(file.name, "readme.md")
+    XCTAssertEqual(try DecodedFile.decode(file: file).fileType, .markdown)
   }
 
   /// A file inside a package is named by its entry, not by the package.

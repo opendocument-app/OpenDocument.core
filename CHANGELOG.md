@@ -37,8 +37,8 @@ The release run heads these entries with the version and opens a fresh
 
 ### File types
 
-- `DecodeOptions::file_name` says what a document is called where the file opened
-  is a cached copy under another name. Detection needs it for Markdown.
+- `File::from_disk` takes a name, for a file whose name on disk is not the
+  document's, such as a cached copy. Detection needs it for Markdown.
 - A pdf with other data before its header, such as a saved HTTP response header,
   is detected as pdf.
 - `file_type_by_mimetype` and `file_type_by_file_extension` ignore case, and

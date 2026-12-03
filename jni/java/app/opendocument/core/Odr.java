@@ -137,8 +137,7 @@ public final class Odr {
             options.fileTypePriorityNative(),
             options.csv.encodingNative(),
             options.csv.separatorNative(),
-            options.csv.quoteNative(),
-            options.fileName == null ? "" : options.fileName));
+            options.csv.quoteNative()));
   }
 
   /**
@@ -192,8 +191,7 @@ public final class Odr {
       int[] fileTypePriority,
       int csvEncoding,
       int csvSeparator,
-      int csvQuote,
-      String fileName);
+      int csvQuote);
 
   private Odr() {}
 }

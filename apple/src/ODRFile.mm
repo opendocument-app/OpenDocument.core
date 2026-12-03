@@ -269,11 +269,17 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
 }
 
 - (nullable instancetype)initWithPath:(NSString *)path error:(NSError **)error {
+  return [self initWithPath:path name:nil error:error];
+}
+
+- (nullable instancetype)initWithPath:(NSString *)path
+                                 name:(nullable NSString *)name
+                                error:(NSError **)error {
   if ((self = [super init]) == nil) {
     return nil;
   }
   const bool ok = guarded(error, [&] {
-    _handle = odr::File(to_string(path));
+    _handle = odr::File::from_disk(to_string(path), to_string(name));
     return true;
   });
   return ok ? self : nil;
@@ -386,9 +392,6 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
     }
     native.csv.separator = csv_delimiter(options.csv.separator);
     native.csv.quote = csv_delimiter(options.csv.quote);
-    if (options.fileName != nil) {
-      native.file_name = to_string(options.fileName);
-    }
     return [ODRDecodedFile
         decodedFileWithHandle:odr::open(to_string(path), native)];
   });

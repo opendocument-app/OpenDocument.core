@@ -171,13 +171,13 @@ class FileTest {
   }
 
   @Test
-  void openTakesTheNameOfTheDocument() throws IOException {
+  void aFileOnDiskCanBeCalledSomethingElse() throws IOException {
     Path path = Files.writeString(tempDir.resolve("cache-7"), "# title\n");
-    DecodeOptions options = new DecodeOptions();
-    options.fileName = "readme.md";
 
-    try (DecodedFile file = Odr.open(path.toString(), options)) {
-      assertEquals(FileType.MARKDOWN, file.fileType());
+    try (File file = new File(path.toString(), "readme.md");
+        DecodedFile decoded = Odr.open(file)) {
+      assertEquals("readme.md", file.name());
+      assertEquals(FileType.MARKDOWN, decoded.fileType());
     }
   }
 

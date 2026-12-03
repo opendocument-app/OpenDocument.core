@@ -38,6 +38,11 @@ deref(const std::shared_ptr<internal::abstract::File> &impl) {
   return *impl;
 }
 
+std::string without_directory(std::string name) {
+  name.erase(0, name.find_last_of('/') + 1);
+  return name;
+}
+
 } // namespace
 
 DecodeOptions DecodeOptions::as(const FileType type) {
@@ -52,13 +57,14 @@ DecodeOptions DecodeOptions::as_csv(const CsvOptions &options) {
   return result;
 }
 
-File File::from_disk(const std::string &path) {
-  return File(std::make_shared<internal::DiskFile>(path));
+File File::from_disk(const std::string &path, std::string name) {
+  return File(std::make_shared<internal::DiskFile>(
+      internal::AbsPath(path), without_directory(std::move(name))));
 }
 
 File File::from_memory(std::string data, std::string name) {
-  return File(
-      std::make_shared<internal::MemoryFile>(std::move(data), std::move(name)));
+  return File(std::make_shared<internal::MemoryFile>(
+      std::move(data), without_directory(std::move(name))));
 }
 
 File::File() = default;

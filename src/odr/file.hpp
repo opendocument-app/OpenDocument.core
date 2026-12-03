@@ -304,9 +304,6 @@ struct DecodeOptions final {
   std::vector<FileType> file_type_priority;
   /// Format-specific overrides for a file decoded as csv.
   CsvOptions csv;
-  /// What the file is called, where its own name is not the document's, such
-  /// as a cached copy. Detection asks it what the content cannot tell.
-  std::string file_name;
 
   /// Decode as exactly @p type, skipping detection.
   [[nodiscard]] static DecodeOptions as(FileType type);
@@ -341,8 +338,10 @@ struct FileMeta final {
 /// Represents a file.
 class File final {
 public:
-  /// A file read from @p path on disk.
-  [[nodiscard]] static File from_disk(const std::string &path);
+  /// A file read from @p path on disk; @p name is what it is called, where that
+  /// is not its name on disk, such as for a cached copy.
+  [[nodiscard]] static File from_disk(const std::string &path,
+                                      std::string name = {});
   /// @brief A file held in memory; @p data is its bytes, moved in, @p name
   /// what it is called, if known.
   ///
