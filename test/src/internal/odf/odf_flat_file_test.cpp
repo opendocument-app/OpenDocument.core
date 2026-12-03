@@ -100,8 +100,7 @@ TEST(FlatOdf, a_latin1_document_reads_its_text_once) {
 }
 
 TEST(FlatOdf, utf8_with_a_single_soft_hyphen_among_much_ascii_opens) {
-  // uchardet named such files MAC-CENTRALEUROPE, which left them unknown, as
-  // LibreOffice's own tdf129357.fodt
+  // as LibreOffice's own tdf129357.fodt
   const std::string filler(4096, ' ');
   const Document document =
       open(File::from_memory(
