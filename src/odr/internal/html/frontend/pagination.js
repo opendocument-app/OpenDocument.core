@@ -321,11 +321,14 @@
         });
     };
   }
-  function projectedPoint(point) {
-    if (!point.element || !original.contains(point.element)) return null;
+  function blockOf(point) {
     var block = point.element;
     while (block && !sources.has(block)) block = block.parentElement;
-    var item = block && sources.get(block);
+    return block && sources.get(block);
+  }
+  function projectedPoint(point) {
+    if (!point.element || !original.contains(point.element)) return null;
+    var item = blockOf(point);
     if (!item) return null;
     var positions = item.views.concat(item.tail ? [item.tail] : []),
       fallback = null;
@@ -532,7 +535,8 @@
     });
     busy();
   }
-  function step(restorePosition) {
+  /// Lays out for a frame's budget, and whatever that takes up to @p required.
+  function step(restorePosition, required) {
     frame = 0;
     if (!active || view.isComposing() || !near()) return;
     var selection = view.capture();
@@ -624,7 +628,11 @@
         pendingBreak = options.explicitBreaks && item.after;
         ++index;
       }
-      if (performance.now() >= deadline) break;
+      if (
+        performance.now() >= deadline &&
+        (!required || queue.indexOf(required) < index)
+      )
+        break;
     }
     view.restore(selection);
     restorePosition();
@@ -802,7 +810,9 @@
     }
     place();
     // Render the affected visible area now; distant pages remain frame-budgeted.
-    step(restorePosition);
+    // The line being typed on cannot wait: a browser scrolls to the caret.
+    var typedOn = selection && blockOf(selection.focus);
+    step(restorePosition, changed.has(typedOn) ? typedOn : null);
     view.restore(selection);
     schedule();
     busy();

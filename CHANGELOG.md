@@ -21,6 +21,8 @@ The release run heads these entries with the version and opens a fresh
 - `odr.editing.insertTextBox`, `insertSlide`, `removeSlide` and `moveSlide` take
   the current page where nothing is selected. `insertTextBox` without `x`, `y`,
   `width` and `height` puts the box in the middle of the page.
+- The page scrolls to the caret after an edit, above an on-screen keyboard too.
+  With pages on, typing on a slow device no longer scrolls away from the caret.
 
 ### Viewing
 
