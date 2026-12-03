@@ -20,7 +20,6 @@
 #include <odr/internal/html/html_service.hpp>
 #include <odr/internal/html/html_writer.hpp>
 #include <odr/internal/html/style_registry.hpp>
-#include <odr/internal/pdf/pdf_color.hpp>
 #include <odr/internal/pdf/pdf_document.hpp>
 #include <odr/internal/pdf/pdf_document_element.hpp>
 #include <odr/internal/pdf/pdf_document_parser.hpp>
@@ -3073,7 +3072,7 @@ public:
   template <typename AddClass>
   static PageBox begin_page(const pdf::Page &page, AddClass &&add_class) {
     // The crop box is what a viewer shows (14.11.2); it falls back to the media
-    // box.
+    // box, and its corners are normalized.
     const double box_x0 = page.crop_box.x1;
     const double box_y0 = page.crop_box.y1;
     const double box_width = page.crop_box.width();
