@@ -25,18 +25,7 @@ enum class ColorSpace {
   device_cmyk,
 };
 
-/// Text rendering mode (`Tr`, ISO 32000-1 Table 106). The values are the `Tr`
-/// operands; the low two bits select the paint, `>= 4` also clips.
-enum class TextRenderingMode {
-  fill = 0,
-  stroke = 1,
-  fill_stroke = 2,
-  invisible = 3,
-  fill_clip = 4,
-  stroke_clip = 5,
-  fill_stroke_clip = 6,
-  clip = 7,
-};
+using TextRenderingMode = PdfTextRenderingMode;
 
 /// One segment of a subpath, in user space (the CTM is applied at construction
 /// time, ISO 32000-1 8.5.2.1).

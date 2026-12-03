@@ -222,8 +222,8 @@ above. So each run is raised by one font ascent:
 | `util/math_util.hpp` | `util::math::Transform2D`, PDF row-vector convention |
 | `util/color_util.*` | `util::color`: the sRGB transfer, a channel to a byte, HSL and Oklab |
 
-`PdfObjectReference` and `PdfRect` are public types (`odr/pdf.hpp`) the module
-uses directly; see
+`PdfObjectReference`, `PdfRect` and `PdfTextRenderingMode` are public types
+(`odr/pdf.hpp`) the module uses directly; see
 [`pdf-inspection.md`](../../../../docs/design/pdf-inspection.md).
 
 Consumers outside the module: `odr/pdf.cpp` (the public handles),
@@ -250,7 +250,7 @@ functions, shadings, images, the three codecs, the writer and the annotations.
 fixture is skipped when the test data is not fetched.
 
 Above the module: `test/src/pdf_annotate_test.cpp` (the `annotate` API),
-`test/src/pdf_document_test.cpp` (the public handles),
+`test/src/pdf_document_test.cpp` (the public handles, and a corpus sweep),
 `test/src/html_test.cpp` (text clips), and `test/browser/annotation/` for the
 browser side. The span emission and CSS transform mapping have no assertion
 test. The snapshot test guards them.

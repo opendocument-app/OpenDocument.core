@@ -128,10 +128,13 @@ The release run heads these entries with the version and opens a fresh
 ### PDF inspection
 
 - `PdfFile::document()` parses a pdf into a read-only `PdfDocument`
-  (`<odr/pdf.hpp>`), whose handles share the parse and stay valid for as long
-  as one is held. `PdfPage` has its boxes as `PdfRect`, rotation, annotations,
-  and the fonts and images its resources name; `PdfAnnotation` has its
-  subtype, rect, contents and colour, `PdfFont` and `PdfImage` their reference
+  (`<odr/pdf.hpp>`), whose handles share the parse and stay valid for as
+  long as one is held. `PdfPage` has its boxes as `PdfRect`, rotation,
+  annotations, the fonts and images its resources name, and `content()`:
+  what its content stream paints, in paint order, as `PdfText`, `PdfPath`,
+  `PdfImageDraw`, `PdfShadingFill` and `PdfGroup`, in user space with
+  colours in sRGB. `PdfAnnotation` has its subtype, rect, contents, colour
+  and what its appearance paints; `PdfFont` and `PdfImage` their reference
   and what the parser read. Each handle has `object()`, the raw dictionary as
   a `PdfObject`, and `PdfDocument::object` reads any object by its
   `PdfObjectReference`. C++ only for now; the bindings follow. See

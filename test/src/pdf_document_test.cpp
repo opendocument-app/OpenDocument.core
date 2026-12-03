@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -72,6 +73,17 @@ PdfDocument open_document(const std::string &bytes) {
   return open(File::from_memory(bytes)).as_pdf_file().document();
 }
 
+template <typename T>
+std::vector<T> content_of(const std::vector<PdfContent> &content) {
+  std::vector<T> result;
+  for (const PdfContent &item : content) {
+    if (const T *found = std::get_if<T>(&item)) {
+      result.push_back(*found);
+    }
+  }
+  return result;
+}
+
 } // namespace
 
 TEST(PdfDocument, reads_the_page_tree) {
@@ -90,6 +102,7 @@ TEST(PdfDocument, reads_the_page_tree) {
   EXPECT_EQ(second.crop_box(), second.media_box());
   EXPECT_EQ(second.rotation(), 0);
   EXPECT_TRUE(second.annotations().empty());
+  EXPECT_TRUE(second.content().empty());
 
   EXPECT_EQ(document.page(0), first);
   EXPECT_FALSE(first == second);
@@ -143,6 +156,7 @@ TEST(PdfDocument, reads_annotations) {
   EXPECT_EQ(highlight.contents(), "Note");
   ASSERT_TRUE(highlight.has_color());
   EXPECT_EQ(highlight.color().rgb(), 0xff0000);
+  EXPECT_TRUE(highlight.content().empty());
   EXPECT_EQ(highlight.object().get("Subtype").as_name(), "Highlight");
 
   const PdfAnnotation &link = annotations[1];
@@ -175,6 +189,55 @@ TEST(PdfDocument, reads_fonts_and_images) {
   EXPECT_EQ(images[0].object().get("Subtype").as_name(), "Image");
 }
 
+TEST(PdfDocument, reads_page_content) {
+  const PdfPage page = open_document(two_pages()).page(0);
+  const std::vector<PdfContent> content = page.content();
+  ASSERT_EQ(content.size(), 4);
+
+  const std::vector<PdfPath> paths = content_of<PdfPath>(content);
+  ASSERT_EQ(paths.size(), 2);
+  const PdfPath &line = paths[0];
+  EXPECT_TRUE(line.stroke());
+  EXPECT_FALSE(line.fill());
+  EXPECT_EQ(line.stroke_color().rgb(), 0xff0000);
+  EXPECT_EQ(line.line_width(), 2);
+  EXPECT_EQ(line.line_cap(), PdfLineCap::round);
+  ASSERT_EQ(line.subpaths().size(), 1);
+  EXPECT_EQ(line.subpaths()[0].start, (PdfPoint{10, 10}));
+  ASSERT_EQ(line.subpaths()[0].segments.size(), 1);
+  EXPECT_EQ(line.subpaths()[0].segments[0].type, PdfPathSegmentType::line);
+  EXPECT_EQ(line.subpaths()[0].segments[0].end, (PdfPoint{50, 50}));
+
+  const PdfPath &curve = paths[1];
+  EXPECT_TRUE(curve.fill());
+  EXPECT_FALSE(curve.has_fill_pattern());
+  EXPECT_EQ(curve.fill_color().rgb(), 0x0000ff);
+  ASSERT_EQ(curve.subpaths()[0].segments.size(), 1);
+  const PdfPathSegment &cubic = curve.subpaths()[0].segments[0];
+  EXPECT_EQ(cubic.type, PdfPathSegmentType::cubic);
+  EXPECT_EQ(cubic.control1, (PdfPoint{20, 30}));
+  EXPECT_EQ(cubic.control2, (PdfPoint{30, 30}));
+  EXPECT_EQ(cubic.end, (PdfPoint{40, 10}));
+
+  const std::vector<PdfText> texts = content_of<PdfText>(content);
+  ASSERT_EQ(texts.size(), 1);
+  EXPECT_EQ(texts[0].text(), "Hello");
+  EXPECT_EQ(texts[0].size(), 12);
+  EXPECT_EQ(texts[0].transform().e, 20);
+  EXPECT_EQ(texts[0].transform().f, 30);
+  EXPECT_GT(texts[0].width(), 0);
+  EXPECT_EQ(texts[0].rendering_mode(), PdfTextRenderingMode::fill);
+  ASSERT_TRUE(texts[0].has_font());
+  EXPECT_EQ(texts[0].font(), page.fonts()[0]);
+
+  const std::vector<PdfImageDraw> draws = content_of<PdfImageDraw>(content);
+  ASSERT_EQ(draws.size(), 1);
+  EXPECT_EQ(draws[0].transform(), (PdfMatrix{10, 0, 0, 10, 60, 60}));
+  ASSERT_TRUE(draws[0].has_image());
+  EXPECT_EQ(draws[0].image(), page.images()[0]);
+  EXPECT_EQ(draws[0].data(), page.images()[0].data());
+}
+
 TEST(PdfDocument, a_locked_file_parses_once_decrypted) {
   const PdfFile file = open(File::from_memory(locked_page())).as_pdf_file();
   ASSERT_TRUE(file.password_encrypted());
@@ -195,4 +258,35 @@ TEST(PdfDocument, handles_outlive_the_file_and_document) {
   EXPECT_EQ(kids.at(0).resolve().get("Rotate").as_integer(), 90);
   ASSERT_EQ(annotations.size(), 2);
   EXPECT_EQ(annotations[0].contents(), "Note");
+}
+
+TEST(PdfDocument, every_corpus_pdf_lists_its_pages) {
+  const std::vector<TestFile> files =
+      TestData::test_files(FileType::portable_document_format);
+  if (files.empty()) {
+    GTEST_SKIP() << "No pdf corpus available";
+  }
+  for (const TestFile &test_file : files) {
+    SCOPED_TRACE(test_file.short_path);
+    PdfFile file =
+        open(test_file.absolute_path, DecodeOptions::as(test_file.type))
+            .as_pdf_file();
+    if (test_file.password.has_value()) {
+      file = file.decrypt(*test_file.password);
+    }
+    const PdfDocument document = file.document();
+    if (const std::optional<std::uint32_t> count = file.file_meta().entry_count;
+        count.has_value()) {
+      EXPECT_EQ(document.page_count(), *count);
+    }
+    for (const PdfPage &page : document.pages()) {
+      std::ignore = page.content();
+      std::ignore = page.fonts();
+      std::ignore = page.images();
+      for (const PdfAnnotation &annotation : page.annotations()) {
+        std::ignore = annotation.subtype();
+        std::ignore = annotation.content();
+      }
+    }
+  }
 }

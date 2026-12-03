@@ -8,16 +8,22 @@
 #include <odr/internal/pdf/pdf_encoding.hpp>
 #include <odr/internal/pdf/pdf_graphics_state.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
+#include <odr/internal/pdf/pdf_page_element.hpp>
+#include <odr/internal/pdf/pdf_page_extractor.hpp>
 #include <odr/internal/pdf/pdf_parsed_file.hpp>
 #include <odr/internal/util/hash_util.hpp>
+#include <odr/internal/util/math_util.hpp>
 
 #include <fmt/format.h>
 
 #include <algorithm>
+#include <array>
 #include <optional>
 #include <stdexcept>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace odr {
@@ -27,6 +33,15 @@ namespace {
 namespace pdf = internal::pdf;
 
 using ParsedFilePtr = std::shared_ptr<pdf::ParsedFile>;
+
+PdfMatrix to_matrix(const internal::util::math::Transform2D &transform) {
+  return {transform.a, transform.b, transform.c,
+          transform.d, transform.e, transform.f};
+}
+
+PdfPoint to_point(const std::array<double, 2> &point) {
+  return {point[0], point[1]};
+}
 
 /// An object the parse owns, shared with it.
 PdfObject owned_object(const ParsedFilePtr &file, const pdf::Object &object) {
@@ -52,6 +67,38 @@ pdf::Object entry(pdf::ParsedFile &file, const pdf::Element &element,
     return {};
   }
   return resolved(file, dictionary->get(key));
+}
+
+std::vector<PdfContent> to_content(const ParsedFilePtr &file,
+                                   std::vector<pdf::PageElement> page);
+
+PdfContent to_content(const ParsedFilePtr &file, pdf::PageElement &&element) {
+  return std::visit(
+      [&]<typename Item>(Item &&item) -> PdfContent {
+        using T = std::decay_t<Item>;
+        if constexpr (std::is_same_v<T, pdf::TextElement>) {
+          return PdfText(file, std::forward<Item>(item));
+        } else if constexpr (std::is_same_v<T, pdf::PathElement>) {
+          return PdfPath(item);
+        } else if constexpr (std::is_same_v<T, pdf::ImageElement>) {
+          return PdfImageDraw(file, std::forward<Item>(item));
+        } else if constexpr (std::is_same_v<T, pdf::ShadingElement>) {
+          return PdfShadingFill(item);
+        } else {
+          return PdfGroup(file, item);
+        }
+      },
+      std::move(element));
+}
+
+std::vector<PdfContent> to_content(const ParsedFilePtr &file,
+                                   std::vector<pdf::PageElement> page) {
+  std::vector<PdfContent> result;
+  result.reserve(page.size());
+  for (pdf::PageElement &element : page) {
+    result.push_back(to_content(file, std::move(element)));
+  }
+  return result;
 }
 
 } // namespace
@@ -280,6 +327,162 @@ PdfObject PdfImage::object() const {
   return owned_object(m_file, m_image->object);
 }
 
+PdfText::PdfText(const std::shared_ptr<internal::pdf::ParsedFile> &file,
+                 internal::pdf::TextElement &&text)
+    : m_transform{to_matrix(text.transform)}, m_file{file}, m_font{text.font},
+      m_size{text.size}, m_text{std::move(text.text)}, m_width{text.width},
+      m_rendering_mode{text.rendering_mode},
+      m_fill_color{pdf::to_color(text.fill_color)},
+      m_stroke_color{pdf::to_color(text.stroke_color)},
+      m_fill_alpha{text.fill_alpha}, m_stroke_alpha{text.stroke_alpha} {}
+
+const PdfMatrix &PdfText::transform() const noexcept { return m_transform; }
+
+bool PdfText::has_font() const noexcept { return m_font != nullptr; }
+
+PdfFont PdfText::font() const {
+  if (m_font == nullptr) {
+    throw ValueNotStated();
+  }
+  return {m_file, m_font};
+}
+
+double PdfText::size() const noexcept { return m_size; }
+
+const std::string &PdfText::text() const noexcept { return m_text; }
+
+double PdfText::width() const noexcept { return m_width; }
+
+PdfTextRenderingMode PdfText::rendering_mode() const noexcept {
+  return m_rendering_mode;
+}
+
+Color PdfText::fill_color() const noexcept { return m_fill_color; }
+
+Color PdfText::stroke_color() const noexcept { return m_stroke_color; }
+
+double PdfText::fill_alpha() const noexcept { return m_fill_alpha; }
+
+double PdfText::stroke_alpha() const noexcept { return m_stroke_alpha; }
+
+PdfPath::PdfPath(const internal::pdf::PathElement &path)
+    : m_fill{path.fill}, m_stroke{path.stroke}, m_even_odd{path.even_odd},
+      m_fill_pattern{path.fill_shading != nullptr ||
+                     path.fill_pattern != nullptr},
+      m_fill_color{pdf::to_color(path.fill_color)},
+      m_stroke_color{pdf::to_color(path.stroke_color)},
+      m_fill_alpha{path.fill_alpha}, m_stroke_alpha{path.stroke_alpha},
+      m_line_width{path.line_width}, m_miter_limit{path.miter_limit},
+      m_dash_array{path.dash_array}, m_dash_phase{path.dash_phase} {
+  m_subpaths.reserve(path.subpaths.size());
+  for (const pdf::Subpath &subpath : path.subpaths) {
+    PdfSubpath &result = m_subpaths.emplace_back();
+    result.start = to_point(subpath.start);
+    result.closed = subpath.closed;
+    result.segments.reserve(subpath.segments.size());
+    for (const pdf::PathSegment &segment : subpath.segments) {
+      result.segments.push_back(
+          {.type = segment.kind == pdf::PathSegment::Kind::cubic
+                       ? PdfPathSegmentType::cubic
+                       : PdfPathSegmentType::line,
+           .control1 = to_point(segment.c1),
+           .control2 = to_point(segment.c2),
+           .end = to_point(segment.end)});
+    }
+  }
+  if (path.line_cap >= 0 && path.line_cap <= 2) {
+    m_line_cap = static_cast<PdfLineCap>(path.line_cap);
+  }
+  if (path.line_join >= 0 && path.line_join <= 2) {
+    m_line_join = static_cast<PdfLineJoin>(path.line_join);
+  }
+}
+
+const std::vector<PdfSubpath> &PdfPath::subpaths() const noexcept {
+  return m_subpaths;
+}
+
+bool PdfPath::fill() const noexcept { return m_fill; }
+
+bool PdfPath::stroke() const noexcept { return m_stroke; }
+
+bool PdfPath::even_odd() const noexcept { return m_even_odd; }
+
+bool PdfPath::has_fill_pattern() const noexcept { return m_fill_pattern; }
+
+Color PdfPath::fill_color() const noexcept { return m_fill_color; }
+
+Color PdfPath::stroke_color() const noexcept { return m_stroke_color; }
+
+double PdfPath::fill_alpha() const noexcept { return m_fill_alpha; }
+
+double PdfPath::stroke_alpha() const noexcept { return m_stroke_alpha; }
+
+double PdfPath::line_width() const noexcept { return m_line_width; }
+
+PdfLineCap PdfPath::line_cap() const noexcept { return m_line_cap; }
+
+PdfLineJoin PdfPath::line_join() const noexcept { return m_line_join; }
+
+double PdfPath::miter_limit() const noexcept { return m_miter_limit; }
+
+const std::vector<double> &PdfPath::dash_array() const noexcept {
+  return m_dash_array;
+}
+
+double PdfPath::dash_phase() const noexcept { return m_dash_phase; }
+
+PdfImageDraw::PdfImageDraw(
+    const std::shared_ptr<internal::pdf::ParsedFile> &file,
+    internal::pdf::ImageElement &&image)
+    : m_transform{to_matrix(image.transform)}, m_alpha{image.alpha},
+      m_data{std::move(image.data)}, m_mime_type{std::move(image.mime)},
+      m_file{file}, m_image{image.source} {}
+
+const PdfMatrix &PdfImageDraw::transform() const noexcept {
+  return m_transform;
+}
+
+double PdfImageDraw::alpha() const noexcept { return m_alpha; }
+
+const std::string &PdfImageDraw::data() const noexcept { return m_data; }
+
+const std::string &PdfImageDraw::mime_type() const noexcept {
+  return m_mime_type;
+}
+
+bool PdfImageDraw::has_image() const noexcept { return m_image != nullptr; }
+
+PdfImage PdfImageDraw::image() const {
+  if (m_image == nullptr) {
+    throw ValueNotStated();
+  }
+  return {m_file, m_image};
+}
+
+PdfShadingFill::PdfShadingFill(const internal::pdf::ShadingElement &shading)
+    : m_transform{to_matrix(shading.transform)}, m_alpha{shading.alpha} {}
+
+const PdfMatrix &PdfShadingFill::transform() const noexcept {
+  return m_transform;
+}
+
+double PdfShadingFill::alpha() const noexcept { return m_alpha; }
+
+PdfGroup::PdfGroup(const std::shared_ptr<internal::pdf::ParsedFile> &file,
+                   const internal::pdf::GroupElement &group)
+    : m_content{std::make_shared<const std::vector<PdfContent>>(
+          group.children == nullptr
+              ? std::vector<PdfContent>()
+              : to_content(file, group.children->elements))},
+      m_alpha{group.alpha} {}
+
+const std::vector<PdfContent> &PdfGroup::content() const noexcept {
+  return *m_content;
+}
+
+double PdfGroup::alpha() const noexcept { return m_alpha; }
+
 PdfAnnotation::PdfAnnotation(std::shared_ptr<internal::pdf::ParsedFile> file,
                              const internal::pdf::Annotation *annotation)
     : m_file{std::move(file)}, m_annotation{annotation} {}
@@ -383,6 +586,11 @@ Color PdfAnnotation::color() const {
   return *color;
 }
 
+std::vector<PdfContent> PdfAnnotation::content() const {
+  return to_content(m_file,
+                    pdf::extract_annotation(*m_annotation, m_file->logger));
+}
+
 PdfObject PdfAnnotation::object() const {
   return owned_object(m_file, m_annotation->object);
 }
@@ -470,6 +678,21 @@ std::vector<PdfImage> PdfPage::images() const {
     }
   }
   return result;
+}
+
+std::vector<PdfContent> PdfPage::content() const {
+  const pdf::Page &page = *m_file->pages[m_index];
+  std::string content;
+  for (const PdfObjectReference &reference : page.contents_reference) {
+    content += m_file->parser->read_decoded_stream(reference);
+    content += '\n';
+  }
+  if (page.resources == nullptr) {
+    return to_content(
+        m_file, pdf::extract_page(content, pdf::Resources(), m_file->logger));
+  }
+  return to_content(
+      m_file, pdf::extract_page(content, *page.resources, m_file->logger));
 }
 
 PdfObject PdfPage::object() const {
