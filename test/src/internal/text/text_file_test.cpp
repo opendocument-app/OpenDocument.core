@@ -40,7 +40,8 @@ TEST(TextFile, binary_is_not_text) {
   }
   EXPECT_THROW(text_file(all_bytes), NoTextFile);
 
-  // uchardet names nul padding utf-8, so the encoding alone does not decide
+  // nul padding after ascii reads as utf-8, so the encoding alone does not
+  // decide
   EXPECT_THROW(
       text_file(std::string("SQLite format 3\0", 16) + std::string(496, '\0')),
       NoTextFile);

@@ -226,7 +226,6 @@ target_link_libraries(odr_test
         miniz::miniz
         botan::botan
         nlohmann_json::nlohmann_json
-        uchardet::uchardet
         GTest::gtest
 
         odr
