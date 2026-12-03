@@ -9,7 +9,7 @@
   <body class="odr-body">
     <!-- A text document the page lays out into pages itself, each with a
          header and a footer from its template. The source holds the text;
-         the pages show copies of it. -->
+         the pages show copies of it. Read-only, so without ids. -->
     <div data-odr-pagination="true" data-odr-page-animation="false">
       <div class="odr-pagination-original"><div class="odr-text-flow" id="source"></div></div>
       <template data-odr-page-template="root" data-odr-next-layout="root" data-odr-master-page="normal">
@@ -28,9 +28,7 @@
       var source = document.getElementById("source");
       for (var n = 0; n < 12; ++n) {
         var paragraph = document.createElement("x-p");
-        paragraph.setAttribute("data-odr-id", String(2 * n + 1));
         var run = document.createElement("x-s");
-        run.setAttribute("data-odr-id", String(2 * n + 2));
         run.textContent = "Paragraph " + n + ".";
         paragraph.appendChild(run);
         source.appendChild(paragraph);
@@ -116,6 +114,35 @@
             odr.readAloud.current().text === "Paragraph 9." && ranges[0].top >= 0 && ranges[0].bottom <= window.innerHeight,
             [odr.readAloud.current(), ranges[0] && ranges[0].top]
           );
+          odr.readAloud.stop();
+          // a title the middle of the page is past the end of, over a longer line
+          var runs = source.querySelectorAll("x-s");
+          runs[0].textContent = "T";
+          runs[1].textContent = "A line that reaches past the middle of the page.";
+          return host.until(function () {
+            return odr.pagination.getState().complete && column.textContent.indexOf("past the middle") !== -1;
+          });
+        })
+        .then(function () {
+          window.scrollTo(0, 0);
+          return host.frames();
+        })
+        .then(function () {
+          host.start("view");
+          return host.spoken();
+        })
+        .then(function (text) {
+          check("from the view, a short title is not passed over", text === "T", text);
+          column.querySelectorAll(".odr-page")[2].scrollIntoView({ block: "start" });
+          return host.frames();
+        })
+        .then(function () {
+          host.start("view");
+          return host.spoken();
+        })
+        .then(function (text) {
+          var first = column.querySelectorAll(".odr-page")[2].querySelector(".odr-pagination-body").textContent;
+          check("and from a later page, its first paragraph", text !== null && text !== "T" && first.indexOf(text) === 0, [text, first]);
           odr.readAloud.stop();
         });
     </script>

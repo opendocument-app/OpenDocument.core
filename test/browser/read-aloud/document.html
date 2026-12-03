@@ -245,6 +245,18 @@
         })
         .then(function (text) {
           check("without one, from the view", text === "Title", text);
+          // beside a text box, which is placed over the page but read later
+          var box = document.createElement("div");
+          box.style.cssText = "position:absolute;top:0;left:40%;width:60%;height:200px";
+          box.innerHTML = "<x-p>A box.</x-p>";
+          document.getElementById("last").after(box);
+          host.start("view");
+          return host.spoken().then(function (text) {
+            box.remove();
+            check("and not from what stands beside the title", text === "Title", text);
+          });
+        })
+        .then(function () {
           document.getElementById("last").scrollIntoView({ block: "start" });
           host.start("view");
           return host.spoken();

@@ -9,7 +9,7 @@
   <body class="odr-body odr-gridlines-soft">
     <!-- Two sheets as `translate_sheet` writes them, the first in two
          chunks of rows. A workbook is read a sheet at a time. -->
-    <div class="odr-sheet" data-odr-sheet="0" style="--odr-sheet-gutter:calc(1ch + 14px)">
+    <div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-extent="3,3" data-odr-sheet-max="16384,1048576" data-odr-sheet-default-size="80,20" style="--odr-sheet-gutter:calc(1ch + 14px)">
       <table class="odr-sheet-head">
         <col class="odr-sheet-gutter" />
         <col style="width:80px" />
@@ -114,6 +114,10 @@
         })
         .then(function (text) {
           check("from the view, its first cell and not a header", text === "5", text);
+          check(
+            "the empty grid around it is drawn, and labelled",
+            document.querySelector(".odr-sheet-grid-ruler").textContent.indexOf("D") !== -1
+          );
           odr.readAloud.stop();
           document.querySelector('[data-odr-sheet="1"]').scrollIntoView({ block: "start" });
           host.start("view");

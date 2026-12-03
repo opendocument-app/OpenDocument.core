@@ -16,6 +16,13 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Read-aloud
+
+- `odr.readAloud` and search pass over the column letters and row numbers of
+  the empty grid around a sheet.
+- `odr.readAloud.start("view")` starts at the first text in reading order that
+  shows. It could skip a title, most often on the pages of a read-only document.
+
 ### Build and packaging
 
 - The crypto behind encrypted documents is [Botan 3](https://botan.randombit.net/)

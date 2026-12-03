@@ -1204,6 +1204,9 @@
     below.appendChild(gutter);
     var right = element("div", "odr-sheet-grid-right");
     var ruler = element("div", "odr-sheet-grid-ruler");
+    // labels, not content: search and read-aloud pass over them
+    gutter.setAttribute("aria-hidden", "true");
+    ruler.setAttribute("aria-hidden", "true");
     var mark = element("div", "odr-sheet-grid-pin");
     var measure = element("span", "odr-sheet-grid-measure");
     gutter.appendChild(measure);
