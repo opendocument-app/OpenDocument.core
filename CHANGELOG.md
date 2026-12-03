@@ -16,6 +16,11 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Viewing
+
+- Paginated text documents show in Chromium and WebView before 86, where the
+  page came out blank.
+
 ### Build and packaging
 
 - The crypto behind encrypted documents is [Botan 3](https://botan.randombit.net/)
