@@ -84,6 +84,8 @@ OfficeOpenXmlFile::decrypt(const std::string &password) const {
     throw WrongPasswordError();
   }
 
+  // TODO decrypt on read. Both ciphers work in independent blocks, so a
+  // seekable file over the package would spare holding all of it decrypted.
   const std::string encrypted_package = util::stream::read(
       *m_files->open(AbsPath("/EncryptedPackage"))->stream());
   std::string decrypted_package = util.decrypt(encrypted_package, key);

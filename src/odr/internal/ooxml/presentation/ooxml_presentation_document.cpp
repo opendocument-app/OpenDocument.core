@@ -229,7 +229,6 @@ void Document::save(std::ostream &out) const {
 
   const auto write = [&](const AbsPath &path, const pugi::xml_document &xml,
                          const bool declaration) {
-    // TODO stream
     std::stringstream content;
     if (declaration) {
       // pugixml is never asked to parse the declaration, so it writes none

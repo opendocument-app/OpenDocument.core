@@ -152,7 +152,6 @@ void Document::save(std::ostream &out) const {
       continue;
     }
     if (abs_path == AbsPath("/word/document.xml")) {
-      // TODO stream
       std::stringstream content;
       xml::print_document(m_document_xml, content);
       auto tmp = std::make_shared<MemoryFile>(content.str());

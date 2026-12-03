@@ -314,19 +314,17 @@ Larger tables fall back to the embedded replacement image.
    package reports `is_savable(false) == false`, and every `save` overload
    throws `UnsupportedOperation`. Unencrypted saves re-serialize `content.xml`,
    `styles.xml` and every part an edit loaded, such as an embedded chart.
-2. **No streaming.** Crypto and save read whole files into memory and rebuild
-   the whole ZIP (`// TODO stream`).
-3. **Covered and repeated cells are heuristic.** `// TODO covered cells` and
+2. **Covered and repeated cells are heuristic.** `// TODO covered cells` and
    `// TODO mark as repeated` in `odf_parser.cpp`.
-4. **Style gaps.** `transparent` reads as no colour; as a background it clears
+3. **Style gaps.** `transparent` reads as no colour; as a background it clears
    the inherited one (`// TODO use alpha`). Other alpha colours are not parsed.
    The style-versus-element cascade is provisional (`// TODO use override?`).
-5. **StarOffice, template and flat mimetypes** are aliased onto the four base
+4. **StarOffice, template and flat mimetypes** are aliased onto the four base
    types (`odf_meta.cpp`). A flat document is parsed twice: once to recognise
    it, once to build the tree.
-6. **Formula evaluation is partial.** Recalculation reports unsupported,
+5. **Formula evaluation is partial.** Recalculation reports unsupported,
    repeated and array formulas as unevaluated; their stale results are dropped.
-7. **A font name keeps its quotes.** `TextStyle::font_name` comes from
+6. **A font name keeps its quotes.** `TextStyle::font_name` comes from
    `svg:font-family` or `fo:font-family`, which are css values, so
    `Liberation Serif` arrives as `'Liberation Serif'`. The renderer copes,
    but the public value shows the quotes.

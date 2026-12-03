@@ -148,7 +148,6 @@ public:
     if (!can_decrypt(it->second)) {
       throw UnsupportedCryptoAlgorithm();
     }
-    // TODO stream
     const auto source = m_parent->open(path)->stream();
     const std::string input = util::stream::read(*source);
     std::string result =
@@ -198,7 +197,6 @@ odf::decrypt(const std::shared_ptr<abstract::ReadableFilesystem> &filesystem,
       throw UnsupportedCryptoAlgorithm();
     }
     const std::string start_key = odf::start_key(smallest_file_entry, password);
-    // TODO stream decrypt
     const std::string input =
         util::stream::read(*filesystem->open(smallest_file_path)->stream());
     const std::string decrypt =
