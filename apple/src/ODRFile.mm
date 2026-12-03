@@ -806,6 +806,21 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
   });
 }
 
+- (nullable ODRPdfDocument *)documentWithError:(NSError **)error {
+  return guarded(error, [&] {
+    return [ODRPdfDocument
+        documentWithHandle:self.handle.as_pdf_file().document()];
+  });
+}
+
+- (nullable ODRPdfDocument *)documentWithLogger:(ODRLogger *)logger
+                                          error:(NSError **)error {
+  return guarded(error, [&] {
+    return [ODRPdfDocument
+        documentWithHandle:self.handle.as_pdf_file().document(logger.handle)];
+  });
+}
+
 @end
 
 @implementation ODRFontFile

@@ -6,6 +6,7 @@
 #import <OdrCoreObjC/ODRFilesystem.h>
 #import <OdrCoreObjC/ODRHtml.h>
 #import <OdrCoreObjC/ODRLogger.h>
+#import <OdrCoreObjC/ODRPdf.h>
 #import <OdrCoreObjC/ODRStyle.h>
 
 #include <odr/archive.hpp>
@@ -15,6 +16,7 @@
 #include <odr/filesystem.hpp>
 #include <odr/html.hpp>
 #include <odr/logger.hpp>
+#include <odr/pdf.hpp>
 #include <odr/style.hpp>
 
 #include <optional>
@@ -46,6 +48,10 @@ NS_ASSUME_NONNULL_BEGIN
 @interface ODRDocument (Private)
 + (instancetype)documentWithHandle:(odr::Document)handle;
 - (const odr::Document &)handle;
+@end
+
+@interface ODRPdfDocument (Private)
++ (instancetype)documentWithHandle:(odr::PdfDocument)handle;
 @end
 
 @interface ODRLogger (Private)

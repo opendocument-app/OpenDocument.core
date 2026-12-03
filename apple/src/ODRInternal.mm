@@ -80,19 +80,21 @@ ODR_SAME_CODE(decryption_failed, ODRErrorDecryptionFailed);
 ODR_SAME_CODE(not_encrypted, ODRErrorNotEncrypted);
 ODR_SAME_CODE(file_encrypted, ODRErrorFileEncrypted);
 ODR_SAME_CODE(document_copy_protected, ODRErrorDocumentCopyProtected);
+ODR_SAME_CODE(value_not_stated, ODRErrorValueNotStated);
 
 #undef ODR_SAME_CODE
 
 /// `ODRError` is `odr::ErrorCode` numbered the same, so this is a cast. A code
-/// past the ones `ODRError` names reports `ODRErrorUnknown`.
+/// `ODRError` does not name reports `ODRErrorUnknown`.
 ODRError error_code() {
   try {
     throw;
   } catch (const std::exception &e) {
     const odr::ErrorCode code = odr::error_code(e);
-    return code > odr::ErrorCode::document_copy_protected
-               ? ODRErrorUnknown
-               : static_cast<ODRError>(code);
+    return code <= odr::ErrorCode::document_copy_protected ||
+                   code == odr::ErrorCode::value_not_stated
+               ? static_cast<ODRError>(code)
+               : ODRErrorUnknown;
   } catch (...) {
     return ODRErrorUnknown;
   }
