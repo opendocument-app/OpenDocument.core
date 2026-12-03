@@ -76,6 +76,9 @@ page -> host  {type: "readAloud", detail: {id, text, lang, flush}}  // speak thi
 - The page sends the next utterance as soon as the current one starts, so
   the host can queue it and there is no gap between blocks.
 - An utterance id is page-local. A host never parses it.
+- A host offers reading aloud where `FileTypeCapabilities::translate_text` is
+  true, and checks that the loaded page has `odr.readAloud`. A json page has
+  it too, but its type writes no text: nobody wants json read out.
 
 **Why not `odr::text::translate`** (#1400), which writes a file's text in
 reading order for exactly such consumers: it has no positions in the view,

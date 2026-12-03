@@ -56,6 +56,10 @@ opening one throws. Saving with a password is not supported for any format.
 `odr::text::translate` (`<odr/text.hpp>`) writes the text of a document, a
 pdf or a text file in reading order, for speech or search, without the HTML.
 
+The pages of the types with `FileTypeCapabilities::translate_text` can be read
+aloud: the page picks the text, and the host's voice speaks it. See
+[read-aloud](docs/design/read-aloud.md).
+
 `capabilities_by_file_type(FileType)` says per format whether the library can
 detect, open, decrypt, render, write as text, edit, save or encrypt it. It is a
 declared upper bound. `DecodedFile::capabilities()` and `Document::is_editable` answer for a

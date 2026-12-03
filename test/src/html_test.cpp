@@ -11,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
 
 #include <odr/html.hpp>
 
@@ -537,6 +538,36 @@ TEST(html, a_reading_view_carries_read_aloud) {
   html::translate(archive, config).list_views().at(0).write_html(listing);
   EXPECT_EQ(occurrences(listing.str(), "odr.blocks = {"), 1);
   EXPECT_EQ(listing.str().find("odr.readAloud = {"), std::string::npos);
+}
+
+// Hosts offer reading aloud by `translate_text`, before there is a page to ask.
+TEST(html, every_type_with_text_carries_read_aloud) {
+  for (const FileType type : all_file_types()) {
+    if (!capabilities_by_file_type(type).translate_text) {
+      continue;
+    }
+    SCOPED_TRACE(file_type_to_string(type));
+
+    File source;
+    if (type == FileType::rich_text_format) {
+      source = File::from_memory(R"({\rtf1\ansi text\par})");
+    } else {
+      std::vector<TestFile> files = TestData::test_files(type);
+      std::erase_if(files, [](const TestFile &file) {
+        return file.password.has_value();
+      });
+      ASSERT_FALSE(files.empty());
+      source = File(std::ranges::min_element(files, {}, [](const auto &file) {
+                      return std::filesystem::file_size(file.absolute_path);
+                    })->absolute_path);
+    }
+
+    const DecodedFile file =
+        open(source, DecodeOptions::as(type), Logger::null());
+    std::ostringstream page;
+    html::translate(file, HtmlConfig()).list_views().at(0).write_html(page);
+    EXPECT_EQ(occurrences(page.str(), "odr.readAloud = {"), 1);
+  }
 }
 
 // Every view that insets its content declares the floor it was given; unset it
