@@ -377,8 +377,8 @@
   }
 
   // The 0-based page `#page=N` names, or null for none or one past the last.
-  function hashedPage() {
-    var match = /^#(?:.*&)?page=(\d+)(?:&|$)/.exec(window.location.hash);
+  function hashedPage(hash) {
+    var match = /^#(?:.*&)?page=(\d+)(?:&|$)/.exec(hash);
     if (match === null) {
       return null;
     }
@@ -401,7 +401,7 @@
   }
 
   // Before the fit is measured, which measures the shown page alone.
-  var opening = pageList.length > 0 ? hashedPage() : null;
+  var opening = pageList.length > 0 ? hashedPage(window.location.hash) : null;
   if (pageList.length > 0) {
     mark(pageList[opening === null ? 0 : opening]);
   }
@@ -816,7 +816,7 @@
       window.addEventListener("scroll", track, { passive: true });
     }
     window.addEventListener("hashchange", function () {
-      var index = hashedPage();
+      var index = hashedPage(window.location.hash);
       if (index !== null && pageList[index] !== currentPage) {
         turnTo(pageList[index], true);
       }
@@ -896,4 +896,56 @@
     turnTo(page, true);
     return true;
   };
+
+  function withoutHash(url) {
+    return url.split("#")[0];
+  }
+
+  // The element @p hash names, as written or percent-encoded.
+  function hashedElement(hash) {
+    var id = hash.slice(1);
+    var element = document.getElementById(id);
+    if (element === null) {
+      try {
+        element = document.getElementById(decodeURIComponent(id));
+      } catch (e) {
+        // a `%` that encodes nothing
+      }
+    }
+    return element;
+  }
+
+  // On the document, as a chunk and a page box bring links later.
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest('a[href^="#"]');
+    if (link === null || event.defaultPrevented) {
+      return;
+    }
+    // a click places the caret, or selects the cell
+    if (odr.editing && odr.editing.isEnabled()) {
+      event.preventDefault();
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    var hash = link.getAttribute("href");
+    var target = hashedElement(hash);
+    if (target !== null) {
+      odr.chunks.show(target);
+      taken();
+    }
+    // An `about:srcdoc` frame resolves the link against the page that embeds
+    // it, and following it would replace the document.
+    if (withoutHash(document.baseURI) === withoutHash(document.URL)) {
+      return;
+    }
+    event.preventDefault();
+    if (target !== null) {
+      target.scrollIntoView({ block: "start", inline: "nearest" });
+      remember();
+    } else if (hashedPage(hash) !== null) {
+      odr.setPage(hashedPage(hash));
+    }
+  });
 })();

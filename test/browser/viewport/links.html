@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>fragment link checks</title>
+    <style>
+      iframe{width:400px;height:300px}
+    </style>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script>
+      function view(layout) {
+        return (
+          "<!doctype html><style>" +
+          "@media screen{[data-odr-page-current] .odr-page:not(.odr-page-current){display:none}}" +
+          ".odr-page{height:500px}</style>" +
+          '<body data-odr-page-layout="' + layout + '"><div class="odr-pages">' +
+          '<div class="odr-page" id="p1"><a id="link" href="#p3">three</a>' +
+          '<a id="encoded" href="#a%20b">encoded</a><a id="none" href="#nothing">none</a>' +
+          '<a id="numbered" href="#page=2">two</a></div>' +
+          '<div class="odr-page" id="p2"><span id="a b">here</span></div>' +
+          '<div class="odr-page" id="p3">three</div><div class="odr-page" id="p4">four</div></div>' +
+          '<script src="viewport.js"><\/script>'
+        );
+      }
+      function frame(layout, then) {
+        var element = document.createElement("iframe");
+        element.srcdoc = view(layout);
+        element.onload = function () {
+          element.onload = function () {
+            check(layout + ": the frame kept its document", false);
+          };
+          then(element.contentWindow, element.contentDocument);
+        };
+        document.body.appendChild(element);
+      }
+      function topOf(page, id) {
+        return Math.round(page.getElementById(id).getBoundingClientRect().top);
+      }
+      // a navigation away starts late
+      function settled(then) {
+        setTimeout(then, 400);
+      }
+
+      frame("continuous", function (view, page) {
+        page.getElementById("link").click();
+        check("a link scrolls to its target", topOf(page, "p3") === 0, topOf(page, "p3"));
+        page.getElementById("encoded").click();
+        check("a percent-encoded id is found", topOf(page, "a b") === 0, topOf(page, "a b"));
+        page.getElementById("numbered").click();
+        check("#page=N turns to the page", topOf(page, "p2") === 0, topOf(page, "p2"));
+        var late = page.createElement("a");
+        late.href = "#p1";
+        page.getElementById("p2").appendChild(late);
+        late.click();
+        check("a link added later works", topOf(page, "p1") === 0, topOf(page, "p1"));
+        page.getElementById("none").click();
+        check("a link to nothing scrolls nowhere", topOf(page, "p1") === 0, topOf(page, "p1"));
+
+        view.odr.editing = { isEnabled: function () { return true; } };
+        page.getElementById("link").click();
+        check("no link is followed while editing", topOf(page, "p1") === 0, topOf(page, "p1"));
+        settled(function () {
+          check("the frame kept its document", page.defaultView !== null && view.document === page);
+        });
+      });
+
+      frame("single", function (view, page) {
+        page.getElementById("link").click();
+        check("under single, a link turns to the page of its target", view.odr.getPage() === 2, view.odr.getPage());
+        settled(function () {
+          check("and the frame kept its document", view.document === page);
+        });
+      });
+
+      var own = document.createElement("iframe");
+      own.src = URL.createObjectURL(
+        new Blob([view("single").replace("viewport.js", new URL("viewport.js", location.href).href)], { type: "text/html" })
+      );
+      own.onload = function () {
+        own.contentDocument.getElementById("link").click();
+        check("with a URL of its own, the page turns too", own.contentWindow.odr.getPage() === 2, own.contentWindow.odr.getPage());
+        check("and the browser follows the link", own.contentWindow.location.hash === "#p3", own.contentWindow.location.hash);
+      };
+      document.body.appendChild(own);
+    </script>
+  </body>
+</html>
