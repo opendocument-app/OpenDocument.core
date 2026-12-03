@@ -120,7 +120,8 @@ struct Eof {};
 
 class Entry {
 public:
-  using Holder = std::any;
+  using Holder =
+      std::variant<Header, IndirectObject, Trailer, Xref, StartXref, Eof>;
 
   Entry(const Header &header, const std::uint32_t position)
       : m_holder{header}, m_position{position} {}
@@ -147,28 +148,26 @@ public:
   [[nodiscard]] bool is_start_xref() const { return is<StartXref>(); }
   [[nodiscard]] bool is_eof() const { return is<Eof>(); }
 
-  [[nodiscard]] const Header &as_header() const { return as<const Header &>(); }
+  [[nodiscard]] const Header &as_header() const { return as<Header>(); }
   [[nodiscard]] const IndirectObject &as_object() const {
-    return as<const IndirectObject &>();
+    return as<IndirectObject>();
   }
-  [[nodiscard]] const Trailer &as_trailer() const {
-    return as<const Trailer &>();
-  }
-  [[nodiscard]] const Xref &as_xref() const { return as<const Xref &>(); }
+  [[nodiscard]] const Trailer &as_trailer() const { return as<Trailer>(); }
+  [[nodiscard]] const Xref &as_xref() const { return as<Xref>(); }
   [[nodiscard]] const StartXref &as_start_xref() const {
-    return as<const StartXref &>();
+    return as<StartXref>();
   }
-  [[nodiscard]] const Eof &as_eof() const { return as<const Eof &>(); }
+  [[nodiscard]] const Eof &as_eof() const { return as<Eof>(); }
 
 private:
   Holder m_holder;
   std::uint32_t m_position{};
 
   template <typename T> [[nodiscard]] bool is() const {
-    return m_holder.type() == typeid(T);
+    return std::holds_alternative<T>(m_holder);
   }
-  template <typename T> [[nodiscard]] T as() const {
-    return std::any_cast<T>(m_holder);
+  template <typename T> [[nodiscard]] const T &as() const {
+    return std::get<T>(m_holder);
   }
 };
 

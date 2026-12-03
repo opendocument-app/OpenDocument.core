@@ -145,9 +145,8 @@ The release run heads these entries with the version and opens a fresh
   and annotation index, and hands out fonts, images, content and objects as
   plain values that survive `postMessage`.
 - The parser no longer fails every reference in a consumer built with
-  hidden visibility on Apple arm64, such as a pybind11 module:
-  `PdfObjectReference` keeps default visibility, so its `type_info` is the
-  library's.
+  hidden visibility on Apple arm64, such as a pybind11 module: its objects no
+  longer depend on `type_info`.
 - Swift names `ODRErrorValueNotStated`; Python raises `ValueNotStatedError`.
 
 ### Editing

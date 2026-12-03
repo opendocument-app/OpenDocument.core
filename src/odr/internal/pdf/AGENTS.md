@@ -42,9 +42,12 @@ output.
   entries are keyed either way, so a one-byte code is also looked up
   zero-padded. Identity-H/V fixes two-byte codes regardless of `/ToUnicode`;
   other composite codes split by the codespace, as `Font::codes` does.
-- **`std::any` object model.** `Object` holds its value in `std::any` with
-  typed `is_*` and `as_*` accessors, like `oldms/`'s `Entry`. The cost: no
-  exhaustive matching, and accidental copies are easy. `resolve_object_copy`
+- **`std::variant` object model.** `Object` holds its value in a
+  `std::variant` with typed `is_*` and `as_*` accessors; `Array` and
+  `Dictionary` are boxed, as they hold objects. Not `std::any`, which breaks
+  on a consumer's `type_info` (see `Object::Holder`). Accidental copies are
+  easy, and a moved-from array or dictionary must not be read.
+  `resolve_object_copy`
   exists because rvalue access does not work (`TODO why rvalue not working?`
   in `pdf_document_parser.cpp`).
 - **References are recognized by lookahead, without rewind.** `n g R` reads as
@@ -194,7 +197,7 @@ above. So each run is raised by one font ascent:
 
 | File (`pdf/`) | Role |
 |---|---|
-| `pdf_object.*` | `Object` (`std::any`), `Array`, `Dictionary`, `Name`, strings, `ObjectReference`; dumping |
+| `pdf_object.*` | `Object` (`std::variant`), `Array`, `Dictionary`, `Name`, strings, `ObjectReference`; dumping |
 | `pdf_object_parser.*` | Tokenizer over `std::streambuf` |
 | `pdf_file_object.*` | File-structure entries: `Header`, `IndirectObject`, `Trailer`, `Xref`, `StartXref`, `Eof`; `ObjectStream`; `Xref::merge_hybrid` |
 | `pdf_file_parser.*` | File-level reads: indirect objects, `read_xref`, `read_xref_stream_table`, trailer, `seek_start_xref`, stream payloads, recovery scan |

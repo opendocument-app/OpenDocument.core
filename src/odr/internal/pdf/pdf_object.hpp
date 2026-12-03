@@ -2,12 +2,15 @@
 
 #include <odr/pdf.hpp>
 
-#include <any>
+#include <concepts>
 #include <cstdint>
 #include <iosfwd>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -57,9 +60,39 @@ concept ObjectType = std::same_as<T, Boolean> || std::same_as<T, Integer> ||
                      std::same_as<T, Array> || std::same_as<T, Dictionary> ||
                      std::same_as<T, ObjectReference>;
 
+/// A `T` on the heap with value semantics, so @ref Object can hold the types
+/// that hold it.
+template <typename T> class Boxed final {
+public:
+  explicit Boxed(T value) : m_value{std::make_unique<T>(std::move(value))} {}
+  Boxed(const Boxed &other) : m_value{std::make_unique<T>(*other.m_value)} {}
+  Boxed(Boxed &&) noexcept;
+  ~Boxed();
+
+  Boxed &operator=(Boxed other) noexcept {
+    m_value = std::move(other.m_value);
+    return *this;
+  }
+
+  [[nodiscard]] T &operator*() { return *m_value; }
+  [[nodiscard]] const T &operator*() const { return *m_value; }
+
+private:
+  std::unique_ptr<T> m_value;
+};
+
+// Defaulted in the class they would be constexpr, and instantiated while `T`
+// is incomplete.
+template <typename T> Boxed<T>::Boxed(Boxed &&) noexcept = default;
+template <typename T> Boxed<T>::~Boxed() = default;
+
 class Object final {
 public:
-  using Holder = std::any;
+  /// Not `std::any`: on Apple arm64 its `type_info` comparison fails for a
+  /// public type a consumer built with hidden visibility names too.
+  using Holder = std::variant<std::monostate, Boolean, Integer, Real,
+                              StandardString, HexString, Name, ObjectReference,
+                              Boxed<Array>, Boxed<Dictionary>>;
 
   static const Object &null() {
     static const Object cache{};
@@ -77,41 +110,34 @@ public:
   explicit Object(Dictionary);
   explicit Object(ObjectReference reference) : m_holder{reference} {}
 
-  [[nodiscard]] Holder &holder() { return m_holder; }
-  [[nodiscard]] const Holder &holder() const { return m_holder; }
-
   template <ObjectType T> [[nodiscard]] bool is() const {
-    return m_holder.type() == typeid(T);
+    return std::holds_alternative<Stored<T>>(m_holder);
   }
   template <ObjectType T> [[nodiscard]] const T &as() const & {
-    return std::any_cast<const T &>(m_holder);
+    return unboxed<T>(std::get<Stored<T>>(m_holder));
   }
   template <ObjectType T> [[nodiscard]] T &as() & {
-    return std::any_cast<T &>(m_holder);
+    return unboxed<T>(std::get<Stored<T>>(m_holder));
   }
   template <ObjectType T> [[nodiscard]] T &&as() && {
-    return std::any_cast<T &&>(std::move(m_holder));
+    return std::move(as<T>());
   }
   template <ObjectType T> [[nodiscard]] const T *as_ptr() const & {
-    return std::any_cast<T>(&m_holder);
+    return is<T>() ? &as<T>() : nullptr;
   }
   template <ObjectType T> [[nodiscard]] T *as_ptr() & {
-    return std::any_cast<T>(&m_holder);
+    return is<T>() ? &as<T>() : nullptr;
   }
   template <ObjectType T> [[nodiscard]] std::optional<T> as_opt() const & {
-    if (const T *ptr = std::any_cast<T>(&m_holder)) {
-      return *ptr;
-    }
-    return std::nullopt;
+    return is<T>() ? std::optional<T>(as<T>()) : std::nullopt;
   }
   template <ObjectType T> [[nodiscard]] std::optional<T> as_opt() && {
-    if (T *ptr = std::any_cast<T>(&m_holder)) {
-      return std::move(*ptr);
-    }
-    return std::nullopt;
+    return is<T>() ? std::optional<T>(std::move(as<T>())) : std::nullopt;
   }
 
-  [[nodiscard]] bool is_null() const { return !m_holder.has_value(); }
+  [[nodiscard]] bool is_null() const {
+    return std::holds_alternative<std::monostate>(m_holder);
+  }
   [[nodiscard]] bool is_bool() const { return is<Boolean>(); }
   [[nodiscard]] bool is_integer() const { return is<Integer>(); }
   [[nodiscard]] bool is_real() const { return is<Real>() || is_integer(); }
@@ -221,6 +247,20 @@ public:
   [[nodiscard]] std::string to_string() const;
 
 private:
+  template <typename T>
+  static constexpr bool is_boxed =
+      std::same_as<T, Array> || std::same_as<T, Dictionary>;
+  template <typename T>
+  using Stored = std::conditional_t<is_boxed<T>, Boxed<T>, T>;
+
+  template <typename T> static auto &unboxed(auto &stored) {
+    if constexpr (is_boxed<T>) {
+      return *stored;
+    } else {
+      return stored;
+    }
+  }
+
   template <ObjectType T>
   [[nodiscard]] std::optional<std::string> string_opt() && {
     if (T *string = as_ptr<T>()) {
