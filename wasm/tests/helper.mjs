@@ -153,14 +153,53 @@ export function minimalOds(text = 'hello') {
 
 // The smallest pdf that opens: one page, its cross-reference offsets computed.
 export function minimalPdf() {
-  const objects = [
+  return pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]' +
       ' /Resources << >> /Contents 4 0 R >>',
     '<< /Length 5 >>\nstream\nBT ET\nendstream',
-  ];
+  ]);
+}
 
+// Two pages under one inheriting `Pages`; the first paints a line, a curve, a
+// run of text and an image, and carries two annotations. The same file as
+// `two_pages()` in `test/src/pdf_document_test.cpp`.
+export function twoPagePdf() {
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 200 300] >>',
+    '<< /Type /Page /Parent 2 0 R /CropBox [190 290 10 10] /Rotate 90' +
+      ' /Resources << /Font << /F1 5 0 R >> /XObject << /Im1 7 0 R >> >>' +
+      ' /Contents 6 0 R /Annots [8 0 R << /Type /Annot /Subtype /Link' +
+      ' /Rect [0 0 1 1] /Contents <FEFF00E4> >>] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    stream(
+      '',
+      'q 1 0 0 RG 2 w 1 J 10 10 m 50 50 l S Q\n' +
+        'q 0 0 1 rg 10 10 m 20 30 30 30 40 10 c f Q\n' +
+        'BT /F1 12 Tf 20 30 Td (Hello) Tj ET\n' +
+        'q 10 0 0 10 60 60 cm /Im1 Do Q\n',
+    ),
+    stream(
+      '/Type /XObject /Subtype /Image /Width 1 /Height 1' +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8',
+      '\xff\x00\x00',
+    ),
+    '<< /Type /Annot /Subtype /Highlight /Rect [100 50 10 20]' +
+      ' /Contents (Note) /C [1 0 0] >>',
+  ]);
+}
+
+// A stream object; each character of `data` is one byte.
+function stream(entries, data) {
+  return `<< ${entries} /Length ${data.length} >>\nstream\n${data}\nendstream`;
+}
+
+// A pdf of `objects`, its cross-reference offsets computed so they are right.
+// Every character is one latin-1 byte.
+function pdf(objects) {
   let out = '%PDF-1.7\n';
   const offsets = [];
   objects.forEach((body, index) => {

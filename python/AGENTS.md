@@ -30,7 +30,8 @@ pybind11 bindings for the public C++ API (`src/odr/*.hpp`), packaged as
   works inside `will_log`.
 - Anything that returns an `Element` (or a subtype or iterator) carries
   `py::keep_alive<0, 1>()` (`keep_self_alive` in `bind_document.cpp`), so a
-  handle keeps its `Document` alive.
+  handle keeps its `Document` alive. The pdf handles (`bind_pdf.cpp`) hold
+  their parse themselves and need none.
 - Stream-based C++ APIs (`write`, `save`, `pipe`) return `bytes` or `str`
   through `std::ostringstream`.
 - New public C++ API: extend the matching `bind_*.cpp` and add a pytest.

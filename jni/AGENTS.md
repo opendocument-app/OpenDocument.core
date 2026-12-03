@@ -30,6 +30,8 @@ bindings (`python/`).
   (`Element.owner()` is the `Document`), so the GC cannot free the root while
   a handle into it is alive. Explicitly closing an owner invalidates its
   dependent wrappers; `handle()` checks the owner chain before entering C++.
+  The pdf handles are the exception: each C++ handle shares the parse, so they
+  have no owner, and closing a `PdfDocument` leaves its pages usable.
 - GC safety: a native that uses a handle is an instance method of the object
   that owns it. The `this` reference keeps the wrapper and its owner chain
   reachable during the call. Only factories and `destroy` are static. A static

@@ -5,6 +5,7 @@
 #include <odr/file.hpp>
 #include <odr/html.hpp>
 #include <odr/logger.hpp>
+#include <odr/pdf.hpp>
 
 #include <emscripten/val.h>
 
@@ -52,6 +53,9 @@ struct Session final {
   /// Outlives `service`, which an edit renders anew, so the ids its
   /// transactions created stay nameable.
   std::optional<HtmlEditSession> edit_session;
+  /// The one parse every `PdfPage` and `PdfAnnotation` on the JS side
+  /// addresses by index; `PdfFile::document()` parses anew per call.
+  std::optional<PdfDocument> pdf;
 };
 
 Logger &default_logger();
