@@ -33,20 +33,20 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       CACHE_FLAVOR: formula
       HOST_PROFILE: emscripten-wasm-no-eh
-      BUILD_PROFILE: ubuntu-24.04-clang-20
+      BUILD_PROFILE: ubuntu-26.04-clang-22
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
       # the profiles use ccache as compiler launcher
-      - name: install ccache and clang-20
+      - name: install ccache and clang-22
         run: |
           sudo apt update
-          sudo apt install -y ccache clang-20
+          sudo apt install -y ccache clang-22
           ccache -V
 
       - name: setup python

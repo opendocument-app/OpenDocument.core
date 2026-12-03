@@ -33,7 +33,7 @@ env:
   CCACHE_KEY_SUFFIX: r1
   CONAN_HOME: ${{ github.workspace }}/.conan2
   CONAN_KEY_SUFFIX: r1
-  XCODE_VERSION: '26.0'
+  XCODE_VERSION: '26.6'
 
 jobs:
   # macOS runners bill at 10x. A push off main builds the two arm64 slices and
@@ -41,7 +41,7 @@ jobs:
   # the suites — a dispatch being how a branch exercises the full matrix,
   # including the simulator suite, before it is merged.
   matrix:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       profiles: ${{ steps.pick.outputs.profiles }}
       full: ${{ steps.pick.outputs.full }}
@@ -64,7 +64,7 @@ jobs:
     # uploaded the artifact, and rebuilding it would only produce a second one
     # nobody uses. `verify` is what runs then.
     if: github.event_name != 'release'
-    runs-on: macos-15
+    runs-on: macos-26
     env:
       CACHE_FLAVOR: apple
     strategy:
@@ -183,7 +183,7 @@ jobs:
   xcframework:
     needs: [matrix, framework]
     if: needs.matrix.outputs.full == 'true'
-    runs-on: macos-15
+    runs-on: macos-26
     outputs:
       checksum: ${{ steps.checksum.outputs.checksum }}
     steps:
@@ -237,7 +237,7 @@ jobs:
   test:
     needs: xcframework
     timeout-minutes: 45
-    runs-on: macos-15
+    runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
@@ -282,7 +282,7 @@ jobs:
   # repo, which is invisible from inside it: SwiftPM initialises submodules on
   # every consumer's checkout, and this repo used to carry 4.5 GB of them.
   resolve:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -299,7 +299,7 @@ jobs:
   # serve that stale binary without complaint. Make it loud.
   verify:
     if: github.event_name == 'release'
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6

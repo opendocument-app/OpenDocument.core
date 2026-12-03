@@ -22,7 +22,7 @@ env:
 
 jobs:
   format:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -51,8 +51,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, build_profile: ubuntu-24.04-clang-20, host_profile: ubuntu-24.04-clang-20 }
-          - { os: macos-26, build_profile: macos-26-armv8-clang-14, host_profile: macos-26-armv8-clang-14 }
+          - { os: ubuntu-26.04, build_profile: ubuntu-26.04-clang-22, host_profile: ubuntu-26.04-clang-22 }
+          - { os: macos-26, build_profile: macos-26-armv8-clang-17, host_profile: macos-26-armv8-clang-17 }
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -62,11 +62,11 @@ jobs:
 
       # The conan profiles use ccache as compiler launcher, so it must exist
       # even for `--build missing` source builds.
-      - name: ubuntu install ccache and clang-20
+      - name: ubuntu install ccache and clang-22
         if: runner.os == 'Linux'
         run: |
           sudo apt update
-          sudo apt install -y ccache clang-20
+          sudo apt install -y ccache clang-22
           ccache -V
       - name: macos install ccache
         if: runner.os == 'macOS'
@@ -177,7 +177,7 @@ jobs:
           if-no-files-found: error
 
   sdist:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -199,7 +199,7 @@ jobs:
 
   publish:
     needs: [wheels, sdist]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     if: github.event_name == 'release' && github.event.action == 'published'
     permissions:
       contents: write
@@ -223,7 +223,7 @@ jobs:
   # completeness.
   pypi:
     needs: [wheels, sdist]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     if: github.event_name == 'release' && github.event.action == 'published'
     environment: pypi
     permissions:

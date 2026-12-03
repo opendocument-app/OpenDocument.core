@@ -1,16 +1,16 @@
 [settings]
-arch=armv8
+arch=x86_64
 build_type=Release
-compiler=apple-clang
-compiler.version=14
+compiler=gcc
+compiler.version=15
 compiler.cppstd=23
-compiler.libcxx=libc++
-os=Macos
+compiler.libcxx=libstdc++11
+os=Linux
 
 [conf]
-tools.build:compiler_executables={'c': 'clang', 'cpp': 'clang++'}
+tools.build:compiler_executables={'c': 'gcc-15', 'cpp': 'g++-15'}
 tools.cmake.cmaketoolchain:extra_variables={'CMAKE_CXX_COMPILER_LAUNCHER': 'ccache', 'CMAKE_C_COMPILER_LAUNCHER': 'ccache'}
 
 [buildenv]
-CC=ccache clang
-CXX=ccache clang++
+CC=ccache gcc-15
+CXX=ccache g++-15

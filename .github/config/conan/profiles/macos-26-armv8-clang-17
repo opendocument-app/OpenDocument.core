@@ -1,16 +1,16 @@
 [settings]
-arch=x86_64
+arch=armv8
 build_type=Release
-compiler=msvc
-compiler.version=194
+compiler=apple-clang
+compiler.version=17
 compiler.cppstd=23
-compiler.runtime=dynamic
-os=Windows
+compiler.libcxx=libc++
+os=Macos
 
 [conf]
-tools.build:compiler_executables={'c': 'msvc', 'cpp': 'msvc'}
+tools.build:compiler_executables={'c': 'clang', 'cpp': 'clang++'}
 tools.cmake.cmaketoolchain:extra_variables={'CMAKE_CXX_COMPILER_LAUNCHER': 'ccache', 'CMAKE_C_COMPILER_LAUNCHER': 'ccache'}
 
 [buildenv]
-CC=ccache msvc
-CXX=ccache msvc
+CC=ccache clang
+CXX=ccache clang++

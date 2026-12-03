@@ -29,7 +29,7 @@ jobs:
   # One cross build per ABI, uploaded as an artifact so the AAR job below can
   # assemble all of them without cross compiling four times in one runner.
   native:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       CACHE_FLAVOR: aar
     strategy:
@@ -40,10 +40,10 @@ jobs:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
-      - name: install ccache and clang-20
+      - name: install ccache and clang-22
         run: |
           sudo apt update
-          sudo apt install -y ccache clang-20
+          sudo apt install -y ccache clang-22
           ccache -V
 
       - name: setup python 3.14
@@ -97,7 +97,7 @@ jobs:
         run: >
           python android/build_native.py
           --abi ${{ matrix.architecture }}
-          --build-profile ubuntu-24.04-clang-20
+          --build-profile ubuntu-26.04-clang-22
 
       # `readyPromiseResolve` is in the emscripten glue of the module alone
       - name: check the page module is embedded
@@ -131,7 +131,7 @@ jobs:
 
   aar:
     needs: native
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -176,7 +176,7 @@ jobs:
   # JDK has and android does not throws at the call (#621).
   instrumented:
     needs: native
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -230,7 +230,7 @@ jobs:
   publish:
     if: github.event_name != 'push'
     needs: [aar, instrumented]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # holds the portal token and the signing key
     environment: maven-central
     permissions:
