@@ -1,5 +1,7 @@
 #include <odr/internal/file_type_table.hpp>
 
+#include <odr/internal/util/string_util.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -90,16 +92,27 @@ constexpr std::array xlsb_mimetypes{
 constexpr std::array ooxml_encrypted_mimetypes{"application/vnd.ms-office"sv};
 
 constexpr std::array doc_extensions{"doc"sv, "dot"sv};
-constexpr std::array doc_mimetypes{"application/msword"sv,
-                                   "application/vnd.ms-word"sv};
+constexpr std::array doc_mimetypes{
+    "application/msword"sv,   "application/vnd.ms-word"sv,
+    "application/x-msword"sv, "application/vnd.msword"sv,
+    "application/doc"sv,      "application/x-doc"sv,
+    "application/word"sv,
+};
 
 constexpr std::array ppt_extensions{"ppt"sv, "pot"sv, "pps"sv};
-constexpr std::array ppt_mimetypes{"application/vnd.ms-powerpoint"sv,
-                                   "application/mspowerpoint"sv};
+constexpr std::array ppt_mimetypes{
+    "application/vnd.ms-powerpoint"sv, "application/mspowerpoint"sv,
+    "application/x-mspowerpoint"sv,    "application/powerpoint"sv,
+    "application/x-powerpoint"sv,
+};
 
 constexpr std::array xls_extensions{"xls"sv, "xlt"sv, "xlm"sv};
-constexpr std::array xls_mimetypes{"application/vnd.ms-excel"sv,
-                                   "application/msexcel"sv};
+constexpr std::array xls_mimetypes{
+    "application/vnd.ms-excel"sv, "application/msexcel"sv,
+    "application/x-msexcel"sv,    "application/vnd.msexcel"sv,
+    "application/excel"sv,        "application/x-excel"sv,
+    "application/x-ms-excel"sv,
+};
 
 constexpr std::array wpd_extensions{"wpd"sv};
 constexpr std::array wpd_mimetypes{"application/vnd.wordperfect"sv,
@@ -847,13 +860,15 @@ constexpr std::array table{
         {}},
 };
 
-/// Finds the row whose list, selected by @p list, contains @p needle.
+/// Finds the row whose list, selected by @p list, contains @p needle in any
+/// case.
 template <typename Projection>
 const Row *find_by_alias(const std::string_view needle,
                          Projection list) noexcept {
   const auto it = std::ranges::find_if(table, [&](const Row &row) {
-    const auto aliases = list(row);
-    return std::ranges::find(aliases, needle) != std::ranges::end(aliases);
+    return std::ranges::any_of(list(row), [&](const std::string_view alias) {
+      return util::string::equals_ignore_case(alias, needle);
+    });
   });
   return it == std::ranges::end(table) ? nullptr : &*it;
 }

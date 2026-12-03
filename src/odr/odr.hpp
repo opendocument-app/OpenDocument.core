@@ -27,7 +27,8 @@ namespace odr {
 /// @ref FileType::unknown.
 [[nodiscard]] std::span<const FileType> all_file_types() noexcept;
 
-/// The file type for a file extension, @ref FileType::unknown if none.
+/// The file type for a file extension in any case, @ref FileType::unknown if
+/// none.
 [[nodiscard]] FileType
 file_type_by_file_extension(const std::string &extension) noexcept;
 /// Accepted extensions without leading dots, canonical first.
@@ -47,7 +48,7 @@ file_extensions_by_file_type(FileType type) noexcept;
 [[nodiscard]] std::string file_category_to_string(FileCategory type);
 /// The document type's name.
 [[nodiscard]] std::string document_type_to_string(DocumentType type);
-/// The file type for a MIME type, @ref FileType::unknown if none.
+/// The file type for a MIME type in any case, @ref FileType::unknown if none.
 [[nodiscard]] FileType
 file_type_by_mimetype(std::string_view mimetype) noexcept;
 /// The canonical MIME type.

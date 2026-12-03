@@ -184,6 +184,14 @@ TEST(FileTypeTable, canonical_alias_is_the_first_one) {
   }
 }
 
+TEST(FileTypeTable, an_alias_is_found_in_any_case) {
+  EXPECT_EQ(file_type_by_file_extension("DocX"),
+            FileType::office_open_xml_document);
+  EXPECT_EQ(
+      file_type_by_mimetype("application/vnd.ms-word.document.macroenabled.12"),
+      FileType::office_open_xml_document);
+}
+
 /// Without the row an `.html` decodes as xml and shows its own source.
 TEST(FileTypeTable, html_is_named_but_not_decoded) {
   const FileType html = FileType::hypertext_markup_language;

@@ -35,6 +35,12 @@ The release run heads these entries with the version and opens a fresh
   `HtmlPageLayout::single` it turns to the page of its target. While editing, it
   is not followed.
 
+### File types
+
+- `file_type_by_mimetype` and `file_type_by_file_extension` ignore case, and
+  know the other MIME names that mail and file apps send for doc, xls and ppt,
+  such as `application/x-msword`.
+
 ### Read-aloud
 
 - `odr.readAloud` and search pass over the column letters and row numbers of
