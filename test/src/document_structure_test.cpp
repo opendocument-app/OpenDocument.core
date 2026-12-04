@@ -188,6 +188,28 @@ TEST_P(DocumentInsertSheet, a_reference_to_a_removed_sheet_is_lost) {
                        "Data!A1*2+Data!B:B"));
 }
 
+TEST_P(DocumentInsertSheet, a_formula_reading_a_removed_sheet_shows_ref) {
+  const Document document = create_document(GetParam());
+  const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");
+  data.set_cell(0, 0, CellValue(7.0));
+  sheet_at(document, 0)
+      .set_cell(0, 0,
+                CellValue().with_formula(formula_of(
+                    document, "of:=SUM([$Data.A1:.B2])", "SUM(Data!A1:B2)")));
+  std::ignore = document.as_spreadsheet().recalculate();
+  ASSERT_EQ(sheet_at(document, 0).cell(0, 0).value().number(), 7);
+
+  document.remove(data);
+  const Recalculation recalculation = document.as_spreadsheet().recalculate();
+
+  EXPECT_TRUE(recalculation.unevaluated().empty());
+  EXPECT_EQ(sheet_at(document, 0).cell(0, 0).value().text(), "#REF!");
+
+  std::ignore = document.restore(data.identifier());
+  std::ignore = document.as_spreadsheet().recalculate();
+  EXPECT_EQ(sheet_at(document, 0).cell(0, 0).value().number(), 7);
+}
+
 TEST_P(DocumentInsertSheet, a_restored_sheet_is_read_again) {
   const Document document = create_document(GetParam());
   const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");

@@ -132,6 +132,11 @@ SheetCellSource::sheet(const std::string_view name) const noexcept {
   return found->second;
 }
 
+bool SheetCellSource::is_missing_sheet(
+    const std::string_view name) const noexcept {
+  return !sheet(name).has_value();
+}
+
 std::optional<std::uint32_t>
 SheetCellSource::external_sheet(const std::string_view document,
                                 const std::string_view sheet) const noexcept {

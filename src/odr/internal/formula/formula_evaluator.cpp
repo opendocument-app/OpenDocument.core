@@ -353,12 +353,18 @@ private:
   }
   [[nodiscard]] Result<Value> value_of(const CellReference &cell,
                                        const Node &) noexcept {
+    if (names_missing_sheet(cell)) {
+      return Value{ErrorType::reference};
+    }
     return area(cell, cell).transform([](const Area &one) {
       return Value{Reference{{one}}};
     });
   }
   [[nodiscard]] Result<Value> value_of(const RangeReference &range,
                                        const Node &) noexcept {
+    if (names_missing_sheet(range.from) || names_missing_sheet(range.to)) {
+      return Value{ErrorType::reference};
+    }
     return area(range.from, range.to).transform([](const Area &one) {
       return Value{Reference{{one}}};
     });
@@ -596,6 +602,14 @@ private:
     return elementwise(*left, *right, [&](const Value &a, const Value &b) {
       return binary(operation.op, a, b, last);
     });
+  }
+
+  /// `Sheet1:Sheet3` names several sheets, and is not one that is missing.
+  [[nodiscard]] bool
+  names_missing_sheet(const CellReference &cell) const noexcept {
+    return !cell.document.has_value() && cell.sheet.has_value() &&
+           cell.sheet->find(':') == std::string::npos &&
+           m_source->is_missing_sheet(*cell.sheet);
   }
 
   /// The rectangle two corners span, on the sheet the first names.

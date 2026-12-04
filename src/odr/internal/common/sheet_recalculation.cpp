@@ -113,6 +113,10 @@ public:
   sheet(const std::string_view name) const noexcept override {
     return m_base->sheet(name);
   }
+  [[nodiscard]] bool
+  is_missing_sheet(const std::string_view name) const noexcept override {
+    return m_base->is_missing_sheet(name);
+  }
   /// A stale cell is computed where its position is read, so an area holding
   /// one is read position by position.
   [[nodiscard]] formula::Result<void> for_each_cell(
