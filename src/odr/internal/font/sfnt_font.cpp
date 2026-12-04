@@ -335,6 +335,10 @@ void SfntFont::read_cmap() {
       // The encoding record's offset is relative to the start of the `cmap`
       // table.
       read_cmap_subtable(t.substr(entry.offset));
+      m_unicode_cmap = entry.platform == PlatformId::unicode ||
+                       (entry.platform == PlatformId::windows &&
+                        static_cast<WindowsEncoding>(entry.encoding) !=
+                            WindowsEncoding::symbol);
       break;
     } catch (const std::exception &) {
       m_cmap.clear();
@@ -534,6 +538,8 @@ std::uint16_t SfntFont::glyph_count() const noexcept { return m_glyph_count; }
 std::uint16_t SfntFont::units_per_em() const noexcept { return m_units_per_em; }
 
 bool SfntFont::symbolic() const noexcept { return m_symbolic; }
+
+bool SfntFont::has_unicode_cmap() const noexcept { return m_unicode_cmap; }
 
 FontBBox SfntFont::bounding_box() const noexcept { return m_bbox; }
 

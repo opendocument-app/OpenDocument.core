@@ -535,8 +535,12 @@ void parse_composite_font(DocumentParser &parser, const Dictionary &dictionary,
     }
   }
   if (cid_font_dictionary.has_key("W")) {
-    const Object w = parser.resolve_object_copy(cid_font_dictionary["W"]);
+    Object w = parser.resolve_object_copy(cid_font_dictionary["W"]);
     if (w.is_array()) {
+      // a width list may be an indirect object of its own
+      for (Object &item : w.as_array()) {
+        parser.resolve_object(item);
+      }
       parse_cid_widths(w.as_array(), font);
     }
   }

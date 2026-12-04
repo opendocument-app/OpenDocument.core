@@ -2,6 +2,7 @@
 
 #include <odr/internal/abstract/font.hpp>
 #include <odr/internal/font/cff_font.hpp>
+#include <odr/internal/font/sfnt_font.hpp>
 #include <odr/internal/pdf/pdf_cid.hpp>
 #include <odr/internal/pdf/pdf_document_element.hpp>
 #include <odr/internal/util/string_util.hpp>
@@ -137,9 +138,27 @@ std::uint16_t Font::glyph_for_code(const std::uint32_t code) const {
       return glyph;
     }
   }
-  // Simple TrueType (ISO 32000-1 9.6.6.4), best effort: the embedded cmap keyed
-  // on the byte code first (symbolic (3,0)/(1,0) fonts), then on the code's
-  // Unicode (via the /Encoding glyph name), then the code as a GID.
+  const auto glyph_for_encoded_unicode = [&]() -> std::uint16_t {
+    if (!encoding.has_value()) {
+      return 0;
+    }
+    const std::u16string unicode = glyph_name_to_unicode(
+        encoding->glyph_name(static_cast<std::uint8_t>(code)));
+    if (unicode.empty()) {
+      return 0;
+    }
+    return embedded_font->glyph_for_code_point(unicode.front());
+  };
+  // Simple TrueType (ISO 32000-1 9.6.6.4), best effort: a Unicode cmap is keyed
+  // on the Unicode of the /Encoding glyph name. Any other is keyed on the byte
+  // code first (symbolic (3,0)/(1,0) fonts). Last, the code is the GID.
+  if (const auto *sfnt =
+          dynamic_cast<const font::sfnt::SfntFont *>(embedded_font.get());
+      sfnt != nullptr && sfnt->has_unicode_cmap()) {
+    if (const std::uint16_t glyph = glyph_for_encoded_unicode(); glyph != 0) {
+      return glyph;
+    }
+  }
   if (const std::uint16_t glyph =
           embedded_font->glyph_for_code_point(static_cast<char32_t>(code));
       glyph != 0) {
@@ -153,16 +172,8 @@ std::uint16_t Font::glyph_for_code(const std::uint32_t code) const {
       return glyph;
     }
   }
-  if (encoding.has_value()) {
-    const std::u16string unicode = glyph_name_to_unicode(
-        encoding->glyph_name(static_cast<std::uint8_t>(code)));
-    if (!unicode.empty()) {
-      if (const std::uint16_t glyph =
-              embedded_font->glyph_for_code_point(unicode.front());
-          glyph != 0) {
-        return glyph;
-      }
-    }
+  if (const std::uint16_t glyph = glyph_for_encoded_unicode(); glyph != 0) {
+    return glyph;
   }
   return static_cast<std::uint16_t>(code); // last resort: code as GID
 }

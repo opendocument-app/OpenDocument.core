@@ -142,6 +142,33 @@ TEST(PdfFont, simple_font_glyph_for_code_via_cmap) {
   EXPECT_EQ(font.glyph_for_code('C'), 3);
 }
 
+TEST(PdfFont, simple_font_glyph_for_code_via_encoding_name) {
+  // The name picks the glyph in a Unicode cmap, also where the byte itself is a
+  // character the font has (ISO 32000-1 9.6.6.4).
+  Font font;
+  font.embedded_font = sample_font();
+  font.encoding.emplace(pdf::BaseEncoding::standard);
+  font.encoding->set_difference('A', "C");
+
+  EXPECT_EQ(font.glyph_for_code('A'), 3);
+  EXPECT_EQ(font.glyph_for_code('B'), 2);
+}
+
+TEST(PdfFont, simple_font_glyph_for_code_via_mac_cmap) {
+  // A Mac Roman cmap is keyed on the byte, whatever the encoding names.
+  Font font;
+  font.embedded_font = std::make_shared<font::sfnt::SfntFont>(
+      sfnt_bytes({{"cmap", cmap_table(1, 0, cmap_format4('A', 3))},
+                  {"head", head_table()},
+                  {"hhea", hhea_table(5)},
+                  {"hmtx", hmtx_table(std::vector<std::uint16_t>(5, 500))},
+                  {"maxp", maxp_table(5)}}));
+  font.encoding.emplace(pdf::BaseEncoding::standard);
+  font.encoding->set_difference('A', "C");
+
+  EXPECT_EQ(font.glyph_for_code('A'), 1);
+}
+
 TEST(PdfFont, simple_font_glyph_for_code_via_symbol_cmap) {
   // A (3,0) subtable keys byte code c at U+F000 + c (ISO 32000-1 9.6.6.4).
   Font font;
