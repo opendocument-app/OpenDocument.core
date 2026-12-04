@@ -18,6 +18,12 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- Late session edits recognize a created element by either its client-scoped
+  name or its numeric id, so mixing them no longer misplaces inserted text.
+- Plain-text sessions reject fractional offsets and unsupported version
+  numbers without changing the text or revision.
+- Delayed presence messages no longer hide newer selections or bring back
+  participants who have left.
 - `odr.annotation.redo` brings back the pdf mark that `undo` took, and
   `odr.onAnnotationChange` says in `canRedo` whether there is one.
 - `odr.editing.insertTextBox`, `insertSlide`, `removeSlide` and `moveSlide` take
@@ -34,7 +40,8 @@ The release run heads these entries with the version and opens a fresh
   `text_document_margin` the document came out blank there, without it the
   pages vanished on the next layout.
 - Search marks, selections and highlights in a pdf sit on their words in Safari
-  and in Android WebViews without `text-justify`.
+  and in Android WebViews without `text-justify`, including pages initially
+  hidden by the single-page layout.
 - Cyrillic and other non-Latin text in a pdf no longer goes missing where its
   TrueType font names the letters in `/Differences`.
 - Text in a pdf no longer overlaps where its font keeps the glyph widths in an
@@ -49,6 +56,8 @@ The release run heads these entries with the version and opens a fresh
 
 ### File types
 
+- A `.doc` with truncated optional style, paragraph or section data still
+  opens its text using default formatting.
 - `File::from_disk` takes a name, for a file whose name on disk is not the
   document's, such as a cached copy. Detection needs it for Markdown.
 - A pdf with other data before its header, such as a saved HTTP response header,
@@ -59,6 +68,8 @@ The release run heads these entries with the version and opens a fresh
 
 ### Read-aloud
 
+- Plain-text extraction includes spreadsheet values without text paragraphs,
+  and an empty numbered item no longer numbers the block after it.
 - `odr.readAloud` and search pass over the column letters and row numbers of
   the empty grid around a sheet.
 - `odr.readAloud.start("view")` starts at the first text in reading order that

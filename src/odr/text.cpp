@@ -84,6 +84,7 @@ void write_block(const Element &element, const std::string &marker,
     out.prefix(marker + " ");
   }
   write_children(element, out);
+  out.prefix({});
   out.line_break();
 }
 
@@ -134,6 +135,12 @@ std::string cell_text(const SheetCell &cell) {
     }
   }
   std::string result = text.str();
+  if (result.empty()) {
+    const CellValue value = cell.value();
+    if (value.has_text()) {
+      result = value.text();
+    }
+  }
   std::ranges::replace(result, '\n', ' ');
   std::ranges::replace(result, '\t', ' ');
   return result;

@@ -172,6 +172,44 @@ TEST(HtmlEditSession, a_late_text_edit_of_a_plain_file_moves_past_the_rest) {
   EXPECT_EQ(file.text(), "12abc!");
 }
 
+TEST(HtmlEditSession, a_plain_file_refuses_invalid_versions_and_offsets) {
+  const TextFile file =
+      open(File::from_memory("abc"), DecodeOptions::as(FileType::text_file))
+          .as_text_file();
+  const HtmlEditSession session =
+      html::translate(file, HtmlConfig()).edit_session();
+
+  for (const nlohmann::json version :
+       {nlohmann::json(3.9), nlohmann::json("3"), nlohmann::json()}) {
+    EXPECT_THROW(std::ignore = session.apply(nlohmann::json{
+                     {"version", version},
+                     {"ops",
+                      nlohmann::json::array()}}.dump()),
+                 std::invalid_argument);
+  }
+  for (const bool late : {false, true}) {
+    if (late) {
+      std::ignore = session.apply(
+          envelope(nlohmann::json::array({text_op("insertText", 0, "X")})));
+    }
+    for (const nlohmann::json offset :
+         {nlohmann::json(1.5), nlohmann::json(-0.5), nlohmann::json(-1),
+          nlohmann::json("1")}) {
+      nlohmann::json op = text_op("insertText", 0, "x");
+      op["offset"] = offset;
+      nlohmann::json transaction{{"version", 3},
+                                 {"ops", nlohmann::json::array({op})}};
+      if (late) {
+        transaction["base"] = 0;
+      }
+      EXPECT_THROW(std::ignore = session.apply(transaction.dump()),
+                   std::invalid_argument);
+    }
+    EXPECT_EQ(file.text(), late ? "Xabc" : "abc");
+    EXPECT_EQ(session.revision(), late ? 1U : 0U);
+  }
+}
+
 TEST(HtmlEditSession,
      takes_a_transaction_on_an_older_revision_past_what_came_since) {
   const Document document =
@@ -201,6 +239,50 @@ TEST(HtmlEditSession,
             ">hello!");
   EXPECT_THROW(std::ignore = session.apply(typed(5, 0, "x")),
                std::invalid_argument);
+}
+
+TEST(HtmlEditSession, a_created_name_and_its_numeric_id_share_a_target) {
+  for (const bool named_first : {false, true}) {
+    const Document document =
+        open(File::from_memory(flat_text)).as_document_file().document();
+    const HtmlEditSession session =
+        html::translate(document, HtmlConfig()).edit_session();
+    const nlohmann::json created = nlohmann::json::parse(
+        session.apply(envelope({{{"op", "insertRun"},
+                                 {"after", first_run(document)},
+                                 {"text", "abc"},
+                                 {"id", "2:1"}}})));
+    const nlohmann::json numeric = created.at("ids").at("2:1");
+    const nlohmann::json name = "2:1";
+    const auto insert = [&](const nlohmann::json &id,
+                            const std::uint64_t offset,
+                            const std::string &text) {
+      return nlohmann::json{{"version", 3},
+                            {"base", 1},
+                            {"ops",
+                             {{{"op", "insertText"},
+                               {"id", id},
+                               {"offset", offset},
+                               {"text", text}}}}}
+          .dump();
+    };
+    std::ignore = session.apply(insert(named_first ? name : numeric, 0, "X"));
+    const nlohmann::json late_id = named_first ? numeric : name;
+    const nlohmann::json result =
+        nlohmann::json::parse(session.apply(insert(late_id, 3, "!")));
+    EXPECT_EQ(document.element_by_id(numeric.get<ElementIdentifier>())
+                  .as_text()
+                  .content(),
+              "Xabc!");
+    EXPECT_EQ(result.at("ops").at(0).at("offset"), 4);
+    EXPECT_EQ(result.at("ops").at(0).at("id"), late_id);
+
+    std::ignore =
+        session.apply(envelope({{{"op", "removeElement"}, {"id", name}}}));
+    EXPECT_THROW(std::ignore = session.apply(insert(numeric, 0, "?")),
+                 EditConflict);
+    EXPECT_EQ(session.revision(), 4U);
+  }
 }
 
 TEST(HtmlEditSession, refuses_a_late_transaction_that_conflicts) {

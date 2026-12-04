@@ -21,18 +21,6 @@ Status: gates 1 to 3 landed for the document editor. Related: [editing](editing.
   page and core come from one build, so a new version replaces the old one and
   replay throws on any other version.
 
-## Current gaps
-
-| Today | Required |
-|---|---|
-| `Document::edit(json)` replays a whole log on save | A stateful edit endpoint that takes transactions as they come |
-| Whole-run `setText` | Offset-relative text changes that keep concurrent intent |
-| Decode-local ids; log-local negative ids | Client-scoped creation ids and a mapping back |
-| Replay may partially apply before failing | Atomic transactions |
-| Undo data lives only in the browser; the wire is one-way | Invertible operations on both sides |
-| JS applies only the ops it chose | JS applies any accepted op, local or remote |
-| Operations are parsed, not reasoned about | Transform, invert and compose, one implementation |
-
 ## Decisions
 
 ### 1. Core owns the edit endpoint, as a session the HTML service hands out
@@ -45,19 +33,18 @@ operations and saves the result.
 ```text
 HtmlService::edit_session() -> HtmlEditSession
   apply(transaction) -> result      // accepted ops, inverse, id mapping, revision
-  results() -> stream of results    // what other participants applied
-  save(...)
+  revision() -> accepted revision
 ```
 
-The names are placeholders. A transaction or envelope comes in as
-`std::string_view`, not a stream: it is small, removals do not carry their
-subtree, and every binding already holds it as a string. The service stays a read-mostly renderer: views,
-lazy pages and `warmup` keep their const, cacheable shape. The session is the
-one stateful, mutable object. A service that cannot edit (pdf, archives, read-only
-engines) offers no session.
+The host broadcasts accepted results and saves through the document or file.
+A transaction or envelope comes in as `std::string_view`: it is small,
+removals do not carry their subtree, and every binding already holds it as a
+string. The service stays a read-mostly renderer: views, lazy pages and
+`warmup` keep their const, cacheable shape. A service that cannot edit (pdf,
+archives, read-only engines) offers no session.
 
-`Document::edit` is deprecated, not removed at once: removing it breaks the C++
-API. The wasm, jni, python and apple `edit` entry points move onto the session.
+`Document::edit` remains available for one-shot replay. Its deprecation waits
+for callers without an HTML service to have a session (Open choices).
 `Document` keeps its typed edit methods (`split_paragraph`, `Text::set_content`,
 ...). The session and [conversion](conversion.md) both write through them.
 
@@ -276,7 +263,7 @@ caller.
   count UTF-16 code units, as JS does; core converts. An offset inside a
   surrogate pair is refused.
 - **Old values on every op** (decision 4).
-- **Client-scoped creation ids.** A created element is `{client, n}`, not a
+- **Client-scoped creation ids.** A created element is `"<client>:<n>"`, not a
   log-local negative id, so concurrent creations cannot collide. The result maps
   each to its registry id, and later ops from any client may name either. A
   page that is not connected uses one fixed client.
@@ -292,8 +279,8 @@ plain-text `setContent` included, each with its old value and its inverse.
 
 | Component | Responsibility |
 |---|---|
-| Core edit session (native or wasm) | Validate, apply atomically, invert, map ids, stream results, save |
-| Op algebra (C++, native and wasm) | Transform, invert, compose, position mapping |
+| Core edit session (native or wasm) | Validate, apply atomically, invert, map ids, count revisions |
+| Op algebra (C++, native and wasm) | Transform, position mapping |
 | Frontend | Input to ops, `applyView` for local and remote ops, `connect` / `receive` / `getOperations`, pending queue, rebase, selection and IME |
 | Host | Connects the page to a session or a server, or saves the final envelope |
 | Collaboration service | Authentication, access, ordering, durable log, resume, checkpoints, export; a thin wrapper around core sessions |
@@ -419,7 +406,7 @@ concrete reason over our own code; none has one yet.
    `python/tests` replays the recording in CI.
 2. **Edit session and streaming.** `HtmlService` hands out a session that
    takes version 3 transactions one by one or as an envelope;
-   `Document::edit` is deprecated; the bindings move onto it. `applyView` per
+   bindings expose the session alongside one-shot editing. `applyView` per
    op type in JS. The page gets `connect`, `receive` and `disconnect`; undo
    while connected sends the inverse as a new transaction. Done when edit
    tests and app flows pass both connected and through the final envelope.
@@ -439,10 +426,9 @@ concrete reason over our own code; none has one yet.
    mismatches, self-hosting, documented upgrade, recovery and retention limits
    measured on realistic documents.
 
-## Settle before gate 1
+## Prerequisites implemented
 
-- **Restoring a removed element.** Today `Document::remove` frees the XML
-  nodes and invalidates the ids. Instead, the engine unlinks the element from
+- **Restoring a removed element.** The engine unlinks the element from
   the registry tree but keeps its id, and moves its nodes into a parking
   element of the same XML document (pugixml moves nodes only within one
   document), which is never saved. `restoreElement` moves them back and
@@ -461,8 +447,7 @@ concrete reason over our own code; none has one yet.
 
 ## Open choices
 
-Whether a connected page still offers undo before an acknowledgement;
-retention of detached elements; conflict and retention policies; IME and
+Retention of detached elements; conflict and retention policies; IME and
 recovery UX; transport.
 
 Decided: `Document::edit` is deprecated as soon as everything that calls it

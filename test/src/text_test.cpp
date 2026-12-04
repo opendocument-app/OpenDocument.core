@@ -47,6 +47,11 @@ TEST(Text, list_numbers_are_read_and_bullets_are_not) {
       "Title\n1. first\n2. second\ndot\n");
 }
 
+TEST(Text, an_empty_list_item_does_not_number_the_following_block) {
+  EXPECT_EQ(text_of("1.\n\nAfter\n", FileType::markdown), "After\n");
+  EXPECT_EQ(text_of("1.\n\n# After\n", FileType::markdown), "After\n");
+}
+
 TEST(Text, presentation_leaves_an_empty_line_between_slides) {
   const std::string odp =
       R"(<?xml version="1.0" encoding="UTF-8"?>)"
@@ -74,6 +79,22 @@ TEST(Text, sheet_writes_a_row_per_line_and_skips_empty_cells) {
 
 TEST(Text, text_file_is_written_as_it_is) {
   EXPECT_EQ(text_of("plain\n\ntext", FileType::text_file), "plain\n\ntext");
+}
+
+TEST(Text, sheet_preserves_values_without_paragraphs) {
+  const std::string ods =
+      R"(<office:document office:mimetype="application/vnd.oasis.opendocument.spreadsheet">)"
+      R"(<office:body><office:spreadsheet><table:table table:name="s">)"
+      R"(<table:table-row>)"
+      R"(<table:table-cell office:value-type="float" office:value="42"/>)"
+      R"(<table:table-cell office:value-type="boolean" office:boolean-value="true"/>)"
+      R"(<table:table-cell office:value-type="float" office:value="7">)"
+      R"(<text:p>seven</text:p></table:table-cell>)"
+      R"(</table:table-row></table:table></office:spreadsheet>)"
+      R"(</office:body></office:document>)";
+
+  EXPECT_EQ(text_of(ods, FileType::opendocument_spreadsheet),
+            "42\tTRUE\tseven\n");
 }
 
 TEST(Text, a_type_without_text_throws) {

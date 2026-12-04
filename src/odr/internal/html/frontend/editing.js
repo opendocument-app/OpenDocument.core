@@ -454,16 +454,28 @@
     if (message.client === connection.client) {
       return true;
     }
+    var pending = connection.ahead.get(message.client);
+    if (message.seq <= connection.presenceSeen.get(message.client) ||
+        (pending !== undefined && message.seq <= pending.seq)) {
+      return true;
+    }
     var peer = peers.get(message.client);
     if (message.selection === null) {
       // an update that waited for a revision must not bring it back
+      connection.presenceSeen.set(
+        message.client,
+        message.seq === undefined
+          ? Math.max(connection.presenceSeen.get(message.client) || 0,
+                     pending === undefined ? 0 : pending.seq)
+          : message.seq
+      );
       connection.ahead.delete(message.client);
       if (peers.delete(message.client)) {
         schedulePeers();
       }
       return true;
     }
-    if (peer !== undefined && (message.seq <= peer.seq || message.base < peer.movedAt)) {
+    if (peer !== undefined && message.base < peer.movedAt) {
       return true;
     }
     if (message.base > connection.revision) {
@@ -476,7 +488,8 @@
       peer = { client: message.client, movedAt: -1 };
       peers.set(message.client, peer);
     }
-    peer.seq = message.seq;
+    connection.presenceSeen.set(message.client, message.seq);
+    connection.ahead.delete(message.client);
     peer.name = typeof message.name === "string" ? message.name : "";
     // the color goes into a stylesheet
     peer.color =
@@ -873,6 +886,8 @@
         // says nothing
         presence: "null",
         presenceSeq: 0,
+        // includes departures, so a delayed update cannot bring a peer back
+        presenceSeen: new Map(),
         ahead: new Map(),
       };
       var connected = connection;
