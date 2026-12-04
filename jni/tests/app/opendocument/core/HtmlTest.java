@@ -350,6 +350,13 @@ class HtmlTest {
       assertThrows(
           RuntimeException.class,
           () -> session.apply("{\"version\":3,\"base\":5,\"ops\":[]}"));
+
+      session.apply(
+          "{\"version\":3,\"base\":1,\"ops\":[{\"op\":\"removeElement\",\"id\":"
+              + run.identifier()
+              + "}]}");
+      assertThrows(OdrException.EditConflict.class, () -> session.apply(edit));
+      assertEquals(2, session.revision());
       session.close();
     }
   }

@@ -231,6 +231,13 @@ final class HtmlTests: XCTestCase {
     XCTAssertEqual(session.revision, 1)
     XCTAssertTrue(text.content.hasPrefix(">"))
     XCTAssertThrowsError(try session.apply(#"{"version":3,"base":5,"ops":[]}"#))
+
+    let removal = #"{"op":"removeElement","id":\#(text.identifier)}"#
+    _ = try session.apply(#"{"version":3,"base":1,"ops":[\#(removal)]}"#)
+    XCTAssertThrowsError(try session.apply(#"{"version":3,"base":0,"ops":[\#(op)]}"#)) {
+      XCTAssertEqual(($0 as NSError).code, ODRError.editConflict.rawValue)
+    }
+    XCTAssertEqual(session.revision, 2)
   }
 
   /// The renderer's css and js are part of the library, so a document renders
