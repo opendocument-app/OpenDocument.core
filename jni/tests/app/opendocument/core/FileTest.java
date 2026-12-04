@@ -182,6 +182,22 @@ class FileTest {
   }
 
   @Test
+  void aNameCutInsideACharacterIsRepaired() throws IOException {
+    Path path = Files.writeString(tempDir.resolve("cache-8"), "# title\n");
+
+    try (File file = new File(path.toString(), "a\uD83D.md");
+        DecodedFile decoded = Odr.open(file)) {
+      assertEquals("a\uFFFD.md", file.name());
+      assertEquals(FileType.MARKDOWN, decoded.fileType());
+    }
+  }
+
+  @Test
+  void aPathCutInsideACharacterIsRefused() {
+    assertThrows(OdrException.class, () -> new File(tempDir + "/a\uD83D.md", "a.md"));
+  }
+
+  @Test
   void listFileTypes() throws IOException {
     Path odt = TestFiles.odtFile(tempDir);
     assertTrue(Odr.listFileTypes(odt.toString()).contains(FileType.OPENDOCUMENT_TEXT));

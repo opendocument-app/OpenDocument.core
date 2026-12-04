@@ -16,6 +16,8 @@ namespace odr_jni {
 /// Converts UTF-16 to UTF-8; nullptr is empty and unpaired surrogates are
 /// rejected.
 std::string to_string(JNIEnv *env, jstring string);
+/// As @ref to_string, replacing unpaired surrogates with U+FFFD.
+std::string to_string_lossy(JNIEnv *env, jstring string);
 /// Converts UTF-8 to UTF-16, replacing invalid sequences with U+FFFD.
 jstring to_jstring(JNIEnv *env, std::string_view string);
 

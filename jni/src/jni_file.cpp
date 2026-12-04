@@ -19,6 +19,7 @@ using odr_jni::make_handle;
 using odr_jni::to_jbytes;
 using odr_jni::to_jstring;
 using odr_jni::to_string;
+using odr_jni::to_string_lossy;
 
 odr::DecodedFile &decoded(jlong handle) {
   return *from_handle<odr::DecodedFile>(handle);
@@ -32,7 +33,7 @@ extern "C" JNIEXPORT jlong JNICALL Java_app_opendocument_core_File_create(
     JNIEnv *env, jclass, jstring path, jstring name) {
   return guarded(env, [&] {
     return make_handle(
-        odr::File::from_disk(to_string(env, path), to_string(env, name)));
+        odr::File::from_disk(to_string(env, path), to_string_lossy(env, name)));
   });
 }
 
