@@ -169,6 +169,18 @@ TEST(magic, standalone_media_signatures) {
   EXPECT_EQ(detect("\xff\xd8\xff\xdb"s), FileType::jpeg);
 }
 
+TEST(magic, a_jpeg_opens_with_any_segment) {
+  using namespace std::string_literals;
+
+  EXPECT_EQ(detect("\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01"s), FileType::jpeg);
+  EXPECT_EQ(detect("\xff\xd8\xff\xe1\x00\x10"
+                   "http://ns.adobe.com/xap/1.0/\x00"s),
+            FileType::jpeg);
+  EXPECT_EQ(detect("\xff\xd8\xff\xe2\x00\x10ICC_PROFILE\x00"s), FileType::jpeg);
+  EXPECT_EQ(detect("\xff\xd8\xff\xed\x00\x10Photoshop 3.0\x00"s),
+            FileType::jpeg);
+}
+
 TEST(magic, image_signatures) {
   using namespace std::string_literals;
 

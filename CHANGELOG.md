@@ -16,6 +16,11 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### File types
+
+- A jpeg is recognized whatever its first segment, such as an ICC profile or
+  XMP.
+
 ### Bindings
 
 - Java: `new File(path, name)` takes a name cut inside a character, such as half
