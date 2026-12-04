@@ -150,7 +150,8 @@ std::optional<std::string> Document::locale() const { return m_impl->locale(); }
 
 void Document::edit(const std::string_view operations,
                     const Logger & /*logger*/) const {
-  internal::EditReplay(*this).apply(nlohmann::json::parse(operations));
+  internal::EditReplay(*this, m_impl->created_names())
+      .apply(nlohmann::json::parse(operations));
 }
 
 Element Document::root_element() const {

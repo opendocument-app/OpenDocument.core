@@ -51,10 +51,15 @@ so the split of the paragraph is then a move of whole children.
 
 An op that creates an element names it `"<client>:<n>"`, a string, where a
 page's own elements are numbers. A later op names it by that string. Replay
-keeps the map from the string to the minted id for the length of an envelope;
-a session keeps it for its length. Two clients cannot collide, and a page that
-is not connected is client 0. A string used before it is created, or created
-twice, throws.
+keeps the map from the string to the minted id: `Document::edit` with the
+document, so a page kept after a save can name what it created before, and a
+session for its length. Two clients cannot collide; a page that is not connected
+draws a random client. A string used before it is created, or created twice,
+throws.
+
+**Why not the registry id:** core assigns it at replay, after the page needed a
+name for its next op, and `Document::edit` answers nothing. Answering the ids
+for `committed()` to rename the page would put that step on every host.
 
 ### 5. Formatting fits this schema unchanged
 

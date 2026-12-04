@@ -26,6 +26,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -405,6 +406,43 @@ TEST(DocumentEdit, a_later_op_names_a_run_an_earlier_one_created) {
                     R"("text":"FOUR"})"));
 
   EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threeFOUR");
+}
+
+TEST(DocumentEdit, a_later_envelope_names_a_run_an_earlier_one_created) {
+  const Document document = two_paragraph_text();
+  document.edit(ops(R"({"op":"insertRun","after":)" +
+                    id_of(run_at(document, 0, 2)) +
+                    R"(,"text":"four","id":"0:1"})"));
+  std::ignore = document.save_to_memory();
+
+  document.edit(
+      ops(R"({"op":"setText","id":"0:1","from":"four","text":"FOUR"})"));
+
+  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threeFOUR");
+}
+
+TEST(DocumentEdit, a_later_envelope_creating_under_a_taken_id_refuses) {
+  const Document document = two_paragraph_text();
+  const std::string insert =
+      ops(R"({"op":"insertRun","after":)" + id_of(run_at(document, 0, 2)) +
+          R"(,"text":"four","id":"0:1"})");
+  document.edit(insert);
+
+  EXPECT_THROW(document.edit(insert), std::invalid_argument);
+  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threefour");
+}
+
+TEST(DocumentEdit, an_id_a_refused_envelope_created_is_free_again) {
+  const Document document = two_paragraph_text();
+  const std::string insert = R"({"op":"insertRun","after":)" +
+                             id_of(run_at(document, 0, 2)) +
+                             R"(,"text":"four","id":"0:1"})";
+  EXPECT_THROW(document.edit(ops(insert + R"(,{"op":"unknown"})")),
+               std::invalid_argument);
+
+  document.edit(ops(insert));
+
+  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threefour");
 }
 
 TEST(DocumentEdit, an_op_naming_a_created_element_that_is_not_there_refuses) {

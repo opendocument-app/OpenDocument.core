@@ -56,6 +56,9 @@ public:
   [[nodiscard]] const abstract::ElementAdapter *
   element_adapter() const override;
 
+  [[nodiscard]] std::shared_ptr<abstract::CreatedNames>
+  created_names() const noexcept final;
+
   [[nodiscard]] const abstract::SpreadsheetAdapter *
   spreadsheet_adapter() const final;
   [[nodiscard]] const abstract::PresentationAdapter *
@@ -79,6 +82,8 @@ protected:
   void set_adapters_(EngineAdapters adapters);
 
 private:
+  std::shared_ptr<abstract::CreatedNames> m_created_names{
+      std::make_shared<abstract::CreatedNames>()};
   std::unique_ptr<abstract::ElementAdapter> m_element_adapter;
   const abstract::SpreadsheetAdapter *m_spreadsheet_adapter{nullptr};
   const abstract::PresentationAdapter *m_presentation_adapter{nullptr};

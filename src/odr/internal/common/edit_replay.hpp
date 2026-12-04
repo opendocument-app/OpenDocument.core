@@ -1,10 +1,10 @@
 #pragma once
 
-#include <odr/definitions.hpp>
 #include <odr/document.hpp>
 
-#include <string>
-#include <unordered_map>
+#include <odr/internal/abstract/document.hpp>
+
+#include <memory>
 #include <utility>
 
 #include <nlohmann/json_fwd.hpp>
@@ -33,7 +33,10 @@ ParagraphStyle parse_paragraph_style(const nlohmann::json &json);
 /// nameable by later ones.
 class EditReplay final {
 public:
-  explicit EditReplay(Document document);
+  /// Keeps the ids it creates in @p created, which may hold earlier ones.
+  explicit EditReplay(Document document,
+                      std::shared_ptr<abstract::CreatedNames> created =
+                          std::make_shared<abstract::CreatedNames>());
 
   /// Applies @p envelope whole or not at all. Answers
   /// `{"ids": {"<client>:<n>": id}, "inverse": [op]}`: the ids it created
@@ -45,7 +48,7 @@ public:
 
 private:
   Document m_document;
-  std::unordered_map<std::string, ElementIdentifier> m_created;
+  std::shared_ptr<abstract::CreatedNames> m_created;
 };
 
 } // namespace odr::internal

@@ -56,6 +56,11 @@ const abstract::ElementAdapter *Document::element_adapter() const {
   return m_element_adapter.get();
 }
 
+std::shared_ptr<abstract::CreatedNames>
+Document::created_names() const noexcept {
+  return m_created_names;
+}
+
 void Document::set_adapters_(EngineAdapters adapters) {
   m_element_adapter = std::move(adapters.element);
   m_spreadsheet_adapter = m_document_type == DocumentType::spreadsheet
