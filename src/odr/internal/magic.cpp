@@ -96,10 +96,7 @@ FileType magic::file_type(const std::string &magic) {
   if (match_magic(magic, "89 50 4E 47 0D 0A 1A 0A")) {
     return FileType::portable_network_graphics;
   }
-  if (match_magic(magic, "FF D8 FF DB") ||
-      match_magic(magic, "FF D8 FF E0 00 10 4A 46 49 46 00 01") ||
-      match_magic(magic, "FF D8 FF EE") ||
-      match_magic(magic, "FF D8 FF E1 ?? ?? 45 78 69 66 00 00")) {
+  if (match_magic(magic, "FF D8 FF")) {
     return FileType::jpeg;
   }
   if (match_magic(magic, "42 4D")) {
