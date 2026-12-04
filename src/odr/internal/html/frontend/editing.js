@@ -648,6 +648,10 @@
         });
       // a sheet's cell styles, which `StyleRegistry` writes as `.c0.c0.c0`
       document.querySelectorAll("style").forEach(function (element) {
+        // old WebViews give some elements no sheet
+        if (element.sheet === null) {
+          return;
+        }
         Array.prototype.forEach.call(element.sheet.cssRules, function (rule) {
           if (/^(\.\w+)\1\1$/.test(rule.selectorText || "")) {
             read(rule.style);

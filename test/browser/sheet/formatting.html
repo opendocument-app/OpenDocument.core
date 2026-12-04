@@ -339,6 +339,10 @@
         ".c1.c1.c1{color:#123456;background-color:#abcdef;--odr-dark-fill:#222222}" +
         "td{color:#e6edf3!important}.odr-own{color:#010203}";
       document.head.appendChild(rules);
+      var sheetless = document.createElement("style");
+      sheetless.type = "text/unknown";
+      document.head.appendChild(sheetless);
+      check("an element can be without a sheet", sheetless.sheet === null);
       cell(0, 0).style.backgroundColor = "#fedcba";
       cell(0, 1).style.backgroundColor = "rgba(9, 9, 9, 0.5)";
       var colors = odr.editing.documentColors();

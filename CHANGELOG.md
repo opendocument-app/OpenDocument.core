@@ -16,6 +16,10 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Host page API
+
+- `odr.editing.documentColors()` no longer throws in old WebViews, such as 58.
+
 ## v7.12.0 - 2026-12-04
 
 ### Editing
