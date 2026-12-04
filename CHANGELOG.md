@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.12.2 - 2026-12-04
+
 ### File types
 
 - A pdf is recognized with up to 64 KiB of other data before its header, such as
