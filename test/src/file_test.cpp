@@ -27,6 +27,7 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -146,9 +147,11 @@ TEST(File, a_name_is_what_says_markdown) {
 TEST(File, a_pdf_is_found_past_data_before_its_header) {
   const std::string pdf = internal::util::file::read(
       TestData::test_file_path("odr-public/pdf/style-various-1.pdf"));
-  for (const std::string prefix :
-       {"HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n\r\n",
-        "\xef\xbb\xbf"}) {
+  for (const std::string &prefix : std::vector<std::string>{
+           "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n\r\n",
+           "\xef\xbb\xbf",
+           "HTTP/1.1 200 OK\r\nX-Padding: " + std::string(2600, 'x') +
+               "\r\n\r\n"}) {
     const File file = File::from_memory(prefix + pdf);
     EXPECT_EQ(open(file).file_type(), FileType::portable_document_format);
     EXPECT_EQ(mimetype(file), "application/pdf");
@@ -157,6 +160,10 @@ TEST(File, a_pdf_is_found_past_data_before_its_header) {
   EXPECT_EQ(open(File::from_memory("a pdf starts with\n%PDF-1.4\n%%EOF\n"))
                 .file_type(),
             FileType::text_file);
+  EXPECT_EQ(
+      open(File::from_memory(std::string(2600, 'x') + "\n%PDF-1.4\n%%EOF\n"))
+          .file_type(),
+      FileType::text_file);
 }
 
 /// Reading a file into memory drops its path but not what it is called.

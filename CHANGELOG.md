@@ -18,6 +18,8 @@ The release run heads these entries with the version and opens a fresh
 
 ### File types
 
+- A pdf is recognized with up to 64 KiB of other data before its header, such as
+  a long HTTP response header. It was 1 KiB.
 - A jpeg is recognized whatever its first segment, such as an ICC profile or
   XMP.
 
