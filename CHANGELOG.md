@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.12.0 - 2026-12-04
+
 ### Editing
 
 - Late session edits recognize a created element by either its client-scoped
