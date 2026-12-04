@@ -2467,10 +2467,10 @@
   });
 
   /// Scrolls as far as the caret needs: the browser does so only for text it
-  /// writes itself.
+  /// writes itself. A selection may end far from what the reader looks at.
   function revealCaret() {
     var selection = window.getSelection();
-    if (selection.rangeCount === 0) {
+    if (!selection.isCollapsed || selection.rangeCount === 0) {
       return;
     }
     var caret = document.createRange();

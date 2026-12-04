@@ -1652,6 +1652,11 @@
       var still = window.scrollY;
       input("insertText", "x");
       check("and stays where the caret shows", window.scrollY === still);
+      selectRuns(31, 0, 31, 2);
+      window.scrollTo(0, window.scrollY + typedOn().bottom + 50);
+      still = window.scrollY;
+      input("formatBold");
+      check("formatting a selection does not scroll", window.scrollY === still);
       spacer.remove();
 
       odr.editing.committed();
