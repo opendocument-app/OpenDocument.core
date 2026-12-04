@@ -12,6 +12,7 @@
 #include <odr/internal/common/media_file.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/csv/csv_file.hpp>
+#include <odr/internal/encoding/detect.hpp>
 #include <odr/internal/font/font_file.hpp>
 #include <odr/internal/iwork/iwork_file.hpp>
 #include <odr/internal/json/json_file.hpp>
@@ -30,6 +31,7 @@
 #include <odr/internal/zip/zip_file.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -67,12 +69,16 @@ FileType file_type_by_name(const abstract::File &file) {
                                                            : type;
 }
 
+/// Readers take a pdf header within these first bytes (ISO 32000-1 annex H,
+/// note 13).
+constexpr std::size_t pdf_prefix_size = 1024;
+
 /// The pdf in @p file where other data comes before its header, such as a saved
-/// HTTP response header; null where there is none. Readers take the header
-/// within the first 1024 bytes (ISO 32000-1 annex H, note 13).
+/// HTTP response header; null where the first @p size bytes hold none.
 std::unique_ptr<pdf::PdfFile>
-open_pdf_past_prefix(const std::shared_ptr<abstract::File> &file) {
-  if (!util::stream::read(*file->stream(), 1024).contains("%PDF-")) {
+open_pdf_past_prefix(const std::shared_ptr<abstract::File> &file,
+                     const std::size_t size = pdf_prefix_size) {
+  if (!util::stream::read(*file->stream(), size).contains("%PDF-")) {
     return nullptr;
   }
   try {
@@ -481,6 +487,11 @@ open_strategy::list_file_types(const std::shared_ptr<abstract::File> &file,
       }
     } catch (...) {
       ODR_VERBOSE(logger, "failed to open as text");
+
+      if (open_pdf_past_prefix(file, encoding::default_probe_size) != nullptr) {
+        ODR_VERBOSE(logger, "pdf with much data before its header");
+        result.push_back(FileType::portable_document_format);
+      }
     }
   } else {
     ODR_VERBOSE(logger, "anything else");
@@ -657,6 +668,13 @@ open_by_cascade(const std::shared_ptr<abstract::File> &file,
       return std::make_unique<text::TextFile>(file);
     } catch (...) {
       ODR_VERBOSE(logger, "failed to open as text");
+    }
+
+    if (std::unique_ptr<pdf::PdfFile> pdf_file =
+            open_pdf_past_prefix(file, encoding::default_probe_size);
+        pdf_file != nullptr) {
+      ODR_VERBOSE(logger, "pdf with much data before its header");
+      return pdf_file;
     }
 
     ODR_ERROR(logger, "unknown file type");
