@@ -82,8 +82,17 @@
   </div>
 </div>
 <p id="outside">Text on no page</p>
+<!-- a run of the selection layer, wider than its substitute font -->
+<div class="p">
+  <div class="sel">
+    <span class="sr" id="fitted">wide run</span>
+  </div>
+</div>
+<style>#fitted { display: inline-block; width: 400px }</style>
 
 <script src="checks.js"></script>
+<!-- as in WebKit, which has no `text-justify` -->
+<script>CSS.supports = () => false;</script>
 <script src="pdf-annotation.js"></script>
 <script>
   function near(a, b, tolerance) {
@@ -769,6 +778,14 @@
     window.getSelection().removeAllRanges();
     await settle();
     check("until the selection goes", linkHit());
+
+    const run = document.getElementById("fitted").firstChild;
+    const word = document.createRange();
+    word.setStart(run, 5);
+    word.setEnd(run, 8);
+    const box = run.parentElement.getBoundingClientRect();
+    const start = (word.getBoundingClientRect().left - box.left) / box.width;
+    check("a run's letters spread over its width", near(start, 5 / 8, 0.1), start);
   }
 
   run();
