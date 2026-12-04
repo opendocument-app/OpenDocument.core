@@ -512,13 +512,30 @@
 
     // --- the host hears of every change to what is pending ----------------
     const heard = [];
-    window.odr.onAnnotationChange = (event) => heard.push(event.count);
+    const redoable = [];
+    window.odr.onAnnotationChange = (event) => {
+      heard.push(event.count);
+      redoable.push(event.canRedo);
+    };
     api.setTool("highlight");
     selectRun(0);
     api.mark();
     check("a mark is reported", heard.join() === "1", heard);
     api.undo();
     check("an undo is reported", heard.join() === "1,0", heard);
+    check("and that it can be redone", redoable.join() === "false,true", redoable);
+    const undone = heard.length;
+    api.redo();
+    check("a redo brings the mark back", api.list().length === 1, heard);
+    api.redo();
+    check("and nothing after it", api.list().length === 1 && heard.length === undone + 1);
+    api.undo();
+    selectRun(0);
+    api.mark();
+    api.redo();
+    check("a new mark drops what was undone", api.list().length === 1);
+    api.undo();
+    heard.length = 2;
     api.undo();
     api.clear();
     check("an undo or a clear that changes nothing is not", heard.length === 2, heard);

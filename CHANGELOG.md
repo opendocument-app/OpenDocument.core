@@ -18,6 +18,8 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- `odr.annotation.redo` brings back the pdf mark that `undo` took, and
+  `odr.onAnnotationChange` says in `canRedo` whether there is one.
 - `odr.editing.insertTextBox`, `insertSlide`, `removeSlide` and `moveSlide` take
   the current page where nothing is selected. `insertTextBox` without `x`, `y`,
   `width` and `height` puts the box in the middle of the page.
