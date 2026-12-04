@@ -217,6 +217,29 @@ final class HtmlTests: XCTestCase {
     XCTAssertTrue(html.contains("Landscape"), "the document text is missing")
   }
 
+  func testAnEditSessionAppliesTransactions() throws {
+    let document = try DecodedFile.decode(path: try Fixture.odt()).asDocumentFile().document()
+    let service = try HtmlTranslator.translate(document: document, config: HtmlConfig())
+    XCTAssertTrue(service.isEditable)
+    let session = try service.editSession()
+    let root = try XCTUnwrap(try document.rootElement())
+    let text = try XCTUnwrap(root.firstDescendant(ofType: Text.self))
+
+    let op = #"{"op":"insertText","id":\#(text.identifier),"offset":0,"text":">"}"#
+    let result = try session.apply(#"{"version":3,"base":0,"ops":[\#(op)]}"#)
+    XCTAssertTrue(result.contains(#""revision":1"#), result)
+    XCTAssertEqual(session.revision, 1)
+    XCTAssertTrue(text.content.hasPrefix(">"))
+    XCTAssertThrowsError(try session.apply(#"{"version":3,"base":5,"ops":[]}"#))
+
+    let removal = #"{"op":"removeElement","id":\#(text.identifier)}"#
+    _ = try session.apply(#"{"version":3,"base":1,"ops":[\#(removal)]}"#)
+    XCTAssertThrowsError(try session.apply(#"{"version":3,"base":0,"ops":[\#(op)]}"#)) {
+      XCTAssertEqual(($0 as NSError).code, ODRError.editConflict.rawValue)
+    }
+    XCTAssertEqual(session.revision, 2)
+  }
+
   /// The renderer's css and js are part of the library, so a document renders
   /// with nothing configured and carries its own styles.
   func testRenderedHtmlCarriesItsOwnStyles() throws {

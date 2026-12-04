@@ -81,6 +81,7 @@ ODR_SAME_CODE(not_encrypted, ODRErrorNotEncrypted);
 ODR_SAME_CODE(file_encrypted, ODRErrorFileEncrypted);
 ODR_SAME_CODE(document_copy_protected, ODRErrorDocumentCopyProtected);
 ODR_SAME_CODE(value_not_stated, ODRErrorValueNotStated);
+ODR_SAME_CODE(edit_conflict, ODRErrorEditConflict);
 
 #undef ODR_SAME_CODE
 
@@ -92,7 +93,8 @@ ODRError error_code() {
   } catch (const std::exception &e) {
     const odr::ErrorCode code = odr::error_code(e);
     return code <= odr::ErrorCode::document_copy_protected ||
-                   code == odr::ErrorCode::value_not_stated
+                   code == odr::ErrorCode::value_not_stated ||
+                   code == odr::ErrorCode::edit_conflict
                ? static_cast<ODRError>(code)
                : ODRErrorUnknown;
   } catch (...) {

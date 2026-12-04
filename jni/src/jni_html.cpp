@@ -164,6 +164,10 @@ odr::HtmlService &service(jlong handle) {
   return *from_handle<odr::HtmlService>(handle);
 }
 
+odr::HtmlEditSession &edit_session(jlong handle) {
+  return *from_handle<odr::HtmlEditSession>(handle);
+}
+
 odr::HtmlView &view(jlong handle) {
   return *from_handle<odr::HtmlView>(handle);
 }
@@ -209,7 +213,47 @@ Java_app_opendocument_core_Html_translateFilesystem(JNIEnv *env, jclass,
   });
 }
 
+// app.opendocument.core.HtmlEditSession
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_HtmlEditSession_destroy(JNIEnv *env, jclass,
+                                                   jlong handle) {
+  destroy_handle<odr::HtmlEditSession>(env, handle);
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_app_opendocument_core_HtmlEditSession_applyNative(JNIEnv *env, jobject,
+                                                       jlong handle,
+                                                       jstring transaction) {
+  return guarded(env, [&] {
+    return to_jstring(env,
+                      edit_session(handle).apply(to_string(env, transaction)));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_HtmlEditSession_revisionNative(JNIEnv *env, jobject,
+                                                          jlong handle) {
+  return guarded(
+      env, [&] { return static_cast<jlong>(edit_session(handle).revision()); });
+}
+
 // app.opendocument.core.HtmlService
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_app_opendocument_core_HtmlService_isEditableNative(JNIEnv *env, jobject,
+                                                        jlong handle) {
+  return guarded(env, [&] {
+    return static_cast<jboolean>(service(handle).is_editable());
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_HtmlService_editSessionNative(JNIEnv *env, jobject,
+                                                         jlong handle) {
+  return guarded(env,
+                 [&] { return make_handle(service(handle).edit_session()); });
+}
 
 extern "C" JNIEXPORT void JNICALL
 Java_app_opendocument_core_HtmlService_destroy(JNIEnv *env, jclass,

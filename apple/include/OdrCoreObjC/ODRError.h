@@ -5,10 +5,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Domain of every error this framework reports.
 extern NSErrorDomain const ODRErrorDomain;
 
-/// The head of `odr::ErrorCode` and `value_not_stated`, numbered the same —
-/// `ODRInternal.mm` asserts that and casts. A code not listed here arrives as
-/// `ODRErrorUnknown`; the C++ message is always the error's
-/// `NSLocalizedDescriptionKey`, so nothing is lost by not having a case here.
+/// Some of `odr::ErrorCode`, numbered the same — `ODRInternal.mm` asserts that
+/// and casts. A code not listed here arrives as `ODRErrorUnknown`; the C++
+/// message is always the error's `NSLocalizedDescriptionKey`, so nothing is
+/// lost by not having a case here.
 typedef NS_ERROR_ENUM(ODRErrorDomain, ODRError){
     ODRErrorUnknown = 1,
     ODRErrorUnsupportedOperation = 2,
@@ -27,6 +27,8 @@ typedef NS_ERROR_ENUM(ODRErrorDomain, ODRError){
     ODRErrorDocumentCopyProtected = 15,
     /// An `as…` of an `ODRPdfObject` of another type.
     ODRErrorValueNotStated = 41,
+    /// A transaction that cannot run after what was applied since its base.
+    ODRErrorEditConflict = 55,
 };
 
 NS_ASSUME_NONNULL_END

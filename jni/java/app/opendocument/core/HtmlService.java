@@ -69,7 +69,25 @@ public final class HtmlService extends NativeResource {
     }
   }
 
+  /** Whether {@link #editSession} has one to hand out: the service renders an editable document. */
+  public boolean isEditable() {
+    return isEditableNative(handle());
+  }
+
+  /**
+   * The one session that edits what this service renders.
+   *
+   * @throws OdrException.UnsupportedOperation if {@link #isEditable} is false
+   */
+  public HtmlEditSession editSession() {
+    return new HtmlEditSession(editSessionNative(handle()));
+  }
+
   private static native void destroy(long handle);
+
+  private native boolean isEditableNative(long handle);
+
+  private native long editSessionNative(long handle);
 
   private native HtmlConfig configNative(long handle);
 

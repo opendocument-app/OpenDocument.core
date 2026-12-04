@@ -210,4 +210,17 @@ public class OdrException extends RuntimeException {
       super(message, code);
     }
   }
+
+  /** A transaction that cannot run after what an edit session applied since its base. */
+  public static final class EditConflict extends OdrException {
+    private static final long serialVersionUID = 1L;
+
+    public EditConflict(String message) {
+      super(message);
+    }
+
+    public EditConflict(String message, int code) {
+      super(message, code);
+    }
+  }
 }
