@@ -276,6 +276,27 @@ NS_SWIFT_NAME(HtmlView)
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
+/// Edits what a service renders, one transaction at a time —
+/// `odr::HtmlEditSession`. It outlives the service.
+///
+/// Not safe beside a render of the same service: the caller serialises the two.
+NS_SWIFT_NAME(HtmlEditSession)
+@interface ODRHtmlEditSession : NSObject
+
+/// Applies what `odr.onTransaction` reported, whole or not at all. Answers what
+/// it did as JSON, with the `revision` for the page's `ack`. Fails with
+/// `ODRErrorEditConflict` if it cannot run after what was applied since its
+/// base.
+- (nullable NSString *)applyTransaction:(NSString *)transaction
+                                  error:(NSError **)error
+    NS_SWIFT_NAME(apply(_:));
+/// The transactions applied so far.
+@property(nonatomic, readonly) uint64_t revision;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 /// The result of translating a file — `odr::HtmlService`.
 ///
 /// Renders on demand: nothing is produced until a view is written or the
@@ -306,6 +327,14 @@ NS_SWIFT_NAME(HtmlService)
                                views:(NSArray<ODRHtmlView *> *)views
                                error:(NSError **)error
     NS_SWIFT_NAME(bringOffline(to:views:));
+
+/// Whether `editSession()` has one to hand out: the service renders an editable
+/// document.
+@property(nonatomic, readonly) BOOL isEditable;
+/// The one session that edits what this service renders. Fails where
+/// `isEditable` is false.
+- (nullable ODRHtmlEditSession *)editSessionWithError:(NSError **)error
+    NS_SWIFT_NAME(editSession());
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;

@@ -473,6 +473,31 @@ NSArray<ODRHtmlResource *> *to_nsarray(const odr::HtmlResources &resources) {
 
 @end
 
+#pragma mark - ODRHtmlEditSession
+
+@implementation ODRHtmlEditSession {
+  std::optional<odr::HtmlEditSession> _handle;
+}
+
++ (instancetype)sessionWithHandle:(odr::HtmlEditSession)handle {
+  ODRHtmlEditSession *const result = [[ODRHtmlEditSession alloc] init];
+  result->_handle = std::move(handle);
+  return result;
+}
+
+- (nullable NSString *)applyTransaction:(NSString *)transaction
+                                  error:(NSError **)error {
+  return guarded(error, [&]() -> NSString * {
+    return to_nsstring(_handle->apply(to_string(transaction)));
+  });
+}
+
+- (uint64_t)revision {
+  return guarded_value([&] { return _handle->revision(); }, std::uint64_t{0});
+}
+
+@end
+
 #pragma mark - ODRHtmlService
 
 @implementation ODRHtmlService {
@@ -549,6 +574,16 @@ NSArray<ODRHtmlResource *> *to_nsarray(const odr::HtmlResources &resources) {
     }
     return [ODRHtml
         htmlWithHandle:_handle->bring_offline(to_string(outputPath), native)];
+  });
+}
+
+- (BOOL)isEditable {
+  return guarded_value([&] { return _handle->is_editable() ? YES : NO; }, NO);
+}
+
+- (nullable ODRHtmlEditSession *)editSessionWithError:(NSError **)error {
+  return guarded(error, [&]() -> ODRHtmlEditSession * {
+    return [ODRHtmlEditSession sessionWithHandle:_handle->edit_session()];
   });
 }
 

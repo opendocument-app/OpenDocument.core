@@ -329,4 +329,28 @@ class HtmlTest {
     assertTrue(Files.readString(Path.of(offline.pages().get(0).path)).contains(TestFiles.ODT_WORD));
     assertTrue(service.bringOffline(tempDir.resolve("empty").toString(), List.of()).pages().isEmpty());
   }
+
+  @Test
+  void anEditSessionAppliesTransactions() throws IOException {
+    try (DecodedFile file = Odr.open(TestFiles.odtFile(tempDir).toString());
+        Document document = file.asDocumentFile().document()) {
+      HtmlEditSession session;
+      try (HtmlService service = Html.translate(document, new HtmlConfig())) {
+        assertTrue(service.isEditable());
+        session = service.editSession();
+      }
+      Element run = document.rootElement().firstChild().firstChild();
+      String edit =
+          "{\"version\":3,\"base\":0,\"ops\":[{\"op\":\"insertText\",\"id\":"
+              + run.identifier()
+              + ",\"offset\":0,\"text\":\"\u017c\"}]}";
+      assertTrue(session.apply(edit).contains("\"revision\":1"));
+      assertEquals(1, session.revision());
+      assertTrue(run.asText().content().startsWith("\u017c"));
+      assertThrows(
+          RuntimeException.class,
+          () -> session.apply("{\"version\":3,\"base\":5,\"ops\":[]}"));
+      session.close();
+    }
+  }
 }

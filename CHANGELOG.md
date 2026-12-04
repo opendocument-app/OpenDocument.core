@@ -81,6 +81,8 @@ The release run heads these entries with the version and opens a fresh
 
 ### Bindings
 
+- Java and Swift have the edit session: `HtmlService.editSession()` answers an
+  `HtmlEditSession`. A transaction it cannot merge is an `EditConflict`.
 - Java: `OdrException.ServerSocketDenied` for code 53, where an Android app has
   no network permission.
 

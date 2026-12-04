@@ -208,6 +208,10 @@ ODRMeasure *_Nullable box(const std::optional<odr::Measure> &measure);
 - (const odr::HtmlView &)handle;
 @end
 
+@interface ODRHtmlEditSession (Private)
++ (instancetype)sessionWithHandle:(odr::HtmlEditSession)handle;
+@end
+
 @interface ODRHtmlService (Private)
 + (instancetype)serviceWithHandle:(odr::HtmlService)handle;
 - (const odr::HtmlService &)handle;
