@@ -655,6 +655,9 @@
   /// spacing, where the `text-justify` that does it is missing: there a run's
   /// spaces take all the width it lacks, and a mark sits beside its word.
   function fitRuns(root) {
+    if (root.getClientRects().length === 0) {
+      return;
+    }
     var runs = Array.prototype.slice.call(
       root.querySelectorAll(".sel .sr:not([style])"),
     );
@@ -689,6 +692,12 @@
         .forEach(fitRuns);
       document.addEventListener("odr-chunk-near", fitChunk);
       document.addEventListener("odr-chunk-filled", fitChunk);
+      document.addEventListener("odr-page-change", function (event) {
+        var page = document.querySelectorAll(".odr-page")[event.detail.page];
+        if (page !== undefined) {
+          fitRuns(page);
+        }
+      });
     });
   }
 

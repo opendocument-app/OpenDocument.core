@@ -39,6 +39,8 @@ private:
   std::uint64_t m_revision{0};
   /// The ops of the latest transactions as applied, oldest first.
   std::deque<nlohmann::json> m_history;
+  /// Created names and their registry ids, including retired elements.
+  nlohmann::json m_created = nlohmann::json::object();
 };
 
 /// The edit session of a rendered document.

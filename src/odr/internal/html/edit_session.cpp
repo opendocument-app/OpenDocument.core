@@ -25,11 +25,16 @@ std::string EditSession::apply(const std::string_view transaction) {
       !parsed.at("ops").is_array()) {
     throw std::invalid_argument("edit operations must be an array");
   }
+  // A transform must not turn an invalid offset into a valid integer.
+  for (const nlohmann::json &op : parsed.at("ops")) {
+    if (op.contains("offset") && !op.at("offset").is_number_unsigned()) {
+      throw std::invalid_argument("edit offset must be a nonnegative integer");
+    }
+  }
   std::lock_guard lock(m_mutex);
 
   // a transaction made on an earlier revision is rewritten to run after the
-  // ones applied since; every participant names an element by the same id,
-  // so ops compare as they are
+  // ones applied since; created names and their registry ids compare alike
   nlohmann::json ops = parsed.at("ops");
   if (parsed.contains("base")) {
     const nlohmann::json &stated = parsed.at("base");
@@ -52,12 +57,13 @@ std::string EditSession::apply(const std::string_view transaction) {
         since.push_back(op);
       }
     }
-    ops = transform(ops, since);
+    ops = internal::transform(ops, since, true, &m_created);
   }
 
   nlohmann::json envelope = parsed;
   envelope["ops"] = ops;
   nlohmann::json result = apply_ops(envelope);
+  m_created.update(result.at("ids"));
   m_history.push_back(ops);
   if (m_history.size() > history_length) {
     m_history.pop_front();
@@ -111,7 +117,7 @@ TextEditSession::TextEditSession(TextFile file)
     : m_file{std::move(file)}, m_text{with_newlines(m_file.text())} {}
 
 nlohmann::json TextEditSession::apply_ops(const nlohmann::json &envelope) {
-  if (envelope.value("version", 0) != 3) {
+  if (envelope.value("version", nlohmann::json()) != 3) {
     throw std::invalid_argument(
         "edit envelope version " +
         envelope.value("version", nlohmann::json()).dump() +

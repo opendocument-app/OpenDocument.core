@@ -104,15 +104,6 @@ private:
   std::int32_t m_instruction_depth{0};
 };
 
-template <typename Read, typename Fallback>
-auto or_default(const Read &read, const Fallback &fallback) {
-  try {
-    return read();
-  } catch (const std::runtime_error &) {
-    return fallback();
-  }
-}
-
 /// A maximal piece of body text with uniform direct character formatting.
 struct StyledRun {
   std::string text;
@@ -299,6 +290,15 @@ ElementIdentifier text::parse_tree(ElementRegistry &registry,
   // The style sheet, the paragraph properties and the sections only refine
   // the layout: where one is malformed its defaults stand in, and the text
   // still reads.
+  const auto or_default = [&](const auto &read, const auto &fallback) {
+    try {
+      return read();
+    } catch (const std::runtime_error &) {
+      document_stream->clear();
+      table_stream->clear();
+      return fallback();
+    }
+  };
   const StyleSheet style_sheet = or_default(
       [&] {
         return read_style_sheet(*table_stream, fib.fibRgFcLcb.stshf,

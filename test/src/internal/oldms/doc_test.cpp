@@ -726,6 +726,37 @@ TEST(OldMs, doc_paragraph_formatting) {
   EXPECT_FALSE(normal_text.font_weight.has_value());
   EXPECT_EQ(normal_text.font_size, Measure("12pt"));
   EXPECT_EQ(collect_text(paragraphs[1]), "Body text");
+
+  // Optional formatting that runs past either stream must not poison the
+  // later seek to the piece table or the body.
+  for (const std::size_t field :
+       {std::size_t{1}, std::size_t{6}, std::size_t{13}}) {
+    SCOPED_TRACE(field);
+    std::string broken = word_document;
+    std::string broken_table = table;
+    if (field == 1) {
+      std::string bounds;
+      append_u32(bounds, static_cast<std::uint32_t>(table.size()));
+      append_u32(bounds, 2);
+      broken.replace(154 + field * 8, 8, bounds);
+    } else if (field == 6) {
+      std::string offset;
+      append_u32(offset, static_cast<std::uint32_t>(word_document.size()));
+      broken_table.replace(512 + 10, 4, offset);
+    } else {
+      std::string page;
+      append_u32(page, 100);
+      broken_table.replace(192 + 8, 4, page);
+    }
+    auto truncated = std::make_shared<internal::VirtualFilesystem>();
+    truncated->copy(std::make_shared<internal::MemoryFile>(broken),
+                    internal::AbsPath("/WordDocument"));
+    truncated->copy(std::make_shared<internal::MemoryFile>(broken_table),
+                    internal::AbsPath("/1Table"));
+    const Document readable(
+        std::make_shared<internal::oldms::text::Document>(truncated));
+    EXPECT_EQ(collect_text(readable.root_element()), "Head\nBody text");
+  }
 }
 
 TEST(OldMs, doc_fib_versions_respect_counted_arrays) {

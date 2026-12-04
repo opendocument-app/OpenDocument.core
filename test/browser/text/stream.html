@@ -319,6 +319,40 @@
         })
         .then(function () {
 
+          note("presence message order");
+          odr.editing.connect({ client: 4, submit: function () {} });
+          function presence(seq, base, selection) {
+            odr.editing.receive({
+              type: "presence", client: 7, seq: seq, base: base,
+              selection: selection,
+            });
+          }
+          function peer() {
+            return odr.editing.peers().find(function (p) { return p.client === 7; });
+          }
+          var selection = { ranges: [{
+            anchor: { element: 11, offset: 0 },
+            focus: { element: 11, offset: 0 },
+          }] };
+          presence(2, 0, selection);
+          presence(1, 0, null);
+          check("a stale departure does not hide a newer selection", peer() !== undefined);
+          presence(3, 0, null);
+          presence(2, 0, selection);
+          check("a stale selection does not bring back a departed peer", peer() === undefined);
+          presence(5, 1, selection);
+          presence(4, 0, null);
+          odr.editing.receive({ type: "transaction", revision: 1, ops: [] });
+          check("a stale departure does not discard an update waiting for its revision", peer() !== undefined);
+          presence(7, 2, selection);
+          presence(6, 2, { frame: 999 });
+          odr.editing.receive({ type: "transaction", revision: 2, ops: [] });
+          check("the newest waiting update wins", JSON.stringify(peer() && peer().selection) === JSON.stringify(selection));
+          presence(undefined, undefined, null);
+          presence(7, 2, selection);
+          check("a host departure without a sequence keeps the last sequence", peer() === undefined);
+          odr.editing.disconnect();
+
           note("the bridge");
           var bridged = [];
           odr.onTransaction = function (message) {

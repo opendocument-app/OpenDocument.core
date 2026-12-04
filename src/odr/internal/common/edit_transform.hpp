@@ -10,6 +10,7 @@ namespace odr::internal {
 
 /// Rewrites @p ops to run after @p applied. Both were made on the same
 /// document; @p applied has already run. Ops compare by the ids they carry.
+/// @p aliases optionally maps created names to numeric ids for comparison.
 /// @p applied_first says which side the session ordered first: where both
 /// insert at one place, that side's text goes first; where both write one
 /// place, the other side's write wins.
@@ -17,14 +18,16 @@ namespace odr::internal {
 /// meant.
 nlohmann::json transform(const nlohmann::json &ops,
                          const nlohmann::json &applied,
-                         bool applied_first = true);
+                         bool applied_first = true,
+                         const nlohmann::json *aliases = nullptr);
 
 /// @ref transform for a caller that cannot catch, the page's wasm module: a
 /// conflict is the reason @ref transform throws. @p ops and @p applied must
 /// be op arrays.
 std::expected<nlohmann::json, std::string>
 try_transform(const nlohmann::json &ops, const nlohmann::json &applied,
-              bool applied_first = true);
+              bool applied_first = true,
+              const nlohmann::json *aliases = nullptr);
 
 /// Where @p position, `{element, offset}` with a UTF-16 offset into the text
 /// of the run `element` names, lands once @p ops ran. A plain file's has no

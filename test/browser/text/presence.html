@@ -134,6 +134,7 @@
       }
 
       var sent = [];
+      var firstSeq = 0;
       function last(type) {
         var found = sent.filter(function (message) {
           return message.type === type;
@@ -167,11 +168,12 @@
           check("a page connects", connected);
           note("out");
           var told = last("presence");
+          firstSeq = told.seq;
           check(
             "it tells where its caret is, at the revision it shows",
             told !== null &&
               told.client === 5 &&
-              told.seq === 1 &&
+              told.seq > 0 &&
               told.base === 0 &&
               same(told.selection, span(11, 2, 2)),
             told
@@ -183,7 +185,7 @@
           var told = last("presence");
           check(
             "and a selection, anchor and focus",
-            told.seq === 2 && same(told.selection, span(21, 4, 1)),
+            told.seq === firstSeq + 1 && same(told.selection, span(21, 4, 1)),
             told
           );
           var count = sent.length;
@@ -200,7 +202,7 @@
         .then(function () {
           check(
             "nothing while a transaction is unanswered",
-            last("presence").seq === 2 && last("transaction") !== null,
+            last("presence").seq === firstSeq + 1 && last("transaction") !== null,
             sent
           );
           ackAll(0);
@@ -210,7 +212,7 @@
           var told = last("presence");
           check(
             "the answer lets it out, at the new revision",
-            told.seq === 3 && told.base === 1 && same(told.selection, span(11, 1, 1)),
+            told.seq === firstSeq + 2 && told.base === 1 && same(told.selection, span(11, 1, 1)),
             told
           );
 
@@ -333,6 +335,11 @@
             check(
               "without a submit, presence goes to onPresence",
               bridged.length === 1 && bridged[0].client === 6 && bridged[0].base === 6,
+              bridged
+            );
+            check(
+              "a page that connects again goes on past its last sequence",
+              bridged[0].seq > last("presence").seq,
               bridged
             );
 

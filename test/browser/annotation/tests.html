@@ -88,7 +88,12 @@
     <span class="sr" id="fitted">wide run</span>
   </div>
 </div>
-<style>#fitted { display: inline-block; width: 400px }</style>
+<div class="p odr-page" id="later-page" style="display:none">
+  <div class="sel">
+    <span class="sr" id="fitted-later">wide run</span>
+  </div>
+</div>
+<style>#fitted, #fitted-later { display: inline-block; width: 400px }</style>
 
 <script src="checks.js"></script>
 <!-- as in WebKit, which has no `text-justify` -->
@@ -786,6 +791,19 @@
     const box = run.parentElement.getBoundingClientRect();
     const start = (word.getBoundingClientRect().left - box.left) / box.width;
     check("a run's letters spread over its width", near(start, 5 / 8, 0.1), start);
+
+    const later = document.getElementById("fitted-later");
+    check("a hidden page waits for geometry before fitting", !later.hasAttribute("style"));
+    const laterPage = document.getElementById("later-page");
+    laterPage.style.display = "";
+    document.dispatchEvent(new CustomEvent("odr-page-change", {
+      detail: { page: Array.from(document.querySelectorAll(".odr-page")).indexOf(laterPage) },
+    }));
+    word.setStart(later.firstChild, 5);
+    word.setEnd(later.firstChild, 8);
+    const laterBox = later.getBoundingClientRect();
+    const laterStart = (word.getBoundingClientRect().left - laterBox.left) / laterBox.width;
+    check("turning to a hidden page fits its runs", near(laterStart, 5 / 8, 0.1), laterStart);
   }
 
   run();
