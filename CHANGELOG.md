@@ -16,6 +16,11 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Formulas
+
+- A formula that reads a removed sheet shows `#REF!`. It was empty in an ods and
+  kept its old result in an xlsx.
+
 ### File types
 
 - Binary data without a NUL byte is no longer taken for text.

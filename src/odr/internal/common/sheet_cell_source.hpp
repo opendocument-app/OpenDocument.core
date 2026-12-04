@@ -32,6 +32,8 @@ public:
 
   [[nodiscard]] std::optional<std::uint32_t>
   sheet(std::string_view name) const noexcept override;
+  [[nodiscard]] bool
+  is_missing_sheet(std::string_view name) const noexcept override;
   [[nodiscard]] std::optional<formula::Value>
   cell(const SheetPosition &position) const noexcept override;
   [[nodiscard]] TableDimensions

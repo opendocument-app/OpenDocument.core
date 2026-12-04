@@ -20,9 +20,15 @@ public:
   virtual ~CellSource() = default;
 
   /// The sheet a formula names as @p name, which is read without case.
-  /// Nothing where the document has no such sheet.
+  /// Nothing where the source reads no such sheet.
   [[nodiscard]] virtual std::optional<std::uint32_t>
   sheet(std::string_view name) const noexcept = 0;
+  /// Whether the document has no sheet @p name, so a reference to it is
+  /// `#REF!`. False where the source does not know every sheet.
+  [[nodiscard]] virtual bool
+  is_missing_sheet([[maybe_unused]] std::string_view name) const noexcept {
+    return false;
+  }
   /// What the cell at @p position holds: empty, a number, a string, a boolean
   /// or an error. Nothing where it has no answer, such as a formula cell whose
   /// result is stale.
