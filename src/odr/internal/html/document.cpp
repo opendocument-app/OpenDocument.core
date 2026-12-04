@@ -248,8 +248,13 @@ void write_head(const Document &document, const WritingState &state,
 
   const bool paged_content = is_paged_content(document, state.config());
 
-  out.write_begin(HtmlElementOptions().set_attributes(HtmlAttributesVector{
-      {"dir", translate_text_direction(state.direction())}}));
+  HtmlAttributesVector attributes{
+      {"dir", translate_text_direction(state.direction())}};
+  if (const std::optional<std::string> locale = document.locale();
+      locale.has_value()) {
+    attributes.emplace_back("lang", xml::escape_attribute(*locale));
+  }
+  out.write_begin(HtmlElementOptions().set_attributes(std::move(attributes)));
   out.write_header_begin();
   out.write_header_charset("UTF-8");
   out.write_header_title(
