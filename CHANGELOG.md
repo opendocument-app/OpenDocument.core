@@ -16,6 +16,11 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Editing
+
+- A page kept after a save can edit what it created before it. The next
+  `Document::edit` refused with "has not been created".
+
 ### Formulas
 
 - A formula that reads a removed sheet shows `#REF!`. It was empty in an ods and

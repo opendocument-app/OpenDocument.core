@@ -33,7 +33,11 @@ ParagraphStyle parse_paragraph_style(const nlohmann::json &json);
 /// nameable by later ones.
 class EditReplay final {
 public:
-  explicit EditReplay(Document document);
+  /// @p earlier names elements created before, which an envelope can name too.
+  /// One that creates an element under such a name takes it over.
+  explicit EditReplay(
+      Document document,
+      std::unordered_map<std::string, ElementIdentifier> earlier = {});
 
   /// Applies @p envelope whole or not at all. Answers
   /// `{"ids": {"<client>:<n>": id}, "inverse": [op]}`: the ids it created
@@ -45,6 +49,7 @@ public:
 
 private:
   Document m_document;
+  std::unordered_map<std::string, ElementIdentifier> m_earlier;
   std::unordered_map<std::string, ElementIdentifier> m_created;
 };
 

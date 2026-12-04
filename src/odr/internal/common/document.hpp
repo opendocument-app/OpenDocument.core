@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 
 namespace odr::internal::zip::util {
 class Archive;
@@ -56,6 +57,9 @@ public:
   [[nodiscard]] const abstract::ElementAdapter *
   element_adapter() const override;
 
+  [[nodiscard]] std::unordered_map<std::string, ElementIdentifier> &
+  created_names() const noexcept final;
+
   [[nodiscard]] const abstract::SpreadsheetAdapter *
   spreadsheet_adapter() const final;
   [[nodiscard]] const abstract::PresentationAdapter *
@@ -79,6 +83,7 @@ protected:
   void set_adapters_(EngineAdapters adapters);
 
 private:
+  mutable std::unordered_map<std::string, ElementIdentifier> m_created_names;
   std::unique_ptr<abstract::ElementAdapter> m_element_adapter;
   const abstract::SpreadsheetAdapter *m_spreadsheet_adapter{nullptr};
   const abstract::PresentationAdapter *m_presentation_adapter{nullptr};

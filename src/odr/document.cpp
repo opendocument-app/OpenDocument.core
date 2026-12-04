@@ -27,6 +27,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -150,7 +151,13 @@ std::optional<std::string> Document::locale() const { return m_impl->locale(); }
 
 void Document::edit(const std::string_view operations,
                     const Logger & /*logger*/) const {
-  internal::EditReplay(*this).apply(nlohmann::json::parse(operations));
+  std::unordered_map<std::string, ElementIdentifier> &names =
+      m_impl->created_names();
+  const nlohmann::json result = internal::EditReplay(*this, names)
+                                    .apply(nlohmann::json::parse(operations));
+  for (const auto &[name, id] : result.at("ids").items()) {
+    names.insert_or_assign(name, id.get<ElementIdentifier>());
+  }
 }
 
 Element Document::root_element() const {

@@ -14,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace odr {
@@ -97,6 +98,11 @@ public:
 
   [[nodiscard]] virtual ElementIdentifier root_element() const = 0;
   [[nodiscard]] virtual const ElementAdapter *element_adapter() const = 0;
+
+  /// The elements `odr::Document::edit` created, by the names its envelopes
+  /// gave them.
+  [[nodiscard]] virtual std::unordered_map<std::string, ElementIdentifier> &
+  created_names() const = 0;
 
   /// What only one document type answers. Null for another type, and for an
   /// engine that models none of it.

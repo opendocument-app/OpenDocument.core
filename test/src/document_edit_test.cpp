@@ -26,6 +26,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -405,6 +406,33 @@ TEST(DocumentEdit, a_later_op_names_a_run_an_earlier_one_created) {
                     R"("text":"FOUR"})"));
 
   EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threeFOUR");
+}
+
+TEST(DocumentEdit, a_later_envelope_names_a_run_an_earlier_one_created) {
+  const Document document = two_paragraph_text();
+  document.edit(ops(R"({"op":"insertRun","after":)" +
+                    id_of(run_at(document, 0, 2)) +
+                    R"(,"text":"four","id":"0:1"})"));
+  std::ignore = document.save_to_memory();
+
+  document.edit(
+      ops(R"({"op":"setText","id":"0:1","from":"four","text":"FOUR"})"));
+
+  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threeFOUR");
+}
+
+TEST(DocumentEdit, a_later_envelope_takes_over_a_name) {
+  const Document document = two_paragraph_text();
+  for (const std::string text : {"four", "five"}) {
+    document.edit(ops(R"({"op":"insertRun","after":)" +
+                      id_of(run_at(document, 0, 2)) + R"(,"text":")" + text +
+                      R"(","id":"0:1"})"));
+  }
+
+  document.edit(
+      ops(R"({"op":"setText","id":"0:1","from":"five","text":"FIVE"})"));
+
+  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threeFIVEfour");
 }
 
 TEST(DocumentEdit, an_op_naming_a_created_element_that_is_not_there_refuses) {
