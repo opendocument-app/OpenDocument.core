@@ -17,7 +17,8 @@ class DiskFile : public abstract::File {
 public:
   explicit DiskFile(const char *path);
   explicit DiskFile(const std::string &path);
-  explicit DiskFile(AbsPath path);
+  /// @p name defaults to the one on disk.
+  explicit DiskFile(AbsPath path, std::string name = {});
 
   [[nodiscard]] FileLocation location() const noexcept final;
   [[nodiscard]] std::size_t size() const final;
@@ -34,6 +35,7 @@ protected:
 
 private:
   AbsPath m_path;
+  std::string m_name;
 };
 
 class MemoryFile final : public abstract::File {

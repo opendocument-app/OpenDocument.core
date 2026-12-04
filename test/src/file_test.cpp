@@ -127,6 +127,38 @@ TEST(File, from_memory_is_unnamed_unless_told) {
   EXPECT_EQ(File::from_memory("hello", "greeting.txt").name(), "greeting.txt");
 }
 
+TEST(File, a_file_on_disk_can_be_called_something_else) {
+  const std::string path = TestData::test_file_path("odr-public/odt/about.odt");
+  const File file = File::from_disk(path, "/storage/Read.Me.MD");
+  EXPECT_EQ(file.name(), "Read.Me.MD");
+  EXPECT_EQ(file.disk_path(), File::from_disk(path).disk_path());
+}
+
+TEST(File, a_name_is_what_says_markdown) {
+  EXPECT_EQ(open(File::from_memory("# title\n", "cache-7")).file_type(),
+            FileType::text_file);
+
+  const File file = File::from_memory("# title\n", "/storage/Read.Me.MD");
+  EXPECT_EQ(open(file).file_type(), FileType::markdown);
+  EXPECT_EQ(list_file_types(file).back(), FileType::markdown);
+}
+
+TEST(File, a_pdf_is_found_past_data_before_its_header) {
+  const std::string pdf = internal::util::file::read(
+      TestData::test_file_path("odr-public/pdf/style-various-1.pdf"));
+  for (const std::string prefix :
+       {"HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n\r\n",
+        "\xef\xbb\xbf"}) {
+    const File file = File::from_memory(prefix + pdf);
+    EXPECT_EQ(open(file).file_type(), FileType::portable_document_format);
+    EXPECT_EQ(mimetype(file), "application/pdf");
+  }
+
+  EXPECT_EQ(open(File::from_memory("a pdf starts with\n%PDF-1.4\n%%EOF\n"))
+                .file_type(),
+            FileType::text_file);
+}
+
 /// Reading a file into memory drops its path but not what it is called.
 TEST(File, a_file_read_into_memory_keeps_its_name) {
   const internal::DiskFile on_disk(

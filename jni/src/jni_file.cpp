@@ -28,10 +28,12 @@ odr::DecodedFile &decoded(jlong handle) {
 
 // app.opendocument.core.File
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_app_opendocument_core_File_create(JNIEnv *env, jclass, jstring path) {
-  return guarded(env,
-                 [&] { return make_handle(odr::File(to_string(env, path))); });
+extern "C" JNIEXPORT jlong JNICALL Java_app_opendocument_core_File_create(
+    JNIEnv *env, jclass, jstring path, jstring name) {
+  return guarded(env, [&] {
+    return make_handle(
+        odr::File::from_disk(to_string(env, path), to_string(env, name)));
+  });
 }
 
 extern "C" JNIEXPORT void JNICALL

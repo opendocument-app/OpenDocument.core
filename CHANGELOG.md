@@ -37,6 +37,10 @@ The release run heads these entries with the version and opens a fresh
 
 ### File types
 
+- `File::from_disk` takes a name, for a file whose name on disk is not the
+  document's, such as a cached copy. Detection needs it for Markdown.
+- A pdf with other data before its header, such as a saved HTTP response header,
+  is detected as pdf.
 - `file_type_by_mimetype` and `file_type_by_file_extension` ignore case, and
   know the other MIME names that mail and file apps send for doc, xls and ppt,
   such as `application/x-msword`.

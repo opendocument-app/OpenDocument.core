@@ -11,7 +11,15 @@ public final class File extends NativeResource {
   }
 
   public File(String path) {
-    this(create(path));
+    this(path, null);
+  }
+
+  /**
+   * A file called {@code name}, where that is not its name on disk, such as for a cached copy;
+   * {@code null} for the name on disk.
+   */
+  public File(String path, String name) {
+    this(create(path, name == null ? "" : name));
   }
 
   public FileLocation location() {
@@ -46,7 +54,7 @@ public final class File extends NativeResource {
     return decodeNative(handle());
   }
 
-  private static native long create(String path);
+  private static native long create(String path, String name);
 
   private static native void destroy(long handle);
 

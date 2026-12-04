@@ -235,7 +235,9 @@ void odr_python::bind_file(py::module_ &m) {
       .def(py::init<>())
       .def(py::init<const std::string &>(), py::arg("path"))
       .def_static("from_disk", &odr::File::from_disk, py::arg("path"),
-                  "A file read from `path` on disk.")
+                  py::arg("name") = std::string(),
+                  "A file read from `path` on disk; `name` is what it is "
+                  "called, where that is not its name on disk.")
       .def_static(
           "from_memory",
           [](const py::bytes &data, std::string name) {

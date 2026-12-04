@@ -178,6 +178,12 @@ final class FileNameTests: XCTestCase {
     XCTAssertEqual(try File(path: path).name, "note.txt")
   }
 
+  func testFileOnDiskCanBeCalledSomethingElse() throws {
+    let file = try File(path: try write("# title\n", as: "cache-7"), name: "readme.md")
+    XCTAssertEqual(file.name, "readme.md")
+    XCTAssertEqual(try DecodedFile.decode(file: file).fileType, .markdown)
+  }
+
   /// A file inside a package is named by its entry, not by the package.
   func testArchiveEntryIsNamedByItsEntry() throws {
     let archive = try DecodedFile.decode(path: try Fixture.odt(), as: .zip)

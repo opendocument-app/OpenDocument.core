@@ -171,6 +171,17 @@ class FileTest {
   }
 
   @Test
+  void aFileOnDiskCanBeCalledSomethingElse() throws IOException {
+    Path path = Files.writeString(tempDir.resolve("cache-7"), "# title\n");
+
+    try (File file = new File(path.toString(), "readme.md");
+        DecodedFile decoded = Odr.open(file)) {
+      assertEquals("readme.md", file.name());
+      assertEquals(FileType.MARKDOWN, decoded.fileType());
+    }
+  }
+
+  @Test
   void listFileTypes() throws IOException {
     Path odt = TestFiles.odtFile(tempDir);
     assertTrue(Odr.listFileTypes(odt.toString()).contains(FileType.OPENDOCUMENT_TEXT));

@@ -255,6 +255,11 @@ NS_SWIFT_NAME(File)
 
 /// Opens the file at `path`. Fails if it cannot be read.
 - (nullable instancetype)initWithPath:(NSString *)path error:(NSError **)error;
+/// Opens the file at `path`, called `name` where that is not its name on disk,
+/// such as for a cached copy. `nil` for the name on disk.
+- (nullable instancetype)initWithPath:(NSString *)path
+                                 name:(nullable NSString *)name
+                                error:(NSError **)error;
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
 

@@ -46,6 +46,14 @@ def test_file_name(txt_path):
     assert named.name() == "greeting.txt"
 
 
+def test_file_on_disk_called_something_else(tmp_path):
+    path = tmp_path / "cache-7"
+    path.write_text("# title\n")
+    file = pyodr.File.from_disk(str(path), "readme.md")
+    assert file.name() == "readme.md"
+    assert pyodr.open(file).file_type() == pyodr.FileType.markdown
+
+
 def test_file_name_of_an_archive_entry(odt_path):
     file = pyodr.open(
         str(odt_path), pyodr.DecodeOptions(as_file_type=pyodr.FileType.zip)
