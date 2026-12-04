@@ -651,6 +651,47 @@
     style.setProperty("--odr-an-overscroll", options.overscrollBehavior);
   }
 
+  /// Fits the runs of the selection layer in @p root to their glyphs by letter
+  /// spacing, where the `text-justify` that does it is missing: there a run's
+  /// spaces take all the width it lacks, and a mark sits beside its word.
+  function fitRuns(root) {
+    var runs = Array.prototype.slice.call(
+      root.querySelectorAll(".sel .sr:not([style])"),
+    );
+    function widths() {
+      return runs.map(function (run) {
+        return parseFloat(getComputedStyle(run).width);
+      });
+    }
+    var stated = widths();
+    runs.forEach(function (run) {
+      run.style.width = "auto";
+    });
+    var natural = widths();
+    runs.forEach(function (run, i) {
+      var spacing = (stated[i] - natural[i]) / run.textContent.length;
+      run.style.width = "";
+      run.style.letterSpacing = spacing + "px";
+    });
+  }
+
+  function fitChunk(event) {
+    // any other has no geometry yet
+    if (event.target.classList.contains("odr-chunk-near")) {
+      fitRuns(event.target);
+    }
+  }
+
+  if (!CSS.supports("text-justify", "inter-character")) {
+    document.fonts.ready.then(function () {
+      document
+        .querySelectorAll(".p:not(.odr-chunk), .odr-chunk-near")
+        .forEach(fitRuns);
+      document.addEventListener("odr-chunk-near", fitChunk);
+      document.addEventListener("odr-chunk-filled", fitChunk);
+    });
+  }
+
   document.addEventListener("pointerdown", onPointerDown);
   document.addEventListener("pointermove", onPointerMove);
   document.addEventListener("pointerup", onPointerUp);

@@ -33,6 +33,8 @@ The release run heads these entries with the version and opens a fresh
 - Pagination of text documents works in Chromium and WebView before 86. With
   `text_document_margin` the document came out blank there, without it the
   pages vanished on the next layout.
+- Search marks, selections and highlights in a pdf sit on their words in Safari
+  and in Android WebViews without `text-justify`.
 - An ods sheet draws the empty grid past its content, up to the format's
   16,384 columns and 1,048,576 rows, whatever size the file states. Many ods
   files state only their content and had no grid.
