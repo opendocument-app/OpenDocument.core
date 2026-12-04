@@ -16,6 +16,10 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### File types
+
+- Binary data without a NUL byte is no longer taken for text.
+
 ### Host page API
 
 - `odr.editing.documentColors()` no longer throws in old WebViews, such as 58.

@@ -151,6 +151,16 @@ TextEncoding encoding_by_zeros(const std::string_view probe) {
   return TextEncoding::unknown;
 }
 
+/// Whether more than 2% of @p probe are control characters text does not use.
+bool is_binary(const std::string_view probe) {
+  const auto controls = std::ranges::count_if(probe, [](const char c) {
+    const auto byte = static_cast<std::uint8_t>(c);
+    return in(byte, 0x00, 0x06) || in(byte, 0x0e, 0x19) ||
+           in(byte, 0x1c, 0x1f) || byte == 0x7f;
+  });
+  return static_cast<std::size_t>(controls) * 50 > probe.size();
+}
+
 /// ISO-2022 is 7-bit and switches character sets with escape sequences.
 TextEncoding encoding_by_escapes(const std::string_view probe) {
   for (const std::string_view escape : {"\x1b$B"sv, "\x1b$@"sv, "\x1b(J"sv}) {
@@ -558,6 +568,9 @@ TextEncoding encoding::detect(const std::string_view probe,
   }
   if (is_utf8(probe, cut_off)) {
     return TextEncoding::utf8;
+  }
+  if (is_binary(probe)) {
+    return TextEncoding::unknown;
   }
   const std::optional<MultiByteCandidate> by_multi_byte =
       encoding_by_multi_byte(probe, cut_off);

@@ -8,6 +8,7 @@
 
 #include <gtest/gtest.h>
 
+#include <random>
 #include <set>
 #include <string>
 
@@ -398,6 +399,22 @@ TEST(Detect, binary_with_zero_bytes_is_not_text) {
   const std::string binary("\x01\x00\x02\x00\x03\x00\x04\x00\x05\x00\x06\x00",
                            12);
   EXPECT_FALSE(encoding::is_text(binary, encoding::detect(binary)));
+}
+
+TEST(Detect, binary_without_zero_bytes_is_not_text) {
+  std::mt19937 random(1);
+  std::string binary;
+  while (binary.size() < 4096) {
+    binary += static_cast<char>(random() % 255 + 1);
+  }
+  EXPECT_EQ(encoding::detect(binary), TextEncoding::unknown);
+  EXPECT_FALSE(encoding::is_text(binary, encoding::detect(binary)));
+}
+
+TEST(Detect, control_characters_text_uses_do_not_make_it_binary) {
+  const std::string text = "\x1b[1mgr\xfc\xdf"
+                           "e\x1b[0m\taus\fM\xfcnchen\r\n\x1a";
+  EXPECT_TRUE(encoding::is_text(text, encoding::detect(text)));
 }
 
 /// Each of the two letters beyond ASCII and the ASCII letter after it make a
