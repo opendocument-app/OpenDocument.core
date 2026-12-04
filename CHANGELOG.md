@@ -20,6 +20,8 @@ The release run heads these entries with the version and opens a fresh
 
 - A page kept after a save can edit what it created before it. The next
   `Document::edit` refused with "has not been created".
+- `Document::edit` refuses to create an element under an id an earlier call on
+  the same document used.
 
 ### Formulas
 

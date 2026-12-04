@@ -56,7 +56,7 @@ const abstract::ElementAdapter *Document::element_adapter() const {
   return m_element_adapter.get();
 }
 
-std::unordered_map<std::string, ElementIdentifier> &
+std::shared_ptr<abstract::CreatedNames>
 Document::created_names() const noexcept {
   return m_created_names;
 }

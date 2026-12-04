@@ -266,7 +266,7 @@ caller.
 - **Client-scoped creation ids.** A created element is `"<client>:<n>"`, not a
   log-local negative id, so concurrent creations cannot collide. The result maps
   each to its registry id, and later ops from any client may name either. A
-  page that is not connected uses one fixed client.
+  page that is not connected draws a random one.
 - **Transactions.** A streamed transaction is applied atomically. A compacted
   envelope (decision 3b) is one transaction.
 

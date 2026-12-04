@@ -71,6 +71,9 @@ class TableCellAdapter;
 class FrameAdapter;
 class ImageAdapter;
 
+/// Elements by the `<client>:<n>` an edit envelope created them under.
+using CreatedNames = std::unordered_map<std::string, ElementIdentifier>;
+
 class Document {
 public:
   virtual ~Document() = default;
@@ -99,10 +102,9 @@ public:
   [[nodiscard]] virtual ElementIdentifier root_element() const = 0;
   [[nodiscard]] virtual const ElementAdapter *element_adapter() const = 0;
 
-  /// The elements `odr::Document::edit` created, by the names its envelopes
-  /// gave them.
-  [[nodiscard]] virtual std::unordered_map<std::string, ElementIdentifier> &
-  created_names() const = 0;
+  /// What `odr::Document::edit` created, kept from one envelope to the next.
+  [[nodiscard]] virtual std::shared_ptr<CreatedNames>
+  created_names() const noexcept = 0;
 
   /// What only one document type answers. Null for another type, and for an
   /// engine that models none of it.

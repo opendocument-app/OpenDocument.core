@@ -421,18 +421,28 @@ TEST(DocumentEdit, a_later_envelope_names_a_run_an_earlier_one_created) {
   EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threeFOUR");
 }
 
-TEST(DocumentEdit, a_later_envelope_takes_over_a_name) {
+TEST(DocumentEdit, a_later_envelope_creating_under_a_taken_id_refuses) {
   const Document document = two_paragraph_text();
-  for (const std::string text : {"four", "five"}) {
-    document.edit(ops(R"({"op":"insertRun","after":)" +
-                      id_of(run_at(document, 0, 2)) + R"(,"text":")" + text +
-                      R"(","id":"0:1"})"));
-  }
+  const std::string insert =
+      ops(R"({"op":"insertRun","after":)" + id_of(run_at(document, 0, 2)) +
+          R"(,"text":"four","id":"0:1"})");
+  document.edit(insert);
 
-  document.edit(
-      ops(R"({"op":"setText","id":"0:1","from":"five","text":"FIVE"})"));
+  EXPECT_THROW(document.edit(insert), std::invalid_argument);
+  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threefour");
+}
 
-  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threeFIVEfour");
+TEST(DocumentEdit, an_id_a_refused_envelope_created_is_free_again) {
+  const Document document = two_paragraph_text();
+  const std::string insert = R"({"op":"insertRun","after":)" +
+                             id_of(run_at(document, 0, 2)) +
+                             R"(,"text":"four","id":"0:1"})";
+  EXPECT_THROW(document.edit(ops(insert + R"(,{"op":"unknown"})")),
+               std::invalid_argument);
+
+  document.edit(ops(insert));
+
+  EXPECT_EQ(text_of(paragraph_at(document, 0)), "one two threefour");
 }
 
 TEST(DocumentEdit, an_op_naming_a_created_element_that_is_not_there_refuses) {

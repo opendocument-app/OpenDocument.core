@@ -60,7 +60,7 @@
 
   // ids for the elements this page creates, `<client>:<n>`; the render wrote
   // numbers, and replay tells the two apart by the type. A page that is not
-  // connected draws its client, as the document remembers the ids of others.
+  // connected draws its client, as the document remembers every id it created.
   var client = Math.floor(Math.random() * 0x7fffffff);
   var lastMinted = 0;
 

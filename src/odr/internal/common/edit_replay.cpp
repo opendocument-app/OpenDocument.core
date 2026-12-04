@@ -172,10 +172,8 @@ void check_same_keys(const nlohmann::json &style, const nlohmann::json &from) {
 /// One envelope, applied op by op.
 class Replay final {
 public:
-  Replay(const Document &document,
-         const std::unordered_map<std::string, ElementIdentifier> &earlier,
-         std::unordered_map<std::string, ElementIdentifier> &created)
-      : m_document{&document}, m_earlier{&earlier}, m_created{&created} {}
+  Replay(const Document &document, abstract::CreatedNames &created)
+      : m_document{&document}, m_created{&created} {}
 
   /// Applies @p op, and answers its inverse, or nothing for an op that has
   /// none.
@@ -263,23 +261,19 @@ public:
 
 private:
   const Document *m_document{nullptr};
-  const std::unordered_map<std::string, ElementIdentifier> *m_earlier{nullptr};
-  std::unordered_map<std::string, ElementIdentifier> *m_created{nullptr};
+  abstract::CreatedNames *m_created{nullptr};
   std::vector<std::string> m_names;
 
   /// The id @p value names: a number the page wrote, or a created id.
   [[nodiscard]] ElementIdentifier id_of(const nlohmann::json &value) const {
     if (value.is_string()) {
       const auto name = value.get<std::string>();
-      if (const auto entry = m_created->find(name);
-          entry != std::end(*m_created)) {
-        return entry->second;
+      const auto entry = m_created->find(name);
+      if (entry == std::end(*m_created)) {
+        throw std::invalid_argument("element " + name +
+                                    " has not been created");
       }
-      if (const auto entry = m_earlier->find(name);
-          entry != std::end(*m_earlier)) {
-        return entry->second;
-      }
-      throw std::invalid_argument("element " + name + " has not been created");
+      return entry->second;
     }
     return integer<ElementIdentifier>(value);
   }
@@ -709,10 +703,9 @@ private:
 
 } // namespace
 
-EditReplay::EditReplay(
-    Document document,
-    std::unordered_map<std::string, ElementIdentifier> earlier)
-    : m_document{std::move(document)}, m_earlier{std::move(earlier)} {}
+EditReplay::EditReplay(Document document,
+                       std::shared_ptr<abstract::CreatedNames> created)
+    : m_document{std::move(document)}, m_created{std::move(created)} {}
 
 nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   if (!envelope.is_object() ||
@@ -723,7 +716,7 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
     throw std::invalid_argument("edit operations must be an array");
   }
 
-  Replay replay(m_document, m_earlier, m_created);
+  Replay replay(m_document, *m_created);
   std::vector<nlohmann::json> inverses;
   bool irreversible = false;
   try {
@@ -747,8 +740,8 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   } catch (const std::exception &error) {
     // what the ops did is taken back in reverse; a failed take-back, or an op
     // without an inverse, leaves the document changed
-    std::unordered_map<std::string, ElementIdentifier> none;
-    Replay rollback(m_document, none, none);
+    abstract::CreatedNames none;
+    Replay rollback(m_document, none);
     bool restored = !irreversible;
     for (const nlohmann::json &inverse : std::ranges::reverse_view(inverses)) {
       try {
@@ -770,7 +763,7 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
 
   nlohmann::json ids = nlohmann::json::object();
   for (const std::string &name : replay.created()) {
-    ids[name] = m_created.at(name);
+    ids[name] = m_created->at(name);
   }
   // an op without an inverse leaves none for the envelope as a whole
   nlohmann::json inverse = nullptr;
