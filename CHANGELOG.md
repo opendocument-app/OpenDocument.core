@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.12.1 - 2026-12-04
+
 ### Editing
 
 - A page kept after a save can edit what it created before it. The next
