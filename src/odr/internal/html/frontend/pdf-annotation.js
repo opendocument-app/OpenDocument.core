@@ -8,6 +8,8 @@
   var color = [1, 0.9, 0.2];
   var width = 2;
   var pending = [];
+  // what `undo` took, newest last; any other change drops it
+  var undone = [];
   var nextId = 1;
 
   function copyArrays(value) {
@@ -32,7 +34,8 @@
     overscrollBehavior: "contain",
   };
 
-  /// Raised as the pending count changes; a stroke counts once it ends.
+  /// Raised as the pending count changes, as `{count, canRedo}`; a stroke
+  /// counts once it ends.
   odr.onAnnotationChange = function () {};
 
   /// Raised as another tool is armed, or none: `{tool}`, as `getTool` answers.
@@ -46,8 +49,26 @@
     }
     reported = pending.length;
     if (typeof odr.onAnnotationChange === "function") {
-      odr.onAnnotationChange({ count: pending.length });
+      odr.onAnnotationChange({
+        count: pending.length,
+        canRedo: undone.length > 0,
+      });
     }
+  }
+
+  function add(annotation) {
+    pending.push(annotation);
+    undone = [];
+  }
+
+  function reduceTo(annotations) {
+    if (annotations.length === pending.length) {
+      return;
+    }
+    pending = annotations;
+    undone = [];
+    redraw();
+    changed();
   }
 
   function pages() {
@@ -410,7 +431,7 @@
     var byPage = selectionBoxes();
     var added = false;
     Object.keys(byPage).forEach(function (index) {
-      pending.push({
+      add({
         id: nextId++,
         page: +index,
         type: type,
@@ -551,7 +572,7 @@
       color: color.slice(),
       width: width,
     };
-    pending.push(stroke);
+    add(stroke);
     strokePointer = event.pointerId;
     strokeData = "M " + p[0] + " " + p[1];
     strokeNode = draw(stroke);
@@ -704,21 +725,29 @@
       return pending.map(snapshot);
     },
     remove: function (id) {
-      pending = pending.filter(function (a) {
-        return a.id !== id;
-      });
-      redraw();
-      changed();
+      reduceTo(
+        pending.filter(function (a) {
+          return a.id !== id;
+        }),
+      );
     },
     undo: function () {
-      pending.pop();
-      redraw();
-      changed();
+      if (pending.length > 0) {
+        undone.push(pending.pop());
+        redraw();
+        changed();
+      }
+    },
+    /// Brings back what `undo` took last, until anything else changes.
+    redo: function () {
+      if (undone.length > 0) {
+        pending.push(undone.pop());
+        redraw();
+        changed();
+      }
     },
     clear: function () {
-      pending = [];
-      redraw();
-      changed();
+      reduceTo([]);
     },
     /// The payload `PdfFile::annotate` takes, in pdf user space.
     getAnnotations: function () {
