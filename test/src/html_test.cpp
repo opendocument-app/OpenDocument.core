@@ -1834,6 +1834,36 @@ TEST(html, a_sheet_states_what_its_grid_is_drawn_from) {
             std::string::npos);
 }
 
+TEST(html, a_page_states_the_language_of_its_document) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document)"
+      R"( xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0")"
+      R"( xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0")"
+      R"( xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0")"
+      R"( xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0")"
+      R"( office:mimetype="application/vnd.oasis.opendocument.text">)"
+      R"(<office:styles><style:default-style style:family="paragraph">)"
+      R"(<style:text-properties fo:language="de" fo:country="DE"/>)"
+      R"(</style:default-style></office:styles>)"
+      R"(<office:body><office:text><text:p>a</text:p></office:text>)"
+      R"(</office:body></office:document>)";
+
+  const auto render = [](const std::string &document) {
+    std::ostringstream out;
+    html::translate(open(File::from_memory(document)), HtmlConfig())
+        .list_views()
+        .at(0)
+        .write_html(out);
+    return out.str();
+  };
+  EXPECT_NE(render(source).find(R"( lang="de-DE")"), std::string::npos);
+
+  std::string none = source;
+  none.replace(none.find(R"(fo:language="de")"), 16, R"(fo:language="zxx")");
+  EXPECT_EQ(render(none).find(R"( lang=")"), std::string::npos);
+}
+
 TEST(html, an_editable_sheet_states_its_locale) {
   const std::string source =
       R"(<?xml version="1.0" encoding="UTF-8"?>)"
