@@ -179,7 +179,7 @@ TEST(HtmlEditSession, a_plain_file_refuses_invalid_versions_and_offsets) {
   const HtmlEditSession session =
       html::translate(file, HtmlConfig()).edit_session();
 
-  for (const nlohmann::json version :
+  for (const nlohmann::json &version :
        {nlohmann::json(3.9), nlohmann::json("3"), nlohmann::json()}) {
     EXPECT_THROW(std::ignore = session.apply(nlohmann::json{
                      {"version", version},
@@ -192,7 +192,7 @@ TEST(HtmlEditSession, a_plain_file_refuses_invalid_versions_and_offsets) {
       std::ignore = session.apply(
           envelope(nlohmann::json::array({text_op("insertText", 0, "X")})));
     }
-    for (const nlohmann::json offset :
+    for (const nlohmann::json &offset :
          {nlohmann::json(1.5), nlohmann::json(-0.5), nlohmann::json(-1),
           nlohmann::json("1")}) {
       nlohmann::json op = text_op("insertText", 0, "x");

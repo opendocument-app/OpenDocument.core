@@ -137,12 +137,13 @@ Ops text_past_text(const nlohmann::json &op, const nlohmann::json &applied,
   return {text_op(op, false, past_delete(a.offset, b), std::move(kept))};
 }
 
-const nlohmann::json &resolved_id(const nlohmann::json &id,
+/// The numeric id @p aliases maps @p id to, else @p id itself.
+const nlohmann::json *resolved_id(const nlohmann::json *id,
                                   const nlohmann::json *aliases) {
-  if (aliases != nullptr && id.is_string()) {
-    const auto found = aliases->find(id.get_ref<const std::string &>());
+  if (aliases != nullptr && id->is_string()) {
+    const auto found = aliases->find(id->get_ref<const std::string &>());
     if (found != aliases->end()) {
-      return *found;
+      return &*found;
     }
   }
   return id;
@@ -150,7 +151,7 @@ const nlohmann::json &resolved_id(const nlohmann::json &id,
 
 bool same_id(const nlohmann::json &a, const nlohmann::json &b,
              const nlohmann::json *aliases) {
-  return resolved_id(a, aliases) == resolved_id(b, aliases);
+  return *resolved_id(&a, aliases) == *resolved_id(&b, aliases);
 }
 
 /// Whether @p op names @p id in a field that names an element.

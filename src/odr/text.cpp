@@ -84,7 +84,10 @@ void write_block(const Element &element, const std::string &marker,
     out.prefix(marker + " ");
   }
   write_children(element, out);
-  out.prefix({});
+  if (!marker.empty()) {
+    // an empty block leaves its marker unused
+    out.prefix({});
+  }
   out.line_break();
 }
 

@@ -885,7 +885,9 @@
         // what the host was last told, as JSON: a page with no selection
         // says nothing
         presence: "null",
-        presenceSeq: 0,
+        // from the clock, so a page that reconnects or reloads under its
+        // client id goes on past what the others saw of it
+        presenceSeq: Date.now(),
         // includes departures, so a delayed update cannot bring a peer back
         presenceSeen: new Map(),
         ahead: new Map(),

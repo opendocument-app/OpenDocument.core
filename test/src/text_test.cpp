@@ -52,6 +52,21 @@ TEST(Text, an_empty_list_item_does_not_number_the_following_block) {
   EXPECT_EQ(text_of("1.\n\n# After\n", FileType::markdown), "After\n");
 }
 
+TEST(Text, a_list_item_keeps_its_number_past_an_empty_first_block) {
+  const std::string odt =
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text">)"
+      R"(<office:automatic-styles><text:list-style style:name="L">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format="1")"
+      R"( style:num-suffix="."/></text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text><text:list text:style-name="L">)"
+      R"(<text:list-item><text:p/><text:p>one</text:p></text:list-item>)"
+      R"(<text:list-item><text:p><draw:frame/>two</text:p></text:list-item>)"
+      R"(</text:list></office:text></office:body></office:document>)";
+
+  EXPECT_EQ(text_of(odt, FileType::opendocument_text), "1. one\n2. two\n");
+}
+
 TEST(Text, presentation_leaves_an_empty_line_between_slides) {
   const std::string odp =
       R"(<?xml version="1.0" encoding="UTF-8"?>)"

@@ -128,8 +128,8 @@ types.
   `splitParagraph` at the start of the new paragraph. The page places the
   caret from the transaction as it applies it, and a presence update then
   only confirms it.
-- Each update carries a per-client `seq`. One older than the last seen is
-  dropped, and one whose `base` precedes the transaction that already moved
+- Each update carries a per-client `seq`, which goes on rising when the client
+  reconnects. One older than the last seen is dropped, and one whose `base` precedes the transaction that already moved
   the caret is ignored, so a late update never pulls the caret back.
 - Local typing moves every remote caret it passes, through the transform of
   decision 4, in the same frame the local text changes.
