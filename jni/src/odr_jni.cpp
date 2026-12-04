@@ -29,9 +29,8 @@ void append_utf8(std::string &out, const std::uint32_t code_point) {
   }
 }
 
-} // namespace
-
-std::string odr_jni::to_string(JNIEnv *env, jstring string) {
+std::string to_utf8(JNIEnv *env, const jstring string,
+                    const bool replace_unpaired) {
   if (string == nullptr) {
     return {};
   }
@@ -55,11 +54,24 @@ std::string odr_jni::to_string(JNIEnv *env, jstring string) {
       ++i;
     }
     if (code_point >= 0xd800 && code_point <= 0xdfff) {
-      throw std::invalid_argument("unpaired UTF-16 surrogate");
+      if (!replace_unpaired) {
+        throw std::invalid_argument("unpaired UTF-16 surrogate");
+      }
+      code_point = 0xfffd;
     }
     append_utf8(result, code_point);
   }
   return result;
+}
+
+} // namespace
+
+std::string odr_jni::to_string(JNIEnv *env, jstring string) {
+  return to_utf8(env, string, false);
+}
+
+std::string odr_jni::to_string_lossy(JNIEnv *env, jstring string) {
+  return to_utf8(env, string, true);
 }
 
 jstring odr_jni::to_jstring(JNIEnv *env, const std::string_view string) {

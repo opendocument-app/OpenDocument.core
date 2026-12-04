@@ -16,6 +16,11 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Bindings
+
+- Java: `new File(path, name)` takes a name cut inside a character, such as half
+  an emoji, and replaces the half with U+FFFD.
+
 ## v7.12.1 - 2026-12-04
 
 ### Editing
