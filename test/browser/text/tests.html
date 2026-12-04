@@ -1633,6 +1633,32 @@
         JSON.parse(odr.editing.getOperations()).version === 3
       );
 
+      var spacer = document.createElement("div");
+      spacer.style.height = "3000px";
+      document.body.appendChild(spacer);
+      select(run(31).firstChild, 2);
+      var typedOn = function () {
+        return run(31).getBoundingClientRect();
+      };
+      window.scrollTo(0, window.scrollY + typedOn().bottom + 50);
+      input("insertText", "x");
+      check("typing scrolls to a caret above the window", typedOn().top >= -1);
+      window.scrollTo(0, window.scrollY + typedOn().top - window.innerHeight);
+      input("insertText", "x");
+      check(
+        "and to one below it",
+        typedOn().bottom <= window.innerHeight + 1
+      );
+      var still = window.scrollY;
+      input("insertText", "x");
+      check("and stays where the caret shows", window.scrollY === still);
+      selectRuns(31, 0, 31, 2);
+      window.scrollTo(0, window.scrollY + typedOn().bottom + 50);
+      still = window.scrollY;
+      input("formatBold");
+      check("formatting a selection does not scroll", window.scrollY === still);
+      spacer.remove();
+
       odr.editing.committed();
       check("committing clears the log", ops().length === 0);
       check("and undo with it", odr.editing.undo() === false);

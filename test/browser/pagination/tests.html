@@ -836,6 +836,41 @@
         "normalizing legacy page boxes preserves manual breaks for native printing",
       );
       w.dispatchEvent(new w.Event("afterprint"));
+
+      // a device too slow for a frame's budget
+      api.setOptions({ enabled: false });
+      adapter.source.firstElementChild.innerHTML = Array.from({ length: 12 }, function (_, i) {
+        var id = 9300 + 10 * i;
+        return (
+          '<x-p data-odr-id="' + id + '"><x-s data-odr-id="' + (id + 1) +
+          '">Line ' + i + "</x-s></x-p>"
+        );
+      }).join("");
+      api.setOptions({ enabled: true });
+      await finish();
+      w.odr.editing.enable();
+      var now = w.performance.now,
+        elapsed = 0;
+      w.performance.now = function () {
+        return (elapsed += 10);
+      };
+      w.scrollTo(0, 0);
+      select(adapter.source.querySelector('[data-odr-id="9361"]'), 2, 2);
+      input("insertParagraph");
+      var caret = w.getSelection().focusNode;
+      caret = caret.nodeType === 1 ? caret : caret.parentElement;
+      check(
+        caret.closest(".odr-pagination-page") !== null,
+        "the line being typed on is laid out at once",
+      );
+      var line = w.odr.getViewportRect(caret);
+      check(
+        w.scrollY > 0 && line.top >= 0 && line.bottom <= w.innerHeight + 1,
+        "and the page scrolls to it",
+      );
+      w.performance.now = now;
+      w.odr.editing.undo();
+      w.odr.editing.disable();
     } catch (error) {
       check(false, error.stack);
     }

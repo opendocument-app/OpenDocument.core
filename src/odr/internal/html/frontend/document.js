@@ -2461,7 +2461,47 @@
     withView(function () {
       beforeInput(event);
     });
+    if (event.defaultPrevented) {
+      revealCaret();
+    }
   });
+
+  /// Scrolls as far as the caret needs: the browser does so only for text it
+  /// writes itself. A selection may end far from what the reader looks at.
+  function revealCaret() {
+    var selection = window.getSelection();
+    if (!selection.isCollapsed || selection.rangeCount === 0) {
+      return;
+    }
+    var caret = document.createRange();
+    caret.setStart(selection.focusNode, selection.focusOffset);
+    var node = caret.startContainer;
+    // an empty line has no rect of its own
+    var measured = caret.getClientRects().length > 0
+      ? caret
+      : node.nodeType === 1
+      ? node
+      : node.parentElement;
+    var rect = odr.getViewportRect
+      ? odr.getViewportRect(measured)
+      : measured.getBoundingClientRect();
+    // an on-screen keyboard shrinks only the visual viewport
+    var shown = window.visualViewport;
+    var top = shown ? shown.offsetTop : 0;
+    var left = shown ? shown.offsetLeft : 0;
+    var bottom = top + (shown ? shown.height : window.innerHeight);
+    var right = left + (shown ? shown.width : window.innerWidth);
+    var x = past(rect.left, rect.right, left, right);
+    var y = past(rect.top, rect.bottom, top, bottom);
+    if (x !== 0 || y !== 0) {
+      window.scrollBy({ left: x, top: y, behavior: "instant" });
+    }
+  }
+
+  /// How far @p from to @p to lies outside @p start to @p end, signed.
+  function past(from, to, start, end) {
+    return from < start ? from - start : Math.max(0, to - end);
+  }
 
   function beforeInput(event) {
     // what the browser wrote before this is a gesture of its own
