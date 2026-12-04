@@ -34,6 +34,10 @@ public:
   [[nodiscard]] std::optional<char32_t>
   code_point_for_glyph(std::uint16_t glyph) const override;
 
+  /// Whether the character map was read from a Unicode subtable, not from a
+  /// symbol or Mac Roman one.
+  [[nodiscard]] bool has_unicode_cmap() const noexcept;
+
   /// The font's character map: code point -> glyph index. This is the single
   /// source of truth — `glyph_for_code_point` / `code_point_for_glyph` read it,
   /// and `write()` serializes it back into the `cmap` table (every other table
@@ -87,6 +91,7 @@ private:
   std::uint16_t m_number_of_h_metrics{};
   FontBBox m_bbox{};
   bool m_symbolic{};
+  bool m_unicode_cmap{};
 
   std::vector<std::uint16_t> m_advance_widths;
   std::map<char32_t, std::uint16_t> m_cmap;

@@ -234,7 +234,8 @@ namespace {
 /// A mini-PDF whose single page references one composite (Type0) font `F0`:
 /// `encoding` (a predefined CMap name) over a descendant `CIDFontType2` with an
 /// `Adobe`/`Identity` `/CIDSystemInfo`, optionally carrying a 2-byte
-/// `/ToUnicode` CMap (mapping the code 0x0041 to `A`).
+/// `/ToUnicode` CMap (mapping the code 0x0041 to `A`) and, as object 8, a width
+/// list that `widths` may refer to.
 std::string composite_font_mini_pdf(const bool with_to_unicode,
                                     const std::string &encoding = "Identity-H",
                                     const std::string &widths = "0 [500 600]") {
@@ -254,9 +255,11 @@ std::string composite_font_mini_pdf(const bool with_to_unicode,
               "/DW 1000 /W [" +
               widths + "] >>");
   if (with_to_unicode) {
-    builder.stream_object("", "1 begincodespacerange\n<0000> <FFFF>\n"
-                              "endcodespacerange\n1 beginbfchar\n"
-                              "<0041> <0041>\nendbfchar\n");
+    builder
+        .stream_object("", "1 begincodespacerange\n<0000> <FFFF>\n"
+                           "endcodespacerange\n1 beginbfchar\n"
+                           "<0041> <0041>\nendbfchar\n")
+        .object("[500 600]");
   }
   return builder.trailer("/Root 1 0 R").build_classic();
 }
@@ -399,6 +402,19 @@ TEST(DocumentParser, composite_font_cid_widths) {
   EXPECT_DOUBLE_EQ(font->advance_width(2), 1.0); // /DW default
   EXPECT_DOUBLE_EQ(font->advance_width(65534), 0.7);
   EXPECT_DOUBLE_EQ(font->advance_width(65535), 0.7);
+}
+
+TEST(DocumentParser, composite_font_cid_widths_indirect_list) {
+  const std::string pdf =
+      composite_font_mini_pdf(true, "Identity-H", "0 8 0 R 2 3 700");
+  DocumentParser parser(std::make_unique<std::istringstream>(pdf));
+  const std::unique_ptr<Document> document = parser.parse_document();
+
+  const Font *font = first_page_font(*document, "F0");
+  ASSERT_NE(font, nullptr);
+  EXPECT_DOUBLE_EQ(font->advance_width(0), 0.5);
+  EXPECT_DOUBLE_EQ(font->advance_width(1), 0.6);
+  EXPECT_DOUBLE_EQ(font->advance_width(2), 0.7);
 }
 
 // Form XObjects are parsed onto the resources with their `/Matrix` and decoded
