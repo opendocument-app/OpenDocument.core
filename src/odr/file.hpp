@@ -168,6 +168,14 @@ enum class FileType {
   // Classification only - never detected from its bytes.
   // https://en.wikipedia.org/wiki/HTML
   hypertext_markup_language,
+
+  // https://en.wikipedia.org/wiki/RAR_(file_format)
+  roshal_archive,
+  // https://en.wikipedia.org/wiki/Tar_(computing)
+  tape_archive,
+  // A tar inside opens as its entries, any other file as one entry.
+  // https://en.wikipedia.org/wiki/Gzip
+  gzip,
 };
 
 /// Collection of file categories.

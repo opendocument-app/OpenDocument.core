@@ -52,6 +52,11 @@ class OpenDocumentCoreConan(ConanFile):
             "argon2", "argon2_simd64", "argon2_simd4x64", "argon2_avx512",
             "base64", "hex",
         ]),
+        # only the rar, tar and gzip readers are linked: zlib for gzip, and
+        # without it libarchive would run an external `gzip`
+        "libarchive/*:with_acl": False,
+        "libarchive/*:with_iconv": False,
+        "libarchive/*:with_zlib": True,
     }
 
     exports_sources = ["LICENSE", "apple/*", "cli/*", "cmake/*", "jni/*", "python/*", "resources/dist/*", "wasm/*", "src/*", "CMakeLists.txt"]
@@ -64,6 +69,7 @@ class OpenDocumentCoreConan(ConanFile):
         self.requires("pugixml/1.15")
         self.requires("botan/3.14.1")
         self.requires("fmt/11.2.0")
+        self.requires("libarchive/3.8.7")
         self.requires("md4c/0.5.2")
         self.requires("miniz/3.1.1")
         self.requires("nlohmann_json/3.12.0")

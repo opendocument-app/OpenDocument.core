@@ -46,6 +46,7 @@ An editable page records the user's edits as an op log, and
 | csv | yes | yes | Cell values only. Saves as UTF-8. |
 | json, xml | yes | no | |
 | zip, cfb | yes | no | Archive listing. |
+| rar, tar, gz | yes | no | Archive listing through libarchive. RAR 4 and 5: encrypted entries are listed but not read. A gz of a tar lists the tar, of anything else the one file. |
 | png, gif, jpeg, bmp, webp, tiff, heif, avif, jxl, ico, svg, svm | yes | no | Images. |
 | ttf, otf | yes | no | Font specimen page. |
 | mp3, m4a, ogg, wav, flac, mp4, mov, 3gp, mkv, avi | passthrough | no | Detected by content; the browser plays the original bytes in an html media page. |

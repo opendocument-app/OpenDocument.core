@@ -10,6 +10,7 @@
 #include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 
+#include <algorithm>
 #include <istream>
 #include <memory>
 #include <string_view>
@@ -83,12 +84,25 @@ FileType iso_base_media_file_type(const std::string &head) {
 } // namespace
 
 FileType magic::file_type(const std::string &magic) {
+  // first: a tar starts with the name of its first entry, which may look like
+  // any other signature
+  if (std::string_view(magic).substr(std::min<std::size_t>(magic.size(), 257),
+                                     5) == "ustar") {
+    return FileType::tape_archive;
+  }
   // https://en.wikipedia.org/wiki/List_of_file_signatures
   if (match_magic(magic, "50 4B 03 04")) {
     return FileType::zip;
   }
   if (match_magic(magic, "D0 CF 11 E0 A1 B1 1A E1")) {
     return FileType::compound_file_binary_format;
+  }
+  // RAR 4 continues with `00`, RAR 5 with `01 00`
+  if (match_magic(magic, "52 61 72 21 1A 07")) {
+    return FileType::roshal_archive;
+  }
+  if (match_magic(magic, "1F 8B 08")) {
+    return FileType::gzip;
   }
   if (match_magic(magic, "25 50 44 46 2D")) {
     return FileType::portable_document_format;
@@ -188,8 +202,8 @@ FileType magic::file_type(const std::string &magic) {
 }
 
 FileType magic::file_type(std::istream &in) {
-  // an enhanced metafile names itself at offset 40, so the head has to reach 44
-  static constexpr std::size_t head_size = 64;
+  // a tar names itself at offset 257, in its first 512 byte header
+  static constexpr std::size_t head_size = 512;
 
   return file_type(util::stream::read(in, head_size));
 }

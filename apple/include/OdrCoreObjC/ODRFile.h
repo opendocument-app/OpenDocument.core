@@ -92,6 +92,10 @@ typedef NS_ENUM(NSInteger, ODRFileType) {
   ODRFileTypeIworkKeynote,
 
   ODRFileTypeHypertextMarkupLanguage,
+
+  ODRFileTypeRoshalArchive,
+  ODRFileTypeTapeArchive,
+  ODRFileTypeGzip,
 } NS_SWIFT_NAME(FileType);
 
 typedef NS_ENUM(NSInteger, ODRFileCategory) {
