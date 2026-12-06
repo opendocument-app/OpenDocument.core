@@ -88,11 +88,13 @@ Emscripten only. See [`README.md`](README.md) for the conan invocation and
   as a JavaScript exception, a `catch` never runs), and names its flags in the
   package id, or conan would reuse the dependencies built with
   `-fwasm-exceptions`. `scripts/wasm_has_no_native_eh.py` checks the result.
-- The page module targets Chrome 74 (`-sMIN_CHROME_VERSION`), for the same
-  WebViews. Emscripten transpiles its glue below 85, but adds the MODULARIZE
+- The page module targets Chrome 69 (`-sMIN_CHROME_VERSION`), the WebView of
+  the API 26 emulator. Below 74 emscripten lowers the sign-extension
+  operators, which V8 6.9 accepts but at times computes wrong: `isspace` in
+  `strtol` then skipped digits, and `std::stoi` aborted. Emscripten transpiles its glue below 85, but adds the MODULARIZE
   wrapper after that, so a post-link step runs emscripten's babel over the
   whole script again. `page/check_syntax.cjs` then fails the build on an
-  operator that Chrome 74 cannot parse. Emscripten #25880 fixes the wrapper,
+  operator that Chrome 69 cannot parse. Emscripten #25880 fixes the wrapper,
   but only below Firefox 74 or with `LEGACY_VM_SUPPORT`; once the emsdk has
   it and one of those is set, the babel step can go.
 - The formula code (`odr_formula_oz`) and `page/odr_page.cpp` build
