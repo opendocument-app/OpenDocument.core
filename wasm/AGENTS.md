@@ -95,6 +95,16 @@ Emscripten only. See [`README.md`](README.md) for the conan invocation and
   operator that Chrome 74 cannot parse. Emscripten #25880 fixes the wrapper,
   but only below Firefox 74 or with `LEGACY_VM_SUPPORT`; once the emsdk has
   it and one of those is set, the babel step can go.
+- Below Chrome 74 the page does not load the module (`editing.js`,
+  `odr.editing.hasModule()`). Its sheet then behaves as one rendered without
+  the module: formula cells are locked, and go stale instead of computing.
+  V8 6.9 (WebView 69, Android 8 without WebView updates) fails it either way.
+  Built for 74 it uses sign extension, which 6.9 at times computes wrong:
+  `std::stoi` in `round_decimal` then aborts. Built for 69 the sign extension
+  is lowered, and 6.9 crashes the process with SIGILL while compiling it
+  (#1475, reverted in #1476). If old WebViews ever matter, a `-sWASM=0` build
+  of the same module could compute there, at the cost of a second module in
+  the page.
 - The formula code (`odr_formula_oz`) and `page/odr_page.cpp` build
   with `-fno-exceptions` in every wasm build, so a `throw` or a `catch` there
   fails it. The rest of the library they link (`odr_oz`) still throws.

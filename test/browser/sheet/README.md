@@ -27,6 +27,7 @@ open http://localhost:8732/dates.html
 open http://localhost:8732/rows.html
 open http://localhost:8732/columns.html
 open http://localhost:8732/formulas.html
+open http://localhost:8732/formula-old-chrome.html
 open http://localhost:8732/formula-chain.html
 open http://localhost:8732/formula-structure.html
 open http://localhost:8732/formula-input.html

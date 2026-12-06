@@ -36,6 +36,7 @@ serve(
         "rows.html",
         "columns.html",
         "formulas.html",
+        "formula-old-chrome.html",
         "formula-chain.html",
         "formula-structure.html",
         "formula-input.html",

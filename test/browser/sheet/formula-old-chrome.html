@@ -1,0 +1,124 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet formula checks before Chrome 74</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+  </head>
+  <body
+    class="odr-body odr-gridlines-soft"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+    data-odr-formula-syntax="opendocument"
+    data-odr-formula-settings='{"dialect":"libreoffice","nullDate":0}'
+  >
+    <!-- The sheet of `formulas.html`, in a browser that says it is Chrome 69,
+         with its formula cells unlocked as a render with the module writes
+         them: the page carries the module but does not load it. C1 adds A1 and B1, A2 reads C1 in a format of two
+         decimals, B2 compares A1, A3 divides by A1 - 1 and shows an error, B3
+         asks for the system and has no answer, C3 is a date of B1, and C2 reads
+         itself and A1. -->
+    <div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-name="Sheet1">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+            <th class="odr-sheet-column-header">C</th>
+          </tr>
+        </thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <tbody>
+          <tr>
+            <th class="odr-sheet-row-header">1</th>
+            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">1</td>
+            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">2</td>
+            <td class="odr-value-type-float" data-odr-formula="of:=[.A1]+[.B1]" data-odr-reads="0,0,1,0,0" style="max-width:0;white-space:nowrap">3</td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">2</th>
+            <td class="odr-value-type-float" data-odr-formula="of:=[.C1]*10" data-odr-reads="0,2,2,0,0" data-odr-value="30" data-odr-format="0.00" style="max-width:0;white-space:nowrap">30.00</td>
+            <td data-odr-formula="of:=IF([.A1]&gt;5;&quot;big&quot;;&quot;small&quot;)" data-odr-reads="0,0,0,0,0" style="max-width:0;white-space:nowrap">small</td>
+            <td class="odr-value-type-float" data-odr-formula="of:=[.C2]+[.A1]" data-odr-reads="0,2,2,1,1 0,0,0,0,0" style="max-width:0;white-space:nowrap">0</td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">3</th>
+            <td data-odr-formula="of:=1/([.A1]-1)" data-odr-reads="0,0,0,0,0" data-odr-type="error" style="max-width:0;white-space:nowrap">#DIV/0!</td>
+            <td class="odr-value-type-float" data-odr-formula="of:=INFO(&quot;system&quot;)&amp;[.A1]" data-odr-reads="0,0,*,0,*" style="max-width:0;white-space:nowrap">45000</td>
+            <td class="odr-value-type-date" data-odr-formula="of:=[.B1]+45000" data-odr-reads="0,1,1,0,0" data-odr-value="45002" data-odr-format="YYYY-MM-DD" style="max-width:0;white-space:nowrap">2023-03-17</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="report"></div>
+    <script>
+      Object.defineProperty(navigator, "userAgent", {
+        value:
+          "Mozilla/5.0 (Linux; Android 8.0.0; wv) AppleWebKit/537.36 " +
+          "(KHTML, like Gecko) Version/4.0 Chrome/69.0.3497.100 Mobile Safari/537.36",
+      });
+      var created = 0;
+    </script>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="odr-page.js"></script>
+    <script>
+      var original = createOdrPage;
+      createOdrPage = function () {
+        ++created;
+        return original.apply(this, arguments);
+      };
+    </script>
+    <script src="sheet-editing.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function stale(column, row) {
+        return odr.sheet.cellAt(column, row).classList.contains("odr-sheet-stale");
+      }
+
+      check("the page carries the module", typeof createOdrPage === "function");
+      check("but says it does not compute with it", odr.editing.hasModule() === false);
+      check("and offers none", odr.editing.module() === null);
+      odr.editing.enable();
+      odr.editing.loadFormulas().then(function (computes) {
+        check("so the sheet does not compute", computes === false);
+
+        odr.editing.editAt(0, 0);
+        var editor = document.querySelector(".odr-sheet-editor");
+        editor.value = "6";
+        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        check("an edit still takes", odr.sheet.cellAt(0, 0).textContent === "6");
+        check(
+          "and marks the formulas that read it stale, as they showed",
+          stale(2, 0) && odr.sheet.cellAt(2, 0).textContent === "3"
+        );
+        check(
+          "a formula cell is locked, as in a page without the module",
+          odr.editing.lockAt(2, 0) === "formula" && odr.editing.lockAt(0, 0) === null
+        );
+        var refused = [];
+        odr.onEditRefused = function (event) {
+          refused.push(event.reason);
+        };
+        check(
+          "and opening it is refused as one",
+          odr.editing.editAt(2, 0) === false && refused.join() === "formula"
+        );
+        check("the module was never created", created === 0);
+      });
+    </script>
+  </body>
+</html>
