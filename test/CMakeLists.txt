@@ -40,6 +40,7 @@ add_executable(odr_test
         "src/file_test.cpp"
         "src/html_output_test.cpp"
         "src/html_test.cpp"
+        "src/image_description_test.cpp"
         "src/logger_test.cpp"
         "src/malformed_corpus_test.cpp"
         "src/odr_test.cpp"

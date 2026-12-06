@@ -8,6 +8,7 @@
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
+#include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
 
@@ -27,6 +28,20 @@ namespace odr::internal::ooxml::text {
 namespace {
 EngineAdapters create_adapters(const Document &document,
                                ElementRegistry &registry);
+
+/// Word marks a decorative picture in an extension of its `wp:docPr`.
+bool is_decorative(const pugi::xml_node properties) {
+  for (const pugi::xml_node extension :
+       properties.child("a:extLst").children("a:ext")) {
+    for (const pugi::xml_node child : extension.children()) {
+      if (std::string_view(child.name()).ends_with(":decorative")) {
+        const std::string_view value = child.attribute("val").value();
+        return value == "1" || value == "true";
+      }
+    }
+  }
+  return false;
+}
 
 /// `w:top` and `w:bottom` are signed: a negative margin lets the header flow
 /// into the body, which as a CSS margin would push the text off the page.
@@ -766,6 +781,24 @@ public:
     }
     // an unresolvable relationship leaves no href rather than a broken one
     return "";
+  }
+  [[nodiscard]] std::optional<std::string>
+  image_description(const ElementIdentifier element_id) const override {
+    // `a:graphicData` sits in `a:graphic`, beside the `wp:docPr` of its
+    // `wp:inline` or `wp:anchor`
+    const pugi::xml_node properties =
+        get_node(element_id).parent().parent().child("wp:docPr");
+    if (is_decorative(properties)) {
+      return std::nullopt;
+    }
+    for (const char *name : {"descr", "title"}) {
+      if (std::string text =
+              util::string::trim(properties.attribute(name).value());
+          !text.empty()) {
+        return text;
+      }
+    }
+    return std::nullopt;
   }
 
 private:

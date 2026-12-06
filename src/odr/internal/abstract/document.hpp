@@ -843,6 +843,8 @@ public:
   image_file(ElementIdentifier element_id) const = 0;
   [[nodiscard]] virtual std::string
   image_href(ElementIdentifier element_id) const = 0;
+  [[nodiscard]] virtual std::optional<std::string>
+  image_description(ElementIdentifier element_id) const = 0;
 };
 
 } // namespace odr::internal::abstract

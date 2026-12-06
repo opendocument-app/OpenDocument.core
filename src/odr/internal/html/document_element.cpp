@@ -13,6 +13,7 @@
 #include <odr/internal/html/html_writer.hpp>
 #include <odr/internal/html/image_file.hpp>
 #include <odr/internal/util/number_util.hpp>
+#include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
 #include <algorithm>
@@ -606,6 +607,21 @@ void html::translate_table(const Element &element, const WritingState &state) {
 namespace html {
 namespace {
 
+/// The `alt` of @p image. Word fills a picture's description with the name of
+/// the file it was inserted from, which describes nothing.
+std::string image_alt(const Image &image) {
+  const std::string description = image.description().value_or("");
+  const std::string name = util::string::to_lower(description);
+  for (const std::string_view extension :
+       {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".emf",
+        ".wmf", ".svg", ".webp"}) {
+    if (name.ends_with(extension)) {
+      return "";
+    }
+  }
+  return xml::escape_attribute(description);
+}
+
 /// An embedded image that repeats: an svg `image` where first written, a
 /// `use` of it after.
 void write_shared_image(const Image &image, const WritingState &state) {
@@ -681,8 +697,8 @@ void html::translate_image(const Element &element, const WritingState &state) {
       HtmlElementOptions()
           .set_close_type(HtmlCloseType::trailing)
           .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
-            // the model carries no description, and an empty one is skipped
-            clb("alt", "");
+            // without a description a reader skips the picture
+            clb("alt", image_alt(image));
             clb("onerror", image_error_handler);
             if (resource_location.has_value()) {
               clb("src", xml::escape_attribute(resource_location.value()));

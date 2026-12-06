@@ -698,6 +698,8 @@ public:
   [[nodiscard]] bool is_internal() const;
   [[nodiscard]] std::optional<File> file() const;
   [[nodiscard]] std::string href() const;
+  /// The text alternative its author gave the picture, for `alt`.
+  [[nodiscard]] std::optional<std::string> description() const;
 };
 
 } // namespace odr

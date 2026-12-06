@@ -2865,6 +2865,19 @@ public:
     }
     return href;
   }
+  [[nodiscard]] std::optional<std::string>
+  image_description(const ElementIdentifier element_id) const override {
+    // LibreOffice writes its short text alternative to `svg:title` and the
+    // longer description to `svg:desc`
+    const pugi::xml_node frame = get_node(element_id).parent();
+    for (const char *name : {"svg:title", "svg:desc"}) {
+      if (std::string text = util::string::trim(frame.child(name).text().get());
+          !text.empty()) {
+        return text;
+      }
+    }
+    return std::nullopt;
+  }
 
 private:
   /// A page's own fill, else its master page's unless

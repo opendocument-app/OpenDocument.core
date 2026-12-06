@@ -17,6 +17,7 @@
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_parser.hpp>
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_references.hpp>
 #include <odr/internal/util/number_util.hpp>
+#include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
 
@@ -2289,6 +2290,21 @@ public:
     }
     // an unresolvable relationship leaves no href rather than a broken one
     return "";
+  }
+  [[nodiscard]] std::optional<std::string>
+  image_description(const ElementIdentifier element_id) const override {
+    // the `a:blip` sits in `xdr:blipFill`, beside the picture's `xdr:nvPicPr`
+    std::string text = util::string::trim(get_node(element_id)
+                                              .parent()
+                                              .parent()
+                                              .child("xdr:nvPicPr")
+                                              .child("xdr:cNvPr")
+                                              .attribute("descr")
+                                              .value());
+    if (text.empty()) {
+      return std::nullopt;
+    }
+    return text;
   }
 
 private:
