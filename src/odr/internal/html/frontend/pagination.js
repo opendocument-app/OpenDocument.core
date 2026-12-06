@@ -41,7 +41,8 @@
     searching = false,
     printing = false,
     restartPending = false,
-    replacingPages = 0;
+    replacingPages = 0,
+    started = false;
   // Until the first pages fill the viewport, at their fit: what shows before
   // is the source unfitted, or a page about to be scaled.
   var opening = options.enabled;
@@ -427,6 +428,7 @@
     view.restore(selection);
   }
   function start() {
+    started = true;
     if (view.isComposing()) {
       restartPending = true;
       busy();
@@ -957,8 +959,11 @@
     printing = false;
     start();
   });
-  // after the scripts that follow, which listen to the first pass
+  // after the scripts that follow, which listen to the first pass, unless a
+  // host started it already
   if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", start);
+    document.addEventListener("DOMContentLoaded", function () {
+      if (!started) start();
+    });
   else start();
 })();
