@@ -68,8 +68,9 @@ page -> host  {type: "readAloud", detail: {id, text, lang, flush}}  // speak thi
 - Left out: headers and footers, and list markers. A voice spells a bullet's
   glyph and runs a number into the item's first word.
 - A picture is read by its description, the `alt` of its `img`, where the
-  document has one. The renderer writes no description yet, only the
-  placeholder it shows for a picture that does not load, which is not read.
+  document has one. The renderer writes no description yet, so `alt` is
+  empty, and only a picture that fails to load gets a placeholder, which is
+  not read.
 - A table is read row by row, a cell at a time, with no announcement.
 - `lang` is the document's language, which the host knows today; a host
   that lacks the voice keeps its own. Per-span languages would need core to

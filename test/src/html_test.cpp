@@ -1694,6 +1694,16 @@ TEST(html, a_sheet_lists_the_images_of_a_chunk_that_loads_later) {
   }));
 }
 
+TEST(html, an_image_has_an_empty_alt_until_it_fails_to_load) {
+  const std::string page =
+      render_image_odt("https://x.example/a.png", external_content_config());
+  EXPECT_NE(page.find(R"(alt="")"), std::string::npos);
+  EXPECT_NE(
+      page.find(
+          R"(onerror="this.alt='Error: image not found or unsupported'")"),
+      std::string::npos);
+}
+
 TEST(html, an_external_image_loads_only_with_external_content) {
   for (const std::string source :
        {"https://x.example/a.png", "a.png", "file:///etc/passwd"}) {

@@ -19,7 +19,8 @@ The release run heads these entries with the version and opens a fresh
 ### HTML output
 
 - An image's `alt` is empty, so a screen reader skips it. It said "Error:
-  image not found or unsupported" for every picture, shown or not.
+  image not found or unsupported" for every picture, shown or not. A picture
+  that fails to load still shows that text.
 
 ### Text documents and presentations
 
