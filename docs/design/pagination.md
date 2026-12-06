@@ -86,10 +86,11 @@ already shown. Until the first pass fills the viewport, the paginated root is
 `visibility: hidden`, so neither the unpaginated source nor a page before
 `viewport.js` fits it is painted. The pass starts at `DOMContentLoaded`, after
 `viewport.js` listens for it; a pass that throws shows the root at once, and a
-CSS animation shows it after five seconds if no script runs at all. Between edits a batch only adds pages at the frontier, so
-the text above it does not move and the scroll offset is kept. Edit reflow captures a
-reading-position anchor before removing page boxes, since that removal can clamp
-the browser's scroll position. If the viewport starts in a margin or header,
+CSS animation shows it after five seconds if no script runs at all. Between
+edits a batch only adds pages at the frontier, so the text above it does not
+move and the scroll offset is kept. Edit reflow captures a reading-position
+anchor before removing page boxes, since that removal can clamp the browser's
+scroll position. If the viewport starts in a margin or header,
 reflow restores the saved scroll offset instead. The column temporarily retains
 its height until the visible pages are rebuilt, so an intermediate frame cannot
 clamp that offset. Unformatted remainders are not used as reading anchors.

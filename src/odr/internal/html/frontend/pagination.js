@@ -75,8 +75,8 @@
     opening = false;
     root.classList.add("odr-pagination-shown");
   }
-  // A pass that throws shows what it leaves, as without the opening state,
-  // rather than nothing until the stylesheet's fallback.
+  // A pass that throws while opening shows what it leaves, not nothing until
+  // the stylesheet's fallback.
   function revealing(pass) {
     return function () {
       try {

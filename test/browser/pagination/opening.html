@@ -59,7 +59,8 @@
       for (var fault in faults) frames[fault] = open(fault);
       await delay(1000);
       check(
-        visible(frames.none) &&
+        !frames.none.contentWindow.thrown &&
+          visible(frames.none) &&
           frames.none.contentDocument.querySelectorAll(".odr-pagination-page")
             .length > 0,
         "a first pass shows its pages",
