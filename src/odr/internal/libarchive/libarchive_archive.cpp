@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <istream>
+#include <mutex>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -79,21 +80,24 @@ public:
     std::string result;
     while (true) {
       const la_ssize_t read =
-          archive_read_data(m_archive.get(), m_buffer.data(), m_buffer.size());
+          archive_read_data(m_archive.get(), m_output.data(), m_output.size());
       if (read < 0) {
         throw_error();
       }
       if (read == 0) {
         return result;
       }
-      result.append(m_buffer.data(), static_cast<std::size_t>(read));
+      result.append(m_output.data(), static_cast<std::size_t>(read));
     }
   }
 
 private:
   std::unique_ptr<std::istream> m_stream;
   static constexpr std::size_t buffer_size = std::size_t{64} * 1024;
-  std::string m_buffer = std::string(buffer_size, '\0');
+  /// What the read callback hands libarchive, which reads from it until the
+  /// next callback, so nothing else may write to it.
+  std::string m_input = std::string(buffer_size, '\0');
+  std::string m_output = std::string(buffer_size, '\0');
   std::unique_ptr<archive, ArchiveDeleter> m_archive;
 
   [[noreturn]] void throw_error() const {
@@ -104,12 +108,12 @@ private:
   static la_ssize_t read_callback(archive *, void *const client,
                                   const void **const buffer) {
     auto &self = *static_cast<Reader *>(client);
-    self.m_stream->read(self.m_buffer.data(),
-                        static_cast<std::streamsize>(self.m_buffer.size()));
+    self.m_stream->read(self.m_input.data(),
+                        static_cast<std::streamsize>(self.m_input.size()));
     if (self.m_stream->bad()) {
       return -1;
     }
-    *buffer = self.m_buffer.data();
+    *buffer = self.m_input.data();
     return static_cast<la_ssize_t>(self.m_stream->gcount());
   }
 
@@ -148,15 +152,53 @@ private:
   }
 };
 
+/// Reads the entries of one archive. A read continues where the last one
+/// stopped, so reading every entry in order decompresses a solid archive once.
+class EntryReader final {
+public:
+  EntryReader(std::shared_ptr<abstract::File> file, const FileType file_type)
+      : m_file{std::move(file)}, m_file_type{file_type} {}
+
+  [[nodiscard]] std::string read(const std::size_t index) {
+    const std::lock_guard lock(m_mutex);
+    if (m_reader == nullptr || index < m_next_index) {
+      m_reader.reset();
+      m_reader = std::make_unique<Reader>(*m_file, m_file_type);
+      m_next_index = 0;
+    }
+    try {
+      for (; m_next_index <= index; ++m_next_index) {
+        if (m_reader->next() == nullptr) {
+          throw std::runtime_error("archive entry vanished");
+        }
+        if (m_next_index < index) {
+          m_reader->skip_data();
+        }
+      }
+      return m_reader->read_data();
+    } catch (...) {
+      m_reader.reset();
+      throw;
+    }
+  }
+
+private:
+  std::shared_ptr<abstract::File> m_file;
+  FileType m_file_type;
+  std::mutex m_mutex;
+  std::unique_ptr<Reader> m_reader;
+  /// The index of the header `m_reader` reads next.
+  std::size_t m_next_index{0};
+};
+
 /// An entry whose bytes are decompressed when read.
 class EntryFile final : public abstract::File {
 public:
-  EntryFile(std::shared_ptr<abstract::File> archive_file,
-            const FileType file_type, const std::size_t index, std::string name,
-            const std::optional<std::size_t> size, const bool encrypted)
-      : m_archive_file{std::move(archive_file)}, m_file_type{file_type},
-        m_index{index}, m_name{std::move(name)}, m_size{size},
-        m_encrypted{encrypted} {}
+  EntryFile(std::shared_ptr<EntryReader> reader, const std::size_t index,
+            std::string name, const std::optional<std::size_t> size,
+            const bool encrypted)
+      : m_reader{std::move(reader)}, m_index{index}, m_name{std::move(name)},
+        m_size{size}, m_encrypted{encrypted} {}
 
   [[nodiscard]] FileLocation location() const noexcept override {
     return FileLocation::memory;
@@ -184,8 +226,7 @@ public:
   }
 
 private:
-  std::shared_ptr<abstract::File> m_archive_file;
-  FileType m_file_type;
+  std::shared_ptr<EntryReader> m_reader;
   std::size_t m_index{0};
   std::string m_name;
   std::optional<std::size_t> m_size;
@@ -195,17 +236,7 @@ private:
     if (m_encrypted) {
       throw FileEncryptedError();
     }
-    Reader reader(*m_archive_file, m_file_type);
-    for (std::size_t i = 0; i < m_index; ++i) {
-      if (reader.next() == nullptr) {
-        throw std::runtime_error("archive entry vanished");
-      }
-      reader.skip_data();
-    }
-    if (reader.next() == nullptr) {
-      throw std::runtime_error("archive entry vanished");
-    }
-    return reader.read_data();
+    return m_reader->read(m_index);
   }
 };
 
@@ -234,6 +265,7 @@ LibarchiveArchive::LibarchiveArchive(
     throw NullPointerError("file");
   }
 
+  const auto entry_reader = std::make_shared<EntryReader>(file, file_type);
   Reader reader(*file, file_type);
   for (std::size_t index = 0;; ++index) {
     archive_entry *const entry = reader.next();
@@ -241,8 +273,12 @@ LibarchiveArchive::LibarchiveArchive(
       break;
     }
 
-    const std::optional<AbsPath> path =
-        entry_path(archive_entry_pathname_utf8(entry));
+    // without iconv a legacy code page name has no utf-8 form
+    const char *pathname = archive_entry_pathname_utf8(entry);
+    if (pathname == nullptr) {
+      pathname = archive_entry_pathname(entry);
+    }
+    const std::optional<AbsPath> path = entry_path(pathname);
     const auto type = archive_entry_filetype(entry);
     if (path.has_value() && type == AE_IFDIR) {
       m_entries.push_back({.path = *path, .file = nullptr});
@@ -254,7 +290,7 @@ LibarchiveArchive::LibarchiveArchive(
       }
       m_entries.push_back({.path = *path,
                            .file = std::make_shared<EntryFile>(
-                               file, file_type, index, path->basename(), size,
+                               entry_reader, index, path->basename(), size,
                                archive_entry_is_data_encrypted(entry) != 0)});
     }
 

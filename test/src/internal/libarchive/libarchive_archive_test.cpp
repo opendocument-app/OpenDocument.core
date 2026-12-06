@@ -5,6 +5,7 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/common/path.hpp>
+#include <odr/internal/deflate/deflate_util.hpp>
 #include <odr/internal/libarchive/libarchive_file.hpp>
 #include <odr/internal/magic.hpp>
 #include <odr/internal/util/stream_util.hpp>
@@ -18,10 +19,13 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 using namespace odr;
 using namespace odr::internal;
 using namespace odr::internal::libarchive;
+using namespace std::string_literals;
 
 namespace {
 
@@ -90,6 +94,50 @@ std::shared_ptr<abstract::File> from_hex(const std::string_view hex) {
         std::stoi(std::string(hex.substr(i, 2)), nullptr, 16)));
   }
   return std::make_shared<MemoryFile>(std::move(bytes));
+}
+
+std::string vint(std::uint64_t value) {
+  std::string result;
+  do {
+    auto byte = static_cast<std::uint8_t>(value & 0x7f);
+    value >>= 7;
+    if (value != 0) {
+      byte |= 0x80;
+    }
+    result.push_back(static_cast<char>(byte));
+  } while (value != 0);
+  return result;
+}
+
+std::string le32(const std::uint32_t value) {
+  std::string result;
+  for (std::uint32_t shift = 0; shift < 32; shift += 8) {
+    result.push_back(static_cast<char>((value >> shift) & 0xff));
+  }
+  return result;
+}
+
+/// A RAR 5 header from its type on ("RAR 5.0 archive format", rarlab.com).
+std::string rar5_header(const std::string &body) {
+  const std::string header = vint(body.size()) + body;
+  return le32(deflate::crc32(header)) + header;
+}
+
+/// A RAR 5 archive of stored files, written by a Windows host.
+std::shared_ptr<abstract::File> rar5_stored_archive(
+    const std::vector<std::pair<std::string, std::string>> &files) {
+  std::string result = "Rar!\x1a\x07\x01\x00"s;
+  result += rar5_header(vint(1) + vint(0) + vint(0));
+  for (const auto &[name, data] : files) {
+    // file header, data area, CRC32 present, attribute "archive", stored
+    result += rar5_header(vint(2) + vint(0x0002) + vint(data.size()) +
+                          vint(0x0004) + vint(data.size()) + vint(0x20) +
+                          le32(deflate::crc32(data)) + vint(0) + vint(0) +
+                          vint(name.size()) + name);
+    result += data;
+  }
+  result += rar5_header(vint(5) + vint(0) + vint(0));
+  return std::make_shared<MemoryFile>(std::move(result));
 }
 
 std::string read(const abstract::Filesystem &filesystem,
@@ -169,4 +217,38 @@ TEST(LibarchiveArchive, save) {
   const LibarchiveFile file(from_hex(rar5_stored), FileType::roshal_archive);
   std::ostringstream out;
   EXPECT_THROW(file.archive()->save(out), UnsupportedOperation);
+}
+
+TEST(LibarchiveArchive, an_entry_larger_than_a_read) {
+  std::string big(200000, '\0');
+  for (std::size_t i = 0; i < big.size(); ++i) {
+    big[i] = static_cast<char>((i * 7 + i / 251) & 0xff);
+  }
+  const LibarchiveFile file(rar5_stored_archive({{"big.bin", big}}),
+                            FileType::roshal_archive);
+
+  EXPECT_EQ(read(*file.archive()->as_filesystem(), "/big.bin"), big);
+}
+
+TEST(LibarchiveArchive, entries_read_in_any_order) {
+  const LibarchiveFile file(
+      rar5_stored_archive(
+          {{"a.txt", "first"}, {"b.txt", "second"}, {"c.txt", "third"}}),
+      FileType::roshal_archive);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  EXPECT_EQ(read(*filesystem, "/b.txt"), "second");
+  EXPECT_EQ(read(*filesystem, "/a.txt"), "first");
+  EXPECT_EQ(read(*filesystem, "/c.txt"), "third");
+  EXPECT_EQ(read(*filesystem, "/c.txt"), "third");
+}
+
+TEST(LibarchiveArchive, an_entry_outside_the_root_is_dropped) {
+  const LibarchiveFile file(
+      rar5_stored_archive({{"../up.txt", "up"}, {"a/../in.txt", "in"}}),
+      FileType::roshal_archive);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  EXPECT_EQ(file.file_meta().entry_count, 1);
+  EXPECT_EQ(read(*filesystem, "/in.txt"), "in");
 }
