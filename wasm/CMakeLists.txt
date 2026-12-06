@@ -125,6 +125,10 @@ if (TARGET odr_formula_oz)
             "$<TARGET_FILE:odr_page_wasm>" -o "$<TARGET_FILE:odr_page_wasm>"
             --presets @babel/preset-env
             --config-file "${CMAKE_CURRENT_BINARY_DIR}/page/babel.json"
+            COMMAND "${ODR_PAGE_NODE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/page/check_syntax.cjs"
+            "${EMSCRIPTEN_ROOT_PATH}/node_modules/acorn"
+            "$<TARGET_FILE:odr_page_wasm>"
             WORKING_DIRECTORY "${EMSCRIPTEN_ROOT_PATH}"
             VERBATIM
     )
