@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Spreadsheets
+
+- The formula module of an editable sheet loads in a WebView before Chrome 85,
+  down to 74. Before, its script did not parse there, and no formula cell
+  computed after an edit.
+
 ## v7.12.2 - 2026-12-04
 
 ### File types

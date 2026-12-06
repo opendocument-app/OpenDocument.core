@@ -110,6 +110,17 @@ if (TARGET odr_formula_oz)
             # callback that reads it, so a chain of them nests evaluations
             -sSTACK_SIZE=1048576
             -sDYNAMIC_EXECUTION=0
+            # an app's WebView may be older than emscripten's default of 85;
+            # below it the glue is transpiled, and 74 needs no wasm lowering
+            -sMIN_CHROME_VERSION=74
+    )
+    find_program(ODR_PAGE_NODE NAMES node nodejs REQUIRED)
+    add_custom_command(TARGET odr_page_wasm POST_BUILD
+            COMMAND "${ODR_PAGE_NODE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/page/old_webview.cjs"
+            "${EMSCRIPTEN_ROOT_PATH}/node_modules/acorn"
+            "$<TARGET_FILE:odr_page_wasm>"
+            VERBATIM
     )
 endif ()
 
