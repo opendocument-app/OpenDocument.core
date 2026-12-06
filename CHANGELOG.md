@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Viewing
+
+- A paginated text document opens without flicker. It used to paint once at
+  actual size before the fit, fade its pages in from half opacity, and lay them
+  out and fade them in a second time a moment later.
+
 ## v7.12.3 - 2026-12-06
 
 ### Spreadsheets

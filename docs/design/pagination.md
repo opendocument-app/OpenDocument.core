@@ -81,8 +81,13 @@ does not have to be laid out in full to create its first page. Paragraph
 continuations omit the first-line indent and the top margin. Headers and footers
 occupy space inside the margins; the body gets the remaining height. A short
 opacity/translation animation introduces new pages unless reduced motion is
-requested. Between edits a batch only adds pages at the frontier, so the text
-above it does not move and the scroll offset is kept. Edit reflow captures a
+requested. It skips the pages of the first pass and pages that replace ones
+already shown. Until the first pass fills the viewport, the paginated root is
+`visibility: hidden`, so neither the unpaginated source nor a page before
+`viewport.js` fits it is painted. The pass starts at `DOMContentLoaded`, after
+`viewport.js` listens for it; a CSS animation shows the root after two seconds
+if no script does. Between edits a batch only adds pages at the frontier, so
+the text above it does not move and the scroll offset is kept. Edit reflow captures a
 reading-position anchor before removing page boxes, since that removal can clamp
 the browser's scroll position. If the viewport starts in a margin or header,
 reflow restores the saved scroll offset instead. The column temporarily retains
@@ -90,8 +95,9 @@ its height until the visible pages are rebuilt, so an intermediate frame cannot
 clamp that offset. Unformatted remainders are not used as reading anchors.
 
 Font completion, image loading and a width change invalidate pagination,
-coalesced into one restart. A height-only resize, such as a soft keyboard
-opening, keeps the pages. They currently restart from the source, rather than invalidating
+coalesced into one restart. `document.fonts.ready` counts only where a font was
+loading when the script ran; it resolves at load either way. A height-only
+resize, such as a soft keyboard opening, keeps the pages. They currently restart from the source, rather than invalidating
 only an affected suffix. Previously measured pages remain in the DOM; this is
 progressive layout, not a sliding DOM window.
 

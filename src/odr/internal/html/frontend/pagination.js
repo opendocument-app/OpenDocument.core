@@ -42,6 +42,9 @@
     printing = false,
     restartPending = false,
     replacingPages = 0;
+  // Until the first pages fill the viewport, at their fit: what shows before
+  // is the source unfitted, or a page about to be scaled.
+  var opening = options.enabled;
   var wasColumn = root.classList.contains("odr-pages");
   var wasBackdrop =
     wasColumn && document.body.classList.contains("odr-background");
@@ -58,11 +61,16 @@
       oversizedPages: oversized,
     };
   }
-  function report() {
+  /// @p filled: the pages reach the foot of the viewport, or the end.
+  function report(filled) {
     var detail = state();
     document.dispatchEvent(
       new CustomEvent("odr-pagination-change", { detail: detail }),
     );
+    if (opening && (!active || filled)) {
+      opening = false;
+      root.classList.add("odr-pagination-shown");
+    }
     if (typeof odr.onPaginationChange === "function")
       odr.onPaginationChange(detail);
   }
@@ -426,6 +434,8 @@
     }
     restartPending = false;
     var selection = view.capture();
+    // a relayout replaces pages already seen, which fade in only once
+    var shown = pages.length;
     stop();
     if (!options.enabled || printing || searching) {
       report();
@@ -440,7 +450,7 @@
     index = 0;
     pendingBreak = false;
     restartKey = "root";
-    replacingPages = 0;
+    replacingPages = shown;
     queue.forEach(function (item) {
       item.map = textMap(item.node);
       item.text = item.node.textContent;
@@ -471,9 +481,9 @@
   function page(key) {
     var template = templates[key] || templates.root;
     var node = template.content.firstElementChild.cloneNode(true);
-    if (replacingPages > 0) {
+    if (opening || replacingPages > 0) {
       node.style.animation = "none";
-      --replacingPages;
+      if (replacingPages > 0) --replacingPages;
     }
     node
       .querySelectorAll("[data-odr-marginal]")
@@ -636,12 +646,11 @@
     }
     view.restore(selection);
     restorePosition();
-    if (
+    var filled =
       index === queue.length ||
-      viewportRect(current.node).bottom >= window.innerHeight
-    )
-      column.style.removeProperty("min-height");
-    report();
+      viewportRect(current.node).bottom >= window.innerHeight;
+    if (filled) column.style.removeProperty("min-height");
+    report(filled);
     if (index < queue.length && near()) schedule();
   }
   function update(records, selection) {
@@ -934,7 +943,9 @@
     true,
   );
   if (document.fonts) {
-    document.fonts.ready.then(invalidate);
+    // `ready` resolves at load also when no font was pending
+    if (document.fonts.status === "loading")
+      document.fonts.ready.then(invalidate);
     document.fonts.addEventListener("loadingdone", invalidate);
   }
   window.addEventListener("beforeprint", function () {
@@ -946,5 +957,8 @@
     printing = false;
     start();
   });
-  start();
+  // after the scripts that follow, which listen to the first pass
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();

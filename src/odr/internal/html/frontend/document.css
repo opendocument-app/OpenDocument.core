@@ -53,6 +53,10 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 .odr-pagination-column{display:none}
 .odr-pagination-active>.odr-pagination-column{display:flex}
 .odr-pagination-original[hidden]{display:none!important}
+/* Hidden until the first pages are laid out at their fit; the delay stands in
+   for a script that never runs. */
+[data-odr-pagination=true]:not(.odr-pagination-shown){visibility:hidden;animation:odr-pagination-shown 0s 2s forwards}
+@keyframes odr-pagination-shown{to{visibility:visible}}
 .odr-pagination-page{width:210mm;height:297mm;flex:none;box-sizing:border-box}
 .odr-pagination-inner{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .odr-pagination-body{display:flow-root;flex:1;min-height:0}
