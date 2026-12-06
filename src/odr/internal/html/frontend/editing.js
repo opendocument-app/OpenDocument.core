@@ -99,6 +99,14 @@
 
   // the page's wasm module, a promise once something asked for it
   var module = null;
+  // V8 before Chrome 74 computes the module's sign extension wrong at times,
+  // and crashes on a build without it
+  var chrome = /\bChrome\/(\d+)\./.exec(navigator.userAgent);
+  var oldEngine = chrome !== null && Number(chrome[1]) < 74;
+
+  function runsModule() {
+    return !oldEngine && typeof window.createOdrPage === "function";
+  }
 
   function send() {
     if (connection.inFlight !== null || connection.queue.length === 0) {
@@ -953,11 +961,15 @@
       return following === null || peers.has(following);
     },
 
+    /// Whether the page computes with its wasm module: false where it carries
+    /// none, or where the browser is older than Chrome 74.
+    hasModule: runsModule,
+
     /// The page's wasm module, which holds the formula evaluator and the op
-    /// transform: a promise, loaded on first ask, or null where the page
-    /// carries none.
+    /// transform: a promise, loaded on first ask, or null where
+    /// `hasModule()` is false.
     module: function () {
-      if (module === null && typeof window.createOdrPage === "function") {
+      if (module === null && runsModule()) {
         module = window.createOdrPage();
       }
       return module;

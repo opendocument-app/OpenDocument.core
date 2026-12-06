@@ -1419,7 +1419,7 @@
   /// until it has loaded.
   var formulas = (function () {
     var syntax = document.body.getAttribute("data-odr-formula-syntax");
-    if (syntax === null || typeof window.createOdrPage !== "function") {
+    if (syntax === null || !odr.editing.hasModule()) {
       return null;
     }
     var settings = {};

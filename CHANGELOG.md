@@ -16,6 +16,14 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Spreadsheets
+
+- An editable sheet does not load its formula module in a browser older than
+  Chrome 74, such as the WebView 69 of an Android 8 phone that never updated
+  it. There the module aborted at times as editing began. Editing works as
+  before, and a formula that reads an edited cell is marked stale instead of
+  computed. `odr.editing.hasModule()` says whether the page computes with it.
+
 ## v7.12.4 - 2026-12-06
 
 ### Viewing
