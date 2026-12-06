@@ -52,9 +52,10 @@ Image first_image(const Element root) {
   return element.as_image();
 }
 
-std::string render(const std::string &frame_children) {
+std::string render(const std::string &frame_children,
+                   const bool external_content = true) {
   HtmlConfig config;
-  config.allow_external_content = true;
+  config.allow_external_content = external_content;
   std::ostringstream out;
   html::translate(open_fodt(frame_children), config)
       .list_views()
@@ -109,6 +110,9 @@ TEST(ImageDescription, odf_takes_the_title_then_the_description) {
   EXPECT_EQ(odt_description("<svg:title>A cat</svg:title>"
                             "<svg:desc>A grey cat on a mat</svg:desc>"),
             "A cat");
+  EXPECT_EQ(odt_description("<svg:title>IMG_1234.JPG</svg:title>"
+                            "<svg:desc>A grey cat</svg:desc>"),
+            "A grey cat");
   EXPECT_EQ(odt_description("<svg:desc> A grey cat </svg:desc>"), "A grey cat");
   EXPECT_FALSE(odt_description("<svg:title> </svg:title>").has_value());
   EXPECT_FALSE(odt_description("").has_value());
@@ -120,6 +124,10 @@ TEST(ImageDescription, docx_takes_descr_then_title_unless_decorative) {
             "A cat");
   EXPECT_EQ(docx_description(R"(<wp:docPr id="1" name="p" title="A cat"/>)"),
             "A cat");
+  EXPECT_EQ(
+      docx_description(
+          R"(<wp:docPr id="1" name="p" descr="download.jfif" title="A cat"/>)"),
+      "A cat");
   EXPECT_FALSE(
       docx_description(R"(<wp:docPr id="1" name="Picture 1"/>)").has_value());
   EXPECT_FALSE(
@@ -130,12 +138,20 @@ TEST(ImageDescription, docx_takes_descr_then_title_unless_decorative) {
           .has_value());
 }
 
-TEST(ImageDescription, xlsx_takes_descr) {
+TEST(ImageDescription, xlsx_takes_descr_then_title_unless_decorative) {
   EXPECT_EQ(
       xlsx_description(R"(<xdr:cNvPr id="2" name="Picture 1" descr="A cat"/>)"),
       "A cat");
+  EXPECT_EQ(
+      xlsx_description(R"(<xdr:cNvPr id="2" name="Picture 1" title="A cat"/>)"),
+      "A cat");
   EXPECT_FALSE(
       xlsx_description(R"(<xdr:cNvPr id="2" name="Picture 1"/>)").has_value());
+  EXPECT_FALSE(
+      xlsx_description(
+          R"(<xdr:cNvPr id="2" name="p" descr="Logo"><a:extLst><a:ext>)"
+          R"(<adec:decorative val="1"/></a:ext></a:extLst></xdr:cNvPr>)")
+          .has_value());
 }
 
 TEST(ImageDescription, the_html_alt_is_the_escaped_description) {
@@ -144,8 +160,24 @@ TEST(ImageDescription, the_html_alt_is_the_escaped_description) {
             std::string::npos);
 }
 
-TEST(ImageDescription, a_file_name_is_no_alt) {
+TEST(ImageDescription, a_file_name_is_no_description) {
+  EXPECT_FALSE(
+      odt_description("<svg:title>Holiday 2024.JPG</svg:title>").has_value());
   const std::string page = render("<svg:title>Holiday 2024.JPG</svg:title>");
   EXPECT_NE(page.find(R"(alt="")"), std::string::npos);
   EXPECT_EQ(page.find("Holiday"), std::string::npos);
+}
+
+TEST(ImageDescription, a_failed_load_keeps_the_description) {
+  EXPECT_NE(render("<svg:title>A cat</svg:title>")
+                .find(R"(onerror="if(!this.alt)this.alt=)"),
+            std::string::npos);
+}
+
+TEST(ImageDescription, an_external_image_not_loaded_keeps_its_description) {
+  EXPECT_NE(
+      render("<svg:title>A cat</svg:title>", false).find(R"(alt="A cat")"),
+      std::string::npos);
+  EXPECT_NE(render("", false).find(R"(alt="external image not loaded")"),
+            std::string::npos);
 }

@@ -396,6 +396,9 @@ NS_SWIFT_NAME(Image)
 /// The backing file for an internal image.
 @property(nonatomic, readonly, nullable) ODRFile *file;
 @property(nonatomic, readonly, copy) NSString *href;
+/// The text alternative its author gave the picture, nil without one.
+/// `odr::Image::description`, renamed clear of `NSObject.description`.
+@property(nonatomic, readonly, copy, nullable) NSString *imageDescription;
 @end
 
 NS_ASSUME_NONNULL_END

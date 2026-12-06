@@ -13,7 +13,6 @@
 #include <odr/internal/html/html_writer.hpp>
 #include <odr/internal/html/image_file.hpp>
 #include <odr/internal/util/number_util.hpp>
-#include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
 #include <algorithm>
@@ -607,19 +606,8 @@ void html::translate_table(const Element &element, const WritingState &state) {
 namespace html {
 namespace {
 
-/// The `alt` of @p image. Word fills a picture's description with the name of
-/// the file it was inserted from, which describes nothing.
 std::string image_alt(const Image &image) {
-  const std::string description = image.description().value_or("");
-  const std::string name = util::string::to_lower(description);
-  for (const std::string_view extension :
-       {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff", ".emf",
-        ".wmf", ".svg", ".webp"}) {
-    if (name.ends_with(extension)) {
-      return "";
-    }
-  }
-  return xml::escape_attribute(description);
+  return xml::escape_attribute(image.description().value_or(""));
 }
 
 /// An embedded image that repeats: an svg `image` where first written, a
@@ -629,9 +617,19 @@ void write_shared_image(const Image &image, const WritingState &state) {
   const auto [id, first] = ids.try_emplace(
       image.href(), fmt::format("odr-shared-image-{}", ids.size()));
 
+  const std::string alt = image_alt(image);
   state.out().write_element_begin(
-      "svg", HtmlElementOptions().set_style(
-                 "position:absolute;left:0;top:0;width:100%;height:100%"));
+      "svg",
+      HtmlElementOptions()
+          .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
+            if (alt.empty()) {
+              clb("aria-hidden", "true");
+            } else {
+              clb("role", "img");
+              clb("aria-label", alt);
+            }
+          })
+          .set_style("position:absolute;left:0;top:0;width:100%;height:100%"));
   if (first) {
     state.out().write_element_begin(
         "image",
@@ -680,7 +678,9 @@ void html::translate_image(const Element &element, const WritingState &state) {
         "img", HtmlElementOptions()
                    .set_close_type(HtmlCloseType::trailing)
                    .set_attributes(HtmlAttributesVector{
-                       {"alt", "external image not loaded"}})
+                       {"alt", image.description().has_value()
+                                   ? image_alt(image)
+                                   : "external image not loaded"}})
                    .set_style("position:absolute;left:0;top:0;width:100%;"
                               "height:100%"));
     return;

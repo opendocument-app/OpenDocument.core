@@ -24,11 +24,15 @@ The release run heads these entries with the version and opens a fresh
 - A picture's `alt` is the text alternative its author gave it: `svg:title`
   or `svg:desc` in ODF, `descr` or `title` in DOCX, `descr` in XLSX, so a
   screen reader reads it. A file name, which Word fills in when nobody wrote
-  one, is not used, nor anything for a picture Word marks decorative.
+  one, is skipped for the next field, and a picture Office marks decorative
+  has none. A described picture that fails to load keeps its description,
+  and so does an external one that is not loaded.
 
 ### API, files and saving
 
-- `Image::description()` returns that text alternative.
+- `Image::description()` returns that text alternative: `description()` in
+  Python and Java, `imageDescription` in Swift, clear of
+  `NSObject.description`.
 
 ### Text documents and presentations
 

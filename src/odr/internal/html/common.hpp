@@ -224,9 +224,10 @@ struct LinkTarget {
 [[nodiscard]] bool loads_external_source(std::string_view source,
                                          const HtmlConfig &config);
 
-/// The `onerror` of an `<img>`: its `alt` names a failure once there is one.
+/// The `onerror` of an `<img>`: an `alt` that is empty names the failure once
+/// there is one, and a description stays.
 inline constexpr const char *image_error_handler =
-    "this.alt='Error: image not found or unsupported'";
+    "if(!this.alt)this.alt='Error: image not found or unsupported'";
 
 std::string color(const Color &color);
 /// @p color for a dark page: its lightness mirrored into the band between the

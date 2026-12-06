@@ -1257,3 +1257,12 @@ Java_app_opendocument_core_Image_hrefNative(JNIEnv *env, jobject,
   return guarded(
       env, [&] { return to_jstring(env, element(handle).as_image().href()); });
 }
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_app_opendocument_core_Image_descriptionNative(JNIEnv *env, jobject,
+                                                   jlong handle) {
+  return guarded(env, [&] {
+    return odr_jni::make_string_opt(env,
+                                    element(handle).as_image().description());
+  });
+}

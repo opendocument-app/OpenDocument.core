@@ -8,6 +8,7 @@
 #include <odr/internal/common/blank_slide_layouts.hpp>
 #include <odr/internal/common/element_adapter.hpp>
 #include <odr/internal/common/file.hpp>
+#include <odr/internal/common/image_description.hpp>
 #include <odr/internal/common/page_anchor.hpp>
 #include <odr/internal/common/sheet_dependencies.hpp>
 #include <odr/internal/common/sheet_edits.hpp>
@@ -2870,13 +2871,10 @@ public:
     // LibreOffice writes its short text alternative to `svg:title` and the
     // longer description to `svg:desc`
     const pugi::xml_node frame = get_node(element_id).parent();
-    for (const char *name : {"svg:title", "svg:desc"}) {
-      if (std::string text = util::string::trim(frame.child(name).text().get());
-          !text.empty()) {
-        return text;
-      }
-    }
-    return std::nullopt;
+    const std::array<std::string_view, 2> candidates{
+        frame.child("svg:title").text().get(),
+        frame.child("svg:desc").text().get()};
+    return first_image_description(candidates);
   }
 
 private:
