@@ -16,6 +16,7 @@
 #include <odr/internal/font/font_file.hpp>
 #include <odr/internal/iwork/iwork_file.hpp>
 #include <odr/internal/json/json_file.hpp>
+#include <odr/internal/libarchive/libarchive_file.hpp>
 #include <odr/internal/magic.hpp>
 #include <odr/internal/markdown/markdown_file.hpp>
 #include <odr/internal/odf/odf_file.hpp>
@@ -349,6 +350,16 @@ open_file_as(const std::shared_ptr<abstract::File> &file, const FileType as,
     throw NoCfbFile();
   }
 
+  if (as == FileType::roshal_archive) {
+    ODR_VERBOSE(logger, "open as rar");
+    try {
+      return std::make_unique<libarchive::LibarchiveFile>(file, as);
+    } catch (...) {
+      ODR_VERBOSE(logger, "failed to open as rar");
+    }
+    throw NoArchiveFile();
+  }
+
   ODR_ERROR(logger, "unsupported file type " << file_type_to_string(as));
   throw UnsupportedFileType(as);
 }
@@ -425,6 +436,13 @@ open_strategy::list_file_types(const std::shared_ptr<abstract::File> &file,
       }
     } catch (...) {
       ODR_VERBOSE(logger, "failed to open as cfb");
+    }
+  } else if (file_type == FileType::roshal_archive) {
+    try {
+      ODR_VERBOSE(logger, "try open as rar");
+      result.push_back(libarchive::LibarchiveFile(file, file_type).file_type());
+    } catch (...) {
+      ODR_VERBOSE(logger, "failed to open as rar");
     }
   } else if (file_type == FileType::starview_metafile) {
     try {
@@ -580,6 +598,10 @@ open_by_cascade(const std::shared_ptr<abstract::File> &file,
   if (file_type == FileType::starview_metafile) {
     ODR_VERBOSE(logger, "open as svm");
     return std::make_unique<svm::SvmFile>(file);
+  }
+  if (file_type == FileType::roshal_archive) {
+    ODR_VERBOSE(logger, "open as rar");
+    return std::make_unique<libarchive::LibarchiveFile>(file, file_type);
   }
   // see `open_file_as` — no decoder, only the category has to be right
   const FileCategory file_category = file_category_by_file_type(file_type);

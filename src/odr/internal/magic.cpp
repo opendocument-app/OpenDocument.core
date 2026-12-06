@@ -90,6 +90,10 @@ FileType magic::file_type(const std::string &magic) {
   if (match_magic(magic, "D0 CF 11 E0 A1 B1 1A E1")) {
     return FileType::compound_file_binary_format;
   }
+  // RAR 4 continues with `00`, RAR 5 with `01 00`
+  if (match_magic(magic, "52 61 72 21 1A 07")) {
+    return FileType::roshal_archive;
+  }
   if (match_magic(magic, "25 50 44 46 2D")) {
     return FileType::portable_document_format;
   }

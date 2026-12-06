@@ -94,6 +94,8 @@ add_executable(odr_test
         "src/internal/xml/xml_util_test.cpp"
         "src/internal/json/json_file_test.cpp"
 
+        "src/internal/libarchive/libarchive_archive_test.cpp"
+
         "src/internal/markdown/markdown_file_test.cpp"
 
         "src/internal/iwork/iwork_archive_test.cpp"

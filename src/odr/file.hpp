@@ -168,6 +168,9 @@ enum class FileType {
   // Classification only - never detected from its bytes.
   // https://en.wikipedia.org/wiki/HTML
   hypertext_markup_language,
+
+  // https://en.wikipedia.org/wiki/RAR_(file_format)
+  roshal_archive,
 };
 
 /// Collection of file categories.

@@ -1,0 +1,172 @@
+#include <odr/exceptions.hpp>
+#include <odr/file.hpp>
+
+#include <odr/internal/abstract/archive.hpp>
+#include <odr/internal/abstract/filesystem.hpp>
+#include <odr/internal/common/file.hpp>
+#include <odr/internal/common/path.hpp>
+#include <odr/internal/libarchive/libarchive_file.hpp>
+#include <odr/internal/magic.hpp>
+#include <odr/internal/util/stream_util.hpp>
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <string_view>
+
+using namespace odr;
+using namespace odr::internal;
+using namespace odr::internal::libarchive;
+
+namespace {
+
+// The archives are from libarchive's test suite (`libarchive/test`).
+
+/// `helloworld.txt`, stored, RAR 5.
+constexpr std::string_view rar5_stored =
+    "526172211a0701003392b5e50a01050600050101808000383006632c02030b9d"
+    "00049d00a48302b443a0958000010e68656c6c6f776f726c642e7478740a0313"
+    "7e0eab5b56e90e1a68656c6c6f206c6962617263686976652074657374207375"
+    "697465210a1d77565103050400";
+
+/// `test.txt`, `testlink` (a symlink), `testdir/test.txt`, `testdir/` and
+/// `testemptydir/`, RAR 4.
+constexpr std::string_view rar4 =
+    "526172211a0700cf907300000d00000000000000845274209032001400000014"
+    "0000000342a2c8beb776da3e14300800a4810000746573742e7478748008b776"
+    "da3eb776da3e74657374207465787420646f63756d656e740d0a9d2f74209032"
+    "000800000008000000037b44c9b6d14cd83e14300800ffa10000746573746c69"
+    "6e6bc008d14cd83e505fda3e746573742e747874cde07420903a001400000014"
+    "0000000342a2c8be6377da3e14301000a4810000746573746469725c74657374"
+    "2e747874c0cc6377da3e6377da3e74657374207465787420646f63756d656e74"
+    "0d0aa1c874e0903100000000000000000003000000006377da3e14300700ed41"
+    "000074657374646972c0cc6377da3e6477da3ee6e774e0903600000000000000"
+    "000003000000009dabd53e14300c00ed41000074657374656d70747964697280"
+    "cc9dabd53ec55dda3ec43d7b00400700";
+
+/// `test.bin`, 1200 bytes, compressed, RAR 5.
+constexpr std::string_view rar5_compressed =
+    "526172211a070100f3e182eb0b010507000601018080800089c65fda2602030b"
+    "e90204b009a48302cd70ca7c80050108746573742e62696e0a03138b57ac5bf8"
+    "18ad1ecaf46501276560541f55765dbf949271c9cf6596590c70d9659318c592"
+    "1386424924e1909092492424e3924921084924210924909248421212cdb56f7b"
+    "7d330e807d1d03ae3f9eba9ff741fef7daf7dd79af3a5fe800400100c8209f9f"
+    "8f6f5f4f2f1efeeecebeae9e8e7e5e4e3e2e1e0dfdddcdad9d7d6d5d4d3d2d0c"
+    "fcdcccac9c8c7c6c5c4c3c1bfbdbcbbb9b8b7b6b5b4b3b2b1afaeadabaaa9a7a"
+    "5a4a3a2a1a09f9d9c9b99979694934b2523211e8501f8e8c8a89873a70d9a868"
+    "482807e7c7b7a7876747372716f6d6b69676563615f5d5b595755532137f5fc8"
+    "fd0253e894e7f84497458a306796176a3829a6299417e642d1769d4632c338c0"
+    "a847ffa094c6690a5f6550ac56560b8b019168372e0775e106c00f31048c8279"
+    "9856340ba6a196d8379b87838060720fae6113a0a676180f036de87bbd8757d0"
+    "8dfc58408d1831e70a1e4d098362f8e0e63a1c2204a9e185163b6343f9f15080"
+    "6c210d0884d2319c902f25001d77565103050400";
+
+/// `a.txt` to `d.txt`, each "This is from <name>"; `b.txt` and `d.txt` are
+/// encrypted, RAR 5.
+constexpr std::string_view rar5_encrypted =
+    "526172211a0701003392b5e50a0105060005010180800035ff321e1f02030b12"
+    "041220556e5aee80000005612e7478740a03027c2184a3827cda015468697320"
+    "69732066726f6d20612e7478747a4171b35002033c300412201845a302800300"
+    "05622e747874300100030fc7445ee180f8b59fd62b433708bc57cdfa34df06ab"
+    "5d05d49307770f1d8e8053ea35671d70f12d4b6b9c1a9c0a0302726598a6827c"
+    "da0163ba54b2d010a5495fb4bad3c069a83b1bbcbb3827d7879378732f7c93e2"
+    "d228c400defea6c03b7e6c67d4055000dcf88d7cf1661f02030b12041220353d"
+    "9a9480000005632e7478740a03023e48e9ae827cda0154686973206973206672"
+    "6f6d20632e747874ecfdf05d5202033ca00004920020c3df631280030005642e"
+    "747874300100030fc7445ee180f8b59fd62b433708bc57cdf3cdd6b31cb45ba7"
+    "7cac36588eb30e69834cd448e915ebd6ac77b7a30a03027bc529f48f7cda01db"
+    "6972f4f6568ea6fd1965e995b336853437f52aa0d32787b2f5c10232d8aa5e1d"
+    "77565103050400";
+
+std::shared_ptr<abstract::File> from_hex(const std::string_view hex) {
+  std::string bytes;
+  for (std::size_t i = 0; i + 1 < hex.size(); i += 2) {
+    bytes.push_back(static_cast<char>(
+        std::stoi(std::string(hex.substr(i, 2)), nullptr, 16)));
+  }
+  return std::make_shared<MemoryFile>(std::move(bytes));
+}
+
+std::string read(const abstract::Filesystem &filesystem,
+                 const std::string &path) {
+  return util::stream::read(*filesystem.open(AbsPath(path))->stream());
+}
+
+} // namespace
+
+TEST(LibarchiveArchive, magic) {
+  EXPECT_EQ(magic::file_type(*from_hex(rar4)), FileType::roshal_archive);
+  EXPECT_EQ(magic::file_type(*from_hex(rar5_stored)), FileType::roshal_archive);
+}
+
+TEST(LibarchiveArchive, rar5_stored) {
+  const LibarchiveFile file(from_hex(rar5_stored), FileType::roshal_archive);
+  EXPECT_EQ(file.file_type(), FileType::roshal_archive);
+  EXPECT_EQ(file.mimetype(), "application/vnd.rar");
+  EXPECT_EQ(file.file_meta().entry_count, 1);
+
+  const auto filesystem = file.archive()->as_filesystem();
+  EXPECT_TRUE(filesystem->is_file(AbsPath("/helloworld.txt")));
+  EXPECT_EQ(filesystem->open(AbsPath("/helloworld.txt"))->size(), 29);
+  EXPECT_EQ(read(*filesystem, "/helloworld.txt"),
+            "hello libarchive test suite!\n");
+}
+
+TEST(LibarchiveArchive, rar4) {
+  const LibarchiveFile file(from_hex(rar4), FileType::roshal_archive);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  EXPECT_EQ(read(*filesystem, "/test.txt"), "test text document\r\n");
+  EXPECT_EQ(read(*filesystem, "/testdir/test.txt"), "test text document\r\n");
+  EXPECT_TRUE(filesystem->is_directory(AbsPath("/testdir")));
+  EXPECT_TRUE(filesystem->is_directory(AbsPath("/testemptydir")));
+  EXPECT_FALSE(filesystem->exists(AbsPath("/testlink")));
+}
+
+TEST(LibarchiveArchive, rar5_compressed) {
+  const LibarchiveFile file(from_hex(rar5_compressed),
+                            FileType::roshal_archive);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  const std::string data = read(*filesystem, "/test.bin");
+  ASSERT_EQ(data.size(), 1200);
+  // libarchive's `verify_data`: word i is max(0, k * k - 3 * k + 1), k = i + 1
+  for (std::size_t i = 0; i < data.size() / 4; ++i) {
+    const std::int64_t k = static_cast<std::int64_t>(i) + 1;
+    const std::int64_t expected = std::max<std::int64_t>(0, k * k - 3 * k + 1);
+    std::uint32_t word = 0;
+    for (std::size_t b = 0; b < 4; ++b) {
+      word |=
+          static_cast<std::uint32_t>(static_cast<std::uint8_t>(data[i * 4 + b]))
+          << (8 * b);
+    }
+    ASSERT_EQ(word, static_cast<std::uint32_t>(expected)) << i;
+  }
+}
+
+TEST(LibarchiveArchive, rar5_encrypted) {
+  const LibarchiveFile file(from_hex(rar5_encrypted), FileType::roshal_archive);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  EXPECT_EQ(read(*filesystem, "/a.txt"), "This is from a.txt");
+  EXPECT_TRUE(filesystem->is_file(AbsPath("/b.txt")));
+  EXPECT_THROW(read(*filesystem, "/b.txt"), FileEncryptedError);
+  EXPECT_EQ(read(*filesystem, "/c.txt"), "This is from c.txt");
+}
+
+TEST(LibarchiveArchive, not_an_archive) {
+  EXPECT_ANY_THROW(
+      LibarchiveFile(std::make_shared<MemoryFile>("Rar!\x1a\x07\x01"),
+                     FileType::roshal_archive));
+}
+
+TEST(LibarchiveArchive, save) {
+  const LibarchiveFile file(from_hex(rar5_stored), FileType::roshal_archive);
+  std::ostringstream out;
+  EXPECT_THROW(file.archive()->save(out), UnsupportedOperation);
+}

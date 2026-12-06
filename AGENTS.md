@@ -84,6 +84,7 @@ Two model rules that every engine follows:
 | `src/odr/internal/html/` | The generic HTML renderer. `document.cpp` writes the views of a document, `document_element.cpp` its elements, and `sheet.cpp` a sheet, which `document.cpp` asks for its head, body and scripts. |
 | `src/odr/internal/html/frontend/` | The stylesheets and scripts the renderer embeds. `cmake/frontend_assets.cmake` embeds them. `frontend.cpp` decides which view writes which. |
 | `src/odr/internal/cfb/`, `zip/` | Containers. |
+| `src/odr/internal/libarchive/` | Read-only archives through libarchive: RAR. See [`libarchive/README.md`](src/odr/internal/libarchive/README.md). |
 | `src/odr/internal/odf/` | OpenDocument. See [`odf/AGENTS.md`](src/odr/internal/odf/AGENTS.md). |
 | `src/odr/internal/ooxml/` | Office Open XML. See [`ooxml/AGENTS.md`](src/odr/internal/ooxml/AGENTS.md) and the per-format docs. |
 | `src/odr/internal/oldms/` | Legacy Microsoft binary (`.doc`, `.ppt`, `.xls`): text, direct formatting and ppt pictures. See [`oldms/AGENTS.md`](src/odr/internal/oldms/AGENTS.md) and the per-format docs. |

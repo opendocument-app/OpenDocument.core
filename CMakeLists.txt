@@ -92,6 +92,7 @@ find_package(fmt REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(OpenJPEG REQUIRED)
 find_package(utf8cpp REQUIRED)
+find_package(LibArchive REQUIRED)
 
 set(PRE_CONFIGURE_FILE "src/odr/internal/git_info.cpp.in")
 set(POST_CONFIGURE_FILE "${CMAKE_CURRENT_BINARY_DIR}/src/odr/internal/git_info.cpp")
@@ -306,6 +307,9 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/json/json_file.cpp"
         "src/odr/internal/json/json_util.cpp"
 
+        "src/odr/internal/libarchive/libarchive_archive.cpp"
+        "src/odr/internal/libarchive/libarchive_file.cpp"
+
         "src/odr/internal/markdown/markdown_document.cpp"
         "src/odr/internal/markdown/markdown_element_registry.cpp"
         "src/odr/internal/markdown/markdown_file.cpp"
@@ -475,6 +479,7 @@ function(odr_configure_library target generated)
             nlohmann_json::nlohmann_json
             openjp2
             utf8::cpp
+            LibArchive::LibArchive
     )
     # pugixml is linked PRIVATE, but the installed internal headers expose its
     # types - so a consumer of those needs the same layout. `cpp_info.defines`

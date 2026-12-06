@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### File types
+
+- RAR archives open, RAR 4 and 5, as an archive listing like zip
+  (`FileType::roshal_archive`, read through libarchive). An encrypted entry is
+  listed, and reading it throws `FileEncryptedError`.
+
 ### HTML output
 
 - An image's `alt` is empty, so a screen reader skips it. It said "Error:
