@@ -21,6 +21,12 @@ The release run heads these entries with the version and opens a fresh
 - An image's `alt` is empty, so a screen reader skips it. It said "Error:
   image not found or unsupported" for every picture, shown or not.
 
+### Text documents and presentations
+
+- An OpenOffice.org 1.x document (`.sxw`, `.sxc`, `.sxi`, `.sxd`) shows its
+  whole body. One that starts with sequence declarations was blank, and any
+  other showed only its first paragraph or table.
+
 ## v7.12.6 - 2026-12-06
 
 ### Viewing
