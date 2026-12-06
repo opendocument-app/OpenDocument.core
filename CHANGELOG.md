@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.12.6 - 2026-12-06
+
 ### Viewing
 
 - A paginated text document whose layout fails shows its text at once, as
