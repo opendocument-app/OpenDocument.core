@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.12.4 - 2026-12-06
+
 ### Viewing
 
 - A paginated text document opens without flicker. It used to paint once at
