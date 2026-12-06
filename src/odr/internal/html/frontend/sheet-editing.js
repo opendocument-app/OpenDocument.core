@@ -2571,7 +2571,15 @@
   /// The lock on the cell at (@p column, @p row), or null where it has none.
   function lockAt(column, row) {
     var cell = sheetApi.cellAt(column, row);
-    return cell === null ? null : cell.getAttribute("data-odr-lock");
+    if (cell === null) {
+      return null;
+    }
+    var lock = cell.getAttribute("data-odr-lock");
+    // as `cell_lock` writes it for a page without the module
+    if (lock === null && formulas === null && cell.hasAttribute("data-odr-formula")) {
+      return "formula";
+    }
+    return lock;
   }
 
   /// Whether the cell at (@p column, @p row) refuses a write, which is also

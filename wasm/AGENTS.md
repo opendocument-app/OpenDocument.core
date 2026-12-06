@@ -96,7 +96,8 @@ Emscripten only. See [`README.md`](README.md) for the conan invocation and
   but only below Firefox 74 or with `LEGACY_VM_SUPPORT`; once the emsdk has
   it and one of those is set, the babel step can go.
 - Below Chrome 74 the page does not load the module (`editing.js`,
-  `odr.editing.hasModule()`), and formula cells go stale instead of computing.
+  `odr.editing.hasModule()`). Its sheet then behaves as one rendered without
+  the module: formula cells are locked, and go stale instead of computing.
   V8 6.9 (WebView 69, Android 8 without WebView updates) fails it either way.
   Built for 74 it uses sign extension, which 6.9 at times computes wrong:
   `std::stoi` in `round_decimal` then aborts. Built for 69 the sign extension
