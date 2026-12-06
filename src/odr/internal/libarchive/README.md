@@ -14,7 +14,12 @@ named after the archive less `.gz`. Read-only: `save` throws.
 - A name that is not UTF-8 and that libarchive cannot convert without iconv
   (a legacy code page in RAR 4) is kept as its raw bytes.
 - An entry that climbs out of the root (`../x`) is dropped. Symlinks and
-  other special entries are dropped.
+  other special entries are dropped. A hard link reads its target, if that
+  came earlier. Of two entries with one path the later wins, as `tar -r`
+  appends.
+- A read or seek callback catches what the input stream throws and the
+  reader rethrows it once libarchive has returned: nothing unwinds through
+  its C frames.
 - Encrypted entries are listed; reading one throws `FileEncryptedError`.
   libarchive cannot decrypt RAR, and an archive with encrypted headers does
   not open.

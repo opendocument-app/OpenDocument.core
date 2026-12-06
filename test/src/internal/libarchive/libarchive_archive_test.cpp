@@ -2,10 +2,12 @@
 #include <odr/file.hpp>
 
 #include <odr/internal/abstract/archive.hpp>
+#include <odr/internal/abstract/file.hpp>
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/deflate/deflate_util.hpp>
+#include <odr/internal/libarchive/libarchive_archive.hpp>
 #include <odr/internal/libarchive/libarchive_file.hpp>
 #include <odr/internal/magic.hpp>
 #include <odr/internal/util/stream_util.hpp>
@@ -16,7 +18,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <sstream>
+#include <stdexcept>
+#include <streambuf>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -149,12 +154,22 @@ std::shared_ptr<abstract::File> rar5_stored_archive(
   return std::make_shared<MemoryFile>(std::move(result));
 }
 
+struct TarEntry {
+  TarEntry(std::string name_, std::string data_, std::string hardlink_ = {})
+      : name{std::move(name_)}, data{std::move(data_)},
+        hardlink{std::move(hardlink_)} {}
+
+  std::string name;
+  std::string data;
+  /// The entry this one is a hard link to.
+  std::string hardlink;
+};
+
 /// A ustar archive (POSIX.1-2001 `pax` interchange format, ustar header).
 /// A name ending in `/` is a directory.
-std::string
-tar_bytes(const std::vector<std::pair<std::string, std::string>> &entries) {
+std::string tar_bytes(const std::vector<TarEntry> &entries) {
   std::string result;
-  for (const auto &[name, data] : entries) {
+  for (const auto &[name, data, hardlink] : entries) {
     const bool directory = name.ends_with('/');
     std::string header(512, '\0');
     header.replace(0, name.size(), name);
@@ -164,7 +179,8 @@ tar_bytes(const std::vector<std::pair<std::string, std::string>> &entries) {
     header.replace(124, 11, fmt_octal(data.size(), 11));
     header.replace(136, 11, "00000000000");
     header.replace(148, 8, "        ");
-    header[156] = directory ? '5' : '0';
+    header[156] = directory ? '5' : !hardlink.empty() ? '1' : '0';
+    header.replace(157, hardlink.size(), hardlink);
     header.replace(257, 6, std::string("ustar\0", 6));
     header.replace(263, 2, "00");
     std::uint32_t checksum = 0;
@@ -187,9 +203,64 @@ std::string gzip_bytes(const std::string &data) {
          le32(static_cast<std::uint32_t>(data.size()));
 }
 
+/// Serves the first @p limit bytes of @p data, then throws.
+class ThrowingFile final : public abstract::File {
+public:
+  ThrowingFile(std::string data, const std::size_t limit)
+      : m_data{std::move(data)}, m_limit{limit} {}
+
+  [[nodiscard]] FileLocation location() const noexcept override {
+    return FileLocation::memory;
+  }
+  [[nodiscard]] std::size_t size() const override { return m_data.size(); }
+  [[nodiscard]] std::string name() const override { return "x.tar"; }
+  [[nodiscard]] std::optional<AbsPath> disk_path() const override {
+    return std::nullopt;
+  }
+  [[nodiscard]] std::optional<std::string_view> memory_data() const override {
+    return std::nullopt;
+  }
+
+  [[nodiscard]] std::unique_ptr<std::istream> stream() const override {
+    return std::make_unique<Stream>(
+        std::string_view(m_data).substr(0, m_limit));
+  }
+
+private:
+  class Buffer final : public std::streambuf {
+  public:
+    explicit Buffer(const std::string_view data) {
+      auto *const begin = const_cast<char *>(data.data());
+      setg(begin, begin, begin + data.size());
+    }
+
+  protected:
+    int_type underflow() override { throw std::range_error("read failed"); }
+  };
+
+  class Stream final : public std::istream {
+  public:
+    explicit Stream(const std::string_view data)
+        : std::istream(nullptr), m_buffer{data} {
+      rdbuf(&m_buffer);
+      exceptions(std::ios_base::badbit);
+    }
+
+  private:
+    Buffer m_buffer;
+  };
+
+  std::string m_data;
+  std::size_t m_limit{0};
+};
+
 std::string read(const abstract::Filesystem &filesystem,
                  const std::string &path) {
-  return util::stream::read(*filesystem.open(AbsPath(path))->stream());
+  const auto file = filesystem.open(AbsPath(path));
+  if (file == nullptr) {
+    throw std::runtime_error("no " + path);
+  }
+  return util::stream::read(*file->stream());
 }
 
 } // namespace
@@ -358,4 +429,33 @@ TEST(LibarchiveArchive, gz_of_one_file) {
   EXPECT_EQ(file.file_meta().entry_count, 1);
   EXPECT_EQ(filesystem->open(AbsPath("/notes.txt"))->size(), 10);
   EXPECT_EQ(read(*filesystem, "/notes.txt"), "plain text");
+}
+
+TEST(LibarchiveArchive, a_later_entry_replaces_an_earlier_one) {
+  const LibarchiveFile file(
+      std::make_shared<MemoryFile>(
+          tar_bytes({{"a.txt", "old"}, {"b.txt", "other"}, {"a.txt", "new"}})),
+      FileType::tape_archive);
+
+  EXPECT_EQ(file.file_meta().entry_count, 2);
+  EXPECT_EQ(read(*file.archive()->as_filesystem(), "/a.txt"), "new");
+}
+
+TEST(LibarchiveArchive, a_hard_link_reads_its_target) {
+  const LibarchiveFile file(std::make_shared<MemoryFile>(tar_bytes(
+                                {{"a.txt", "first"}, {"b.txt", "", "a.txt"}})),
+                            FileType::tape_archive);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  EXPECT_EQ(read(*filesystem, "/b.txt"), "first");
+  EXPECT_EQ(read(*filesystem, "/a.txt"), "first");
+}
+
+TEST(LibarchiveArchive, a_stream_that_throws_is_rethrown) {
+  const std::string bytes =
+      tar_bytes({{"a.bin", std::string(200000, 'a')}, {"b.txt", "second"}});
+
+  EXPECT_THROW(LibarchiveArchive(std::make_shared<ThrowingFile>(bytes, 100000),
+                                 FileType::tape_archive),
+               std::range_error);
 }

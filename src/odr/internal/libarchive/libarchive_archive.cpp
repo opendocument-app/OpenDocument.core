@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <exception>
 #include <istream>
 #include <limits>
 #include <mutex>
@@ -19,6 +20,7 @@
 #include <streambuf>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 
 namespace odr::internal::libarchive {
@@ -119,8 +121,13 @@ private:
   std::string m_input = std::string(buffer_size, '\0');
   std::string m_output = std::string(buffer_size, '\0');
   std::unique_ptr<archive, ArchiveDeleter> m_archive;
+  /// What a callback caught, since nothing may unwind through libarchive.
+  std::exception_ptr m_error;
 
   [[noreturn]] void throw_error() const {
+    if (m_error != nullptr) {
+      std::rethrow_exception(m_error);
+    }
     const char *const message = archive_error_string(m_archive.get());
     throw std::runtime_error(message != nullptr ? message : "libarchive error");
   }
@@ -128,29 +135,42 @@ private:
   static la_ssize_t read_callback(archive *, void *const client,
                                   const void **const buffer) {
     auto &self = *static_cast<Reader *>(client);
-    self.m_stream->read(self.m_input.data(),
-                        static_cast<std::streamsize>(self.m_input.size()));
-    if (self.m_stream->bad()) {
+    try {
+      self.m_stream->read(self.m_input.data(),
+                          static_cast<std::streamsize>(self.m_input.size()));
+      if (self.m_stream->bad()) {
+        return -1;
+      }
+      *buffer = self.m_input.data();
+      return static_cast<la_ssize_t>(self.m_stream->gcount());
+    } catch (...) {
+      self.m_error = std::current_exception();
       return -1;
     }
-    *buffer = self.m_input.data();
-    return static_cast<la_ssize_t>(self.m_stream->gcount());
   }
 
   static la_int64_t skip_callback(archive *const handle, void *const client,
                                   const la_int64_t request) {
     auto &self = *static_cast<Reader *>(client);
-    self.m_stream->clear();
-    const std::streampos before = self.m_stream->tellg();
-    if (before == std::streampos(-1)) {
-      return 0;
-    }
-    if (seek_callback(handle, client, request, SEEK_CUR) < 0) {
+    try {
       self.m_stream->clear();
-      self.m_stream->seekg(before);
-      return 0;
+      const std::streampos before = self.m_stream->tellg();
+      if (before == std::streampos(-1)) {
+        return 0;
+      }
+      if (seek_callback(handle, client, request, SEEK_CUR) < 0) {
+        if (self.m_error != nullptr) {
+          return ARCHIVE_FATAL;
+        }
+        self.m_stream->clear();
+        self.m_stream->seekg(before);
+        return 0;
+      }
+      return request;
+    } catch (...) {
+      self.m_error = std::current_exception();
+      return ARCHIVE_FATAL;
     }
-    return request;
   }
 
   static la_int64_t seek_callback(archive *, void *const client,
@@ -162,13 +182,18 @@ private:
     } else if (whence == SEEK_END) {
       direction = std::ios_base::end;
     }
-    self.m_stream->clear();
-    self.m_stream->seekg(offset, direction);
-    const std::streampos position = self.m_stream->tellg();
-    if (self.m_stream->fail() || position == std::streampos(-1)) {
+    try {
+      self.m_stream->clear();
+      self.m_stream->seekg(offset, direction);
+      const std::streampos position = self.m_stream->tellg();
+      if (self.m_stream->fail() || position == std::streampos(-1)) {
+        return ARCHIVE_FATAL;
+      }
+      return static_cast<la_int64_t>(position);
+    } catch (...) {
+      self.m_error = std::current_exception();
       return ARCHIVE_FATAL;
     }
-    return static_cast<la_int64_t>(position);
   }
 };
 
@@ -349,6 +374,16 @@ LibarchiveArchive::LibarchiveArchive(
   }
 
   const auto entry_reader = std::make_shared<EntryReader>(file, file_type);
+  // a later entry of the same path replaces the earlier, as `tar -r` appends
+  std::unordered_map<AbsPath, std::size_t> position;
+  const auto add = [&](Entry entry) {
+    if (const auto it = position.find(entry.path); it != position.end()) {
+      m_entries[it->second] = std::move(entry);
+    } else {
+      position.emplace(entry.path, m_entries.size());
+      m_entries.push_back(std::move(entry));
+    }
+  };
   Reader reader(*file, file_type);
   for (std::size_t index = 0;; ++index) {
     archive_entry *const entry = reader.next();
@@ -371,18 +406,34 @@ LibarchiveArchive::LibarchiveArchive(
     const auto type = reader.format() == ARCHIVE_FORMAT_RAW
                           ? AE_IFREG
                           : archive_entry_filetype(entry);
-    if (path.has_value() && type == AE_IFDIR) {
-      m_entries.push_back({.path = *path, .file = nullptr});
-    } else if (path.has_value() && type == AE_IFREG) {
+    const char *hardlink = archive_entry_hardlink_utf8(entry);
+    if (hardlink == nullptr) {
+      hardlink = archive_entry_hardlink(entry);
+    }
+    if (!path.has_value()) {
+      reader.skip_data();
+      continue;
+    }
+    if (hardlink != nullptr) {
+      // its data is the target's, read earlier in the archive
+      const std::optional<AbsPath> target = entry_path(hardlink);
+      const auto it =
+          target.has_value() ? position.find(*target) : position.end();
+      if (it != position.end() && m_entries[it->second].file != nullptr) {
+        add({.path = *path, .file = m_entries[it->second].file});
+      }
+    } else if (type == AE_IFDIR) {
+      add({.path = *path, .file = nullptr});
+    } else if (type == AE_IFREG) {
       std::optional<std::size_t> size;
       if (archive_entry_size_is_set(entry) != 0 &&
           archive_entry_size(entry) >= 0) {
         size = static_cast<std::size_t>(archive_entry_size(entry));
       }
-      m_entries.push_back({.path = *path,
-                           .file = std::make_shared<EntryFile>(
-                               entry_reader, index, path->basename(), size,
-                               archive_entry_is_data_encrypted(entry) != 0)});
+      add({.path = *path,
+           .file = std::make_shared<EntryFile>(
+               entry_reader, index, path->basename(), size,
+               archive_entry_is_data_encrypted(entry) != 0)});
     }
 
     reader.skip_data();
