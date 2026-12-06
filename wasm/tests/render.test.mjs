@@ -211,8 +211,9 @@ describe('render', () => {
     const carries = (bytes, editable) => {
       const doc = odr.open(bytes, { editable });
       try {
-        // the module's definition, not a script that names the factory
-        return doc.render(0).html.includes('var createOdrPage = ');
+        // the module's definition, not a script that names the factory;
+        // babel writes it without spaces
+        return /var createOdrPage ?=/.test(doc.render(0).html);
       } finally {
         doc.close();
       }
