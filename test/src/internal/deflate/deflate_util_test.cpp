@@ -54,6 +54,13 @@ TEST(Deflate, round_trips) {
   }
 }
 
+TEST(Deflate, a_small_stream_keeps_no_spare_room) {
+  const Inflated inflated =
+      inflate(deflate("small", Format::zlib), Format::zlib);
+  EXPECT_EQ(inflated.data, "small");
+  EXPECT_LT(inflated.data.capacity(), std::size_t{1024});
+}
+
 TEST(Deflate, compresses) {
   EXPECT_LT(deflate(text(100'000), Format::raw).size(), 2'000);
   EXPECT_LT(deflate(text(100'000), Format::raw, 9).size(),
