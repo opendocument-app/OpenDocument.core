@@ -86,7 +86,7 @@ target_link_options(odr_wasm PRIVATE
 # edits when another participant's arrive. It links `odr_formula_oz`, so it
 # needs the source tree. Like the formula code, it builds without exceptions.
 if (TARGET odr_formula_oz)
-    set(ODR_PAGE_MIN_CHROME 69)
+    set(ODR_PAGE_MIN_CHROME 74)
     add_executable(odr_page_wasm "page/odr_page.cpp")
     target_link_libraries(odr_page_wasm PRIVATE odr_formula_oz odr_oz nlohmann_json::nlohmann_json embind)
     target_compile_options(odr_page_wasm PRIVATE -Oz -flto -fno-exceptions)
@@ -112,8 +112,7 @@ if (TARGET odr_formula_oz)
             -sSTACK_SIZE=1048576
             -sDYNAMIC_EXECUTION=0
             # an app's WebView may be older than emscripten's default of 85;
-            # below it the glue is transpiled, and below 74 the sign extension
-            # is lowered, which Chrome 69 computes wrong at times
+            # below it the glue is transpiled, and 74 needs no wasm lowering
             -sMIN_CHROME_VERSION=${ODR_PAGE_MIN_CHROME}
     )
     # emscripten adds the MODULARIZE wrapper after its transpile, so its babel
