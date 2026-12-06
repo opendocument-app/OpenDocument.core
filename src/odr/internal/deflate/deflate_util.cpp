@@ -213,8 +213,8 @@ deflate::Inflated deflate::inflate(const std::string_view input,
   if (format == Format::zlib) {
     trailing -= std::min(trailing, zlib_trailer_size);
   }
-  // inflating grows the output in 64 KiB steps; a pdf keeps thousands of
-  // small streams
+  // the output grew by doubling, at least one 64 KiB chunk; a pdf keeps
+  // thousands of decoded streams
   step.output.shrink_to_fit();
   return {std::move(step.output), trailing};
 }
