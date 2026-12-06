@@ -24,8 +24,8 @@ let binary: Target = ProcessInfo.processInfo.environment["ODR_XCFRAMEWORK"]
     ?? Target.binaryTarget(
         name: "OdrCoreObjC",
         url:
-            "https://github.com/opendocument-app/OpenDocument.core/releases/download/v7.12.4/OdrCoreObjC.xcframework.zip",
-        checksum: "7143994225a18e796a4d72c3f0778d45c9372e5ee3c8d32b14e78de4788d0636"
+            "https://github.com/opendocument-app/OpenDocument.core/releases/download/v7.12.5/OdrCoreObjC.xcframework.zip",
+        checksum: "d750e72174e79a06b27fd5821c8d2e56d5d134465ff40de4883b650079022bcb"
     )
 
 let package = Package(

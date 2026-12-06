@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.12.5 - 2026-12-06
+
 ### Spreadsheets
 
 - An editable sheet does not load its formula module in a browser older than
