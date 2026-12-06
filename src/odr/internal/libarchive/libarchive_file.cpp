@@ -6,6 +6,9 @@
 #include <odr/internal/libarchive/libarchive_archive.hpp>
 
 #include <cstdint>
+#include <memory>
+#include <string_view>
+#include <utility>
 
 namespace odr::internal::libarchive {
 

@@ -282,7 +282,8 @@ public:
       return *m_size;
     }
     const std::unique_ptr<std::istream> in = stream();
-    in->ignore(std::numeric_limits<std::streamsize>::max());
+    // parenthesized: `archive.h` brings in the `max` macro of `windows.h`
+    in->ignore((std::numeric_limits<std::streamsize>::max)());
     return static_cast<std::size_t>(in->gcount());
   }
 
