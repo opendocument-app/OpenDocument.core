@@ -422,7 +422,7 @@ void parse_drawing_children(ElementRegistry &registry,
   }
 }
 
-// OpenOffice.org 1.x names the kind of document in `office:class`.
+/// OpenOffice.org 1.x names the kind of document in `office:class`.
 std::tuple<ElementIdentifier, pugi::xml_node>
 parse_legacy_body(ElementRegistry &registry, const pugi::xml_node node) {
   const std::string_view office_class =
@@ -561,8 +561,18 @@ pugi::xml_node odf::body_content(const pugi::xml_node content_root) {
       return child;
     }
   }
-  // OpenOffice.org 1.x has no element between the body and its content
-  return body;
+  // OpenOffice.org 1.x has no element between the body and its content, and
+  // names the kind of document in `office:class`, which ODF dropped
+  if (content_root.attribute("office:class")) {
+    return body;
+  }
+  return {};
+}
+
+pugi::xml_node odf::part_root(const pugi::xml_node node) {
+  return node.root().find_child([](const pugi::xml_node child) {
+    return child.type() == pugi::node_element;
+  });
 }
 
 ElementIdentifier odf::parse_tree(ElementRegistry &registry,

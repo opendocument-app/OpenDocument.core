@@ -6,6 +6,7 @@
 #include <odr/internal/formula/formula_dependencies.hpp>
 #include <odr/internal/formula/formula_parser.hpp>
 #include <odr/internal/formula/formula_writer.hpp>
+#include <odr/internal/odf/odf_parser.hpp>
 #include <odr/internal/odf/odf_table.hpp>
 #include <odr/internal/util/string_util.hpp>
 
@@ -241,7 +242,7 @@ odf::move_sheet_references(const pugi::xml_node spreadsheet,
 
   move_subtree(spreadsheet, "", edit);
   // a cell style's `style:map` conditions live with the styles
-  const pugi::xml_node document = spreadsheet.parent().parent();
+  const pugi::xml_node document = part_root(spreadsheet);
   move_subtree(document.child("office:styles"), "", edit);
   move_subtree(document.child("office:automatic-styles"), "", edit);
 

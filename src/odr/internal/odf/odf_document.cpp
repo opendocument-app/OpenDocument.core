@@ -1616,7 +1616,7 @@ public:
       throw UnsupportedOperation(); // a part that does not parse
     }
     const pugi::xml_node styles = m_document->part(AbsPath("/styles.xml"));
-    check_formula_syntax(spreadsheet.parent().parent());
+    check_formula_syntax(part_root(spreadsheet));
     check_formula_syntax(styles);
     for (const pugi::xml_node object : objects) {
       check_formula_syntax(object);
@@ -3620,9 +3620,7 @@ formula::Settings Document::formula_settings() const {
                            .case_sensitive = true,
                            .wildcards = false,
                            .regular_expressions = true};
-  const pugi::xml_node settings = m_content_xml.document_element()
-                                      .child("office:body")
-                                      .child("office:spreadsheet")
+  const pugi::xml_node settings = body_content(m_content_xml.document_element())
                                       .child("table:calculation-settings");
   const auto flag = [&](const char *name, const bool unstated) {
     const pugi::xml_attribute attribute = settings.attribute(name);
@@ -3677,9 +3675,8 @@ std::vector<formula::Name> Document::formula_names() const {
       }
     }
   };
-  const pugi::xml_node spreadsheet = m_content_xml.document_element()
-                                         .child("office:body")
-                                         .child("office:spreadsheet");
+  const pugi::xml_node spreadsheet =
+      body_content(m_content_xml.document_element());
   collect(spreadsheet.child("table:named-expressions"), std::nullopt);
   std::uint32_t ordinal = 0;
   for (const pugi::xml_node table : spreadsheet.children("table:table")) {

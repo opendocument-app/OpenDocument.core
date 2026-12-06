@@ -14,6 +14,9 @@ class ElementRegistry;
 /// The element of @p content_root that holds the document's content.
 pugi::xml_node body_content(pugi::xml_node content_root);
 
+/// The outermost element of the part that holds @p node.
+pugi::xml_node part_root(pugi::xml_node node);
+
 ElementIdentifier parse_tree(ElementRegistry &registry, pugi::xml_node node);
 
 /// Registers the `table:table` @p node as a sheet, unlinked.

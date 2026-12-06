@@ -83,3 +83,16 @@ TEST(OdfLegacyBody, a_spreadsheet_body_holds_its_sheets) {
             (std::vector{ElementType::sheet, ElementType::sheet}));
   EXPECT_EQ(root.first_child().as_sheet().name(), "A");
 }
+
+TEST(OdfLegacyBody, an_odf_body_without_content_has_no_root) {
+  const std::string path =
+      (std::filesystem::temp_directory_path() / "odf_legacy_body_empty.fodt")
+          .string();
+  std::ofstream(path)
+      << R"(<?xml version="1.0"?><office:document )"
+         R"(xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" )"
+         R"(office:mimetype="application/vnd.oasis.opendocument.text" )"
+         R"(office:version="1.3"><office:body/></office:document>)";
+
+  EXPECT_FALSE(odr::open(path).as_document_file().document().root_element());
+}
