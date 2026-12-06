@@ -1,4 +1,4 @@
-// Fails where the page module has an operator that Chrome 69 cannot parse.
+// Fails where the page module has an operator that Chrome 74 cannot parse.
 //
 //   node check_syntax.cjs <emscripten>/node_modules/acorn odr-page.js
 

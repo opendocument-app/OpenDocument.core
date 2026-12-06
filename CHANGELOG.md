@@ -16,13 +16,6 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
-### Spreadsheets
-
-- The formula module of an editable sheet targets Chrome 69 instead of 74, the
-  WebView of an Android 8 emulator. There it sometimes aborted as editing began,
-  and no formula cell computed: V8 6.9 at times computes the sign-extension
-  operators that a target of 74 lets the module use wrong.
-
 ## v7.12.4 - 2026-12-06
 
 ### Viewing
