@@ -41,7 +41,11 @@
     searching = false,
     printing = false,
     restartPending = false,
-    replacingPages = 0;
+    replacingPages = 0,
+    started = false;
+  // Until the first pages fill the viewport, at their fit: what shows before
+  // is the source unfitted, or a page about to be scaled.
+  var opening = options.enabled;
   var wasColumn = root.classList.contains("odr-pages");
   var wasBackdrop =
     wasColumn && document.body.classList.contains("odr-background");
@@ -63,6 +67,10 @@
     document.dispatchEvent(
       new CustomEvent("odr-pagination-change", { detail: detail }),
     );
+    if (opening && !active) {
+      opening = false;
+      root.classList.add("odr-pagination-shown");
+    }
     if (typeof odr.onPaginationChange === "function")
       odr.onPaginationChange(detail);
   }
@@ -419,6 +427,7 @@
     view.restore(selection);
   }
   function start() {
+    started = true;
     if (view.isComposing()) {
       restartPending = true;
       busy();
@@ -426,6 +435,8 @@
     }
     restartPending = false;
     var selection = view.capture();
+    // a relayout replaces pages already seen, which fade in only once
+    var shown = pages.length;
     stop();
     if (!options.enabled || printing || searching) {
       report();
@@ -440,7 +451,7 @@
     index = 0;
     pendingBreak = false;
     restartKey = "root";
-    replacingPages = 0;
+    replacingPages = shown;
     queue.forEach(function (item) {
       item.map = textMap(item.node);
       item.text = item.node.textContent;
@@ -471,9 +482,9 @@
   function page(key) {
     var template = templates[key] || templates.root;
     var node = template.content.firstElementChild.cloneNode(true);
-    if (replacingPages > 0) {
+    if (opening || replacingPages > 0) {
       node.style.animation = "none";
-      --replacingPages;
+      if (replacingPages > 0) --replacingPages;
     }
     node
       .querySelectorAll("[data-odr-marginal]")
@@ -511,6 +522,11 @@
     pages.push(current);
     pending.style.width = current.body.offsetWidth + "px";
     return current;
+  }
+  /// Where the text laid out so far ends, in the viewport.
+  function written() {
+    var last = current.body.lastElementChild;
+    return last ? viewportRect(last).bottom : viewportRect(current.body).top;
   }
   function force(value) {
     return /^(page|always|left|right|recto|verso)$/.test(value);
@@ -641,7 +657,20 @@
       viewportRect(current.node).bottom >= window.innerHeight
     )
       column.style.removeProperty("min-height");
+    // Shown while `viewport.js` fits the pages, which anchors the scroll on
+    // what is visible; hidden again in the same task while the fitted text
+    // does not reach the foot of the viewport and layout goes on.
+    if (opening) root.classList.add("odr-pagination-shown");
     report();
+    if (opening) {
+      if (
+        index === queue.length ||
+        written() >= window.innerHeight ||
+        !near()
+      )
+        opening = false;
+      else root.classList.remove("odr-pagination-shown");
+    }
     if (index < queue.length && near()) schedule();
   }
   function update(records, selection) {
@@ -934,7 +963,9 @@
     true,
   );
   if (document.fonts) {
-    document.fonts.ready.then(invalidate);
+    // `ready` resolves at load also when no font was pending
+    if (document.fonts.status === "loading")
+      document.fonts.ready.then(invalidate);
     document.fonts.addEventListener("loadingdone", invalidate);
   }
   window.addEventListener("beforeprint", function () {
@@ -946,5 +977,11 @@
     printing = false;
     start();
   });
-  start();
+  // after the scripts that follow, which listen to the first pass, unless a
+  // host started it already
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", function () {
+      if (!started) start();
+    });
+  else start();
 })();
