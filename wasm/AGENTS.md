@@ -90,8 +90,8 @@ Emscripten only. See [`README.md`](README.md) for the conan invocation and
   `-fwasm-exceptions`. `scripts/wasm_has_no_native_eh.py` checks the result.
 - The page module targets Chrome 74 (`-sMIN_CHROME_VERSION`), for the same
   WebViews. Emscripten transpiles its glue below 85, but adds the MODULARIZE
-  wrapper after that, so `page/old_webview.cjs` rewrites the wrapper after the
-  link. It also fails the build when the script does not parse as ES2019.
+  wrapper after that, so a post-link step runs emscripten's babel over the
+  whole script again (fixed upstream in emscripten #25880, keyed on Firefox).
 - The formula code (`odr_formula_oz`) and `page/odr_page.cpp` build
   with `-fno-exceptions` in every wasm build, so a `throw` or a `catch` there
   fails it. The rest of the library they link (`odr_oz`) still throws.

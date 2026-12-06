@@ -86,6 +86,7 @@ target_link_options(odr_wasm PRIVATE
 # edits when another participant's arrive. It links `odr_formula_oz`, so it
 # needs the source tree. Like the formula code, it builds without exceptions.
 if (TARGET odr_formula_oz)
+    set(ODR_PAGE_MIN_CHROME 74)
     add_executable(odr_page_wasm "page/odr_page.cpp")
     target_link_libraries(odr_page_wasm PRIVATE odr_formula_oz odr_oz nlohmann_json::nlohmann_json embind)
     target_compile_options(odr_page_wasm PRIVATE -Oz -flto -fno-exceptions)
@@ -112,14 +113,19 @@ if (TARGET odr_formula_oz)
             -sDYNAMIC_EXECUTION=0
             # an app's WebView may be older than emscripten's default of 85;
             # below it the glue is transpiled, and 74 needs no wasm lowering
-            -sMIN_CHROME_VERSION=74
+            -sMIN_CHROME_VERSION=${ODR_PAGE_MIN_CHROME}
     )
+    # emscripten adds the MODULARIZE wrapper after its transpile, so its babel
+    # runs once more over the whole script, as `building.transpile` calls it
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/page/babel.json"
+            "{\"sourceType\": \"script\", \"compact\": true, \"targets\": {\"chrome\": \"${ODR_PAGE_MIN_CHROME}\"}}\n")
     find_program(ODR_PAGE_NODE NAMES node nodejs REQUIRED)
     add_custom_command(TARGET odr_page_wasm POST_BUILD
-            COMMAND "${ODR_PAGE_NODE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/page/old_webview.cjs"
-            "${EMSCRIPTEN_ROOT_PATH}/node_modules/acorn"
-            "$<TARGET_FILE:odr_page_wasm>"
+            COMMAND "${ODR_PAGE_NODE}" node_modules/@babel/cli/bin/babel.js
+            "$<TARGET_FILE:odr_page_wasm>" -o "$<TARGET_FILE:odr_page_wasm>"
+            --presets @babel/preset-env
+            --config-file "${CMAKE_CURRENT_BINARY_DIR}/page/babel.json"
+            WORKING_DIRECTORY "${EMSCRIPTEN_ROOT_PATH}"
             VERBATIM
     )
 endif ()
