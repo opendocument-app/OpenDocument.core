@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.12.3 - 2026-12-06
+
 ### Spreadsheets
 
 - The formula module of an editable sheet loads in a WebView before Chrome 85,
