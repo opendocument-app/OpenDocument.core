@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Pagination opening checks</title>
+<pre id="results">Running…</pre>
+<script>
+  // A paginated document is hidden until its first pages are fitted. A first
+  // pass that throws shows what it leaves at once, not after the stylesheet's
+  // five second fallback.
+  (async function () {
+    var lines = [],
+      failures = 0;
+    function check(ok, message) {
+      lines.push((ok ? "PASS " : "FAIL ") + message);
+      if (!ok) ++failures;
+      document.getElementById("results").textContent = lines.join("\n");
+    }
+    function delay(ms) {
+      return new Promise(function (resolve) {
+        setTimeout(resolve, ms);
+      });
+    }
+    var faults = {
+      none: "",
+      start:
+        "var q=Element.prototype.querySelectorAll;Element.prototype.querySelectorAll=function(s){if(String(s).indexOf('.odr-text-flow')>=0)throw new Error('injected');return q.call(this,s)};",
+      step:
+        "var i=Node.prototype.insertBefore;Node.prototype.insertBefore=function(a,b){if(a&&a.classList&&a.classList.contains('odr-pagination-page'))throw new Error('injected');return i.call(this,a,b)};",
+    };
+    function open(fault) {
+      var frame = document.createElement("iframe");
+      frame.style.cssText = "width:400px;height:300px;border:0";
+      document.body.appendChild(frame);
+      var paragraphs = "";
+      for (var n = 0; n < 40; ++n) paragraphs += "<p>Paragraph " + n + "</p>";
+      frame.srcdoc =
+        '<!doctype html><base href="' +
+        location.href +
+        '"><link rel="stylesheet" href="document.css">' +
+        "<script>window.onerror=function(){window.thrown=true};" +
+        faults[fault] +
+        "<\/script>" +
+        '<body><div data-odr-pagination="true">' +
+        '<div class="odr-pagination-original"><div class="odr-text-flow">' +
+        paragraphs +
+        "</div></div>" +
+        '<template data-odr-page-template="root" data-odr-next-layout="root">' +
+        '<div class="odr-page-outer odr-pagination-page odr-page" style="width:300px;height:200px">' +
+        '<div class="odr-pagination-inner"><div class="odr-pagination-body"></div></div></div></template>' +
+        "</div>" +
+        '<script src="blocks.js"><\/script><script src="search.js"><\/script><script src="editing.js"><\/script><script src="document-view.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
+      return frame;
+    }
+    function visible(frame) {
+      var root = frame.contentDocument.querySelector("[data-odr-pagination]");
+      return root !== null && getComputedStyle(root).visibility === "visible";
+    }
+    try {
+      var frames = {};
+      for (var fault in faults) frames[fault] = open(fault);
+      await delay(1000);
+      check(
+        visible(frames.none) &&
+          frames.none.contentDocument.querySelectorAll(".odr-pagination-page")
+            .length > 0,
+        "a first pass shows its pages",
+      );
+      check(
+        frames.start.contentWindow.thrown === true && visible(frames.start),
+        "a first pass that throws as it starts shows the document",
+      );
+      check(
+        frames.step.contentWindow.thrown === true && visible(frames.step),
+        "a first pass that throws as it lays out shows the document",
+      );
+    } catch (error) {
+      check(false, "harness: " + error.message);
+    }
+    document.body.setAttribute("data-test-result", failures ? "fail" : "pass");
+  })();
+</script>

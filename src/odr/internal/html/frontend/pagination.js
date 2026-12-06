@@ -67,12 +67,25 @@
     document.dispatchEvent(
       new CustomEvent("odr-pagination-change", { detail: detail }),
     );
-    if (opening && !active) {
-      opening = false;
-      root.classList.add("odr-pagination-shown");
-    }
+    if (opening && !active) reveal();
     if (typeof odr.onPaginationChange === "function")
       odr.onPaginationChange(detail);
+  }
+  function reveal() {
+    opening = false;
+    root.classList.add("odr-pagination-shown");
+  }
+  // A pass that throws shows what it leaves, as without the opening state,
+  // rather than nothing until the stylesheet's fallback.
+  function revealing(pass) {
+    return function () {
+      try {
+        return pass.apply(null, arguments);
+      } catch (error) {
+        if (opening) reveal();
+        throw error;
+      }
+    };
   }
   function nodes() {
     var result = [];
@@ -426,7 +439,7 @@
     view.discardRecords();
     view.restore(selection);
   }
-  function start() {
+  var start = revealing(function () {
     started = true;
     if (view.isComposing()) {
       restartPending = true;
@@ -472,7 +485,7 @@
     view.restore(selection);
     schedule();
     report();
-  }
+  });
   function decorations() {
     root.classList.toggle("odr-pagination-borders", options.showPageBorders);
     root.classList.toggle("odr-pagination-animate", options.animate);
@@ -552,7 +565,7 @@
     busy();
   }
   /// Lays out for a frame's budget, and whatever that takes up to @p required.
-  function step(restorePosition, required) {
+  var step = revealing(function (restorePosition, required) {
     frame = 0;
     if (!active || view.isComposing() || !near()) return;
     var selection = view.capture();
@@ -672,7 +685,7 @@
       else root.classList.remove("odr-pagination-shown");
     }
     if (index < queue.length && near()) schedule();
-  }
+  });
   function update(records, selection) {
     if (restartPending) {
       start();

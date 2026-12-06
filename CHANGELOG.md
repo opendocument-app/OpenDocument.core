@@ -16,6 +16,11 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Viewing
+
+- A paginated text document whose layout fails shows its text at once, as
+  before v7.12.4. It stayed blank for five seconds.
+
 ## v7.12.5 - 2026-12-06
 
 ### Spreadsheets
