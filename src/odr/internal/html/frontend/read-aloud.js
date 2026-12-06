@@ -16,7 +16,6 @@
 
   // what the renderer writes where the document describes no picture
   var PLACEHOLDERS = {
-    "Error: image not found or unsupported": true,
     "external image not loaded": true,
   };
   var MARGINALS =
