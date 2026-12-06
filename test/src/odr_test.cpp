@@ -31,7 +31,7 @@ namespace {
 std::vector<FileType> every_file_type() {
   std::vector<FileType> result;
   for (auto i = static_cast<std::size_t>(FileType::unknown);
-       i <= static_cast<std::size_t>(FileType::roshal_archive); ++i) {
+       i <= static_cast<std::size_t>(FileType::gzip); ++i) {
     result.push_back(static_cast<FileType>(i));
   }
   return result;

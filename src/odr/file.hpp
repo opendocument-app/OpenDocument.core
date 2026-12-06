@@ -171,6 +171,11 @@ enum class FileType {
 
   // https://en.wikipedia.org/wiki/RAR_(file_format)
   roshal_archive,
+  // https://en.wikipedia.org/wiki/Tar_(computing)
+  tape_archive,
+  // A tar inside opens as its entries, any other file as one entry.
+  // https://en.wikipedia.org/wiki/Gzip
+  gzip,
 };
 
 /// Collection of file categories.

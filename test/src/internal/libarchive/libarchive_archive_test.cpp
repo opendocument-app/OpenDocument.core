@@ -96,6 +96,15 @@ std::shared_ptr<abstract::File> from_hex(const std::string_view hex) {
   return std::make_shared<MemoryFile>(std::move(bytes));
 }
 
+std::string fmt_octal(const std::uint64_t value, const std::size_t width) {
+  std::string result(width, '0');
+  std::uint64_t rest = value;
+  for (std::size_t i = width; i > 0 && rest != 0; --i, rest /= 8) {
+    result[i - 1] = static_cast<char>('0' + rest % 8);
+  }
+  return result;
+}
+
 std::string vint(std::uint64_t value) {
   std::string result;
   do {
@@ -138,6 +147,44 @@ std::shared_ptr<abstract::File> rar5_stored_archive(
   }
   result += rar5_header(vint(5) + vint(0) + vint(0));
   return std::make_shared<MemoryFile>(std::move(result));
+}
+
+/// A ustar archive (POSIX.1-2001 `pax` interchange format, ustar header).
+/// A name ending in `/` is a directory.
+std::string
+tar_bytes(const std::vector<std::pair<std::string, std::string>> &entries) {
+  std::string result;
+  for (const auto &[name, data] : entries) {
+    const bool directory = name.ends_with('/');
+    std::string header(512, '\0');
+    header.replace(0, name.size(), name);
+    header.replace(100, 7, directory ? "0000755" : "0000644");
+    header.replace(108, 7, "0000000");
+    header.replace(116, 7, "0000000");
+    header.replace(124, 11, fmt_octal(data.size(), 11));
+    header.replace(136, 11, "00000000000");
+    header.replace(148, 8, "        ");
+    header[156] = directory ? '5' : '0';
+    header.replace(257, 6, std::string("ustar\0", 6));
+    header.replace(263, 2, "00");
+    std::uint32_t checksum = 0;
+    for (const char c : header) {
+      checksum += static_cast<std::uint8_t>(c);
+    }
+    header.replace(148, 7, fmt_octal(checksum, 6) + std::string(1, '\0'));
+    result += header + data;
+    result.append((512 - data.size() % 512) % 512, '\0');
+  }
+  result.append(1024, '\0');
+  return result;
+}
+
+/// @p data in a gzip member (RFC 1952).
+std::string gzip_bytes(const std::string &data) {
+  return "\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff"s +
+         deflate::deflate(data, deflate::Format::raw) +
+         le32(deflate::crc32(data)) +
+         le32(static_cast<std::uint32_t>(data.size()));
 }
 
 std::string read(const abstract::Filesystem &filesystem,
@@ -251,4 +298,64 @@ TEST(LibarchiveArchive, an_entry_outside_the_root_is_dropped) {
 
   EXPECT_EQ(file.file_meta().entry_count, 1);
   EXPECT_EQ(read(*filesystem, "/in.txt"), "in");
+}
+
+TEST(LibarchiveArchive, a_corrupt_entry_throws) {
+  std::string bytes = util::stream::read(*from_hex(rar5_compressed)->stream());
+  // a byte in the compressed data, past the headers
+  bytes[bytes.size() - 40] = static_cast<char>(bytes[bytes.size() - 40] ^ 0xff);
+  const LibarchiveFile file(std::make_shared<MemoryFile>(std::move(bytes)),
+                            FileType::roshal_archive);
+
+  EXPECT_ANY_THROW(read(*file.archive()->as_filesystem(), "/test.bin"));
+}
+
+TEST(LibarchiveArchive, two_entries_open_at_once) {
+  const LibarchiveFile file(
+      rar5_stored_archive({{"a.txt", "first"}, {"b.txt", "second"}}),
+      FileType::roshal_archive);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  const auto a = filesystem->open(AbsPath("/a.txt"))->stream();
+  const auto b = filesystem->open(AbsPath("/b.txt"))->stream();
+  EXPECT_EQ(util::stream::read(*b), "second");
+  EXPECT_EQ(util::stream::read(*a), "first");
+}
+
+TEST(LibarchiveArchive, tar) {
+  const auto bytes =
+      tar_bytes({{"dir/", ""}, {"dir/a.txt", "first"}, {"b.txt", "second"}});
+  const auto archive = std::make_shared<MemoryFile>(bytes);
+  EXPECT_EQ(magic::file_type(*archive), FileType::tape_archive);
+
+  const LibarchiveFile file(archive, FileType::tape_archive);
+  EXPECT_EQ(file.mimetype(), "application/x-tar");
+  const auto filesystem = file.archive()->as_filesystem();
+  EXPECT_TRUE(filesystem->is_directory(AbsPath("/dir")));
+  EXPECT_EQ(read(*filesystem, "/dir/a.txt"), "first");
+  EXPECT_EQ(read(*filesystem, "/b.txt"), "second");
+}
+
+TEST(LibarchiveArchive, tar_gz) {
+  const auto archive = std::make_shared<MemoryFile>(
+      gzip_bytes(tar_bytes({{"a.txt", "first"}, {"b.txt", "second"}})),
+      "x.tar.gz");
+  EXPECT_EQ(magic::file_type(*archive), FileType::gzip);
+
+  const LibarchiveFile file(archive, FileType::gzip);
+  EXPECT_EQ(file.mimetype(), "application/gzip");
+  const auto filesystem = file.archive()->as_filesystem();
+  EXPECT_EQ(read(*filesystem, "/b.txt"), "second");
+  EXPECT_EQ(read(*filesystem, "/a.txt"), "first");
+}
+
+TEST(LibarchiveArchive, gz_of_one_file) {
+  const LibarchiveFile file(
+      std::make_shared<MemoryFile>(gzip_bytes("plain text"), "notes.txt.gz"),
+      FileType::gzip);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  EXPECT_EQ(file.file_meta().entry_count, 1);
+  EXPECT_EQ(filesystem->open(AbsPath("/notes.txt"))->size(), 10);
+  EXPECT_EQ(read(*filesystem, "/notes.txt"), "plain text");
 }

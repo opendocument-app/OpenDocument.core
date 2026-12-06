@@ -99,6 +99,8 @@ ODR_SAME_ENUM(ODRFileTypeIworkKeynote, odr::FileType::iwork_keynote);
 ODR_SAME_ENUM(ODRFileTypeHypertextMarkupLanguage,
               odr::FileType::hypertext_markup_language);
 ODR_SAME_ENUM(ODRFileTypeRoshalArchive, odr::FileType::roshal_archive);
+ODR_SAME_ENUM(ODRFileTypeTapeArchive, odr::FileType::tape_archive);
+ODR_SAME_ENUM(ODRFileTypeGzip, odr::FileType::gzip);
 
 ODR_SAME_ENUM(ODRFileCategoryUnknown, odr::FileCategory::unknown);
 ODR_SAME_ENUM(ODRFileCategoryText, odr::FileCategory::text);

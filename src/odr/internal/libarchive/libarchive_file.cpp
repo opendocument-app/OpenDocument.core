@@ -9,6 +9,11 @@
 
 namespace odr::internal::libarchive {
 
+bool LibarchiveFile::reads(const FileType file_type) noexcept {
+  return file_type == FileType::roshal_archive ||
+         file_type == FileType::tape_archive || file_type == FileType::gzip;
+}
+
 LibarchiveFile::LibarchiveFile(std::shared_ptr<abstract::File> file,
                                const FileType file_type)
     : m_file{std::move(file)}, m_file_type{file_type},

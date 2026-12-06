@@ -79,6 +79,8 @@ TEST(EnumOrdinals, file_type) {
   EXPECT_EQ(ordinal(FileType::iwork_keynote), 53);
   EXPECT_EQ(ordinal(FileType::hypertext_markup_language), 54);
   EXPECT_EQ(ordinal(FileType::roshal_archive), 55);
+  EXPECT_EQ(ordinal(FileType::tape_archive), 56);
+  EXPECT_EQ(ordinal(FileType::gzip), 57);
 }
 
 TEST(EnumOrdinals, file_category) {

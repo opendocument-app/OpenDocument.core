@@ -10,17 +10,42 @@
 #include <archive_entry.h>
 
 #include <cstdint>
+#include <cstdio>
 #include <istream>
+#include <limits>
 #include <mutex>
 #include <optional>
-#include <sstream>
 #include <stdexcept>
+#include <streambuf>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace odr::internal::libarchive {
 
 namespace {
+
+/// Enables the readers for @p file_type and nothing else, so that only those
+/// are linked.
+void support(archive *const handle, const FileType file_type) {
+  switch (file_type) {
+  case FileType::roshal_archive:
+    archive_read_support_format_rar(handle);
+    archive_read_support_format_rar5(handle);
+    return;
+  case FileType::tape_archive:
+    archive_read_support_format_tar(handle);
+    return;
+  case FileType::gzip:
+    archive_read_support_filter_gzip(handle);
+    archive_read_support_format_tar(handle);
+    // a single compressed file, which is not a tar
+    archive_read_support_format_raw(handle);
+    return;
+  default:
+    throw UnsupportedFileType(file_type);
+  }
+}
 
 struct ArchiveDeleter {
   void operator()(archive *const handle) const noexcept {
@@ -36,11 +61,7 @@ public:
     if (m_archive == nullptr) {
       throw std::bad_alloc();
     }
-    if (file_type != FileType::roshal_archive) {
-      throw UnsupportedFileType(file_type);
-    }
-    archive_read_support_format_rar(m_archive.get());
-    archive_read_support_format_rar5(m_archive.get());
+    support(m_archive.get(), file_type);
 
     archive_read_set_callback_data(m_archive.get(), this);
     archive_read_set_read_callback(m_archive.get(), read_callback);
@@ -70,25 +91,24 @@ public:
     return entry;
   }
 
+  /// `ARCHIVE_FORMAT_*` of the entry last read.
+  [[nodiscard]] int format() const { return archive_format(m_archive.get()); }
+
   void skip_data() {
     if (archive_read_data_skip(m_archive.get()) != ARCHIVE_OK) {
       throw_error();
     }
   }
 
-  [[nodiscard]] std::string read_data() {
-    std::string result;
-    while (true) {
-      const la_ssize_t read =
-          archive_read_data(m_archive.get(), m_output.data(), m_output.size());
-      if (read < 0) {
-        throw_error();
-      }
-      if (read == 0) {
-        return result;
-      }
-      result.append(m_output.data(), static_cast<std::size_t>(read));
+  /// The next piece of the current entry's data; empty at its end. Valid
+  /// until the next call.
+  [[nodiscard]] std::string_view read_some() {
+    const la_ssize_t read =
+        archive_read_data(m_archive.get(), m_output.data(), m_output.size());
+    if (read < 0) {
+      throw_error();
     }
+    return {m_output.data(), static_cast<std::size_t>(read)};
   }
 
 private:
@@ -152,34 +172,45 @@ private:
   }
 };
 
-/// Reads the entries of one archive. A read continues where the last one
-/// stopped, so reading every entry in order decompresses a solid archive once.
+/// Hands out readers positioned at an entry. A reader read to the end of its
+/// entry comes back and serves a later one, so reading every entry in order
+/// decompresses a solid archive once.
 class EntryReader final {
 public:
   EntryReader(std::shared_ptr<abstract::File> file, const FileType file_type)
       : m_file{std::move(file)}, m_file_type{file_type} {}
 
-  [[nodiscard]] std::string read(const std::size_t index) {
-    const std::lock_guard lock(m_mutex);
-    if (m_reader == nullptr || index < m_next_index) {
-      m_reader.reset();
-      m_reader = std::make_unique<Reader>(*m_file, m_file_type);
-      m_next_index = 0;
-    }
-    try {
-      for (; m_next_index <= index; ++m_next_index) {
-        if (m_reader->next() == nullptr) {
-          throw std::runtime_error("archive entry vanished");
-        }
-        if (m_next_index < index) {
-          m_reader->skip_data();
-        }
+  /// A reader past the header of entry @p index, its data unread.
+  [[nodiscard]] std::unique_ptr<Reader> acquire(const std::size_t index) {
+    std::unique_ptr<Reader> reader;
+    std::size_t next_index = 0;
+    {
+      const std::lock_guard lock(m_mutex);
+      if (m_reader != nullptr && m_next_index <= index) {
+        reader = std::move(m_reader);
+        next_index = m_next_index;
       }
-      return m_reader->read_data();
-    } catch (...) {
       m_reader.reset();
-      throw;
     }
+    if (reader == nullptr) {
+      reader = std::make_unique<Reader>(*m_file, m_file_type);
+    }
+    for (; next_index <= index; ++next_index) {
+      if (reader->next() == nullptr) {
+        throw std::runtime_error("archive entry vanished");
+      }
+      if (next_index < index) {
+        reader->skip_data();
+      }
+    }
+    return reader;
+  }
+
+  /// Takes back @p reader, read to the end of entry @p index.
+  void release(std::unique_ptr<Reader> reader, const std::size_t index) {
+    const std::lock_guard lock(m_mutex);
+    m_reader = std::move(reader);
+    m_next_index = index + 1;
   }
 
 private:
@@ -189,6 +220,48 @@ private:
   std::unique_ptr<Reader> m_reader;
   /// The index of the header `m_reader` reads next.
   std::size_t m_next_index{0};
+};
+
+/// An entry's data, decompressed as it is read.
+class EntryStreambuf final : public std::streambuf {
+public:
+  EntryStreambuf(std::shared_ptr<EntryReader> owner, const std::size_t index)
+      : m_owner{std::move(owner)}, m_index{index},
+        m_reader{m_owner->acquire(index)} {}
+
+protected:
+  int_type underflow() override {
+    if (m_reader == nullptr) {
+      return traits_type::eof();
+    }
+    const std::string_view data = m_reader->read_some();
+    if (data.empty()) {
+      m_owner->release(std::move(m_reader), m_index);
+      return traits_type::eof();
+    }
+    // `read_some` hands out its own buffer, which nothing writes through
+    char *const begin = const_cast<char *>(data.data());
+    setg(begin, begin, begin + data.size());
+    return traits_type::to_int_type(*begin);
+  }
+
+private:
+  std::shared_ptr<EntryReader> m_owner;
+  std::size_t m_index{0};
+  std::unique_ptr<Reader> m_reader;
+};
+
+/// Throws what the archive throws, rather than ending early.
+class EntryStream final : public std::istream {
+public:
+  EntryStream(std::shared_ptr<EntryReader> owner, const std::size_t index)
+      : std::istream(nullptr), m_streambuf{std::move(owner), index} {
+    rdbuf(&m_streambuf);
+    exceptions(std::ios_base::badbit);
+  }
+
+private:
+  EntryStreambuf m_streambuf;
 };
 
 /// An entry whose bytes are decompressed when read.
@@ -208,7 +281,9 @@ public:
     if (m_size.has_value()) {
       return *m_size;
     }
-    return data().size();
+    const std::unique_ptr<std::istream> in = stream();
+    in->ignore(std::numeric_limits<std::streamsize>::max());
+    return static_cast<std::size_t>(in->gcount());
   }
 
   [[nodiscard]] std::string name() const override { return m_name; }
@@ -222,7 +297,10 @@ public:
   }
 
   [[nodiscard]] std::unique_ptr<std::istream> stream() const override {
-    return std::make_unique<std::istringstream>(data());
+    if (m_encrypted) {
+      throw FileEncryptedError();
+    }
+    return std::make_unique<EntryStream>(m_reader, m_index);
   }
 
 private:
@@ -231,23 +309,13 @@ private:
   std::string m_name;
   std::optional<std::size_t> m_size;
   bool m_encrypted{false};
-
-  [[nodiscard]] std::string data() const {
-    if (m_encrypted) {
-      throw FileEncryptedError();
-    }
-    return m_reader->read(m_index);
-  }
 };
 
 /// The entry's path below the root, or nullopt for one that names the root or
 /// climbs out of it.
-std::optional<AbsPath> entry_path(const char *const pathname) {
-  if (pathname == nullptr) {
-    return std::nullopt;
-  }
+std::optional<AbsPath> entry_path(const std::string &pathname) {
   try {
-    AbsPath result(Path("/" + std::string(pathname)));
+    AbsPath result(Path("/" + pathname));
     if (result.root()) {
       return std::nullopt;
     }
@@ -255,6 +323,20 @@ std::optional<AbsPath> entry_path(const char *const pathname) {
   } catch (const std::invalid_argument &) {
     return std::nullopt;
   }
+}
+
+/// What a compressed single file was called before compression.
+std::string raw_entry_name(const std::string &archive_name) {
+  const Path path(archive_name);
+  const std::string name = path.basename();
+  const std::string extension = path.extension();
+  if (extension == "gz" && name.size() > 3) {
+    return name.substr(0, name.size() - 3);
+  }
+  if (extension == "tgz") {
+    return name.substr(0, name.size() - 3) + "tar";
+  }
+  return "data";
 }
 
 } // namespace
@@ -273,13 +355,21 @@ LibarchiveArchive::LibarchiveArchive(
       break;
     }
 
-    // without iconv a legacy code page name has no utf-8 form
-    const char *pathname = archive_entry_pathname_utf8(entry);
-    if (pathname == nullptr) {
-      pathname = archive_entry_pathname(entry);
+    std::string pathname;
+    if (reader.format() == ARCHIVE_FORMAT_RAW) {
+      pathname = raw_entry_name(file->name());
+    } else if (const char *const utf8 = archive_entry_pathname_utf8(entry);
+               utf8 != nullptr) {
+      pathname = utf8;
+    } else if (const char *const raw = archive_entry_pathname(entry);
+               raw != nullptr) {
+      // without iconv a legacy code page name has no utf-8 form
+      pathname = raw;
     }
     const std::optional<AbsPath> path = entry_path(pathname);
-    const auto type = archive_entry_filetype(entry);
+    const auto type = reader.format() == ARCHIVE_FORMAT_RAW
+                          ? AE_IFREG
+                          : archive_entry_filetype(entry);
     if (path.has_value() && type == AE_IFDIR) {
       m_entries.push_back({.path = *path, .file = nullptr});
     } else if (path.has_value() && type == AE_IFREG) {

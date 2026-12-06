@@ -18,9 +18,11 @@ The release run heads these entries with the version and opens a fresh
 
 ### File types
 
-- RAR archives open, RAR 4 and 5, as an archive listing like zip
-  (`FileType::roshal_archive`, read through libarchive). An encrypted entry is
-  listed, and reading it throws `FileEncryptedError`.
+- RAR, tar and gzip files open as an archive listing like zip, read through
+  libarchive (`FileType::roshal_archive`, `tape_archive` and `gzip`). RAR 4
+  and 5: an encrypted entry is listed, and reading it throws
+  `FileEncryptedError`. A gzip of a tar lists the tar; of any other file, that
+  one file.
 
 ### HTML output
 

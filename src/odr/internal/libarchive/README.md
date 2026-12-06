@@ -1,13 +1,16 @@
 # libarchive
 
 Archives read through [libarchive](https://www.libarchive.org/), which only
-`libarchive_archive.cpp` includes. Today that is RAR (versions 4 and 5).
-Read-only: libarchive does not write RAR, and `save` throws.
+`libarchive_archive.cpp` includes: RAR (versions 4 and 5), tar, and gzip.
+A gzip holds a tar, listed as its entries, or one file, listed as itself and
+named after the archive less `.gz`. Read-only: `save` throws.
 
-- `LibarchiveArchive` lists the entries once. An entry's bytes are
-  decompressed each time its stream is opened. A solid archive cannot be
-  entered in the middle, so the entries share one reader that continues
-  where the last read stopped and starts over only for an earlier entry.
+- `LibarchiveArchive` lists the entries once. An entry's stream
+  decompresses as it is read, so a large entry is never held whole. A solid
+  RAR or a gzip cannot be entered in the middle, so a stream read to its end
+  hands its reader on to the next entry; an earlier one starts over.
+- Listing a solid RAR 5 decompresses it, because libarchive skips an entry
+  there by decompressing it.
 - A name that is not UTF-8 and that libarchive cannot convert without iconv
   (a legacy code page in RAR 4) is kept as its raw bytes.
 - An entry that climbs out of the root (`../x`) is dropped. Symlinks and
@@ -16,6 +19,7 @@ Read-only: libarchive does not write RAR, and `save` throws.
   libarchive cannot decrypt RAR, and an archive with encrypted headers does
   not open.
 
-Another libarchive format is a `FileType`, a reader it enables in
-`Reader`, and a row in `file_type_table.cpp`. Each compression filter it
-needs (gzip, xz, ...) is a conan option of libarchive and a library more.
+Another libarchive format is a `FileType`, a case in `support`, a row in
+`file_type_table.cpp` and `LibarchiveFile::reads`. Each compression filter
+(bzip2, xz, zstd) is a conan option of libarchive and a library more: without
+its library libarchive runs an external program, which an app cannot.

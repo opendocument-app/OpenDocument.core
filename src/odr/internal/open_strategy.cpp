@@ -350,12 +350,12 @@ open_file_as(const std::shared_ptr<abstract::File> &file, const FileType as,
     throw NoCfbFile();
   }
 
-  if (as == FileType::roshal_archive) {
-    ODR_VERBOSE(logger, "open as rar");
+  if (libarchive::LibarchiveFile::reads(as)) {
+    ODR_VERBOSE(logger, "open as " << file_type_to_string(as));
     try {
       return std::make_unique<libarchive::LibarchiveFile>(file, as);
     } catch (...) {
-      ODR_VERBOSE(logger, "failed to open as rar");
+      ODR_VERBOSE(logger, "failed to open as " << file_type_to_string(as));
     }
     throw NoArchiveFile();
   }
@@ -437,12 +437,13 @@ open_strategy::list_file_types(const std::shared_ptr<abstract::File> &file,
     } catch (...) {
       ODR_VERBOSE(logger, "failed to open as cfb");
     }
-  } else if (file_type == FileType::roshal_archive) {
+  } else if (libarchive::LibarchiveFile::reads(file_type)) {
     try {
-      ODR_VERBOSE(logger, "try open as rar");
+      ODR_VERBOSE(logger, "try open as " << file_type_to_string(file_type));
       result.push_back(libarchive::LibarchiveFile(file, file_type).file_type());
     } catch (...) {
-      ODR_VERBOSE(logger, "failed to open as rar");
+      ODR_VERBOSE(logger,
+                  "failed to open as " << file_type_to_string(file_type));
     }
   } else if (file_type == FileType::starview_metafile) {
     try {
@@ -599,8 +600,8 @@ open_by_cascade(const std::shared_ptr<abstract::File> &file,
     ODR_VERBOSE(logger, "open as svm");
     return std::make_unique<svm::SvmFile>(file);
   }
-  if (file_type == FileType::roshal_archive) {
-    ODR_VERBOSE(logger, "open as rar");
+  if (libarchive::LibarchiveFile::reads(file_type)) {
+    ODR_VERBOSE(logger, "open as " << file_type_to_string(file_type));
     return std::make_unique<libarchive::LibarchiveFile>(file, file_type);
   }
   // see `open_file_as` — no decoder, only the category has to be right

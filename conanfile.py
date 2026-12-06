@@ -52,10 +52,11 @@ class OpenDocumentCoreConan(ConanFile):
             "argon2", "argon2_simd64", "argon2_simd4x64", "argon2_avx512",
             "base64", "hex",
         ]),
-        # only the rar readers are linked; none of them needs a codec or iconv
+        # only the rar, tar and gzip readers are linked: zlib for gzip, and
+        # without it libarchive would run an external `gzip`
         "libarchive/*:with_acl": False,
         "libarchive/*:with_iconv": False,
-        "libarchive/*:with_zlib": False,
+        "libarchive/*:with_zlib": True,
     }
 
     exports_sources = ["LICENSE", "apple/*", "cli/*", "cmake/*", "jni/*", "python/*", "resources/dist/*", "wasm/*", "src/*", "CMakeLists.txt"]

@@ -148,6 +148,13 @@ constexpr std::array rar_mimetypes{"application/vnd.rar"sv,
                                    "application/x-rar-compressed"sv,
                                    "application/x-rar"sv};
 
+constexpr std::array tar_extensions{"tar"sv};
+constexpr std::array tar_mimetypes{"application/x-tar"sv};
+
+constexpr std::array gzip_extensions{"gz"sv, "tgz"sv};
+constexpr std::array gzip_mimetypes{"application/gzip"sv,
+                                    "application/x-gzip"sv};
+
 constexpr std::array cfb_extensions{"cfb"sv};
 constexpr std::array cfb_mimetypes{"application/x-cfb"sv,
                                    "application/x-ole-storage"sv};
@@ -868,6 +875,26 @@ constexpr std::array table{
         "rar"sv,
         rar_extensions,
         rar_mimetypes,
+        FileCategory::archive,
+        DocumentType::unknown,
+        {.detect_by_content = true,
+         .open = true,
+         .translate_html = true,
+         .color_scheme = true}},
+    Row{FileType::tape_archive,
+        "tar"sv,
+        tar_extensions,
+        tar_mimetypes,
+        FileCategory::archive,
+        DocumentType::unknown,
+        {.detect_by_content = true,
+         .open = true,
+         .translate_html = true,
+         .color_scheme = true}},
+    Row{FileType::gzip,
+        "gzip"sv,
+        gzip_extensions,
+        gzip_mimetypes,
         FileCategory::archive,
         DocumentType::unknown,
         {.detect_by_content = true,

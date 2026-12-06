@@ -10,6 +10,9 @@ class LibarchiveArchive;
 /// An archive read through libarchive. Read-only.
 class LibarchiveFile final : public abstract::ArchiveFile {
 public:
+  /// Whether this class opens @p file_type.
+  [[nodiscard]] static bool reads(FileType file_type) noexcept;
+
   /// Throws if @p file is not an archive of @p file_type.
   LibarchiveFile(std::shared_ptr<abstract::File> file, FileType file_type);
 
