@@ -422,6 +422,22 @@ void parse_drawing_children(ElementRegistry &registry,
   }
 }
 
+// OpenOffice.org 1.x names the kind of document in `office:class`.
+std::tuple<ElementIdentifier, pugi::xml_node>
+parse_legacy_body(ElementRegistry &registry, const pugi::xml_node node) {
+  const std::string_view office_class =
+      node.parent().attribute("office:class").value();
+  ChildrenParser children_parser = parse_any_element_children;
+  if (office_class == "spreadsheet") {
+    children_parser = parse_spreadsheet_children;
+  } else if (office_class == "presentation") {
+    children_parser = parse_presentation_children;
+  } else if (office_class == "drawing") {
+    children_parser = parse_drawing_children;
+  }
+  return parse_element_tree(registry, ElementType::root, node, children_parser);
+}
+
 std::tuple<ElementIdentifier, pugi::xml_node>
 parse_any_element_tree(ElementRegistry &registry, const pugi::xml_node node) {
   const auto create_default_tree_parser =
@@ -448,6 +464,7 @@ parse_any_element_tree(ElementRegistry &registry, const pugi::xml_node node) {
                                   parse_spreadsheet_children)},
       {"office:drawing",
        create_default_tree_parser(ElementType::root, parse_drawing_children)},
+      {"office:body", parse_legacy_body},
       {"text:p", create_default_tree_parser(ElementType::paragraph)},
       {"text:h", create_default_tree_parser(ElementType::paragraph)},
       {"text:span", create_default_tree_parser(ElementType::span)},
@@ -533,6 +550,20 @@ parse_any_element_tree(ElementRegistry &registry, const pugi::xml_node node) {
 } // namespace odr::internal::odf
 
 namespace odr::internal {
+
+pugi::xml_node odf::body_content(const pugi::xml_node content_root) {
+  static const std::unordered_set<std::string_view> kinds{
+      "office:text",    "office:spreadsheet", "office:presentation",
+      "office:drawing", "office:chart",       "office:image"};
+  const pugi::xml_node body = content_root.child("office:body");
+  for (const pugi::xml_node child : body.children()) {
+    if (kinds.contains(child.name())) {
+      return child;
+    }
+  }
+  // OpenOffice.org 1.x has no element between the body and its content
+  return body;
+}
 
 ElementIdentifier odf::parse_tree(ElementRegistry &registry,
                                   const pugi::xml_node node) {

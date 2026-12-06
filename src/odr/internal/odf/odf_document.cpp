@@ -106,8 +106,7 @@ Document::Document(const FileType file_type, const DocumentType document_type,
 
 void Document::init_(const pugi::xml_node content_root,
                      const pugi::xml_node styles_root) {
-  m_root_element = parse_tree(m_element_registry,
-                              content_root.child("office:body").first_child());
+  m_root_element = parse_tree(m_element_registry, body_content(content_root));
 
   m_styles_root = styles_root;
   m_generator = read_generator(content_root, m_files.get());
@@ -124,7 +123,7 @@ void Document::init_(const pugi::xml_node content_root,
   }
 
   set_adapters_(create_adapters(*this, m_element_registry));
-  load_layouts_(content_root.child("office:body").first_child());
+  load_layouts_(body_content(content_root));
 }
 
 void Document::load_layouts_(const pugi::xml_node body) {
