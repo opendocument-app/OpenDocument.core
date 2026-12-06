@@ -683,6 +683,7 @@ void html::translate_image(const Element &element, const WritingState &state) {
           .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
             // the model carries no description, and an empty one is skipped
             clb("alt", "");
+            clb("onerror", image_error_handler);
             if (resource_location.has_value()) {
               clb("src", xml::escape_attribute(resource_location.value()));
               // fetched only near the viewport (`lazy-loading.md` decision 5)
