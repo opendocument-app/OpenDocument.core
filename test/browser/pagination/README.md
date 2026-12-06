@@ -19,6 +19,7 @@ Run `test/browser/pagination/serve`, then open
 <http://127.0.0.1:8735/tests.html>. Keep the tab visible. The harness loads the
 actual frontend assets and reports PASS/FAIL in `#results`; automation can
 wait for `body[data-test-result]` to become `pass` or `fail`.
+`opening.html` checks that a first pass that throws shows the document at once.
 
 A 2,000-paragraph source checks that work stops beyond the viewport. Shorter
 sources cover manual breaks, different page dimensions, first/continuing

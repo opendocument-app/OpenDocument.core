@@ -7,4 +7,4 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from serve import serve
 
-serve(8735, HERE, ("demo.html", "tests.html"))
+serve(8735, HERE, ("demo.html", "tests.html", "opening.html"))
