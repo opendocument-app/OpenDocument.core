@@ -16,6 +16,11 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### HTML output
+
+- An image's `alt` is empty, so a screen reader skips it. It said "Error:
+  image not found or unsupported" for every picture, shown or not.
+
 ## v7.12.6 - 2026-12-06
 
 ### Viewing

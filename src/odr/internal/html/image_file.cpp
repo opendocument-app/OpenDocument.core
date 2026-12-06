@@ -202,7 +202,7 @@ public:
     {
       out.write_new_line();
       out.out() << "<img";
-      out.out() << " alt=\"Error: image not found or unsupported\"";
+      out.out() << " alt=\"\"";
       out.out() << " src=\"";
 
       write_image_src(m_image_file, out.out(), image_mime_type(m_image_file),

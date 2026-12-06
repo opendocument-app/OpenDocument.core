@@ -681,7 +681,8 @@ void html::translate_image(const Element &element, const WritingState &state) {
       HtmlElementOptions()
           .set_close_type(HtmlCloseType::trailing)
           .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
-            clb("alt", "Error: image not found or unsupported");
+            // the model carries no description, and an empty one is skipped
+            clb("alt", "");
             if (resource_location.has_value()) {
               clb("src", xml::escape_attribute(resource_location.value()));
               // fetched only near the viewport (`lazy-loading.md` decision 5)
