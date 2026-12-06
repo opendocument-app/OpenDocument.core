@@ -606,6 +606,10 @@ void html::translate_table(const Element &element, const WritingState &state) {
 namespace html {
 namespace {
 
+std::string image_alt(const Image &image) {
+  return xml::escape_attribute(image.description().value_or(""));
+}
+
 /// An embedded image that repeats: an svg `image` where first written, a
 /// `use` of it after.
 void write_shared_image(const Image &image, const WritingState &state) {
@@ -613,9 +617,19 @@ void write_shared_image(const Image &image, const WritingState &state) {
   const auto [id, first] = ids.try_emplace(
       image.href(), fmt::format("odr-shared-image-{}", ids.size()));
 
+  const std::string alt = image_alt(image);
   state.out().write_element_begin(
-      "svg", HtmlElementOptions().set_style(
-                 "position:absolute;left:0;top:0;width:100%;height:100%"));
+      "svg",
+      HtmlElementOptions()
+          .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
+            if (alt.empty()) {
+              clb("aria-hidden", "true");
+            } else {
+              clb("role", "img");
+              clb("aria-label", alt);
+            }
+          })
+          .set_style("position:absolute;left:0;top:0;width:100%;height:100%"));
   if (first) {
     state.out().write_element_begin(
         "image",
@@ -664,7 +678,9 @@ void html::translate_image(const Element &element, const WritingState &state) {
         "img", HtmlElementOptions()
                    .set_close_type(HtmlCloseType::trailing)
                    .set_attributes(HtmlAttributesVector{
-                       {"alt", "external image not loaded"}})
+                       {"alt", image.description().has_value()
+                                   ? image_alt(image)
+                                   : "external image not loaded"}})
                    .set_style("position:absolute;left:0;top:0;width:100%;"
                               "height:100%"));
     return;
@@ -681,8 +697,8 @@ void html::translate_image(const Element &element, const WritingState &state) {
       HtmlElementOptions()
           .set_close_type(HtmlCloseType::trailing)
           .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
-            // the model carries no description, and an empty one is skipped
-            clb("alt", "");
+            // without a description a reader skips the picture
+            clb("alt", image_alt(image));
             clb("onerror", image_error_handler);
             if (resource_location.has_value()) {
               clb("src", xml::escape_attribute(resource_location.value()));

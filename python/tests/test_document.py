@@ -897,3 +897,29 @@ def test_frame_style_carries_its_shadow():
     assert str(shadow.blur) == "0.05cm"
 
     assert frames[1].as_frame().style().shadow is None
+
+
+DESCRIBED_IMAGES = b"""<office:document
+    xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+    xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+    xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+    xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+  <office:body><office:text><text:p>
+    <draw:frame><draw:image xlink:href="a.png"/><svg:title>A cat</svg:title></draw:frame>
+    <draw:frame><draw:image xlink:href="b.png"/></draw:frame>
+  </text:p></office:text></office:body>
+</office:document>"""
+
+
+def test_image_description_is_its_text_alternative():
+    document = (
+        pyodr.open(pyodr.File.from_memory(DESCRIBED_IMAGES))
+        .as_document_file()
+        .document()
+    )
+    frames = list(document.root_element().first_child())
+
+    assert frames[0].first_child().as_image().description() == "A cat"
+    assert frames[1].first_child().as_image().description() is None

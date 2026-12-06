@@ -2290,6 +2290,15 @@ public:
     // an unresolvable relationship leaves no href rather than a broken one
     return "";
   }
+  [[nodiscard]] std::optional<std::string>
+  image_description(const ElementIdentifier element_id) const override {
+    // the `a:blip` sits in `xdr:blipFill`, beside the picture's `xdr:nvPicPr`
+    return read_image_description(get_node(element_id)
+                                      .parent()
+                                      .parent()
+                                      .child("xdr:nvPicPr")
+                                      .child("xdr:cNvPr"));
+  }
 
 private:
   Document *m_document{nullptr};

@@ -354,7 +354,8 @@ void odr_python::bind_document(py::module_ &m) {
   bind_element<odr::Image>(m, "Image")
       .def("is_internal", &odr::Image::is_internal)
       .def("file", &odr::Image::file)
-      .def("href", &odr::Image::href);
+      .def("href", &odr::Image::href)
+      .def("description", &odr::Image::description);
 
   py::class_<odr::Document>(m, "Document")
       .def("is_editable", &odr::Document::is_editable)

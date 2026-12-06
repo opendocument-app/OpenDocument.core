@@ -984,4 +984,14 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
       [&] { return to_nsstring(self.handle.as_image().href()); }, @"");
 }
 
+- (nullable NSString *)imageDescription {
+  return guarded_value(
+      [&]() -> NSString * {
+        const std::optional<std::string> description =
+            self.handle.as_image().description();
+        return description.has_value() ? to_nsstring(*description) : nil;
+      },
+      nil);
+}
+
 @end

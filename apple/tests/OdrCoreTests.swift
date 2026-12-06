@@ -658,6 +658,30 @@ final class ElementTreeTests: XCTestCase {
     XCTAssertNil(frames[1].textPath)
   }
 
+  func testImageDescriptionIsItsTextAlternative() throws {
+    let path = try write(
+      #"<?xml version="1.0" encoding="UTF-8"?>"#
+        + #"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0""#
+        + #" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0""#
+        + #" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0""#
+        + #" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0""#
+        + #" xmlns:xlink="http://www.w3.org/1999/xlink""#
+        + #" office:version="1.3""#
+        + #" office:mimetype="application/vnd.oasis.opendocument.text">"#
+        + #"<office:body><office:text><text:p>"#
+        + #"<draw:frame><draw:image xlink:href="a.png"/><svg:title>A cat</svg:title></draw:frame>"#
+        + #"<draw:frame><draw:image xlink:href="b.png"/></draw:frame>"#
+        + #"</text:p></office:text></office:body></office:document>"#,
+      as: "described.fodt")
+    let root = try XCTUnwrap(
+      try DecodedFile.decode(path: path).asDocumentFile().document().rootElement())
+    let images = Array(root.descendants(ofType: Image.self))
+    XCTAssertEqual(images.count, 2)
+
+    XCTAssertEqual(images[0].imageDescription, "A cat")
+    XCTAssertNil(images[1].imageDescription)
+  }
+
   func testFrameStyleCarriesItsShadow() throws {
     let path = try write(
       #"<?xml version="1.0" encoding="UTF-8"?>"#

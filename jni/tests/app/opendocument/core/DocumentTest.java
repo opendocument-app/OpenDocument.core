@@ -815,6 +815,32 @@ class DocumentTest {
     assertNull(frames.get(1).asFrame().textPath());
   }
 
+  private static final String DESCRIBED_IMAGES =
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+          + "<office:document"
+          + " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+          + " xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\""
+          + " xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\""
+          + " xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\""
+          + " xmlns:xlink=\"http://www.w3.org/1999/xlink\""
+          + " office:version=\"1.3\""
+          + " office:mimetype=\"application/vnd.oasis.opendocument.text\">"
+          + "<office:body><office:text><text:p>"
+          + "<draw:frame><draw:image xlink:href=\"a.png\"/><svg:title>A cat</svg:title></draw:frame>"
+          + "<draw:frame><draw:image xlink:href=\"b.png\"/></draw:frame>"
+          + "</text:p></office:text></office:body></office:document>";
+
+  @Test
+  void imageDescriptionIsItsTextAlternative() throws IOException {
+    Path path = tempDir.resolve("described.fodt");
+    Files.writeString(path, DESCRIBED_IMAGES);
+    Document document = Odr.open(path.toString()).asDocumentFile().document();
+    List<Element> frames = document.rootElement().firstChild().children();
+
+    assertEquals("A cat", frames.get(0).firstChild().asImage().description());
+    assertNull(frames.get(1).firstChild().asImage().description());
+  }
+
   private static final String SHADOWED_DRAWING =
       "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
           + "<office:document"

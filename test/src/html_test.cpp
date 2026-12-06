@@ -1700,7 +1700,7 @@ TEST(html, an_image_has_an_empty_alt_until_it_fails_to_load) {
   EXPECT_NE(page.find(R"(alt="")"), std::string::npos);
   EXPECT_NE(
       page.find(
-          R"(onerror="this.alt='Error: image not found or unsupported'")"),
+          R"(onerror="if(!this.alt)this.alt='Error: image not found or unsupported'")"),
       std::string::npos);
 }
 

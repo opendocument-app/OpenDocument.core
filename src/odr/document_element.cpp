@@ -888,4 +888,9 @@ std::string Image::href() const {
   return exists_() ? m_adapter2->image_href(m_identifier) : "";
 }
 
+std::optional<std::string> Image::description() const {
+  return exists_() ? m_adapter2->image_description(m_identifier)
+                   : std::optional<std::string>();
+}
+
 } // namespace odr

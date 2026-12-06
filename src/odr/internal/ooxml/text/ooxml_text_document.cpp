@@ -767,6 +767,13 @@ public:
     // an unresolvable relationship leaves no href rather than a broken one
     return "";
   }
+  [[nodiscard]] std::optional<std::string>
+  image_description(const ElementIdentifier element_id) const override {
+    // `a:graphicData` sits in `a:graphic`, beside the `wp:docPr` of its
+    // `wp:inline` or `wp:anchor`
+    return read_image_description(
+        get_node(element_id).parent().parent().child("wp:docPr"));
+  }
 
 private:
   const Document *m_document{nullptr};

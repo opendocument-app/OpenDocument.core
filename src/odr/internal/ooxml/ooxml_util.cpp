@@ -1,6 +1,7 @@
 #include <odr/internal/ooxml/ooxml_util.hpp>
 
 #include <odr/internal/abstract/filesystem.hpp>
+#include <odr/internal/common/image_description.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/html/common.hpp>
 #include <odr/internal/util/color_util.hpp>
@@ -90,6 +91,30 @@ xml::NodeSpan ooxml::write_text_nodes(pugi::xml_node parent,
     insert(text_tag);
   }
   return span;
+}
+
+bool ooxml::is_decorative(const pugi::xml_node properties) {
+  for (const pugi::xml_node extension :
+       properties.child("a:extLst").children("a:ext")) {
+    for (const pugi::xml_node child : extension.children()) {
+      if (std::string_view(child.name()).ends_with(":decorative")) {
+        const std::string_view value = child.attribute("val").value();
+        return value == "1" || value == "true";
+      }
+    }
+  }
+  return false;
+}
+
+std::optional<std::string>
+ooxml::read_image_description(const pugi::xml_node properties) {
+  if (is_decorative(properties)) {
+    return std::nullopt;
+  }
+  const std::array<std::string_view, 2> candidates{
+      properties.attribute("descr").value(),
+      properties.attribute("title").value()};
+  return first_image_description(candidates);
 }
 
 std::optional<std::string>

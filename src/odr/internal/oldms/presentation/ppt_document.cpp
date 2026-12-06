@@ -181,6 +181,10 @@ public:
   image_href(const ElementIdentifier element_id) const override {
     return m_registry->image_element_at(element_id).href;
   }
+  [[nodiscard]] std::optional<std::string> image_description(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return std::nullopt;
+  }
 
 private:
   /// The character style stored for a paragraph or span element.

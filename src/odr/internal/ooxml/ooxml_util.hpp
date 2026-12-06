@@ -41,6 +41,11 @@ std::string hex_color(const Color &color);
 std::optional<std::string_view> highlight_name(const Color &color);
 
 std::optional<std::string> read_string_attribute(pugi::xml_attribute);
+/// Whether the `cNvPr` or `wp:docPr` @p properties mark its picture
+/// decorative, in an Office extension.
+bool is_decorative(pugi::xml_node properties);
+/// The text alternative its author gave the picture of @p properties.
+std::optional<std::string> read_image_description(pugi::xml_node properties);
 std::optional<Color> read_color_attribute(pugi::xml_attribute);
 /// The `a:srgbClr` of @p parent, else the value its `a:sysClr` last resolved
 /// to. [ECMA-376] 20.1.2.3.32, 20.1.2.3.33

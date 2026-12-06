@@ -1485,6 +1485,10 @@ public:
   image_href(const ElementIdentifier element_id) const override {
     return get_node(element_id).attribute("xlink:href").value();
   }
+  [[nodiscard]] std::optional<std::string> image_description(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return std::nullopt;
+  }
 
 private:
   Document *m_document{nullptr};

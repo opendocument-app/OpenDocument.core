@@ -20,9 +20,16 @@ public final class Image extends Element {
     return hrefNative(handle());
   }
 
+  /** The text alternative its author gave the picture; {@code null} without one. */
+  public String description() {
+    return descriptionNative(handle());
+  }
+
   private native boolean isInternalNative(long handle);
 
   private native long fileNative(long handle);
 
   private native String hrefNative(long handle);
+
+  private native String descriptionNative(long handle);
 }
