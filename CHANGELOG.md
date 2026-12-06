@@ -20,6 +20,9 @@ The release run heads these entries with the version and opens a fresh
 
 - A paginated text document whose layout fails shows its text at once, as
   before v7.12.4. It stayed blank for five seconds.
+- A pdf of many small streams takes much less memory to open. Since v7.12.0
+  each stream kept 64 KiB of spare room, so a book took 220 MB instead of
+  64 MB, and a large manual 870 MB instead of 550 MB.
 
 ## v7.12.5 - 2026-12-06
 
