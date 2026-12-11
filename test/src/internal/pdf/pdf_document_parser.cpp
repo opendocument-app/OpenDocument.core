@@ -680,14 +680,13 @@ TEST(DocumentParser, parse_facts_of_xref_stream) {
   EXPECT_EQ(parser.highest_object_id(), 5u);
 }
 
-// A `/Root` with the wrong generation names no object; the catalog is found
-// by scanning, as for a missing `/Root`.
-TEST(DocumentParser, root_with_the_wrong_generation) {
+// A `/Root` that names no object is found by scanning, as a missing one is.
+TEST(DocumentParser, root_that_names_no_object) {
   PdfFileBuilder builder;
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")
       .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
       .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] >>")
-      .trailer("/Root 1 1 R");
+      .trailer("/Root 9 0 R");
 
   DocumentParser parser(
       std::make_unique<std::istringstream>(builder.build_classic()));
@@ -724,9 +723,9 @@ TEST(DocumentParser, recovery_reads_the_catalog_decrypted) {
             "en-US");
 }
 
-// A rebuilt table has no section of the file's own to chain onto, so a writer
-// has nothing to point `/Prev` at — and must refuse the file.
-// A reference with the wrong generation names the one object of its number.
+// A reference whose generation is above the one object of its number names
+// that object; a lower one is a stale reference
+// (recovery_last_definition_wins).
 TEST(DocumentParser, reference_with_the_wrong_generation) {
   PdfFileBuilder builder;
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")
@@ -747,6 +746,8 @@ TEST(DocumentParser, reference_with_the_wrong_generation) {
   EXPECT_NE(pages[0]->resources->font.at("F0"), nullptr);
 }
 
+// A rebuilt table has no section of the file's own to chain onto, so a writer
+// has nothing to point `/Prev` at — and must refuse the file.
 TEST(DocumentParser, parse_facts_of_a_recovered_file) {
   const std::string pdf =
       "HTTP/1.0 200 OK\r\nContent-Type: application/pdf\r\n\r\n" +
