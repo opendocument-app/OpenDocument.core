@@ -143,19 +143,16 @@ Xref FileParser::read_xref() {
       const bool in_use = flag == "n";
       // the free-list head is written `65536 f` by some producers; a free
       // entry's generation is never read back as a reference
-      if (field2 > 65535) {
-        if (in_use) {
-          throw std::runtime_error("invalid or out-of-range PDF integer");
-        }
-        field2 = 65535;
+      if (!in_use) {
+        field2 = std::min<std::uint32_t>(field2, 65535);
       }
+      const auto generation =
+          static_cast<std::uint16_t>(checked_file_index(field2, 65535));
 
       const Xref::Entry entry =
           in_use ? Xref::Entry(Xref::UsedEntry{field1})
                  : Xref::Entry(Xref::FreeEntry{field1, field2});
-      result.table.emplace(
-          ObjectReference(first_id + i, static_cast<std::uint16_t>(field2)),
-          entry);
+      result.table.emplace(ObjectReference(first_id + i, generation), entry);
     }
   }
 }
