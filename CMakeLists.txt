@@ -91,6 +91,7 @@ find_package(botan REQUIRED)
 find_package(fmt REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(OpenJPEG REQUIRED)
+find_package(JPEG REQUIRED)
 find_package(utf8cpp REQUIRED)
 find_package(LibArchive REQUIRED)
 
@@ -399,6 +400,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/pdf/pdf_function.cpp"
         "src/odr/internal/pdf/pdf_image.cpp"
         "src/odr/internal/pdf/pdf_jbig2.cpp"
+        "src/odr/internal/pdf/pdf_jpeg.cpp"
         "src/odr/internal/pdf/pdf_jpx.cpp"
         "src/odr/internal/pdf/pdf_graphics_operator_parser.cpp"
         "src/odr/internal/pdf/pdf_graphics_state.cpp"
@@ -479,6 +481,7 @@ function(odr_configure_library target generated)
             fmt::fmt
             nlohmann_json::nlohmann_json
             openjp2
+            JPEG::JPEG
             utf8::cpp
             LibArchive::LibArchive
     )

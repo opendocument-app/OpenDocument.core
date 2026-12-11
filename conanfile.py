@@ -57,6 +57,11 @@ class OpenDocumentCoreConan(ConanFile):
         "libarchive/*:with_acl": False,
         "libarchive/*:with_iconv": False,
         "libarchive/*:with_zlib": True,
+        # only the decoder is used, through the libjpeg API
+        "libjpeg-turbo/*:turbojpeg": False,
+        "libjpeg-turbo/*:libjpeg7_compatibility": False,
+        "libjpeg-turbo/*:libjpeg8_compatibility": False,
+        "libjpeg-turbo/*:arithmetic_encoder": False,
     }
 
     exports_sources = ["LICENSE", "apple/*", "cli/*", "cmake/*", "jni/*", "python/*", "resources/dist/*", "wasm/*", "src/*", "CMakeLists.txt"]
@@ -70,6 +75,7 @@ class OpenDocumentCoreConan(ConanFile):
         self.requires("botan/3.14.1")
         self.requires("fmt/11.2.0")
         self.requires("libarchive/3.8.7")
+        self.requires("libjpeg-turbo/3.2.1")
         self.requires("md4c/0.5.2")
         self.requires("miniz/3.1.1")
         self.requires("nlohmann_json/3.12.0")
