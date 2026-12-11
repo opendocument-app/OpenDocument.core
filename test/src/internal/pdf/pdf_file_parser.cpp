@@ -195,6 +195,13 @@ TEST(ReadStream, known_length) {
   EXPECT_EQ(parser.read_stream(11), "hello world");
 }
 
+// A comment between `endstream` and `endobj` is white space (7.2.4).
+TEST(ReadStream, comment_before_endobj) {
+  std::istringstream in("hello\nendstream\n%  %\nendobj");
+  FileParser parser(in);
+  EXPECT_EQ(parser.read_stream(5), "hello");
+}
+
 // A `/Length` that does not land on `endstream` falls back to the scan: too
 // short (Canon), too long, zero, and past the end of the file.
 TEST(ReadStream, wrong_length_scans_to_endstream) {

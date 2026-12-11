@@ -67,6 +67,8 @@ The release run heads these entries with the version and opens a fresh
   a name" or "invalid PDF number".
 - A PDF locked with only an owner password opens without asking for one when
   its encryption settings sit in separate objects. It asked for a password.
+- A comment between a PDF stream's `endstream` and `endobj` is skipped. The
+  file failed with "unexpected characters (expected: endobj …)".
 
 ## v7.12.6 - 2026-12-06
 
