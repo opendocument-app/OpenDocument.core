@@ -156,8 +156,8 @@ void GraphicsState::commit_clip() {
   if (m_pending_clip == PendingClip::none) {
     return;
   }
-  current().clip.push_back(
-      ClipPath{path, m_pending_clip == PendingClip::even_odd});
+  current().clip.push_back(std::make_shared<const ClipPath>(
+      ClipPath{path, m_pending_clip == PendingClip::even_odd}));
   m_pending_clip = PendingClip::none;
 }
 
@@ -167,7 +167,8 @@ void GraphicsState::clip_bounding_box(const double x0, const double y0,
   rect.segments.push_back({PathSegment::Kind::line, {}, {}, to_user(x1, y0)});
   rect.segments.push_back({PathSegment::Kind::line, {}, {}, to_user(x1, y1)});
   rect.segments.push_back({PathSegment::Kind::line, {}, {}, to_user(x0, y1)});
-  current().clip.push_back(ClipPath{{std::move(rect)}, false});
+  current().clip.push_back(
+      std::make_shared<const ClipPath>(ClipPath{{std::move(rect)}, false}));
 }
 
 void GraphicsState::add_text_clip(TextClipRun run) {
@@ -322,7 +323,8 @@ void GraphicsState::execute(const GraphicsOperator &op) {
     break;
   case GraphicsOperatorType::end_text:
     if (!m_text_clip.empty()) {
-      current().clip.push_back(ClipPath{{}, false, std::move(m_text_clip)});
+      current().clip.push_back(std::make_shared<const ClipPath>(
+          ClipPath{{}, false, std::move(m_text_clip)}));
       m_text_clip.clear();
     }
     break;

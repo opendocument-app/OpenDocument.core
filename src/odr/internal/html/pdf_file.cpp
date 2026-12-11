@@ -773,26 +773,34 @@ public:
 
   /// The clipPath id to reference on a path painted under `clip`, registering
   /// any not-yet-seen regions. Empty when `clip` is empty (unclipped).
-  std::string register_clip(const std::vector<pdf::ClipPath> &clip,
+  std::string register_clip(const pdf::ClipStack &clip,
                             const util::math::Transform2D &to_box) {
-    std::string signature;
     std::string parent;
-    for (const pdf::ClipPath &region : clip) {
+    for (const std::shared_ptr<const pdf::ClipPath> &region : clip) {
+      const auto [cached, first] =
+          m_id_by_region.try_emplace({parent, region}, std::string());
+      if (!first) {
+        if (!cached->second.empty()) {
+          parent = cached->second;
+        }
+        continue;
+      }
       std::string shape;
-      if (region.text.empty()) {
-        shape = "<path d=\"" + svg_path_d(region.subpaths, to_box) + '"';
-        if (region.even_odd) {
+      if (region->text.empty()) {
+        shape = "<path d=\"" + svg_path_d(region->subpaths, to_box) + '"';
+        if (region->even_odd) {
           shape += " clip-rule=\"evenodd\"";
         }
         shape += "/>";
       } else {
-        shape = text_shape(region.text, to_box);
+        shape = text_shape(region->text, to_box);
         if (shape.empty()) {
           continue; // no face to draw the glyphs in: left unclipped
         }
       }
-      signature += shape;
+      std::string signature = parent;
       signature += ';';
+      signature += shape;
       const auto [id, inserted] = intern(signature, "c");
       if (inserted) {
         m_defs << "<clipPath id=\"" << id << '"';
@@ -801,6 +809,7 @@ public:
         }
         m_defs << '>' << shape << "</clipPath>";
       }
+      cached->second = id;
       parent = id;
     }
     return parent;
@@ -808,6 +817,11 @@ public:
 
 private:
   FontFamily m_font_family;
+  // the id a region chains to under a parent id, "" when it draws nothing;
+  // holding the region keeps its address from being reused
+  std::map<std::pair<std::string, std::shared_ptr<const pdf::ClipPath>>,
+           std::string>
+      m_id_by_region;
 
   /// One `<text>` a run in the glyph layer's `@font-face` and PUA code points,
   /// each glyph at its own `x`. "" when a run's font has no face.
