@@ -682,6 +682,23 @@ TEST(DocumentParser, parse_facts_of_xref_stream) {
 
 // A rebuilt table has no section of the file's own to chain onto, so a writer
 // has nothing to point `/Prev` at — and must refuse the file.
+// A `/Root` with the wrong generation names no object; the catalog is found
+// by scanning, as for a missing `/Root`.
+TEST(DocumentParser, root_with_the_wrong_generation) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] >>")
+      .trailer("/Root 1 1 R");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+
+  EXPECT_TRUE(parser.is_recovered());
+  EXPECT_EQ(document->collect_pages().size(), 1);
+}
+
 TEST(DocumentParser, parse_facts_of_a_recovered_file) {
   const std::string pdf =
       "HTTP/1.0 200 OK\r\nContent-Type: application/pdf\r\n\r\n" +

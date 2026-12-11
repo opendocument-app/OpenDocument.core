@@ -100,6 +100,9 @@ The release run heads these entries with the version and opens a fresh
 - A PDF whose page tree leaves out `/Type` opens. A node with `/Kids` is read
   as a branch of the tree and one without as a page; it failed with
   "map::at: key not found".
+- A PDF whose trailer names its catalog with the wrong generation opens. The
+  catalog is found by scanning the file, as when the trailer has none; it
+  failed with "bad_variant_access".
 
 ## v7.12.6 - 2026-12-06
 
