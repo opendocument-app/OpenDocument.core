@@ -90,6 +90,8 @@ The release run heads these entries with the version and opens a fresh
 - A PDF whose compressed data ends in the middle of a row of a predicted
   stream opens, with that last row as far as it goes. The file failed with
   "data not a whole number of rows".
+- A PDF with an image or a drawing that cannot be decoded opens, and only
+  that image or drawing is missing. One broken stream failed the whole file.
 
 ## v7.12.6 - 2026-12-06
 

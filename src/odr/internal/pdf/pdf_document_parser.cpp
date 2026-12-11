@@ -21,9 +21,11 @@
 #include <cctype>
 #include <istream>
 #include <memory>
+#include <new>
 #include <optional>
 #include <ranges>
 #include <set>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -932,6 +934,24 @@ void parse_image_data(DocumentParser &parser, const Dictionary &dictionary,
   }
 }
 
+/// A content stream's decoded bytes; empty, with a warning, if it does not
+/// decode, so only that stream is left out.
+std::string read_content_stream(DocumentParser &parser,
+                                const ObjectReference &reference) {
+  try {
+    return parser.read_decoded_stream(reference);
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const UnauthenticatedReadError &) {
+    throw;
+  } catch (const std::exception &e) {
+    ODR_WARNING(parser.logger(), "pdf: content stream "
+                                     << reference
+                                     << " does not decode: " << e.what());
+    return {};
+  }
+}
+
 XObject *parse_x_object(State &state, const ObjectReference &reference,
                         const Resources *resources) {
   DocumentParser &parser = state.parser();
@@ -977,10 +997,21 @@ XObject *parse_x_object(State &state, const ObjectReference &reference,
     // `/SMask`/`/Mask` transparency), or skipped.
     const bool image_mask =
         dictionary.get("ImageMask").as_bool_opt().value_or(false);
-    if (image_mask) {
-      parse_stencil_mask(parser, dictionary, object, *x_object);
-    } else {
-      parse_image_data(parser, dictionary, object, *x_object, resources);
+    // an image that does not decode is left out, not the page
+    try {
+      if (image_mask) {
+        parse_stencil_mask(parser, dictionary, object, *x_object);
+      } else {
+        parse_image_data(parser, dictionary, object, *x_object, resources);
+      }
+    } catch (const std::bad_alloc &) {
+      throw;
+    } catch (const UnauthenticatedReadError &) {
+      throw;
+    } catch (const std::exception &e) {
+      ODR_WARNING(parser.logger(), "pdf: image "
+                                       << reference
+                                       << " does not decode: " << e.what());
     }
     return x_object;
   }
@@ -1010,7 +1041,7 @@ XObject *parse_x_object(State &state, const ObjectReference &reference,
     }
   }
   // Read the content eagerly so text extraction needs no parser handle.
-  x_object->content = parser.read_decoded_stream(object);
+  x_object->content = read_content_stream(parser, reference);
 
   if (dictionary.has_key("Resources")) {
     x_object->resources = parse_resources(state, dictionary["Resources"]);
@@ -2132,4 +2163,14 @@ odr::internal::pdf::read_rect(DocumentParser &parser, const Object &object) {
   return PdfRect{
       std::min(corners[0], corners[2]), std::min(corners[1], corners[3]),
       std::max(corners[0], corners[2]), std::max(corners[1], corners[3])};
+}
+
+std::string odr::internal::pdf::read_page_content(DocumentParser &parser,
+                                                  const Page &page) {
+  std::string content;
+  for (const ObjectReference &reference : page.contents_reference) {
+    content += read_content_stream(parser, reference);
+    content += '\n';
+  }
+  return content;
 }

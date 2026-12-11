@@ -682,11 +682,7 @@ std::vector<PdfImage> PdfPage::images() const {
 
 std::vector<PdfContent> PdfPage::content() const {
   const pdf::Page &page = *m_file->pages[m_index];
-  std::string content;
-  for (const PdfObjectReference &reference : page.contents_reference) {
-    content += m_file->parser->read_decoded_stream(reference);
-    content += '\n';
-  }
+  const std::string content = pdf::read_page_content(*m_file->parser, page);
   if (page.resources == nullptr) {
     return to_content(
         m_file, pdf::extract_page(content, pdf::Resources(), m_file->logger));

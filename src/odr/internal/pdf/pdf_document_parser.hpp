@@ -22,6 +22,7 @@ class Logger;
 namespace odr::internal::pdf {
 
 struct Document;
+struct Page;
 
 /// Resolves and caches objects for one PDF; construct a parser per render.
 class DocumentParser {
@@ -174,5 +175,10 @@ private:
 /// Empty unless it is an array of four numbers.
 [[nodiscard]] std::optional<PdfRect> read_rect(DocumentParser &parser,
                                                const Object &object);
+
+/// The page's content streams joined (7.8.2). A stream that does not decode is
+/// left out with a warning; the rest of the page still draws.
+[[nodiscard]] std::string read_page_content(DocumentParser &parser,
+                                            const Page &page);
 
 } // namespace odr::internal::pdf
