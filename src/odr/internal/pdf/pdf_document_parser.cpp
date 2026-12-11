@@ -1758,6 +1758,22 @@ DocumentParser::read_object(const ObjectReference &reference) {
 
   const auto entry_it = m_xref.table.find(reference);
   if (entry_it == std::end(m_xref.table)) {
+    // a generation above the one object of its number cannot be a stale
+    // reference to a reused number, so it is a writer's mistake and names that
+    // object, as MuPDF reads it; a lower one stays a reference to a deleted
+    // object
+    if (const auto same_id =
+            m_xref.table.lower_bound(ObjectReference(reference.id, 0));
+        same_id != std::end(m_xref.table) &&
+        same_id->first.id == reference.id &&
+        same_id->first.generation < reference.generation &&
+        !same_id->second.is_free() &&
+        (std::next(same_id) == std::end(m_xref.table) ||
+         std::next(same_id)->first.id != reference.id)) {
+      ODR_WARNING(m_logger,
+                  "pdf: object " << reference << " is " << same_id->first);
+      return read_object(same_id->first);
+    }
     ODR_WARNING(m_logger, "pdf: object " << reference
                                          << " not in cross-reference table, "
                                             "treating as null");

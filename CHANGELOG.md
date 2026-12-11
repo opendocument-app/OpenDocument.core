@@ -108,6 +108,9 @@ The release run heads these entries with the version and opens a fresh
   the file rebuilt.
 - A PDF whose streams end in `endstrea`, one letter short, opens where the
   stream length lands on it.
+- A PDF that refers to an object with the wrong generation number opens,
+  the reference read as the one object of that number. It failed with
+  "bad_variant_access".
 
 ## v7.12.6 - 2026-12-06
 
