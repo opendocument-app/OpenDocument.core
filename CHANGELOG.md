@@ -58,6 +58,9 @@ The release run heads these entries with the version and opens a fresh
 - A PDF with a compressed stream that stops early opens and shows what the
   stream holds, as macOS Preview annotations, HP scanners and others write
   them. It failed with "deflate: stream ends early".
+- A damaged PDF is rebuilt even when a line in it starts with a number that is
+  no object header, such as the second row of a form field's rectangle. The
+  rebuild failed with "invalid or out-of-range PDF integer".
 
 ## v7.12.6 - 2026-12-06
 

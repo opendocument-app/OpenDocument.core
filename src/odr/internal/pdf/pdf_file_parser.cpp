@@ -5,6 +5,7 @@
 #include <odr/internal/util/string_util.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <stdexcept>
 
 namespace odr::internal::pdf {
@@ -449,6 +450,21 @@ std::pair<std::size_t, std::string_view> trim_line(const std::string &line) {
   return {static_cast<std::size_t>(content.data() - line.data()), content};
 }
 
+/// A token of digits only; a line in the scan may start with `123.4` or binary.
+std::optional<std::uint64_t> read_digits(ObjectParser &parser) {
+  if (!parser.peek_unsigned_integer()) {
+    return std::nullopt;
+  }
+  const std::string token = parser.read_keyword();
+  std::uint64_t value = 0;
+  const auto [end, error] =
+      std::from_chars(token.data(), token.data() + token.size(), value);
+  if (error != std::errc() || end != token.data() + token.size()) {
+    return std::nullopt;
+  }
+  return value;
+}
+
 /// Recognize an `n g obj` object header at the start of `content` (already
 /// trimmed). The dictionary/value may follow on the same line (`12 0 obj<<`),
 /// so only the leading `id gen obj` token is required.
@@ -457,21 +473,13 @@ match_object_start(const std::string_view content) {
   util::stream::ViewStream stream(content);
   ObjectParser parser(stream);
 
-  // `peek_unsigned_integer` guards each read so a non-matching line is rejected
-  // without `read_unsigned_integer` throwing (the common case while scanning).
-  if (!parser.peek_unsigned_integer()) {
-    return std::nullopt;
-  }
-  const UnsignedInteger id = parser.read_unsigned_integer();
-  if (!parser.peek_whitespace()) {
+  const std::optional<std::uint64_t> id = read_digits(parser);
+  if (!id.has_value() || !parser.peek_whitespace()) {
     return std::nullopt;
   }
   parser.skip_whitespace();
-  if (!parser.peek_unsigned_integer()) {
-    return std::nullopt;
-  }
-  const UnsignedInteger gen = parser.read_unsigned_integer();
-  if (!parser.peek_whitespace()) {
+  const std::optional<std::uint64_t> gen = read_digits(parser);
+  if (!gen.has_value() || !parser.peek_whitespace()) {
     return std::nullopt;
   }
   parser.skip_whitespace();
@@ -487,11 +495,12 @@ match_object_start(const std::string_view content) {
       (std::isalnum(static_cast<std::uint8_t>(tail[3])) || tail[3] == '.')) {
     return std::nullopt;
   }
-  if (!std::in_range<std::uint32_t>(id) || !std::in_range<std::uint16_t>(gen)) {
+  if (!std::in_range<std::uint32_t>(*id) ||
+      !std::in_range<std::uint16_t>(*gen)) {
     return std::nullopt;
   }
-  return ObjectReference(static_cast<std::uint32_t>(id),
-                         static_cast<std::uint16_t>(gen));
+  return ObjectReference(static_cast<std::uint32_t>(*id),
+                         static_cast<std::uint16_t>(*gen));
 }
 
 /// True if the trimmed `content` ends with the `stream` keyword on a word
