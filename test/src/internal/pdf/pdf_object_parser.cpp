@@ -427,6 +427,18 @@ TEST(PdfObjectParser, names_keep_a_stray_pound_sign) {
   }
 }
 
+// What stands where a key belongs is dropped, as pdf.js and qpdf read it.
+TEST(PdfObjectParser, dictionary_skips_a_value_with_no_key) {
+  for (const std::string input :
+       {"<< /FontName /Arial,Unicode MS /Flags 4 >>",
+        "<< /FontName /Arial ) /Flags 4 >>", "<< 7 /Flags 4 >>",
+        "<< (stray) /Flags 4 >>", "<< [1 2] /Flags 4 >>"}) {
+    SCOPED_TRACE(input);
+    const Dictionary dictionary = read_object(input).first.as_dictionary();
+    EXPECT_EQ(dictionary["Flags"].as_integer(), 4);
+  }
+}
+
 TEST(PdfObjectParser, references_require_valid_indices_and_complete_marker) {
   for (const std::string input :
        {"[-1 0 R]", "[1 -1 R]", "[1 65536 R]", "[4294967296 0 R]", "[1 0 R2]",

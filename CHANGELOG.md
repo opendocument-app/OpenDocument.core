@@ -95,6 +95,8 @@ The release run heads these entries with the version and opens a fresh
 - A PDF that nests many clipping paths opens in a fraction of a second. One
   such page took two minutes and over 6 GB of memory.
 - A PDF whose names carry a stray `#` opens, the `#` read as itself.
+- A PDF with a stray value in a dictionary, such as a font name with an
+  unescaped space, opens. The stray value is dropped with a warning.
 
 ## v7.12.6 - 2026-12-06
 
