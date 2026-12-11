@@ -41,6 +41,8 @@ The release run heads these entries with the version and opens a fresh
 - `Image::description()` returns that text alternative: `description()` in
   Python and Java, `imageDescription` in Swift, clear of
   `NSObject.description`.
+- A corrupt compressed stream fails instead of inflating without end. One
+  fuzzed PDF grew to gigabytes of memory until it was killed.
 
 ### Text documents and presentations
 

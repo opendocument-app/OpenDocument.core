@@ -129,6 +129,37 @@ TEST(Deflate, rejects_corrupt_input) {
                std::runtime_error);
 }
 
+// A fuzzed stream whose code lengths are invalid (zlib: "invalid code lengths
+// set") fails rather than inflating without end.
+TEST(Deflate, rejects_invalid_code_lengths) {
+  const std::string stream("\x78\x9c\x5c\x00\x20\x00\x85\x29\x86\x5c\x00\x20"
+                           "\xb9\x03\x74\x78\xa5\x60",
+                           18);
+  Inflater inflater(Format::zlib);
+  EXPECT_THROW((void)inflater.inflate(stream), std::runtime_error);
+}
+
+// The densest real stream, a long run of one byte, stays within the bound,
+// whole and fed one byte at a time.
+TEST(Deflate, inflates_a_maximally_compressed_run) {
+  std::string data;
+  data.resize(50'000'000, 'a');
+  const std::string stream = deflate(data, Format::zlib);
+  EXPECT_EQ(inflate(stream, Format::zlib).data, data);
+
+  Inflater inflater(Format::zlib);
+  std::string output;
+  std::size_t consumed = 0;
+  while (!inflater.finished() && consumed < stream.size()) {
+    const Inflater::Step step = inflater.inflate(stream.substr(consumed, 1));
+    output += step.output;
+    consumed += step.consumed;
+  }
+  EXPECT_TRUE(inflater.finished());
+  EXPECT_EQ(output.size(), data.size());
+  EXPECT_EQ(output, data);
+}
+
 TEST(Deflate, inflates_in_pieces) {
   const std::string data = text(50'000) + pseudo_random(50'000);
   for (const Format format : {Format::raw, Format::zlib}) {
