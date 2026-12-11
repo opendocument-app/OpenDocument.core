@@ -70,10 +70,6 @@ bool decode(jpeg_decompress_struct &info, ErrorManager &error,
     return false;
   }
   jpeg_start_decompress(&info);
-  if (info.output_width == 0 || info.output_height == 0 ||
-      info.output_width > 0x7fffffffU || info.output_height > 0x7fffffffU) {
-    return false;
-  }
   out.width = static_cast<std::int32_t>(info.output_width);
   out.height = static_cast<std::int32_t>(info.output_height);
   out.components = info.output_components;

@@ -152,7 +152,7 @@ Xref FileParser::read_xref() {
       const std::uint32_t field1 =
           checked_file_index(m_parser.read_unsigned_integer());
       m_parser.skip_whitespace();
-      std::uint32_t field2 =
+      const std::uint32_t field2 =
           checked_file_index(m_parser.read_unsigned_integer());
       m_parser.skip_whitespace();
       const std::string line = m_parser.read_line();
@@ -164,15 +164,13 @@ Xref FileParser::read_xref() {
       const bool in_use = flag == "n";
       // the free-list head is written `65536 f` by some producers; a free
       // entry's generation is never read back as a reference
-      if (!in_use) {
-        field2 = std::min<std::uint32_t>(field2, 65535);
-      }
-      const auto generation =
-          static_cast<std::uint16_t>(checked_file_index(field2, 65535));
+      const auto generation = static_cast<std::uint16_t>(
+          in_use ? checked_file_index(field2, 65535)
+                 : std::min<std::uint32_t>(field2, 65535));
 
       const Xref::Entry entry =
           in_use ? Xref::Entry(Xref::UsedEntry{field1})
-                 : Xref::Entry(Xref::FreeEntry{field1, field2});
+                 : Xref::Entry(Xref::FreeEntry{field1, generation});
       result.table.emplace(ObjectReference(first_id + i, generation), entry);
     }
   }
@@ -195,7 +193,7 @@ StartXref FileParser::read_start_xref() {
 }
 
 std::string FileParser::read_stream(const std::uint32_t size) {
-  static const std::string end_stream = "endstream";
+  constexpr std::string_view end_stream = "endstream";
 
   const std::streamoff start = in().tellg();
   if (const std::uint64_t remaining = stream_size(in()) - start;
@@ -217,7 +215,7 @@ std::string FileParser::read_stream(const std::uint32_t size) {
     // `endstrea`: a writer that drops the last letter, which pdf.js accepts
     // where the length lands on it
     const std::string_view truncated =
-        std::string_view(end_stream).substr(0, end_stream.size() - 1);
+        end_stream.substr(0, end_stream.size() - 1);
     if (!keyword.starts_with(truncated) ||
         (keyword.size() != truncated.size() &&
          !ObjectParser::is_whitespace(keyword.back()))) {
