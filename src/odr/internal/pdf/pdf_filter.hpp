@@ -1,5 +1,7 @@
 #pragma once
 
+#include <odr/logger.hpp>
+
 #include <odr/internal/pdf/pdf_object.hpp>
 
 #include <optional>
@@ -20,6 +22,7 @@ struct DecodeOptions {
   /// The `/JBIG2Globals` stream's bytes: `/DecodeParms` names it by reference,
   /// which only the parser can follow.
   std::string jbig2_globals;
+  Logger logger{Logger::null()};
 };
 
 /// `filter` and `decode_parms` are the already reference-resolved values of

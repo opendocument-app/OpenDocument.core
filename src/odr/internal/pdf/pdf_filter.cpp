@@ -79,11 +79,24 @@ CcittParameters ccitt_parameters(const Object &parms) {
   return result;
 }
 
+/// A zlib stream that stops before its final block keeps what it inflated, as
+/// other readers do. macOS Quartz sync-flushes them; some files hold none.
+std::string inflate_flate(const std::string &data, const Logger &logger) {
+  deflate::Inflater inflater(deflate::Format::zlib);
+  deflate::Inflater::Step step = inflater.inflate(data);
+  if (!inflater.finished()) {
+    ODR_WARNING(logger, "pdf: FlateDecode stream of "
+                            << data.size() << " bytes ends early, keeping "
+                            << step.output.size() << " decoded bytes");
+  }
+  return std::move(step.output);
+}
+
 std::string apply_filter(const std::string &name, const Object &parms,
-                         std::string data) {
+                         std::string data, const DecodeOptions &options) {
   if (name == "FlateDecode" || name == "LZWDecode") {
     if (name == "FlateDecode") {
-      data = deflate::inflate(data, deflate::Format::zlib).data;
+      data = inflate_flate(data, options.logger);
     } else {
       data = lzw_decode(data, parms_integer(parms, "EarlyChange", 1));
     }
@@ -323,7 +336,7 @@ pdf::DecodeResult pdf::decode(const Object &filter, const Object &decode_parms,
       result.stopped_at_parms = parms;
       break;
     }
-    data = apply_filter(name, parms, std::move(data));
+    data = apply_filter(name, parms, std::move(data), options);
   }
 
   result.data = std::move(data);

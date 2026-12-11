@@ -773,8 +773,10 @@ std::vector<std::uint8_t> resolve_mask_alpha(DocumentParser &parser,
   if (dictionary.has_key("DecodeParms")) {
     decode_parms = parser.deep_resolve_object_copy(dictionary["DecodeParms"]);
   }
+  DecodeOptions options;
+  options.logger = parser.logger();
   DecodeResult result =
-      decode(filter, decode_parms, parser.read_object_stream(object));
+      decode(filter, decode_parms, parser.read_object_stream(object), options);
   if (result.stopped_at_filter.has_value()) {
     return {}; // an image codec past its decoder's reach
   }
@@ -791,6 +793,7 @@ std::vector<std::uint8_t> resolve_mask_alpha(DocumentParser &parser,
 DecodeOptions jbig2_decode_options(DocumentParser &parser,
                                    const Object &decode_parms) {
   DecodeOptions options;
+  options.logger = parser.logger();
   const auto take = [&](const Object &parms) {
     const Object resolved = parser.resolve_object_copy(parms);
     if (!resolved.is_dictionary()) {
@@ -1781,7 +1784,9 @@ std::string DocumentParser::read_decoded_stream(const IndirectObject &object) {
     decode_parms = deep_resolve_object_copy(dictionary["DecodeParms"]);
   }
 
-  DecodeResult result = decode(filter, decode_parms, std::move(raw));
+  DecodeOptions options;
+  options.logger = m_logger;
+  DecodeResult result = decode(filter, decode_parms, std::move(raw), options);
   if (result.stopped_at_filter.has_value()) {
     throw std::runtime_error("unexpected image filter: " +
                              *result.stopped_at_filter);
