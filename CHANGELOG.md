@@ -117,6 +117,8 @@ The release run heads these entries with the version and opens a fresh
   opens. It failed with "expected stream".
 - Text whose producer writes an operator inside a `TJ` array is shown. The
   whole array was dropped.
+- Large PDF images in gray, indexed, RGB or ICC RGB colour convert up to twice
+  as fast. Each sample value's colour is worked out once, not once per pixel.
 
 ## v7.12.6 - 2026-12-06
 

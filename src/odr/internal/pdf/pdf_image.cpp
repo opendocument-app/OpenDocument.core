@@ -129,6 +129,20 @@ encode_jpx(const std::string &data, const ColorSpaceDef *color_space,
   return EncodedImage{png, "image/png", {}};
 }
 
+/// A space whose red, green and blue each follow only their own component.
+bool is_channelwise_rgb(const ColorSpaceDef &space) {
+  switch (space.kind) {
+  case ColorSpaceKind::device_rgb:
+  case ColorSpaceKind::cal_rgb:
+    return true;
+  case ColorSpaceKind::icc_based:
+    return space.components == 3 &&
+           (space.alternate == nullptr || is_channelwise_rgb(*space.alternate));
+  default:
+    return false;
+  }
+}
+
 } // namespace
 } // namespace odr::internal::pdf
 
@@ -230,6 +244,36 @@ std::string pdf::encode_image_png(const std::string &samples,
   std::string out;
   out.resize(*output_size);
 
+  // one component of at most 8 bits takes at most 256 values: each is
+  // converted once rather than per pixel
+  std::vector<std::array<char, 3>> rgb_by_sample;
+  if (components == 1 && bits_per_component <= 8) {
+    rgb_by_sample.reserve(max_sample + 1);
+    for (std::uint32_t sample = 0; sample <= max_sample; ++sample) {
+      const std::array<double, 1> value{component_value(sample, 0)};
+      const std::array<double, 3> rgb = color_space.to_rgb(value);
+      rgb_by_sample.push_back(
+          {static_cast<char>(util::color::to_byte(rgb[0])),
+           static_cast<char>(util::color::to_byte(rgb[1])),
+           static_cast<char>(util::color::to_byte(rgb[2]))});
+    }
+  }
+
+  // in RGB each channel depends only on its own component: one table each
+  std::array<std::vector<char>, 3> channel_by_sample;
+  if (rgb_by_sample.empty() && bits_per_component <= 8 &&
+      is_channelwise_rgb(color_space)) {
+    for (std::size_t k = 0; k < 3; ++k) {
+      channel_by_sample[k].reserve(max_sample + 1);
+      for (std::uint32_t sample = 0; sample <= max_sample; ++sample) {
+        std::array<double, 3> value{};
+        value[k] = component_value(sample, k);
+        channel_by_sample[k].push_back(static_cast<char>(
+            util::color::to_byte(color_space.to_rgb(value)[k])));
+      }
+    }
+  }
+
   std::vector<double> component_values(static_cast<std::size_t>(components));
   std::vector<std::uint32_t> raw_samples(static_cast<std::size_t>(components));
   std::size_t out_index = 0;
@@ -237,16 +281,30 @@ std::string pdf::encode_image_png(const std::string &samples,
   for (std::int32_t y = 0; y < height; ++y) {
     BitReader reader(samples, static_cast<std::size_t>(y) * row_bytes);
     for (std::int32_t x = 0; x < width; ++x) {
-      for (std::int32_t j = 0; j < components; ++j) {
-        const std::uint32_t sample = reader.read(bits_per_component);
-        const auto k = static_cast<std::size_t>(j);
-        raw_samples[k] = sample;
-        component_values[k] = component_value(sample, k);
+      if (!rgb_by_sample.empty()) {
+        raw_samples[0] = reader.read(bits_per_component);
+        const std::array<char, 3> &rgb = rgb_by_sample[raw_samples[0]];
+        out[out_index++] = rgb[0];
+        out[out_index++] = rgb[1];
+        out[out_index++] = rgb[2];
+      } else if (!channel_by_sample[0].empty()) {
+        for (std::size_t k = 0; k < 3; ++k) {
+          raw_samples[k] = reader.read(bits_per_component);
+          out[out_index++] = channel_by_sample[k][raw_samples[k]];
+        }
+      } else {
+        for (std::int32_t j = 0; j < components; ++j) {
+          const std::uint32_t sample = reader.read(bits_per_component);
+          const auto k = static_cast<std::size_t>(j);
+          raw_samples[k] = sample;
+          component_values[k] = component_value(sample, k);
+        }
+        const std::array<double, 3> pixel =
+            color_space.to_rgb(component_values);
+        out[out_index++] = static_cast<char>(util::color::to_byte(pixel[0]));
+        out[out_index++] = static_cast<char>(util::color::to_byte(pixel[1]));
+        out[out_index++] = static_cast<char>(util::color::to_byte(pixel[2]));
       }
-      const std::array<double, 3> pixel = color_space.to_rgb(component_values);
-      out[out_index++] = static_cast<char>(util::color::to_byte(pixel[0]));
-      out[out_index++] = static_cast<char>(util::color::to_byte(pixel[1]));
-      out[out_index++] = static_cast<char>(util::color::to_byte(pixel[2]));
       if (has_alpha) {
         std::uint8_t a =
             alpha.size() == pixel_count ? alpha[pixel_index] : 0xFF;
