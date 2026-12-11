@@ -1583,8 +1583,9 @@ Element *parse_page_or_pages(State &state, const Object &kid, Pages *parent,
   // without a known `/Type`, `/Kids` tells a node from a page, as pdf.js reads
   // it
   if (type != "Pages" && type != "Page") {
-    ODR_WARNING(parser.logger(),
-                "pdf: page tree node " << reference << " has no /Type");
+    ODR_WARNING(parser.logger(), "pdf: page tree node "
+                                     << reference
+                                     << " has no /Type of /Pages or /Page");
     type = dictionary.has_key("Kids") ? "Pages" : "Page";
   }
 
