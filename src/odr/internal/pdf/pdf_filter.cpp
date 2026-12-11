@@ -95,10 +95,10 @@ std::string inflate_flate(const std::string &data, const Logger &logger) {
 }
 
 std::string apply_filter(const std::string &name, const Object &parms,
-                         std::string data, const DecodeOptions &options) {
+                         std::string data, const Logger &logger) {
   if (name == "FlateDecode" || name == "LZWDecode") {
     if (name == "FlateDecode") {
-      data = inflate_flate(data, options.logger);
+      data = inflate_flate(data, logger);
     } else {
       data = lzw_decode(data, parms_integer(parms, "EarlyChange", 1));
     }
@@ -292,7 +292,8 @@ std::string apply_png_predictor(const std::string &data,
 namespace odr::internal {
 
 pdf::DecodeResult pdf::decode(const Object &filter, const Object &decode_parms,
-                              std::string data, const DecodeOptions &options) {
+                              std::string data, const DecodeOptions &options,
+                              const Logger &logger) {
   DecodeResult result;
 
   std::vector<Object> filters;
@@ -338,7 +339,7 @@ pdf::DecodeResult pdf::decode(const Object &filter, const Object &decode_parms,
       result.stopped_at_parms = parms;
       break;
     }
-    data = apply_filter(name, parms, std::move(data), options);
+    data = apply_filter(name, parms, std::move(data), logger);
   }
 
   result.data = std::move(data);

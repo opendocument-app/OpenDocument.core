@@ -22,14 +22,14 @@ struct DecodeOptions {
   /// The `/JBIG2Globals` stream's bytes: `/DecodeParms` names it by reference,
   /// which only the parser can follow.
   std::string jbig2_globals;
-  Logger logger{Logger::null()};
 };
 
 /// `filter` and `decode_parms` are the already reference-resolved values of
 /// `/Filter` and `/DecodeParms`: null, a single name/dictionary, or parallel
 /// arrays.
 DecodeResult decode(const Object &filter, const Object &decode_parms,
-                    std::string data, const DecodeOptions &options = {});
+                    std::string data, const DecodeOptions &options = {},
+                    const Logger &logger = Logger::null());
 
 /// The image codec a `/Filter` chain terminates in — its last entry, when that
 /// is an image codec such as DCTDecode (the filter `decode` would stop at) —
