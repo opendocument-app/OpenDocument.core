@@ -65,6 +65,8 @@ The release run heads these entries with the version and opens a fresh
   opens. PDFWriter puts PostScript inside a dictionary there, and cairo puts
   the font file name with its spaces; either failed the whole file with "not
   a name" or "invalid PDF number".
+- A PDF locked with only an owner password opens without asking for one when
+  its encryption settings sit in separate objects. It asked for a password.
 
 ## v7.12.6 - 2026-12-06
 

@@ -140,6 +140,34 @@ TEST(DocumentParser, encrypted_aes256_fixture) {
   check_fixture_parses(path, "sample-user-password");
 }
 
+// An owner-locked AES-128 file whose `/CF` and the filter in it are indirect
+// opens with the empty password. `/O` and `/U` from `qpdf --encrypt "" owner`.
+TEST(DocumentParser, indirect_crypt_filter) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] "
+              "/Resources << >> >>")
+      .object("<< /CF 5 0 R /Filter /Standard /Length 128 "
+              "/O <566fa873ee33c797cd3b904fdadf814a"
+              "fa34df9a38f6ed41b984e2c6da2aa6f5> /P -4 /R 4 "
+              "/StmF /StdCF /StrF /StdCF "
+              "/U <a4955e25d10df3fc007d49ad3c028be8"
+              "0021446990b9e4114071a4d9104984c1> /V 4 >>")
+      .object("<< /StdCF 6 0 R >>")
+      .object("<< /AuthEvent /DocOpen /CFM /AESV2 /Length 16 >>")
+      .trailer("/Root 1 0 R /Encrypt 4 0 R "
+               "/ID [<ece863d2cab56b9272148c221f425bbd> "
+               "<ece863d2cab56b9272148c221f425bbd>]");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  EXPECT_TRUE(parser.is_encrypted());
+  ASSERT_TRUE(parser.authenticator().has_value());
+  EXPECT_TRUE(parser.authenticate(""));
+  EXPECT_EQ(parser.parse_document()->collect_pages().size(), 1);
+}
+
 // The render path re-opens an encrypted file with the authenticated decryptor
 // (carried from the initial open) instead of the password. Deriving it once and
 // replaying it must decrypt the document just as the password does.
