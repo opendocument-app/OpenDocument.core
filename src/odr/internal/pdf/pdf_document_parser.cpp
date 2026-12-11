@@ -703,8 +703,8 @@ Font *parse_font(State &state, const Object &object) {
   return font;
 }
 
-Element *parse_page_or_pages(State &state, const ObjectReference &reference,
-                             Pages *parent, const PageAttributes &inherited);
+Element *parse_page_or_pages(State &state, const Object &kid, Pages *parent,
+                             const PageAttributes &inherited);
 
 // parse_resources and parse_x_object are mutually recursive: a form XObject
 // carries its own /Resources, which may list further XObjects (possibly back to
@@ -1395,15 +1395,14 @@ Annotation *parse_annotation(State &state, const ObjectReference &reference) {
   return annotation;
 }
 
-Page *parse_page(State &state, const ObjectReference &reference, Pages *parent,
+/// `reference` is null for a page written directly into `/Kids`.
+Page *parse_page(State &state, const ObjectReference &reference,
+                 const Dictionary &dictionary, Pages *parent,
                  PageAttributes attributes) {
   DocumentParser &parser = state.parser();
   Document &document = state.document();
 
   Page *page = document.create_element<Page>();
-
-  IndirectObject object = parser.read_object(reference);
-  const Dictionary &dictionary = object.object.as_dictionary();
 
   page->object_reference = reference;
   page->object = Object(dictionary);
@@ -1480,23 +1479,39 @@ Pages *parse_pages(State &state, const ObjectReference &reference,
 
   pages->object_reference = reference;
   pages->object = Object(dictionary);
+
+  // a catalog whose `/Pages` is the one page itself (qpdf repairs the same)
+  if (!dictionary.has_key("Kids")) {
+    ODR_WARNING(parser.logger(),
+                "pdf: page tree node " << reference << " is a page");
+    pages->count = 1;
+    pages->kids.push_back(
+        parse_page(state, reference, dictionary, pages, attributes));
+    return pages;
+  }
   pages->count = dictionary["Count"].as_integer();
 
   // this node overlays its own inheritable attributes before recursing
   attributes.overlay(dictionary);
 
   for (const Object &kid : dictionary["Kids"].as_array()) {
-    pages->kids.push_back(
-        parse_page_or_pages(state, kid.as_reference(), pages, attributes));
+    pages->kids.push_back(parse_page_or_pages(state, kid, pages, attributes));
   }
 
   return pages;
 }
 
-Element *parse_page_or_pages(State &state, const ObjectReference &reference,
-                             Pages *parent, const PageAttributes &inherited) {
+Element *parse_page_or_pages(State &state, const Object &kid, Pages *parent,
+                             const PageAttributes &inherited) {
   DocumentParser &parser = state.parser();
 
+  if (kid.is_dictionary()) {
+    ODR_WARNING(parser.logger(), "pdf: a page is written into /Kids");
+    return parse_page(state, ObjectReference(), kid.as_dictionary(), parent,
+                      inherited);
+  }
+
+  const ObjectReference &reference = kid.as_reference();
   // TODO we are parsing twice
   IndirectObject object = parser.read_object(reference);
   const Dictionary &dictionary = object.object.as_dictionary();
@@ -1506,7 +1521,7 @@ Element *parse_page_or_pages(State &state, const ObjectReference &reference,
     return parse_pages(state, reference, inherited);
   }
   if (type == "Page") {
-    return parse_page(state, reference, parent, inherited);
+    return parse_page(state, reference, dictionary, parent, inherited);
   }
 
   throw std::runtime_error("unknown element");

@@ -74,6 +74,9 @@ The release run heads these entries with the version and opens a fresh
 - A PDF page whose content list names something that is no content stream, as
   iLovePDF, PDFsam or a later edit can leave it, shows the rest of its
   content. The file failed to open.
+- A PDF opens when a page sits directly in the page list rather than in an
+  object of its own, or when the document's page tree is the one page itself.
+  Such a page cannot be annotated: `annotate` throws `std::invalid_argument`.
 
 ## v7.12.6 - 2026-12-06
 

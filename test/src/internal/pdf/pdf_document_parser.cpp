@@ -236,6 +236,47 @@ TEST(DocumentParser, contents_that_are_not_streams) {
   EXPECT_TRUE(pages[1]->contents_reference.empty());
 }
 
+// A page written directly into `/Kids` has no reference of its own.
+TEST(DocumentParser, direct_page_in_kids) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Count 2 /MediaBox [0 0 10 20] /Kids [3 0 R "
+              "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>")
+      .stream_object("", "BT ET")
+      .trailer("/Root 1 0 R");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const std::vector<Page *> pages = document->collect_pages();
+
+  ASSERT_EQ(pages.size(), 2);
+  EXPECT_EQ(pages[0]->object_reference, ObjectReference(3, 0));
+  EXPECT_EQ(pages[1]->object_reference, ObjectReference());
+  EXPECT_EQ(pages[1]->media_box.y2, 20.0);
+  EXPECT_EQ(pages[1]->contents_reference.size(), 1);
+}
+
+// A catalog whose `/Pages` is the page itself.
+TEST(DocumentParser, pages_is_a_page) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Page /MediaBox [0 0 10 20] /Contents 3 0 R >>")
+      .stream_object("", "BT ET")
+      .trailer("/Root 1 0 R");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const std::vector<Page *> pages = document->collect_pages();
+
+  ASSERT_EQ(pages.size(), 1);
+  EXPECT_EQ(pages[0]->object_reference, ObjectReference(2, 0));
+  EXPECT_EQ(pages[0]->media_box.y2, 20.0);
+}
+
+
 TEST(DocumentParser, inherited_page_attributes) {
   PdfFileBuilder builder;
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")

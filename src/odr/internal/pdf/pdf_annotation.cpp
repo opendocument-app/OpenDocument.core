@@ -360,6 +360,9 @@ void pdf::append_page_annotations(
   if (annotations.empty()) {
     return;
   }
+  if (page.object_reference.id == 0) {
+    throw std::invalid_argument("PDF page has no object of its own");
+  }
 
   Dictionary dictionary = page.object.as_dictionary();
   const Object &existing = dictionary.get("Annots");
