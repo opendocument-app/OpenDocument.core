@@ -433,6 +433,24 @@ TEST(FileParser, clamps_the_generation_of_a_free_xref_entry) {
   EXPECT_TRUE(xref.table.contains(ObjectReference(1, 0)));
 }
 
+// What follows `xref` or `startxref` may share its line.
+TEST(FileParser, keywords_that_share_their_line) {
+  std::istringstream in("xref 0 2 \r0000000000 65535 f\r\n"
+                        "0000000016 00000 n\r\ntrailer\n");
+  const Xref xref = FileParser(in).read_xref();
+  ASSERT_EQ(xref.table.size(), 2);
+  EXPECT_EQ(xref.table.at(ObjectReference(1, 0)).as_used().position, 16);
+
+  std::istringstream glued("xref0 1\n0000000000 65535 f\n");
+  EXPECT_THROW((void)FileParser(glued).read_xref(), std::runtime_error);
+
+  std::istringstream tail("%PDF-1.4\ntrailer\n<< >>\nstartxref 755790 %%EOF\r"
+                          "{\"junk\":null}");
+  FileParser parser(tail);
+  parser.seek_start_xref();
+  EXPECT_EQ(parser.read_start_xref().start, 755790);
+}
+
 TEST(XrefStreamTable, rejects_unrepresentable_fields_and_subsections) {
   struct Case {
     std::array<std::uint32_t, 3> widths;

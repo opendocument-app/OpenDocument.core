@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <charconv>
 #include <stdexcept>
+#include <string_view>
 
 namespace odr::internal::pdf {
 
@@ -24,6 +25,15 @@ std::uint64_t stream_size(std::istream &in) {
     throw std::runtime_error("cannot determine PDF stream size");
   }
   return static_cast<std::uint64_t>(size);
+}
+
+// `line` is `keyword`, or starts with it and whitespace: some writers put what
+// follows `xref` or `startxref` on the same line
+bool is_keyword_line(const std::string_view line,
+                     const std::string_view keyword) {
+  return line.starts_with(keyword) &&
+         (line.size() == keyword.size() ||
+          ObjectParser::is_whitespace(line[keyword.size()]));
 }
 
 } // namespace
@@ -105,9 +115,11 @@ Trailer FileParser::read_trailer() {
 }
 
 Xref FileParser::read_xref() {
-  if (const std::string line = m_parser.read_line(); line != "xref") {
+  m_parser.expect_characters("xref");
+  if (!ObjectParser::is_whitespace(m_parser.getc())) {
     throw std::runtime_error("expected xref");
   }
+  m_parser.skip_whitespace();
 
   Xref result;
 
@@ -158,9 +170,11 @@ Xref FileParser::read_xref() {
 }
 
 StartXref FileParser::read_start_xref() {
-  if (const std::string line = m_parser.read_line(); line != "startxref") {
+  m_parser.expect_characters("startxref");
+  if (!ObjectParser::is_whitespace(m_parser.getc())) {
     throw std::runtime_error("expected startxref");
   }
+  m_parser.skip_whitespace();
 
   StartXref result;
 
@@ -305,13 +319,13 @@ Entry FileParser::read_entry() {
   if (m_parser.peek_number()) {
     return {read_indirect_object(), position};
   }
-  if (entry_header == "xref") {
+  if (is_keyword_line(entry_header, "xref")) {
     return {read_xref(), position};
   }
   if (entry_header == "trailer") {
     return {read_trailer(), position};
   }
-  if (entry_header == "startxref") {
+  if (is_keyword_line(entry_header, "startxref")) {
     return {read_start_xref(), position};
   }
   if (entry_header.starts_with("%PDF-")) {
@@ -345,7 +359,7 @@ void FileParser::seek_start_xref(const std::uint32_t margin) {
   std::optional<std::streampos> last;
   while (in().good()) {
     const std::streampos position = in().tellg();
-    if (m_parser.read_line() == "startxref") {
+    if (is_keyword_line(m_parser.read_line(), "startxref")) {
       last = position;
     }
   }
