@@ -87,6 +87,9 @@ The release run heads these entries with the version and opens a fresh
 - A PDF page with a malformed instruction in its drawing, such as a number
   written `.020.594` or a font named `undefined`, shows everything else on the
   page. One such instruction failed the whole file.
+- A PDF whose compressed data ends in the middle of a row of a predicted
+  stream opens, with that last row as far as it goes. The file failed with
+  "data not a whole number of rows".
 
 ## v7.12.6 - 2026-12-06
 
