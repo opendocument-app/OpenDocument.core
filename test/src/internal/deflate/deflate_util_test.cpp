@@ -139,10 +139,24 @@ TEST(Deflate, rejects_invalid_code_lengths) {
   EXPECT_THROW((void)inflater.inflate(stream), std::runtime_error);
 }
 
-// The densest real stream, a long run of one byte, stays within the bound.
+// The densest real stream, a long run of one byte, stays within the bound,
+// whole and fed one byte at a time.
 TEST(Deflate, inflates_a_maximally_compressed_run) {
   const std::string data(50'000'000, 'a');
-  EXPECT_EQ(inflate(deflate(data, Format::zlib), Format::zlib).data, data);
+  const std::string stream = deflate(data, Format::zlib);
+  EXPECT_EQ(inflate(stream, Format::zlib).data, data);
+
+  Inflater inflater(Format::zlib);
+  std::string output;
+  std::size_t consumed = 0;
+  while (!inflater.finished() && consumed < stream.size()) {
+    const Inflater::Step step = inflater.inflate(stream.substr(consumed, 1));
+    output += step.output;
+    consumed += step.consumed;
+  }
+  EXPECT_TRUE(inflater.finished());
+  EXPECT_EQ(output.size(), data.size());
+  EXPECT_EQ(output, data);
 }
 
 TEST(Deflate, inflates_in_pieces) {
