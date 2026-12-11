@@ -1826,11 +1826,7 @@ public:
       page_out.links =
           collect_page_links(*page, to_box, link_resolver, page_href, config());
 
-      std::string stream;
-      for (const auto &ref : page->contents_reference) {
-        stream += parser.read_decoded_stream(ref);
-        stream += '\n';
-      }
+      const std::string stream = pdf::read_page_content(parser, *page);
 
       // the ids of a page's defs name it, by its place here or, where pages
       // are rendered apart, by its number
@@ -2531,13 +2527,8 @@ public:
     // Build the page streams once (reused for both the pre-pass and main pass).
     std::vector<std::string> page_streams;
     page_streams.reserve(pages.size());
-    for (pdf::Page *page : pages) {
-      std::string stream;
-      for (const auto &ref : page->contents_reference) {
-        stream += parser.read_decoded_stream(ref);
-        stream += '\n';
-      }
-      page_streams.push_back(std::move(stream));
+    for (const pdf::Page *page : pages) {
+      page_streams.push_back(pdf::read_page_content(parser, *page));
     }
 
     // ---- Pre-pass: frequency analysis ------------------------------------

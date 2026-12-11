@@ -58,11 +58,7 @@ std::optional<std::array<double, 2>> direction(const pdf::TextElement &text) {
 
 std::string pdf::page_text(DocumentParser &parser, const Page &page,
                            const Logger &logger) {
-  std::string content;
-  for (const ObjectReference &reference : page.contents_reference) {
-    content += parser.read_decoded_stream(reference);
-    content += '\n';
-  }
+  const std::string content = read_page_content(parser, page);
 
   std::vector<TextElement> texts;
   if (page.resources != nullptr) {

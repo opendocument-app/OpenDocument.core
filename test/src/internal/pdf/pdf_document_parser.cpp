@@ -1058,6 +1058,44 @@ TEST(DocumentParser, skips_images_with_invalid_parameters) {
   }
 }
 
+// An image whose data does not decode is left out; the page still parses.
+TEST(DocumentParser, an_undecodable_image_is_left_out) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Resources << /XObject << /Im0 5 0 R >> >> "
+              "/Contents 4 0 R >>")
+      .stream_object("", "/Im0 Do")
+      .stream_object("/Type /XObject /Subtype /Image /Width 2 /Height 2 "
+                     "/BitsPerComponent 8 /ColorSpace /DeviceRGB "
+                     "/Filter /FlateDecode",
+                     "not zlib");
+  DocumentParser parser(std::make_unique<std::istringstream>(
+      builder.trailer("/Root 1 0 R").build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const XObject *image = first_page(*document)->resources->x_object.at("Im0");
+  ASSERT_NE(image, nullptr);
+  EXPECT_EQ(image->subtype, XObject::Subtype::image);
+  EXPECT_TRUE(image->image_data.empty());
+}
+
+// A content stream that does not decode is left out of the page's content.
+TEST(DocumentParser, an_undecodable_content_stream_is_left_out) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Contents [4 0 R 5 0 R 6 0 R] >>")
+      .stream_object("", "q")
+      .stream_object("/Filter /PlateDecode", "garbage")
+      .stream_object("", "Q");
+  DocumentParser parser(std::make_unique<std::istringstream>(
+      builder.trailer("/Root 1 0 R").build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  EXPECT_EQ(read_page_content(parser, *first_page(*document)), "q\n\nQ\n");
+}
+
 // An invalid optional entry reads as its default, so the image stays.
 TEST(DocumentParser, ignores_an_invalid_smask_in_data) {
   DocumentParser parser(
