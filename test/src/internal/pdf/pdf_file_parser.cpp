@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -174,6 +175,18 @@ TEST(IndirectObject, missing_endobj) {
   const IndirectObject page = parser.read_indirect_object();
   EXPECT_EQ(page.reference.id, 10u);
   EXPECT_EQ(page.object.as_dictionary()["Type"].as_name(), "Page");
+}
+
+// The last object may lack `endobj` before the cross-reference section.
+TEST(IndirectObject, missing_endobj_before_xref) {
+  for (const std::string keyword : {"xref", "trailer", "startxref"}) {
+    std::istringstream in("10 0 obj\n<< /Type /Font >>\n" + keyword + "\n");
+    FileParser parser(in);
+    const IndirectObject font = parser.read_indirect_object();
+    EXPECT_EQ(font.object.as_dictionary()["Type"].as_name(), "Font");
+    const std::string rest{std::istreambuf_iterator<char>(in), {}};
+    EXPECT_EQ(rest, keyword + "\n") << keyword;
+  }
 }
 
 // The payload starts after the `stream` line, whitespace before its EOL

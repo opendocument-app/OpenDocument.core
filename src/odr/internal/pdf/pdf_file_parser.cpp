@@ -78,8 +78,17 @@ IndirectObject FileParser::read_indirect_object() {
 
   // a token, not a line: some producers start the next keyword on the same
   // line (`endobj xref`)
+  const std::streamoff next_position = in().tellg();
   const std::string next = m_parser.read_keyword();
 
+  // the cross-reference section after a last object without `endobj`
+  if (next == "xref" || next == "trailer" || next == "startxref") {
+    ODR_WARNING(m_logger,
+                "pdf: object " << result.reference << " has no endobj");
+    in().clear();
+    in().seekg(next_position);
+    return result;
+  }
   if (next == "endobj") {
     m_parser.skip_whitespace();
     return result;
