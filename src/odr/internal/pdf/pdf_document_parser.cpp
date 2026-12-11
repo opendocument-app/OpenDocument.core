@@ -1556,6 +1556,17 @@ DocumentParser::DocumentParser(std::unique_ptr<std::istream> in,
     if (!encrypt.is_dictionary()) {
       throw std::runtime_error("pdf: /Encrypt is not a dictionary");
     }
+    // `/CF` and the crypt filters in it may be indirect.
+    if (Dictionary &dictionary = encrypt.as_dictionary();
+        dictionary.has_key("CF")) {
+      resolve_object(dictionary["CF"]);
+      if (dictionary["CF"].is_dictionary()) {
+        for (Object &filter :
+             dictionary["CF"].as_dictionary() | std::views::values) {
+          resolve_object(filter);
+        }
+      }
+    }
 
     // The trailer /ID[0] feeds the R 2-4 key derivation (raw bytes).
     std::string id0;
