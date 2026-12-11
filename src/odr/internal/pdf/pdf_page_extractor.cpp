@@ -18,10 +18,12 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <new>
 #include <optional>
 #include <ranges>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <unordered_map>
 
 namespace odr::internal::pdf {
@@ -938,124 +940,132 @@ void run_content(const std::string &content, const Resources &resources,
 
   while (!ss.eof()) {
     const GraphicsOperator op = parser.read_operator();
-    state.execute(op);
+    // an operator whose operands do not fit is skipped, as in pdf.js
+    try {
+      state.execute(op);
 
-    switch (op.type) {
-    case GraphicsOperatorType::show_text:
-    case GraphicsOperatorType::show_text_next_line: { // Tj, '
-      Font *font =
-          lookup_font(resources, state.current().text.font, logger, warned);
-      show_run(op.arguments.at(0).as_string(), font);
-    } break;
-    case GraphicsOperatorType::show_text_manual_spacing: { // TJ
-      Font *font =
-          lookup_font(resources, state.current().text.font, logger, warned);
-      for (const Object &item : op.arguments.at(0).as_array()) {
-        if (item.is_string()) {
-          show_run(item.as_string(), font);
-        } else if (item.is_real()) {
-          const GraphicsState::Text &text = state.current().text;
-          // a number translates the next glyph left by adj/1000 text-space
-          // units, scaled by the font size and horizontal scaling (9.4.3).
-          const double adjust = -item.as_real() / 1000.0 * text.size *
-                                (text.horizontal_scaling / 100.0);
-          state.advance_text(adjust, 0);
+      switch (op.type) {
+      case GraphicsOperatorType::show_text:
+      case GraphicsOperatorType::show_text_next_line: { // Tj, '
+        Font *font =
+            lookup_font(resources, state.current().text.font, logger, warned);
+        show_run(op.arguments.at(0).as_string(), font);
+      } break;
+      case GraphicsOperatorType::show_text_manual_spacing: { // TJ
+        Font *font =
+            lookup_font(resources, state.current().text.font, logger, warned);
+        for (const Object &item : op.arguments.at(0).as_array()) {
+          if (item.is_string()) {
+            show_run(item.as_string(), font);
+          } else if (item.is_real()) {
+            const GraphicsState::Text &text = state.current().text;
+            // a number translates the next glyph left by adj/1000 text-space
+            // units, scaled by the font size and horizontal scaling (9.4.3).
+            const double adjust = -item.as_real() / 1000.0 * text.size *
+                                  (text.horizontal_scaling / 100.0);
+            state.advance_text(adjust, 0);
+          }
         }
-      }
-    } break;
-    case GraphicsOperatorType::show_text_next_line_set_spacing: { // "
-      Font *font =
-          lookup_font(resources, state.current().text.font, logger, warned);
-      show_run(op.arguments.at(2).as_string(), font);
-    } break;
-    case GraphicsOperatorType::draw_object: // Do
-      invoke_x_object(op.arguments.at(0).as_string(), resources, state, out,
-                      logger, warned, active, marked, pen);
-      break;
-    case GraphicsOperatorType::begin_inline_image_data: // BI … ID … EI
-      emit_inline_image(op, resources, state, out);
-      break;
+      } break;
+      case GraphicsOperatorType::show_text_next_line_set_spacing: { // "
+        Font *font =
+            lookup_font(resources, state.current().text.font, logger, warned);
+        show_run(op.arguments.at(2).as_string(), font);
+      } break;
+      case GraphicsOperatorType::draw_object: // Do
+        invoke_x_object(op.arguments.at(0).as_string(), resources, state, out,
+                        logger, warned, active, marked, pen);
+        break;
+      case GraphicsOperatorType::begin_inline_image_data: // BI … ID … EI
+        emit_inline_image(op, resources, state, out);
+        break;
 
-    case GraphicsOperatorType::stroke: // S
-      paint_path(out, resources, state, false, true, false, false);
-      break;
-    case GraphicsOperatorType::close_stroke: // s
-      paint_path(out, resources, state, false, true, false, true);
-      break;
-    case GraphicsOperatorType::fill_nonzero: // f, F
-      paint_path(out, resources, state, true, false, false, false);
-      break;
-    case GraphicsOperatorType::fill_evenodd: // f*
-      paint_path(out, resources, state, true, false, true, false);
-      break;
-    case GraphicsOperatorType::fill_nonzero_stroke: // B
-      paint_path(out, resources, state, true, true, false, false);
-      break;
-    case GraphicsOperatorType::fill_evenodd_stroke: // B*
-      paint_path(out, resources, state, true, true, true, false);
-      break;
-    case GraphicsOperatorType::close_fill_nonzero_stroke: // b
-      paint_path(out, resources, state, true, true, false, true);
-      break;
-    case GraphicsOperatorType::close_fill_evenodd_stroke: // b*
-      paint_path(out, resources, state, true, true, true, true);
-      break;
-    case GraphicsOperatorType::set_clipping_path_shading: // sh
-      emit_shading(op, resources, state, out);
-      break;
-    case GraphicsOperatorType::end_path: // n
-      // Path painted with no marks — its only role is to install a pending
-      // `W`/`W*` clip (ISO 32000-1 8.5.4); commit it, then discard the
-      // geometry.
-      state.commit_clip();
-      state.clear_path();
-      break;
+      case GraphicsOperatorType::stroke: // S
+        paint_path(out, resources, state, false, true, false, false);
+        break;
+      case GraphicsOperatorType::close_stroke: // s
+        paint_path(out, resources, state, false, true, false, true);
+        break;
+      case GraphicsOperatorType::fill_nonzero: // f, F
+        paint_path(out, resources, state, true, false, false, false);
+        break;
+      case GraphicsOperatorType::fill_evenodd: // f*
+        paint_path(out, resources, state, true, false, true, false);
+        break;
+      case GraphicsOperatorType::fill_nonzero_stroke: // B
+        paint_path(out, resources, state, true, true, false, false);
+        break;
+      case GraphicsOperatorType::fill_evenodd_stroke: // B*
+        paint_path(out, resources, state, true, true, true, false);
+        break;
+      case GraphicsOperatorType::close_fill_nonzero_stroke: // b
+        paint_path(out, resources, state, true, true, false, true);
+        break;
+      case GraphicsOperatorType::close_fill_evenodd_stroke: // b*
+        paint_path(out, resources, state, true, true, true, true);
+        break;
+      case GraphicsOperatorType::set_clipping_path_shading: // sh
+        emit_shading(op, resources, state, out);
+        break;
+      case GraphicsOperatorType::end_path: // n
+        // Path painted with no marks — its only role is to install a pending
+        // `W`/`W*` clip (ISO 32000-1 8.5.4); commit it, then discard the
+        // geometry.
+        state.commit_clip();
+        state.clear_path();
+        break;
 
-    // Colour-space and general-colour operators are resolved here (not in
-    // `GraphicsState::execute`) because they consult the `/ColorSpace`
-    // resources. The device colour operators stay in `execute`.
-    case GraphicsOperatorType::set_other_color_space: // cs
-      if (!op.arguments.empty()) {
-        set_color_space(state.current().other_color,
-                        op.arguments.at(0).as_string(), resources);
-      }
-      break;
-    case GraphicsOperatorType::set_stroke_color_space: // CS
-      if (!op.arguments.empty()) {
-        set_color_space(state.current().stroke_color,
-                        op.arguments.at(0).as_string(), resources);
-      }
-      break;
-    case GraphicsOperatorType::set_other_color:      // sc
-    case GraphicsOperatorType::set_other_color_name: // scn
-      set_color(state.current().other_color, op);
-      break;
-    case GraphicsOperatorType::set_stroke_color:      // SC
-    case GraphicsOperatorType::set_stroke_color_name: // SCN
-      set_color(state.current().stroke_color, op);
-      break;
+      // Colour-space and general-colour operators are resolved here (not in
+      // `GraphicsState::execute`) because they consult the `/ColorSpace`
+      // resources. The device colour operators stay in `execute`.
+      case GraphicsOperatorType::set_other_color_space: // cs
+        if (!op.arguments.empty()) {
+          set_color_space(state.current().other_color,
+                          op.arguments.at(0).as_string(), resources);
+        }
+        break;
+      case GraphicsOperatorType::set_stroke_color_space: // CS
+        if (!op.arguments.empty()) {
+          set_color_space(state.current().stroke_color,
+                          op.arguments.at(0).as_string(), resources);
+        }
+        break;
+      case GraphicsOperatorType::set_other_color:      // sc
+      case GraphicsOperatorType::set_other_color_name: // scn
+        set_color(state.current().other_color, op);
+        break;
+      case GraphicsOperatorType::set_stroke_color:      // SC
+      case GraphicsOperatorType::set_stroke_color_name: // SCN
+        set_color(state.current().stroke_color, op);
+        break;
 
-    // `gs` names an `/ExtGState` dict; resolve it here (not in
-    // `GraphicsState::execute`) because it consults the `/ExtGState` resources.
-    // `execute` has already recorded the name.
-    case GraphicsOperatorType::set_graphics_state_parameters: // gs
-      if (!op.arguments.empty() && op.arguments.at(0).is_name()) {
-        apply_ext_g_state(op.arguments.at(0).as_name(), resources, state,
-                          logger, warned, active);
-      }
-      break;
+      // `gs` names an `/ExtGState` dict; resolve it here (not in
+      // `GraphicsState::execute`) because it consults the `/ExtGState`
+      // resources. `execute` has already recorded the name.
+      case GraphicsOperatorType::set_graphics_state_parameters: // gs
+        if (!op.arguments.empty() && op.arguments.at(0).is_name()) {
+          apply_ext_g_state(op.arguments.at(0).as_name(), resources, state,
+                            logger, warned, active);
+        }
+        break;
 
-    case GraphicsOperatorType::begin_marked_content_seq:       // BMC
-    case GraphicsOperatorType::begin_marked_content_seq_props: // BDC
-      begin_marked_content(op, resources, marked);
-      break;
-    case GraphicsOperatorType::end_marked_content_seq: // EMC
-      if (marked.size() > marked_depth) {
-        marked.pop_back();
+      case GraphicsOperatorType::begin_marked_content_seq:       // BMC
+      case GraphicsOperatorType::begin_marked_content_seq_props: // BDC
+        begin_marked_content(op, resources, marked);
+        break;
+      case GraphicsOperatorType::end_marked_content_seq: // EMC
+        if (marked.size() > marked_depth) {
+          marked.pop_back();
+        }
+        break;
+      default:
+        break;
       }
-      break;
-    default:
-      break;
+    } catch (const std::bad_alloc &) {
+      throw;
+    } catch (const std::exception &e) {
+      ODR_WARNING(logger, "pdf: skipping a malformed content stream operator: "
+                              << e.what());
     }
   }
   marked.resize(marked_depth);

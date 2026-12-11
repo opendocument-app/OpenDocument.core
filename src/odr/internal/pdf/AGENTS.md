@@ -74,10 +74,11 @@ output.
   `obj`, `endobj`, `stream`, `endstream`, `xref` or `startxref`, an unexpected
   char, an unknown page-tree type or an exhausted stream throws
   `std::runtime_error`, except an `endobj` left out before the next object's
-  `n g obj`, as TXT2PDF does: that is logged and accepted. A missing or
-  wrong `/Length` is tolerated by scanning to `endstream`. An unknown operator
-  is logged and skipped, an annotation keeps its raw dictionary, an unmapped
-  CMap code passes through as its numeric value, a free or absent reference
+  `n g obj`, as TXT2PDF does: that is logged and accepted. A missing or wrong
+  `/Length` is tolerated by scanning to `endstream`. An unknown operator, or
+  one whose operands do not fit (a malformed number or array is dropped), is
+  logged and skipped, an annotation keeps its raw dictionary, an unmapped CMap
+  code passes through as its numeric value, a free or absent reference
   resolves to null with a warning.
   A throw in the cross-reference layer is caught once, and the file is
   forward-scanned to rebuild a synthetic xref (`recover_xref`; the last

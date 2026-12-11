@@ -110,6 +110,23 @@ TEST(PdfPageExtractor, td_translation) {
   EXPECT_EQ(texts[0].text, "Hi"); // no font -> raw codes pass through
 }
 
+// A malformed number is dropped, and an operator whose operands then do not
+// fit is skipped; the rest of the stream still runs.
+TEST(PdfPageExtractor, malformed_operands_skip_their_operator) {
+  const auto texts = run("BT /F1 12 Tf .020.594 700 Td (Hi) Tj "
+                         "undefined 10 Tf 0 50 Td (Ho) Tj ET");
+  ASSERT_EQ(texts.size(), 2);
+  EXPECT_EQ(texts[0].codes, "Hi");
+  EXPECT_DOUBLE_EQ(texts[0].transform.f, 0);
+  EXPECT_EQ(texts[1].codes, "Ho");
+  EXPECT_DOUBLE_EQ(texts[1].transform.f, 50);
+  EXPECT_DOUBLE_EQ(texts[1].size, 12);
+
+  const auto in_array = run("BT [(A) 1.2.3 (B)] TJ (C) Tj ET");
+  ASSERT_FALSE(in_array.empty());
+  EXPECT_EQ(in_array.back().codes, "C");
+}
+
 // Operators are delimited by any white-space (7.2.2), not just space/LF: a
 // CRLF stream (as Word emits) must tokenize `re\r\n` as `re`, not an unknown
 // `re\r` that drops the whole page.
