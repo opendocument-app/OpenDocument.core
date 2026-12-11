@@ -202,6 +202,20 @@ TEST(PdfFilter, decode_flate) {
              odr::internal::deflate::deflate(
                  "hello", odr::internal::deflate::Format::zlib));
   EXPECT_EQ(result.data, "hello");
+  EXPECT_LT(result.data.capacity(), std::size_t{1024});
+}
+
+// A zlib stream with no final block, as a sync flush leaves it: a non-final
+// stored block (RFC 1951 3.2.4) and no Adler-32. Empty and header-only ones
+// decode to nothing.
+TEST(PdfFilter, decode_flate_ends_early) {
+  const std::string stored("\x78\x01\x00\x05\x00\xfa\xff"
+                           "hello",
+                           12);
+  EXPECT_EQ(decode(name("FlateDecode"), Object(), stored).data, "hello");
+  EXPECT_EQ(decode(name("FlateDecode"), Object(), "").data, "");
+  EXPECT_EQ(decode(name("FlateDecode"), Object(), "\x78").data, "");
+  EXPECT_EQ(decode(name("FlateDecode"), Object(), "\x78\x9c").data, "");
 }
 
 TEST(PdfFilter, decode_flate_abbreviation) {

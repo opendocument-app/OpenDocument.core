@@ -79,11 +79,26 @@ CcittParameters ccitt_parameters(const Object &parms) {
   return result;
 }
 
+/// A zlib stream that stops before its final block keeps what it inflated, as
+/// other readers do. macOS Quartz sync-flushes them; some files hold none.
+std::string inflate_flate(const std::string &data, const Logger &logger) {
+  deflate::Inflater inflater(deflate::Format::zlib);
+  deflate::Inflater::Step step = inflater.inflate(data);
+  if (!inflater.finished()) {
+    ODR_WARNING(logger, "pdf: FlateDecode stream of "
+                            << data.size() << " bytes ends early, keeping "
+                            << step.output.size() << " decoded bytes");
+  }
+  // a pdf keeps thousands of decoded streams; drop the inflater's spare room
+  step.output.shrink_to_fit();
+  return std::move(step.output);
+}
+
 std::string apply_filter(const std::string &name, const Object &parms,
-                         std::string data) {
+                         std::string data, const Logger &logger) {
   if (name == "FlateDecode" || name == "LZWDecode") {
     if (name == "FlateDecode") {
-      data = deflate::inflate(data, deflate::Format::zlib).data;
+      data = inflate_flate(data, logger);
     } else {
       data = lzw_decode(data, parms_integer(parms, "EarlyChange", 1));
     }
@@ -277,7 +292,8 @@ std::string apply_png_predictor(const std::string &data,
 namespace odr::internal {
 
 pdf::DecodeResult pdf::decode(const Object &filter, const Object &decode_parms,
-                              std::string data, const DecodeOptions &options) {
+                              std::string data, const DecodeOptions &options,
+                              const Logger &logger) {
   DecodeResult result;
 
   std::vector<Object> filters;
@@ -323,7 +339,7 @@ pdf::DecodeResult pdf::decode(const Object &filter, const Object &decode_parms,
       result.stopped_at_parms = parms;
       break;
     }
-    data = apply_filter(name, parms, std::move(data));
+    data = apply_filter(name, parms, std::move(data), logger);
   }
 
   result.data = std::move(data);

@@ -380,12 +380,13 @@ std::optional<pdf::EncodedImage> pdf::encode_image(
     const std::span<const double> decode_array,
     const std::span<const std::uint8_t> alpha,
     const std::span<const double> color_key, const std::int32_t smask_in_data,
-    const DecodeOptions &options) {
+    const DecodeOptions &options, const Logger &logger) {
   const std::optional<std::string> terminal = terminal_image_codec(filter);
 
   if (terminal == "DCTDecode") {
     // A JPEG the browser decodes itself: hand back its bytes undecoded.
-    DecodeResult result = decode(filter, decode_parms, std::move(raw));
+    DecodeResult result =
+        decode(filter, decode_parms, std::move(raw), {}, logger);
     if (result.stopped_at_filter != "DCTDecode") {
       return std::nullopt;
     }
@@ -401,7 +402,8 @@ std::optional<pdf::EncodedImage> pdf::encode_image(
     return image;
   }
   if (terminal == "JPXDecode") {
-    DecodeResult result = decode(filter, decode_parms, std::move(raw));
+    DecodeResult result =
+        decode(filter, decode_parms, std::move(raw), {}, logger);
     if (result.stopped_at_filter != "JPXDecode") {
       return std::nullopt;
     }
@@ -412,7 +414,8 @@ std::optional<pdf::EncodedImage> pdf::encode_image(
   if (color_space == nullptr) {
     return std::nullopt;
   }
-  DecodeResult result = decode(filter, decode_parms, std::move(raw), options);
+  DecodeResult result =
+      decode(filter, decode_parms, std::move(raw), options, logger);
   if (result.stopped_at_filter.has_value()) {
     return std::nullopt;
   }

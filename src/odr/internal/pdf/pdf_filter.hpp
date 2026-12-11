@@ -1,5 +1,7 @@
 #pragma once
 
+#include <odr/logger.hpp>
+
 #include <odr/internal/pdf/pdf_object.hpp>
 
 #include <optional>
@@ -26,7 +28,8 @@ struct DecodeOptions {
 /// `/Filter` and `/DecodeParms`: null, a single name/dictionary, or parallel
 /// arrays.
 DecodeResult decode(const Object &filter, const Object &decode_parms,
-                    std::string data, const DecodeOptions &options = {});
+                    std::string data, const DecodeOptions &options = {},
+                    const Logger &logger = Logger::null());
 
 /// The image codec a `/Filter` chain terminates in — its last entry, when that
 /// is an image codec such as DCTDecode (the filter `decode` would stop at) —

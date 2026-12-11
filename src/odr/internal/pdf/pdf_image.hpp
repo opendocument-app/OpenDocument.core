@@ -35,14 +35,13 @@ struct EncodedImage {
 /// Convert encoded samples to JPEG or PNG; nullopt if unsupported or invalid.
 /// JPEG passes through, its alpha apart and its colour key dropped; JPX
 /// ignores Decode (Table 89).
-std::optional<EncodedImage>
-encode_image(std::string raw, const Object &filter, const Object &decode_parms,
-             std::int32_t width, std::int32_t height,
-             std::int32_t bits_per_component, const ColorSpaceDef *color_space,
-             std::span<const double> decode,
-             std::span<const std::uint8_t> alpha = {},
-             std::span<const double> color_key = {},
-             std::int32_t smask_in_data = 0, const DecodeOptions &options = {});
+std::optional<EncodedImage> encode_image(
+    std::string raw, const Object &filter, const Object &decode_parms,
+    std::int32_t width, std::int32_t height, std::int32_t bits_per_component,
+    const ColorSpaceDef *color_space, std::span<const double> decode,
+    std::span<const std::uint8_t> alpha = {},
+    std::span<const double> color_key = {}, std::int32_t smask_in_data = 0,
+    const DecodeOptions &options = {}, const Logger &logger = Logger::null());
 
 /// Decode 1/2/4/8/16-bit samples into PNG; empty for invalid parameters.
 /// Alpha is row-major coverage; color_key is [min0 max0 …] in raw sample units.

@@ -55,6 +55,9 @@ The release run heads these entries with the version and opens a fresh
 - A PDF stream whose `/Length` is wrong, as Canon printers, macOS Quartz and
   others write it, is read up to its `endstream`. The file failed with
   "unexpected characters (expected: endstream …)".
+- A PDF with a compressed stream that stops early opens and shows what the
+  stream holds, as macOS Preview annotations, HP scanners and others write
+  them. It failed with "deflate: stream ends early".
 
 ## v7.12.6 - 2026-12-06
 
