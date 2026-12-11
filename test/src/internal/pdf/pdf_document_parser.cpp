@@ -579,6 +579,28 @@ TEST(DocumentParser, recovers_root_from_catalog_scan) {
   check_mini_pdf(pdf);
 }
 
+// Recovery: a line that starts with a digit but is no object header, such as
+// the second row of a multi-line `/Rect` (Acrobat), is skipped.
+TEST(DocumentParser, recovery_skips_lines_of_numbers) {
+  const std::string pdf =
+      "%PDF-1.7\n"
+      "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+      "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+      "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0\n"
+      "612.5 792] /Resources << >> /Contents 4 0 R >>\nendobj\n"
+      "0.3163 0.4920 0.1412\n"
+      "12345678901234567890 0 obj\n"
+      "4 0 obj\n<< /Length 5 >>\nstream\nBT ET\nendstream\nendobj\n"
+      "%%EOF\n";
+
+  DocumentParser parser(std::make_unique<std::istringstream>(pdf));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const std::vector<Page *> pages = document->collect_pages();
+
+  ASSERT_EQ(pages.size(), 1);
+  EXPECT_EQ(pages[0]->media_box.x2, 612.5);
+}
+
 // Recovery: an id defined more than once (e.g. a botched incremental update)
 // resolves to the last definition in the file.
 TEST(DocumentParser, recovery_last_definition_wins) {
