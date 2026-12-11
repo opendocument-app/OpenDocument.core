@@ -129,6 +129,22 @@ TEST(Deflate, rejects_corrupt_input) {
                std::runtime_error);
 }
 
+// A fuzzed stream whose code lengths are invalid (zlib: "invalid code lengths
+// set") fails rather than inflating without end.
+TEST(Deflate, rejects_invalid_code_lengths) {
+  const std::string stream("\x78\x9c\x5c\x00\x20\x00\x85\x29\x86\x5c\x00\x20"
+                           "\xb9\x03\x74\x78\xa5\x60",
+                           18);
+  Inflater inflater(Format::zlib);
+  EXPECT_THROW((void)inflater.inflate(stream), std::runtime_error);
+}
+
+// The densest real stream, a long run of one byte, stays within the bound.
+TEST(Deflate, inflates_a_maximally_compressed_run) {
+  const std::string data(50'000'000, 'a');
+  EXPECT_EQ(inflate(deflate(data, Format::zlib), Format::zlib).data, data);
+}
+
 TEST(Deflate, inflates_in_pieces) {
   const std::string data = text(50'000) + pseudo_random(50'000);
   for (const Format format : {Format::raw, Format::zlib}) {

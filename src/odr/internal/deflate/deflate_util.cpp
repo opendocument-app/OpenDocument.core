@@ -1,6 +1,7 @@
 #include <odr/internal/deflate/deflate_util.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -12,6 +13,8 @@ namespace odr::internal::deflate {
 namespace {
 
 constexpr std::size_t chunk_size = std::size_t{64} * 1024;
+// deflate's most: a 258-byte match per symbol of two bits, about 1032 to 1
+constexpr std::uint64_t max_ratio = 1032;
 constexpr std::size_t zlib_header_size = 2;
 constexpr std::size_t zlib_trailer_size = 4;
 
@@ -111,6 +114,12 @@ Inflater::Step Inflater::inflate(std::string_view input) {
       return step;
     }
     if (status != MZ_OK && status != MZ_BUF_ERROR) {
+      throw std::runtime_error("deflate: corrupt stream");
+    }
+    // more output than any deflate stream yields for its input: a corrupt
+    // stream that miniz would inflate without end
+    if (static_cast<std::uint64_t>(stream.total_out) >
+        static_cast<std::uint64_t>(stream.total_in) * max_ratio + chunk_size) {
       throw std::runtime_error("deflate: corrupt stream");
     }
     // Room left in the output: the input ran out, or no more of it fits
