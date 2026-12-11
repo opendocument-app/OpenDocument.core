@@ -4,6 +4,7 @@
 
 #include <csetjmp>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -26,6 +27,10 @@ struct ErrorManager {
 
 void output_message(j_common_ptr /*info*/) {}
 
+/// A header can claim 65500 x 65500 in a few hundred bytes, and libjpeg fills
+/// what the data lacks, so the size is capped before anything is allocated.
+constexpr std::uint64_t max_pixels = 200'000'000;
+
 /// High enough that re-encoding a photo loses nothing visible.
 constexpr int quality = 92;
 
@@ -40,7 +45,9 @@ bool decode(jpeg_decompress_struct &info, ErrorManager &error,
   jpeg_create_decompress(&info);
   jpeg_mem_src(&info, reinterpret_cast<const unsigned char *>(data.data()),
                static_cast<unsigned long>(data.size()));
-  if (jpeg_read_header(&info, TRUE) != JPEG_HEADER_OK) {
+  if (jpeg_read_header(&info, TRUE) != JPEG_HEADER_OK ||
+      static_cast<std::uint64_t>(info.image_width) * info.image_height >
+          max_pixels) {
     return false;
   }
   switch (info.num_components) {

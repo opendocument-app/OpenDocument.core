@@ -157,6 +157,9 @@ std::string rgb_samples(const JpegImage &image, const ColorSpaceDef &space,
   for (std::size_t k = 0; k < components; ++k) {
     if (decode.size() >= 2 * (k + 1)) {
       ranges[k] = {decode[2 * k], decode[2 * k + 1]};
+    } else if (space.kind == ColorSpaceKind::indexed) {
+      // the sample is the palette index (8.6.6.3)
+      ranges[k] = {0, 255};
     } else {
       const auto [minimum, maximum] = space.component_range(k);
       ranges[k] = {minimum, maximum};
