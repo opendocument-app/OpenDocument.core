@@ -211,6 +211,31 @@ TEST(DocumentParser, read_without_authentication_throws) {
   EXPECT_THROW((void)parser.parse_document(), odr::UnauthenticatedReadError);
 }
 
+// `/Contents` entries that are no stream (iLovePDF writes `null`, an
+// incremental update frees one, PDFsam points at a dictionary) are skipped.
+TEST(DocumentParser, contents_that_are_not_streams) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] "
+              "/Contents [null 4 0 R 5 0 R 9 0 R] >>")
+      .stream_object("", "BT ET")
+      .object("<< /Type /Font >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] "
+              "/Contents 9 0 R >>")
+      .trailer("/Root 1 0 R");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const std::vector<Page *> pages = document->collect_pages();
+
+  ASSERT_EQ(pages.size(), 2);
+  ASSERT_EQ(pages[0]->contents_reference.size(), 1);
+  EXPECT_EQ(pages[0]->contents_reference[0], ObjectReference(4, 0));
+  EXPECT_TRUE(pages[1]->contents_reference.empty());
+}
+
 TEST(DocumentParser, inherited_page_attributes) {
   PdfFileBuilder builder;
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")

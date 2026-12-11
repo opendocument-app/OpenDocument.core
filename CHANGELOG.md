@@ -71,6 +71,9 @@ The release run heads these entries with the version and opens a fresh
   file failed with "unexpected characters (expected: endobj …)".
 - A PDF whose cross-reference table gives a free entry the generation 65536
   is read through that table instead of being rebuilt.
+- A PDF page whose content list names something that is no content stream, as
+  iLovePDF, PDFsam or a later edit can leave it, shows the rest of its
+  content. The file failed to open.
 
 ## v7.12.6 - 2026-12-06
 
