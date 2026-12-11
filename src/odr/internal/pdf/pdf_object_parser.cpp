@@ -107,12 +107,6 @@ std::uint8_t ObjectParser::hex_char_to_int(const char_type c) {
   return *value;
 }
 
-ObjectParser::char_type ObjectParser::two_hex_to_char(const char_type first,
-                                                      const char_type second) {
-  return static_cast<char_type>(hex_char_to_int(first) * 16 +
-                                hex_char_to_int(second));
-}
-
 bool ObjectParser::is_whitespace(const char c) {
   return c == '\0' || c == '\t' || c == '\n' || c == '\f' || c == '\r' ||
          c == ' ';
@@ -321,8 +315,23 @@ void ObjectParser::read_name(std::ostream &out) {
 
     if (c == '#') {
       bumpc();
-      const std::array hex = bumpnc<2>();
-      const char value = two_hex_to_char(hex[0], hex[1]);
+      // a `#` without two hex digits is kept, as written before PDF 1.2
+      const std::optional<std::uint8_t> high =
+          util::string::hex_digit(static_cast<char>(geti()));
+      if (!high.has_value()) {
+        out.put('#');
+        continue;
+      }
+      const char_type first = bumpc();
+      const std::optional<std::uint8_t> low =
+          util::string::hex_digit(static_cast<char>(geti()));
+      if (!low.has_value()) {
+        out.put('#');
+        out.put(first);
+        continue;
+      }
+      bumpc();
+      const auto value = static_cast<char>(*high * 16 + *low);
       if (value == '\0') {
         throw std::runtime_error("null byte in PDF name");
       }
