@@ -167,11 +167,10 @@ std::string apply_tiff_predictor(std::string data, const Integer colors,
                                  const PredictorLayout layout) {
   const std::size_t component_bytes = bits_per_component / 8;
   const auto [row_bytes, pixel_bytes] = layout;
-  if (data.size() % row_bytes != 0) {
-    throw std::runtime_error("TIFF predictor: data not a whole number of rows");
-  }
+  // a short last row stays as it is
+  const std::size_t whole_rows = data.size() - data.size() % row_bytes;
 
-  for (std::size_t row = 0; row < data.size(); row += row_bytes) {
+  for (std::size_t row = 0; row < whole_rows; row += row_bytes) {
     if (bits_per_component < 8) {
       // ISO 32000-1 7.4.4.4: TIFF predicts components, not packed bytes.
       const auto bits = static_cast<std::uint32_t>(bits_per_component);
@@ -219,21 +218,22 @@ std::string apply_tiff_predictor(std::string data, const Integer colors,
 std::string apply_png_predictor(const std::string &data,
                                 const PredictorLayout layout) {
   const auto [row_bytes, pixel_bytes] = layout;
-  if (data.size() % (row_bytes + 1) != 0) {
-    throw std::runtime_error("PNG predictor: data not a whole number of rows");
-  }
   if (data.empty()) {
     return {};
   }
 
+  // a short last row decodes as far as it goes, as in pdf.js; no row is wider
+  // than the data, whatever `/Columns` claims
+  const std::size_t width = std::min(row_bytes, data.size() - 1);
   std::string result;
   result.reserve(data.size());
-  std::string up_row(row_bytes, '\0');
-  std::string row(row_bytes, '\0');
+  std::string up_row(width, '\0');
+  std::string row(width, '\0');
 
   for (std::size_t in = 0; in < data.size(); in += row_bytes + 1) {
     const auto tag = static_cast<std::uint8_t>(data[in]);
-    for (std::size_t i = 0; i < row_bytes; ++i) {
+    const std::size_t available = std::min(row_bytes, data.size() - in - 1);
+    for (std::size_t i = 0; i < available; ++i) {
       const auto raw = static_cast<std::uint8_t>(data[in + 1 + i]);
       const std::uint8_t left =
           i >= pixel_bytes ? static_cast<std::uint8_t>(row[i - pixel_bytes])
@@ -279,7 +279,7 @@ std::string apply_png_predictor(const std::string &data,
       }
       row[i] = static_cast<char>(value);
     }
-    result += row;
+    result.append(row, 0, available);
     std::swap(up_row, row);
   }
 

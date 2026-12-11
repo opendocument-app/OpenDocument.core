@@ -164,9 +164,21 @@ TEST(PdfFilter, png_predictor_paeth) {
             std::string("\x0A\x14\x1E\x28\x0F\x19\x23\x2D", 8));
 }
 
-TEST(PdfFilter, png_predictor_rejects_partial_row) {
-  EXPECT_THROW(apply_predictor(std::string("\x02\x01", 2), 12, 1, 8, 4),
-               std::runtime_error);
+// A short last row decodes as far as it goes; a `/Columns` far wider than the
+// data allocates nothing for the columns that are not there.
+TEST(PdfFilter, predictor_partial_row) {
+  EXPECT_EQ(apply_predictor(std::string("\x00\x01\x02\x03\x04"
+                                        "\x02\x01\x01",
+                                        8),
+                            12, 1, 8, 4),
+            std::string("\x01\x02\x03\x04\x02\x03", 6));
+  EXPECT_EQ(apply_predictor(std::string("\x02\x01", 2), 12, 1, 8, 4),
+            std::string("\x01", 1));
+  EXPECT_EQ(apply_predictor(std::string("\x01\x01\x01", 3), 12, 1, 8,
+                            Integer{1} << 40),
+            std::string("\x01\x02", 2));
+  EXPECT_EQ(apply_predictor(std::string("\x01\x01\x01\x01\x05", 5), 2, 1, 8, 2),
+            std::string("\x01\x02\x01\x02\x05", 5));
 }
 
 TEST(PdfFilter, tiff_predictor) {
@@ -187,7 +199,8 @@ TEST(PdfFilter, tiff_predictor_packed_components) {
   EXPECT_EQ(apply_predictor(std::string("\xF2\x1A", 2), 2, 1, 4, 3),
             std::string("\xF1\x2A", 2));
   EXPECT_EQ(apply_predictor("", 2, 1, 2, 3), "");
-  EXPECT_THROW(apply_predictor("x", 2, 3, 4, 2), std::runtime_error);
+  // a row shorter than three 4-bit pairs stays as it is
+  EXPECT_EQ(apply_predictor("x", 2, 3, 4, 2), "x");
 }
 
 TEST(PdfFilter, decode_no_filter) {
