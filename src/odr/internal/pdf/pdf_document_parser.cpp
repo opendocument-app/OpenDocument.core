@@ -1389,6 +1389,11 @@ Annotation *parse_annotation(State &state, const Dictionary &dictionary) {
 
 Annotation *parse_annotation(State &state, const ObjectReference &reference) {
   IndirectObject object = state.parser().read_object(reference);
+  if (!object.object.is_dictionary()) {
+    ODR_WARNING(state.parser().logger(),
+                "pdf: annotation " << reference << " is not a dictionary");
+    return nullptr;
+  }
   Annotation *annotation =
       parse_annotation(state, object.object.as_dictionary());
   annotation->object_reference = reference;
@@ -1441,16 +1446,23 @@ Page *parse_page(State &state, const ObjectReference &reference,
     }
   }
 
-  if (dictionary.has_key("Annots")) {
-    // TODO why rvalue not working?
-    const Array annotations =
-        parser.resolve_object_copy(dictionary["Annots"]).as_array();
-    for (const Object &annotation : annotations) {
+  const Object annotations =
+      parser.resolve_object_copy(dictionary.get("Annots"));
+  if (!annotations.is_null() && !annotations.is_array()) {
+    ODR_WARNING(parser.logger(), "pdf: page "
+                                     << reference
+                                     << " has an /Annots that is no array");
+  }
+  if (annotations.is_array()) {
+    for (const Object &annotation : annotations.as_array()) {
       // entries are usually indirect references, but inline annotation
       // dictionaries are equally valid (12.5.2)
       if (annotation.is_reference()) {
-        page->annotations.push_back(
-            parse_annotation(state, annotation.as_reference()));
+        if (Annotation *parsed =
+                parse_annotation(state, annotation.as_reference());
+            parsed != nullptr) {
+          page->annotations.push_back(parsed);
+        }
       } else if (annotation.is_dictionary()) {
         page->annotations.push_back(
             parse_annotation(state, annotation.as_dictionary()));

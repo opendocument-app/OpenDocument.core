@@ -77,6 +77,10 @@ The release run heads these entries with the version and opens a fresh
 - A PDF opens when a page sits directly in the page list rather than in an
   object of its own, or when the document's page tree is the one page itself.
   Such a page cannot be annotated: `annotate` throws `std::invalid_argument`.
+- A PDF page opens when its annotation list is no list or names something
+  that is no annotation, which PyPDF2 and others write. A link whose
+  rectangle has a corner in a separate object is placed. Either failed the
+  file.
 
 ## v7.12.6 - 2026-12-06
 

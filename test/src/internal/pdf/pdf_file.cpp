@@ -242,6 +242,25 @@ TEST(PdfFile, link_annotations_render_as_anchors) {
   }
 }
 
+// A `/Rect` with an indirect corner still links. An `/Annots` entry that is
+// no dictionary, or an `/Annots` that is no array, is skipped.
+TEST(PdfFile, malformed_annotations_are_skipped) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Annots [9 0 R 5 0 R null] >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Annots 6 0 R >>")
+      .object("<< /Type /Annot /Subtype /Link /Rect [6 0 R 700 200 720] "
+              "/A << /S /URI /URI (http://example.com/) >> >>")
+      .object("100");
+  const std::string html = render_html(
+      builder.trailer("/Root 1 0 R").build_classic(), PdfTextMode::dual_layer);
+  EXPECT_TRUE(contains(html, R"(href="http://example.com/")"));
+  EXPECT_TRUE(contains(html, R"(id="p2")"));
+}
+
 TEST(PdfFile, a_relative_uri_links_only_with_external_content) {
   const std::string pdf = link_annotations_mini_pdf();
   EXPECT_FALSE(
