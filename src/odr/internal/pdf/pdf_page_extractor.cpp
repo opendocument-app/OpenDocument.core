@@ -340,6 +340,43 @@ bool is_supported_blend_mode(const std::string &name) {
 /// breaks them at render time.
 using ActiveForms = std::set<const XObject *>;
 
+/// Holds `form` on the render stack for its scope, so an operator that throws
+/// inside the form and is skipped does not leave it marked as active.
+class ActiveFormScope {
+public:
+  ActiveFormScope(ActiveForms &active, const XObject *form)
+      : m_active{&active}, m_form{form}, m_entered{active.insert(form).second} {
+  }
+  ~ActiveFormScope() {
+    if (m_entered) {
+      m_active->erase(m_form);
+    }
+  }
+  ActiveFormScope(const ActiveFormScope &) = delete;
+  ActiveFormScope &operator=(const ActiveFormScope &) = delete;
+
+  [[nodiscard]] bool entered() const { return m_entered; }
+
+private:
+  ActiveForms *m_active;
+  const XObject *m_form;
+  bool m_entered;
+};
+
+/// Counts one level of Type3 glyph nesting for its scope.
+class Type3DepthScope {
+public:
+  explicit Type3DepthScope(GraphicsState &state) : m_state{&state} {
+    ++m_state->type3_depth;
+  }
+  ~Type3DepthScope() { --m_state->type3_depth; }
+  Type3DepthScope(const Type3DepthScope &) = delete;
+  Type3DepthScope &operator=(const Type3DepthScope &) = delete;
+
+private:
+  GraphicsState *m_state;
+};
+
 void run_content(const std::string &content, const Resources &resources,
                  GraphicsState &state, std::vector<PageElement> &out,
                  const Logger &logger, std::set<std::string> &warned,
@@ -719,7 +756,8 @@ void invoke_x_object(const std::string &name, const Resources &resources,
   if (x_object->subtype != XObject::Subtype::form) {
     return; // unknown subtypes are inexecutable
   }
-  if (!active.insert(x_object).second) {
+  const ActiveFormScope active_scope(active, x_object);
+  if (!active_scope.entered()) {
     ODR_WARNING(logger, "pdf: cyclic form XObject invocation, skipping");
     return; // already on the render stack
   }
@@ -780,7 +818,6 @@ void invoke_x_object(const std::string &name, const Resources &resources,
     element.soft_mask = group_mask;
     out.push_back(std::move(element));
   }
-  active.erase(x_object);
 }
 
 std::shared_ptr<const SoftMask>
@@ -797,7 +834,8 @@ build_soft_mask(const SoftMaskDef &def, const Resources &resources,
   }
   // Cycle guard shared with form invocation: a group referencing itself (or a
   // form already on the render stack) renders nothing rather than recursing.
-  if (!active.insert(def.group).second) {
+  const ActiveFormScope active_scope(active, def.group);
+  if (!active_scope.entered()) {
     return nullptr;
   }
 
@@ -844,7 +882,6 @@ build_soft_mask(const SoftMaskDef &def, const Resources &resources,
   run_content(def.group->content, scope, sub, mask->group, logger, warned,
               active, marked, pen);
 
-  active.erase(def.group);
   return mask;
 }
 
@@ -875,7 +912,7 @@ void show_type3(std::vector<PageElement> &out, const Resources &resources,
   if (type3.char_procs.empty() || state.type3_depth > 8) {
     return; // nothing to draw, or pathological Type3 recursion
   }
-  ++state.type3_depth;
+  const Type3DepthScope depth_scope(state);
   state.current().text.matrix = saved_matrix;
 
   const auto [advances, total] =
@@ -915,7 +952,6 @@ void show_type3(std::vector<PageElement> &out, const Resources &resources,
     }
     state.advance_text(advance, 0);
   }
-  --state.type3_depth;
 }
 
 void run_content(const std::string &content, const Resources &resources,
