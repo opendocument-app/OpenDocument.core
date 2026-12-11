@@ -277,6 +277,35 @@ TEST(DocumentParser, pages_is_a_page) {
 }
 
 
+// Resource entries of the wrong type are dropped, not fatal: a font that is a
+// number (Adlib), an XObject without a stream, a table that is no dictionary.
+TEST(DocumentParser, resources_of_the_wrong_type) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 7 0 R] /Count 2 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] "
+              "/Resources << /Font << /F1 4 0 R /F2 9 0 R >> "
+              "/XObject << /X1 5 0 R /X2 6 0 R >> /ColorSpace 7 >> >>")
+      .object("12")
+      .object("<< /Type /XObject /Subtype /Form /BBox [0 0 1 1] >>")
+      .object("null")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] "
+              "/Resources [1 2] >>")
+      .trailer("/Root 1 0 R");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const std::vector<Page *> pages = document->collect_pages();
+
+  ASSERT_EQ(pages.size(), 2);
+  EXPECT_TRUE(pages[0]->resources->font.empty());
+  ASSERT_EQ(pages[0]->resources->x_object.size(), 1);
+  EXPECT_NE(pages[0]->resources->x_object.at("X1")->subtype,
+            XObject::Subtype::form);
+  EXPECT_TRUE(pages[0]->resources->color_space.empty());
+}
+
 TEST(DocumentParser, inherited_page_attributes) {
   PdfFileBuilder builder;
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")

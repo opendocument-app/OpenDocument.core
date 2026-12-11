@@ -81,6 +81,9 @@ The release run heads these entries with the version and opens a fresh
   that is no annotation, which PyPDF2 and others write. A link whose
   rectangle has a corner in a separate object is placed. Either failed the
   file.
+- A PDF page opens when a font or image it lists is no font or image, when a
+  list of them is no list, or when a drawing's bounding box has a corner in a
+  separate object. The entry is left out; the file failed to open.
 
 ## v7.12.6 - 2026-12-06
 

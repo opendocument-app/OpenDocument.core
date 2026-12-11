@@ -678,10 +678,15 @@ Font *parse_font(State &state, const ObjectReference &reference) {
 
   DocumentParser &parser = state.parser();
 
+  IndirectObject object = parser.read_object(reference);
+  if (!object.object.is_dictionary()) {
+    ODR_WARNING(parser.logger(),
+                "pdf: font " << reference << " is not a dictionary");
+    return nullptr;
+  }
+
   Font *font = state.document().create_element<Font>();
   state.cache_font(reference, font);
-
-  IndirectObject object = parser.read_object(reference);
   font->object_reference = reference;
   parse_font_dictionary(state, object.object.as_dictionary(), *font);
 
@@ -938,16 +943,28 @@ XObject *parse_x_object(State &state, const ObjectReference &reference,
     return cached;
   }
 
+  IndirectObject object = parser.read_object(reference);
+  if (!object.object.is_dictionary()) {
+    ODR_WARNING(parser.logger(),
+                "pdf: XObject " << reference << " is not a dictionary");
+    return nullptr;
+  }
+  const Dictionary &dictionary = object.object.as_dictionary();
+
   auto *x_object = document.create_element<XObject>();
   // Register before parsing /Resources so a cycle back to this form resolves
   // here rather than recursing forever.
   state.cache_x_object(reference, x_object);
 
-  IndirectObject object = parser.read_object(reference);
-  const Dictionary &dictionary = object.object.as_dictionary();
-
   x_object->object_reference = reference;
   x_object->object = Object(dictionary);
+
+  // without a stream there is nothing to paint, as for a direct XObject
+  if (!object.has_stream) {
+    ODR_WARNING(parser.logger(),
+                "pdf: XObject " << reference << " has no stream");
+    return x_object;
+  }
 
   const std::string subtype = dictionary.get("Subtype").is_name()
                                   ? dictionary["Subtype"].as_name()
@@ -976,13 +993,10 @@ XObject *parse_x_object(State &state, const ObjectReference &reference,
   if (dictionary.has_value("Matrix")) {
     x_object->matrix = parse_matrix(parser, dictionary["Matrix"]);
   }
-  if (dictionary.has_value("BBox")) {
-    const Array box = parser.resolve_object_copy(dictionary["BBox"]).as_array();
-    if (box.size() == 4) {
-      x_object->bbox =
-          std::array<double, 4>{box[0].as_real(), box[1].as_real(),
-                                box[2].as_real(), box[3].as_real()};
-    }
+  if (const std::optional<PdfRect> box =
+          read_rect(parser, dictionary.get("BBox"));
+      box.has_value()) {
+    x_object->bbox = std::array<double, 4>{box->x1, box->y1, box->x2, box->y2};
   }
   // A transparency group (`/Group` with `/S /Transparency`): the extractor
   // applies an active soft mask / constant alpha to the group as a unit.
@@ -1154,14 +1168,24 @@ Resources *parse_resources(State &state, const Object &object) {
 
   auto *resources = document.create_element<Resources>();
 
-  const Dictionary dictionary =
-      parser.resolve_object_copy(object).as_dictionary();
+  // a resource table of the wrong type is read as empty, as in pdf.js
+  const auto table = [&](const Object &value) {
+    Object resolved = parser.resolve_object_copy(value);
+    if (resolved.is_dictionary()) {
+      return std::move(resolved).as_dictionary();
+    }
+    if (!resolved.is_null()) {
+      ODR_WARNING(parser.logger(), "pdf: a resource table is no dictionary");
+    }
+    return Dictionary();
+  };
+
+  const Dictionary dictionary = table(object);
 
   resources->object = Object(dictionary);
 
   if (dictionary.has_value("Font")) {
-    const Dictionary font_table =
-        parser.resolve_object_copy(dictionary["Font"]).as_dictionary();
+    const Dictionary font_table = table(dictionary["Font"]);
     for (const auto &[key, value] : font_table) {
       if (Font *font = parse_font(state, value); font != nullptr) {
         resources->font[key] = font;
@@ -1173,8 +1197,7 @@ Resources *parse_resources(State &state, const Object &object) {
   // named colour space any of them reference (an image's `/ColorSpace /CS…`, a
   // shading's base space) is already in `resources->color_space`.
   if (dictionary.has_value("ColorSpace")) {
-    const Dictionary color_space_table =
-        parser.resolve_object_copy(dictionary["ColorSpace"]).as_dictionary();
+    const Dictionary color_space_table = table(dictionary["ColorSpace"]);
     ColorSpaceContext context;
     bind_parser_io(context, parser);
     // A base/alternate space may be named (referencing another `/ColorSpace`
@@ -1202,8 +1225,7 @@ Resources *parse_resources(State &state, const Object &object) {
   }
 
   if (dictionary.has_value("XObject")) {
-    const Dictionary x_object_table =
-        parser.resolve_object_copy(dictionary["XObject"]).as_dictionary();
+    const Dictionary x_object_table = table(dictionary["XObject"]);
     for (const auto &[key, value] : x_object_table) {
       if (XObject *x_object = parse_x_object(state, value, resources);
           x_object != nullptr) {
@@ -1213,8 +1235,7 @@ Resources *parse_resources(State &state, const Object &object) {
   }
 
   if (dictionary.has_value("Shading")) {
-    const Dictionary shading_table =
-        parser.resolve_object_copy(dictionary["Shading"]).as_dictionary();
+    const Dictionary shading_table = table(dictionary["Shading"]);
     for (const auto &[key, value] : shading_table) {
       if (auto shading = parse_shading_resource(state, value, resources)) {
         resources->shading[key] = std::move(shading);
@@ -1223,8 +1244,7 @@ Resources *parse_resources(State &state, const Object &object) {
   }
 
   if (dictionary.has_value("Pattern")) {
-    const Dictionary pattern_table =
-        parser.resolve_object_copy(dictionary["Pattern"]).as_dictionary();
+    const Dictionary pattern_table = table(dictionary["Pattern"]);
     for (const auto &[key, value] : pattern_table) {
       if (value.is_reference()) {
         resources->pattern[key] =
@@ -1237,8 +1257,7 @@ Resources *parse_resources(State &state, const Object &object) {
     // Named graphics-state parameter dictionaries for `gs`; resolved eagerly
     // (like `/Properties`) so extraction reads `ca`/`CA`/`/BM` without a parser
     // handle.
-    const Dictionary ext_g_state_table =
-        parser.resolve_object_copy(dictionary["ExtGState"]).as_dictionary();
+    const Dictionary ext_g_state_table = table(dictionary["ExtGState"]);
     for (const auto &[key, value] : ext_g_state_table) {
       Object resolved = parser.resolve_object_copy(value);
       // Resolve a `/SMask` transparency group eagerly (its `/G` form XObject),
@@ -1261,8 +1280,7 @@ Resources *parse_resources(State &state, const Object &object) {
   if (dictionary.has_key("Properties") && !dictionary["Properties"].is_null()) {
     // Named property lists for `BDC`; resolved eagerly so text extraction can
     // recover `/ActualText` without a parser handle (cf. form XObjects).
-    const Dictionary property_table =
-        parser.resolve_object_copy(dictionary["Properties"]).as_dictionary();
+    const Dictionary property_table = table(dictionary["Properties"]);
     for (const auto &[key, value] : property_table) {
       resources->properties[key] = parser.resolve_object_copy(value);
     }
