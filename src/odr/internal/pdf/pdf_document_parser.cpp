@@ -353,8 +353,7 @@ void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
     std::string_view key;
     for (const std::string_view candidate :
          {"FontFile2", "FontFile3", "FontFile"}) {
-      if (descriptor.has_key(std::string(candidate)) &&
-          descriptor[std::string(candidate)].is_reference()) {
+      if (descriptor.get(std::string(candidate)).is_reference()) {
         key = candidate;
         break;
       }
@@ -362,8 +361,8 @@ void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
     if (key.empty()) {
       return;
     }
-    std::string data =
-        parser.read_decoded_stream(descriptor[std::string(key)].as_reference());
+    std::string data = parser.read_decoded_stream(
+        descriptor.get(std::string(key)).as_reference());
     std::pair<std::string_view, std::string> program_key{
         key, crypto::util::sha256(data)};
     if (const auto it = embedded_fonts.find(program_key);
@@ -1519,14 +1518,13 @@ Page *parse_page(State &state, const ObjectReference &reference,
     }
   }
 
-  const Object annotations =
-      parser.resolve_object_copy(dictionary.get("Annots"));
-  if (!annotations.is_null() && !annotations.is_array()) {
+  if (const Object annotations =
+          parser.resolve_object_copy(dictionary.get("Annots"));
+      !annotations.is_null() && !annotations.is_array()) {
     ODR_WARNING(parser.logger(), "pdf: page "
                                      << reference
                                      << " has an /Annots that is no array");
-  }
-  if (annotations.is_array()) {
+  } else if (annotations.is_array()) {
     for (const Object &annotation : annotations.as_array()) {
       // entries are usually indirect references, but inline annotation
       // dictionaries are equally valid (12.5.2)
@@ -1580,12 +1578,6 @@ Pages *parse_pages(State &state, const ObjectReference &reference,
   attributes.overlay(dictionary);
 
   for (const Object &kid : dictionary["Kids"].as_array()) {
-    // once the file has been rebuilt, a page that still does not read (a
-    // damaged object, a loop in the tree) is left out, not the document
-    if (!parser.is_recovered()) {
-      pages->kids.push_back(parse_page_or_pages(state, kid, pages, attributes));
-      continue;
-    }
     try {
       pages->kids.push_back(parse_page_or_pages(state, kid, pages, attributes));
     } catch (const std::bad_alloc &) {
@@ -1593,6 +1585,11 @@ Pages *parse_pages(State &state, const ObjectReference &reference,
     } catch (const UnauthenticatedReadError &) {
       throw;
     } catch (const std::exception &e) {
+      // once the file has been rebuilt, a page that still does not read (a
+      // damaged object, a loop in the tree) is left out, not the document
+      if (!parser.is_recovered()) {
+        throw;
+      }
       ODR_WARNING(parser.logger(),
                   "pdf: skipping a page of " << reference << ": " << e.what());
     }
