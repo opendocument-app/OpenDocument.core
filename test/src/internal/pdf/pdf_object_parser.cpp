@@ -416,6 +416,17 @@ TEST(PdfObjectParser, names_preserve_regular_bytes) {
   EXPECT_THROW(read_object("/Bad#00Name"), std::runtime_error);
 }
 
+// A `#` without two hex digits stays, as Ghostscript and qpdf read it.
+TEST(PdfObjectParser, names_keep_a_stray_pound_sign) {
+  for (const auto &[input, name] :
+       {std::pair{"/Im# ", "Im#"}, std::pair{"/Im#1 ", "Im#1"},
+        std::pair{"/#u/", "#u"}, std::pair{"/A#2", "A#2"},
+        std::pair{"/A#41#", "AA#"}}) {
+    SCOPED_TRACE(input);
+    EXPECT_EQ(read_object(input).first.as_string(), name);
+  }
+}
+
 TEST(PdfObjectParser, references_require_valid_indices_and_complete_marker) {
   for (const std::string input :
        {"[-1 0 R]", "[1 -1 R]", "[1 65536 R]", "[4294967296 0 R]", "[1 0 R2]",

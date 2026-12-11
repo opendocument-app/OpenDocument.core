@@ -2,7 +2,6 @@
 
 #include <odr/internal/pdf/pdf_object.hpp>
 
-#include <array>
 #include <istream>
 #include <stdexcept>
 #include <string_view>
@@ -25,18 +24,10 @@ public:
   int_type geti();
   char_type getc();
   char_type bumpc();
-  template <std::uint32_t N> std::array<char, N> bumpnc() {
-    std::array<char, N> result;
-    if (sb().sgetn(result.data(), result.size()) != result.size()) {
-      throw std::runtime_error("unexpected stream exhaust");
-    }
-    return result;
-  }
   std::string bumpnc(std::size_t n);
   void ungetc();
 
   static std::uint8_t hex_char_to_int(char_type c);
-  static char_type two_hex_to_char(char_type first, char_type second);
 
   /// PostScript white space, which PDF shares (7.2.2).
   static bool is_whitespace(char c);
