@@ -65,6 +65,10 @@ struct ClipPath {
   std::vector<TextClipRun> text{};
 };
 
+/// The current clip as its regions in order. A region never changes once
+/// pushed, so every element painted under it shares the one copy.
+using ClipStack = std::vector<std::shared_ptr<const ClipPath>>;
+
 struct GraphicsState {
   /// Dash pattern (`d`, ISO 32000-1 8.4.3.6), user space; empty = solid.
   struct Dash {
@@ -130,7 +134,7 @@ struct GraphicsState {
     Color other_color;
     /// Clip in force: the intersection of these (empty = the whole page). Part
     /// of the saved state (ISO 32000-1 8.5.4), so `q`/`Q` scope it.
-    std::vector<ClipPath> clip;
+    ClipStack clip;
   };
 
   /// Never empty: `current()` is `back()`, and `restore()` keeps the base.

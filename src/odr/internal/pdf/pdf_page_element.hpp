@@ -68,7 +68,7 @@ struct TextElement {
 /// graphics state snapshotted, so a renderer needs no state replay.
 struct PathElement {
   std::vector<Subpath> subpaths; ///< user space
-  std::vector<ClipPath> clip;    ///< intersection; empty = unclipped
+  ClipStack clip;                ///< intersection; empty = unclipped
   bool fill{false};
   bool stroke{false};
   bool even_odd{false}; ///< fill rule: false = nonzero winding
@@ -105,7 +105,7 @@ struct PathElement {
 struct ImageElement {
   /// CTM at `Do` time: maps the image's unit square to user space.
   util::math::Transform2D transform;
-  std::vector<ClipPath> clip;
+  ClipStack clip;
   std::string data;
   std::string mime; // e.g. "image/jpeg"
   /// An RGBA png whose alpha masks a JPEG `data`; empty for none.
@@ -123,7 +123,7 @@ struct ImageElement {
 struct ShadingElement {
   const Shading *shading{nullptr};   ///< owned by `Resources`
   util::math::Transform2D transform; ///< shading space -> user space
-  std::vector<ClipPath> clip;        ///< bounds the flood
+  ClipStack clip;                    ///< bounds the flood
   double alpha{1};                   ///< `/ExtGState` `ca`
   std::string blend_mode;
   std::shared_ptr<const SoftMask> soft_mask;
