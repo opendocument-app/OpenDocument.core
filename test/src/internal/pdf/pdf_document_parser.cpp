@@ -276,7 +276,6 @@ TEST(DocumentParser, pages_is_a_page) {
   EXPECT_EQ(pages[0]->media_box.y2, 20.0);
 }
 
-
 // Resource entries of the wrong type are dropped, not fatal: a font that is a
 // number (Adlib), an XObject without a stream, a table that is no dictionary.
 TEST(DocumentParser, resources_of_the_wrong_type) {
@@ -1094,6 +1093,27 @@ TEST(DocumentParser, an_undecodable_content_stream_is_left_out) {
       builder.trailer("/Root 1 0 R").build_classic()));
   const std::unique_ptr<Document> document = parser.parse_document();
   EXPECT_EQ(read_page_content(parser, *first_page(*document)), "q\n\nQ\n");
+}
+
+// A form whose content does not decode stays a form with no content.
+TEST(DocumentParser, an_undecodable_form_is_left_empty) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Resources << /XObject << /Fm0 5 0 R >> >> "
+              "/Contents 4 0 R >>")
+      .stream_object("", "/Fm0 Do")
+      .stream_object("/Type /XObject /Subtype /Form /BBox [0 0 1 1] "
+                     "/Filter /PlateDecode",
+                     "garbage");
+  DocumentParser parser(std::make_unique<std::istringstream>(
+      builder.trailer("/Root 1 0 R").build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const XObject *form = first_page(*document)->resources->x_object.at("Fm0");
+  ASSERT_NE(form, nullptr);
+  EXPECT_EQ(form->subtype, XObject::Subtype::form);
+  EXPECT_TRUE(form->content.empty());
 }
 
 // An invalid optional entry reads as its default, so the image stays.

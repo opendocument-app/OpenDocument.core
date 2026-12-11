@@ -934,6 +934,24 @@ void parse_image_data(DocumentParser &parser, const Dictionary &dictionary,
   }
 }
 
+/// A content stream's decoded bytes; empty, with a warning, if it does not
+/// decode, so only that stream is left out.
+std::string read_content_stream(DocumentParser &parser,
+                                const ObjectReference &reference) {
+  try {
+    return parser.read_decoded_stream(reference);
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const UnauthenticatedReadError &) {
+    throw;
+  } catch (const std::exception &e) {
+    ODR_WARNING(parser.logger(), "pdf: content stream "
+                                     << reference
+                                     << " does not decode: " << e.what());
+    return {};
+  }
+}
+
 XObject *parse_x_object(State &state, const ObjectReference &reference,
                         const Resources *resources) {
   DocumentParser &parser = state.parser();
@@ -1023,7 +1041,7 @@ XObject *parse_x_object(State &state, const ObjectReference &reference,
     }
   }
   // Read the content eagerly so text extraction needs no parser handle.
-  x_object->content = parser.read_decoded_stream(object);
+  x_object->content = read_content_stream(parser, reference);
 
   if (dictionary.has_key("Resources")) {
     x_object->resources = parse_resources(state, dictionary["Resources"]);
@@ -2151,17 +2169,7 @@ std::string odr::internal::pdf::read_page_content(DocumentParser &parser,
                                                   const Page &page) {
   std::string content;
   for (const ObjectReference &reference : page.contents_reference) {
-    try {
-      content += parser.read_decoded_stream(reference);
-    } catch (const std::bad_alloc &) {
-      throw;
-    } catch (const UnauthenticatedReadError &) {
-      throw;
-    } catch (const std::exception &e) {
-      ODR_WARNING(parser.logger(), "pdf: content stream "
-                                       << reference
-                                       << " does not decode: " << e.what());
-    }
+    content += read_content_stream(parser, reference);
     content += '\n';
   }
   return content;
