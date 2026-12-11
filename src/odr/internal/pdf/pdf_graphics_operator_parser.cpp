@@ -214,6 +214,45 @@ std::istream &GraphicsOperatorParser::in() { return m_parser.in(); }
 
 std::streambuf &GraphicsOperatorParser::sb() { return m_parser.sb(); }
 
+Array GraphicsOperatorParser::read_operand_array() {
+  m_parser.bumpc(); // `[`
+  Array::Holder result;
+  while (true) {
+    m_parser.skip_whitespace_and_comments();
+    if (const int_type c = m_parser.geti(); c == ']') {
+      m_parser.bumpc();
+      return Array(std::move(result));
+    }
+    if (m_parser.peek_number()) {
+      try {
+        std::visit([&](auto v) { result.emplace_back(v); },
+                   m_parser.read_integer_or_real());
+      } catch (const std::runtime_error &) {
+        ODR_DEBUG(m_logger, "pdf: skipping a malformed number inside an array");
+      }
+    } else if (m_parser.peek_name()) {
+      result.emplace_back(m_parser.read_name());
+    } else if (m_parser.peek_string()) {
+      std::visit([&](auto s) { result.emplace_back(std::move(s)); },
+                 m_parser.read_string());
+    } else if (m_parser.peek_array()) {
+      result.emplace_back(m_parser.read_array());
+    } else if (m_parser.peek_dictionary()) {
+      result.emplace_back(m_parser.read_dictionary());
+    } else if (const std::string word = m_parser.read_keyword();
+               word == "true" || word == "false") {
+      result.emplace_back(Boolean(word == "true"));
+    } else if (word == "null") {
+      result.emplace_back();
+    } else if (word.empty()) {
+      // a stray closing delimiter, or the end of the stream
+      m_parser.bumpc();
+    } else {
+      ODR_DEBUG(m_logger, "pdf: skipping " << word << " inside an array");
+    }
+  }
+}
+
 GraphicsOperator GraphicsOperatorParser::read_operator() {
   GraphicsOperator result;
 
@@ -239,7 +278,7 @@ GraphicsOperator GraphicsOperatorParser::read_operator() {
     } else if (m_parser.peek_array()) {
       // the rest of a malformed array reads as operands of its own
       try {
-        result.arguments.emplace_back(m_parser.read_array());
+        result.arguments.emplace_back(read_operand_array());
       } catch (const std::runtime_error &) {
         ODR_DEBUG(m_logger, "pdf: skipping a malformed array in a content "
                             "stream");
