@@ -305,6 +305,27 @@ TEST(DocumentParser, resources_of_the_wrong_type) {
   EXPECT_TRUE(pages[0]->resources->color_space.empty());
 }
 
+// A node without a known `/Type` is a `/Pages` if it has `/Kids`, else a page.
+TEST(DocumentParser, untyped_page_tree_nodes) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>")
+      .object("<< /Kids [5 0 R] /Count 1 /Parent 2 0 R >>")
+      .object("<< /Type /Template /Parent 2 0 R /MediaBox [0 0 10 20] >>")
+      .object("<< /Parent 3 0 R /MediaBox [0 0 30 40] >>")
+      .trailer("/Root 1 0 R");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const std::vector<Page *> pages = document->collect_pages();
+
+  ASSERT_EQ(pages.size(), 2);
+  EXPECT_EQ(pages[0]->object_reference, ObjectReference(5, 0));
+  EXPECT_EQ(pages[0]->media_box.y2, 40.0);
+  EXPECT_EQ(pages[1]->object_reference, ObjectReference(4, 0));
+}
+
 TEST(DocumentParser, inherited_page_attributes) {
   PdfFileBuilder builder;
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")

@@ -97,6 +97,9 @@ The release run heads these entries with the version and opens a fresh
 - A PDF whose names carry a stray `#` opens, the `#` read as itself.
 - A PDF with a stray value in a dictionary, such as a font name with an
   unescaped space, opens. The stray value is dropped with a warning.
+- A PDF whose page tree leaves out `/Type` opens. A node with `/Kids` is read
+  as a branch of the tree and one without as a page; it failed with
+  "map::at: key not found".
 
 ## v7.12.6 - 2026-12-06
 

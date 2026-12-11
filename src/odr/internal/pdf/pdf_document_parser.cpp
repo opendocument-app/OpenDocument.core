@@ -1576,16 +1576,22 @@ Element *parse_page_or_pages(State &state, const Object &kid, Pages *parent,
   // TODO we are parsing twice
   IndirectObject object = parser.read_object(reference);
   const Dictionary &dictionary = object.object.as_dictionary();
-  const std::string &type = dictionary["Type"].as_string();
+  std::string type;
+  if (const Object &value = dictionary.get("Type"); value.is_name()) {
+    type = value.as_name();
+  }
+  // without a known `/Type`, `/Kids` tells a node from a page, as pdf.js reads
+  // it
+  if (type != "Pages" && type != "Page") {
+    ODR_WARNING(parser.logger(),
+                "pdf: page tree node " << reference << " has no /Type");
+    type = dictionary.has_key("Kids") ? "Pages" : "Page";
+  }
 
   if (type == "Pages") {
     return parse_pages(state, reference, inherited);
   }
-  if (type == "Page") {
-    return parse_page(state, reference, dictionary, parent, inherited);
-  }
-
-  throw std::runtime_error("unknown element");
+  return parse_page(state, reference, dictionary, parent, inherited);
 }
 
 Catalog *parse_catalog(State &state, const ObjectReference &reference) {
