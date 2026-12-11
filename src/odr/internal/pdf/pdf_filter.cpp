@@ -89,6 +89,8 @@ std::string inflate_flate(const std::string &data, const Logger &logger) {
                             << data.size() << " bytes ends early, keeping "
                             << step.output.size() << " decoded bytes");
   }
+  // a pdf keeps thousands of decoded streams; drop the inflater's spare room
+  step.output.shrink_to_fit();
   return std::move(step.output);
 }
 

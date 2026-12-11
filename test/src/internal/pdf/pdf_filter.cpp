@@ -202,6 +202,7 @@ TEST(PdfFilter, decode_flate) {
              odr::internal::deflate::deflate(
                  "hello", odr::internal::deflate::Format::zlib));
   EXPECT_EQ(result.data, "hello");
+  EXPECT_LT(result.data.capacity(), std::size_t{1024});
 }
 
 // A zlib stream with no final block, as a sync flush leaves it: a non-final
