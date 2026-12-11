@@ -209,7 +209,7 @@ above. So each run is raised by one font ascent:
 | `pdf_filter.*` | `/Filter` and `/DecodeParms` chain: ASCIIHex, ASCII85, LZW, Flate, RunLength, TIFF and PNG predictors; image codecs returned undecoded |
 | `pdf_ccitt.*`, `pdf_jbig2.*`, `pdf_jpx.*` | Bilevel and JPEG 2000 decoders |
 | `pdf_image.*` | Image bytes to browser-ready JPEG or PNG through the colour space |
-| `pdf_document_parser.*` | `parse_document()`: xref chain, catalog, page tree; lazy cached objects; `/XObject` table with the dedup and cycle cache; embedded font programs and `/CIDToGIDMap`; annotation appearances |
+| `pdf_document_parser.*` | `parse_document()`: xref chain, catalog, page tree; lazy cached objects; `/XObject` table with the dedup and cycle cache; embedded font programs, shared where their bytes are equal, and `/CIDToGIDMap`; annotation appearances |
 | `pdf_encryption.*` | Standard security handler: `Authenticator` to `Decryptor` (RC4, AES-128, AES-256); `standard_security` holds the pure algorithms for known-answer tests |
 | `pdf_document.*` | `Document`: the element arena and `catalog`; `Font::to_unicode`, `Font::glyph_for_code`, `Font::advance_width` |
 | `pdf_document_element.hpp` | `Catalog`, `Pages`, `Page`, `Annotation`, `Resources`, `XObject`, `Font` (Type0 facts, glyph metrics, `embedded_font`) |
@@ -236,7 +236,8 @@ above. So each run is raised by one font ascent:
 
 Consumers outside the module: `odr/pdf.cpp` (the public handles),
 `open_strategy.cpp` and `html/pdf_file.cpp`
-(`create_pdf_service`; the per-font PUA re-encode, OTF wrap and `@font-face`;
+(`create_pdf_service`; the per-font PUA re-encode, OTF wrap and `@font-face`,
+one per embedded program, space glyph and ascent;
 the dual-layer glyph and Unicode spans; uses `font/` `sfnt_*`, `cff_*`,
 `type1_*`).
 
