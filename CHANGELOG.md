@@ -121,6 +121,10 @@ The release run heads these entries with the version and opens a fresh
   whole array was dropped.
 - Large PDF images in gray, indexed, RGB or ICC RGB colour convert up to twice
   as fast. Each sample value's colour is worked out once, not once per pixel.
+- A font program that a PDF embeds many times over is read and written once.
+  A 133-page file that embeds one 369 KB font 410 times converts in 6 s
+  instead of 49 s, peaks at 431 MB instead of 1.9 GB, and its document shrinks
+  from 275 MB to 64 MB.
 
 ## v7.12.6 - 2026-12-06
 

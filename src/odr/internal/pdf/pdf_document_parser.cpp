@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cctype>
 #include <istream>
+#include <map>
 #include <memory>
 #include <new>
 #include <optional>
@@ -33,6 +34,12 @@
 namespace odr::internal::pdf {
 
 namespace {
+
+/// Embedded font programs by their decoded bytes: a file that embeds one
+/// program in many font dictionaries reads it once, and the HTML writes it
+/// once.
+using EmbeddedFonts =
+    std::map<std::string, std::shared_ptr<abstract::Font>, std::less<>>;
 
 struct State {
   State(DocumentParser &parser, Document &document)
@@ -56,6 +63,8 @@ struct State {
   void cache_font(const ObjectReference &reference, Font *font) {
     m_fonts[reference] = font;
   }
+
+  [[nodiscard]] EmbeddedFonts &embedded_fonts() { return m_embedded_fonts; }
 
   [[nodiscard]] Pattern *find_pattern(const ObjectReference &reference) const {
     const auto it = m_patterns.find(reference);
@@ -85,10 +94,10 @@ private:
   /// then guards the cycle at render time.
   std::map<ObjectReference, XObject *> m_x_objects;
 
-  /// Memoized Font elements. The HTML writer dedups `@font-face` rules by
-  /// `Font` pointer, so a duplicate element would re-inline the base64 font
-  /// program once per page.
+  /// Memoized Font elements, so a font each page names is parsed once.
   std::map<ObjectReference, Font *> m_fonts;
+
+  EmbeddedFonts m_embedded_fonts;
 
   /// Memoized Pattern elements; register-before-parse as for `m_x_objects`,
   /// since a tiling pattern's `/Resources` may name patterns (even itself).
@@ -330,7 +339,7 @@ util::math::Transform2D parse_matrix(DocumentParser &parser, Object object) {
 /// CFF path. A malformed program is logged and leaves `embedded_font` null, so
 /// the font still renders through the substitute path.
 void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
-                        Font &font) {
+                        EmbeddedFonts &embedded_fonts, Font &font) {
   // Both the simple- and composite-font paths route their descriptor through
   // here, so this is the one place that sees every `/Ascent`.
   if (descriptor.has_key("Ascent")) {
@@ -340,35 +349,44 @@ void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
     }
   }
   try {
-    if (descriptor.has_key("FontFile2") &&
-        descriptor["FontFile2"].is_reference()) {
-      std::string data =
-          parser.read_decoded_stream(descriptor["FontFile2"].as_reference());
-      font.embedded_font =
-          std::make_shared<font::sfnt::SfntFont>(std::move(data));
-    } else if (descriptor.has_key("FontFile3") &&
-               descriptor["FontFile3"].is_reference()) {
-      std::string data =
-          parser.read_decoded_stream(descriptor["FontFile3"].as_reference());
+    std::string_view key;
+    for (const std::string_view candidate :
+         {"FontFile2", "FontFile3", "FontFile"}) {
+      if (descriptor.has_key(std::string(candidate)) &&
+          descriptor[std::string(candidate)].is_reference()) {
+        key = candidate;
+        break;
+      }
+    }
+    if (key.empty()) {
+      return;
+    }
+    std::string data =
+        parser.read_decoded_stream(descriptor[std::string(key)].as_reference());
+    if (const auto it = embedded_fonts.find(data); it != embedded_fonts.end()) {
+      font.embedded_font = it->second;
+      return;
+    }
+    std::shared_ptr<abstract::Font> program;
+    if (key == "FontFile2") {
+      program = std::make_shared<font::sfnt::SfntFont>(data);
+    } else if (key == "FontFile3") {
       // The program may be a full SFNT (`/Subtype /OpenType`) or a bare CFF
       // (`Type1C` / `CIDFontType0C`); dispatch on the magic.
       if (font::sfnt::SfntFont::is_sfnt(data)) {
-        font.embedded_font =
-            std::make_shared<font::sfnt::SfntFont>(std::move(data));
+        program = std::make_shared<font::sfnt::SfntFont>(data);
       } else {
-        font.embedded_font =
-            std::make_shared<font::cff::CffFont>(std::move(data));
+        program = std::make_shared<font::cff::CffFont>(data);
       }
-    } else if (descriptor.has_key("FontFile") &&
-               descriptor["FontFile"].is_reference()) {
+    } else {
       // Type1 (`/FontFile`): translate the font to a CFF, then read it as a
       // CffFont so the whole CFF path (re-encode / wrap / reverse map) applies.
-      const std::string data =
-          parser.read_decoded_stream(descriptor["FontFile"].as_reference());
       const font::type1::Type1Font type1_font(data);
-      font.embedded_font =
+      program =
           std::make_shared<font::cff::CffFont>(font::type1::to_cff(type1_font));
     }
+    font.embedded_font = program;
+    embedded_fonts.emplace(std::move(data), std::move(program));
   } catch (const std::exception &e) {
     ODR_WARNING(parser.logger(),
                 "pdf: failed to read embedded font: " << e.what());
@@ -378,7 +396,8 @@ void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
 /// Parse a simple font's `/FirstChar`, `/Widths` and `/FontDescriptor`
 /// `/MissingWidth` glyph metrics (ISO 32000-1 9.2.4).
 void parse_simple_font_widths(DocumentParser &parser,
-                              const Dictionary &dictionary, Font &font) {
+                              const Dictionary &dictionary,
+                              EmbeddedFonts &embedded_fonts, Font &font) {
   // a `/FirstChar` no byte code reaches leaves `/Widths` unused
   bool widths_apply = true;
   if (dictionary.has_key("FirstChar")) {
@@ -409,7 +428,7 @@ void parse_simple_font_widths(DocumentParser &parser,
           font.missing_width = missing.as_real();
         }
       }
-      load_embedded_font(parser, descriptor_dictionary, font);
+      load_embedded_font(parser, descriptor_dictionary, embedded_fonts, font);
     }
   }
 }
@@ -490,7 +509,7 @@ void parse_cid_to_gid_map(DocumentParser &parser, const Object &map,
 /// Parse a composite (Type0) font: its `/Encoding` and the widths, embedded
 /// program and `/CIDSystemInfo` of its one descendant CIDFont.
 void parse_composite_font(DocumentParser &parser, const Dictionary &dictionary,
-                          Font &font) {
+                          EmbeddedFonts &embedded_fonts, Font &font) {
   font.composite = true;
 
   // A predefined CMap name drives `Font::to_unicode`; an embedded stream is
@@ -553,7 +572,8 @@ void parse_composite_font(DocumentParser &parser, const Dictionary &dictionary,
     const Object descriptor =
         parser.resolve_object_copy(cid_font_dictionary["FontDescriptor"]);
     if (descriptor.is_dictionary()) {
-      load_embedded_font(parser, descriptor.as_dictionary(), font);
+      load_embedded_font(parser, descriptor.as_dictionary(), embedded_fonts,
+                         font);
     }
   }
   if (cid_font_dictionary.has_key("CIDToGIDMap")) {
@@ -649,9 +669,9 @@ void parse_font_dictionary(State &state, const Dictionary &dictionary,
     // Composite (Type0) font: the `/Encoding` is a code -> CID CMap, not a
     // simple-font glyph-name encoding, so it must not go through
     // `parse_encoding`. Extraction relies on `/ToUnicode` (parsed above).
-    parse_composite_font(parser, dictionary, font);
+    parse_composite_font(parser, dictionary, state.embedded_fonts(), font);
   } else {
-    parse_simple_font_widths(parser, dictionary, font);
+    parse_simple_font_widths(parser, dictionary, state.embedded_fonts(), font);
     if (dictionary.has_key("Encoding")) {
       // Simple-font `/Encoding`: a base-encoding name, or a dictionary with
       // `/BaseEncoding` + `/Differences`. The text-extraction fallback for

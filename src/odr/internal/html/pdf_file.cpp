@@ -43,6 +43,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -1563,6 +1564,18 @@ public:
     return it->second;
   }
 
+  /// The first font with @p font's `@font-face`: the same embedded program,
+  /// space glyph and ascent.
+  [[nodiscard]] const pdf::Font *face_font(const pdf::Font *font) const {
+    if (font == nullptr || font->embedded_font == nullptr) {
+      return font;
+    }
+    const auto [it, inserted] = m_face_fonts.try_emplace(
+        FaceKey{font->embedded_font.get(), space_glyph(*font), ascent_em(font)},
+        font);
+    return it->second;
+  }
+
   /// The number a font has in every page rendered apart.
   [[nodiscard]] std::uint32_t shared_font_id(const pdf::Font *font) const {
     const auto [it, inserted] = m_font_ids.try_emplace(
@@ -1593,7 +1606,8 @@ public:
       if (resources == nullptr || !seen.insert(resources).second) {
         return;
       }
-      for (const auto &[name, font] : resources->font) {
+      for (const auto &[name, resource_font] : resources->font) {
+        const pdf::Font *font = face_font(resource_font);
         if (font != nullptr && !m_font_files.contains(font) &&
             shared_font_is_usable(font)) {
           m_font_files.insert(font);
@@ -1776,6 +1790,7 @@ public:
     std::unordered_map<const pdf::Font *, std::uint32_t> family_index;
 
     const auto font_family = [&](const pdf::Font *font) -> std::uint32_t {
+      font = face_font(font);
       if (!loads) {
         return intern_font(family_index, family_count, font, m_logger,
                            [&](std::uint32_t) {
@@ -1936,7 +1951,9 @@ public:
           // in the key, so `vis_local` is the block's.
           const double vis_local = local_scale(font_size_pt);
           std::ostringstream key;
-          key << font << '|' << font_size_pt << '|' << round2(asc * text.size);
+          // Fonts sharing a face still differ in their `/Widths`.
+          key << font << '|' << text.font << '|' << font_size_pt << '|'
+              << round2(asc * text.size);
           if (font == 0 && text.font != nullptr &&
               text.font->substitute.has_value()) {
             key << '|' << font_substitute_declaration(*text.font->substitute);
@@ -2519,6 +2536,7 @@ public:
     std::unordered_map<const pdf::Font *, std::uint32_t> family_index;
 
     const auto font_family = [&](const pdf::Font *font) {
+      font = face_font(font);
       return intern_font(family_index, family_count, font, m_logger,
                          [&](std::uint32_t) {
                            accepted_fonts.push_back(font);
@@ -2717,8 +2735,9 @@ public:
                 ? substitute_faces.declaration(*text.font->substitute, asc)
                 : std::string();
         std::ostringstream fk;
-        fk << font << '|' << invisible << '|' << font_size_pt << '|' << cs_pt
-           << '|' << ws_pt << '|' << substitute_declaration;
+        fk << font << '|' << text.font << '|' << invisible << '|'
+           << font_size_pt << '|' << cs_pt << '|' << ws_pt << '|'
+           << substitute_declaration;
         const std::string flow_key = std::move(fk).str();
         bool new_line = is_matrix || prev_was_matrix || cur_line < 0 ||
                         flow_key != cur_flow_key;
@@ -3586,6 +3605,8 @@ protected:
   mutable std::unordered_set<const pdf::Font *> m_font_files;
   mutable std::unordered_map<const pdf::Font *, bool> m_font_usable;
   mutable std::optional<std::vector<const pdf::Font *>> m_document_fonts;
+  using FaceKey = std::tuple<const abstract::Font *, std::uint16_t, double>;
+  mutable std::map<FaceKey, const pdf::Font *> m_face_fonts;
   /// The text of each page a search index has asked for.
   mutable std::vector<std::optional<std::string>> m_page_texts;
 };
