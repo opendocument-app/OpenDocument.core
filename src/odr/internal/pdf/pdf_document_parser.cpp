@@ -1418,15 +1418,27 @@ Page *parse_page(State &state, const ObjectReference &reference, Pages *parent,
   // `/Contents` is optional, and is one stream or an array of them (7.7.3.3).
   // Resolve first, so a reference *to an array* expands rather than being
   // mistaken for a single stream.
+  // An entry that is no stream (null, freed by an incremental update) is
+  // skipped, as qpdf does.
+  const auto add_contents = [&](const Object &entry) {
+    if (entry.is_reference() &&
+        parser.read_object(entry.as_reference()).has_stream) {
+      page->contents_reference.push_back(entry.as_reference());
+      return;
+    }
+    ODR_WARNING(parser.logger(), "pdf: page " << reference
+                                              << " skips a /Contents entry "
+                                                 "that is not a stream");
+  };
   if (dictionary.has_key("Contents")) {
     const Object &contents = dictionary["Contents"];
     const Object resolved_contents = parser.resolve_object_copy(contents);
     if (resolved_contents.is_array()) {
       for (const Object &e : resolved_contents.as_array()) {
-        page->contents_reference.push_back(e.as_reference());
+        add_contents(e);
       }
-    } else if (contents.is_reference()) {
-      page->contents_reference = {contents.as_reference()};
+    } else {
+      add_contents(contents);
     }
   }
 
