@@ -2075,6 +2075,10 @@ void DocumentParser::recover_xref() {
   if (!root_is_a_dictionary(*this, m_trailer)) {
     recover_root();
   }
+  // the catalog search above may run before a decryptor exists; what it read
+  // must be read again, decrypted
+  m_objects.clear();
+  m_object_streams.clear();
 }
 
 void DocumentParser::index_object_streams() {
