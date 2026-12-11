@@ -315,3 +315,19 @@ TEST(PdfCMap, codespace_ranges_compare_as_numbers) {
   EXPECT_EQ(cmap.code_width("\x02\x49"), 2);
   EXPECT_EQ(cmap.code_width("\x02\x8d"), 1);
 }
+
+// Acrobat PDFWriter's "T1UV" CMaps write PostScript inside the dictionary.
+TEST(PdfCMap, postscript_dictionary) {
+  const CMap cmap = parse("/CIDSystemInfo <<\r/Registry (Arial,Bold+0) def\r"
+                          "/Ordering (T1UV) def\r/Supplement 0 def\r>> def\r"
+                          "1 beginbfchar <41> <0058> endbfchar\nendcmap");
+  EXPECT_EQ(cmap.translate_string("\x41"), "X");
+}
+
+// cairo writes the font file name, spaces and all, as the CMap name.
+TEST(PdfCMap, name_with_spaces) {
+  const CMap cmap = parse("/CMapName /-usr-share-fonts-Panton Family-Fontfabric"
+                          " - Panton.otf,000-UTF16 def\n"
+                          "1 beginbfchar <41> <0058> endbfchar\nendcmap");
+  EXPECT_EQ(cmap.translate_string("\x41"), "X");
+}
