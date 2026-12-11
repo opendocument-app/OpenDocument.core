@@ -326,6 +326,26 @@ TEST(DocumentParser, untyped_page_tree_nodes) {
   EXPECT_EQ(pages[1]->object_reference, ObjectReference(4, 0));
 }
 
+// Once the file has been rebuilt, a page that still does not read is left out:
+// a damaged object, a kid that loops back to its own node.
+TEST(DocumentParser, unreadable_pages_are_skipped) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 4 0 R 2 0 R] /Count 3 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [ 0 Resources 26 0 R >>")
+      .trailer("/Root 1 0 R");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const std::vector<Page *> pages = document->collect_pages();
+
+  EXPECT_TRUE(parser.is_recovered());
+  ASSERT_EQ(pages.size(), 1);
+  EXPECT_EQ(pages[0]->object_reference, ObjectReference(3, 0));
+}
+
 TEST(DocumentParser, inherited_page_attributes) {
   PdfFileBuilder builder;
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")

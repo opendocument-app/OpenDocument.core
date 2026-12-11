@@ -1556,7 +1556,22 @@ Pages *parse_pages(State &state, const ObjectReference &reference,
   attributes.overlay(dictionary);
 
   for (const Object &kid : dictionary["Kids"].as_array()) {
-    pages->kids.push_back(parse_page_or_pages(state, kid, pages, attributes));
+    // once the file has been rebuilt, a page that still does not read (a
+    // damaged object, a loop in the tree) is left out, not the document
+    if (!parser.is_recovered()) {
+      pages->kids.push_back(parse_page_or_pages(state, kid, pages, attributes));
+      continue;
+    }
+    try {
+      pages->kids.push_back(parse_page_or_pages(state, kid, pages, attributes));
+    } catch (const std::bad_alloc &) {
+      throw;
+    } catch (const UnauthenticatedReadError &) {
+      throw;
+    } catch (const std::exception &e) {
+      ODR_WARNING(parser.logger(),
+                  "pdf: skipping a page of " << reference << ": " << e.what());
+    }
   }
 
   return pages;
