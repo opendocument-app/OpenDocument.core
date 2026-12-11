@@ -3,6 +3,7 @@
 #include <odr/exceptions.hpp>
 #include <odr/logger.hpp>
 
+#include <odr/internal/crypto/crypto_util.hpp>
 #include <odr/internal/font/cff_font.hpp>
 #include <odr/internal/font/sfnt_font.hpp>
 #include <odr/internal/font/type1_font.hpp>
@@ -35,11 +36,11 @@ namespace odr::internal::pdf {
 
 namespace {
 
-/// Embedded font programs by their decoded bytes: a file that embeds one
-/// program in many font dictionaries reads it once, and the HTML writes it
-/// once.
-using EmbeddedFonts =
-    std::map<std::string, std::shared_ptr<abstract::Font>, std::less<>>;
+/// Embedded font programs by their `/FontFile` key and the digest of their
+/// decoded bytes: a file that embeds one program in many font dictionaries
+/// reads it once, and the HTML writes it once.
+using EmbeddedFonts = std::map<std::pair<std::string_view, std::string>,
+                               std::shared_ptr<abstract::Font>>;
 
 struct State {
   State(DocumentParser &parser, Document &document)
@@ -363,20 +364,23 @@ void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
     }
     std::string data =
         parser.read_decoded_stream(descriptor[std::string(key)].as_reference());
-    if (const auto it = embedded_fonts.find(data); it != embedded_fonts.end()) {
+    std::pair<std::string_view, std::string> program_key{
+        key, crypto::util::sha256(data)};
+    if (const auto it = embedded_fonts.find(program_key);
+        it != embedded_fonts.end()) {
       font.embedded_font = it->second;
       return;
     }
     std::shared_ptr<abstract::Font> program;
     if (key == "FontFile2") {
-      program = std::make_shared<font::sfnt::SfntFont>(data);
+      program = std::make_shared<font::sfnt::SfntFont>(std::move(data));
     } else if (key == "FontFile3") {
       // The program may be a full SFNT (`/Subtype /OpenType`) or a bare CFF
       // (`Type1C` / `CIDFontType0C`); dispatch on the magic.
       if (font::sfnt::SfntFont::is_sfnt(data)) {
-        program = std::make_shared<font::sfnt::SfntFont>(data);
+        program = std::make_shared<font::sfnt::SfntFont>(std::move(data));
       } else {
-        program = std::make_shared<font::cff::CffFont>(data);
+        program = std::make_shared<font::cff::CffFont>(std::move(data));
       }
     } else {
       // Type1 (`/FontFile`): translate the font to a CFF, then read it as a
@@ -386,7 +390,7 @@ void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
           std::make_shared<font::cff::CffFont>(font::type1::to_cff(type1_font));
     }
     font.embedded_font = program;
-    embedded_fonts.emplace(std::move(data), std::move(program));
+    embedded_fonts.emplace(std::move(program_key), std::move(program));
   } catch (const std::exception &e) {
     ODR_WARNING(parser.logger(),
                 "pdf: failed to read embedded font: " << e.what());

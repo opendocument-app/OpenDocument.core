@@ -1235,6 +1235,8 @@ TEST(DocumentParser, ignores_an_invalid_smask_in_data) {
   EXPECT_FALSE(image->image_data.empty());
 }
 
+// Equal programs under the same `/FontFile` key are read once; equal bytes
+// under another key are another program.
 TEST(DocumentParser, identical_font_programs_are_read_once) {
   const auto program = [](const std::uint16_t glyphs) {
     return font::sfnt_bytes(
@@ -1247,7 +1249,8 @@ TEST(DocumentParser, identical_font_programs_are_read_once) {
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")
       .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
       .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-              "/Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> "
+              "/Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R /F4 14 0 R "
+              ">> >> "
               "/Contents 4 0 R >>")
       .stream_object("", "BT ET")
       .object("<< /Type /Font /Subtype /TrueType /FontDescriptor 8 0 R >>")
@@ -1258,7 +1261,10 @@ TEST(DocumentParser, identical_font_programs_are_read_once) {
       .object("<< /Type /FontDescriptor /FontFile2 13 0 R >>")
       .stream_object("", program(3))
       .stream_object("", program(3))
-      .stream_object("", program(4));
+      .stream_object("", program(4))
+      .object("<< /Type /Font /Subtype /TrueType /FontDescriptor 15 0 R >>")
+      .object("<< /Type /FontDescriptor /FontFile3 16 0 R >>")
+      .stream_object("/Subtype /OpenType", program(3));
   DocumentParser parser(std::make_unique<std::istringstream>(
       builder.trailer("/Root 1 0 R").build_classic()));
 
@@ -1266,10 +1272,14 @@ TEST(DocumentParser, identical_font_programs_are_read_once) {
   const Font *f1 = first_page_font(*document, "F1");
   const Font *f2 = first_page_font(*document, "F2");
   const Font *f3 = first_page_font(*document, "F3");
+  const Font *f4 = first_page_font(*document, "F4");
   ASSERT_NE(f1, nullptr);
   ASSERT_NE(f2, nullptr);
   ASSERT_NE(f3, nullptr);
+  ASSERT_NE(f4, nullptr);
   ASSERT_NE(f1->embedded_font, nullptr);
+  ASSERT_NE(f4->embedded_font, nullptr);
   EXPECT_EQ(f1->embedded_font, f2->embedded_font);
   EXPECT_NE(f1->embedded_font, f3->embedded_font);
+  EXPECT_NE(f1->embedded_font, f4->embedded_font);
 }
