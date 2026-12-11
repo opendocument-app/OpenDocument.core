@@ -192,7 +192,10 @@ LinkResolver build_link_resolver(pdf::DocumentParser &parser,
                                  const std::span<pdf::Page *const> pages) {
   LinkResolver resolver{parser, {}, {}};
   for (std::size_t i = 0; i < pages.size(); ++i) {
-    resolver.page_index.emplace(pages[i]->object_reference, i);
+    // a page written into /Kids has no object a link could name
+    if (pages[i]->object_reference.id != 0) {
+      resolver.page_index.emplace(pages[i]->object_reference, i);
+    }
   }
   if (document.catalog != nullptr && document.catalog->object.is_dictionary()) {
     const pdf::Dictionary &catalog = document.catalog->object.as_dictionary();
