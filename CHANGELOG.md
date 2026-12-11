@@ -69,6 +69,8 @@ The release run heads these entries with the version and opens a fresh
   its encryption settings sit in separate objects. It asked for a password.
 - A comment between a PDF stream's `endstream` and `endobj` is skipped. The
   file failed with "unexpected characters (expected: endobj …)".
+- A PDF whose cross-reference table gives a free entry the generation 65536
+  is read through that table instead of being rebuilt.
 
 ## v7.12.6 - 2026-12-06
 

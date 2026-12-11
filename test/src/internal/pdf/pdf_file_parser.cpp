@@ -423,6 +423,16 @@ TEST(FileParser, rejects_out_of_range_classic_xref_fields) {
   EXPECT_THROW((void)FileParser(trailer).read_trailer(), std::runtime_error);
 }
 
+// A free entry's generation past 65535 is clamped: SafeDocs and PDFBox files
+// write the free-list head as `65536 f`.
+TEST(FileParser, clamps_the_generation_of_a_free_xref_entry) {
+  std::istringstream in("xref\n0 2\n0000000000 65536 f\n"
+                        "0000000015 00000 n\ntrailer\n");
+  const Xref xref = FileParser(in).read_xref();
+  EXPECT_TRUE(xref.table.contains(ObjectReference(0, 65535)));
+  EXPECT_TRUE(xref.table.contains(ObjectReference(1, 0)));
+}
+
 TEST(XrefStreamTable, rejects_unrepresentable_fields_and_subsections) {
   struct Case {
     std::array<std::uint32_t, 3> widths;

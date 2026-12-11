@@ -131,8 +131,8 @@ Xref FileParser::read_xref() {
       const std::uint32_t field1 =
           checked_file_index(m_parser.read_unsigned_integer());
       m_parser.skip_whitespace();
-      const std::uint32_t field2 =
-          checked_file_index(m_parser.read_unsigned_integer(), 65535);
+      std::uint32_t field2 =
+          checked_file_index(m_parser.read_unsigned_integer());
       m_parser.skip_whitespace();
       const std::string line = m_parser.read_line();
       const auto flag =
@@ -141,13 +141,18 @@ Xref FileParser::read_xref() {
         throw std::runtime_error("invalid PDF cross-reference entry flag");
       }
       const bool in_use = flag == "n";
+      // the free-list head is written `65536 f` by some producers; a free
+      // entry's generation is never read back as a reference
+      if (!in_use) {
+        field2 = std::min<std::uint32_t>(field2, 65535);
+      }
+      const auto generation =
+          static_cast<std::uint16_t>(checked_file_index(field2, 65535));
 
       const Xref::Entry entry =
           in_use ? Xref::Entry(Xref::UsedEntry{field1})
                  : Xref::Entry(Xref::FreeEntry{field1, field2});
-      result.table.emplace(
-          ObjectReference(first_id + i, static_cast<std::uint16_t>(field2)),
-          entry);
+      result.table.emplace(ObjectReference(first_id + i, generation), entry);
     }
   }
 }
