@@ -202,6 +202,19 @@ TEST(ReadStream, comment_before_endobj) {
   EXPECT_EQ(parser.read_stream(5), "hello");
 }
 
+// `endstrea` where the length lands is the end of the stream, as pdf.js reads
+// it; elsewhere it is no keyword.
+TEST(ReadStream, endstream_missing_its_last_letter) {
+  for (const std::string tail : {"endstrea\rendobj", "endstrea endobj"}) {
+    std::istringstream in("hello\r" + tail);
+    FileParser parser(in);
+    EXPECT_EQ(parser.read_stream(5), "hello") << tail;
+  }
+  std::istringstream in("hello endstreax\nendstream endobj");
+  FileParser parser(in);
+  EXPECT_EQ(parser.read_stream(5), "hello endstreax");
+}
+
 // A `/Length` that does not land on `endstream` falls back to the scan: too
 // short (Canon), too long, zero, and past the end of the file.
 TEST(ReadStream, wrong_length_scans_to_endstream) {

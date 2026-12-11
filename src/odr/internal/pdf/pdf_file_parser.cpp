@@ -202,12 +202,25 @@ std::string FileParser::read_stream(const std::uint32_t size) {
   // length, and some producers omit it entirely (7.3.8.1) — so skip optional
   // whitespace rather than assuming a whole line precedes the keyword.
   m_parser.skip_whitespace();
-  if (util::stream::read(in(), end_stream.size()) != end_stream) {
-    ODR_WARNING(m_logger,
-                "pdf: stream /Length " << size << " does not end at endstream");
+  const std::streamoff keyword_start = in().tellg();
+  const std::string keyword = util::stream::read(in(), end_stream.size());
+  if (keyword != end_stream) {
+    // `endstrea`: a writer that drops the last letter, which pdf.js accepts
+    // where the length lands on it
+    const std::string_view truncated =
+        std::string_view(end_stream).substr(0, end_stream.size() - 1);
+    if (!keyword.starts_with(truncated) ||
+        (keyword.size() != truncated.size() &&
+         !ObjectParser::is_whitespace(keyword.back()))) {
+      ODR_WARNING(m_logger, "pdf: stream /Length "
+                                << size << " does not end at endstream");
+      in().clear();
+      in().seekg(start);
+      return read_stream();
+    }
+    ODR_WARNING(m_logger, "pdf: stream ends at " << truncated);
     in().clear();
-    in().seekg(start);
-    return read_stream();
+    in().seekg(keyword_start + static_cast<std::streamoff>(truncated.size()));
   }
   // a comment is white space (7.2.4)
   m_parser.skip_whitespace_and_comments();

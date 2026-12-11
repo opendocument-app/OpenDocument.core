@@ -106,6 +106,8 @@ The release run heads these entries with the version and opens a fresh
 - A PDF that writes its cross-reference offset on the `startxref` line, or
   its first subsection on the `xref` line, has that table read rather than
   the file rebuilt.
+- A PDF whose streams end in `endstrea`, one letter short, opens where the
+  stream length lands on it.
 
 ## v7.12.6 - 2026-12-06
 
