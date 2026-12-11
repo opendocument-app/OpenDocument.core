@@ -48,6 +48,11 @@ The release run heads these entries with the version and opens a fresh
   whole body. One that starts with sequence declarations was blank, and any
   other showed only its first paragraph or table.
 
+### PDF
+
+- A PDF whose producer left out an `endobj`, as TXT2PDF does, opens. It
+  failed with "expected stream".
+
 ## v7.12.6 - 2026-12-06
 
 ### Viewing

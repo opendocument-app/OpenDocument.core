@@ -1,5 +1,7 @@
 #pragma once
 
+#include <odr/logger.hpp>
+
 #include <odr/internal/pdf/pdf_file_object.hpp>
 #include <odr/internal/pdf/pdf_object_parser.hpp>
 
@@ -11,7 +13,7 @@ namespace odr::internal::pdf {
 
 class FileParser {
 public:
-  explicit FileParser(std::istream &);
+  explicit FileParser(std::istream &, const Logger &logger = Logger::null());
 
   [[nodiscard]] std::istream &in();
   [[nodiscard]] std::streambuf &sb();
@@ -50,6 +52,7 @@ public:
 
 private:
   ObjectParser m_parser;
+  Logger m_logger;
 };
 
 } // namespace odr::internal::pdf

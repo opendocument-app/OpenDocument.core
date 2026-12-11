@@ -159,6 +159,23 @@ TEST(IndirectObject, keyword_shares_line) {
   EXPECT_EQ(parser.parser().read_line(), "xref");
 }
 
+// TXT2PDF writes no `endobj` after a font dictionary; the next object starts
+// right after the body.
+TEST(IndirectObject, missing_endobj) {
+  std::istringstream in("9 0 obj\r\n<< /Type /Font >>\r\n"
+                        "10 0 obj\r\n<< /Type /Page >>\r\nendobj\r\n");
+  FileParser parser(in);
+
+  const IndirectObject font = parser.read_indirect_object();
+  EXPECT_EQ(font.reference.id, 9u);
+  EXPECT_FALSE(font.has_stream);
+  EXPECT_EQ(font.object.as_dictionary()["Type"].as_name(), "Font");
+
+  const IndirectObject page = parser.read_indirect_object();
+  EXPECT_EQ(page.reference.id, 10u);
+  EXPECT_EQ(page.object.as_dictionary()["Type"].as_name(), "Page");
+}
+
 // The payload starts after the `stream` line, whitespace before its EOL
 // included.
 TEST(IndirectObject, stream_keyword_trailing_whitespace) {
