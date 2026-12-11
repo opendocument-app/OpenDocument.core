@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <unordered_map>
 
 namespace odr::internal::pdf {
@@ -221,15 +222,28 @@ GraphicsOperator GraphicsOperatorParser::read_operator() {
   std::string operator_name;
   while (true) {
     if (m_parser.peek_number()) {
-      std::visit([&](auto v) { result.arguments.emplace_back(v); },
-                 m_parser.read_integer_or_real());
+      // a malformed number (`.020.594`) is dropped; the operator it belonged
+      // to then fails its operand check and is skipped
+      try {
+        std::visit([&](auto v) { result.arguments.emplace_back(v); },
+                   m_parser.read_integer_or_real());
+      } catch (const std::runtime_error &) {
+        ODR_DEBUG(m_logger, "pdf: skipping a malformed number in a content "
+                            "stream");
+      }
     } else if (m_parser.peek_name()) {
       result.arguments.emplace_back(m_parser.read_name());
     } else if (m_parser.peek_string()) {
       std::visit([&](auto s) { result.arguments.emplace_back(std::move(s)); },
                  m_parser.read_string());
     } else if (m_parser.peek_array()) {
-      result.arguments.emplace_back(m_parser.read_array());
+      // the rest of a malformed array reads as operands of its own
+      try {
+        result.arguments.emplace_back(m_parser.read_array());
+      } catch (const std::runtime_error &) {
+        ODR_DEBUG(m_logger, "pdf: skipping a malformed array in a content "
+                            "stream");
+      }
     } else if (m_parser.peek_dictionary()) {
       result.arguments.emplace_back(m_parser.read_dictionary());
     } else {
