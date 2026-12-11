@@ -1612,6 +1612,18 @@ Catalog *parse_catalog(State &state, const ObjectReference &reference) {
   return catalog;
 }
 
+bool root_is_a_dictionary(DocumentParser &parser, const Dictionary &trailer) {
+  const Object root = trailer.get("Root");
+  if (!root.is_reference()) {
+    return false;
+  }
+  try {
+    return parser.read_object(root.as_reference()).object.is_dictionary();
+  } catch (const std::exception &) {
+    return false;
+  }
+}
+
 std::unique_ptr<Document> parse_document_impl(DocumentParser &parser,
                                               const Dictionary &trailer) {
   auto document = std::make_unique<Document>();
@@ -2058,9 +2070,15 @@ void DocumentParser::recover_xref() {
 
   index_object_streams();
 
-  if (!m_trailer.has_key("Root")) {
+  // a /Root that names no object, such as one with the wrong generation, is
+  // searched for as a missing one is
+  if (!root_is_a_dictionary(*this, m_trailer)) {
     recover_root();
   }
+  // the catalog search above may run before a decryptor exists; what it read
+  // must be read again, decrypted
+  m_objects.clear();
+  m_object_streams.clear();
 }
 
 void DocumentParser::index_object_streams() {

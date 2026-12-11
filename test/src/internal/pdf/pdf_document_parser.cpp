@@ -680,6 +680,50 @@ TEST(DocumentParser, parse_facts_of_xref_stream) {
   EXPECT_EQ(parser.highest_object_id(), 5u);
 }
 
+// A `/Root` with the wrong generation names no object; the catalog is found
+// by scanning, as for a missing `/Root`.
+TEST(DocumentParser, root_with_the_wrong_generation) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] >>")
+      .trailer("/Root 1 1 R");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+
+  EXPECT_TRUE(parser.is_recovered());
+  EXPECT_EQ(document->collect_pages().size(), 1);
+}
+
+// Recovery reads the catalog before the file is authenticated; the catalog
+// is read again once it is, so its strings come out decrypted. RC4-40 (R 2),
+// empty user password.
+TEST(DocumentParser, recovery_reads_the_catalog_decrypted) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R /Lang <3fb59dc1ee> >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] >>")
+      .object("<< /Filter /Standard /V 1 /R 2 /Length 40 /P -4 "
+              "/O <c92422687facee686e373f10b5c7d047"
+              "38053152f7e2ee30e11c69ec442576ab> "
+              "/U <4f5c61371be19952d0b185493cdd4888"
+              "a6b7932c9ea5c46fbf0d99fb8390637d> >>")
+      .trailer("/Root 1 0 R /Encrypt 4 0 R "
+               "/ID [<0102030405060708090a0b0c0d0e0f10> "
+               "<0102030405060708090a0b0c0d0e0f10>]");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>("junk\n" + builder.build_classic()));
+  ASSERT_TRUE(parser.is_recovered());
+  ASSERT_TRUE(parser.authenticate(""));
+  const std::unique_ptr<Document> document = parser.parse_document();
+
+  EXPECT_EQ(document->catalog->object.as_dictionary()["Lang"].as_string(),
+            "en-US");
+}
+
 // A rebuilt table has no section of the file's own to chain onto, so a writer
 // has nothing to point `/Prev` at — and must refuse the file.
 TEST(DocumentParser, parse_facts_of_a_recovered_file) {
