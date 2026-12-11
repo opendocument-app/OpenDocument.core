@@ -6,6 +6,7 @@
 #include <odr/internal/pdf/pdf_object_parser.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <limits>
 #include <stdexcept>
