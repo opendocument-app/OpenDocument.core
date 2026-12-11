@@ -166,13 +166,29 @@ StartXref FileParser::read_start_xref() {
 }
 
 std::string FileParser::read_stream(const std::uint32_t size) {
+  static const std::string end_stream = "endstream";
+
+  const std::streamoff start = in().tellg();
+  if (const std::uint64_t remaining = stream_size(in()) - start;
+      size + end_stream.size() > remaining) {
+    ODR_WARNING(m_logger,
+                "pdf: stream /Length " << size << " runs past the file");
+    return read_stream();
+  }
+
   std::string result = util::stream::read(in(), size);
 
   // The EOL before `endstream` is recommended but not counted in the stream
   // length, and some producers omit it entirely (7.3.8.1) — so skip optional
   // whitespace rather than assuming a whole line precedes the keyword.
   m_parser.skip_whitespace();
-  m_parser.expect_characters("endstream");
+  if (util::stream::read(in(), end_stream.size()) != end_stream) {
+    ODR_WARNING(m_logger,
+                "pdf: stream /Length " << size << " does not end at endstream");
+    in().clear();
+    in().seekg(start);
+    return read_stream();
+  }
   m_parser.skip_whitespace();
   m_parser.expect_characters("endobj");
   m_parser.skip_whitespace();

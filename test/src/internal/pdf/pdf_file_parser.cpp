@@ -195,6 +195,16 @@ TEST(ReadStream, known_length) {
   EXPECT_EQ(parser.read_stream(11), "hello world");
 }
 
+// A `/Length` that does not land on `endstream` falls back to the scan: too
+// short (Canon), too long, zero, and past the end of the file.
+TEST(ReadStream, wrong_length_scans_to_endstream) {
+  for (const std::uint32_t length : {5u, 13u, 0u, 1000u}) {
+    std::istringstream in("hello world\nendstream\nendobj");
+    FileParser parser(in);
+    EXPECT_EQ(parser.read_stream(length), "hello world") << length;
+  }
+}
+
 // read_stream without a length scans forward to `endstream`, keeping the raw
 // bytes before it (binary data and all) and dropping only the single EOL that
 // delimits the keyword (7.3.8.1).

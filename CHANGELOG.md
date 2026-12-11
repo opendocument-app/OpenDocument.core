@@ -52,6 +52,9 @@ The release run heads these entries with the version and opens a fresh
 
 - A PDF whose producer left out an `endobj`, as TXT2PDF does, opens. It
   failed with "expected stream".
+- A PDF stream whose `/Length` is wrong, as Canon printers, macOS Quartz and
+  others write it, is read up to its `endstream`. The file failed with
+  "unexpected characters (expected: endstream …)".
 
 ## v7.12.6 - 2026-12-06
 
