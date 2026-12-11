@@ -103,6 +103,9 @@ The release run heads these entries with the version and opens a fresh
 - A PDF whose trailer names its catalog with the wrong generation opens. The
   catalog is found by scanning the file, as when the trailer has none; it
   failed with "bad_variant_access".
+- A PDF that writes its cross-reference offset on the `startxref` line, or
+  its first subsection on the `xref` line, has that table read rather than
+  the file rebuilt.
 
 ## v7.12.6 - 2026-12-06
 
