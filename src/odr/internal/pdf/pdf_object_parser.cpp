@@ -38,7 +38,8 @@ ObjectReference checked_reference(const Id id, const Gen gen) {
 
 } // namespace
 
-ObjectParser::ObjectParser(std::istream &in) : m_in{&in}, m_sb{in.rdbuf()} {
+ObjectParser::ObjectParser(std::istream &in, const Logger &logger)
+    : m_in{&in}, m_sb{in.rdbuf()}, m_logger{logger} {
   // Prepare the stream before switching to raw streambuf reads.
   const std::istream::sentry se(in, true);
 }
@@ -576,6 +577,11 @@ Dictionary ObjectParser::read_dictionary() {
       expect_characters(">>");
       return Dictionary(std::move(result));
     }
+    if (!peek_name()) {
+      skip_stray_dictionary_token();
+      skip_whitespace_and_comments();
+      continue;
+    }
 
     Name name = read_name();
     skip_whitespace_and_comments();
@@ -586,6 +592,27 @@ Dictionary ObjectParser::read_dictionary() {
     // a repeated key keeps its first value, as Ghostscript reads it
     result.emplace(std::move(name.string), std::move(value));
   }
+}
+
+// pdf.js and qpdf drop what stands where a key should, such as the rest of a
+// name with an unescaped space (`/FontName /Arial,Unicode MS`)
+void ObjectParser::skip_stray_dictionary_token() {
+  const char_type c = getc();
+  if (c == ')' || c == ']' || c == '}' || c == '{') {
+    bumpc();
+  } else if (!is_whitespace(c) && !is_delimiter(c)) {
+    while (true) {
+      const int_type i = geti();
+      if (i == eof || is_whitespace(static_cast<char_type>(i)) ||
+          is_delimiter(static_cast<char_type>(i))) {
+        break;
+      }
+      bumpc();
+    }
+  } else {
+    (void)read_object();
+  }
+  ODR_WARNING(m_logger, "pdf: skipping a dictionary entry with no key");
 }
 
 Object ObjectParser::read_object() {

@@ -29,7 +29,7 @@ std::uint64_t stream_size(std::istream &in) {
 } // namespace
 
 FileParser::FileParser(std::istream &in, const Logger &logger)
-    : m_parser(in), m_logger{logger} {}
+    : m_parser(in, logger), m_logger{logger} {}
 
 std::istream &FileParser::in() { return m_parser.in(); }
 

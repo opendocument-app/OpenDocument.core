@@ -1,5 +1,7 @@
 #pragma once
 
+#include <odr/logger.hpp>
+
 #include <odr/internal/pdf/pdf_object.hpp>
 
 #include <istream>
@@ -16,7 +18,8 @@ public:
   static constexpr int_type eof = std::streambuf::traits_type::eof();
   using pos_type = std::streambuf::pos_type;
 
-  explicit ObjectParser(std::istream &in);
+  explicit ObjectParser(std::istream &in,
+                        const Logger &logger = Logger::null());
 
   [[nodiscard]] std::istream &in();
   [[nodiscard]] std::streambuf &sb();
@@ -103,6 +106,9 @@ private:
   std::istream *m_in{nullptr};
   std::streambuf *m_sb{nullptr};
   std::uint32_t m_depth{0};
+  Logger m_logger;
+
+  void skip_stray_dictionary_token();
 };
 
 } // namespace odr::internal::pdf
