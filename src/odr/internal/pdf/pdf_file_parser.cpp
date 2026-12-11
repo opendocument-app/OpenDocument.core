@@ -27,7 +27,8 @@ std::uint64_t stream_size(std::istream &in) {
 
 } // namespace
 
-FileParser::FileParser(std::istream &in) : m_parser(in) {}
+FileParser::FileParser(std::istream &in, const Logger &logger)
+    : m_parser(in), m_logger{logger} {}
 
 std::istream &FileParser::in() { return m_parser.in(); }
 
@@ -55,6 +56,14 @@ IndirectObject FileParser::read_indirect_object() {
   // endobj`): the body is followed by `endobj`/`stream`, so a digit here can
   // only be the generation of an `n g R`
   m_parser.promote_indirect_reference(result.object);
+
+  // TXT2PDF omits `endobj` before the next `n g obj`; qpdf and Ghostscript
+  // accept it
+  if (m_parser.peek_unsigned_integer()) {
+    ODR_WARNING(m_logger,
+                "pdf: object " << result.reference << " has no endobj");
+    return result;
+  }
 
   // a token, not a line: some producers start the next keyword on the same
   // line (`endobj xref`)

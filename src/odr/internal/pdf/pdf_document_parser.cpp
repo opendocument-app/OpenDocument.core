@@ -1530,7 +1530,7 @@ std::unique_ptr<Document> parse_document_impl(DocumentParser &parser,
 DocumentParser::DocumentParser(std::unique_ptr<std::istream> in,
                                std::optional<Decryptor> decryptor,
                                const Logger &logger)
-    : m_stream(std::move(in)), m_parser(*m_stream), m_logger{logger} {
+    : m_stream(std::move(in)), m_parser(*m_stream, logger), m_logger{logger} {
   try {
     auto [xref, trailer] = read_trailer_chain();
     m_xref = std::move(xref);
