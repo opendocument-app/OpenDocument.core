@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -119,6 +120,22 @@ TEST(PdfImage, encode_gray_4bpc) {
       decode_png(encode_image_png(samples, 2, 1, 4, device_gray(), {}));
   EXPECT_EQ(png.pixel(0, 0), bytes({0, 0, 0}));
   EXPECT_EQ(png.pixel(1, 0), bytes({255, 255, 255}));
+}
+
+// Each RGB channel takes its own /Decode range, whether it is read through a
+// table per channel (4 bits) or converted per pixel (16 bits).
+TEST(PdfImage, encode_rgb_decode_per_channel) {
+  const std::array<double, 6> decode = {0.0, 1.0, 1.0, 0.0, 0.0, 0.4};
+  const std::string samples4 = bytes({0x0F, 0xFF, 0x00});
+  const std::string samples16 = bytes(
+      {0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00});
+  for (const auto &[bits, samples] :
+       {std::pair{4, samples4}, std::pair{16, samples16}}) {
+    const DecodedPng png =
+        decode_png(encode_image_png(samples, 2, 1, bits, device_rgb(), decode));
+    EXPECT_EQ(png.pixel(0, 0), bytes({0, 0, 102})) << bits;
+    EXPECT_EQ(png.pixel(1, 0), bytes({255, 255, 0})) << bits;
+  }
 }
 
 TEST(PdfImage, encode_honours_decode_array) {
