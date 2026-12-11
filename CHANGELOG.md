@@ -115,6 +115,8 @@ The release run heads these entries with the version and opens a fresh
   opens with the pages that can be read. It failed as a whole.
 - A PDF whose last object has no `endobj` before the cross-reference table
   opens. It failed with "expected stream".
+- Text whose producer writes an operator inside a `TJ` array is shown. The
+  whole array was dropped.
 
 ## v7.12.6 - 2026-12-06
 

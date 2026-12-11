@@ -127,6 +127,18 @@ TEST(PdfPageExtractor, malformed_operands_skip_their_operator) {
   EXPECT_EQ(in_array.back().codes, "C");
 }
 
+// An operator written inside a `TJ` array is dropped and its strings kept, as
+// pdf.js reads it.
+TEST(PdfPageExtractor, operator_inside_a_tj_array) {
+  const auto texts = run("BT /F1 12 Tf [(Gran) 0.0 Tc -250.0 (des) null] TJ "
+                         "(!) Tj ET");
+  std::string codes;
+  for (const auto &text : texts) {
+    codes += text.codes;
+  }
+  EXPECT_EQ(codes, "Grandes!");
+}
+
 // Operators are delimited by any white-space (7.2.2), not just space/LF: a
 // CRLF stream (as Word emits) must tokenize `re\r\n` as `re`, not an unknown
 // `re\r` that drops the whole page.

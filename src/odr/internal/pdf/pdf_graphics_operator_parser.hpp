@@ -36,6 +36,10 @@ private:
   [[nodiscard]] std::string
   read_inline_image_data(const Dictionary &dictionary);
 
+  // An array operand. An operator written inside it (`[(a) 0 Tc (b)] TJ`)
+  // is dropped and the rest kept, as pdf.js reads it.
+  [[nodiscard]] Array read_operand_array();
+
   ObjectParser m_parser;
   Logger m_logger;
 };
