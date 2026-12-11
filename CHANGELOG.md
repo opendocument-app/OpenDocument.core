@@ -61,6 +61,10 @@ The release run heads these entries with the version and opens a fresh
 - A damaged PDF is rebuilt even when a line in it starts with a number that is
   no object header, such as the second row of a form field's rectangle. The
   rebuild failed with "invalid or out-of-range PDF integer".
+- A PDF whose fonts carry the text mapping Acrobat PDFWriter or cairo writes
+  opens. PDFWriter puts PostScript inside a dictionary there, and cairo puts
+  the font file name with its spaces; either failed the whole file with "not
+  a name" or "invalid PDF number".
 
 ## v7.12.6 - 2026-12-06
 

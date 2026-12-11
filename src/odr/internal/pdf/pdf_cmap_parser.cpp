@@ -82,8 +82,14 @@ const ObjectParser &CMapParser::parser() { return m_parser; }
 
 std::variant<Object, std::string> CMapParser::read_token() {
   if (m_parser.peek_number()) {
-    return std::visit([](auto n) { return Object(n); },
-                      m_parser.read_integer_or_real());
+    // a CMap name with spaces (cairo) leaves bare words such as `-`
+    try {
+      return std::visit([](auto n) { return Object(n); },
+                        m_parser.read_integer_or_real());
+    } catch (const std::runtime_error &) {
+      ODR_WARNING(m_logger, "pdf: skipping a malformed number in a CMap");
+      return std::string();
+    }
   }
   if (m_parser.peek_string()) {
     return std::visit([](auto s) { return Object(std::move(s)); },
@@ -92,8 +98,12 @@ std::variant<Object, std::string> CMapParser::read_token() {
   if (m_parser.peek_name()) {
     return Object(m_parser.read_name());
   }
+  // A dictionary is only ever an operand of `def`, which the loop ignores.
+  // Acrobat PDFWriter writes PostScript inside it
+  // (`/CIDSystemInfo << /Registry (x) def >>`), so it is not parsed.
   if (m_parser.peek_dictionary()) {
-    return Object(m_parser.read_dictionary());
+    m_parser.expect_characters("<<");
+    return std::string("<<");
   }
 
   std::string token;
