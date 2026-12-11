@@ -361,3 +361,23 @@ TEST(PdfAnnotation, refuses_invalid_geometry_and_color) {
   EXPECT_THROW(std::ignore = write_text_markup(writer, huge),
                std::invalid_argument);
 }
+
+// A page written into `/Kids` has no object to rewrite.
+TEST(PdfAnnotation, a_direct_page_is_refused) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Count 1 /Kids [<< /Type /Page "
+              "/MediaBox [0 0 612 792] /Resources << >> >>] >>")
+      .trailer("/Root 1 0 R /ID [<0102> <0304>]");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const Page *page = first_page(*document);
+  ASSERT_NE(page, nullptr);
+
+  IncrementalWriter writer(parser);
+  EXPECT_THROW(
+      append_page_annotations(
+          writer, *page, {write_text_markup(writer, one_line_highlight())}),
+      std::invalid_argument);
+}
