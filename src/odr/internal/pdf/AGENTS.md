@@ -135,8 +135,12 @@ above. So each run is raised by one font ascent:
   sentinel. Wider placement arithmetic and clipping keep off-page symbols safe.
   Empty height classes and excessive zero export runs are rejected.
 - The filter framework hands `DCTDecode` and `JPXDecode` payloads back
-  encoded. A JPEG passes through to the browser. A JPEG 2000 goes to `pdf_jpx`
-  (openjpeg) and is re-encoded as PNG like every other raster.
+  encoded. A grey or RGB JPEG with the default `/Decode` passes through to the
+  browser. Any other goes to `pdf_jpeg` (libjpeg-turbo), through its colour
+  space, and back out as an RGB JPEG: a browser reads every CMYK JPEG as
+  inverted Adobe CMYK, where a PDF means its samples as stored. A JPEG 2000
+  goes to `pdf_jpx` (openjpeg) and is re-encoded as PNG like every other
+  raster.
   `read_decoded_stream` treats both as an error. The bilevel codecs are in
   house: `pdf_ccitt` covers Group 3 (1-D and 2-D) and Group 4, not the
   uncompressed-mode extension. `pdf_jbig2` covers the arithmetic generic
@@ -207,7 +211,7 @@ above. So each run is raised by one font ascent:
 | `pdf_file_object.*` | File-structure entries: `Header`, `IndirectObject`, `Trailer`, `Xref`, `StartXref`, `Eof`; `ObjectStream`; `Xref::merge_hybrid` |
 | `pdf_file_parser.*` | File-level reads: indirect objects, `read_xref`, `read_xref_stream_table`, trailer, `seek_start_xref`, stream payloads, recovery scan |
 | `pdf_filter.*` | `/Filter` and `/DecodeParms` chain: ASCIIHex, ASCII85, LZW, Flate, RunLength, TIFF and PNG predictors; image codecs returned undecoded |
-| `pdf_ccitt.*`, `pdf_jbig2.*`, `pdf_jpx.*` | Bilevel and JPEG 2000 decoders |
+| `pdf_ccitt.*`, `pdf_jbig2.*`, `pdf_jpeg.*`, `pdf_jpx.*` | Bilevel, JPEG and JPEG 2000 decoders |
 | `pdf_image.*` | Image bytes to browser-ready JPEG or PNG through the colour space |
 | `pdf_document_parser.*` | `parse_document()`: xref chain, catalog, page tree; lazy cached objects; `/XObject` table with the dedup and cycle cache; embedded font programs, shared where their bytes are equal, and `/CIDToGIDMap`; annotation appearances |
 | `pdf_encryption.*` | Standard security handler: `Authenticator` to `Decryptor` (RC4, AES-128, AES-256); `standard_security` holds the pure algorithms for known-answer tests |

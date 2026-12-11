@@ -3,6 +3,7 @@
 #include <odr/internal/crypto/crypto_util.hpp>
 #include <odr/internal/pdf/pdf_color.hpp>
 #include <odr/internal/pdf/pdf_filter.hpp>
+#include <odr/internal/pdf/pdf_jpeg.hpp>
 #include <odr/internal/pdf/pdf_jpx.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
 #include <odr/internal/png/png_util.hpp>
@@ -18,6 +19,7 @@
 #include <limits>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace odr::internal::pdf {
 
@@ -79,6 +81,112 @@ void unpremultiply(std::string &samples, const std::int32_t components,
   }
 }
 
+/// A device space of @p components components; `unknown` for another count.
+ColorSpaceDef device_space(const std::int32_t components) {
+  ColorSpaceDef device;
+  device.components = components;
+  switch (components) {
+  case 1:
+    device.kind = ColorSpaceKind::device_gray;
+    break;
+  case 3:
+    device.kind = ColorSpaceKind::device_rgb;
+    break;
+  case 4:
+    device.kind = ColorSpaceKind::device_cmyk;
+    break;
+  default:
+    device.kind = ColorSpaceKind::unknown;
+    break;
+  }
+  return device;
+}
+
+/// The `/ColorTransform` of a `DCTDecode` filter's parameters, the last of a
+/// filter chain's; nullopt where it is not stated.
+std::optional<bool> dct_color_transform(const Object &decode_parms) {
+  const Object &parms =
+      decode_parms.is_array() && !decode_parms.as_array().empty()
+          ? decode_parms.as_array().back()
+          : decode_parms;
+  if (!parms.is_dictionary()) {
+    return std::nullopt;
+  }
+  const Object &value = parms.as_dictionary().get("ColorTransform");
+  if (!value.is_integer()) {
+    return std::nullopt;
+  }
+  return value.as_integer() != 0;
+}
+
+/// Whether a browser shows the JPEG as the PDF means it. A browser reads every
+/// four-component JPEG as inverted Adobe CMYK, knows no colour space beyond
+/// grey and RGB, and ignores `/Decode` and `/ColorTransform`.
+bool browser_shows_jpeg(const ColorSpaceDef *color_space,
+                        const std::span<const double> decode_array,
+                        const Object &decode_parms) {
+  if (color_space == nullptr) {
+    return true;
+  }
+  if (dct_color_transform(decode_parms).has_value()) {
+    return false;
+  }
+  for (std::size_t i = 0; i + 1 < decode_array.size(); i += 2) {
+    if (decode_array[i] != 0 || decode_array[i + 1] != 1) {
+      return false;
+    }
+  }
+  switch (color_space->kind) {
+  case ColorSpaceKind::device_gray:
+  case ColorSpaceKind::cal_gray:
+  case ColorSpaceKind::device_rgb:
+  case ColorSpaceKind::cal_rgb:
+    return true;
+  case ColorSpaceKind::icc_based:
+    return color_space->components == 1 || color_space->components == 3;
+  default:
+    return false;
+  }
+}
+
+/// @p image's samples in @p space through @p decode, as RGB.
+std::string rgb_samples(const JpegImage &image, const ColorSpaceDef &space,
+                        const std::span<const double> decode) {
+  const auto components = static_cast<std::size_t>(image.components);
+  std::vector<std::array<double, 2>> ranges(components);
+  for (std::size_t k = 0; k < components; ++k) {
+    if (decode.size() >= 2 * (k + 1)) {
+      ranges[k] = {decode[2 * k], decode[2 * k + 1]};
+    } else {
+      const auto [minimum, maximum] = space.component_range(k);
+      ranges[k] = {minimum, maximum};
+    }
+  }
+  const std::size_t pixels = image.samples.size() / components;
+  std::string rgb(pixels * 3, '\0');
+  std::vector<double> values(components);
+  std::string_view previous;
+  std::array<char, 3> previous_rgb{};
+  for (std::size_t i = 0; i < pixels; ++i) {
+    const std::string_view pixel(image.samples.data() + i * components,
+                                 components);
+    // runs of one colour are common, and `to_rgb` is not cheap
+    if (pixel != previous) {
+      for (std::size_t k = 0; k < components; ++k) {
+        values[k] = std::lerp(ranges[k][0], ranges[k][1],
+                              static_cast<std::uint8_t>(pixel[k]) / 255.0);
+      }
+      const std::array<double, 3> color = space.to_rgb(values);
+      for (std::size_t c = 0; c < 3; ++c) {
+        previous_rgb[c] = static_cast<char>(util::color::to_byte(color[c]));
+      }
+      previous = pixel;
+    }
+    std::copy_n(previous_rgb.begin(), 3, rgb.begin() + i * 3);
+  }
+  return rgb;
+}
+
 /// A decoded JPEG 2000 raster as a PNG, through the image's own colour space
 /// when the count matches and a device space of its component count otherwise
 /// (ISO 32000-1 8.9.5.1: `/ColorSpace` is optional for `JPXDecode`).
@@ -99,19 +207,8 @@ encode_jpx(const std::string &data, const ColorSpaceDef *color_space,
     unpremultiply(image->samples, image->components, image->alpha);
   }
 
-  ColorSpaceDef device;
-  device.components = image->components;
-  switch (image->components) {
-  case 1:
-    device.kind = ColorSpaceKind::device_gray;
-    break;
-  case 3:
-    device.kind = ColorSpaceKind::device_rgb;
-    break;
-  case 4:
-    device.kind = ColorSpaceKind::device_cmyk;
-    break;
-  default:
+  const ColorSpaceDef device = device_space(image->components);
+  if (device.kind == ColorSpaceKind::unknown) {
     return std::nullopt;
   }
   const ColorSpaceDef &space =
@@ -447,6 +544,21 @@ std::optional<pdf::EncodedImage> pdf::encode_image(
         decode(filter, decode_parms, std::move(raw), {}, logger);
     if (result.stopped_at_filter != "DCTDecode") {
       return std::nullopt;
+    }
+    if (!browser_shows_jpeg(color_space, decode_array, decode_parms)) {
+      const std::optional<JpegImage> jpeg =
+          decode_jpeg(result.data, dct_color_transform(decode_parms));
+      if (!jpeg.has_value()) {
+        return std::nullopt;
+      }
+      const ColorSpaceDef device = device_space(jpeg->components);
+      const ColorSpaceDef &space =
+          color_space->components == jpeg->components ? *color_space : device;
+      result.data = encode_jpeg(rgb_samples(*jpeg, space, decode_array),
+                                jpeg->width, jpeg->height);
+      if (result.data.empty()) {
+        return std::nullopt;
+      }
     }
     EncodedImage image{std::move(result.data), "image/jpeg", {}};
     if (width > 0 && height > 0 &&

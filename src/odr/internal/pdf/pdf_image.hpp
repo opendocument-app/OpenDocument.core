@@ -33,8 +33,10 @@ struct EncodedImage {
 };
 
 /// Convert encoded samples to JPEG or PNG; nullopt if unsupported or invalid.
-/// JPEG passes through, its alpha apart and its colour key dropped; JPX
-/// ignores Decode (Table 89).
+/// A JPEG a browser shows as meant passes through, its alpha apart and its
+/// colour key dropped; any other (CMYK, a `/Decode`, a colour space beyond
+/// grey and RGB) is decoded and re-encoded as RGB the same way. JPX ignores
+/// Decode (Table 89).
 std::optional<EncodedImage> encode_image(
     std::string raw, const Object &filter, const Object &decode_parms,
     std::int32_t width, std::int32_t height, std::int32_t bits_per_component,
