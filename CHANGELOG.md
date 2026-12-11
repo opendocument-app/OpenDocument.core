@@ -111,6 +111,8 @@ The release run heads these entries with the version and opens a fresh
 - A PDF that refers to an object with the wrong generation number opens,
   the reference read as the one object of that number. It failed with
   "bad_variant_access".
+- A damaged PDF in which one page cannot be read, or whose page tree loops,
+  opens with the pages that can be read. It failed as a whole.
 
 ## v7.12.6 - 2026-12-06
 
