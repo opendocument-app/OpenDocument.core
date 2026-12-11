@@ -249,11 +249,12 @@ std::vector<LinkOut> collect_page_links(const pdf::Page &page,
     if (!subtype.is_name() || subtype.as_name() != "Link") {
       continue;
     }
-    const pdf::Object rect = parser.resolve_object_copy(dictionary.get("Rect"));
-    if (!rect.is_array() || rect.as_array().size() < 4) {
+    const std::optional<PdfRect> rect =
+        pdf::read_rect(parser, dictionary.get("Rect"));
+    if (!rect.has_value()) {
       continue;
     }
-    const std::vector<double> r = rect.as_reals();
+    const std::array<double, 4> r{rect->x1, rect->y1, rect->x2, rect->y2};
 
     std::string href;
     std::string_view target_attributes;
