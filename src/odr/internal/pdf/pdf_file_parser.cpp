@@ -190,7 +190,8 @@ std::string FileParser::read_stream(const std::uint32_t size) {
     in().seekg(start);
     return read_stream();
   }
-  m_parser.skip_whitespace();
+  // a comment is white space (7.2.4)
+  m_parser.skip_whitespace_and_comments();
   m_parser.expect_characters("endobj");
   m_parser.skip_whitespace();
 
