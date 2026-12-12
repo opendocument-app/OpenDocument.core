@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.13.0 - 2026-12-12
+
 ### File types
 
 - RAR, tar and gzip files open as an archive listing like zip, read through
