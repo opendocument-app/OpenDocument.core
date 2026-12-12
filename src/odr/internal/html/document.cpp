@@ -57,26 +57,29 @@ bool is_paged_content(const Document &document, const HtmlConfig &config) {
 
 /// A page box plus the gutters the column puts around it, in css pixels.
 std::optional<double> page_content_pixels(const PageLayout &page_layout,
-                                          const HtmlConfig &config) {
+                                          const HtmlConfig &config,
+                                          const bool borders) {
   const std::optional<double> width = css_pixels(page_layout.width);
   if (!width.has_value()) {
     return {};
   }
-  return *width + page_column_gutter_pixels(config);
+  return *width + page_column_gutter_pixels(config, borders);
 }
 
 /// Per view, so slides of differing width are each fitted to their own page.
 std::optional<double> fragment_content_pixels(const TextRoot &element,
                                               const HtmlConfig &config) {
-  return page_content_pixels(element.page_layout(), config);
+  return page_content_pixels(element.page_layout(), config, true);
 }
 std::optional<double> fragment_content_pixels(const Slide &element,
                                               const HtmlConfig &config) {
-  return page_content_pixels(element.page_layout(), config);
+  return page_content_pixels(element.page_layout(), config,
+                             config.page_borders);
 }
 std::optional<double> fragment_content_pixels(const Page &element,
                                               const HtmlConfig &config) {
-  return page_content_pixels(element.page_layout(), config);
+  return page_content_pixels(element.page_layout(), config,
+                             config.page_borders);
 }
 /// A sheet reflows; there is no page box to fit.
 std::optional<double> fragment_content_pixels(const Sheet &,
