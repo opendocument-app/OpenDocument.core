@@ -56,6 +56,7 @@ class HtmlTest {
     assertEquals(HtmlViewportMode.AUTOMATIC, config.viewportMode);
     assertNull(config.spreadsheetViewportMode);
     assertEquals(HtmlPageLayout.CONTINUOUS, config.pageLayout);
+    assertTrue(config.pageBorders);
     assertTrue(config.spreadsheetGrid);
     assertNull(config.viewportContent);
     assertNull(config.viewportWidth);
@@ -101,6 +102,7 @@ class HtmlTest {
     config.viewportMode = HtmlViewportMode.FIT_WIDTH;
     config.spreadsheetViewportMode = HtmlViewportMode.ACTUAL_SIZE;
     config.pageLayout = HtmlPageLayout.SINGLE;
+    config.pageBorders = false;
     config.spreadsheetGrid = false;
     config.viewportContent = "width=420";
     config.viewportWidth = 420;
@@ -118,6 +120,7 @@ class HtmlTest {
     assertEquals(HtmlViewportMode.FIT_WIDTH, readBack.viewportMode);
     assertEquals(HtmlViewportMode.ACTUAL_SIZE, readBack.spreadsheetViewportMode);
     assertEquals(HtmlPageLayout.SINGLE, readBack.pageLayout);
+    assertFalse(readBack.pageBorders);
     assertFalse(readBack.spreadsheetGrid);
     assertEquals("width=420", readBack.viewportContent);
     assertEquals(Integer.valueOf(420), readBack.viewportWidth);

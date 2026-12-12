@@ -279,6 +279,9 @@ void write_head(const Document &document, const WritingState &state,
   }
   if (has_page_layout(document)) {
     write_page_layout_style(state);
+    if (paged_content) {
+      write_borderless_page_style(state, ".odr-pages");
+    }
   }
   write_search_style(state);
   write_search_dark_style(state);

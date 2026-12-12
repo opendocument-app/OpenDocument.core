@@ -153,6 +153,9 @@ NS_SWIFT_NAME(HtmlConfig)
     NSNumber *spreadsheetViewportMode NS_REFINED_FOR_SWIFT;
 /// How a view of sheets, slides, drawing pages or pdf pages lays them out.
 @property(nonatomic) ODRHtmlPageLayout pageLayout;
+/// Draw each slide, drawing page and pdf page as a sheet on a backdrop; off,
+/// edge to edge.
+@property(nonatomic) BOOL pageBorders;
 /// Raw `content` for the viewport meta tag; overrides the modes above.
 @property(nonatomic, copy, nullable) NSString *viewportContent;
 /// The width the output is shown at, in css pixels; fits paged content to it.

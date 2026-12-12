@@ -225,6 +225,9 @@ struct HtmlConfig {
   std::optional<HtmlViewportMode> spreadsheet_viewport_mode;
   /// How a paged view lays out its pages. A view without pages ignores it.
   HtmlPageLayout page_layout{HtmlPageLayout::continuous};
+  /// Draw each slide, drawing page and pdf page as a sheet on a backdrop. Off,
+  /// the pages run edge to edge, without gaps, margins or shadows.
+  bool page_borders{true};
   /// Raw `content` for the viewport meta tag; overrides the modes above.
   std::optional<std::string> viewport_content;
   /// The width the output is shown at, in css pixels; fits paged content to it.

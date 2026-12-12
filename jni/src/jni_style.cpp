@@ -790,6 +790,7 @@ jobject html_config_to_java(JNIEnv *env, const odr::HtmlConfig &config) {
   set_object("pageLayout", "Lapp/opendocument/core/HtmlPageLayout;",
              enum_from_code(env, "app/opendocument/core/HtmlPageLayout",
                             static_cast<jint>(config.page_layout)));
+  set_boolean("pageBorders", config.page_borders);
   set_object("viewportContent", "Ljava/lang/String;",
              make_string_opt(env, config.viewport_content));
   set_object("viewportWidth", "Ljava/lang/Integer;",
@@ -986,6 +987,7 @@ odr::HtmlConfig html_config_from_java(JNIEnv *env, jobject config) {
       result.page_layout = static_cast<odr::HtmlPageLayout>(code);
     }
   }
+  result.page_borders = get_boolean("pageBorders");
   result.viewport_content = get_string_opt("viewportContent");
   {
     jobject width = get_object("viewportWidth", "Ljava/lang/Integer;");

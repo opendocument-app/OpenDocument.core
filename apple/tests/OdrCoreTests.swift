@@ -316,6 +316,20 @@ final class HtmlTests: XCTestCase {
       html.contains("data-odr-page-layout=\"single\""), "the layout did not reach the html")
   }
 
+  func testPageBordersReachTheHtml() throws {
+    XCTAssertTrue(HtmlConfig().pageBorders)
+
+    let config = HtmlConfig()
+    config.pageBorders = false
+
+    let file = try DecodedFile.decode(path: try Fixture.pdf())
+    let service = try HtmlTranslator.translate(file: file, config: config)
+    var resources: NSArray?
+    let html = try XCTUnwrap(service.views.first).writeHtml(resources: &resources)
+
+    XCTAssertTrue(html.contains("body .odr-page{"), "the borders did not reach the html")
+  }
+
   /// The C++ suite covers where the floor lands; this only proves the margin
   /// crosses the binding, `nil` sides and all.
   func testMinContentMarginReachesTheHtml() throws {

@@ -126,6 +126,7 @@ void odr_python::bind_html(py::module_ &m) {
       .def_readwrite("spreadsheet_viewport_mode",
                      &odr::HtmlConfig::spreadsheet_viewport_mode)
       .def_readwrite("page_layout", &odr::HtmlConfig::page_layout)
+      .def_readwrite("page_borders", &odr::HtmlConfig::page_borders)
       .def_readwrite("viewport_content", &odr::HtmlConfig::viewport_content)
       .def_readwrite("viewport_width", &odr::HtmlConfig::viewport_width)
       .def_readwrite("initial_zoom", &odr::HtmlConfig::initial_zoom)
