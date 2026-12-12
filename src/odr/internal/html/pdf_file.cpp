@@ -3215,7 +3215,8 @@ public:
     if (widest <= 0) {
       return {};
     }
-    return widest * pt_to_in * 96.0 + page_column_gutter_pixels(config);
+    return widest * pt_to_in * 96.0 +
+           page_column_gutter_pixels(config, config.page_borders);
   }
 
   /// The named `@page` a page box prints on, one per distinct size.

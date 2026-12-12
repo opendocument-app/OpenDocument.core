@@ -1365,6 +1365,15 @@ TEST(html, paged_output_fits_the_viewport) {
   }
 
   {
+    // 28cm is 1058.3 css pixels: it fits 1059 only without the gutters.
+    HtmlConfig config;
+    config.viewport_width = 1059;
+    EXPECT_NE(render(config).find("--odr-fit:0."), std::string::npos);
+    config.page_borders = false;
+    EXPECT_EQ(render(config).find("--odr-fit:"), std::string::npos);
+  }
+
+  {
     // Told not to fit, neither half applies.
     HtmlConfig config;
     config.viewport_mode = HtmlViewportMode::actual_size;

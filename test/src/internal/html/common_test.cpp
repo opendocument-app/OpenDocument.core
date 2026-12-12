@@ -286,24 +286,32 @@ TEST(html_common, the_page_column_gutter_is_raised_but_never_lowered) {
   HtmlConfig config;
 
   // the 16px per side the stylesheets state
-  EXPECT_EQ(ihtml::page_column_gutter_pixels(config), 32);
+  EXPECT_EQ(ihtml::page_column_gutter_pixels(config, true), 32);
 
   config.min_content_margin.left = Measure("100px");
-  EXPECT_EQ(ihtml::page_column_gutter_pixels(config), 116);
+  EXPECT_EQ(ihtml::page_column_gutter_pixels(config, true), 116);
 
   config.min_content_margin.right = Measure("100PX");
-  EXPECT_EQ(ihtml::page_column_gutter_pixels(config), 200);
+  EXPECT_EQ(ihtml::page_column_gutter_pixels(config, true), 200);
 
   // a smaller floor changes nothing, and the top and bottom are no gutter
   config.min_content_margin.left = Measure("1px");
   config.min_content_margin.right = Measure("1px");
   config.min_content_margin.top = Measure("100px");
-  EXPECT_EQ(ihtml::page_column_gutter_pixels(config), 32);
+  EXPECT_EQ(ihtml::page_column_gutter_pixels(config, true), 32);
 
   // css applies these, the fit cannot count them
   config.min_content_margin.left = Measure("100em");
   config.min_content_margin.right = Measure("50%");
-  EXPECT_EQ(ihtml::page_column_gutter_pixels(config), 32);
+  EXPECT_EQ(ihtml::page_column_gutter_pixels(config, true), 32);
+}
+
+TEST(html_common, pages_without_borders_have_only_the_margin_as_gutter) {
+  HtmlConfig config;
+  EXPECT_EQ(ihtml::page_column_gutter_pixels(config, false), 0);
+
+  config.min_content_margin.left = Measure("10px");
+  EXPECT_EQ(ihtml::page_column_gutter_pixels(config, false), 10);
 }
 
 TEST(html_common, an_opaque_color_is_a_hex_triplet) {

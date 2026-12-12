@@ -168,7 +168,9 @@ css_pixels(const std::optional<Measure> &measure);
 /// Both side gutters the page column puts around its pages, in css pixels,
 /// raised where `config.min_content_margin` asks for more. A side the css
 /// resolves but this cannot — `em`, `%` — keeps the built-in gutter here.
-[[nodiscard]] double page_column_gutter_pixels(const HtmlConfig &config);
+/// Without @p borders there is no built-in gutter, only the margin.
+[[nodiscard]] double page_column_gutter_pixels(const HtmlConfig &config,
+                                               bool borders);
 
 /// The zoom the view opens at: `--odr-fit` fits @p content_pixels into
 /// `config.viewport_width`, or names who measures it instead, `--odr-zoom` pins

@@ -180,11 +180,12 @@ std::optional<double> html::css_pixels(const std::optional<Measure> &measure) {
                                              : std::nullopt;
 }
 
-double html::page_column_gutter_pixels(const HtmlConfig &config) {
+double html::page_column_gutter_pixels(const HtmlConfig &config,
+                                       const bool borders) {
+  const double gutter = borders ? page_column_side_gutter_pixels : 0;
   // Whatever `css_margin` drops, `css_pixels` drops too, so it need not run.
-  const auto side = [](const std::optional<Measure> &measure) {
-    return std::max(page_column_side_gutter_pixels,
-                    css_pixels(measure).value_or(0.0));
+  const auto side = [gutter](const std::optional<Measure> &measure) {
+    return std::max(gutter, css_pixels(measure).value_or(0.0));
   };
   return side(config.min_content_margin.left) +
          side(config.min_content_margin.right);
