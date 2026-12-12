@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.14.0 - 2026-12-12
+
 ### HTML output
 
 - `HtmlConfig::page_borders`, on by default, in every binding. Off, slides,
