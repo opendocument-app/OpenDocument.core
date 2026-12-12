@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
-import { Odr, OdrError, fixture, minimalOds, minimalOdt } from './helper.mjs';
+import { Odr, OdrError, fixture, minimalOds, minimalOdt, minimalPdf } from './helper.mjs';
 
 describe('render', () => {
   let odr;
@@ -179,6 +179,18 @@ describe('render', () => {
     } finally {
       column.close();
       single.close();
+    }
+  });
+
+  it('runs the pages edge to edge without page borders', () => {
+    const framed = odr.open(minimalPdf());
+    const borderless = odr.open(minimalPdf(), { pageBorders: false });
+    try {
+      assert.ok(!framed.render(0).html.includes('body .odr-page{'));
+      assert.ok(borderless.render(0).html.includes('body .odr-page{'));
+    } finally {
+      framed.close();
+      borderless.close();
     }
   });
 

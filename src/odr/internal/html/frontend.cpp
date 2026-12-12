@@ -375,6 +375,22 @@ void html::write_page_layout_style(const WritingState &state) {
   out.write_header_style_end();
 }
 
+void html::write_borderless_page_style(const WritingState &state,
+                                       const std::string_view column) {
+  if (state.config().page_borders) {
+    return;
+  }
+  HtmlWriter &out = state.out();
+  out.write_header_style_begin();
+  // `body` outranks the view's own rules and the dark stylesheet's shadow
+  out.out() << "@media screen{body " << column
+            << "{gap:0;padding:var(--odr-min-margin-top,0px) 0 "
+               "var(--odr-min-margin-bottom,0px)}"
+               "body .odr-page{margin:0 var(--odr-min-margin-right,0px) 0 "
+               "var(--odr-min-margin-left,0px);box-shadow:none}}";
+  out.write_header_style_end();
+}
+
 void html::write_page_layout_attribute(const HtmlConfig &config,
                                        const HtmlAttributeWriterCallback &clb) {
   if (config.page_layout == HtmlPageLayout::single) {

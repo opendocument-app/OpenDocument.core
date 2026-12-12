@@ -3300,6 +3300,7 @@ public:
     out.write_header_style_end();
     write_chunk_style(state);
     write_page_layout_style(state);
+    write_borderless_page_style(state, ".d");
     write_search_style(state);
     write_pdf_annotation_style(state);
     write_permissions(out);

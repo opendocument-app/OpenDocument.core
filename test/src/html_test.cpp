@@ -1110,6 +1110,36 @@ TEST(html, a_single_page_layout_marks_the_pages_and_the_body) {
             std::string::npos);
 }
 
+TEST(html, pages_without_borders_run_edge_to_edge) {
+  const auto render = [](const auto &input, const bool borders) {
+    HtmlConfig config;
+    config.page_borders = borders;
+    std::ostringstream out;
+    html::translate(input, config, Logger::null())
+        .write_html(config.document_output_file_name, out);
+    return out.str();
+  };
+  const auto check = [&](const auto &input, const std::string_view column) {
+    const std::string borderless = render(input, false);
+    EXPECT_NE(borderless.find("@media screen{body " + std::string(column) +
+                              "{gap:0;"),
+              std::string::npos);
+    EXPECT_NE(borderless.find("body .odr-page{margin:0 "), std::string::npos);
+
+    EXPECT_EQ(render(input, true).find("body .odr-page{"), std::string::npos);
+  };
+  check(create_document(FileType::office_open_xml_presentation), ".odr-pages");
+  check(open(TestData::test_file_path(
+                 "odr-public/pdf/opendocument-app-website.pdf"),
+             {}, Logger::null()),
+        ".d");
+
+  // a sheet is an `odr-page` too, and has no border to take away
+  EXPECT_EQ(render(create_document(FileType::office_open_xml_workbook), false)
+                .find("body .odr-page{"),
+            std::string::npos);
+}
+
 // `lazy-loading.md` decision 3: a pdf page after the first renders alone, and
 // the fonts are files that every page links.
 TEST(html, a_pdf_loads_its_later_pages) {

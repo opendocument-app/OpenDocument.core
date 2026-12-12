@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### HTML output
+
+- `HtmlConfig::page_borders`, on by default, in every binding. Off, slides,
+  drawing pages and pdf pages run edge to edge on screen, without the gaps,
+  margins and shadows of the column; `min_content_margin` still applies.
+
 ## v7.13.0 - 2026-12-12
 
 ### File types

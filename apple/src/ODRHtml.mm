@@ -134,6 +134,7 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
           ? @(static_cast<NSInteger>(*config.spreadsheet_viewport_mode))
           : nil;
   _pageLayout = static_cast<ODRHtmlPageLayout>(config.page_layout);
+  _pageBorders = config.page_borders ? YES : NO;
   _viewportContent = config.viewport_content.has_value()
                          ? to_nsstring(*config.viewport_content)
                          : nil;
@@ -233,6 +234,7 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
     config.spreadsheet_viewport_mode.reset();
   }
   config.page_layout = static_cast<odr::HtmlPageLayout>(_pageLayout);
+  config.page_borders = _pageBorders == YES;
   if (_viewportContent != nil) {
     config.viewport_content = to_string(_viewportContent);
   } else {

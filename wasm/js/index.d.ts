@@ -467,6 +467,9 @@ export interface HtmlConfig {
   /** `HtmlPageLayout`: sheets, slides and pages in one column, or one shown
    * at a time and turned by the page's `odr.setPage`. */
   pageLayout?: number;
+  /** Each slide, drawing page and pdf page as a sheet on a backdrop; false runs
+   * them edge to edge. */
+  pageBorders?: boolean;
   /** The width the output is shown at, in css pixels; fits paged content to it. */
   viewportWidth?: number;
   /** The zoom the view opens at, 1 being actual size; unset follows the fit. */

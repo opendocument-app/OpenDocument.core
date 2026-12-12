@@ -42,6 +42,10 @@ void write_chunk_style(const WritingState &state);
 /// once `viewport.js` names it. Before the script, and without it, every page
 /// shows. Nothing under `continuous`.
 void write_page_layout_style(const WritingState &state);
+/// Without `HtmlConfig::page_borders`, the pages in @p column edge to edge on
+/// screen, keeping only `min_content_margin`. Nothing with them.
+void write_borderless_page_style(const WritingState &state,
+                                 std::string_view column);
 /// `data-odr-page-layout` on the body of a paged view, if the layout is not
 /// the default.
 void write_page_layout_attribute(const HtmlConfig &config,

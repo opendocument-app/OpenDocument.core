@@ -84,6 +84,8 @@ public final class HtmlConfig {
   public HtmlViewportMode spreadsheetViewportMode;
   /** How a view of sheets, slides, drawing pages or pdf pages lays them out. */
   public HtmlPageLayout pageLayout = HtmlPageLayout.CONTINUOUS;
+  /** Draw each slide, drawing page and pdf page as a sheet on a backdrop; off, edge to edge. */
+  public boolean pageBorders = true;
   /** Raw {@code content} for the viewport meta tag; overrides the modes above when set. */
   public String viewportContent;
   /** The width the output is shown at, in css pixels; fits paged content to it. */
