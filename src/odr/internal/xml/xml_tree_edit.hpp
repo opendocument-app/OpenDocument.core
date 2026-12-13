@@ -198,6 +198,24 @@ public:
     return clone_shell_after_(element_id);
   }
 
+  /// A new `<tag>` of @p type beside @p element_id, in its parent.
+  ElementIdentifier insert_beside(const ElementIdentifier element_id,
+                                  const Placement where, const char *tag,
+                                  const ElementType type) const {
+    const NodeSpan span = node_span(element_id);
+    pugi::xml_node parent = span.first.parent();
+    const pugi::xml_node node =
+        where == Placement::after ? parent.insert_child_after(tag, span.last)
+                                  : parent.insert_child_before(tag, span.first);
+    const auto &[new_id, unused] = m_registry->create_element(type, node);
+    if (where == Placement::after) {
+      m_registry->insert_sibling_after(element_id, new_id);
+    } else {
+      m_registry->insert_sibling_before(element_id, new_id);
+    }
+    return new_id;
+  }
+
 private:
   Registry *m_registry{nullptr};
 

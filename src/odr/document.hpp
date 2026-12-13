@@ -26,6 +26,7 @@ class DocumentFile;
 class Drawing;
 class Element;
 class Frame;
+class LineBreak;
 class File;
 class Filesystem;
 class Paragraph;
@@ -141,6 +142,13 @@ public:
   [[nodiscard]] Text append_text(const Element &parent,
                                  const std::string &text) const;
 
+  /// A line break beside @p anchor, in its style.
+  [[nodiscard]] LineBreak insert_line_break_before(const Text &anchor) const;
+  [[nodiscard]] LineBreak insert_line_break_after(const Text &anchor) const;
+
+  /// A line break as the last child of @p paragraph.
+  [[nodiscard]] LineBreak append_line_break(const Paragraph &paragraph) const;
+
   /// Splits @p paragraph after @p after - one of its descendants, or an
   /// element that does not exist to move every child - into a new paragraph
   /// of the same style. Refuses where an element between the two is one it
@@ -204,6 +212,8 @@ private:
 
   [[nodiscard]] Text insert_text_(const Text &anchor, Placement where,
                                   const std::string &text) const;
+  [[nodiscard]] LineBreak insert_line_break_(const Text &anchor,
+                                             Placement where) const;
 
   [[nodiscard]] const internal::abstract::ParagraphAdapter *
   paragraphs_(const Paragraph &paragraph, ElementIdentifier &identifier) const;

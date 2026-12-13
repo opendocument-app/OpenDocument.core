@@ -23,9 +23,12 @@ void translate_element(const Element &element, const WritingState &state);
 /// filling one, and a span or a link is a style around what it holds, so a
 /// paragraph holding only those is still an empty line.
 [[nodiscard]] bool has_content(const ElementRange &children);
-/// A break where the paragraph holds nothing, so a blank line survives being
-/// pasted elsewhere; otherwise a break opportunity, or content all out of
-/// flow leaves no line box.
+/// Whether the last thing a reader sees is a line break, which leaves an
+/// empty last line.
+[[nodiscard]] bool ends_with_line_break(const ElementRange &children);
+/// A break where the last line holds nothing, so a blank line shows and
+/// survives being pasted elsewhere; otherwise a break opportunity, or content
+/// all out of flow leaves no line box.
 void write_paragraph_line_box(bool empty, const WritingState &state);
 /// Whether @p element carries the address an edit operation names.
 /// `contenteditable` is not written: the mode adds it to these runs.

@@ -485,38 +485,27 @@ public:
     return new_id;
   }
 
-  /// [ECMA-376] 17.3.3.31: creates a missing `w:r` for `w:t`, inheriting
-  /// paragraph-mark properties except revision marks (17.3.1.29).
+  /// [ECMA-376] 17.3.3.1: a `w:br` in the run's `w:r`.
+  [[nodiscard]] ElementIdentifier
+  text_insert_line_break(const ElementIdentifier element_id,
+                         const Placement where) const override {
+    return TreeEditor(*m_registry)
+        .insert_beside(element_id, where, "w:br", ElementType::line_break);
+  }
+
+  [[nodiscard]] ElementIdentifier
+  element_append_line_break(const ElementIdentifier element_id) const override {
+    const ElementIdentifier run_id = append_run_(element_id);
+    const auto &[new_id, unused] = m_registry->create_element(
+        ElementType::line_break, get_node(run_id).append_child("w:br"));
+    m_registry->append_child(run_id, new_id);
+    return new_id;
+  }
+
   [[nodiscard]] ElementIdentifier
   element_append_text(const ElementIdentifier element_id,
                       const std::string &text) const override {
-    const ElementType type = element_type(element_id);
-    if (type != ElementType::paragraph && type != ElementType::span &&
-        type != ElementType::link) {
-      throw UnsupportedOperation();
-    }
-    ElementIdentifier run_id = element_id;
-    if (type != ElementType::span) {
-      pugi::xml_node parent = get_node(element_id);
-      pugi::xml_node run = parent.append_child("w:r");
-      if (const pugi::xml_node mark = parent.child("w:pPr").child("w:rPr");
-          mark && element_type(element_id) == ElementType::paragraph) {
-        static constexpr std::array<std::string_view, 5> revisions = {
-            "w:ins", "w:del", "w:moveFrom", "w:moveTo", "w:rPrChange"};
-        pugi::xml_node properties = run.append_child("w:rPr");
-        for (const pugi::xml_node child : mark.children()) {
-          if (std::ranges::find(revisions, std::string_view(child.name())) ==
-              std::end(revisions)) {
-            properties.append_copy(child);
-          }
-        }
-      }
-      const auto &[new_run_id, unused_run] =
-          m_registry->create_element(ElementType::span, run);
-      m_registry->append_child(element_id, new_run_id);
-      run_id = new_run_id;
-    }
-
+    const ElementIdentifier run_id = append_run_(element_id);
     const NodeSpan span = write_text_nodes(get_node(run_id), {}, text, "w");
     const auto &[new_id, unused_element, unused_text] =
         m_registry->create_text_element(span.first, span.last);
@@ -781,6 +770,38 @@ private:
   [[nodiscard]] pugi::xml_node
   get_node(const ElementIdentifier element_id) const {
     return m_registry->element_at(element_id).node;
+  }
+
+  /// @p element_id where it is a `w:r`, else a new last `w:r` in it.
+  /// [ECMA-376] 17.3.3.31: it inherits the paragraph-mark properties except
+  /// revision marks (17.3.1.29).
+  [[nodiscard]] ElementIdentifier
+  append_run_(const ElementIdentifier element_id) const {
+    const ElementType type = element_type(element_id);
+    if (type == ElementType::span) {
+      return element_id;
+    }
+    if (type != ElementType::paragraph && type != ElementType::link) {
+      throw UnsupportedOperation();
+    }
+    pugi::xml_node parent = get_node(element_id);
+    pugi::xml_node run = parent.append_child("w:r");
+    if (const pugi::xml_node mark = parent.child("w:pPr").child("w:rPr");
+        mark && type == ElementType::paragraph) {
+      static constexpr std::array<std::string_view, 5> revisions = {
+          "w:ins", "w:del", "w:moveFrom", "w:moveTo", "w:rPrChange"};
+      pugi::xml_node properties = run.append_child("w:rPr");
+      for (const pugi::xml_node child : mark.children()) {
+        if (std::ranges::find(revisions, std::string_view(child.name())) ==
+            std::end(revisions)) {
+          properties.append_copy(child);
+        }
+      }
+    }
+    const auto &[run_id, unused] =
+        m_registry->create_element(ElementType::span, run);
+    m_registry->append_child(element_id, run_id);
+    return run_id;
   }
 
   [[nodiscard]] pugi::xml_node

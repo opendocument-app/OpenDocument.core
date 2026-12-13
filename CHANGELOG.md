@@ -16,6 +16,17 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Editing
+
+- Shift+Enter puts a line break into a paragraph, and Backspace or Delete
+  next to one takes it out, in odt, odp, docx and pptx. The page refused it.
+  The op is `insertLineBreak`; `Document::insert_line_break_before`,
+  `insert_line_break_after` and `append_line_break` are the C++ calls.
+
+### HTML output
+
+- A paragraph that ends in a line break shows its empty last line.
+
 ## v7.14.0 - 2026-12-12
 
 ### HTML output

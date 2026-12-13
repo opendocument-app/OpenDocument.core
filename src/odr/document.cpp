@@ -288,6 +288,38 @@ Text Document::append_text(const Element &parent,
   return {adapter, identifier, adapter->text_adapter(identifier)};
 }
 
+LineBreak Document::insert_line_break_before(const Text &anchor) const {
+  return insert_line_break_(anchor, Placement::before);
+}
+
+LineBreak Document::insert_line_break_after(const Text &anchor) const {
+  return insert_line_break_(anchor, Placement::after);
+}
+
+LineBreak Document::insert_line_break_(const Text &anchor,
+                                       const Placement where) const {
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const ElementIdentifier anchor_id = check_(anchor);
+  const internal::abstract::TextAdapter *runs =
+      adapter->text_adapter(anchor_id);
+  if (runs == nullptr) {
+    throw std::invalid_argument("element " + std::to_string(anchor_id) +
+                                " is not a text element");
+  }
+  const ElementIdentifier identifier =
+      runs->text_insert_line_break(anchor_id, where);
+  return {adapter, identifier, adapter->line_break_adapter(identifier)};
+}
+
+LineBreak Document::append_line_break(const Paragraph &paragraph) const {
+  ElementIdentifier paragraph_id{};
+  std::ignore = paragraphs_(paragraph, paragraph_id);
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const ElementIdentifier identifier =
+      adapter->element_append_line_break(paragraph_id);
+  return {adapter, identifier, adapter->line_break_adapter(identifier)};
+}
+
 /// The adapter @p paragraph answers to, refusing an element that is not a
 /// paragraph of this document.
 const internal::abstract::ParagraphAdapter *

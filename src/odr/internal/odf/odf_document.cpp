@@ -2261,6 +2261,23 @@ public:
     return new_id;
   }
 
+  [[nodiscard]] ElementIdentifier
+  text_insert_line_break(const ElementIdentifier element_id,
+                         const Placement where) const override {
+    return TreeEditor(*m_registry)
+        .insert_beside(element_id, where, "text:line-break",
+                       ElementType::line_break);
+  }
+
+  [[nodiscard]] ElementIdentifier
+  element_append_line_break(const ElementIdentifier element_id) const override {
+    const auto &[new_id, unused] = m_registry->create_element(
+        ElementType::line_break,
+        get_node(element_id).append_child("text:line-break"));
+    m_registry->append_child(element_id, new_id);
+    return new_id;
+  }
+
   [[nodiscard]] std::vector<ElementIdentifier>
   presentation_slide_layouts() const override {
     return m_document->slide_layouts();

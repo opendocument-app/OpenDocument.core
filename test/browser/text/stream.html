@@ -263,11 +263,50 @@
               document.querySelectorAll('x-p[data-odr-id="9:2"]').length === 1,
             texts()
           );
+          odr.editing.receive({
+            type: "transaction",
+            revision: 20,
+            ops: [{ op: "insertLineBreak", after: "9:1", id: "9:3" }],
+          });
+          var remoteBreak = document.querySelector('br[data-odr-id="9:3"]');
+          check(
+            "a line break is shown after the run it names",
+            remoteBreak !== null &&
+              remoteBreak.previousSibling === run("9:1") &&
+              remoteBreak.nextSibling.nodeName === "X-S" &&
+              remoteBreak.parentNode.lastChild.nodeName === "BR"
+          );
+          odr.editing.receive({
+            type: "transaction",
+            revision: 21,
+            ops: [{ op: "removeElement", id: "9:3" }],
+          });
+          check(
+            "its removal takes the line it opened with it",
+            document.querySelector('br[data-odr-id="9:3"]') === null &&
+              run("9:1").nextSibling.nodeName === "WBR"
+          );
+          odr.editing.receive({
+            type: "transaction",
+            revision: 22,
+            ops: [{ op: "restoreElement", id: "9:3" }],
+          });
+          check(
+            "and its restore brings both back",
+            remoteBreak.isConnected &&
+              remoteBreak.nextSibling.nodeName === "X-S" &&
+              remoteBreak.parentNode.lastChild.nodeName === "BR"
+          );
+          odr.editing.receive({
+            type: "transaction",
+            revision: 23,
+            ops: [{ op: "removeElement", id: "9:3" }],
+          });
           check(
             "a transaction naming what the page lacks is not taken",
             odr.editing.receive({
               type: "transaction",
-              revision: 20,
+              revision: 24,
               ops: [
                 { op: "insertText", id: 21, offset: 0, text: "?" },
                 { op: "insertText", id: 999, offset: 0, text: "?" },

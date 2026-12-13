@@ -496,3 +496,21 @@ TEST(EditReplay, a_split_redone_brings_back_the_paragraph_it_created) {
             (std::vector<std::string>{"one ", "two", "three"}));
   EXPECT_EQ(paragraph_id(document, 1), tail);
 }
+
+TEST(EditReplay, a_line_break_is_taken_back_by_its_inverse) {
+  const Document document = text_document();
+  const ElementIdentifier one = run_id(document, 0, 0);
+  EditReplay replay(document);
+
+  const nlohmann::json result = replay.apply(
+      envelope({{{"op", "insertLineBreak"}, {"after", one}, {"id", "0:1"}}}));
+  const ElementIdentifier created = result.at("ids").at("0:1");
+  ASSERT_EQ(document.element_by_id(created).type(), ElementType::line_break);
+  EXPECT_EQ(
+      result.at("inverse"),
+      nlohmann::json::array({{{"op", "removeElement"}, {"id", created}}}));
+
+  replay.apply(envelope(result.at("inverse")));
+
+  EXPECT_FALSE(document.element_by_id(created));
+}

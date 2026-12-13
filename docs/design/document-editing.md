@@ -115,6 +115,7 @@ trusts it.
 | `insertText` | `id`, `offset`, `text` | inserts into one run | `deleteText` |
 | `deleteText` | `id`, `offset`, `text` | deletes `text`, which must be there | `insertText` |
 | `insertRun` | `after`, `before` or `parent`, `text`, `id` | a new run beside the named one with the same style, or the last in `parent`; may create a format wrapper | `removeElement` |
+| `insertLineBreak` | `after`, `before` or `parent`, `id` | a line break beside the named run, in its style, or the last in the paragraph `parent` | `removeElement` |
 | `removeElement` | `id` | unlinks the element and keeps it for a restore | `restoreElement` |
 | `restoreElement` | `id` | brings back the removed element `id` is or sits in, where it sat | `removeElement` |
 | `splitParagraph` | `paragraph`, `after` (optional), `id` | the children after `after` move into a new paragraph that copies the style; no `after` moves all of them. An `id` that names a removed paragraph, a number or a created id, brings that one back instead | `mergeParagraph` |
@@ -213,7 +214,7 @@ of a span leaves an empty copy of that span, which is valid in both formats.
 
 ## What the editor does with a keystroke
 
-Every edit is one of two shapes:
+Every edit is one of three shapes:
 
 - A range replaced by some text: typing, replacing a selection, every delete,
   each line of a paste. Inside one run it is a `deleteText` and an
@@ -221,6 +222,9 @@ Every edit is one of two shapes:
   between. Across paragraphs it is that plus a `mergeParagraph`.
 - A split where the caret sits: Enter, and every line break in a paste. The
   run is cut in two first (decision 3) unless the caret is at a run boundary.
+- A line break where the caret sits: Shift+Enter. The run is cut as for a
+  split, and `insertLineBreak` goes after the first half. A delete key next
+  to a line break takes the break and no character.
 
 Two rules the checks pin down:
 
@@ -228,9 +232,10 @@ Two rules the checks pin down:
   direction the key names, or the paragraph boundary at the start of a
   paragraph. An Android WebView is reported to leave the range out. The word
   and line deletes are not extended this way and do nothing.
-- The line box stays as a fresh render writes it: `<br>` where a paragraph
-  holds nothing, `<wbr>` where it holds something. An edited page then looks
-  like a re-rendered one.
+- The line box stays as a fresh render writes it: `<br>` where the last line
+  of a paragraph holds nothing, `<wbr>` where it holds something. An edited
+  page then looks like a re-rendered one. A line break is a `<br>` with a
+  `data-odr-id`, followed by the empty `x-s` that carries its style.
 
 `replaceRange` removes the runs between its ends. It also removes a frame that
 holds no run, a picture or a plain shape. A frame that holds runs is a text

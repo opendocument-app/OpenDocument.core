@@ -187,6 +187,35 @@ bool html::has_content(const ElementRange &children) {
   return false;
 }
 
+bool html::ends_with_line_break(const ElementRange &children) {
+  bool result = false;
+  for (const Element child : children) {
+    switch (child.type()) {
+    case ElementType::bookmark:
+      break;
+    case ElementType::line_break:
+      result = true;
+      break;
+    case ElementType::span:
+    case ElementType::link:
+    case ElementType::group:
+      if (has_content(child.children())) {
+        result = ends_with_line_break(child.children());
+      }
+      break;
+    case ElementType::text:
+      if (!child.as_text().content().empty()) {
+        result = false;
+      }
+      break;
+    default:
+      result = false;
+      break;
+    }
+  }
+  return result;
+}
+
 void html::write_paragraph_line_box(const bool empty,
                                     const WritingState &state) {
   state.out().write_element_begin(
@@ -389,7 +418,11 @@ void html::translate_line_break(const Element &element,
   const LineBreak line_break = element.as_line_break();
 
   state.out().write_element_begin(
-      "br", HtmlElementOptions().set_close_type(HtmlCloseType::none));
+      "br", HtmlElementOptions()
+                .set_close_type(HtmlCloseType::none)
+                .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
+                  write_edit_address(element, state, clb);
+                }));
   state.out().write_element_begin(
       "x-s", HtmlElementOptions().set_inline(true).set_style(
                  translate_text_style(line_break.style())));
@@ -442,8 +475,10 @@ void html::translate_paragraph(const Element &element,
     state.out().write_element_end("x-s");
   }
   translate_children(paragraph.children(), state);
-  write_paragraph_line_box(marker.empty() && !has_content(paragraph.children()),
-                           state);
+  write_paragraph_line_box(
+      (marker.empty() && !has_content(paragraph.children())) ||
+          ends_with_line_break(paragraph.children()),
+      state);
   state.out().write_element_end("x-p");
 }
 
