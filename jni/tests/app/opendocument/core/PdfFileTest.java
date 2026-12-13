@@ -46,7 +46,7 @@ class PdfFileTest {
     Path pdf = TestFiles.pdfFile(tempDir);
     try (DecodedFile file = Odr.open(pdf.toString())) {
       PdfFile pdfFile = file.asPdfFile();
-      assertThrows(OdrException.class, () -> pdfFile.annotate("{\"version\": 2}"));
+      assertThrows(OdrException.class, () -> pdfFile.annotate("{\"version\": 3}"));
       assertThrows(OdrException.class, () -> pdfFile.annotate("not json"));
     }
   }

@@ -66,7 +66,7 @@ def test_annotate_writes_ink(pdf_path):
 
 def test_annotate_refuses_a_payload_it_does_not_understand(pdf_path):
     with pytest.raises(ValueError):
-        annotate(pdf_path, {"version": 2, "annotations": []})
+        annotate(pdf_path, {"version": 3, "annotations": []})
     with pytest.raises(ValueError):
         annotate(
             pdf_path,

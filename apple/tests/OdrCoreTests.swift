@@ -1171,7 +1171,7 @@ final class PdfAnnotationTests: XCTestCase {
 
   func testAnnotateRefusesAPayloadItDoesNotUnderstand() throws {
     let file = try DecodedFile.decode(path: try Fixture.pdf()).asPdfFile()
-    XCTAssertThrowsError(try file.annotate("{\"version\": 2}"))
+    XCTAssertThrowsError(try file.annotate("{\"version\": 3}"))
     XCTAssertThrowsError(try file.annotate("not json"))
   }
 }
