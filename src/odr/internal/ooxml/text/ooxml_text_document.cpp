@@ -91,8 +91,11 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
   m_page_layout =
       read_page_layout(m_document_xml.document_element().child("w:body"));
 
-  m_root_element = parse_tree(
-      m_element_registry, m_document_xml.document_element().child("w:body"));
+  m_numbering_registry = NumberingRegistry(m_numbering_xml.document_element(),
+                                           m_styles_xml.document_element());
+  m_root_element =
+      parse_tree(m_element_registry, m_numbering_registry,
+                 m_document_xml.document_element().child("w:body"));
 
   pugi::xml_document theme;
   if (const auto path = parse_relationship_target(
@@ -102,8 +105,6 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
   }
   m_style_registry =
       StyleRegistry(m_styles_xml.document_element(), theme.document_element());
-  m_numbering_registry = NumberingRegistry(m_numbering_xml.document_element(),
-                                           m_styles_xml.document_element());
 
   resolve_list_numbering(m_element_registry, m_numbering_registry,
                          m_root_element);
@@ -300,6 +301,43 @@ std::string Document::default_numbering(const ListType type) {
                                            m_styles_xml.document_element());
   m_numbering_changed = true;
   return num_id;
+}
+
+std::string Document::restart_numbering(const std::string &num_id,
+                                        const std::uint32_t start) {
+  pugi::xml_node numbering = m_numbering_xml.document_element();
+  pugi::xml_node source;
+  std::uint32_t next_num_id = 1;
+  for (const pugi::xml_node num : numbering.children("w:num")) {
+    next_num_id = std::max(next_num_id, num.attribute("w:numId").as_uint() + 1);
+    if (num_id == num.attribute("w:numId").value()) {
+      source = num;
+    }
+  }
+  const std::string result = std::to_string(next_num_id);
+  const pugi::xml_node cleanup = numbering.child("w:numIdMacAtCleanup");
+  pugi::xml_node num = cleanup ? numbering.insert_copy_before(source, cleanup)
+                               : numbering.append_copy(source);
+  num.attribute("w:numId").set_value(result.c_str());
+
+  pugi::xml_node level = num.find_child([](const pugi::xml_node child) {
+    return std::string_view(child.name()) == "w:lvlOverride" &&
+           child.attribute("w:ilvl").as_uint() == 0;
+  });
+  if (!level) {
+    level = num.append_child("w:lvlOverride");
+    level.append_attribute("w:ilvl").set_value(0);
+  }
+  // [ECMA-376] 17.9.8 `CT_NumLvl`: `w:startOverride` before `w:lvl`
+  level.remove_child("w:startOverride");
+  level.prepend_child("w:startOverride")
+      .append_attribute("w:val")
+      .set_value(start);
+
+  m_numbering_registry = NumberingRegistry(m_numbering_xml.document_element(),
+                                           m_styles_xml.document_element());
+  m_numbering_changed = true;
+  return result;
 }
 
 void Document::save(std::ostream & /*out*/, const char * /*password*/) const {
@@ -598,7 +636,9 @@ public:
       const std::string num_id = num_id_for_(element_id, *list);
       if (list->level() > 0) {
         const pugi::xml_node before = paragraph_before_(node);
-        if (!is_list_paragraph(before) || list_num_id(before) != num_id ||
+        if (!is_list_paragraph(before) ||
+            !m_document->numbering_registry().shares_numbering(
+                list_num_id(before), num_id) ||
             list_level(before) + 1 < list->level()) {
           throw UnsupportedOperation();
         }
@@ -614,6 +654,50 @@ public:
           list->level());
       numbering.append_child("w:numId").append_attribute("w:val").set_value(
           num_id.c_str());
+    }
+    relist_(element_id);
+    renumber_lists_();
+  }
+
+  [[nodiscard]] std::optional<std::uint32_t>
+  paragraph_list_start(const ElementIdentifier element_id) const override {
+    const std::optional<ListCount> &count =
+        m_registry->list_marker(element_parent(element_id)).count;
+    return count.has_value() && count->restarts()
+               ? std::optional(count->definition().start())
+               : std::nullopt;
+  }
+
+  void paragraph_set_list_start(
+      const ElementIdentifier element_id,
+      const std::optional<std::uint32_t> start) const override {
+    const pugi::xml_node node = get_node(element_id);
+    const std::string num_id = list_num_id(node);
+    if (list_level(node) > 0 || kind_of_(num_id, 0) != ListType::ordered) {
+      throw UnsupportedOperation();
+    }
+    std::string to;
+    if (start.has_value()) {
+      to = m_document->restart_numbering(num_id, *start);
+    } else if (paragraph_list_start(element_id).has_value()) {
+      to = numbered_before_(node);
+    }
+    if (to.empty()) {
+      return;
+    }
+    // the paragraph and every one after it that counts with it
+    bool after = false;
+    for (const pugi::xpath_node each :
+         node.root().select_nodes("//w:p[w:pPr/w:numPr]")) {
+      after = after || each.node() == node;
+      if (after && list_num_id(each.node()) == num_id) {
+        each.node()
+            .child("w:pPr")
+            .child("w:numPr")
+            .child("w:numId")
+            .attribute("w:val")
+            .set_value(to.c_str());
+      }
     }
     relist_(element_id);
     renumber_lists_();
@@ -1034,6 +1118,24 @@ private:
     return after;
   }
 
+  /// The `w:numId` of the nearest paragraph before @p node that numbers the
+  /// first level, empty where there is none.
+  [[nodiscard]] std::string numbered_before_(const pugi::xml_node node) const {
+    std::string result;
+    for (const pugi::xpath_node each :
+         node.root().select_nodes("//w:p[w:pPr/w:numPr]")) {
+      if (each.node() == node) {
+        break;
+      }
+      if (const std::string num_id = list_num_id(each.node());
+          list_level(each.node()) == 0 &&
+          kind_of_(num_id, 0) == ListType::ordered) {
+        result = num_id;
+      }
+    }
+    return result;
+  }
+
   [[nodiscard]] ListType kind_of_(const std::string &num_id,
                                   const std::uint32_t level) const {
     const ListNumberFormat format =
@@ -1044,25 +1146,27 @@ private:
                : ListType::ordered;
   }
 
-  /// @p list's `w:numId`, else the one of a list of its kind next to the
-  /// paragraph, else the document's default.
+  /// The `w:numId` of the paragraph or a neighbour that shares its numbering
+  /// with @p list's, else @p list's; without a style, the one of a list of its
+  /// kind there, else the document's default.
   [[nodiscard]] std::string num_id_for_(const ElementIdentifier element_id,
                                         const ParagraphList &list) const {
-    if (list.has_style()) {
-      if (!m_document->numbering_registry().has(list.style())) {
-        throw std::invalid_argument("no numbering " + list.style());
-      }
-      return list.style();
+    const NumberingRegistry &numbering = m_document->numbering_registry();
+    if (list.has_style() && !numbering.has(list.style())) {
+      throw std::invalid_argument("no numbering " + list.style());
     }
     const pugi::xml_node node = get_node(element_id);
     for (const pugi::xml_node near :
          {node, paragraph_before_(node), paragraph_after_(node)}) {
       if (is_list_paragraph(near) &&
-          kind_of_(list_num_id(near), list.level()) == list.type()) {
+          (list.has_style()
+               ? numbering.shares_numbering(list_num_id(near), list.style())
+               : kind_of_(list_num_id(near), list.level()) == list.type())) {
         return list_num_id(near);
       }
     }
-    return m_document->default_numbering(list.type());
+    return list.has_style() ? list.style()
+                            : m_document->default_numbering(list.type());
   }
 
   /// Builds the lists around @p paragraph_id again from the `w:numPr` of
@@ -1142,7 +1246,8 @@ private:
       const auto end = std::find_if(
           std::next(it), paragraphs.end(), [&](const ElementIdentifier id) {
             return !is_list_paragraph(get_node(id)) ||
-                   !continues_list(first, get_node(id));
+                   !continues_list(m_document->numbering_registry(), first,
+                                   get_node(id));
           });
       place(link_list(*m_registry, std::span(it, end)));
       it = end;

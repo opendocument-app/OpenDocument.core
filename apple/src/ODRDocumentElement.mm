@@ -642,6 +642,29 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
   });
 }
 
+- (nullable NSNumber *)listStart {
+  return guarded_value(
+      [&]() -> NSNumber * {
+        const odr::Paragraph paragraph = self.handle.as_paragraph();
+        if (!paragraph.has_list()) {
+          return nil;
+        }
+        const std::optional<std::uint32_t> start = paragraph.list_start();
+        return start.has_value() ? @(*start) : nil;
+      },
+      nil);
+}
+
+- (BOOL)setListStart:(nullable NSNumber *)start error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_paragraph().set_list_start(
+        start == nil ? std::nullopt
+                     : std::optional(
+                           static_cast<std::uint32_t>(start.unsignedIntValue)));
+    return YES;
+  });
+}
+
 @end
 
 @implementation ODRParagraphList

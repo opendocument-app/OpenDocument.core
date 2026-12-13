@@ -552,3 +552,26 @@ TEST(EditReplay, a_list_change_takes_back_the_style_it_resolved) {
                               {"list", {{"type", "roman"}, {"level", 0}}}}})),
                std::invalid_argument);
 }
+
+TEST(EditReplay, a_restart_takes_back_to_the_number_it_started_at) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const ElementIdentifier three = paragraph_id(document, 1);
+  std::ignore =
+      replay.apply(envelope({{{"op", "setParagraphList"},
+                              {"id", three},
+                              {"from", nullptr},
+                              {"list", {{"type", "ordered"}, {"level", 0}}}}}));
+
+  const nlohmann::json result = replay.apply(envelope(
+      {{{"op", "setListStart"}, {"id", three}, {"from", 1}, {"start", 4}}}));
+  EXPECT_EQ(
+      result.at("inverse").at(0),
+      nlohmann::json(
+          {{"op", "setListStart"}, {"id", three}, {"from", 4}, {"start", 1}}));
+  EXPECT_THROW(std::ignore = replay.apply(envelope({{{"op", "setListStart"},
+                                                     {"id", three},
+                                                     {"from", 4},
+                                                     {"start", 0}}})),
+               std::invalid_argument);
+}

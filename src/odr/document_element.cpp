@@ -10,6 +10,7 @@
 #include <odr/internal/util/string_util.hpp>
 
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 #include <fmt/format.h>
@@ -758,6 +759,23 @@ void Paragraph::remove_list() const {
   if (exists_()) {
     m_adapter2->paragraph_set_list(m_identifier, std::nullopt);
   }
+}
+
+std::optional<std::uint32_t> Paragraph::list_start() const {
+  if (!list().has_value()) {
+    throw ValueNotStated();
+  }
+  return m_adapter2->paragraph_list_start(m_identifier);
+}
+
+void Paragraph::set_list_start(const std::optional<std::uint32_t> start) const {
+  if (start == 0) {
+    throw std::invalid_argument("a list counts from 1");
+  }
+  if (!list().has_value()) {
+    throw UnsupportedOperation();
+  }
+  m_adapter2->paragraph_set_list_start(m_identifier, start);
 }
 
 ParagraphList::ParagraphList(const ListType type, const std::uint32_t level)

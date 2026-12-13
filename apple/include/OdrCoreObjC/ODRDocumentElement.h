@@ -323,6 +323,15 @@ NS_SWIFT_NAME(Paragraph)
 - (BOOL)setList:(ODRParagraphList *)list error:(NSError **)error;
 /// Takes the paragraph out of its list; the items after it count on.
 - (BOOL)removeList:(NSError **)error;
+/// The number the paragraph's item starts its list's numbering at: the first
+/// item of a list that continues no other, and one given a start; nil where it
+/// counts on or is in no list.
+@property(nonatomic, readonly, nullable) NSNumber *listStart;
+/// Starts the numbering again at `start`, from 1, at the paragraph's item, or
+/// lets it count on where nil; on the first item of a list, nil continues the
+/// nearest numbered list before it. A nested item, a bulleted level and a
+/// paragraph in no list refuse with `ODRErrorUnsupportedOperation`.
+- (BOOL)setListStart:(nullable NSNumber *)start error:(NSError **)error;
 @end
 
 /// `odr::Span`.

@@ -2202,6 +2202,19 @@ public:
     m_document->renumber_lists();
   }
 
+  [[nodiscard]] std::optional<std::uint32_t>
+  paragraph_list_start(const ElementIdentifier element_id) const override {
+    return odf::paragraph_list_start(*m_registry, element_id);
+  }
+
+  void paragraph_set_list_start(
+      const ElementIdentifier element_id,
+      const std::optional<std::uint32_t> start) const override {
+    set_paragraph_list_start(*m_registry, m_document->style_registry(),
+                             element_id, start);
+    m_document->renumber_lists();
+  }
+
   [[nodiscard]] ParagraphStyle
   paragraph_style(const ElementIdentifier element_id) const override {
     return get_intermediate_style(element_id).paragraph_style;

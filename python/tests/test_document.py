@@ -419,11 +419,16 @@ def test_set_list_puts_a_paragraph_into_a_list_and_out(odt_path, tmp_path):
     assert count.definition().format() == pyodr.ListNumberFormat.decimal
     assert count.definition().label()
     assert count.definition().start() == 1
-    assert not count.restarts()
+    assert count.restarts()
     assert count.above() == []
     definition = item.parent().as_list().definition()
     assert definition.style() == listed.style()
     assert definition.levels()[0].format() == pyodr.ListNumberFormat.decimal
+    assert paragraph.list_start() == 1
+    paragraph.set_list_start(4)
+    assert paragraph.list_start() == 4
+    with pytest.raises(ValueError):
+        paragraph.set_list_start(0)
 
     paragraph.remove_list()
     assert paragraph.list() is None

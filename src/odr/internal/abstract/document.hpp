@@ -653,6 +653,18 @@ public:
       [[maybe_unused]] const std::optional<ParagraphList> &list) const {
     throw UnsupportedOperation();
   }
+  /// The number the paragraph's item starts its numbering at, none where it
+  /// counts on (`Paragraph::list_start`).
+  [[nodiscard]] virtual std::optional<std::uint32_t> paragraph_list_start(
+      [[maybe_unused]] const ElementIdentifier element_id) const {
+    return std::nullopt;
+  }
+  /// `Paragraph::set_list_start`.
+  virtual void paragraph_set_list_start(
+      [[maybe_unused]] const ElementIdentifier element_id,
+      [[maybe_unused]] const std::optional<std::uint32_t> start) const {
+    throw UnsupportedOperation();
+  }
 
   /// Splits @p element_id after @p after_id - one of its descendants, or null
   /// to move every child - into a new paragraph of the same style.

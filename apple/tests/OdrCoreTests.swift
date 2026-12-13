@@ -823,15 +823,20 @@ final class DocumentSaveTests: XCTestCase {
     XCTAssertEqual(count.level, 0)
     XCTAssertEqual(count.definition.format, .decimal)
     XCTAssertEqual(count.definition.start, 1)
-    XCTAssertFalse(count.restarts)
+    XCTAssertTrue(count.restarts)
     XCTAssertTrue(count.above.isEmpty)
     let definition = try XCTUnwrap(
       root.firstDescendant(ofType: List.self)?.definition)
     XCTAssertEqual(definition.style, style)
     XCTAssertEqual(definition.levels.first?.format, .decimal)
+    XCTAssertEqual(paragraph.listStart?.intValue, 1)
+    try paragraph.setListStart(4)
+    XCTAssertEqual(paragraph.listStart?.intValue, 4)
+    try paragraph.setListStart(nil)
 
     try paragraph.removeList()
     XCTAssertNil(paragraph.list)
+    XCTAssertNil(paragraph.listStart)
   }
 
   func testSetParagraphStyleRefusesALineHeight() throws {

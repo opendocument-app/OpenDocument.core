@@ -294,9 +294,13 @@ private:
         above.push_back(read_level(list_style, at, *m_styles));
       }
 
+      // the first item of the first level starts its list, as one given a
+      // start does
+      bool restart = static_cast<bool>(start);
       if (has_own_paragraph(element.node)) {
         ListCounter &counter = m_counters[style_name];
-        if (start) {
+        restart = restart || (level == 0 && !counter.is_open(0));
+        if (restart) {
           counter.restart(level, 0);
         }
         start_skipped_levels(counter, list_style, level, *m_styles);
@@ -307,7 +311,7 @@ private:
       }
       ListCount count(style_name + "#" + std::to_string(m_restarts[style_name]),
                       level, std::move(definition), std::move(above));
-      marker.count = start ? count.with_restart() : std::move(count);
+      marker.count = restart ? count.with_restart() : std::move(count);
     }
     m_registry->set_list_marker(id, std::move(marker));
 
@@ -353,6 +357,47 @@ public:
     }
     leave_(paragraph_id);
     join_(paragraph_id, style, list->level());
+  }
+
+  void start(const ElementIdentifier paragraph_id,
+             const std::optional<std::uint32_t> start) const {
+    const ElementIdentifier item_id = parent_(paragraph_id);
+    const ElementIdentifier list_id = parent_(item_id);
+    if (!is_item_(item_id) || at_(item_id).first_child_id != paragraph_id ||
+        is_item_(parent_(list_id)) ||
+        m_registry->list_type(list_id) != ListType::ordered) {
+      throw UnsupportedOperation();
+    }
+    pugi::xml_node item = at_(item_id).node;
+    if (start.has_value()) {
+      xml::set_attribute(item, "text:start-value",
+                         std::to_string(*start).c_str());
+      return;
+    }
+    if (at_(list_id).first_child_id != item_id) {
+      item.remove_attribute("text:start-value");
+      return;
+    }
+    const ElementIdentifier numbered_id = numbered_before_(list_id);
+    if (numbered_id == null_element_id) {
+      return;
+    }
+    item.remove_attribute("text:start-value");
+    const std::string from = style_of_(list_id);
+    const std::string to = style_of_(numbered_id);
+    xml::set_attribute(at_(list_id).node, "text:style-name", to.c_str());
+    xml::set_attribute(at_(list_id).node, "text:continue-numbering", "true");
+    if (from != to) {
+      for (ElementIdentifier id = next_list_(list_id);
+           id != null_element_id && style_of_(id) == from &&
+           at_(id).node.attribute("text:continue-numbering").as_bool();
+           id = next_list_(id)) {
+        xml::set_attribute(at_(id).node, "text:style-name", to.c_str());
+      }
+    }
+    if (at_(list_id).previous_sibling_id == numbered_id) {
+      join_lists_(numbered_id, list_id);
+    }
   }
 
 private:
@@ -437,6 +482,48 @@ private:
     return id;
   }
 
+  /// The nearest list before the outermost list @p list_id, in document
+  /// order, that numbers its first level; null where there is none.
+  [[nodiscard]] ElementIdentifier
+  numbered_before_(ElementIdentifier list_id) const {
+    for (ElementIdentifier id = list_id;;) {
+      if (const ElementIdentifier previous_id = at_(id).previous_sibling_id;
+          previous_id != null_element_id) {
+        id = previous_id;
+        while (!is_list_(id) && at_(id).last_child_id != null_element_id) {
+          id = at_(id).last_child_id;
+        }
+      } else if (id = parent_(id); id == null_element_id) {
+        return null_element_id;
+      }
+      if (is_list_(id) && m_registry->list_type(id) == ListType::ordered) {
+        return id;
+      }
+    }
+  }
+
+  /// The next outermost list after the outermost list @p list_id, in
+  /// document order; null where there is none.
+  [[nodiscard]] ElementIdentifier next_list_(ElementIdentifier id) const {
+    for (bool descend = false;;) {
+      if (const ElementIdentifier child_id = at_(id).first_child_id;
+          descend && !is_list_(id) && child_id != null_element_id) {
+        id = child_id;
+      } else {
+        while (at_(id).next_sibling_id == null_element_id) {
+          if (id = parent_(id); id == null_element_id) {
+            return null_element_id;
+          }
+        }
+        id = at_(id).next_sibling_id;
+      }
+      if (is_list_(id)) {
+        return id;
+      }
+      descend = true;
+    }
+  }
+
   [[nodiscard]] bool is_kind_(const std::string &style, const ListType type,
                               const std::uint32_t level) const {
     const pugi::xml_node list_style = m_styles->list_style_node(style);
@@ -482,6 +569,9 @@ private:
       const bool item_emptied = at_(item_id).first_child_id == paragraph_id;
       const bool list_emptied =
           item_emptied && at_(list_id).first_child_id == item_id;
+      const std::string start =
+          item_emptied ? at_(item_id).node.attribute("text:start-value").value()
+                       : "";
 
       if (at_(paragraph_id).next_sibling_id != null_element_id) {
         pugi::xml_node rest =
@@ -492,7 +582,12 @@ private:
         }
       }
       if (at_(item_id).next_sibling_id != null_element_id) {
-        pugi::xml_node rest = at_(m_editor.cut_after(list_id, item_id)).node;
+        const ElementIdentifier rest_id = m_editor.cut_after(list_id, item_id);
+        pugi::xml_node rest = at_(rest_id).node;
+        if (!start.empty()) {
+          xml::set_attribute(at_(at_(rest_id).first_child_id).node,
+                             "text:start-value", start.c_str());
+        }
         if (!list_emptied) {
           rest.remove_attribute("xml:id");
           if (!is_item_(parent_(list_id))) {
@@ -519,11 +614,19 @@ private:
 
     if (level == 0 && style_of_(previous_id) != style &&
         style_of_(next_id) == style) {
+      const ElementIdentifier first_id = at_(next_id).first_child_id;
       const ElementIdentifier item_id = m_editor.append_new(
           next_id, "text:list-item", ElementType::list_item);
-      m_editor.move_beside(item_id, at_(next_id).first_child_id,
-                           Placement::before);
+      m_editor.move_beside(item_id, first_id, Placement::before);
       m_editor.move_into(paragraph_id, item_id);
+      // a restart stays with the numbering
+      pugi::xml_node first = at_(first_id).node;
+      if (const pugi::xml_attribute start =
+              first.attribute("text:start-value")) {
+        xml::set_attribute(at_(item_id).node, "text:start-value",
+                           start.value());
+        first.remove_attribute(start);
+      }
       return;
     }
 
@@ -645,6 +748,22 @@ void set_paragraph_list(ElementRegistry &registry, StyleRegistry &styles,
                         const ElementIdentifier paragraph_id,
                         const std::optional<ParagraphList> &list) {
   ListEditor(registry, styles).set(paragraph_id, list);
+}
+
+std::optional<std::uint32_t>
+paragraph_list_start(const ElementRegistry &registry,
+                     const ElementIdentifier paragraph_id) {
+  const std::optional<ListCount> &count =
+      registry.list_marker(registry.element_at(paragraph_id).parent_id).count;
+  return count.has_value() && count->restarts()
+             ? std::optional(count->definition().start())
+             : std::nullopt;
+}
+
+void set_paragraph_list_start(ElementRegistry &registry, StyleRegistry &styles,
+                              const ElementIdentifier paragraph_id,
+                              const std::optional<std::uint32_t> start) {
+  ListEditor(registry, styles).start(paragraph_id, start);
 }
 
 void resolve_list_numbering(ElementRegistry &registry,

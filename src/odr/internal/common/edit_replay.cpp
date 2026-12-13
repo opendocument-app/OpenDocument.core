@@ -241,6 +241,9 @@ public:
     if (name == "setParagraphList") {
       return set_paragraph_list(op);
     }
+    if (name == "setListStart") {
+      return set_list_start(op);
+    }
     if (name == "setCell") {
       return set_cell(op);
     }
@@ -606,6 +609,30 @@ private:
             {"id", paragraph.identifier()},
             {"from", paragraph_list_json(paragraph)},
             {"list", before}};
+  }
+
+  nlohmann::json set_list_start(const nlohmann::json &op) const {
+    const Paragraph paragraph = paragraph_of(op, "id");
+    std::ignore = list_start_of(op.at("from"));
+    const nlohmann::json before = list_start_json(paragraph.list_start());
+    paragraph.set_list_start(list_start_of(op.at("start")));
+    return {{"op", "setListStart"},
+            {"id", paragraph.identifier()},
+            {"from", list_start_json(paragraph.list_start())},
+            {"start", before}};
+  }
+
+  static std::optional<std::uint32_t>
+  list_start_of(const nlohmann::json &json) {
+    if (json.is_null()) {
+      return std::nullopt;
+    }
+    return integer<std::uint32_t>(json);
+  }
+
+  static nlohmann::json
+  list_start_json(const std::optional<std::uint32_t> start) {
+    return start.has_value() ? nlohmann::json(*start) : nlohmann::json();
   }
 
   nlohmann::json set_cell(const nlohmann::json &op) const {

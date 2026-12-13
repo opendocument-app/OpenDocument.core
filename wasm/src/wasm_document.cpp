@@ -265,6 +265,31 @@ emscripten::val list_definition(const Handle handle, const double id) {
   });
 }
 
+emscripten::val list_start(const Handle handle, const double id) {
+  return guarded([&] {
+    const std::optional<std::uint32_t> start =
+        element_of(session(handle), id).as_paragraph().list_start();
+    return ok(start.has_value() ? emscripten::val(*start)
+                                : emscripten::val::null());
+  });
+}
+
+emscripten::val set_list_start(const Handle handle, const double id,
+                               const emscripten::val start) {
+  return guarded([&] {
+    const Paragraph paragraph = element_of(session(handle), id).as_paragraph();
+    if (start.isNull()) {
+      paragraph.set_list_start(std::nullopt);
+      return ok();
+    }
+    if (!start.isNumber()) {
+      throw std::invalid_argument("a list start is a number or null");
+    }
+    paragraph.set_list_start(index_of(start.as<double>()));
+    return ok();
+  });
+}
+
 emscripten::val set_cell_style(const Handle handle, const double sheet,
                                const double column, const double row,
                                const emscripten::val style) {
@@ -557,6 +582,8 @@ EMSCRIPTEN_BINDINGS(odr_document) {
   emscripten::function("setParagraphList", &odr::wasm::set_paragraph_list);
   emscripten::function("listItemCount", &odr::wasm::list_item_count);
   emscripten::function("listDefinition", &odr::wasm::list_definition);
+  emscripten::function("listStart", &odr::wasm::list_start);
+  emscripten::function("setListStart", &odr::wasm::set_list_start);
   emscripten::function("splitParagraph", &odr::wasm::split_paragraph);
   emscripten::function("mergeParagraphWithNext",
                        &odr::wasm::merge_paragraph_with_next);

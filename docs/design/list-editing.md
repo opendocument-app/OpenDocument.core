@@ -159,6 +159,47 @@ numbers `1.`, `a.`, `i.` by level. The list `div` carries its style and every
 level's format (`data-odr-list`), so the page can mark an item at a level no
 item showed yet.
 
+## Phase 3 decisions
+
+### 10. A restart is the number an item starts at
+
+```json
+{"op": "setListStart", "id": 9, "from": null, "start": 5}
+```
+
+`start` is the number a first-level item of a numbered list counts from, the
+numbering starting again there, or `null` where it counts on from the item
+before. "Restart at 1" is `1`, "set numbering value" is any other number, and
+"continue numbering" is `null`. The op is its own inverse with `from` and
+`start` swapped. A nested item, a bulleted level and a paragraph in no list
+refuse with `unsupportedEdit`; their numbers follow the item above.
+
+An item reads as starting where its counter starts there: the first item of a
+list that does not continue another one, and an item with a start value.
+
+- **ODF** writes `text:start-value` on the item and takes it away for `null`.
+  On the first item of a list, `null` makes the list continue the nearest
+  numbered list before it: it takes that list's style and
+  `text:continue-numbering`, and joins it where the two are next to each other.
+  The lists after it that continued its old style take the new one too. With
+  no numbered list before it, nothing changes.
+- **docx** gives the item, and every paragraph after it with its `w:numId`, a
+  new `w:num`: a copy of its own with a `w:startOverride` on the first level.
+  `null` gives them the `w:numId` of the nearest numbered first-level paragraph
+  before them, so they continue it.
+- A docx list goes on where a first-level item's `w:numId` shares its
+  `w:abstractNum` with the one before, as Word shows it. So a restart splits
+  no list, and a `w:numId` named on the wire stands for the numbering it shares
+  an `w:abstractNum` with: an item keeps its own, and a paragraph next to the
+  list takes the neighbour's.
+- A restart stays with the numbering: where the item that starts it leaves
+  its list, or a paragraph joins in front of it, the item that is now first
+  starts at that number.
+
+The page only marks the item, as both formats count the same from there.
+Merging away an item that restarts keeps the restart in docx, on the item
+after it, and drops it in ODF and the page.
+
 ## Phases
 
 1. **Items behave**: Enter, Backspace and cross-item deletes in existing lists,
@@ -170,7 +211,8 @@ item showed yet.
    `toggle("list")`, `supports`, and `onSelectionChange`. Public C++
    `Paragraph::list()`, `set_list(ParagraphList)` and `remove_list()`, then
    the bindings.
-3. **Numbering control**: restart / continue, start value, format.
+3. **Numbering control**: restart / continue and the start value (decision
+   10), then the number format and bullet glyph.
 4. **pptx**: read bullets first (`a:buChar`, `a:buAutoNum`, `a:buNone`
    through the `lvl` cascade). That changes the rendering of most decks, so
    the reference outputs need regenerating. Then write `a:pPr` bullets.

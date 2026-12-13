@@ -202,6 +202,27 @@ TEST(EditTransform, a_whole_run_replacement_conflicts_with_a_text_change) {
                EditConflict);
 }
 
+TEST(EditTransform, two_list_changes_of_one_paragraph_conflict) {
+  const nlohmann::json restart = {
+      {"op", "setListStart"}, {"id", 7}, {"from", nullptr}, {"start", 3}};
+  const nlohmann::json unlist = {{"op", "setParagraphList"},
+                                 {"id", 7},
+                                 {"from", {{"type", "ordered"}, {"level", 0}}},
+                                 {"list", nullptr}};
+  for (const auto &[op, applied] :
+       {std::pair(restart, restart), std::pair(restart, unlist),
+        std::pair(unlist, restart)}) {
+    EXPECT_THROW(std::ignore = transform(nlohmann::json::array({op}),
+                                         nlohmann::json::array({applied})),
+                 EditConflict);
+  }
+  nlohmann::json other = restart;
+  other["id"] = 8;
+  EXPECT_EQ(transform(nlohmann::json::array({other}),
+                      nlohmann::json::array({unlist})),
+            nlohmann::json::array({other}));
+}
+
 TEST(EditTransform, the_later_mark_wins_and_takes_back_to_the_earlier) {
   const ElementIdentifier id = run_id(text_document(), 0);
   const nlohmann::json earlier = {{"op", "setTextStyle"},

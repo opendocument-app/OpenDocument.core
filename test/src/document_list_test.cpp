@@ -129,12 +129,12 @@ TEST(DocumentList, docx_ignores_invalid_levels) {
     attribute.set_value(value);
     EXPECT_EQ(docx::list_level(paragraph), 0);
     docx::ElementRegistry registry;
-    EXPECT_NO_THROW(docx::parse_tree(registry, body));
+    EXPECT_NO_THROW(docx::parse_tree(registry, {}, body));
   }
   auto attribute = level;
   attribute.set_value(" +8 ");
   docx::ElementRegistry registry;
-  const auto root = docx::parse_tree(registry, body);
+  const auto root = docx::parse_tree(registry, {}, body);
   EXPECT_NO_THROW(docx::resolve_list_numbering(registry, {}, root));
 }
 

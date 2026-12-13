@@ -33,4 +33,15 @@ void set_paragraph_list(ElementRegistry &registry, StyleRegistry &styles,
                         ElementIdentifier paragraph_id,
                         const std::optional<ParagraphList> &list);
 
+/// The number @p paragraph_id, a list item, starts its numbering at, as
+/// `Paragraph::list_start` says.
+std::optional<std::uint32_t>
+paragraph_list_start(const ElementRegistry &registry,
+                     ElementIdentifier paragraph_id);
+
+/// `Paragraph::set_list_start`; the numbers are the caller's.
+void set_paragraph_list_start(ElementRegistry &registry, StyleRegistry &styles,
+                              ElementIdentifier paragraph_id,
+                              std::optional<std::uint32_t> start);
+
 } // namespace odr::internal::odf

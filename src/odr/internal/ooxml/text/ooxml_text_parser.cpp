@@ -16,20 +16,23 @@ namespace odr::internal::ooxml::text {
 namespace {
 
 using TreeParser = std::function<std::tuple<ElementIdentifier, pugi::xml_node>(
-    ElementRegistry &registry, pugi::xml_node node)>;
-using ChildrenParser =
-    std::function<void(ElementRegistry &registry, ElementIdentifier parent_id,
-                       pugi::xml_node node)>;
+    ElementRegistry &registry, const NumberingRegistry &numbering,
+    pugi::xml_node node)>;
+using ChildrenParser = std::function<void(
+    ElementRegistry &registry, const NumberingRegistry &numbering,
+    ElementIdentifier parent_id, pugi::xml_node node)>;
 
 std::tuple<ElementIdentifier, pugi::xml_node>
-parse_any_element_tree(ElementRegistry &registry, pugi::xml_node node);
+parse_any_element_tree(ElementRegistry &registry,
+                       const NumberingRegistry &numbering, pugi::xml_node node);
 
 void parse_any_element_children(ElementRegistry &registry,
+                                const NumberingRegistry &numbering,
                                 const ElementIdentifier parent_id,
                                 const pugi::xml_node node) {
   for (pugi::xml_node child_node = node.first_child(); child_node;) {
     if (const auto [child_id, next_sibling] =
-            parse_any_element_tree(registry, child_node);
+            parse_any_element_tree(registry, numbering, child_node);
         child_id == null_element_id) {
       child_node = child_node.next_sibling();
     } else {
@@ -40,7 +43,8 @@ void parse_any_element_children(ElementRegistry &registry,
 }
 
 std::tuple<ElementIdentifier, pugi::xml_node>
-parse_element_tree(ElementRegistry &registry, const ElementType type,
+parse_element_tree(ElementRegistry &registry,
+                   const NumberingRegistry &numbering, const ElementType type,
                    const pugi::xml_node node,
                    const ChildrenParser &children_parser) {
   if (!node) {
@@ -49,7 +53,7 @@ parse_element_tree(ElementRegistry &registry, const ElementType type,
 
   const auto &[element_id, _] = registry.create_element(type, node);
 
-  children_parser(registry, element_id, node);
+  children_parser(registry, numbering, element_id, node);
 
   return {element_id, node.next_sibling()};
 }
@@ -72,7 +76,9 @@ bool is_text_node(const pugi::xml_node node) {
 }
 
 std::tuple<ElementIdentifier, pugi::xml_node>
-parse_text_element(ElementRegistry &registry, const pugi::xml_node first) {
+parse_text_element(ElementRegistry &registry,
+                   [[maybe_unused]] const NumberingRegistry &numbering,
+                   const pugi::xml_node first) {
   if (!first) {
     return {null_element_id, pugi::xml_node()};
   }
@@ -93,24 +99,28 @@ bool is_list_item(const pugi::xml_node node) {
 }
 
 std::tuple<ElementIdentifier, pugi::xml_node>
-parse_list_element(ElementRegistry &registry, pugi::xml_node node) {
+parse_list_element(ElementRegistry &registry,
+                   const NumberingRegistry &numbering, pugi::xml_node node) {
   if (!node) {
     return {null_element_id, pugi::xml_node()};
   }
 
   std::vector<ElementIdentifier> paragraphs;
   for (const pugi::xml_node first = node;
-       is_list_item(node) && continues_list(first, node);
+       is_list_item(node) && continues_list(numbering, first, node);
        node = node.next_sibling()) {
-    auto [child_id, unused] = parse_element_tree(
-        registry, ElementType::paragraph, node, parse_any_element_children);
+    auto [child_id, unused] =
+        parse_element_tree(registry, numbering, ElementType::paragraph, node,
+                           parse_any_element_children);
     paragraphs.push_back(child_id);
   }
   return {link_list(registry, paragraphs), node};
 }
 
 std::tuple<ElementIdentifier, pugi::xml_node>
-parse_table_row_element(ElementRegistry &registry, const pugi::xml_node node) {
+parse_table_row_element(ElementRegistry &registry,
+                        const NumberingRegistry &numbering,
+                        const pugi::xml_node node) {
   if (!node) {
     return {null_element_id, pugi::xml_node()};
   }
@@ -120,8 +130,8 @@ parse_table_row_element(ElementRegistry &registry, const pugi::xml_node node) {
 
   for (const pugi::xml_node cell_node : node.children("w:tc")) {
     auto [cell_id, _] =
-        parse_element_tree(registry, ElementType::table_cell, cell_node,
-                           parse_any_element_children);
+        parse_element_tree(registry, numbering, ElementType::table_cell,
+                           cell_node, parse_any_element_children);
     registry.append_child(element_id, cell_id);
   }
 
@@ -129,7 +139,9 @@ parse_table_row_element(ElementRegistry &registry, const pugi::xml_node node) {
 }
 
 std::tuple<ElementIdentifier, pugi::xml_node>
-parse_table_element(ElementRegistry &registry, const pugi::xml_node node) {
+parse_table_element(ElementRegistry &registry,
+                    const NumberingRegistry &numbering,
+                    const pugi::xml_node node) {
   if (!node) {
     return {null_element_id, pugi::xml_node()};
   }
@@ -140,14 +152,15 @@ parse_table_element(ElementRegistry &registry, const pugi::xml_node node) {
   for (const pugi::xml_node column_node :
        node.child("w:tblGrid").children("w:gridCol")) {
     const auto [column_id, _] =
-        parse_element_tree(registry, ElementType::table_column, column_node,
-                           parse_any_element_children);
+        parse_element_tree(registry, numbering, ElementType::table_column,
+                           column_node, parse_any_element_children);
     registry.append_column(element_id, column_id);
   }
 
   for (const pugi::xml_node row_node : node.children("w:tr")) {
-    const auto [row_id, _] = parse_element_tree(
-        registry, ElementType::table_row, row_node, parse_any_element_children);
+    const auto [row_id, _] =
+        parse_element_tree(registry, numbering, ElementType::table_row,
+                           row_node, parse_any_element_children);
     registry.append_child(element_id, row_id);
   }
 
@@ -155,13 +168,16 @@ parse_table_element(ElementRegistry &registry, const pugi::xml_node node) {
 }
 
 std::tuple<ElementIdentifier, pugi::xml_node>
-parse_any_element_tree(ElementRegistry &registry, const pugi::xml_node node) {
+parse_any_element_tree(ElementRegistry &registry,
+                       const NumberingRegistry &numbering,
+                       const pugi::xml_node node) {
   const auto create_default_tree_parser =
       [](const ElementType type,
          const ChildrenParser &children_parser = parse_any_element_children) {
         return [type, children_parser](ElementRegistry &r,
+                                       const NumberingRegistry &m,
                                        const pugi::xml_node n) {
-          return parse_element_tree(r, type, n, children_parser);
+          return parse_element_tree(r, m, type, n, children_parser);
         };
       };
 
@@ -188,12 +204,12 @@ parse_any_element_tree(ElementRegistry &registry, const pugi::xml_node node) {
   };
 
   if (is_list_item(node)) {
-    return parse_list_element(registry, node);
+    return parse_list_element(registry, numbering, node);
   }
 
   if (const auto constructor_it = parser_table.find(node.name());
       constructor_it != std::end(parser_table)) {
-    return constructor_it->second(registry, node);
+    return constructor_it->second(registry, numbering, node);
   }
 
   return {null_element_id, pugi::xml_node()};
@@ -206,8 +222,9 @@ parse_any_element_tree(ElementRegistry &registry, const pugi::xml_node node) {
 namespace odr::internal::ooxml {
 
 ElementIdentifier text::parse_tree(ElementRegistry &registry,
+                                   const NumberingRegistry &numbering,
                                    const pugi::xml_node node) {
-  auto [root, _] = parse_any_element_tree(registry, node);
+  auto [root, _] = parse_any_element_tree(registry, numbering, node);
   return root;
 }
 

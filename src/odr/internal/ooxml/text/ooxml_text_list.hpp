@@ -16,10 +16,6 @@ class ElementRegistry;
 std::uint32_t list_level(pugi::xml_node paragraph);
 /// The `w:numId` of the paragraph's own `w:numPr`.
 std::string list_num_id(pugi::xml_node paragraph);
-/// Whether @p paragraph, a list item, goes on in the list that @p first
-/// opened: one on the first level and of another `w:numId` opens its own.
-bool continues_list(pugi::xml_node first, pugi::xml_node paragraph);
-
 /// Indexed list definitions from `word/numbering.xml`.
 class NumberingRegistry final {
 public:
@@ -32,6 +28,10 @@ public:
                                 std::uint32_t level) const;
   /// Whether a `w:num` of @p num_id is defined.
   [[nodiscard]] bool has(const std::string &num_id) const;
+  /// Whether @p a and @p b are one `w:numId` or two of one `w:abstractNum`,
+  /// which Word shows as one list.
+  [[nodiscard]] bool shares_numbering(const std::string &a,
+                                      const std::string &b) const;
 
 private:
   std::unordered_map<std::string, pugi::xml_node> m_abstract_numbering;
@@ -41,6 +41,12 @@ private:
   [[nodiscard]] pugi::xml_node abstract_numbering_(const std::string &num_id,
                                                    std::uint32_t depth) const;
 };
+
+/// Whether @p paragraph, a list item, goes on in the list that @p first
+/// opened: one on the first level opens its own where its numbering is
+/// another.
+bool continues_list(const NumberingRegistry &numbering, pugi::xml_node first,
+                    pugi::xml_node paragraph);
 
 /// Stamps every list and item, in document order — which is what the counters
 /// need.
