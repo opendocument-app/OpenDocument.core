@@ -2095,3 +2095,21 @@ TEST(DocumentEdit, a_colour_of_null_is_automatic_in_every_format) {
   EXPECT_EQ(part_of(pptx, "ppt/slides/slide1.xml").find("a:solidFill"),
             std::string::npos);
 }
+
+TEST(DocumentEdit, odt_automatic_is_the_window_font_colour) {
+  const Document document = two_paragraph_text();
+  const Element run = run_at(document, 0, 1);
+  const auto saved = [&] {
+    return std::string(document.save_to_memory().memory_data().value());
+  };
+
+  document.edit(ops(style_op(run, R"({"color":"#ff0000"})") + "," +
+                    style_op(run, R"({"color":null})")));
+  EXPECT_NE(saved().find(R"(<style:text-properties )"
+                         R"(style:use-window-font-color="true"/>)"),
+            std::string::npos);
+
+  document.edit(ops(style_op(run, R"({"color":"#00ff00"})")));
+  EXPECT_NE(saved().find(R"(<style:text-properties fo:color="#00ff00"/>)"),
+            std::string::npos);
+}

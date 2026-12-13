@@ -271,8 +271,9 @@ showed.
 
 `style` holds any of the nine keys. A key not listed is untouched. The four
 toggles carry `true` or `false`, `highlight` carries `#rrggbb` or `null`,
-`color` carries `#rrggbb` or `null` for automatic, `size` carries a length as `Measure` spells it,
-`font` a family name, and `position` one of `normal`, `super` and `sub`.
+`color` carries `#rrggbb` or `null` for automatic, `size` carries a length
+as `Measure` spells it, `font` a family name, and `position` one of
+`normal`, `super` and `sub`.
 
 ### 8. The wire carries a value, not a toggle
 
@@ -285,9 +286,10 @@ carries the result, and replay stays a pure function of the log.
 `bold: false` writes `fo:font-weight="normal"`, `<w:b w:val="0"/>` or
 `b="0"`. The cascade underneath may be bold, and the reader asked for not
 bold. `highlight: null` writes `transparent` in ODF and `w:val="none"` in
-docx. `color: null`, automatic, writes `w:color w:val="auto"` in docx. ODF
-and pptx have no word for it, so there it is the one removal: `fo:color` goes
-from the run's own automatic style, and the fill from the `a:rPr`.
+docx. `color: null`, automatic, writes `w:color w:val="auto"` in docx and
+`style:use-window-font-color="true"` in ODF, without `fo:color`, because
+LibreOffice reads that flag over a colour. pptx has no word for it, so
+there it is the one removal: the fill goes from the `a:rPr`.
 
 ### 10. One run per op
 

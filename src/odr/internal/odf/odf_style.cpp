@@ -1112,12 +1112,16 @@ void write_text_properties(pugi::xml_node properties, const TextStyle &style) {
     set("style:text-line-through-style",
         *style.font_line_through ? "solid" : "none");
   }
-  // automatic is no colour of its own; the style was copied, so removing
-  // touches no other run
-  if (style.font_color.has_value() && style.font_color->alpha == 0) {
-    properties.remove_attribute("fo:color");
-  } else if (style.font_color.has_value()) {
-    set("fo:color", color_value(*style.font_color));
+  // automatic is `style:use-window-font-color`, which LibreOffice reads over
+  // `fo:color`
+  if (style.font_color.has_value()) {
+    if (style.font_color->alpha == 0) {
+      properties.remove_attribute("fo:color");
+      set("style:use-window-font-color", "true");
+    } else {
+      properties.remove_attribute("style:use-window-font-color");
+      set("fo:color", color_value(*style.font_color));
+    }
   }
   if (style.background_color.has_value()) {
     set("fo:background-color", color_value(*style.background_color));

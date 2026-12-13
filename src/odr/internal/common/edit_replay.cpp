@@ -886,7 +886,7 @@ internal::parse_cell_style(const nlohmann::json &json) {
       throw std::invalid_argument(
           "a cell has no highlight; `fill` is its ground");
     } else if (key == "color" && value.is_null()) {
-      throw std::invalid_argument("a cell's colour is a colour");
+      throw std::invalid_argument("a cell's colour cannot be automatic");
     } else {
       text_keys[key] = value;
     }
