@@ -698,6 +698,68 @@
         outline(flow)
       );
       odr.editing.disconnect();
+
+      note("list shortcuts");
+      // a marker and a space at a paragraph's start make it an item
+      reset();
+      select(run(19).firstChild, 0);
+      input("insertText", "-");
+      check(
+        "a dash alone stays text",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c}) -after",
+        outline(flow)
+      );
+      check("a space after it is taken", input("insertText", " ") === "taken", refusals);
+      check(
+        "and makes the paragraph a bulleted item without the marker",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c}) (•{after})",
+        outline(flow)
+      );
+      check(
+        "with the caret before its text",
+        window.getSelection().focusNode === run(19).firstChild &&
+          window.getSelection().focusOffset === 0
+      );
+      odr.editing.undo();
+      check(
+        "one undo keeps the marker as typed",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c}) - after",
+        outline(flow)
+      );
+      odr.editing.undo();
+      odr.editing.undo();
+      check("and the rest takes the typing back", flow.innerHTML === source);
+
+      reset();
+      select(run(3).firstChild, 0);
+      input("insertText", "1");
+      input("insertText", ".");
+      input("insertText", " ");
+      check(
+        "a number makes a numbered item, which joins the list after it",
+        outline(flow) === "(1.{before} 2.{a (a){x})} 3.{b} 4.{c}) after",
+        outline(flow)
+      );
+
+      // a marker elsewhere is text
+      reset();
+      select(run(19).firstChild, 2);
+      input("insertText", "-");
+      input("insertText", " ");
+      check(
+        "a marker inside a paragraph stays text",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c}) af- ter",
+        outline(flow)
+      );
+      reset();
+      select(run(14).firstChild, 0);
+      input("insertText", "*");
+      input("insertText", " ");
+      check(
+        "as does one in an item",
+        outline(flow) === "before (1.{a (a){x})} 2.{* b} 3.{c}) after",
+        outline(flow)
+      );
     </script>
   </body>
 </html>

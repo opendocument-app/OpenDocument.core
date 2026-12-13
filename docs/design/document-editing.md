@@ -461,6 +461,10 @@ On the keyboard:
   top level.
 - Backspace at the start of an item takes it out of its list; a second
   Backspace merges it as before.
+- A space typed after `-`, `*`, `1.` or `1)` at the start of a paragraph in no
+  list makes it a bulleted or numbered item and takes the marker away, as
+  `format({list})` would. One undo brings the marker back as text. It is of the
+  `shortcuts` class, and text a composition writes does not take it.
 
 The editor checks a level the way the core does before anything changes, and
 refuses one deeper than the item before allows with `range`.

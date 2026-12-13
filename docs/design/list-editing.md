@@ -39,7 +39,7 @@ changes the markers of the items after it, and the page has to redraw them.
 
 Later: restart or continue numbering, choose a number format (1. / a. / i.)
 or a bullet glyph, set the start value, and the markdown shortcuts ("- " and
-"1. " at a paragraph start).
+"1. " at a paragraph start). All of these are done.
 
 ## Decisions to make
 

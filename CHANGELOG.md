@@ -36,6 +36,8 @@ The release run heads these entries with the version and opens a fresh
   left empty goes. `split_paragraph` and `merge_paragraph_with_next` do the
   same in C++, which used to refuse a docx list or leave an odt item with two
   paragraphs.
+- On the page, typing `- `, `* `, `1. ` or `1) ` at the start of a paragraph
+  makes it a bulleted or numbered list item; one undo keeps what was typed.
 - A paragraph goes into a list, bulleted or numbered, at a level, and out of
   it again, in odt and docx: `Paragraph::set_list` and `remove_list` in C++,
   `Paragraph::list` to read it back, and the op `setParagraphList`. Without a
