@@ -421,6 +421,9 @@ public:
   /// The fill the page shows: its own, else its master page's unless the page
   /// hides that.
   [[nodiscard]] GraphicStyle background() const;
+
+  /// Whether a slide show skips the slide.
+  [[nodiscard]] bool hidden() const;
 };
 
 /// Represents a sheet element in a document.

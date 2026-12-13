@@ -139,6 +139,7 @@ set(ODR_FRONTEND_ASSETS
         "pagination.js"
         "text-scale.js"
         "fonts.js"
+        "presentation.js"
         "document-view.js"
         "editing.js"
         "highlight.js"

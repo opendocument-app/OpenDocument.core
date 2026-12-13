@@ -96,6 +96,9 @@ constexpr Asset document_view_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset pagination_js_asset{HtmlResourceType::js, "text/javascript",
                                     "pagination.js",
                                     frontend_assets::pagination_js};
+constexpr Asset presentation_js_asset{HtmlResourceType::js, "text/javascript",
+                                      "presentation.js",
+                                      frontend_assets::presentation_js};
 constexpr Asset fonts_js_asset{HtmlResourceType::js, "text/javascript",
                                "fonts.js", frontend_assets::fonts_js};
 constexpr Asset text_scale_js_asset{HtmlResourceType::js, "text/javascript",
@@ -417,6 +420,10 @@ void html::write_pagination_script(const WritingState &state) {
   write_script(pagination_js_asset, state);
 }
 
+void html::write_presentation_script(const WritingState &state) {
+  write_script(presentation_js_asset, state);
+}
+
 void html::write_fonts_script(const WritingState &state) {
   write_script(fonts_js_asset, state);
 }
@@ -496,6 +503,9 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
   static constexpr std::array dark{document_dark_css_asset,
                                    search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
+  if (type == DocumentType::presentation) {
+    locate(presentation_js_asset, config, resources);
+  }
   if (type == DocumentType::text) {
     locate(document_view_js_asset, config, resources);
     locate(pagination_js_asset, config, resources);

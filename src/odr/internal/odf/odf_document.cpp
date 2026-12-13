@@ -946,6 +946,16 @@ public:
   slide_background(const ElementIdentifier element_id) const override {
     return page_like_background(element_id, slide_master_page(element_id));
   }
+  [[nodiscard]] bool
+  slide_hidden(const ElementIdentifier element_id) const override {
+    return std::string_view(
+               m_document->style_registry()
+                   .drawing_page_properties(get_node(element_id)
+                                                .attribute("draw:style-name")
+                                                .value())
+                   .attribute("presentation:visibility")
+                   .value()) == "hidden";
+  }
 
   [[nodiscard]] PageLayout
   page_layout(const ElementIdentifier element_id) const override {

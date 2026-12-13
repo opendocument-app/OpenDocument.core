@@ -438,6 +438,11 @@ public:
   slide_background(ElementIdentifier /*element_id*/) const {
     return {};
   }
+  /// Whether a slide show skips the slide.
+  [[nodiscard]] virtual bool
+  slide_hidden(ElementIdentifier /*element_id*/) const {
+    return false;
+  }
 };
 
 class PageAdapter {

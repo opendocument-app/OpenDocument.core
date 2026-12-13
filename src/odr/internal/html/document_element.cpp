@@ -366,8 +366,9 @@ std::string translate_page_background(const GraphicStyle &background,
 /// inside one outer page box. There is no inner (margin) box — unlike a text
 /// document, both anchor their children absolutely at page coordinates.
 template <typename PageLike>
-void translate_page_like(const PageLike &page,
-                         const html::WritingState &state) {
+/// @p hidden marks a slide a slide show skips.
+void translate_page_like(const PageLike &page, const html::WritingState &state,
+                         const bool hidden = false) {
   const std::optional<bool> near = state.page_chunk_near();
   const PageLayout layout = page.page_layout();
   const GraphicStyle background = page.background();
@@ -386,11 +387,15 @@ void translate_page_like(const PageLike &page,
   options.set_class(classes).set_style(
       html::translate_outer_page_style(layout) +
       translate_page_background(background, layout));
+  html::HtmlAttributesVector attributes;
   // not `data-odr-id`, which a range would take for something to remove
   if (state.config().editable && state.editable_markup()) {
-    options.set_attributes(html::HtmlAttributesVector{
-        {"data-odr-page", std::to_string(page.identifier())}});
+    attributes.emplace_back("data-odr-page", std::to_string(page.identifier()));
   }
+  if (hidden) {
+    attributes.emplace_back("data-odr-hidden", "");
+  }
+  options.set_attributes(std::move(attributes));
   state.out().write_element_begin("div", options);
 
   html::translate_master_page(page.master_page(), state);
@@ -402,7 +407,7 @@ void translate_page_like(const PageLike &page,
 } // namespace
 
 void html::translate_slide(const Slide &slide, const WritingState &state) {
-  translate_page_like(slide, state);
+  translate_page_like(slide, state, slide.hidden());
 }
 
 void html::translate_page(const Page &page, const WritingState &state) {

@@ -406,6 +406,9 @@ void write_body_end(const Document &document, const WritingState &state) {
   write_search_script(state);
   write_read_aloud_script(state);
   write_fonts_script(state);
+  if (document.document_type() == DocumentType::presentation) {
+    write_presentation_script(state);
+  }
   write_editing_script(state);
   if (document.document_type() == DocumentType::text) {
     write_document_view_script(state);
