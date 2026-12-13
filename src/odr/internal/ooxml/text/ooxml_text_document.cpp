@@ -663,7 +663,9 @@ public:
   paragraph_list_start(const ElementIdentifier element_id) const override {
     const std::optional<ListCount> &count =
         m_registry->list_marker(element_parent(element_id)).count;
-    return count.has_value() && count->restarts()
+    return count.has_value() && count->restarts() &&
+                   count->definition().format() != ListNumberFormat::none &&
+                   count->definition().format() != ListNumberFormat::bullet
                ? std::optional(count->definition().start())
                : std::nullopt;
   }

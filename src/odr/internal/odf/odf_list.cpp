@@ -755,7 +755,8 @@ paragraph_list_start(const ElementRegistry &registry,
                      const ElementIdentifier paragraph_id) {
   const std::optional<ListCount> &count =
       registry.list_marker(registry.element_at(paragraph_id).parent_id).count;
-  return count.has_value() && count->restarts()
+  return count.has_value() && count->restarts() &&
+                 is_ordered(count->definition().format())
              ? std::optional(count->definition().start())
              : std::nullopt;
 }
