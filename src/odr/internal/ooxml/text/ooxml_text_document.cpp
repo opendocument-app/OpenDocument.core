@@ -1471,7 +1471,6 @@ private:
     return m_registry->element_at(element_id).node;
   }
 
-  /// @p element_id where it is a `w:r`, else a new last `w:r` in it.
   /// Fills @p drawing as an inline picture of @p image ([ECMA-376]
   /// 20.4.2.8, 20.2.2.5), and parses it.
   [[nodiscard]] ElementIdentifier
@@ -1534,6 +1533,7 @@ private:
     return parse_tree(*m_registry, m_document->numbering_registry(), drawing);
   }
 
+  /// @p element_id where it is a `w:r`, else a new last `w:r` in it.
   /// [ECMA-376] 17.3.3.31: it inherits the paragraph-mark properties except
   /// revision marks (17.3.1.29).
   [[nodiscard]] ElementIdentifier
