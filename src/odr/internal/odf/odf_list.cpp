@@ -203,6 +203,9 @@ private:
   std::unordered_map<std::string, ListCounter> m_counters;
   ListCounter m_outline;
   std::vector<std::string> m_open_lists;
+  /// How often each style's counters started again, which tells the lists
+  /// that count apart.
+  std::unordered_map<std::string, std::uint32_t> m_restarts;
 
   [[nodiscard]] ListLevel level_at_(const std::string &style_name,
                                     const std::uint32_t level) const {
@@ -225,6 +228,7 @@ private:
     if (level == 0 &&
         !element.node.attribute("text:continue-numbering").as_bool()) {
       m_counters.erase(style_name);
+      ++m_restarts[style_name];
     }
 
     m_registry->set_list_type(id,
@@ -270,30 +274,39 @@ private:
 
   void walk_list_item_(const ElementIdentifier id,
                        const ElementRegistry::Element &element) {
+    ListMarker marker;
     if (!m_open_lists.empty() &&
-        std::string(element.node.name()) != "text:list-header" &&
-        has_own_paragraph(element.node)) {
+        std::string(element.node.name()) != "text:list-header") {
       const std::uint32_t level = clamp_level(m_open_lists.size() - 1);
       const std::string &style_name = m_open_lists.back();
+      const pugi::xml_node list_style = m_styles->list_style_node(style_name);
 
-      ListLevel list_level = level_at_(style_name, level);
-
-      ListCounter &counter = m_counters[style_name];
+      ListCount &count = marker.count;
+      count.counter = style_name + "#" + std::to_string(m_restarts[style_name]);
+      count.level = level;
+      count.definition = level_at_(style_name, level);
       if (const pugi::xml_attribute start =
               element.node.attribute("text:start-value")) {
-        list_level.start = start.as_uint(1);
-        counter.restart(level, 0);
+        count.definition.start = start.as_uint(1);
+        count.restart = true;
+      }
+      for (std::uint32_t above = 0; above < level; ++above) {
+        count.above.push_back(read_level(list_style, above, *m_styles));
       }
 
-      start_skipped_levels(counter, m_styles->list_style_node(style_name),
-                           level, *m_styles);
-      ListMarker marker;
-      marker.text = counter.advance(level, list_level);
-      if (is_ordered(list_level.format)) {
-        marker.number = counter.number(level);
+      if (has_own_paragraph(element.node)) {
+        ListCounter &counter = m_counters[style_name];
+        if (count.restart) {
+          counter.restart(level, 0);
+        }
+        start_skipped_levels(counter, list_style, level, *m_styles);
+        marker.text = counter.advance(level, count.definition);
+        if (is_ordered(count.definition.format)) {
+          marker.number = counter.number(level);
+        }
       }
-      m_registry->set_list_marker(id, std::move(marker));
     }
+    m_registry->set_list_marker(id, std::move(marker));
 
     walk(element.first_child_id);
   }

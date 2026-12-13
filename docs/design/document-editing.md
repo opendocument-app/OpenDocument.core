@@ -118,8 +118,8 @@ trusts it.
 | `insertLineBreak` | `after`, `before` or `parent`, `id` | a line break beside the named run, in its style, or the last in the paragraph `parent` | `removeElement` |
 | `removeElement` | `id` | unlinks the element and keeps it for a restore | `restoreElement` |
 | `restoreElement` | `id` | brings back the removed element `id` is or sits in, where it sat | `removeElement` |
-| `splitParagraph` | `paragraph`, `after` (optional), `id` | the children after `after` move into a new paragraph that copies the style; no `after` moves all of them. An `id` that names a removed paragraph, a number or a created id, brings that one back instead | `mergeParagraph` |
-| `mergeParagraph` | `paragraph`, `next` | takes the children of `next`, the following paragraph, and removes it | `splitParagraph` into `next` |
+| `splitParagraph` | `paragraph`, `after` (optional), `id` | the children after `after` move into a new paragraph that copies the style; no `after` moves all of them. In a list item the new paragraph opens the next item, taking along what followed it in the item. An `id` that names a removed paragraph, a number or a created id, brings that one back instead | `mergeParagraph` |
+| `mergeParagraph` | `paragraph`, `next` | takes the children of `next`, the following paragraph, and removes it. `next` may be past the end of a list item or a list, and an item or a list it leaves empty goes too | `splitParagraph` into `next` |
 | `insertParagraph` | `after`, `id` | a fresh empty paragraph after the named one, copying its style | `removeElement` |
 | `setTextStyle` | `id`, `from`, `style` | states the listed properties on one run; `from` holds the same keys | `setTextStyle`, swapped |
 | `setParagraphStyle` | `id`, `from`, `style` | states the alignment of one paragraph | `setParagraphStyle`, swapped |
@@ -431,8 +431,8 @@ refuses, as every chord does.
 
 ## Open items
 
-- A list item is a paragraph in a list. Enter at the end of one makes a bare
-  paragraph, not a new list item.
+- Lists are made, changed and left only by the phases still to come in
+  [list editing](list-editing.md).
 - A mark over a text box refuses like a replace does, although a mark loses
   nothing.
 - ODF percentage sizes are read as resolved lengths; whether they are ever

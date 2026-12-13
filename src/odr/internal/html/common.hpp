@@ -24,8 +24,9 @@ class Logger;
 } // namespace odr
 
 namespace odr::internal::abstract {
+class Document;
 class File;
-}
+} // namespace odr::internal::abstract
 
 namespace odr::internal::html {
 
@@ -112,6 +113,15 @@ struct WritingState {
     return *m_page_backgrounds;
   }
 
+  /// The document rendered, for what its public handles do not tell; null
+  /// where there is none.
+  [[nodiscard]] const abstract::Document *document() const {
+    return m_document;
+  }
+  void set_document(const abstract::Document *document) {
+    m_document = document;
+  }
+
   /// Whether every page restates its background rule, as a template must.
   [[nodiscard]] bool repeat_page_backgrounds() const {
     return m_repeat_page_backgrounds;
@@ -135,6 +145,7 @@ private:
   std::optional<bool> m_page_chunk_near{std::nullopt};
   std::unordered_map<std::string, std::string> *m_shared_images{nullptr};
   bool m_repeat_page_backgrounds{false};
+  const abstract::Document *m_document{nullptr};
   std::shared_ptr<std::unordered_map<std::string, std::string>>
       m_page_backgrounds{
           std::make_shared<std::unordered_map<std::string, std::string>>()};

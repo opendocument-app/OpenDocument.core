@@ -241,9 +241,17 @@ void text::resolve_list_numbering(ElementRegistry &registry,
                                                    : ListType::unordered);
         } else {
           ListMarker marker;
-          marker.text = counters[num_id].advance(level, list_level);
-          if (ordered) {
-            marker.number = counters[num_id].number(level);
+          marker.count.counter = "w:numId " + num_id;
+          marker.count.level = level;
+          marker.count.definition = list_level;
+          // an item a merge took the paragraph out of counts no more
+          if (element.first_child_id != null_element_id &&
+              registry.element_at(element.first_child_id).type ==
+                  ElementType::paragraph) {
+            marker.text = counters[num_id].advance(level, list_level);
+            if (ordered) {
+              marker.number = counters[num_id].number(level);
+            }
           }
           registry.set_list_marker(child_id, std::move(marker));
         }

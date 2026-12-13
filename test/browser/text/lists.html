@@ -1,0 +1,198 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: list items</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <!-- An odt list as `translate` writes one, whitespace and all: before,
+         1. a, a) x, 2. b, 3. c, after. Each item states how the core counted
+         it, so the editor can count again after an edit. -->
+    <div class="odr-text-flow" id="flow">
+      <x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">before</x-s><wbr></x-p>
+      <div class="odr-list" role="list">
+        <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L1#1&quot;,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;\u0001\u0001.&quot;,&quot;level&quot;:0,&quot;start&quot;:1}">
+          <x-p style="display:block;" data-odr-id="6"><x-s class="odr-list-marker">1.&#9;</x-s><x-s data-odr-id="7">a</x-s><wbr></x-p>
+          <div class="odr-list" role="list">
+            <div class="odr-list-item" role="listitem" data-odr-count="{&quot;above&quot;:[{&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;\u0001\u0001.&quot;,&quot;start&quot;:1}],&quot;counter&quot;:&quot;L1#1&quot;,&quot;format&quot;:&quot;letter_lower&quot;,&quot;label&quot;:&quot;\u0001\u0002)&quot;,&quot;level&quot;:1,&quot;start&quot;:1}">
+              <x-p style="display:block;" data-odr-id="10"><x-s class="odr-list-marker">a)&#9;</x-s><x-s data-odr-id="11">x</x-s><wbr></x-p>
+            </div>
+          </div>
+        </div>
+        <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L1#1&quot;,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;\u0001\u0001.&quot;,&quot;level&quot;:0,&quot;start&quot;:1}">
+          <x-p style="display:block;" data-odr-id="13"><x-s class="odr-list-marker">2.&#9;</x-s><x-s data-odr-id="14">b</x-s><wbr></x-p>
+        </div>
+        <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L1#1&quot;,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;\u0001\u0001.&quot;,&quot;level&quot;:0,&quot;start&quot;:1}">
+          <x-p style="display:block;" data-odr-id="16"><x-s class="odr-list-marker">3.&#9;</x-s><x-s data-odr-id="17">c</x-s><wbr></x-p>
+        </div>
+      </div>
+      <x-p style="display:block;" data-odr-id="18"><x-s data-odr-id="19">after</x-s><wbr></x-p>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="document.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason + " " + event.code);
+      };
+
+      var flow = document.getElementById("flow");
+      var source = flow.innerHTML;
+
+      function reset() {
+        odr.editing.disable();
+        flow.innerHTML = source;
+        odr.editing.committed();
+        odr.editing.enable();
+        refusals = [];
+      }
+      function run(id) {
+        return document.querySelector('x-s[data-odr-id="' + id + '"]');
+      }
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function select(node, offset, endNode, endOffset) {
+        var range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(
+          endNode === undefined ? node : endNode,
+          endOffset === undefined ? offset : endOffset
+        );
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+      }
+      function input(type, data) {
+        var before = refusals.length;
+        var event = new InputEvent("beforeinput", {
+          inputType: type,
+          data: data === undefined ? null : data,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.body.dispatchEvent(event);
+        return refusals.length > before ? "refused" : "taken";
+      }
+      /// The flow as lists and items: a list as `( … )`, an item as its
+      /// marker and `{ … }`, a paragraph as its text.
+      function outline(element) {
+        var parts = [];
+        for (var child = element.firstElementChild; child; child = child.nextElementSibling) {
+          if (child.tagName === "X-P") {
+            var marker = child.querySelector(":scope > x-s.odr-list-marker");
+            var text = child.textContent;
+            parts.push(marker === null ? text : text.slice(marker.textContent.length));
+          } else if (child.classList.contains("odr-list")) {
+            parts.push("(" + outline(child) + ")");
+          } else if (child.classList.contains("odr-list-item")) {
+            var own = child.firstElementChild;
+            var mark = own !== null && own.tagName === "X-P"
+              ? own.querySelector(":scope > x-s.odr-list-marker")
+              : null;
+            parts.push((mark === null ? "" : mark.textContent.trim()) + "{" + outline(child) + "}");
+          }
+        }
+        return parts.join(" ");
+      }
+      var start = "before (1.{a (a){x})} 2.{b} 3.{c}) after";
+
+      note("list items");
+      check("the mode turns on", odr.editing.enable() === true);
+      check("the fixture reads as it should", outline(flow) === start, outline(flow));
+
+      // Enter at the end of an item opens the next one
+      reset();
+      select(run(14).firstChild, 1);
+      check("Enter at the end of an item is taken", input("insertParagraph") === "taken", refusals);
+      check(
+        "and opens an item after it, which counts",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{} 4.{c}) after",
+        outline(flow)
+      );
+      check(
+        "as one split of the paragraph",
+        ops().length === 1 && ops()[0].op === "splitParagraph" &&
+          ops()[0].paragraph === 13 && ops()[0].after === 14,
+        ops()
+      );
+      check("typing goes into the new item", input("insertText", "n") === "taken" &&
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{n} 4.{c}) after", outline(flow));
+      odr.editing.undo();
+      odr.editing.undo();
+      check("undo takes the item away again", outline(flow) === start, outline(flow));
+      odr.editing.redo();
+      check("and redo brings it back", outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{} 4.{c}) after", outline(flow));
+
+      // Enter at the start of an item with a nested list: the nested list
+      // follows the text into the new item
+      reset();
+      select(run(7).firstChild, 0);
+      input("insertParagraph");
+      check(
+        "Enter at the start of an item leaves an empty one before",
+        outline(flow) === "before (1.{} 2.{a (a){x})} 3.{b} 4.{c}) after",
+        outline(flow)
+      );
+
+      // Backspace at the start of an item merges it into the paragraph before
+      reset();
+      select(run(14).firstChild, 0);
+      check("Backspace at the start of an item is taken", input("deleteContentBackward") === "taken", refusals);
+      check(
+        "and joins the paragraph before, the item gone",
+        outline(flow) === "before (1.{a (a){xb})} 2.{c}) after",
+        outline(flow)
+      );
+      check(
+        "as one merge of what comes before it",
+        ops().length === 1 && ops()[0].op === "mergeParagraph" &&
+          ops()[0].paragraph === 10 && ops()[0].next === 13,
+        ops()
+      );
+      odr.editing.undo();
+      check("undo puts the item back", outline(flow) === start, outline(flow));
+
+      // Delete at the end of the last item takes the paragraph after the list
+      reset();
+      select(run(17).firstChild, 1);
+      input("deleteContentForward");
+      check(
+        "Delete at the end of a list takes the paragraph after it",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{cafter})",
+        outline(flow)
+      );
+
+      // Backspace at the start of the first item: the item keeps its nested
+      // list, and with no paragraph of its own, no number
+      reset();
+      select(run(7).firstChild, 0);
+      input("deleteContentBackward");
+      check(
+        "Backspace at the start of a list joins the paragraph before it",
+        outline(flow) === "beforea ({(a){x})} 2.{b} 3.{c}) after",
+        outline(flow)
+      );
+
+      // a selection across items
+      reset();
+      select(run(7).firstChild, 1, run(17).firstChild, 0);
+      check("a delete across items is taken", input("deleteContentBackward") === "taken", refusals);
+      check(
+        "and leaves one item",
+        outline(flow) === "before (1.{ac}) after",
+        outline(flow)
+      );
+      odr.editing.undo();
+      check("which undo takes back", outline(flow) === start, outline(flow));
+    </script>
+  </body>
+</html>

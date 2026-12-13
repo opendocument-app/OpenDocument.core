@@ -161,6 +161,14 @@ public:
     return null_element_id;
   }
 
+  /// The parent the parked @p id sat in; null if it is not parked.
+  [[nodiscard]] ElementIdentifier parked_parent(this const auto &self,
+                                                const ElementIdentifier id) {
+    const auto entry = self.m_parked.find(self.resolve_id(id));
+    return entry != std::end(self.m_parked) ? entry->second.parent_id
+                                            : null_element_id;
+  }
+
   /// Links the parked @p id back between the siblings it sat between.
   /// @throws std::invalid_argument where its parent is gone or those siblings
   /// are no longer side by side, as after a restore out of order.

@@ -1343,7 +1343,7 @@ public:
         element_type(next_id) != ElementType::paragraph) {
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
-    TreeEditor(*m_registry).merge_next(element_id);
+    TreeEditor(*m_registry).merge(element_id, next_id);
   }
 
   void paragraph_unmerge(const ElementIdentifier element_id,

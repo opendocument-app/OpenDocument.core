@@ -30,6 +30,12 @@ The release run heads these entries with the version and opens a fresh
 - A docx run marked superscript or subscript shows raised or lowered.
 - A run's colour goes back to automatic with `format({color: null})`, in odt,
   odp, docx and pptx; through C++, a `font_color` with alpha 0.
+- In an odt or docx list, Enter opens the next item and the markers after it
+  count on; Backspace at the start of an item, Delete at the end of the one
+  before and a delete across items join the paragraphs, and an item or list
+  left empty goes. `split_paragraph` and `merge_paragraph_with_next` do the
+  same in C++, which used to refuse a docx list or leave an odt item with two
+  paragraphs.
 
 ### HTML output
 

@@ -1,0 +1,154 @@
+# List editing design
+
+Status: phase 1 landed (items behave in odt and docx); phases 2–4 are a plan.
+Shared rules are in [editing](editing.md) and
+[document editing](document-editing.md).
+
+## Where we stood
+
+Before phase 1:
+
+| | odt / odp | docx | pptx |
+|---|---|---|---|
+| model | `text:list` > `text:list-item` > `text:p`, a real tree | flat `w:p` with `w:numPr`; the parser builds list and list-item wrappers that share the paragraph's node | `a:buChar` / `a:buAutoNum` are not read; no list in the tree |
+| type into an item | works | works | n/a |
+| Enter in an item | a second paragraph in the same item, no new marker | refused: `TreeEditor::require_owned_node_` throws on the shared node | n/a |
+| Backspace at item start | nothing: `runBefore` only looks at a sibling `x-p` | nothing | n/a |
+| delete across items | refused: `mergeParagraph` needs a sibling | refused | n/a |
+| make / unmake / retype a list | no op | no op | no op |
+
+The page draws markers as resolved text (`x-s.odr-list-marker`), computed in
+core (`common/list_numbering.*`). Any edit that adds, removes or moves an item
+changes the markers of the items after it, and the page has to redraw them.
+
+## Gestures to support
+
+1. Make the selected paragraphs a bulleted or numbered list.
+2. Switch a list between bullets and numbers.
+3. Take paragraphs out of a list.
+4. Enter in an item: a new item. Enter in an empty item: leave the list (at
+   level > 0: outdent first), as Word, LibreOffice and Docs do.
+5. Backspace at the start of an item: remove the marker. A second Backspace
+   merges into the paragraph before.
+6. Tab / Shift+Tab in an item: indent / outdent (change level).
+7. Delete or type over a selection that spans items.
+8. Report `list: "bullet" | "number"` and `level` in `onSelectionChange`, so
+   a host can light its toolbar buttons.
+
+Later: restart or continue numbering, choose a number format (1. / a. / i.)
+or a bullet glyph, set the start value, and the markdown shortcuts ("- " and
+"1. " at a paragraph start).
+
+## Decisions to make
+
+### 1. One paragraph-centric op
+
+```json
+{"op": "setParagraphList", "id": 9,
+ "from": null,
+ "list": {"kind": "number", "level": 0}}
+```
+
+`list` is `null` (not in a list) or `{kind, level, style?}`. `from` has the
+same shape, which makes the op its own inverse. That covers gestures 1–3, 5
+and 6, one paragraph per op ([document editing](document-editing.md)
+decision 10). docx and pptx store a list on the paragraph, so for them this is
+a write to `w:pPr` / `a:pPr`. ODF restructures the tree behind the op: wrap,
+unwrap, nest, unnest, and join the list next to it.
+
+**Why not tree ops:** two of the three formats have no list element to name.
+List and list-item wrappers carry no `data-odr-id` today, and they should keep
+having none. Then the page can rebuild them freely, and replay is a pure
+function of paragraph plus target state.
+
+### 2. Which list a paragraph joins
+
+A paragraph that becomes a list item joins the list right before it if the
+kind and level match, else the list right after it, else it starts a new list.
+`style` carries the list's identity (ODF list style name, docx `numId`). The
+page reads it from `data-odr-list-style` on the list `div`, so undo puts a
+paragraph back into exactly the list it left, custom style included. A new
+list with no `style` uses one default bullet style and one default number
+style per document, made on first use and then reused.
+
+Collapsed caret plus the toolbar button switches the whole list. A range
+switches only the paragraphs it touches, as Word does. Each switched paragraph
+is still its own op.
+
+### 3. Leaving the middle of a list keeps the numbering going
+
+Take item 3 out of 1–5, and the rest stay 4, 5. That is what Word and
+LibreOffice show. docx gets it for free (`numId` counters run across). ODF
+splits the list, so the second half needs `text:continue-list` pointing at the
+first half's `xml:id`. Check this against LibreOffice before writing it.
+
+### 4. `splitParagraph` and `mergeParagraph` learn list items
+
+- Splitting an item's paragraph also splits the item, so the new paragraph
+  gets a marker. docx gets this once the shared-node refusal is lifted
+  (`w:pPr` is copied, `w:numPr` included). ODF splits the `text:list-item`
+  shell after the paragraph, using the same walk as span splitting.
+- `mergeParagraph` accepts the first paragraph of the next item (or of the
+  first item after a list) as `next`. The emptied item goes away, and so does
+  a list that leaves empty. An item that still holds a nested list stays, with
+  no paragraph and so no number: it looks the same as the nested list moved up
+  into the item before, and undo stays a plain restore. Same inverse as today.
+- Existing ODF items with several paragraphs stay as they are. An op on a
+  continuation paragraph makes it an item of its own.
+
+### 5. The page computes markers itself
+
+The page needs per-level formats to renumber after an edit. Each item `div`
+carries how the core counted it (`data-odr-count`: counter, level, format,
+label template, start, a restart, and for ODF the levels above it opens), and
+`ListCounter` from `common/list_numbering.*` has a small JS port. The core's
+resolvers fill the same record (`ListCount`) when they number. Alternative:
+the wasm page module, which only some builds embed, so not that.
+
+### 6. docx: the shared node goes away for edits
+
+A docx list wrapper shares `w:p` with its paragraph. `TreeEditor` splits and
+removes such an item in the registry alone, and a split or merge of the
+paragraph in it moves only `w:p` nodes. Phase 2 changes `w:numPr` and rebuilds
+the wrappers of the affected block. A docx with no `word/numbering.xml` needs
+the part, its content type and its relationship.
+
+### 7. Things that refuse
+
+Headings in an ODF outline list, an item holding a table or a frame where the
+op would have to move it, `text:list-header`, and pptx until phase 4. They
+refuse with `unsupportedEdit`.
+
+## Phases
+
+1. **Items behave**: Enter, Backspace and cross-item deletes in existing lists,
+   for odf and docx. Includes decision 4, decision 6's shared-node work, and
+   decision 5's marker redraw in the page. No new op yet. Closes the open item
+   in document-editing.md.
+2. **`setParagraphList`**: make, unmake and switch lists, plus Tab /
+   Shift+Tab levels, in core, page `applyView`, `odr.editing.format({list})` /
+   `toggle("list")`, `supports`, and `onSelectionChange`. Public C++
+   `Document::set_paragraph_list(Paragraph, std::optional<ParagraphList>)` and
+   `Paragraph::list()`, then the bindings.
+3. **Numbering control**: restart / continue, start value, format.
+4. **pptx**: read bullets first (`a:buChar`, `a:buAutoNum`, `a:buNone`
+   through the `lvl` cascade). That changes the rendering of most decks, so
+   the reference outputs need regenerating. Then write `a:pPr` bullets.
+
+Each phase: gtests per format, LibreOffice round trip of the saved package, a
+browser check page under `test/browser/`, and the collaborative conformance
+check `project(applyCore(D, T)) == applyView(project(D), T)` for the new op.
+
+## Other low-hanging edits
+
+Small, and each fits the current op schema or the mark table:
+
+| Edit | Today | Work |
+|---|---|---|
+| Soft line break (Shift+Enter) | refused with `newLine` | new `insertLineBreak` op; `text:line-break`, `w:br`, `a:br` are already parsed |
+| Superscript / subscript | a delta that sets one refuses | two rows in the mark table: `style:text-position`, `w:vertAlign`, `baseline` |
+| Font name | refuses | one row: `style:font-name` (+ `style:font-face`), `w:rFonts`, `a:latin` |
+| Colour back to automatic | impossible | docx `w:color w:val="auto"`, pptx removes the fill; ODF needs an exception to decision 9 (`fo:color` removed from the fresh automatic style) |
+
+Medium, and worth it after lists: insert/edit/remove a hyperlink, paragraph
+styles (Heading 1–3 / Normal), and paragraph indent and spacing.

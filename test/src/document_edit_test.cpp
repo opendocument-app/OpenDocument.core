@@ -1739,8 +1739,6 @@ TEST(DocumentEdit, docx_list_structure_refuses_edits_without_mutation) {
        {paragraph, paragraph.parent(), paragraph.parent().parent()}) {
     EXPECT_THROW(document.remove(element), UnsupportedOperation);
   }
-  EXPECT_THROW((void)document.split_paragraph(paragraph.as_paragraph(), {}),
-               UnsupportedOperation);
   EXPECT_THROW((void)document.insert_paragraph_after(paragraph.as_paragraph()),
                UnsupportedOperation);
   EXPECT_EQ(part_of(document, "word/document.xml"), before);
@@ -2112,4 +2110,262 @@ TEST(DocumentEdit, odt_automatic_is_the_window_font_colour) {
   document.edit(ops(style_op(run, R"({"color":"#00ff00"})")));
   EXPECT_NE(saved().find(R"(<style:text-properties fo:color="#00ff00"/>)"),
             std::string::npos);
+}
+
+namespace {
+
+/// An odt whose list numbers its first level `1.` and its second `a)`:
+/// before, 1. a, a) x, 2. b, 3. c, after.
+Document listed_text(const std::string &first_item = "<text:list-item>") {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format="1" )"
+      R"(style:num-suffix="."/>)"
+      R"(<text:list-level-style-number text:level="2" style:num-format="a" )"
+      R"x(style:num-suffix=")"/>)x"
+      R"(</text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text><text:p>before</text:p>)"
+      R"(<text:list text:style-name="L1">)" +
+      first_item +
+      R"(<text:p>a</text:p><text:list><text:list-item><text:p>x</text:p>)"
+      R"(</text:list-item></text:list></text:list-item>)"
+      R"(<text:list-item><text:p>b</text:p></text:list-item>)"
+      R"(<text:list-item><text:p>c</text:p></text:list-item></text:list>)"
+      R"(<text:p>after</text:p></office:text></office:body></office:document>)";
+  return DecodedFile(
+             open_strategy::open_file(std::make_shared<MemoryFile>(source), {},
+                                      Logger::null()))
+      .as_document_file()
+      .document();
+}
+
+/// A docx of the same shape, its numbering `%1.` and `%1.%2.`.
+Document listed_docx() {
+  const auto item = [](const char *level, const char *text) {
+    return std::string(R"(<w:p><w:pPr><w:numPr><w:ilvl w:val=")") + level +
+           R"("/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>)" + text +
+           "</w:t></w:r></w:p>";
+  };
+  return package_of(
+      {{"_rels/.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>)"
+        R"(</Relationships>)"},
+       {"word/_rels/document.xml.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>)"
+        R"(</Relationships>)"},
+       {"word/numbering.xml",
+        R"(<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">)"
+        R"(<w:abstractNum w:abstractNumId="0">)"
+        R"(<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>)"
+        R"(<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1.%2."/></w:lvl>)"
+        R"(</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>)"
+        R"(</w:numbering>)"},
+       {"word/document.xml",
+        R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">)"
+        R"(<w:body><w:p><w:r><w:t>before</w:t></w:r></w:p>)" +
+            item("0", "a") + item("1", "x") + item("0", "b") + item("0", "c") +
+            R"(<w:p><w:r><w:t>after</w:t></w:r></w:p></w:body></w:document>)"}});
+}
+
+/// The text of @p element, a list as `( … )` and an item as its marker and
+/// `{ … }`.
+std::string outline(const Element element) {
+  std::string result;
+  const auto children = [&](const char *separator) {
+    std::string joined;
+    bool first = true;
+    for (const Element child : element.children()) {
+      joined += (first ? "" : separator) + outline(child);
+      first = false;
+    }
+    return joined;
+  };
+  switch (element.type()) {
+  case ElementType::paragraph:
+    return text_of(element);
+  case ElementType::list:
+    return "(" + children(" ") + ")";
+  case ElementType::list_item:
+    return element.as_list_item().marker() + "{" + children(" ") + "}";
+  default:
+    return children(" | ");
+  }
+}
+
+Element paragraph_with(const Document &document, const std::string &text) {
+  const auto walk = [&](this auto &&self, const Element element) -> Element {
+    if (element.type() == ElementType::paragraph && text_of(element) == text) {
+      return element;
+    }
+    for (const Element child : element.children()) {
+      if (const Element found = self(child)) {
+        return found;
+      }
+    }
+    return {};
+  };
+  return walk(document.root_element());
+}
+
+Element last_child(const Element element) {
+  Element last;
+  for (const Element child : element.children()) {
+    last = child;
+  }
+  return last;
+}
+
+} // namespace
+
+TEST(DocumentEdit, a_split_in_a_list_item_opens_the_next_item) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const Element a = paragraph_with(document, "a");
+
+    const Paragraph tail =
+        document.split_paragraph(a.as_paragraph(), last_child(a));
+
+    EXPECT_EQ(tail.parent().type(), ElementType::list_item);
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a} 2.{ (2.1.{x})} 3.{b} 4.{c}) | after"
+                   : "before | (1.{a} 2.{ (a){x})} 3.{b} 4.{c}) | after");
+  }
+}
+
+TEST(DocumentEdit, a_merge_takes_the_next_item_and_leaves_its_list) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const Element x = paragraph_with(document, "x");
+    const Element b = paragraph_with(document, "b");
+    const Element last = last_child(x);
+
+    document.merge_paragraph_with_next(x.as_paragraph());
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{xb})} 2.{c}) | after"
+                   : "before | (1.{a (a){xb})} 2.{c}) | after");
+
+    const Paragraph back =
+        document.unmerge_paragraph(x.as_paragraph(), last, b.identifier());
+    EXPECT_EQ(back, b);
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{x})} 2.{b} 3.{c}) | after"
+                   : "before | (1.{a (a){x})} 2.{b} 3.{c}) | after");
+  }
+}
+
+TEST(DocumentEdit, a_merge_across_the_ends_of_a_list) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const Element before = paragraph_with(document, "before");
+    const Element a = paragraph_with(document, "a");
+
+    document.merge_paragraph_with_next(
+        paragraph_with(document, "c").as_paragraph());
+    // the first item keeps its nested list, and with no paragraph, no number
+    document.merge_paragraph_with_next(before.as_paragraph());
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "beforea | ({(1.1.{x})} 1.{b} 2.{cafter})"
+                   // LibreOffice opens the level the nested list skips
+                   : "beforea | ({(a){x})} 2.{b} 3.{cafter})");
+
+    static_cast<void>(document.unmerge_paragraph(
+        before.as_paragraph(), nth_run(document, 0), a.identifier()));
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{x})} 2.{b} 3.{cafter})"
+                   : "before | (1.{a (a){x})} 2.{b} 3.{cafter})");
+  }
+}
+
+TEST(DocumentEdit, a_merge_that_empties_a_list_takes_it_away) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const Element a = paragraph_with(document, "a");
+    const Element x = paragraph_with(document, "x");
+    const Element last = last_child(a);
+
+    document.merge_paragraph_with_next(a.as_paragraph());
+    EXPECT_EQ(outline(document.root_element()),
+              "before | (1.{ax} 2.{b} 3.{c}) | after");
+
+    static_cast<void>(
+        document.unmerge_paragraph(a.as_paragraph(), last, x.identifier()));
+    EXPECT_EQ(outline(a.parent().parent()).substr(0, 7), "(1.{a (");
+  }
+}
+
+TEST(DocumentEdit, odt_a_split_item_leaves_its_start_value_behind) {
+  const Document document =
+      listed_text(R"(<text:list-item text:start-value="5" xml:id="i1">)");
+  const Element a = paragraph_with(document, "a");
+
+  static_cast<void>(document.split_paragraph(a.as_paragraph(), last_child(a)));
+
+  EXPECT_EQ(outline(document.root_element()),
+            "before | (5.{a} 6.{ (a){x})} 7.{b} 8.{c}) | after");
+  const std::string saved(document.save_to_memory().memory_data().value());
+  EXPECT_EQ(saved.find("xml:id"), saved.rfind("xml:id"));
+  EXPECT_EQ(saved.find("start-value"), saved.rfind("start-value"));
+}
+
+TEST(DocumentEdit, docx_a_split_item_is_a_w_p_with_the_w_numPr) {
+  const Document document = listed_docx();
+  const Element b = paragraph_with(document, "b");
+
+  static_cast<void>(document.split_paragraph(b.as_paragraph(), {}));
+
+  EXPECT_NE(part_of(document, "word/document.xml")
+                .find(R"(<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/>)"
+                      R"(<w:numId w:val="1"/></w:numPr></w:pPr></w:p>)"
+                      R"(<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/>)"
+                      R"(<w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>b)"),
+            std::string::npos);
+  EXPECT_EQ(outline(reopened(document).root_element()),
+            "before | (1.{a (1.1.{x})} 2.{} 3.{b} 4.{c}) | after");
+}
+
+TEST(DocumentEdit, a_delete_across_items_replays_as_the_page_sends_it) {
+  // `test/browser/text/lists.html`, a selection from after `a` to before `c`
+  const Document document = listed_text();
+  ASSERT_EQ(text_of(paragraph_with(document, "x")), "x");
+
+  document.edit(ops(R"({"op":"removeElement","id":11},)"
+                    R"({"op":"mergeParagraph","paragraph":6,"next":10},)"
+                    R"({"op":"removeElement","id":14},)"
+                    R"({"op":"mergeParagraph","paragraph":6,"next":13},)"
+                    R"({"op":"mergeParagraph","paragraph":6,"next":16})"));
+
+  EXPECT_EQ(outline(document.root_element()), "before | (1.{ac}) | after");
+}
+
+TEST(DocumentEdit, docx_a_list_emptied_item_by_item_comes_back) {
+  const Document document =
+      docx_of(R"(<w:p><w:r><w:t>before</w:t></w:r></w:p>)"
+              R"(<w:p><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr>)"
+              R"(<w:r><w:t>one</w:t></w:r></w:p>)"
+              R"(<w:p><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr>)"
+              R"(<w:r><w:t>two</w:t></w:r></w:p>)");
+  const std::string saved = part_of(document, "word/document.xml");
+  const Paragraph before = paragraph_with(document, "before").as_paragraph();
+  const Element one = paragraph_with(document, "one");
+  const Element two = paragraph_with(document, "two");
+  const Element before_run = nth_run(document, 0);
+  const Element one_run = nth_run(document, 1);
+
+  document.merge_paragraph_with_next(before);
+  document.merge_paragraph_with_next(before);
+  EXPECT_EQ(outline(document.root_element()), "beforeonetwo");
+
+  static_cast<void>(
+      document.unmerge_paragraph(before, one_run, two.identifier()));
+  static_cast<void>(
+      document.unmerge_paragraph(before, before_run, one.identifier()));
+  EXPECT_EQ(part_of(document, "word/document.xml"), saved);
+  EXPECT_EQ(outline(document.root_element()), "before | (•{one} •{two})");
 }

@@ -5,6 +5,8 @@
 #include <odr/logger.hpp>
 #include <odr/style.hpp>
 
+#include <odr/internal/abstract/document.hpp>
+#include <odr/internal/common/list_numbering.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/html/common.hpp>
 #include <odr/internal/html/document_style.hpp>
@@ -26,6 +28,7 @@
 #include <vector>
 
 #include <fmt/format.h>
+#include <nlohmann/json.hpp>
 
 namespace odr::internal {
 
@@ -537,14 +540,77 @@ void html::translate_list(const Element &element, const WritingState &state) {
   state.out().write_element_end("div");
 }
 
+namespace {
+
+const char *format_name(const ListNumberFormat format) {
+  switch (format) {
+  case ListNumberFormat::none:
+    return "none";
+  case ListNumberFormat::bullet:
+    return "bullet";
+  case ListNumberFormat::decimal:
+    return "decimal";
+  case ListNumberFormat::decimal_zero:
+    return "decimal_zero";
+  case ListNumberFormat::letter_lower:
+    return "letter_lower";
+  case ListNumberFormat::letter_upper:
+    return "letter_upper";
+  case ListNumberFormat::roman_lower:
+    return "roman_lower";
+  case ListNumberFormat::roman_upper:
+    return "roman_upper";
+  }
+  return "none";
+}
+
+nlohmann::json level_json(const ListLevel &level) {
+  return {{"format", format_name(level.format)},
+          {"label", level.label},
+          {"start", level.start}};
+}
+
+/// How @p item was counted, for the page to count again after an edit adds
+/// or takes away an item; empty where it keeps its marker.
+std::string count_of(const Element &item, const html::WritingState &state) {
+  if (!html::writes_edit_markup(item, state) || state.document() == nullptr) {
+    return {};
+  }
+  const abstract::ListItemAdapter *items =
+      state.document()->element_adapter()->list_item_adapter(item.identifier());
+  if (items == nullptr) {
+    return {};
+  }
+  const ListCount count = items->list_item_count(item.identifier());
+  if (count.counter.empty()) {
+    return {};
+  }
+  nlohmann::json json = level_json(count.definition);
+  json["counter"] = count.counter;
+  json["level"] = count.level;
+  if (count.restart) {
+    json["restart"] = true;
+  }
+  for (const ListLevel &above : count.above) {
+    json["above"].push_back(level_json(above));
+  }
+  return json.dump();
+}
+
+} // namespace
+
 void html::translate_list_item(const Element &element,
                                const WritingState &state) {
   const ListItem list_item = element.as_list_item();
 
+  HtmlAttributesVector attributes{{"role", "listitem"}};
+  if (const std::string count = count_of(element, state); !count.empty()) {
+    attributes.emplace_back("data-odr-count", xml::escape_attribute(count));
+  }
   state.out().write_element_begin(
       "div", HtmlElementOptions()
                  .set_class("odr-list-item")
-                 .set_attributes(HtmlAttributesVector{{"role", "listitem"}})
+                 .set_attributes(std::move(attributes))
                  .set_style(translate_text_style(list_item.style())));
 
   // Inside the first paragraph, not beside it: a sibling of that block copies

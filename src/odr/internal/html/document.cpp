@@ -426,6 +426,7 @@ render(const Document &document, const HtmlConfig &config, const Logger &logger,
 
   if (document.document_type() != DocumentType::spreadsheet) {
     WritingState state(out, config, resources, logger);
+    state.set_document(document.impl().get());
     state.set_direction(document_direction(document));
     state.set_document_editable(document.is_editable());
     state.set_formula_syntax(formula::syntax_of(document.file_type()));

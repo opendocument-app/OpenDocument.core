@@ -28,7 +28,8 @@ numbering share a reader that accepts Word's levels 0–8 ([MS-OE376]
 2.1.283) and ignores any other value. The absent `w:start` defaults to zero
 ([ECMA-376] 17.9.26). A `w:numPr` inherited through `w:pStyle` is not seen.
 
-**Numbering resolves at load.** `NumberingRegistry` (`ooxml_text_list.*`)
+**Numbering resolves at load**, and again after an edit splits or merges an
+item. `NumberingRegistry` (`ooxml_text_list.*`)
 indexes `word/numbering.xml`. A post-parse pass walks the tree in document
 order and stamps each item with its label. Counters live per `w:numId`, not per
 element, so Word's numbering survives an interleaved list. `w:lvlText` is the

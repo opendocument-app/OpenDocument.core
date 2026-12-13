@@ -8,6 +8,8 @@
 #include <odr/quantity.hpp>
 #include <odr/style.hpp>
 
+#include <odr/internal/common/list_numbering.hpp>
+
 #include <cstdint>
 #include <functional>
 #include <iosfwd>
@@ -755,6 +757,12 @@ public:
 
   [[nodiscard]] virtual std::optional<std::uint32_t>
   list_item_number(ElementIdentifier element_id) const = 0;
+
+  /// How the item's marker was counted; none where an edit keeps it as it is.
+  [[nodiscard]] virtual ListCount
+  list_item_count([[maybe_unused]] ElementIdentifier element_id) const {
+    return {};
+  }
 };
 
 class TableAdapter {

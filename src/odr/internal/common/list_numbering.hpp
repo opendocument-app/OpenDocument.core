@@ -35,10 +35,24 @@ struct ListLevel final {
 /// Well formed XML cannot carry it, so a valid `w:lvlText` never contains it.
 inline constexpr char level_placeholder = '\x01';
 
+/// How a list item was counted, so that a page can count again after an edit
+/// adds or takes away items.
+struct ListCount final {
+  /// The items that count together; an empty one counts nothing.
+  std::string counter;
+  std::uint32_t level{0};
+  ListLevel definition;
+  /// Whether the counter starts again here, at `definition.start`.
+  bool restart{false};
+  /// The levels above, which ODF opens at their start where no item has.
+  std::vector<ListLevel> above;
+};
+
 /// A resolved list item label.
 struct ListMarker final {
   std::string text;
   std::optional<std::uint32_t> number;
+  ListCount count;
 };
 
 std::string format_list_number(ListNumberFormat format, std::uint32_t number);

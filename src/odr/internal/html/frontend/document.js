@@ -195,6 +195,227 @@
     return copy;
   }
 
+  // ------------------------------------------------------------------ lists
+
+  /// Whether @p element is a list or a list item, the edges a merge reaches
+  /// across.
+  function isListBox(element) {
+    return (
+      element !== null &&
+      element.nodeName === "DIV" &&
+      (element.classList.contains("odr-list") ||
+        element.classList.contains("odr-list-item"))
+    );
+  }
+
+  /// The paragraph a merge into @p paragraph takes, as the core finds it: the
+  /// next sibling, or past the ends of the lists and items around them.
+  function paragraphAfter(paragraph) {
+    var at = paragraph;
+    while (at.nextElementSibling === null) {
+      at = at.parentElement;
+      if (!isListBox(at)) {
+        return null;
+      }
+    }
+    var next = at.nextElementSibling;
+    while (isListBox(next)) {
+      next = next.firstElementChild;
+    }
+    return next !== null && next.tagName === "X-P" ? next : null;
+  }
+
+  /// The paragraph whose `paragraphAfter` @p paragraph is.
+  function paragraphBefore(paragraph) {
+    var at = paragraph;
+    while (at.previousElementSibling === null) {
+      at = at.parentElement;
+      if (!isListBox(at)) {
+        return null;
+      }
+    }
+    var previous = at.previousElementSibling;
+    while (isListBox(previous)) {
+      previous = previous.lastElementChild;
+    }
+    return previous !== null && previous.tagName === "X-P" ? previous : null;
+  }
+
+  /// The item @p paragraph opens, which an edit splits or merges with it;
+  /// null where it opens none or the core keeps its marker.
+  function itemOf(paragraph) {
+    var item = paragraph.parentElement;
+    return item !== null &&
+      item.classList.contains("odr-list-item") &&
+      item.hasAttribute("data-odr-count")
+      ? item
+      : null;
+  }
+
+  var counts = new WeakMap();
+
+  function countOf(item) {
+    if (!counts.has(item)) {
+      counts.set(item, JSON.parse(item.getAttribute("data-odr-count")));
+    }
+    return counts.get(item);
+  }
+
+  /// `format_list_number` of `common/list_numbering.cpp`.
+  function formatNumber(format, number) {
+    var letters = function (base) {
+      var result = "";
+      for (var n = number; n > 0; n = Math.floor((n - 1) / 26)) {
+        result = String.fromCharCode(base + ((n - 1) % 26)) + result;
+      }
+      return result;
+    };
+    var roman = function () {
+      if (number === 0 || number > 3999) {
+        return String(number);
+      }
+      var values = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+      var symbols = "M CM D CD C XC L XL X IX V IV I".split(" ");
+      var result = "";
+      for (var i = 0, n = number; i < values.length; ++i) {
+        for (; n >= values[i]; n -= values[i]) {
+          result += symbols[i];
+        }
+      }
+      return result;
+    };
+    switch (format) {
+      case "decimal":
+        return String(number);
+      case "decimal_zero":
+        return (number < 10 ? "0" : "") + number;
+      case "letter_lower":
+        return letters(97);
+      case "letter_upper":
+        return letters(65);
+      case "roman_lower":
+        return roman().toLowerCase();
+      case "roman_upper":
+        return roman();
+      default:
+        return "";
+    }
+  }
+
+  /// `ListCounter` of `common/list_numbering.cpp`: the counters of one list,
+  /// by level.
+  function Counter() {
+    this.numbers = [];
+    this.formats = [];
+  }
+  Counter.prototype.advance = function (level, definition) {
+    var current = this.numbers[level];
+    this.numbers[level] = current == null ? definition.start : current + 1;
+    this.formats[level] = definition.format;
+    this.numbers.length = level + 1;
+    if (definition.format === "bullet") {
+      return definition.label;
+    }
+    var label = definition.label;
+    var result = "";
+    for (var i = 0; i < label.length; ) {
+      var placeholder = 0;
+      if (i + 1 < label.length) {
+        if (label[i] === "%" && label[i + 1] >= "1" && label[i + 1] <= "9") {
+          placeholder = Number(label[i + 1]);
+        } else if (label[i] === "\u0001") {
+          placeholder = label.charCodeAt(i + 1);
+        }
+      }
+      if (placeholder === 0) {
+        result += label[i++];
+        continue;
+      }
+      if (placeholder - 1 < this.numbers.length) {
+        var number = this.numbers[placeholder - 1];
+        result += formatNumber(
+          this.formats[placeholder - 1] || "decimal",
+          number == null ? 1 : number
+        );
+      }
+      i += 2;
+    }
+    return result;
+  };
+  Counter.prototype.start = function (level, definition) {
+    if (this.numbers[level] == null) {
+      this.numbers[level] = definition.start;
+      this.formats[level] = definition.format;
+    }
+  };
+
+  /// Writes every list marker again, counted as the core counts: an item
+  /// that holds a paragraph of its own advances the counter it names.
+  function renumber() {
+    var counters = {};
+    var items = root.querySelectorAll("div.odr-list-item[data-odr-count]");
+    for (var i = 0; i < items.length; ++i) {
+      var paragraph = items[i].firstElementChild;
+      if (paragraph === null || paragraph.tagName !== "X-P") {
+        continue;
+      }
+      var count = countOf(items[i]);
+      var counter = counters[count.counter];
+      if (counter === undefined) {
+        counter = counters[count.counter] = new Counter();
+      }
+      if (count.restart) {
+        counter.numbers[count.level] = null;
+        counter.numbers.length = count.level + 1;
+      }
+      (count.above || []).forEach(function (level, at) {
+        counter.start(at, level);
+      });
+      var text = counter.advance(count.level, count);
+      var marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
+      if (marker !== null) {
+        marker.textContent = text + "\t";
+      }
+    }
+  }
+
+  /// Puts @p tail, cut from @p paragraph, into an item of its own after the
+  /// one @p paragraph opens, with what followed it there; answers how to
+  /// take that back.
+  function splitItem(paragraph, tail) {
+    var item = itemOf(paragraph);
+    if (item === null) {
+      return null;
+    }
+    var copy = shellCopy(item, null);
+    var count = Object.assign({}, countOf(item));
+    delete count.restart;
+    copy.setAttribute("data-odr-count", JSON.stringify(count));
+    item.parentNode.insertBefore(copy, item.nextSibling);
+    var moved = [];
+    for (var node = tail; node !== null; ) {
+      var next = node.nextSibling;
+      moved.push(node);
+      copy.appendChild(node);
+      node = next;
+    }
+    var marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
+    if (marker !== null) {
+      tail.insertBefore(marker.cloneNode(true), tail.firstChild);
+    }
+    renumber();
+    return function () {
+      if (marker !== null) {
+        tail.removeChild(tail.firstChild);
+      }
+      moved.forEach(function (node) {
+        item.appendChild(node);
+      });
+      copy.parentNode.removeChild(copy);
+      renumber();
+    };
+  }
+
   // -------------------------------------------------------------------- log
 
   // a step holds the operations it puts on the wire and the two halves of
@@ -417,7 +638,7 @@
       case "mergeParagraph": {
         var merged = byId(op.paragraph);
         var next = byId(op.next);
-        if (merged.nextElementSibling !== next) {
+        if (paragraphAfter(merged) !== next) {
           throw new Error("element " + op.next + " does not follow");
         }
         var merge = mergeParagraph(merged);
@@ -913,7 +1134,7 @@
     var node = stays === null ? element.firstChild : stays.nextSibling;
     while (node !== null) {
       var next = node.nextSibling;
-      if (!isLineBox(node)) {
+      if (!isLineBox(node) && !(node.matches && node.matches(MARKER))) {
         moved.push(node);
         copy.appendChild(node);
       }
@@ -962,6 +1183,10 @@
           level = level.parentNode;
         }
         tail = splitLevel(paragraph, stays, id, undoLog);
+        var unsplit = splitItem(paragraph, tail);
+        if (unsplit !== null) {
+          undoLog.push(unsplit);
+        }
         refreshLineBox(paragraph);
         refreshLineBox(tail);
       },
@@ -979,11 +1204,12 @@
   /// @p paragraph takes the children of the paragraph after it, which goes.
   function mergeParagraph(paragraph) {
     var next = null;
+    var listed = false;
     var undoLog = [];
     var op = {
       op: "mergeParagraph",
       paragraph: idOf(paragraph),
-      next: idOf(paragraph.nextElementSibling),
+      next: idOf(paragraphAfter(paragraph)),
     };
     // its own, not one of a text box it holds
     var addressed = Array.prototype.filter.call(
@@ -1000,8 +1226,9 @@
       ops: [op],
       apply: function () {
         undoLog = [];
-        next = paragraph.nextElementSibling;
+        next = paragraphAfter(paragraph);
         var parent = next.parentNode;
+        listed = isListBox(parent);
         var at = next.nextSibling;
         undoLog.push(function () {
           parent.insertBefore(next, at);
@@ -1010,7 +1237,7 @@
         var node = next.firstChild;
         while (node !== null) {
           var following = node.nextSibling;
-          if (!isLineBox(node)) {
+          if (!isLineBox(node) && !(node.matches && node.matches(MARKER))) {
             (function (moved, from, back) {
               undoLog.push(function () {
                 from.insertBefore(moved, back);
@@ -1021,7 +1248,22 @@
           node = following;
         }
         parent.removeChild(next);
+        // as the core does: the item and the lists that leaves empty go
+        var box = parent;
+        while (isListBox(box) && box.firstElementChild === null) {
+          (function (emptied, holder, after) {
+            undoLog.push(function () {
+              holder.insertBefore(emptied, after);
+            });
+          })(box, box.parentNode, box.nextSibling);
+          var above = box.parentNode;
+          above.removeChild(box);
+          box = above;
+        }
         refreshLineBox(paragraph);
+        if (listed) {
+          renumber();
+        }
       },
       revert: function () {
         for (var i = undoLog.length - 1; i >= 0; --i) {
@@ -1030,6 +1272,9 @@
         undoLog = [];
         refreshLineBox(paragraph);
         refreshLineBox(next);
+        if (listed) {
+          renumber();
+        }
       },
     };
   }
@@ -1870,7 +2115,7 @@
   function boundaryOf(range) {
     var from = paragraphOf(range.startContainer);
     var to = paragraphOf(range.endContainer);
-    if (from === null || to === null || from.nextElementSibling !== to) {
+    if (from === null || to === null || paragraphAfter(from) !== to) {
       return null;
     }
     var last = runsOf(from).pop();
@@ -2134,8 +2379,14 @@
     removeRunsBetween(end.paragraph, null, end.run);
     perform(setRunText(end.run, tail));
 
+    // one in a list empties and merges, which takes its item along
     for (var i = 0; i < between.length; ++i) {
-      perform(removeElement(between[i]));
+      if (isListBox(between[i].parentElement)) {
+        removeRunsBetween(between[i], null, null);
+        perform(mergeParagraph(start.paragraph));
+      } else {
+        perform(removeElement(between[i]));
+      }
     }
     perform(mergeParagraph(start.paragraph));
 
@@ -2147,7 +2398,7 @@
   function onlyBoundary(start, end) {
     if (
       start.paragraph === end.paragraph ||
-      start.paragraph.nextElementSibling !== end.paragraph ||
+      paragraphAfter(start.paragraph) !== end.paragraph ||
       end.offset !== 0 ||
       start.offset < start.run.textContent.length
     ) {
@@ -2225,7 +2476,7 @@
 
   /// Whether @p element is text, or sits in something taken away whole.
   function reaches(element, fragment) {
-    if (reachable[element.tagName] === 1) {
+    if (reachable[element.tagName] === 1 || isListBox(element)) {
       return true;
     }
     for (var at = element; at !== null && at !== fragment; at = at.parentNode) {
@@ -2240,16 +2491,9 @@
   /// something that is not a paragraph lies between them - a table, or a
   /// drawing anchored beside them rather than inside one.
   function paragraphsBetween(first, last) {
-    if (first.parentNode !== last.parentNode) {
-      return null;
-    }
     var result = [];
-    for (
-      var at = first.nextElementSibling;
-      at !== null && at !== last;
-      at = at.nextElementSibling
-    ) {
-      if (at.tagName !== "X-P" || at.getAttribute("data-odr-id") === null) {
+    for (var at = paragraphAfter(first); at !== last; at = paragraphAfter(at)) {
+      if (at === null || at.getAttribute("data-odr-id") === null) {
         return null;
       }
       result.push(at);
@@ -2392,8 +2636,8 @@
     if (at > 0) {
       return { run: runs[at - 1], paragraph: paragraph };
     }
-    var previous = paragraph.previousElementSibling;
-    if (previous === null || previous.tagName !== "X-P") {
+    var previous = paragraphBefore(paragraph);
+    if (previous === null) {
       return null;
     }
     var before = runsOf(previous);
@@ -2409,8 +2653,8 @@
     if (at + 1 < runs.length) {
       return { run: runs[at + 1], paragraph: paragraph };
     }
-    var next = paragraph.nextElementSibling;
-    if (next === null || next.tagName !== "X-P") {
+    var next = paragraphAfter(paragraph);
+    if (next === null) {
       return null;
     }
     var after = runsOf(next);
