@@ -332,7 +332,8 @@ void write_run_properties(pugi::xml_node properties, const TextStyle &style) {
     properties.remove_child("w:dstrike");
   }
   if (style.font_color.has_value()) {
-    value("w:color", hex_color(*style.font_color));
+    value("w:color",
+          style.font_color->alpha == 0 ? "auto" : hex_color(*style.font_color));
   }
   if (style.font_size.has_value()) {
     const std::string half_points = std::to_string(

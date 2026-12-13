@@ -688,7 +688,8 @@
     /// `highlight`, `font` (a family name) and `position` (`normal`, `super`
     /// or `sub`). Paragraphs/cells accept `align`: left, center, right,
     /// justify, or null for cell-type alignment. Cells accept `fill`.
-    /// Colors use `#rrggbb`; null clears highlight/fill.
+    /// Colors use `#rrggbb`; null clears highlight/fill and sets text colour
+    /// back to automatic.
     format: function (style) {
       return delegate("format", style);
     },

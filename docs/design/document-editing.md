@@ -271,7 +271,7 @@ showed.
 
 `style` holds any of the nine keys. A key not listed is untouched. The four
 toggles carry `true` or `false`, `highlight` carries `#rrggbb` or `null`,
-`color` carries `#rrggbb`, `size` carries a length as `Measure` spells it,
+`color` carries `#rrggbb` or `null` for automatic, `size` carries a length as `Measure` spells it,
 `font` a family name, and `position` one of `normal`, `super` and `sub`.
 
 ### 8. The wire carries a value, not a toggle
@@ -285,7 +285,9 @@ carries the result, and replay stays a pure function of the log.
 `bold: false` writes `fo:font-weight="normal"`, `<w:b w:val="0"/>` or
 `b="0"`. The cascade underneath may be bold, and the reader asked for not
 bold. `highlight: null` writes `transparent` in ODF and `w:val="none"` in
-docx. `color` has no null; see the open items.
+docx. `color: null`, automatic, writes `w:color w:val="auto"` in docx. ODF
+and pptx have no word for it, so there it is the one removal: `fo:color` goes
+from the run's own automatic style, and the fill from the `a:rPr`.
 
 ### 10. One run per op
 
@@ -429,9 +431,6 @@ refuses, as every chord does.
 
 - A list item is a paragraph in a list. Enter at the end of one makes a bare
   paragraph, not a new list item.
-- Colour back to automatic: docx has `w:color w:val="auto"`, ODF has only
-  removal, which decision 9 forbids. A colour once set can only become another
-  colour.
 - A mark over a text box refuses like a replace does, although a mark loses
   nothing.
 - ODF percentage sizes are read as resolved lengths; whether they are ever

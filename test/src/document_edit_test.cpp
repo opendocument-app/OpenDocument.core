@@ -2069,3 +2069,29 @@ TEST(DocumentEdit, pptx_a_font_and_a_position_are_written_into_a_rPr) {
                       R"(<a:latin typeface="Arial"/></a:rPr>)"),
             std::string::npos);
 }
+
+TEST(DocumentEdit, a_colour_of_null_is_automatic_in_every_format) {
+  const Document odt = two_paragraph_text();
+  const Element odt_run = run_at(odt, 0, 1);
+  odt.edit(ops(style_op(odt_run, R"({"color":"#ff0000","bold":true})") + "," +
+               style_op(odt_run, R"({"color":null})")));
+  EXPECT_EQ(odt_run.as_text().style().font_color, std::nullopt);
+  EXPECT_EQ(odt_run.as_text().style().font_weight, FontWeight::bold);
+
+  const Document docx = docx_of(docx_paragraphs);
+  const Element docx_run = nth_run(docx, 2);
+  docx.edit(ops(style_op(docx_run, R"({"color":"#ff0000"})") + "," +
+                style_op(docx_run, R"({"color":null})")));
+  EXPECT_EQ(docx_run.as_text().style().font_color, std::nullopt);
+  EXPECT_NE(
+      part_of(docx, "word/document.xml").find(R"(<w:color w:val="auto"/>)"),
+      std::string::npos);
+
+  const Document pptx = pptx_of(pptx_paragraphs);
+  const Element pptx_run = nth_run(pptx, 1);
+  pptx.edit(ops(style_op(pptx_run, R"({"color":"#ff0000"})") + "," +
+                style_op(pptx_run, R"({"color":null})")));
+  EXPECT_EQ(pptx_run.as_text().style().font_color, std::nullopt);
+  EXPECT_EQ(part_of(pptx, "ppt/slides/slide1.xml").find("a:solidFill"),
+            std::string::npos);
+}

@@ -28,6 +28,8 @@ The release run heads these entries with the version and opens a fresh
   browser's own chords for both. `Text::set_style` writes `font_name` and
   `font_position` and no longer refuses them.
 - A docx run marked superscript or subscript shows raised or lowered.
+- A run's colour goes back to automatic with `format({color: null})`, in odt,
+  odp, docx and pptx; through C++, a `font_color` with alpha 0.
 
 ### HTML output
 

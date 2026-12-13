@@ -34,7 +34,8 @@ export interface TextStyle {
   strikethrough?: boolean;
   /** `null` takes a highlight away. */
   highlight?: string | null;
-  color?: string;
+  /** `null` is automatic. */
+  color?: string | null;
   size?: string;
   /** A family name, such as `Liberation Sans`. */
   font?: string;

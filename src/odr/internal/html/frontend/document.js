@@ -1055,10 +1055,7 @@
         from[key] = shown[key];
       }
     }
-    // the wire has no null colour and no unsized run
-    if (from.color === null) {
-      from.color = "#000000";
-    }
+    // the wire has no unsized run
     if (from.size === null) {
       from.size = "12pt";
     }
@@ -1273,7 +1270,9 @@
         css.textDecoration = lines.join(" ");
       }
     }
-    if (style.color !== undefined) {
+    if (style.color === null) {
+      css.removeProperty("color");
+    } else if (style.color !== undefined) {
       css.color = style.color;
     }
     if (style.highlight !== undefined) {
