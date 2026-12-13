@@ -514,3 +514,13 @@ TEST(EditReplay, a_line_break_is_taken_back_by_its_inverse) {
 
   EXPECT_FALSE(document.element_by_id(created));
 }
+
+TEST(EditReplay, a_colour_of_null_is_automatic_on_a_run_and_refused_on_a_cell) {
+  EXPECT_EQ(
+      internal::parse_text_style(nlohmann::json::parse(R"({"color":null})"))
+          .font_color->alpha,
+      0);
+  EXPECT_THROW(
+      internal::parse_cell_style(nlohmann::json::parse(R"({"color":null})")),
+      std::invalid_argument);
+}

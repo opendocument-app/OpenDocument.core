@@ -845,6 +845,21 @@
       check("a property that is not a toggle is refused", odr.editing.toggle("color") === false);
       check("as an edit we cannot replay", refusals.pop() === "unsupportedEdit 1007");
 
+      // a colour back to automatic
+      reset();
+      selectRuns(12, 0, 12, 4);
+      odr.editing.format({ color: "#ff0000" });
+      check(
+        "a colour of null is taken",
+        odr.editing.format({ color: null }) === true &&
+          run(12).style.color === "" &&
+          ops()[ops().length - 1].style.color === null
+      );
+      check(
+        "and undo brings the colour back",
+        odr.editing.undo() === true && run(12).style.color === "rgb(255, 0, 0)"
+      );
+
       // a font and a position, and superscript as a toggle
       reset();
       selectRuns(12, 0, 12, 4);

@@ -830,7 +830,9 @@ TextStyle internal::parse_text_style(const nlohmann::json &json) {
                                    ? Color(0, 0, 0, 0)
                                    : parse_color(value.get<std::string>());
     } else if (key == "color") {
-      style.font_color = parse_color(value.get<std::string>());
+      style.font_color = value.is_null()
+                             ? Color(0, 0, 0, 0)
+                             : parse_color(value.get<std::string>());
     } else if (key == "size") {
       style.font_size = parse_font_size(value.get<std::string>());
     } else if (key == "font") {
@@ -883,6 +885,8 @@ internal::parse_cell_style(const nlohmann::json &json) {
     } else if (key == "highlight") {
       throw std::invalid_argument(
           "a cell has no highlight; `fill` is its ground");
+    } else if (key == "color" && value.is_null()) {
+      throw std::invalid_argument("a cell's colour cannot be automatic");
     } else {
       text_keys[key] = value;
     }

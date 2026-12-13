@@ -1049,7 +1049,10 @@ void write_run_properties(pugi::xml_node properties, const TextStyle &style) {
     for (const char *name : fill_names) {
       properties.remove_child(name);
     }
-    solid("a:solidFill", *style.font_color);
+    // automatic is the fill the list styles give
+    if (style.font_color->alpha != 0) {
+      solid("a:solidFill", *style.font_color);
+    }
   }
   if (style.background_color.has_value()) {
     // there is no `none`: an absent highlight is none
