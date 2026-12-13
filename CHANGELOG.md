@@ -22,6 +22,12 @@ The release run heads these entries with the version and opens a fresh
   next to one takes it out, in odt, odp, docx and pptx. The page refused it.
   The op is `insertLineBreak`; `Document::insert_line_break_before`,
   `insert_line_break_after` and `append_line_break` are the C++ calls.
+- A run takes a font and goes up or down for superscript or subscript, in
+  odt, odp, docx and pptx: `format({font, position})` and
+  `toggle("superscript")` or `toggle("subscript")` on the page, with the
+  browser's own chords for both. `Text::set_style` writes `font_name` and
+  `font_position` and no longer refuses them.
+- A docx run marked superscript or subscript shows raised or lowered.
 
 ### HTML output
 

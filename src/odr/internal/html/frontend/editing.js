@@ -684,18 +684,19 @@
     },
 
     /// Formats the selection; false if refused. Text accepts `bold`, `italic`,
-    /// `underline`, `strikethrough` (booleans), `size` (e.g. `14pt`), `color`
-    /// and `highlight`. Paragraphs/cells accept `align`: left, center, right,
+    /// `underline`, `strikethrough` (booleans), `size` (e.g. `14pt`), `color`,
+    /// `highlight`, `font` (a family name) and `position` (`normal`, `super`
+    /// or `sub`). Paragraphs/cells accept `align`: left, center, right,
     /// justify, or null for cell-type alignment. Cells accept `fill`.
     /// Colors use `#rrggbb`; null clears highlight/fill.
     format: function (style) {
       return delegate("format", style);
     },
 
-    /// Flips `bold`, `italic`, `underline` or `strikethrough` on the
-    /// selection; a mixed selection turns on. On a collapsed caret at a word
-    /// boundary the mark waits for the next typed text, and
-    /// `onSelectionChange` shows it meanwhile.
+    /// Flips `bold`, `italic`, `underline`, `strikethrough`, `superscript` or
+    /// `subscript` on the selection; a mixed selection turns on. On a
+    /// collapsed caret at a word boundary the mark waits for the next typed
+    /// text, and `onSelectionChange` shows it meanwhile.
     toggle: function (property) {
       return delegate("toggle", property);
     },

@@ -714,8 +714,7 @@ void Text::set_style(const TextStyle &style) const {
   if (!exists_()) {
     return;
   }
-  if (style.font_name.has_value() || style.font_shadow.has_value() ||
-      style.font_position.has_value()) {
+  if (style.font_shadow.has_value()) {
     throw UnsupportedOperation();
   }
   m_adapter2->text_set_style(m_identifier, style);

@@ -24,7 +24,7 @@ export interface EnumTables {
   LogLevel: Record<string, number>;
 }
 
-/** What `Document.setTextStyle` states on a run: the seven properties of
+/** What `Document.setTextStyle` states on a run: the nine properties of
  * `docs/design/document-editing.md`, a toggle as a bool, a colour as
  * `#rrggbb`, a size as a length with a fixed size (`14pt`). */
 export interface TextStyle {
@@ -36,6 +36,9 @@ export interface TextStyle {
   highlight?: string | null;
   color?: string;
   size?: string;
+  /** A family name, such as `Liberation Sans`. */
+  font?: string;
+  position?: "normal" | "super" | "sub";
 }
 
 /** What `Document.setParagraphStyle` states on a paragraph. */

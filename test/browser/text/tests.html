@@ -845,6 +845,44 @@
       check("a property that is not a toggle is refused", odr.editing.toggle("color") === false);
       check("as an edit we cannot replay", refusals.pop() === "unsupportedEdit 1007");
 
+      // a font and a position, and superscript as a toggle
+      reset();
+      selectRuns(12, 0, 12, 4);
+      check(
+        "a font over a run is taken",
+        odr.editing.format({ font: "Liberation Mono" }) === true &&
+          run(12).style.fontFamily === '"Liberation Mono"'
+      );
+      document.dispatchEvent(new Event("selectionchange"));
+      check(
+        "and the selection reports it",
+        selections.length > 0 &&
+          selections[selections.length - 1].font === "Liberation Mono" &&
+          selections[selections.length - 1].position === "normal"
+      );
+      check(
+        "superscript as a toggle is taken",
+        odr.editing.toggle("superscript") === true &&
+          run(12).style.verticalAlign === "super" &&
+          ops()[ops().length - 1].style.position === "super"
+      );
+      check(
+        "subscript over it lowers it",
+        odr.editing.toggle("subscript") === true && run(12).style.verticalAlign === "sub"
+      );
+      check(
+        "and again sets it back on the line",
+        odr.editing.toggle("subscript") === true &&
+          run(12).style.verticalAlign === "baseline" &&
+          ops()[ops().length - 1].style.position === "normal"
+      );
+      check("a position it does not know is refused", odr.editing.format({ position: "middle" }) === false);
+      check("an empty font is refused", odr.editing.format({ font: "" }) === false);
+      check(
+        "the chord for superscript is taken",
+        input("formatSuperscript") === "taken" && run(12).style.verticalAlign === "super"
+      );
+
       // a toggle on a collapsed caret at a word boundary waits for typing
       reset();
       select(run(13).firstChild, run(13).textContent.length);

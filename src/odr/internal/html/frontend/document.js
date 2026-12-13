@@ -1118,10 +1118,15 @@
     "highlight",
     "color",
     "size",
+    "font",
+    "position",
   ];
 
   // the properties a toggle flips
   var toggles = ["bold", "italic", "underline", "strikethrough"];
+
+  // the toggles that raise or lower the text, and the `position` each states
+  var positions = { superscript: "super", subscript: "sub" };
 
   // the input types a chord raises, and the property each one toggles
   var toggling = {
@@ -1129,6 +1134,8 @@
     formatItalic: "italic",
     formatUnderline: "underline",
     formatStrikeThrough: "strikethrough",
+    formatSuperscript: "superscript",
+    formatSubscript: "subscript",
   };
 
   // the values of `align`, which `setParagraphStyle` carries
@@ -1157,6 +1164,25 @@
     return hex;
   }
 
+  /// The first family of a computed `font-family`, unquoted.
+  function familyOf(computed) {
+    var first = computed.split(",")[0].trim();
+    return first.replace(/^(["'])(.*)\1$/, "$2");
+  }
+
+  /// Where @p run sits against the baseline: `vertical-align` is not
+  /// inherited, so a wrapper up to the paragraph may state it.
+  function positionOf(run) {
+    var at = run;
+    for (; at !== null && at.tagName !== "X-P"; at = at.parentElement) {
+      var align = window.getComputedStyle(at).verticalAlign;
+      if (align === "super" || align === "sub") {
+        return align;
+      }
+    }
+    return "normal";
+  }
+
   /// The style @p run shows, as the wire spells it; computed, so what a
   /// wrapper or the paragraph gives it counts.
   function styleOf(run) {
@@ -1165,6 +1191,8 @@
     var lines = computed.textDecorationLine || computed.textDecoration || "";
     var px = parseFloat(computed.fontSize);
     return {
+      font: familyOf(computed.fontFamily),
+      position: positionOf(run),
       bold: weight === "bold" || weight === "bolder" || Number(weight) >= 600,
       italic: computed.fontStyle === "italic" || computed.fontStyle === "oblique",
       underline: lines.indexOf("underline") !== -1,
@@ -1258,6 +1286,13 @@
     if (style.size !== undefined) {
       css.fontSize = style.size;
     }
+    if (style.font !== undefined) {
+      css.fontFamily = '"' + style.font.replace(/["\\]/g, "\\$&") + '"';
+    }
+    if (style.position !== undefined) {
+      css.verticalAlign =
+        style.position === "normal" ? "baseline" : style.position;
+    }
   }
 
   /// Every run of the view in document order.
@@ -1285,6 +1320,14 @@
       if (Object.prototype.hasOwnProperty.call(style, key)) {
         if (key === "align") {
           if (alignments.indexOf(style.align) === -1) {
+            return false;
+          }
+        } else if (key === "position") {
+          if (["normal", "super", "sub"].indexOf(style.position) === -1) {
+            return false;
+          }
+        } else if (key === "font") {
+          if (typeof style.font !== "string" || style.font === "") {
             return false;
           }
         } else if (properties.indexOf(key) === -1) {
@@ -1558,12 +1601,16 @@
 
   /// Flips @p property at @p at; a mixed selection turns on, as Word does.
   function toggle(property, at) {
-    if (toggles.indexOf(property) === -1) {
+    var style = {};
+    if (positions[property] !== undefined) {
+      var raised = shownAt(at).position === positions[property];
+      style.position = raised ? "normal" : positions[property];
+    } else if (toggles.indexOf(property) !== -1) {
+      style[property] = shownAt(at)[property] !== true;
+    } else {
       refuse(null, "unsupportedEdit", at);
       return false;
     }
-    var style = {};
-    style[property] = shownAt(at)[property] !== true;
     return format(style, at);
   }
 

@@ -808,6 +808,10 @@ std::string from_of(const std::string &style) {
       from[key] = "12pt";
     } else if (key == "align") {
       from[key] = "left";
+    } else if (key == "font") {
+      from[key] = "Serif";
+    } else if (key == "position") {
+      from[key] = "normal";
     } else {
       from[key] = false;
     }
@@ -1007,15 +1011,36 @@ TEST(DocumentEdit, a_read_only_engine_refuses_a_style_op) {
 TEST(DocumentEdit, a_style_the_handle_does_not_write_refuses) {
   const Document document = two_paragraph_text();
   TextStyle style;
-  style.font_position = FontPosition::super;
+  style.font_shadow = "1pt 1pt";
 
   EXPECT_THROW(run_at(document, 0, 0).as_text().set_style(style),
                UnsupportedOperation);
+}
 
-  TextStyle named;
-  named.font_name = "Comic Sans";
-  EXPECT_THROW(run_at(document, 0, 0).as_text().set_style(named),
-               UnsupportedOperation);
+TEST(DocumentEdit, a_font_and_a_position_reach_the_run) {
+  const Document document = two_paragraph_text();
+  const Element run = run_at(document, 0, 1);
+
+  document.edit(ops(style_op(run, R"({"font":"Liberation Sans",)"
+                                  R"("position":"super"})")));
+
+  EXPECT_EQ(run.as_text().style().font_name, "'Liberation Sans'");
+  EXPECT_EQ(run.as_text().style().font_position, FontPosition::super);
+
+  document.edit(ops(style_op(run, R"({"font":"Arial","position":"normal"})")));
+  EXPECT_EQ(run.as_text().style().font_name, "Arial");
+  EXPECT_EQ(run.as_text().style().font_position, FontPosition::normal);
+}
+
+TEST(DocumentEdit, a_position_it_does_not_know_refuses) {
+  const Document document = two_paragraph_text();
+
+  EXPECT_THROW(document.edit(ops(style_op(run_at(document, 0, 0),
+                                          R"({"position":"middle"})"))),
+               std::invalid_argument);
+  EXPECT_THROW(
+      document.edit(ops(style_op(run_at(document, 0, 0), R"({"font":""})"))),
+      std::invalid_argument);
 }
 
 namespace {
@@ -2006,4 +2031,41 @@ TEST(DocumentEdit, pptx_a_line_break_sits_beside_the_runs_a_r) {
   const Document saved = reopened(document);
   EXPECT_EQ(shape_of(nth_of_type(saved, ElementType::paragraph, 0)), "one|");
   EXPECT_EQ(shape_of(nth_of_type(saved, ElementType::paragraph, 1)), "|plain");
+}
+
+TEST(DocumentEdit, docx_a_font_and_a_position_are_written_in_schema_order) {
+  const Document document = docx_of(
+      R"(<w:p><w:r><w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:eastAsia="SimSun"/>)"
+      R"(<w:shd w:val="clear" w:fill="FF0000"/><w:lang w:val="en"/></w:rPr>)"
+      R"(<w:t>one</w:t></w:r></w:p>)");
+  const Element run = nth_run(document, 0);
+
+  document.edit(ops(style_op(run, R"({"font":"Arial","position":"sub"})")));
+
+  EXPECT_EQ(run.as_text().style().font_name, "Arial");
+  EXPECT_EQ(run.as_text().style().font_position, FontPosition::sub);
+  EXPECT_NE(
+      part_of(document, "word/document.xml")
+          .find(R"(<w:rPr><w:rFonts w:eastAsia="SimSun" w:ascii="Arial" )"
+                R"(w:hAnsi="Arial"/><w:shd w:val="clear" w:fill="FF0000"/>)"
+                R"(<w:vertAlign w:val="subscript"/><w:lang w:val="en"/>)"),
+      std::string::npos);
+  EXPECT_EQ(nth_run(reopened(document), 0).as_text().style().font_position,
+            FontPosition::sub);
+}
+
+TEST(DocumentEdit, pptx_a_font_and_a_position_are_written_into_a_rPr) {
+  const Document document = pptx_of(pptx_paragraphs);
+  const Element run = nth_run(document, 0);
+
+  document.edit(ops(style_op(run, R"({"font":"Arial","position":"super",)"
+                                  R"("color":"#ff0000"})")));
+
+  EXPECT_EQ(run.as_text().style().font_name, "Arial");
+  EXPECT_EQ(run.as_text().style().font_position, FontPosition::super);
+  EXPECT_NE(part_of(document, "ppt/slides/slide1.xml")
+                .find(R"(<a:rPr lang="en" i="1" baseline="30000">)"
+                      R"(<a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>)"
+                      R"(<a:latin typeface="Arial"/></a:rPr>)"),
+            std::string::npos);
 }

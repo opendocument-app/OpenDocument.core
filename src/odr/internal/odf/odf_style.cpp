@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -1073,6 +1074,17 @@ void write_text_properties(pugi::xml_node properties, const TextStyle &style) {
     xml::set_attribute(properties, name, value.c_str());
   };
 
+  if (style.font_name.has_value()) {
+    // a `style:font-name` names a font face and would win
+    properties.remove_attribute("style:font-name");
+    const bool plain = std::ranges::all_of(*style.font_name, [](const char c) {
+      return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '-';
+    });
+    const char quote =
+        style.font_name->find('\'') == std::string::npos ? '\'' : '"';
+    set("fo:font-family",
+        plain ? *style.font_name : quote + *style.font_name + quote);
+  }
   if (style.font_size.has_value()) {
     const std::string value = length_string(*style.font_size);
     set("fo:font-size", value);
@@ -1105,6 +1117,13 @@ void write_text_properties(pugi::xml_node properties, const TextStyle &style) {
   }
   if (style.background_color.has_value()) {
     set("fo:background-color", color_value(*style.background_color));
+  }
+  // LibreOffice's raise and size
+  if (style.font_position.has_value()) {
+    set("style:text-position",
+        *style.font_position == FontPosition::super ? "super 58%"
+        : *style.font_position == FontPosition::sub ? "sub 58%"
+                                                    : "0% 100%");
   }
 }
 

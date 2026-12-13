@@ -244,9 +244,9 @@ because there is no run to anchor the edit to; the edit changes nothing.
 
 ## Inline formatting
 
-Landed: bold, italic, underline, strikethrough, highlight, colour and size.
-Font name, superscript and subscript are not written, and a delta that sets
-one refuses.
+Landed: bold, italic, underline, strikethrough, highlight, colour, size, font
+and position (superscript and subscript). A shadow is not written, and a delta
+that sets one refuses.
 
 | On the wire | `TextStyle` | ODF `style:text-properties` | docx `w:rPr` | pptx `a:rPr` |
 |---|---|---|---|---|
@@ -257,6 +257,8 @@ one refuses.
 | `highlight` | `background_color` | `fo:background-color="#rrggbb"` / `"transparent"` | `<w:highlight w:val="yellow"/>` or `<w:shd w:val="clear" w:fill="RRGGBB"/>` | `<a:highlight><a:srgbClr val="RRGGBB"/></a:highlight>` |
 | `color` | `font_color` | `fo:color="#rrggbb"` | `<w:color w:val="RRGGBB"/>` | `<a:solidFill><a:srgbClr val="RRGGBB"/></a:solidFill>` |
 | `size` | `font_size` | `fo:font-size="12pt"` | `<w:sz w:val="24"/>`, in half-points | `sz="1200"`, in hundredths of a point |
+| `font` | `font_name` | `fo:font-family="'Liberation Sans'"`, no `style:font-name` | `<w:rFonts w:ascii="…" w:hAnsi="…"/>`, no theme fonts | `<a:latin typeface="…"/>` |
+| `position` | `font_position` | `style:text-position="super 58%"` / `"sub 58%"` / `"0% 100%"` | `<w:vertAlign w:val="superscript"/>` / `"subscript"` / `"baseline"` | `baseline="30000"` / `"-25000"` / `"0"` |
 
 Every cell is what `odf_style.cpp`, `ooxml_text_style.cpp` and
 `ooxml_presentation_style.cpp` read, so a saved file renders what the editor
@@ -267,9 +269,10 @@ showed.
  "style": {"bold": true, "highlight": "#ffff00", "size": "14pt"}}
 ```
 
-`style` holds any of the seven keys. A key not listed is untouched. The four
+`style` holds any of the nine keys. A key not listed is untouched. The four
 toggles carry `true` or `false`, `highlight` carries `#rrggbb` or `null`,
-`color` carries `#rrggbb`, and `size` carries a length as `Measure` spells it.
+`color` carries `#rrggbb`, `size` carries a length as `Measure` spells it,
+`font` a family name, and `position` one of `normal`, `super` and `sub`.
 
 ### 8. The wire carries a value, not a toggle
 
@@ -336,7 +339,8 @@ saved highlight renders on reopen.
 `translate_text_style` puts the style inline on the `x-s`, and the editor
 sets the same declarations: `font-weight:bold`, `font-style:italic`,
 `text-decoration:underline`, `text-decoration:line-through`, `color`,
-`background-color`, `font-size`. Underline and strikethrough on one run are
+`background-color`, `font-size`, `font-family`, `vertical-align`. Underline
+and strikethrough on one run are
 one declaration, `text-decoration:underline line-through`. The selection state
 a host shows (decision 16) reads the same declarations back.
 
@@ -349,7 +353,8 @@ a host shows (decision 16) reads the same declarations back.
   `odr.onSelectionChange(style)`, one key per property and none where the
   covered runs differ.
 - The browser asks: `formatBold`, `formatItalic`, `formatUnderline` and
-  `formatStrikeThrough` are on the whitelist. They are chords, so where a
+  `formatStrikeThrough`, `formatSuperscript` and `formatSubscript` are on the
+  whitelist. They are chords, so where a
   host keeps that class the editor cancels the browser's mark and does
   nothing else.
 

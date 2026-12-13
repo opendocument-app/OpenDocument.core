@@ -833,6 +833,22 @@ TextStyle internal::parse_text_style(const nlohmann::json &json) {
       style.font_color = parse_color(value.get<std::string>());
     } else if (key == "size") {
       style.font_size = parse_font_size(value.get<std::string>());
+    } else if (key == "font") {
+      style.font_name = value.get<std::string>();
+      if (style.font_name->empty()) {
+        throw std::invalid_argument("a font needs a name");
+      }
+    } else if (key == "position") {
+      const auto position = value.get<std::string>();
+      if (position == "super") {
+        style.font_position = FontPosition::super;
+      } else if (position == "sub") {
+        style.font_position = FontPosition::sub;
+      } else if (position == "normal") {
+        style.font_position = FontPosition::normal;
+      } else {
+        throw std::invalid_argument("unknown position " + position);
+      }
     } else {
       throw std::invalid_argument("unknown text style property " + key);
     }
