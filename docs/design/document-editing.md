@@ -483,6 +483,14 @@ Counting on in a list's first item, which makes the list continue the
 numbered one before it, has no inverse, in the core as on the page: a
 connected page refuses to undo it with `unsupportedEdit`.
 
+`format({listLabel})` marks the level of each paragraph the selection reaches
+with `{format}` or `{bullet}`, sending one `setListLabel` per level that
+changes, and `onSelectionChange` reports `listLabel` where the paragraphs share
+one. A label for the other kind, a format the core does not know and a
+paragraph in no list refuse with `range` or `unsupportedEdit`. The page
+changes every list of the style, or of the docx `family` that
+`data-odr-list` states, and each list it makes has a style of its own.
+
 ## Open items
 
 - A mark over a text box refuses like a replace does, although a mark loses

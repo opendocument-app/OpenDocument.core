@@ -730,6 +730,10 @@
         list = newBox("odr-list", "list");
         var own = Object.assign({}, definition);
         own.counter = "new:" + ++newLists;
+        // a list made afresh has a style of its own, as the core writes it
+        if (own.style.indexOf(":") !== -1) {
+          own.style = own.counter;
+        }
         list.setAttribute("data-odr-list", JSON.stringify(own));
         place(list, paragraph.parentNode, paragraph);
         restart = definition.levels[0].start;
@@ -934,6 +938,96 @@
     }
   }
 
+  /// How the level of the item @p paragraph opens marks it, as
+  /// `setListLabel` spells it; undefined where it is in no list.
+  function listLabelOf(paragraph) {
+    var item = itemOf(paragraph);
+    if (item === null) {
+      return undefined;
+    }
+    var count = countOf(item);
+    return count.format === "bullet"
+      ? { bullet: count.label }
+      : { format: count.format };
+  }
+
+  /// @p level marked with @p label.
+  function relabelled(level, label) {
+    return Object.assign(
+      {},
+      level,
+      label.bullet !== undefined ? { label: label.bullet } : label
+    );
+  }
+
+  /// Marks the level of the item @p paragraph opens with @p label in every
+  /// list of its style, or of its family where the core states one; null
+  /// where the core would refuse.
+  function setListLabel(paragraph, label) {
+    var item = itemOf(paragraph);
+    var top = topListOf(paragraph);
+    var definition = definitionOf(top);
+    var count = item === null ? null : countOf(item);
+    if (
+      definition === null ||
+      count === null ||
+      count.format === "none" ||
+      (count.format === "bullet") !== (label.bullet !== undefined)
+    ) {
+      return null;
+    }
+    var level = count.level;
+    var reaches = function (list) {
+      var each = definitionOf(list);
+      return definition.family !== undefined
+        ? each.family === definition.family
+        : each.style === definition.style;
+    };
+    var log = [];
+    return {
+      ops: [
+        {
+          op: "setListLabel",
+          id: idOf(paragraph),
+          from: listLabelOf(paragraph),
+          label: label,
+        },
+      ],
+      apply: function () {
+        listLog = [];
+        var lists = root.querySelectorAll("div.odr-list[data-odr-list]");
+        Array.prototype.filter.call(lists, reaches).forEach(function (list) {
+          var own = Object.assign({}, definitionOf(list));
+          own.levels = own.levels.slice();
+          own.levels[level] = relabelled(own.levels[level], label);
+          setDefinition(list, own);
+          var items = list.querySelectorAll(
+            "div.odr-list-item[data-odr-count]"
+          );
+          items.forEach(function (each) {
+            var counted = countOf(each);
+            if (counted.level === level) {
+              setCount(each, relabelled(counted, label));
+            } else if (counted.level > level && counted.above !== undefined) {
+              var above = counted.above.slice();
+              above[level] = relabelled(above[level], label);
+              updateCount(each, { above: above });
+            }
+          });
+        });
+        log = listLog;
+        listLog = null;
+        renumber();
+      },
+      revert: function () {
+        for (var i = log.length - 1; i >= 0; --i) {
+          log[i]();
+        }
+        renumber();
+      },
+    };
+  }
+
   /// Starts the numbering at the item @p paragraph opens again at @p start,
   /// or lets it count on where that is null; null where the core would
   /// refuse.
@@ -1102,6 +1196,8 @@
           return null;
         }
         return { op: op.op, id: op.id, from: op.start, start: op.from };
+      case "setListLabel":
+        return { op: op.op, id: op.id, from: op.label, label: op.from };
       default:
         return null;
     }
@@ -1259,6 +1355,13 @@
           throw new Error("paragraph " + op.id + " cannot restart");
         }
         return restart;
+      }
+      case "setListLabel": {
+        var relabel = setListLabel(byId(op.id), op.label);
+        if (relabel === null) {
+          throw new Error("paragraph " + op.id + " cannot take that label");
+        }
+        return relabel;
       }
       default:
         throw new Error("no view of " + op.op);
@@ -2158,6 +2261,47 @@
     return all.slice(all.indexOf(from), all.indexOf(to) + 1);
   }
 
+  var numberFormats = [
+    "decimal",
+    "decimal_zero",
+    "letter_lower",
+    "letter_upper",
+    "roman_lower",
+    "roman_upper",
+  ];
+
+  /// Whether @p label is `{format}` of a number format or `{bullet}` of a
+  /// glyph.
+  function knownLabel(label) {
+    if (label === null || typeof label !== "object") {
+      return false;
+    }
+    var keys = Object.keys(label);
+    return (
+      keys.length === 1 &&
+      (keys[0] === "format"
+        ? numberFormats.indexOf(label.format) !== -1
+        : keys[0] === "bullet" &&
+          typeof label.bullet === "string" &&
+          label.bullet !== "")
+    );
+  }
+
+  /// The kind of list a label of @p label marks.
+  function kindOfLabel(label) {
+    return label.bullet !== undefined ? "unordered" : "ordered";
+  }
+
+  /// The kind of list @p paragraph is in once @p style's list change applies,
+  /// null where it is in none.
+  function kindAfter(paragraph, style) {
+    if (style.list !== undefined) {
+      return style.list;
+    }
+    var label = listLabelOf(paragraph);
+    return label === undefined ? null : kindOfLabel(label);
+  }
+
   /// Whether @p style names only properties the wire carries, and an
   /// `align` it knows.
   function knownStyle(style) {
@@ -2186,6 +2330,10 @@
           ) {
             return false;
           }
+        } else if (key === "listLabel") {
+          if (!knownLabel(style.listLabel)) {
+            return false;
+          }
         } else if (key === "position") {
           if (["normal", "super", "sub"].indexOf(style.position) === -1) {
             return false;
@@ -2204,7 +2352,7 @@
   }
 
   // the keys of `format` that a paragraph takes rather than its runs
-  var paragraphKeys = ["align", "list", "level", "listStart"];
+  var paragraphKeys = ["align", "list", "level", "listStart", "listLabel"];
 
   /// The run keys of @p style, or null where it has none.
   function textKeysOf(style) {
@@ -2517,7 +2665,8 @@
     var paragraphs = [];
     var listed = style.list !== undefined || style.level !== undefined;
     var restarting = style.listStart !== undefined;
-    if (style.align !== undefined || listed || restarting) {
+    var relabelling = style.listLabel !== undefined;
+    if (style.align !== undefined || listed || restarting || relabelling) {
       paragraphs = paragraphsAt(at);
       if (paragraphs === null) {
         refuse(null, "range", at);
@@ -2536,7 +2685,17 @@
         listed &&
         (style.list === null ||
           style.list === "unordered" ||
-          (style.level !== undefined && style.level !== 0)))
+          (style.level !== undefined && style.level !== 0))) ||
+      (relabelling &&
+        !listed &&
+        !paragraphs.every(function (paragraph) {
+          return setListLabel(paragraph, style.listLabel) !== null;
+        })) ||
+      (relabelling &&
+        listed &&
+        !paragraphs.every(function (paragraph) {
+          return kindAfter(paragraph, style) === kindOfLabel(style.listLabel);
+        }))
     ) {
       refuse(null, "range", at);
       return false;
@@ -2555,12 +2714,19 @@
       if (restarting) {
         perform(setListStart(paragraphs[0], style.listStart));
       }
+      // one step per level of a list style, which every list of it shows
+      for (var j = 0; j < paragraphs.length && relabelling; ++j) {
+        var shown = listLabelOf(paragraphs[j]);
+        if (JSON.stringify(shown) !== JSON.stringify(style.listLabel)) {
+          perform(setListLabel(paragraphs[j], style.listLabel));
+        }
+      }
     };
 
     var text = textKeysOf(style);
     if (text === null) {
       align();
-      if (listed || restarting) {
+      if (listed || restarting || relabelling) {
         reselect(at);
       }
       reportSelection(true);
@@ -2624,6 +2790,17 @@
         lists[0].level === 0
       ) {
         summary.listStart = listStartOf(paragraphs[0]);
+      }
+      var labels = paragraphs.map(function (paragraph) {
+        return JSON.stringify(listLabelOf(paragraph));
+      });
+      if (
+        lists[0] !== null &&
+        labels.every(function (label) {
+          return label === labels[0];
+        })
+      ) {
+        summary.listLabel = listLabelOf(paragraphs[0]);
       }
     }
     return pendingApplies(at) ? merged(summary, pending) : summary;

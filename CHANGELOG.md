@@ -51,6 +51,9 @@ The release run heads these entries with the version and opens a fresh
   it out of its list. `onSelectionChange` reports `list` and `level`.
 - The page restarts a numbered list at an item or lets it count on:
   `format({listStart: n | null})`, with `listStart` in `onSelectionChange`.
+- The page gives a list level another number format or bullet glyph:
+  `format({listLabel: {format} | {bullet}})`, with `listLabel` in
+  `onSelectionChange`.
 - The bindings put a paragraph into a list and out: `ParagraphList` and
   `Paragraph.list` / `set_list` / `remove_list` in Python, Java and Swift, and
   `Document.paragraphList` / `setParagraphList` in JavaScript.
