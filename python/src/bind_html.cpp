@@ -12,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace py = pybind11;
 
@@ -53,6 +54,35 @@ void odr_python::bind_html(py::module_ &m) {
   py::enum_<odr::PdfTextMode>(m, "PdfTextMode")
       .value("dual_layer", odr::PdfTextMode::dual_layer)
       .value("single_layer", odr::PdfTextMode::single_layer);
+
+  py::class_<odr::HtmlFontFace>(m, "HtmlFontFace")
+      .def_static("file", &odr::HtmlFontFace::file, py::arg("family"),
+                  py::arg("path"), py::arg("weight") = odr::FontWeight::normal,
+                  py::arg("style") = odr::FontStyle::normal)
+      .def_static("url", &odr::HtmlFontFace::url, py::arg("family"),
+                  py::arg("url"), py::arg("weight") = odr::FontWeight::normal,
+                  py::arg("style") = odr::FontStyle::normal)
+      .def("family", &odr::HtmlFontFace::family)
+      .def("weight", &odr::HtmlFontFace::weight)
+      .def("style", &odr::HtmlFontFace::style)
+      .def("location", &odr::HtmlFontFace::location)
+      .def("is_url", &odr::HtmlFontFace::is_url);
+
+  py::class_<odr::HtmlFontSource> font_source(m, "HtmlFontSource");
+  py::enum_<odr::HtmlFontSource::Type>(font_source, "Type")
+      .value("document", odr::HtmlFontSource::Type::document)
+      .value("directory", odr::HtmlFontSource::Type::directory)
+      .value("faces", odr::HtmlFontSource::Type::faces)
+      .value("system", odr::HtmlFontSource::Type::system);
+  font_source.def_static("document", &odr::HtmlFontSource::document)
+      .def_static("directory", &odr::HtmlFontSource::directory)
+      .def_static("faces", py::overload_cast<std::vector<odr::HtmlFontFace>>(
+                               &odr::HtmlFontSource::faces))
+      .def_static("system", &odr::HtmlFontSource::system)
+      .def("type", &odr::HtmlFontSource::type)
+      .def("path", &odr::HtmlFontSource::path)
+      .def("face_list",
+           py::overload_cast<>(&odr::HtmlFontSource::faces, py::const_));
 
   py::class_<odr::HtmlResource>(m, "HtmlResource")
       .def("type", &odr::HtmlResource::type)
@@ -139,6 +169,7 @@ void odr_python::bind_html(py::module_ &m) {
       .def_readwrite("html_indent_string", &odr::HtmlConfig::html_indent_string)
       .def_readwrite("page_range_begin", &odr::HtmlConfig::page_range_begin)
       .def_readwrite("page_range_end", &odr::HtmlConfig::page_range_end)
+      .def_readwrite("font_sources", &odr::HtmlConfig::font_sources)
       .def_readwrite("pdf_text_mode", &odr::HtmlConfig::pdf_text_mode)
       .def_readwrite("pdf_dual_layer_fallback_fonts",
                      &odr::HtmlConfig::pdf_dual_layer_fallback_fonts)

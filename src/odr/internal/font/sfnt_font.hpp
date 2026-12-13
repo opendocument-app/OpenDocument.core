@@ -12,6 +12,17 @@
 
 namespace odr::internal::font::sfnt {
 
+/// The family a font file serves, and which of its faces it is.
+struct FaceName {
+  std::string family;
+  bool bold{false};
+  bool italic{false};
+};
+
+/// The face of the first font in @p data, from its `name` and `OS/2` tables;
+/// none for anything else.
+[[nodiscard]] std::optional<FaceName> read_face_name(std::string_view data);
+
 /// Reads SFNT font metadata without outlines; TTC uses its first font.
 /// Throws std::runtime_error for invalid structure.
 class SfntFont final : public abstract::Font {

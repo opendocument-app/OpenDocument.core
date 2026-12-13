@@ -298,3 +298,17 @@ def test_an_edit_session_applies_transactions(odt_path):
 def test_what_renders_nothing_editable_has_no_session(pdf_path):
     service = pyodr.html.translate(pyodr.open(str(pdf_path)), pyodr.HtmlConfig())
     assert not service.is_editable()
+
+
+def test_font_sources_reach_the_html(odt_path):
+    config = pyodr.HtmlConfig()
+    assert [source.type() for source in config.font_sources] == [
+        pyodr.HtmlFontSource.Type.document,
+        pyodr.HtmlFontSource.Type.system,
+    ]
+    url = "https://fonts.example/carlito.woff2"
+    config.font_sources = [
+        pyodr.HtmlFontSource.faces([pyodr.HtmlFontFace.url("Carlito", url)])
+    ]
+    assert config.font_sources[0].face_list()[0].location() == url
+    assert f"src:url('{url}')" in render(odt_path, config)

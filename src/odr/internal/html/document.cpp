@@ -18,6 +18,7 @@
 #include <odr/internal/html/common.hpp>
 #include <odr/internal/html/document_element.hpp>
 #include <odr/internal/html/document_style.hpp>
+#include <odr/internal/html/font_faces.hpp>
 #include <odr/internal/html/frontend.hpp>
 #include <odr/internal/html/html_service.hpp>
 #include <odr/internal/html/html_writer.hpp>
@@ -282,6 +283,7 @@ void write_head(const Document &document, const WritingState &state,
 
   write_document_style(state);
   write_document_dark_style(state);
+  write_font_faces(document, state);
   if (paged_content) {
     write_print_page_style(out, document);
   }

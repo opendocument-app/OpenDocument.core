@@ -33,6 +33,9 @@
   turns and adds pages, and the annotation save writes the arrangement.
 - [Markdown editing design](markdown-editing.md): a markdown file edits like
   an odt and saves back, rewriting only the blocks an edit touched.
+- [Font sources design](font-sources.md): the fonts of a view come from
+  the document, the host's files and urls, and the system, in the host's
+  order, with metric-compatible stand-ins.
 - [Lazy loading design](lazy-loading.md): a large file as chunks that the
   browser lays out only near the viewport, and that core renders on demand;
   a search over the chunks that have not loaded, and images that load near

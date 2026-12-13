@@ -107,21 +107,30 @@ TEST(html_document_style, block_font_style_carries_the_font) {
   text_style.font_name = "Arial";
   text_style.font_size = Measure("14pt");
   EXPECT_EQ(ihtml::translate_block_font_style(text_style),
-            "font-family:'Arial',sans-serif;font-size:14pt;");
+            "font-family:'Arial','Liberation Sans','Arimo','Helvetica',"
+            "sans-serif;font-size:14pt;");
 }
 
 TEST(html_document_style, font_family_quotes_a_name_and_adds_its_kind) {
-  EXPECT_EQ(ihtml::translate_font_family("Calibri"), "'Calibri',sans-serif");
-  EXPECT_EQ(ihtml::translate_font_family("Times New Roman"),
-            "'Times New Roman',serif");
-  EXPECT_EQ(ihtml::translate_font_family("Courier New"),
-            "'Courier New',monospace");
+  EXPECT_EQ(ihtml::translate_font_family("Garamond"), "'Garamond',serif");
   EXPECT_EQ(ihtml::translate_font_family("PT Serif"), "'PT Serif',serif");
   EXPECT_EQ(ihtml::translate_font_family("DejaVu Sans"),
             "'DejaVu Sans',sans-serif");
   EXPECT_EQ(ihtml::translate_font_family("8514oem"), "'8514oem',sans-serif");
   EXPECT_EQ(ihtml::translate_font_family("RobotoMono-Regular"),
             "'RobotoMono-Regular',monospace");
+}
+
+TEST(html_document_style, font_family_adds_the_metric_compatible_stand_ins) {
+  EXPECT_EQ(ihtml::translate_font_family("Calibri"),
+            "'Calibri','Carlito',sans-serif");
+  EXPECT_EQ(ihtml::translate_font_family("times new roman"),
+            "'times new roman','Liberation Serif','Tinos','Times',serif");
+  EXPECT_EQ(ihtml::translate_font_family("Courier New"),
+            "'Courier New','Liberation Mono','Cousine','Courier',monospace");
+  // an author's own list is left as it is
+  EXPECT_EQ(ihtml::translate_font_family("Calibri, sans-serif"),
+            "Calibri, sans-serif");
 }
 
 // Markdown names its code `monospace`: quoted, it is a font no one has.

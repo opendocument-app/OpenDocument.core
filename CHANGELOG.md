@@ -155,6 +155,13 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- Fonts come from `HtmlConfig::font_sources`, asked in their order: the
+  document's own (`HtmlFontSource::document()`), a `directory` of font
+  files, `faces` the host lists by file or url, and the `system()`. A face
+  a file serves gets an `@font-face` whose `src` follows that order, and a
+  browser fetches it only for text that uses it. Every font name is followed
+  by its metric-compatible stand-ins: Calibri by Carlito, Arial by
+  Liberation Sans and Arimo, and so on.
 - pptx WordArt (`a:prstTxWarp`) draws like Fontwork: a warp fills the box,
   a follow-path preset keeps its height, and text on a curve is laid out
   straight. The box keeps its fill, and the text keeps its own color.

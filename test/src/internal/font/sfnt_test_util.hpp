@@ -85,7 +85,8 @@ inline std::string cmap_table(const std::uint16_t platform,
   return t;
 }
 
-inline std::string name_table(const std::string &ascii) {
+inline std::string name_table(const std::string &ascii,
+                              const std::uint16_t name_id = 6) {
   std::string strings;
   for (const char c : ascii) {
     bs::put_u16_be(strings, static_cast<std::uint8_t>(c));
@@ -97,10 +98,18 @@ inline std::string name_table(const std::string &ascii) {
   bs::put_u16_be(t, 3);     // platformID (Windows)
   bs::put_u16_be(t, 1);     // encodingID
   bs::put_u16_be(t, 0x409); // languageID
-  bs::put_u16_be(t, 6);     // nameID (PostScript)
+  bs::put_u16_be(t, name_id);
   bs::put_u16_be(t, static_cast<std::uint16_t>(strings.size()));
   bs::put_u16_be(t, 0); // offset within string storage
   t += strings;
+  return t;
+}
+
+/// An `OS/2` table stating @p weight and, through `fsSelection`, @p italic.
+inline std::string os2_table(const std::uint16_t weight, const bool italic) {
+  std::string t(78, '\0');
+  bs::write_u16_be(t, 4, weight);
+  bs::write_u16_be(t, 62, italic ? 1 : 0);
   return t;
 }
 
@@ -128,6 +137,14 @@ sfnt_bytes(const std::vector<std::pair<std::string, std::string>> &tables) {
     offset = 12 + count * 16U + static_cast<std::uint32_t>(body.size());
   }
   return out + body;
+}
+
+/// A font that only names its family and face, as a font source reads it.
+inline std::string face_font(const std::string &family,
+                             const std::uint16_t weight = 400,
+                             const bool italic = false) {
+  return sfnt_bytes(
+      {{"OS/2", os2_table(weight, italic)}, {"name", name_table(family, 1)}});
 }
 
 } // namespace odr::test::font
