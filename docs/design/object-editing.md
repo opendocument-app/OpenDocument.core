@@ -85,13 +85,25 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
   paragraph, row by row. `odr.editing.insertTable({rows, columns})` puts one
   where Word does: before the paragraph the caret opens, else before the
   half a split at the caret leaves; the caret goes into the first cell.
-- Rows and columns: on `Table` `insert_rows`, `remove_rows`,
-  `insert_columns`, `remove_columns`, reusing the sheet ops' names with an
-  `id` instead of a `sheet`. Spans grow or shrink across an edit.
+- Rows and columns (landed): `Table::insert_rows`, `delete_rows`,
+  `insert_columns` and `delete_columns`, in the bindings too, in odt and
+  docx. A new row copies the row at its place (the last, at the end) and a
+  new column the column, with an empty paragraph per new cell; a merge the
+  new ones fall into grows over them, one a delete cuts into from before
+  shrinks, and one that starts in the deleted range and reaches past it
+  refuses. A new column is as wide as the one it copies, so the table
+  widens. A table with repeated rows or cells, or a docx row with
+  `w:gridBefore`, a content control or a width other than the grid's,
+  refuses. The ops are the sheet ops with an `id` for the table and, on an
+  insert, `paragraphs` naming each new cell's paragraph row by row; a delete
+  has no inverse, so a connected page refuses to undo one and to redo an
+  insert it undid. `odr.editing.insertTableRow({after, count})`,
+  `removeTableRow()` and the column pair work on the caret's cell; removing
+  takes the rows or columns that cell spans.
 - Text in cells: tests for split and merge in each format; Backspace at a
   cell's start and Delete at its end do nothing, as in Word.
-- Page: Tab moves between cells (a new row at the end), `insertRow`,
-  `removeRow` and the column pair. A selection across cells stays refused.
+- Page: Tab moves between cells (a new row at the end). A selection across
+  cells stays refused.
 - Later: tables on slides (a pptx `a:tbl` in a frame), merge and split
   cells, cell borders and fill, column widths.
 

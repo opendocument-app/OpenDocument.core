@@ -2035,6 +2035,94 @@ TEST(DocumentEdit, a_table_goes_before_a_paragraph_of_the_body) {
                UnsupportedOperation);
 }
 
+/// The span of the first cell of row @p row.
+TableDimensions first_span_in_row(const Table &table, const std::uint32_t row) {
+  Element element = table.first_row();
+  for (std::uint32_t r = 0; r < row; ++r) {
+    element = element.next_sibling();
+  }
+  return element.first_child().as_table_cell().span();
+}
+
+TEST(DocumentEdit, rows_and_columns_come_and_go_and_merges_follow) {
+  // A B B / C D E / C F G: A spans two columns, C two rows.
+  const Document fodt =
+      DecodedFile(
+          open_strategy::open_file(
+              std::make_shared<MemoryFile>(
+                  R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                  R"(<office:document office:mimetype=")"
+                  R"(application/vnd.oasis.opendocument.text">)"
+                  R"(<office:body><office:text><table:table>)"
+                  R"(<table:table-column table:number-columns-repeated="3"/>)"
+                  R"(<table:table-row><table:table-cell )"
+                  R"(table:number-columns-spanned="2"><text:p>A</text:p>)"
+                  R"(</table:table-cell><table:covered-table-cell/>)"
+                  R"(<table:table-cell><text:p>B</text:p></table:table-cell>)"
+                  R"(</table:table-row><table:table-row><table:table-cell )"
+                  R"(table:number-rows-spanned="2"><text:p>C</text:p>)"
+                  R"(</table:table-cell>)"
+                  R"(<table:table-cell><text:p>D</text:p></table:table-cell>)"
+                  R"(<table:table-cell><text:p>E</text:p></table:table-cell>)"
+                  R"(</table:table-row><table:table-row>)"
+                  R"(<table:covered-table-cell/>)"
+                  R"(<table:table-cell><text:p>F</text:p></table:table-cell>)"
+                  R"(<table:table-cell><text:p>G</text:p></table:table-cell>)"
+                  R"(</table:table-row></table:table></office:text>)"
+                  R"(</office:body></office:document>)"),
+              {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const auto cell = [](const std::string &properties, const std::string &text) {
+    return "<w:tc><w:tcPr>" + properties + "</w:tcPr><w:p><w:r><w:t>" + text +
+           "</w:t></w:r></w:p></w:tc>";
+  };
+  const Document docx = docx_of(
+      R"(<w:tbl><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/>)"
+      R"(<w:gridCol w:w="1000"/></w:tblGrid><w:tr>)" +
+      cell(R"(<w:gridSpan w:val="2"/>)", "A") + cell("", "B") +
+      "</w:tr><w:tr>" + cell(R"(<w:vMerge w:val="restart"/>)", "C") +
+      cell("", "D") + cell("", "E") + "</w:tr><w:tr>" +
+      cell("<w:vMerge/>", "") + cell("", "F") + cell("", "G") +
+      "</w:tr></w:tbl><w:p/>");
+
+  for (const Document &document : {fodt, docx}) {
+    const Table table = nth_of_type(document, ElementType::table, 0).as_table();
+
+    table.insert_rows(2, 1);
+    table.insert_columns(1, 2);
+    table.insert_rows(4, 1);
+    for (const Document &read : {document, reopened(document)}) {
+      const Table saved = nth_of_type(read, ElementType::table, 0).as_table();
+      EXPECT_EQ(saved.dimensions().rows, 5);
+      EXPECT_EQ(saved.dimensions().columns, 5);
+      EXPECT_EQ(first_span_in_row(saved, 0).columns, 4);
+      EXPECT_EQ(first_span_in_row(saved, 1).rows, 3);
+      EXPECT_EQ(first_span_in_row(saved, 4).rows, 1);
+      EXPECT_EQ(text_of(read.root_element()), "ABCDEFG");
+    }
+
+    EXPECT_THROW(table.delete_rows(1, 1), UnsupportedOperation);
+    EXPECT_THROW(table.delete_columns(0, 1), UnsupportedOperation);
+    EXPECT_THROW(table.insert_rows(6, 1), std::out_of_range);
+    EXPECT_THROW(table.delete_columns(4, 2), std::out_of_range);
+    EXPECT_THROW(table.delete_rows(0, 5), std::invalid_argument);
+    EXPECT_THROW(table.insert_columns(0, 59), std::invalid_argument);
+
+    table.delete_rows(2, 1);
+    table.delete_rows(3, 1);
+    table.delete_columns(1, 2);
+    for (const Document &read : {document, reopened(document)}) {
+      const Table saved = nth_of_type(read, ElementType::table, 0).as_table();
+      EXPECT_EQ(saved.dimensions().rows, 3);
+      EXPECT_EQ(saved.dimensions().columns, 3);
+      EXPECT_EQ(first_span_in_row(saved, 0).columns, 2);
+      EXPECT_EQ(first_span_in_row(saved, 1).rows, 2);
+      EXPECT_EQ(text_of(read.root_element()), "ABCDEFG");
+    }
+  }
+}
+
 TEST(DocumentEdit, a_pptx_picture_reads_as_a_frame_with_its_image) {
   const Document document = package_of(
       {{"ppt/presentation.xml",

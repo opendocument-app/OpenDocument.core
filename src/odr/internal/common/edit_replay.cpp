@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -751,28 +752,88 @@ private:
   }
 
   std::optional<nlohmann::json> move_cells(const nlohmann::json &op,
-                                           const std::string &name) const {
-    const Sheet sheet = sheet_of(op);
+                                           const std::string &name) {
     const bool rows = name.ends_with("Rows");
     const char *axis = rows ? "row" : "column";
     const auto at = integer<std::uint32_t>(op.at(axis));
     const auto count = integer<std::uint32_t>(op.at("count"));
-    if (name == "insertRows") {
-      sheet.insert_rows(at, count);
-    } else if (name == "deleteRows") {
-      sheet.delete_rows(at, count);
-    } else if (name == "insertColumns") {
-      sheet.insert_columns(at, count);
+    if (op.contains("id")) {
+      move_text_table_cells(op, name, at, count);
     } else {
-      sheet.delete_columns(at, count);
+      move_table_cells(sheet_of(op), name, at, count);
     }
     if (name.starts_with("delete")) {
       return std::nullopt;
     }
+    const char *table = op.contains("id") ? "id" : "sheet";
     return nlohmann::json{{"op", rows ? "deleteRows" : "deleteColumns"},
-                          {"sheet", op.at("sheet")},
+                          {table, op.at(table)},
                           {axis, at},
                           {"count", count}};
+  }
+
+  /// A row or column op on a text table; `paragraphs` names the paragraph
+  /// of each cell an insert makes, row by row.
+  void move_text_table_cells(const nlohmann::json &op, const std::string &name,
+                             const std::uint32_t at,
+                             const std::uint32_t count) {
+    const Table table = handle_of(op, "id", &Element::as_table, "a table");
+    const std::vector<std::string> paragraphs = reserve_list(op, "paragraphs");
+    check_distinct(paragraphs);
+    std::unordered_set<ElementIdentifier> before;
+    for (const Element paragraph : cell_paragraphs(table)) {
+      before.insert(paragraph.identifier());
+    }
+    move_table_cells(table, name, at, count);
+    if (name.starts_with("delete")) {
+      return;
+    }
+
+    const bool rows = name == "insertRows";
+    std::vector<Element> made;
+    for (const Element paragraph : cell_paragraphs(table)) {
+      if (!before.contains(paragraph.identifier())) {
+        made.push_back(paragraph);
+      }
+    }
+    if (!op.contains("paragraphs")) {
+      return;
+    }
+    if (made.size() != paragraphs.size()) {
+      move_table_cells(table, rows ? "deleteRows" : "deleteColumns", at, count);
+      throw std::invalid_argument("`paragraphs` names one per new cell");
+    }
+    for (std::size_t i = 0; i < made.size(); ++i) {
+      mint(paragraphs[i], made[i].identifier());
+    }
+  }
+
+  /// The first paragraph of each cell of @p table not covered, row by row.
+  static std::vector<Element> cell_paragraphs(const Table &table) {
+    std::vector<Element> result;
+    for (const Element row : table.rows()) {
+      for (const Element cell : row.children()) {
+        if (!cell.as_table_cell().is_covered()) {
+          result.push_back(util::document::first_paragraph_in(cell));
+        }
+      }
+    }
+    return result;
+  }
+
+  /// A sheet or a text table: their edits share names and arguments.
+  static void move_table_cells(const auto &table, const std::string &name,
+                               const std::uint32_t at,
+                               const std::uint32_t count) {
+    if (name == "insertRows") {
+      table.insert_rows(at, count);
+    } else if (name == "deleteRows") {
+      table.delete_rows(at, count);
+    } else if (name == "insertColumns") {
+      table.insert_columns(at, count);
+    } else {
+      table.delete_columns(at, count);
+    }
   }
 
   nlohmann::json insert_sheet(const nlohmann::json &op) const {

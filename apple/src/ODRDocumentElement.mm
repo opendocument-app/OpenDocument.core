@@ -1001,6 +1001,42 @@ list_levels(const std::vector<odr::ListLevel> &levels) {
       nil);
 }
 
+- (BOOL)insertRowsAt:(uint32_t)row
+               count:(uint32_t)count
+               error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_table().insert_rows(row, count);
+    return YES;
+  });
+}
+
+- (BOOL)deleteRowsAt:(uint32_t)row
+               count:(uint32_t)count
+               error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_table().delete_rows(row, count);
+    return YES;
+  });
+}
+
+- (BOOL)insertColumnsAt:(uint32_t)column
+                  count:(uint32_t)count
+                  error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_table().insert_columns(column, count);
+    return YES;
+  });
+}
+
+- (BOOL)deleteColumnsAt:(uint32_t)column
+                  count:(uint32_t)count
+                  error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_table().delete_columns(column, count);
+    return YES;
+  });
+}
+
 @end
 
 @implementation ODRTableColumn

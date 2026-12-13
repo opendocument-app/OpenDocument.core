@@ -432,6 +432,25 @@ NS_SWIFT_NAME(Table)
 @property(nonatomic, readonly) NSArray<ODRElement *> *rows;
 @property(nonatomic, readonly) ODRTableDimensions dimensions;
 @property(nonatomic, readonly) ODRTableStyle *style;
+/// Inserts `count` rows at `row`, each with an empty paragraph per cell. A
+/// merge the new rows fall into grows over them.
+- (BOOL)insertRowsAt:(uint32_t)row
+               count:(uint32_t)count
+               error:(NSError **)error NS_SWIFT_NAME(insertRows(at:count:));
+/// Removes `count` rows from `row` on; a merge that starts above them shrinks.
+- (BOOL)deleteRowsAt:(uint32_t)row
+               count:(uint32_t)count
+               error:(NSError **)error NS_SWIFT_NAME(deleteRows(at:count:));
+/// `insertRowsAt:` for columns, each as wide as the column there.
+- (BOOL)insertColumnsAt:(uint32_t)column
+                  count:(uint32_t)count
+                  error:(NSError **)error
+    NS_SWIFT_NAME(insertColumns(at:count:));
+/// `deleteRowsAt:` for columns.
+- (BOOL)deleteColumnsAt:(uint32_t)column
+                  count:(uint32_t)count
+                  error:(NSError **)error
+    NS_SWIFT_NAME(deleteColumns(at:count:));
 @end
 
 /// `odr::TableColumn`.

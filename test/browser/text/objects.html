@@ -352,6 +352,77 @@
         );
 
         reset();
+        caret(byId(10).firstChild, 0);
+        odr.editing.insertTable({ rows: 2, columns: 2 });
+        table = byId(ops()[0].id);
+        var cells = function () { return table.querySelectorAll("td").length; };
+        caret(byId(ops()[0].paragraphs[0]), 0);
+        check(
+          "a row goes below the caret's cell, the caret in it",
+          odr.editing.insertTableRow({ after: true }) === true &&
+            ops()[1].op === "insertRows" && ops()[1].id === ops()[0].id &&
+            ops()[1].row === 1 && ops()[1].count === 1 &&
+            ops()[1].paragraphs.length === 2 && table.rows.length === 3 &&
+            window.getSelection().anchorNode === byId(ops()[1].paragraphs[0]),
+          ops()
+        );
+        check(
+          "a column left of it, with a col of its own",
+          odr.editing.insertTableColumn({}) === true &&
+            ops()[2].op === "insertColumns" && ops()[2].column === 0 &&
+            ops()[2].paragraphs.length === 3 && cells() === 9 &&
+            table.querySelectorAll("col").length === 3,
+          ops()
+        );
+        check(
+          "the caret's column and row go",
+          odr.editing.removeTableColumn() === true &&
+            odr.editing.removeTableRow() === true &&
+            ops()[3].op === "deleteColumns" && ops()[3].column === 0 &&
+            ops()[4].op === "deleteRows" && ops()[4].row === 0 &&
+            cells() === 4 && table.querySelectorAll("col").length === 2,
+          ops()
+        );
+        odr.editing.undo();
+        odr.editing.undo();
+        check("and undo brings them back", cells() === 9, ops());
+
+        table.rows[0].cells[1].colSpan = 3;
+        table.rows[0].removeChild(table.rows[0].cells[2]);
+        table.rows[0].removeChild(table.rows[0].cells[0]);
+        caret(table.rows[1].cells[0].querySelector("x-p"), 0);
+        check(
+          "a column inside a merge widens it",
+          odr.editing.insertTableColumn({ after: true }) === true &&
+            ops()[3].column === 1 && ops()[3].paragraphs.length === 2 &&
+            table.rows[0].cells[0].colSpan === 4,
+          ops()
+        );
+        refusals.length = 0;
+        caret(table.rows[0].cells[0].querySelector("x-p"), 0);
+        check(
+          "removing every column refuses",
+          odr.editing.removeTableColumn() === false &&
+            refusals.join() === "unsupportedEdit",
+          refusals
+        );
+
+        reset();
+        odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+        check(
+          "another participant's row is drawn",
+          odr.editing.receive({ type: "transaction", revision: 2, ops: [
+            { op: "insertRows", id: 6, row: 0, count: 1, paragraphs: ["4:1"] },
+            { op: "insertColumns", id: 6, column: 1, count: 1,
+              paragraphs: ["4:2", "4:3"] },
+          ] }) === true && byId(6).rows.length === 2 &&
+            byId(6).rows[1].cells[0].contains(byId(7)) &&
+            byId("4:3").closest("tr") === byId(6).rows[1],
+          refusals
+        );
+        odr.editing.disconnect();
+
+        reset();
         odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
         check(
           "another participant's table is drawn",

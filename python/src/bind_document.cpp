@@ -365,7 +365,15 @@ void odr_python::bind_document(py::module_ &m) {
           },
           keep_self_alive)
       .def("dimensions", &odr::Table::dimensions)
-      .def("style", &odr::Table::style);
+      .def("style", &odr::Table::style)
+      .def("insert_rows", &odr::Table::insert_rows, py::arg("row"),
+           py::arg("count"))
+      .def("delete_rows", &odr::Table::delete_rows, py::arg("row"),
+           py::arg("count"))
+      .def("insert_columns", &odr::Table::insert_columns, py::arg("column"),
+           py::arg("count"))
+      .def("delete_columns", &odr::Table::delete_columns, py::arg("column"),
+           py::arg("count"));
 
   bind_element<odr::TableColumn>(m, "TableColumn")
       .def("style", &odr::TableColumn::style);

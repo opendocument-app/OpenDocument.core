@@ -689,6 +689,30 @@ public:
   [[nodiscard]] TableDimensions dimensions() const;
 
   [[nodiscard]] TableStyle style() const;
+
+  /// Inserts @p count rows at @p row, each a copy of the row there (or of
+  /// the last, for @p row past it) with an empty paragraph per cell. A merge
+  /// the new rows fall into grows over them.
+  /// @throws std::out_of_range for @p row past the last row.
+  /// @throws std::invalid_argument for no rows, or more than 1000 in all.
+  /// @throws UnsupportedOperation for a table the engine cannot edit, as one
+  /// with repeated rows or cells.
+  void insert_rows(std::uint32_t row, std::uint32_t count) const;
+  /// Removes @p count rows from @p row on. A merge that starts above them
+  /// shrinks.
+  /// @throws std::out_of_range for rows past the last.
+  /// @throws std::invalid_argument for none, or every row.
+  /// @throws UnsupportedOperation where a merge starts in them and reaches
+  /// past them.
+  void delete_rows(std::uint32_t row, std::uint32_t count) const;
+  /// Inserts @p count columns at @p column, as wide as the column there (or
+  /// the last), an empty paragraph in each new cell. A merge the new columns
+  /// fall into grows over them.
+  /// @throws as @ref insert_rows does, for more than 63 columns in all.
+  void insert_columns(std::uint32_t column, std::uint32_t count) const;
+  /// Removes @p count columns from @p column on, as @ref delete_rows removes
+  /// rows.
+  void delete_columns(std::uint32_t column, std::uint32_t count) const;
 };
 
 /// Represents a table column element in a document.

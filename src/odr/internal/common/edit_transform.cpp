@@ -236,17 +236,20 @@ bool is_axis_op(const std::string &name) {
 }
 
 /// Rewrites @p op to run after @p applied, a row or column insert or delete:
-/// a row or column @p op names on that sheet moves along. Nothing where both
-/// cannot be kept: @p op names a row or column the delete removed, or two
-/// inserts and deletes of the same axis overlap. @p first is true where the
-/// session ordered @p op first.
+/// a row or column @p op names on that sheet or text table moves along. Nothing
+/// where both cannot be kept: @p op names a row or column the delete removed,
+/// or two inserts and deletes of the same axis overlap. @p first is true where
+/// the session ordered @p op first.
 std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
                                         const nlohmann::json &applied,
-                                        const bool first) {
+                                        const bool first,
+                                        const nlohmann::json *aliases) {
   const std::string over = applied.at("op").get<std::string>();
   const char *axis = over.ends_with("Rows") ? "row" : "column";
-  if (!op.contains("sheet") || op.at("sheet") != applied.at("sheet") ||
-      !op.contains(axis)) {
+  const bool sheet = applied.contains("sheet");
+  if (!op.contains(axis) || !op.contains(sheet ? "sheet" : "id") ||
+      (sheet ? op.at("sheet") != applied.at("sheet")
+             : !same_id(op.at("id"), applied.at("id"), aliases))) {
     return op;
   }
   const auto at = applied.at(axis).get<std::uint64_t>();
@@ -360,7 +363,8 @@ std::optional<nlohmann::json> cell_past(nlohmann::json cell,
     cell["sheet"] = *sheet;
     return cell;
   }
-  if (!is_axis_op(name) || op.at("sheet") != cell.at("sheet")) {
+  if (!is_axis_op(name) || !op.contains("sheet") ||
+      op.at("sheet") != cell.at("sheet")) {
     return cell;
   }
   const char *axis = name.ends_with("Rows") ? "row" : "column";
@@ -438,7 +442,8 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
   }
 
   if (is_axis_op(over)) {
-    const std::optional<nlohmann::json> shifted = past_axis(op, applied, first);
+    const std::optional<nlohmann::json> shifted =
+        past_axis(op, applied, first, aliases);
     if (!shifted.has_value()) {
       return conflict(op, applied);
     }

@@ -231,6 +231,12 @@ def test_a_table_goes_before_a_paragraph(odt_path, tmp_path):
     assert table.dimensions().rows == 2
     with pytest.raises(ValueError):
         document.insert_table_before(first, 0, 1)
+    table.insert_rows(1, 2)
+    table.delete_columns(0, 1)
+    assert table.dimensions().rows == 4
+    assert table.dimensions().columns == 2
+    with pytest.raises(IndexError):
+        table.insert_columns(3, 1)
 
     path = tmp_path / "table.odt"
     path.write_bytes(document.save_to_memory())

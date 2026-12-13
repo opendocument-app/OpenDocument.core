@@ -367,6 +367,11 @@ class DocumentTest {
     Table table = document.insertTableBefore(first, 2, 3);
     assertEquals(2, table.dimensions().rows);
     assertThrows(OdrException.class, () -> document.insertTableBefore(first, 0, 1));
+    table.insertRows(1, 2);
+    table.deleteColumns(0, 1);
+    assertEquals(4, table.dimensions().rows);
+    assertEquals(2, table.dimensions().columns);
+    assertThrows(OdrException.class, () -> table.insertColumns(3, 1));
   }
 
   @Test

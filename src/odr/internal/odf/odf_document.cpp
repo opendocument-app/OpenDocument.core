@@ -2836,6 +2836,327 @@ public:
     return get_partial_style(element_id).table_style;
   }
 
+  void table_insert_rows(const ElementIdentifier element_id,
+                         const std::uint32_t row,
+                         const std::uint32_t count) const override {
+    TableGrid grid = table_grid_(element_id);
+    const std::uint32_t rows = grid.rows.size();
+    const std::uint32_t template_row = row < rows ? row : rows - 1;
+    const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
+
+    std::vector<pugi::xml_node> grown;
+    const pugi::xml_node like = grid.rows[template_row];
+    pugi::xml_node last = grid.rows.back();
+    for (std::uint32_t k = 0; k < count; ++k) {
+      pugi::xml_node node =
+          row < rows
+              ? like.parent().insert_child_before("table:table-row",
+                                                  grid.rows[row])
+              : last.parent().insert_child_after("table:table-row", last);
+      last = node;
+      copy_style_name_(like, node);
+      for (std::uint32_t column = 0; column < grid.columns; ++column) {
+        const Owner &owner = grid.owners[template_row][column];
+        const pugi::xml_node owner_node = grid.cells[owner.row][owner.column];
+        if (owner.row < row && owner.row + spanned_(owner_node, true) > row) {
+          if (k == 0 && owner.column == column) {
+            grown.push_back(owner_node);
+          }
+          node.append_child("table:covered-table-cell");
+        } else if (owner.row == template_row && owner.column < column) {
+          node.append_child("table:covered-table-cell");
+        } else {
+          write_cell_(node.append_child("table:table-cell"), owner_node,
+                      owner.row == template_row ? spanned_(owner_node, false)
+                                                : 1);
+        }
+      }
+      const ElementIdentifier new_id = parse_tree(*m_registry, node);
+      if (row < rows) {
+        m_registry->insert_sibling_before(row_ids[row], new_id);
+      } else {
+        m_registry->append_child(element_id, new_id);
+      }
+    }
+    for (pugi::xml_node owner : grown) {
+      set_spanned_(owner, true, spanned_(owner, true) + count);
+    }
+  }
+
+  void table_delete_rows(const ElementIdentifier element_id,
+                         const std::uint32_t row,
+                         const std::uint32_t count) const override {
+    TableGrid grid = table_grid_(element_id);
+    const std::vector<std::pair<pugi::xml_node, std::uint32_t>> shrunk =
+        shrunk_spans_(grid, row, count, true);
+    const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
+    for (const auto &[owner, span] : shrunk) {
+      set_spanned_(owner, true, span);
+    }
+    for (std::uint32_t r = row; r < row + count; ++r) {
+      m_registry->unlink_child(row_ids[r]);
+      grid.rows[r].parent().remove_child(grid.rows[r]);
+    }
+  }
+
+  void table_insert_columns(const ElementIdentifier element_id,
+                            const std::uint32_t column,
+                            const std::uint32_t count) const override {
+    TableGrid grid = table_grid_(element_id);
+    const std::uint32_t template_column =
+        column < grid.columns ? column : grid.columns - 1;
+    const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
+
+    std::vector<pugi::xml_node> grown;
+    for (std::uint32_t r = 0; r < grid.rows.size(); ++r) {
+      const Owner &owner = grid.owners[r][template_column];
+      const pugi::xml_node owner_node = grid.cells[owner.row][owner.column];
+      const bool grows = owner.column < column &&
+                         owner.column + spanned_(owner_node, false) > column;
+      if (grows && owner.row == r) {
+        grown.push_back(owner_node);
+      }
+      const std::vector<ElementIdentifier> cell_ids = children_of_(row_ids[r]);
+      for (std::uint32_t k = 0; k < count; ++k) {
+        pugi::xml_node node =
+            column < grid.columns
+                ? grid.rows[r].insert_child_before(
+                      grows ? "table:covered-table-cell" : "table:table-cell",
+                      grid.cells[r][column])
+                : grid.rows[r].append_child("table:table-cell");
+        if (!grows) {
+          write_cell_(node, owner_node, 1);
+        }
+        const ElementIdentifier new_id = parse_tree(*m_registry, node);
+        if (column < grid.columns) {
+          m_registry->insert_sibling_before(cell_ids[column], new_id);
+        } else {
+          m_registry->append_child(row_ids[r], new_id);
+        }
+      }
+    }
+    for (pugi::xml_node owner : grown) {
+      set_spanned_(owner, false, spanned_(owner, false) + count);
+    }
+    // the new columns take the width of the one they copy
+    pugi::xml_node definition = column_definition_(element_id, template_column);
+    xml::set_attribute(
+        definition, "table:number-columns-repeated",
+        std::to_string(
+            definition.attribute("table:number-columns-repeated").as_uint(1) +
+            count)
+            .c_str());
+    relink_columns_(element_id);
+  }
+
+  void table_delete_columns(const ElementIdentifier element_id,
+                            const std::uint32_t column,
+                            const std::uint32_t count) const override {
+    TableGrid grid = table_grid_(element_id);
+    const std::vector<std::pair<pugi::xml_node, std::uint32_t>> shrunk =
+        shrunk_spans_(grid, column, count, false);
+    std::vector<pugi::xml_node> definitions;
+    for (std::uint32_t c = column; c < column + count; ++c) {
+      definitions.push_back(column_definition_(element_id, c));
+    }
+    const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
+    for (const auto &[owner, span] : shrunk) {
+      set_spanned_(owner, false, span);
+    }
+    for (std::uint32_t r = 0; r < grid.rows.size(); ++r) {
+      const std::vector<ElementIdentifier> cell_ids = children_of_(row_ids[r]);
+      for (std::uint32_t c = column; c < column + count; ++c) {
+        m_registry->unlink_child(cell_ids[c]);
+        grid.rows[r].remove_child(grid.cells[r][c]);
+      }
+    }
+    for (pugi::xml_node definition : definitions) {
+      const std::uint32_t repeated =
+          definition.attribute("table:number-columns-repeated").as_uint(1);
+      if (repeated > 1) {
+        xml::set_attribute(definition, "table:number-columns-repeated",
+                           std::to_string(repeated - 1).c_str());
+      } else {
+        definition.parent().remove_child(definition);
+      }
+    }
+    relink_columns_(element_id);
+  }
+
+  /// The cell whose span covers a grid position.
+  struct Owner final {
+    std::uint32_t row{0};
+    std::uint32_t column{0};
+  };
+  /// A text table's rows, a node per grid position in each, covered cells
+  /// included, and the owner of each position.
+  struct TableGrid final {
+    std::vector<pugi::xml_node> rows;
+    std::vector<std::vector<pugi::xml_node>> cells;
+    std::vector<std::vector<Owner>> owners;
+    std::uint32_t columns{0};
+  };
+
+  /// @throws UnsupportedOperation for a repeated row or cell, or a row that
+  /// fills a grid of another width.
+  [[nodiscard]] TableGrid
+  table_grid_(const ElementIdentifier element_id) const {
+    TableGrid grid;
+    grid.columns = table_dimensions(element_id).columns;
+    for_each_table_row(get_node(element_id), [&](const pugi::xml_node row) {
+      if (row.attribute("table:number-rows-repeated").as_uint(1) > 1) {
+        throw UnsupportedOperation();
+      }
+      std::vector<pugi::xml_node> &cells = grid.cells.emplace_back();
+      for (const pugi::xml_node cell : row.children()) {
+        const std::string_view name = cell.name();
+        if (name != "table:table-cell" && name != "table:covered-table-cell") {
+          continue;
+        }
+        if (cell.attribute("table:number-columns-repeated").as_uint(1) > 1) {
+          throw UnsupportedOperation();
+        }
+        cells.push_back(cell);
+      }
+      if (cells.size() != grid.columns) {
+        throw UnsupportedOperation();
+      }
+      grid.rows.push_back(row);
+    });
+    const std::uint32_t rows = grid.rows.size();
+    grid.owners.assign(rows, std::vector<Owner>(grid.columns));
+    for (std::uint32_t r = 0; r < rows; ++r) {
+      for (std::uint32_t c = 0; c < grid.columns; ++c) {
+        if (std::string_view(grid.cells[r][c].name()) != "table:table-cell") {
+          continue;
+        }
+        const std::uint32_t bottom =
+            std::min(rows, r + spanned_(grid.cells[r][c], true));
+        const std::uint32_t right =
+            std::min(grid.columns, c + spanned_(grid.cells[r][c], false));
+        for (std::uint32_t rr = r; rr < bottom; ++rr) {
+          for (std::uint32_t cc = c; cc < right; ++cc) {
+            grid.owners[rr][cc] = {r, c};
+          }
+        }
+      }
+    }
+    return grid;
+  }
+
+  /// The rows or columns a cell spans.
+  [[nodiscard]] static std::uint32_t spanned_(const pugi::xml_node cell,
+                                              const bool rows) {
+    return cell
+        .attribute(rows ? "table:number-rows-spanned"
+                        : "table:number-columns-spanned")
+        .as_uint(1);
+  }
+  static void set_spanned_(pugi::xml_node cell, const bool rows,
+                           const std::uint32_t span) {
+    const char *name =
+        rows ? "table:number-rows-spanned" : "table:number-columns-spanned";
+    if (span > 1) {
+      xml::set_attribute(cell, name, std::to_string(span).c_str());
+    } else {
+      cell.remove_attribute(name);
+    }
+  }
+
+  /// The spans the removal of @p count rows or columns from @p at shrinks,
+  /// each with its new size.
+  /// @throws UnsupportedOperation where a span starts among them and reaches
+  /// past them.
+  [[nodiscard]] static std::vector<std::pair<pugi::xml_node, std::uint32_t>>
+  shrunk_spans_(const TableGrid &grid, const std::uint32_t at,
+                const std::uint32_t count, const bool rows) {
+    std::vector<std::pair<pugi::xml_node, std::uint32_t>> result;
+    for (std::uint32_t r = 0; r < grid.rows.size(); ++r) {
+      for (std::uint32_t c = 0; c < grid.columns; ++c) {
+        const pugi::xml_node cell = grid.cells[r][c];
+        if (std::string_view(cell.name()) != "table:table-cell") {
+          continue;
+        }
+        const std::uint32_t start = rows ? r : c;
+        const std::uint32_t end = start + spanned_(cell, rows);
+        if (start < at && end > at) {
+          result.emplace_back(cell, spanned_(cell, rows) -
+                                        (std::min(end, at + count) - at));
+        } else if (start >= at && start < at + count && end > at + count) {
+          throw UnsupportedOperation();
+        }
+      }
+    }
+    return result;
+  }
+
+  /// The children of @p element_id, in order.
+  [[nodiscard]] std::vector<ElementIdentifier>
+  children_of_(const ElementIdentifier element_id) const {
+    std::vector<ElementIdentifier> result;
+    for (ElementIdentifier id = element_first_child(element_id);
+         id != null_element_id; id = element_next_sibling(id)) {
+      result.push_back(id);
+    }
+    return result;
+  }
+
+  static void copy_style_name_(const pugi::xml_node from, pugi::xml_node to) {
+    if (const pugi::xml_attribute style = from.attribute("table:style-name")) {
+      to.append_attribute("table:style-name").set_value(style.value());
+    }
+  }
+
+  /// Fills @p cell as an empty one in the style of @p like, spanning
+  /// @p columns.
+  static void write_cell_(pugi::xml_node cell, const pugi::xml_node like,
+                          const std::uint32_t columns) {
+    copy_style_name_(like, cell);
+    if (columns > 1) {
+      cell.append_attribute("table:number-columns-spanned").set_value(columns);
+    }
+    cell.append_attribute("office:value-type").set_value("string");
+    pugi::xml_node paragraph = cell.append_child("text:p");
+    if (const pugi::xml_attribute style =
+            like.child("text:p").attribute("text:style-name")) {
+      paragraph.append_attribute("text:style-name").set_value(style.value());
+    }
+  }
+
+  /// The `table:table-column` that defines grid column @p column.
+  [[nodiscard]] pugi::xml_node
+  column_definition_(const ElementIdentifier element_id,
+                     const std::uint32_t column) const {
+    pugi::xml_node result;
+    std::uint32_t at = 0;
+    for_each_table_column(get_node(element_id), [&](const pugi::xml_node node) {
+      const std::uint32_t repeated =
+          node.attribute("table:number-columns-repeated").as_uint(1);
+      if (!result && column < at + repeated) {
+        result = node;
+      }
+      at += repeated;
+    });
+    if (!result) {
+      throw UnsupportedOperation();
+    }
+    return result;
+  }
+
+  /// Registers the table's columns afresh, after an edit changed them.
+  void relink_columns_(const ElementIdentifier element_id) const {
+    auto &table = m_registry->table_element_at(element_id);
+    table.first_column_id = null_element_id;
+    table.last_column_id = null_element_id;
+    for_each_table_column(get_node(element_id), [&](const pugi::xml_node node) {
+      const std::uint32_t repeated =
+          node.attribute("table:number-columns-repeated").as_uint(1);
+      for (std::uint32_t i = 0; i < repeated; ++i) {
+        m_registry->append_column(element_id, parse_tree(*m_registry, node));
+      }
+    });
+  }
+
   [[nodiscard]] TableColumnStyle
   table_column_style(const ElementIdentifier element_id) const override {
     return get_partial_style(element_id).table_column_style;

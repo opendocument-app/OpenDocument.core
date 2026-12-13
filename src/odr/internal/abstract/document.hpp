@@ -864,6 +864,33 @@ public:
 
   [[nodiscard]] virtual TableStyle
   table_style(ElementIdentifier element_id) const = 0;
+
+  /// As `Table::insert_rows` and the rest describe them; the caller checked
+  /// the indices against the grid.
+  virtual void
+  table_insert_rows([[maybe_unused]] const ElementIdentifier element_id,
+                    [[maybe_unused]] const std::uint32_t row,
+                    [[maybe_unused]] const std::uint32_t count) const {
+    throw UnsupportedOperation();
+  }
+  virtual void
+  table_delete_rows([[maybe_unused]] const ElementIdentifier element_id,
+                    [[maybe_unused]] const std::uint32_t row,
+                    [[maybe_unused]] const std::uint32_t count) const {
+    throw UnsupportedOperation();
+  }
+  virtual void
+  table_insert_columns([[maybe_unused]] const ElementIdentifier element_id,
+                       [[maybe_unused]] const std::uint32_t column,
+                       [[maybe_unused]] const std::uint32_t count) const {
+    throw UnsupportedOperation();
+  }
+  virtual void
+  table_delete_columns([[maybe_unused]] const ElementIdentifier element_id,
+                       [[maybe_unused]] const std::uint32_t column,
+                       [[maybe_unused]] const std::uint32_t count) const {
+    throw UnsupportedOperation();
+  }
 };
 
 class TableColumnAdapter {

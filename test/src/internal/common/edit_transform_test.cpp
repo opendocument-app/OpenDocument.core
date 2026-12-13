@@ -470,6 +470,28 @@ TEST(EditTransform, overlapping_row_changes_conflict) {
                EditConflict);
 }
 
+TEST(EditTransform, a_text_table_moves_its_rows_apart_from_a_sheet) {
+  const auto table = [](const char *op, const std::uint32_t row,
+                        const std::uint32_t id) {
+    return nlohmann::json{{"op", op}, {"id", id}, {"row", row}, {"count", 1}};
+  };
+  EXPECT_EQ(transform(nlohmann::json::array({table("insertRows", 2, 7)}),
+                      nlohmann::json::array({table("insertRows", 0, 7)}))
+                .at(0)
+                .at("row"),
+            3);
+  EXPECT_EQ(transform(nlohmann::json::array({table("insertRows", 2, 7)}),
+                      nlohmann::json::array({table("insertRows", 0, 8)}))
+                .at(0)
+                .at("row"),
+            2);
+  EXPECT_EQ(transform(nlohmann::json::array({rows("insertRows", 2, 1)}),
+                      nlohmann::json::array({table("deleteRows", 0, 7)}))
+                .at(0)
+                .at("row"),
+            2);
+}
+
 namespace {
 
 nlohmann::json style(const char *op, const std::optional<std::uint32_t> column,
