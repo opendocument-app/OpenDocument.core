@@ -231,4 +231,5 @@ limit at a run would stop in the middle of uniform text.
 - Per-element refusal reasons; `element_is_editable` currently returns a bool.
 - PDF annotation uses `odr.annotation`, `PdfFile::annotate` and
   `odr.onAnnotationChange` and `odr.onAnnotationToolChange`; PDF pages do not
-  include `editing.js`.
+  include `editing.js`. A stamp the host keeps (`setStamp`, the `"stamp"`
+  tool) is placed as ink, so `PdfFile::annotate` needs no stamp type.
