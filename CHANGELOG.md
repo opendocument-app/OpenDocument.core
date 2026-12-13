@@ -54,6 +54,8 @@ The release run heads these entries with the version and opens a fresh
 - `ListItem::count()` tells how an item was counted, as a `ListCount` of
   `ListLevel`s and a `ListNumberFormat`, so a host can number its markers
   again after an edit; absent where the engine states none.
+- `List::definition()` tells a list's style and every level of it, as a
+  `ListDefinition`, so a host can mark an item at a level no item showed yet.
 
 ### HTML output
 

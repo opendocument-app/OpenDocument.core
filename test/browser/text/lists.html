@@ -390,6 +390,30 @@
         outline(flow)
       );
       odr.editing.disconnect();
+
+      // a list that counts on from L1 joins, as the core joins one with
+      // `text:continue-numbering`
+      reset();
+      var continued = document.createElement("div");
+      continued.className = "odr-list";
+      continued.setAttribute("role", "list");
+      continued.setAttribute("data-odr-list", flow.querySelector("div.odr-list").getAttribute("data-odr-list"));
+      continued.innerHTML =
+        '<div class="odr-list-item" role="listitem" data-odr-count="' +
+        flow.querySelector("div.odr-list-item").getAttribute("data-odr-count").replace(/"/g, "&quot;") +
+        '"><x-p style="display:block;" data-odr-id="40"><x-s class="odr-list-marker">4.&#9;</x-s>' +
+        '<x-s data-odr-id="41">d</x-s><wbr></x-p></div>';
+      flow.appendChild(continued);
+      odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+      odr.editing.receive({ type: "transaction", revision: 2, ops: [
+        { op: "setParagraphList", id: 18, from: null, list: { type: "ordered", level: 0, style: "L1" } },
+      ] });
+      check(
+        "a paragraph joining a list takes in the one that counts on after it",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c} 4.{after} 5.{d})",
+        outline(flow)
+      );
+      odr.editing.disconnect();
     </script>
   </body>
 </html>

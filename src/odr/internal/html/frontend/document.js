@@ -582,8 +582,6 @@
 
   // the moves of the list change being made, each with how to take it back
   var listLog = null;
-  // the lists a cut made, which count on, so a join takes them back in
-  var continuing = new WeakSet();
   // the lists the page made, each counting on its own
   var newLists = 0;
 
@@ -649,10 +647,7 @@
         }
       }
       if (item.nextElementSibling !== null) {
-        var after = cutAfter(list, item);
-        if (!listEmptied && definitionOf(list) !== null) {
-          continuing.add(after);
-        }
+        cutAfter(list, item);
       }
       place(paragraph, list.parentNode, list.nextSibling);
       if (itemEmptied) {
@@ -728,10 +723,12 @@
     marker.className = "odr-list-marker";
     place(marker, paragraph, paragraph.firstChild);
 
+    // a list after it that counts on joins, as the core joins one that
+    // continues the numbering or, in a docx, has the same `w:numId`
     var following = top.nextElementSibling;
     if (
-      continuing.has(following) &&
-      styleNameOf(following) === definition.style
+      styleNameOf(following) === definition.style &&
+      counterOf(following, definitionOf(following)) === count.counter
     ) {
       joinLists(top, following);
     }
