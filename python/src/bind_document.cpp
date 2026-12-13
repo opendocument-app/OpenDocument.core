@@ -274,7 +274,6 @@ void odr_python::bind_document(py::module_ &m) {
       .def("set_style", &odr::Paragraph::set_style, py::arg("style"))
       .def("text_style", &odr::Paragraph::text_style)
       .def("marker", &odr::Paragraph::marker)
-      .def("has_list", &odr::Paragraph::has_list)
       .def("list", &odr::Paragraph::list)
       .def("set_list", &odr::Paragraph::set_list, py::arg("list"))
       .def("remove_list", &odr::Paragraph::remove_list);

@@ -907,7 +907,8 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_app_opendocument_core_Paragraph_hasListNative(JNIEnv *env, jobject,
                                                    jlong handle) {
   return guarded(env, [&] {
-    return static_cast<jboolean>(element(handle).as_paragraph().has_list());
+    return static_cast<jboolean>(
+        element(handle).as_paragraph().list().has_value());
   });
 }
 
@@ -915,7 +916,8 @@ extern "C" JNIEXPORT jint JNICALL
 Java_app_opendocument_core_Paragraph_listTypeNative(JNIEnv *env, jobject,
                                                     jlong handle) {
   return guarded(env, [&] {
-    return static_cast<jint>(element(handle).as_paragraph().list().type());
+    return static_cast<jint>(
+        element(handle).as_paragraph().list().value().type());
   });
 }
 
@@ -923,7 +925,8 @@ extern "C" JNIEXPORT jint JNICALL
 Java_app_opendocument_core_Paragraph_listLevelNative(JNIEnv *env, jobject,
                                                      jlong handle) {
   return guarded(env, [&] {
-    return static_cast<jint>(element(handle).as_paragraph().list().level());
+    return static_cast<jint>(
+        element(handle).as_paragraph().list().value().level());
   });
 }
 
@@ -931,7 +934,8 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_app_opendocument_core_Paragraph_listStyleNative(JNIEnv *env, jobject,
                                                      jlong handle) {
   return guarded(env, [&] {
-    const odr::ParagraphList list = element(handle).as_paragraph().list();
+    const odr::ParagraphList list =
+        element(handle).as_paragraph().list().value();
     return to_jstring(env, list.has_style() ? list.style() : "");
   });
 }

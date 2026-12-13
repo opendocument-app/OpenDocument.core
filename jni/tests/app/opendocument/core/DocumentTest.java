@@ -478,8 +478,7 @@ class DocumentTest {
   void setListPutsAParagraphIntoAListAndOut() throws IOException {
     Document document = openDocument();
     Paragraph paragraph = firstParagraph(document.rootElement());
-    assertFalse(paragraph.hasList());
-    assertThrows(OdrException.class, paragraph::list);
+    assertNull(paragraph.list());
 
     paragraph.setList(new ParagraphList(ListType.ORDERED, 0));
     ParagraphList list = paragraph.list();
@@ -489,7 +488,7 @@ class DocumentTest {
     assertEquals(list, new ParagraphList(ListType.ORDERED, 0).withStyle(list.style()));
 
     paragraph.removeList();
-    assertFalse(paragraph.hasList());
+    assertNull(paragraph.list());
   }
 
   @Test

@@ -609,16 +609,16 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
 - (nullable ODRParagraphList *)list {
   return guarded_value(
       [&]() -> ODRParagraphList * {
-        const odr::Paragraph paragraph = self.handle.as_paragraph();
-        if (!paragraph.has_list()) {
+        const std::optional<odr::ParagraphList> list =
+            self.handle.as_paragraph().list();
+        if (!list.has_value()) {
           return nil;
         }
-        const odr::ParagraphList list = paragraph.list();
         ODRParagraphList *const result = [[ODRParagraphList alloc]
-            initWithType:static_cast<ODRListType>(list.type())
-                   level:list.level()];
-        return list.has_style() ? [result withStyle:to_nsstring(list.style())]
-                                : result;
+            initWithType:static_cast<ODRListType>(list->type())
+                   level:list->level()];
+        return list->has_style() ? [result withStyle:to_nsstring(list->style())]
+                                 : result;
       },
       nil);
 }

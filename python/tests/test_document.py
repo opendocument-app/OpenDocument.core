@@ -399,9 +399,7 @@ def test_set_paragraph_style_refuses_what_no_engine_writes(odt_path):
 def test_set_list_puts_a_paragraph_into_a_list_and_out(odt_path, tmp_path):
     document = pyodr.open(str(odt_path)).as_document_file().document()
     paragraph = first_paragraph(document.root_element())
-    assert not paragraph.has_list()
-    with pytest.raises(pyodr.ValueNotStatedError):
-        paragraph.list()
+    assert paragraph.list() is None
 
     paragraph.set_list(pyodr.ParagraphList(pyodr.ListType.ordered, 0))
     listed = paragraph.list()
@@ -416,7 +414,7 @@ def test_set_list_puts_a_paragraph_into_a_list_and_out(odt_path, tmp_path):
     assert item.as_list_item().marker() == "1."
 
     paragraph.remove_list()
-    assert not paragraph.has_list()
+    assert paragraph.list() is None
 
 
 def test_create_document_makes_every_type_that_states_create():

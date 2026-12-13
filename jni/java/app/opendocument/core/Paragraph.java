@@ -27,13 +27,11 @@ public final class Paragraph extends Element {
     return markerNative(handle());
   }
 
-  /** Whether the paragraph is an item of a list. */
-  public boolean hasList() {
-    return hasListNative(handle());
-  }
-
-  /** The list the paragraph is an item of; throws where it is in none. */
+  /** The list the paragraph is an item of; null where it is in none. */
   public ParagraphList list() {
+    if (!hasListNative(handle())) {
+      return null;
+    }
     ParagraphList list =
         new ParagraphList(ListType.fromNative(listTypeNative(handle())), listLevelNative(handle()));
     String style = listStyleNative(handle());
