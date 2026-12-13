@@ -330,6 +330,76 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
 
 bool Document::is_editable() const noexcept { return true; }
 
+namespace {
+
+/// `p:transition`, also where PowerPoint 2010 wraps it in
+/// `mc:AlternateContent` for its own `p14:dur`.
+std::optional<SlideTransition> read_transition(const pugi::xml_node slide) {
+  const pugi::xml_node alternate = slide.child("mc:AlternateContent");
+  pugi::xml_node transition = slide.child("p:transition");
+  if (!transition) {
+    transition = alternate.child("mc:Choice").child("p:transition");
+  }
+  if (!transition) {
+    transition = alternate.child("mc:Fallback").child("p:transition");
+  }
+  if (!transition) {
+    return std::nullopt;
+  }
+
+  SlideTransition result;
+  const std::string_view speed = transition.attribute("spd").value();
+  result.duration = speed == "slow" ? 1 : speed == "med" ? 0.75 : 0.5;
+  if (const pugi::xml_attribute duration = transition.attribute("p14:dur")) {
+    result.duration = duration.as_double() / 1000;
+  }
+  if (const pugi::xml_attribute after = transition.attribute("advTm")) {
+    result.advance_after = after.as_double() / 1000;
+  }
+
+  // the first element child names the effect; a transition without one is a
+  // cut that may still go on by itself
+  pugi::xml_node effect = transition.first_child();
+  while (effect && (effect.type() != pugi::node_element ||
+                    std::string_view(effect.name()) == "p:sndAc" ||
+                    std::string_view(effect.name()) == "p:extLst")) {
+    effect = effect.next_sibling();
+  }
+  if (!effect) {
+    return result;
+  }
+  const std::string_view name = effect.name();
+  if (name == "p:push") {
+    result.effect = SlideTransitionEffect::push;
+  } else if (name == "p:wipe") {
+    result.effect = SlideTransitionEffect::wipe;
+  } else if (name == "p:cover") {
+    result.effect = SlideTransitionEffect::cover;
+  } else if (name == "p:pull") {
+    result.effect = SlideTransitionEffect::uncover;
+  } else if (name == "p:split") {
+    result.effect = SlideTransitionEffect::split;
+  } else if (name == "p:zoom") {
+    result.effect = SlideTransitionEffect::zoom;
+  } else {
+    // a fade, and every effect a browser is not asked to draw
+    result.effect = SlideTransitionEffect::fade;
+  }
+  if (result.effect == SlideTransitionEffect::push ||
+      result.effect == SlideTransitionEffect::wipe ||
+      result.effect == SlideTransitionEffect::cover ||
+      result.effect == SlideTransitionEffect::uncover) {
+    const std::string_view direction = effect.attribute("dir").value();
+    result.direction = direction == "r"   ? MotionDirection::right
+                       : direction == "u" ? MotionDirection::up
+                       : direction == "d" ? MotionDirection::down
+                                          : MotionDirection::left;
+  }
+  return result;
+}
+
+} // namespace
+
 std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
   std::vector<abstract::EmbeddedFont> result;
   const AbsPath presentation("/ppt/presentation.xml");
@@ -1617,6 +1687,10 @@ public:
   [[nodiscard]] bool
   slide_hidden(const ElementIdentifier element_id) const override {
     return !get_node(element_id).attribute("show").as_bool(true);
+  }
+  [[nodiscard]] std::optional<SlideTransition>
+  slide_transition(const ElementIdentifier element_id) const override {
+    return read_transition(get_node(element_id));
   }
 
   [[nodiscard]] TextStyle

@@ -34,13 +34,25 @@
       odr.onPresentationChange(state() || { running: false });
   }
 
+  // The slide's box, fitted to the window and centred; each shown slide is a
+  // layer in it, which a transition moves.
+  var screen = null;
+  var current = null;
+  var timer = null;
+
   function fit() {
     if (shown === null) return;
+    var width = shown.offsetWidth;
+    var height = shown.offsetHeight;
     var scale = Math.min(
-      window.innerWidth / shown.offsetWidth,
-      window.innerHeight / shown.offsetHeight,
+      window.innerWidth / width,
+      window.innerHeight / height,
     );
-    shown.style.transform = "translate(-50%,-50%) scale(" + scale + ")";
+    screen.style.width = width * scale + "px";
+    screen.style.height = height * scale + "px";
+    var layers = screen.children;
+    for (var i = 0; i < layers.length; ++i)
+      layers[i].firstChild.style.transform = "scale(" + scale + ")";
   }
 
   // A copy of @p page that no script of the view takes for one of its own.
@@ -52,14 +64,117 @@
     for (var i = 0; i < editable.length; ++i)
       editable[i].removeAttribute("contenteditable");
     clone.style.position = "absolute";
-    clone.style.left = "50%";
-    clone.style.top = "50%";
+    clone.style.left = "0";
+    clone.style.top = "0";
     clone.style.margin = "0";
-    clone.style.transformOrigin = "center";
-    return clone;
+    clone.style.transformOrigin = "0 0";
+    var layer = document.createElement("div");
+    layer.setAttribute("style", "position:absolute;inset:0;overflow:hidden");
+    layer.appendChild(clone);
+    return layer;
   }
 
-  function show(i) {
+  function transitionOf(page) {
+    try {
+      return JSON.parse(page.getAttribute("data-odr-transition"));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var offsets = {
+    left: ["-100%", "0"],
+    right: ["100%", "0"],
+    up: ["0", "-100%"],
+    down: ["0", "100%"],
+  };
+  // what a wipe has not uncovered yet, as it moves each way
+  var wipes = {
+    left: "inset(0 0 0 100%)",
+    right: "inset(0 100% 0 0)",
+    up: "inset(100% 0 0 0)",
+    down: "inset(0 0 100% 0)",
+  };
+
+  // Plays @p transition from the layer @p from to @p to; resolves at its end.
+  function play(transition, from, to) {
+    var timing = {
+      duration: transition.duration * 1000,
+      easing: "ease-in-out",
+    };
+    var to_ = offsets[transition.direction] || offsets.left;
+    var shift = "translate(" + to_[0] + "," + to_[1] + ")";
+    var back = "translate(" + negate(to_[0]) + "," + negate(to_[1]) + ")";
+    var animations = [];
+    function animate(layer, keyframes) {
+      animations.push(layer.animate(keyframes, timing));
+    }
+    switch (transition.effect) {
+      case "fade":
+        animate(to, [{ opacity: 0 }, { opacity: 1 }]);
+        break;
+      case "push":
+        animate(to, [{ transform: back }, { transform: "none" }]);
+        animate(from, [{ transform: "none" }, { transform: shift }]);
+        break;
+      case "cover":
+        animate(to, [{ transform: back }, { transform: "none" }]);
+        break;
+      case "uncover":
+        screen.appendChild(from);
+        animate(from, [{ transform: "none" }, { transform: shift }]);
+        break;
+      case "wipe":
+        animate(to, [
+          { clipPath: wipes[transition.direction] || wipes.left },
+          { clipPath: "inset(0)" },
+        ]);
+        break;
+      case "split":
+        animate(to, [
+          { clipPath: "inset(0 50% 0 50%)" },
+          { clipPath: "inset(0)" },
+        ]);
+        break;
+      case "zoom":
+        animate(to, [
+          { transform: "scale(0)", opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ]);
+        break;
+    }
+    return Promise.all(
+      animations.map(function (animation) {
+        return animation.finished.catch(function () {});
+      }),
+    );
+  }
+
+  function negate(offset) {
+    return offset === "0"
+      ? "0"
+      : offset.charAt(0) === "-"
+        ? offset.slice(1)
+        : "-" + offset;
+  }
+
+  // Ends what the last slide still plays, so a quick step does not wait, and
+  // leaves only its layer.
+  function settle() {
+    clearTimeout(timer);
+    timer = null;
+    if (screen === null) return;
+    screen.getAnimations({ subtree: true }).forEach(function (animation) {
+      animation.finish();
+    });
+    Array.prototype.slice.call(screen.children).forEach(function (layer) {
+      if (layer !== current) layer.remove();
+    });
+  }
+
+  // Shows slide @p i; going on, with the transition it comes in by.
+  function show(i, forward) {
+    settle();
     index = i;
     var page = pages[i];
     // the view follows, so stopping leaves it at the slide shown last
@@ -73,11 +188,29 @@
       .catch(function () {})
       .then(function () {
         if (showing !== token || overlay === null) return;
-        shown = copy(page);
-        overlay.textContent = "";
-        overlay.appendChild(shown);
+        settle();
+        var from = current;
+        var to = (current = copy(page));
+        shown = to.firstChild;
+        screen.appendChild(to);
         fit();
         changed();
+        var transition = transitionOf(page);
+        var still = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        var played =
+          forward && from !== null && transition !== null && !still
+            ? play(transition, from, to)
+            : Promise.resolve();
+        return played.then(function () {
+          if (showing !== token || overlay === null) return;
+          settle();
+          if (transition !== null && typeof transition.after === "number")
+            timer = setTimeout(function () {
+              step(1);
+            }, transition.after * 1000);
+        });
       });
   }
 
@@ -85,7 +218,7 @@
     if (overlay === null) return false;
     var next = reach(index + direction, direction);
     if (next < 0) return false;
-    show(next);
+    show(next, direction > 0);
     return true;
   }
 
@@ -161,6 +294,13 @@
             "background:#000;user-select:none;-webkit-user-select:none;" +
             "touch-action:none",
         );
+        screen = document.createElement("div");
+        screen.setAttribute(
+          "style",
+          "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);" +
+            "overflow:hidden",
+        );
+        overlay.appendChild(screen);
         overlay.addEventListener("pointerdown", onDown);
         overlay.addEventListener("pointerup", onUp);
         document.documentElement.appendChild(overlay);
@@ -175,10 +315,11 @@
     },
     stop: function () {
       if (overlay === null) return false;
+      settle();
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", fit);
       overlay.remove();
-      overlay = shown = showing = null;
+      overlay = screen = current = shown = showing = null;
       document.documentElement.style.overflow = overflow;
       document.body.removeAttribute("data-odr-presenting");
       changed();

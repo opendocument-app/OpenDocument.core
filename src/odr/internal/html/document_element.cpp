@@ -366,9 +366,9 @@ std::string translate_page_background(const GraphicStyle &background,
 /// inside one outer page box. There is no inner (margin) box — unlike a text
 /// document, both anchor their children absolutely at page coordinates.
 template <typename PageLike>
-/// @p hidden marks a slide a slide show skips.
+/// @p extra goes on the page box after what every page states.
 void translate_page_like(const PageLike &page, const html::WritingState &state,
-                         const bool hidden = false) {
+                         html::HtmlAttributesVector extra = {}) {
   const std::optional<bool> near = state.page_chunk_near();
   const PageLayout layout = page.page_layout();
   const GraphicStyle background = page.background();
@@ -392,9 +392,7 @@ void translate_page_like(const PageLike &page, const html::WritingState &state,
   if (state.config().editable && state.editable_markup()) {
     attributes.emplace_back("data-odr-page", std::to_string(page.identifier()));
   }
-  if (hidden) {
-    attributes.emplace_back("data-odr-hidden", "");
-  }
+  std::ranges::move(extra, std::back_inserter(attributes));
   options.set_attributes(std::move(attributes));
   state.out().write_element_begin("div", options);
 
@@ -406,8 +404,77 @@ void translate_page_like(const PageLike &page, const html::WritingState &state,
 
 } // namespace
 
+namespace {
+
+const char *transition_effect_name(const SlideTransitionEffect effect) {
+  switch (effect) {
+  case SlideTransitionEffect::cut:
+    return "cut";
+  case SlideTransitionEffect::fade:
+    return "fade";
+  case SlideTransitionEffect::push:
+    return "push";
+  case SlideTransitionEffect::wipe:
+    return "wipe";
+  case SlideTransitionEffect::cover:
+    return "cover";
+  case SlideTransitionEffect::uncover:
+    return "uncover";
+  case SlideTransitionEffect::split:
+    return "split";
+  case SlideTransitionEffect::zoom:
+    return "zoom";
+  }
+  return "cut";
+}
+
+const char *motion_direction_name(const MotionDirection direction) {
+  switch (direction) {
+  case MotionDirection::left:
+    return "left";
+  case MotionDirection::right:
+    return "right";
+  case MotionDirection::up:
+    return "up";
+  case MotionDirection::down:
+    return "down";
+  }
+  return "left";
+}
+
+/// `data-odr-transition`, which `presentation.js` plays.
+std::string transition_json(const SlideTransition &transition) {
+  const auto number = [](const double value) {
+    return util::number::to_string_significant(value, 6);
+  };
+  std::string result = R"({"effect":")";
+  result += transition_effect_name(transition.effect);
+  result += R"(","duration":)" + number(transition.duration);
+  if (transition.direction.has_value()) {
+    result += R"(,"direction":")";
+    result += motion_direction_name(*transition.direction);
+    result += '"';
+  }
+  if (transition.advance_after.has_value()) {
+    result += R"(,"after":)" + number(*transition.advance_after);
+  }
+  return result + "}";
+}
+
+} // namespace
+
 void html::translate_slide(const Slide &slide, const WritingState &state) {
-  translate_page_like(slide, state, slide.hidden());
+  HtmlAttributesVector attributes;
+  if (slide.hidden()) {
+    attributes.emplace_back("data-odr-hidden", "");
+  }
+  if (const std::optional<SlideTransition> transition = slide.transition();
+      transition.has_value()) {
+    attributes.emplace_back(
+        "data-odr-transition",
+        xml::escape_attribute(transition_json(*transition)));
+  }
+  translate_page_like(slide, state, std::move(attributes));
 }
 
 void html::translate_page(const Page &page, const WritingState &state) {

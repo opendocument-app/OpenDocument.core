@@ -359,6 +359,10 @@ std::string Slide::name() const {
   return exists_() ? m_adapter2->slide_name(m_identifier) : "";
 }
 
+std::optional<SlideTransition> Slide::transition() const {
+  return exists_() ? m_adapter2->slide_transition(m_identifier) : std::nullopt;
+}
+
 bool Slide::hidden() const {
   return exists_() && m_adapter2->slide_hidden(m_identifier);
 }

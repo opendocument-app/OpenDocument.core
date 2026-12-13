@@ -128,6 +128,38 @@ enum class ShapeType {
   custom, ///< an outline of its own, read from @ref Frame::path
 };
 
+/// What a slide show does as a slide comes in.
+enum class SlideTransitionEffect {
+  cut,     ///< nothing: the slide is there at once
+  fade,    ///< it fades in over the last one
+  push,    ///< it comes in and pushes the last one out
+  wipe,    ///< an edge moving across uncovers it
+  cover,   ///< it slides in over the last one
+  uncover, ///< the last one slides out from over it
+  split,   ///< it opens from the middle
+  zoom,    ///< it grows from the middle
+};
+
+/// The way something moves across the screen.
+enum class MotionDirection {
+  left,
+  right,
+  up,
+  down,
+};
+
+/// How a slide comes in during a slide show, and when it goes on by itself.
+struct SlideTransition final {
+  SlideTransitionEffect effect{SlideTransitionEffect::cut};
+  /// Where the motion goes, for an effect that moves one way.
+  std::optional<MotionDirection> direction;
+  /// In seconds.
+  double duration{0};
+  /// The seconds after which the show goes on by itself; none waits for a
+  /// click.
+  std::optional<double> advance_after;
+};
+
 /// How a Fontwork or WordArt shape fits its text to its path.
 enum class TextPathMode {
   normal, ///< the text at its own size
@@ -424,6 +456,9 @@ public:
 
   /// Whether a slide show skips the slide.
   [[nodiscard]] bool hidden() const;
+  /// How a slide show brings the slide in; none where the file states
+  /// nothing.
+  [[nodiscard]] std::optional<SlideTransition> transition() const;
 };
 
 /// Represents a sheet element in a document.

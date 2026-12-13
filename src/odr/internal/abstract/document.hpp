@@ -443,6 +443,10 @@ public:
   slide_hidden(ElementIdentifier /*element_id*/) const {
     return false;
   }
+  [[nodiscard]] virtual std::optional<SlideTransition>
+  slide_transition(ElementIdentifier /*element_id*/) const {
+    return std::nullopt;
+  }
 };
 
 class PageAdapter {
