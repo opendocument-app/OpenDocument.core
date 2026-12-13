@@ -155,6 +155,10 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- pptx WordArt (`a:prstTxWarp`) draws like Fontwork: a warp fills the box,
+  a follow-path preset keeps its height, and text on a curve is laid out
+  straight. The box keeps its fill, and the text keeps its own color.
+  `Frame::text_path` answers for it on a box of `ShapeType::none`.
 - `odr.setTextScale(f)` makes the text of a text document `f` times its size,
   from 0.5 to 4, and wraps its lines anew; pages keep their size, so there
   are more of them. The text read stays at the top of the viewport.

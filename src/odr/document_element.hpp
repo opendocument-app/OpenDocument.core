@@ -815,8 +815,10 @@ public:
   [[nodiscard]] std::optional<DrawingPath> path() const;
   /// The ends of a @ref ShapeType::line, which states them instead of a box.
   [[nodiscard]] std::optional<DrawingLine> line() const;
-  /// How a Fontwork shape fits its text; none for any other frame. The path
-  /// of a Fontwork shape guides the text and is not drawn.
+  /// How a Fontwork shape or a WordArt box fits its text; none for any other
+  /// frame. The path guides the text and is not drawn. A Fontwork shape
+  /// paints its text with its fill and outline; a WordArt box, of
+  /// @ref ShapeType::none, keeps its fill and its text paints itself.
   [[nodiscard]] std::optional<TextPathMode> text_path() const;
 
   [[nodiscard]] GraphicStyle style() const;

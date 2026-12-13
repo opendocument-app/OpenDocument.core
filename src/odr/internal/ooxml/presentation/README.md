@@ -46,6 +46,8 @@ paragraph properties (`ooxml_presentation_style.cpp`).
   - [x] left and right margins (`@marL` / `@marR`)
   - [x] line height (`a:lnSpc`), space before and after (`a:spcPts` only)
 - [x] shape fill (`p:spPr/a:solidFill`) and text anchor (`a:bodyPr/@anchor`)
+- [x] WordArt (`a:prstTxWarp`): warps fill the box, follow-path presets keep
+  their height; text on a curve is laid out straight
 - [x] tables (column widths, row heights; no `a:tcPr` cell styles)
 - [x] page layout (slide size)
 - [ ] graphic / drawing styles

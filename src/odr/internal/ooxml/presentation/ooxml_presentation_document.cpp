@@ -1947,6 +1947,25 @@ public:
     // TODO the rotation `a:xfrm` carries
     return std::nullopt;
   }
+  [[nodiscard]] std::optional<TextPathMode>
+  frame_text_path(const ElementIdentifier element_id) const override {
+    const std::string_view preset = get_node(element_id)
+                                        .child("p:txBody")
+                                        .child("a:bodyPr")
+                                        .child("a:prstTxWarp")
+                                        .attribute("prst")
+                                        .value();
+    if (preset.empty() || preset == "textNoShape") {
+      return {};
+    }
+    // the "follow path" presets keep the size of the text, the warps fill
+    if (preset.starts_with("textArch") || preset.starts_with("textCircle") ||
+        preset.starts_with("textButton")) {
+      return TextPathMode::path;
+    }
+    return TextPathMode::shape;
+  }
+
   [[nodiscard]] GraphicStyle
   frame_style(const ElementIdentifier element_id) const override {
     const pugi::xml_node node = get_node(element_id);
