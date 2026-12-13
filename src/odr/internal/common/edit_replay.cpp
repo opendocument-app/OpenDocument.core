@@ -1039,6 +1039,9 @@ internal::list_definition_json(const ListDefinition &definition) {
   if (definition.has_family()) {
     result["family"] = definition.family();
   }
+  if (!definition.can_restart()) {
+    result["restarts"] = false;
+  }
   for (const ListLevel &level : definition.levels()) {
     result["levels"].push_back(list_level_json(level));
   }

@@ -115,7 +115,12 @@ docx. A split or merge in an item moves items as docx does. Markers are
 counted on demand, as LibreOffice counts them: an autonumber goes on from the
 paragraph before at its level in the same scheme and start, and starts again
 after a bullet or a level above. A paragraph with `a:buNone` or no text counts
-nothing and starts nothing, and shows no marker. `indent` is read as the text
+nothing and starts nothing, and shows no marker. `paragraph_set_list` writes
+`lvl`, a bullet only where the list styles do not mark the level in the kind,
+and PowerPoint's text box hang where the paragraph has none (and takes that
+hang away with the list), then `relist` builds the text body's lists again. A
+first-level item of the other kind opens a list of its own. A label rewrites
+every item of the body at the level and of its kind. `indent` is read as the text
 indent, so a marker sits in the hang between it and `marL`.
 
 `Document::insert_text_box` writes a `p:sp` text box (`txBox="1"`,
@@ -146,4 +151,4 @@ which part it writes.
 4. Editing covers runs, paragraphs and text style only. No editing of a shape,
    a picture or a table's structure.
 5. Comments are not modelled. A bullet's `a:buSzPct` and `a:buClr` are not
-   read, and writing a bullet is not supported yet.
+   read. A restart and `decimal_zero` refuse.

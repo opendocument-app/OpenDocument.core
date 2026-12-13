@@ -995,20 +995,32 @@
       ],
       apply: function () {
         listLog = [];
+        // a pptx level may hold both kinds; the label is for its own
+        var kind = function (at) {
+          return isOrdered(at.format) === (label.bullet === undefined);
+        };
         var lists = root.querySelectorAll("div.odr-list[data-odr-list]");
         Array.prototype.filter.call(lists, reaches).forEach(function (list) {
           var own = Object.assign({}, definitionOf(list));
-          own.levels = own.levels.slice();
-          own.levels[level] = relabelled(own.levels[level], label);
-          setDefinition(list, own);
+          if (kind(own.levels[level])) {
+            own.levels = own.levels.slice();
+            own.levels[level] = relabelled(own.levels[level], label);
+            setDefinition(list, own);
+          }
           var items = list.querySelectorAll(
             "div.odr-list-item[data-odr-count]"
           );
           items.forEach(function (each) {
             var counted = countOf(each);
             if (counted.level === level) {
-              setCount(each, relabelled(counted, label));
-            } else if (counted.level > level && counted.above !== undefined) {
+              if (kind(counted)) {
+                setCount(each, relabelled(counted, label));
+              }
+            } else if (
+              counted.level > level &&
+              counted.above !== undefined &&
+              kind(counted.above[level])
+            ) {
               var above = counted.above.slice();
               above[level] = relabelled(above[level], label);
               updateCount(each, { above: above });
@@ -1036,7 +1048,8 @@
     if (
       item === null ||
       depthOf(paragraph) !== 0 ||
-      !isOrdered(countOf(item).format)
+      !isOrdered(countOf(item).format) ||
+      definitionOf(topListOf(paragraph)).restarts === false
     ) {
       return null;
     }

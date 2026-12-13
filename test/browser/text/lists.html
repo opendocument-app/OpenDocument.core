@@ -488,6 +488,18 @@
       );
       check("and the page did not change", flow.innerHTML === source);
 
+      // a list that takes no restart, as a pptx one states
+      reset();
+      var fixed = flow.querySelector("div.odr-list[data-odr-list]");
+      var definition = JSON.parse(fixed.getAttribute("data-odr-list"));
+      definition.restarts = false;
+      fixed.setAttribute("data-odr-list", JSON.stringify(definition));
+      select(run(14).firstChild, 0);
+      check(
+        "a list that takes no restart refuses one",
+        odr.editing.format({ listStart: 5 }) === false
+      );
+
       // a restart another participant made
       reset();
       odr.editing.connect({ client: 3, revision: 1, submit: function () {} });

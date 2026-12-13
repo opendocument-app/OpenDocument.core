@@ -429,6 +429,9 @@ public:
 
   /// This definition, reaching the lists of @p family as well.
   [[nodiscard]] ListDefinition with_family(std::string family) const;
+  /// This definition, of a list no item of which can start the numbering
+  /// again.
+  [[nodiscard]] ListDefinition without_restarts() const;
 
   [[nodiscard]] const std::string &style() const noexcept;
   /// Whether a change of a level's label reaches more lists than those of
@@ -438,11 +441,16 @@ public:
   [[nodiscard]] const std::string &family() const;
   /// From level 0.
   [[nodiscard]] const std::vector<ListLevel> &levels() const noexcept;
+  /// Whether an item of the list can start the numbering again, as
+  /// `Paragraph::set_list_start` does; drawingml cannot say so where a
+  /// scheme would count on.
+  [[nodiscard]] bool can_restart() const noexcept;
 
 private:
   std::string m_style;
   std::optional<std::string> m_family;
   std::vector<ListLevel> m_levels;
+  bool m_can_restart{true};
 };
 
 } // namespace odr

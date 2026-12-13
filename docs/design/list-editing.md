@@ -119,8 +119,9 @@ the part, its content type and its relationship.
 ### 7. Things that refuse
 
 Headings in an ODF outline list, an item holding a table or a frame where the
-op would have to move it, `text:list-header`, and pptx until phase 4. They
-refuse with `unsupportedEdit`.
+op would have to move it, `text:list-header`, a pptx restart (decision 12)
+and a pptx `decimal_zero`, which no `a:buAutoNum` scheme writes. They refuse
+with `unsupportedEdit`.
 
 ## Phase 2 decisions
 
@@ -247,6 +248,26 @@ markers follow LibreOffice, the semantics oracle here:
 pptx places a marker in the hang between `marL + indent` and `marL`. Any
 list item whose paragraph hangs, in any format, now draws its marker there,
 without the item's own indent.
+
+Writing follows from that:
+
+- `setParagraphList` writes `lvl` and, where the list styles do not mark the
+  level in the kind asked for, an `a:buAutoNum type="arabicPeriod"` or an
+  `a:buChar char="•"`. A paragraph without a hang gets PowerPoint's text box
+  one, which goes again with the list. Out of a list, a paragraph gets
+  `a:buNone` where the list styles would mark it. The lists of the text body
+  are then built again, and a first-level item of the other kind opens a list
+  of its own, as it does on the page.
+- A drawingml list has no style. `data-odr-list` names the text body as its
+  `style`, so a label reaches every item of the body at the level and of the
+  kind, and its levels are the list styles' or the editor's.
+- A restart refuses (`"restarts": false` on the page): within one scheme,
+  LibreOffice counts on whatever `startAt` says, so drawingml cannot start a
+  numbering again where it would go on.
+
+Known differences between the page and the core in pptx: an item the page
+opens with Enter shows a marker until it holds text, and a list the page makes
+after a paragraph with `a:buNone` starts at 1 where the core counts on.
 
 ## Phases
 

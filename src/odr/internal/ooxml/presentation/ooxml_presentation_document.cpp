@@ -48,6 +48,58 @@ std::uint32_t paragraph_level(const pugi::xml_node paragraph) {
       std::clamp(paragraph.child("a:pPr").attribute("lvl").as_int(0), 0, 8));
 }
 
+/// [ECMA-376] 21.1.2.2.7 `CT_TextParagraphProperties`: a sequence.
+constexpr std::array<std::string_view, 17> paragraph_property_order{
+    "a:lnSpc",  "a:spcBef",    "a:spcAft",  "a:buClrTx",  "a:buClr",
+    "a:buSzTx", "a:buSzPct",   "a:buSzPts", "a:buFontTx", "a:buFont",
+    "a:buNone", "a:buAutoNum", "a:buChar",  "a:buBlip",   "a:tabLst",
+    "a:defRPr", "a:extLst"};
+
+/// The hang PowerPoint gives a bulleted paragraph of a text box, in EMUs.
+constexpr std::int64_t editor_indent = -342900;
+constexpr std::int64_t editor_margin(const std::uint32_t level) {
+  return 342900 + std::int64_t{457200} * level;
+}
+
+bool is_numbered(const Bullet &bullet) {
+  return bullet.format != ListNumberFormat::none &&
+         bullet.format != ListNumberFormat::bullet;
+}
+
+/// Takes the paragraph's own bullet and bullet font away.
+void clear_bullet(pugi::xml_node properties) {
+  for (const char *name : {"a:buNone", "a:buAutoNum", "a:buChar", "a:buBlip",
+                           "a:buFont", "a:buFontTx"}) {
+    properties.remove_child(name);
+  }
+}
+
+/// How @p bullet marks the items at @p level, as the page counts them.
+ListLevel list_level_of(const Bullet &bullet, const std::uint32_t level) {
+  if (bullet.format == ListNumberFormat::bullet) {
+    return {bullet.format, resolve_bullet(bullet.glyph, level, bullet.font), 1};
+  }
+  return {bullet.format,
+          bullet.prefix +
+              std::string{ListLevel::level_placeholder,
+                          static_cast<char>(level + 1)} +
+              bullet.suffix,
+          bullet.start};
+}
+
+/// The bullet the editor writes for a list of @p type.
+Bullet default_bullet(const ListType type) {
+  Bullet result;
+  if (type == ListType::ordered) {
+    result.format = ListNumberFormat::decimal;
+    result.suffix = ".";
+  } else {
+    result.format = ListNumberFormat::bullet;
+    result.glyph = "•";
+  }
+  return result;
+}
+
 /// PowerPoint marks no paragraph that holds no text.
 bool holds_text(const pugi::xml_node paragraph) {
   for (const pugi::xml_node child : paragraph.children()) {
@@ -1112,12 +1164,34 @@ public:
 
   [[nodiscard]] ListType
   list_type(const ElementIdentifier element_id) const override {
-    const ElementIdentifier paragraph_id =
-        item_paragraph(element_first_child(element_id));
+    const ElementIdentifier paragraph_id = first_paragraph(element_id);
     return paragraph_id != null_element_id &&
-                   get_marker(paragraph_id).number.has_value()
+                   is_numbered(get_bullet(paragraph_id))
                ? ListType::ordered
                : ListType::unordered;
+  }
+
+  /// A drawingml list has no style: its levels are those of the text body's
+  /// list styles, and the editor's for a level they leave unmarked.
+  [[nodiscard]] std::optional<ListDefinition>
+  list_definition(const ElementIdentifier element_id) const override {
+    const ElementIdentifier paragraph_id = first_paragraph(element_id);
+    if (paragraph_id == null_element_id) {
+      return std::nullopt;
+    }
+    const Bullet fallback = default_bullet(list_type(element_id));
+    const std::array<pugi::xml_node, 5> list_styles =
+        get_list_styles(paragraph_id);
+    std::vector<ListLevel> levels;
+    levels.reserve(9);
+    for (std::uint32_t level = 0; level < 9; ++level) {
+      const Bullet bullet = inherited_bullet(list_styles, level);
+      levels.push_back(list_level_of(
+          bullet.format == ListNumberFormat::none ? fallback : bullet, level));
+    }
+    return ListDefinition(fmt::format("txBody:{}", body_of(paragraph_id)),
+                          std::move(levels))
+        .without_restarts();
   }
 
   [[nodiscard]] TextStyle list_item_style(
@@ -1138,7 +1212,134 @@ public:
                                            : get_marker(paragraph_id).number;
   }
 
-  void link_lists(const ElementIdentifier root_id) {
+  [[nodiscard]] std::optional<ListCount>
+  list_item_count(const ElementIdentifier element_id) const override {
+    const ElementIdentifier paragraph_id = item_paragraph(element_id);
+    return paragraph_id == null_element_id ? std::nullopt
+                                           : get_marker(paragraph_id).count;
+  }
+
+  [[nodiscard]] std::optional<ParagraphList>
+  paragraph_list(const ElementIdentifier element_id) const override {
+    if (element_type(element_parent(element_id)) != ElementType::list_item) {
+      return std::nullopt;
+    }
+    return ParagraphList(is_numbered(get_bullet(element_id))
+                             ? ListType::ordered
+                             : ListType::unordered,
+                         paragraph_level(get_node(element_id)));
+  }
+
+  /// Writes `lvl` and a bullet where the list styles do not give the level
+  /// one of the kind, and a hang where the paragraph has none; out of a list,
+  /// `a:buNone` where they would give one.
+  void
+  paragraph_set_list(const ElementIdentifier element_id,
+                     const std::optional<ParagraphList> &list) const override {
+    if (list.has_value() && list->level() > deepest_level(element_id)) {
+      throw UnsupportedOperation();
+    }
+    pugi::xml_node node = get_node(element_id);
+    pugi::xml_node properties = node.child("a:pPr");
+    if (!properties) {
+      properties = node.prepend_child("a:pPr");
+    }
+    clear_bullet(properties);
+    if (!list.has_value()) {
+      if (get_inherited_bullet(element_id, paragraph_level(node)).format !=
+          ListNumberFormat::none) {
+        xml::insert_in_sequence(properties, "a:buNone",
+                                paragraph_property_order);
+      }
+      // the hang the editor wrote goes with the list, an author's stays
+      if (const std::uint32_t level = paragraph_level(node);
+          properties.attribute("marL").as_llong() == editor_margin(level) &&
+          properties.attribute("indent").as_llong() == editor_indent) {
+        properties.remove_attribute("marL");
+        properties.remove_attribute("indent");
+      }
+    } else {
+      const std::uint32_t level = list->level();
+      properties.remove_attribute("lvl");
+      if (level > 0) {
+        xml::set_attribute(properties, "lvl", std::to_string(level).c_str());
+      }
+      const Bullet inherited = get_inherited_bullet(element_id, level);
+      if (inherited.format == ListNumberFormat::none ||
+          is_numbered(inherited) != (list->type() == ListType::ordered)) {
+        write_bullet(properties, default_bullet(list->type()), inherited);
+      }
+      if (const std::optional<Measure> indent =
+              get_intermediate_style(element_id).paragraph_style.text_indent;
+          !indent.has_value() || indent->magnitude() >= 0) {
+        xml::set_attribute(properties, "marL",
+                           std::to_string(editor_margin(level)).c_str());
+        xml::set_attribute(properties, "indent",
+                           std::to_string(editor_indent).c_str());
+      }
+    }
+    if (!properties.first_child() && !properties.first_attribute()) {
+      node.remove_child(properties);
+    }
+    relist(body_of(element_id));
+  }
+
+  [[nodiscard]] std::optional<std::uint32_t>
+  paragraph_list_start(const ElementIdentifier element_id) const override {
+    const std::optional<ListCount> count = get_marker(element_id).count;
+    return count.has_value() && count->restarts() &&
+                   is_numbered(get_bullet(element_id))
+               ? std::optional(count->definition().start())
+               : std::nullopt;
+  }
+
+  /// Marks every item of the text body at the paragraph's level and of its
+  /// kind with @p label.
+  void paragraph_set_list_label(const ElementIdentifier element_id,
+                                const ListLabel &label) const override {
+    const Bullet current = get_bullet(element_id);
+    const std::uint32_t level = paragraph_level(get_node(element_id));
+    if (current.format == ListNumberFormat::none ||
+        label.is_bulleted() != (current.format == ListNumberFormat::bullet)) {
+      throw UnsupportedOperation();
+    }
+    if (!label.is_bulleted()) {
+      Bullet numbered = current;
+      numbered.format = label.number_format();
+      if (autonumber_scheme(numbered).empty()) {
+        throw UnsupportedOperation();
+      }
+    }
+    const ElementIdentifier body_id = body_of(element_id);
+    for (ElementIdentifier id = element_first_child(body_id);
+         id != null_element_id; id = next_in(id, body_id)) {
+      pugi::xml_node node = get_node(id);
+      if (element_type(id) != ElementType::paragraph ||
+          paragraph_level(node) != level) {
+        continue;
+      }
+      Bullet bullet = get_bullet(id);
+      if (bullet.format == ListNumberFormat::none ||
+          is_numbered(bullet) == label.is_bulleted()) {
+        continue;
+      }
+      if (label.is_bulleted()) {
+        bullet.glyph = label.bullet();
+        bullet.font.clear();
+      } else {
+        bullet.format = label.number_format();
+      }
+      pugi::xml_node properties = node.child("a:pPr");
+      if (!properties) {
+        properties = node.prepend_child("a:pPr");
+      }
+      clear_bullet(properties);
+      write_bullet(properties, bullet,
+                   get_inherited_bullet(id, paragraph_level(node)));
+    }
+  }
+
+  void link_lists(const ElementIdentifier root_id) const {
     std::vector<ElementIdentifier> bodies;
     for (ElementIdentifier id = root_id; id != null_element_id;
          id = next_in(id, root_id)) {
@@ -1148,6 +1349,7 @@ public:
     }
     for (const ElementIdentifier body_id : bodies) {
       std::vector<ElementIdentifier> run;
+      std::optional<bool> numbered;
       const auto wrap = [&] {
         if (run.empty()) {
           return;
@@ -1164,15 +1366,25 @@ public:
           m_registry->append_child(body_id, list_id);
         }
         run.clear();
+        numbered.reset();
       };
       for (ElementIdentifier id = element_first_child(body_id);
            id != null_element_id; id = element_next_sibling(id)) {
-        if (element_type(id) == ElementType::paragraph &&
-            get_bullet(id).format != ListNumberFormat::none) {
-          run.push_back(id);
-        } else {
+        const Bullet bullet = element_type(id) == ElementType::paragraph
+                                  ? get_bullet(id)
+                                  : Bullet{};
+        if (bullet.format == ListNumberFormat::none) {
           wrap();
+          continue;
         }
+        // a first-level item of the other kind opens a list of its own
+        if (paragraph_level(get_node(id)) == 0) {
+          if (numbered.has_value() && *numbered != is_numbered(bullet)) {
+            wrap();
+          }
+          numbered = is_numbered(bullet);
+        }
+        run.push_back(id);
       }
       wrap();
     }
@@ -1777,6 +1989,25 @@ private:
     return {};
   }
 
+  /// The bullet the list styles give @p paragraph_id at @p level.
+  [[nodiscard]] Bullet
+  get_inherited_bullet(const ElementIdentifier paragraph_id,
+                       const std::uint32_t level) const {
+    return inherited_bullet(get_list_styles(paragraph_id), level);
+  }
+
+  /// The bullet @p list_styles give @p level.
+  [[nodiscard]] static Bullet
+  inherited_bullet(const std::array<pugi::xml_node, 5> &list_styles,
+                   const std::uint32_t level) {
+    const std::string name = fmt::format("a:lvl{}pPr", level + 1);
+    Bullet result;
+    for (const pugi::xml_node list_style : list_styles) {
+      resolve_bullet_properties(list_style.child(name.c_str()), result);
+    }
+    return result;
+  }
+
   /// The bullet of @p paragraph_id along the list styles of its level, then
   /// its own `a:pPr`.
   [[nodiscard]] Bullet get_bullet(const ElementIdentifier paragraph_id) const {
@@ -1788,14 +2019,93 @@ private:
   [[nodiscard]] static Bullet
   bullet_of(const pugi::xml_node node,
             const std::array<pugi::xml_node, 5> &list_styles) {
-    const std::string level =
-        fmt::format("a:lvl{}pPr", paragraph_level(node) + 1);
-    Bullet result;
-    for (const pugi::xml_node list_style : list_styles) {
-      resolve_bullet_properties(list_style.child(level.c_str()), result);
-    }
+    Bullet result = inherited_bullet(list_styles, paragraph_level(node));
     resolve_bullet_properties(node.child("a:pPr"), result);
     return result;
+  }
+
+  /// Writes @p bullet into @p properties, which states none, over
+  /// @p inherited.
+  static void write_bullet(const pugi::xml_node properties,
+                           const Bullet &bullet, const Bullet &inherited) {
+    // a glyph or a number in Unicode, not in the symbol font the level has
+    if (!inherited.font.empty()) {
+      xml::insert_in_sequence(properties, "a:buFontTx",
+                              paragraph_property_order);
+    }
+    if (is_numbered(bullet)) {
+      pugi::xml_node number = xml::insert_in_sequence(properties, "a:buAutoNum",
+                                                      paragraph_property_order);
+      number.append_attribute("type").set_value(
+          autonumber_scheme(bullet).c_str());
+      if (bullet.start != 1) {
+        number.append_attribute("startAt").set_value(bullet.start);
+      }
+    } else {
+      xml::insert_in_sequence(properties, "a:buChar", paragraph_property_order)
+          .append_attribute("char")
+          .set_value(bullet.glyph.c_str());
+    }
+  }
+
+  [[nodiscard]] ElementIdentifier
+  body_of(const ElementIdentifier element_id) const {
+    ElementIdentifier id = element_parent(element_id);
+    while (id != null_element_id && element_type(id) != ElementType::group) {
+      id = element_parent(id);
+    }
+    return id;
+  }
+
+  [[nodiscard]] ElementIdentifier
+  first_paragraph(const ElementIdentifier element_id) const {
+    for (ElementIdentifier id = element_first_child(element_id);
+         id != null_element_id; id = next_in(id, element_id)) {
+      if (element_type(id) == ElementType::paragraph) {
+        return id;
+      }
+    }
+    return null_element_id;
+  }
+
+  /// One below the item before @p paragraph_id, as docx and odf allow.
+  [[nodiscard]] std::uint32_t
+  deepest_level(const ElementIdentifier paragraph_id) const {
+    const ElementIdentifier body_id = body_of(paragraph_id);
+    ElementIdentifier before = null_element_id;
+    for (ElementIdentifier id = element_first_child(body_id);
+         id != null_element_id && id != paragraph_id;
+         id = next_in(id, body_id)) {
+      if (element_type(id) == ElementType::paragraph) {
+        before = id;
+      }
+    }
+    return before != null_element_id && element_type(element_parent(before)) ==
+                                            ElementType::list_item
+               ? paragraph_level(get_node(before)) + 1
+               : 0;
+  }
+
+  /// Builds the lists of the text body @p body_id again, keeping its
+  /// paragraphs.
+  void relist(const ElementIdentifier body_id) const {
+    std::vector<ElementIdentifier> paragraphs;
+    for (ElementIdentifier id = element_first_child(body_id);
+         id != null_element_id; id = next_in(id, body_id)) {
+      if (element_type(id) == ElementType::paragraph) {
+        paragraphs.push_back(id);
+      }
+    }
+    while (element_first_child(body_id) != null_element_id) {
+      m_registry->unlink_child(element_first_child(body_id));
+    }
+    for (const ElementIdentifier id : paragraphs) {
+      if (element_parent(id) != null_element_id) {
+        m_registry->unlink_child(id);
+      }
+      m_registry->append_child(body_id, id);
+    }
+    link_lists(body_id);
   }
 
   /// The element after @p element_id in a walk of @p root_id's subtree that
@@ -1825,11 +2135,7 @@ private:
   /// that holds no text or no bullet counts nothing and starts nothing.
   [[nodiscard]] ListMarker
   get_marker(const ElementIdentifier paragraph_id) const {
-    ElementIdentifier body_id = element_parent(paragraph_id);
-    while (body_id != null_element_id &&
-           element_type(body_id) != ElementType::group) {
-      body_id = element_parent(body_id);
-    }
+    const ElementIdentifier body_id = body_of(paragraph_id);
     // every paragraph of one text body inherits the same list styles
     const std::array<pugi::xml_node, 5> list_styles =
         get_list_styles(paragraph_id);
@@ -1854,22 +2160,26 @@ private:
       }
       const std::uint32_t level = paragraph_level(node);
       std::fill(numbers.begin() + level + 1, numbers.end(), std::nullopt);
+      ListCount count(fmt::format("txBody:{}", body_id), level,
+                      list_level_of(bullet, level), {});
       if (bullet.format == ListNumberFormat::bullet) {
         numbers[level].reset();
         if (id == paragraph_id) {
-          return {.text = resolve_bullet(bullet.glyph, level, bullet.font),
+          return {.text = count.definition().label(),
                   .number = std::nullopt,
-                  .count = {}};
+                  .count = std::move(count)};
         }
         continue;
       }
+      const bool restart =
+          !numbers[level].has_value() || !same_scheme(schemes[level], bullet);
       const std::uint32_t number =
-          same_scheme(schemes[level], bullet)
-              ? numbers[level]
-                    .transform(
-                        [](const std::uint32_t before) { return before + 1; })
-                    .value_or(bullet.start)
-              : bullet.start;
+          restart ? bullet.start
+                  : numbers[level]
+                        .transform([](const std::uint32_t before) {
+                          return before + 1;
+                        })
+                        .value_or(bullet.start);
       numbers[level] = number;
       schemes[level] = bullet;
       if (id == paragraph_id) {
@@ -1877,7 +2187,7 @@ private:
                         format_list_number(bullet.format, number) +
                         bullet.suffix,
                 .number = number,
-                .count = {}};
+                .count = restart ? count.with_restart() : std::move(count)};
       }
     }
     return {};
