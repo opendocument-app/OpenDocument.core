@@ -219,40 +219,40 @@ namespace {
 
 /// Seconds of a SMIL clock value, `1.5s`, `500ms` or `1.5`; none for anything
 /// else, such as `indefinite`.
-std::optional<double> smil_seconds(const std::string_view value) {
-  double number = 0;
-  const auto [end, error] =
-      std::from_chars(value.data(), value.data() + value.size(), number);
-  if (error != std::errc() || end == value.data()) {
-    return std::nullopt;
+std::optional<double> smil_seconds(std::string_view value) {
+  double scale = 1;
+  if (value.ends_with("ms")) {
+    value.remove_suffix(2);
+    scale = 0.001;
+  } else if (value.ends_with('s')) {
+    value.remove_suffix(1);
   }
-  const std::string_view unit(end, value.data() + value.size() - end);
-  if (unit.empty() || unit == "s") {
-    return number;
-  }
-  if (unit == "ms") {
-    return number / 1000;
-  }
-  return std::nullopt;
+  const std::optional<double> number = util::number::parse(value);
+  return number.has_value() ? std::optional(*number * scale) : std::nullopt;
 }
 
 /// Seconds of an ISO 8601 duration of hours, minutes and seconds, `PT5S` or
 /// `PT00H01M30S`.
-std::optional<double> iso_seconds(const std::string_view value) {
+std::optional<double> iso_seconds(std::string_view value) {
   if (!value.starts_with("PT")) {
     return std::nullopt;
   }
+  value.remove_prefix(2);
   double result = 0;
-  const char *at = value.data() + 2;
-  const char *const end = value.data() + value.size();
-  while (at != end) {
-    double number = 0;
-    const auto [next, error] = std::from_chars(at, end, number);
-    if (error != std::errc() || next == end) {
+  while (!value.empty()) {
+    const std::size_t unit = value.find_first_of("HMS");
+    if (unit == std::string_view::npos || unit == 0) {
       return std::nullopt;
     }
-    result += number * (*next == 'H' ? 3600 : *next == 'M' ? 60 : 1);
-    at = next + 1;
+    const std::optional<double> number =
+        util::number::parse(value.substr(0, unit));
+    if (!number.has_value()) {
+      return std::nullopt;
+    }
+    result += *number * (value[unit] == 'H'   ? 3600
+                         : value[unit] == 'M' ? 60
+                                              : 1);
+    value.remove_prefix(unit + 1);
   }
   return result;
 }
