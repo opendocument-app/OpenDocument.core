@@ -85,6 +85,12 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- pptx bullets and numbering show: `a:buChar`, `a:buAutoNum` and `a:buNone`
+  through the master, layout and shape list styles, counted as LibreOffice
+  counts them, with symbol-font glyphs in Unicode. A paragraph's `indent`
+  applies.
+- A list item whose paragraph hangs draws its marker in the hang rather than
+  in an indent of its own.
 - A paragraph that ends in a line break shows its empty last line.
 - A docx list item a level deeper than any before it no longer leaves the
   level above unopened: the next item there counts on from it (`1.1.`, then

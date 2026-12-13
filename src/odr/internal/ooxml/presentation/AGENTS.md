@@ -105,6 +105,19 @@ to the slide or its notes: those references stay unchanged and may dangle.
 Unsupported and unreadable parts stay untouched. External links and parts
 already removed do not block deletion.
 
+**Bullets are lists.** A paragraph's bullet resolves along the same `lvl`
+cascade as its other properties: the last of `a:buNone`, `a:buChar`,
+`a:buBlip` and `a:buAutoNum` wins, and the last `a:buFont` separately. After
+parsing, and for a slide or text box made later, `link_lists` wraps each run
+of bulleted paragraphs of a text body in lists with the shared
+`ooxml::link_list`, nested by `lvl`, the wrappers sharing the `a:p` node as in
+docx. A split or merge in an item moves items as docx does. Markers are
+counted on demand, as LibreOffice counts them: an autonumber goes on from the
+paragraph before at its level in the same scheme and start, and starts again
+after a bullet or a level above. A paragraph with `a:buNone` or no text counts
+nothing and starts nothing, and shows no marker. `indent` is read as the text
+indent, so a marker sits in the hang between it and `marL`.
+
 `Document::insert_text_box` writes a `p:sp` text box (`txBox="1"`,
 `write_text_box`) into the slide's shape tree.
 
@@ -125,11 +138,12 @@ which part it writes.
 ## Open work
 
 1. The shapes a master or layout draws are not rendered: `slide_master_page`
-   returns null. `p:otherStyle` and bullets (`a:buChar`) are not read.
+   returns null. `p:otherStyle` is not read.
    `a:custGeom` and `a:gradFill` are not modelled.
 2. Images are not modelled. There is no `p:pic` or `a:blip` parser entry, and
    `image_href` reads `xlink:href`, which a pptx never carries.
 3. Table cell styles: `a:tcPr` (fills, borders, margins) is not translated.
 4. Editing covers runs, paragraphs and text style only. No editing of a shape,
    a picture or a table's structure.
-5. Listings and comments are not modelled.
+5. Comments are not modelled. A bullet's `a:buSzPct` and `a:buClr` are not
+   read, and writing a bullet is not supported yet.

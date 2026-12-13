@@ -1,10 +1,13 @@
 #pragma once
 
+#include <odr/document_element.hpp>
 #include <odr/style.hpp>
 
 #include <odr/internal/xml/xml_tree_edit.hpp>
 
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -111,5 +114,50 @@ parse_relationship_target(const abstract::ReadableFilesystem &filesystem,
 std::vector<AbsPath>
 parse_relationship_targets(const abstract::ReadableFilesystem &filesystem,
                            const AbsPath &path, std::string_view type);
+
+/// Wraps @p paragraphs, a run of list items without a parent, in the lists and
+/// items @p level_of nests them in, and answers the outermost list. Word and
+/// drawingml write a flat run and leave the nesting to a level: one list per
+/// open level, each nested list hanging off the item that opened it, and
+/// consecutive items of one level sharing it. Each wrapper shares the node of
+/// the paragraph that opens it.
+template <typename Registry, typename LevelOf>
+ElementIdentifier link_list(Registry &registry,
+                            const std::span<const ElementIdentifier> paragraphs,
+                            const LevelOf &level_of) {
+  const auto &[list_id, _] = registry.create_element(
+      ElementType::list, registry.element_at(paragraphs.front()).node);
+
+  std::vector<ElementIdentifier> open_lists{list_id};
+  std::vector<ElementIdentifier> open_items{null_element_id};
+
+  for (const ElementIdentifier paragraph_id : paragraphs) {
+    const pugi::xml_node node = registry.element_at(paragraph_id).node;
+    const std::uint32_t level = level_of(node);
+
+    while (open_lists.size() > level + 1) {
+      open_lists.pop_back();
+      open_items.pop_back();
+    }
+    while (open_lists.size() <= level) {
+      const auto &[nested_id, unused] =
+          registry.create_element(ElementType::list, node);
+      registry.append_child(open_items.back() != null_element_id
+                                ? open_items.back()
+                                : open_lists.back(),
+                            nested_id);
+      open_lists.push_back(nested_id);
+      open_items.push_back(null_element_id);
+    }
+
+    const auto &[item_id, unused] =
+        registry.create_element(ElementType::list_item, node);
+    registry.append_child(open_lists.back(), item_id);
+    open_items.back() = item_id;
+    registry.append_child(item_id, paragraph_id);
+  }
+
+  return list_id;
+}
 
 } // namespace odr::internal::ooxml

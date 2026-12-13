@@ -105,6 +105,17 @@ void translate_group(const Element &element, const html::WritingState &state) {
   }
 }
 
+/// How far @p paragraph's first line hangs out of its margin, where it does:
+/// a list item's marker then sits in that hang rather than in an indent of
+/// the item's own, as pptx and a hanging docx or odf indent lay it out.
+std::optional<Measure> hang_of(const Paragraph &paragraph) {
+  const std::optional<Measure> indent = paragraph.style().text_indent;
+  if (!indent.has_value() || indent->magnitude() >= 0) {
+    return std::nullopt;
+  }
+  return Measure(-indent->magnitude(), indent->unit());
+}
+
 } // namespace
 
 void html::translate_children(const ElementRange &range,
@@ -467,11 +478,19 @@ void html::translate_paragraph(const Element &element,
                          translate_block_font_style(paragraph.text_style()),
                      state.styles()));
   if (!marker.empty()) {
+    std::string style;
+    if (const std::optional<Measure> hang = hang_of(paragraph);
+        hang.has_value()) {
+      const std::string length = css_length(*hang);
+      style = "margin-left:0;text-indent:0;min-width:" + length +
+              ";tab-size:" + length + ";";
+    }
     state.out().write_element_begin(
-        "x-s", HtmlElementOptions()
-                   .set_inline(true)
-                   .set_class(marker_class)
-                   .set_style(translate_text_style(paragraph.text_style())));
+        "x-s",
+        HtmlElementOptions()
+            .set_inline(true)
+            .set_class(marker_class)
+            .set_style(style + translate_text_style(paragraph.text_style())));
     // The tab separates label from text once copied.
     state.out().out() << escape_text(marker) << "&#9;";
     state.out().write_element_end("x-s");
@@ -584,11 +603,17 @@ void html::translate_list_item(const Element &element,
   if (const std::string count = count_of(list_item, state); !count.empty()) {
     attributes.emplace_back("data-odr-count", xml::escape_attribute(count));
   }
-  state.out().write_element_begin(
-      "div", HtmlElementOptions()
-                 .set_class("odr-list-item")
-                 .set_attributes(std::move(attributes))
-                 .set_style(translate_text_style(list_item.style())));
+  std::string style = translate_text_style(list_item.style());
+  if (const Element first = list_item.first_child();
+      first.type() == ElementType::paragraph &&
+      hang_of(first.as_paragraph()).has_value()) {
+    style += "padding-left:0;";
+  }
+  state.out().write_element_begin("div",
+                                  HtmlElementOptions()
+                                      .set_class("odr-list-item")
+                                      .set_attributes(std::move(attributes))
+                                      .set_style(style));
 
   // Inside the first paragraph, not beside it: a sibling of that block copies
   // onto a line of its own.
