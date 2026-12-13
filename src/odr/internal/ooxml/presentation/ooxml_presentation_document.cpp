@@ -1863,16 +1863,20 @@ private:
         }
         continue;
       }
-      numbers[level] =
-          numbers[level].has_value() && same_scheme(schemes[level], bullet)
-              ? *numbers[level] + 1
+      const std::uint32_t number =
+          same_scheme(schemes[level], bullet)
+              ? numbers[level]
+                    .transform(
+                        [](const std::uint32_t before) { return before + 1; })
+                    .value_or(bullet.start)
               : bullet.start;
+      numbers[level] = number;
       schemes[level] = bullet;
       if (id == paragraph_id) {
         return {.text = bullet.prefix +
-                        format_list_number(bullet.format, *numbers[level]) +
+                        format_list_number(bullet.format, number) +
                         bullet.suffix,
-                .number = numbers[level],
+                .number = number,
                 .count = {}};
       }
     }
