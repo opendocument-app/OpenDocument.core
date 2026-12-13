@@ -947,15 +947,23 @@
       return null;
     }
     var log = [];
+    var op = {
+      op: "setListStart",
+      id: idOf(paragraph),
+      from: listStartOf(paragraph),
+      start: start,
+    };
+    var top = topListOf(paragraph);
+    if (
+      start === null &&
+      op.from !== null &&
+      top.firstElementChild === item &&
+      numberedBefore(top) !== null
+    ) {
+      continuations.add(op);
+    }
     return {
-      ops: [
-        {
-          op: "setListStart",
-          id: idOf(paragraph),
-          from: listStartOf(paragraph),
-          start: start,
-        },
-      ],
+      ops: [op],
       apply: function () {
         listLog = [];
         var top = topListOf(paragraph);
@@ -1043,6 +1051,9 @@
 
   // the run a merge's paragraph ended with, which its inverse splits after
   var merges = new WeakMap();
+  // `setListStart`s that make a list continue another, whose style it takes
+  // and which it may join; as in the core, no op takes that back
+  var continuations = new WeakSet();
 
   /// The op that takes @p op back, null for one that has none. See
   /// `docs/design/document-editing.md`.
@@ -1087,6 +1098,9 @@
       case "setParagraphList":
         return { op: op.op, id: op.id, from: op.list, list: op.from };
       case "setListStart":
+        if (continuations.has(op)) {
+          return null;
+        }
         return { op: op.op, id: op.id, from: op.start, start: op.from };
       default:
         return null;
@@ -2511,11 +2525,18 @@
       }
     }
     var targets = listed ? listTargets(paragraphs, style, at) : [];
+    // a restart along with a list change is checked where the change itself
+    // decides it: a bulleted or nested target, or none
     if (
       targets === null ||
       (restarting &&
         !listed &&
-        setListStart(paragraphs[0], style.listStart) === null)
+        setListStart(paragraphs[0], style.listStart) === null) ||
+      (restarting &&
+        listed &&
+        (style.list === null ||
+          style.list === "unordered" ||
+          (style.level !== undefined && style.level !== 0)))
     ) {
       refuse(null, "range", at);
       return false;

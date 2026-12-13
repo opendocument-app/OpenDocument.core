@@ -447,6 +447,23 @@
         outline(flow)
       );
 
+      // counting on into the list before it has no inverse in the core
+      reset();
+      odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+      select(run(14).firstChild, 0);
+      odr.editing.toggle("orderedList");
+      select(run(17).firstChild, 0);
+      odr.editing.format({ listStart: 1 });
+      odr.editing.format({ listStart: null });
+      check(
+        "connected, counting on into another list is not undone",
+        odr.editing.undo() === false &&
+          refusals.join().indexOf("unsupportedEdit") !== -1 &&
+          outline(flow) === "before (1.{a (a){x})}) b (2.{c}) after",
+        refusals.join() + " " + outline(flow)
+      );
+      odr.editing.disconnect();
+
       // a paragraph that joins in front of a list takes its start
       reset();
       select(run(3).firstChild, 0);
@@ -465,6 +482,10 @@
       check("a paragraph in no list does not", odr.editing.format({ listStart: 2 }) === false);
       select(run(14).firstChild, 0);
       check("nor does a start of 0", odr.editing.format({ listStart: 0 }) === false);
+      check(
+        "nor one along with a bullet",
+        odr.editing.format({ list: "unordered", listStart: 2 }) === false
+      );
       check("and the page did not change", flow.innerHTML === source);
 
       // a restart another participant made
@@ -510,7 +531,8 @@
       continued.setAttribute("data-odr-list", flow.querySelector("div.odr-list").getAttribute("data-odr-list"));
       continued.innerHTML =
         '<div class="odr-list-item" role="listitem" data-odr-count="' +
-        flow.querySelector("div.odr-list-item").getAttribute("data-odr-count").replace(/"/g, "&quot;") +
+        // the core starts no list that counts on from another
+        flow.querySelector("div.odr-list-item").getAttribute("data-odr-count").replace(',"restart":true', "").replace(/"/g, "&quot;") +
         '"><x-p style="display:block;" data-odr-id="40"><x-s class="odr-list-marker">4.&#9;</x-s>' +
         '<x-s data-odr-id="41">d</x-s><wbr></x-p></div>';
       flow.appendChild(continued);

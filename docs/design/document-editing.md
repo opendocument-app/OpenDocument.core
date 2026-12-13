@@ -478,6 +478,9 @@ item of a numbered list: the number it starts at, or `null` where it counts
 on. Every item a list starts at carries `restart` in `data-odr-count`, the
 first item of a list too, and the page moves it to the item that is first next
 when that one leaves or a paragraph joins in front of it, as the core does.
+Counting on in a list's first item, which makes the list continue the
+numbered one before it, has no inverse, in the core as on the page: a
+connected page refuses to undo it with `unsupportedEdit`.
 
 ## Open items
 
