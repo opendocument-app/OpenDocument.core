@@ -179,7 +179,9 @@ public:
   /// A comment by @p author at @p date (ISO 8601) in the text beside
   /// @p anchor, holding one paragraph of @p text. It marks a point, not a
   /// range. Its paragraph edits like any other; `remove` takes it out.
-  /// @throws std::invalid_argument for a line break in @p text.
+  /// @throws std::invalid_argument for a line break in @p text, or a
+  /// @p date that is neither empty nor `YYYY-MM-DDThh:mm:ss`, optionally
+  /// with a fraction and a zone.
   [[nodiscard]] Annotation
   insert_annotation_before(const Text &anchor, const std::string &author,
                            const std::string &date,

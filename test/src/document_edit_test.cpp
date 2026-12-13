@@ -2246,6 +2246,11 @@ TEST(DocumentEdit, a_comment_goes_in_edits_and_goes) {
     EXPECT_THROW(std::ignore = document.insert_annotation_before(run, "", "",
                                                                  "two\nlines"),
                  std::invalid_argument);
+    EXPECT_THROW(std::ignore = document.insert_annotation_before(
+                     run, "", "1 May 2024", "text"),
+                 std::invalid_argument);
+    document.remove(document.insert_annotation_before(
+        run, "", "2024-05-01T09:30:00.5+02:00", "zoned"));
 
     nth_of_type(annotation, ElementType::text, 0)
         .as_text()

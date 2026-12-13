@@ -23,6 +23,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <regex>
 #include <span>
 #include <sstream>
 #include <stdexcept>
@@ -411,6 +412,12 @@ internal::abstract::NewAnnotation new_annotation(const std::string &author,
                                                  const std::string &text) {
   if (text.find_first_of("\r\n") != std::string::npos) {
     throw std::invalid_argument("a comment holds one paragraph");
+  }
+  // both formats store it as `xsd:dateTime`, which Word checks on open
+  static const std::regex date_time(
+      R"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?)");
+  if (!date.empty() && !std::regex_match(date, date_time)) {
+    throw std::invalid_argument("not an ISO 8601 date and time: " + date);
   }
   return {.author = author, .date = date, .text = text};
 }
