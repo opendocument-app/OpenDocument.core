@@ -101,7 +101,7 @@ TEST(DocumentList, docx_resolves_multi_level_labels) {
 
 TEST(DocumentList, docx_keeps_counting_across_an_interleaved_list) {
   // `sample3.docx` breaks a numbered list with bullets and then goes on: Word
-  // counts per `w:numId`, so the numbering does not restart at 1.
+  // counts per `w:abstractNum`, so the numbering does not restart at 1.
   const std::vector<Marker> markers =
       markers_of("odr-public/docx/sample3.docx");
 
@@ -136,6 +136,109 @@ TEST(DocumentList, docx_ignores_invalid_levels) {
   docx::ElementRegistry registry;
   const auto root = docx::parse_tree(registry, {}, body);
   EXPECT_NO_THROW(docx::resolve_list_numbering(registry, {}, root));
+}
+
+TEST(DocumentList, docx_counts_per_abstract_numbering) {
+  // every `w:numId` of one `w:abstractNum` counts on, as Word and LibreOffice
+  // count; a `w:startOverride` starts its level again where it is first used
+  namespace docx = odr::internal::ooxml::text;
+  const auto item = [](const char *num_id, const char *level) {
+    return std::string(R"(<w:p><w:pPr><w:numPr><w:ilvl w:val=")") + level +
+           R"("/><w:numId w:val=")" + num_id + R"("/></w:numPr></w:pPr></w:p>)";
+  };
+  const auto start = [](const char *level, const char *value) {
+    return std::string(R"(<w:lvlOverride w:ilvl=")") + level +
+           R"("><w:startOverride w:val=")" + value + R"("/></w:lvlOverride>)";
+  };
+  const std::string source =
+      R"(<w:document><w:numbering><w:abstractNum w:abstractNumId="0">)"
+      R"(<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>)"
+      R"(<w:lvlText w:val="%1."/></w:lvl><w:lvl w:ilvl="1">)"
+      R"(<w:start w:val="1"/><w:numFmt w:val="lowerLetter"/>)"
+      R"(<w:lvlText w:val="%2."/></w:lvl></w:abstractNum>)"
+      R"(<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>)"
+      R"(<w:num w:numId="2"><w:abstractNumId w:val="0"/></w:num>)"
+      R"(<w:num w:numId="3"><w:abstractNumId w:val="0"/>)" +
+      start("0", "10") +
+      R"(</w:num><w:num w:numId="4"><w:abstractNumId w:val="0"/>)" +
+      start("1", "5") + R"(</w:num></w:numbering><w:body>)" + item("1", "0") +
+      item("2", "0") + R"(<w:p/>)" + item("2", "0") + item("3", "0") +
+      item("1", "0") + item("4", "1") + item("4", "1") + item("1", "0") +
+      item("4", "1") + R"(</w:body></w:document>)";
+  pugi::xml_document document;
+  ASSERT_TRUE(document.load_string(source.c_str()));
+  const pugi::xml_node root = document.first_child();
+  const docx::NumberingRegistry numbering(root.child("w:numbering"), {});
+  docx::ElementRegistry registry;
+  const ElementIdentifier root_id =
+      docx::parse_tree(registry, numbering, root.child("w:body"));
+  docx::resolve_list_numbering(registry, numbering, root_id);
+
+  std::vector<std::string> markers;
+  std::vector<ElementIdentifier> pending{root_id};
+  while (!pending.empty()) {
+    const ElementIdentifier id = pending.back();
+    pending.pop_back();
+    const auto &element = registry.element_at(id);
+    if (element.type == ElementType::list_item) {
+      markers.push_back(registry.list_marker(id).text);
+    }
+    if (element.next_sibling_id != null_element_id) {
+      pending.push_back(element.next_sibling_id);
+    }
+    if (element.first_child_id != null_element_id) {
+      pending.push_back(element.first_child_id);
+    }
+  }
+  EXPECT_EQ((std::vector<std::string>{"1.", "2.", "3.", "10.", "11.", "e.",
+                                      "f.", "12.", "a."}),
+            markers);
+}
+
+TEST(DocumentList, docx_counts_on_through_a_list_style) {
+  // a `w:numStyleLink` numbers with the list style's `w:abstractNum`, and
+  // counts on with it, as LibreOffice counts
+  namespace docx = odr::internal::ooxml::text;
+  const auto item = [](const char *num_id) {
+    return std::string(R"(<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/>)") +
+           R"(<w:numId w:val=")" + num_id + R"("/></w:numPr></w:pPr></w:p>)";
+  };
+  const std::string source =
+      R"(<w:document><w:styles><w:style w:type="numbering" w:styleId="S">)"
+      R"(<w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>)"
+      R"(</w:styles><w:numbering><w:abstractNum w:abstractNumId="0">)"
+      R"(<w:styleLink w:val="S"/><w:lvl w:ilvl="0"><w:start w:val="1"/>)"
+      R"(<w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>)"
+      R"(</w:abstractNum><w:abstractNum w:abstractNumId="1">)"
+      R"(<w:numStyleLink w:val="S"/></w:abstractNum>)"
+      R"(<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>)"
+      R"(<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>)"
+      R"(</w:numbering><w:body>)" +
+      item("1") + item("1") + R"(<w:p/>)" + item("2") + item("2") +
+      R"(</w:body></w:document>)";
+  pugi::xml_document document;
+  ASSERT_TRUE(document.load_string(source.c_str()));
+  const pugi::xml_node root = document.first_child();
+  const docx::NumberingRegistry numbering(root.child("w:numbering"),
+                                          root.child("w:styles"));
+  EXPECT_EQ(numbering.counter("2"), numbering.counter("1"));
+  docx::ElementRegistry registry;
+  const ElementIdentifier root_id =
+      docx::parse_tree(registry, numbering, root.child("w:body"));
+  docx::resolve_list_numbering(registry, numbering, root_id);
+
+  std::vector<std::string> markers;
+  for (ElementIdentifier list = registry.element_at(root_id).first_child_id;
+       list != null_element_id;
+       list = registry.element_at(list).next_sibling_id) {
+    for (ElementIdentifier id = registry.element_at(list).first_child_id;
+         id != null_element_id; id = registry.element_at(id).next_sibling_id) {
+      if (registry.element_at(id).type == ElementType::list_item) {
+        markers.push_back(registry.list_marker(id).text);
+      }
+    }
+  }
+  EXPECT_EQ((std::vector<std::string>{"1.", "2.", "3.", "4."}), markers);
 }
 
 TEST(DocumentList, docx_reads_zero_starts_and_ignores_invalid_values) {
