@@ -41,8 +41,7 @@ The release run heads these entries with the version and opens a fresh
 
 - `ListItem::count()` tells how an item was counted, as a `ListCount` of
   `ListLevel`s and a `ListNumberFormat`, so a host can number its markers
-  again after an edit; `ListItem::has_count()` says whether the engine
-  states one.
+  again after an edit; absent where the engine states none.
 
 ### HTML output
 

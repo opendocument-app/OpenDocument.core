@@ -571,17 +571,20 @@ nlohmann::json level_json(const ListLevel &level) {
 /// How @p item was counted, for the page to count again after an edit adds
 /// or takes away an item; empty where it keeps its marker.
 std::string count_of(const ListItem &item, const html::WritingState &state) {
-  if (!html::writes_edit_markup(item, state) || !item.has_count()) {
+  if (!html::writes_edit_markup(item, state)) {
     return {};
   }
-  const ListCount count = item.count();
-  nlohmann::json json = level_json(count.definition());
-  json["counter"] = count.counter();
-  json["level"] = count.level();
-  if (count.restarts()) {
+  const std::optional<ListCount> count = item.count();
+  if (!count.has_value()) {
+    return {};
+  }
+  nlohmann::json json = level_json(count->definition());
+  json["counter"] = count->counter();
+  json["level"] = count->level();
+  if (count->restarts()) {
     json["restart"] = true;
   }
-  for (const ListLevel &above : count.above()) {
+  for (const ListLevel &above : count->above()) {
     json["above"].push_back(level_json(above));
   }
   return json.dump();
