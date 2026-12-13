@@ -121,8 +121,10 @@ public:
 
   /// Removes @p element and its subtree; its identifier stays taken. A sheet
   /// or a slide goes with what the format keeps for it; a reference to a
-  /// removed sheet becomes `#REF!`.
+  /// removed sheet becomes `#REF!`. A picture or a table that is all its
+  /// frame holds goes with the frame.
   /// @throws std::invalid_argument for the last sheet of a workbook.
+  /// @throws UnsupportedOperation for a table's row, column or cell.
   void remove(const Element &element) const;
 
   /// Undoes @ref remove: puts the removed element back where it was, with the

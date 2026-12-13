@@ -76,7 +76,9 @@ public:
   /// reachable until @ref restore brings it back.
   void remove(const ElementIdentifier element_id) const {
     const ElementType type = m_registry->element_at(element_id).type;
-    if (type == ElementType::sheet_cell || type == ElementType::table_column) {
+    // a row or a cell takes the grid's spans along, which a table edit does
+    if (type == ElementType::sheet_cell || type == ElementType::table_column ||
+        type == ElementType::table_row || type == ElementType::table_cell) {
       throw UnsupportedOperation();
     }
     require_owned_node_(element_id);

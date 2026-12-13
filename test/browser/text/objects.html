@@ -1,0 +1,153 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: whole objects</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <!-- A text with a picture in a paragraph and a table, then a slide with a
+         text box and a table that is all its frame holds. -->
+    <div class="odr-text-flow" id="flow">
+      <x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">a</x-s><div style="position:relative;display:inline-block;width:2cm;height:1cm;" data-odr-id="4"><img style="width:100%;height:100%" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div><x-s data-odr-id="5">b</x-s><wbr></x-p>
+      <table cellpadding="0" border="0" cellspacing="0" data-odr-id="6"><tr><td><x-p style="display:block;" data-odr-id="7"><x-s data-odr-id="8">cell</x-s><wbr></x-p></td></tr></table>
+      <x-p style="display:block;" data-odr-id="9"><x-s data-odr-id="10">after</x-s><wbr></x-p>
+    </div>
+    <div class="odr-pages" id="pages">
+      <div class="odr-page-outer" style="position:relative;width:28cm;height:15.75cm;" data-odr-page="11">
+        <div class="odr-text-frame" style="position:absolute;left:2cm;top:2cm;width:24cm;height:5cm;" data-odr-id="12">
+          <x-p style="display:block;" data-odr-id="13"><x-s data-odr-id="14">box</x-s><wbr></x-p>
+        </div>
+        <div style="display:block;position:absolute;left:2cm;top:8cm;width:24cm;height:4cm;" data-odr-id="15">
+          <table cellpadding="0" border="0" cellspacing="0" data-odr-id="16"><tr><td><x-p style="display:block;" data-odr-id="17"><x-s data-odr-id="18">slide cell</x-s><wbr></x-p></td></tr></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="document.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason);
+      };
+      var flow = document.getElementById("flow");
+      var pages = document.getElementById("pages");
+      var source = flow.innerHTML + pages.innerHTML;
+
+      function reset() {
+        odr.editing.disable();
+        var parts = source.split('<div class="odr-page-outer"');
+        flow.innerHTML = parts[0];
+        pages.innerHTML = '<div class="odr-page-outer"' + parts[1];
+        odr.editing.committed();
+        odr.editing.enable();
+        refusals = [];
+      }
+      function byId(id) {
+        return document.querySelector('[data-odr-id="' + id + '"]');
+      }
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function caret(node, offset) {
+        var range = document.createRange();
+        range.setStart(node, offset);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+      }
+      function input(type, data) {
+        var event = new InputEvent("beforeinput", {
+          inputType: type,
+          data: data === undefined ? null : data,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+      function key(name) {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })
+        );
+      }
+      function removed(id) {
+        return ops().length === 1 && ops()[0].op === "removeElement" &&
+          ops()[0].id === id;
+      }
+
+      note("pictures");
+      reset();
+      byId(4).firstChild.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })
+      );
+      var range = window.getSelection().getRangeAt(0);
+      check(
+        "a press on a picture selects it whole",
+        range.startContainer === byId(2) && range.endOffset - range.startOffset === 1 &&
+          range.startContainer.childNodes[range.startOffset] === byId(4)
+      );
+      input("deleteContentBackward");
+      check("Backspace takes it away", byId(4) === null && removed(4), ops());
+      odr.editing.undo();
+      check("and undo brings it back", byId(4) !== null && ops().length === 0);
+
+      note("tables");
+      reset();
+      caret(byId(8).firstChild, 2);
+      check("removeTable is a gesture", odr.editing.supports("removeTable"));
+      check("removeTable takes the table the caret is in", odr.editing.removeTable());
+      check("as one removal", byId(6) === null && removed(6), ops());
+      odr.editing.undo();
+      check("and undo brings it back", byId(6) !== null && byId(7) !== null);
+
+      reset();
+      caret(byId(18).firstChild, 1);
+      odr.editing.removeTable();
+      check(
+        "a table that is all its frame holds goes with the frame",
+        byId(15) === null && removed(15),
+        ops()
+      );
+      reset();
+      caret(byId(10).firstChild, 1);
+      check("outside a table it refuses", odr.editing.removeTable() === false &&
+        refusals.pop() === "range" && ops().length === 0);
+
+      note("frames on a slide");
+      reset();
+      caret(byId(14).firstChild, 1);
+      key("Escape");
+      range = window.getSelection().getRangeAt(0);
+      check(
+        "Escape in a text box selects the box",
+        range.startContainer.childNodes[range.startOffset] === byId(12) &&
+          range.endOffset - range.startOffset === 1
+      );
+      check(
+        "typing over it does nothing",
+        input("insertText", "x") === true && ops().length === 0 && refusals.length === 0
+      );
+      input("deleteContentForward");
+      check("Delete takes it away", byId(12) === null && removed(12), ops());
+      odr.editing.undo();
+      check("and undo brings it back", byId(12) !== null && byId(14) !== null);
+
+      reset();
+      document.body.setAttribute("data-odr-editing-scope", "paragraph");
+      caret(byId(14).firstChild, 1);
+      key("Escape");
+      input("deleteContentBackward");
+      check("scope paragraph keeps it", byId(12) !== null &&
+        refusals.pop() === "outOfScope" && ops().length === 0);
+      document.body.removeAttribute("data-odr-editing-scope");
+    </script>
+  </body>
+</html>

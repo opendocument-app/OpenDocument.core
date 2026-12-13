@@ -187,7 +187,10 @@ The document editor enables `contenteditable` on the body and restricts
 | composition, autocorrect, dictation | record each `input` |
 | soft line break (Shift+Enter) | insert a line break |
 | selection over a picture | apply using the frame address |
-| selection over a text box or table, or outside runs | refuse with `range` |
+| press on a picture, Escape in a slide's text box | select the object whole |
+| Delete or Backspace on an object selected whole | remove it, or the frame it is all of |
+| other input on an object selected whole | nothing |
+| selection over part of a text box or table, or outside runs | refuse with `range` |
 | unsupported list, rule, drop or other edit | refuse with `unsupportedEdit` |
 
 Scripted `document.execCommand` can bypass the gate. A run removed by browser

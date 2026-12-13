@@ -2890,6 +2890,34 @@
     markActiveFrame();
   });
 
+  // Escape in a text box on a slide selects the box, so Delete takes it
+  document.addEventListener("keydown", function (event) {
+    if (
+      event.key !== "Escape" ||
+      !odr.editing.isEnabled() ||
+      !odr.takesKeys("shortcuts")
+    ) {
+      return;
+    }
+    var frame = selectedIn("[data-odr-page] .odr-text-frame[data-odr-id]");
+    if (frame !== null) {
+      event.preventDefault();
+      selectWhole(frame);
+    }
+  });
+
+  // a press on a picture selects it whole, which a browser does not do
+  root.addEventListener("mousedown", function (event) {
+    if (!odr.editing.isEnabled() || event.button !== 0) {
+      return;
+    }
+    var picture = pictureOf(event.target, root);
+    if (picture !== null) {
+      event.preventDefault();
+      selectWhole(picture);
+    }
+  });
+
   // Tab and Shift+Tab move list items a level; outside a list Tab is the
   // browser's
   document.addEventListener("keydown", function (event) {
@@ -4111,6 +4139,15 @@
     }
 
     if (at === null) {
+      // a selected object goes with a delete and takes no text
+      var whole = selectedWhole();
+      if (whole !== null) {
+        event.preventDefault();
+        if (/^delete/.test(type)) {
+          removeWhole(whole);
+        }
+        return;
+      }
       refuse(event, "range", at);
       return;
     }
@@ -4728,12 +4765,107 @@
     return frame !== null && removableWhole(frame) ? frame : null;
   }
 
+  /// The object @p range holds and nothing else: a picture, a frame on a
+  /// slide or a table, which takes along the frame it is all of, as
+  /// `Document::remove` does; null for any other range.
+  function wholeIn(range) {
+    var picture = frameOf(range);
+    if (picture !== null) {
+      return picture;
+    }
+    var node = range.startContainer;
+    var element = node.childNodes[range.startOffset];
+    if (
+      range.endContainer !== node ||
+      range.endOffset !== range.startOffset + 1 ||
+      element === undefined ||
+      element.nodeType !== 1 ||
+      element.getAttribute("data-odr-id") === null ||
+      element.tagName === "X-S" ||
+      element.tagName === "X-P"
+    ) {
+      return null;
+    }
+    var frame = element.parentElement;
+    return frame.getAttribute("data-odr-id") !== null &&
+      frame.tagName !== "X-P" &&
+      frame.children.length === 1
+      ? frame
+      : element;
+  }
+
+  /// What the local selection holds whole, null for none.
+  function selectedWhole() {
+    var selection = window.getSelection();
+    if (selection === null || selection.isCollapsed) {
+      return null;
+    }
+    var view = viewAdapter();
+    var range = selection.getRangeAt(0);
+    range = view ? view.inputRange(range) : range;
+    return range ? wholeIn(range) : null;
+  }
+
+  /// Selects @p element whole, so Delete takes it away.
+  function selectWhole(element) {
+    var range = document.createRange();
+    range.selectNode(element);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+  }
+
+  /// Removes @p element, which the selection holds whole.
+  function removeWhole(element) {
+    gesture += 1;
+    if (!odr.editing.isEnabled()) {
+      refuse(null, "readOnly", null);
+      return false;
+    }
+    if (odr.editing.scope() === "paragraph") {
+      refuse(null, "outOfScope", null);
+      return false;
+    }
+    var parent = element.parentNode;
+    var index = Array.prototype.indexOf.call(parent.childNodes, element);
+    perform(removeElement(element));
+    var caret = document.createRange();
+    caret.setStart(parent, index);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(caret);
+    reportSelection(true);
+    return true;
+  }
+
+  /// The element the selection starts in that matches @p selector, null for
+  /// none in the document.
+  function selectedIn(selector) {
+    var selection = window.getSelection();
+    var node = selection === null ? null : selection.anchorNode;
+    var element =
+      node === null || node.nodeType === 1 ? node : node.parentElement;
+    var found = element === null ? null : element.closest(selector);
+    return found !== null && root.contains(found) ? found : null;
+  }
+
+  /// Removes the table the caret is in, with the frame it is all of.
+  function removeTable() {
+    finishComposition();
+    var table = selectedIn("table[data-odr-id]");
+    if (table === null) {
+      refuse(null, "range", null);
+      return false;
+    }
+    var range = document.createRange();
+    range.selectNode(table);
+    return removeWhole(wholeIn(range));
+  }
+
   /// The local selection in the text, or a frame, null for neither.
   function selectionInText(selection) {
     if (!selection.isCollapsed) {
       var view = viewAdapter();
       var range = view ? view.inputRange(selection.getRangeAt(0)) : selection.getRangeAt(0);
-      var frame = range ? frameOf(range) : null;
+      var frame = range ? wholeIn(range) : null;
       if (frame !== null) {
         return { frame: idOf(frame) };
       }
@@ -4978,6 +5110,7 @@
     insertTextBox: insertTextBox,
     removeSlide: removeSlide,
     moveSlide: moveSlide,
+    removeTable: removeTable,
     format: function (style) {
       finishComposition();
       return withView(function () {

@@ -1728,6 +1728,66 @@ TEST(DocumentEdit, off_tree_elements_refuse_generic_removal) {
   EXPECT_EQ(text_of(table), "cell");
 }
 
+/// How many elements of @p type @p document holds.
+std::uint32_t count_of(const Document &document, const ElementType type) {
+  std::uint32_t result = 0;
+  while (nth_of_type(document, type, result)) {
+    ++result;
+  }
+  return result;
+}
+
+TEST(DocumentEdit, a_picture_or_a_table_goes_with_its_frame) {
+  const Document odt =
+      DecodedFile(open_strategy::open_file(
+                      std::make_shared<MemoryFile>(
+                          R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                          R"(<office:document office:mimetype=")"
+                          R"(application/vnd.oasis.opendocument.text">)"
+                          R"(<office:body><office:text><text:p>a<draw:frame )"
+                          R"(svg:width="1cm" svg:height="1cm"><draw:image )"
+                          R"(xlink:href="x.png"/></draw:frame>b</text:p>)"
+                          R"(</office:text></office:body></office:document>)"),
+                      {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Document docx = docx_of(
+      R"(<w:p><w:r><w:t>a</w:t></w:r><w:r><w:drawing><wp:inline )"
+      R"(xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">)"
+      R"(<wp:extent cx="360000" cy="360000"/><a:graphic )"
+      R"(xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">)"
+      R"(<a:graphicData uri="x"/></a:graphic></wp:inline></w:drawing></w:r>)"
+      R"(<w:r><w:t>b</w:t></w:r></w:p>)");
+  const Document pptx = pptx_of(
+      R"(<a:p><a:r><a:t>a</a:t></a:r></a:p></p:txBody></p:sp>)"
+      R"(<p:graphicFrame><p:xfrm><a:off x="0" y="0"/>)"
+      R"(<a:ext cx="360000" cy="360000"/></p:xfrm><a:graphic><a:graphicData>)"
+      R"(<a:tbl><a:tblGrid><a:gridCol w="360000"/></a:tblGrid>)"
+      R"(<a:tr h="360000"><a:tc><a:txBody><a:p><a:r><a:t>cell</a:t></a:r>)"
+      R"(</a:p></a:txBody></a:tc></a:tr></a:tbl></a:graphicData></a:graphic>)"
+      R"(</p:graphicFrame><p:sp><p:txBody><a:p><a:r><a:t>b</a:t></a:r></a:p>)");
+  for (const auto &[document, type] :
+       {std::pair{odt, ElementType::image}, std::pair{docx, ElementType::image},
+        std::pair{pptx, ElementType::table}}) {
+    const std::uint32_t frames = count_of(document, ElementType::frame);
+    const Element inner = nth_of_type(document, type, 0);
+    document.remove(inner);
+    EXPECT_EQ(count_of(document, ElementType::frame), frames - 1);
+    EXPECT_EQ(count_of(reopened(document), ElementType::frame), frames - 1);
+    EXPECT_EQ(text_of(document.root_element()), "ab");
+    // the picture's or the table's id brings the frame back
+    document.restore(inner.identifier());
+    EXPECT_EQ(count_of(document, ElementType::frame), frames);
+    EXPECT_EQ(count_of(reopened(document), type), 1);
+  }
+
+  const Table table = nth_of_type(pptx, ElementType::table, 0).as_table();
+  EXPECT_THROW(pptx.remove(table.first_row()), UnsupportedOperation);
+  EXPECT_THROW(pptx.remove(table.first_row().first_child()),
+               UnsupportedOperation);
+  EXPECT_EQ(text_of(table), "cell");
+}
+
 TEST(DocumentEdit, docx_list_structure_refuses_edits_without_mutation) {
   const Document document =
       docx_of(R"(<w:p><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr>)"

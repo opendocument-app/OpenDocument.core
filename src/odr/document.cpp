@@ -27,6 +27,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -224,15 +225,37 @@ const Adapter &required(const Adapter *const adapter) {
   return *adapter;
 }
 
+/// The frame @p element is all of, through the groups between them, or
+/// @p element itself: a picture or a table goes with its frame.
+Element whole_of(const Element &element) {
+  if (element.type() != ElementType::image &&
+      element.type() != ElementType::table) {
+    return element;
+  }
+  for (Element inner = element, outer = element.parent(); outer;
+       inner = outer, outer = outer.parent()) {
+    if (inner.previous_sibling() || inner.next_sibling()) {
+      return element;
+    }
+    if (outer.type() == ElementType::frame) {
+      return outer;
+    }
+    if (outer.type() != ElementType::group) {
+      return element;
+    }
+  }
+  return element;
+}
+
 } // namespace
 
 void Document::remove(const Element &element) const {
-  const ElementIdentifier identifier = check_(element);
+  std::ignore = check_(element);
   if (element.type() == ElementType::sheet &&
       count_children(root_element(), ElementType::sheet) == 1) {
     throw std::invalid_argument("a workbook keeps one sheet");
   }
-  m_impl->element_adapter()->element_remove(identifier);
+  m_impl->element_adapter()->element_remove(whole_of(element).identifier());
 }
 
 Element Document::restore(const ElementIdentifier identifier) const {
