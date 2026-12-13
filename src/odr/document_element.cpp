@@ -732,6 +732,10 @@ ListType List::type() const {
   return exists_() ? m_adapter2->list_type(m_identifier) : ListType::unordered;
 }
 
+std::optional<ListDefinition> List::definition() const {
+  return exists_() ? m_adapter2->list_definition(m_identifier) : std::nullopt;
+}
+
 TextStyle ListItem::style() const {
   return exists_() ? m_adapter2->list_item_style(m_identifier) : TextStyle();
 }

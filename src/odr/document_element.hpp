@@ -23,6 +23,7 @@ struct TableCellStyle;
 struct GraphicStyle;
 struct PageLayout;
 class ListCount;
+class ListDefinition;
 } // namespace odr
 
 namespace odr::internal::abstract {
@@ -605,6 +606,9 @@ public:
   using ElementBase::ElementBase;
 
   [[nodiscard]] ListType type() const;
+  /// The style the list numbers with and its levels; absent where the
+  /// engine's edits write no lists.
+  [[nodiscard]] std::optional<ListDefinition> definition() const;
 };
 
 /// Represents a list item element in a document.

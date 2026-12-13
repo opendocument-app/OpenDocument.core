@@ -2594,7 +2594,7 @@ public:
     return m_registry->list_type(element_id);
   }
 
-  [[nodiscard]] ListDefinition
+  [[nodiscard]] std::optional<ListDefinition>
   list_definition(const ElementIdentifier element_id) const override {
     return odf::list_definition(*m_registry, m_document->style_registry(),
                                 element_id);

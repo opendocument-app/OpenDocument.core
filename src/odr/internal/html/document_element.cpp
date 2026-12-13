@@ -580,25 +580,19 @@ std::string count_of(const ListItem &item, const html::WritingState &state) {
 
 /// The style of @p list, a top-level one, and its levels, for the page to mark
 /// an item at a level no item showed yet; empty where it writes none.
-std::string definition_of(const Element &list,
-                          const html::WritingState &state) {
-  if (!html::writes_edit_markup(list, state) || state.document() == nullptr ||
+std::string definition_of(const List &list, const html::WritingState &state) {
+  if (!html::writes_edit_markup(list, state) ||
       list.parent().type() == ElementType::list_item ||
       list.parent().type() == ElementType::list) {
     return {};
   }
-  const abstract::ListAdapter *lists =
-      state.document()->element_adapter()->list_adapter(list.identifier());
-  if (lists == nullptr) {
+  const std::optional<ListDefinition> definition = list.definition();
+  if (!definition.has_value()) {
     return {};
   }
-  const ListDefinition definition = lists->list_definition(list.identifier());
-  if (definition.levels.empty()) {
-    return {};
-  }
-  nlohmann::json json = {{"style", definition.style},
+  nlohmann::json json = {{"style", definition->style()},
                          {"levels", nlohmann::json::array()}};
-  for (const ListLevel &level : definition.levels) {
+  for (const ListLevel &level : definition->levels()) {
     json["levels"].push_back(level_json(level));
   }
   return json.dump();
@@ -608,7 +602,7 @@ std::string definition_of(const Element &list,
 
 void html::translate_list(const Element &element, const WritingState &state) {
   HtmlAttributesVector attributes{{"role", "list"}};
-  if (const std::string definition = definition_of(element, state);
+  if (const std::string definition = definition_of(element.as_list(), state);
       !definition.empty()) {
     attributes.emplace_back("data-odr-list", xml::escape_attribute(definition));
   }
