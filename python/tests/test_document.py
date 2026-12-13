@@ -396,6 +396,40 @@ def test_set_paragraph_style_refuses_what_no_engine_writes(odt_path):
         first_paragraph(document.root_element()).set_style(style)
 
 
+def test_set_list_puts_a_paragraph_into_a_list_and_out(odt_path, tmp_path):
+    document = pyodr.open(str(odt_path)).as_document_file().document()
+    paragraph = first_paragraph(document.root_element())
+    assert paragraph.list() is None
+
+    paragraph.set_list(pyodr.ParagraphList(pyodr.ListType.ordered, 0))
+    listed = paragraph.list()
+    assert listed.type() == pyodr.ListType.ordered
+    assert listed.level() == 0
+    assert listed.has_style()
+
+    path = tmp_path / "listed.odt"
+    path.write_bytes(document.save_to_memory())
+    reloaded = pyodr.open(str(path)).as_document_file().document()
+    item = reloaded.root_element().first_child().first_child()
+    assert item.as_list_item().marker() == "1."
+
+    count = item.as_list_item().count()
+    assert count.counter()
+    assert count.level() == 0
+    assert count.definition().format() == pyodr.ListNumberFormat.decimal
+    assert count.definition().label()
+    assert count.definition().start() == 1
+    assert not count.restarts()
+    assert count.above() == []
+    definition = item.parent().as_list().definition()
+    assert definition.style() == listed.style()
+    assert definition.levels()[0].format() == pyodr.ListNumberFormat.decimal
+
+    paragraph.remove_list()
+    assert paragraph.list() is None
+    assert paragraph.parent().as_list_item().count() is None
+
+
 def test_create_document_makes_every_type_that_states_create():
     for file_type in pyodr.all_file_types():
         if not pyodr.capabilities_by_file_type(file_type).create:

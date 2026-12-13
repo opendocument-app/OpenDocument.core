@@ -32,6 +32,13 @@ ParagraphStyle parse_paragraph_style(const nlohmann::json &json);
 std::optional<ParagraphList> parse_paragraph_list(const nlohmann::json &json);
 /// @ref parse_paragraph_list's form of the list @p paragraph is in.
 nlohmann::json paragraph_list_json(const Paragraph &paragraph);
+/// @p count as the page reads it from `data-odr-count`: its definition's
+/// `format`, `label` and `start`, with `counter`, `level`, `restart` where it
+/// restarts and `above`, each level spelled the same.
+nlohmann::json list_count_json(const ListCount &count);
+/// @p definition as the page reads it from `data-odr-list`: `style` and
+/// `levels`.
+nlohmann::json list_definition_json(const ListDefinition &definition);
 
 /// Applies version-3 edit envelopes to one document; see
 /// `docs/design/document-editing.md`. The ids an envelope creates stay

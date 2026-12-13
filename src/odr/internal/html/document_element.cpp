@@ -5,6 +5,7 @@
 #include <odr/logger.hpp>
 #include <odr/style.hpp>
 
+#include <odr/internal/common/edit_replay.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/html/common.hpp>
 #include <odr/internal/html/document_style.hpp>
@@ -528,34 +529,6 @@ void html::translate_bookmark(const Element &element,
 
 namespace {
 
-const char *format_name(const ListNumberFormat format) {
-  switch (format) {
-  case ListNumberFormat::none:
-    return "none";
-  case ListNumberFormat::bullet:
-    return "bullet";
-  case ListNumberFormat::decimal:
-    return "decimal";
-  case ListNumberFormat::decimal_zero:
-    return "decimal_zero";
-  case ListNumberFormat::letter_lower:
-    return "letter_lower";
-  case ListNumberFormat::letter_upper:
-    return "letter_upper";
-  case ListNumberFormat::roman_lower:
-    return "roman_lower";
-  case ListNumberFormat::roman_upper:
-    return "roman_upper";
-  }
-  return "none";
-}
-
-nlohmann::json level_json(const ListLevel &level) {
-  return {{"format", format_name(level.format())},
-          {"label", level.label()},
-          {"start", level.start()}};
-}
-
 /// How @p item was counted, for the page to count again after an edit adds
 /// or takes away an item; empty where it keeps its marker.
 std::string count_of(const ListItem &item, const html::WritingState &state) {
@@ -566,16 +539,7 @@ std::string count_of(const ListItem &item, const html::WritingState &state) {
   if (!count.has_value()) {
     return {};
   }
-  nlohmann::json json = level_json(count->definition());
-  json["counter"] = count->counter();
-  json["level"] = count->level();
-  if (count->restarts()) {
-    json["restart"] = true;
-  }
-  for (const ListLevel &above : count->above()) {
-    json["above"].push_back(level_json(above));
-  }
-  return json.dump();
+  return list_count_json(*count).dump();
 }
 
 /// The style of @p list, a top-level one, and its levels, for the page to mark
@@ -590,12 +554,7 @@ std::string definition_of(const List &list, const html::WritingState &state) {
   if (!definition.has_value()) {
     return {};
   }
-  nlohmann::json json = {{"style", definition->style()},
-                         {"levels", nlohmann::json::array()}};
-  for (const ListLevel &level : definition->levels()) {
-    json["levels"].push_back(level_json(level));
-  }
-  return json.dump();
+  return list_definition_json(*definition).dump();
 }
 
 } // namespace

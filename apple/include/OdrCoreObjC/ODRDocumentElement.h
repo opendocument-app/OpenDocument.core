@@ -12,6 +12,76 @@ typedef NS_ENUM(NSInteger, ODRListType) {
   ODRListTypeOrdered,
 } NS_SWIFT_NAME(ListType);
 
+/// `odr::ListNumberFormat`; constant order must match the C++ declaration.
+typedef NS_ENUM(NSInteger, ODRListNumberFormat) {
+  ODRListNumberFormatNone,
+  ODRListNumberFormatBullet,
+  ODRListNumberFormatDecimal,
+  ODRListNumberFormatDecimalZero,
+  ODRListNumberFormatLetterLower,
+  ODRListNumberFormatLetterUpper,
+  ODRListNumberFormatRomanLower,
+  ODRListNumberFormatRomanUpper,
+} NS_SWIFT_NAME(ListNumberFormat);
+
+/// One level of a list style — `odr::ListLevel`. In `label`, `%N`, or U+0001
+/// and a character of code N, stands for the counter of level N.
+NS_SWIFT_NAME(ListLevel)
+@interface ODRListLevel : NSObject
+@property(nonatomic, readonly) ODRListNumberFormat format;
+@property(nonatomic, readonly, copy) NSString *label;
+/// The number the first item on this level counts as.
+@property(nonatomic, readonly) NSUInteger start;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+/// How a list item was counted — `odr::ListCount`: items naming the same
+/// `counter` count together, this one on `level` as `definition` says, below
+/// the levels `above`.
+NS_SWIFT_NAME(ListCount)
+@interface ODRListCount : NSObject
+@property(nonatomic, readonly, copy) NSString *counter;
+@property(nonatomic, readonly) NSUInteger level;
+@property(nonatomic, readonly) ODRListLevel *definition;
+/// Whether the counter starts again here, at `definition.start`.
+@property(nonatomic, readonly) BOOL restarts;
+@property(nonatomic, readonly, copy) NSArray<ODRListLevel *> *above;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+/// A list style and every level of it — `odr::ListDefinition`.
+NS_SWIFT_NAME(ListDefinition)
+@interface ODRListDefinition : NSObject
+/// An ODF list style's name or a docx `w:numId`.
+@property(nonatomic, readonly, copy) NSString *style;
+/// From level 0.
+@property(nonatomic, readonly, copy) NSArray<ODRListLevel *> *levels;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+/// Where a paragraph sits in a list: the kind, the level counted from 0, and
+/// the list style that numbers it — `odr::ParagraphList`.
+NS_SWIFT_NAME(ParagraphList)
+@interface ODRParagraphList : NSObject
+@property(nonatomic, readonly) ODRListType type;
+@property(nonatomic, readonly) NSUInteger level;
+/// An ODF list style's name or a docx `w:numId`; nil where none is stated.
+@property(nonatomic, readonly, copy, nullable) NSString *style;
+
+- (instancetype)initWithType:(ODRListType)type level:(NSUInteger)level;
+/// A copy in the list style @p style.
+- (ODRParagraphList *)withStyle:(NSString *)style;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 typedef NS_ENUM(NSInteger, ODRElementType) {
   ODRElementTypeNone = 0,
 
@@ -244,6 +314,15 @@ NS_SWIFT_NAME(Paragraph)
 /// rest. Only `textAlign` is written; any other refuses with
 /// `ODRErrorUnsupportedOperation`.
 - (BOOL)setStyle:(ODRParagraphStyle *)style error:(NSError **)error;
+/// The list the paragraph is an item of; nil where it is in none.
+@property(nonatomic, readonly, nullable) ODRParagraphList *list;
+/// Makes the paragraph an item of a list at `list`'s level: of the list
+/// before it where that has the style, else of the one after, else of a new
+/// one. Without a style a neighbour's of the same kind serves, else the
+/// document's default for the kind.
+- (BOOL)setList:(ODRParagraphList *)list error:(NSError **)error;
+/// Takes the paragraph out of its list; the items after it count on.
+- (BOOL)removeList:(NSError **)error;
 @end
 
 /// `odr::Span`.
@@ -260,8 +339,9 @@ NS_SWIFT_NAME(Text)
 - (BOOL)setContent:(NSString *)content error:(NSError **)error;
 @property(nonatomic, readonly) ODRTextStyle *style;
 /// States the non-nil properties of `style` on the run and leaves the rest;
-/// a `backgroundColor` with alpha 0 removes a highlight. `fontName`,
-/// `fontShadow` and `fontPosition` refuse with `ODRErrorUnsupportedOperation`.
+/// a `backgroundColor` with alpha 0 removes a highlight, a `fontColor` with
+/// alpha 0 is automatic. `fontShadow` refuses with
+/// `ODRErrorUnsupportedOperation`.
 - (BOOL)setStyle:(ODRTextStyle *)style error:(NSError **)error;
 @end
 
@@ -282,6 +362,9 @@ NS_SWIFT_NAME(List)
 @interface ODRList : ODRElement
 /// Named apart from `ODRElement.type`, which every element answers.
 @property(nonatomic, readonly) ODRListType listType;
+/// The style the list numbers with and its levels; `nil` where the engine
+/// states none.
+@property(nonatomic, readonly, nullable) ODRListDefinition *definition;
 @end
 
 /// `odr::ListItem`.
@@ -292,6 +375,8 @@ NS_SWIFT_NAME(ListItem)
 @property(nonatomic, readonly, copy) NSString *marker;
 /// The counter behind `marker`, `nil` for an unordered item.
 @property(nonatomic, readonly, nullable) NSNumber *number;
+/// How `marker` was counted; `nil` where the engine states none.
+@property(nonatomic, readonly, nullable) ODRListCount *count;
 @end
 
 /// `odr::Table`.

@@ -100,6 +100,18 @@ NS_ASSUME_NONNULL_BEGIN
     (const odr::DirectionalStyle<std::string> &)handle;
 @end
 
+@interface ODRListLevel (Private)
+- (instancetype)initWithHandle:(const odr::ListLevel &)level;
+@end
+
+@interface ODRListCount (Private)
+- (instancetype)initWithHandle:(const odr::ListCount &)count;
+@end
+
+@interface ODRListDefinition (Private)
+- (instancetype)initWithHandle:(const odr::ListDefinition &)definition;
+@end
+
 @interface ODRTextStyle (Private)
 + (instancetype)styleWithHandle:(const odr::TextStyle &)handle;
 /// The set properties as a `TextStyle`.

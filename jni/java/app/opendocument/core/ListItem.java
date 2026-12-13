@@ -20,9 +20,16 @@ public final class ListItem extends Element {
     return numberNative(handle());
   }
 
+  /** How {@link #marker} was counted; {@code null} where the engine states none. */
+  public ListCount count() {
+    return countNative(handle());
+  }
+
   private native TextStyle styleNative(long handle);
 
   private native String markerNative(long handle);
 
   private native Integer numberNative(long handle);
+
+  private native ListCount countNative(long handle);
 }

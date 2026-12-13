@@ -25,6 +25,36 @@ using odr_jni::to_jbytes;
 using odr_jni::to_jstring;
 using odr_jni::to_string;
 
+jobject make_list_level(JNIEnv *env, const odr::ListLevel &level) {
+  return odr_jni::new_object(
+      env, "app/opendocument/core/ListLevel", "(ILjava/lang/String;I)V",
+      static_cast<jint>(level.format()), to_jstring(env, level.label()),
+      checked_integer<jint>(level.start()));
+}
+
+jobjectArray make_list_levels(JNIEnv *env,
+                              const std::vector<odr::ListLevel> &levels) {
+  jclass cls = env->FindClass("app/opendocument/core/ListLevel");
+  if (cls == nullptr) {
+    return nullptr;
+  }
+  jobjectArray result =
+      env->NewObjectArray(checked_integer<jsize>(levels.size()), cls, nullptr);
+  env->DeleteLocalRef(cls);
+  if (result == nullptr) {
+    return nullptr;
+  }
+  for (std::size_t i = 0; i < levels.size(); ++i) {
+    jobject level = make_list_level(env, levels[i]);
+    if (level == nullptr) {
+      return nullptr;
+    }
+    env->SetObjectArrayElement(result, checked_integer<jsize>(i), level);
+    env->DeleteLocalRef(level);
+  }
+  return result;
+}
+
 odr::Element &element(jlong handle) {
   return *from_handle<odr::Element>(handle);
 }
@@ -903,6 +933,63 @@ Java_app_opendocument_core_Paragraph_setStyleNative(JNIEnv *env, jobject,
   });
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_app_opendocument_core_Paragraph_hasListNative(JNIEnv *env, jobject,
+                                                   jlong handle) {
+  return guarded(env, [&] {
+    return static_cast<jboolean>(
+        element(handle).as_paragraph().list().has_value());
+  });
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_app_opendocument_core_Paragraph_listTypeNative(JNIEnv *env, jobject,
+                                                    jlong handle) {
+  return guarded(env, [&] {
+    return static_cast<jint>(
+        element(handle).as_paragraph().list().value().type());
+  });
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_app_opendocument_core_Paragraph_listLevelNative(JNIEnv *env, jobject,
+                                                     jlong handle) {
+  return guarded(env, [&] {
+    return static_cast<jint>(
+        element(handle).as_paragraph().list().value().level());
+  });
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_app_opendocument_core_Paragraph_listStyleNative(JNIEnv *env, jobject,
+                                                     jlong handle) {
+  return guarded(env, [&] {
+    const odr::ParagraphList list =
+        element(handle).as_paragraph().list().value();
+    return to_jstring(env, list.has_style() ? list.style() : "");
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Paragraph_setListNative(JNIEnv *env, jobject,
+                                                   jlong handle, jint type,
+                                                   jint level, jstring style) {
+  guarded(env, [&] {
+    odr::ParagraphList list(static_cast<odr::ListType>(type),
+                            static_cast<std::uint32_t>(level));
+    if (std::string name = to_string(env, style); !name.empty()) {
+      list = list.with_style(std::move(name));
+    }
+    element(handle).as_paragraph().set_list(list);
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Paragraph_removeListNative(JNIEnv *env, jobject,
+                                                      jlong handle) {
+  guarded(env, [&] { element(handle).as_paragraph().remove_list(); });
+}
+
 extern "C" JNIEXPORT jobject JNICALL
 Java_app_opendocument_core_Paragraph_textStyleNative(JNIEnv *env, jobject,
                                                      jlong handle) {
@@ -991,6 +1078,23 @@ Java_app_opendocument_core_ListElement_listTypeNative(JNIEnv *env, jobject,
       env, [&] { return static_cast<jint>(element(handle).as_list().type()); });
 }
 
+extern "C" JNIEXPORT jobject JNICALL
+Java_app_opendocument_core_ListElement_definitionNative(JNIEnv *env, jobject,
+                                                        jlong handle) {
+  return guarded(env, [&]() -> jobject {
+    const std::optional<odr::ListDefinition> definition =
+        element(handle).as_list().definition();
+    if (!definition.has_value()) {
+      return nullptr;
+    }
+    return odr_jni::new_object(
+        env, "app/opendocument/core/ListDefinition",
+        "(Ljava/lang/String;[Lapp/opendocument/core/ListLevel;)V",
+        to_jstring(env, definition->style()),
+        make_list_levels(env, definition->levels()));
+  });
+}
+
 // app.opendocument.core.ListItem
 
 extern "C" JNIEXPORT jobject JNICALL
@@ -1021,6 +1125,27 @@ Java_app_opendocument_core_ListItem_numberNative(JNIEnv *env, jobject,
       number = checked_integer<std::int32_t>(*value);
     }
     return odr_jni::make_integer_opt(env, number);
+  });
+}
+
+extern "C" JNIEXPORT jobject JNICALL
+Java_app_opendocument_core_ListItem_countNative(JNIEnv *env, jobject,
+                                                jlong handle) {
+  return guarded(env, [&]() -> jobject {
+    const std::optional<odr::ListCount> count =
+        element(handle).as_list_item().count();
+    if (!count.has_value()) {
+      return nullptr;
+    }
+    return odr_jni::new_object(
+        env, "app/opendocument/core/ListCount",
+        "(Ljava/lang/String;ILapp/opendocument/core/ListLevel;Z"
+        "[Lapp/opendocument/core/ListLevel;)V",
+        to_jstring(env, count->counter()),
+        checked_integer<jint>(count->level()),
+        make_list_level(env, count->definition()),
+        static_cast<jboolean>(count->restarts()),
+        make_list_levels(env, count->above()));
   });
 }
 

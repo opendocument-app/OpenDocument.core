@@ -48,6 +48,15 @@ The release run heads these entries with the version and opens a fresh
   which on a caret in a list switch the whole list. Tab and Shift+Tab move an
   item a level. Enter in an empty item and Backspace at the start of one take
   it out of its list. `onSelectionChange` reports `list` and `level`.
+- The bindings put a paragraph into a list and out: `ParagraphList` and
+  `Paragraph.list` / `set_list` / `remove_list` in Python, Java and Swift, and
+  `Document.paragraphList` / `setParagraphList` in JavaScript.
+- The bindings tell how a list item was counted and what a list's style
+  defines: `ListItem.count` and `List.definition`, with `ListCount`,
+  `ListDefinition`, `ListLevel` and `ListNumberFormat`, in Python, Java and
+  Swift (`ListElement.definition` in Java), and `Document.listItemCount` /
+  `listDefinition` by paragraph id in JavaScript, spelled as `data-odr-count`
+  and `data-odr-list`.
 
 ### API
 

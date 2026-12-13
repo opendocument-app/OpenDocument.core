@@ -11,5 +11,12 @@ public final class ListElement extends Element {
     return ListType.fromNative(listTypeNative(handle()));
   }
 
+  /** The style the list numbers with and its levels; {@code null} where the engine states none. */
+  public ListDefinition definition() {
+    return definitionNative(handle());
+  }
+
   private native int listTypeNative(long handle);
+
+  private native ListDefinition definitionNative(long handle);
 }

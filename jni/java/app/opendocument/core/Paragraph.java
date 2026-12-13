@@ -27,7 +27,45 @@ public final class Paragraph extends Element {
     return markerNative(handle());
   }
 
+  /** The list the paragraph is an item of; null where it is in none. */
+  public ParagraphList list() {
+    if (!hasListNative(handle())) {
+      return null;
+    }
+    ParagraphList list =
+        new ParagraphList(ListType.fromNative(listTypeNative(handle())), listLevelNative(handle()));
+    String style = listStyleNative(handle());
+    return style.isEmpty() ? list : list.withStyle(style);
+  }
+
+  /**
+   * Makes the paragraph an item of a list at {@code list}'s level: of the list before it where that
+   * has the style, else of the one after, else of a new one. Without a style a neighbour's of the
+   * same kind serves, else the document's default for the kind.
+   */
+  public void setList(ParagraphList list) {
+    setListNative(
+        handle(), list.type().toNative(), list.level(), list.hasStyle() ? list.style() : "");
+  }
+
+  /** Takes the paragraph out of its list; the items after it count on. */
+  public void removeList() {
+    removeListNative(handle());
+  }
+
   private native ParagraphStyle styleNative(long handle);
+
+  private native boolean hasListNative(long handle);
+
+  private native int listTypeNative(long handle);
+
+  private native int listLevelNative(long handle);
+
+  private native String listStyleNative(long handle);
+
+  private native void setListNative(long handle, int type, int level, String style);
+
+  private native void removeListNative(long handle);
 
   private native void setStyleNative(long handle, ParagraphStyle style);
 

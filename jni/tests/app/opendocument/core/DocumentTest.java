@@ -475,6 +475,35 @@ class DocumentTest {
   }
 
   @Test
+  void setListPutsAParagraphIntoAListAndOut() throws IOException {
+    Document document = openDocument();
+    Paragraph paragraph = firstParagraph(document.rootElement());
+    assertNull(paragraph.list());
+
+    paragraph.setList(new ParagraphList(ListType.ORDERED, 0));
+    ParagraphList list = paragraph.list();
+    assertEquals(ListType.ORDERED, list.type());
+    assertEquals(0, list.level());
+    assertTrue(list.hasStyle());
+    assertEquals(list, new ParagraphList(ListType.ORDERED, 0).withStyle(list.style()));
+
+    ListItem item = paragraph.parent().asListItem();
+    ListCount count = item.count();
+    assertFalse(count.counter().isEmpty());
+    assertEquals(0, count.level());
+    assertEquals(ListNumberFormat.DECIMAL, count.definition().format());
+    assertEquals(1, count.definition().start());
+    assertFalse(count.restarts());
+    assertTrue(count.above().isEmpty());
+    ListDefinition definition = item.parent().asList().definition();
+    assertEquals(list.style(), definition.style());
+    assertEquals(count.definition(), definition.levels().get(0));
+
+    paragraph.removeList();
+    assertNull(paragraph.list());
+  }
+
+  @Test
   void setParagraphStyleRefusesWhatNoEngineWrites() throws IOException {
     Document document = openDocument();
     Paragraph paragraph = firstParagraph(document.rootElement());

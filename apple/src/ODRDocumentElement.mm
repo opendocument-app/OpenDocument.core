@@ -606,6 +606,74 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
   });
 }
 
+- (nullable ODRParagraphList *)list {
+  return guarded_value(
+      [&]() -> ODRParagraphList * {
+        const std::optional<odr::ParagraphList> list =
+            self.handle.as_paragraph().list();
+        if (!list.has_value()) {
+          return nil;
+        }
+        ODRParagraphList *const result = [[ODRParagraphList alloc]
+            initWithType:static_cast<ODRListType>(list->type())
+                   level:list->level()];
+        return list->has_style() ? [result withStyle:to_nsstring(list->style())]
+                                 : result;
+      },
+      nil);
+}
+
+- (BOOL)setList:(ODRParagraphList *)list error:(NSError **)error {
+  return guarded(error, [&] {
+    odr::ParagraphList handle(static_cast<odr::ListType>(list.type),
+                              static_cast<std::uint32_t>(list.level));
+    if (list.style != nil) {
+      handle = handle.with_style(to_string(list.style));
+    }
+    self.handle.as_paragraph().set_list(handle);
+    return YES;
+  });
+}
+
+- (BOOL)removeList:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_paragraph().remove_list();
+    return YES;
+  });
+}
+
+@end
+
+@implementation ODRParagraphList
+
+- (instancetype)initWithType:(ODRListType)type level:(NSUInteger)level {
+  if ((self = [super init]) != nil) {
+    _type = type;
+    _level = level;
+  }
+  return self;
+}
+
+- (ODRParagraphList *)withStyle:(NSString *)style {
+  ODRParagraphList *const result =
+      [[ODRParagraphList alloc] initWithType:_type level:_level];
+  result->_style = [style copy];
+  return result;
+}
+
+- (BOOL)isEqual:(id)object {
+  if (![object isKindOfClass:[ODRParagraphList class]]) {
+    return NO;
+  }
+  ODRParagraphList *const other = object;
+  return _type == other.type && _level == other.level &&
+         (_style == other.style || [_style isEqualToString:other.style]);
+}
+
+- (NSUInteger)hash {
+  return static_cast<NSUInteger>(_type) ^ (_level << 1) ^ _style.hash;
+}
+
 @end
 
 @implementation ODRSpan
@@ -677,6 +745,18 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
       ODRListTypeUnordered);
 }
 
+- (nullable ODRListDefinition *)definition {
+  return guarded_value(
+      [&]() -> ODRListDefinition * {
+        const std::optional<odr::ListDefinition> definition =
+            self.handle.as_list().definition();
+        return definition.has_value()
+                   ? [[ODRListDefinition alloc] initWithHandle:*definition]
+                   : nil;
+      },
+      nil);
+}
+
 @end
 
 @implementation ODRListItem
@@ -706,6 +786,71 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
         return number.has_value() ? @(*number) : nil;
       },
       nil);
+}
+
+- (nullable ODRListCount *)count {
+  return guarded_value(
+      [&]() -> ODRListCount * {
+        const std::optional<odr::ListCount> count =
+            self.handle.as_list_item().count();
+        return count.has_value() ? [[ODRListCount alloc] initWithHandle:*count]
+                                 : nil;
+      },
+      nil);
+}
+
+@end
+
+@implementation ODRListLevel
+
+- (instancetype)initWithHandle:(const odr::ListLevel &)level {
+  if ((self = [super init]) != nil) {
+    _format = static_cast<ODRListNumberFormat>(level.format());
+    _label = to_nsstring(level.label());
+    _start = level.start();
+  }
+  return self;
+}
+
+@end
+
+namespace {
+
+NSArray<ODRListLevel *> *
+list_levels(const std::vector<odr::ListLevel> &levels) {
+  NSMutableArray<ODRListLevel *> *const result =
+      [NSMutableArray arrayWithCapacity:levels.size()];
+  for (const odr::ListLevel &level : levels) {
+    [result addObject:[[ODRListLevel alloc] initWithHandle:level]];
+  }
+  return result;
+}
+
+} // namespace
+
+@implementation ODRListCount
+
+- (instancetype)initWithHandle:(const odr::ListCount &)count {
+  if ((self = [super init]) != nil) {
+    _counter = to_nsstring(count.counter());
+    _level = count.level();
+    _definition = [[ODRListLevel alloc] initWithHandle:count.definition()];
+    _restarts = count.restarts();
+    _above = list_levels(count.above());
+  }
+  return self;
+}
+
+@end
+
+@implementation ODRListDefinition
+
+- (instancetype)initWithHandle:(const odr::ListDefinition &)definition {
+  if ((self = [super init]) != nil) {
+    _style = to_nsstring(definition.style());
+    _levels = list_levels(definition.levels());
+  }
+  return self;
 }
 
 @end

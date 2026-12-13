@@ -95,6 +95,43 @@ void odr_python::bind_document(py::module_ &m) {
       .value("unordered", odr::ListType::unordered)
       .value("ordered", odr::ListType::ordered);
 
+  py::class_<odr::ParagraphList>(m, "ParagraphList")
+      .def(py::init<odr::ListType, std::uint32_t>(), py::arg("type"),
+           py::arg("level"))
+      .def("with_style", &odr::ParagraphList::with_style, py::arg("style"))
+      .def("type", &odr::ParagraphList::type)
+      .def("level", &odr::ParagraphList::level)
+      .def("has_style", &odr::ParagraphList::has_style)
+      .def("style", &odr::ParagraphList::style)
+      .def("__eq__", [](const odr::ParagraphList &a,
+                        const odr::ParagraphList &b) { return a == b; });
+
+  py::enum_<odr::ListNumberFormat>(m, "ListNumberFormat")
+      .value("none", odr::ListNumberFormat::none)
+      .value("bullet", odr::ListNumberFormat::bullet)
+      .value("decimal", odr::ListNumberFormat::decimal)
+      .value("decimal_zero", odr::ListNumberFormat::decimal_zero)
+      .value("letter_lower", odr::ListNumberFormat::letter_lower)
+      .value("letter_upper", odr::ListNumberFormat::letter_upper)
+      .value("roman_lower", odr::ListNumberFormat::roman_lower)
+      .value("roman_upper", odr::ListNumberFormat::roman_upper);
+
+  py::class_<odr::ListLevel>(m, "ListLevel")
+      .def("format", &odr::ListLevel::format)
+      .def("label", &odr::ListLevel::label)
+      .def("start", &odr::ListLevel::start);
+
+  py::class_<odr::ListCount>(m, "ListCount")
+      .def("counter", &odr::ListCount::counter)
+      .def("level", &odr::ListCount::level)
+      .def("definition", &odr::ListCount::definition)
+      .def("restarts", &odr::ListCount::restarts)
+      .def("above", &odr::ListCount::above);
+
+  py::class_<odr::ListDefinition>(m, "ListDefinition")
+      .def("style", &odr::ListDefinition::style)
+      .def("levels", &odr::ListDefinition::levels);
+
   py::enum_<odr::ValueType>(m, "ValueType")
       .value("unknown", odr::ValueType::unknown)
       .value("string", odr::ValueType::string)
@@ -262,7 +299,10 @@ void odr_python::bind_document(py::module_ &m) {
       .def("style", &odr::Paragraph::style)
       .def("set_style", &odr::Paragraph::set_style, py::arg("style"))
       .def("text_style", &odr::Paragraph::text_style)
-      .def("marker", &odr::Paragraph::marker);
+      .def("marker", &odr::Paragraph::marker)
+      .def("list", &odr::Paragraph::list)
+      .def("set_list", &odr::Paragraph::set_list, py::arg("list"))
+      .def("remove_list", &odr::Paragraph::remove_list);
 
   bind_element<odr::Span>(m, "Span").def("style", &odr::Span::style);
 
@@ -276,12 +316,15 @@ void odr_python::bind_document(py::module_ &m) {
 
   bind_element<odr::Bookmark>(m, "Bookmark").def("name", &odr::Bookmark::name);
 
-  bind_element<odr::List>(m, "List").def("list_type", &odr::List::type);
+  bind_element<odr::List>(m, "List")
+      .def("list_type", &odr::List::type)
+      .def("definition", &odr::List::definition);
 
   bind_element<odr::ListItem>(m, "ListItem")
       .def("style", &odr::ListItem::style)
       .def("marker", &odr::ListItem::marker)
-      .def("number", &odr::ListItem::number);
+      .def("number", &odr::ListItem::number)
+      .def("count", &odr::ListItem::count);
 
   bind_element<odr::Table>(m, "Table")
       .def("first_row", &odr::Table::first_row, keep_self_alive)

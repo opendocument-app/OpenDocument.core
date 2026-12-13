@@ -217,6 +217,17 @@ TEST(EnumOrdinals, list_type) {
   EXPECT_EQ(ordinal(ListType::ordered), 1);
 }
 
+TEST(EnumOrdinals, list_number_format) {
+  EXPECT_EQ(ordinal(ListNumberFormat::none), 0);
+  EXPECT_EQ(ordinal(ListNumberFormat::bullet), 1);
+  EXPECT_EQ(ordinal(ListNumberFormat::decimal), 2);
+  EXPECT_EQ(ordinal(ListNumberFormat::decimal_zero), 3);
+  EXPECT_EQ(ordinal(ListNumberFormat::letter_lower), 4);
+  EXPECT_EQ(ordinal(ListNumberFormat::letter_upper), 5);
+  EXPECT_EQ(ordinal(ListNumberFormat::roman_lower), 6);
+  EXPECT_EQ(ordinal(ListNumberFormat::roman_upper), 7);
+}
+
 TEST(EnumOrdinals, font_format) {
   EXPECT_EQ(ordinal(FontFormat::unknown), 0);
   EXPECT_EQ(ordinal(FontFormat::truetype), 1);
