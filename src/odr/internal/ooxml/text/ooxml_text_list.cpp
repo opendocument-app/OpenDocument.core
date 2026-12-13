@@ -244,10 +244,18 @@ void text::resolve_list_numbering(ElementRegistry &registry,
           marker.count.counter = "w:numId " + num_id;
           marker.count.level = level;
           marker.count.definition = list_level;
+          for (std::uint32_t above = 0; above < level; ++above) {
+            marker.count.above.push_back(numbering.level(num_id, above));
+          }
           // an item a merge took the paragraph out of counts no more
           if (element.first_child_id != null_element_id &&
               registry.element_at(element.first_child_id).type ==
                   ElementType::paragraph) {
+            // a level above that no item opened opens at its start, as
+            // LibreOffice counts a docx
+            for (std::uint32_t above = 0; above < level; ++above) {
+              counters[num_id].start(above, marker.count.above[above]);
+            }
             marker.text = counters[num_id].advance(level, list_level);
             if (ordered) {
               marker.number = counters[num_id].number(level);

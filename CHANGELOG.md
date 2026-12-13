@@ -40,6 +40,9 @@ The release run heads these entries with the version and opens a fresh
 ### HTML output
 
 - A paragraph that ends in a line break shows its empty last line.
+- A docx list item a level deeper than any before it no longer leaves the
+  level above unopened: the next item there counts on from it (`1.1.`, then
+  `2.`), as LibreOffice numbers it.
 
 ## v7.14.0 - 2026-12-12
 

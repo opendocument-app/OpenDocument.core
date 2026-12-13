@@ -2283,11 +2283,11 @@ TEST(DocumentEdit, a_merge_across_the_ends_of_a_list) {
 
     document.merge_paragraph_with_next(
         paragraph_with(document, "c").as_paragraph());
-    // the first item keeps its nested list, and with no paragraph, no number
+    // the first item keeps its nested list, and with no paragraph, no
+    // number; LibreOffice opens the level the nested list skips, so b is 2
     document.merge_paragraph_with_next(before.as_paragraph());
     EXPECT_EQ(outline(document.root_element()),
-              docx ? "beforea | ({(1.1.{x})} 1.{b} 2.{cafter})"
-                   // LibreOffice opens the level the nested list skips
+              docx ? "beforea | ({(1.1.{x})} 2.{b} 3.{cafter})"
                    : "beforea | ({(a){x})} 2.{b} 3.{cafter})");
 
     static_cast<void>(document.unmerge_paragraph(
