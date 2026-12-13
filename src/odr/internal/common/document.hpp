@@ -4,6 +4,7 @@
 #include <odr/file.hpp>
 
 #include <odr/internal/abstract/document.hpp>
+#include <odr/internal/common/path.hpp>
 
 #include <map>
 #include <memory>
