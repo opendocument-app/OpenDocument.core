@@ -4,6 +4,7 @@
 #include <odr/table_dimension.hpp>
 
 #include <odr/internal/common/element_adapter.hpp>
+#include <odr/internal/common/list_numbering.hpp>
 #include <odr/internal/markdown/markdown_parser.hpp>
 #include <odr/internal/markdown/markdown_tree_edit.hpp>
 #include <odr/internal/markdown/markdown_writer.hpp>
@@ -267,6 +268,20 @@ public:
   list_type(const ElementIdentifier element_id) const override {
     return m_registry->list_element_at(element_id).type;
   }
+  /// One style per kind and marker, as markdown tells its lists apart.
+  [[nodiscard]] std::optional<ListDefinition>
+  list_definition(const ElementIdentifier element_id) const override {
+    const ElementRegistry::List &list = m_registry->list_element_at(element_id);
+    std::vector<ListLevel> levels;
+    levels.reserve(9);
+    for (std::uint32_t level = 0; level < 9; ++level) {
+      levels.push_back(level_of_(list.type, list.mark, level));
+    }
+    return ListDefinition(
+        std::string(list.type == ListType::ordered ? "ordered" : "bullet") +
+            list.mark,
+        std::move(levels));
+  }
 
   [[nodiscard]] TextStyle
   list_item_style(const ElementIdentifier element_id) const override {
@@ -280,6 +295,53 @@ public:
   [[nodiscard]] std::optional<std::uint32_t>
   list_item_number(const ElementIdentifier element_id) const override {
     return m_registry->list_item_element_at(element_id).number;
+  }
+  /// Each list counts on its own from its start; a task keeps its box.
+  [[nodiscard]] std::optional<ListCount>
+  list_item_count(const ElementIdentifier element_id) const override {
+    if (m_registry->list_item_element_at(element_id).checked.has_value()) {
+      return std::nullopt;
+    }
+    const ElementIdentifier list_id = element_parent(element_id);
+    const ElementRegistry::List &list = m_registry->list_element_at(list_id);
+    std::vector<ElementIdentifier> outer;
+    for (ElementIdentifier at_id = element_parent(list_id);
+         element_type(at_id) == ElementType::list_item;
+         at_id = element_parent(element_parent(at_id))) {
+      outer.insert(outer.begin(), element_parent(at_id));
+    }
+    std::vector<ListLevel> above;
+    for (const ElementIdentifier outer_id : outer) {
+      const ElementRegistry::List &at = m_registry->list_element_at(outer_id);
+      above.push_back(level_of_(at.type, at.mark,
+                                static_cast<std::uint32_t>(above.size())));
+    }
+    const auto level = static_cast<std::uint32_t>(above.size());
+    ListCount result(
+        "list" + std::to_string(list_id), level,
+        level_of_(list.type, list.mark, level).with_start(list.start),
+        std::move(above));
+    return element_first_child(list_id) == element_id ? result.with_restart()
+                                                      : result;
+  }
+
+  [[nodiscard]] std::optional<ParagraphList>
+  paragraph_list(const ElementIdentifier element_id) const override {
+    return editor_().paragraph_list(element_id);
+  }
+  void
+  paragraph_set_list(const ElementIdentifier element_id,
+                     const std::optional<ParagraphList> &list) const override {
+    editor_().set_list(element_id, list);
+  }
+  [[nodiscard]] std::optional<std::uint32_t>
+  paragraph_list_start(const ElementIdentifier element_id) const override {
+    return editor_().list_start(element_id);
+  }
+  void paragraph_set_list_start(
+      const ElementIdentifier element_id,
+      const std::optional<std::uint32_t> start) const override {
+    editor_().set_list_start(element_id, start);
   }
 
   [[nodiscard]] TableDimensions
@@ -342,6 +404,18 @@ private:
   const StyleRegistry *m_style_registry{nullptr};
 
   [[nodiscard]] TreeEditor editor_() const { return TreeEditor(*m_registry); }
+
+  /// How markdown marks a list of @p type and @p mark at @p level.
+  [[nodiscard]] static ListLevel level_of_(const ListType type, const char mark,
+                                           const std::uint32_t level) {
+    if (type == ListType::unordered) {
+      return {ListNumberFormat::bullet, "•", 1};
+    }
+    return {ListNumberFormat::decimal,
+            std::string{ListLevel::level_placeholder,
+                        static_cast<char>(level + 1), mark},
+            1};
+  }
 
   [[nodiscard]] ElementIdentifier new_text_(const std::string &text) const {
     const auto [text_id, element, payload] = m_registry->create_text_element();

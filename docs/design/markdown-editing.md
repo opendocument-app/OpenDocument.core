@@ -1,7 +1,7 @@
 # Markdown editing design
 
 A markdown file edits in its rendered view like an odt, and saves back as
-markdown. Status: steps 1 and 2 done, step 3 planned (below).
+markdown. Status: done.
 
 ## Decisions
 
@@ -57,6 +57,29 @@ registry alone, as `xml::TreeEditor` does over a dom: a split paragraph in a
 list item opens an item of its own, a merge takes the lists it empties, and
 the ordered items number on. A style is spans: the run leaves the spans that
 held it and gets one for each style it keeps; the links stay around it.
+
+### 5. Lists edit as the page's odf model says, spelled as markdown
+
+`setParagraphList` and `setListStart` follow `Paragraph::set_list`: a
+paragraph joins the list before it, else the one after, else a new one; a
+level goes under the item before; taken out, the items after count on. What
+markdown has no word for maps onto what it has:
+
+- A list's style is its kind and marker (`ordered.`, `bullet-`), the
+  definition the page gets with `data-odr-list`; each list counts on its own
+  from its start (`data-odr-count`).
+- Counting on is a start. The rest of a cut list starts where the count was,
+  and a list after one it continues joins it, as the page joins one a cut
+  left.
+- Two lists of one kind side by side are written with the other marker
+  (`.` and `)`, `-` and `*`), because markdown reads them as one otherwise.
+  The page shows the old marker until it renders again.
+- No list labels: markdown numbers in decimal and bullets as it likes, so
+  `listLabel` is not in `data-odr-formats`.
+
+**Checked against the page:** list gestures in a rendered `.md`, their ops
+applied through core, and the result rendered again, give the page's items,
+levels and numbers.
 
 ## Steps
 

@@ -173,6 +173,134 @@ void TreeEditor::renumber(const ElementIdentifier element_id) const {
   }
 }
 
+std::optional<ParagraphList>
+TreeEditor::paragraph_list(const ElementIdentifier paragraph_id) const {
+  const ElementIdentifier item_id =
+      m_registry->element_at(paragraph_id).parent_id;
+  if (!is_item_(item_id)) {
+    return std::nullopt;
+  }
+  const ElementIdentifier list_id = m_registry->element_at(item_id).parent_id;
+  return ParagraphList(m_registry->list_element_at(list_id).type,
+                       depth_(item_id));
+}
+
+void TreeEditor::set_list(const ElementIdentifier paragraph_id,
+                          const std::optional<ParagraphList> &list) const {
+  if (m_registry->element_at(paragraph_id).type != ElementType::paragraph) {
+    throw std::invalid_argument("only a paragraph is a list item");
+  }
+  // a table cell holds a line, and a code block lines of code
+  for (ElementIdentifier at_id = m_registry->element_at(paragraph_id).parent_id;
+       at_id != null_element_id;
+       at_id = m_registry->element_at(at_id).parent_id) {
+    if (m_registry->element_at(at_id).type == ElementType::table_cell ||
+        m_registry->code_block_element(at_id) != nullptr) {
+      throw UnsupportedOperation();
+    }
+  }
+  const std::optional<ParagraphList> current = paragraph_list(paragraph_id);
+  if (list.has_value() && current.has_value() &&
+      current->type() == list->type() && current->level() == list->level()) {
+    return;
+  }
+  if (list.has_value() && list->level() > 0) {
+    // the item before it is at most one level higher, in a list of the kind
+    const ElementIdentifier before_id = paragraph_before_(paragraph_id);
+    const ElementIdentifier item_id =
+        before_id == null_element_id
+            ? null_element_id
+            : ElementIdentifier{m_registry->element_at(before_id).parent_id};
+    // and in the list right before it, once it is out of its own
+    const ElementIdentifier top_id =
+        is_item_(item_id) ? top_list_(item_id) : null_element_id;
+    const ElementIdentifier own_id =
+        top_list_(m_registry->element_at(paragraph_id).parent_id);
+    if (!is_list_of_(top_id, list->type()) ||
+        depth_(item_id) + 1 < list->level() ||
+        (top_id != own_id &&
+         top_id != m_registry->element_at(paragraph_id).previous_sibling_id)) {
+      throw UnsupportedOperation();
+    }
+  }
+  m_registry->mark_edited(paragraph_id);
+  leave_(paragraph_id);
+  if (list.has_value()) {
+    join_(paragraph_id, list->type(), list->level());
+  }
+  m_registry->mark_edited(paragraph_id);
+  renumber(paragraph_id);
+}
+
+std::optional<std::uint32_t>
+TreeEditor::list_start(const ElementIdentifier paragraph_id) const {
+  const ElementIdentifier item_id =
+      m_registry->element_at(paragraph_id).parent_id;
+  if (!is_item_(item_id) ||
+      m_registry->element_at(item_id).first_child_id != paragraph_id ||
+      m_registry->element_at(item_id).previous_sibling_id != null_element_id) {
+    return std::nullopt;
+  }
+  const ElementRegistry::List &list =
+      m_registry->list_element_at(m_registry->element_at(item_id).parent_id);
+  return list.type == ListType::ordered ? std::optional(list.start)
+                                        : std::nullopt;
+}
+
+void TreeEditor::set_list_start(
+    const ElementIdentifier paragraph_id,
+    const std::optional<std::uint32_t> start) const {
+  const ElementIdentifier item_id =
+      m_registry->element_at(paragraph_id).parent_id;
+  if (!is_item_(item_id) ||
+      m_registry->element_at(item_id).first_child_id != paragraph_id) {
+    throw UnsupportedOperation();
+  }
+  ElementIdentifier list_id = m_registry->element_at(item_id).parent_id;
+  if (!is_list_of_(list_id, ListType::ordered) ||
+      is_item_(m_registry->element_at(list_id).parent_id)) {
+    throw UnsupportedOperation();
+  }
+  m_registry->mark_edited(list_id);
+  const ElementIdentifier previous_item_id =
+      m_registry->element_at(item_id).previous_sibling_id;
+  if (start.has_value()) {
+    if (previous_item_id != null_element_id) {
+      list_id = split_level_(list_id, previous_item_id);
+    }
+    m_registry->list_element_at(list_id).start = *start;
+  } else if (previous_item_id == null_element_id) {
+    // counting on from the numbered list before it, which one right before it
+    // with the same delimiter is in markdown
+    std::uint32_t before = 0;
+    for (ElementIdentifier at_id =
+             m_registry->element_at(list_id).previous_sibling_id;
+         at_id != null_element_id;
+         at_id = m_registry->element_at(at_id).previous_sibling_id) {
+      if (!is_list_of_(at_id, ListType::ordered)) {
+        continue;
+      }
+      if (at_id == m_registry->element_at(list_id).previous_sibling_id &&
+          m_registry->list_element_at(at_id).mark ==
+              m_registry->list_element_at(list_id).mark) {
+        join_lists_(at_id, list_id);
+        list_id = at_id;
+        break;
+      }
+      before = m_registry->list_element_at(at_id).start;
+      for (ElementIdentifier counted_id =
+               m_registry->element_at(at_id).first_child_id;
+           counted_id != null_element_id;
+           counted_id = m_registry->element_at(counted_id).next_sibling_id) {
+        ++before;
+      }
+      m_registry->list_element_at(list_id).start = before;
+      break;
+    }
+  }
+  renumber(list_id);
+}
+
 bool TreeEditor::is_list_(const ElementIdentifier element_id) const {
   const ElementType type = m_registry->element_at(element_id).type;
   return type == ElementType::list || type == ElementType::list_item;
@@ -316,6 +444,227 @@ void TreeEditor::renumber_list_(const ElementIdentifier list_id) const {
       item.marker = *item.checked ? "☑" : "☐";
     }
   }
+}
+
+bool TreeEditor::is_item_(const ElementIdentifier element_id) const {
+  return element_id != null_element_id &&
+         m_registry->element_at(element_id).type == ElementType::list_item;
+}
+
+bool TreeEditor::is_list_of_(const ElementIdentifier element_id,
+                             const ListType type) const {
+  return element_id != null_element_id &&
+         m_registry->element_at(element_id).type == ElementType::list &&
+         m_registry->list_element_at(element_id).type == type;
+}
+
+std::uint32_t TreeEditor::depth_(const ElementIdentifier item_id) const {
+  std::uint32_t depth = 0;
+  for (ElementIdentifier at_id =
+           m_registry->element_at(m_registry->element_at(item_id).parent_id)
+               .parent_id;
+       is_item_(at_id);
+       at_id = m_registry->element_at(m_registry->element_at(at_id).parent_id)
+                   .parent_id) {
+    ++depth;
+  }
+  return depth;
+}
+
+ElementIdentifier
+TreeEditor::paragraph_before_(const ElementIdentifier paragraph_id) const {
+  ElementIdentifier at_id = paragraph_id;
+  while (true) {
+    const ElementIdentifier previous_id =
+        m_registry->element_at(at_id).previous_sibling_id;
+    if (previous_id == null_element_id) {
+      at_id = m_registry->element_at(at_id).parent_id;
+      if (at_id == null_element_id ||
+          m_registry->element_at(at_id).parent_id == null_element_id) {
+        return null_element_id;
+      }
+      continue;
+    }
+    at_id = previous_id;
+    while (m_registry->element_at(at_id).type != ElementType::paragraph &&
+           m_registry->element_at(at_id).last_child_id != null_element_id) {
+      at_id = m_registry->element_at(at_id).last_child_id;
+    }
+    if (m_registry->element_at(at_id).type == ElementType::paragraph) {
+      return at_id;
+    }
+  }
+}
+
+ElementIdentifier
+TreeEditor::top_list_(const ElementIdentifier element_id) const {
+  ElementIdentifier top_id = null_element_id;
+  for (ElementIdentifier at_id = element_id;
+       at_id != null_element_id && is_list_(at_id);
+       at_id = m_registry->element_at(at_id).parent_id) {
+    top_id = at_id;
+  }
+  return top_id;
+}
+
+ElementIdentifier TreeEditor::new_list_(const ListType type) const {
+  const auto [list_id, element, list] = m_registry->create_list_element();
+  list.type = type;
+  list.mark = type == ListType::ordered ? '.' : '-';
+  return list_id;
+}
+
+void TreeEditor::leave_(const ElementIdentifier paragraph_id) const {
+  while (is_item_(m_registry->element_at(paragraph_id).parent_id)) {
+    const ElementIdentifier item_id =
+        m_registry->element_at(paragraph_id).parent_id;
+    const ElementIdentifier list_id = m_registry->element_at(item_id).parent_id;
+    const bool item_emptied =
+        m_registry->element_at(item_id).first_child_id == paragraph_id;
+    const bool list_emptied =
+        item_emptied &&
+        m_registry->element_at(list_id).first_child_id == item_id;
+    if (m_registry->element_at(paragraph_id).next_sibling_id !=
+        null_element_id) {
+      static_cast<void>(split_level_(item_id, paragraph_id));
+    }
+    if (m_registry->element_at(item_id).next_sibling_id != null_element_id) {
+      // what follows counts on
+      std::uint32_t kept = 0;
+      for (ElementIdentifier at_id =
+               m_registry->element_at(list_id).first_child_id;
+           at_id != m_registry->element_at(item_id).next_sibling_id;
+           at_id = m_registry->element_at(at_id).next_sibling_id) {
+        ++kept;
+      }
+      const ElementIdentifier rest_id = split_level_(list_id, item_id);
+      m_registry->list_element_at(rest_id).start +=
+          kept - (item_emptied ? 1 : 0);
+    }
+    m_registry->unlink_child(paragraph_id);
+    m_registry->insert_sibling_after(list_id, paragraph_id);
+    if (item_emptied) {
+      m_registry->park(item_id);
+    }
+    if (list_emptied) {
+      m_registry->park(list_id);
+    }
+  }
+}
+
+void TreeEditor::join_(const ElementIdentifier paragraph_id,
+                       const ListType type, const std::uint32_t level) const {
+  const ElementIdentifier previous_id =
+      m_registry->element_at(paragraph_id).previous_sibling_id;
+  const ElementIdentifier next_id =
+      m_registry->element_at(paragraph_id).next_sibling_id;
+
+  ElementIdentifier list_id = previous_id;
+  if (level == 0 && !is_list_of_(previous_id, type) &&
+      is_list_of_(next_id, type)) {
+    const auto [item_id, element, item] =
+        m_registry->create_list_item_element();
+    m_registry->insert_sibling_before(
+        m_registry->element_at(next_id).first_child_id, item_id);
+    move_into_(paragraph_id, item_id);
+    return;
+  }
+  if (!is_list_of_(previous_id, type)) {
+    list_id = new_list_(type);
+    m_registry->insert_sibling_before(paragraph_id, list_id);
+  }
+  for (std::uint32_t depth = 0; depth < level; ++depth) {
+    const ElementIdentifier item_id =
+        m_registry->element_at(list_id).last_child_id;
+    const ElementIdentifier last_id =
+        m_registry->element_at(item_id).last_child_id;
+    if (is_list_of_(last_id, type)) {
+      list_id = last_id;
+    } else {
+      list_id = new_list_(type);
+      m_registry->append_child(item_id, list_id);
+    }
+  }
+  // the list after it joins where it counts on from this one, as one a cut
+  // left does
+  const ElementIdentifier top_id = top_list_(list_id);
+  ElementIdentifier after_id = m_registry->element_at(top_id).next_sibling_id;
+  if (after_id == paragraph_id) {
+    after_id = m_registry->element_at(paragraph_id).next_sibling_id;
+  }
+  const bool continued = continues_(top_id, after_id);
+  const auto [item_id, element, item] = m_registry->create_list_item_element();
+  m_registry->append_child(list_id, item_id);
+  move_into_(paragraph_id, item_id);
+  if (continued) {
+    join_lists_(top_id, after_id);
+  }
+}
+
+bool TreeEditor::continues_(const ElementIdentifier list_id,
+                            const ElementIdentifier next_id) const {
+  if (next_id == null_element_id ||
+      m_registry->element_at(next_id).type != ElementType::list) {
+    return false;
+  }
+  const ElementRegistry::List &list = m_registry->list_element_at(list_id);
+  const ElementRegistry::List &next = m_registry->list_element_at(next_id);
+  if (list.type != next.type || list.mark != next.mark) {
+    return false;
+  }
+  if (list.type == ListType::unordered) {
+    return true;
+  }
+  std::uint32_t end = list.start;
+  for (ElementIdentifier at_id = m_registry->element_at(list_id).first_child_id;
+       at_id != null_element_id;
+       at_id = m_registry->element_at(at_id).next_sibling_id) {
+    ++end;
+  }
+  return next.start == end;
+}
+
+void TreeEditor::join_lists_(const ElementIdentifier list_id,
+                             const ElementIdentifier next_id) const {
+  for (ElementIdentifier item_id =
+           m_registry->element_at(next_id).first_child_id;
+       item_id != null_element_id;) {
+    const ElementIdentifier following_id =
+        m_registry->element_at(item_id).next_sibling_id;
+    const ElementIdentifier last_id =
+        m_registry->element_at(list_id).last_child_id;
+    const ElementIdentifier first_id =
+        m_registry->element_at(item_id).first_child_id;
+    // an item holding no paragraph of its own goes into the item before it
+    if (is_item_(last_id) && first_id != null_element_id &&
+        m_registry->element_at(first_id).type == ElementType::list) {
+      for (ElementIdentifier child_id = first_id;
+           child_id != null_element_id;) {
+        const ElementIdentifier sibling_id =
+            m_registry->element_at(child_id).next_sibling_id;
+        if (const ElementIdentifier tail_id =
+                m_registry->element_at(last_id).last_child_id;
+            child_id == first_id && tail_id != null_element_id &&
+            m_registry->element_at(tail_id).type == ElementType::list) {
+          join_lists_(tail_id, child_id);
+        } else {
+          move_into_(child_id, last_id);
+        }
+        child_id = sibling_id;
+      }
+      m_registry->park(item_id);
+    } else {
+      move_into_(item_id, list_id);
+    }
+    item_id = following_id;
+  }
+  m_registry->park(next_id);
+}
+
+void TreeEditor::move_into_(const ElementIdentifier element_id,
+                            const ElementIdentifier parent_id) const {
+  m_registry->unlink_child(element_id);
+  m_registry->append_child(parent_id, element_id);
 }
 
 } // namespace odr::internal::markdown

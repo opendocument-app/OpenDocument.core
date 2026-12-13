@@ -1,6 +1,10 @@
 #pragma once
 
 #include <odr/definitions.hpp>
+#include <odr/document_element.hpp>
+
+#include <cstdint>
+#include <optional>
 
 namespace odr::internal::markdown {
 
@@ -51,6 +55,23 @@ public:
   /// again, and gives each its marker.
   void renumber(ElementIdentifier element_id) const;
 
+  /// The list the paragraph @p paragraph_id is an item of, none where it is
+  /// in none. Markdown has no list styles, so none is stated.
+  [[nodiscard]] std::optional<ParagraphList>
+  paragraph_list(ElementIdentifier paragraph_id) const;
+  /// Puts @p paragraph_id into @p list, or takes it out of its list where
+  /// that is none, as `Paragraph::set_list` says: the list a level joins has
+  /// the kind of the list it is in.
+  void set_list(ElementIdentifier paragraph_id,
+                const std::optional<ParagraphList> &list) const;
+  /// The start of the list @p paragraph_id opens; none where it opens none.
+  [[nodiscard]] std::optional<std::uint32_t>
+  list_start(ElementIdentifier paragraph_id) const;
+  /// `Paragraph::set_list_start`: a start cuts the list where the item is not
+  /// its first.
+  void set_list_start(ElementIdentifier paragraph_id,
+                      std::optional<std::uint32_t> start) const;
+
 private:
   ElementRegistry *m_registry{nullptr};
 
@@ -68,6 +89,22 @@ private:
                       ElementIdentifier target_id) const;
   void remove_emptied_(ElementIdentifier holder_id) const;
   void renumber_list_(ElementIdentifier list_id) const;
+  [[nodiscard]] bool is_item_(ElementIdentifier element_id) const;
+  [[nodiscard]] bool is_list_of_(ElementIdentifier element_id,
+                                 ListType type) const;
+  [[nodiscard]] std::uint32_t depth_(ElementIdentifier item_id) const;
+  [[nodiscard]] ElementIdentifier
+  paragraph_before_(ElementIdentifier paragraph_id) const;
+  [[nodiscard]] ElementIdentifier top_list_(ElementIdentifier element_id) const;
+  ElementIdentifier new_list_(ListType type) const;
+  void leave_(ElementIdentifier paragraph_id) const;
+  void join_(ElementIdentifier paragraph_id, ListType type,
+             std::uint32_t level) const;
+  [[nodiscard]] bool continues_(ElementIdentifier list_id,
+                                ElementIdentifier next_id) const;
+  void join_lists_(ElementIdentifier list_id, ElementIdentifier next_id) const;
+  void move_into_(ElementIdentifier element_id,
+                  ElementIdentifier parent_id) const;
 };
 
 } // namespace odr::internal::markdown

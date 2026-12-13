@@ -347,7 +347,8 @@ void write_body_begin(const Document &document, const WritingState &state) {
               }
               // markdown has no more than these to write them in
               if (document.file_type() == FileType::markdown) {
-                clb("data-odr-formats", "bold italic strikethrough");
+                clb("data-odr-formats",
+                    "bold italic strikethrough list level listStart");
                 clb("data-odr-inserts", "");
               }
             }

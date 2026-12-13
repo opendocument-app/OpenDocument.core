@@ -9,7 +9,7 @@
     class="odr-body"
     data-odr-editable="true"
     data-odr-keyboard="navigation shortcuts"
-    data-odr-formats="bold italic strikethrough"
+    data-odr-formats="bold italic strikethrough list level listStart"
     data-odr-inserts=""
   >
     <!-- A markdown file as `translate` writes it: the body states what the
@@ -72,9 +72,9 @@
         refusals
       );
       check(
-        "nor a list",
+        "nor a list label",
         refused(function () {
-          return odr.editing.toggle("orderedList");
+          return odr.editing.format({ listLabel: { format: "roman_lower" } });
         }),
         refusals
       );
@@ -104,6 +104,13 @@
       select(0, 3);
       odr.editing.toggle("underline");
       check("and nothing more is logged", ops().length === logged, ops());
+      select(0, 3);
+      check("a list is taken", odr.editing.toggle("orderedList") === true);
+      check(
+        "and logged",
+        ops()[ops().length - 1].op === "setParagraphList",
+        ops()
+      );
     </script>
   </body>
 </html>

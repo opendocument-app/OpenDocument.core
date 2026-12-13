@@ -138,7 +138,9 @@ Edits go through `markdown_tree_edit` (`TreeEditor`), which marks every
 top-level block it reaches. `element_is_editable` is false in a lossy block.
 The page is told what markdown can hold (`data-odr-formats`,
 `data-odr-inserts`, written in `html/document.cpp`), and `text_set_style`
-throws for the rest.
+throws for the rest. Lists follow the page's odf model with markdown's words
+(design decision 5): a style is kind plus marker, counting on is a start, and
+the writer alternates the marker of two lists side by side.
 
 The writer's spelling must re-parse to the same tree. `markdown_writer_test`
 checks that over a corpus, and the same check passed on every markdown file

@@ -323,8 +323,8 @@ private:
         result.emplace_back();
       }
       std::string marker = list.type == ListType::ordered
-                               ? std::to_string(number) + list.mark
-                               : std::string(1, list.mark);
+                               ? std::to_string(number) + mark_of(id)
+                               : std::string(1, mark_of(id));
       const std::string indent(marker.size() + 1, ' ');
       if (const std::optional<bool> checked =
               m_registry->list_item_element_at(item).checked) {
@@ -349,6 +349,30 @@ private:
       }
     }
     return result;
+  }
+
+  /// The list's marker, or another where the list right before it has the
+  /// same one, as markdown would read the two as one list.
+  [[nodiscard]] char mark_of(const ElementIdentifier id) const {
+    const ElementRegistry::List &list = m_registry->list_element_at(id);
+    const ElementIdentifier previous =
+        m_registry->element_at(id).previous_sibling_id;
+    if (previous == null_element_id ||
+        m_registry->element_at(previous).type != ElementType::list ||
+        m_registry->list_element_at(previous).type != list.type ||
+        mark_of(previous) != list.mark) {
+      return list.mark;
+    }
+    switch (list.mark) {
+    case '.':
+      return ')';
+    case ')':
+      return '.';
+    case '-':
+      return '*';
+    default:
+      return '-';
+    }
   }
 
   [[nodiscard]] Lines table(const ElementIdentifier id) const {
@@ -739,7 +763,11 @@ std::string write(const ElementRegistry &registry,
     previous_anew = anew;
   }
   take_out(last.has_value() ? *last + 1 : 0, originals.size());
-  result += between;
+  // blank lines that parted a block from one gone since end nothing
+  if ((last.has_value() && *last + 1 == originals.size()) ||
+      between.find_first_not_of(" \t\r\n") != std::string::npos) {
+    result += between;
+  }
   return result;
 }
 
