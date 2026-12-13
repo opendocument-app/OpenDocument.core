@@ -18,6 +18,8 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- Tab and Shift+Tab move the caret from cell to cell of a text table, and
+  Tab past the last cell adds a row.
 - Rows and columns of a text table come and go in odt and docx:
   `Table::insert_rows`, `delete_rows`, `insert_columns` and
   `delete_columns`, in the bindings too. Merges grow and shrink with them.

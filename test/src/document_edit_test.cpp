@@ -2123,6 +2123,49 @@ TEST(DocumentEdit, rows_and_columns_come_and_go_and_merges_follow) {
   }
 }
 
+TEST(DocumentEdit, a_paragraph_splits_and_merges_within_its_cell) {
+  const Document fodt =
+      DecodedFile(
+          open_strategy::open_file(
+              std::make_shared<MemoryFile>(
+                  R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                  R"(<office:document office:mimetype=")"
+                  R"(application/vnd.oasis.opendocument.text">)"
+                  R"(<office:body><office:text><table:table>)"
+                  R"(<table:table-column table:number-columns-repeated="2"/>)"
+                  R"(<table:table-row><table:table-cell><text:p>ab</text:p>)"
+                  R"(</table:table-cell><table:table-cell><text:p>c</text:p>)"
+                  R"(</table:table-cell></table:table-row></table:table>)"
+                  R"(</office:text></office:body></office:document>)"),
+              {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Document docx = docx_of(
+      R"(<w:tbl><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/>)"
+      R"(</w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>ab</w:t></w:r></w:p></w:tc>)"
+      R"(<w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>)");
+
+  for (const Document &document : {fodt, docx}) {
+    const Paragraph first =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    const Element cell = first.parent();
+    const std::uint32_t paragraphs = count_of(document, ElementType::paragraph);
+    const Paragraph second = document.split_paragraph(first, Element());
+    EXPECT_EQ(second.parent(), cell);
+    for (const Document &read : {document, reopened(document)}) {
+      const Element saved =
+          nth_of_type(read, ElementType::table_cell, 0).first_child();
+      EXPECT_EQ(text_of(saved), "");
+      EXPECT_EQ(text_of(saved.next_sibling()), "ab");
+      EXPECT_EQ(count_of(read, ElementType::paragraph), paragraphs + 1);
+    }
+    document.merge_paragraph_with_next(first);
+    EXPECT_EQ(count_of(document, ElementType::paragraph), paragraphs);
+    EXPECT_EQ(text_of(cell), "ab");
+    EXPECT_ANY_THROW(document.merge_paragraph_with_next(first));
+  }
+}
+
 TEST(DocumentEdit, a_pptx_picture_reads_as_a_frame_with_its_image) {
   const Document document = package_of(
       {{"ppt/presentation.xml",

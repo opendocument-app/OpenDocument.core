@@ -3633,8 +3633,30 @@
     }
   });
 
-  // Tab and Shift+Tab move list items a level; outside a list Tab is the
-  // browser's
+  /// Puts the caret into the cell after @p cell, or before it with @p back;
+  /// past the last cell a row is added, as Word does.
+  function moveToCell(cell, back) {
+    var table = cell.closest("table");
+    var cells = [];
+    for (var r = 0; r < table.rows.length; ++r) {
+      cells.push.apply(cells, table.rows[r].cells);
+    }
+    var next = cells[cells.indexOf(cell) + (back ? -1 : 1)];
+    if (next === undefined) {
+      if (!back) {
+        tableGesture(true, true, { after: true });
+      }
+      return;
+    }
+    finishComposition();
+    withView(function () {
+      restore({ paragraph: next.querySelector("x-p"), run: null, offset: 0 });
+      return true;
+    });
+  }
+
+  // Tab and Shift+Tab move list items a level, and else from cell to cell;
+  // outside both Tab is the browser's
   document.addEventListener("keydown", function (event) {
     if (
       event.key !== "Tab" ||
@@ -3648,10 +3670,16 @@
     }
     var at = rangeOf({});
     var paragraphs = at === null ? null : paragraphsAt(at);
-    if (paragraphs === null || listOf(paragraphs[0]) === null) {
+    var list = paragraphs === null ? null : listOf(paragraphs[0]);
+    var cell = paragraphs === null ? null : paragraphs[0].closest("td");
+    if (list === null && cell === null) {
       return;
     }
     event.preventDefault();
+    if (list === null) {
+      moveToCell(cell, event.shiftKey);
+      return;
+    }
     if (outOfScope(at)) {
       refuse(null, "outOfScope", at);
       return;
