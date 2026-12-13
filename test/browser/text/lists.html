@@ -12,10 +12,11 @@
   >
     <!-- An odt list as `translate` writes one, whitespace and all: before,
          1. a, a) x, 2. b, 3. c, after. Each item states how the core counted
-         it, so the editor can count again after an edit. -->
+         it, and the list its style and levels, so the editor can count again
+         after an edit. -->
     <div class="odr-text-flow" id="flow">
       <x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">before</x-s><wbr></x-p>
-      <div class="odr-list" role="list">
+      <div class="odr-list" role="list" data-odr-list="{&quot;style&quot;:&quot;L1&quot;,&quot;levels&quot;:[{&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;\u0001\u0001.&quot;,&quot;start&quot;:1},{&quot;format&quot;:&quot;letter_lower&quot;,&quot;label&quot;:&quot;\u0001\u0002)&quot;,&quot;start&quot;:1},{&quot;format&quot;:&quot;letter_lower&quot;,&quot;label&quot;:&quot;\u0001\u0003)&quot;,&quot;start&quot;:1}]}">
         <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L1#1&quot;,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;\u0001\u0001.&quot;,&quot;level&quot;:0,&quot;start&quot;:1}">
           <x-p style="display:block;" data-odr-id="6"><x-s class="odr-list-marker">1.&#9;</x-s><x-s data-odr-id="7">a</x-s><wbr></x-p>
           <div class="odr-list" role="list">
@@ -143,23 +144,40 @@
         outline(flow)
       );
 
-      // Backspace at the start of an item merges it into the paragraph before
+      // Backspace at the start of an item takes its marker away, and a
+      // second one merges it into the paragraph before
       reset();
       select(run(14).firstChild, 0);
       check("Backspace at the start of an item is taken", input("deleteContentBackward") === "taken", refusals);
       check(
-        "and joins the paragraph before, the item gone",
-        outline(flow) === "before (1.{a (a){xb})} 2.{c}) after",
+        "and takes the paragraph out of the list, which counts on",
+        outline(flow) === "before (1.{a (a){x})}) b (2.{c}) after",
         outline(flow)
       );
       check(
-        "as one merge of what comes before it",
-        ops().length === 1 && ops()[0].op === "mergeParagraph" &&
-          ops()[0].paragraph === 10 && ops()[0].next === 13,
+        "as one list change",
+        ops().length === 1 && ops()[0].op === "setParagraphList" &&
+          ops()[0].id === 13 && ops()[0].list === null &&
+          JSON.stringify(ops()[0].from) === '{"type":"ordered","level":0,"style":"L1"}',
+        ops()
+      );
+      select(run(14).firstChild, 0);
+      input("deleteContentBackward");
+      check(
+        "a second Backspace joins the paragraph before",
+        outline(flow) === "before (1.{a (a){xb})}) (2.{c}) after",
+        outline(flow)
+      );
+      check(
+        "as a merge of what comes before it",
+        ops()[1].op === "mergeParagraph" && ops()[1].paragraph === 10 &&
+          ops()[1].next === 13,
         ops()
       );
       odr.editing.undo();
+      odr.editing.undo();
       check("undo puts the item back", outline(flow) === start, outline(flow));
+      check("as it was", flow.innerHTML === source);
 
       // Delete at the end of the last item takes the paragraph after the list
       reset();
@@ -177,7 +195,13 @@
       select(run(7).firstChild, 0);
       input("deleteContentBackward");
       check(
-        "Backspace at the start of a list joins the paragraph before it",
+        "Backspace at the start of a list takes the first item out",
+        outline(flow) === "before a ({(a){x})} 2.{b} 3.{c}) after",
+        outline(flow)
+      );
+      input("deleteContentBackward");
+      check(
+        "and a second joins it to the paragraph before",
         outline(flow) === "beforea ({(a){x})} 2.{b} 3.{c}) after",
         outline(flow)
       );
@@ -202,6 +226,170 @@
       );
       odr.editing.undo();
       check("which undo takes back", outline(flow) === start, outline(flow));
+
+      note("list changes");
+
+      // a list button on a paragraph in none opens a list of that kind
+      reset();
+      select(run(19).firstChild, 2);
+      check("a bullet toggle is taken", odr.editing.toggle("unorderedList") === true, refusals);
+      check(
+        "and makes a list of its own",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c}) (•{after})",
+        outline(flow)
+      );
+      check(
+        "as one list change the core picks the style of",
+        ops().length === 1 && ops()[0].op === "setParagraphList" &&
+          ops()[0].from === null &&
+          JSON.stringify(ops()[0].list) === '{"type":"unordered","level":0}',
+        ops()
+      );
+      odr.editing.toggle("unorderedList");
+      check("and again takes it away", outline(flow) === start, outline(flow));
+
+      // a numbered paragraph next to a numbered list joins it
+      reset();
+      select(run(19).firstChild, 2);
+      odr.editing.toggle("orderedList");
+      check(
+        "a number toggle beside a numbered list joins it",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c} 4.{after})",
+        outline(flow)
+      );
+      check(
+        "under its style",
+        JSON.stringify(ops()[0].list) === '{"type":"ordered","level":0,"style":"L1"}',
+        ops()
+      );
+
+      // on a collapsed caret in a list the button switches the whole list
+      reset();
+      var changes = [];
+      odr.onSelectionChange = function (summary) {
+        changes.push(summary);
+      };
+      select(run(3).firstChild, 0);
+      document.dispatchEvent(new Event("selectionchange"));
+      check(
+        "a paragraph in no list reports none",
+        changes.length > 0 && changes[changes.length - 1].list === null,
+        changes
+      );
+      select(run(14).firstChild, 0);
+      document.dispatchEvent(new Event("selectionchange"));
+      check(
+        "the selection reports the list and the level",
+        changes.length > 0 && changes[changes.length - 1].list === "ordered" &&
+          changes[changes.length - 1].level === 0,
+        changes
+      );
+      odr.editing.toggle("unorderedList");
+      check(
+        "a bullet toggle in a numbered list switches it whole",
+        outline(flow) === "before (•{a (◦{x})} •{b} •{c}) after",
+        outline(flow)
+      );
+      check("one change for each paragraph", ops().length === 4, ops());
+      odr.editing.undo();
+      check("one undo takes the gesture back", outline(flow) === start, outline(flow));
+      check("as it was", flow.innerHTML === source);
+      odr.onSelectionChange = function () {};
+
+      // the button of the kind a paragraph has takes it out
+      reset();
+      select(run(14).firstChild, 0, run(14).firstChild, 1);
+      odr.editing.toggle("orderedList");
+      check(
+        "a number toggle on a numbered item takes it out",
+        outline(flow) === "before (1.{a (a){x})}) b (2.{c}) after",
+        outline(flow)
+      );
+
+      // Tab and Shift+Tab move an item a level
+      function key(shift) {
+        var event = new KeyboardEvent("keydown", {
+          key: "Tab",
+          shiftKey: shift,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+      reset();
+      select(run(14).firstChild, 0);
+      check("Tab in an item is taken", key(false) === true);
+      check(
+        "and puts it under the item before",
+        outline(flow) === "before (1.{a (a){x} b){b})} 2.{c}) after",
+        outline(flow)
+      );
+      check(
+        "keeping the style",
+        JSON.stringify(ops()[0].list) === '{"type":"ordered","level":1,"style":"L1"}',
+        ops()
+      );
+      key(true);
+      check("Shift+Tab takes it back up", outline(flow) === start, outline(flow));
+      key(true);
+      check(
+        "and at the top out of the list",
+        outline(flow) === "before (1.{a (a){x})}) b (2.{c}) after",
+        outline(flow)
+      );
+
+      reset();
+      select(run(7).firstChild, 0);
+      check("Tab in the first item is the core's refusal", key(false) === true &&
+        refusals.length === 1 && outline(flow) === start, refusals);
+      reset();
+      select(run(19).firstChild, 0);
+      check("Tab outside a list is the browser's", key(false) === false);
+
+      // a host states a level
+      reset();
+      select(run(17).firstChild, 0);
+      check("format of a level is taken", odr.editing.format({ level: 1 }) === true, refusals);
+      check(
+        "and moves the item",
+        outline(flow) === "before (1.{a (a){x})} 2.{b (a){c})}) after",
+        outline(flow)
+      );
+      check("a level too deep is refused", odr.editing.format({ level: 3 }) === false);
+
+      // Enter in an empty item ends the list there
+      reset();
+      select(run(17).firstChild, 1);
+      input("insertParagraph");
+      check("Enter in an empty item is taken", input("insertParagraph") === "taken", refusals);
+      check(
+        "and takes it out of the list",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c})  after",
+        outline(flow)
+      );
+      check(
+        "as a list change after the split",
+        ops().length === 2 && ops()[1].op === "setParagraphList" && ops()[1].list === null,
+        ops()
+      );
+
+      // a list change another participant made
+      reset();
+      odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+      check(
+        "another participant's list change is taken",
+        odr.editing.receive({ type: "transaction", revision: 2, ops: [
+          { op: "setParagraphList", id: 18, from: null, list: { type: "ordered", level: 0, style: "L1" } },
+        ] }) === true,
+        refusals
+      );
+      check(
+        "and shows",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c} 4.{after})",
+        outline(flow)
+      );
+      odr.editing.disconnect();
     </script>
   </body>
 </html>

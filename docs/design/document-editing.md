@@ -430,10 +430,47 @@ into one op, unless an op that names the paragraph lies between them.
 the host's `format` aligns, because an alignment moves no range, but a chord
 refuses, as every chord does.
 
+## Lists
+
+```json
+{"op": "setParagraphList", "id": 9, "from": null,
+ "list": {"type": "ordered", "level": 0, "style": "L1"}}
+```
+
+How a paragraph joins and leaves a list, in the core and on the page, is in
+[list editing](list-editing.md).
+
+### 20. The editor makes lists through `format`
+
+`odr.editing.format({list})` with `ordered` or `unordered` puts every
+paragraph that the selection reaches into a list of that kind, each at its own
+level. On a collapsed caret in a list it switches the whole list. `null` takes
+the paragraphs out of their lists. `format({level})` moves listed paragraphs
+to a level, from 0. `toggle("orderedList")` and `toggle("unorderedList")` take
+the paragraphs out where all of them have that kind already, and otherwise
+state it. `onSelectionChange` reports `list`, `null` where no paragraph is in
+one, and `level` where the paragraphs agree.
+
+On the keyboard:
+- Tab moves the listed paragraphs a level deeper and Shift+Tab a level
+  higher, out of the list from the top level. Outside a list Tab stays the
+  browser's.
+- Enter in an empty item takes it a level higher, or out of the list from the
+  top level.
+- Backspace at the start of an item takes it out of its list; a second
+  Backspace merges it as before.
+
+The editor checks a level the way the core does before anything changes, and
+refuses one deeper than the item before allows with `range`.
+
+The page mirrors the core's cuts and joins in its own DOM. It logs every move,
+so an undo puts the DOM back exactly. Each top-level list states its style and
+levels in `data-odr-list`, and the page counts a moved or new item from it.
+Where no neighbour has a list of the kind, the page shows the core's default
+levels.
+
 ## Open items
 
-- Lists are made, changed and left only by the phases still to come in
-  [list editing](list-editing.md).
 - A mark over a text box refuses like a replace does, although a mark loses
   nothing.
 - ODF percentage sizes are read as resolved lengths; whether they are ever

@@ -3006,3 +3006,30 @@ TEST(html, a_trailing_line_break_leaves_a_blank_last_line) {
   EXPECT_NE(page.find("</x-s><br>"), std::string::npos) << page;
   EXPECT_NE(page.find("three</x-s><wbr>"), std::string::npos) << page;
 }
+
+// The page counts a moved or new item from what its top-level list states.
+TEST(html, an_editable_list_states_its_style_and_levels) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1"><text:list-level-style-bullet )"
+      R"(text:level="1" text:bullet-char="-"/></text:list-style>)"
+      R"(</office:automatic-styles><office:body><office:text>)"
+      R"(<text:list text:style-name="L1"><text:list-item><text:p>a</text:p>)"
+      R"(<text:list><text:list-item><text:p>b</text:p></text:list-item>)"
+      R"(</text:list></text:list-item></text:list>)"
+      R"(</office:text></office:body></office:document>)";
+  const Document document =
+      open(File::from_memory(source)).as_document_file().document();
+  const std::string editable = document_html(document, true);
+  EXPECT_EQ(occurrences(editable, "data-odr-list="), 1);
+  EXPECT_NE(editable.find(R"(data-odr-list="{&quot;levels&quot;:[{)"
+                          R"(&quot;format&quot;:&quot;bullet&quot;,)"
+                          R"(&quot;label&quot;:&quot;-&quot;)"),
+            std::string::npos);
+  EXPECT_NE(editable.find(R"(&quot;style&quot;:&quot;L1&quot;}")"),
+            std::string::npos);
+  EXPECT_EQ(document_html(document, false).find("data-odr-list="),
+            std::string::npos);
+}

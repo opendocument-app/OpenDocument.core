@@ -43,6 +43,11 @@ The release run heads these entries with the version and opens a fresh
   the document gains on first use; a docx without lists gains a numbering
   part. Leaving the middle of a list keeps the numbers after it counting on.
 - A docx list ends where a first-level item has another `w:numId`.
+- The page makes lists: `format({list: "ordered" | "unordered" | null})`,
+  `format({level})`, and `toggle("orderedList")` / `toggle("unorderedList")`,
+  which on a caret in a list switch the whole list. Tab and Shift+Tab move an
+  item a level. Enter in an empty item and Backspace at the start of one take
+  it out of its list. `onSelectionChange` reports `list` and `level`.
 
 ### API
 

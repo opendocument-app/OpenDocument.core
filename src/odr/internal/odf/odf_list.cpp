@@ -616,6 +616,27 @@ paragraph_list(const ElementRegistry &registry,
   return ParagraphList(type, level - 1).with_style(std::move(style));
 }
 
+ListDefinition list_definition(const ElementRegistry &registry,
+                               const StyleRegistry &styles,
+                               ElementIdentifier list_id) {
+  ListDefinition result;
+  for (; list_id != null_element_id && result.style.empty();
+       list_id = registry.element_at(list_id).parent_id) {
+    const ElementRegistry::Element &element = registry.element_at(list_id);
+    if (element.type == ElementType::list) {
+      result.style = element.node.attribute("text:style-name").value();
+    } else if (element.type != ElementType::list_item) {
+      break;
+    }
+  }
+  if (const pugi::xml_node list_style = styles.list_style_node(result.style)) {
+    for (std::uint32_t level = 0; level < max_level; ++level) {
+      result.levels.push_back(read_level(list_style, level, styles));
+    }
+  }
+  return result;
+}
+
 void set_paragraph_list(ElementRegistry &registry, StyleRegistry &styles,
                         const ElementIdentifier paragraph_id,
                         const std::optional<ParagraphList> &list) {

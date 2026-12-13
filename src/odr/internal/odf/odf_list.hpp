@@ -3,6 +3,8 @@
 #include <odr/definitions.hpp>
 #include <odr/document_element.hpp>
 
+#include <odr/internal/common/list_numbering.hpp>
+
 #include <optional>
 
 namespace odr::internal::odf {
@@ -19,6 +21,12 @@ void resolve_list_numbering(ElementRegistry &registry,
 /// none.
 std::optional<ParagraphList> paragraph_list(const ElementRegistry &registry,
                                             ElementIdentifier paragraph_id);
+
+/// The style @p list_id numbers with, its own or its nearest list ancestor's,
+/// and that style's levels.
+ListDefinition list_definition(const ElementRegistry &registry,
+                               const StyleRegistry &styles,
+                               ElementIdentifier list_id);
 
 /// Puts @p paragraph_id into @p list, or takes it out of its list where that
 /// is none, as `Paragraph::set_list` says; the numbers are the caller's.

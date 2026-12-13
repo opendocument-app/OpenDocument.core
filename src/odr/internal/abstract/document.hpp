@@ -754,6 +754,12 @@ public:
 
   [[nodiscard]] virtual ListType
   list_type(ElementIdentifier element_id) const = 0;
+  /// The style the list numbers with and its levels; empty where the format
+  /// writes no lists.
+  [[nodiscard]] virtual ListDefinition
+  list_definition([[maybe_unused]] const ElementIdentifier element_id) const {
+    return {};
+  }
 };
 
 class ListItemAdapter {

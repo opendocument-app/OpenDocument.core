@@ -1,7 +1,8 @@
 # List editing design
 
-Status: phase 1 landed (items behave in odt and docx); phase 2 has its core
-(`setParagraphList` in odt and docx), the page is next; phases 3–4 are a plan.
+Status: phases 1 and 2 landed (items behave, and lists are made, switched,
+leveled and left, in odt and docx, core and page); the bindings, and phases
+3–4, are a plan.
 Shared rules are in [editing](editing.md) and
 [document editing](document-editing.md).
 
