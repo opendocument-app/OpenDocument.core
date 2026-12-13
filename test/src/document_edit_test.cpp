@@ -1893,6 +1893,41 @@ TEST(DocumentEdit, a_frame_moves_and_takes_another_size) {
                std::invalid_argument);
 }
 
+TEST(DocumentEdit, a_pptx_picture_reads_as_a_frame_with_its_image) {
+  const Document document = package_of(
+      {{"ppt/presentation.xml",
+        R"(<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" )"
+        R"(xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">)"
+        R"(<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>)"},
+       {"ppt/_rels/presentation.xml.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>)"
+        R"(</Relationships>)"},
+       {"ppt/slides/_rels/slide1.xml.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/>)"
+        R"(</Relationships>)"},
+       {"ppt/media/image1.png", "not a png"},
+       {"ppt/slides/slide1.xml",
+        R"(<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" )"
+        R"(xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" )"
+        R"(xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">)"
+        R"(<p:cSld><p:spTree><p:pic><p:nvPicPr><p:cNvPr id="2" name="Picture" )"
+        R"(descr="a cover"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill>)"
+        R"(<a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch>)"
+        R"(</p:blipFill><p:spPr><a:xfrm><a:off x="360000" y="0"/>)"
+        R"(<a:ext cx="720000" cy="360000"/></a:xfrm></p:spPr></p:pic>)"
+        R"(</p:spTree></p:cSld></p:sld>)"}});
+
+  const Frame frame = nth_of_type(document, ElementType::frame, 0).as_frame();
+  EXPECT_EQ(box_of(frame), "1.0 0.0 2.0 1.0");
+  const Image image = nth_of_type(document, ElementType::image, 0).as_image();
+  EXPECT_EQ(image.href(), "/ppt/media/image1.png");
+  EXPECT_TRUE(image.is_internal());
+  EXPECT_EQ(image.description(), "a cover");
+  EXPECT_EQ(util::stream::read(*image.file()->stream()), "not a png");
+}
+
 TEST(DocumentEdit, docx_list_structure_refuses_edits_without_mutation) {
   const Document document =
       docx_of(R"(<w:p><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr>)"

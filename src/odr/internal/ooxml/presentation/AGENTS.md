@@ -145,8 +145,10 @@ which part it writes.
 1. The shapes a master or layout draws are not rendered: `slide_master_page`
    returns null. `p:otherStyle` is not read.
    `a:custGeom` and `a:gradFill` are not modelled.
-2. Images are not modelled. There is no `p:pic` or `a:blip` parser entry, and
-   `image_href` reads `xlink:href`, which a pptx never carries.
+2. A picture is a frame holding one image, its `p:blipFill`, whose `a:blip`
+   names its part by a relationship of the slide (`slide_related_part`). Its
+   crop (`a:srcRect`) and tiling are not read, nor a picture a layout or
+   master draws.
 3. Table cell styles: `a:tcPr` (fills, borders, margins) is not translated.
 4. A shape moves and resizes through its own `a:xfrm`, which a placeholder
    that states none gets as a copy of its layout's. Groups are not parsed,

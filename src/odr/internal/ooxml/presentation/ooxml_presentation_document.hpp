@@ -63,6 +63,11 @@ public:
   /// it relates no layout.
   [[nodiscard]] const LayoutStyle *
   slide_style(ElementIdentifier element_id) const;
+  /// The part the relationship @p id of the slide holding @p node leads to;
+  /// none where @p node is on no slide or the slide has no such
+  /// relationship.
+  [[nodiscard]] std::optional<AbsPath>
+  slide_related_part(pugi::xml_node node, const std::string &id) const;
   /// `p:defaultTextStyle`, the list style every shape starts from.
   [[nodiscard]] pugi::xml_node default_text_style() const;
   /// The shared slide layout, plus the ground this slide states or inherits.

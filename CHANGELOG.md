@@ -104,6 +104,7 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- pptx pictures (`p:pic`) show, at their place and size.
 - pptx bullets and numbering show: `a:buChar`, `a:buAutoNum` and `a:buNone`
   through the master, layout and shape list styles, counted as LibreOffice
   counts them, with symbol-font glyphs in Unicode. A paragraph's `indent`
