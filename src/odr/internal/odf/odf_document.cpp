@@ -116,12 +116,7 @@ void Document::init_(const pugi::xml_node content_root,
       gradient_angles_in_tenths(
           content_root.attribute("office:version").value(), m_generator));
 
-  resolve_list_numbering(m_element_registry, m_style_registry, m_root_element);
-  // a header or footer numbers its lists of its own
-  for (const auto &[_, master_page_id] : m_style_registry.master_pages()) {
-    resolve_list_numbering(m_element_registry, m_style_registry,
-                           master_page_id);
-  }
+  renumber_lists();
 
   set_adapters_(create_adapters(*this, m_element_registry));
   load_layouts_(body_content(content_root));
@@ -200,6 +195,15 @@ StyleRegistry &Document::style_registry() { return m_style_registry; }
 
 const ElementRegistry &Document::element_registry() const {
   return m_element_registry;
+}
+
+void Document::renumber_lists() {
+  resolve_list_numbering(m_element_registry, m_style_registry, m_root_element);
+  // a header or footer numbers its lists of its own
+  for (const auto &[_, master_page_id] : m_style_registry.master_pages()) {
+    resolve_list_numbering(m_element_registry, m_style_registry,
+                           master_page_id);
+  }
 }
 
 const StyleRegistry &Document::style_registry() const {
@@ -2147,22 +2151,37 @@ public:
   [[nodiscard]] ElementIdentifier
   paragraph_split(const ElementIdentifier element_id,
                   const ElementIdentifier after_id) const override {
-    return TreeEditor(*m_registry).split(element_id, after_id);
+    const TreeEditor editor(*m_registry);
+    const ElementIdentifier next_id = editor.split(element_id, after_id);
+    // the new paragraph opens an item of its own; a header has no marker
+    if (const ElementIdentifier item_id = element_parent(element_id);
+        element_type(item_id) == ElementType::list_item &&
+        std::strcmp(get_node(item_id).name(), "text:list-header") != 0) {
+      pugi::xml_node copy = get_node(editor.split(item_id, element_id));
+      // a start value would restart the counter, and an id is unique
+      copy.remove_attribute("text:start-value");
+      copy.remove_attribute("xml:id");
+      m_document->renumber_lists();
+    }
+    return next_id;
   }
 
   void paragraph_merge_next(const ElementIdentifier element_id) const override {
-    const ElementIdentifier next_id = element_next_sibling(element_id);
+    const TreeEditor editor(*m_registry);
+    const ElementIdentifier next_id = editor.next_across_lists(element_id);
     if (next_id == null_element_id ||
         element_type(next_id) != ElementType::paragraph) {
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
-    TreeEditor(*m_registry).merge_next(element_id);
+    editor.merge(element_id, next_id);
+    m_document->renumber_lists();
   }
 
   void paragraph_unmerge(const ElementIdentifier element_id,
                          const ElementIdentifier after_id,
                          const ElementIdentifier next_id) const override {
     TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
+    m_document->renumber_lists();
   }
 
   [[nodiscard]] ElementIdentifier
@@ -2575,6 +2594,11 @@ public:
   [[nodiscard]] std::optional<std::uint32_t>
   list_item_number(const ElementIdentifier element_id) const override {
     return m_registry->list_marker(element_id).number;
+  }
+
+  [[nodiscard]] std::optional<ListCount>
+  list_item_count(const ElementIdentifier element_id) const override {
+    return m_registry->list_marker(element_id).count;
   }
 
   [[nodiscard]] TableDimensions

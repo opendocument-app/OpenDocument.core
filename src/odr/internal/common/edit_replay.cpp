@@ -26,6 +26,29 @@ namespace odr::internal {
 
 namespace {
 
+bool is_list(const Element &element) {
+  return element.type() == ElementType::list ||
+         element.type() == ElementType::list_item;
+}
+
+/// What a merge into @p paragraph takes from: its next sibling, or past the
+/// ends of the list items and lists around them, the first element of the
+/// next item or of what follows the list.
+Element merged_into(const Element &paragraph) {
+  Element at = paragraph;
+  while (!at.next_sibling()) {
+    at = at.parent();
+    if (!at || !is_list(at)) {
+      return {};
+    }
+  }
+  Element next = at.next_sibling();
+  while (next && is_list(next)) {
+    next = next.first_child();
+  }
+  return next;
+}
+
 template <typename T> T integer(const nlohmann::json &value) {
   if (value.is_number_unsigned()) {
     const auto number = value.get<std::uint64_t>();
@@ -514,7 +537,7 @@ private:
   nlohmann::json merge_paragraph(const nlohmann::json &op) const {
     const Paragraph paragraph = paragraph_of(op, "paragraph");
     const Element next = element_of(op, "next");
-    if (paragraph.next_sibling() != next) {
+    if (merged_into(paragraph) != next) {
       throw std::invalid_argument("element " +
                                   std::to_string(next.identifier()) +
                                   " does not follow the paragraph");

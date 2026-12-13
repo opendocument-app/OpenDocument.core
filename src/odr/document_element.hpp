@@ -22,6 +22,7 @@ struct TableRowStyle;
 struct TableCellStyle;
 struct GraphicStyle;
 struct PageLayout;
+class ListCount;
 } // namespace odr
 
 namespace odr::internal::abstract {
@@ -584,6 +585,9 @@ public:
   [[nodiscard]] std::string marker() const;
   /// The counter behind `marker`, absent for an unordered item.
   [[nodiscard]] std::optional<std::uint32_t> number() const;
+  /// How `marker` was counted, for counting again after an edit; absent
+  /// where the engine's edits leave every marker as it is.
+  [[nodiscard]] std::optional<ListCount> count() const;
 };
 
 /// Represents a table element in a document.

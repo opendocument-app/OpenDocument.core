@@ -4,6 +4,7 @@
 #include <odr/document_element.hpp>
 #include <odr/exceptions.hpp>
 
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -79,14 +80,7 @@ public:
       throw UnsupportedOperation();
     }
     require_owned_node_(element_id);
-    const NodeSpan span = node_span(element_id);
-    // an empty text node, which prints as nothing, marks the exact place,
-    // also among nodes the registry does not know
-    m_registry->parked_markers().emplace(
-        m_registry->resolve_id(element_id),
-        span.first.parent().insert_child_before(pugi::node_pcdata, span.first));
-    m_registry->park(element_id);
-    move_nodes(span, parking_of(span.first));
+    remove_(element_id);
   }
 
   /// Removes @p element_id and frees its nodes, for a rewrite no edit takes
@@ -130,9 +124,9 @@ public:
     return root_id;
   }
 
-  /// Undoes @ref merge_next: puts back @p next_id, the element the merge
-  /// removed, after @p element_id, and moves everything after @p after_id
-  /// into it, splitting as @ref split does.
+  /// Undoes @ref merge: puts back @p next_id, the element the merge removed,
+  /// with the list items and lists it emptied, and moves everything after
+  /// @p after_id into it, splitting as @ref split does.
   void unmerge(const ElementIdentifier element_id,
                const ElementIdentifier after_id,
                const ElementIdentifier next_id) const {
@@ -141,10 +135,23 @@ public:
                                   " has not been removed");
     }
     check_split_(element_id, after_id);
+    // the outermost first: each is linked back into the one before
+    std::vector<ElementIdentifier> holders;
+    for (ElementIdentifier holder_id = m_registry->parked_parent(next_id);
+         holder_id != null_element_id &&
+         m_registry->parked_root(holder_id) == holder_id;
+         holder_id = m_registry->parked_parent(holder_id)) {
+      holders.push_back(holder_id);
+    }
+    for (const ElementIdentifier holder_id : holders | std::views::reverse) {
+      restore_holder_(holder_id);
+    }
     static_cast<void>(restore(next_id));
-    if (m_registry->element_at(next_id).previous_sibling_id !=
-        m_registry->resolve_id(element_id)) {
-      remove(next_id);
+    if (next_across_lists(element_id) != m_registry->resolve_id(next_id)) {
+      const ElementIdentifier holder_id =
+          m_registry->element_at(next_id).parent_id;
+      remove_(next_id);
+      remove_emptied_(holder_id);
       throw std::invalid_argument(
           "TreeEditor::unmerge: the removed element did not follow");
     }
@@ -179,17 +186,40 @@ public:
     return holder_id;
   }
 
-  /// Takes the children of @p element_id's next sibling and removes it.
-  void merge_next(const ElementIdentifier element_id) const {
-    const ElementIdentifier next_id =
-        m_registry->element_at(element_id).next_sibling_id;
-    if (next_id == null_element_id) {
-      throw std::invalid_argument("TreeEditor::merge_next: nothing follows");
+  /// What a merge into @p element_id takes from: its next sibling, or past the
+  /// ends of the list items and lists around them, the first element of the
+  /// next item or of what follows the list. Null where nothing does.
+  [[nodiscard]] ElementIdentifier
+  next_across_lists(const ElementIdentifier element_id) const {
+    ElementIdentifier at_id = m_registry->resolve_id(element_id);
+    while (m_registry->element_at(at_id).next_sibling_id == null_element_id) {
+      at_id = m_registry->element_at(at_id).parent_id;
+      if (at_id == null_element_id || !is_list_(at_id)) {
+        return null_element_id;
+      }
     }
-    require_owned_node_(element_id);
-    require_owned_node_(next_id);
+    ElementIdentifier next_id = m_registry->element_at(at_id).next_sibling_id;
+    while (next_id != null_element_id && is_list_(next_id)) {
+      next_id = m_registry->element_at(next_id).first_child_id;
+    }
+    return next_id;
+  }
+
+  /// Takes the children of @p next_id, which @ref next_across_lists names,
+  /// and removes it with the list items and lists that leaves empty.
+  void merge(const ElementIdentifier element_id,
+             const ElementIdentifier next_id) const {
+    if (next_id == null_element_id ||
+        next_across_lists(element_id) != m_registry->resolve_id(next_id)) {
+      throw std::invalid_argument("TreeEditor::merge: it does not follow");
+    }
+    require_owned_node_(element_id, true);
+    require_owned_node_(next_id, true);
     move_children_(next_id, null_element_id, element_id);
-    remove(next_id);
+    const ElementIdentifier holder_id =
+        m_registry->element_at(next_id).parent_id;
+    remove_(next_id);
+    remove_emptied_(holder_id);
   }
 
   /// An empty element of the same kind after @p element_id.
@@ -219,11 +249,77 @@ public:
 private:
   Registry *m_registry{nullptr};
 
+  void remove_(const ElementIdentifier element_id) const {
+    const NodeSpan span = node_span(element_id);
+    // an empty text node, which prints as nothing, marks the exact place,
+    // also among nodes the registry does not know
+    m_registry->parked_markers().emplace(
+        m_registry->resolve_id(element_id),
+        span.first.parent().insert_child_before(pugi::node_pcdata, span.first));
+    m_registry->park(element_id);
+    move_nodes(span, parking_of(span.first));
+  }
+
+  [[nodiscard]] bool is_list_(const ElementIdentifier element_id) const {
+    const ElementType type = m_registry->element_at(element_id).type;
+    return type == ElementType::list || type == ElementType::list_item;
+  }
+
+  /// Whether @p element_id is a list item that only the registry knows, on
+  /// the node of the paragraph it holds, as docx builds them. A split or a
+  /// removal of one changes the registry alone.
+  [[nodiscard]] bool
+  is_registry_item_(const ElementIdentifier element_id) const {
+    const auto &element = m_registry->element_at(element_id);
+    return element.type == ElementType::list_item &&
+           element.first_child_id != null_element_id &&
+           m_registry->element_at(element.first_child_id).node == element.node;
+  }
+
+  /// Removes @p holder_id and the lists and list items above it while each is
+  /// empty. One whose node is parked already was on the node of a paragraph
+  /// that went, as docx builds them, so only the registry knew it.
+  void remove_emptied_(ElementIdentifier holder_id) const {
+    while (holder_id != null_element_id && is_list_(holder_id) &&
+           m_registry->element_at(holder_id).first_child_id ==
+               null_element_id) {
+      const ElementIdentifier parent_id =
+          m_registry->element_at(holder_id).parent_id;
+      if (is_parked_(m_registry->element_at(holder_id).node)) {
+        m_registry->park(holder_id);
+      } else {
+        remove_(holder_id);
+      }
+      holder_id = parent_id;
+    }
+  }
+
+  [[nodiscard]] static bool is_parked_(const pugi::xml_node node) {
+    const pugi::xml_node parking = node.root().child(parking_name);
+    for (pugi::xml_node at = node; at; at = at.parent()) {
+      if (at == parking) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Undoes one step of @ref remove_emptied_.
+  void restore_holder_(const ElementIdentifier holder_id) const {
+    if (m_registry->parked_markers().find(holder_id) != nullptr) {
+      static_cast<void>(restore(holder_id));
+    } else {
+      m_registry->unpark(holder_id);
+    }
+  }
+
   /// Refuses a split of @p element_id after @p after_id that @ref split would
   /// not make, before anything moves.
   void check_split_(const ElementIdentifier element_id,
                     const ElementIdentifier after_id) const {
-    require_owned_node_(element_id);
+    if (!is_registry_item_(element_id)) {
+      require_owned_node_(element_id, true);
+    }
     if (after_id == null_element_id) {
       return;
     }
@@ -267,23 +363,28 @@ private:
     return split_level_(element_id, stays_id);
   }
 
-  /// Synthetic wrappers share a node and need format-specific structural edits.
-  void require_owned_node_(const ElementIdentifier id) const {
+  /// Synthetic wrappers share a node and need format-specific structural
+  /// edits. A split and a merge handle a list item that does, which
+  /// @p in_item allows.
+  void require_owned_node_(const ElementIdentifier id,
+                           const bool in_item = false) const {
     const auto &element = m_registry->element_at(id);
-    for (const ElementIdentifier neighbour :
-         {element.parent_id, element.first_child_id}) {
-      if (neighbour != null_element_id &&
-          m_registry->element_at(neighbour).node == element.node) {
-        throw UnsupportedOperation();
-      }
+    if (element.parent_id != null_element_id &&
+        !(in_item && is_registry_item_(element.parent_id)) &&
+        m_registry->element_at(element.parent_id).node == element.node) {
+      throw UnsupportedOperation();
+    }
+    if (element.first_child_id != null_element_id &&
+        m_registry->element_at(element.first_child_id).node == element.node) {
+      throw UnsupportedOperation();
     }
   }
 
   /// A copy of @p element_id right after it, with what the format says about
   /// it and none of its content.
-  ElementIdentifier
-  clone_shell_after_(const ElementIdentifier element_id) const {
-    require_owned_node_(element_id);
+  ElementIdentifier clone_shell_after_(const ElementIdentifier element_id,
+                                       const bool in_item = false) const {
+    require_owned_node_(element_id, in_item);
     const pugi::xml_node node = m_registry->element_at(element_id).node;
     const ElementType type = m_registry->element_at(element_id).type;
 
@@ -308,8 +409,36 @@ private:
   /// Copies @p element_id's shell and moves what follows @p after_id into it.
   ElementIdentifier split_level_(const ElementIdentifier element_id,
                                  const ElementIdentifier after_id) const {
-    const ElementIdentifier copy_id = clone_shell_after_(element_id);
+    if (is_registry_item_(element_id)) {
+      return split_registry_item_(element_id, after_id);
+    }
+    const ElementIdentifier copy_id = clone_shell_after_(element_id, true);
     move_children_(element_id, after_id, copy_id);
+    return copy_id;
+  }
+
+  /// @ref split_level_ of a list item on the node of the paragraph it holds:
+  /// the new item is on the node of the first child that moves.
+  ElementIdentifier
+  split_registry_item_(const ElementIdentifier element_id,
+                       const ElementIdentifier after_id) const {
+    const ElementIdentifier first_id =
+        after_id == null_element_id
+            ? m_registry->element_at(element_id).first_child_id
+            : m_registry->element_at(after_id).next_sibling_id;
+    if (first_id == null_element_id) {
+      throw std::invalid_argument(
+          "TreeEditor::split: a list item needs a paragraph to hold");
+    }
+    const auto &[copy_id, unused] = m_registry->create_element(
+        ElementType::list_item, m_registry->element_at(first_id).node);
+    m_registry->insert_sibling_after(element_id, copy_id);
+    for (ElementIdentifier child_id = first_id; child_id != null_element_id;) {
+      const ElementIdentifier next_id =
+          m_registry->element_at(child_id).next_sibling_id;
+      relink_(child_id, copy_id);
+      child_id = next_id;
+    }
     return copy_id;
   }
 

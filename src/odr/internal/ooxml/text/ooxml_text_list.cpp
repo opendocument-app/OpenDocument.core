@@ -86,16 +86,14 @@ pugi::xml_node level_node(const pugi::xml_node abstract_numbering,
 }
 
 ListLevel read_level(const pugi::xml_node node, const std::uint32_t level) {
-  ListLevel result;
-  result.format =
+  const ListNumberFormat format =
       parse_number_format(node.child("w:numFmt").attribute("w:val").value());
-  result.start = read_number(node.child("w:start").attribute("w:val"), 0);
-  result.label = node.child("w:lvlText").attribute("w:val").value();
-
-  if (result.format == ListNumberFormat::bullet) {
-    result.label = resolve_bullet(result.label, level, bullet_font(node));
+  std::string label = node.child("w:lvlText").attribute("w:val").value();
+  if (format == ListNumberFormat::bullet) {
+    label = resolve_bullet(label, level, bullet_font(node));
   }
-  return result;
+  return {format, std::move(label),
+          read_number(node.child("w:start").attribute("w:val"), 0)};
 }
 
 } // namespace
@@ -167,9 +165,7 @@ NumberingRegistry::abstract_numbering_(const std::string &num_id,
 
 ListLevel NumberingRegistry::level(const std::string &num_id,
                                    const std::uint32_t level) const {
-  ListLevel result;
-  result.format = ListNumberFormat::bullet;
-  result.label = resolve_bullet("", level);
+  ListLevel result(ListNumberFormat::bullet, resolve_bullet("", level), 1);
 
   const auto numbering_it = m_numbering.find(num_id);
   if (numbering_it == std::end(m_numbering)) {
@@ -194,7 +190,7 @@ ListLevel NumberingRegistry::level(const std::string &num_id,
 
   if (const pugi::xml_attribute start =
           override_node.child("w:startOverride").attribute("w:val")) {
-    result.start = read_number(start, 0);
+    result = result.with_start(read_number(start, 0));
   }
 
   return result;
@@ -233,18 +229,34 @@ void text::resolve_list_numbering(ElementRegistry &registry,
             properties.child("w:numId").attribute("w:val").value();
         const auto level = list_level(element.node);
         const ListLevel list_level = numbering.level(num_id, level);
-        const bool ordered = list_level.format != ListNumberFormat::bullet &&
-                             list_level.format != ListNumberFormat::none;
+        const bool ordered = list_level.format() != ListNumberFormat::bullet &&
+                             list_level.format() != ListNumberFormat::none;
 
         if (element.type == ElementType::list) {
           registry.set_list_type(child_id, ordered ? ListType::ordered
                                                    : ListType::unordered);
         } else {
-          ListMarker marker;
-          marker.text = counters[num_id].advance(level, list_level);
-          if (ordered) {
-            marker.number = counters[num_id].number(level);
+          std::vector<ListLevel> above;
+          for (std::uint32_t at = 0; at < level; ++at) {
+            above.push_back(numbering.level(num_id, at));
           }
+          ListMarker marker;
+          // an item a merge took the paragraph out of counts no more
+          if (element.first_child_id != null_element_id &&
+              registry.element_at(element.first_child_id).type ==
+                  ElementType::paragraph) {
+            // a level above that no item opened opens at its start, as
+            // LibreOffice counts a docx
+            for (std::uint32_t at = 0; at < level; ++at) {
+              counters[num_id].start(at, above[at]);
+            }
+            marker.text = counters[num_id].advance(level, list_level);
+            if (ordered) {
+              marker.number = counters[num_id].number(level);
+            }
+          }
+          marker.count = ListCount("w:numId " + num_id, level, list_level,
+                                   std::move(above));
           registry.set_list_marker(child_id, std::move(marker));
         }
       }

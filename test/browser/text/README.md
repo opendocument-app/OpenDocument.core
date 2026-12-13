@@ -9,6 +9,7 @@ open http://localhost:8734/tests.html
 open http://localhost:8734/early.html
 open http://localhost:8734/empty.html
 open http://localhost:8734/slides.html
+open http://localhost:8734/lists.html
 ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/text/serve
 open http://localhost:8734/concurrent.html   # ?seed=N repeats a run
 open http://localhost:8734/presence.html
@@ -34,6 +35,12 @@ by `test/browser/serve.py`.
 `empty.html` is a new document: one addressed paragraph and no run. The
 editor decides on load whether a page is its own, so that shape needs a page
 of its own.
+
+`lists.html` is an odt list as `translate` writes it, nested list and
+whitespace included: Enter opens the next item, Backspace and Delete join
+items, and the markers count again from each item's `data-odr-count`.
+`DocumentEdit.a_delete_across_items_replays_as_the_page_sends_it` replays its
+ops in the core.
 
 `slides.html` is a presentation cut down to two slides and the templates
 the renderer writes after them: `insertSlide` and `insertTextBox` clone a

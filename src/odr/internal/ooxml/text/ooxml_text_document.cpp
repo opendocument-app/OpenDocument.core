@@ -113,6 +113,10 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
 
 ElementRegistry &Document::element_registry() { return m_element_registry; }
 
+const NumberingRegistry &Document::numbering_registry() const {
+  return m_numbering_registry;
+}
+
 StyleRegistry &Document::style_registry() { return m_style_registry; }
 
 const ElementRegistry &Document::element_registry() const {
@@ -397,22 +401,33 @@ public:
   [[nodiscard]] ElementIdentifier
   paragraph_split(const ElementIdentifier element_id,
                   const ElementIdentifier after_id) const override {
-    return TreeEditor(*m_registry).split(element_id, after_id);
+    const TreeEditor editor(*m_registry);
+    const ElementIdentifier next_id = editor.split(element_id, after_id);
+    // each `w:p` with a `w:numPr` is an item, and the copy kept it
+    if (const ElementIdentifier item_id = element_parent(element_id);
+        element_type(item_id) == ElementType::list_item) {
+      static_cast<void>(editor.split(item_id, element_id));
+      renumber_lists_();
+    }
+    return next_id;
   }
 
   void paragraph_merge_next(const ElementIdentifier element_id) const override {
-    const ElementIdentifier next_id = element_next_sibling(element_id);
+    const TreeEditor editor(*m_registry);
+    const ElementIdentifier next_id = editor.next_across_lists(element_id);
     if (next_id == null_element_id ||
         element_type(next_id) != ElementType::paragraph) {
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
-    TreeEditor(*m_registry).merge_next(element_id);
+    editor.merge(element_id, next_id);
+    renumber_lists_();
   }
 
   void paragraph_unmerge(const ElementIdentifier element_id,
                          const ElementIdentifier after_id,
                          const ElementIdentifier next_id) const override {
     TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
+    renumber_lists_();
   }
 
   [[nodiscard]] ElementIdentifier
@@ -606,6 +621,11 @@ public:
     return m_registry->list_marker(element_id).number;
   }
 
+  [[nodiscard]] std::optional<ListCount>
+  list_item_count(const ElementIdentifier element_id) const override {
+    return m_registry->list_marker(element_id).count;
+  }
+
   [[nodiscard]] TableDimensions
   table_dimensions(const ElementIdentifier element_id) const override {
     const pugi::xml_node node = get_node(element_id);
@@ -786,6 +806,11 @@ public:
 
 private:
   const Document *m_document{nullptr};
+
+  void renumber_lists_() const {
+    resolve_list_numbering(*m_registry, m_document->numbering_registry(),
+                           m_document->root_element());
+  }
 
   [[nodiscard]] pugi::xml_node
   get_node(const ElementIdentifier element_id) const {

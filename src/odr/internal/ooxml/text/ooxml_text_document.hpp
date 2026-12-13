@@ -28,6 +28,7 @@ public:
   [[nodiscard]] const StyleRegistry &style_registry() const;
   [[nodiscard]] const Relations &document_relations() const;
   [[nodiscard]] const PageLayout &page_layout() const;
+  [[nodiscard]] const NumberingRegistry &numbering_registry() const;
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;

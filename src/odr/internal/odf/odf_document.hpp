@@ -35,6 +35,8 @@ public:
 
   [[nodiscard]] const ElementRegistry &element_registry() const;
   [[nodiscard]] const StyleRegistry &style_registry() const;
+  /// Numbers the lists and headings again, after an edit moved their items.
+  void renumber_lists();
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
