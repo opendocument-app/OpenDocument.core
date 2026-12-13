@@ -120,6 +120,17 @@ std::string destination(const std::string_view href) {
   return result + ">";
 }
 
+/// @p text on one line, as a heading or a table cell has to be: a hard break
+/// is a space.
+std::string one_line(std::string text) {
+  for (std::size_t at = text.find("\\\n"); at != std::string::npos;
+       at = text.find("\\\n", at)) {
+    text.replace(at, 2, " ");
+  }
+  std::ranges::replace(text, '\n', ' ');
+  return text;
+}
+
 class Writer final {
 public:
   Writer(const ElementRegistry &registry, const StyleRegistry &style_registry)
@@ -159,15 +170,19 @@ private:
         m_registry->element_text_style_index(id));
     if (level) {
       // the bold the parser adds to a heading is the heading's own
-      std::string text = inline_text(id, true, false);
-      std::ranges::replace(text, '\n', ' ');
+      const std::string text = one_line(inline_text(id, true, false));
       std::string result(*level, '#');
       if (!text.empty()) {
         result += ' ' + text;
       }
       return {result};
     }
-    return split_lines(inline_text(id, false, true));
+    // a break at the end of a paragraph is no break in markdown
+    std::string text = inline_text(id, false, true);
+    while (text.ends_with("\\\n") && !text.ends_with("\\\\\n")) {
+      text.resize(text.size() - 2);
+    }
+    return split_lines(text);
   }
 
   [[nodiscard]] Lines code_block(const ElementIdentifier id) const {
@@ -201,11 +216,24 @@ private:
 
   [[nodiscard]] Lines list(const ElementIdentifier id) const {
     const ElementRegistry::List &list = m_registry->list_element_at(id);
+    // paragraphs side by side in an item are only apart in a loose list
+    bool tight = list.tight;
+    for (ElementIdentifier item = first_child(id); item != null_element_id;
+         item = next(item)) {
+      for (ElementIdentifier child = first_child(item);
+           child != null_element_id && next(child) != null_element_id;
+           child = next(child)) {
+        tight = tight && !(m_registry->element_at(child).type ==
+                               ElementType::paragraph &&
+                           m_registry->element_at(next(child)).type ==
+                               ElementType::paragraph);
+      }
+    }
     Lines result;
     std::uint32_t number = list.start;
     for (ElementIdentifier item = first_child(id); item != null_element_id;
          item = next(item), ++number) {
-      if (!result.empty() && !list.tight) {
+      if (!result.empty() && !tight) {
         result.emplace_back();
       }
       std::string marker = list.type == ListType::ordered
@@ -219,7 +247,7 @@ private:
       Lines content;
       for (ElementIdentifier child = first_child(item);
            child != null_element_id; child = next(child)) {
-        if (!content.empty() && !list.tight) {
+        if (!content.empty() && !tight) {
           content.emplace_back();
         }
         const Lines lines = block(child);
@@ -249,10 +277,9 @@ private:
         std::string text;
         for (ElementIdentifier child = first_child(cell);
              child != null_element_id; child = next(child)) {
-          text += inline_text(child, head, false);
+          text += (text.empty() ? "" : " ") + inline_text(child, head, false);
         }
-        std::ranges::replace(text, '\n', ' ');
-        line += ' ' + text + " |";
+        line += ' ' + one_line(text) + " |";
         const std::optional<HorizontalAlign> align =
             m_registry->table_cell_element_at(cell).horizontal_align;
         rule += align == HorizontalAlign::center  ? " :---: |"
@@ -296,21 +323,13 @@ private:
   }
 
   /// The inline content of @p id, a hard break as `\` and a newline. With
-  /// @p own_strong, a bold span holding all of it is the block's own.
+  /// @p own_strong, a bold span at its top is the block's own, as a heading's.
   [[nodiscard]] std::string inline_text(const ElementIdentifier id,
                                         const bool own_strong,
                                         const bool line_start) const {
-    ElementIdentifier first = first_child(id);
-    if (own_strong && first != null_element_id &&
-        next(first) == null_element_id &&
-        m_registry->element_at(first).type == ElementType::span &&
-        m_registry->element_text_style_index(first) ==
-            m_style_registry->strong_style()) {
-      first = first_child(first);
-    }
     std::string result;
     bool at_line_start = line_start;
-    for (ElementIdentifier child = first; child != null_element_id;) {
+    for (ElementIdentifier child = first_child(id); child != null_element_id;) {
       // spans of one style side by side are one, or their delimiters would
       // run together
       const auto &element = m_registry->element_at(child);
@@ -326,7 +345,9 @@ private:
                        ? plain_text(end)
                        : inline_text(end, false, false);
         }
-        result += span(style, inner);
+        result += own_strong && style == m_style_registry->strong_style()
+                      ? inner
+                      : span(style, inner);
         child = end;
       } else {
         result += inline_element(child, at_line_start);
@@ -510,15 +531,27 @@ std::string write(const ElementRegistry &registry,
     const std::optional<std::size_t> index = index_of(child);
     // a block of the source with no text of its own, an empty heading say, is
     // in the gap before it already
-    if (!index.has_value() && !registry.is_edited(child)) {
+    if (!index.has_value() && registry.is_lossy(child)) {
       continue;
     }
     const bool in_order =
         index.has_value() && (!last.has_value() || *index > *last);
-    if (in_order) {
-      take_out(last.has_value() ? *last + 1 : 0, *index);
+    if (!result.empty() && result.back() != '\n') {
+      result += eol;
     }
-    const bool anew = !in_order || registry.is_edited(child);
+    if (!in_order) {
+      // a block the source does not have here follows the one before it, and
+      // what lay after that one waits for the next block it does have
+      if (any && !result.ends_with(std::string(eol) + std::string(eol))) {
+        result += eol;
+      }
+      result += write_block(registry, style_registry, child, eol);
+      any = true;
+      previous_anew = true;
+      continue;
+    }
+    take_out(last.has_value() ? *last + 1 : 0, *index);
+    const bool anew = registry.is_edited(child);
     // a block written anew does not run into the one before it
     if (any && (anew || previous_anew) && !has_blank_line(between)) {
       between.insert(0, eol);
@@ -533,10 +566,8 @@ std::string write(const ElementRegistry &registry,
       const ElementRegistry::Source &block = originals[*index].source;
       result += source.substr(block.begin, block.end - block.begin);
     }
-    between = in_order ? std::string(gap(*index)) : std::string();
-    if (in_order) {
-      last = index;
-    }
+    between = gap(*index);
+    last = index;
     any = true;
     previous_anew = anew;
   }

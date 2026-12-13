@@ -134,6 +134,12 @@ copies every range no edit marked (`mark_edited`) with the gap after it, and
 writes the rest anew. A removed block's gap keeps its non-blank lines, so a
 link definition outlives the paragraph above it.
 
+Edits go through `markdown_tree_edit` (`TreeEditor`), which marks every
+top-level block it reaches. `element_is_editable` is false in a lossy block.
+The page is told what markdown can hold (`data-odr-formats`,
+`data-odr-inserts`, written in `html/document.cpp`), and `text_set_style`
+throws for the rest.
+
 The writer's spelling must re-parse to the same tree. `markdown_writer_test`
 checks that over a corpus, and the same check passed on every markdown file
 of a large local checkout when it was written: run it on new input when the

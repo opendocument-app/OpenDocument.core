@@ -1,7 +1,7 @@
 # Markdown editing design
 
 A markdown file edits in its rendered view like an odt, and saves back as
-markdown. Status: step 1 done, steps 2 and 3 planned (below).
+markdown. Status: steps 1 and 2 done, step 3 planned (below).
 
 ## Decisions
 
@@ -39,6 +39,24 @@ alignment. Whitespace stays outside emphasis, so it still parses as
 emphasis. Text is escaped wherever it would read as syntax. A list keeps
 whether it was tight. A regenerated block re-parses to the same tree, which
 the tests check for every block of a corpus.
+
+### 4. The page offers what markdown can hold
+
+Markdown has bold, italic and strikethrough, and no underline, colour, size,
+font, alignment, picture, comment or table edit. The body says so:
+`data-odr-formats="bold italic strikethrough"` and an empty
+`data-odr-inserts`, which the page reads before it takes a gesture, and
+refuses the rest as `unsupportedEdit`. The engine throws
+`UnsupportedOperation` for them too, for a host that sends ops of its own.
+
+**Why:** an edit the file cannot hold would be lost at the save, or be
+refused only once the host applies it, long after the page showed it.
+
+**Tree.** `markdown::TreeEditor` splits, merges, removes and restores over the
+registry alone, as `xml::TreeEditor` does over a dom: a split paragraph in a
+list item opens an item of its own, a merge takes the lists it empties, and
+the ordered items number on. A style is spans: the run leaves the spans that
+held it and gets one for each style it keeps; the links stay around it.
 
 ## Steps
 
