@@ -7,7 +7,6 @@
 #include <ranges>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include <pugixml.hpp>
@@ -151,9 +150,8 @@ public:
     if (next_across_lists(element_id) != m_registry->resolve_id(next_id)) {
       const ElementIdentifier holder_id =
           m_registry->element_at(next_id).parent_id;
-      const pugi::xml_node node = m_registry->element_at(next_id).node;
       remove_(next_id);
-      remove_emptied_(holder_id, node);
+      remove_emptied_(holder_id);
       throw std::invalid_argument(
           "TreeEditor::unmerge: the removed element did not follow");
     }
@@ -220,9 +218,8 @@ public:
     move_children_(next_id, null_element_id, element_id);
     const ElementIdentifier holder_id =
         m_registry->element_at(next_id).parent_id;
-    const pugi::xml_node node = m_registry->element_at(next_id).node;
     remove_(next_id);
-    remove_emptied_(holder_id, node);
+    remove_emptied_(holder_id);
   }
 
   /// An empty element of the same kind after @p element_id.
@@ -280,23 +277,31 @@ private:
   }
 
   /// Removes @p holder_id and the lists and list items above it while each is
-  /// empty. One on a node named as @p node, the removed element's, is on a
-  /// paragraph's node, which only the registry knew it by.
-  void remove_emptied_(ElementIdentifier holder_id,
-                       const pugi::xml_node node) const {
+  /// empty. One whose node is parked already was on the node of a paragraph
+  /// that went, as docx builds them, so only the registry knew it.
+  void remove_emptied_(ElementIdentifier holder_id) const {
     while (holder_id != null_element_id && is_list_(holder_id) &&
            m_registry->element_at(holder_id).first_child_id ==
                null_element_id) {
       const ElementIdentifier parent_id =
           m_registry->element_at(holder_id).parent_id;
-      if (std::string_view(m_registry->element_at(holder_id).node.name()) ==
-          node.name()) {
+      if (is_parked_(m_registry->element_at(holder_id).node)) {
         m_registry->park(holder_id);
       } else {
         remove_(holder_id);
       }
       holder_id = parent_id;
     }
+  }
+
+  [[nodiscard]] static bool is_parked_(const pugi::xml_node node) {
+    const pugi::xml_node parking = node.root().child(parking_name);
+    for (pugi::xml_node at = node; at; at = at.parent()) {
+      if (at == parking) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Undoes one step of @ref remove_emptied_.
