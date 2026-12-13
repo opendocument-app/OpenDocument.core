@@ -740,6 +740,13 @@
       return delegate("insertImage", request || {});
     },
 
+    /// Inserts a table of `rows` by `columns` (2 by 2) at the caret in the
+    /// body: before the paragraph the caret opens, else splitting it there.
+    /// False where refused.
+    insertTable: function (request) {
+      return delegate("insertTable", request || {});
+    },
+
     /// Removes the `page`-th slide, else the selected one, else the current
     /// one. False where refused.
     removeSlide: function (request) {

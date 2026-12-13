@@ -479,6 +479,11 @@ void odr_python::bind_document(py::module_ &m) {
       .def("insert_paragraph_after", &odr::Document::insert_paragraph_after,
            py::arg("paragraph"), keep_self_alive,
            "An empty paragraph after this one, of the same style.")
+      .def("insert_table_before", &odr::Document::insert_table_before,
+           py::arg("paragraph"), py::arg("rows"), py::arg("columns"),
+           keep_self_alive,
+           "A table before a paragraph of the body, as wide as the text, "
+           "with plain borders and an empty paragraph in each cell.")
       .def(
           "recalculate",
           [](const odr::Document &self) {

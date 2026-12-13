@@ -26,6 +26,7 @@
 #include <odr/internal/odf/odf_sheet_references.hpp>
 #include <odr/internal/odf/odf_slide_layout.hpp>
 #include <odr/internal/odf/odf_table.hpp>
+#include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/number_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_tree_edit.hpp>
@@ -2222,6 +2223,65 @@ public:
   [[nodiscard]] ElementIdentifier
   paragraph_insert_after(const ElementIdentifier element_id) const override {
     return TreeEditor(*m_registry).insert_sibling_after(element_id);
+  }
+
+  /// A `table:table` styled to the text width, its columns of one width and
+  /// its cells with plain borders, each holding an empty `text:p`.
+  [[nodiscard]] ElementIdentifier
+  paragraph_insert_table_before(const ElementIdentifier element_id,
+                                const std::uint32_t rows,
+                                const std::uint32_t columns) const override {
+    pugi::xml_node paragraph = get_node(element_id);
+    const pugi::xml_node styles = automatic_styles_of(paragraph);
+    StyleRegistry &registry = m_document->style_registry();
+    const double width = util::document::text_width_cm(
+        text_root_page_layout(m_document->root_element()));
+    const std::string table_style = registry.create_fixed_style(
+        styles, "odrTable", "table", "style:table-properties",
+        {{"style:width", length_string(Measure(width, DynamicUnit("cm")))},
+         {"table:align", "margins"}});
+    const std::string column_style = registry.create_fixed_style(
+        styles, "odrTableColumn", "table-column",
+        "style:table-column-properties",
+        {{"style:column-width",
+          length_string(Measure(width / columns, DynamicUnit("cm")))}});
+    const std::string cell_style = registry.create_fixed_style(
+        styles, "odrTableCell", "table-cell", "style:table-cell-properties",
+        {{"fo:padding", "0.097cm"}, {"fo:border", "0.5pt solid #000000"}});
+
+    std::string name;
+    for (std::uint32_t number = 1;
+         name.empty() ||
+         paragraph.root()
+             .select_node(("//table:table[@table:name='" + name + "']").c_str())
+             .node();
+         ++number) {
+      name = "Table" + std::to_string(number);
+    }
+
+    pugi::xml_node table =
+        paragraph.parent().insert_child_before("table:table", paragraph);
+    table.append_attribute("table:name").set_value(name.c_str());
+    table.append_attribute("table:style-name").set_value(table_style.c_str());
+    pugi::xml_node column = table.append_child("table:table-column");
+    column.append_attribute("table:style-name").set_value(column_style.c_str());
+    if (columns > 1) {
+      column.append_attribute("table:number-columns-repeated")
+          .set_value(columns);
+    }
+    for (std::uint32_t row = 0; row < rows; ++row) {
+      pugi::xml_node cells = table.append_child("table:table-row");
+      for (std::uint32_t cell = 0; cell < columns; ++cell) {
+        pugi::xml_node node = cells.append_child("table:table-cell");
+        node.append_attribute("table:style-name").set_value(cell_style.c_str());
+        node.append_attribute("office:value-type").set_value("string");
+        node.append_child("text:p");
+      }
+    }
+
+    const ElementIdentifier table_id = parse_tree(*m_registry, table);
+    m_registry->insert_sibling_before(element_id, table_id);
+    return table_id;
   }
 
   [[nodiscard]] std::optional<ParagraphList>

@@ -236,6 +236,11 @@ unknown mimetype are tolerated.
   `drawing_insert_text_box` add a `draw:frame` with a `draw:text-box` to a
   slide or a drawing page (`write_text_box`), styled by the one
   `StyleRegistry::create_text_box_style` makes per automatic-styles element.
+- **A picture or a table.** `write_picture` adds the part under `Pictures/`
+  and its manifest entry (`office:binary-data` in a flat document);
+  `paragraph_insert_table_before` writes a `table:table` whose table, column
+  and cell styles come from `StyleRegistry::create_fixed_style`, one per
+  automatic-styles element and set of attributes.
 - **Cells.** `sheet_set_cell` writes `office:value-type`, `office:value` and
   the `text:p` under the cell, because the file states the value and shows a
   rendering of it. It writes through the run the cell holds, so the run keeps

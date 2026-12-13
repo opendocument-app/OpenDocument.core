@@ -313,6 +313,58 @@
         );
 
         reset();
+        caret(byId(10).firstChild, 0);
+        check(
+          "a table goes before the paragraph the caret opens",
+          odr.editing.insertTable({ rows: 2, columns: 3 }) === true,
+          refusals
+        );
+        op = ops()[0];
+        var table = op === undefined ? null : byId(op.id);
+        check(
+          "with one paragraph per cell, the caret in the first",
+          ops().length === 1 && op.op === "insertTable" && op.before === 9 &&
+            op.rows === 2 && op.columns === 3 && op.paragraphs.length === 6 &&
+            table !== null && table.nextSibling === byId(9) &&
+            table.querySelectorAll("tr").length === 2 &&
+            table.querySelectorAll("td").length === 6 &&
+            window.getSelection().anchorNode === byId(op.paragraphs[0]),
+          ops()
+        );
+        odr.editing.undo();
+        check("and undo takes it out", table.parentNode === null && ops().length === 0);
+        caret(byId(10).firstChild, 2);
+        odr.editing.insertTable({});
+        check(
+          "within a paragraph it splits it first",
+          ops().map(function (o) { return o.op; }).join() ===
+            "deleteText,insertRun,splitParagraph,insertTable" &&
+            ops()[3].rows === 2 && ops()[3].columns === 2,
+          ops()
+        );
+        caret(byId(8).firstChild, 1);
+        check(
+          "a cell refuses one, as does a count past the limit",
+          odr.editing.insertTable({}) === false &&
+            odr.editing.insertTable({ columns: 64 }) === false &&
+            refusals.join() === "unsupportedEdit,unsupportedEdit",
+          refusals
+        );
+
+        reset();
+        odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+        check(
+          "another participant's table is drawn",
+          odr.editing.receive({ type: "transaction", revision: 2, ops: [
+            { op: "insertTable", id: "4:1", before: 9, rows: 1, columns: 1,
+              paragraphs: ["4:2"] },
+          ] }) === true && byId("4:1") !== null && byId("4:2") !== null &&
+            byId("4:1").nextSibling === byId(9),
+          refusals
+        );
+        odr.editing.disconnect();
+
+        reset();
         odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
         check(
           "another participant's picture is drawn",

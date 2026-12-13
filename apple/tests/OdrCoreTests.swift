@@ -1464,6 +1464,15 @@ final class DocumentCreateTests: XCTestCase {
     }
   }
 
+  func testATableGoesBeforeAParagraphOfTheBody() throws {
+    let document = try Document.create(fileType: .openDocumentText)
+    let root = try XCTUnwrap(document.rootElement())
+    let first = try XCTUnwrap(root.firstDescendant(ofType: Paragraph.self))
+    let table = try document.insertTable(before: first, rows: 2, columns: 3)
+    XCTAssertEqual(table.dimensions.rows, 2)
+    XCTAssertThrowsError(try document.insertTable(before: first, rows: 0, columns: 1))
+  }
+
   func testMoveAndRemoveSheets() throws {
     for type in [FileType.openDocumentSpreadsheet, .officeOpenXmlWorkbook] {
       let document = try Document.create(fileType: type).asSpreadsheet()

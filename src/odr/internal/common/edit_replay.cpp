@@ -287,6 +287,9 @@ public:
     if (name == "insertImage") {
       return insert_image(op);
     }
+    if (name == "insertTable") {
+      return insert_table(op);
+    }
     throw std::invalid_argument("unknown operation " + name);
   }
 
@@ -920,6 +923,36 @@ private:
     }
     mint(name, frame.identifier());
     return {{"op", "removeElement"}, {"id", frame.identifier()}};
+  }
+
+  /// A table before the paragraph `before`; `paragraphs`, where given, names
+  /// the one paragraph of each cell, row by row.
+  nlohmann::json insert_table(const nlohmann::json &op) {
+    const std::string name = reserve_name(op.at("id"));
+    const std::vector<std::string> paragraphs = reserve_list(op, "paragraphs");
+    std::vector<std::string> names{name};
+    names.insert(std::end(names), std::begin(paragraphs), std::end(paragraphs));
+    check_distinct(std::move(names));
+    const auto rows = integer<std::uint32_t>(op.at("rows"));
+    const auto columns = integer<std::uint32_t>(op.at("columns"));
+    if (op.contains("paragraphs") &&
+        paragraphs.size() != std::size_t{rows} * columns) {
+      throw std::invalid_argument("`paragraphs` names one per cell");
+    }
+
+    const Table table = m_document->insert_table_before(
+        paragraph_of(op, "before"), rows, columns);
+    mint(name, table.identifier());
+    std::size_t at = 0;
+    for (const Element row : table.rows()) {
+      for (const Element cell : row.children()) {
+        if (at < paragraphs.size()) {
+          mint(paragraphs[at++],
+               util::document::first_paragraph_in(cell).identifier());
+        }
+      }
+    }
+    return {{"op", "removeElement"}, {"id", table.identifier()}};
   }
 
   /// 10 MiB, base64-encoded

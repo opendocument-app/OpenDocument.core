@@ -223,6 +223,19 @@ public class Document extends NativeResource {
     }
   }
 
+  /**
+   * A table before a paragraph of the body, as wide as the text, with plain borders and an empty
+   * paragraph in each cell.
+   */
+  public Table insertTableBefore(Paragraph paragraph, int rows, int columns) {
+    try {
+      return new Table(
+          insertTableBeforeNative(handle(), paragraph.handle(), rows, columns), this);
+    } finally {
+      paragraph.keepAlive();
+    }
+  }
+
   private static native void destroy(long handle);
 
   private native long asTextDocumentNative(long handle);
@@ -291,4 +304,7 @@ public class Document extends NativeResource {
   private native void mergeParagraphWithNextNative(long handle, long paragraphHandle);
 
   private native long insertParagraphAfterNative(long handle, long paragraphHandle);
+
+  private native long insertTableBeforeNative(
+      long handle, long paragraphHandle, int rows, int columns);
 }

@@ -361,6 +361,15 @@ class DocumentTest {
   }
 
   @Test
+  void aTableGoesBeforeAParagraphOfTheBody() {
+    Document document = Odr.createDocument(FileType.OPENDOCUMENT_TEXT);
+    Paragraph first = firstParagraph(document.rootElement());
+    Table table = document.insertTableBefore(first, 2, 3);
+    assertEquals(2, table.dimensions().rows);
+    assertThrows(OdrException.class, () -> document.insertTableBefore(first, 0, 1));
+  }
+
+  @Test
   void aHandleIsOnlyForItsDocumentType() {
     Document document = Odr.createDocument(FileType.OPENDOCUMENT_TEXT);
 

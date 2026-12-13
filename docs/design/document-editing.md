@@ -139,6 +139,7 @@ trusts it.
 | `insertTextBox` | `page`, `x`, `y`, `width`, `height`, `id`, `paragraph` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeElement` |
 | `setFrameBox` | `id`, `from`, `box` | puts a frame at `x` and `y` and makes it `width` by `height`, either pair or both, in lengths of a fixed unit; see [`object-editing.md`](object-editing.md) | `setFrameBox`, swapped |
 | `insertImage` | `id`, `data`, `type`, `width`, `height`, and `after`, `before` or `parent`, or `page`, `x` and `y` | a picture of `type` (`image/png`, `image/jpeg`, `image/gif`) from `data`, base64 of at most 10 MiB, in the text as `insertLineBreak` places a line break or on a page; see [`object-editing.md`](object-editing.md) | `removeElement` |
+| `insertTable` | `before`, `rows`, `columns`, `id`, `paragraphs` (optional) | a table of `rows` by `columns` before a paragraph of the body, `paragraphs` naming each cell's one paragraph, row by row; see [`object-editing.md`](object-editing.md) | `removeElement` |
 
 An op without an inverse is the last op core can take back: a failure after
 one leaves the document changed, and the error says so. An envelope holding

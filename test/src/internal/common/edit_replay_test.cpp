@@ -549,6 +549,31 @@ TEST(EditReplay, a_picture_comes_as_base64_and_goes_by_its_inverse) {
                std::invalid_argument);
 }
 
+TEST(EditReplay, a_table_names_the_paragraph_of_each_cell) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const auto op = [&](const nlohmann::json &paragraphs) {
+    return envelope({{{"op", "insertTable"},
+                      {"before", paragraph_id(document, 0)},
+                      {"rows", 1},
+                      {"columns", 2},
+                      {"id", "0:1"},
+                      {"paragraphs", paragraphs}}});
+  };
+
+  const nlohmann::json result = replay.apply(op({"0:2", "0:3"}));
+  const ElementIdentifier table = result.at("ids").at("0:1");
+  ASSERT_EQ(document.element_by_id(table).type(), ElementType::table);
+  EXPECT_EQ(document.element_by_id(result.at("ids").at("0:3")).type(),
+            ElementType::paragraph);
+  EXPECT_EQ(result.at("inverse"),
+            nlohmann::json::array({{{"op", "removeElement"}, {"id", table}}}));
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_FALSE(document.element_by_id(table));
+
+  EXPECT_THROW(std::ignore = replay.apply(op({"0:4"})), std::invalid_argument);
+}
+
 TEST(EditReplay, a_colour_of_null_is_automatic_on_a_run_and_refused_on_a_cell) {
   EXPECT_EQ(
       internal::parse_text_style(nlohmann::json::parse(R"({"color":null})"))

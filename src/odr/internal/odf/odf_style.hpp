@@ -7,6 +7,7 @@
 
 #include <any>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -158,6 +159,13 @@ public:
   /// A graphic style under @p automatic_styles for a text box: no stroke, no
   /// fill, growing with its text. Made once per @p automatic_styles.
   std::string create_text_box_style(pugi::xml_node automatic_styles);
+  /// A style of @p family under @p automatic_styles named `<stem><n>`, whose
+  /// @p properties element carries @p attributes. Made once per
+  /// @p automatic_styles, family and attributes.
+  std::string create_fixed_style(
+      pugi::xml_node automatic_styles, const char *stem, const char *family,
+      const char *properties,
+      std::initializer_list<std::pair<const char *, std::string>> attributes);
   /// A new list style under @p automatic_styles of @p type: bullets `•`,
   /// `◦`, `▪` or numbers `1.`, `a.`, `i.` by level. One per list, so that a
   /// change to one list's labels leaves the others.
@@ -165,7 +173,8 @@ public:
                                  ListType type);
 
 private:
-  std::map<pugi::xml_node, std::string> m_text_box_styles;
+  /// by automatic styles and a key of family and attributes
+  std::map<std::pair<pugi::xml_node, std::string>, std::string> m_fixed_styles;
   /// Where the search for a free `T<n>` name starts.
   std::uint32_t m_next_text_style{1};
   std::uint32_t m_next_cell_style{1};
