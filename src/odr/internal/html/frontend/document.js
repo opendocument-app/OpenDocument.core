@@ -617,6 +617,26 @@
     });
   }
 
+  /// Puts @p fields over the count of @p item; a `restart` of false takes
+  /// the restart away.
+  function updateCount(item, fields) {
+    var count = Object.assign({}, countOf(item), fields);
+    if (count.restart === false) {
+      delete count.restart;
+    }
+    setCount(item, count);
+  }
+
+  function setDefinition(list, definition) {
+    var before = list.getAttribute("data-odr-list");
+    list.setAttribute("data-odr-list", JSON.stringify(definition));
+    definitions.delete(list);
+    listLog.push(function () {
+      list.setAttribute("data-odr-list", before);
+      definitions.delete(list);
+    });
+  }
+
   /// Moves what follows @p after in @p box into a copy of it after it, and
   /// answers the copy.
   function cutAfter(box, after) {
@@ -647,7 +667,12 @@
         }
       }
       if (item.nextElementSibling !== null) {
-        cutAfter(list, item);
+        var after = cutAfter(list, item);
+        // a restart stays with the numbering
+        var next = after.firstElementChild;
+        if (itemEmptied && restarts(item) && itemCounted(next)) {
+          updateCount(next, { restart: true, start: countOf(item).start });
+        }
       }
       place(paragraph, list.parentNode, list.nextSibling);
       if (itemEmptied) {
@@ -683,13 +708,22 @@
     var next = paragraph.nextElementSibling;
     var item = newBox("odr-list-item", "listitem");
     var top;
+    var restart = null;
     if (
       level === 0 &&
       styleNameOf(previous) !== definition.style &&
       styleNameOf(next) === definition.style
     ) {
       top = next;
-      place(item, next, next.firstElementChild);
+      var first = next.firstElementChild;
+      if (restarts(first)) {
+        restart = countOf(first).start;
+        updateCount(first, {
+          restart: false,
+          start: definition.levels[0].start,
+        });
+      }
+      place(item, next, first);
     } else {
       var list = previous;
       if (styleNameOf(previous) !== definition.style) {
@@ -698,6 +732,7 @@
         own.counter = "new:" + ++newLists;
         list.setAttribute("data-odr-list", JSON.stringify(own));
         place(list, paragraph.parentNode, paragraph);
+        restart = definition.levels[0].start;
       }
       top = list;
       for (var depth = 0; depth < level; ++depth) {
@@ -716,6 +751,10 @@
     count.level = level;
     if (level > 0) {
       count.above = definition.levels.slice(0, level);
+    }
+    if (restart !== null) {
+      count.restart = true;
+      count.start = restart;
     }
     setCount(item, count);
     place(paragraph, item, null);
@@ -826,6 +865,127 @@
     );
   }
 
+  function itemCounted(element) {
+    return isItem(element) && element.hasAttribute("data-odr-count");
+  }
+
+  function restarts(element) {
+    return itemCounted(element) && countOf(element).restart === true;
+  }
+
+  /// The number the item @p paragraph opens starts its numbering at, null
+  /// where it counts on, as `setListStart` spells it; undefined where it is
+  /// in no list.
+  function listStartOf(paragraph) {
+    var item = itemOf(paragraph);
+    if (item === null) {
+      return undefined;
+    }
+    var count = countOf(item);
+    return restarts(item) && isOrdered(count.format) ? count.start : null;
+  }
+
+  /// The nearest top-level list before @p top that numbers its first level,
+  /// null where there is none.
+  function numberedBefore(top) {
+    var found = null;
+    var lists = root.querySelectorAll("div.odr-list[data-odr-list]");
+    for (var i = 0; i < lists.length && lists[i] !== top; ++i) {
+      var first = definitionOf(lists[i]).levels[0];
+      if (first !== undefined && isOrdered(first.format)) {
+        found = lists[i];
+      }
+    }
+    return found;
+  }
+
+  /// Makes the items from @p item on that count with it, and their lists,
+  /// count on after the list @p numbered, in its style.
+  function continueAfter(item, numbered) {
+    var definition = definitionOf(numbered);
+    var last = Array.prototype.filter
+      .call(numbered.children, itemCounted)
+      .pop();
+    var counter = countOf(last).counter;
+    var from = countOf(item).counter;
+    var items = root.querySelectorAll("div.odr-list-item[data-odr-count]");
+    var after = false;
+    for (var i = 0; i < items.length; ++i) {
+      after = after || items[i] === item;
+      var count = countOf(items[i]);
+      if (!after || count.counter !== from) {
+        continue;
+      }
+      var adopted = Object.assign({}, definition.levels[count.level]);
+      adopted.counter = counter;
+      adopted.level = count.level;
+      if (count.level > 0) {
+        adopted.above = definition.levels.slice(0, count.level);
+      }
+      if (items[i] !== item && count.restart) {
+        adopted.restart = true;
+        adopted.start = count.start;
+      }
+      setCount(items[i], adopted);
+      var top = topListOf(items[i].firstElementChild || items[i]);
+      if (top !== null && styleNameOf(top) !== definition.style) {
+        setDefinition(top, definition);
+      }
+    }
+  }
+
+  /// Starts the numbering at the item @p paragraph opens again at @p start,
+  /// or lets it count on where that is null; null where the core would
+  /// refuse.
+  function setListStart(paragraph, start) {
+    var item = itemOf(paragraph);
+    if (
+      item === null ||
+      depthOf(paragraph) !== 0 ||
+      !isOrdered(countOf(item).format)
+    ) {
+      return null;
+    }
+    var log = [];
+    return {
+      ops: [
+        {
+          op: "setListStart",
+          id: idOf(paragraph),
+          from: listStartOf(paragraph),
+          start: start,
+        },
+      ],
+      apply: function () {
+        listLog = [];
+        var top = topListOf(paragraph);
+        var levels = definitionOf(top).levels;
+        if (start !== null) {
+          updateCount(item, { restart: true, start: start });
+        } else if (top.firstElementChild !== item) {
+          updateCount(item, { restart: false, start: levels[0].start });
+        } else {
+          var numbered = numberedBefore(top);
+          if (numbered !== null) {
+            continueAfter(item, numbered);
+            if (top.previousElementSibling === numbered) {
+              joinLists(numbered, top);
+            }
+          }
+        }
+        log = listLog;
+        listLog = null;
+        renumber();
+      },
+      revert: function () {
+        for (var i = log.length - 1; i >= 0; --i) {
+          log[i]();
+        }
+        renumber();
+      },
+    };
+  }
+
   // -------------------------------------------------------------------- log
 
   // a step holds the operations it puts on the wire and the two halves of
@@ -926,6 +1086,8 @@
         return { op: op.op, id: op.id, from: op.style, style: op.from };
       case "setParagraphList":
         return { op: op.op, id: op.id, from: op.list, list: op.from };
+      case "setListStart":
+        return { op: op.op, id: op.id, from: op.start, start: op.from };
       default:
         return null;
     }
@@ -1076,6 +1238,13 @@
           throw new Error("paragraph " + op.id + " cannot take that list");
         }
         return listing;
+      }
+      case "setListStart": {
+        var restart = setListStart(byId(op.id), op.start);
+        if (restart === null) {
+          throw new Error("paragraph " + op.id + " cannot restart");
+        }
+        return restart;
       }
       default:
         throw new Error("no view of " + op.op);
@@ -1996,6 +2165,13 @@
           if (!Number.isInteger(style.level) || style.level < 0) {
             return false;
           }
+        } else if (key === "listStart") {
+          if (
+            style.listStart !== null &&
+            !(Number.isInteger(style.listStart) && style.listStart > 0)
+          ) {
+            return false;
+          }
         } else if (key === "position") {
           if (["normal", "super", "sub"].indexOf(style.position) === -1) {
             return false;
@@ -2014,7 +2190,7 @@
   }
 
   // the keys of `format` that a paragraph takes rather than its runs
-  var paragraphKeys = ["align", "list", "level"];
+  var paragraphKeys = ["align", "list", "level", "listStart"];
 
   /// The run keys of @p style, or null where it has none.
   function textKeysOf(style) {
@@ -2326,7 +2502,8 @@
     // refusal would leave half a gesture on the page
     var paragraphs = [];
     var listed = style.list !== undefined || style.level !== undefined;
-    if (style.align !== undefined || listed) {
+    var restarting = style.listStart !== undefined;
+    if (style.align !== undefined || listed || restarting) {
       paragraphs = paragraphsAt(at);
       if (paragraphs === null) {
         refuse(null, "range", at);
@@ -2334,7 +2511,12 @@
       }
     }
     var targets = listed ? listTargets(paragraphs, style, at) : [];
-    if (targets === null) {
+    if (
+      targets === null ||
+      (restarting &&
+        !listed &&
+        setListStart(paragraphs[0], style.listStart) === null)
+    ) {
       refuse(null, "range", at);
       return false;
     }
@@ -2348,12 +2530,16 @@
           perform(setParagraphList(target, list));
         }
       });
+      // where it restarts follows from the list the paragraph is now in
+      if (restarting) {
+        perform(setListStart(paragraphs[0], style.listStart));
+      }
     };
 
     var text = textKeysOf(style);
     if (text === null) {
       align();
-      if (listed) {
+      if (listed || restarting) {
         reselect(at);
       }
       reportSelection(true);
@@ -2410,6 +2596,13 @@
         if (lists[0] !== null && same("level")) {
           summary.level = lists[0].level;
         }
+      }
+      if (
+        lists[0] !== null &&
+        lists[0].type === "ordered" &&
+        lists[0].level === 0
+      ) {
+        summary.listStart = listStartOf(paragraphs[0]);
       }
     }
     return pendingApplies(at) ? merged(summary, pending) : summary;
