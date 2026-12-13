@@ -133,6 +133,11 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- `HtmlPageLayout::single` shows a paginated text document (odt, docx, doc,
+  rtf, …) one page at a time, as it does slides and pdf pages. Pagination
+  keeps two pages ahead of the one shown; `odr.setPage`, End and `#page=N`
+  turn to a page it has yet to reach once it is there, and the page shown
+  follows the caret onto the next page while typing.
 - Comments in odt and docx show: a marker where the comment sits and, while
   it is hovered or focused, its author, date and text. They read as
   `ElementType::annotation`, an `Annotation` with `author()` and `date()`

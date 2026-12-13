@@ -77,6 +77,12 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 .odr-pagination-pending{margin:auto}
 .odr-pagination-chunk{content-visibility:auto}
 .odr-pagination-active:not(.odr-pagination-borders) .odr-pagination-page{box-shadow:none}
+/* One page at a time: the others stay laid out, as pagination measures the
+   page it fills, and the unformatted text has no page to show in. */
+@media screen{
+[data-odr-page-current] .odr-pagination-page.odr-page:not(.odr-page-current){display:flex;position:absolute;visibility:hidden}
+[data-odr-page-current] .odr-pagination-pending{display:none}
+}
 @media screen and (prefers-reduced-motion:no-preference){
 .odr-pagination-animate .odr-pagination-page{animation:odr-page-appear .16s ease-out}
 @keyframes odr-page-appear{from{opacity:.5;translate:0 4px}to{opacity:1;translate:0 0}}

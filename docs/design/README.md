@@ -36,6 +36,9 @@
 - [Single-page layout design](single-page-layout.md): a workbook,
   presentation, drawing or pdf view that shows one sheet or page at a time, a
   script API to turn pages, and `#page=N` in the URL to open at one.
+- [Text reading view design](text-reading-view.md): a paginated text
+  document one page at a time, and its text larger or smaller with the lines
+  wrapped anew.
 - [Sheet scripts design](sheet-scripts.md): every sheet of a workbook's
   page bound by the sheet scripts, `odr.sheet` answering for the one the
   reader is in, and one history for all of them.

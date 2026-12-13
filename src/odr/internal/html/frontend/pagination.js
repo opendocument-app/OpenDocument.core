@@ -50,6 +50,11 @@
   var wasBackdrop =
     wasColumn && document.body.classList.contains("odr-background");
   var loadedImages = new Set();
+  // Under `single`, the page shown and one asked for past those laid out,
+  // which `viewport.js` states.
+  var single = document.body.getAttribute("data-odr-page-layout") === "single";
+  var shownPage = 0,
+    wantedPage = -1;
 
   function state() {
     return {
@@ -545,10 +550,10 @@
     return /^(page|always|left|right|recto|verso)$/.test(value);
   }
   function near() {
-    return (
-      current === null ||
-      viewportRect(current.node).bottom < window.innerHeight * 3
-    );
+    if (current === null) return true;
+    // the page to turn to next is there
+    if (single) return pages.length <= Math.max(shownPage, wantedPage) + 2;
+    return viewportRect(current.node).bottom < window.innerHeight * 3;
   }
   function schedule() {
     if (
@@ -904,6 +909,15 @@
       });
     },
   };
+  document.addEventListener("odr-page-change", function (event) {
+    if (!single) return;
+    if (event.detail.page !== null) shownPage = event.detail.page;
+    schedule();
+  });
+  document.addEventListener("odr-page-wanted", function (event) {
+    wantedPage = event.detail.page;
+    schedule();
+  });
   document.addEventListener("odr-search-state", function (event) {
     searching = event.detail.active;
     if (searching) {

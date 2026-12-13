@@ -1091,7 +1091,7 @@ TEST(html, a_single_page_layout_marks_the_pages_and_the_body) {
     const std::string continuous = render(input, HtmlPageLayout::continuous);
     EXPECT_EQ(continuous.find(R"(data-odr-page-layout="single")"),
               std::string::npos);
-    EXPECT_EQ(continuous.find(".odr-page:not(.odr-page-current)"),
+    EXPECT_EQ(continuous.find(".odr-page:not(.odr-page-current){display:none}"),
               std::string::npos);
     EXPECT_EQ(occurrences(continuous, " odr-page"),
               occurrences(single, " odr-page"));
@@ -1103,10 +1103,11 @@ TEST(html, a_single_page_layout_marks_the_pages_and_the_body) {
       TestData::test_file_path("odr-public/pdf/opendocument-app-website.pdf"),
       {}, Logger::null()));
 
-  // a text document is read as a column, its page boxes or not
-  EXPECT_EQ(render(create_document(FileType::opendocument_text),
-                   HtmlPageLayout::single)
-                .find(R"(data-odr-page-layout="single")"),
+  // a text document's pages are the script's: the boxes or what it paginates
+  const std::string text = render(create_document(FileType::opendocument_text),
+                                  HtmlPageLayout::single);
+  EXPECT_NE(text.find(R"(data-odr-page-layout="single")"), std::string::npos);
+  EXPECT_NE(text.find(".odr-page:not(.odr-page-current){display:none}"),
             std::string::npos);
 }
 
