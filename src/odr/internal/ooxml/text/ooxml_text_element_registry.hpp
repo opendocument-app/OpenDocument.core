@@ -57,6 +57,7 @@ public:
   /// Reads the `w:comment`s of @p comments, the root of `comments.xml`, for
   /// the references a parse meets.
   void set_comments(pugi::xml_node comments);
+  void add_comment(const std::string &id, pugi::xml_node comment);
   /// The `w:comment` with `w:id` @p id, or nothing.
   [[nodiscard]] pugi::xml_node comment(const std::string &id) const;
 

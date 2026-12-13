@@ -1175,6 +1175,7 @@
       case "insertRun":
       case "insertLineBreak":
       case "insertImage":
+      case "insertAnnotation":
       case "insertTable":
       case "insertParagraph":
       case "insertTextBox":
@@ -1308,6 +1309,13 @@
         return op.after !== undefined
           ? insertImage(byId(op.after), "after", op, op.id)
           : insertImage(byId(op.before), "before", op, op.id);
+      case "insertAnnotation":
+        if (op.parent !== undefined) {
+          return insertAnnotation(byId(op.parent), "parent", op, op.id);
+        }
+        return op.after !== undefined
+          ? insertAnnotation(byId(op.after), "after", op, op.id)
+          : insertAnnotation(byId(op.before), "before", op, op.id);
       case "removeElement": {
         var element = byId(op.id);
         var removal = removeElement(element);
@@ -1872,6 +1880,60 @@
       },
       revert: function () {
         frame.parentNode.removeChild(frame);
+        refreshLineBox(paragraph);
+      },
+    };
+  }
+
+  /// A comment of @p note (`{author, date, text}`), placed as
+  /// `insertLineBreak` places a line break; marked up as the render marks one.
+  function insertAnnotation(anchor, where, note, given) {
+    var id = given === undefined ? mint() : given;
+    var marker = document.createElement("x-annotation");
+    marker.setAttribute("tabindex", "0");
+    marker.setAttribute("contenteditable", "false");
+    marker.setAttribute("aria-label", "comment");
+    marker.setAttribute("data-odr-id", id);
+    var aside = marker.appendChild(document.createElement("aside"));
+    var date = /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(note.date || "")
+      ? note.date.slice(0, 10) + " " + note.date.slice(11, 16)
+      : note.date || "";
+    var head = [note.author || "", date].filter(Boolean).join(", ");
+    if (head !== "") {
+      var line = aside.appendChild(document.createElement("div"));
+      line.className = "odr-annotation-head";
+      line.textContent = head;
+    }
+    var text = aside.appendChild(document.createElement("x-p"));
+    text.style.display = "block";
+    text.appendChild(document.createElement("x-s")).textContent =
+      note.text || "";
+
+    var paragraph = where === "parent" ? anchor : paragraphOf(anchor);
+    var op = {
+      op: "insertAnnotation",
+      id: id,
+      author: note.author || "",
+      date: note.date || "",
+      text: note.text || "",
+    };
+    op[where] = idOf(anchor);
+    return {
+      element: marker,
+      ops: [op],
+      apply: function () {
+        var parent = where === "parent" ? anchor : anchor.parentNode;
+        var before =
+          where === "parent"
+            ? lineBoxOf(anchor)
+            : where === "after"
+              ? anchor.nextSibling
+              : anchor;
+        parent.insertBefore(marker, before);
+        refreshLineBox(paragraph);
+      },
+      revert: function () {
+        marker.parentNode.removeChild(marker);
         refreshLineBox(paragraph);
       },
     };
@@ -5689,6 +5751,46 @@
     return true;
   }
 
+  /// A comment of @p request `{text, author}` at the caret, dated now; text
+  /// pages only.
+  function insertComment(request) {
+    var detail = {};
+    if (!structureAllowed(detail)) {
+      return false;
+    }
+    var text = request.text === undefined ? "" : request.text;
+    var author = request.author === undefined ? "" : request.author;
+    if (
+      typeof text !== "string" ||
+      typeof author !== "string" ||
+      /[\r\n]/.test(text) ||
+      selectedPage() !== null
+    ) {
+      odr.editing.refuse("unsupportedEdit", detail);
+      return false;
+    }
+    var at = rangeOf({});
+    if (at === null || outOfScope(at)) {
+      refuse(null, at === null ? "range" : "outOfScope", at);
+      return false;
+    }
+    var note = {
+      author: author,
+      date: new Date().toISOString().slice(0, 19) + "Z",
+      text: text,
+    };
+    gesture += 1;
+    var caret = insertAt(at, function (anchor, where) {
+      return insertAnnotation(anchor, where, note);
+    });
+    if (caret === null) {
+      refuse(null, "range", at);
+      return false;
+    }
+    restore(caret);
+    return true;
+  }
+
   /// A table of @p request `{rows, columns}` (2 by 2) at the caret, as Word
   /// puts one: before the paragraph the caret opens, else before the half a
   /// split there leaves after it; the caret goes into its first cell. Only
@@ -6095,6 +6197,13 @@
       return withView(function () {
         recordWritten();
         return insertPicture(request || {});
+      });
+    },
+    insertComment: function (request) {
+      finishComposition();
+      return withView(function () {
+        recordWritten();
+        return insertComment(request || {});
       });
     },
     format: function (style) {

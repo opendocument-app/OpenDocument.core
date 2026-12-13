@@ -291,6 +291,9 @@ public:
     if (name == "insertTable") {
       return insert_table(op);
     }
+    if (name == "insertAnnotation") {
+      return insert_annotation(op);
+    }
     throw std::invalid_argument("unknown operation " + name);
   }
 
@@ -984,6 +987,37 @@ private:
     }
     mint(name, frame.identifier());
     return {{"op", "removeElement"}, {"id", frame.identifier()}};
+  }
+
+  /// A comment placed as `insertImage` places a picture; `paragraph`, where
+  /// given, names its one paragraph.
+  nlohmann::json insert_annotation(const nlohmann::json &op) {
+    const std::string name = reserve_name(op.at("id"));
+    std::optional<std::string> paragraph;
+    if (op.contains("paragraph")) {
+      paragraph = reserve_name(op.at("paragraph"));
+      check_distinct({name, *paragraph});
+    }
+    const auto field = [&](const char *key) {
+      return op.value(key, std::string());
+    };
+    const Anchor anchor = anchor_of(op);
+    const Annotation annotation =
+        anchor.parent
+            ? m_document->append_annotation(anchor.parent.as_paragraph(),
+                                            field("author"), field("date"),
+                                            field("text"))
+        : anchor.where == Placement::after
+            ? m_document->insert_annotation_after(anchor.run, field("author"),
+                                                  field("date"), field("text"))
+            : m_document->insert_annotation_before(
+                  anchor.run, field("author"), field("date"), field("text"));
+    mint(name, annotation.identifier());
+    if (paragraph.has_value()) {
+      mint(*paragraph,
+           util::document::first_paragraph_in(annotation).identifier());
+    }
+    return {{"op", "removeElement"}, {"id", annotation.identifier()}};
   }
 
   /// A table before the paragraph `before`; `paragraphs`, where given, names

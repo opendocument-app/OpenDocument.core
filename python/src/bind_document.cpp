@@ -479,6 +479,20 @@ void odr_python::bind_document(py::module_ &m) {
            py::arg("height"), keep_self_alive,
            "A picture frame as the last child of a paragraph, as "
            "`insert_image_before`.")
+      .def("insert_annotation_before", &odr::Document::insert_annotation_before,
+           py::arg("anchor"), py::arg("author"), py::arg("date"),
+           py::arg("text"), keep_self_alive,
+           "A comment before a run: an author, an ISO 8601 date and one "
+           "paragraph of text.")
+      .def("insert_annotation_after", &odr::Document::insert_annotation_after,
+           py::arg("anchor"), py::arg("author"), py::arg("date"),
+           py::arg("text"), keep_self_alive,
+           "A comment after a run, as `insert_annotation_before`.")
+      .def("append_annotation", &odr::Document::append_annotation,
+           py::arg("paragraph"), py::arg("author"), py::arg("date"),
+           py::arg("text"), keep_self_alive,
+           "A comment as the last child of a paragraph, as "
+           "`insert_annotation_before`.")
       .def("split_paragraph", &odr::Document::split_paragraph,
            py::arg("paragraph"), py::arg("after") = odr::Element(),
            keep_self_alive,

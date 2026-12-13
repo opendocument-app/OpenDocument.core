@@ -9,6 +9,7 @@
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
 #include <odr/internal/util/document_util.hpp>
+#include <odr/internal/xml/xml_tree_edit.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
 
@@ -23,6 +24,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <unordered_set>
 
 namespace odr::internal::ooxml::text {
 
@@ -37,6 +39,38 @@ std::optional<Measure> read_page_margin(const pugi::xml_attribute attribute) {
     return Measure(0, margin->unit());
   }
   return margin;
+}
+
+/// The `w:id` of every `w:commentReference` under @p node.
+std::unordered_set<std::string> comment_references(const pugi::xml_node node) {
+  std::unordered_set<std::string> result;
+  for (const pugi::xpath_node reference :
+       node.select_nodes(".//w:commentReference")) {
+    result.emplace(reference.node().attribute("w:id").value());
+  }
+  return result;
+}
+
+/// @p comments without those whose references an edit removed, so that an
+/// undo could still bring them back.
+pugi::xml_document live_comments(const pugi::xml_document &document,
+                                 const pugi::xml_document &comments) {
+  pugi::xml_document result;
+  result.reset(comments);
+  const std::unordered_set<std::string> live =
+      comment_references(document.document_element());
+  const std::unordered_set<std::string> removed =
+      comment_references(document.child(xml::parking_name));
+  pugi::xml_node root = result.document_element();
+  for (pugi::xml_node comment = root.child("w:comment"); comment;) {
+    const pugi::xml_node next = comment.next_sibling("w:comment");
+    const std::string id = comment.attribute("w:id").value();
+    if (removed.contains(id) && !live.contains(id)) {
+      root.remove_child(comment);
+    }
+    comment = next;
+  }
+  return result;
 }
 
 /// [ECMA-376] 17.6.17 `w:sectPr`. The body's own are the *last* section's, so
@@ -128,6 +162,7 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
           *m_files, AbsPath("/word/document.xml"), "comments");
       path.has_value() && m_files->is_file(*path)) {
     m_comments_xml = xml::parse(*m_files, *path);
+    m_comments_path = *path;
     m_element_registry.set_comments(m_comments_xml.document_element());
   }
 
@@ -207,6 +242,19 @@ void Document::save(std::ostream &out) const {
                                      "numbering",
                              .target = "numbering.xml"});
   }
+  const bool new_comments =
+      m_comments_xml.document_element() && !m_files->exists(m_comments_path);
+  if (m_comments_xml.document_element()) {
+    parts[m_comments_path] =
+        print(live_comments(m_document_xml, m_comments_xml));
+  }
+  if (new_comments) {
+    relationships.push_back({.id = "odrComments",
+                             .type = "http://schemas.openxmlformats.org/"
+                                     "officeDocument/2006/relationships/"
+                                     "comments",
+                             .target = "comments.xml"});
+  }
   const auto parse_or_make = [&](const AbsPath &path, const char *root,
                                  const char *ns) {
     pugi::xml_document result;
@@ -217,7 +265,7 @@ void Document::save(std::ostream &out) const {
     }
     return result;
   };
-  if (new_numbering || !m_new_defaults.empty()) {
+  if (new_numbering || new_comments || !m_new_defaults.empty()) {
     const AbsPath types_path("/[Content_Types].xml");
     pugi::xml_document types = parse_or_make(
         types_path, "Types",
@@ -238,6 +286,14 @@ void Document::save(std::ostream &out) const {
           .set_value("application/"
                      "vnd.openxmlformats-officedocument.wordprocessingml."
                      "numbering+xml");
+    }
+    if (new_comments) {
+      pugi::xml_node type = root.append_child("Override");
+      type.append_attribute("PartName").set_value("/word/comments.xml");
+      type.append_attribute("ContentType")
+          .set_value("application/"
+                     "vnd.openxmlformats-officedocument.wordprocessingml."
+                     "comments+xml");
     }
     parts[types_path] = print(types);
   }
@@ -306,6 +362,33 @@ std::string Document::add_media(const abstract::NewImage &image) {
        .type = "http://schemas.openxmlformats.org/officeDocument/2006/"
                "relationships/image",
        .target = target});
+  return id;
+}
+
+std::string Document::add_comment(const abstract::NewAnnotation &annotation) {
+  if (!m_comments_xml.document_element()) {
+    m_comments_xml.append_child("w:comments")
+        .append_attribute("xmlns:w")
+        .set_value("http://schemas.openxmlformats.org/wordprocessingml/2006/"
+                   "main");
+  }
+  pugi::xml_node root = m_comments_xml.document_element();
+  std::int64_t next = 0;
+  for (const pugi::xml_node comment : root.children("w:comment")) {
+    next = std::max(
+        next,
+        static_cast<std::int64_t>(comment.attribute("w:id").as_llong()) + 1);
+  }
+  const std::string id = std::to_string(next);
+  pugi::xml_node comment = root.append_child("w:comment");
+  comment.append_attribute("w:id").set_value(id.c_str());
+  comment.append_attribute("w:author").set_value(annotation.author.c_str());
+  if (!annotation.date.empty()) {
+    comment.append_attribute("w:date").set_value(annotation.date.c_str());
+  }
+  write_text_nodes(comment.append_child("w:p").append_child("w:r"), {},
+                   annotation.text, "w");
+  m_element_registry.add_comment(id, comment);
   return id;
 }
 
@@ -1025,6 +1108,47 @@ public:
         write_drawing_(get_node(run_id).append_child("w:drawing"), image);
     m_registry->append_child(run_id, frame_id);
     return frame_id;
+  }
+
+  [[nodiscard]] ElementIdentifier text_insert_annotation(
+      const ElementIdentifier element_id, const Placement where,
+      const abstract::NewAnnotation &annotation) const override {
+    const pugi::xml_node anchor = get_node(element_id);
+    pugi::xml_node run = anchor.parent();
+    const pugi::xml_node reference =
+        where == Placement::after
+            ? run.insert_child_after(
+                  "w:commentReference",
+                  m_registry->text_element_at(element_id).last)
+            : run.insert_child_before("w:commentReference", anchor);
+    const ElementIdentifier annotation_id =
+        write_comment_reference_(reference, annotation);
+    if (where == Placement::after) {
+      m_registry->insert_sibling_after(element_id, annotation_id);
+    } else {
+      m_registry->insert_sibling_before(element_id, annotation_id);
+    }
+    return annotation_id;
+  }
+
+  [[nodiscard]] ElementIdentifier element_append_annotation(
+      const ElementIdentifier element_id,
+      const abstract::NewAnnotation &annotation) const override {
+    const ElementIdentifier run_id = append_run_(element_id);
+    const ElementIdentifier annotation_id = write_comment_reference_(
+        get_node(run_id).append_child("w:commentReference"), annotation);
+    m_registry->append_child(run_id, annotation_id);
+    return annotation_id;
+  }
+
+  /// Points @p reference at a new comment holding @p annotation, and parses
+  /// it.
+  [[nodiscard]] ElementIdentifier
+  write_comment_reference_(pugi::xml_node reference,
+                           const abstract::NewAnnotation &annotation) const {
+    reference.append_attribute("w:id").set_value(
+        m_document->add_comment(annotation).c_str());
+    return parse_tree(*m_registry, m_document->numbering_registry(), reference);
   }
 
   [[nodiscard]] ElementIdentifier

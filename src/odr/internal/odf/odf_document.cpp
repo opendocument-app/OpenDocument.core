@@ -2453,6 +2453,63 @@ public:
     return frame_id;
   }
 
+  [[nodiscard]] ElementIdentifier text_insert_annotation(
+      const ElementIdentifier element_id, const Placement where,
+      const abstract::NewAnnotation &annotation) const override {
+    pugi::xml_node parent = get_node(element_id).parent();
+    const pugi::xml_node node =
+        where == Placement::after
+            ? parent.insert_child_after(
+                  "office:annotation",
+                  m_registry->text_element_at(element_id).last)
+            : parent.insert_child_before("office:annotation",
+                                         get_node(element_id));
+    const ElementIdentifier annotation_id = write_annotation_(node, annotation);
+    if (where == Placement::after) {
+      m_registry->insert_sibling_after(element_id, annotation_id);
+    } else {
+      m_registry->insert_sibling_before(element_id, annotation_id);
+    }
+    return annotation_id;
+  }
+
+  [[nodiscard]] ElementIdentifier element_append_annotation(
+      const ElementIdentifier element_id,
+      const abstract::NewAnnotation &annotation) const override {
+    const ElementIdentifier annotation_id = write_annotation_(
+        get_node(element_id).append_child("office:annotation"), annotation);
+    m_registry->append_child(element_id, annotation_id);
+    return annotation_id;
+  }
+
+  /// Fills @p node as a comment and parses it; refuses, taking it out, where
+  /// the text it sits in is no place for one.
+  [[nodiscard]] ElementIdentifier
+  write_annotation_(pugi::xml_node node,
+                    const abstract::NewAnnotation &annotation) const {
+    if (!annotation.author.empty()) {
+      node.append_child("dc:creator").text().set(annotation.author.c_str());
+    }
+    if (!annotation.date.empty()) {
+      node.append_child("dc:date").text().set(annotation.date.c_str());
+    }
+    write_text_nodes(node.append_child("text:p"), {}, annotation.text);
+    const ElementIdentifier annotation_id = parse_tree(*m_registry, node);
+    if (annotation_id == null_element_id) {
+      node.parent().remove_child(node);
+      throw UnsupportedOperation();
+    }
+    pugi::xml_node root = node;
+    while (root.parent().type() == pugi::node_element) {
+      root = root.parent();
+    }
+    if (!root.attribute("xmlns:dc")) {
+      root.append_attribute("xmlns:dc")
+          .set_value("http://purl.org/dc/elements/1.1/");
+    }
+    return annotation_id;
+  }
+
   /// Fills @p frame as a picture anchored as a character, and parses it.
   [[nodiscard]] ElementIdentifier
   write_character_picture_(pugi::xml_node frame,

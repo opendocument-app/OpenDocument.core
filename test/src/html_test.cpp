@@ -1737,7 +1737,10 @@ TEST(html, a_comment_is_a_marker_with_its_text_beside_it) {
   const std::size_t end = html.find("</x-annotation>");
   ASSERT_NE(marker, std::string::npos);
   ASSERT_NE(end, std::string::npos);
-  const std::string inside = html.substr(marker, end - marker);
+  const std::size_t open = html.find('>', marker) + 1;
+  const std::string tag = html.substr(marker, open - marker);
+  const std::string inside = html.substr(open, end - open);
+  EXPECT_NE(tag.find("data-odr-id"), std::string::npos);
   EXPECT_NE(inside.find("Ann &amp; Bo, 2024-05-01 09:30"), std::string::npos);
   EXPECT_NE(inside.find("note"), std::string::npos);
   EXPECT_EQ(inside.find("data-odr-id"), std::string::npos);

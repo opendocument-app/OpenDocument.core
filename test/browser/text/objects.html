@@ -459,6 +459,58 @@
         );
 
         reset();
+        caret(byId(3).firstChild, 1);
+        check(
+          "a comment goes in at the caret",
+          odr.editing.insertComment({ text: "note", author: "Ann" }) &&
+            ops().length === 1 && ops()[0].op === "insertAnnotation" &&
+            ops()[0].after === 3 && ops()[0].text === "note" &&
+            ops()[0].author === "Ann" && /Z$/.test(ops()[0].date) &&
+            byId(3).nextSibling === byId(ops()[0].id) &&
+            byId(ops()[0].id).textContent.indexOf("Ann, ") === 0,
+          ops()
+        );
+        var added = byId(ops()[0].id);
+        span = document.createRange();
+        span.setStartBefore(added);
+        span.setEndAfter(added);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(span);
+        input("deleteContentBackward");
+        check(
+          "and a selection takes it away",
+          added.parentNode === null && ops().length === 2 &&
+            ops()[1].op === "removeElement" && ops()[1].id === ops()[0].id,
+          ops()
+        );
+        odr.editing.undo();
+        check("and undo brings it back", byId(ops()[0].id) === added, ops());
+
+        reset();
+        caret(byId(14).firstChild, 1);
+        check(
+          "a slide or a second line takes no comment",
+          !odr.editing.insertComment({ text: "note" }) &&
+            !(caret(byId(3).firstChild, 1),
+              odr.editing.insertComment({ text: "a\nb" })) &&
+            ops().length === 0,
+          refusals
+        );
+
+        reset();
+        odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+        check(
+          "another participant's comment is drawn",
+          odr.editing.receive({ type: "transaction", revision: 2, ops: [
+            { op: "insertAnnotation", id: "4:1", before: 5, author: "Bo",
+              date: "", text: "theirs" },
+          ] }) === true && byId("4:1").nextSibling === byId(5) &&
+            byId("4:1").textContent === "Botheirs",
+          refusals
+        );
+        odr.editing.disconnect();
+
+        reset();
         odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
         check(
           "another participant's row is drawn",

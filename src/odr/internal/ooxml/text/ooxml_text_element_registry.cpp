@@ -65,6 +65,11 @@ void ElementRegistry::set_comments(const pugi::xml_node comments) {
   }
 }
 
+void ElementRegistry::add_comment(const std::string &id,
+                                  const pugi::xml_node comment) {
+  m_comments[id] = comment;
+}
+
 pugi::xml_node ElementRegistry::comment(const std::string &id) const {
   const auto it = m_comments.find(id);
   return it == std::end(m_comments) ? pugi::xml_node() : it->second;
