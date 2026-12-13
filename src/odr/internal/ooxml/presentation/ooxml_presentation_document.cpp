@@ -7,6 +7,7 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/element_adapter.hpp>
 #include <odr/internal/common/file.hpp>
+#include <odr/internal/common/list_numbering.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/common/style.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
@@ -27,6 +28,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -36,6 +38,27 @@ namespace odr::internal::ooxml::presentation {
 
 namespace {
 EngineAdapters create_adapters(Document &document, ElementRegistry &registry);
+/// Wraps the bulleted paragraphs of every text body under @p root_id in lists.
+void link_lists(Document &document, ElementRegistry &registry,
+                ElementIdentifier root_id);
+
+/// [ECMA-376] 21.1.2.2.7: `lvl` 0 to 8 picks `a:lvl1pPr` to `a:lvl9pPr`.
+std::uint32_t paragraph_level(const pugi::xml_node paragraph) {
+  return static_cast<std::uint32_t>(
+      std::clamp(paragraph.child("a:pPr").attribute("lvl").as_int(0), 0, 8));
+}
+
+/// PowerPoint marks no paragraph that holds no text.
+bool holds_text(const pugi::xml_node paragraph) {
+  for (const pugi::xml_node child : paragraph.children()) {
+    const std::string_view name = child.name();
+    if ((name == "a:r" || name == "a:fld") &&
+        *child.child("a:t").text().get() != '\0') {
+      return true;
+    }
+  }
+  return false;
+}
 
 /// [ECMA-376] 19.7.10: the placeholders a slide types into; a graphic one
 /// (`pic`, `chart`, `tbl`, ...) and the date, footer and number are none.
@@ -209,6 +232,7 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
   load_slide_layouts_();
 
   set_adapters_(create_adapters(*this, m_element_registry));
+  link_lists(*this, m_element_registry, m_root_element);
 }
 
 bool Document::is_editable() const noexcept { return true; }
@@ -367,6 +391,7 @@ void Document::load_slide_layouts_() {
     if (style.background.has_value()) {
       m_slide_backgrounds[id] = *style.background;
     }
+    link_lists(*this, m_element_registry, id);
     return id;
   };
 
@@ -557,6 +582,7 @@ ElementIdentifier Document::insert_slide(const std::uint32_t index,
       background != m_slide_backgrounds.end()) {
     m_slide_backgrounds[slide_id] = background->second;
   }
+  link_lists(*this, m_element_registry, slide_id);
   return slide_id;
 }
 
@@ -958,6 +984,7 @@ ElementIdentifier Document::insert_text_box(const ElementIdentifier slide_id,
   const ElementIdentifier frame_id =
       parse_tree(m_element_registry, ParseContext(m_slides_xml), shape);
   m_element_registry.append_child(slide_id, frame_id);
+  link_lists(*this, m_element_registry, frame_id);
   return frame_id;
 }
 
@@ -1069,7 +1096,8 @@ using AdapterBase = internal::RegistryElementAdapter<
     abstract::ParagraphAdapter, abstract::SpanAdapter, abstract::TextAdapter,
     abstract::LinkAdapter, abstract::BookmarkAdapter, abstract::TableAdapter,
     abstract::TableColumnAdapter, abstract::TableRowAdapter,
-    abstract::TableCellAdapter, abstract::FrameAdapter, abstract::ImageAdapter>;
+    abstract::TableCellAdapter, abstract::FrameAdapter, abstract::ImageAdapter,
+    abstract::ListAdapter, abstract::ListItemAdapter>;
 
 class ElementAdapter final : public AdapterBase,
                              public abstract::PresentationAdapter {
@@ -1080,6 +1108,74 @@ public:
   [[nodiscard]] bool element_is_editable(
       [[maybe_unused]] const ElementIdentifier element_id) const override {
     return true;
+  }
+
+  [[nodiscard]] ListType
+  list_type(const ElementIdentifier element_id) const override {
+    const ElementIdentifier paragraph_id =
+        item_paragraph(element_first_child(element_id));
+    return paragraph_id != null_element_id &&
+                   get_marker(paragraph_id).number.has_value()
+               ? ListType::ordered
+               : ListType::unordered;
+  }
+
+  [[nodiscard]] TextStyle list_item_style(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return {};
+  }
+
+  [[nodiscard]] std::string
+  list_item_marker(const ElementIdentifier element_id) const override {
+    const ElementIdentifier paragraph_id = item_paragraph(element_id);
+    return paragraph_id == null_element_id ? "" : get_marker(paragraph_id).text;
+  }
+
+  [[nodiscard]] std::optional<std::uint32_t>
+  list_item_number(const ElementIdentifier element_id) const override {
+    const ElementIdentifier paragraph_id = item_paragraph(element_id);
+    return paragraph_id == null_element_id ? std::nullopt
+                                           : get_marker(paragraph_id).number;
+  }
+
+  void link_lists(const ElementIdentifier root_id) {
+    std::vector<ElementIdentifier> bodies;
+    for (ElementIdentifier id = root_id; id != null_element_id;
+         id = next_in(id, root_id)) {
+      if (element_type(id) == ElementType::group) {
+        bodies.push_back(id);
+      }
+    }
+    for (const ElementIdentifier body_id : bodies) {
+      std::vector<ElementIdentifier> run;
+      const auto wrap = [&] {
+        if (run.empty()) {
+          return;
+        }
+        const ElementIdentifier next = element_next_sibling(run.back());
+        for (const ElementIdentifier paragraph_id : run) {
+          m_registry->unlink_child(paragraph_id);
+        }
+        const ElementIdentifier list_id =
+            ooxml::link_list(*m_registry, run, paragraph_level);
+        if (next != null_element_id) {
+          m_registry->insert_sibling_before(next, list_id);
+        } else {
+          m_registry->append_child(body_id, list_id);
+        }
+        run.clear();
+      };
+      for (ElementIdentifier id = element_first_child(body_id);
+           id != null_element_id; id = element_next_sibling(id)) {
+        if (element_type(id) == ElementType::paragraph &&
+            get_bullet(id).format != ListNumberFormat::none) {
+          run.push_back(id);
+        } else {
+          wrap();
+        }
+      }
+      wrap();
+    }
   }
 
   [[nodiscard]] std::vector<ElementIdentifier>
@@ -1334,16 +1430,24 @@ public:
   [[nodiscard]] ElementIdentifier
   paragraph_split(const ElementIdentifier element_id,
                   const ElementIdentifier after_id) const override {
-    return TreeEditor(*m_registry).split(element_id, after_id);
+    const TreeEditor editor(*m_registry);
+    const ElementIdentifier next_id = editor.split(element_id, after_id);
+    // the copy kept the `a:pPr`, and with it the bullet
+    if (const ElementIdentifier item_id = element_parent(element_id);
+        element_type(item_id) == ElementType::list_item) {
+      std::ignore = editor.split(item_id, element_id);
+    }
+    return next_id;
   }
 
   void paragraph_merge_next(const ElementIdentifier element_id) const override {
-    const ElementIdentifier next_id = element_next_sibling(element_id);
+    const TreeEditor editor(*m_registry);
+    const ElementIdentifier next_id = editor.next_across_lists(element_id);
     if (next_id == null_element_id ||
         element_type(next_id) != ElementType::paragraph) {
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
-    TreeEditor(*m_registry).merge(element_id, next_id);
+    editor.merge(element_id, next_id);
   }
 
   void paragraph_unmerge(const ElementIdentifier element_id,
@@ -1653,9 +1757,8 @@ private:
       ResolvedStyle result;
       const Theme *theme = get_theme(element_id);
       const pugi::xml_node own = element.node.child("a:pPr");
-      // [ECMA-376] 21.1.2.2.7: `lvl` 0 to 8 picks `a:lvl1pPr` to `a:lvl9pPr`
-      const std::string level = fmt::format(
-          "a:lvl{}pPr", std::clamp(own.attribute("lvl").as_int(0), 0, 8) + 1);
+      const std::string level =
+          fmt::format("a:lvl{}pPr", paragraph_level(element.node) + 1);
       for (const pugi::xml_node list_style : get_list_styles(element_id)) {
         const pugi::xml_node properties = list_style.child(level.c_str());
         resolve_paragraph_properties(properties, result.paragraph_style);
@@ -1674,6 +1777,107 @@ private:
     return {};
   }
 
+  /// The bullet of @p paragraph_id along the list styles of its level, then
+  /// its own `a:pPr`.
+  [[nodiscard]] Bullet get_bullet(const ElementIdentifier paragraph_id) const {
+    const pugi::xml_node node = get_node(paragraph_id);
+    const std::string level =
+        fmt::format("a:lvl{}pPr", paragraph_level(node) + 1);
+    Bullet result;
+    for (const pugi::xml_node list_style : get_list_styles(paragraph_id)) {
+      resolve_bullet_properties(list_style.child(level.c_str()), result);
+    }
+    resolve_bullet_properties(node.child("a:pPr"), result);
+    return result;
+  }
+
+  /// The element after @p element_id in a walk of @p root_id's subtree that
+  /// does not descend into paragraphs.
+  [[nodiscard]] ElementIdentifier
+  next_in(const ElementIdentifier element_id,
+          const ElementIdentifier root_id) const {
+    if (const ElementIdentifier child = element_first_child(element_id);
+        child != null_element_id &&
+        element_type(element_id) != ElementType::paragraph) {
+      return child;
+    }
+    for (ElementIdentifier id = element_id; id != root_id;
+         id = element_parent(id)) {
+      if (const ElementIdentifier next = element_next_sibling(id);
+          next != null_element_id) {
+        return next;
+      }
+    }
+    return null_element_id;
+  }
+
+  /// How @p paragraph_id is marked, as LibreOffice counts. An `a:buAutoNum`
+  /// counts on from the paragraph before at its level where that numbers in
+  /// the same scheme, and starts again after any other; a bullet, or a
+  /// paragraph at a level above, starts the deeper ones again. A paragraph
+  /// that holds no text or no bullet counts nothing and starts nothing.
+  [[nodiscard]] ListMarker
+  get_marker(const ElementIdentifier paragraph_id) const {
+    ElementIdentifier body_id = element_parent(paragraph_id);
+    while (body_id != null_element_id &&
+           element_type(body_id) != ElementType::group) {
+      body_id = element_parent(body_id);
+    }
+    std::array<std::optional<std::uint32_t>, 9> numbers;
+    std::array<Bullet, 9> schemes;
+    const auto same_scheme = [](const Bullet &a, const Bullet &b) {
+      return a.format == b.format && a.prefix == b.prefix &&
+             a.suffix == b.suffix && a.start == b.start;
+    };
+    for (ElementIdentifier id = element_first_child(body_id);
+         id != null_element_id; id = next_in(id, body_id)) {
+      if (element_type(id) != ElementType::paragraph) {
+        continue;
+      }
+      const pugi::xml_node node = get_node(id);
+      const Bullet bullet = get_bullet(id);
+      if (!holds_text(node) || bullet.format == ListNumberFormat::none) {
+        if (id == paragraph_id) {
+          return {};
+        }
+        continue;
+      }
+      const std::uint32_t level = paragraph_level(node);
+      std::fill(numbers.begin() + level + 1, numbers.end(), std::nullopt);
+      if (bullet.format == ListNumberFormat::bullet) {
+        numbers[level].reset();
+        if (id == paragraph_id) {
+          return {.text = resolve_bullet(bullet.glyph, level, bullet.font),
+                  .number = std::nullopt,
+                  .count = {}};
+        }
+        continue;
+      }
+      numbers[level] =
+          numbers[level].has_value() && same_scheme(schemes[level], bullet)
+              ? *numbers[level] + 1
+              : bullet.start;
+      schemes[level] = bullet;
+      if (id == paragraph_id) {
+        return {.text = bullet.prefix +
+                        format_list_number(bullet.format, *numbers[level]) +
+                        bullet.suffix,
+                .number = numbers[level],
+                .count = {}};
+      }
+    }
+    return {};
+  }
+
+  [[nodiscard]] ElementIdentifier
+  item_paragraph(const ElementIdentifier item_id) const {
+    const ElementIdentifier child = element_first_child(item_id);
+    return child != null_element_id &&
+                   element_type(child) == ElementType::paragraph
+               ? child
+               : null_element_id;
+  }
+
   [[nodiscard]] ResolvedStyle
   get_intermediate_style(const ElementIdentifier element_id) const {
     const ElementIdentifier parent_id = element_parent(element_id);
@@ -1685,6 +1889,11 @@ private:
     return base;
   }
 };
+
+void link_lists(Document &document, ElementRegistry &registry,
+                const ElementIdentifier root_id) {
+  ElementAdapter(document, registry).link_lists(root_id);
+}
 
 EngineAdapters create_adapters(Document &document, ElementRegistry &registry) {
   auto adapter = std::make_unique<ElementAdapter>(document, registry);

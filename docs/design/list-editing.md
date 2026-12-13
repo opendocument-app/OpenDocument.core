@@ -229,6 +229,25 @@ no list does.
 
 The prefix and suffix around the number (`1.` or `1)`) stay as they are.
 
+## Phase 4 decisions
+
+### 12. pptx bullets read as lists
+
+A pptx bullet is a paragraph property, so the reader wraps each run of
+bulleted paragraphs of a text body in lists nested by `lvl`, as docx does with
+`w:numPr`, and the page and the edits see the same shape in every format. The
+markers follow LibreOffice, the semantics oracle here:
+
+- An `a:buAutoNum` goes on from the paragraph before at its level where that
+  numbers in the same scheme and start, and starts again after any other.
+- A bullet, or a paragraph at a level above, starts the deeper levels again.
+- `a:buNone` and a paragraph with no text count nothing and start nothing,
+  and show no marker.
+
+pptx places a marker in the hang between `marL + indent` and `marL`. Any
+list item whose paragraph hangs, in any format, now draws its marker there,
+without the item's own indent.
+
 ## Phases
 
 1. **Items behave**: Enter, Backspace and cross-item deletes in existing lists,
@@ -243,8 +262,9 @@ The prefix and suffix around the number (`1.` or `1)`) stay as they are.
 3. **Numbering control**: restart / continue and the start value (decision
    10), then the number format and bullet glyph (decision 11).
 4. **pptx**: read bullets first (`a:buChar`, `a:buAutoNum`, `a:buNone`
-   through the `lvl` cascade). That changes the rendering of most decks, so
-   the reference outputs need regenerating. Then write `a:pPr` bullets.
+   through the `lvl` cascade, decision 12). That changes the rendering of most
+   decks, so the reference outputs need regenerating. Then write `a:pPr`
+   bullets.
 
 Each phase: gtests per format, LibreOffice round trip of the saved package, a
 browser check page under `test/browser/`, and the collaborative conformance

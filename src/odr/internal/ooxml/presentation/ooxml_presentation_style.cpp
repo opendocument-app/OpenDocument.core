@@ -5,6 +5,7 @@
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
+#include <array>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -13,6 +14,41 @@
 namespace odr::internal::ooxml::presentation {
 
 namespace {
+
+/// `ST_TextAutonumberScheme` as a number format between a prefix and a
+/// suffix: `romanUcParenR` is `I)`. A scheme of another script numbers in
+/// arabic, followed by a period. [ECMA-376] 20.1.10.61
+void read_autonumber_scheme(const std::string_view scheme, Bullet &result) {
+  static constexpr std::array<std::pair<std::string_view, ListNumberFormat>, 5>
+      bases{{
+          {"alphaLc", ListNumberFormat::letter_lower},
+          {"alphaUc", ListNumberFormat::letter_upper},
+          {"arabic", ListNumberFormat::decimal},
+          {"romanLc", ListNumberFormat::roman_lower},
+          {"romanUc", ListNumberFormat::roman_upper},
+      }};
+  static constexpr std::array<std::array<std::string_view, 3>, 4> enclosures{{
+      {"ParenBoth", "(", ")"},
+      {"ParenR", "", ")"},
+      {"Period", "", "."},
+      {"Plain", "", ""},
+  }};
+  result.format = ListNumberFormat::decimal;
+  result.prefix = "";
+  result.suffix = ".";
+  for (const auto &[base, format] : bases) {
+    if (!scheme.starts_with(base)) {
+      continue;
+    }
+    for (const auto &[name, prefix, suffix] : enclosures) {
+      if (scheme.substr(base.size()) == name) {
+        result.format = format;
+        result.prefix = prefix;
+        result.suffix = suffix;
+      }
+    }
+  }
+}
 
 /// `a:spcPct` in thousandths of a percent, or `a:spcPts` in hundredths of a
 /// point. [ECMA-376] 21.1.2.2.12
@@ -312,6 +348,30 @@ void presentation::resolve_text_properties(const pugi::xml_node run_properties,
   }
 }
 
+void presentation::resolve_bullet_properties(const pugi::xml_node properties,
+                                             Bullet &result) {
+  for (const pugi::xml_node child : properties.children()) {
+    const std::string_view name = child.name();
+    if (name == "a:buNone") {
+      result.format = ListNumberFormat::none;
+    } else if (name == "a:buChar") {
+      result.format = ListNumberFormat::bullet;
+      result.glyph = child.attribute("char").value();
+    } else if (name == "a:buBlip") {
+      // a picture we do not draw; the plainest glyph stands in
+      result.format = ListNumberFormat::bullet;
+      result.glyph = "•";
+    } else if (name == "a:buAutoNum") {
+      read_autonumber_scheme(child.attribute("type").value(), result);
+      result.start = child.attribute("startAt").as_uint(1);
+    } else if (name == "a:buFont") {
+      result.font = child.attribute("typeface").value();
+    } else if (name == "a:buFontTx") {
+      result.font.clear();
+    }
+  }
+}
+
 void presentation::resolve_paragraph_properties(
     const pugi::xml_node paragraph_properties, ParagraphStyle &result) {
   if (const std::optional<TextAlign> text_align =
@@ -335,6 +395,12 @@ void presentation::resolve_paragraph_properties(
           read_emus_attribute(paragraph_properties.attribute("marR"));
       margin_right.has_value()) {
     result.margin.right = margin_right;
+  }
+  // the first line's offset from `marL`, where a bullet hangs
+  if (const std::optional<Measure> text_indent =
+          read_emus_attribute(paragraph_properties.attribute("indent"));
+      text_indent.has_value()) {
+    result.text_indent = text_indent;
   }
   if (const std::optional<Measure> line_height =
           read_line_spacing(paragraph_properties.child("a:lnSpc"));

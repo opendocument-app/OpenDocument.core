@@ -2224,6 +2224,49 @@ Element last_child(const Element element) {
 
 } // namespace
 
+/// `listed_text`'s list as drawingml numbers it.
+Document listed_pptx() {
+  const auto p = [](const std::string &properties, const std::string &text) {
+    return "<a:p>" + properties + "<a:r><a:t>" + text + "</a:t></a:r></a:p>";
+  };
+  const std::string number =
+      R"(<a:pPr><a:buAutoNum type="arabicPeriod"/></a:pPr>)";
+  return pptx_of(p("", "before") + p(number, "a") +
+                 p(R"(<a:pPr lvl="1"><a:buAutoNum type="alphaLcParenR"/>)"
+                   R"(</a:pPr>)",
+                   "x") +
+                 p(number, "b") + p(number, "c") + p("", "after"));
+}
+
+TEST(DocumentEdit, pptx_items_split_and_merge) {
+  const Document document = listed_pptx();
+  const std::string start = "before | (1.{a (a){x})} 2.{b} 3.{c}) | after";
+  ASSERT_EQ(outline(document.root_element()), start);
+  const Element c = paragraph_with(document, "c");
+
+  const Paragraph tail =
+      document.split_paragraph(c.as_paragraph(), last_child(c));
+  EXPECT_EQ(tail.parent().type(), ElementType::list_item);
+  // an item that holds no text shows no marker and counts nothing
+  const std::string split = "before | (1.{a (a){x})} 2.{b} 3.{c} {}) | after";
+  EXPECT_EQ(outline(document.root_element()), split);
+  EXPECT_EQ(outline(reopened(document).root_element()), split);
+  document.merge_paragraph_with_next(c.as_paragraph());
+  EXPECT_EQ(outline(document.root_element()), start);
+
+  const Element x = paragraph_with(document, "x");
+  const Element b = paragraph_with(document, "b");
+  const Element last = last_child(x);
+  document.merge_paragraph_with_next(x.as_paragraph());
+  EXPECT_EQ(outline(document.root_element()),
+            "before | (1.{a (a){xb})} 2.{c}) | after");
+  EXPECT_EQ(outline(reopened(document).root_element()),
+            "before | (1.{a (a){xb})} 2.{c}) | after");
+  std::ignore =
+      document.unmerge_paragraph(x.as_paragraph(), last, b.identifier());
+  EXPECT_EQ(outline(document.root_element()), start);
+}
+
 TEST(DocumentEdit, a_split_in_a_list_item_opens_the_next_item) {
   for (const Document &document : {listed_text(), listed_docx()}) {
     const bool docx =
@@ -2689,6 +2732,32 @@ TEST(DocumentEdit, restarts_replay_as_the_page_sends_them) {
           R"({"op":"setListStart","id":16,"from":1,"start":null})"));
   EXPECT_EQ(outline(continued.root_element()),
             "before | (1.{a (a){x})}) | b | (2.{c}) | after");
+}
+
+TEST(DocumentEdit, pptx_bullets_read_as_lists) {
+  const auto p = [](const std::string &properties, const std::string &text) {
+    return "<a:p>" + properties + "<a:r><a:t>" + text + "</a:t></a:r></a:p>";
+  };
+  const std::string number = R"(<a:buAutoNum type="arabicPeriod"/>)";
+  const Document document = pptx_of(
+      p("", "title") + p(R"(<a:pPr><a:buChar char="•"/></a:pPr>)", "a") +
+      p(R"(<a:pPr lvl="1"><a:buFont typeface="Wingdings"/>)"
+        R"(<a:buChar char="§"/></a:pPr>)",
+        "x") +
+      p(R"(<a:pPr><a:buAutoNum type="romanUcParenR" startAt="3"/></a:pPr>)",
+        "b") +
+      p("<a:pPr>" + number + "</a:pPr>", "c") +
+      p(R"(<a:pPr lvl="1">)" + number + "</a:pPr>", "y") + R"(<a:p><a:pPr>)" +
+      number + R"(</a:pPr></a:p>)" +
+      p(R"(<a:pPr lvl="1">)" + number + "</a:pPr>", "z") +
+      p("<a:pPr>" + number + "</a:pPr>", "d") +
+      p(R"(<a:pPr><a:buNone/></a:pPr>)", "e") +
+      p("<a:pPr>" + number + "</a:pPr>", "f"));
+  EXPECT_EQ(outline(document.root_element()),
+            "title | (•{a (▪{x})} III){b} 1.{c (1.{y})} { (2.{z})} 2.{d}) | "
+            "e | (3.{f})");
+  EXPECT_EQ(outline(reopened(document).root_element()),
+            outline(document.root_element()));
 }
 
 TEST(DocumentEdit, labels_replay_as_the_page_sends_them) {

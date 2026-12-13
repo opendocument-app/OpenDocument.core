@@ -1,7 +1,9 @@
 #pragma once
 
+#include <odr/document_element.hpp>
 #include <odr/style.hpp>
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -100,6 +102,23 @@ private:
 PlaceholderSources find_placeholder_sources(pugi::xml_node shape,
                                             pugi::xml_node layout,
                                             pugi::xml_node master);
+
+/// The bullet drawingml marks a paragraph with. [ECMA-376] 21.1.2.4
+struct Bullet final {
+  /// `none`, `bullet` for a glyph, else how an `a:buAutoNum` numbers.
+  ListNumberFormat format{ListNumberFormat::none};
+  std::string glyph;
+  std::string font;
+  /// around the number, as the scheme names them: `(` and `)` for `ParenBoth`
+  std::string prefix;
+  std::string suffix;
+  std::uint32_t start{1};
+};
+
+/// Reads the bullet properties of an `a:pPr` or a list style level onto
+/// @p result: the last of `a:buNone`, `a:buChar`, `a:buBlip` and
+/// `a:buAutoNum` stated wins, as does the last `a:buFont` or `a:buFontTx`.
+void resolve_bullet_properties(pugi::xml_node properties, Bullet &result);
 
 /// Reads an `a:rPr` or an `a:defRPr` onto @p result.
 void resolve_text_properties(pugi::xml_node properties, const Theme *theme,
