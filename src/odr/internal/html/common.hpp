@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include <odr/definitions.hpp>
 #include <odr/html.hpp>
 #include <odr/internal/abstract/html_service.hpp>
 #include <odr/internal/formula/formula_parser.hpp>
@@ -112,6 +113,26 @@ struct WritingState {
     return *m_page_backgrounds;
   }
 
+  /// The document rendered, for what its public handles do not tell; null
+  /// where there is none.
+  [[nodiscard]] const abstract::Document *document() const {
+    return m_document;
+  }
+  void set_document(const abstract::Document *document) {
+    m_document = document;
+  }
+
+  /// The `data-odr-animation` of each build target of the slide written, by
+  /// its element; null outside a slide.
+  [[nodiscard]] const std::unordered_map<ElementIdentifier, std::string> *
+  animations() const {
+    return m_animations;
+  }
+  void set_animations(
+      const std::unordered_map<ElementIdentifier, std::string> *animations) {
+    m_animations = animations;
+  }
+
   /// Whether every page restates its background rule, as a template must.
   [[nodiscard]] bool repeat_page_backgrounds() const {
     return m_repeat_page_backgrounds;
@@ -135,6 +156,9 @@ private:
   std::optional<bool> m_page_chunk_near{std::nullopt};
   std::unordered_map<std::string, std::string> *m_shared_images{nullptr};
   bool m_repeat_page_backgrounds{false};
+  const abstract::Document *m_document{nullptr};
+  const std::unordered_map<ElementIdentifier, std::string> *m_animations{
+      nullptr};
   std::shared_ptr<std::unordered_map<std::string, std::string>>
       m_page_backgrounds{
           std::make_shared<std::unordered_map<std::string, std::string>>()};

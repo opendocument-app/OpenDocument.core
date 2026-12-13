@@ -260,12 +260,25 @@ void write_edit_address(const Element &element, const html::WritingState &state,
   }
 }
 
+/// The builds a slide show plays on @p element.
+void write_animations(const Element &element, const html::WritingState &state,
+                      const html::HtmlAttributeWriterCallback &clb) {
+  if (state.animations() == nullptr) {
+    return;
+  }
+  if (const auto it = state.animations()->find(element.identifier());
+      it != state.animations()->end()) {
+    clb("data-odr-animation", it->second);
+  }
+}
+
 /// The attributes a drawing's box takes: its address, so an operation names
 /// the drawing rather than the runs inside it.
 html::HtmlAttributeCallback frame_attributes(const Frame &frame,
                                              const html::WritingState &state) {
   return [&frame, &state](const html::HtmlAttributeWriterCallback &clb) {
     write_edit_address(frame, state, clb);
+    write_animations(frame, state, clb);
   };
 }
 
@@ -442,11 +455,64 @@ const char *motion_direction_name(const MotionDirection direction) {
   return "left";
 }
 
+const char *animation_kind_name(const AnimationKind kind) {
+  switch (kind) {
+  case AnimationKind::entrance:
+    return "entrance";
+  case AnimationKind::exit:
+    return "exit";
+  case AnimationKind::emphasis:
+    return "emphasis";
+  }
+  return "emphasis";
+}
+
+const char *animation_effect_name(const AnimationEffect effect) {
+  switch (effect) {
+  case AnimationEffect::appear:
+    return "appear";
+  case AnimationEffect::fade:
+    return "fade";
+  case AnimationEffect::fly:
+    return "fly";
+  case AnimationEffect::wipe:
+    return "wipe";
+  case AnimationEffect::split:
+    return "split";
+  case AnimationEffect::zoom:
+    return "zoom";
+  }
+  return "appear";
+}
+
+std::string json_number(const double value) {
+  return util::number::to_string_significant(value, 6);
+}
+
+/// One entry of a target's `data-odr-animation`.
+std::string animation_json(const SlideAnimation &animation) {
+  std::string result = R"({"step":)";
+  result += std::to_string(animation.step);
+  result += R"(,"kind":")";
+  result += animation_kind_name(animation.kind);
+  result += R"(","effect":")";
+  result += animation_effect_name(animation.effect);
+  result += '"';
+  if (animation.direction.has_value()) {
+    result += R"(,"direction":")";
+    result += motion_direction_name(*animation.direction);
+    result += '"';
+  }
+  result += R"(,"delay":)";
+  result += json_number(animation.delay);
+  result += R"(,"duration":)";
+  result += json_number(animation.duration);
+  return result + "}";
+}
+
 /// `data-odr-transition`, which `presentation.js` plays.
 std::string transition_json(const SlideTransition &transition) {
-  const auto number = [](const double value) {
-    return util::number::to_string_significant(value, 6);
-  };
+  const auto number = json_number;
   std::string result = R"({"effect":")";
   result += transition_effect_name(transition.effect());
   result += R"(","duration":)" + number(transition.duration());
@@ -474,7 +540,25 @@ void html::translate_slide(const Slide &slide, const WritingState &state) {
         "data-odr-transition",
         xml::escape_attribute(transition_json(*transition)));
   }
-  translate_page_like(slide, state, std::move(attributes));
+
+  std::unordered_map<ElementIdentifier, std::string> animations;
+  std::uint32_t steps = 0;
+  for (const SlideAnimation &animation : slide.animations()) {
+    std::string &list = animations[animation.target.identifier()];
+    list += list.empty() ? "[" : ",";
+    list += animation_json(animation);
+    steps = std::max(steps, animation.step);
+  }
+  for (auto &[target, list] : animations) {
+    list += "]";
+    list = xml::escape_attribute(list);
+  }
+  if (steps > 0) {
+    attributes.emplace_back("data-odr-steps", std::to_string(steps));
+  }
+  WritingState slide_state = state;
+  slide_state.set_animations(&animations);
+  translate_page_like(slide, slide_state, std::move(attributes));
 }
 
 void html::translate_page(const Page &page, const WritingState &state) {
@@ -547,6 +631,7 @@ void html::translate_paragraph(const Element &element,
           .set_inline(true)
           .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
             write_edit_address(element, state, clb);
+            write_animations(element, state, clb);
             if (const MasterPage master = paragraph.master_page(); master) {
               clb("data-odr-master-page", std::to_string(master.identifier()));
             }

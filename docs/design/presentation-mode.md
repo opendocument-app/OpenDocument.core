@@ -1,6 +1,6 @@
 # Presentation mode design
 
-Status: steps 1 and 2 built; 3 planned.
+Status: built.
 
 Related: [`single-page-layout.md`](single-page-layout.md) shows one page at a
 time and names the current one; presentation mode builds on its page list.
@@ -61,8 +61,8 @@ struct SlideTransition {
 struct SlideAnimation {
   Element target;              // a frame, or a paragraph of one
   std::uint32_t step;          // 0 plays with the slide, 1 on the first click, ...
-  AnimationClass kind;         // entrance, exit, emphasis
-  AnimationEffect effect;      // appear, fade, fly, wipe, zoom, float, split, ...
+  AnimationKind kind;          // entrance, exit, emphasis
+  AnimationEffect effect;      // appear, fade, fly, wipe, split, zoom
   std::optional<MotionDirection> direction;
   double delay;                // seconds after its step starts
   double duration;
@@ -74,7 +74,13 @@ std::vector<SlideAnimation> Slide::animations() const;
 
 - **Steps and delays are resolved in core.** A "with previous" effect shares
   its step; an "after previous" one shares it with a delay that adds the
-  durations before it. The page needs no timing tree.
+  durations before it. Both PowerPoint and LibreOffice write that sum as the
+  begin of a sub-group, so the reader adds the sub-group's begin to the
+  effect's own. A click group is a step; a group that starts with the slide
+  is step 0. The page needs no timing tree.
+- **A target is a frame or a paragraph.** pptx names the shape by its
+  `p:cNvPr` id and a paragraph by `p:pRg`; odp names either by `xml:id` or
+  `draw:id`. A build whose target cannot be found is dropped.
 - **What a browser cannot play is shown.** Motion paths, colour emphasis and
   the rarer effects read as `appear` (entrance, exit) or nothing (emphasis),
   so the slide still ends up as the author left it.
@@ -96,8 +102,15 @@ shows do.
   presenter never waits on motion.
 - **`advance_after` counts from the end of the transition.** A step by hand
   in the meantime cancels it.
-- **`prefers-reduced-motion` cuts.** The slides still change, without
-  motion.
+- **`prefers-reduced-motion` cuts.** The slides and builds still change,
+  without motion.
+- **A build moves with `translate`, `scale`, `opacity` and `clip-path`**,
+  never `transform`, so a rotated frame keeps its rotation. A fly starts or
+  ends a slide's width or height away, outside the clipped screen. An
+  entrance is hidden from the slide's start until its step, and while its
+  delay runs; an exit is shown until it has played.
+- **`advance_after` goes on to the next build** where one is left, as a
+  click would.
 - **The duration is the file's.** pptx states `spd` (slow 1 s, medium
   0.75 s, fast 0.5 s, as PowerPoint plays them) and, since 2010, `p14:dur`
   in `mc:AlternateContent`. odp states the speed on the style and the exact

@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <odr/definitions.hpp>
 #include <odr/quantity.hpp>
@@ -176,6 +177,23 @@ private:
   double m_duration{0};
   std::optional<MotionDirection> m_direction;
   std::optional<double> m_advance_after;
+};
+
+/// What a build does to what it targets.
+enum class AnimationKind {
+  entrance, ///< brings it in
+  exit,     ///< takes it out
+  emphasis, ///< draws attention to it, which a show plays as nothing
+};
+
+/// How a build brings something in or takes it out.
+enum class AnimationEffect {
+  appear, ///< at once; also every effect a browser is not asked to draw
+  fade,
+  fly,   ///< moving in from beyond the slide's edge, or out past it
+  wipe,  ///< an edge moving across uncovers or covers it
+  split, ///< it opens from, or closes to, its middle
+  zoom,  ///< it grows from, or shrinks to, its middle
 };
 
 /// How a Fontwork or WordArt shape fits its text to its path.
@@ -457,6 +475,22 @@ public:
   [[nodiscard]] MasterPage first_master_page() const;
 };
 
+/// One build of a slide: an effect on a frame, or on a paragraph of one.
+struct SlideAnimation final {
+  Element target;
+  /// 0 plays as the slide comes in, 1 on the first click, and so on.
+  std::uint32_t step{0};
+  AnimationKind kind{AnimationKind::entrance};
+  AnimationEffect effect{AnimationEffect::appear};
+  /// Where the motion goes, for an effect that moves one way.
+  std::optional<MotionDirection> direction;
+  /// The seconds after its step starts, which take in every effect it plays
+  /// after.
+  double delay{0};
+  /// In seconds.
+  double duration{0};
+};
+
 /// Represents a slide element in a document.
 class Slide final : public ElementBase<internal::abstract::SlideAdapter> {
 public:
@@ -477,6 +511,8 @@ public:
   /// How a slide show brings the slide in; none where the file states
   /// nothing.
   [[nodiscard]] std::optional<SlideTransition> transition() const;
+  /// The slide's builds in the order they play.
+  [[nodiscard]] std::vector<SlideAnimation> animations() const;
 };
 
 /// Represents a sheet element in a document.

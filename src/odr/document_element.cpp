@@ -409,6 +409,11 @@ std::optional<SlideTransition> Slide::transition() const {
   return exists_() ? m_adapter2->slide_transition(m_identifier) : std::nullopt;
 }
 
+std::vector<SlideAnimation> Slide::animations() const {
+  return exists_() ? m_adapter2->slide_animations(m_identifier)
+                   : std::vector<SlideAnimation>();
+}
+
 bool Slide::hidden() const {
   return exists_() && m_adapter2->slide_hidden(m_identifier);
 }

@@ -447,6 +447,10 @@ public:
   slide_transition(ElementIdentifier /*element_id*/) const {
     return std::nullopt;
   }
+  [[nodiscard]] virtual std::vector<SlideAnimation>
+  slide_animations(ElementIdentifier /*element_id*/) const {
+    return {};
+  }
 };
 
 class PageAdapter {

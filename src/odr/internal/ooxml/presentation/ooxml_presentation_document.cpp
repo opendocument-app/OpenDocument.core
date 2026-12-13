@@ -401,6 +401,182 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node slide) {
 
 } // namespace
 
+namespace {
+
+/// A build as `p:timing` states it, its target still a node: a shape, or an
+/// `a:p` of one where @p paragraph.
+struct ReadAnimation {
+  SlideAnimation animation;
+  pugi::xml_node target;
+  bool paragraph{false};
+};
+
+/// The milliseconds of the first `p:cond` of @p time_node that states a
+/// number, 0 where none does.
+double condition_delay(const pugi::xml_node time_node) {
+  for (const pugi::xml_node condition :
+       time_node.child("p:stCondLst").children("p:cond")) {
+    if (const std::string_view delay = condition.attribute("delay").value();
+        !delay.empty() && delay != "indefinite") {
+      return condition.attribute("delay").as_double();
+    }
+  }
+  return 0;
+}
+
+/// The direction of a fly or wipe that comes in from, or goes out to, the
+/// sides `presetSubtype` names: 1 top, 2 right, 4 bottom, 8 left.
+std::optional<MotionDirection> preset_direction(const std::uint32_t subtype,
+                                                const bool entrance) {
+  if ((subtype & 1U) != 0) {
+    return entrance ? MotionDirection::down : MotionDirection::up;
+  }
+  if ((subtype & 2U) != 0) {
+    return entrance ? MotionDirection::left : MotionDirection::right;
+  }
+  if ((subtype & 4U) != 0) {
+    return entrance ? MotionDirection::up : MotionDirection::down;
+  }
+  if ((subtype & 8U) != 0) {
+    return entrance ? MotionDirection::right : MotionDirection::left;
+  }
+  return std::nullopt;
+}
+
+/// The shape of @p slide that @p target, a `p:spTgt`, names, or the
+/// paragraph of it its `p:pRg` names.
+pugi::xml_node animation_target(const pugi::xml_node slide,
+                                const pugi::xml_node target) {
+  const std::string_view id = target.attribute("spid").value();
+  const pugi::xml_node properties =
+      slide.child("p:cSld")
+          .child("p:spTree")
+          .find_node([id](const pugi::xml_node node) {
+            return std::string_view(node.name()) == "p:cNvPr" &&
+                   std::string_view(node.attribute("id").value()) == id;
+          });
+  // `p:sp/p:nvSpPr/p:cNvPr`, likewise for pictures and graphic frames
+  const pugi::xml_node shape = properties.parent().parent();
+  const pugi::xml_node range = target.child("p:txEl").child("p:pRg");
+  if (!shape || !range) {
+    return shape;
+  }
+  std::uint32_t index = range.attribute("st").as_uint();
+  for (const pugi::xml_node paragraph :
+       shape.child("p:txBody").children("a:p")) {
+    if (index-- == 0) {
+      return paragraph;
+    }
+  }
+  return {};
+}
+
+/// The build @p effect of @p slide, a `p:cTn` with a `presetClass`, which
+/// starts @p delay seconds into step @p step.
+std::optional<ReadAnimation> read_animation(const pugi::xml_node slide,
+                                            const pugi::xml_node effect,
+                                            const std::uint32_t step,
+                                            const double delay) {
+  const pugi::xml_node target_node =
+      effect.find_node([](const pugi::xml_node node) {
+        return std::string_view(node.name()) == "p:spTgt";
+      });
+  ReadAnimation result;
+  result.target = animation_target(slide, target_node);
+  if (!result.target) {
+    return std::nullopt;
+  }
+  result.paragraph = std::string_view(result.target.name()) == "a:p";
+  SlideAnimation &animation = result.animation;
+  animation.step = step;
+  animation.delay = delay + condition_delay(effect) / 1000;
+
+  const std::string_view preset_class = effect.attribute("presetClass").value();
+  animation.kind = preset_class == "entr"   ? AnimationKind::entrance
+                   : preset_class == "exit" ? AnimationKind::exit
+                                            : AnimationKind::emphasis;
+  if (animation.kind != AnimationKind::emphasis) {
+    switch (effect.attribute("presetID").as_uint()) {
+    case 2:
+      animation.effect = AnimationEffect::fly;
+      break;
+    case 10:
+      animation.effect = AnimationEffect::fade;
+      break;
+    case 16:
+      animation.effect = AnimationEffect::split;
+      break;
+    case 22:
+      animation.effect = AnimationEffect::wipe;
+      break;
+    case 23:
+    case 53:
+      animation.effect = AnimationEffect::zoom;
+      break;
+    default:
+      break;
+    }
+  }
+  if (animation.effect == AnimationEffect::fly ||
+      animation.effect == AnimationEffect::wipe) {
+    animation.direction =
+        preset_direction(effect.attribute("presetSubtype").as_uint(),
+                         animation.kind == AnimationKind::entrance);
+  }
+  // the effect lasts until its last behaviour ends
+  for (const pugi::xpath_node behaviour : effect.select_nodes(".//p:cTn")) {
+    const pugi::xml_node node = behaviour.node();
+    if (const pugi::xml_attribute duration = node.attribute("dur");
+        duration && std::string_view(duration.value()) != "indefinite") {
+      animation.duration =
+          std::max(animation.duration,
+                   (condition_delay(node) + duration.as_double()) / 1000);
+    }
+  }
+  return result;
+}
+
+/// The builds of @p slide's main sequence in the order they play. A click
+/// group is a step; a group that starts with the slide or the one before
+/// plays in the step it follows. PowerPoint writes each sub-group's delay
+/// with the durations before it already added.
+std::vector<ReadAnimation> read_animations(const pugi::xml_node slide) {
+  std::vector<ReadAnimation> result;
+  pugi::xml_node main;
+  for (const pugi::xpath_node node :
+       slide.select_nodes("p:timing/p:tnLst/p:par/p:cTn/p:childTnLst/p:seq/"
+                          "p:cTn[@nodeType='mainSeq']")) {
+    main = node.node();
+  }
+  std::uint32_t step = 0;
+  for (const pugi::xml_node group :
+       main.child("p:childTnLst").children("p:par")) {
+    const pugi::xml_node group_time = group.child("p:cTn");
+    const bool automatic =
+        group_time.child("p:stCondLst")
+            .find_child_by_attribute("p:cond", "evt", "onBegin");
+    if (!automatic) {
+      ++step;
+    }
+    for (const pugi::xml_node sub_group :
+         group_time.child("p:childTnLst").children("p:par")) {
+      const pugi::xml_node sub_time = sub_group.child("p:cTn");
+      const double delay = condition_delay(sub_time) / 1000;
+      for (const pugi::xml_node effect :
+           sub_time.child("p:childTnLst").children("p:par")) {
+        if (std::optional<ReadAnimation> animation =
+                read_animation(slide, effect.child("p:cTn"), step, delay);
+            animation.has_value()) {
+          result.push_back(*animation);
+        }
+      }
+    }
+  }
+  return result;
+}
+
+} // namespace
+
 std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
   std::vector<abstract::EmbeddedFont> result;
   const AbsPath presentation("/ppt/presentation.xml");
@@ -1693,6 +1869,22 @@ public:
   slide_transition(const ElementIdentifier element_id) const override {
     return read_transition(get_node(element_id));
   }
+  [[nodiscard]] std::vector<SlideAnimation>
+  slide_animations(const ElementIdentifier element_id) const override {
+    std::vector<SlideAnimation> result;
+    for (const ReadAnimation &animation :
+         read_animations(get_node(element_id))) {
+      const ElementIdentifier target = find_element_(
+          element_id, animation.target,
+          animation.paragraph ? ElementType::paragraph : ElementType::frame);
+      if (target != null_element_id) {
+        SlideAnimation entry = animation.animation;
+        entry.target = Element(this, target);
+        result.push_back(entry);
+      }
+    }
+    return result;
+  }
 
   [[nodiscard]] TextStyle
   line_break_style(const ElementIdentifier element_id) const override {
@@ -2149,6 +2341,23 @@ private:
   [[nodiscard]] pugi::xml_node
   get_node(const ElementIdentifier element_id) const {
     return m_registry->element_at(element_id).node;
+  }
+
+  /// The element of @p type under @p root that @p node is.
+  [[nodiscard]] ElementIdentifier find_element_(const ElementIdentifier root,
+                                                const pugi::xml_node node,
+                                                const ElementType type) const {
+    for (ElementIdentifier child = element_first_child(root);
+         child != null_element_id; child = element_next_sibling(child)) {
+      if (element_type(child) == type && get_node(child) == node) {
+        return child;
+      }
+      if (const ElementIdentifier found = find_element_(child, node, type);
+          found != null_element_id) {
+        return found;
+      }
+    }
+    return null_element_id;
   }
 
   /// A new last `<tag>` in the paragraph @p element_id, before `a:endParaRPr`
