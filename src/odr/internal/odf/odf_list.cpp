@@ -5,6 +5,10 @@
 #include <odr/internal/common/list_numbering.hpp>
 #include <odr/internal/odf/odf_element_registry.hpp>
 #include <odr/internal/odf/odf_style.hpp>
+#include <odr/internal/xml/xml_tree_edit.hpp>
+#include <odr/internal/xml/xml_util.hpp>
+
+#include <odr/exceptions.hpp>
 
 #include <algorithm>
 #include <string>
@@ -310,7 +314,312 @@ private:
   }
 };
 
+using TreeEditor = xml::TreeEditor<ElementRegistry>;
+
+class ListEditor final {
+public:
+  ListEditor(ElementRegistry &registry, StyleRegistry &styles)
+      : m_registry{&registry}, m_styles{&styles}, m_editor{registry} {}
+
+  void set(const ElementIdentifier paragraph_id,
+           const std::optional<ParagraphList> &list) const {
+    if (type_(paragraph_id) != ElementType::paragraph) {
+      throw std::invalid_argument("only a paragraph is a list item");
+    }
+    const std::optional<ParagraphList> current =
+        paragraph_list(*m_registry, paragraph_id);
+    if (!list.has_value()) {
+      leave_(paragraph_id);
+      return;
+    }
+    const std::string style = style_for_(paragraph_id, *list, current);
+    if (current.has_value() && current->has_style() &&
+        current->level() == list->level() && current->style() == style) {
+      return;
+    }
+    if (list->level() >= max_level) {
+      throw UnsupportedOperation();
+    }
+    if (list->level() > 0) {
+      // the item before it, as the paragraph will find it once out of its
+      // list, is at most one level higher
+      const ElementIdentifier before_id = paragraph_before_(paragraph_id);
+      if (before_id == null_element_id || !is_item_(parent_(before_id)) ||
+          style_of_(top_(before_id)) != style ||
+          depth_(parent_(parent_(before_id))) + 1 < list->level()) {
+        throw UnsupportedOperation();
+      }
+    }
+    leave_(paragraph_id);
+    join_(paragraph_id, style, list->level());
+  }
+
+private:
+  ElementRegistry *m_registry{nullptr};
+  StyleRegistry *m_styles{nullptr};
+  TreeEditor m_editor;
+
+  [[nodiscard]] const ElementRegistry::Element &
+  at_(const ElementIdentifier id) const {
+    return m_registry->element_at(id);
+  }
+  [[nodiscard]] ElementType type_(const ElementIdentifier id) const {
+    return at_(id).type;
+  }
+  [[nodiscard]] ElementIdentifier parent_(const ElementIdentifier id) const {
+    return at_(id).parent_id;
+  }
+  [[nodiscard]] bool is_list_(const ElementIdentifier id) const {
+    return id != null_element_id && type_(id) == ElementType::list;
+  }
+  [[nodiscard]] bool is_item_(const ElementIdentifier id) const {
+    return id != null_element_id && type_(id) == ElementType::list_item;
+  }
+
+  /// The outermost list @p id is in, @p id itself where it is in none.
+  [[nodiscard]] ElementIdentifier top_(ElementIdentifier id) const {
+    for (ElementIdentifier up_id = id; up_id != null_element_id;
+         up_id = parent_(up_id)) {
+      if (is_list_(up_id)) {
+        id = up_id;
+      } else if (!is_item_(up_id) && up_id != id) {
+        break;
+      }
+    }
+    return id;
+  }
+
+  [[nodiscard]] std::uint32_t depth_(const ElementIdentifier list_id) const {
+    std::uint32_t depth = 0;
+    for (ElementIdentifier up_id = parent_(list_id); is_item_(up_id);
+         up_id = parent_(parent_(up_id))) {
+      ++depth;
+    }
+    return depth;
+  }
+
+  [[nodiscard]] std::string style_of_(const ElementIdentifier list_id) const {
+    return is_list_(list_id)
+               ? at_(list_id).node.attribute("text:style-name").value()
+               : "";
+  }
+
+  /// The paragraph before @p id in the lists around it and the one before
+  /// them, null where there is none.
+  [[nodiscard]] ElementIdentifier
+  paragraph_before_(ElementIdentifier id) const {
+    while (at_(id).previous_sibling_id == null_element_id) {
+      id = parent_(id);
+      if (!is_item_(id) && !is_list_(id)) {
+        return null_element_id;
+      }
+    }
+    id = at_(id).previous_sibling_id;
+    while (is_list_(id) || is_item_(id)) {
+      id = at_(id).last_child_id;
+    }
+    return id;
+  }
+
+  /// The paragraph after @p id in the lists around it and the one after them.
+  [[nodiscard]] ElementIdentifier paragraph_after_(ElementIdentifier id) const {
+    while (at_(id).next_sibling_id == null_element_id) {
+      id = parent_(id);
+      if (!is_item_(id) && !is_list_(id)) {
+        return null_element_id;
+      }
+    }
+    id = at_(id).next_sibling_id;
+    while (is_list_(id) || is_item_(id)) {
+      id = at_(id).first_child_id;
+    }
+    return id;
+  }
+
+  [[nodiscard]] bool is_kind_(const std::string &style, const ListType type,
+                              const std::uint32_t level) const {
+    const pugi::xml_node list_style = m_styles->list_style_node(style);
+    return list_style &&
+           is_ordered(read_level(list_style, level, *m_styles).format()) ==
+               (type == ListType::ordered);
+  }
+
+  /// @p list's style, else the one of a list of its kind next to the
+  /// paragraph, else the document's default.
+  [[nodiscard]] std::string
+  style_for_(const ElementIdentifier paragraph_id, const ParagraphList &list,
+             const std::optional<ParagraphList> &current) const {
+    if (list.has_style()) {
+      if (!m_styles->list_style_node(list.style())) {
+        throw std::invalid_argument("no list style " + list.style());
+      }
+      return list.style();
+    }
+    if (current.has_value() && current->has_style() &&
+        is_kind_(current->style(), list.type(), list.level())) {
+      return current->style();
+    }
+    for (const ElementIdentifier near_id :
+         {paragraph_before_(paragraph_id), paragraph_after_(paragraph_id)}) {
+      if (near_id != null_element_id && is_item_(parent_(near_id))) {
+        if (std::string style = style_of_(top_(near_id));
+            is_kind_(style, list.type(), list.level())) {
+          return style;
+        }
+      }
+    }
+    return m_styles->default_list_style(
+        automatic_styles_of(at_(paragraph_id).node), list.type());
+  }
+
+  /// Takes @p paragraph_id out of every list around it. The items and lists
+  /// it leaves are cut around it, and what follows at the top counts on.
+  void leave_(const ElementIdentifier paragraph_id) const {
+    while (is_item_(parent_(paragraph_id))) {
+      const ElementIdentifier item_id = parent_(paragraph_id);
+      const ElementIdentifier list_id = parent_(item_id);
+      const bool item_emptied = at_(item_id).first_child_id == paragraph_id;
+      const bool list_emptied =
+          item_emptied && at_(list_id).first_child_id == item_id;
+
+      if (at_(paragraph_id).next_sibling_id != null_element_id) {
+        pugi::xml_node rest =
+            at_(m_editor.cut_after(item_id, paragraph_id)).node;
+        rest.remove_attribute("text:start-value");
+        if (!item_emptied) {
+          rest.remove_attribute("xml:id");
+        }
+      }
+      if (at_(item_id).next_sibling_id != null_element_id) {
+        pugi::xml_node rest = at_(m_editor.cut_after(list_id, item_id)).node;
+        if (!list_emptied) {
+          rest.remove_attribute("xml:id");
+          if (!is_item_(parent_(list_id))) {
+            xml::set_attribute(rest, "text:continue-numbering", "true");
+          }
+        }
+      }
+      m_editor.move_beside(paragraph_id, list_id, Placement::after);
+      if (item_emptied) {
+        m_editor.remove(item_id);
+      }
+      if (list_emptied) {
+        m_editor.remove(list_id);
+      }
+    }
+  }
+
+  /// Puts @p paragraph_id, in no list, into an item of @p style at @p level:
+  /// of the list before it, else the one after it, else a new one.
+  void join_(const ElementIdentifier paragraph_id, const std::string &style,
+             const std::uint32_t level) const {
+    const ElementIdentifier previous_id = at_(paragraph_id).previous_sibling_id;
+    const ElementIdentifier next_id = at_(paragraph_id).next_sibling_id;
+
+    if (level == 0 && style_of_(previous_id) != style &&
+        style_of_(next_id) == style) {
+      const ElementIdentifier item_id = m_editor.append_new(
+          next_id, "text:list-item", ElementType::list_item);
+      m_editor.move_beside(item_id, at_(next_id).first_child_id,
+                           Placement::before);
+      m_editor.move_into(paragraph_id, item_id);
+      return;
+    }
+
+    ElementIdentifier list_id = previous_id;
+    if (style_of_(previous_id) != style) {
+      list_id = m_editor.insert_beside(paragraph_id, Placement::before,
+                                       "text:list", ElementType::list);
+      xml::set_attribute(at_(list_id).node, "text:style-name", style.c_str());
+    }
+    for (std::uint32_t depth = 0; depth < level; ++depth) {
+      const ElementIdentifier item_id = at_(list_id).last_child_id;
+      const ElementIdentifier last_id = at_(item_id).last_child_id;
+      list_id = is_list_(last_id) ? last_id
+                                  : m_editor.append_new(item_id, "text:list",
+                                                        ElementType::list);
+    }
+    const ElementIdentifier item_id =
+        m_editor.append_new(list_id, "text:list-item", ElementType::list_item);
+    m_editor.move_into(paragraph_id, item_id);
+
+    const ElementIdentifier top_id = top_(paragraph_id);
+    if (const ElementIdentifier after_id = at_(top_id).next_sibling_id;
+        style_of_(after_id) == style &&
+        at_(after_id).node.attribute("text:continue-numbering").as_bool()) {
+      join_lists_(top_id, after_id);
+    }
+  }
+
+  /// Moves the items of @p next_id, the list right after @p list_id, into it
+  /// and removes it. An item with no paragraph of its own goes into the item
+  /// before it.
+  void join_lists_(const ElementIdentifier list_id,
+                   const ElementIdentifier next_id) const {
+    for (ElementIdentifier item_id = at_(next_id).first_child_id;
+         item_id != null_element_id;) {
+      const ElementIdentifier following_id = at_(item_id).next_sibling_id;
+      const ElementIdentifier last_id = at_(list_id).last_child_id;
+      const ElementIdentifier first_id = at_(item_id).first_child_id;
+      if (is_item_(last_id) && is_list_(first_id)) {
+        for (ElementIdentifier child_id = first_id;
+             child_id != null_element_id;) {
+          const ElementIdentifier sibling_id = at_(child_id).next_sibling_id;
+          if (const ElementIdentifier tail_id = at_(last_id).last_child_id;
+              child_id == first_id && is_list_(tail_id)) {
+            join_lists_(tail_id, child_id);
+          } else {
+            m_editor.move_into(child_id, last_id);
+          }
+          child_id = sibling_id;
+        }
+        m_editor.remove(item_id);
+      } else {
+        m_editor.move_into(item_id, list_id);
+      }
+      item_id = following_id;
+    }
+    m_editor.remove(next_id);
+  }
+};
+
 } // namespace
+
+std::optional<ParagraphList>
+paragraph_list(const ElementRegistry &registry,
+               const ElementIdentifier paragraph_id) {
+  const ElementIdentifier item_id = registry.element_at(paragraph_id).parent_id;
+  if (item_id == null_element_id ||
+      registry.element_at(item_id).type != ElementType::list_item ||
+      std::string_view(registry.element_at(item_id).node.name()) ==
+          "text:list-header") {
+    return std::nullopt;
+  }
+  ElementIdentifier list_id = registry.element_at(item_id).parent_id;
+  const ListType type = registry.list_type(list_id);
+  std::uint32_t level = 0;
+  std::string style;
+  for (; list_id != null_element_id;
+       list_id = registry.element_at(list_id).parent_id) {
+    const ElementRegistry::Element &element = registry.element_at(list_id);
+    if (element.type == ElementType::list) {
+      if (const char *name = element.node.attribute("text:style-name").value();
+          *name != '\0') {
+        style = name;
+      }
+      ++level;
+    } else if (element.type != ElementType::list_item) {
+      break;
+    }
+  }
+  return ParagraphList(type, level - 1).with_style(std::move(style));
+}
+
+void set_paragraph_list(ElementRegistry &registry, StyleRegistry &styles,
+                        const ElementIdentifier paragraph_id,
+                        const std::optional<ParagraphList> &list) {
+  ListEditor(registry, styles).set(paragraph_id, list);
+}
 
 void resolve_list_numbering(ElementRegistry &registry,
                             const StyleRegistry &styles,

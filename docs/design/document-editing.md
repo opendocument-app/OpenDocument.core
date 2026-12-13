@@ -123,6 +123,7 @@ trusts it.
 | `insertParagraph` | `after`, `id` | a fresh empty paragraph after the named one, copying its style | `removeElement` |
 | `setTextStyle` | `id`, `from`, `style` | states the listed properties on one run; `from` holds the same keys | `setTextStyle`, swapped |
 | `setParagraphStyle` | `id`, `from`, `style` | states the alignment of one paragraph | `setParagraphStyle`, swapped |
+| `setParagraphList` | `id`, `from`, `list` | puts one paragraph into a list, `{type, level, style}` with `type` `ordered` or `unordered` and an optional `style`, or out of it with `null`; see [`list-editing.md`](list-editing.md) | `setParagraphList` back to the list it was in, with the style resolved |
 | `setCell` | `sheet`, `column`, `row`, `from`, `value` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | `setCell`, swapped |
 | `setCellStyle`, `setRowStyle`, `setColumnStyle` | as there, `from` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | swapped |
 | `insertRows`, `insertColumns` | `sheet`, `row` or `column`, `count` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | the delete |

@@ -14,6 +14,11 @@ class ElementRegistry;
 
 /// The paragraph's Word-compatible numbering level (0–8).
 std::uint32_t list_level(pugi::xml_node paragraph);
+/// The `w:numId` of the paragraph's own `w:numPr`.
+std::string list_num_id(pugi::xml_node paragraph);
+/// Whether @p paragraph, a list item, goes on in the list that @p first
+/// opened: one on the first level and of another `w:numId` opens its own.
+bool continues_list(pugi::xml_node first, pugi::xml_node paragraph);
 
 /// Indexed list definitions from `word/numbering.xml`.
 class NumberingRegistry final {
@@ -25,6 +30,8 @@ public:
   /// through the abstract numbering and any override.
   [[nodiscard]] ListLevel level(const std::string &num_id,
                                 std::uint32_t level) const;
+  /// Whether a `w:num` of @p num_id is defined.
+  [[nodiscard]] bool has(const std::string &num_id) const;
 
 private:
   std::unordered_map<std::string, pugi::xml_node> m_abstract_numbering;

@@ -1,6 +1,9 @@
 #pragma once
 
 #include <odr/definitions.hpp>
+#include <odr/document_element.hpp>
+
+#include <optional>
 
 namespace odr::internal::odf {
 class ElementRegistry;
@@ -11,5 +14,16 @@ class StyleRegistry;
 void resolve_list_numbering(ElementRegistry &registry,
                             const StyleRegistry &styles,
                             ElementIdentifier root_id);
+
+/// The list the paragraph @p paragraph_id is an item of, none where it is in
+/// none.
+std::optional<ParagraphList> paragraph_list(const ElementRegistry &registry,
+                                            ElementIdentifier paragraph_id);
+
+/// Puts @p paragraph_id into @p list, or takes it out of its list where that
+/// is none, as `Paragraph::set_list` says; the numbers are the caller's.
+void set_paragraph_list(ElementRegistry &registry, StyleRegistry &styles,
+                        ElementIdentifier paragraph_id,
+                        const std::optional<ParagraphList> &list);
 
 } // namespace odr::internal::odf

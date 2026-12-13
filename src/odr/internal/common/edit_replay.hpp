@@ -27,6 +27,11 @@ parse_cell_style(const nlohmann::json &json);
 /// The `style` of a `setParagraphStyle` op: `align` as `left`, `center`,
 /// `right` or `justify`.
 ParagraphStyle parse_paragraph_style(const nlohmann::json &json);
+/// The `list` of a `setParagraphList` op: `type` as `ordered` or `unordered`,
+/// `level` from 0 and an optional `style`; `null` for none.
+std::optional<ParagraphList> parse_paragraph_list(const nlohmann::json &json);
+/// @ref parse_paragraph_list's form of the list @p paragraph is in.
+nlohmann::json paragraph_list_json(const Paragraph &paragraph);
 
 /// Applies version-3 edit envelopes to one document; see
 /// `docs/design/document-editing.md`. The ids an envelope creates stay

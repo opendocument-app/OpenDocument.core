@@ -98,47 +98,15 @@ parse_list_element(ElementRegistry &registry, pugi::xml_node node) {
     return {null_element_id, pugi::xml_node()};
   }
 
-  const auto &[element_id, _] =
-      registry.create_element(ElementType::list, node);
-
-  // Word writes a flat run of paragraphs and leaves the nesting to `w:ilvl`, so
-  // the tree is rebuilt here: one list per open level, each nested list hanging
-  // off the item that opened it, and consecutive items of one level sharing it.
-  std::vector<ElementIdentifier> open_lists{element_id};
-  std::vector<ElementIdentifier> open_items{null_element_id};
-
-  for (; is_list_item(node); node = node.next_sibling()) {
-    const auto level = list_level(node);
-
-    while (open_lists.size() > level + 1) {
-      open_lists.pop_back();
-      open_items.pop_back();
-    }
-    while (open_lists.size() <= level) {
-      const auto &[nested_id, _] =
-          registry.create_element(ElementType::list, node);
-
-      registry.append_child(open_items.back() != null_element_id
-                                ? open_items.back()
-                                : open_lists.back(),
-                            nested_id);
-
-      open_lists.push_back(nested_id);
-      open_items.push_back(null_element_id);
-    }
-
-    const auto &[item_id, _] =
-        registry.create_element(ElementType::list_item, node);
-
-    registry.append_child(open_lists.back(), item_id);
-    open_items.back() = item_id;
-
+  std::vector<ElementIdentifier> paragraphs;
+  for (const pugi::xml_node first = node;
+       is_list_item(node) && continues_list(first, node);
+       node = node.next_sibling()) {
     auto [child_id, unused] = parse_element_tree(
         registry, ElementType::paragraph, node, parse_any_element_children);
-    registry.append_child(item_id, child_id);
+    paragraphs.push_back(child_id);
   }
-
-  return {element_id, node};
+  return {link_list(registry, paragraphs), node};
 }
 
 std::tuple<ElementIdentifier, pugi::xml_node>
@@ -241,6 +209,50 @@ ElementIdentifier text::parse_tree(ElementRegistry &registry,
                                    const pugi::xml_node node) {
   auto [root, _] = parse_any_element_tree(registry, node);
   return root;
+}
+
+ElementIdentifier
+text::link_list(ElementRegistry &registry,
+                const std::span<const ElementIdentifier> paragraphs) {
+  const auto &[list_id, _] = registry.create_element(
+      ElementType::list, registry.element_at(paragraphs.front()).node);
+
+  // Word writes a flat run of paragraphs and leaves the nesting to `w:ilvl`, so
+  // the tree is rebuilt here: one list per open level, each nested list hanging
+  // off the item that opened it, and consecutive items of one level sharing it.
+  std::vector<ElementIdentifier> open_lists{list_id};
+  std::vector<ElementIdentifier> open_items{null_element_id};
+
+  for (const ElementIdentifier paragraph_id : paragraphs) {
+    const pugi::xml_node node = registry.element_at(paragraph_id).node;
+    const auto level = list_level(node);
+
+    while (open_lists.size() > level + 1) {
+      open_lists.pop_back();
+      open_items.pop_back();
+    }
+    while (open_lists.size() <= level) {
+      const auto &[nested_id, unused] =
+          registry.create_element(ElementType::list, node);
+
+      registry.append_child(open_items.back() != null_element_id
+                                ? open_items.back()
+                                : open_lists.back(),
+                            nested_id);
+
+      open_lists.push_back(nested_id);
+      open_items.push_back(null_element_id);
+    }
+
+    const auto &[item_id, unused] =
+        registry.create_element(ElementType::list_item, node);
+
+    registry.append_child(open_lists.back(), item_id);
+    open_items.back() = item_id;
+    registry.append_child(item_id, paragraph_id);
+  }
+
+  return list_id;
 }
 
 } // namespace odr::internal::ooxml

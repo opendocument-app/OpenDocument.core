@@ -524,3 +524,31 @@ TEST(EditReplay, a_colour_of_null_is_automatic_on_a_run_and_refused_on_a_cell) {
       internal::parse_cell_style(nlohmann::json::parse(R"({"color":null})")),
       std::invalid_argument);
 }
+
+TEST(EditReplay, a_list_change_takes_back_the_style_it_resolved) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const ElementIdentifier three = paragraph_id(document, 1);
+
+  const nlohmann::json result = replay.apply(
+      envelope({{{"op", "setParagraphList"},
+                 {"id", three},
+                 {"from", nullptr},
+                 {"list", {{"type", "unordered"}, {"level", 0}}}}}));
+  ASSERT_EQ(paragraphs(document).size(), 1);
+  const nlohmann::json &inverse = result.at("inverse").at(0);
+  EXPECT_EQ(inverse.at("list"), nullptr);
+  EXPECT_EQ(inverse.at("from"),
+            nlohmann::json::parse(
+                R"({"type":"unordered","level":0,"style":"odrBullets1"})"));
+
+  std::ignore = replay.apply(envelope({inverse}));
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"one two", "three"}));
+
+  EXPECT_THROW(std::ignore = replay.apply(
+                   envelope({{{"op", "setParagraphList"},
+                              {"id", three},
+                              {"from", nullptr},
+                              {"list", {{"type", "roman"}, {"level", 0}}}}})),
+               std::invalid_argument);
+}

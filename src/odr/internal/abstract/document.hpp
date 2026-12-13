@@ -641,6 +641,19 @@ public:
     throw UnsupportedOperation();
   }
 
+  /// The list the paragraph is an item of, none where it is in none.
+  [[nodiscard]] virtual std::optional<ParagraphList>
+  paragraph_list([[maybe_unused]] const ElementIdentifier element_id) const {
+    return std::nullopt;
+  }
+  /// Puts the paragraph into @p list, or takes it out of its list where
+  /// @p list is none (`Paragraph::set_list`).
+  virtual void paragraph_set_list(
+      [[maybe_unused]] const ElementIdentifier element_id,
+      [[maybe_unused]] const std::optional<ParagraphList> &list) const {
+    throw UnsupportedOperation();
+  }
+
   /// Splits @p element_id after @p after_id - one of its descendants, or null
   /// to move every child - into a new paragraph of the same style.
   virtual ElementIdentifier

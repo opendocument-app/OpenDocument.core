@@ -1381,6 +1381,77 @@ StyleRegistry::create_text_box_style(pugi::xml_node automatic_styles) {
   return name;
 }
 
+std::string StyleRegistry::default_list_style(pugi::xml_node automatic_styles,
+                                              const ListType type) {
+  const std::pair key{automatic_styles, type};
+  if (const auto it = m_list_styles.find(key); it != m_list_styles.end()) {
+    return it->second;
+  }
+  const bool ordered = type == ListType::ordered;
+  std::string name;
+  for (std::uint32_t number = 1;; ++number) {
+    name = (ordered ? "odrNumbers" : "odrBullets") + std::to_string(number);
+    if (!m_index_list_style.contains(name)) {
+      break;
+    }
+  }
+
+  static constexpr std::array<const char *, 3> formats{"1", "a", "i"};
+  static constexpr std::array<const char *, 3> bullets{"•", "◦", "▪"};
+  pugi::xml_node node = automatic_styles.append_child("text:list-style");
+  node.append_attribute("style:name").set_value(name.c_str());
+  for (std::uint32_t level = 0; level < 10; ++level) {
+    pugi::xml_node level_style =
+        node.append_child(ordered ? "text:list-level-style-number"
+                                  : "text:list-level-style-bullet");
+    level_style.append_attribute("text:level").set_value(level + 1);
+    if (ordered) {
+      level_style.append_attribute("style:num-suffix").set_value(".");
+      level_style.append_attribute("style:num-format")
+          .set_value(formats.at(level % 3));
+    } else {
+      level_style.append_attribute("text:bullet-char")
+          .set_value(bullets.at(level % 3));
+    }
+    // LibreOffice's own steps: a quarter inch per level, the label hanging
+    pugi::xml_node properties =
+        level_style.append_child("style:list-level-properties");
+    properties.append_attribute("text:list-level-position-and-space-mode")
+        .set_value("label-alignment");
+    const std::string margin =
+        std::to_string(0.635 * (level + 2)).substr(0, 5) + "cm";
+    pugi::xml_node alignment =
+        properties.append_child("style:list-level-label-alignment");
+    alignment.append_attribute("text:label-followed-by").set_value("listtab");
+    alignment.append_attribute("text:list-tab-stop-position")
+        .set_value(margin.c_str());
+    alignment.append_attribute("fo:text-indent").set_value("-0.635cm");
+    alignment.append_attribute("fo:margin-left").set_value(margin.c_str());
+  }
+
+  m_index_list_style[name] = node;
+  m_list_styles[key] = name;
+  return name;
+}
+
+pugi::xml_node automatic_styles_of(const pugi::xml_node node) {
+  pugi::xml_node root;
+  for (const pugi::xml_node child : node.root().children()) {
+    if (child.type() == pugi::xml_node_type::node_element) {
+      root = child;
+      break;
+    }
+  }
+  if (const pugi::xml_node automatic_styles =
+          root.child("office:automatic-styles")) {
+    return automatic_styles;
+  }
+  if (const pugi::xml_node body = root.child("office:body")) {
+    return root.insert_child_before("office:automatic-styles", body);
+  }
+  return root.append_child("office:automatic-styles");
+}
+
 Style *StyleRegistry::style(const char *name) const {
   if (const auto style_it = m_styles.find(name);
       style_it != std::end(m_styles)) {

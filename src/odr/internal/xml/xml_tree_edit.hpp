@@ -246,6 +246,56 @@ public:
     return new_id;
   }
 
+  /// Cuts @p element_id after @p after_id, one of its children, and answers
+  /// the copy holding what followed. Unlike @ref split, nothing above moves.
+  ElementIdentifier cut_after(const ElementIdentifier element_id,
+                              const ElementIdentifier after_id) const {
+    return split_level_(element_id, after_id);
+  }
+
+  /// Moves @p element_id beside @p anchor_id, in whichever parent that has.
+  void move_beside(const ElementIdentifier element_id,
+                   const ElementIdentifier anchor_id,
+                   const Placement where) const {
+    const NodeSpan span = node_span(element_id);
+    const NodeSpan anchor = node_span(anchor_id);
+    pugi::xml_node parent = anchor.first.parent();
+    pugi::xml_node after = anchor.last;
+    const pugi::xml_node end = span.last.next_sibling();
+    for (pugi::xml_node node = span.first; node != end;) {
+      const pugi::xml_node next = node.next_sibling();
+      if (where == Placement::after) {
+        after = parent.insert_move_after(node, after);
+      } else {
+        parent.insert_move_before(node, anchor.first);
+      }
+      node = next;
+    }
+    m_registry->unlink_child(element_id);
+    if (where == Placement::after) {
+      m_registry->insert_sibling_after(anchor_id, element_id);
+    } else {
+      m_registry->insert_sibling_before(anchor_id, element_id);
+    }
+  }
+
+  /// Moves @p element_id to the end of @p parent_id.
+  void move_into(const ElementIdentifier element_id,
+                 const ElementIdentifier parent_id) const {
+    move_span_(node_span(element_id), parent_id);
+    relink_(element_id, parent_id);
+  }
+
+  /// A new `<tag>` of @p type at the end of @p parent_id.
+  ElementIdentifier append_new(const ElementIdentifier parent_id,
+                               const char *tag, const ElementType type) const {
+    const pugi::xml_node node =
+        m_registry->element_at(parent_id).node.append_child(tag);
+    const auto &[new_id, unused] = m_registry->create_element(type, node);
+    m_registry->append_child(parent_id, new_id);
+    return new_id;
+  }
+
 private:
   Registry *m_registry{nullptr};
 

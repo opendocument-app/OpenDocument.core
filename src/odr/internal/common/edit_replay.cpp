@@ -238,6 +238,9 @@ public:
     if (name == "setParagraphStyle") {
       return set_paragraph_style(op);
     }
+    if (name == "setParagraphList") {
+      return set_paragraph_list(op);
+    }
     if (name == "setCell") {
       return set_cell(op);
     }
@@ -586,6 +589,25 @@ private:
             {"style", op.at("from")}};
   }
 
+  /// The inverse states what the document resolved, a style the op left out
+  /// among it, so that it takes back exactly this.
+  nlohmann::json set_paragraph_list(const nlohmann::json &op) const {
+    const Paragraph paragraph = paragraph_of(op, "id");
+    std::ignore = parse_paragraph_list(op.at("from"));
+    const nlohmann::json before = paragraph_list_json(paragraph);
+    if (const std::optional<ParagraphList> list =
+            parse_paragraph_list(op.at("list"));
+        list.has_value()) {
+      paragraph.set_list(*list);
+    } else {
+      paragraph.remove_list();
+    }
+    return {{"op", "setParagraphList"},
+            {"id", paragraph.identifier()},
+            {"from", paragraph_list_json(paragraph)},
+            {"list", before}};
+  }
+
   nlohmann::json set_cell(const nlohmann::json &op) const {
     std::ignore = parse_cell_value(op.at("from"));
     sheet_of(op).set_cell(integer<std::uint32_t>(op.at("column")),
@@ -915,6 +937,43 @@ internal::parse_cell_style(const nlohmann::json &json) {
     }
   }
   return {cell_style, parse_text_style(text_keys)};
+}
+
+std::optional<ParagraphList>
+internal::parse_paragraph_list(const nlohmann::json &json) {
+  if (json.is_null()) {
+    return std::nullopt;
+  }
+  for (const auto &[key, value] : json.items()) {
+    if (key != "type" && key != "level" && key != "style") {
+      throw std::invalid_argument("unknown list property " + key);
+    }
+  }
+  const auto type = json.at("type").get<std::string>();
+  if (type != "ordered" && type != "unordered") {
+    throw std::invalid_argument("unknown list type " + type);
+  }
+  ParagraphList list(type == "ordered" ? ListType::ordered
+                                       : ListType::unordered,
+                     integer<std::uint32_t>(json.at("level")));
+  if (const auto style = json.find("style"); style != std::end(json)) {
+    list = list.with_style(style->get<std::string>());
+  }
+  return list;
+}
+
+nlohmann::json internal::paragraph_list_json(const Paragraph &paragraph) {
+  if (!paragraph.has_list()) {
+    return nullptr;
+  }
+  const ParagraphList list = paragraph.list();
+  nlohmann::json result = {
+      {"type", list.type() == ListType::ordered ? "ordered" : "unordered"},
+      {"level", list.level()}};
+  if (list.has_style()) {
+    result["style"] = list.style();
+  }
+  return result;
 }
 
 ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {
