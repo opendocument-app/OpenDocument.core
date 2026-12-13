@@ -130,8 +130,12 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
   for an undo. Op `insertAnnotation`; the page's `insertComment({text,
   author})` puts one at the caret, dated now, and the marker carries the
   comment's address, so a selection or Backspace takes it away whole.
-- Next: the comment's text edited in place, in the popover; the range a
-  comment marks.
+- Text in place (landed): the popover is an editing host of its own and
+  its paragraphs and runs carry addresses, so a comment's text edits, splits
+  and merges like any other, never out of the comment. `insertAnnotation`
+  takes `paragraph` and `run` to name the new comment's paragraph and run,
+  so the page edits it at once.
+- Next: the range a comment marks.
 - Later: replies and resolved state (`w15:commentsEx`, `office:annotation`
   with `loext:resolved`), pptx modern comments.
 

@@ -386,8 +386,10 @@ std::string Document::add_comment(const abstract::NewAnnotation &annotation) {
   if (!annotation.date.empty()) {
     comment.append_attribute("w:date").set_value(annotation.date.c_str());
   }
-  write_text_nodes(comment.append_child("w:p").append_child("w:r"), {},
-                   annotation.text, "w");
+  pugi::xml_node paragraph = comment.append_child("w:p");
+  if (!annotation.text.empty()) {
+    write_text_nodes(paragraph.append_child("w:r"), {}, annotation.text, "w");
+  }
   m_element_registry.add_comment(id, comment);
   return id;
 }

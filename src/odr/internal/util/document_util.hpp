@@ -8,8 +8,11 @@
 
 namespace odr::internal::util::document {
 
-/// The first paragraph under @p element, depth first; null where it holds
-/// none.
+/// The first element of @p type under @p element, depth first; null where it
+/// holds none.
+[[nodiscard]] Element first_of_type_in(const Element &element,
+                                       ElementType type);
+/// The first paragraph under @p element; as @ref first_of_type_in.
 [[nodiscard]] Element first_paragraph_in(const Element &element);
 
 /// @throws std::invalid_argument for a length in @p lengths that has no

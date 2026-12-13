@@ -2265,6 +2265,12 @@ TEST(DocumentEdit, a_comment_goes_in_edits_and_goes) {
       EXPECT_EQ(odr::text::translate(read), "ab\n");
     }
 
+    const Paragraph note =
+        nth_of_type(annotation, ElementType::paragraph, 0).as_paragraph();
+    std::ignore = document.split_paragraph(
+        note, nth_of_type(annotation, ElementType::text, 0));
+    EXPECT_EQ(count_of(reopened(document), ElementType::paragraph), 4);
+
     document.remove(annotation);
     EXPECT_EQ(count_of(reopened(document), ElementType::annotation), 1);
   }

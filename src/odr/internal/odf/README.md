@@ -107,7 +107,7 @@ variants. Design and open work are in [`AGENTS.md`](AGENTS.md). Relies on
   - [ ] `draw:fill-image-width` / `-height`, `draw:fill-image-ref-point`, and
     bitmap fills on shapes
 - [x] annotations (`office:annotation` in the text; inserted and
-  removed at a point, its text edited through the API; not on a cell or
+  removed at a point, its text edited in place; not on a cell or
   slide, no range highlight, no replies)
 
 ### Text documents (`.odt`)

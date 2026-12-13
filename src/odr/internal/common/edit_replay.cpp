@@ -989,18 +989,28 @@ private:
     return {{"op", "removeElement"}, {"id", frame.identifier()}};
   }
 
-  /// A comment placed as `insertImage` places a picture; `paragraph`, where
-  /// given, names its one paragraph.
+  /// A comment placed as `insertImage` places a picture; `paragraph` and
+  /// `run`, where given, name its one paragraph and the run of its text.
   nlohmann::json insert_annotation(const nlohmann::json &op) {
-    const std::string name = reserve_name(op.at("id"));
-    std::optional<std::string> paragraph;
-    if (op.contains("paragraph")) {
-      paragraph = reserve_name(op.at("paragraph"));
-      check_distinct({name, *paragraph});
-    }
     const auto field = [&](const char *key) {
       return op.value(key, std::string());
     };
+    std::vector<std::string> names{reserve_name(op.at("id"))};
+    std::optional<std::string> paragraph;
+    if (op.contains("paragraph")) {
+      paragraph = reserve_name(op.at("paragraph"));
+      names.push_back(*paragraph);
+    }
+    std::optional<std::string> run;
+    if (op.contains("run")) {
+      if (field("text").empty()) {
+        throw std::invalid_argument("a comment without text has no run");
+      }
+      run = reserve_name(op.at("run"));
+      names.push_back(*run);
+    }
+    const std::string name = names.front();
+    check_distinct(std::move(names));
     const Anchor anchor = anchor_of(op);
     const Annotation annotation =
         anchor.parent
@@ -1016,6 +1026,10 @@ private:
     if (paragraph.has_value()) {
       mint(*paragraph,
            util::document::first_paragraph_in(annotation).identifier());
+    }
+    if (run.has_value()) {
+      mint(*run, util::document::first_of_type_in(annotation, ElementType::text)
+                     .identifier());
     }
     return {{"op", "removeElement"}, {"id", annotation.identifier()}};
   }
