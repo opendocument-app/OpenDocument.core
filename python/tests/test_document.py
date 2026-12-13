@@ -223,6 +223,21 @@ def test_split_and_merge_are_inverse(odt_path, tmp_path):
     assert "Hello from pyodr!" in text
 
 
+def test_a_table_goes_before_a_paragraph(odt_path, tmp_path):
+    document = pyodr.open(str(odt_path)).as_document_file().document()
+    first = document.root_element().first_child().as_paragraph()
+
+    table = document.insert_table_before(first, 2, 3)
+    assert table.dimensions().rows == 2
+    with pytest.raises(ValueError):
+        document.insert_table_before(first, 0, 1)
+
+    path = tmp_path / "table.odt"
+    path.write_bytes(document.save_to_memory())
+    saved = pyodr.open(str(path)).as_document_file().document()
+    assert saved.root_element().first_child().type() == pyodr.ElementType.table
+
+
 def first_text(element):
     if element.type() == pyodr.ElementType.text:
         return element.as_text()

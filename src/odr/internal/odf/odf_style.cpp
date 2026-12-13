@@ -1354,14 +1354,30 @@ std::string StyleRegistry::create_text_style(pugi::xml_node automatic_styles,
 }
 
 std::string
-StyleRegistry::create_text_box_style(pugi::xml_node automatic_styles) {
-  if (const auto it = m_text_box_styles.find(automatic_styles);
-      it != m_text_box_styles.end()) {
+StyleRegistry::create_text_box_style(const pugi::xml_node automatic_styles) {
+  return create_fixed_style(automatic_styles, "odrTextBox", "graphic",
+                            "style:graphic-properties",
+                            {{"draw:stroke", "none"},
+                             {"draw:fill", "none"},
+                             {"draw:auto-grow-height", "true"}});
+}
+
+std::string StyleRegistry::create_fixed_style(
+    pugi::xml_node automatic_styles, const char *stem, const char *family,
+    const char *properties,
+    const std::initializer_list<std::pair<const char *, std::string>>
+        attributes) {
+  std::string key = family;
+  for (const auto &[attribute, value] : attributes) {
+    key += std::string("|") + attribute + "=" + value;
+  }
+  if (const auto it = m_fixed_styles.find({automatic_styles, key});
+      it != m_fixed_styles.end()) {
     return it->second;
   }
   std::string name;
   for (std::uint32_t number = 1;; ++number) {
-    name = "odrTextBox" + std::to_string(number);
+    name = stem + std::to_string(number);
     if (!m_index_style.contains(name)) {
       break;
     }
@@ -1369,15 +1385,15 @@ StyleRegistry::create_text_box_style(pugi::xml_node automatic_styles) {
 
   pugi::xml_node node = automatic_styles.append_child("style:style");
   node.append_attribute("style:name").set_value(name.c_str());
-  node.append_attribute("style:family").set_value("graphic");
-  pugi::xml_node properties = node.append_child("style:graphic-properties");
-  properties.append_attribute("draw:stroke").set_value("none");
-  properties.append_attribute("draw:fill").set_value("none");
-  properties.append_attribute("draw:auto-grow-height").set_value("true");
+  node.append_attribute("style:family").set_value(family);
+  pugi::xml_node element = node.append_child(properties);
+  for (const auto &[attribute, value] : attributes) {
+    element.append_attribute(attribute).set_value(value.c_str());
+  }
 
   m_index_style[name] = node;
   generate_style_(name, node);
-  m_text_box_styles[automatic_styles] = name;
+  m_fixed_styles[{automatic_styles, key}] = name;
   return name;
 }
 

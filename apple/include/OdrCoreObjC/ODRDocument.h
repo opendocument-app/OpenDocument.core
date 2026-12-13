@@ -196,6 +196,15 @@ NS_SWIFT_NAME(Document)
                                           error:(NSError **)error
     NS_SWIFT_NAME(insertParagraph(after:));
 
+/// A table of `rows` by `columns` before `paragraph`, a paragraph of the body:
+/// as wide as the text, with plain borders and an empty paragraph in each
+/// cell.
+- (nullable ODRTable *)insertTableBefore:(ODRParagraph *)paragraph
+                                    rows:(uint32_t)rows
+                                 columns:(uint32_t)columns
+                                   error:(NSError **)error
+    NS_SWIFT_NAME(insertTable(before:rows:columns:));
+
 @end
 
 /// A text document — `odr::TextDocument`.

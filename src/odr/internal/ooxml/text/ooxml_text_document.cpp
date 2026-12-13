@@ -8,6 +8,7 @@
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
+#include <odr/internal/util/document_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
 
@@ -725,6 +726,61 @@ public:
   [[nodiscard]] ElementIdentifier
   paragraph_insert_after(const ElementIdentifier element_id) const override {
     return TreeEditor(*m_registry).insert_sibling_after(element_id);
+  }
+
+  /// A `w:tbl` as wide as the text, single borders all round and inside,
+  /// its grid of one width, each cell holding an empty `w:p` ([ECMA-376]
+  /// 17.4.38).
+  [[nodiscard]] ElementIdentifier
+  paragraph_insert_table_before(const ElementIdentifier element_id,
+                                const std::uint32_t rows,
+                                const std::uint32_t columns) const override {
+    // twentieths of a point
+    const auto twips = [](const double cm) {
+      return std::to_string(std::lround(cm / 2.54 * 1440));
+    };
+    const double width =
+        util::document::text_width_cm(m_document->page_layout());
+    const std::string column_width = twips(width / columns);
+
+    pugi::xml_node paragraph = get_node(element_id);
+    pugi::xml_node table =
+        paragraph.parent().insert_child_before("w:tbl", paragraph);
+    pugi::xml_node properties = table.append_child("w:tblPr");
+    pugi::xml_node table_width = properties.append_child("w:tblW");
+    table_width.append_attribute("w:w").set_value(twips(width).c_str());
+    table_width.append_attribute("w:type").set_value("dxa");
+    pugi::xml_node borders = properties.append_child("w:tblBorders");
+    for (const char *side :
+         {"w:top", "w:left", "w:bottom", "w:right", "w:insideH", "w:insideV"}) {
+      pugi::xml_node border = borders.append_child(side);
+      border.append_attribute("w:val").set_value("single");
+      border.append_attribute("w:sz").set_value("4");
+      border.append_attribute("w:space").set_value("0");
+      border.append_attribute("w:color").set_value("000000");
+    }
+    pugi::xml_node grid = table.append_child("w:tblGrid");
+    for (std::uint32_t column = 0; column < columns; ++column) {
+      grid.append_child("w:gridCol")
+          .append_attribute("w:w")
+          .set_value(column_width.c_str());
+    }
+    for (std::uint32_t row = 0; row < rows; ++row) {
+      pugi::xml_node cells = table.append_child("w:tr");
+      for (std::uint32_t column = 0; column < columns; ++column) {
+        pugi::xml_node cell = cells.append_child("w:tc");
+        pugi::xml_node cell_width =
+            cell.append_child("w:tcPr").append_child("w:tcW");
+        cell_width.append_attribute("w:w").set_value(column_width.c_str());
+        cell_width.append_attribute("w:type").set_value("dxa");
+        cell.append_child("w:p");
+      }
+    }
+
+    const ElementIdentifier table_id =
+        parse_tree(*m_registry, m_document->numbering_registry(), table);
+    m_registry->insert_sibling_before(element_id, table_id);
+    return table_id;
   }
 
   [[nodiscard]] std::optional<ParagraphList>
@@ -1480,7 +1536,8 @@ private:
     for (const pugi::xpath_node &properties :
          get_node(m_document->root_element()).select_nodes(".//wp:docPr")) {
       last_id =
-          std::max(last_id, properties.node().attribute("id").as_ullong());
+          std::max(last_id, static_cast<std::uint64_t>(
+                                properties.node().attribute("id").as_ullong()));
     }
     const std::string id = std::to_string(last_id + 1);
     const std::string name = "Picture " + id;

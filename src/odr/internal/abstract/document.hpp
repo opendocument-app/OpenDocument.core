@@ -734,6 +734,15 @@ public:
       [[maybe_unused]] const ElementIdentifier element_id) const {
     throw UnsupportedOperation();
   }
+
+  /// A table of @p rows by @p columns before @p element_id, a paragraph of
+  /// the body, as `Document::insert_table_before` describes it.
+  virtual ElementIdentifier paragraph_insert_table_before(
+      [[maybe_unused]] const ElementIdentifier element_id,
+      [[maybe_unused]] const std::uint32_t rows,
+      [[maybe_unused]] const std::uint32_t columns) const {
+    throw UnsupportedOperation();
+  }
 };
 
 class SpanAdapter {

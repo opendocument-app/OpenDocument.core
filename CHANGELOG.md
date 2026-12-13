@@ -18,6 +18,11 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A table goes before a paragraph of the body in odt and docx:
+  `Document::insert_table_before`, in the bindings too, as wide as the text,
+  with plain borders and an empty paragraph in each cell. The op
+  `insertTable` and `odr.editing.insertTable` put one at the caret, as Word
+  does.
 - A picture goes into the text or onto a slide or drawing page:
   `insert_image_before`, `insert_image_after` and `append_image`,
   `Presentation::insert_image` and `Drawing::insert_image`, in the bindings

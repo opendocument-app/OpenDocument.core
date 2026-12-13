@@ -361,6 +361,18 @@ std::string bytes_of(NSData *data) {
   });
 }
 
+- (nullable ODRTable *)insertTableBefore:(ODRParagraph *)paragraph
+                                    rows:(uint32_t)rows
+                                 columns:(uint32_t)columns
+                                   error:(NSError **)error {
+  return guarded(error, [&]() -> ODRTable * {
+    return static_cast<ODRTable *>([ODRElement
+        elementWithHandle:_handle->insert_table_before(
+                              paragraph.handle.as_paragraph(), rows, columns)
+                    owner:self]);
+  });
+}
+
 - (nullable ODRFilesystem *)filesystemWithError:(NSError **)error {
   return guarded(error, [&]() -> ODRFilesystem * {
     return [ODRFilesystem filesystemWithHandle:_handle->as_filesystem()];

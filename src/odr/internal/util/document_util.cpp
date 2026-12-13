@@ -26,4 +26,15 @@ void util::document::check_fixed_lengths(
   }
 }
 
+double util::document::text_width_cm(const PageLayout &layout) {
+  const auto cm = [](const std::optional<Measure> &length) {
+    return length.has_value() ? length->magnitude_in(KnownUnit::centimetre)
+                              : 0.0;
+  };
+  const double width =
+      cm(layout.width) - cm(layout.margin.left) - cm(layout.margin.right);
+  // Word's default, a letter page with inch margins, where none is stated
+  return width > 0 ? width : 16.51;
+}
+
 } // namespace odr::internal

@@ -75,17 +75,25 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
 
 ### 4. Tables
 
-- Core: `insert_table(after paragraph, rows, columns)` with plain borders,
-  and on `Table` `insert_rows`, `remove_rows`, `insert_columns`,
-  `remove_columns`, reusing the sheet ops' names with an `id` instead of a
-  `sheet`. Spans grow or shrink across an edit. pptx tables live in a frame
-  on the slide.
+- Insert (landed): `Document::insert_table_before(paragraph, rows, columns)`,
+  in the bindings too, puts a table before a paragraph of the body, as wide
+  as the page's text, in columns of one width, with plain borders and an
+  empty paragraph in each cell: odf `table:table` with automatic table,
+  column and cell styles, docx `w:tbl` with `w:tblBorders` and a
+  `w:tblGrid`. A paragraph in a list, a table or a frame refuses. The op
+  `insertTable {before, rows, columns, id, paragraphs}` names each cell's
+  paragraph, row by row. `odr.editing.insertTable({rows, columns})` puts one
+  where Word does: before the paragraph the caret opens, else before the
+  half a split at the caret leaves; the caret goes into the first cell.
+- Rows and columns: on `Table` `insert_rows`, `remove_rows`,
+  `insert_columns`, `remove_columns`, reusing the sheet ops' names with an
+  `id` instead of a `sheet`. Spans grow or shrink across an edit.
 - Text in cells: tests for split and merge in each format; Backspace at a
   cell's start and Delete at its end do nothing, as in Word.
-- Page: `data-odr-id` on rows and cells, Tab moves between cells (a new row
-  at the end), `odr.editing.insertTable`, `insertRow`, `removeRow` and the
-  column pair. A selection across cells stays refused.
-- Later: merge and split cells, cell borders and fill, column widths.
+- Page: Tab moves between cells (a new row at the end), `insertRow`,
+  `removeRow` and the column pair. A selection across cells stays refused.
+- Later: tables on slides (a pptx `a:tbl` in a frame), merge and split
+  cells, cell borders and fill, column widths.
 
 ### 5. Annotations
 

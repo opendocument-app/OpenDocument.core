@@ -364,6 +364,18 @@ Java_app_opendocument_core_Document_insertParagraphAfterNative(
 }
 
 extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Document_insertTableBeforeNative(
+    JNIEnv *env, jobject, jlong handle, jlong paragraph_handle, jint rows,
+    jint columns) {
+  return guarded(env, [&] {
+    return wrap_element(from_handle<odr::Document>(handle)->insert_table_before(
+        element(paragraph_handle).as_paragraph(),
+        checked_integer<std::uint32_t>(rows),
+        checked_integer<std::uint32_t>(columns)));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_Document_asFilesystemNative(JNIEnv *env, jobject,
                                                        jlong handle) {
   return guarded(env, [&] {

@@ -513,6 +513,26 @@ Paragraph Document::insert_paragraph_after(const Paragraph &paragraph) const {
   return {adapter, identifier, adapter->paragraph_adapter(identifier)};
 }
 
+Table Document::insert_table_before(const Paragraph &paragraph,
+                                    const std::uint32_t rows,
+                                    const std::uint32_t columns) const {
+  // Word's limit on columns
+  if (rows == 0 || columns == 0 || rows > 1000 || columns > 63) {
+    throw std::invalid_argument("a table takes 1 to 1000 rows and 1 to 63 "
+                                "columns");
+  }
+  ElementIdentifier paragraph_id{};
+  const internal::abstract::ParagraphAdapter *paragraphs =
+      paragraphs_(paragraph, paragraph_id);
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  if (adapter->element_parent(paragraph_id) != m_impl->root_element()) {
+    throw UnsupportedOperation();
+  }
+  const ElementIdentifier identifier =
+      paragraphs->paragraph_insert_table_before(paragraph_id, rows, columns);
+  return {adapter, identifier, adapter->table_adapter(identifier)};
+}
+
 namespace {
 
 /// [MS-XLSX] 2.2.2 `sheet-name-base-character`, which LibreOffice also

@@ -1175,6 +1175,7 @@
       case "insertRun":
       case "insertLineBreak":
       case "insertImage":
+      case "insertTable":
       case "insertParagraph":
       case "insertTextBox":
       case "restoreElement":
@@ -1275,6 +1276,14 @@
         return op.after !== undefined
           ? insertLineBreak(byId(op.after), "after", op.id)
           : insertLineBreak(byId(op.before), "before", op.id);
+      case "insertTable":
+        return insertTableBefore(
+          byId(op.before),
+          op.rows,
+          op.columns,
+          op.id,
+          op.paragraphs
+        );
       case "insertImage":
         if (op.page !== undefined) {
           return placeImage(byId(op.page), op, op.id);
@@ -1874,6 +1883,59 @@
       },
       revert: function () {
         page.removeChild(frame);
+      },
+    };
+  }
+
+  /// A table of @p rows by @p columns before @p paragraph, drawn as the
+  /// renderer draws the one core writes: as wide as the text, in columns of
+  /// one width, plain borders, an empty paragraph in each cell.
+  function insertTableBefore(paragraph, rows, columns, given, paragraphs) {
+    var id = given === undefined ? mint() : given;
+    var ids = [];
+    var table = document.createElement("table");
+    table.setAttribute("cellpadding", "0");
+    table.setAttribute("border", "0");
+    table.setAttribute("cellspacing", "0");
+    table.setAttribute("data-odr-id", String(id));
+    table.style.width = "100%";
+    for (var column = 0; column < columns; ++column) {
+      table.appendChild(document.createElement("col")).style.width =
+        100 / columns + "%";
+    }
+    for (var row = 0; row < rows; ++row) {
+      var line = table.appendChild(document.createElement("tr"));
+      for (column = 0; column < columns; ++column) {
+        var cell = line.appendChild(document.createElement("td"));
+        cell.setAttribute(
+          "style",
+          "padding:0.097cm;border:0.5pt solid #000000;"
+        );
+        var inner = cell.appendChild(document.createElement("x-p"));
+        var made = paragraphs === undefined ? mint() : paragraphs[ids.length];
+        inner.setAttribute("style", "display:block;");
+        inner.setAttribute("data-odr-id", String(made));
+        inner.appendChild(document.createElement("br"));
+        ids.push(made);
+      }
+    }
+    return {
+      element: table,
+      ops: [
+        {
+          op: "insertTable",
+          before: idOf(paragraph),
+          rows: rows,
+          columns: columns,
+          id: id,
+          paragraphs: ids,
+        },
+      ],
+      apply: function () {
+        paragraph.parentNode.insertBefore(table, paragraph);
+      },
+      revert: function () {
+        table.parentNode.removeChild(table);
       },
     };
   }
@@ -5263,6 +5325,63 @@
     return true;
   }
 
+  /// A table of @p request `{rows, columns}` (2 by 2) at the caret, as Word
+  /// puts one: before the paragraph the caret opens, else before the half a
+  /// split there leaves after it; the caret goes into its first cell. Only
+  /// the body takes one.
+  function insertTable(request) {
+    var rows = request.rows === undefined ? 2 : request.rows;
+    var columns = request.columns === undefined ? 2 : request.columns;
+    var detail = { rows: rows, columns: columns };
+    if (!structureAllowed(detail)) {
+      return false;
+    }
+    var counts = [
+      [rows, 1000],
+      [columns, 63],
+    ];
+    var at = rangeOf({});
+    var paragraph = at === null ? null : at.start.paragraph;
+    if (
+      !counts.every(function (count) {
+        return (
+          typeof count[0] === "number" &&
+          count[0] === Math.floor(count[0]) &&
+          count[0] >= 1 &&
+          count[0] <= count[1]
+        );
+      }) ||
+      paragraph === null ||
+      listOf(paragraph) !== null ||
+      paragraph.closest("td, [data-odr-page], .odr-text-frame") !== null
+    ) {
+      odr.editing.refuse("unsupportedEdit", detail);
+      return false;
+    }
+    gesture += 1;
+    var runs = runsOf(paragraph);
+    var opens =
+      isCollapsed(at) &&
+      (at.start.run === null ||
+        (at.start.run === runs[0] && at.start.offset === 0));
+    var before = opens ? paragraph : null;
+    if (before === null) {
+      var split = splitAt(at);
+      if (split === null) {
+        refuse(null, "range", at);
+        return false;
+      }
+      before = split.paragraph;
+    }
+    var made = perform(insertTableBefore(before, rows, columns));
+    restore({
+      paragraph: made.element.querySelector("x-p"),
+      run: null,
+      offset: 0,
+    });
+    return true;
+  }
+
   /// The local selection in the text, or a frame, null for neither.
   function selectionInText(selection) {
     if (!selection.isCollapsed) {
@@ -5514,6 +5633,13 @@
     removeSlide: removeSlide,
     moveSlide: moveSlide,
     removeTable: removeTable,
+    insertTable: function (request) {
+      finishComposition();
+      return withView(function () {
+        recordWritten();
+        return insertTable(request || {});
+      });
+    },
     insertImage: function (request) {
       finishComposition();
       return withView(function () {

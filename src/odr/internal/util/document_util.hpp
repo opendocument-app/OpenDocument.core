@@ -2,6 +2,7 @@
 
 #include <odr/document_element.hpp>
 #include <odr/quantity.hpp>
+#include <odr/style.hpp>
 
 #include <initializer_list>
 
@@ -14,5 +15,9 @@ namespace odr::internal::util::document {
 /// @throws std::invalid_argument for a length in @p lengths that has no
 /// fixed size.
 void check_fixed_lengths(std::initializer_list<Measure> lengths);
+
+/// The width between @p layout's side margins, in cm; Word's default of
+/// 16.51 where @p layout leaves none.
+[[nodiscard]] double text_width_cm(const PageLayout &layout);
 
 } // namespace odr::internal::util::document

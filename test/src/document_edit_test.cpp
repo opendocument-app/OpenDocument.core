@@ -1981,6 +1981,60 @@ TEST(DocumentEdit, a_picture_goes_into_the_text_or_onto_a_slide) {
                std::invalid_argument);
 }
 
+TEST(DocumentEdit, a_table_goes_before_a_paragraph_of_the_body) {
+  const Document fodt =
+      DecodedFile(open_strategy::open_file(
+                      std::make_shared<MemoryFile>(
+                          R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                          R"(<office:document office:mimetype=")"
+                          R"(application/vnd.oasis.opendocument.text">)"
+                          R"(<office:body><office:text><text:p>ab</text:p>)"
+                          R"(<text:list><text:list-item><text:p>item</text:p>)"
+                          R"(</text:list-item></text:list></office:text>)"
+                          R"(</office:body></office:document>)"),
+                      {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Document docx = docx_of(R"(<w:p><w:r><w:t>ab</w:t></w:r></w:p>)");
+
+  for (const Document &document : {fodt, docx}) {
+    const Paragraph paragraph =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    const std::uint32_t paragraphs = count_of(document, ElementType::paragraph);
+    const Table table = document.insert_table_before(paragraph, 2, 3);
+    EXPECT_EQ(table.next_sibling(), paragraph);
+    std::ignore = document.append_text(
+        nth_of_type(document, ElementType::paragraph, 5).as_paragraph(),
+        "last");
+    for (const Document &read : {document, reopened(document)}) {
+      const Table saved = nth_of_type(read, ElementType::table, 0).as_table();
+      EXPECT_EQ(saved.dimensions().rows, 2);
+      EXPECT_EQ(saved.dimensions().columns, 3);
+      EXPECT_EQ(count_of(read, ElementType::paragraph), paragraphs + 6);
+      EXPECT_EQ(text_of(read.root_element()).substr(0, 6), "lastab");
+      // a document that states no page takes Word's default text width
+      ASSERT_TRUE(saved.style().width.has_value());
+      EXPECT_NEAR(saved.style().width->magnitude_in(KnownUnit::centimetre),
+                  16.51, 0.01);
+    }
+
+    const Paragraph in_cell =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    EXPECT_THROW(std::ignore = document.insert_table_before(in_cell, 1, 1),
+                 UnsupportedOperation);
+    EXPECT_THROW(std::ignore = document.insert_table_before(paragraph, 0, 1),
+                 std::invalid_argument);
+    EXPECT_THROW(std::ignore = document.insert_table_before(paragraph, 1, 64),
+                 std::invalid_argument);
+  }
+  EXPECT_THROW(std::ignore = fodt.insert_table_before(
+                   nth_of_type(fodt, ElementType::list_item, 0)
+                       .first_child()
+                       .as_paragraph(),
+                   1, 1),
+               UnsupportedOperation);
+}
+
 TEST(DocumentEdit, a_pptx_picture_reads_as_a_frame_with_its_image) {
   const Document document = package_of(
       {{"ppt/presentation.xml",

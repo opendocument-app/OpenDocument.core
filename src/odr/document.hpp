@@ -34,6 +34,7 @@ class Presentation;
 class Sheet;
 class Slide;
 class Spreadsheet;
+class Table;
 class Text;
 class TextDocument;
 
@@ -194,6 +195,17 @@ public:
   /// An empty paragraph after @p paragraph, of the same style.
   [[nodiscard]] Paragraph
   insert_paragraph_after(const Paragraph &paragraph) const;
+
+  /// A table of @p rows by @p columns before @p paragraph, a paragraph of the
+  /// body: as wide as the page's text, in columns of one width, with plain
+  /// borders, each cell holding one empty paragraph.
+  /// @throws std::invalid_argument for no rows or columns, more than 1000
+  /// rows or more than 63 columns.
+  /// @throws UnsupportedOperation for a paragraph outside the body, as in a
+  /// list, a table or a frame.
+  [[nodiscard]] Table insert_table_before(const Paragraph &paragraph,
+                                          std::uint32_t rows,
+                                          std::uint32_t columns) const;
 
   /// @}
 
