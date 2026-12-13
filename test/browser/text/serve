@@ -19,6 +19,7 @@ serve(
         "slides.html",
         "stream.html",
         "lists.html",
+        "objects.html",
         "concurrent.html",
         "presence.html",
         "slide-presence.html",

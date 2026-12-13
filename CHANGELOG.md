@@ -18,6 +18,14 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A picture or a table goes with the frame it is all of, in odt, odp, docx
+  and pptx, so no empty frame stays behind. **Breaking:** `Document::remove`
+  refuses a table row or cell with `UnsupportedOperation`, as it did a
+  column, since it left the grid's spans broken.
+- On the page, a press selects a picture and Escape a slide's text box;
+  Delete or Backspace removes it. `odr.editing.removeTable()` removes the
+  table the caret is in.
+
 - Shift+Enter puts a line break into a paragraph, and Backspace or Delete
   next to one takes it out, in odt, odp, docx and pptx. The page refused it.
   The op is `insertLineBreak`; `Document::insert_line_break_before`,

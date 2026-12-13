@@ -10,6 +10,7 @@ open http://localhost:8734/early.html
 open http://localhost:8734/empty.html
 open http://localhost:8734/slides.html
 open http://localhost:8734/lists.html
+open http://localhost:8734/objects.html
 ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/text/serve
 open http://localhost:8734/concurrent.html   # ?seed=N repeats a run
 open http://localhost:8734/presence.html
@@ -35,6 +36,10 @@ by `test/browser/serve.py`.
 `empty.html` is a new document: one addressed paragraph and no run. The
 editor decides on load whether a page is its own, so that shape needs a page
 of its own.
+
+`objects.html` holds a picture, a table and a slide with a text box and a
+table frame: a press selects a picture, Escape a text box, and Delete,
+Backspace or `removeTable` takes the object away with one `removeElement`.
 
 `lists.html` is an odt list as `translate` writes it, nested list and
 whitespace included: Enter opens the next item, Backspace and Delete join

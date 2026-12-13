@@ -645,11 +645,14 @@ void html::translate_table(const Element &element, const WritingState &state) {
   }
 
   state.out().write_element_begin(
-      "table",
-      HtmlElementOptions()
-          .set_attributes(HtmlAttributesVector{
-              {"cellpadding", "0"}, {"border", "0"}, {"cellspacing", "0"}})
-          .set_style(translate_table_style(table.style())));
+      "table", HtmlElementOptions()
+                   .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
+                     clb("cellpadding", "0");
+                     clb("border", "0");
+                     clb("cellspacing", "0");
+                     write_edit_address(element, state, clb);
+                   })
+                   .set_style(translate_table_style(table.style())));
 
   for (Element column : table.columns()) {
     TableColumn table_column = column.as_table_column();

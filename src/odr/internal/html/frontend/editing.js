@@ -744,6 +744,12 @@
       return delegate("moveSlide", request || {});
     },
 
+    /// Removes the table the caret is in, with the frame it is all of. False
+    /// where refused.
+    removeTable: function () {
+      return delegate("removeTable", {});
+    },
+
     /// The names of the workbook's sheets, in order; empty where the page does
     /// not hold them all.
     sheetNames: function () {
