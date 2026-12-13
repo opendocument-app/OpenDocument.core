@@ -963,15 +963,15 @@ internal::parse_paragraph_list(const nlohmann::json &json) {
 }
 
 nlohmann::json internal::paragraph_list_json(const Paragraph &paragraph) {
-  if (!paragraph.has_list()) {
+  const std::optional<ParagraphList> list = paragraph.list();
+  if (!list.has_value()) {
     return nullptr;
   }
-  const ParagraphList list = paragraph.list();
   nlohmann::json result = {
-      {"type", list.type() == ListType::ordered ? "ordered" : "unordered"},
-      {"level", list.level()}};
-  if (list.has_style()) {
-    result["style"] = list.style();
+      {"type", list->type() == ListType::ordered ? "ordered" : "unordered"},
+      {"level", list->level()}};
+  if (list->has_style()) {
+    result["style"] = list->style();
   }
   return result;
 }

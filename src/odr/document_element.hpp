@@ -548,10 +548,8 @@ public:
   /// paragraph, also one in a list (see `ListItem::marker`).
   [[nodiscard]] std::string marker() const;
 
-  /// Whether the paragraph is an item of a list.
-  [[nodiscard]] bool has_list() const;
-  /// @throws ValueNotStated where it is in no list.
-  [[nodiscard]] ParagraphList list() const;
+  /// The list the paragraph is an item of; absent where it is in none.
+  [[nodiscard]] std::optional<ParagraphList> list() const;
   /// Makes the paragraph an item of a list at @p list's level: of the list
   /// before it where that has @p list's style, else of the one after, else of
   /// a new one. Without a style, a neighbour's style of the same kind serves,

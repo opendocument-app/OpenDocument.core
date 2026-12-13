@@ -740,20 +740,8 @@ std::string Paragraph::marker() const {
   return exists_() ? m_adapter2->paragraph_marker(m_identifier) : "";
 }
 
-bool Paragraph::has_list() const {
-  return exists_() && m_adapter2->paragraph_list(m_identifier).has_value();
-}
-
-ParagraphList Paragraph::list() const {
-  if (!exists_()) {
-    throw ValueNotStated();
-  }
-  const std::optional<ParagraphList> list =
-      m_adapter2->paragraph_list(m_identifier);
-  if (!list.has_value()) {
-    throw ValueNotStated();
-  }
-  return *list;
+std::optional<ParagraphList> Paragraph::list() const {
+  return exists_() ? m_adapter2->paragraph_list(m_identifier) : std::nullopt;
 }
 
 void Paragraph::set_list(const ParagraphList &list) const {

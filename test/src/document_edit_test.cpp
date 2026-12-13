@@ -2410,13 +2410,13 @@ TEST(DocumentEdit, a_paragraph_out_of_its_list_leaves_the_count_going) {
     const bool docx =
         document.file_type() == FileType::office_open_xml_document;
     const Paragraph b = paragraph_with(document, "b").as_paragraph();
-    const ParagraphList list = b.list();
+    const ParagraphList list = b.list().value();
     EXPECT_EQ(
         list,
         ParagraphList(ListType::ordered, 0).with_style(docx ? "1" : "L1"));
 
     b.remove_list();
-    EXPECT_FALSE(b.has_list());
+    EXPECT_FALSE(b.list().has_value());
     EXPECT_EQ(outline(document.root_element()),
               docx ? "before | (1.{a (1.1.{x})}) | b | (2.{c}) | after"
                    : "before | (1.{a (a){x})}) | b | (2.{c}) | after");
@@ -2453,7 +2453,7 @@ TEST(DocumentEdit, a_paragraph_of_another_kind_opens_a_list) {
     EXPECT_EQ(outline(document.root_element()),
               docx ? "before | (1.{a (1.1.{x})} 2.{b} 3.{c}) | (•{after})"
                    : "before | (1.{a (a){x})} 2.{b} 3.{c}) | (•{after})");
-    EXPECT_EQ(after.list().type(), ListType::unordered);
+    EXPECT_EQ(after.list()->type(), ListType::unordered);
   }
 }
 
@@ -2466,7 +2466,7 @@ TEST(DocumentEdit, a_level_deeper_goes_under_the_item_before) {
     EXPECT_EQ(outline(document.root_element()),
               docx ? "before | (1.{a (1.1.{x} 1.2.{b})} 2.{c}) | after"
                    : "before | (1.{a (a){x} b){b})} 2.{c}) | after");
-    EXPECT_EQ(b.list().level(), 1);
+    EXPECT_EQ(b.list()->level(), 1);
 
     const std::string saved = outline(document.root_element());
     EXPECT_THROW(paragraph_with(document, "c")
@@ -2553,10 +2553,10 @@ TEST(DocumentEdit, odt_a_list_of_no_style_takes_a_level_and_leaves) {
           .as_document_file()
           .document();
   const Paragraph b = paragraph_with(document, "b").as_paragraph();
-  EXPECT_FALSE(b.list().has_style());
+  EXPECT_FALSE(b.list()->has_style());
 
   b.set_list(ParagraphList(ListType::unordered, 0));
-  EXPECT_TRUE(b.list().has_style());
+  EXPECT_TRUE(b.list()->has_style());
   b.remove_list();
   EXPECT_EQ(outline(document.root_element()), "(•{a}) | b");
 }
