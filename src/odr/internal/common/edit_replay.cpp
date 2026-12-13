@@ -923,7 +923,8 @@ private:
   }
 
   /// 10 MiB, base64-encoded
-  static constexpr std::size_t max_image_base64 = 10 * 1024 * 1024 / 3 * 4;
+  static constexpr std::size_t max_image_base64 =
+      std::size_t{10} * 1024 * 1024 / 3 * 4;
 };
 
 nlohmann::json list_level_json(const ListLevel &level) {

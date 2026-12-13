@@ -104,8 +104,11 @@ AbsPath Document::free_path_(const AbsPath &directory, const std::string &stem,
                              const std::string &extension) const {
   const std::shared_ptr<abstract::ReadableFilesystem> files = as_filesystem();
   for (std::uint32_t n = 1;; ++n) {
-    AbsPath path =
-        directory.join(RelPath(stem + std::to_string(n) + "." + extension));
+    std::string name = stem;
+    name += std::to_string(n);
+    name += '.';
+    name += extension;
+    AbsPath path = directory.join(RelPath(name));
     if (!files->exists(path)) {
       return path;
     }
