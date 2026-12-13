@@ -1033,6 +1033,18 @@ void write_run_properties(pugi::xml_node properties, const TextStyle &style) {
               std::to_string(std::lround(
                   style.font_size->magnitude_in(KnownUnit::point) * 100.0)));
   }
+  // PowerPoint's offsets, in thousandths of a percent
+  if (style.font_position.has_value()) {
+    attribute("baseline", *style.font_position == FontPosition::super ? "30000"
+                          : *style.font_position == FontPosition::sub ? "-25000"
+                                                                      : "0");
+  }
+  if (style.font_name.has_value()) {
+    properties.remove_child("a:latin");
+    xml::insert_in_sequence(properties, "a:latin", run_property_order)
+        .append_attribute("typeface")
+        .set_value(style.font_name->c_str());
+  }
   if (style.font_color.has_value()) {
     for (const char *name : fill_names) {
       properties.remove_child(name);

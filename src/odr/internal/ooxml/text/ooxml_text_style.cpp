@@ -71,6 +71,14 @@ void resolve_text_style_(const pugi::xml_node node, TextStyle &result,
       font_line_through.has_value()) {
     result.font_line_through = font_line_through;
   }
+  // [ECMA-376] 17.3.2.42
+  if (const pugi::xml_attribute vertical_align =
+          run_properties.child("w:vertAlign").attribute("w:val")) {
+    const std::string_view value = vertical_align.value();
+    result.font_position = value == "superscript" ? FontPosition::super
+                           : value == "subscript" ? FontPosition::sub
+                                                  : FontPosition::normal;
+  }
   if (const std::optional<std::string> font_shadow =
           read_shadow_attribute(run_properties.child("w:shadow"));
       font_shadow.has_value()) {

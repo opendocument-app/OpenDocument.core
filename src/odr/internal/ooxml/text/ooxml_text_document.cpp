@@ -303,6 +303,19 @@ void write_run_properties(pugi::xml_node properties, const TextStyle &style) {
         .set_value(val.c_str());
   };
 
+  if (style.font_name.has_value()) {
+    // the theme attributes would win over the names
+    pugi::xml_node fonts = properties.child("w:rFonts");
+    if (!fonts) {
+      fonts =
+          xml::insert_in_sequence(properties, "w:rFonts", run_property_order);
+    }
+    for (const char *name : {"w:ascii", "w:hAnsi"}) {
+      xml::set_attribute(fonts, name, style.font_name->c_str());
+    }
+    fonts.remove_attribute("w:asciiTheme");
+    fonts.remove_attribute("w:hAnsiTheme");
+  }
   if (style.font_weight.has_value()) {
     const bool bold = *style.font_weight == FontWeight::bold;
     toggle("w:b", bold);
@@ -346,6 +359,12 @@ void write_run_properties(pugi::xml_node properties, const TextStyle &style) {
   }
   if (style.font_underline.has_value()) {
     value("w:u", *style.font_underline ? "single" : "none");
+  }
+  if (style.font_position.has_value()) {
+    value("w:vertAlign",
+          *style.font_position == FontPosition::super ? "superscript"
+          : *style.font_position == FontPosition::sub ? "subscript"
+                                                      : "baseline");
   }
 }
 using xml::NodeSpan;

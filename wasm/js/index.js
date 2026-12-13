@@ -165,7 +165,8 @@ export class Document {
   }
 
   // States `style` - `{bold, italic, underline, strikethrough, highlight,
-  // color, size}`, as the page's `odr.editing.format` takes it - on one run.
+  // color, size, font, position}`, as the page's `odr.editing.format` takes
+  // it - on one run.
   setTextStyle(id, style) {
     unwrap(this.#core.setTextStyle(this.#handle, id, style));
     return this;
