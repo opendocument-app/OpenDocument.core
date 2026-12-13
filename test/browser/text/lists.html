@@ -546,6 +546,128 @@
         outline(flow)
       );
       odr.editing.disconnect();
+
+      note("list labels");
+
+      // a level takes another number format, in every list of its style
+      reset();
+      changes = [];
+      odr.onSelectionChange = function (summary) {
+        changes.push(summary);
+      };
+      select(run(14).firstChild, 0);
+      document.dispatchEvent(new Event("selectionchange"));
+      check(
+        "the selection reports the label",
+        changes.length > 0 &&
+          JSON.stringify(changes[changes.length - 1].listLabel) === '{"format":"decimal"}',
+        changes
+      );
+      check(
+        "another format is taken",
+        odr.editing.format({ listLabel: { format: "roman_upper" } }) === true,
+        refusals
+      );
+      check(
+        "and numbers the level with it",
+        outline(flow) === "before (I.{a (a){x})} II.{b} III.{c}) after",
+        outline(flow)
+      );
+      check(
+        "as one op",
+        JSON.stringify(ops()) ===
+          '[{"op":"setListLabel","id":13,"from":{"format":"decimal"},"label":{"format":"roman_upper"}}]',
+        ops()
+      );
+      check(
+        "and the selection reports it",
+        JSON.stringify(changes[changes.length - 1].listLabel) === '{"format":"roman_upper"}',
+        changes
+      );
+      odr.onSelectionChange = function () {};
+      select(run(11).firstChild, 0);
+      odr.editing.format({ listLabel: { format: "letter_upper" } });
+      check(
+        "a nested level takes its own",
+        outline(flow) === "before (I.{a (A){x})} II.{b} III.{c}) after",
+        outline(flow)
+      );
+      odr.editing.undo();
+      odr.editing.undo();
+      check("undo takes both back", flow.innerHTML === source);
+
+      // the lists a cut made share the style
+      reset();
+      select(run(14).firstChild, 0);
+      odr.editing.toggle("orderedList");
+      select(run(17).firstChild, 0);
+      odr.editing.format({ listLabel: { format: "letter_lower" } });
+      check(
+        "both lists of a style show the label",
+        outline(flow) === "before (a.{a (a){x})}) b (b.{c}) after",
+        outline(flow)
+      );
+
+      // each list the page makes has a style of its own
+      reset();
+      select(run(3).firstChild, 0);
+      odr.editing.toggle("unorderedList");
+      select(run(19).firstChild, 0);
+      odr.editing.toggle("unorderedList");
+      check(
+        "another glyph is taken",
+        odr.editing.format({ listLabel: { bullet: "–" } }) === true,
+        refusals
+      );
+      check(
+        "by that list alone",
+        outline(flow) === "(•{before}) (1.{a (a){x})} 2.{b} 3.{c}) (–{after})",
+        outline(flow)
+      );
+      check(
+        "a bullet takes no number format",
+        odr.editing.format({ listLabel: { format: "decimal" } }) === false
+      );
+      select(run(14).firstChild, 0);
+      check(
+        "nor a number a bullet",
+        odr.editing.format({ listLabel: { bullet: "–" } }) === false
+      );
+
+      // labels the core does not know
+      reset();
+      select(run(14).firstChild, 0);
+      check(
+        "an unknown format is refused",
+        odr.editing.format({ listLabel: { format: "greek" } }) === false
+      );
+      check(
+        "as is an empty glyph",
+        odr.editing.format({ listLabel: { bullet: "" } }) === false
+      );
+      select(run(19).firstChild, 0);
+      check(
+        "and a paragraph in no list",
+        odr.editing.format({ listLabel: { format: "roman_lower" } }) === false
+      );
+      check("and the page did not change", flow.innerHTML === source);
+
+      // a label another participant gave
+      reset();
+      odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+      check(
+        "another participant's label is taken",
+        odr.editing.receive({ type: "transaction", revision: 2, ops: [
+          { op: "setListLabel", id: 13, from: { format: "decimal" }, label: { format: "roman_lower" } },
+        ] }) === true,
+        refusals
+      );
+      check(
+        "and shows",
+        outline(flow) === "before (i.{a (a){x})} ii.{b} iii.{c}) after",
+        outline(flow)
+      );
+      odr.editing.disconnect();
     </script>
   </body>
 </html>

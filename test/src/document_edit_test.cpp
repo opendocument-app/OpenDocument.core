@@ -2691,6 +2691,27 @@ TEST(DocumentEdit, restarts_replay_as_the_page_sends_them) {
             "before | (1.{a (a){x})}) | b | (2.{c}) | after");
 }
 
+TEST(DocumentEdit, labels_replay_as_the_page_sends_them) {
+  // `test/browser/text/lists.html`: a format for the first level, then two
+  // lists made afresh and a glyph for the second of them
+  const Document relabelled = listed_text();
+  relabelled.edit(ops(R"({"op":"setListLabel","id":13,)"
+                      R"("from":{"format":"decimal"},)"
+                      R"("label":{"format":"roman_upper"}})"));
+  EXPECT_EQ(outline(relabelled.root_element()),
+            "before | (I.{a (a){x})} II.{b} III.{c}) | after");
+
+  const Document made = listed_text();
+  made.edit(ops(R"({"op":"setParagraphList","id":2,"from":null,)"
+                R"("list":{"type":"unordered","level":0}},)"
+                R"({"op":"setParagraphList","id":18,"from":null,)"
+                R"("list":{"type":"unordered","level":0}},)"
+                R"({"op":"setListLabel","id":18,"from":{"bullet":"•"},)"
+                R"("label":{"bullet":"–"}})"));
+  EXPECT_EQ(outline(made.root_element()),
+            "(•{before}) | (1.{a (a){x})} 2.{b} 3.{c}) | (–{after})");
+}
+
 TEST(DocumentEdit, a_label_changes_the_level_in_its_list) {
   for (const Document &document : {listed_text(), listed_docx()}) {
     const bool docx =
