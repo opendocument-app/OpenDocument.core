@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace odr {
 
@@ -351,6 +352,72 @@ struct PageLayout final {
   std::optional<Measure> footer_min_height;
   /// The space between the body and the footer.
   std::optional<Measure> footer_spacing;
+};
+
+/// How a list level numbers its items.
+enum class ListNumberFormat {
+  none,
+  bullet,
+  decimal,
+  decimal_zero,
+  letter_lower,
+  letter_upper,
+  roman_lower,
+  roman_upper,
+};
+
+/// @brief One level of a list style, in the shape ODF and OOXML both lower to.
+///
+/// `label` is literal text in which `%N`, N from 1 to 9, stands for the
+/// counter of level N, as in OOXML's `w:lvlText`. `level_placeholder` followed
+/// by a byte holding N does too, for the ten levels of ODF.
+class ListLevel final {
+public:
+  /// Well formed XML cannot carry it, so a valid `w:lvlText` never does.
+  static constexpr char level_placeholder = '\x01';
+
+  /// A level that numbers nothing and has no label.
+  ListLevel() = default;
+  ListLevel(ListNumberFormat format, std::string label, std::uint32_t start);
+
+  [[nodiscard]] ListLevel with_start(std::uint32_t start) const;
+
+  [[nodiscard]] ListNumberFormat format() const noexcept;
+  [[nodiscard]] const std::string &label() const noexcept;
+  /// The number the first item on this level counts as.
+  [[nodiscard]] std::uint32_t start() const noexcept;
+
+private:
+  ListNumberFormat m_format{ListNumberFormat::none};
+  std::string m_label;
+  std::uint32_t m_start{1};
+};
+
+/// How a list item was counted, so that a page can count again after an edit
+/// adds or takes away items.
+class ListCount final {
+public:
+  /// Items naming the same @p counter count together; this one on @p level,
+  /// counted from 0, as @p definition says, below the levels @p above, which
+  /// open at their start where no item has.
+  ListCount(std::string counter, std::uint32_t level, ListLevel definition,
+            std::vector<ListLevel> above);
+
+  /// A copy whose counter starts again here, at `definition().start()`.
+  [[nodiscard]] ListCount with_restart() const;
+
+  [[nodiscard]] const std::string &counter() const noexcept;
+  [[nodiscard]] std::uint32_t level() const noexcept;
+  [[nodiscard]] const ListLevel &definition() const noexcept;
+  [[nodiscard]] bool restarts() const noexcept;
+  [[nodiscard]] const std::vector<ListLevel> &above() const noexcept;
+
+private:
+  std::string m_counter;
+  std::uint32_t m_level{0};
+  ListLevel m_definition;
+  bool m_restarts{false};
+  std::vector<ListLevel> m_above;
 };
 
 } // namespace odr

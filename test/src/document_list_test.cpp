@@ -148,16 +148,16 @@ TEST(DocumentList, docx_reads_zero_starts_and_ignores_invalid_values) {
       R"(<w:abstractNumId w:val="1"/></w:num></w:numbering>)"));
   auto level = document.first_child().first_child().first_child();
   const docx::NumberingRegistry numbering(document.first_child(), {});
-  EXPECT_EQ(0, numbering.level("1", 0).start);
+  EXPECT_EQ(0, numbering.level("1", 0).start());
   auto start = level.append_child("w:start").append_attribute("w:val");
   start.set_value("0");
-  EXPECT_EQ(0, numbering.level("1", 0).start);
+  EXPECT_EQ(0, numbering.level("1", 0).start());
   start.set_value("4294967296");
-  EXPECT_EQ(0, numbering.level("1", 0).start);
+  EXPECT_EQ(0, numbering.level("1", 0).start());
   start.set_value("1");
   level.child("w:numFmt").attribute("w:val").set_value("bullet");
   level.child("w:lvlText").attribute("w:val").set_value("\xf0");
-  EXPECT_EQ("\xe2\x80\xa2", numbering.level("1", 0).label);
+  EXPECT_EQ("\xe2\x80\xa2", numbering.level("1", 0).label());
 }
 
 namespace {
@@ -175,7 +175,7 @@ std::string docx_bullet(const std::string &fonts) {
   return odr::internal::ooxml::text::NumberingRegistry(document.first_child(),
                                                        {})
       .level("1", 0)
-      .label;
+      .label();
 }
 
 } // namespace

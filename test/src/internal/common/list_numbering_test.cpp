@@ -4,6 +4,7 @@
 
 #include <limits>
 
+using namespace odr;
 using namespace odr::internal;
 
 namespace {
@@ -142,8 +143,9 @@ TEST(ListCounter, rejects_overflow) {
 
 TEST(ListCounter, expands_the_level_placeholder) {
   ListCounter counter;
-  const ListLevel level = decimal_level(
-      std::string{level_placeholder, '\x01', '.', level_placeholder, '\x0a'});
+  const ListLevel level =
+      decimal_level(std::string{ListLevel::level_placeholder, '\x01', '.',
+                                ListLevel::level_placeholder, '\x0a'});
 
   for (std::uint32_t skipped = 0; skipped < 9; ++skipped) {
     counter.start(skipped, level);

@@ -75,19 +75,15 @@ std::string bullet_font_family(const pugi::xml_node level_style,
 /// Level @p level (counted from 0) of @p list_style, as LibreOffice labels it.
 ListLevel read_level(const pugi::xml_node list_style, const std::uint32_t level,
                      const StyleRegistry &styles) {
-  ListLevel result;
-
   const pugi::xml_node level_style = level_style_node(list_style, level);
   const std::string name = level_style.name();
 
   if (name == "text:list-level-style-number" ||
       name == "text:outline-level-style") {
-    result.format =
+    const ListNumberFormat format =
         parse_number_format(level_style.attribute("style:num-format").value());
-    result.start = level_style.attribute("text:start-value").as_uint(1);
-
-    result.label = level_style.attribute("style:num-prefix").value();
-    if (result.format != ListNumberFormat::none) {
+    std::string label = level_style.attribute("style:num-prefix").value();
+    if (format != ListNumberFormat::none) {
       const auto display_levels =
           level_style.attribute("text:display-levels").as_uint(1);
       const std::uint32_t first =
@@ -101,31 +97,32 @@ ListLevel read_level(const pugi::xml_node list_style, const std::uint32_t level,
           continue;
         }
         if (joined) {
-          result.label += ".";
+          label += ".";
         }
-        result.label += level_placeholder;
-        result.label += static_cast<char>(i + 1);
+        label += ListLevel::level_placeholder;
+        label += static_cast<char>(i + 1);
         joined = true;
       }
     }
-    result.label += level_style.attribute("style:num-suffix").value();
+    label += level_style.attribute("style:num-suffix").value();
 
-    return result;
+    return {format, std::move(label),
+            level_style.attribute("text:start-value").as_uint(1)};
   }
 
-  result.format = ListNumberFormat::bullet;
+  std::string label;
   if (name == "text:list-level-style-bullet") {
-    result.label = level_style.attribute("text:bullet-char").value();
+    label = level_style.attribute("text:bullet-char").value();
   }
-  if (!result.label.empty()) {
-    result.label = resolve_bullet(result.label, level,
-                                  bullet_font_family(level_style, styles));
+  if (!label.empty()) {
+    label =
+        resolve_bullet(label, level, bullet_font_family(level_style, styles));
   }
-  if (result.label.empty()) {
+  if (label.empty()) {
     // A bullet without a character, and the image variant, still want a mark.
-    result.label = "•";
+    label = "•";
   }
-  return result;
+  return {ListNumberFormat::bullet, std::move(label), 1};
 }
 
 /// LibreOffice's lists and outline have ten levels, a deeper one is the tenth.
@@ -232,7 +229,7 @@ private:
     }
 
     m_registry->set_list_type(id,
-                              is_ordered(level_at_(style_name, level).format)
+                              is_ordered(level_at_(style_name, level).format())
                                   ? ListType::ordered
                                   : ListType::unordered);
 
@@ -259,8 +256,8 @@ private:
 
     ListLevel list_level = read_level(outline_style, level, *m_styles);
     if (node.attribute("text:restart-numbering").as_bool()) {
-      list_level.start =
-          node.attribute("text:start-value").as_uint(list_level.start);
+      list_level = list_level.with_start(
+          node.attribute("text:start-value").as_uint(list_level.start()));
       m_outline.restart(level, 0);
     }
 
@@ -281,30 +278,31 @@ private:
       const std::string &style_name = m_open_lists.back();
       const pugi::xml_node list_style = m_styles->list_style_node(style_name);
 
-      ListCount &count = marker.count;
-      count.counter = style_name + "#" + std::to_string(m_restarts[style_name]);
-      count.level = level;
-      count.definition = level_at_(style_name, level);
-      if (const pugi::xml_attribute start =
-              element.node.attribute("text:start-value")) {
-        count.definition.start = start.as_uint(1);
-        count.restart = true;
+      const pugi::xml_attribute start =
+          element.node.attribute("text:start-value");
+      ListLevel definition = level_at_(style_name, level);
+      if (start) {
+        definition = definition.with_start(start.as_uint(1));
       }
-      for (std::uint32_t above = 0; above < level; ++above) {
-        count.above.push_back(read_level(list_style, above, *m_styles));
+      std::vector<ListLevel> above;
+      for (std::uint32_t at = 0; at < level; ++at) {
+        above.push_back(read_level(list_style, at, *m_styles));
       }
 
       if (has_own_paragraph(element.node)) {
         ListCounter &counter = m_counters[style_name];
-        if (count.restart) {
+        if (start) {
           counter.restart(level, 0);
         }
         start_skipped_levels(counter, list_style, level, *m_styles);
-        marker.text = counter.advance(level, count.definition);
-        if (is_ordered(count.definition.format)) {
+        marker.text = counter.advance(level, definition);
+        if (is_ordered(definition.format())) {
           marker.number = counter.number(level);
         }
       }
+      ListCount count(style_name + "#" + std::to_string(m_restarts[style_name]),
+                      level, std::move(definition), std::move(above));
+      marker.count = start ? count.with_restart() : std::move(count);
     }
     m_registry->set_list_marker(id, std::move(marker));
 

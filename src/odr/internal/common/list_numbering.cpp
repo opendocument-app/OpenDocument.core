@@ -195,24 +195,24 @@ std::string ListCounter::advance(const std::uint32_t level,
   if (number == std::numeric_limits<std::uint32_t>::max()) {
     throw std::overflow_error("List counter overflow");
   }
-  number = number.has_value() ? *number + 1 : list_level.start;
-  m_formats[level] = list_level.format;
+  number = number.has_value() ? *number + 1 : list_level.start();
+  m_formats[level] = list_level.format();
   std::ranges::fill(m_numbers |
                         std::views::drop(static_cast<std::size_t>(level) + 1),
                     std::nullopt);
 
-  if (list_level.format == ListNumberFormat::bullet) {
-    return list_level.label;
+  if (list_level.format() == ListNumberFormat::bullet) {
+    return list_level.label();
   }
 
   std::string result;
-  const std::string &label = list_level.label;
+  const std::string &label = list_level.label();
   for (std::size_t i = 0; i < label.size();) {
     std::uint32_t placeholder = 0;
     if (i + 1 < label.size()) {
       if (label[i] == '%' && label[i + 1] >= '1' && label[i + 1] <= '9') {
         placeholder = static_cast<std::uint32_t>(label[i + 1] - '0');
-      } else if (label[i] == level_placeholder) {
+      } else if (label[i] == ListLevel::level_placeholder) {
         placeholder = static_cast<std::uint8_t>(label[i + 1]);
       }
     }
@@ -248,8 +248,8 @@ void ListCounter::start(const std::uint32_t level,
                         const ListLevel &list_level) {
   grow_(level);
   if (!m_numbers[level].has_value()) {
-    m_numbers[level] = list_level.start;
-    m_formats[level] = list_level.format;
+    m_numbers[level] = list_level.start();
+    m_formats[level] = list_level.format();
   }
 }
 

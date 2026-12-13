@@ -100,9 +100,10 @@ first half's `xml:id`. Check this against LibreOffice before writing it.
 
 The page needs per-level formats to renumber after an edit. Each item `div`
 carries how the core counted it (`data-odr-count`: counter, level, format,
-label template, start, a restart, and for ODF the levels above it opens), and
+label template, start, a restart, and the levels above it opens), and
 `ListCounter` from `common/list_numbering.*` has a small JS port. The core's
-resolvers fill the same record (`ListCount`) when they number. Alternative:
+resolvers fill that record when they number, and the renderer reads it through
+the public `ListItem::count()`, a `ListCount`. Alternative:
 the wasm page module, which only some builds embed, so not that.
 
 ### 6. docx: the shared node goes away for edits

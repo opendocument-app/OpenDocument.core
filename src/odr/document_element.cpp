@@ -748,6 +748,19 @@ std::optional<std::uint32_t> ListItem::number() const {
   return exists_() ? m_adapter2->list_item_number(m_identifier) : std::nullopt;
 }
 
+bool ListItem::has_count() const {
+  return exists_() && m_adapter2->list_item_count(m_identifier).has_value();
+}
+
+ListCount ListItem::count() const {
+  std::optional<ListCount> count =
+      exists_() ? m_adapter2->list_item_count(m_identifier) : std::nullopt;
+  if (!count.has_value()) {
+    throw ValueNotStated();
+  }
+  return std::move(*count);
+}
+
 TableRow Table::first_row() const {
   if (!exists_()) {
     return {};

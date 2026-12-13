@@ -1,5 +1,7 @@
 #include <odr/style.hpp>
 
+#include <utility>
+
 namespace odr {
 
 namespace {
@@ -111,6 +113,45 @@ void GraphicStyle::override(const GraphicStyle &other) {
   override_if_set(vertical_align, other.vertical_align);
   override_if_set(text_wrap, other.text_wrap);
   override_if_set(horizontal_position, other.horizontal_position);
+}
+
+ListLevel::ListLevel(const ListNumberFormat format, std::string label,
+                     const std::uint32_t start)
+    : m_format{format}, m_label{std::move(label)}, m_start{start} {}
+
+ListLevel ListLevel::with_start(const std::uint32_t start) const {
+  ListLevel result = *this;
+  result.m_start = start;
+  return result;
+}
+
+ListNumberFormat ListLevel::format() const noexcept { return m_format; }
+
+const std::string &ListLevel::label() const noexcept { return m_label; }
+
+std::uint32_t ListLevel::start() const noexcept { return m_start; }
+
+ListCount::ListCount(std::string counter, const std::uint32_t level,
+                     ListLevel definition, std::vector<ListLevel> above)
+    : m_counter{std::move(counter)}, m_level{level},
+      m_definition{std::move(definition)}, m_above{std::move(above)} {}
+
+ListCount ListCount::with_restart() const {
+  ListCount result = *this;
+  result.m_restarts = true;
+  return result;
+}
+
+const std::string &ListCount::counter() const noexcept { return m_counter; }
+
+std::uint32_t ListCount::level() const noexcept { return m_level; }
+
+const ListLevel &ListCount::definition() const noexcept { return m_definition; }
+
+bool ListCount::restarts() const noexcept { return m_restarts; }
+
+const std::vector<ListLevel> &ListCount::above() const noexcept {
+  return m_above;
 }
 
 } // namespace odr

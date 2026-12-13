@@ -621,7 +621,7 @@ public:
     return m_registry->list_marker(element_id).number;
   }
 
-  [[nodiscard]] ListCount
+  [[nodiscard]] std::optional<ListCount>
   list_item_count(const ElementIdentifier element_id) const override {
     return m_registry->list_marker(element_id).count;
   }

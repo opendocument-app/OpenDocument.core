@@ -36,6 +36,10 @@ The release run heads these entries with the version and opens a fresh
   left empty goes. `split_paragraph` and `merge_paragraph_with_next` do the
   same in C++, which used to refuse a docx list or leave an odt item with two
   paragraphs.
+- `ListItem::count()` tells how an item was counted, as a `ListCount` of
+  `ListLevel`s and a `ListNumberFormat`, so a host can number its markers
+  again after an edit; `ListItem::has_count()` says whether the engine
+  states one.
 
 ### HTML output
 

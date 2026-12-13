@@ -1,5 +1,7 @@
 #pragma once
 
+#include <odr/style.hpp>
+
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -8,51 +10,11 @@
 
 namespace odr::internal {
 
-enum class ListNumberFormat {
-  none,
-  bullet,
-  decimal,
-  decimal_zero,
-  letter_lower,
-  letter_upper,
-  roman_lower,
-  roman_upper,
-};
-
-/// @brief One level of a list style, in the shape ODF and OOXML both lower to.
-///
-/// `label` is OOXML's `w:lvlText`: literal text in which `%N` stands for the
-/// counter of level N, counted from 1. ODF has no such template — its
-/// prefix / suffix / `text:display-levels` compose into one, with
-/// `level_placeholder` for its ten levels.
-struct ListLevel final {
-  ListNumberFormat format{ListNumberFormat::none};
-  std::string label;
-  std::uint32_t start{1};
-};
-
-/// In a `ListLevel::label`, this byte and a byte holding N stand for level N.
-/// Well formed XML cannot carry it, so a valid `w:lvlText` never contains it.
-inline constexpr char level_placeholder = '\x01';
-
-/// How a list item was counted, so that a page can count again after an edit
-/// adds or takes away items.
-struct ListCount final {
-  /// The items that count together; an empty one counts nothing.
-  std::string counter;
-  std::uint32_t level{0};
-  ListLevel definition;
-  /// Whether the counter starts again here, at `definition.start`.
-  bool restart{false};
-  /// The levels above, which ODF opens at their start where no item has.
-  std::vector<ListLevel> above;
-};
-
 /// A resolved list item label.
 struct ListMarker final {
   std::string text;
   std::optional<std::uint32_t> number;
-  ListCount count;
+  std::optional<ListCount> count;
 };
 
 std::string format_list_number(ListNumberFormat format, std::uint32_t number);

@@ -2240,6 +2240,28 @@ TEST(DocumentEdit, a_split_in_a_list_item_opens_the_next_item) {
   }
 }
 
+TEST(DocumentEdit, a_list_item_tells_how_it_was_counted) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const ListCount b =
+        paragraph_with(document, "b").parent().as_list_item().count();
+    EXPECT_FALSE(b.counter().empty());
+    EXPECT_EQ(b.level(), 0U);
+    EXPECT_EQ(b.definition().format(), ListNumberFormat::decimal);
+    EXPECT_EQ(b.definition().start(), 1U);
+    EXPECT_FALSE(b.restarts());
+    EXPECT_TRUE(b.above().empty());
+
+    const ListCount x =
+        paragraph_with(document, "x").parent().as_list_item().count();
+    EXPECT_EQ(x.counter(), b.counter());
+    EXPECT_EQ(x.level(), 1U);
+    ASSERT_EQ(x.above().size(), 1U);
+    EXPECT_EQ(x.above()[0].format(), ListNumberFormat::decimal);
+  }
+  EXPECT_FALSE(ListItem().has_count());
+  EXPECT_THROW(std::ignore = ListItem().count(), ValueNotStated);
+}
+
 TEST(DocumentEdit, the_item_enter_opened_at_an_end_merges_back) {
   for (const Document &document : {listed_text(), listed_docx()}) {
     const std::string before = outline(document.root_element());
