@@ -2594,6 +2594,12 @@ public:
     return m_registry->list_type(element_id);
   }
 
+  [[nodiscard]] std::optional<ListDefinition>
+  list_definition(const ElementIdentifier element_id) const override {
+    return odf::list_definition(*m_registry, m_document->style_registry(),
+                                element_id);
+  }
+
   [[nodiscard]] TextStyle
   list_item_style(const ElementIdentifier element_id) const override {
     return get_intermediate_style(element_id).text_style;

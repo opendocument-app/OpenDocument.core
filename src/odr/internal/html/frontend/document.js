@@ -416,6 +416,416 @@
     };
   }
 
+  // ----------------------------------------------------------- list changes
+
+  function isList(element) {
+    return isListBox(element) && element.classList.contains("odr-list");
+  }
+
+  function isItem(element) {
+    return isListBox(element) && element.classList.contains("odr-list-item");
+  }
+
+  function isOrdered(format) {
+    return format !== "bullet" && format !== "none";
+  }
+
+  /// The outermost list @p element is in, null where it is in none.
+  function topListOf(element) {
+    var top = null;
+    for (var at = element.parentElement; isListBox(at); at = at.parentElement) {
+      if (isList(at)) {
+        top = at;
+      }
+    }
+    return top;
+  }
+
+  /// How deep the list @p element is in sits, from 0.
+  function depthOf(element) {
+    var depth = -1;
+    for (var at = element.parentElement; isListBox(at); at = at.parentElement) {
+      if (isList(at)) {
+        depth += 1;
+      }
+    }
+    return depth;
+  }
+
+  var definitions = new WeakMap();
+
+  /// The style and levels of the top-level list @p list, as `data-odr-list`
+  /// states them; null for anything else.
+  function definitionOf(list) {
+    if (!isList(list) || !list.hasAttribute("data-odr-list")) {
+      return null;
+    }
+    if (!definitions.has(list)) {
+      definitions.set(list, JSON.parse(list.getAttribute("data-odr-list")));
+    }
+    return definitions.get(list);
+  }
+
+  function styleNameOf(list) {
+    var definition = definitionOf(list);
+    return definition === null ? null : definition.style;
+  }
+
+  /// The list @p paragraph is an item of, as `setParagraphList` spells it;
+  /// null where it is in none or the core keeps its marker.
+  function listOf(paragraph) {
+    var item = itemOf(paragraph);
+    if (item === null) {
+      return null;
+    }
+    var count = countOf(item);
+    var result = {
+      type: isOrdered(count.format) ? "ordered" : "unordered",
+      level: depthOf(paragraph),
+    };
+    // a list the page made has a style the core names on its own
+    var style = styleNameOf(topListOf(paragraph));
+    if (style !== null && style.indexOf(":") === -1) {
+      result.style = style;
+    }
+    return result;
+  }
+
+  /// Whether @p paragraph is an item that holds nothing.
+  function isBare(paragraph) {
+    return (
+      paragraph !== null &&
+      listOf(paragraph) !== null &&
+      paragraph.querySelector("[data-odr-id]:not(x-s)") === null &&
+      runsOf(paragraph).every(function (run) {
+        return run.textContent === "";
+      })
+    );
+  }
+
+  // the levels of the list style the core writes where no neighbour has one,
+  // as `default_list_style` and `default_numbering` do
+  function defaultDefinition(type) {
+    var levels = [];
+    for (var level = 0; level < 9; ++level) {
+      levels.push(
+        type === "ordered"
+          ? {
+              format: ["decimal", "letter_lower", "roman_lower"][level % 3],
+              label: "\u0001" + String.fromCharCode(level + 1) + ".",
+              start: 1,
+            }
+          : {
+              format: "bullet",
+              label: ["•", "◦", "▪"][level % 3],
+              start: 1,
+            }
+      );
+    }
+    return { style: "default:" + type, levels: levels };
+  }
+
+  /// Whether @p definition marks @p type at @p level.
+  function marks(definition, type, level) {
+    var at = definition === null ? undefined : definition.levels[level];
+    return at !== undefined && isOrdered(at.format) === (type === "ordered");
+  }
+
+  /// The definition @p paragraph takes for @p list, as the core picks a
+  /// style: the one stated, else its own list's or a neighbour's of the kind,
+  /// else the default.
+  function definitionFor(paragraph, list) {
+    var candidates = [paragraph, paragraphBefore(paragraph)];
+    candidates.push(paragraphAfter(paragraph));
+    for (var i = 0; i < candidates.length; ++i) {
+      var near = candidates[i];
+      var definition =
+        near !== null && itemOf(near) !== null
+          ? definitionOf(topListOf(near))
+          : null;
+      if (definition === null) {
+        continue;
+      }
+      if (
+        list.style !== undefined
+          ? definition.style === list.style
+          : marks(definition, list.type, list.level)
+      ) {
+        return definition;
+      }
+    }
+    if (list.style === undefined) {
+      return defaultDefinition(list.type);
+    }
+    var named = Array.prototype.find.call(
+      root.querySelectorAll("div.odr-list[data-odr-list]"),
+      function (each) {
+        return styleNameOf(each) === list.style;
+      }
+    );
+    return named === undefined ? null : definitionOf(named);
+  }
+
+  /// The deepest level @p paragraph may take in a list of @p style, as the
+  /// core allows: one below the item before it.
+  function deepestFor(paragraph, style) {
+    var before = paragraphBefore(paragraph);
+    if (
+      before === null ||
+      itemOf(before) === null ||
+      styleNameOf(topListOf(before)) !== style
+    ) {
+      return 0;
+    }
+    return depthOf(before) + 1;
+  }
+
+  // the moves of the list change being made, each with how to take it back
+  var listLog = null;
+  // the lists the page made, each counting on its own
+  var newLists = 0;
+
+  function place(node, parent, before) {
+    var from = node.parentNode;
+    var at = node.nextSibling;
+    parent.insertBefore(node, before);
+    listLog.push(function () {
+      if (from === null) {
+        node.parentNode.removeChild(node);
+      } else {
+        from.insertBefore(node, at);
+      }
+    });
+  }
+
+  function drop(node) {
+    var from = node.parentNode;
+    var at = node.nextSibling;
+    from.removeChild(node);
+    listLog.push(function () {
+      from.insertBefore(node, at);
+    });
+  }
+
+  function setCount(item, count) {
+    var before = item.getAttribute("data-odr-count");
+    item.setAttribute("data-odr-count", JSON.stringify(count));
+    counts.delete(item);
+    listLog.push(function () {
+      item.setAttribute("data-odr-count", before);
+      counts.delete(item);
+    });
+  }
+
+  /// Moves what follows @p after in @p box into a copy of it after it, and
+  /// answers the copy.
+  function cutAfter(box, after) {
+    var copy = shellCopy(box, null);
+    place(copy, box.parentNode, box.nextSibling);
+    for (var node = after.nextSibling; node !== null; ) {
+      var next = node.nextSibling;
+      place(node, copy, null);
+      node = next;
+    }
+    return copy;
+  }
+
+  /// Takes @p paragraph out of every list around it, as the core does: the
+  /// items and lists it leaves are cut around it.
+  function leave(paragraph) {
+    while (isItem(paragraph.parentElement)) {
+      var item = paragraph.parentElement;
+      var list = item.parentElement;
+      var itemEmptied = item.firstElementChild === paragraph;
+      var listEmptied = itemEmptied && list.firstElementChild === item;
+      if (paragraph.nextElementSibling !== null) {
+        var rest = cutAfter(item, paragraph);
+        if (rest.hasAttribute("data-odr-count")) {
+          var count = Object.assign({}, countOf(item));
+          delete count.restart;
+          setCount(rest, count);
+        }
+      }
+      if (item.nextElementSibling !== null) {
+        cutAfter(list, item);
+      }
+      place(paragraph, list.parentNode, list.nextSibling);
+      if (itemEmptied) {
+        drop(item);
+      }
+      if (listEmptied) {
+        drop(list);
+      }
+    }
+    var marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
+    if (marker !== null) {
+      drop(marker);
+    }
+  }
+
+  function newBox(className, role) {
+    var box = document.createElement("div");
+    box.className = className;
+    box.setAttribute("role", role);
+    return box;
+  }
+
+  /// The counter the items of @p top count on.
+  function counterOf(top, definition) {
+    var item = top.querySelector("div.odr-list-item[data-odr-count]");
+    return item !== null ? countOf(item).counter : definition.counter;
+  }
+
+  /// Puts @p paragraph, in no list, into an item at @p level of the list of
+  /// @p definition before it, else the one after it, else a new one.
+  function join(paragraph, definition, level) {
+    var previous = paragraph.previousElementSibling;
+    var next = paragraph.nextElementSibling;
+    var item = newBox("odr-list-item", "listitem");
+    var top;
+    if (
+      level === 0 &&
+      styleNameOf(previous) !== definition.style &&
+      styleNameOf(next) === definition.style
+    ) {
+      top = next;
+      place(item, next, next.firstElementChild);
+    } else {
+      var list = previous;
+      if (styleNameOf(previous) !== definition.style) {
+        list = newBox("odr-list", "list");
+        var own = Object.assign({}, definition);
+        own.counter = "new:" + ++newLists;
+        list.setAttribute("data-odr-list", JSON.stringify(own));
+        place(list, paragraph.parentNode, paragraph);
+      }
+      top = list;
+      for (var depth = 0; depth < level; ++depth) {
+        var last = list.lastElementChild;
+        var sub = last.lastElementChild;
+        if (!isList(sub)) {
+          sub = newBox("odr-list", "list");
+          place(sub, last, null);
+        }
+        list = sub;
+      }
+      place(item, list, null);
+    }
+    var count = Object.assign({}, definition.levels[level]);
+    count.counter = counterOf(top, definitionOf(top));
+    count.level = level;
+    if (level > 0) {
+      count.above = definition.levels.slice(0, level);
+    }
+    setCount(item, count);
+    place(paragraph, item, null);
+    var marker = document.createElement("x-s");
+    marker.className = "odr-list-marker";
+    place(marker, paragraph, paragraph.firstChild);
+
+    // a list after it that counts on joins, as the core joins one that
+    // continues the numbering or, in a docx, has the same `w:numId`
+    var following = top.nextElementSibling;
+    if (
+      styleNameOf(following) === definition.style &&
+      counterOf(following, definitionOf(following)) === count.counter
+    ) {
+      joinLists(top, following);
+    }
+  }
+
+  /// Moves the items of @p next, the list right after @p list, into it and
+  /// takes it away; an item with no paragraph of its own goes into the item
+  /// before it.
+  function joinLists(list, next) {
+    for (var item = next.firstElementChild; item !== null; ) {
+      var following = item.nextElementSibling;
+      var last = list.lastElementChild;
+      var first = item.firstElementChild;
+      if (isItem(last) && isList(first)) {
+        for (var child = first; child !== null; ) {
+          var sibling = child.nextElementSibling;
+          var tail = last.lastElementChild;
+          if (child === first && isList(tail)) {
+            joinLists(tail, child);
+          } else {
+            place(child, last, null);
+          }
+          child = sibling;
+        }
+        drop(item);
+      } else {
+        place(item, list, null);
+      }
+      item = following;
+    }
+    drop(next);
+  }
+
+  /// Puts @p paragraph into @p list, `{type, level, style}` as the wire has
+  /// it, or out of its list where that is null; null where the core would
+  /// refuse.
+  function setParagraphList(paragraph, list) {
+    var definition = null;
+    if (list !== null) {
+      definition = definitionFor(paragraph, list);
+      if (
+        definition === null ||
+        definition.levels[list.level] === undefined ||
+        (list.level > 0 &&
+          deepestFor(paragraph, definition.style) < list.level)
+      ) {
+        return null;
+      }
+    }
+    var wire = null;
+    if (list !== null) {
+      wire = { type: list.type, level: list.level };
+      if (definition.style.indexOf(":") === -1) {
+        wire.style = definition.style;
+      }
+    }
+    var log = [];
+    return {
+      ops: [
+        {
+          op: "setParagraphList",
+          id: idOf(paragraph),
+          from: listOf(paragraph),
+          list: wire,
+        },
+      ],
+      apply: function () {
+        listLog = [];
+        leave(paragraph);
+        if (definition !== null) {
+          join(paragraph, definition, list.level);
+        }
+        log = listLog;
+        listLog = null;
+        renumber();
+      },
+      revert: function () {
+        for (var i = log.length - 1; i >= 0; --i) {
+          log[i]();
+        }
+        renumber();
+      },
+    };
+  }
+
+  /// The paragraphs of the list @p paragraph is in, top to bottom: what a
+  /// list button on a collapsed caret switches.
+  function paragraphsOfList(paragraph) {
+    var top = topListOf(paragraph);
+    return Array.prototype.filter.call(
+      top.querySelectorAll("x-p[data-odr-id]"),
+      function (each) {
+        return isItem(each.parentElement) && topListOf(each) === top;
+      }
+    );
+  }
+
   // -------------------------------------------------------------------- log
 
   // a step holds the operations it puts on the wire and the two halves of
@@ -514,6 +924,8 @@
       case "setTextStyle":
       case "setParagraphStyle":
         return { op: op.op, id: op.id, from: op.style, style: op.from };
+      case "setParagraphList":
+        return { op: op.op, id: op.id, from: op.list, list: op.from };
       default:
         return null;
     }
@@ -658,6 +1070,13 @@
         return setRunStyle(byId(op.id), op.style);
       case "setParagraphStyle":
         return setParagraphStyle(byId(op.id), op.style);
+      case "setParagraphList": {
+        var listing = setParagraphList(byId(op.id), op.list);
+        if (listing === null) {
+          throw new Error("paragraph " + op.id + " cannot take that list");
+        }
+        return listing;
+      }
       default:
         throw new Error("no view of " + op.op);
     }
@@ -1367,6 +1786,9 @@
   // the properties a toggle flips
   var toggles = ["bold", "italic", "underline", "strikethrough"];
 
+  // the toggles that make a list, and the `list` each states
+  var listTypes = { orderedList: "ordered", unorderedList: "unordered" };
+
   // the toggles that raise or lower the text, and the `position` each states
   var positions = { superscript: "super", subscript: "sub" };
 
@@ -1566,6 +1988,14 @@
           if (alignments.indexOf(style.align) === -1) {
             return false;
           }
+        } else if (key === "list") {
+          if ([null, "ordered", "unordered"].indexOf(style.list) === -1) {
+            return false;
+          }
+        } else if (key === "level") {
+          if (!Number.isInteger(style.level) || style.level < 0) {
+            return false;
+          }
         } else if (key === "position") {
           if (["normal", "super", "sub"].indexOf(style.position) === -1) {
             return false;
@@ -1583,11 +2013,17 @@
     return any;
   }
 
+  // the keys of `format` that a paragraph takes rather than its runs
+  var paragraphKeys = ["align", "list", "level"];
+
   /// The run keys of @p style, or null where it has none.
   function textKeysOf(style) {
     var result = null;
     for (var key in style) {
-      if (Object.prototype.hasOwnProperty.call(style, key) && key !== "align") {
+      if (
+        Object.prototype.hasOwnProperty.call(style, key) &&
+        paragraphKeys.indexOf(key) === -1
+      ) {
         result = result || {};
         result[key] = style[key];
       }
@@ -1754,6 +2190,115 @@
     );
   }
 
+  /// The paragraphs a `format` of @p style's `list` or `level` changes: on a
+  /// collapsed caret in a list a list type switches the whole list. Null
+  /// where the core would refuse one of them; only the first needs checking,
+  /// as each after it follows the one before.
+  function listTargets(paragraphs, style, at) {
+    var first = listOf(paragraphs[0]);
+    if (typeof style.list === "string" && isCollapsed(at) && first !== null) {
+      return paragraphsOfList(paragraphs[0]);
+    }
+    if (
+      style.list === undefined &&
+      !paragraphs.every(function (each) {
+        return listOf(each) !== null;
+      })
+    ) {
+      return null;
+    }
+    if (style.level !== undefined && style.list !== null) {
+      var want = {
+        type: style.list || first.type,
+        level: style.level,
+      };
+      var definition = definitionFor(paragraphs[0], want);
+      if (
+        definition === null ||
+        definition.levels[style.level] === undefined ||
+        (style.level > 0 &&
+          deepestFor(paragraphs[0], definition.style) < style.level)
+      ) {
+        return null;
+      }
+    }
+    return paragraphs;
+  }
+
+  /// The list @p paragraph takes from @p style, a `format` of `list` or
+  /// `level`; undefined where it stays as it is. Without a level a paragraph
+  /// keeps its own, as deep as the item before it lets it go.
+  function listFor(paragraph, style) {
+    var current = listOf(paragraph);
+    if (style.list === null) {
+      return current === null ? undefined : null;
+    }
+    var type = style.list || current.type;
+    var level = style.level;
+    if (level === undefined) {
+      level = current === null ? 0 : current.level;
+      var definition = definitionFor(paragraph, { type: type, level: level });
+      level = Math.min(level, deepestFor(paragraph, definition.style));
+    }
+    if (current !== null && current.type === type && current.level === level) {
+      return undefined;
+    }
+    return { type: type, level: level };
+  }
+
+  /// Puts the selection back on @p at after its paragraphs moved.
+  function reselect(at) {
+    if (at.start.run !== null && at.end.run !== null) {
+      selectRange(at);
+    } else {
+      restore(at.start);
+    }
+  }
+
+  /// Moves the listed paragraphs @p paragraphs a level deeper, or higher
+  /// where @p delta is -1, out of their list from the top level: Tab and
+  /// Shift+Tab.
+  function shiftLevels(paragraphs, delta, at) {
+    gesture += 1;
+    var first = listOf(paragraphs[0]);
+    if (
+      delta > 0 &&
+      deepestFor(paragraphs[0], styleNameOf(topListOf(paragraphs[0]))) <
+        first.level + 1
+    ) {
+      refuse(null, "range", at);
+      return false;
+    }
+    paragraphs.forEach(function (paragraph) {
+      var current = listOf(paragraph);
+      if (current === null) {
+        return;
+      }
+      var level = current.level + delta;
+      var list = null;
+      if (level >= 0) {
+        // the list keeps its style, whatever kind that marks the level with
+        var definition = definitionOf(topListOf(paragraph));
+        var shown = definition === null ? undefined : definition.levels[level];
+        list = {
+          type:
+            shown === undefined
+              ? current.type
+              : isOrdered(shown.format)
+              ? "ordered"
+              : "unordered",
+          level: level,
+        };
+        if (current.style !== undefined) {
+          list.style = current.style;
+        }
+      }
+      perform(setParagraphList(paragraph, list));
+    });
+    reselect(at);
+    return true;
+  }
+
   /// States @p style on @p at, for a host's `format` and for a chord. A
   /// collapsed caret marks the word it sits in; at a word boundary, or in a
   /// paragraph holding no run, the mark waits for the next typed text.
@@ -1780,22 +2325,37 @@
     // every paragraph has to be nameable before any run is marked, or a
     // refusal would leave half a gesture on the page
     var paragraphs = [];
-    if (style.align !== undefined) {
+    var listed = style.list !== undefined || style.level !== undefined;
+    if (style.align !== undefined || listed) {
       paragraphs = paragraphsAt(at);
       if (paragraphs === null) {
         refuse(null, "range", at);
         return false;
       }
     }
+    var targets = listed ? listTargets(paragraphs, style, at) : [];
+    if (targets === null) {
+      refuse(null, "range", at);
+      return false;
+    }
     var align = function () {
-      for (var i = 0; i < paragraphs.length; ++i) {
+      for (var i = 0; i < paragraphs.length && style.align !== undefined; ++i) {
         perform(setParagraphStyle(paragraphs[i], { align: style.align }));
       }
+      targets.forEach(function (target) {
+        var list = listFor(target, style);
+        if (list !== undefined) {
+          perform(setParagraphList(target, list));
+        }
+      });
     };
 
     var text = textKeysOf(style);
     if (text === null) {
       align();
+      if (listed) {
+        reselect(at);
+      }
       reportSelection(true);
       return true;
     }
@@ -1839,6 +2399,18 @@
       if (align !== null) {
         summary.align = align;
       }
+      var lists = paragraphs.map(listOf);
+      var same = function (key) {
+        return lists.every(function (list) {
+          return (list && list[key]) === (lists[0] && lists[0][key]);
+        });
+      };
+      if (same("type")) {
+        summary.list = lists[0] === null ? null : lists[0].type;
+        if (lists[0] !== null && same("level")) {
+          summary.level = lists[0].level;
+        }
+      }
     }
     return pendingApplies(at) ? merged(summary, pending) : summary;
   }
@@ -1846,7 +2418,10 @@
   /// Flips @p property at @p at; a mixed selection turns on, as Word does.
   function toggle(property, at) {
     var style = {};
-    if (positions[property] !== undefined) {
+    if (listTypes[property] !== undefined) {
+      var type = listTypes[property];
+      style.list = shownAt(at).list === type ? null : type;
+    } else if (positions[property] !== undefined) {
       var raised = shownAt(at).position === positions[property];
       style.position = raised ? "normal" : positions[property];
     } else if (toggles.indexOf(property) !== -1) {
@@ -1909,6 +2484,36 @@
   document.addEventListener("selectionchange", function () {
     reportSelection(false);
     markActiveFrame();
+  });
+
+  // Tab and Shift+Tab move list items a level; outside a list Tab is the
+  // browser's
+  document.addEventListener("keydown", function (event) {
+    if (
+      event.key !== "Tab" ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      !odr.editing.isEnabled() ||
+      !odr.takesKeys("shortcuts")
+    ) {
+      return;
+    }
+    var at = rangeOf({});
+    var paragraphs = at === null ? null : paragraphsAt(at);
+    if (paragraphs === null || listOf(paragraphs[0]) === null) {
+      return;
+    }
+    event.preventDefault();
+    if (outOfScope(at)) {
+      refuse(null, "outOfScope", at);
+      return;
+    }
+    finishComposition();
+    withView(function () {
+      recordWritten();
+      return shiftLevels(paragraphs, event.shiftKey ? -1 : 1, at);
+    });
   });
 
   // ----------------------------------------------------------------- frames
@@ -3111,6 +3716,19 @@
         refuse(event, "outOfScope", at);
         return;
       }
+      // Enter in an empty item ends the list there, as Word does
+      if (isCollapsed(at) && isBare(at.start.paragraph)) {
+        event.preventDefault();
+        var paragraph = at.start.paragraph;
+        // a nested one goes a level higher first
+        if (listOf(paragraph).level > 0) {
+          shiftLevels([paragraph], -1, at);
+          return;
+        }
+        perform(setParagraphList(paragraph, null));
+        restore({ paragraph: paragraph, run: null, offset: 0 });
+        return;
+      }
       var split = splitAt(at);
       if (split === null) {
         refuse(event, "range", at);
@@ -3195,6 +3813,22 @@
     var text = replacing[type];
     if (text === undefined) {
       refuse(event, "unsupportedEdit", at);
+      return;
+    }
+
+    // Backspace at the start of an item takes its marker away first
+    var opening = at.start.paragraph;
+    if (
+      type === "deleteContentBackward" &&
+      isCollapsed(at) &&
+      opening !== null &&
+      listOf(opening) !== null &&
+      (at.start.run === null ||
+        (at.start.offset === 0 && runsOf(opening)[0] === at.start.run))
+    ) {
+      event.preventDefault();
+      perform(setParagraphList(opening, null));
+      restore(at.start);
       return;
     }
 

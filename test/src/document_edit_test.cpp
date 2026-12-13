@@ -2560,3 +2560,18 @@ TEST(DocumentEdit, odt_a_list_of_no_style_takes_a_level_and_leaves) {
   b.remove_list();
   EXPECT_EQ(outline(document.root_element()), "(•{a}) | b");
 }
+
+TEST(DocumentEdit, a_list_switched_whole_replays_as_the_page_sends_it) {
+  // `test/browser/text/lists.html`, a bullet toggle on a caret in `b`
+  const Document document = listed_text();
+  const auto change = [](const int id, const char *from, const int level) {
+    return std::string(R"({"op":"setParagraphList","id":)") +
+           std::to_string(id) + R"(,"from":{"type":"ordered","level":)" + from +
+           R"(,"style":"L1"},"list":{"type":"unordered","level":)" +
+           std::to_string(level) + "}}";
+  };
+  document.edit(ops(change(6, "0", 0) + "," + change(10, "1", 1) + "," +
+                    change(13, "0", 0) + "," + change(16, "0", 0)));
+  EXPECT_EQ(outline(document.root_element()),
+            "before | (•{a (◦{x})} •{b} •{c}) | after");
+}

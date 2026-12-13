@@ -526,18 +526,6 @@ void html::translate_bookmark(const Element &element,
   state.out().write_element_end("a");
 }
 
-void html::translate_list(const Element &element, const WritingState &state) {
-  // `div`s, not `ul`/`li`: an importer that draws its own marker over the one
-  // we write shows both, and the macOS rich-text one does exactly that whatever
-  // `list-style` says. The roles keep what a screen reader needs.
-  state.out().write_element_begin(
-      "div", HtmlElementOptions()
-                 .set_class("odr-list")
-                 .set_attributes(HtmlAttributesVector{{"role", "list"}}));
-  translate_children(element.children(), state);
-  state.out().write_element_end("div");
-}
-
 namespace {
 
 const char *format_name(const ListNumberFormat format) {
@@ -590,7 +578,44 @@ std::string count_of(const ListItem &item, const html::WritingState &state) {
   return json.dump();
 }
 
+/// The style of @p list, a top-level one, and its levels, for the page to mark
+/// an item at a level no item showed yet; empty where it writes none.
+std::string definition_of(const List &list, const html::WritingState &state) {
+  if (!html::writes_edit_markup(list, state) ||
+      list.parent().type() == ElementType::list_item ||
+      list.parent().type() == ElementType::list) {
+    return {};
+  }
+  const std::optional<ListDefinition> definition = list.definition();
+  if (!definition.has_value()) {
+    return {};
+  }
+  nlohmann::json json = {{"style", definition->style()},
+                         {"levels", nlohmann::json::array()}};
+  for (const ListLevel &level : definition->levels()) {
+    json["levels"].push_back(level_json(level));
+  }
+  return json.dump();
+}
+
 } // namespace
+
+void html::translate_list(const Element &element, const WritingState &state) {
+  HtmlAttributesVector attributes{{"role", "list"}};
+  if (const std::string definition = definition_of(element.as_list(), state);
+      !definition.empty()) {
+    attributes.emplace_back("data-odr-list", xml::escape_attribute(definition));
+  }
+  // `div`s, not `ul`/`li`: an importer that draws its own marker over the one
+  // we write shows both, and the macOS rich-text one does exactly that whatever
+  // `list-style` says. The roles keep what a screen reader needs.
+  state.out().write_element_begin("div",
+                                  HtmlElementOptions()
+                                      .set_class("odr-list")
+                                      .set_attributes(std::move(attributes)));
+  translate_children(element.children(), state);
+  state.out().write_element_end("div");
+}
 
 void html::translate_list_item(const Element &element,
                                const WritingState &state) {

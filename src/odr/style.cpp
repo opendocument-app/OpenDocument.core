@@ -154,4 +154,13 @@ const std::vector<ListLevel> &ListCount::above() const noexcept {
   return m_above;
 }
 
+ListDefinition::ListDefinition(std::string style, std::vector<ListLevel> levels)
+    : m_style{std::move(style)}, m_levels{std::move(levels)} {}
+
+const std::string &ListDefinition::style() const noexcept { return m_style; }
+
+const std::vector<ListLevel> &ListDefinition::levels() const noexcept {
+  return m_levels;
+}
+
 } // namespace odr

@@ -420,4 +420,20 @@ private:
   std::vector<ListLevel> m_above;
 };
 
+/// A list style and every level of it, so that a page can mark an item at a
+/// level no item of the list showed yet.
+class ListDefinition final {
+public:
+  /// @p style is an ODF list style's name or a docx `w:numId`.
+  ListDefinition(std::string style, std::vector<ListLevel> levels);
+
+  [[nodiscard]] const std::string &style() const noexcept;
+  /// From level 0.
+  [[nodiscard]] const std::vector<ListLevel> &levels() const noexcept;
+
+private:
+  std::string m_style;
+  std::vector<ListLevel> m_levels;
+};
+
 } // namespace odr

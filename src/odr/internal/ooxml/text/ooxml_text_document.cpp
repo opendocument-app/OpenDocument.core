@@ -795,6 +795,18 @@ public:
     return m_registry->list_type(element_id);
   }
 
+  [[nodiscard]] std::optional<ListDefinition>
+  list_definition(const ElementIdentifier element_id) const override {
+    std::string num_id = list_num_id(get_node(element_id));
+    // [ECMA-376] 17.9.3: nine levels
+    std::vector<ListLevel> levels;
+    levels.reserve(9);
+    for (std::uint32_t level = 0; level < 9; ++level) {
+      levels.push_back(m_document->numbering_registry().level(num_id, level));
+    }
+    return ListDefinition(std::move(num_id), std::move(levels));
+  }
+
   [[nodiscard]] std::string
   list_item_marker(const ElementIdentifier element_id) const override {
     return m_registry->list_marker(element_id).text;
