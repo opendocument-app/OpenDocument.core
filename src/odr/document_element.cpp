@@ -778,6 +778,24 @@ void Paragraph::set_list_start(const std::optional<std::uint32_t> start) const {
   m_adapter2->paragraph_set_list_start(m_identifier, start);
 }
 
+ListLabel Paragraph::list_label() const {
+  const std::optional<ListCount> count =
+      list().has_value() ? parent().as_list_item().count() : std::nullopt;
+  if (!count.has_value()) {
+    throw ValueNotStated();
+  }
+  const ListLevel &level = count->definition();
+  return {level.format(),
+          level.format() == ListNumberFormat::bullet ? level.label() : ""};
+}
+
+void Paragraph::set_list_label(const ListLabel &label) const {
+  if (!list().has_value()) {
+    throw UnsupportedOperation();
+  }
+  m_adapter2->paragraph_set_list_label(m_identifier, label);
+}
+
 ParagraphList::ParagraphList(const ListType type, const std::uint32_t level)
     : m_type{type}, m_level{level} {}
 
@@ -798,6 +816,41 @@ const std::string &ParagraphList::style() const {
     throw ValueNotStated();
   }
   return m_style;
+}
+
+ListLabel::ListLabel(const ListNumberFormat format, std::string bullet)
+    : m_format{format}, m_bullet{std::move(bullet)} {}
+
+ListLabel ListLabel::numbered(const ListNumberFormat format) {
+  if (format == ListNumberFormat::none || format == ListNumberFormat::bullet) {
+    throw std::invalid_argument("a numbered label takes a number format");
+  }
+  return {format, ""};
+}
+
+ListLabel ListLabel::bulleted(std::string glyph) {
+  if (glyph.empty()) {
+    throw std::invalid_argument("a bullet takes a glyph");
+  }
+  return {ListNumberFormat::bullet, std::move(glyph)};
+}
+
+bool ListLabel::is_bulleted() const noexcept {
+  return m_format == ListNumberFormat::bullet;
+}
+
+ListNumberFormat ListLabel::number_format() const {
+  if (is_bulleted()) {
+    throw ValueNotStated();
+  }
+  return m_format;
+}
+
+const std::string &ListLabel::bullet() const {
+  if (!is_bulleted()) {
+    throw ValueNotStated();
+  }
+  return m_bullet;
 }
 
 std::string ListItem::marker() const {

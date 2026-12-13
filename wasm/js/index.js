@@ -217,6 +217,19 @@ export class Document {
     return this;
   }
 
+  // How a paragraph's level of its list marks its items - `{format}` or
+  // `{bullet}`, as the op `setListLabel` spells it.
+  listLabel(id) {
+    return JSON.parse(unwrap(this.#core.listLabel(this.#handle, id)));
+  }
+
+  // Marks the items at a paragraph's level, in every list of its list's
+  // style, with `label`.
+  setListLabel(id, label) {
+    unwrap(this.#core.setListLabel(this.#handle, id, label));
+    return this;
+  }
+
   // States `style` - the text keys of `setTextStyle`, and `fill` and
   // `align` - on the cell at a position, as `odr.editing.format` takes it.
   setCellStyle(sheet, column, row, style) {

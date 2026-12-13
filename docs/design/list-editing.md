@@ -202,6 +202,33 @@ The page only marks the item, as both formats count the same from there.
 Merging away an item that restarts keeps the restart in docx, on the item
 after it, and drops it in ODF and the page.
 
+### 11. A label is a level's number format or bullet glyph
+
+```json
+{"op": "setListLabel", "id": 9, "from": {"format": "decimal"},
+ "label": {"format": "roman_lower"}}
+```
+
+`label` is `{"format": f}` for a numbered level, `f` one of `decimal`,
+`decimal_zero`, `letter_lower`, `letter_upper`, `roman_lower` and
+`roman_upper`, or `{"bullet": g}` for a bulleted one. It changes the level of
+the paragraph in its list style, so every list of that style shows it, and
+the op is its own inverse with `from` and `label` swapped. Switching between
+numbered and bulleted is `setParagraphList`'s and refuses, as a paragraph in
+no list does.
+
+- **ODF** sets `style:num-format` or `text:bullet-char` on the level style,
+  writing one for the level where the style only had a shallower one.
+- **docx** sets `w:numFmt` or `w:lvlText` on the level of the
+  `w:abstractNum`, and of every `w:lvlOverride` that redefines it, so all
+  the `w:numId`s of it show the change. `data-odr-list` states that
+  abstract numbering as `family` for the page to change the same lists.
+- A new bullet is a Unicode glyph, so the symbol font of the old one goes.
+- A list made afresh gets a style of its own in both formats, so a label
+  changes the list it is asked of and not every list the editor made.
+
+The prefix and suffix around the number (`1.` or `1)`) stay as they are.
+
 ## Phases
 
 1. **Items behave**: Enter, Backspace and cross-item deletes in existing lists,
@@ -214,7 +241,7 @@ after it, and drops it in ODF and the page.
    `Paragraph::list()`, `set_list(ParagraphList)` and `remove_list()`, then
    the bindings.
 3. **Numbering control**: restart / continue and the start value (decision
-   10), then the number format and bullet glyph.
+   10), then the number format and bullet glyph (decision 11).
 4. **pptx**: read bullets first (`a:buChar`, `a:buAutoNum`, `a:buNone`
    through the `lvl` cascade). That changes the rendering of most decks, so
    the reference outputs need regenerating. Then write `a:pPr` bullets.

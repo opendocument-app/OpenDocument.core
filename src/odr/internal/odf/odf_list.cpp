@@ -45,6 +45,24 @@ ListNumberFormat parse_number_format(const char *format) {
                               : ListNumberFormat::decimal;
 }
 
+/// `style:num-format` of @p format, which numbers.
+const char *number_format_code(const ListNumberFormat format) {
+  switch (format) {
+  case ListNumberFormat::decimal_zero:
+    return "01";
+  case ListNumberFormat::letter_lower:
+    return "a";
+  case ListNumberFormat::letter_upper:
+    return "A";
+  case ListNumberFormat::roman_lower:
+    return "i";
+  case ListNumberFormat::roman_upper:
+    return "I";
+  default:
+    return "1";
+  }
+}
+
 /// The level style for `level` (counted from 0), or the deepest one defined.
 pugi::xml_node level_style_node(const pugi::xml_node list_style,
                                 const std::uint32_t level) {
@@ -397,6 +415,37 @@ public:
     }
     if (at_(list_id).previous_sibling_id == numbered_id) {
       join_lists_(numbered_id, list_id);
+    }
+  }
+
+  void label(const ElementIdentifier paragraph_id,
+             const ListLabel &label) const {
+    const std::optional<ParagraphList> list =
+        paragraph_list(*m_registry, paragraph_id);
+    if (!list.has_value() || !list->has_style()) {
+      throw UnsupportedOperation();
+    }
+    pugi::xml_node list_style = m_styles->list_style_node(list->style());
+    pugi::xml_node level_style = level_style_node(list_style, list->level());
+    if (std::string_view(level_style.name()) !=
+        (label.is_bulleted() ? "text:list-level-style-bullet"
+                             : "text:list-level-style-number")) {
+      throw UnsupportedOperation();
+    }
+    if (level_style.attribute("text:level").as_uint(1) != list->level() + 1) {
+      level_style = list_style.append_copy(level_style);
+      level_style.attribute("text:level").set_value(list->level() + 1);
+    }
+    if (label.is_bulleted()) {
+      xml::set_attribute(level_style, "text:bullet-char",
+                         label.bullet().c_str());
+      // a glyph in Unicode, not in the symbol font the old one was in
+      pugi::xml_node properties = level_style.child("style:text-properties");
+      properties.remove_attribute("style:font-name");
+      properties.remove_attribute("fo:font-family");
+    } else {
+      xml::set_attribute(level_style, "style:num-format",
+                         number_format_code(label.number_format()));
     }
   }
 
@@ -765,6 +814,12 @@ void set_paragraph_list_start(ElementRegistry &registry, StyleRegistry &styles,
                               const ElementIdentifier paragraph_id,
                               const std::optional<std::uint32_t> start) {
   ListEditor(registry, styles).start(paragraph_id, start);
+}
+
+void set_paragraph_list_label(ElementRegistry &registry, StyleRegistry &styles,
+                              const ElementIdentifier paragraph_id,
+                              const ListLabel &label) {
+  ListEditor(registry, styles).label(paragraph_id, label);
 }
 
 void resolve_list_numbering(ElementRegistry &registry,

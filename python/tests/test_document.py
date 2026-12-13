@@ -430,6 +430,16 @@ def test_set_list_puts_a_paragraph_into_a_list_and_out(odt_path, tmp_path):
     with pytest.raises(ValueError):
         paragraph.set_list_start(0)
 
+    assert paragraph.list_label() == pyodr.ListLabel.numbered(
+        pyodr.ListNumberFormat.decimal
+    )
+    paragraph.set_list_label(
+        pyodr.ListLabel.numbered(pyodr.ListNumberFormat.roman_lower)
+    )
+    assert paragraph.list_label().number_format() == (
+        pyodr.ListNumberFormat.roman_lower
+    )
+
     paragraph.remove_list()
     assert paragraph.list() is None
     assert paragraph.parent().as_list_item().count() is None

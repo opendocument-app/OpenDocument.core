@@ -502,6 +502,9 @@ class DocumentTest {
     paragraph.setListStart(4);
     assertEquals(4, paragraph.listStart());
     paragraph.setListStart(null);
+    assertEquals(ListLabel.numbered(ListNumberFormat.DECIMAL), paragraph.listLabel());
+    paragraph.setListLabel(ListLabel.numbered(ListNumberFormat.ROMAN_LOWER));
+    assertEquals(ListNumberFormat.ROMAN_LOWER, paragraph.listLabel().numberFormat());
 
     paragraph.removeList();
     assertNull(paragraph.list());

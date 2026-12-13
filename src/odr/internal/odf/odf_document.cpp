@@ -2215,6 +2215,13 @@ public:
     m_document->renumber_lists();
   }
 
+  void paragraph_set_list_label(const ElementIdentifier element_id,
+                                const ListLabel &label) const override {
+    set_paragraph_list_label(*m_registry, m_document->style_registry(),
+                             element_id, label);
+    m_document->renumber_lists();
+  }
+
   [[nodiscard]] ParagraphStyle
   paragraph_style(const ElementIdentifier element_id) const override {
     return get_intermediate_style(element_id).paragraph_style;

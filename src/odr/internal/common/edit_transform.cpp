@@ -64,7 +64,8 @@ bool is_text_op(const std::string &name) {
 }
 
 bool is_list_op(const std::string &name) {
-  return name == "setParagraphList" || name == "setListStart";
+  return name == "setParagraphList" || name == "setListStart" ||
+         name == "setListLabel";
 }
 
 TextEdit text_edit_of(const nlohmann::json &op) {

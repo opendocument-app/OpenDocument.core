@@ -39,6 +39,12 @@ std::optional<std::uint32_t>
 paragraph_list_start(const ElementRegistry &registry,
                      ElementIdentifier paragraph_id);
 
+/// `Paragraph::set_list_label`, on the level style of the paragraph's list
+/// style; the numbers are the caller's.
+void set_paragraph_list_label(ElementRegistry &registry, StyleRegistry &styles,
+                              ElementIdentifier paragraph_id,
+                              const ListLabel &label);
+
 /// `Paragraph::set_list_start`; the numbers are the caller's.
 void set_paragraph_list_start(ElementRegistry &registry, StyleRegistry &styles,
                               ElementIdentifier paragraph_id,

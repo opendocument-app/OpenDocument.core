@@ -132,11 +132,42 @@ std::string_view default_bullet(const std::uint32_t level) {
   return defaults[level % defaults.size()];
 }
 
+constexpr std::array<std::pair<ListNumberFormat, std::string_view>, 8>
+    number_format_names{{
+        {ListNumberFormat::none, "none"},
+        {ListNumberFormat::bullet, "bullet"},
+        {ListNumberFormat::decimal, "decimal"},
+        {ListNumberFormat::decimal_zero, "decimal_zero"},
+        {ListNumberFormat::letter_lower, "letter_lower"},
+        {ListNumberFormat::letter_upper, "letter_upper"},
+        {ListNumberFormat::roman_lower, "roman_lower"},
+        {ListNumberFormat::roman_upper, "roman_upper"},
+    }};
+
 } // namespace
 
 } // namespace odr::internal
 
 namespace odr {
+
+const char *internal::list_number_format_name(const ListNumberFormat format) {
+  for (const auto &[each, name] : number_format_names) {
+    if (each == format) {
+      return name.data();
+    }
+  }
+  return "none";
+}
+
+std::optional<ListNumberFormat>
+internal::parse_list_number_format(const std::string_view name) {
+  for (const auto &[format, each] : number_format_names) {
+    if (each == name) {
+      return format;
+    }
+  }
+  return std::nullopt;
+}
 
 std::string internal::format_list_number(const ListNumberFormat format,
                                          const std::uint32_t number) {

@@ -130,7 +130,25 @@ void odr_python::bind_document(py::module_ &m) {
 
   py::class_<odr::ListDefinition>(m, "ListDefinition")
       .def("style", &odr::ListDefinition::style)
+      .def("family",
+           [](const odr::ListDefinition &definition)
+               -> std::optional<std::string> {
+             if (!definition.has_family()) {
+               return std::nullopt;
+             }
+             return definition.family();
+           })
       .def("levels", &odr::ListDefinition::levels);
+
+  py::class_<odr::ListLabel>(m, "ListLabel")
+      .def_static("numbered", &odr::ListLabel::numbered, py::arg("format"))
+      .def_static("bulleted", &odr::ListLabel::bulleted, py::arg("glyph"))
+      .def("is_bulleted", &odr::ListLabel::is_bulleted)
+      .def("number_format", &odr::ListLabel::number_format)
+      .def("bullet", &odr::ListLabel::bullet)
+      .def("__eq__", [](const odr::ListLabel &a, const odr::ListLabel &b) {
+        return a == b;
+      });
 
   py::enum_<odr::ValueType>(m, "ValueType")
       .value("unknown", odr::ValueType::unknown)
@@ -304,7 +322,9 @@ void odr_python::bind_document(py::module_ &m) {
       .def("set_list", &odr::Paragraph::set_list, py::arg("list"))
       .def("remove_list", &odr::Paragraph::remove_list)
       .def("list_start", &odr::Paragraph::list_start)
-      .def("set_list_start", &odr::Paragraph::set_list_start, py::arg("start"));
+      .def("set_list_start", &odr::Paragraph::set_list_start, py::arg("start"))
+      .def("list_label", &odr::Paragraph::list_label)
+      .def("set_list_label", &odr::Paragraph::set_list_label, py::arg("label"));
 
   bind_element<odr::Span>(m, "Span").def("style", &odr::Span::style);
 

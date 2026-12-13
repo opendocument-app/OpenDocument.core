@@ -833,6 +833,10 @@ final class DocumentSaveTests: XCTestCase {
     try paragraph.setListStart(4)
     XCTAssertEqual(paragraph.listStart?.intValue, 4)
     try paragraph.setListStart(nil)
+    XCTAssertEqual(paragraph.listLabel, ListLabel.numbered(.decimal))
+    try paragraph.setListLabel(XCTUnwrap(ListLabel.numbered(.romanLower)))
+    XCTAssertEqual(paragraph.listLabel?.format, .romanLower)
+    XCTAssertNil(ListLabel.numbered(.bullet))
 
     try paragraph.removeList()
     XCTAssertNil(paragraph.list)

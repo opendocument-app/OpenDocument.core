@@ -4,6 +4,7 @@
 #include <odr/quantity.hpp>
 #include <odr/style.hpp>
 
+#include <odr/internal/common/list_numbering.hpp>
 #include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 
@@ -243,6 +244,9 @@ public:
     }
     if (name == "setListStart") {
       return set_list_start(op);
+    }
+    if (name == "setListLabel") {
+      return set_list_label(op);
     }
     if (name == "setCell") {
       return set_cell(op);
@@ -630,6 +634,18 @@ private:
                           {"start", list_start_json(before)}};
   }
 
+  /// The inverse states the label the document had, as it read it.
+  nlohmann::json set_list_label(const nlohmann::json &op) const {
+    const Paragraph paragraph = paragraph_of(op, "id");
+    std::ignore = parse_list_label(op.at("from"));
+    const nlohmann::json before = list_label_json(paragraph.list_label());
+    paragraph.set_list_label(parse_list_label(op.at("label")));
+    return {{"op", "setListLabel"},
+            {"id", paragraph.identifier()},
+            {"from", list_label_json(paragraph.list_label())},
+            {"label", before}};
+  }
+
   static std::optional<std::uint32_t>
   list_start_of(const nlohmann::json &json) {
     if (json.is_null()) {
@@ -813,30 +829,8 @@ private:
   }
 };
 
-const char *format_name(const ListNumberFormat format) {
-  switch (format) {
-  case ListNumberFormat::none:
-    return "none";
-  case ListNumberFormat::bullet:
-    return "bullet";
-  case ListNumberFormat::decimal:
-    return "decimal";
-  case ListNumberFormat::decimal_zero:
-    return "decimal_zero";
-  case ListNumberFormat::letter_lower:
-    return "letter_lower";
-  case ListNumberFormat::letter_upper:
-    return "letter_upper";
-  case ListNumberFormat::roman_lower:
-    return "roman_lower";
-  case ListNumberFormat::roman_upper:
-    return "roman_upper";
-  }
-  return "none";
-}
-
 nlohmann::json list_level_json(const ListLevel &level) {
-  return {{"format", format_name(level.format())},
+  return {{"format", list_number_format_name(level.format())},
           {"label", level.label()},
           {"start", level.start()}};
 }
@@ -1042,6 +1036,9 @@ nlohmann::json
 internal::list_definition_json(const ListDefinition &definition) {
   nlohmann::json result = {{"style", definition.style()},
                            {"levels", nlohmann::json::array()}};
+  if (definition.has_family()) {
+    result["family"] = definition.family();
+  }
   for (const ListLevel &level : definition.levels()) {
     result["levels"].push_back(list_level_json(level));
   }
@@ -1060,6 +1057,28 @@ nlohmann::json internal::paragraph_list_json(const Paragraph &paragraph) {
     result["style"] = list->style();
   }
   return result;
+}
+
+ListLabel internal::parse_list_label(const nlohmann::json &json) {
+  if (!json.is_object() || json.size() != 1) {
+    throw std::invalid_argument("a list label is a format or a bullet");
+  }
+  if (const auto bullet = json.find("bullet"); bullet != json.end()) {
+    return ListLabel::bulleted(bullet->get<std::string>());
+  }
+  const std::optional<ListNumberFormat> format =
+      parse_list_number_format(json.at("format").get<std::string>());
+  if (!format.has_value()) {
+    throw std::invalid_argument("unknown number format");
+  }
+  return ListLabel::numbered(*format);
+}
+
+nlohmann::json internal::list_label_json(const ListLabel &label) {
+  if (label.is_bulleted()) {
+    return {{"bullet", label.bullet()}};
+  }
+  return {{"format", list_number_format_name(label.number_format())}};
 }
 
 ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {

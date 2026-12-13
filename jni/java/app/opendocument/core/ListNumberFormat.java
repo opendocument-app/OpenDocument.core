@@ -14,4 +14,8 @@ public enum ListNumberFormat {
   static ListNumberFormat fromNative(int code) {
     return code < 0 ? null : values()[code];
   }
+
+  int toNative() {
+    return ordinal();
+  }
 }

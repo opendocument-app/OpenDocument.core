@@ -29,13 +29,18 @@ public:
   [[nodiscard]] const Relations &document_relations() const;
   [[nodiscard]] const PageLayout &page_layout() const;
   [[nodiscard]] const NumberingRegistry &numbering_registry() const;
-  /// The `w:numId` of a list of @p type: bullets `•`, `◦`, `▪` or numbers
-  /// `1.`, `a.`, `i.` by level, written on first use, with the numbering part
-  /// where there is none.
+  /// The `w:numId` of a new numbering of @p type: bullets `•`, `◦`, `▪` or
+  /// numbers `1.`, `a.`, `i.` by level, with the numbering part where there is
+  /// none. One per list, so that a change to one list's labels leaves the
+  /// others.
   std::string default_numbering(ListType type);
   /// A new `w:numId`, numbered as @p num_id but with its first level starting
   /// at @p start.
   std::string restart_numbering(const std::string &num_id, std::uint32_t start);
+  /// Marks @p level of the abstract numbering of @p num_id with @p label, in
+  /// every `w:numId` of it.
+  void set_numbering_label(const std::string &num_id, std::uint32_t level,
+                           const ListLabel &label);
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;

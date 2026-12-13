@@ -65,6 +65,10 @@ The release run heads these entries with the version and opens a fresh
   bindings, and the op `setListStart`. On the first item of a list, counting
   on continues the numbered list before it, as Word's "continue numbering"
   does.
+- A list level takes another number format (`1`, `01`, `a`, `A`, `i`, `I`) or
+  bullet glyph in odt and docx: `ListLabel`, `ListNumberFormat` and
+  `Paragraph::set_list_label` / `list_label` in C++ and the bindings, and the
+  op `setListLabel`. Each list the editor makes has a list style of its own.
 
 ### API
 

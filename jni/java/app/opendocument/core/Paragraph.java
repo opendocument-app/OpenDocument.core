@@ -73,7 +73,30 @@ public final class Paragraph extends Element {
     setListStartNative(handle(), start == null ? -1 : Math.max(start, 0));
   }
 
+  /** How the paragraph's level of its list marks its items. Throws where it is in no list. */
+  public ListLabel listLabel() {
+    return ListLabel.fromNative(listFormatNative(handle()), listBulletNative(handle()));
+  }
+
+  /**
+   * Marks the items at the paragraph's level, in every list of its list's style, with {@code
+   * label}: another number format for a numbered level, another glyph for a bulleted one. Switching
+   * between the two is {@link #setList}'s and is refused.
+   */
+  public void setListLabel(ListLabel label) {
+    setListLabelNative(
+        handle(),
+        label.isBulleted() ? ListNumberFormat.BULLET.toNative() : label.numberFormat().toNative(),
+        label.isBulleted() ? label.bullet() : "");
+  }
+
   private native ParagraphStyle styleNative(long handle);
+
+  private native int listFormatNative(long handle);
+
+  private native String listBulletNative(long handle);
+
+  private native void setListLabelNative(long handle, int format, String bullet);
 
   private native int listStartNative(long handle);
 

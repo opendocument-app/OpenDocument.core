@@ -24,6 +24,7 @@ struct GraphicStyle;
 struct PageLayout;
 class ListCount;
 class ListDefinition;
+enum class ListNumberFormat;
 } // namespace odr
 
 namespace odr::internal::abstract {
@@ -226,6 +227,32 @@ private:
   ListType m_type;
   std::uint32_t m_level;
   std::string m_style;
+};
+
+/// How a list level marks its items: a number in a format, or a bullet.
+class ListLabel final {
+public:
+  /// @throws std::invalid_argument for `none` and `bullet`.
+  static ListLabel numbered(ListNumberFormat format);
+  /// @throws std::invalid_argument for an empty glyph.
+  static ListLabel bulleted(std::string glyph);
+
+  [[nodiscard]] bool is_bulleted() const noexcept;
+  /// `none` for a level read that shows no number.
+  /// @throws ValueNotStated where bulleted.
+  [[nodiscard]] ListNumberFormat number_format() const;
+  /// @throws ValueNotStated where numbered.
+  [[nodiscard]] const std::string &bullet() const;
+
+  bool operator==(const ListLabel &) const = default;
+
+private:
+  ListLabel(ListNumberFormat format, std::string bullet);
+
+  ListNumberFormat m_format;
+  std::string m_bullet;
+
+  friend class Paragraph;
 };
 
 /// Represents an element in a document.
@@ -569,6 +596,15 @@ public:
   /// continues the nearest numbered list before it. A nested item, a bulleted
   /// level and a paragraph in no list refuse with `UnsupportedOperation`.
   void set_list_start(std::optional<std::uint32_t> start) const;
+  /// How the paragraph's level of its list marks its items.
+  /// @throws ValueNotStated where it is in no list.
+  [[nodiscard]] ListLabel list_label() const;
+  /// Marks the items at the paragraph's level, in every list of its list's
+  /// style, with @p label: another number format for a numbered level,
+  /// another glyph for a bulleted one. Switching between the two is
+  /// `set_list`'s and refuses with `UnsupportedOperation`, as a paragraph in
+  /// no list does.
+  void set_list_label(const ListLabel &label) const;
 };
 
 /// Represents a span element in a document.

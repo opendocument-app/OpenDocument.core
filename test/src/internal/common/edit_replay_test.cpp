@@ -606,3 +606,28 @@ TEST(EditReplay, a_list_that_comes_to_continue_another_has_no_inverse) {
       {{{"op", "setListStart"}, {"id", b}, {"from", 1}, {"start", nullptr}}}));
   EXPECT_TRUE(result.at("inverse").is_null());
 }
+
+TEST(EditReplay, a_label_takes_back_to_the_one_it_replaced) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const ElementIdentifier three = paragraph_id(document, 1);
+  std::ignore = replay.apply(
+      envelope({{{"op", "setParagraphList"},
+                 {"id", three},
+                 {"from", nullptr},
+                 {"list", {{"type", "unordered"}, {"level", 0}}}}}));
+
+  const nlohmann::json result =
+      replay.apply(envelope({{{"op", "setListLabel"},
+                              {"id", three},
+                              {"from", {{"bullet", "•"}}},
+                              {"label", {{"bullet", "✓"}}}}}));
+  EXPECT_EQ(result.at("inverse").at(0).at("label"),
+            nlohmann::json({{"bullet", "•"}}));
+  EXPECT_THROW(std::ignore =
+                   replay.apply(envelope({{{"op", "setListLabel"},
+                                           {"id", three},
+                                           {"from", {{"bullet", "✓"}}},
+                                           {"label", {{"format", "greek"}}}}})),
+               std::invalid_argument);
+}

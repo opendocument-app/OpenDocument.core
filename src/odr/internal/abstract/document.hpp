@@ -665,6 +665,12 @@ public:
       [[maybe_unused]] const std::optional<std::uint32_t> start) const {
     throw UnsupportedOperation();
   }
+  /// `Paragraph::set_list_label`.
+  virtual void
+  paragraph_set_list_label([[maybe_unused]] const ElementIdentifier element_id,
+                           [[maybe_unused]] const ListLabel &label) const {
+    throw UnsupportedOperation();
+  }
 
   /// Splits @p element_id after @p after_id - one of its descendants, or null
   /// to move every child - into a new paragraph of the same style.

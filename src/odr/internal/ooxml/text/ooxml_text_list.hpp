@@ -32,6 +32,9 @@ public:
   /// which Word shows as one list.
   [[nodiscard]] bool shares_numbering(const std::string &a,
                                       const std::string &b) const;
+  /// The `w:abstractNum` @p num_id numbers after, through a style link.
+  [[nodiscard]] pugi::xml_node
+  abstract_numbering(const std::string &num_id) const;
 
 private:
   std::unordered_map<std::string, pugi::xml_node> m_abstract_numbering;
