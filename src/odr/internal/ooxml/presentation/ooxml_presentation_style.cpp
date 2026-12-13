@@ -15,32 +15,33 @@ namespace odr::internal::ooxml::presentation {
 
 namespace {
 
-/// `ST_TextAutonumberScheme` as a number format between a prefix and a
-/// suffix: `romanUcParenR` is `I)`. A scheme of another script numbers in
-/// arabic, followed by a period. [ECMA-376] 20.1.10.61
+/// `ST_TextAutonumberScheme`: a number format between a prefix and a suffix,
+/// `romanUcParenR` for `I)`. [ECMA-376] 20.1.10.61
+constexpr std::array<std::pair<std::string_view, ListNumberFormat>, 5>
+    autonumber_bases{{
+        {"alphaLc", ListNumberFormat::letter_lower},
+        {"alphaUc", ListNumberFormat::letter_upper},
+        {"arabic", ListNumberFormat::decimal},
+        {"romanLc", ListNumberFormat::roman_lower},
+        {"romanUc", ListNumberFormat::roman_upper},
+    }};
+constexpr std::array<std::array<std::string_view, 3>, 4> autonumber_enclosures{{
+    {"ParenBoth", "(", ")"},
+    {"ParenR", "", ")"},
+    {"Period", "", "."},
+    {"Plain", "", ""},
+}};
+
+/// A scheme of another script numbers in arabic, followed by a period.
 void read_autonumber_scheme(const std::string_view scheme, Bullet &result) {
-  static constexpr std::array<std::pair<std::string_view, ListNumberFormat>, 5>
-      bases{{
-          {"alphaLc", ListNumberFormat::letter_lower},
-          {"alphaUc", ListNumberFormat::letter_upper},
-          {"arabic", ListNumberFormat::decimal},
-          {"romanLc", ListNumberFormat::roman_lower},
-          {"romanUc", ListNumberFormat::roman_upper},
-      }};
-  static constexpr std::array<std::array<std::string_view, 3>, 4> enclosures{{
-      {"ParenBoth", "(", ")"},
-      {"ParenR", "", ")"},
-      {"Period", "", "."},
-      {"Plain", "", ""},
-  }};
   result.format = ListNumberFormat::decimal;
   result.prefix = "";
   result.suffix = ".";
-  for (const auto &[base, format] : bases) {
+  for (const auto &[base, format] : autonumber_bases) {
     if (!scheme.starts_with(base)) {
       continue;
     }
-    for (const auto &[name, prefix, suffix] : enclosures) {
+    for (const auto &[name, prefix, suffix] : autonumber_enclosures) {
       if (scheme.substr(base.size()) == name) {
         result.format = format;
         result.prefix = prefix;
@@ -346,6 +347,18 @@ void presentation::resolve_text_properties(const pugi::xml_node run_properties,
                            : baseline.as_int() < 0 ? FontPosition::sub
                                                    : FontPosition::normal;
   }
+}
+
+std::string presentation::autonumber_scheme(const Bullet &bullet) {
+  for (const auto &[base, format] : autonumber_bases) {
+    for (const auto &[name, prefix, suffix] : autonumber_enclosures) {
+      if (format == bullet.format && prefix == bullet.prefix &&
+          suffix == bullet.suffix) {
+        return std::string(base) + std::string(name);
+      }
+    }
+  }
+  return {};
 }
 
 void presentation::resolve_bullet_properties(const pugi::xml_node properties,

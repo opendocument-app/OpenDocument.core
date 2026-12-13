@@ -72,6 +72,9 @@ The release run heads these entries with the version and opens a fresh
   bullet glyph in odt and docx: `ListLabel` and `Paragraph::set_list_label` /
   `list_label` in C++ and the bindings, and the op `setListLabel`. Each list
   the editor makes has a list style of its own.
+- pptx paragraphs go into bulleted and numbered lists and out, change level
+  and take another number format or glyph, in the core, the bindings and the
+  page. A restart refuses in pptx.
 
 ### API
 
@@ -82,6 +85,8 @@ The release run heads these entries with the version and opens a fresh
   `ListDefinition`, so a host can mark an item at a level no item showed yet.
 - `ListDefinition::family()` names the lists a level's label change reaches
   beyond those of its style: in docx, every `w:numId` of one `w:abstractNum`.
+- `ListDefinition::can_restart()` tells whether an item of the list can start
+  its numbering again; a pptx list cannot.
 
 ### HTML output
 

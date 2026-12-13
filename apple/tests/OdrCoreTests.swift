@@ -829,6 +829,7 @@ final class DocumentSaveTests: XCTestCase {
       root.firstDescendant(ofType: List.self)?.definition)
     XCTAssertEqual(definition.style, style)
     XCTAssertNil(definition.family)
+    XCTAssertTrue(definition.canRestart)
     XCTAssertEqual(definition.levels.first?.format, .decimal)
     XCTAssertEqual(paragraph.listStart?.intValue, 1)
     try paragraph.setListStart(4)

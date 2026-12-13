@@ -165,6 +165,12 @@ ListDefinition ListDefinition::with_family(std::string family) const {
   return result;
 }
 
+ListDefinition ListDefinition::without_restarts() const {
+  ListDefinition result = *this;
+  result.m_can_restart = false;
+  return result;
+}
+
 const std::string &ListDefinition::style() const noexcept { return m_style; }
 
 bool ListDefinition::has_family() const noexcept {
@@ -181,5 +187,7 @@ const std::string &ListDefinition::family() const {
 const std::vector<ListLevel> &ListDefinition::levels() const noexcept {
   return m_levels;
 }
+
+bool ListDefinition::can_restart() const noexcept { return m_can_restart; }
 
 } // namespace odr

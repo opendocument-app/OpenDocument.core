@@ -115,6 +115,10 @@ struct Bullet final {
   std::uint32_t start{1};
 };
 
+/// The `a:buAutoNum` scheme that numbers as @p bullet does; empty where none
+/// does, as for `decimal_zero`.
+std::string autonumber_scheme(const Bullet &bullet);
+
 /// Reads the bullet properties of an `a:pPr` or a list style level onto
 /// @p result: the last of `a:buNone`, `a:buChar`, `a:buBlip` and
 /// `a:buAutoNum` stated wins, as does the last `a:buFont` or `a:buFontTx`.

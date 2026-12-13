@@ -56,7 +56,7 @@ NS_SWIFT_NAME(ListCount)
 /// A list style and every level of it — `odr::ListDefinition`.
 NS_SWIFT_NAME(ListDefinition)
 @interface ODRListDefinition : NSObject
-/// An ODF list style's name or a docx `w:numId`.
+/// An ODF list style's name, a docx `w:numId` or a pptx text body.
 @property(nonatomic, readonly, copy) NSString *style;
 /// Where a change of a level's label reaches more lists than those of
 /// `style`: in docx, every `w:numId` of one `w:abstractNum`; nil where it
@@ -64,6 +64,9 @@ NS_SWIFT_NAME(ListDefinition)
 @property(nonatomic, readonly, copy, nullable) NSString *family;
 /// From level 0.
 @property(nonatomic, readonly, copy) NSArray<ODRListLevel *> *levels;
+/// Whether an item of the list can start its numbering again, as
+/// `setListStart` does; a pptx list cannot.
+@property(nonatomic, readonly) BOOL canRestart;
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;

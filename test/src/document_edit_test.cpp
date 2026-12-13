@@ -2,6 +2,7 @@
 #include <odr/document_element.hpp>
 #include <odr/exceptions.hpp>
 #include <odr/file.hpp>
+#include <odr/html.hpp>
 #include <odr/logger.hpp>
 #include <odr/odr.hpp>
 #include <odr/style.hpp>
@@ -2267,6 +2268,69 @@ TEST(DocumentEdit, pptx_items_split_and_merge) {
   EXPECT_EQ(outline(document.root_element()), start);
 }
 
+TEST(DocumentEdit, a_pptx_list_tells_the_page_how_it_counts) {
+  HtmlConfig config;
+  config.editable = true;
+  std::ostringstream out;
+  html::translate(listed_pptx(), config, Logger::null())
+      .write_html("slide0.html", out);
+  const std::string page = out.str();
+  // the first item, and a nested one, start their counter
+  EXPECT_NE(page.find(R"(data-odr-count="{&quot;counter&quot;:)"
+                      R"(&quot;txBody:)"),
+            std::string::npos);
+  EXPECT_NE(page.find(R"(&quot;restart&quot;:true)"), std::string::npos);
+  // drawingml cannot start a numbering again where it would go on
+  EXPECT_NE(page.find(R"(&quot;restarts&quot;:false)"), std::string::npos);
+}
+
+TEST(DocumentEdit, pptx_paragraphs_go_into_lists_and_out) {
+  const Document document = listed_pptx();
+  const auto set = [&](const char *text, const ListType type,
+                       const std::uint32_t level) {
+    paragraph_with(document, text)
+        .as_paragraph()
+        .set_list(ParagraphList(type, level));
+  };
+  set("after", ListType::ordered, 0);
+  set("before", ListType::unordered, 0);
+  EXPECT_EQ(outline(document.root_element()),
+            "(•{before}) | (1.{a (a){x})} 2.{b} 3.{c} 4.{after})");
+  EXPECT_EQ(paragraph_with(document, "after").as_paragraph().list(),
+            ParagraphList(ListType::ordered, 0));
+
+  // a bullet starts the numbering after it again
+  set("b", ListType::unordered, 0);
+  EXPECT_EQ(outline(document.root_element()),
+            "(•{before}) | (1.{a (a){x})}) | (•{b}) | (1.{c} 2.{after})");
+  // a paragraph out of its list counts nothing and starts nothing
+  paragraph_with(document, "b").as_paragraph().remove_list();
+  const std::string removed =
+      "(•{before}) | (1.{a (a){x})}) | b | (2.{c} 3.{after})";
+  EXPECT_EQ(outline(document.root_element()), removed);
+  EXPECT_EQ(outline(reopened(document).root_element()), removed);
+
+  EXPECT_THROW(set("x", ListType::ordered, 2), UnsupportedOperation);
+  EXPECT_THROW(paragraph_with(document, "c").as_paragraph().set_list_start(5),
+               UnsupportedOperation);
+
+  paragraph_with(document, "c")
+      .as_paragraph()
+      .set_list_label(ListLabel::numbered(ListNumberFormat::roman_upper));
+  paragraph_with(document, "before")
+      .as_paragraph()
+      .set_list_label(ListLabel::bulleted("–"));
+  const std::string labelled =
+      "(–{before}) | (I.{a (a){x})}) | b | (II.{c} III.{after})";
+  EXPECT_EQ(outline(document.root_element()), labelled);
+  EXPECT_EQ(outline(reopened(document).root_element()), labelled);
+  EXPECT_THROW(
+      paragraph_with(document, "c")
+          .as_paragraph()
+          .set_list_label(ListLabel::numbered(ListNumberFormat::decimal_zero)),
+      UnsupportedOperation);
+}
+
 TEST(DocumentEdit, a_split_in_a_list_item_opens_the_next_item) {
   for (const Document &document : {listed_text(), listed_docx()}) {
     const bool docx =
@@ -2734,6 +2798,31 @@ TEST(DocumentEdit, restarts_replay_as_the_page_sends_them) {
             "before | (1.{a (a){x})}) | b | (2.{c}) | after");
 }
 
+TEST(DocumentEdit, a_pptx_paragraph_keeps_its_own_numbering_in_its_list) {
+  const Document document =
+      pptx_of(R"(<a:p><a:pPr><a:buAutoNum type="romanUcPeriod"/></a:pPr>)"
+              R"(<a:r><a:t>a</a:t></a:r></a:p>)");
+  paragraph_with(document, "a")
+      .as_paragraph()
+      .set_list(ParagraphList(ListType::ordered, 0));
+  EXPECT_EQ(outline(document.root_element()), "(I.{a})");
+}
+
+TEST(DocumentEdit, a_pptx_list_goes_nine_levels_deep) {
+  std::string paragraphs;
+  for (int level = 0; level < 9; ++level) {
+    paragraphs += R"(<a:p><a:pPr lvl=")" + std::to_string(level) +
+                  R"("><a:buChar char="•"/></a:pPr><a:r><a:t>)" +
+                  std::to_string(level) + "</a:t></a:r></a:p>";
+  }
+  const Document document =
+      pptx_of(paragraphs + "<a:p><a:r><a:t>deeper</a:t></a:r></a:p>");
+  EXPECT_THROW(paragraph_with(document, "deeper")
+                   .as_paragraph()
+                   .set_list(ParagraphList(ListType::unordered, 9)),
+               UnsupportedOperation);
+}
+
 TEST(DocumentEdit, pptx_bullets_read_as_lists) {
   const auto p = [](const std::string &properties, const std::string &text) {
     return "<a:p>" + properties + "<a:r><a:t>" + text + "</a:t></a:r></a:p>";
@@ -2754,8 +2843,8 @@ TEST(DocumentEdit, pptx_bullets_read_as_lists) {
       p(R"(<a:pPr><a:buNone/></a:pPr>)", "e") +
       p("<a:pPr>" + number + "</a:pPr>", "f"));
   EXPECT_EQ(outline(document.root_element()),
-            "title | (•{a (▪{x})} III){b} 1.{c (1.{y})} { (2.{z})} 2.{d}) | "
-            "e | (3.{f})");
+            "title | (•{a (▪{x})}) | (III){b} 1.{c (1.{y})} { (2.{z})} "
+            "2.{d}) | e | (3.{f})");
   EXPECT_EQ(outline(reopened(document).root_element()),
             outline(document.root_element()));
 }
