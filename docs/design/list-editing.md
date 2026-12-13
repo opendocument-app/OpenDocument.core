@@ -103,8 +103,8 @@ carries how the core counted it (`data-odr-count`: counter, level, format,
 label template, start, a restart, and the levels above it opens), and
 `ListCounter` from `common/list_numbering.*` has a small JS port. The core's
 resolvers fill that record when they number, and the renderer reads it through
-the public `ListItem::count()`, a `ListCount`. Alternative:
-the wasm page module, which only some builds embed, so not that.
+the public `ListItem::count()`, a `ListCount`. Alternative: the wasm page
+module, which only some builds embed, so not that.
 
 ### 6. docx: the shared node goes away for edits
 
@@ -140,16 +140,7 @@ Each phase: gtests per format, LibreOffice round trip of the saved package, a
 browser check page under `test/browser/`, and the collaborative conformance
 check `project(applyCore(D, T)) == applyView(project(D), T)` for the new op.
 
-## Other low-hanging edits
+## Other edits
 
-Small, and each fits the current op schema or the mark table:
-
-| Edit | Today | Work |
-|---|---|---|
-| Soft line break (Shift+Enter) | refused with `newLine` | new `insertLineBreak` op; `text:line-break`, `w:br`, `a:br` are already parsed |
-| Superscript / subscript | a delta that sets one refuses | two rows in the mark table: `style:text-position`, `w:vertAlign`, `baseline` |
-| Font name | refuses | one row: `style:font-name` (+ `style:font-face`), `w:rFonts`, `a:latin` |
-| Colour back to automatic | impossible | docx `w:color w:val="auto"`, pptx removes the fill; ODF needs an exception to decision 9 (`fo:color` removed from the fresh automatic style) |
-
-Medium, and worth it after lists: insert/edit/remove a hyperlink, paragraph
+Worth doing after lists: insert, edit and remove a hyperlink, paragraph
 styles (Heading 1–3 / Normal), and paragraph indent and spacing.
