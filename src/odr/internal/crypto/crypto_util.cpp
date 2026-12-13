@@ -77,7 +77,11 @@ std::string util::base64_encode(const std::string_view in) {
 }
 
 std::string util::base64_decode(const std::string_view in) {
-  return to_string(Botan::base64_decode(in));
+  try {
+    return to_string(Botan::base64_decode(in));
+  } catch (const Botan::Exception &e) {
+    throw std::invalid_argument(std::string("base64_decode: ") + e.what());
+  }
 }
 
 std::string util::hex_encode(const std::string_view in) {

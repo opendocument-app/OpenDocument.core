@@ -59,6 +59,11 @@ public:
                                     const Measure &x, const Measure &y,
                                     const Measure &width,
                                     const Measure &height);
+  /// A `p:pic` of @p image at @p x and @p y, last on the slide @p slide_id,
+  /// with a media part, its relationship and its content type.
+  ElementIdentifier insert_image(ElementIdentifier slide_id, const Measure &x,
+                                 const Measure &y,
+                                 const abstract::NewImage &image);
   /// The layout, master and theme of the slide @p element_id, or null where
   /// it relates no layout.
   [[nodiscard]] const LayoutStyle *
@@ -103,6 +108,12 @@ private:
   /// The part at @p path from the package, parsed once and written by `save`;
   /// null where the package has none.
   pugi::xml_node written_part_(const AbsPath &path);
+  /// The part of the slide holding @p node; none for a node on no slide.
+  [[nodiscard]] std::optional<AbsPath> slide_path_(pugi::xml_node node) const;
+  /// The `p:spTree` of the slide @p slide_id, and the next free shape id on
+  /// it ([ECMA-376] 19.3.1.12).
+  [[nodiscard]] std::pair<pugi::xml_node, std::uint32_t>
+  shape_tree_(ElementIdentifier slide_id) const;
   /// The `r:id` the slide-id list names the slide @p slide_id by.
   [[nodiscard]] std::string
   slide_relationship_id_(ElementIdentifier slide_id) const;

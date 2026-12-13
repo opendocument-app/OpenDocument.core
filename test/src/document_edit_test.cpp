@@ -1088,7 +1088,9 @@ Document pptx_of(const std::string &paragraphs,
                  const std::string &background = "",
                  const std::string &target = "slides/slide1.xml") {
   return package_of(
-      {{"ppt/presentation.xml",
+      {{"[Content_Types].xml",
+        R"(<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>)"},
+       {"ppt/presentation.xml",
         R"(<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" )"
         R"(xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">)"
         R"(<p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>)"},
@@ -1890,6 +1892,92 @@ TEST(DocumentEdit, a_frame_moves_and_takes_another_size) {
   EXPECT_THROW(frame.move_to(Measure("1em"), Measure("1cm")),
                std::invalid_argument);
   EXPECT_THROW(frame.resize(Measure("0cm"), Measure("1cm")),
+               std::invalid_argument);
+}
+
+TEST(DocumentEdit, a_picture_goes_into_the_text_or_onto_a_slide) {
+  const Document odt = package_of(
+      {{"mimetype", "application/vnd.oasis.opendocument.text"},
+       {"META-INF/manifest.xml",
+        R"(<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">)"
+        R"(<manifest:file-entry manifest:full-path="/" )"
+        R"(manifest:media-type="application/vnd.oasis.opendocument.text"/>)"
+        R"(</manifest:manifest>)"},
+       {"content.xml",
+        R"(<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" )"
+        R"(xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">)"
+        R"(<office:body><office:text><text:p>ab</text:p></office:text>)"
+        R"(</office:body></office:document-content>)"}});
+  const Document fodt =
+      DecodedFile(open_strategy::open_file(
+                      std::make_shared<MemoryFile>(
+                          R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                          R"(<office:document office:mimetype=")"
+                          R"(application/vnd.oasis.opendocument.text">)"
+                          R"(<office:body><office:text><text:p>ab</text:p>)"
+                          R"(</office:text></office:body></office:document>)"),
+                      {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Document docx = docx_of(R"(<w:p><w:r><w:t>ab</w:t></w:r></w:p>)");
+  const Measure cm2("2cm");
+  const Measure cm1("1cm");
+
+  for (const Document &document : {odt, fodt, docx}) {
+    const Frame frame = document.insert_image_after(
+        nth_run(document, 0).as_text(), "png bytes", "image/png", cm2, cm1);
+    EXPECT_EQ(box_of(frame), "- - 2.0 1.0");
+    std::ignore = document.append_image(
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph(),
+        "gif bytes", "image/gif", cm1, cm1);
+    for (const Document &read : {document, reopened(document)}) {
+      EXPECT_EQ(count_of(read, ElementType::image), 2);
+      EXPECT_EQ(text_of(read.root_element()), "ab");
+      const Image image = nth_of_type(read, ElementType::image, 0).as_image();
+      EXPECT_TRUE(image.is_internal());
+      EXPECT_EQ(util::stream::read(*image.file()->stream()), "png bytes");
+      EXPECT_EQ(util::stream::read(*nth_of_type(read, ElementType::image, 1)
+                                        .as_image()
+                                        .file()
+                                        ->stream()),
+                "gif bytes");
+    }
+  }
+  EXPECT_NE(part_of(odt, "META-INF/manifest.xml")
+                .find(R"(manifest:full-path="Pictures/odrImage1.png" )"
+                      R"(manifest:media-type="image/png")"),
+            std::string::npos);
+  EXPECT_NE(part_of(docx, "[Content_Types].xml")
+                .find(R"(<Default Extension="gif" ContentType="image/gif"/>)"),
+            std::string::npos);
+
+  const Document pptx = pptx_of(pptx_paragraphs);
+  const Presentation slides = pptx.as_presentation();
+  const Frame frame =
+      slides.insert_image(nth_of_type(pptx, ElementType::slide, 0), cm1, cm1,
+                          cm2, cm1, "jpeg bytes", "image/jpeg");
+  EXPECT_EQ(box_of(frame), "1.0 1.0 2.0 1.0");
+  const Document saved = reopened(pptx);
+  EXPECT_EQ(box_of(nth_of_type(saved, ElementType::frame, 1).as_frame()),
+            "1.0 1.0 2.0 1.0");
+  EXPECT_EQ(util::stream::read(*nth_of_type(saved, ElementType::image, 0)
+                                    .as_image()
+                                    .file()
+                                    ->stream()),
+            "jpeg bytes");
+
+  const Text anchor = nth_run(docx, 0).as_text();
+  EXPECT_THROW(std::ignore =
+                   docx.insert_image_after(anchor, "x", "image/svg", cm1, cm1),
+               std::invalid_argument);
+  EXPECT_THROW(std::ignore =
+                   docx.insert_image_after(anchor, "", "image/png", cm1, cm1),
+               std::invalid_argument);
+  EXPECT_THROW(std::ignore = docx.insert_image_after(anchor, "x", "image/png",
+                                                     Measure("10%"), cm1),
+               std::invalid_argument);
+  EXPECT_THROW(std::ignore = docx.insert_image_after(anchor, "x", "image/png",
+                                                     Measure("0cm"), cm1),
                std::invalid_argument);
 }
 

@@ -144,6 +144,44 @@ public class Document extends NativeResource {
     }
   }
 
+  /**
+   * A picture frame before a run, as a character: the bytes of a PNG, JPEG or GIF image of {@code
+   * mediaType}, and a size in a fixed unit.
+   */
+  public Frame insertImageBefore(
+      Text anchor, byte[] data, String mediaType, Measure width, Measure height) {
+    try {
+      return new Frame(
+          insertImageNative(handle(), anchor.handle(), false, data, mediaType, width, height),
+          this);
+    } finally {
+      anchor.keepAlive();
+    }
+  }
+
+  /** A picture frame after a run, as {@link #insertImageBefore}. */
+  public Frame insertImageAfter(
+      Text anchor, byte[] data, String mediaType, Measure width, Measure height) {
+    try {
+      return new Frame(
+          insertImageNative(handle(), anchor.handle(), true, data, mediaType, width, height),
+          this);
+    } finally {
+      anchor.keepAlive();
+    }
+  }
+
+  /** A picture frame as the last child of a paragraph, as {@link #insertImageBefore}. */
+  public Frame appendImage(
+      Paragraph paragraph, byte[] data, String mediaType, Measure width, Measure height) {
+    try {
+      return new Frame(
+          appendImageNative(handle(), paragraph.handle(), data, mediaType, width, height), this);
+    } finally {
+      paragraph.keepAlive();
+    }
+  }
+
   /** Splits before every child of the paragraph. */
   public Paragraph splitParagraph(Paragraph paragraph) {
     return splitParagraph(paragraph, null);
@@ -230,6 +268,23 @@ public class Document extends NativeResource {
   private native long insertTextAfterNative(long handle, long anchorHandle, String text);
 
   private native long appendTextNative(long handle, long parentHandle, String text);
+
+  private native long insertImageNative(
+      long handle,
+      long anchorHandle,
+      boolean after,
+      byte[] data,
+      String mediaType,
+      Measure width,
+      Measure height);
+
+  private native long appendImageNative(
+      long handle,
+      long paragraphHandle,
+      byte[] data,
+      String mediaType,
+      Measure width,
+      Measure height);
 
   private native long splitParagraphNative(long handle, long paragraphHandle, long afterHandle);
 

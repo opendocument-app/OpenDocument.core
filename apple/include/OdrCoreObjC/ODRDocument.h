@@ -150,6 +150,35 @@ NS_SWIFT_NAME(Document)
                              error:(NSError **)error
     NS_SWIFT_NAME(appendText(to:text:));
 
+/// A picture frame before `anchor`, as a character: `data`, a PNG, JPEG or
+/// GIF image of `mediaType`, `width` by `height` in a fixed unit.
+- (nullable ODRFrame *)insertImageBefore:(ODRText *)anchor
+                                    data:(NSData *)data
+                               mediaType:(NSString *)mediaType
+                                   width:(ODRMeasure *)width
+                                  height:(ODRMeasure *)height
+                                   error:(NSError **)error
+    NS_SWIFT_NAME(insertImage(before:data:mediaType:width:height:));
+
+/// A picture frame after `anchor`, as `insertImage(before:)`.
+- (nullable ODRFrame *)insertImageAfter:(ODRText *)anchor
+                                   data:(NSData *)data
+                              mediaType:(NSString *)mediaType
+                                  width:(ODRMeasure *)width
+                                 height:(ODRMeasure *)height
+                                  error:(NSError **)error
+    NS_SWIFT_NAME(insertImage(after:data:mediaType:width:height:));
+
+/// A picture frame as the last child of `paragraph`, as
+/// `insertImage(before:)`.
+- (nullable ODRFrame *)appendImageTo:(ODRParagraph *)paragraph
+                                data:(NSData *)data
+                           mediaType:(NSString *)mediaType
+                               width:(ODRMeasure *)width
+                              height:(ODRMeasure *)height
+                               error:(NSError **)error
+    NS_SWIFT_NAME(appendImage(to:data:mediaType:width:height:));
+
 /// Splits `paragraph` after `after` — one of its descendants — into a new
 /// paragraph of the same style. A `nil` `after` moves every child.
 - (nullable ODRParagraph *)splitParagraph:(ODRParagraph *)paragraph
@@ -224,6 +253,19 @@ NS_SWIFT_NAME(Presentation)
                                      error:(NSError **)error
     NS_SWIFT_NAME(insertTextBox(on:x:y:width:height:));
 
+/// A picture frame on the page: `data`, a PNG, JPEG or GIF image of
+/// `mediaType`. Every length needs a fixed unit, and the size must be
+/// positive.
+- (nullable ODRFrame *)insertImageOnPage:(ODRElement *)page
+                                       x:(ODRMeasure *)x
+                                       y:(ODRMeasure *)y
+                                   width:(ODRMeasure *)width
+                                  height:(ODRMeasure *)height
+                                    data:(NSData *)data
+                               mediaType:(NSString *)mediaType
+                                   error:(NSError **)error
+    NS_SWIFT_NAME(insertImage(on:x:y:width:height:data:mediaType:));
+
 @end
 
 /// A drawing: its pages — `odr::Drawing`.
@@ -239,6 +281,19 @@ NS_SWIFT_NAME(Drawing)
                                     height:(ODRMeasure *)height
                                      error:(NSError **)error
     NS_SWIFT_NAME(insertTextBox(on:x:y:width:height:));
+
+/// A picture frame on the page: `data`, a PNG, JPEG or GIF image of
+/// `mediaType`. Every length needs a fixed unit, and the size must be
+/// positive.
+- (nullable ODRFrame *)insertImageOnPage:(ODRElement *)page
+                                       x:(ODRMeasure *)x
+                                       y:(ODRMeasure *)y
+                                   width:(ODRMeasure *)width
+                                  height:(ODRMeasure *)height
+                                    data:(NSData *)data
+                               mediaType:(NSString *)mediaType
+                                   error:(NSError **)error
+    NS_SWIFT_NAME(insertImage(on:x:y:width:height:data:mediaType:));
 
 @end
 

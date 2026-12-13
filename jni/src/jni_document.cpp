@@ -93,6 +93,17 @@ odr::Measure text_box_measure(JNIEnv *env, const jobject value) {
   return *result;
 }
 
+std::string bytes_of(JNIEnv *env, const jbyteArray array) {
+  if (array == nullptr) {
+    throw std::invalid_argument("a picture needs data");
+  }
+  std::string result(checked_integer<std::size_t>(env->GetArrayLength(array)),
+                     '\0');
+  env->GetByteArrayRegion(array, 0, checked_integer<jsize>(result.size()),
+                          reinterpret_cast<jbyte *>(result.data()));
+  return result;
+}
+
 } // namespace
 
 // app.opendocument.core.Document
@@ -291,6 +302,36 @@ Java_app_opendocument_core_Document_appendTextNative(JNIEnv *env, jobject,
 }
 
 extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Document_insertImageNative(
+    JNIEnv *env, jobject, jlong handle, jlong anchor_handle, jboolean after,
+    jbyteArray data, jstring media_type, jobject width, jobject height) {
+  return guarded(env, [&] {
+    const odr::Document &document = *from_handle<odr::Document>(handle);
+    const odr::Text anchor = element(anchor_handle).as_text();
+    const std::string bytes = bytes_of(env, data);
+    const std::string type = to_string(env, media_type);
+    const odr::Measure w = text_box_measure(env, width);
+    const odr::Measure h = text_box_measure(env, height);
+    return wrap_element(
+        after == JNI_TRUE
+            ? document.insert_image_after(anchor, bytes, type, w, h)
+            : document.insert_image_before(anchor, bytes, type, w, h));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Document_appendImageNative(
+    JNIEnv *env, jobject, jlong handle, jlong paragraph_handle, jbyteArray data,
+    jstring media_type, jobject width, jobject height) {
+  return guarded(env, [&] {
+    return wrap_element(from_handle<odr::Document>(handle)->append_image(
+        element(paragraph_handle).as_paragraph(), bytes_of(env, data),
+        to_string(env, media_type), text_box_measure(env, width),
+        text_box_measure(env, height)));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_Document_splitParagraphNative(JNIEnv *env, jobject,
                                                          jlong handle,
                                                          jlong paragraph_handle,
@@ -442,7 +483,35 @@ Java_app_opendocument_core_Presentation_insertTextBoxNative(
   });
 }
 
+extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Presentation_insertImageNative(
+    JNIEnv *env, jobject, jlong handle, jlong page_handle, jobject x, jobject y,
+    jobject width, jobject height, jbyteArray data, jstring media_type) {
+  return guarded(env, [&] {
+    return wrap_element(
+        from_handle<odr::Document>(handle)->as_presentation().insert_image(
+            element(page_handle), text_box_measure(env, x),
+            text_box_measure(env, y), text_box_measure(env, width),
+            text_box_measure(env, height), bytes_of(env, data),
+            to_string(env, media_type)));
+  });
+}
+
 // app.opendocument.core.Drawing
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Drawing_insertImageNative(
+    JNIEnv *env, jobject, jlong handle, jlong page_handle, jobject x, jobject y,
+    jobject width, jobject height, jbyteArray data, jstring media_type) {
+  return guarded(env, [&] {
+    return wrap_element(
+        from_handle<odr::Document>(handle)->as_drawing().insert_image(
+            element(page_handle), text_box_measure(env, x),
+            text_box_measure(env, y), text_box_measure(env, width),
+            text_box_measure(env, height), bytes_of(env, data),
+            to_string(env, media_type)));
+  });
+}
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_Drawing_insertTextBoxNative(

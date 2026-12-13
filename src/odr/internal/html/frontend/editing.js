@@ -731,6 +731,15 @@
       return delegate("insertTextBox", request || {});
     },
 
+    /// Inserts a picture: `data` base64 of at most 10 MiB, `type`
+    /// `image/png`, `image/jpeg` or `image/gif`, `width` and `height` as
+    /// `insertTextBox` takes them. On a slide or drawing page it goes on the
+    /// `page`-th page, else the selected one, at `x` and `y`, else in the
+    /// middle; in text, at the caret. False where refused.
+    insertImage: function (request) {
+      return delegate("insertImage", request || {});
+    },
+
     /// Removes the `page`-th slide, else the selected one, else the current
     /// one. False where refused.
     removeSlide: function (request) {

@@ -242,6 +242,88 @@
           refusals
         );
         odr.editing.disconnect();
+
+        var gif = "R0lGODlhAQABAAAAACw=";
+        reset();
+        caret(byId(3).firstChild, 1);
+        var saved = pages.innerHTML;
+        pages.innerHTML = "";
+        check(
+          "a picture goes in at the caret",
+          odr.editing.insertImage({
+            data: gif, type: "image/gif", width: "1cm", height: "2cm",
+          }) === true,
+          refusals
+        );
+        op = ops()[0];
+        var picture = op === undefined ? null : byId(op.id);
+        check(
+          "as the renderer draws one, after the run",
+          op !== undefined && op.op === "insertImage" && op.after === 3 &&
+            op.type === "image/gif" && op.data === gif && op.width === "1cm" &&
+            picture !== null && picture.previousSibling === byId(3) &&
+            picture.style.height === "2cm" &&
+            picture.querySelector("img").src === "data:image/gif;base64," + gif,
+          ops()
+        );
+        odr.editing.undo();
+        check("and undo takes it out", picture.parentNode === null && ops().length === 0);
+        caret(byId(10).firstChild, 2);
+        odr.editing.insertImage({
+          data: gif, type: "image/gif", width: "1cm", height: "1cm",
+        });
+        check(
+          "within a run it cuts the run",
+          byId(10).textContent === "af" &&
+            ops().map(function (o) { return o.op; }).join() ===
+              "deleteText,insertRun,insertImage",
+          ops()
+        );
+        check(
+          "another type is refused",
+          odr.editing.insertImage({
+            data: gif, type: "image/svg+xml", width: "1cm", height: "1cm",
+          }) === false &&
+            odr.editing.insertImage({
+              data: gif, type: "image/gif", width: "50%", height: "1cm",
+            }) === false &&
+            refusals.join() === "unsupportedEdit,unsupportedEdit",
+          refusals
+        );
+        pages.innerHTML = saved;
+
+        reset();
+        check(
+          "on a page it goes on the page, in its middle",
+          odr.editing.insertImage({
+            page: 0, data: gif, type: "image/gif", width: "4cm", height: "2cm",
+          }) === true,
+          refusals
+        );
+        op = ops()[0];
+        picture = op === undefined ? null : byId(op.id);
+        check(
+          "placed there",
+          op !== undefined && op.page === 11 && op.x === "12cm" &&
+            op.y === "6.875cm" && picture !== null &&
+            picture.parentNode === byId(12).parentNode &&
+            picture.style.position === "absolute" &&
+            picture.style.left === "12cm",
+          ops()
+        );
+
+        reset();
+        odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+        check(
+          "another participant's picture is drawn",
+          odr.editing.receive({ type: "transaction", revision: 2, ops: [
+            { op: "insertImage", id: "4:1", before: 5, data: gif,
+              type: "image/gif", width: "1cm", height: "1cm" },
+          ] }) === true && byId("4:1") !== null &&
+            byId("4:1").nextSibling === byId(5),
+          refusals
+        );
+        odr.editing.disconnect();
       })();
     </script>
   </body>

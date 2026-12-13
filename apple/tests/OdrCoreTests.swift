@@ -1448,11 +1448,19 @@ final class DocumentCreateTests: XCTestCase {
           on: slide, x: Measure(magnitude: 2, unit: "cm"), y: Measure(magnitude: 12, unit: "cm"),
           width: Measure(magnitude: 0, unit: "cm"), height: Measure(magnitude: 1, unit: "cm")))
       XCTAssertThrowsError(try document.insertSlide(at: 9, layout: 0))
+      let one = Measure(magnitude: 1, unit: "cm")
+      let gif = Data("GIF89a".utf8)
+      _ = try document.insertImage(
+        on: slide, x: one, y: one, width: one, height: one, data: gif, mediaType: "image/gif")
+      XCTAssertThrowsError(
+        try document.insertImage(
+          on: slide, x: one, y: one, width: one, height: one, data: gif, mediaType: "image/svg"))
 
       let root = try XCTUnwrap(try reopen(document, as: "slides.\(suffix)").rootElement())
       XCTAssertEqual(root.children.count, 2)
       XCTAssertEqual(
         root.children[1].descendants(ofType: Text.self).map { $0.content }, ["Agenda", "note"])
+      XCTAssertEqual(root.children[1].children.count, 4)
     }
   }
 

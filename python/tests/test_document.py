@@ -575,11 +575,16 @@ def test_a_slide_from_a_layout_and_a_text_box(file_type, suffix, tmp_path):
         )
     with pytest.raises(IndexError):
         document.insert_slide(9, 0)
+    one = pyodr.Measure("1cm")
+    document.insert_image(slide, one, one, one, one, b"GIF89a", "image/gif")
+    with pytest.raises(ValueError):
+        document.insert_image(slide, one, one, one, one, b"<svg/>", "image/svg")
 
     reloaded = reopen(document, tmp_path, "slides." + suffix)
     slides = children_of(reloaded.root_element())
     assert len(slides) == 2
     assert walk_text(slides[1]) == ["Agenda", "note"]
+    assert len(children_of(slides[1])) == 4
 
 
 @pytest.mark.parametrize(

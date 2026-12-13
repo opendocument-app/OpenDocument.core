@@ -515,6 +515,40 @@ TEST(EditReplay, a_line_break_is_taken_back_by_its_inverse) {
   EXPECT_FALSE(document.element_by_id(created));
 }
 
+TEST(EditReplay, a_picture_comes_as_base64_and_goes_by_its_inverse) {
+  const Document document = text_document();
+  const ElementIdentifier one = run_id(document, 0, 0);
+  EditReplay replay(document);
+  const auto op = [&](const std::string &data) {
+    return envelope({{{"op", "insertImage"},
+                      {"before", one},
+                      {"id", "0:1"},
+                      {"data", data},
+                      {"type", "image/png"},
+                      {"width", "2cm"},
+                      {"height", "1cm"}}});
+  };
+
+  const nlohmann::json result = replay.apply(op("cG5n"));
+  const ElementIdentifier created = result.at("ids").at("0:1");
+  const Element frame = document.element_by_id(created);
+  ASSERT_EQ(frame.type(), ElementType::frame);
+  EXPECT_EQ(frame.as_frame().width()->to_string(), "2cm");
+  const std::unique_ptr<std::istream> bytes =
+      frame.first_child().as_image().file()->stream();
+  EXPECT_EQ(std::string(std::istreambuf_iterator<char>(*bytes), {}), "png");
+  EXPECT_EQ(
+      result.at("inverse"),
+      nlohmann::json::array({{{"op", "removeElement"}, {"id", created}}}));
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_FALSE(document.element_by_id(created));
+
+  EXPECT_THROW(std::ignore = replay.apply(op("not base64!")),
+               std::invalid_argument);
+  EXPECT_THROW(std::ignore = replay.apply(op(std::string(14 << 20, 'A'))),
+               std::invalid_argument);
+}
+
 TEST(EditReplay, a_colour_of_null_is_automatic_on_a_run_and_refused_on_a_cell) {
   EXPECT_EQ(
       internal::parse_text_style(nlohmann::json::parse(R"({"color":null})"))

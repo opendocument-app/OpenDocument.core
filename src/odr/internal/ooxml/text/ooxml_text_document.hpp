@@ -2,14 +2,18 @@
 
 #include <odr/style.hpp>
 
+#include <odr/internal/abstract/document.hpp>
 #include <odr/internal/common/document.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_element_registry.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_list.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_style.hpp>
 
+#include <map>
 #include <memory>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <pugixml.hpp>
 
@@ -41,6 +45,8 @@ public:
   /// every `w:numId` of it.
   void set_numbering_label(const std::string &num_id, std::uint32_t level,
                            const ListLabel &label);
+  /// The relationship id of a new media part holding @p image.
+  std::string add_media(const abstract::NewImage &image);
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
@@ -61,6 +67,16 @@ private:
   StyleRegistry m_style_registry;
   NumberingRegistry m_numbering_registry;
   bool m_numbering_changed{false};
+
+  struct Relationship final {
+    std::string id;
+    std::string type;
+    std::string target;
+  };
+  /// what `save` adds to the relationships of `document.xml`
+  std::vector<Relationship> m_new_relationships;
+  /// by extension, what `save` adds to the content types as `Default`
+  std::map<std::string, std::string> m_new_defaults;
 };
 
 } // namespace odr::internal::ooxml::text

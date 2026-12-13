@@ -452,6 +452,20 @@ void odr_python::bind_document(py::module_ &m) {
       .def("append_text", &odr::Document::append_text, py::arg("parent"),
            py::arg("text"), keep_self_alive,
            "A run as the last child of an element.")
+      .def("insert_image_before", &odr::Document::insert_image_before,
+           py::arg("anchor"), py::arg("data"), py::arg("media_type"),
+           py::arg("width"), py::arg("height"), keep_self_alive,
+           "A picture frame before a run, as a character: the bytes of a "
+           "PNG, JPEG or GIF image and a size in a fixed unit.")
+      .def("insert_image_after", &odr::Document::insert_image_after,
+           py::arg("anchor"), py::arg("data"), py::arg("media_type"),
+           py::arg("width"), py::arg("height"), keep_self_alive,
+           "A picture frame after a run, as `insert_image_before`.")
+      .def("append_image", &odr::Document::append_image, py::arg("paragraph"),
+           py::arg("data"), py::arg("media_type"), py::arg("width"),
+           py::arg("height"), keep_self_alive,
+           "A picture frame as the last child of a paragraph, as "
+           "`insert_image_before`.")
       .def("split_paragraph", &odr::Document::split_paragraph,
            py::arg("paragraph"), py::arg("after") = odr::Element(),
            keep_self_alive,
@@ -563,12 +577,22 @@ void odr_python::bind_document(py::module_ &m) {
            py::arg("page"), py::arg("x"), py::arg("y"), py::arg("width"),
            py::arg("height"), keep_self_alive,
            "A text box with one empty paragraph on a slide, drawing no fill "
-           "and no outline. Lengths need a fixed unit.");
+           "and no outline. Lengths need a fixed unit.")
+      .def("insert_image", &odr::Presentation::insert_image, py::arg("page"),
+           py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"),
+           py::arg("data"), py::arg("media_type"), keep_self_alive,
+           "A picture frame on a slide: the bytes of a PNG, JPEG or GIF "
+           "image. Lengths need a fixed unit.");
 
   py::class_<odr::Drawing, odr::Document>(m, "Drawing")
       .def("insert_text_box", &odr::Drawing::insert_text_box, py::arg("page"),
            py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"),
            keep_self_alive,
            "A text box with one empty paragraph on a drawing page, drawing no "
-           "fill and no outline. Lengths need a fixed unit.");
+           "fill and no outline. Lengths need a fixed unit.")
+      .def("insert_image", &odr::Drawing::insert_image, py::arg("page"),
+           py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"),
+           py::arg("data"), py::arg("media_type"), keep_self_alive,
+           "A picture frame on a drawing page, as "
+           "`Presentation.insert_image`.");
 }

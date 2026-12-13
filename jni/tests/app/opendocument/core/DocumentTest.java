@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -340,6 +341,12 @@ class DocumentTest {
                   new Measure(0, "cm"),
                   new Measure(1, "cm")));
       assertThrows(OdrException.class, () -> document.insertSlide(9, 0));
+      Measure one = new Measure(1, "cm");
+      byte[] gif = "GIF89a".getBytes(StandardCharsets.US_ASCII);
+      document.insertImage(slide, one, one, one, one, gif, "image/gif");
+      assertThrows(
+          OdrException.class,
+          () -> document.insertImage(slide, one, one, one, one, gif, "image/svg"));
 
       Path path =
           tempDir.resolve(
@@ -349,6 +356,7 @@ class DocumentTest {
       List<Element> slides = saved.rootElement().children();
       assertEquals(2, slides.size());
       assertEquals(List.of("Agenda", "note"), walkText(slides.get(1)));
+      assertEquals(4, slides.get(1).children().size());
     }
   }
 

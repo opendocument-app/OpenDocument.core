@@ -185,45 +185,71 @@ void Document::save(std::ostream &out) const {
   // the parts written here, in place of a file or, where there is none, new
   std::map<AbsPath, std::string> parts{
       {AbsPath("/word/document.xml"), print(m_document_xml)}};
+  std::vector<Relationship> relationships = m_new_relationships;
+  const AbsPath numbering_path("/word/numbering.xml");
+  const bool new_numbering =
+      m_numbering_changed && !m_files->exists(numbering_path);
   if (m_numbering_changed) {
-    const AbsPath numbering_path("/word/numbering.xml");
     parts[numbering_path] = print(m_numbering_xml);
-    if (!m_files->exists(numbering_path)) {
-      const auto parse_or_make = [&](const AbsPath &path, const char *root,
-                                     const char *ns) {
-        pugi::xml_document result;
-        if (m_files->is_file(path)) {
-          result = xml::parse(*m_files, path);
-        } else {
-          result.append_child(root).append_attribute("xmlns").set_value(ns);
-        }
-        return result;
-      };
-      const AbsPath types_path("/[Content_Types].xml");
-      pugi::xml_document types = parse_or_make(
-          types_path, "Types",
-          "http://schemas.openxmlformats.org/package/2006/content-types");
-      pugi::xml_node type = types.document_element().append_child("Override");
+  }
+  if (new_numbering) {
+    relationships.push_back({.id = "odrNumbering",
+                             .type = "http://schemas.openxmlformats.org/"
+                                     "officeDocument/2006/relationships/"
+                                     "numbering",
+                             .target = "numbering.xml"});
+  }
+  const auto parse_or_make = [&](const AbsPath &path, const char *root,
+                                 const char *ns) {
+    pugi::xml_document result;
+    if (m_files->is_file(path)) {
+      result = xml::parse(*m_files, path);
+    } else {
+      result.append_child(root).append_attribute("xmlns").set_value(ns);
+    }
+    return result;
+  };
+  if (new_numbering || !m_new_defaults.empty()) {
+    const AbsPath types_path("/[Content_Types].xml");
+    pugi::xml_document types = parse_or_make(
+        types_path, "Types",
+        "http://schemas.openxmlformats.org/package/2006/content-types");
+    pugi::xml_node root = types.document_element();
+    for (const auto &[extension, content_type] : m_new_defaults) {
+      if (!root.find_child_by_attribute("Default", "Extension",
+                                        extension.c_str())) {
+        pugi::xml_node type = root.prepend_child("Default");
+        type.append_attribute("Extension").set_value(extension.c_str());
+        type.append_attribute("ContentType").set_value(content_type.c_str());
+      }
+    }
+    if (new_numbering) {
+      pugi::xml_node type = root.append_child("Override");
       type.append_attribute("PartName").set_value("/word/numbering.xml");
       type.append_attribute("ContentType")
           .set_value("application/"
                      "vnd.openxmlformats-officedocument.wordprocessingml."
                      "numbering+xml");
-      parts[types_path] = print(types);
-
-      const AbsPath relations_path("/word/_rels/document.xml.rels");
-      pugi::xml_document relations = parse_or_make(
-          relations_path, "Relationships",
-          "http://schemas.openxmlformats.org/package/2006/relationships");
+    }
+    parts[types_path] = print(types);
+  }
+  if (!relationships.empty()) {
+    const AbsPath relations_path("/word/_rels/document.xml.rels");
+    pugi::xml_document relations = parse_or_make(
+        relations_path, "Relationships",
+        "http://schemas.openxmlformats.org/package/2006/relationships");
+    for (const Relationship &relationship : relationships) {
       pugi::xml_node relation =
           relations.document_element().append_child("Relationship");
-      relation.append_attribute("Id").set_value("odrNumbering");
-      relation.append_attribute("Type").set_value(
-          "http://schemas.openxmlformats.org/officeDocument/2006/"
-          "relationships/numbering");
-      relation.append_attribute("Target").set_value("numbering.xml");
-      parts[relations_path] = print(relations);
+      relation.append_attribute("Id").set_value(relationship.id.c_str());
+      relation.append_attribute("Type").set_value(relationship.type.c_str());
+      relation.append_attribute("Target").set_value(
+          relationship.target.c_str());
     }
+    parts[relations_path] = print(relations);
+  }
+  for (const auto &[abs_path, data] : added_files_()) {
+    parts[abs_path] = data;
   }
 
   // TODO this would decrypt/inflate and encrypt/deflate again
@@ -251,6 +277,28 @@ void Document::save(std::ostream &out) const {
   }
 
   archive.save(out);
+}
+
+std::string Document::add_media(const abstract::NewImage &image) {
+  const std::string extension =
+      image.media_type.substr(image.media_type.find('/') + 1);
+  const AbsPath path =
+      free_path_(AbsPath("/word/media"), "odrImage", extension);
+  add_file_(path, image.data);
+  m_new_defaults.emplace(extension, image.media_type);
+  std::string id;
+  for (std::uint32_t n = 1; id.empty() || m_document_relations.contains(id);
+       ++n) {
+    id = "odrImage" + std::to_string(n);
+  }
+  const std::string target = path.rebase(AbsPath("/word")).string();
+  m_document_relations[id] = target;
+  m_new_relationships.push_back(
+      {.id = id,
+       .type = "http://schemas.openxmlformats.org/officeDocument/2006/"
+               "relationships/image",
+       .target = target});
+  return id;
 }
 
 std::string Document::default_numbering(const ListType type) {
@@ -887,6 +935,35 @@ public:
   }
 
   [[nodiscard]] ElementIdentifier
+  text_insert_image(const ElementIdentifier element_id, const Placement where,
+                    const abstract::NewImage &image) const override {
+    const pugi::xml_node anchor = get_node(element_id);
+    pugi::xml_node run = anchor.parent();
+    const pugi::xml_node drawing =
+        where == Placement::after
+            ? run.insert_child_after(
+                  "w:drawing", m_registry->text_element_at(element_id).last)
+            : run.insert_child_before("w:drawing", anchor);
+    const ElementIdentifier frame_id = write_drawing_(drawing, image);
+    if (where == Placement::after) {
+      m_registry->insert_sibling_after(element_id, frame_id);
+    } else {
+      m_registry->insert_sibling_before(element_id, frame_id);
+    }
+    return frame_id;
+  }
+
+  [[nodiscard]] ElementIdentifier
+  element_append_image(const ElementIdentifier element_id,
+                       const abstract::NewImage &image) const override {
+    const ElementIdentifier run_id = append_run_(element_id);
+    const ElementIdentifier frame_id =
+        write_drawing_(get_node(run_id).append_child("w:drawing"), image);
+    m_registry->append_child(run_id, frame_id);
+    return frame_id;
+  }
+
+  [[nodiscard]] ElementIdentifier
   element_append_text(const ElementIdentifier element_id,
                       const std::string &text) const override {
     const ElementIdentifier run_id = append_run_(element_id);
@@ -1395,6 +1472,68 @@ private:
   }
 
   /// @p element_id where it is a `w:r`, else a new last `w:r` in it.
+  /// Fills @p drawing as an inline picture of @p image ([ECMA-376]
+  /// 20.4.2.8, 20.2.2.5), and parses it.
+  [[nodiscard]] ElementIdentifier
+  write_drawing_(pugi::xml_node drawing,
+                 const abstract::NewImage &image) const {
+    std::uint64_t last_id = 0;
+    for (const pugi::xpath_node &properties :
+         get_node(m_document->root_element()).select_nodes(".//wp:docPr")) {
+      last_id =
+          std::max(last_id, properties.node().attribute("id").as_ullong());
+    }
+    const std::string id = std::to_string(last_id + 1);
+    const std::string name = "Picture " + id;
+    const std::string cx = std::to_string(emus(image.width));
+    const std::string cy = std::to_string(emus(image.height));
+    const std::string relationship = m_document->add_media(image);
+
+    pugi::xml_node inline_ = drawing.append_child("wp:inline");
+    inline_.append_attribute("xmlns:wp")
+        .set_value("http://schemas.openxmlformats.org/drawingml/2006/"
+                   "wordprocessingDrawing");
+    pugi::xml_node extent = inline_.append_child("wp:extent");
+    extent.append_attribute("cx").set_value(cx.c_str());
+    extent.append_attribute("cy").set_value(cy.c_str());
+    pugi::xml_node properties = inline_.append_child("wp:docPr");
+    properties.append_attribute("id").set_value(id.c_str());
+    properties.append_attribute("name").set_value(name.c_str());
+    pugi::xml_node graphic = inline_.append_child("a:graphic");
+    graphic.append_attribute("xmlns:a").set_value(
+        "http://schemas.openxmlformats.org/drawingml/2006/main");
+    pugi::xml_node data = graphic.append_child("a:graphicData");
+    data.append_attribute("uri").set_value(
+        "http://schemas.openxmlformats.org/drawingml/2006/picture");
+    pugi::xml_node picture = data.append_child("pic:pic");
+    picture.append_attribute("xmlns:pic")
+        .set_value("http://schemas.openxmlformats.org/drawingml/2006/picture");
+    pugi::xml_node names = picture.append_child("pic:nvPicPr");
+    pugi::xml_node own = names.append_child("pic:cNvPr");
+    own.append_attribute("id").set_value("0");
+    own.append_attribute("name").set_value(name.c_str());
+    names.append_child("pic:cNvPicPr");
+    pugi::xml_node fill = picture.append_child("pic:blipFill");
+    pugi::xml_node blip = fill.append_child("a:blip");
+    blip.append_attribute("xmlns:r").set_value(
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships");
+    blip.append_attribute("r:embed").set_value(relationship.c_str());
+    fill.append_child("a:stretch").append_child("a:fillRect");
+    pugi::xml_node shape = picture.append_child("pic:spPr");
+    pugi::xml_node xfrm = shape.append_child("a:xfrm");
+    pugi::xml_node offset = xfrm.append_child("a:off");
+    offset.append_attribute("x").set_value("0");
+    offset.append_attribute("y").set_value("0");
+    pugi::xml_node size = xfrm.append_child("a:ext");
+    size.append_attribute("cx").set_value(cx.c_str());
+    size.append_attribute("cy").set_value(cy.c_str());
+    pugi::xml_node geometry = shape.append_child("a:prstGeom");
+    geometry.append_attribute("prst").set_value("rect");
+    geometry.append_child("a:avLst");
+
+    return parse_tree(*m_registry, m_document->numbering_registry(), drawing);
+  }
+
   /// [ECMA-376] 17.3.3.31: it inherits the paragraph-mark properties except
   /// revision marks (17.3.1.29).
   [[nodiscard]] ElementIdentifier

@@ -151,6 +151,28 @@ public:
   /// A line break as the last child of @p paragraph.
   [[nodiscard]] LineBreak append_line_break(const Paragraph &paragraph) const;
 
+  /// A picture in the text beside @p anchor, as a character: @p data, an
+  /// image in @p media_type (`image/png`, `image/jpeg` or `image/gif`),
+  /// @p width by @p height. The package gets a part of its own for it.
+  /// @throws std::invalid_argument for another media type, no data, a length
+  /// in a unit of no fixed size or a size that is not positive.
+  [[nodiscard]] Frame insert_image_before(const Text &anchor,
+                                          const std::string &data,
+                                          const std::string &media_type,
+                                          const Measure &width,
+                                          const Measure &height) const;
+  [[nodiscard]] Frame insert_image_after(const Text &anchor,
+                                         const std::string &data,
+                                         const std::string &media_type,
+                                         const Measure &width,
+                                         const Measure &height) const;
+  /// A picture as the last child of @p paragraph; as @ref insert_image_after.
+  [[nodiscard]] Frame append_image(const Paragraph &paragraph,
+                                   const std::string &data,
+                                   const std::string &media_type,
+                                   const Measure &width,
+                                   const Measure &height) const;
+
   /// Splits @p paragraph after @p after - one of its descendants, or an
   /// element that does not exist to move every child - into a new paragraph
   /// of the same style. Refuses where an element between the two is one it
@@ -203,6 +225,16 @@ protected:
   /// @p element 's identifier, checked to be one this document holds.
   [[nodiscard]] ElementIdentifier check_(const Element &element) const;
 
+  [[nodiscard]] Frame insert_image_(const Text &anchor, Placement where,
+                                    const std::string &data,
+                                    const std::string &media_type,
+                                    const Measure &width,
+                                    const Measure &height) const;
+  [[nodiscard]] Frame insert_image_(const Element &page, const Measure &x,
+                                    const Measure &y, const Measure &width,
+                                    const Measure &height,
+                                    const std::string &data,
+                                    const std::string &media_type) const;
   [[nodiscard]] Frame insert_text_box_(const Element &page, const Measure &x,
                                        const Measure &y, const Measure &width,
                                        const Measure &height) const;
@@ -307,6 +339,14 @@ public:
                                       const Measure &y, const Measure &width,
                                       const Measure &height) const;
 
+  /// A picture on the slide @p page at @p x and @p y; the rest as
+  /// @ref Document::insert_image_after.
+  [[nodiscard]] Frame insert_image(const Element &page, const Measure &x,
+                                   const Measure &y, const Measure &width,
+                                   const Measure &height,
+                                   const std::string &data,
+                                   const std::string &media_type) const;
+
 private:
   explicit Presentation(const Document &document);
 
@@ -324,6 +364,14 @@ public:
   [[nodiscard]] Frame insert_text_box(const Element &page, const Measure &x,
                                       const Measure &y, const Measure &width,
                                       const Measure &height) const;
+
+  /// A picture on the drawing page @p page at @p x and @p y; the rest as
+  /// @ref Document::insert_image_after.
+  [[nodiscard]] Frame insert_image(const Element &page, const Measure &x,
+                                   const Measure &y, const Measure &width,
+                                   const Measure &height,
+                                   const std::string &data,
+                                   const std::string &media_type) const;
 
 private:
   explicit Drawing(const Document &document);

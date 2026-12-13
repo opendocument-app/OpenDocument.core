@@ -1174,6 +1174,7 @@
         return { op: "insertText", id: op.id, offset: op.offset, text: op.text };
       case "insertRun":
       case "insertLineBreak":
+      case "insertImage":
       case "insertParagraph":
       case "insertTextBox":
       case "restoreElement":
@@ -1274,6 +1275,16 @@
         return op.after !== undefined
           ? insertLineBreak(byId(op.after), "after", op.id)
           : insertLineBreak(byId(op.before), "before", op.id);
+      case "insertImage":
+        if (op.page !== undefined) {
+          return placeImage(byId(op.page), op, op.id);
+        }
+        if (op.parent !== undefined) {
+          return insertImage(byId(op.parent), "parent", op, op.id);
+        }
+        return op.after !== undefined
+          ? insertImage(byId(op.after), "after", op, op.id)
+          : insertImage(byId(op.before), "before", op, op.id);
       case "removeElement": {
         var element = byId(op.id);
         var removal = removeElement(element);
@@ -1751,7 +1762,7 @@
     var op = { op: "insertLineBreak", id: id };
     op[where] = idOf(anchor);
     return {
-      lineBreak: lineBreak,
+      element: lineBreak,
       ops: [op],
       apply: function () {
         var parent = where === "parent" ? anchor : anchor.parentNode;
@@ -1769,6 +1780,100 @@
         lineBreak.parentNode.removeChild(lineBreak);
         styled.parentNode.removeChild(styled);
         refreshLineBox(paragraph);
+      },
+    };
+  }
+
+  /// The frame the renderer draws around a picture of @p image, placed by
+  /// @p style, the `img` filling it.
+  function pictureFrame(image, id, style) {
+    var frame = document.createElement("div");
+    frame.setAttribute(
+      "style",
+      style + "width:" + image.width + ";height:" + image.height + ";"
+    );
+    frame.setAttribute("data-odr-id", String(id));
+    var picture = document.createElement("img");
+    picture.setAttribute(
+      "style",
+      "position:absolute;left:0;top:0;width:100%;height:100%"
+    );
+    picture.setAttribute("alt", "");
+    picture.setAttribute("src", "data:" + image.type + ";base64," + image.data);
+    frame.appendChild(picture);
+    return frame;
+  }
+
+  /// The `insertImage` op of @p image, yet to be placed.
+  function imageOp(image, id) {
+    return {
+      op: "insertImage",
+      id: id,
+      data: image.data,
+      type: image.type,
+      width: image.width,
+      height: image.height,
+    };
+  }
+
+  /// A picture of @p image (`{data, type, width, height}`) as a character,
+  /// placed as `insertLineBreak` places a line break.
+  function insertImage(anchor, where, image, given) {
+    var id = given === undefined ? mint() : given;
+    var frame = pictureFrame(
+      image,
+      id,
+      "position:relative;display:inline-block;"
+    );
+    var paragraph = where === "parent" ? anchor : paragraphOf(anchor);
+    var op = imageOp(image, id);
+    op[where] = idOf(anchor);
+    return {
+      element: frame,
+      ops: [op],
+      apply: function () {
+        var parent = where === "parent" ? anchor : anchor.parentNode;
+        var before =
+          where === "parent"
+            ? lineBoxOf(anchor)
+            : where === "after"
+              ? anchor.nextSibling
+              : anchor;
+        parent.insertBefore(frame, before);
+        refreshLineBox(paragraph);
+      },
+      revert: function () {
+        frame.parentNode.removeChild(frame);
+        refreshLineBox(paragraph);
+      },
+    };
+  }
+
+  /// A picture of @p image on the slide or drawing page @p page, at
+  /// `image.x` and `image.y`.
+  function placeImage(page, image, given) {
+    var id = given === undefined ? mint() : given;
+    var frame = pictureFrame(
+      image,
+      id,
+      "display:block;position:absolute;left:" +
+        image.x +
+        ";top:" +
+        image.y +
+        ";"
+    );
+    var op = imageOp(image, id);
+    op.page = pageIdOf(page);
+    op.x = image.x;
+    op.y = image.y;
+    return {
+      element: frame,
+      ops: [op],
+      apply: function () {
+        page.appendChild(frame);
+      },
+      revert: function () {
+        page.removeChild(frame);
       },
     };
   }
@@ -3820,38 +3925,43 @@
     };
   }
 
-  /// Shift+Enter: what the caret covers goes, and a line break goes where
-  /// it then sits. Answers where the caret lands: the start of the next line,
-  /// which `after` names where no run opens it.
-  function breakLineAt(at) {
+  /// What the caret covers goes, and what `make(anchor, where)` makes goes
+  /// where it then sits, cutting the run there. Answers where the caret
+  /// lands: past it, which `after` names where no run follows.
+  function insertAt(at, make) {
     var caret = replaceRange(at, "");
     if (caret === null) {
       return null;
     }
     var run = caret.run;
     var paragraph = caret.paragraph;
-    var past = function (lineBreak) {
-      return { run: null, offset: 0, paragraph: paragraph, after: lineBreak };
+    var past = function (element) {
+      return { run: null, offset: 0, paragraph: paragraph, after: element };
     };
     if (run === null) {
-      return past(perform(insertLineBreak(paragraph, "parent")).lineBreak);
+      return past(perform(make(paragraph, "parent")).element);
     }
     if (caret.offset === 0) {
-      perform(insertLineBreak(run, "before"));
+      perform(make(run, "before"));
       return caret;
     }
     var text = run.textContent;
     if (caret.offset < text.length) {
       perform(setRunText(run, text.slice(0, caret.offset)));
       var tail = perform(insertRun(run, "after", text.slice(caret.offset)));
-      perform(insertLineBreak(run, "after"));
+      perform(make(run, "after"));
       return { run: tail.run, offset: 0, paragraph: paragraph };
     }
-    var made = perform(insertLineBreak(run, "after"));
+    var made = perform(make(run, "after"));
     var next = runAfter(run);
     return next !== null && next.paragraph === paragraph
       ? { run: next.run, offset: 0, paragraph: paragraph }
-      : past(made.lineBreak);
+      : past(made.element);
+  }
+
+  /// Shift+Enter: a line break at the caret.
+  function breakLineAt(at) {
+    return insertAt(at, insertLineBreak);
   }
 
   /// Puts the caret where an edit left it: in a run, past a line break, or in
@@ -5075,6 +5185,84 @@
     return removeWhole(wholeIn(range));
   }
 
+  var IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
+  /// 10 MiB, base64-encoded, as core takes it
+  var IMAGE_DATA_LIMIT = Math.floor((10 * 1024 * 1024) / 3) * 4;
+
+  /// A picture of @p request `{data, type, width, height}`, `data` base64 and
+  /// the lengths CSS in a fixed unit: in a document of pages, on the
+  /// `page`-th or `gesturePage`, at `x` and `y` or in its middle; in text, at
+  /// the caret, in place of what it covers.
+  function insertPicture(request) {
+    var detail = { type: request.type === undefined ? null : request.type };
+    if (!structureAllowed(detail)) {
+      return false;
+    }
+    var valid =
+      typeof request.data === "string" &&
+      request.data !== "" &&
+      request.data.length <= IMAGE_DATA_LIMIT &&
+      IMAGE_TYPES.indexOf(request.type) !== -1 &&
+      [request.width, request.height].every(function (length) {
+        return typeof length === "string" && FIXED_LENGTH.test(length);
+      }) &&
+      parseFloat(request.width) > 0 &&
+      parseFloat(request.height) > 0;
+    if (!valid) {
+      odr.editing.refuse("unsupportedEdit", detail);
+      return false;
+    }
+    var image = {
+      data: request.data,
+      type: request.type,
+      width: request.width,
+      height: request.height,
+    };
+
+    if (request.page !== undefined || pages().length > 0) {
+      var page =
+        request.page === undefined ? gesturePage() : pages()[request.page];
+      if (page === null || page === undefined) {
+        odr.editing.refuse("unsupportedEdit", detail);
+        return false;
+      }
+      // in the middle of the page by default
+      var centred = function (side) {
+        var free =
+          parseFloat(getComputedStyle(page)[side]) - pixels(image[side], 0);
+        return centimetres(Math.max(free / 2, 0));
+      };
+      image.x = request.x === undefined ? centred("width") : request.x;
+      image.y = request.y === undefined ? centred("height") : request.y;
+      if (![image.x, image.y].every(function (length) {
+        return typeof length === "string" && FIXED_LENGTH.test(length);
+      })) {
+        odr.editing.refuse("unsupportedEdit", detail);
+        return false;
+      }
+      gesture += 1;
+      var placed = perform(placeImage(page, image));
+      selectWhole(placed.element);
+      return true;
+    }
+
+    var at = rangeOf({});
+    if (at === null || outOfScope(at)) {
+      refuse(null, at === null ? "range" : "outOfScope", at);
+      return false;
+    }
+    gesture += 1;
+    var caret = insertAt(at, function (anchor, where) {
+      return insertImage(anchor, where, image);
+    });
+    if (caret === null) {
+      refuse(null, "range", at);
+      return false;
+    }
+    restore(caret);
+    return true;
+  }
+
   /// The local selection in the text, or a frame, null for neither.
   function selectionInText(selection) {
     if (!selection.isCollapsed) {
@@ -5326,6 +5514,13 @@
     removeSlide: removeSlide,
     moveSlide: moveSlide,
     removeTable: removeTable,
+    insertImage: function (request) {
+      finishComposition();
+      return withView(function () {
+        recordWritten();
+        return insertPicture(request || {});
+      });
+    },
     format: function (style) {
       finishComposition();
       return withView(function () {

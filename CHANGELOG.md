@@ -18,6 +18,13 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A picture goes into the text or onto a slide or drawing page:
+  `insert_image_before`, `insert_image_after` and `append_image`,
+  `Presentation::insert_image` and `Drawing::insert_image`, in the bindings
+  too; PNG, JPEG or GIF. The package gets the part, with its manifest entry,
+  relationship and content type. The op `insertImage` carries the bytes as
+  base64, up to 10 MiB, and `odr.editing.insertImage` puts one at the caret or
+  on the page.
 - A picture or a table goes with the frame it is all of, in odt, odp, docx
   and pptx, so no empty frame stays behind. **Breaking:** `Document::remove`
   refuses a table row or cell with `UnsupportedOperation`, as it did a

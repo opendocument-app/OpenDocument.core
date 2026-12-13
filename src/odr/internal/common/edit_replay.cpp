@@ -5,6 +5,7 @@
 #include <odr/style.hpp>
 
 #include <odr/internal/common/list_numbering.hpp>
+#include <odr/internal/crypto/crypto_util.hpp>
 #include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 
@@ -282,6 +283,9 @@ public:
     }
     if (name == "insertTextBox") {
       return insert_text_box(op);
+    }
+    if (name == "insertImage") {
+      return insert_image(op);
     }
     throw std::invalid_argument("unknown operation " + name);
   }
@@ -877,6 +881,49 @@ private:
     }
     return {{"op", "removeElement"}, {"id", frame.identifier()}};
   }
+
+  /// A picture beside a run or last in a paragraph, as `insertLineBreak`
+  /// places one, or on the `page` at `x` and `y`.
+  nlohmann::json insert_image(const nlohmann::json &op) {
+    const std::string name = reserve_name(op.at("id"));
+    const auto &encoded = op.at("data").get_ref<const std::string &>();
+    if (encoded.size() > max_image_base64) {
+      throw std::invalid_argument("a picture takes at most 10 MiB");
+    }
+    const std::string data = crypto::util::base64_decode(encoded);
+    const auto type = op.at("type").get<std::string>();
+    const auto measure = [&](const char *field) {
+      return Measure(op.at(field).get<std::string>());
+    };
+    Frame frame;
+    if (op.contains("page")) {
+      const Element page = element_of(op, "page");
+      frame = m_document->document_type() == DocumentType::presentation
+                  ? m_document->as_presentation().insert_image(
+                        page, measure("x"), measure("y"), measure("width"),
+                        measure("height"), data, type)
+                  : m_document->as_drawing().insert_image(
+                        page, measure("x"), measure("y"), measure("width"),
+                        measure("height"), data, type);
+    } else {
+      const Anchor anchor = anchor_of(op);
+      frame =
+          anchor.parent ? m_document->append_image(anchor.parent.as_paragraph(),
+                                                   data, type, measure("width"),
+                                                   measure("height"))
+          : anchor.where == Placement::after
+              ? m_document->insert_image_after(
+                    anchor.run, data, type, measure("width"), measure("height"))
+              : m_document->insert_image_before(anchor.run, data, type,
+                                                measure("width"),
+                                                measure("height"));
+    }
+    mint(name, frame.identifier());
+    return {{"op", "removeElement"}, {"id", frame.identifier()}};
+  }
+
+  /// 10 MiB, base64-encoded
+  static constexpr std::size_t max_image_base64 = 10 * 1024 * 1024 / 3 * 4;
 };
 
 nlohmann::json list_level_json(const ListLevel &level) {
