@@ -100,10 +100,12 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
   insert it undid. `odr.editing.insertTableRow({after, count})`,
   `removeTableRow()` and the column pair work on the caret's cell; removing
   takes the rows or columns that cell spans.
-- Text in cells: tests for split and merge in each format; Backspace at a
-  cell's start and Delete at its end do nothing, as in Word.
-- Page: Tab moves between cells (a new row at the end). A selection across
-  cells stays refused.
+- Text in cells (landed): a paragraph splits and merges within its cell in
+  odt and docx, and the last one of a cell does not merge out of it, so
+  Backspace at a cell's start and Delete at its end do nothing, as in Word.
+  Tab moves the caret to the next cell and Shift+Tab back; past the last
+  cell Tab adds a row. In a list item Tab still changes the level. A
+  selection across cells stays refused.
 - Later: tables on slides (a pptx `a:tbl` in a frame), merge and split
   cells, cell borders and fill, column widths.
 

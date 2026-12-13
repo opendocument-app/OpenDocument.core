@@ -408,6 +408,38 @@
         );
 
         reset();
+        caret(byId(10).firstChild, 0);
+        odr.editing.insertTable({ rows: 1, columns: 2 });
+        table = byId(ops()[0].id);
+        var first = byId(ops()[0].paragraphs[0]);
+        var second = byId(ops()[0].paragraphs[1]);
+        var anchor = function () { return window.getSelection().anchorNode; };
+        caret(first, 0);
+        key("Tab");
+        check("Tab goes to the next cell", anchor() === second, anchor());
+        document.dispatchEvent(new KeyboardEvent("keydown", {
+          key: "Tab", shiftKey: true, bubbles: true, cancelable: true,
+        }));
+        check("Shift+Tab back", anchor() === first, anchor());
+        caret(second, 0);
+        key("Tab");
+        check(
+          "Tab past the last cell adds a row",
+          table.rows.length === 2 && ops().length === 2 &&
+            ops()[1].op === "insertRows" && ops()[1].row === 1 &&
+            anchor() === byId(ops()[1].paragraphs[0]),
+          ops()
+        );
+        caret(second, 0);
+        input("deleteContentBackward");
+        input("deleteContentForward");
+        check(
+          "Backspace at a cell's start and Delete at its end do nothing",
+          ops().length === 2 && first.closest("td") !== second.closest("td"),
+          ops()
+        );
+
+        reset();
         odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
         check(
           "another participant's row is drawn",
