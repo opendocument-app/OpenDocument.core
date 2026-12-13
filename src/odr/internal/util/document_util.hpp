@@ -16,7 +16,8 @@ namespace odr::internal::util::document {
 /// fixed size.
 void check_fixed_lengths(std::initializer_list<Measure> lengths);
 
-/// The width between @p layout's side margins, in cm.
+/// The width between @p layout's side margins, in cm; Word's default of
+/// 16.51 where @p layout leaves none.
 [[nodiscard]] double text_width_cm(const PageLayout &layout);
 
 } // namespace odr::internal::util::document

@@ -2012,7 +2012,10 @@ TEST(DocumentEdit, a_table_goes_before_a_paragraph_of_the_body) {
       EXPECT_EQ(saved.dimensions().columns, 3);
       EXPECT_EQ(count_of(read, ElementType::paragraph), paragraphs + 6);
       EXPECT_EQ(text_of(read.root_element()).substr(0, 6), "lastab");
-      EXPECT_TRUE(saved.style().width.has_value());
+      // a document that states no page takes Word's default text width
+      ASSERT_TRUE(saved.style().width.has_value());
+      EXPECT_NEAR(saved.style().width->magnitude_in(KnownUnit::centimetre),
+                  16.51, 0.01);
     }
 
     const Paragraph in_cell =
