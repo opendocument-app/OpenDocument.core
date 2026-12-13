@@ -41,8 +41,8 @@ indexes `word/numbering.xml`. A post-parse pass walks the tree in document
 order and stamps each item with its label. Counters live per `w:abstractNum`,
 not per element, so Word's numbering survives an interleaved list and goes on
 through every `w:numId` of it. A `w:startOverride` starts its level again only
-where its `w:numId` is first used, as Word and LibreOffice count. `w:lvlText` is the
-template, and `%N` names a level's counter. The expansion and the number
+where its `w:numId` is first used, as Word and LibreOffice count. `w:lvlText`
+is the template, and `%N` names a level's counter. The expansion and the number
 formats are in `common/list_numbering.*`, shared with ODF. The recursive walk
 passes its lambda to itself, because NDK 28.1's clang crashes on a recursive
 `this auto self` lambda.
