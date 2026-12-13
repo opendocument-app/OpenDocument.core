@@ -32,7 +32,8 @@ Reader and editor for word processing documents (`.docx`). It relies on
   - [x] numbering (`numbering.xml`: `w:numFmt`, `w:lvlText`, `w:start`, `w:lvlOverride`, `w:numStyleLink`)
   - [ ] a `w:numPr` inherited through `w:pStyle`
   - [ ] picture bullets (`w:lvlPicBulletId`)
-- [ ] annotations / comments
+- [x] annotations / comments (`comments.xml`, read-only; no range
+  highlight, no replies)
 
 ### Styles
 

@@ -1004,3 +1004,31 @@ def test_image_description_is_its_text_alternative():
 
     assert frames[0].first_child().as_image().description() == "A cat"
     assert frames[1].first_child().as_image().description() is None
+
+
+COMMENTED_FODT = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    "<office:document"
+    ' xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"'
+    ' xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"'
+    ' xmlns:dc="http://purl.org/dc/elements/1.1/"'
+    ' office:mimetype="application/vnd.oasis.opendocument.text">'
+    "<office:body><office:text><text:p>a<office:annotation>"
+    "<dc:creator>Ann</dc:creator><text:p>note</text:p>"
+    "</office:annotation>b</text:p></office:text></office:body>"
+    "</office:document>"
+)
+
+
+def test_a_comment_reads_as_an_annotation(tmp_path):
+    path = tmp_path / "comment.fodt"
+    path.write_text(COMMENTED_FODT)
+    document = pyodr.open(str(path)).as_document_file().document()
+    paragraph = document.root_element().first_child()
+    annotation = next(
+        child
+        for child in paragraph.children()
+        if child.type() == pyodr.ElementType.annotation
+    ).as_annotation()
+    assert annotation.author() == "Ann"
+    assert annotation.date() is None

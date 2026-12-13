@@ -69,7 +69,8 @@ void odr_python::bind_document(py::module_ &m) {
       .value("table_cell", odr::ElementType::table_cell)
       .value("frame", odr::ElementType::frame)
       .value("image", odr::ElementType::image)
-      .value("group", odr::ElementType::group);
+      .value("group", odr::ElementType::group)
+      .value("annotation", odr::ElementType::annotation);
 
   py::enum_<odr::ShapeType>(m, "ShapeType")
       .value("none", odr::ShapeType::none)
@@ -243,6 +244,7 @@ void odr_python::bind_document(py::module_ &m) {
       .def("as_link", &odr::Element::as_link, keep_self_alive)
       .def("as_list", &odr::Element::as_list, keep_self_alive)
       .def("as_bookmark", &odr::Element::as_bookmark, keep_self_alive)
+      .def("as_annotation", &odr::Element::as_annotation, keep_self_alive)
       .def("as_list_item", &odr::Element::as_list_item, keep_self_alive)
       .def("as_table", &odr::Element::as_table, keep_self_alive)
       .def("as_table_column", &odr::Element::as_table_column, keep_self_alive)
@@ -338,6 +340,9 @@ void odr_python::bind_document(py::module_ &m) {
   bind_element<odr::Link>(m, "Link").def("href", &odr::Link::href);
 
   bind_element<odr::Bookmark>(m, "Bookmark").def("name", &odr::Bookmark::name);
+  bind_element<odr::Annotation>(m, "Annotation")
+      .def("author", &odr::Annotation::author)
+      .def("date", &odr::Annotation::date);
 
   bind_element<odr::List>(m, "List")
       .def("list_type", &odr::List::type)

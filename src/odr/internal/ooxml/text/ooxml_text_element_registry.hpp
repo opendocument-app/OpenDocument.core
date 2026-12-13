@@ -6,7 +6,9 @@
 #include <odr/internal/common/element_registry.hpp>
 #include <odr/internal/common/list_numbering.hpp>
 
+#include <string>
 #include <tuple>
+#include <unordered_map>
 
 #include <pugixml.hpp>
 
@@ -52,6 +54,12 @@ public:
   [[nodiscard]] ListType list_type(ElementIdentifier id) const;
   [[nodiscard]] const ListMarker &list_marker(ElementIdentifier id) const;
 
+  /// Reads the `w:comment`s of @p comments, the root of `comments.xml`, for
+  /// the references a parse meets.
+  void set_comments(pugi::xml_node comments);
+  /// The `w:comment` with `w:id` @p id, or nothing.
+  [[nodiscard]] pugi::xml_node comment(const std::string &id) const;
+
   /// Where `xml::TreeEditor` left the marker of each element it removed.
   [[nodiscard]] SideTable<pugi::xml_node> &parked_markers() {
     return m_parked_markers;
@@ -63,6 +71,7 @@ private:
   SideTable<ListType> m_list_types;
   SideTable<ListMarker> m_list_markers;
   SideTable<pugi::xml_node> m_parked_markers;
+  std::unordered_map<std::string, pugi::xml_node> m_comments;
 };
 
 } // namespace odr::internal::ooxml::text

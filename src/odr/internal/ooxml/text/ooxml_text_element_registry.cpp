@@ -58,4 +58,16 @@ ElementRegistry::list_marker(const ElementIdentifier id) const {
   return marker != nullptr ? *marker : none;
 }
 
+void ElementRegistry::set_comments(const pugi::xml_node comments) {
+  m_comments.clear();
+  for (const pugi::xml_node comment : comments.children("w:comment")) {
+    m_comments.emplace(comment.attribute("w:id").value(), comment);
+  }
+}
+
+pugi::xml_node ElementRegistry::comment(const std::string &id) const {
+  const auto it = m_comments.find(id);
+  return it == std::end(m_comments) ? pugi::xml_node() : it->second;
+}
+
 } // namespace odr::internal::ooxml::text

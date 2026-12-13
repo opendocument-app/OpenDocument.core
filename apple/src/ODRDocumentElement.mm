@@ -43,6 +43,7 @@ ODR_SAME_ENUM(ODRElementTypeTableCell, odr::ElementType::table_cell);
 ODR_SAME_ENUM(ODRElementTypeFrame, odr::ElementType::frame);
 ODR_SAME_ENUM(ODRElementTypeImage, odr::ElementType::image);
 ODR_SAME_ENUM(ODRElementTypeGroup, odr::ElementType::group);
+ODR_SAME_ENUM(ODRElementTypeAnnotation, odr::ElementType::annotation);
 
 ODR_SAME_ENUM(ODRShapeTypeNone, odr::ShapeType::none);
 ODR_SAME_ENUM(ODRShapeTypeRect, odr::ShapeType::rect);
@@ -142,6 +143,9 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
     break;
   case odr::ElementType::bookmark:
     klass = [ODRBookmark class];
+    break;
+  case odr::ElementType::annotation:
+    klass = [ODRAnnotation class];
     break;
   case odr::ElementType::list:
     klass = [ODRList class];
@@ -829,6 +833,30 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
 - (NSString *)name {
   return guarded_value(
       [&] { return to_nsstring(self.handle.as_bookmark().name()); }, @"");
+}
+
+@end
+
+@implementation ODRAnnotation
+
+- (nullable NSString *)author {
+  return guarded_value(
+      [&]() -> NSString * {
+        const std::optional<std::string> author =
+            self.handle.as_annotation().author();
+        return author.has_value() ? to_nsstring(*author) : nil;
+      },
+      nil);
+}
+
+- (nullable NSString *)date {
+  return guarded_value(
+      [&]() -> NSString * {
+        const std::optional<std::string> date =
+            self.handle.as_annotation().date();
+        return date.has_value() ? to_nsstring(*date) : nil;
+      },
+      nil);
 }
 
 @end

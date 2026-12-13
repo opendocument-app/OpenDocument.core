@@ -140,6 +140,8 @@ typedef NS_ENUM(NSInteger, ODRElementType) {
   ODRElementTypeFrame,
   ODRElementTypeImage,
   ODRElementTypeGroup,
+
+  ODRElementTypeAnnotation,
 } NS_SWIFT_NAME(ElementType);
 
 typedef NS_ENUM(NSInteger, ODRShapeType) {
@@ -399,6 +401,15 @@ NS_SWIFT_NAME(Link)
 NS_SWIFT_NAME(Bookmark)
 @interface ODRBookmark : ODRElement
 @property(nonatomic, readonly, copy) NSString *name;
+@end
+
+/// `odr::Annotation`: a comment on the text, its paragraphs as children.
+NS_SWIFT_NAME(Annotation)
+@interface ODRAnnotation : ODRElement
+/// Who wrote it, nil where the file does not say.
+@property(nonatomic, readonly, copy, nullable) NSString *author;
+/// When, as the file writes it, nil where it does not say.
+@property(nonatomic, readonly, copy, nullable) NSString *date;
 @end
 
 /// `odr::List`.

@@ -111,11 +111,16 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
 
 ### 5. Annotations
 
-- Read first: `ElementType::annotation`, holding paragraphs, with author,
-  date and the range it marks (`office:annotation`/`-end`,
-  `w:commentRangeStart`/`End` and `comments.xml`; pptx comments sit on a
-  slide at a point). The renderer draws a marker in the text and the comment
-  in the margin; an edit that crosses a range keeps both ends.
+- Read (landed): `ElementType::annotation`, an `Annotation` with
+  `author()` and `date()` holding its paragraphs, where the comment sits in
+  the text: odf `office:annotation` in a paragraph, heading, span or link (a
+  cell's or slide's is not read), docx `w:commentReference` with its
+  `w:comment` from `comments.xml`. The renderer draws a marker and, while it
+  is hovered or focused, a popover with author, date and text; the popover
+  keeps layout as it is, where a margin note has no room in a flow view.
+  The comment's paragraphs carry no edit address yet, so the page leaves
+  them alone; a selection across a marker refuses. The range a comment
+  marks (`office:annotation-end`, `w:commentRangeStart`/`End`) is not read.
 - Write: `insert_annotation(range, author, text)`, its text edited like any
   paragraph, `remove`. Author and date come from the host, as presence
   names come today.

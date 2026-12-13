@@ -58,6 +58,7 @@ private:
   pugi::xml_document m_document_xml;
   pugi::xml_document m_styles_xml;
   pugi::xml_document m_numbering_xml;
+  pugi::xml_document m_comments_xml;
 
   Relations m_document_relations;
 

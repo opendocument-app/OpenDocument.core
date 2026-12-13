@@ -643,6 +643,7 @@ ODR_JNI_ELEMENT_AS(Span, as_span)
 ODR_JNI_ELEMENT_AS(Text, as_text)
 ODR_JNI_ELEMENT_AS(Link, as_link)
 ODR_JNI_ELEMENT_AS(Bookmark, as_bookmark)
+ODR_JNI_ELEMENT_AS(Annotation, as_annotation)
 ODR_JNI_ELEMENT_AS(List, as_list)
 ODR_JNI_ELEMENT_AS(ListItem, as_list_item)
 ODR_JNI_ELEMENT_AS(Table, as_table)
@@ -1201,6 +1202,28 @@ Java_app_opendocument_core_Bookmark_nameNative(JNIEnv *env, jobject,
                                                jlong handle) {
   return guarded(env, [&] {
     return to_jstring(env, element(handle).as_bookmark().name());
+  });
+}
+
+// app.opendocument.core.Annotation
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_app_opendocument_core_Annotation_authorNative(JNIEnv *env, jobject,
+                                                   jlong handle) {
+  return guarded(env, [&]() -> jstring {
+    const std::optional<std::string> author =
+        element(handle).as_annotation().author();
+    return author.has_value() ? to_jstring(env, *author) : nullptr;
+  });
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_app_opendocument_core_Annotation_dateNative(JNIEnv *env, jobject,
+                                                 jlong handle) {
+  return guarded(env, [&]() -> jstring {
+    const std::optional<std::string> date =
+        element(handle).as_annotation().date();
+    return date.has_value() ? to_jstring(env, *date) : nullptr;
   });
 }
 

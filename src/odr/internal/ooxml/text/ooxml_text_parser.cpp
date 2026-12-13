@@ -118,6 +118,22 @@ parse_list_element(ElementRegistry &registry,
   return {link_list(registry, paragraphs), node};
 }
 
+/// The comment a `w:commentReference` calls in, read from `comments.xml`.
+std::tuple<ElementIdentifier, pugi::xml_node>
+parse_comment_reference(ElementRegistry &registry,
+                        const NumberingRegistry &numbering,
+                        const pugi::xml_node node) {
+  const pugi::xml_node comment =
+      registry.comment(node.attribute("w:id").value());
+  if (!comment) {
+    return {null_element_id, pugi::xml_node()};
+  }
+  const auto &[element_id, _] =
+      registry.create_element(ElementType::annotation, node);
+  parse_any_element_children(registry, numbering, element_id, comment);
+  return {element_id, node.next_sibling()};
+}
+
 std::tuple<ElementIdentifier, pugi::xml_node>
 parse_table_row_element(ElementRegistry &registry,
                         const NumberingRegistry &numbering,
@@ -190,6 +206,7 @@ parse_any_element_tree(ElementRegistry &registry,
       {"w:r", create_default_tree_parser(ElementType::span)},
       {"w:br", create_default_tree_parser(ElementType::line_break)},
       {"w:bookmarkStart", create_default_tree_parser(ElementType::bookmark)},
+      {"w:commentReference", parse_comment_reference},
       {"w:hyperlink", create_default_tree_parser(ElementType::link)},
       {"w:tbl", parse_table_element},
       {"w:gridCol", create_default_tree_parser(ElementType::table_column)},

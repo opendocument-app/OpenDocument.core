@@ -124,6 +124,11 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- Comments in odt and docx show: a marker where the comment sits and, while
+  it is hovered or focused, its author, date and text. They read as
+  `ElementType::annotation`, an `Annotation` with `author()` and `date()`
+  and its paragraphs as children, in the bindings too; plain text leaves
+  them out.
 - pptx pictures (`p:pic`) show, at their place and size.
 - pptx bullets and numbering show: `a:buChar`, `a:buAutoNum` and `a:buNone`
   through the master, layout and shape list styles, counted as LibreOffice

@@ -62,6 +62,7 @@ class SpanAdapter;
 class TextAdapter;
 class LinkAdapter;
 class BookmarkAdapter;
+class AnnotationAdapter;
 class ListAdapter;
 class ListItemAdapter;
 class TableAdapter;
@@ -338,6 +339,10 @@ public:
   }
   [[nodiscard]] virtual const BookmarkAdapter *
   bookmark_adapter([[maybe_unused]] const ElementIdentifier element_id) const {
+    return nullptr;
+  }
+  [[nodiscard]] virtual const AnnotationAdapter *annotation_adapter(
+      [[maybe_unused]] const ElementIdentifier element_id) const {
     return nullptr;
   }
   [[nodiscard]] virtual const ListAdapter *
@@ -814,6 +819,16 @@ public:
 
   [[nodiscard]] virtual std::string
   bookmark_name(ElementIdentifier element_id) const = 0;
+};
+
+class AnnotationAdapter {
+public:
+  virtual ~AnnotationAdapter() = default;
+
+  [[nodiscard]] virtual std::optional<std::string>
+  annotation_author(ElementIdentifier element_id) const = 0;
+  [[nodiscard]] virtual std::optional<std::string>
+  annotation_date(ElementIdentifier element_id) const = 0;
 };
 
 class ListAdapter {

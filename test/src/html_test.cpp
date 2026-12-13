@@ -1707,6 +1707,42 @@ std::string render_image_odt(const std::string &source,
   return std::move(out).str();
 }
 
+// A comment shows as a marker; its text, in the popover, is not editable yet
+// and stays out of the text it marks.
+TEST(html, a_comment_is_a_marker_with_its_text_beside_it) {
+  const std::string fodt =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document)"
+      R"( xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0")"
+      R"( xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0")"
+      R"( xmlns:dc="http://purl.org/dc/elements/1.1/")"
+      R"( office:version="1.3")"
+      R"( office:mimetype="application/vnd.oasis.opendocument.text">)"
+      R"(<office:body><office:text><text:p>a<office:annotation>)"
+      R"(<dc:creator>Ann &amp; Bo</dc:creator>)"
+      R"(<dc:date>2024-05-01T09:30:00</dc:date><text:p>note</text:p>)"
+      R"(</office:annotation>b</text:p></office:text></office:body>)"
+      R"(</office:document>)";
+  HtmlConfig config;
+  config.editable = true;
+  std::ostringstream out;
+  html::translate(open(File::from_memory(fodt),
+                       DecodeOptions::as(FileType::opendocument_text)),
+                  config)
+      .list_views()
+      .at(0)
+      .write_html(out);
+  const std::string html = std::move(out).str();
+  const std::size_t marker = html.find("<x-annotation");
+  const std::size_t end = html.find("</x-annotation>");
+  ASSERT_NE(marker, std::string::npos);
+  ASSERT_NE(end, std::string::npos);
+  const std::string inside = html.substr(marker, end - marker);
+  EXPECT_NE(inside.find("Ann &amp; Bo, 2024-05-01 09:30"), std::string::npos);
+  EXPECT_NE(inside.find("note"), std::string::npos);
+  EXPECT_EQ(inside.find("data-odr-id"), std::string::npos);
+}
+
 // The page still lists the resources of the rows that load later, so
 // `bring_offline` writes them.
 TEST(html, a_sheet_lists_the_images_of_a_chunk_that_loads_later) {

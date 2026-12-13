@@ -67,6 +67,7 @@ set(CMAKE_JAVA_COMPILE_FLAGS --release 17 -Xlint:all)
 add_jar(odr_java
         SOURCES
         "java/app/opendocument/core/AnchorType.java"
+        "java/app/opendocument/core/Annotation.java"
         "java/app/opendocument/core/Archive.java"
         "java/app/opendocument/core/ArchiveFile.java"
         "java/app/opendocument/core/BitmapFill.java"

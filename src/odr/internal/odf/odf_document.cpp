@@ -752,7 +752,8 @@ using AdapterBase = internal::RegistryElementAdapter<
     abstract::PageAdapter, abstract::SheetAdapter, abstract::SheetCellAdapter,
     abstract::MasterPageAdapter, abstract::LineBreakAdapter,
     abstract::ParagraphAdapter, abstract::SpanAdapter, abstract::TextAdapter,
-    abstract::LinkAdapter, abstract::BookmarkAdapter, abstract::ListAdapter,
+    abstract::LinkAdapter, abstract::BookmarkAdapter,
+    abstract::AnnotationAdapter, abstract::ListAdapter,
     abstract::ListItemAdapter, abstract::TableAdapter,
     abstract::TableColumnAdapter, abstract::TableRowAdapter,
     abstract::TableCellAdapter, abstract::FrameAdapter, abstract::ImageAdapter>;
@@ -2764,6 +2765,23 @@ public:
   [[nodiscard]] std::string
   bookmark_name(const ElementIdentifier element_id) const override {
     return get_node(element_id).attribute("text:name").value();
+  }
+
+  [[nodiscard]] std::optional<std::string>
+  annotation_author(const ElementIdentifier element_id) const override {
+    return child_text_(element_id, "dc:creator");
+  }
+  [[nodiscard]] std::optional<std::string>
+  annotation_date(const ElementIdentifier element_id) const override {
+    return child_text_(element_id, "dc:date");
+  }
+
+  [[nodiscard]] std::optional<std::string>
+  child_text_(const ElementIdentifier element_id, const char *name) const {
+    if (const pugi::xml_node child = get_node(element_id).child(name)) {
+      return child.text().get();
+    }
+    return std::nullopt;
   }
 
   [[nodiscard]] ListType
