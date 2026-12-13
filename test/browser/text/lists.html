@@ -645,12 +645,30 @@
         "as is an empty glyph",
         odr.editing.format({ listLabel: { bullet: "" } }) === false
       );
+      check(
+        "and a format along with a bullet list",
+        odr.editing.format({ list: "unordered", listLabel: { format: "roman_lower" } }) === false
+      );
       select(run(19).firstChild, 0);
       check(
         "and a paragraph in no list",
         odr.editing.format({ listLabel: { format: "roman_lower" } }) === false
       );
       check("and the page did not change", flow.innerHTML === source);
+
+      // a label along with the list change that makes it apply
+      reset();
+      select(run(19).firstChild, 0);
+      check(
+        "a label along with a list change is taken",
+        odr.editing.format({ list: "ordered", listLabel: { format: "roman_upper" } }) === true,
+        refusals
+      );
+      check(
+        "in the list it joins, whose style it changes",
+        outline(flow) === "before (I.{a (a){x})} II.{b} III.{c} IV.{after})",
+        outline(flow)
+      );
 
       // a label another participant gave
       reset();

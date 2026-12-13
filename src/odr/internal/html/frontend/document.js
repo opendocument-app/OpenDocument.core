@@ -2287,6 +2287,21 @@
     );
   }
 
+  /// The kind of list a label of @p label marks.
+  function kindOfLabel(label) {
+    return label.bullet !== undefined ? "unordered" : "ordered";
+  }
+
+  /// The kind of list @p paragraph is in once @p style's list change applies,
+  /// null where it is in none.
+  function kindAfter(paragraph, style) {
+    if (style.list !== undefined) {
+      return style.list;
+    }
+    var label = listLabelOf(paragraph);
+    return label === undefined ? null : kindOfLabel(label);
+  }
+
   /// Whether @p style names only properties the wire carries, and an
   /// `align` it knows.
   function knownStyle(style) {
@@ -2675,6 +2690,11 @@
         !listed &&
         !paragraphs.every(function (paragraph) {
           return setListLabel(paragraph, style.listLabel) !== null;
+        })) ||
+      (relabelling &&
+        listed &&
+        !paragraphs.every(function (paragraph) {
+          return kindAfter(paragraph, style) === kindOfLabel(style.listLabel);
         }))
     ) {
       refuse(null, "range", at);

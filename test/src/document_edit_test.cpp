@@ -2710,6 +2710,15 @@ TEST(DocumentEdit, labels_replay_as_the_page_sends_them) {
                 R"("label":{"bullet":"–"}})"));
   EXPECT_EQ(outline(made.root_element()),
             "(•{before}) | (1.{a (a){x})} 2.{b} 3.{c}) | (–{after})");
+
+  // a label along with the list change that makes it apply
+  const Document joined = listed_text();
+  joined.edit(ops(R"({"op":"setParagraphList","id":18,"from":null,)"
+                  R"("list":{"type":"ordered","level":0}},)"
+                  R"({"op":"setListLabel","id":18,"from":{"format":"decimal"},)"
+                  R"("label":{"format":"roman_upper"}})"));
+  EXPECT_EQ(outline(joined.root_element()),
+            "before | (I.{a (a){x})} II.{b} III.{c} IV.{after})");
 }
 
 TEST(DocumentEdit, a_label_changes_the_level_in_its_list) {
