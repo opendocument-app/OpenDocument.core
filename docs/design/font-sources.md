@@ -1,6 +1,6 @@
 # Font sources design
 
-Status: steps 1 to 3 built; 4 planned.
+Status: built.
 
 ## Problem
 
@@ -117,12 +117,20 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
 
 ### 4. The page says what is missing, and takes fonts late
 
-- The view writes, on `<body>`, the families no source resolved:
-  `data-odr-fonts-missing`. A host can download those and render again.
-- `odr.fonts.add(family, source, descriptors)` loads a face into the open
-  page through the `FontFace` api, so text in that family redraws without a
-  render. A text document's pages are laid out again, as after
-  `setTextScale`.
+`fonts.js`, in every document view:
+
+| Call | What it does |
+|------|--------------|
+| `odr.fonts.missing()` | a promise of the families the view names first in a `font-family` that no font draws, once the faces the sources offer for them have loaded or failed |
+| `odr.fonts.add(family, source, descriptors)` | loads `source`, a url or a font's bytes, as a face of `family` through the `FontFace` api; a promise of whether it loaded |
+
+- **The page knows, core does not.** Only the browser can tell whether a
+  name is installed. A family draws when text in it measures unlike the same
+  text in each generic family.
+- **A host downloads and adds.** It asks `missing()`, fetches what it can,
+  and calls `add()`, or puts the files in a `directory` source for the next
+  render. Text in the family redraws at once, and a paginated text document
+  lays out its pages again, as it does for every font that loads.
 
 ## Steps
 
