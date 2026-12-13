@@ -67,6 +67,38 @@ PageLayout read_page_layout(const pugi::xml_node body) {
 
   return result;
 }
+
+/// [ECMA-376] 17.9.6 `CT_Lvl`: a sequence.
+constexpr std::array<std::string_view, 12> level_property_order{
+    "w:start",  "w:numFmt", "w:lvlRestart", "w:pStyle",
+    "w:isLgl",  "w:suff",   "w:lvlText",    "w:lvlPicBulletId",
+    "w:legacy", "w:lvlJc",  "w:pPr",        "w:rPr"};
+
+/// `w:numFmt` of @p format, which numbers.
+const char *number_format_code(const ListNumberFormat format) {
+  switch (format) {
+  case ListNumberFormat::decimal_zero:
+    return "decimalZero";
+  case ListNumberFormat::letter_lower:
+    return "lowerLetter";
+  case ListNumberFormat::letter_upper:
+    return "upperLetter";
+  case ListNumberFormat::roman_lower:
+    return "lowerRoman";
+  case ListNumberFormat::roman_upper:
+    return "upperRoman";
+  default:
+    return "decimal";
+  }
+}
+
+/// The child @p name of @p lvl, put at its place where it is missing.
+pugi::xml_node level_property(const pugi::xml_node lvl, const char *name) {
+  const pugi::xml_node found = lvl.child(name);
+  return found ? found
+               : xml::insert_in_sequence(lvl, name, level_property_order);
+}
+
 } // namespace
 
 Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
@@ -233,59 +265,46 @@ std::string Document::default_numbering(const ListType type) {
   pugi::xml_node numbering = m_numbering_xml.document_element();
 
   std::uint32_t next_abstract_id = 0;
-  std::string abstract_id;
   for (const pugi::xml_node abstract : numbering.children("w:abstractNum")) {
-    const pugi::xml_attribute id = abstract.attribute("w:abstractNumId");
-    next_abstract_id = std::max(next_abstract_id, id.as_uint() + 1);
-    if (std::strcmp(abstract.child("w:name").attribute("w:val").value(),
-                    name) == 0) {
-      abstract_id = id.value();
-    }
+    next_abstract_id = std::max(
+        next_abstract_id, abstract.attribute("w:abstractNumId").as_uint() + 1);
   }
   std::uint32_t next_num_id = 1;
   for (const pugi::xml_node num : numbering.children("w:num")) {
-    const pugi::xml_attribute id = num.attribute("w:numId");
-    next_num_id = std::max(next_num_id, id.as_uint() + 1);
-    if (!abstract_id.empty() &&
-        abstract_id ==
-            num.child("w:abstractNumId").attribute("w:val").value()) {
-      return id.value();
-    }
+    next_num_id = std::max(next_num_id, num.attribute("w:numId").as_uint() + 1);
   }
 
   // [ECMA-376] 17.9.17 `CT_Numbering`: every `w:abstractNum` before every
   // `w:num`
-  if (abstract_id.empty()) {
-    abstract_id = std::to_string(next_abstract_id);
-    const pugi::xml_node first_num = numbering.child("w:num");
-    pugi::xml_node abstract =
-        first_num ? numbering.insert_child_before("w:abstractNum", first_num)
-                  : numbering.append_child("w:abstractNum");
-    abstract.append_attribute("w:abstractNumId").set_value(abstract_id.c_str());
-    abstract.append_child("w:multiLevelType")
+  const std::string abstract_id = std::to_string(next_abstract_id);
+  const pugi::xml_node first_num = numbering.child("w:num");
+  pugi::xml_node abstract =
+      first_num ? numbering.insert_child_before("w:abstractNum", first_num)
+                : numbering.append_child("w:abstractNum");
+  abstract.append_attribute("w:abstractNumId").set_value(abstract_id.c_str());
+  abstract.append_child("w:multiLevelType")
+      .append_attribute("w:val")
+      .set_value("hybridMultilevel");
+  abstract.append_child("w:name").append_attribute("w:val").set_value(name);
+  static constexpr std::array<const char *, 3> formats{"decimal", "lowerLetter",
+                                                       "lowerRoman"};
+  static constexpr std::array<const char *, 3> bullets{"•", "◦", "▪"};
+  for (std::uint32_t level = 0; level < 9; ++level) {
+    pugi::xml_node lvl = abstract.append_child("w:lvl");
+    lvl.append_attribute("w:ilvl").set_value(level);
+    lvl.append_child("w:start").append_attribute("w:val").set_value(1);
+    lvl.append_child("w:numFmt")
         .append_attribute("w:val")
-        .set_value("hybridMultilevel");
-    abstract.append_child("w:name").append_attribute("w:val").set_value(name);
-    static constexpr std::array<const char *, 3> formats{
-        "decimal", "lowerLetter", "lowerRoman"};
-    static constexpr std::array<const char *, 3> bullets{"•", "◦", "▪"};
-    for (std::uint32_t level = 0; level < 9; ++level) {
-      pugi::xml_node lvl = abstract.append_child("w:lvl");
-      lvl.append_attribute("w:ilvl").set_value(level);
-      lvl.append_child("w:start").append_attribute("w:val").set_value(1);
-      lvl.append_child("w:numFmt")
-          .append_attribute("w:val")
-          .set_value(ordered ? formats.at(level % 3) : "bullet");
-      const std::string text = ordered ? "%" + std::to_string(level + 1) + "."
-                                       : bullets.at(level % 3);
-      lvl.append_child("w:lvlText")
-          .append_attribute("w:val")
-          .set_value(text.c_str());
-      lvl.append_child("w:lvlJc").append_attribute("w:val").set_value("left");
-      pugi::xml_node indent = lvl.append_child("w:pPr").append_child("w:ind");
-      indent.append_attribute("w:left").set_value(720 * (level + 1));
-      indent.append_attribute("w:hanging").set_value(360);
-    }
+        .set_value(ordered ? formats.at(level % 3) : "bullet");
+    const std::string text =
+        ordered ? "%" + std::to_string(level + 1) + "." : bullets.at(level % 3);
+    lvl.append_child("w:lvlText")
+        .append_attribute("w:val")
+        .set_value(text.c_str());
+    lvl.append_child("w:lvlJc").append_attribute("w:val").set_value("left");
+    pugi::xml_node indent = lvl.append_child("w:pPr").append_child("w:ind");
+    indent.append_attribute("w:left").set_value(720 * (level + 1));
+    indent.append_attribute("w:hanging").set_value(360);
   }
 
   const std::string num_id = std::to_string(next_num_id);
@@ -301,6 +320,59 @@ std::string Document::default_numbering(const ListType type) {
                                            m_styles_xml.document_element());
   m_numbering_changed = true;
   return num_id;
+}
+
+void Document::set_numbering_label(const std::string &num_id,
+                                   const std::uint32_t level,
+                                   const ListLabel &label) {
+  const ListNumberFormat current =
+      m_numbering_registry.level(num_id, level).format();
+  if (label.is_bulleted() != (current == ListNumberFormat::bullet) ||
+      current == ListNumberFormat::none) {
+    throw UnsupportedOperation();
+  }
+  const pugi::xml_node abstract =
+      m_numbering_registry.abstract_numbering(num_id);
+  const std::string_view abstract_id =
+      abstract.attribute("w:abstractNumId").value();
+  std::vector<pugi::xml_node> levels;
+  for (const pugi::xml_node lvl : abstract.children("w:lvl")) {
+    if (lvl.attribute("w:ilvl").as_uint() == level) {
+      levels.push_back(lvl);
+    }
+  }
+  if (levels.empty()) {
+    throw UnsupportedOperation();
+  }
+  // an override of the level in a numbering of it would win over the change
+  for (const pugi::xml_node num :
+       m_numbering_xml.document_element().children("w:num")) {
+    if (abstract_id !=
+        num.child("w:abstractNumId").attribute("w:val").value()) {
+      continue;
+    }
+    for (const pugi::xml_node override_node : num.children("w:lvlOverride")) {
+      if (const pugi::xml_node lvl = override_node.child("w:lvl");
+          lvl && override_node.attribute("w:ilvl").as_uint() == level) {
+        levels.push_back(lvl);
+      }
+    }
+  }
+  for (const pugi::xml_node lvl : levels) {
+    if (label.is_bulleted()) {
+      // a glyph in Unicode, not in the symbol font the old one was in
+      lvl.child("w:rPr").remove_child("w:rFonts");
+      xml::set_attribute(level_property(lvl, "w:lvlText"), "w:val",
+                         label.bullet().c_str());
+    } else {
+      xml::set_attribute(level_property(lvl, "w:numFmt"), "w:val",
+                         number_format_code(label.number_format()));
+    }
+  }
+
+  m_numbering_registry = NumberingRegistry(m_numbering_xml.document_element(),
+                                           m_styles_xml.document_element());
+  m_numbering_changed = true;
 }
 
 std::string Document::restart_numbering(const std::string &num_id,
@@ -705,6 +777,13 @@ public:
     renumber_lists_();
   }
 
+  void paragraph_set_list_label(const ElementIdentifier element_id,
+                                const ListLabel &label) const override {
+    const pugi::xml_node node = get_node(element_id);
+    m_document->set_numbering_label(list_num_id(node), list_level(node), label);
+    renumber_lists_();
+  }
+
   [[nodiscard]] ParagraphStyle
   paragraph_style(const ElementIdentifier element_id) const override {
     return get_intermediate_style(element_id).paragraph_style;
@@ -884,13 +963,23 @@ public:
   [[nodiscard]] std::optional<ListDefinition>
   list_definition(const ElementIdentifier element_id) const override {
     std::string num_id = list_num_id(get_node(element_id));
+    const NumberingRegistry &numbering = m_document->numbering_registry();
     // [ECMA-376] 17.9.3: nine levels
     std::vector<ListLevel> levels;
     levels.reserve(9);
     for (std::uint32_t level = 0; level < 9; ++level) {
-      levels.push_back(m_document->numbering_registry().level(num_id, level));
+      levels.push_back(numbering.level(num_id, level));
     }
-    return ListDefinition(std::move(num_id), std::move(levels));
+    ListDefinition result(num_id, std::move(levels));
+    // a label changes the abstract numbering, which other `w:numId`s share
+    if (const std::string_view abstract_id =
+            numbering.abstract_numbering(num_id)
+                .attribute("w:abstractNumId")
+                .value();
+        !abstract_id.empty()) {
+      return result.with_family("w:abstractNum " + std::string(abstract_id));
+    }
+    return result;
   }
 
   [[nodiscard]] std::string

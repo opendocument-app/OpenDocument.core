@@ -828,11 +828,16 @@ final class DocumentSaveTests: XCTestCase {
     let definition = try XCTUnwrap(
       root.firstDescendant(ofType: List.self)?.definition)
     XCTAssertEqual(definition.style, style)
+    XCTAssertNil(definition.family)
     XCTAssertEqual(definition.levels.first?.format, .decimal)
     XCTAssertEqual(paragraph.listStart?.intValue, 1)
     try paragraph.setListStart(4)
     XCTAssertEqual(paragraph.listStart?.intValue, 4)
     try paragraph.setListStart(nil)
+    XCTAssertEqual(paragraph.listLabel, ListLabel.numbered(.decimal))
+    try paragraph.setListLabel(XCTUnwrap(ListLabel.numbered(.romanLower)))
+    XCTAssertEqual(paragraph.listLabel?.format, .romanLower)
+    XCTAssertNil(ListLabel.numbered(.bullet))
 
     try paragraph.removeList()
     XCTAssertNil(paragraph.list)

@@ -39,6 +39,11 @@ nlohmann::json list_count_json(const ListCount &count);
 /// @p definition as the page reads it from `data-odr-list`: `style` and
 /// `levels`.
 nlohmann::json list_definition_json(const ListDefinition &definition);
+/// The `label` of a `setListLabel` op: `{"format": "roman_lower"}` for a
+/// number format, `{"bullet": "–"}` for a bullet.
+ListLabel parse_list_label(const nlohmann::json &json);
+/// @ref parse_list_label's form of @p label.
+nlohmann::json list_label_json(const ListLabel &label);
 
 /// Applies version-3 edit envelopes to one document; see
 /// `docs/design/document-editing.md`. The ids an envelope creates stay

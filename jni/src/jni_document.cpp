@@ -1005,6 +1005,39 @@ Java_app_opendocument_core_Paragraph_setListStartNative(JNIEnv *env, jobject,
   });
 }
 
+extern "C" JNIEXPORT jint JNICALL
+Java_app_opendocument_core_Paragraph_listFormatNative(JNIEnv *env, jobject,
+                                                      jlong handle) {
+  return guarded(env, [&] {
+    const odr::ListLabel label = element(handle).as_paragraph().list_label();
+    return static_cast<jint>(label.is_bulleted() ? odr::ListNumberFormat::bullet
+                                                 : label.number_format());
+  });
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_app_opendocument_core_Paragraph_listBulletNative(JNIEnv *env, jobject,
+                                                      jlong handle) {
+  return guarded(env, [&] {
+    const odr::ListLabel label = element(handle).as_paragraph().list_label();
+    return to_jstring(env, label.is_bulleted() ? label.bullet() : "");
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Paragraph_setListLabelNative(JNIEnv *env, jobject,
+                                                        jlong handle,
+                                                        jint format,
+                                                        jstring bullet) {
+  guarded(env, [&] {
+    const auto number_format = static_cast<odr::ListNumberFormat>(format);
+    element(handle).as_paragraph().set_list_label(
+        number_format == odr::ListNumberFormat::bullet
+            ? odr::ListLabel::bulleted(to_string(env, bullet))
+            : odr::ListLabel::numbered(number_format));
+  });
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_app_opendocument_core_Paragraph_removeListNative(JNIEnv *env, jobject,
                                                       jlong handle) {
@@ -1110,8 +1143,11 @@ Java_app_opendocument_core_ListElement_definitionNative(JNIEnv *env, jobject,
     }
     return odr_jni::new_object(
         env, "app/opendocument/core/ListDefinition",
-        "(Ljava/lang/String;[Lapp/opendocument/core/ListLevel;)V",
+        "(Ljava/lang/String;Ljava/lang/String;[Lapp/opendocument/core/"
+        "ListLevel;)V",
         to_jstring(env, definition->style()),
+        definition->has_family() ? to_jstring(env, definition->family())
+                                 : nullptr,
         make_list_levels(env, definition->levels()));
   });
 }

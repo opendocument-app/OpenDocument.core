@@ -86,8 +86,24 @@ export interface ListCount extends ListLevel {
  * level of it from 0. */
 export interface ListDefinition {
   style: string;
+  /** Where a label change reaches more lists than those of `style`: in
+   * docx, every `w:numId` of one `w:abstractNum`. */
+  family?: string;
   levels: ListLevel[];
 }
+
+/** How a list level marks its items: a number in a format, or a bullet. */
+export type ListLabel =
+  | {
+      format:
+        | 'decimal'
+        | 'decimal_zero'
+        | 'letter_lower'
+        | 'letter_upper'
+        | 'roman_lower'
+        | 'roman_upper';
+    }
+  | { bullet: string };
 
 /** What `Document.setCellStyle` states on a cell: the keys of `TextStyle`
  * but `highlight`, and the cell's own ground and alignment. */
@@ -709,6 +725,19 @@ export declare class Document {
    * level or a paragraph in no list
    */
   setListStart(id: number, start: number | null): this;
+  /**
+   * How a paragraph's level of its list marks its items.
+   * @throws OdrError `value_not_stated` where it is in no list
+   */
+  listLabel(id: number): ListLabel;
+  /**
+   * Marks the items at a paragraph's level, in every list of its list's
+   * style, with `label`: another number format for a numbered level,
+   * another glyph for a bulleted one.
+   * @throws OdrError `unsupported_operation` for a switch between the two,
+   * which is `setParagraphList`'s, and for a paragraph in no list
+   */
+  setListLabel(id: number, label: ListLabel): this;
   /** `afterId` of 0 splits before every child. */
   splitParagraph(paragraphId: number, afterId?: number): number;
   mergeParagraphWithNext(paragraphId: number): this;

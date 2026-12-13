@@ -58,6 +58,10 @@ NS_SWIFT_NAME(ListDefinition)
 @interface ODRListDefinition : NSObject
 /// An ODF list style's name or a docx `w:numId`.
 @property(nonatomic, readonly, copy) NSString *style;
+/// Where a change of a level's label reaches more lists than those of
+/// `style`: in docx, every `w:numId` of one `w:abstractNum`; nil where it
+/// reaches no more.
+@property(nonatomic, readonly, copy, nullable) NSString *family;
 /// From level 0.
 @property(nonatomic, readonly, copy) NSArray<ODRListLevel *> *levels;
 
@@ -77,6 +81,26 @@ NS_SWIFT_NAME(ParagraphList)
 - (instancetype)initWithType:(ODRListType)type level:(NSUInteger)level;
 /// A copy in the list style @p style.
 - (ODRParagraphList *)withStyle:(NSString *)style;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+/// How a list level marks its items: a number in a format, or a bullet —
+/// `odr::ListLabel`.
+NS_SWIFT_NAME(ListLabel)
+@interface ODRListLabel : NSObject
+/// `ODRListNumberFormatBullet` where bulleted.
+@property(nonatomic, readonly) ODRListNumberFormat format;
+/// The glyph; nil where numbered.
+@property(nonatomic, readonly, copy, nullable) NSString *bullet;
+
+/// nil for `ODRListNumberFormatNone` and `ODRListNumberFormatBullet`.
++ (nullable instancetype)numberedWithFormat:(ODRListNumberFormat)format
+    NS_SWIFT_NAME(numbered(_:));
+/// nil for an empty glyph.
++ (nullable instancetype)bulletedWithGlyph:(NSString *)glyph
+    NS_SWIFT_NAME(bulleted(_:));
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -332,6 +356,14 @@ NS_SWIFT_NAME(Paragraph)
 /// nearest numbered list before it. A nested item, a bulleted level and a
 /// paragraph in no list refuse with `ODRErrorUnsupportedOperation`.
 - (BOOL)setListStart:(nullable NSNumber *)start error:(NSError **)error;
+/// How the paragraph's level of its list marks its items; nil where it is in
+/// no list.
+@property(nonatomic, readonly, nullable) ODRListLabel *listLabel;
+/// Marks the items at the paragraph's level, in every list of its list's
+/// style, with `label`: another number format for a numbered level, another
+/// glyph for a bulleted one. Switching between the two, which is `setList`'s,
+/// and a paragraph in no list refuse with `ODRErrorUnsupportedOperation`.
+- (BOOL)setListLabel:(ODRListLabel *)label error:(NSError **)error;
 @end
 
 /// `odr::Span`.

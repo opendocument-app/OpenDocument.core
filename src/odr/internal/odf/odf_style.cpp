@@ -1383,10 +1383,6 @@ StyleRegistry::create_text_box_style(pugi::xml_node automatic_styles) {
 
 std::string StyleRegistry::default_list_style(pugi::xml_node automatic_styles,
                                               const ListType type) {
-  const std::pair key{automatic_styles, type};
-  if (const auto it = m_list_styles.find(key); it != m_list_styles.end()) {
-    return it->second;
-  }
   const bool ordered = type == ListType::ordered;
   std::string name;
   for (std::uint32_t number = 1;; ++number) {
@@ -1430,7 +1426,6 @@ std::string StyleRegistry::default_list_style(pugi::xml_node automatic_styles,
   }
 
   m_index_list_style[name] = node;
-  m_list_styles[key] = name;
   return name;
 }
 

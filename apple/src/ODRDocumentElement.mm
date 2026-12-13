@@ -667,6 +667,77 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
   });
 }
 
+- (nullable ODRListLabel *)listLabel {
+  return guarded_value(
+      [&]() -> ODRListLabel * {
+        const odr::Paragraph paragraph = self.handle.as_paragraph();
+        if (!paragraph.list().has_value()) {
+          return nil;
+        }
+        const odr::ListLabel label = paragraph.list_label();
+        return label.is_bulleted()
+                   ? [ODRListLabel
+                         bulletedWithGlyph:to_nsstring(label.bullet())]
+                   : [ODRListLabel
+                         numberedWithFormat:static_cast<ODRListNumberFormat>(
+                                                label.number_format())];
+      },
+      nil);
+}
+
+- (BOOL)setListLabel:(ODRListLabel *)label error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_paragraph().set_list_label(
+        label.format == ODRListNumberFormatBullet
+            ? odr::ListLabel::bulleted(to_string(label.bullet))
+            : odr::ListLabel::numbered(
+                  static_cast<odr::ListNumberFormat>(label.format)));
+    return YES;
+  });
+}
+
+@end
+
+@implementation ODRListLabel
+
+- (instancetype)initWithFormat:(ODRListNumberFormat)format
+                        bullet:(nullable NSString *)bullet {
+  if ((self = [super init]) != nil) {
+    _format = format;
+    _bullet = [bullet copy];
+  }
+  return self;
+}
+
++ (nullable instancetype)numberedWithFormat:(ODRListNumberFormat)format {
+  if (format == ODRListNumberFormatNone ||
+      format == ODRListNumberFormatBullet) {
+    return nil;
+  }
+  return [[ODRListLabel alloc] initWithFormat:format bullet:nil];
+}
+
++ (nullable instancetype)bulletedWithGlyph:(NSString *)glyph {
+  if (glyph.length == 0) {
+    return nil;
+  }
+  return [[ODRListLabel alloc] initWithFormat:ODRListNumberFormatBullet
+                                       bullet:glyph];
+}
+
+- (BOOL)isEqual:(id)object {
+  if (![object isKindOfClass:[ODRListLabel class]]) {
+    return NO;
+  }
+  ODRListLabel *const other = object;
+  return _format == other.format &&
+         (_bullet == other.bullet || [_bullet isEqualToString:other.bullet]);
+}
+
+- (NSUInteger)hash {
+  return static_cast<NSUInteger>(_format) ^ _bullet.hash;
+}
+
 @end
 
 @implementation ODRParagraphList
@@ -873,6 +944,7 @@ list_levels(const std::vector<odr::ListLevel> &levels) {
 - (instancetype)initWithHandle:(const odr::ListDefinition &)definition {
   if ((self = [super init]) != nil) {
     _style = to_nsstring(definition.style());
+    _family = definition.has_family() ? to_nsstring(definition.family()) : nil;
     _levels = list_levels(definition.levels());
   }
   return self;

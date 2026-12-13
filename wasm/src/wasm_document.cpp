@@ -290,6 +290,25 @@ emscripten::val set_list_start(const Handle handle, const double id,
   });
 }
 
+emscripten::val list_label(const Handle handle, const double id) {
+  return guarded([&] {
+    return ok(emscripten::val(
+        internal::list_label_json(
+            element_of(session(handle), id).as_paragraph().list_label())
+            .dump()));
+  });
+}
+
+emscripten::val set_list_label(const Handle handle, const double id,
+                               const emscripten::val label) {
+  return guarded([&] {
+    element_of(session(handle), id)
+        .as_paragraph()
+        .set_list_label(internal::parse_list_label(style_json(label)));
+    return ok();
+  });
+}
+
 emscripten::val set_cell_style(const Handle handle, const double sheet,
                                const double column, const double row,
                                const emscripten::val style) {
@@ -584,6 +603,8 @@ EMSCRIPTEN_BINDINGS(odr_document) {
   emscripten::function("listDefinition", &odr::wasm::list_definition);
   emscripten::function("listStart", &odr::wasm::list_start);
   emscripten::function("setListStart", &odr::wasm::set_list_start);
+  emscripten::function("listLabel", &odr::wasm::list_label);
+  emscripten::function("setListLabel", &odr::wasm::set_list_label);
   emscripten::function("splitParagraph", &odr::wasm::split_paragraph);
   emscripten::function("mergeParagraphWithNext",
                        &odr::wasm::merge_paragraph_with_next);

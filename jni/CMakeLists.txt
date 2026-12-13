@@ -141,6 +141,7 @@ add_jar(odr_java
         "java/app/opendocument/core/ListDefinition.java"
         "java/app/opendocument/core/ListElement.java"
         "java/app/opendocument/core/ListItem.java"
+        "java/app/opendocument/core/ListLabel.java"
         "java/app/opendocument/core/ListLevel.java"
         "java/app/opendocument/core/ListNumberFormat.java"
         "java/app/opendocument/core/ListType.java"

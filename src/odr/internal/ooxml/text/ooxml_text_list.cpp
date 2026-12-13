@@ -178,6 +178,11 @@ NumberingRegistry::abstract_numbering_(const std::string &num_id,
   return abstract_it->second;
 }
 
+pugi::xml_node
+NumberingRegistry::abstract_numbering(const std::string &num_id) const {
+  return abstract_numbering_(num_id, 0);
+}
+
 bool NumberingRegistry::has(const std::string &num_id) const {
   return m_numbering.contains(num_id);
 }

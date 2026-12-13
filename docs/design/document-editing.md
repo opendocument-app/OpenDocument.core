@@ -125,6 +125,7 @@ trusts it.
 | `setParagraphStyle` | `id`, `from`, `style` | states the alignment of one paragraph | `setParagraphStyle`, swapped |
 | `setParagraphList` | `id`, `from`, `list` | puts one paragraph into a list, `{type, level, style}` with `type` `ordered` or `unordered` and an optional `style`, or out of it with `null`; see [`list-editing.md`](list-editing.md) | `setParagraphList` back to the list it was in, with the style resolved |
 | `setListStart` | `id`, `from`, `start` | starts the numbering again at `start` at one first-level item of a numbered list, or lets it count on with `null`; see [`list-editing.md`](list-editing.md) | `setListStart`, swapped; none where `null` makes a list continue another |
+| `setListLabel` | `id`, `from`, `label` | marks the paragraph's level of its list style with `label`, `{format}` for a numbered one or `{bullet}` for a bulleted one; see [`list-editing.md`](list-editing.md) | `setListLabel`, swapped |
 | `setCell` | `sheet`, `column`, `row`, `from`, `value` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | `setCell`, swapped |
 | `setCellStyle`, `setRowStyle`, `setColumnStyle` | as there, `from` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | swapped |
 | `insertRows`, `insertColumns` | `sheet`, `row` or `column`, `count` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | the delete |

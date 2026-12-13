@@ -1,5 +1,7 @@
 #include <odr/style.hpp>
 
+#include <odr/exceptions.hpp>
+
 #include <utility>
 
 namespace odr {
@@ -157,7 +159,24 @@ const std::vector<ListLevel> &ListCount::above() const noexcept {
 ListDefinition::ListDefinition(std::string style, std::vector<ListLevel> levels)
     : m_style{std::move(style)}, m_levels{std::move(levels)} {}
 
+ListDefinition ListDefinition::with_family(std::string family) const {
+  ListDefinition result = *this;
+  result.m_family = std::move(family);
+  return result;
+}
+
 const std::string &ListDefinition::style() const noexcept { return m_style; }
+
+bool ListDefinition::has_family() const noexcept {
+  return m_family.has_value();
+}
+
+const std::string &ListDefinition::family() const {
+  if (!m_family.has_value()) {
+    throw ValueNotStated();
+  }
+  return *m_family;
+}
 
 const std::vector<ListLevel> &ListDefinition::levels() const noexcept {
   return m_levels;

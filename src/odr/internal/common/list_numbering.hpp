@@ -10,6 +10,11 @@
 
 namespace odr::internal {
 
+/// @p format as the page and the ops spell it, `letter_lower`.
+const char *list_number_format_name(ListNumberFormat format);
+/// The format @p name spells, none where it spells no format.
+std::optional<ListNumberFormat> parse_list_number_format(std::string_view name);
+
 /// A resolved list item label.
 struct ListMarker final {
   std::string text;

@@ -427,12 +427,21 @@ public:
   /// @p style is an ODF list style's name or a docx `w:numId`.
   ListDefinition(std::string style, std::vector<ListLevel> levels);
 
+  /// This definition, reaching the lists of @p family as well.
+  [[nodiscard]] ListDefinition with_family(std::string family) const;
+
   [[nodiscard]] const std::string &style() const noexcept;
+  /// Whether a change of a level's label reaches more lists than those of
+  /// `style`: in docx, every `w:numId` of one `w:abstractNum`.
+  [[nodiscard]] bool has_family() const noexcept;
+  /// @throws ValueNotStated where it has none.
+  [[nodiscard]] const std::string &family() const;
   /// From level 0.
   [[nodiscard]] const std::vector<ListLevel> &levels() const noexcept;
 
 private:
   std::string m_style;
+  std::optional<std::string> m_family;
   std::vector<ListLevel> m_levels;
 };
 

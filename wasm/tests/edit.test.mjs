@@ -341,6 +341,10 @@ describe('edit', () => {
       assert.match(doc.render(0).html, /4\./);
       assert.throws(() => doc.setListStart(id, 0), OdrError);
       doc.setListStart(id, null);
+      assert.deepEqual(doc.listLabel(id), { format: 'decimal' });
+      doc.setListLabel(id, { format: 'roman_upper' });
+      assert.match(doc.render(0).html, /IV\./);
+      assert.throws(() => doc.setListLabel(id, { bullet: '-' }), OdrError);
       doc.setParagraphList(id, null);
       assert.equal(doc.paragraphList(id), null);
       assert.equal(doc.listItemCount(id), null);

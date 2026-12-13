@@ -2497,7 +2497,7 @@ TEST(DocumentEdit, a_level_higher_takes_the_items_under_it_along) {
   }
 }
 
-TEST(DocumentEdit, odt_a_new_list_style_is_written_once) {
+TEST(DocumentEdit, odt_each_new_list_writes_a_style_of_its_own) {
   const Document document = listed_text();
   paragraph_with(document, "before")
       .as_paragraph()
@@ -2511,7 +2511,9 @@ TEST(DocumentEdit, odt_a_new_list_style_is_written_once) {
                        R"(<text:list-level-style-bullet text:level="1" )"
                        R"(text:bullet-char="•">)"),
             std::string::npos);
-  EXPECT_EQ(saved.find("odrBullets2"), std::string::npos);
+  EXPECT_NE(saved.find(R"(<text:list text:style-name="odrBullets2">)"),
+            std::string::npos);
+  EXPECT_EQ(saved.find("odrBullets3"), std::string::npos);
 }
 
 TEST(DocumentEdit, docx_a_list_without_a_numbering_part_writes_one) {
@@ -2687,6 +2689,112 @@ TEST(DocumentEdit, restarts_replay_as_the_page_sends_them) {
           R"({"op":"setListStart","id":16,"from":1,"start":null})"));
   EXPECT_EQ(outline(continued.root_element()),
             "before | (1.{a (a){x})}) | b | (2.{c}) | after");
+}
+
+TEST(DocumentEdit, a_label_changes_the_level_in_its_list) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const Paragraph a = paragraph_with(document, "a").as_paragraph();
+    EXPECT_EQ(a.list_label(), ListLabel::numbered(ListNumberFormat::decimal));
+    // docx changes the abstract numbering, which other `w:numId`s may share
+    EXPECT_EQ(a.parent().parent().as_list().definition()->has_family(), docx);
+
+    a.set_list_label(ListLabel::numbered(ListNumberFormat::roman_upper));
+    const std::string upper =
+        docx ? "before | (I.{a (I.1.{x})} II.{b} III.{c}) | after"
+             : "before | (I.{a (a){x})} II.{b} III.{c}) | after";
+    EXPECT_EQ(outline(document.root_element()), upper);
+    EXPECT_EQ(a.list_label(),
+              ListLabel::numbered(ListNumberFormat::roman_upper));
+    EXPECT_EQ(outline(reopened(document).root_element()), upper);
+
+    paragraph_with(document, "x")
+        .as_paragraph()
+        .set_list_label(ListLabel::numbered(ListNumberFormat::letter_upper));
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (I.{a (I.A.{x})} II.{b} III.{c}) | after"
+                   : "before | (I.{a (A){x})} II.{b} III.{c}) | after");
+
+    EXPECT_THROW(a.set_list_label(ListLabel::bulleted("-")),
+                 UnsupportedOperation);
+    const Paragraph after = paragraph_with(document, "after").as_paragraph();
+    EXPECT_THROW(after.set_list_label(ListLabel::bulleted("-")),
+                 UnsupportedOperation);
+    EXPECT_THROW(std::ignore = after.list_label(), ValueNotStated);
+  }
+}
+
+TEST(DocumentEdit, a_level_that_shows_no_number_takes_no_label) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format=""/>)"
+      R"(</text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text>)"
+      R"(<text:list text:style-name="L1"><text:list-item><text:p>a</text:p>)"
+      R"(</text:list-item></text:list></office:text></office:body>)"
+      R"(</office:document>)";
+  const Document document =
+      DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(source),
+                                           {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Paragraph a = paragraph_with(document, "a").as_paragraph();
+  EXPECT_FALSE(a.list_label().is_bulleted());
+  EXPECT_EQ(a.list_label().number_format(), ListNumberFormat::none);
+  EXPECT_THROW(a.set_list_label(ListLabel::numbered(ListNumberFormat::decimal)),
+               UnsupportedOperation);
+}
+
+TEST(DocumentEdit, a_bullet_takes_another_glyph) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const Paragraph after = paragraph_with(document, "after").as_paragraph();
+    after.set_list(ParagraphList(ListType::unordered, 0));
+    after.set_list_label(ListLabel::bulleted("–"));
+    EXPECT_EQ(after.list_label(), ListLabel::bulleted("–"));
+    EXPECT_EQ(outline(document.root_element())
+                  .substr(outline(document.root_element()).rfind(" | ")),
+              " | (–{after})");
+    EXPECT_THROW(
+        after.set_list_label(ListLabel::numbered(ListNumberFormat::decimal)),
+        UnsupportedOperation);
+    EXPECT_EQ(outline(reopened(document).root_element()),
+              outline(document.root_element()));
+  }
+}
+
+TEST(DocumentEdit, every_list_made_afresh_has_labels_of_its_own) {
+  const std::string odt =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:body><office:text>)"
+      R"(<text:p>one</text:p><text:p>two</text:p><text:p>three</text:p>)"
+      R"(<text:p>four</text:p></office:text></office:body></office:document>)";
+  const auto run = [](const char *text) {
+    return std::string("<w:p><w:r><w:t>") + text + "</w:t></w:r></w:p>";
+  };
+  for (const Document &document :
+       {DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(odt),
+                                             {}, Logger::null()))
+            .as_document_file()
+            .document(),
+        docx_of(run("one") + run("two") + run("three") + run("four"))}) {
+    for (const char *text : {"one", "two", "four"}) {
+      paragraph_with(document, text)
+          .as_paragraph()
+          .set_list(ParagraphList(ListType::ordered, 0));
+    }
+    paragraph_with(document, "one")
+        .as_paragraph()
+        .set_list_label(ListLabel::numbered(ListNumberFormat::roman_lower));
+    EXPECT_EQ(outline(document.root_element()),
+              "(i.{one} ii.{two}) | three | (1.{four})");
+    EXPECT_EQ(outline(reopened(document).root_element()),
+              "(i.{one} ii.{two}) | three | (1.{four})");
+  }
 }
 
 TEST(DocumentEdit, a_list_switched_whole_replays_as_the_page_sends_it) {
