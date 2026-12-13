@@ -49,6 +49,8 @@ The release run heads these entries with the version and opens a fresh
   which on a caret in a list switch the whole list. Tab and Shift+Tab move an
   item a level. Enter in an empty item and Backspace at the start of one take
   it out of its list. `onSelectionChange` reports `list` and `level`.
+- The page restarts a numbered list at an item or lets it count on:
+  `format({listStart: n | null})`, with `listStart` in `onSelectionChange`.
 - The bindings put a paragraph into a list and out: `ParagraphList` and
   `Paragraph.list` / `set_list` / `remove_list` in Python, Java and Swift, and
   `Document.paragraphList` / `setParagraphList` in JavaScript.

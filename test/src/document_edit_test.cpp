@@ -2671,6 +2671,24 @@ TEST(DocumentEdit, only_a_first_level_numbered_item_restarts) {
   }
 }
 
+TEST(DocumentEdit, restarts_replay_as_the_page_sends_them) {
+  // `test/browser/text/lists.html`, a restart at `b`, then `b` out of its
+  // list and `c` restarted and counted on again
+  const Document restarted = listed_text();
+  restarted.edit(ops(R"({"op":"setListStart","id":13,"from":null,"start":5})"));
+  EXPECT_EQ(outline(restarted.root_element()),
+            "before | (1.{a (a){x})} 5.{b} 6.{c}) | after");
+
+  const Document continued = listed_text();
+  continued.edit(
+      ops(R"({"op":"setParagraphList","id":13,"from":{"type":"ordered",)"
+          R"("level":0,"style":"L1"},"list":null},)"
+          R"({"op":"setListStart","id":16,"from":null,"start":1},)"
+          R"({"op":"setListStart","id":16,"from":1,"start":null})"));
+  EXPECT_EQ(outline(continued.root_element()),
+            "before | (1.{a (a){x})}) | b | (2.{c}) | after");
+}
+
 TEST(DocumentEdit, a_list_switched_whole_replays_as_the_page_sends_it) {
   // `test/browser/text/lists.html`, a bullet toggle on a caret in `b`
   const Document document = listed_text();
