@@ -402,7 +402,11 @@ describe('edit', () => {
           assert.throws(call, OdrError);
         }
       }
-      assert.doesNotMatch(doc.render().html, /font-weight:bold/);
+      // a comment's author is bold in every view
+      assert.doesNotMatch(
+        doc.render().html,
+        /(?<!odr-annotation-head\{)font-weight:bold/,
+      );
     } finally {
       doc.close();
     }
