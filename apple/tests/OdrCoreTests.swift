@@ -1464,6 +1464,25 @@ final class DocumentCreateTests: XCTestCase {
     }
   }
 
+  func testACommentReadsAsAnAnnotation() throws {
+    let path = try write(
+      #"<?xml version="1.0" encoding="UTF-8"?><office:document"#
+        + #" xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0""#
+        + #" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0""#
+        + #" xmlns:dc="http://purl.org/dc/elements/1.1/""#
+        + #" office:mimetype="application/vnd.oasis.opendocument.text">"#
+        + "<office:body><office:text><text:p>a<office:annotation>"
+        + "<dc:creator>Ann</dc:creator><text:p>note</text:p>"
+        + "</office:annotation>b</text:p></office:text></office:body>"
+        + "</office:document>",
+      as: "comment.fodt")
+    let document = try DecodedFile.decode(path: path).asDocumentFile().document()
+    let root = try XCTUnwrap(document.rootElement())
+    let annotation = try XCTUnwrap(root.firstDescendant(ofType: Annotation.self))
+    XCTAssertEqual(annotation.author, "Ann")
+    XCTAssertNil(annotation.date)
+  }
+
   func testATableGoesBeforeAParagraphOfTheBody() throws {
     let document = try Document.create(fileType: .openDocumentText)
     let root = try XCTUnwrap(document.rootElement())

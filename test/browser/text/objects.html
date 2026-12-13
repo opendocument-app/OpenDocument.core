@@ -440,6 +440,25 @@
         );
 
         reset();
+        var comment = document.createElement("x-annotation");
+        comment.setAttribute("contenteditable", "false");
+        comment.innerHTML =
+          '<aside><x-p style="display:block;"><x-s>note</x-s></x-p></aside>';
+        byId(2).replaceChild(comment, byId(4));
+        var span = document.createRange();
+        span.setStart(byId(3).firstChild, 0);
+        span.setEnd(byId(5).firstChild, 1);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(span);
+        input("deleteContentBackward");
+        check(
+          "a selection across a comment refuses rather than drop it",
+          ops().length === 0 && byId(2).contains(comment) &&
+            byId(3).textContent === "a" && byId(5).textContent === "b",
+          ops()
+        );
+
+        reset();
         odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
         check(
           "another participant's row is drawn",

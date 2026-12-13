@@ -53,6 +53,9 @@ void translate_paragraph(const Element &element, const WritingState &state,
 void translate_span(const Element &element, const WritingState &state);
 void translate_link(const Element &element, const WritingState &state);
 void translate_bookmark(const Element &element, const WritingState &state);
+/// A marker in the text and, shown while it is hovered or focused, the
+/// comment beside it.
+void translate_annotation(const Element &element, const WritingState &state);
 void translate_list(const Element &element, const WritingState &state);
 void translate_list_item(const Element &element, const WritingState &state);
 void translate_table(const Element &element, const WritingState &state);

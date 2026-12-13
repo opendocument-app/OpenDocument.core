@@ -117,6 +117,18 @@ parse_text_element(ElementRegistry &registry, const pugi::xml_node first) {
   return {element_id, last.next_sibling()};
 }
 
+/// An annotation in the text; one on a cell or a slide is not read.
+std::tuple<ElementIdentifier, pugi::xml_node>
+parse_annotation(ElementRegistry &registry, const pugi::xml_node node) {
+  static const std::unordered_set<std::string_view> inline_parents{
+      "text:p", "text:h", "text:span", "text:a"};
+  if (!inline_parents.contains(node.parent().name())) {
+    return {null_element_id, pugi::xml_node()};
+  }
+  return parse_element_tree(registry, ElementType::annotation, node,
+                            parse_any_element_children);
+}
+
 std::tuple<ElementIdentifier, pugi::xml_node>
 parse_table_row(ElementRegistry &registry, const pugi::xml_node node) {
   if (!node) {
@@ -526,6 +538,7 @@ parse_any_element_tree(ElementRegistry &registry, const pugi::xml_node node) {
       {"draw:text-box", create_default_tree_parser(ElementType::group)},
       {"draw:g", create_default_tree_parser(ElementType::frame)},
       {"draw:a", create_default_tree_parser(ElementType::link)},
+      {"office:annotation", parse_annotation},
       {"style:master-page",
        create_default_tree_parser(ElementType::master_page,
                                   parse_master_page_children)}};

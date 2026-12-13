@@ -106,7 +106,8 @@ variants. Design and open work are in [`AGENTS.md`](AGENTS.md). Relies on
   its master page; color, gradient, hatch, bitmap after `style:repeat`)
   - [ ] `draw:fill-image-width` / `-height`, `draw:fill-image-ref-point`, and
     bitmap fills on shapes
-- [ ] annotations (`office:annotation`)
+- [x] annotations (`office:annotation` in the text, read-only; not on a
+  cell or slide, no range highlight, no replies)
 
 ### Text documents (`.odt`)
 

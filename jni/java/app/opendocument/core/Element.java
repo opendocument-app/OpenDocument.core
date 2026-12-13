@@ -126,6 +126,11 @@ public class Element extends NativeResource {
     return h == 0 ? null : new Bookmark(h, owner());
   }
 
+  public Annotation asAnnotation() {
+    long h = asAnnotationNative(handle());
+    return h == 0 ? null : new Annotation(h, owner());
+  }
+
   public ListElement asList() {
     long h = asListNative(handle());
     return h == 0 ? null : new ListElement(h, owner());
@@ -223,6 +228,8 @@ public class Element extends NativeResource {
   private native long asLinkNative(long handle);
 
   private native long asBookmarkNative(long handle);
+
+  private native long asAnnotationNative(long handle);
 
   private native long asListNative(long handle);
 

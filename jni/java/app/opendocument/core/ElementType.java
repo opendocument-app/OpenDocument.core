@@ -24,7 +24,8 @@ public enum ElementType {
   TABLE_CELL,
   FRAME,
   IMAGE,
-  GROUP;
+  GROUP,
+  ANNOTATION;
 
   static ElementType fromNative(int code) {
     return code < 0 ? null : values()[code];

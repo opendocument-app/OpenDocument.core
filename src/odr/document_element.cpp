@@ -231,6 +231,13 @@ Bookmark Element::as_bookmark() const {
   return {m_adapter, m_identifier, m_adapter->bookmark_adapter(m_identifier)};
 }
 
+Annotation Element::as_annotation() const {
+  if (!exists_()) {
+    return {};
+  }
+  return {m_adapter, m_identifier, m_adapter->annotation_adapter(m_identifier)};
+}
+
 List Element::as_list() const {
   if (!exists_()) {
     return {};
@@ -728,6 +735,14 @@ std::string Link::href() const {
 
 std::string Bookmark::name() const {
   return exists_() ? m_adapter2->bookmark_name(m_identifier) : "";
+}
+
+std::optional<std::string> Annotation::author() const {
+  return exists_() ? m_adapter2->annotation_author(m_identifier) : std::nullopt;
+}
+
+std::optional<std::string> Annotation::date() const {
+  return exists_() ? m_adapter2->annotation_date(m_identifier) : std::nullopt;
 }
 
 ListType List::type() const {

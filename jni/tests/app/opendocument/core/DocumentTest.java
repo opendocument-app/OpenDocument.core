@@ -951,4 +951,30 @@ class DocumentTest {
 
     assertNull(frames.get(1).asFrame().style().shadow);
   }
+
+  @Test
+  void aCommentReadsAsAnAnnotation() throws Exception {
+    Path path = tempDir.resolve("comment.fodt");
+    Files.writeString(
+        path,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document"
+            + " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\""
+            + " xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\""
+            + " xmlns:dc=\"http://purl.org/dc/elements/1.1/\""
+            + " office:mimetype=\"application/vnd.oasis.opendocument.text\">"
+            + "<office:body><office:text><text:p>a<office:annotation>"
+            + "<dc:creator>Ann</dc:creator><text:p>note</text:p>"
+            + "</office:annotation>b</text:p></office:text></office:body>"
+            + "</office:document>");
+    Document document = Odr.open(path.toString()).asDocumentFile().document();
+    Element paragraph = document.rootElement().firstChild();
+    Annotation annotation =
+        paragraph.children().stream()
+            .filter(child -> child.type() == ElementType.ANNOTATION)
+            .findFirst()
+            .orElseThrow()
+            .asAnnotation();
+    assertEquals("Ann", annotation.author());
+    assertNull(annotation.date());
+  }
 }

@@ -42,6 +42,7 @@ class SpanAdapter;
 class TextAdapter;
 class LinkAdapter;
 class BookmarkAdapter;
+class AnnotationAdapter;
 class ListAdapter;
 class ListItemAdapter;
 class TableAdapter;
@@ -69,6 +70,7 @@ class Span;
 class Text;
 class Link;
 class Bookmark;
+class Annotation;
 class List;
 class ListItem;
 class Table;
@@ -111,6 +113,10 @@ enum class ElementType {
   image,
 
   group,
+
+  /// A comment on the text, its paragraphs as children, sitting where the
+  /// range it marks starts.
+  annotation,
 };
 
 /// Collection of shapes a frame draws.
@@ -293,6 +299,7 @@ public:
   [[nodiscard]] Text as_text() const;
   [[nodiscard]] Link as_link() const;
   [[nodiscard]] Bookmark as_bookmark() const;
+  [[nodiscard]] Annotation as_annotation() const;
   [[nodiscard]] List as_list() const;
   [[nodiscard]] ListItem as_list_item() const;
   [[nodiscard]] Table as_table() const;
@@ -644,6 +651,18 @@ public:
   using ElementBase::ElementBase;
 
   [[nodiscard]] std::string name() const;
+};
+
+/// A comment on the text.
+class Annotation final
+    : public ElementBase<internal::abstract::AnnotationAdapter> {
+public:
+  using ElementBase::ElementBase;
+
+  /// Who wrote it, where the file says.
+  [[nodiscard]] std::optional<std::string> author() const;
+  /// When, as the file writes it (ISO 8601 in both formats), where it says.
+  [[nodiscard]] std::optional<std::string> date() const;
 };
 
 /// Represents a list element in a document.

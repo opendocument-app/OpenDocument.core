@@ -124,6 +124,13 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
   m_page_layout =
       read_page_layout(m_document_xml.document_element().child("w:body"));
 
+  if (const auto path = parse_relationship_target(
+          *m_files, AbsPath("/word/document.xml"), "comments");
+      path.has_value() && m_files->is_file(*path)) {
+    m_comments_xml = xml::parse(*m_files, *path);
+    m_element_registry.set_comments(m_comments_xml.document_element());
+  }
+
   m_numbering_registry = NumberingRegistry(m_numbering_xml.document_element(),
                                            m_styles_xml.document_element());
   m_root_element =
@@ -470,7 +477,8 @@ namespace {
 using AdapterBase = internal::RegistryElementAdapter<
     ElementRegistry, abstract::TextRootAdapter, abstract::LineBreakAdapter,
     abstract::ParagraphAdapter, abstract::SpanAdapter, abstract::TextAdapter,
-    abstract::LinkAdapter, abstract::BookmarkAdapter, abstract::ListAdapter,
+    abstract::LinkAdapter, abstract::BookmarkAdapter,
+    abstract::AnnotationAdapter, abstract::ListAdapter,
     abstract::ListItemAdapter, abstract::TableAdapter,
     abstract::TableColumnAdapter, abstract::TableRowAdapter,
     abstract::TableCellAdapter, abstract::FrameAdapter, abstract::ImageAdapter>;
@@ -1081,6 +1089,26 @@ public:
   [[nodiscard]] std::string
   bookmark_name(const ElementIdentifier element_id) const override {
     return get_node(element_id).attribute("w:name").value();
+  }
+
+  [[nodiscard]] std::optional<std::string>
+  annotation_author(const ElementIdentifier element_id) const override {
+    return comment_attribute_(element_id, "w:author");
+  }
+  [[nodiscard]] std::optional<std::string>
+  annotation_date(const ElementIdentifier element_id) const override {
+    return comment_attribute_(element_id, "w:date");
+  }
+
+  [[nodiscard]] std::optional<std::string>
+  comment_attribute_(const ElementIdentifier element_id,
+                     const char *name) const {
+    if (const pugi::xml_attribute attribute =
+            m_registry->comment(get_node(element_id).attribute("w:id").value())
+                .attribute(name)) {
+      return attribute.value();
+    }
+    return std::nullopt;
   }
 
   [[nodiscard]] TextStyle

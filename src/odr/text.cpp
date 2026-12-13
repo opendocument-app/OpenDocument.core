@@ -111,6 +111,7 @@ void write_element(const Element &element, TextWriter &out) {
   }
   case ElementType::image:
   case ElementType::bookmark:
+  case ElementType::annotation:
   case ElementType::master_page:
     break;
   case ElementType::page_break:

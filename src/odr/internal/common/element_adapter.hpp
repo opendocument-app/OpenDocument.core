@@ -81,6 +81,11 @@ public:
     return adapter_<abstract::BookmarkAdapter, ElementType::bookmark>(
         element_id);
   }
+  [[nodiscard]] const abstract::AnnotationAdapter *
+  annotation_adapter(const ElementIdentifier element_id) const override {
+    return adapter_<abstract::AnnotationAdapter, ElementType::annotation>(
+        element_id);
+  }
   [[nodiscard]] const abstract::ListAdapter *
   list_adapter(const ElementIdentifier element_id) const override {
     return adapter_<abstract::ListAdapter, ElementType::list>(element_id);

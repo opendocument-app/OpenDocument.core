@@ -65,6 +65,8 @@ const char *element_type_name(const ElementType type) {
     return "link";
   case ElementType::bookmark:
     return "bookmark";
+  case ElementType::annotation:
+    return "annotation";
   case ElementType::list:
     return "list";
   case ElementType::list_item:
@@ -147,6 +149,9 @@ void html::translate_element(const Element &element,
   case ElementType::bookmark:
     translate_bookmark(element, state);
     break;
+  case ElementType::annotation:
+    translate_annotation(element, state);
+    break;
   case ElementType::list:
     translate_list(element, state);
     break;
@@ -180,6 +185,7 @@ bool html::has_content(const ElementRange &children) {
   for (const Element child : children) {
     switch (child.type()) {
     case ElementType::bookmark:
+    case ElementType::annotation:
       break;
     case ElementType::span:
     case ElementType::link:
@@ -205,6 +211,7 @@ bool html::ends_with_line_break(const ElementRange &children) {
   for (const Element child : children) {
     switch (child.type()) {
     case ElementType::bookmark:
+    case ElementType::annotation:
       break;
     case ElementType::line_break:
       result = true;
@@ -544,6 +551,41 @@ void html::translate_bookmark(const Element &element,
       HtmlElementOptions().set_inline(true).set_attributes(HtmlAttributesVector{
           {"id", xml::escape_attribute(bookmark.name())}}));
   state.out().write_element_end("a");
+}
+
+void html::translate_annotation(const Element &element,
+                                const WritingState &state) {
+  const Annotation annotation = element.as_annotation();
+
+  state.out().write_element_begin(
+      "x-annotation", HtmlElementOptions().set_inline(true).set_attributes(
+                          HtmlAttributesVector{{"tabindex", "0"},
+                                               {"contenteditable", "false"},
+                                               {"aria-label", "comment"}}));
+  state.out().write_element_begin("aside", HtmlElementOptions());
+
+  std::string head = annotation.author().value_or("");
+  if (std::string date = annotation.date().value_or(""); !date.empty()) {
+    // `2024-05-01T09:30:00Z` reads as `2024-05-01 09:30`
+    if (date.size() >= 16 && date[10] == 'T') {
+      date = date.substr(0, 10) + " " + date.substr(11, 5);
+    }
+    head += head.empty() ? date : ", " + date;
+  }
+  if (!head.empty()) {
+    state.out().write_element_begin(
+        "div", HtmlElementOptions().set_class("odr-annotation-head"));
+    state.out().write_raw(xml::escape_text(head), false);
+    state.out().write_element_end("div");
+  }
+
+  // the comment is not the text it marks; editing it is not offered yet
+  WritingState inner = state;
+  inner.set_editable_markup(false);
+  translate_children(element.children(), inner);
+
+  state.out().write_element_end("aside");
+  state.out().write_element_end("x-annotation");
 }
 
 namespace {

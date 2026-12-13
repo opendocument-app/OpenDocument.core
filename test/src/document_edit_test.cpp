@@ -6,6 +6,7 @@
 #include <odr/logger.hpp>
 #include <odr/odr.hpp>
 #include <odr/style.hpp>
+#include <odr/text.hpp>
 
 #include <odr/internal/abstract/file.hpp>
 #include <odr/internal/abstract/filesystem.hpp>
@@ -2163,6 +2164,53 @@ TEST(DocumentEdit, a_paragraph_splits_and_merges_within_its_cell) {
     EXPECT_EQ(count_of(document, ElementType::paragraph), paragraphs);
     EXPECT_EQ(text_of(cell), "ab");
     EXPECT_ANY_THROW(document.merge_paragraph_with_next(first));
+  }
+}
+
+TEST(DocumentEdit, a_comment_reads_as_an_annotation_in_its_paragraph) {
+  const Document fodt =
+      DecodedFile(
+          open_strategy::open_file(
+              std::make_shared<MemoryFile>(
+                  R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                  R"(<office:document office:mimetype=")"
+                  R"(application/vnd.oasis.opendocument.text">)"
+                  R"(<office:body><office:text><text:p>a<office:annotation>)"
+                  R"(<dc:creator>Ann</dc:creator>)"
+                  R"(<dc:date>2024-05-01T09:30:00</dc:date>)"
+                  R"(<text:p>note</text:p></office:annotation>b</text:p>)"
+                  R"(</office:text></office:body></office:document>)"),
+              {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Document docx = package_of(
+      {{"_rels/.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>)"
+        R"(</Relationships>)"},
+       {"word/_rels/document.xml.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>)"
+        R"(</Relationships>)"},
+       {"word/comments.xml",
+        R"(<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">)"
+        R"(<w:comment w:id="0" w:author="Ann" w:date="2024-05-01T09:30:00Z">)"
+        R"(<w:p><w:r><w:t>note</w:t></w:r></w:p></w:comment></w:comments>)"},
+       {"word/document.xml",
+        R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">)"
+        R"(<w:body><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>a</w:t></w:r>)"
+        R"(<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/>)"
+        R"(</w:r><w:r><w:t>b</w:t></w:r></w:p></w:body></w:document>)"}});
+
+  for (const Document &document : {fodt, docx}) {
+    const Annotation annotation =
+        nth_of_type(document, ElementType::annotation, 0).as_annotation();
+    ASSERT_TRUE(annotation);
+    EXPECT_EQ(annotation.author(), "Ann");
+    EXPECT_TRUE(annotation.date().value_or("").starts_with("2024-05-01T09:30"));
+    EXPECT_EQ(text_of(annotation.first_child()), "note");
+    EXPECT_EQ(odr::text::translate(document), "ab\n");
+    EXPECT_EQ(count_of(document, ElementType::paragraph), 2);
   }
 }
 

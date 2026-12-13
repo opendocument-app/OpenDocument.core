@@ -81,3 +81,10 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 .odr-pagination-animate .odr-pagination-page{animation:odr-page-appear .16s ease-out}
 @keyframes odr-page-appear{from{opacity:.5;translate:0 4px}to{opacity:1;translate:0 0}}
 }
+/* A comment: a marker in the text, the comment shown while it is hovered or
+   focused. */
+x-annotation{position:relative;display:inline-block;width:.8em;height:.8em;margin:0 .1em;vertical-align:super;background:#f2c94c;border-radius:.2em .2em .2em 0;cursor:default}
+x-annotation>aside{display:none;position:absolute;z-index:10;top:100%;left:0;width:16em;padding:.4em .6em;background:#fff8c4;border:1px solid #d9c25a;box-shadow:0 2px 6px rgba(0,0,0,.2);color:#000;font:10pt/1.3 sans-serif;text-align:left;text-indent:0;white-space:normal;cursor:auto}
+x-annotation:hover>aside,x-annotation:focus-within>aside{display:block}
+.odr-annotation-head{font-weight:bold;margin-bottom:.2em}
+@media print{x-annotation{display:none}}
