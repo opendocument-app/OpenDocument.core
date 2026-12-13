@@ -255,6 +255,7 @@ void text::resolve_list_numbering(ElementRegistry &registry,
                                                    : ListType::unordered);
         } else {
           std::vector<ListLevel> above;
+          above.reserve(level);
           for (std::uint32_t at = 0; at < level; ++at) {
             above.push_back(numbering.level(num_id, at));
           }

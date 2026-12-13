@@ -289,6 +289,7 @@ private:
         definition = definition.with_start(start.as_uint(1));
       }
       std::vector<ListLevel> above;
+      above.reserve(level);
       for (std::uint32_t at = 0; at < level; ++at) {
         above.push_back(read_level(list_style, at, *m_styles));
       }
