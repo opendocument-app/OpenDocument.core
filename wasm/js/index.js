@@ -192,6 +192,18 @@ export class Document {
     return this;
   }
 
+  // How the item a paragraph opens was counted, as `data-odr-count` spells
+  // it, or null.
+  listItemCount(id) {
+    return JSON.parse(unwrap(this.#core.listItemCount(this.#handle, id)));
+  }
+
+  // The style and levels of the list a paragraph is an item of, as
+  // `data-odr-list` spells them, or null.
+  listDefinition(id) {
+    return JSON.parse(unwrap(this.#core.listDefinition(this.#handle, id)));
+  }
+
   // States `style` - the text keys of `setTextStyle`, and `fill` and
   // `align` - on the cell at a position, as `odr.editing.format` takes it.
   setCellStyle(sheet, column, row, style) {

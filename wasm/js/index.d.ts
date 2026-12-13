@@ -56,6 +56,39 @@ export interface ParagraphList {
   style?: string;
 }
 
+/** One level of a list style: `label` is literal text in which `%N`, or
+ * `\u0001` and a character of code N, stands for the counter of level N. */
+export interface ListLevel {
+  format:
+    | 'none'
+    | 'bullet'
+    | 'decimal'
+    | 'decimal_zero'
+    | 'letter_lower'
+    | 'letter_upper'
+    | 'roman_lower'
+    | 'roman_upper';
+  label: string;
+  start: number;
+}
+
+/** How a list item was counted: its level's definition, the counter it
+ * shares with the items that count together, its level from 0, whether it
+ * starts the counter again, and the levels above it. */
+export interface ListCount extends ListLevel {
+  counter: string;
+  level: number;
+  restart?: true;
+  above?: ListLevel[];
+}
+
+/** A list style, an ODF list style's name or a docx `w:numId`, and every
+ * level of it from 0. */
+export interface ListDefinition {
+  style: string;
+  levels: ListLevel[];
+}
+
 /** What `Document.setCellStyle` states on a cell: the keys of `TextStyle`
  * but `highlight`, and the cell's own ground and alignment. */
 export interface CellStyle extends Omit<TextStyle, 'highlight'> {
@@ -655,6 +688,12 @@ export declare class Document {
    * deeper than the item before
    */
   setParagraphList(id: number, list: ParagraphList | null): this;
+  /** How the item a paragraph opens was counted, `null` where it is in no
+   * list or the engine states none. */
+  listItemCount(id: number): ListCount | null;
+  /** The style and levels of the list a paragraph is an item of, `null`
+   * where it is in none or the engine states none. */
+  listDefinition(id: number): ListDefinition | null;
   /** `afterId` of 0 splits before every child. */
   splitParagraph(paragraphId: number, afterId?: number): number;
   mergeParagraphWithNext(paragraphId: number): this;

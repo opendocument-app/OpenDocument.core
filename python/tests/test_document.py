@@ -413,8 +413,21 @@ def test_set_list_puts_a_paragraph_into_a_list_and_out(odt_path, tmp_path):
     item = reloaded.root_element().first_child().first_child()
     assert item.as_list_item().marker() == "1."
 
+    count = item.as_list_item().count()
+    assert count.counter()
+    assert count.level() == 0
+    assert count.definition().format() == pyodr.ListNumberFormat.decimal
+    assert count.definition().label()
+    assert count.definition().start() == 1
+    assert not count.restarts()
+    assert count.above() == []
+    definition = item.parent().as_list().definition()
+    assert definition.style() == listed.style()
+    assert definition.levels()[0].format() == pyodr.ListNumberFormat.decimal
+
     paragraph.remove_list()
     assert paragraph.list() is None
+    assert paragraph.parent().as_list_item().count() is None
 
 
 def test_create_document_makes_every_type_that_states_create():

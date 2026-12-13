@@ -12,6 +12,59 @@ typedef NS_ENUM(NSInteger, ODRListType) {
   ODRListTypeOrdered,
 } NS_SWIFT_NAME(ListType);
 
+/// `odr::ListNumberFormat`; constant order must match the C++ declaration.
+typedef NS_ENUM(NSInteger, ODRListNumberFormat) {
+  ODRListNumberFormatNone,
+  ODRListNumberFormatBullet,
+  ODRListNumberFormatDecimal,
+  ODRListNumberFormatDecimalZero,
+  ODRListNumberFormatLetterLower,
+  ODRListNumberFormatLetterUpper,
+  ODRListNumberFormatRomanLower,
+  ODRListNumberFormatRomanUpper,
+} NS_SWIFT_NAME(ListNumberFormat);
+
+/// One level of a list style — `odr::ListLevel`. In `label`, `%N`, or U+0001
+/// and a character of code N, stands for the counter of level N.
+NS_SWIFT_NAME(ListLevel)
+@interface ODRListLevel : NSObject
+@property(nonatomic, readonly) ODRListNumberFormat format;
+@property(nonatomic, readonly, copy) NSString *label;
+/// The number the first item on this level counts as.
+@property(nonatomic, readonly) NSUInteger start;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+/// How a list item was counted — `odr::ListCount`: items naming the same
+/// `counter` count together, this one on `level` as `definition` says, below
+/// the levels `above`.
+NS_SWIFT_NAME(ListCount)
+@interface ODRListCount : NSObject
+@property(nonatomic, readonly, copy) NSString *counter;
+@property(nonatomic, readonly) NSUInteger level;
+@property(nonatomic, readonly) ODRListLevel *definition;
+/// Whether the counter starts again here, at `definition.start`.
+@property(nonatomic, readonly) BOOL restarts;
+@property(nonatomic, readonly, copy) NSArray<ODRListLevel *> *above;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+/// A list style and every level of it — `odr::ListDefinition`.
+NS_SWIFT_NAME(ListDefinition)
+@interface ODRListDefinition : NSObject
+/// An ODF list style's name or a docx `w:numId`.
+@property(nonatomic, readonly, copy) NSString *style;
+/// From level 0.
+@property(nonatomic, readonly, copy) NSArray<ODRListLevel *> *levels;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 /// Where a paragraph sits in a list: the kind, the level counted from 0, and
 /// the list style that numbers it — `odr::ParagraphList`.
 NS_SWIFT_NAME(ParagraphList)
@@ -309,6 +362,9 @@ NS_SWIFT_NAME(List)
 @interface ODRList : ODRElement
 /// Named apart from `ODRElement.type`, which every element answers.
 @property(nonatomic, readonly) ODRListType listType;
+/// The style the list numbers with and its levels; `nil` where the engine
+/// states none.
+@property(nonatomic, readonly, nullable) ODRListDefinition *definition;
 @end
 
 /// `odr::ListItem`.
@@ -319,6 +375,8 @@ NS_SWIFT_NAME(ListItem)
 @property(nonatomic, readonly, copy) NSString *marker;
 /// The counter behind `marker`, `nil` for an unordered item.
 @property(nonatomic, readonly, nullable) NSNumber *number;
+/// How `marker` was counted; `nil` where the engine states none.
+@property(nonatomic, readonly, nullable) ODRListCount *count;
 @end
 
 /// `odr::Table`.

@@ -817,6 +817,19 @@ final class DocumentSaveTests: XCTestCase {
     let style = try XCTUnwrap(list.style)
     XCTAssertEqual(list, ParagraphList(type: .ordered, level: 0).withStyle(style))
 
+    let item = try XCTUnwrap(root.firstDescendant(ofType: ListItem.self))
+    let count = try XCTUnwrap(item.count)
+    XCTAssertFalse(count.counter.isEmpty)
+    XCTAssertEqual(count.level, 0)
+    XCTAssertEqual(count.definition.format, .decimal)
+    XCTAssertEqual(count.definition.start, 1)
+    XCTAssertFalse(count.restarts)
+    XCTAssertTrue(count.above.isEmpty)
+    let definition = try XCTUnwrap(
+      root.firstDescendant(ofType: List.self)?.definition)
+    XCTAssertEqual(definition.style, style)
+    XCTAssertEqual(definition.levels.first?.format, .decimal)
+
     try paragraph.removeList()
     XCTAssertNil(paragraph.list)
   }

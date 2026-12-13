@@ -778,6 +778,34 @@ private:
   }
 };
 
+const char *format_name(const ListNumberFormat format) {
+  switch (format) {
+  case ListNumberFormat::none:
+    return "none";
+  case ListNumberFormat::bullet:
+    return "bullet";
+  case ListNumberFormat::decimal:
+    return "decimal";
+  case ListNumberFormat::decimal_zero:
+    return "decimal_zero";
+  case ListNumberFormat::letter_lower:
+    return "letter_lower";
+  case ListNumberFormat::letter_upper:
+    return "letter_upper";
+  case ListNumberFormat::roman_lower:
+    return "roman_lower";
+  case ListNumberFormat::roman_upper:
+    return "roman_upper";
+  }
+  return "none";
+}
+
+nlohmann::json list_level_json(const ListLevel &level) {
+  return {{"format", format_name(level.format())},
+          {"label", level.label()},
+          {"start", level.start()}};
+}
+
 } // namespace
 
 EditReplay::EditReplay(Document document,
@@ -960,6 +988,29 @@ internal::parse_paragraph_list(const nlohmann::json &json) {
     list = list.with_style(style->get<std::string>());
   }
   return list;
+}
+
+nlohmann::json internal::list_count_json(const ListCount &count) {
+  nlohmann::json result = list_level_json(count.definition());
+  result["counter"] = count.counter();
+  result["level"] = count.level();
+  if (count.restarts()) {
+    result["restart"] = true;
+  }
+  for (const ListLevel &above : count.above()) {
+    result["above"].push_back(list_level_json(above));
+  }
+  return result;
+}
+
+nlohmann::json
+internal::list_definition_json(const ListDefinition &definition) {
+  nlohmann::json result = {{"style", definition.style()},
+                           {"levels", nlohmann::json::array()}};
+  for (const ListLevel &level : definition.levels()) {
+    result["levels"].push_back(list_level_json(level));
+  }
+  return result;
 }
 
 nlohmann::json internal::paragraph_list_json(const Paragraph &paragraph) {

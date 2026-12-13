@@ -106,6 +106,32 @@ void odr_python::bind_document(py::module_ &m) {
       .def("__eq__", [](const odr::ParagraphList &a,
                         const odr::ParagraphList &b) { return a == b; });
 
+  py::enum_<odr::ListNumberFormat>(m, "ListNumberFormat")
+      .value("none", odr::ListNumberFormat::none)
+      .value("bullet", odr::ListNumberFormat::bullet)
+      .value("decimal", odr::ListNumberFormat::decimal)
+      .value("decimal_zero", odr::ListNumberFormat::decimal_zero)
+      .value("letter_lower", odr::ListNumberFormat::letter_lower)
+      .value("letter_upper", odr::ListNumberFormat::letter_upper)
+      .value("roman_lower", odr::ListNumberFormat::roman_lower)
+      .value("roman_upper", odr::ListNumberFormat::roman_upper);
+
+  py::class_<odr::ListLevel>(m, "ListLevel")
+      .def("format", &odr::ListLevel::format)
+      .def("label", &odr::ListLevel::label)
+      .def("start", &odr::ListLevel::start);
+
+  py::class_<odr::ListCount>(m, "ListCount")
+      .def("counter", &odr::ListCount::counter)
+      .def("level", &odr::ListCount::level)
+      .def("definition", &odr::ListCount::definition)
+      .def("restarts", &odr::ListCount::restarts)
+      .def("above", &odr::ListCount::above);
+
+  py::class_<odr::ListDefinition>(m, "ListDefinition")
+      .def("style", &odr::ListDefinition::style)
+      .def("levels", &odr::ListDefinition::levels);
+
   py::enum_<odr::ValueType>(m, "ValueType")
       .value("unknown", odr::ValueType::unknown)
       .value("string", odr::ValueType::string)
@@ -290,12 +316,15 @@ void odr_python::bind_document(py::module_ &m) {
 
   bind_element<odr::Bookmark>(m, "Bookmark").def("name", &odr::Bookmark::name);
 
-  bind_element<odr::List>(m, "List").def("list_type", &odr::List::type);
+  bind_element<odr::List>(m, "List")
+      .def("list_type", &odr::List::type)
+      .def("definition", &odr::List::definition);
 
   bind_element<odr::ListItem>(m, "ListItem")
       .def("style", &odr::ListItem::style)
       .def("marker", &odr::ListItem::marker)
-      .def("number", &odr::ListItem::number);
+      .def("number", &odr::ListItem::number)
+      .def("count", &odr::ListItem::count);
 
   bind_element<odr::Table>(m, "Table")
       .def("first_row", &odr::Table::first_row, keep_self_alive)

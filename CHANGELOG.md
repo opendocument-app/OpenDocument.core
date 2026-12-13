@@ -51,6 +51,12 @@ The release run heads these entries with the version and opens a fresh
 - The bindings put a paragraph into a list and out: `ParagraphList` and
   `Paragraph.list` / `set_list` / `remove_list` in Python, Java and Swift, and
   `Document.paragraphList` / `setParagraphList` in JavaScript.
+- The bindings tell how a list item was counted and what a list's style
+  defines: `ListItem.count` and `List.definition`, with `ListCount`,
+  `ListDefinition`, `ListLevel` and `ListNumberFormat`, in Python, Java and
+  Swift (`ListElement.definition` in Java), and `Document.listItemCount` /
+  `listDefinition` by paragraph id in JavaScript, spelled as `data-odr-count`
+  and `data-odr-list`.
 
 ### API
 

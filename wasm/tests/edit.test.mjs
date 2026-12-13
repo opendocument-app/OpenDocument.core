@@ -326,9 +326,19 @@ describe('edit', () => {
       assert.equal(list.level, 0);
       assert.equal(typeof list.style, 'string');
       assert.match(doc.render(0).html, /1\./);
+      const count = doc.listItemCount(id);
+      assert.equal(count.counter.length > 0, true);
+      assert.equal(count.level, 0);
+      assert.equal(count.format, 'decimal');
+      assert.equal(count.start, 1);
+      const definition = doc.listDefinition(id);
+      assert.equal(definition.style, list.style);
+      assert.equal(definition.levels[0].format, 'decimal');
       assert.throws(() => doc.setParagraphList(id, { type: 'ordered', level: 2 }), OdrError);
       doc.setParagraphList(id, null);
       assert.equal(doc.paragraphList(id), null);
+      assert.equal(doc.listItemCount(id), null);
+      assert.equal(doc.listDefinition(id), null);
     } finally {
       doc.close();
     }

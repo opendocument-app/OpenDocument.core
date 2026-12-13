@@ -236,6 +236,35 @@ emscripten::val set_paragraph_list(const Handle handle, const double id,
   });
 }
 
+/// The item the paragraph @p id opens, null where it is in no list.
+ListItem item_of(const Handle handle, const double id) {
+  const Paragraph paragraph = element_of(session(handle), id).as_paragraph();
+  if (!paragraph) {
+    throw std::invalid_argument("not a paragraph");
+  }
+  return paragraph.parent().as_list_item();
+}
+
+emscripten::val list_item_count(const Handle handle, const double id) {
+  return guarded([&] {
+    const std::optional<ListCount> count = item_of(handle, id).count();
+    return ok(emscripten::val(
+        count.has_value() ? internal::list_count_json(*count).dump() : "null"));
+  });
+}
+
+emscripten::val list_definition(const Handle handle, const double id) {
+  return guarded([&] {
+    const ListItem item = item_of(handle, id);
+    const std::optional<ListDefinition> definition =
+        item ? item.parent().as_list().definition() : std::nullopt;
+    return ok(
+        emscripten::val(definition.has_value()
+                            ? internal::list_definition_json(*definition).dump()
+                            : "null"));
+  });
+}
+
 emscripten::val set_cell_style(const Handle handle, const double sheet,
                                const double column, const double row,
                                const emscripten::val style) {
@@ -526,6 +555,8 @@ EMSCRIPTEN_BINDINGS(odr_document) {
   emscripten::function("setParagraphStyle", &odr::wasm::set_paragraph_style);
   emscripten::function("paragraphList", &odr::wasm::paragraph_list);
   emscripten::function("setParagraphList", &odr::wasm::set_paragraph_list);
+  emscripten::function("listItemCount", &odr::wasm::list_item_count);
+  emscripten::function("listDefinition", &odr::wasm::list_definition);
   emscripten::function("splitParagraph", &odr::wasm::split_paragraph);
   emscripten::function("mergeParagraphWithNext",
                        &odr::wasm::merge_paragraph_with_next);
