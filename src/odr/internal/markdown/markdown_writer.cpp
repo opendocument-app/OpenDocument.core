@@ -1,0 +1,548 @@
+#include <odr/internal/markdown/markdown_writer.hpp>
+
+#include <odr/document_element.hpp>
+#include <odr/style.hpp>
+
+#include <odr/internal/markdown/markdown_element_registry.hpp>
+#include <odr/internal/markdown/markdown_style.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace odr::internal::markdown {
+
+namespace {
+
+using Lines = std::vector<std::string>;
+
+/// The longest run of @p character in @p text.
+std::size_t longest_run(const std::string_view text, const char character) {
+  std::size_t longest = 0;
+  std::size_t run = 0;
+  for (const char c : text) {
+    run = c == character ? run + 1 : 0;
+    longest = std::max(longest, run);
+  }
+  return longest;
+}
+
+bool is_space(const char c) { return c == ' ' || c == '\t'; }
+
+/// `&name;` or `&#123;`, which reads as a character reference.
+bool starts_entity(const std::string_view text) {
+  if (text.size() < 3 || text.front() != '&') {
+    return false;
+  }
+  const std::size_t semicolon = text.find(';');
+  if (semicolon == std::string_view::npos || semicolon < 2) {
+    return false;
+  }
+  return std::all_of(text.begin() + 1, text.begin() + semicolon,
+                     [](const char c) {
+                       return c == '#' || (c >= '0' && c <= '9') ||
+                              (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+                     });
+}
+
+/// @p text escaped wherever it would read as inline syntax, and at the start
+/// of a line wherever it would read as the start of a block.
+std::string escape(const std::string_view text, const bool line_start) {
+  std::string result;
+  std::size_t i = 0;
+  if (line_start) {
+    while (i < text.size() && is_space(text[i])) {
+      result += text[i++];
+    }
+    if (i < text.size() && std::string_view("#>-+=").contains(text[i])) {
+      result += '\\';
+      result += text[i++];
+    } else {
+      std::size_t digits = i;
+      while (digits < text.size() && text[digits] >= '0' &&
+             text[digits] <= '9') {
+        ++digits;
+      }
+      if (digits > i && digits < text.size() &&
+          (text[digits] == '.' || text[digits] == ')')) {
+        result.append(text.substr(i, digits - i));
+        result += '\\';
+        i = digits;
+      }
+    }
+  }
+  for (; i < text.size(); ++i) {
+    const char c = text[i];
+    if (std::string_view("\\`*_[]<>~|").contains(c) ||
+        (c == '&' && starts_entity(text.substr(i)))) {
+      result += '\\';
+    }
+    result += c;
+  }
+  return result;
+}
+
+/// A scheme and a colon, as an autolink in angle brackets has to start.
+bool is_absolute_uri(const std::string_view href) {
+  const std::size_t colon = href.find(':');
+  if (colon < 2 || colon > 32 || colon == std::string_view::npos ||
+      !std::isalpha(static_cast<unsigned char>(href.front()))) {
+    return false;
+  }
+  return std::all_of(href.begin(), href.begin() + colon, [](const char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '+' ||
+           c == '.' || c == '-';
+  });
+}
+
+/// A link destination, in angle brackets where it would end early otherwise.
+std::string destination(const std::string_view href) {
+  const bool plain =
+      !href.empty() && std::none_of(href.begin(), href.end(), [](const char c) {
+        return c == ' ' || c == '(' || c == ')' || c == '<' || c == '>' ||
+               static_cast<unsigned char>(c) < 0x20;
+      });
+  if (plain) {
+    return std::string(href);
+  }
+  std::string result = "<";
+  for (const char c : href) {
+    if (c == '<' || c == '>' || c == '\\') {
+      result += '\\';
+    }
+    result += c;
+  }
+  return result + ">";
+}
+
+class Writer final {
+public:
+  Writer(const ElementRegistry &registry, const StyleRegistry &style_registry)
+      : m_registry{&registry}, m_style_registry{&style_registry} {}
+
+  [[nodiscard]] Lines block(const ElementIdentifier id) const {
+    const auto &element = m_registry->element_at(id);
+    switch (element.type) {
+    case ElementType::paragraph:
+      return paragraph(id);
+    case ElementType::group:
+      return m_registry->code_block_element(id) != nullptr ? code_block(id)
+                                                           : quote(id);
+    case ElementType::list:
+      return list(id);
+    case ElementType::table:
+      return table(id);
+    default:
+      return {};
+    }
+  }
+
+private:
+  const ElementRegistry *m_registry{nullptr};
+  const StyleRegistry *m_style_registry{nullptr};
+
+  [[nodiscard]] ElementIdentifier
+  first_child(const ElementIdentifier id) const {
+    return m_registry->element_at(id).first_child_id;
+  }
+  [[nodiscard]] ElementIdentifier next(const ElementIdentifier id) const {
+    return m_registry->element_at(id).next_sibling_id;
+  }
+
+  [[nodiscard]] Lines paragraph(const ElementIdentifier id) const {
+    const std::optional<std::uint32_t> level = m_style_registry->heading_level(
+        m_registry->element_text_style_index(id));
+    if (level) {
+      // the bold the parser adds to a heading is the heading's own
+      std::string text = inline_text(id, true, false);
+      std::ranges::replace(text, '\n', ' ');
+      std::string result(*level, '#');
+      if (!text.empty()) {
+        result += ' ' + text;
+      }
+      return {result};
+    }
+    return split_lines(inline_text(id, false, true));
+  }
+
+  [[nodiscard]] Lines code_block(const ElementIdentifier id) const {
+    Lines content;
+    std::size_t fence = 3;
+    for (ElementIdentifier line = first_child(id); line != null_element_id;
+         line = next(line)) {
+      content.push_back(plain_text(line));
+      fence = std::max(fence, longest_run(content.back(), '`') + 1);
+    }
+    const std::string marker(fence, '`');
+    Lines result{marker + m_registry->code_block_element(id)->info};
+    result.insert(result.end(), content.begin(), content.end());
+    result.push_back(marker);
+    return result;
+  }
+
+  [[nodiscard]] Lines quote(const ElementIdentifier id) const {
+    Lines result;
+    for (ElementIdentifier child = first_child(id); child != null_element_id;
+         child = next(child)) {
+      if (!result.empty()) {
+        result.emplace_back(">");
+      }
+      for (const std::string &line : block(child)) {
+        result.push_back(line.empty() ? ">" : "> " + line);
+      }
+    }
+    return result;
+  }
+
+  [[nodiscard]] Lines list(const ElementIdentifier id) const {
+    const ElementRegistry::List &list = m_registry->list_element_at(id);
+    Lines result;
+    std::uint32_t number = list.start;
+    for (ElementIdentifier item = first_child(id); item != null_element_id;
+         item = next(item), ++number) {
+      if (!result.empty() && !list.tight) {
+        result.emplace_back();
+      }
+      std::string marker = list.type == ListType::ordered
+                               ? std::to_string(number) + list.mark
+                               : std::string(1, list.mark);
+      const std::string indent(marker.size() + 1, ' ');
+      if (const std::optional<bool> checked =
+              m_registry->list_item_element_at(item).checked) {
+        marker += *checked ? " [x]" : " [ ]";
+      }
+      Lines content;
+      for (ElementIdentifier child = first_child(item);
+           child != null_element_id; child = next(child)) {
+        if (!content.empty() && !list.tight) {
+          content.emplace_back();
+        }
+        const Lines lines = block(child);
+        content.insert(content.end(), lines.begin(), lines.end());
+      }
+      if (content.empty()) {
+        result.push_back(marker);
+        continue;
+      }
+      result.push_back(marker + ' ' + content.front());
+      for (std::size_t i = 1; i < content.size(); ++i) {
+        result.push_back(content[i].empty() ? "" : indent + content[i]);
+      }
+    }
+    return result;
+  }
+
+  [[nodiscard]] Lines table(const ElementIdentifier id) const {
+    Lines result;
+    for (ElementIdentifier row = first_child(id); row != null_element_id;
+         row = next(row)) {
+      const bool head = result.empty();
+      std::string line = "|";
+      std::string rule = "|";
+      for (ElementIdentifier cell = first_child(row); cell != null_element_id;
+           cell = next(cell)) {
+        std::string text;
+        for (ElementIdentifier child = first_child(cell);
+             child != null_element_id; child = next(child)) {
+          text += inline_text(child, head, false);
+        }
+        std::ranges::replace(text, '\n', ' ');
+        line += ' ' + text + " |";
+        const std::optional<HorizontalAlign> align =
+            m_registry->table_cell_element_at(cell).horizontal_align;
+        rule += align == HorizontalAlign::center  ? " :---: |"
+                : align == HorizontalAlign::right ? " ---: |"
+                : align == HorizontalAlign::left  ? " :--- |"
+                                                  : " --- |";
+      }
+      result.push_back(line);
+      if (head) {
+        result.push_back(rule);
+      }
+    }
+    return result;
+  }
+
+  [[nodiscard]] static Lines split_lines(const std::string_view text) {
+    Lines result;
+    std::size_t begin = 0;
+    while (true) {
+      const std::size_t newline = text.find('\n', begin);
+      result.emplace_back(text.substr(begin, newline - begin));
+      if (newline == std::string_view::npos) {
+        return result;
+      }
+      begin = newline + 1;
+    }
+  }
+
+  /// The text under @p id, as it is: what a code block or span holds.
+  [[nodiscard]] std::string plain_text(const ElementIdentifier id) const {
+    const auto &element = m_registry->element_at(id);
+    if (element.type == ElementType::text) {
+      return m_registry->text_element_at(id).text;
+    }
+    std::string result;
+    for (ElementIdentifier child = element.first_child_id;
+         child != null_element_id; child = next(child)) {
+      result += plain_text(child);
+    }
+    return result;
+  }
+
+  /// The inline content of @p id, a hard break as `\` and a newline. With
+  /// @p own_strong, a bold span holding all of it is the block's own.
+  [[nodiscard]] std::string inline_text(const ElementIdentifier id,
+                                        const bool own_strong,
+                                        const bool line_start) const {
+    ElementIdentifier first = first_child(id);
+    if (own_strong && first != null_element_id &&
+        next(first) == null_element_id &&
+        m_registry->element_at(first).type == ElementType::span &&
+        m_registry->element_text_style_index(first) ==
+            m_style_registry->strong_style()) {
+      first = first_child(first);
+    }
+    std::string result;
+    bool at_line_start = line_start;
+    for (ElementIdentifier child = first; child != null_element_id;) {
+      // spans of one style side by side are one, or their delimiters would
+      // run together
+      const auto &element = m_registry->element_at(child);
+      if (element.type == ElementType::span) {
+        const std::uint32_t style = m_registry->element_text_style_index(child);
+        std::string inner;
+        ElementIdentifier end = child;
+        for (; end != null_element_id &&
+               m_registry->element_at(end).type == ElementType::span &&
+               m_registry->element_text_style_index(end) == style;
+             end = next(end)) {
+          inner += style == m_style_registry->monospace_style()
+                       ? plain_text(end)
+                       : inline_text(end, false, false);
+        }
+        result += span(style, inner);
+        child = end;
+      } else {
+        result += inline_element(child, at_line_start);
+        child = next(child);
+      }
+      at_line_start = result.empty() ? line_start : result.back() == '\n';
+    }
+    return result;
+  }
+
+  [[nodiscard]] std::string inline_element(const ElementIdentifier id,
+                                           const bool line_start) const {
+    switch (m_registry->element_at(id).type) {
+    case ElementType::text:
+      return escape(m_registry->text_element_at(id).text, line_start);
+    case ElementType::line_break:
+      return "\\\n";
+    case ElementType::link:
+      return link(id);
+    default:
+      return inline_text(id, false, line_start);
+    }
+  }
+
+  /// An autolink as one, since its text in brackets would link again.
+  [[nodiscard]] std::string link(const ElementIdentifier id) const {
+    const std::string &href = m_registry->link_element_at(id).href;
+    const ElementIdentifier only = first_child(id);
+    const bool plain = only != null_element_id &&
+                       next(only) == null_element_id &&
+                       m_registry->element_at(only).type == ElementType::text &&
+                       href.find_first_of(" <>") == std::string::npos;
+    std::string text = plain ? plain_text(id) : std::string();
+    if (plain &&
+        ((text == href && is_absolute_uri(href)) || "mailto:" + text == href)) {
+      return "<" + text + ">";
+    }
+    if (plain && text.starts_with("www.") && "http://" + text == href) {
+      return text;
+    }
+    return "[" + inline_text(id, false, false) + "](" + destination(href) + ")";
+  }
+
+  /// @p inner between the delimiters of @p style, the whitespace at either
+  /// end outside them, as emphasis would not open or close on it.
+  [[nodiscard]] std::string span(const std::uint32_t style,
+                                 const std::string &inner) const {
+    if (style == m_style_registry->monospace_style()) {
+      if (inner.empty()) {
+        return {};
+      }
+      const std::string fence(longest_run(inner, '`') + 1, '`');
+      const bool pad = inner.front() == '`' || inner.back() == '`' ||
+                       (inner.front() == ' ' && inner.back() == ' ' &&
+                        inner.find_first_not_of(' ') != std::string::npos);
+      return pad ? fence + ' ' + inner + ' ' + fence : fence + inner + fence;
+    }
+    std::string_view delimiter;
+    if (style == m_style_registry->strong_style()) {
+      delimiter = "**";
+    } else if (style == m_style_registry->emphasis_style()) {
+      delimiter = "*";
+    } else if (style == m_style_registry->strikethrough_style()) {
+      delimiter = "~~";
+    }
+    const std::size_t begin = inner.find_first_not_of(" \t\n");
+    if (delimiter.empty() || begin == std::string::npos) {
+      return inner;
+    }
+    const std::size_t end = inner.find_last_not_of(" \t\n") + 1;
+    // a hard break's backslash must not end up escaping the delimiter
+    if (inner[end - 1] == '\\' && end < inner.size() && inner[end] == '\n') {
+      return inner;
+    }
+    return inner.substr(0, begin) + std::string(delimiter) +
+           inner.substr(begin, end - begin) + std::string(delimiter) +
+           inner.substr(end);
+  }
+};
+
+/// The start of the line @p position is on.
+std::size_t line_begin(const std::string_view text,
+                       const std::size_t position) {
+  const std::size_t newline =
+      position == 0 ? std::string_view::npos : text.rfind('\n', position - 1);
+  return newline == std::string_view::npos ? 0 : newline + 1;
+}
+
+/// Whether @p text holds a line with nothing but whitespace on it.
+bool has_blank_line(const std::string_view text) {
+  std::size_t begin = 0;
+  while (begin < text.size()) {
+    const std::size_t newline = text.find('\n', begin);
+    if (newline == std::string_view::npos) {
+      return false;
+    }
+    if (text.substr(begin, newline - begin).find_first_not_of(" \t\r") ==
+        std::string_view::npos) {
+      return true;
+    }
+    begin = newline + 1;
+  }
+  return false;
+}
+
+} // namespace
+
+std::string write_block(const ElementRegistry &registry,
+                        const StyleRegistry &style_registry,
+                        const ElementIdentifier block,
+                        const std::string_view eol) {
+  std::string result;
+  for (const std::string &line :
+       Writer(registry, style_registry).block(block)) {
+    result += line;
+    result += eol;
+  }
+  return result;
+}
+
+std::string write(const ElementRegistry &registry,
+                  const StyleRegistry &style_registry,
+                  const ElementIdentifier root, const std::string_view source) {
+  const std::string_view eol =
+      source.find("\r\n") != std::string_view::npos ? "\r\n" : "\n";
+
+  // the blocks the source has, in its order, each with what follows it
+  struct Original final {
+    ElementIdentifier id{null_element_id};
+    ElementRegistry::Source source;
+    std::size_t gap_end{0};
+  };
+  std::vector<Original> originals;
+  // a removed block keeps its source too, so it is looked for among them all
+  for (ElementIdentifier id = 1; id <= registry.size(); ++id) {
+    if (const ElementRegistry::Source *block_source = registry.source(id)) {
+      originals.push_back({id, *block_source, 0});
+    }
+  }
+  std::ranges::sort(originals, {}, [](const Original &original) {
+    return original.source.begin;
+  });
+  for (std::size_t i = 0; i < originals.size(); ++i) {
+    originals[i].gap_end = i + 1 < originals.size()
+                               ? originals[i + 1].source.begin
+                               : source.size();
+  }
+  const auto index_of = [&](const ElementIdentifier id) {
+    const auto it = std::ranges::find(originals, id, &Original::id);
+    return it == originals.end()
+               ? std::nullopt
+               : std::optional<std::size_t>(it - originals.begin());
+  };
+  const auto gap = [&](const std::size_t i) {
+    return source.substr(originals[i].source.end,
+                         originals[i].gap_end - originals[i].source.end);
+  };
+
+  std::string result(source.substr(
+      0, originals.empty() ? source.size() : originals.front().source.begin));
+  // what lies between the last block put and the next: the gap after it, and
+  // what the blocks taken out since had after them, but for blank lines
+  std::string between;
+  bool any = false;
+  bool previous_anew = false;
+  std::optional<std::size_t> last;
+  const auto take_out = [&](const std::size_t from, const std::size_t to) {
+    for (std::size_t i = from; i < to; ++i) {
+      // from its first line that is not blank: the gap before it parts it
+      const std::string_view taken = gap(i);
+      if (const std::size_t text = taken.find_first_not_of(" \t\r\n");
+          text != std::string_view::npos) {
+        between += taken.substr(line_begin(taken, text));
+      }
+    }
+  };
+
+  for (ElementIdentifier child = registry.element_at(root).first_child_id;
+       child != null_element_id;
+       child = registry.element_at(child).next_sibling_id) {
+    const std::optional<std::size_t> index = index_of(child);
+    // a block of the source with no text of its own, an empty heading say, is
+    // in the gap before it already
+    if (!index.has_value() && !registry.is_edited(child)) {
+      continue;
+    }
+    const bool in_order =
+        index.has_value() && (!last.has_value() || *index > *last);
+    if (in_order) {
+      take_out(last.has_value() ? *last + 1 : 0, *index);
+    }
+    const bool anew = !in_order || registry.is_edited(child);
+    // a block written anew does not run into the one before it
+    if (any && (anew || previous_anew) && !has_blank_line(between)) {
+      between.insert(0, eol);
+    }
+    result += between;
+    if (!result.empty() && result.back() != '\n') {
+      result += eol;
+    }
+    if (anew) {
+      result += write_block(registry, style_registry, child, eol);
+    } else {
+      const ElementRegistry::Source &block = originals[*index].source;
+      result += source.substr(block.begin, block.end - block.begin);
+    }
+    between = in_order ? std::string(gap(*index)) : std::string();
+    if (in_order) {
+      last = index;
+    }
+    any = true;
+    previous_anew = anew;
+  }
+  take_out(last.has_value() ? *last + 1 : 0, originals.size());
+  result += between;
+  return result;
+}
+
+} // namespace odr::internal::markdown

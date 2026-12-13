@@ -11,8 +11,10 @@
 
 #include <md4c.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -117,14 +119,139 @@ std::optional<HorizontalAlign> horizontal_align(const MD_ALIGN align) {
   }
 }
 
+/// Where the text of a top-level block is in the source, and whether its
+/// last text is a line of a fenced code block.
+struct Extent final {
+  std::size_t first{0};
+  std::size_t last{0};
+  bool last_fenced{false};
+};
+
+/// A line of nothing but the markers of the blocks it opens: quotes, list
+/// items, a code fence with its info string, and the empty head of a table
+/// with its delimiter row.
+bool opens_blocks(std::string_view line) {
+  if (line.contains('|') &&
+      line.find_first_not_of("|-: \t\r\n") == std::string_view::npos) {
+    return true;
+  }
+  // a thematic break is three or more of one of these, and nothing it opens
+  for (const char rule : {'-', '*', '_'}) {
+    if (std::ranges::count(line, rule) >= 3 &&
+        line.find_first_not_of(std::string{rule, ' ', '\t', '\r', '\n'}) ==
+            std::string_view::npos) {
+      return false;
+    }
+  }
+  while (!line.empty()) {
+    const char c = line.front();
+    if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '>' ||
+        c == '-' || c == '+' || c == '*') {
+      line.remove_prefix(1);
+      continue;
+    }
+    const std::size_t digits = line.find_first_not_of("0123456789");
+    if (digits != 0 && digits != std::string_view::npos &&
+        (line[digits] == '.' || line[digits] == ')')) {
+      line.remove_prefix(digits + 1);
+      continue;
+    }
+    return line.starts_with("```") || line.starts_with("~~~");
+  }
+  return true;
+}
+
+/// The start of the line @p position is on.
+std::size_t line_begin(const std::string_view source,
+                       const std::size_t position) {
+  if (position == 0) {
+    return 0;
+  }
+  const std::size_t newline = source.rfind('\n', position - 1);
+  return newline == std::string_view::npos ? 0 : newline + 1;
+}
+
+/// Past the end of the line @p position is on, its newline included.
+std::size_t line_end(const std::string_view source,
+                     const std::size_t position) {
+  const std::size_t newline = source.find('\n', position);
+  return newline == std::string_view::npos ? source.size() : newline + 1;
+}
+
+/// The source each top-level block takes: whole lines, the fences of a code
+/// block it starts or ends with, and a setext underline. A block with no text
+/// in the source has none, and is not written anew.
+void assign_sources(ElementRegistry &registry,
+                    const StyleRegistry &style_registry,
+                    const ElementIdentifier root, const std::string_view source,
+                    const std::map<ElementIdentifier, Extent> &extents) {
+  std::size_t previous_end = 0;
+  for (ElementIdentifier child = registry.element_at(root).first_child_id;
+       child != null_element_id;
+       child = registry.element_at(child).next_sibling_id) {
+    const auto it = extents.find(child);
+    if (it == extents.end()) {
+      registry.set_lossy(child);
+      continue;
+    }
+    const Extent &extent = it->second;
+    std::size_t begin = line_begin(source, extent.first);
+    std::size_t end = line_end(source, extent.last - 1);
+    // the lines above that only open it: a fence, or an empty first item line
+    while (begin > previous_end) {
+      const std::size_t above = line_begin(source, begin - 1);
+      const std::string_view line = source.substr(above, begin - above);
+      if (line.find_first_not_of(" \t\r\n") == std::string_view::npos ||
+          !opens_blocks(line)) {
+        break;
+      }
+      begin = above;
+    }
+    const bool setext =
+        registry.element_at(child).type == ElementType::paragraph &&
+        style_registry.heading_level(registry.element_text_style_index(child))
+            .has_value() &&
+        source[source.find_first_not_of(' ', begin)] != '#';
+    if (setext && end < source.size()) {
+      end = line_end(source, end);
+    }
+    // the closing fence, past the empty lines at the end of the code
+    for (std::size_t below = end;
+         extent.last_fenced && below < source.size();) {
+      const std::size_t next = line_end(source, below);
+      const std::string_view line = source.substr(below, next - below);
+      const std::size_t mark = line.find_first_not_of(" \t>");
+      if (mark == std::string_view::npos || line[mark] == '\r' ||
+          line[mark] == '\n') {
+        below = next;
+        continue;
+      }
+      if (line.substr(mark).starts_with("```") ||
+          line.substr(mark).starts_with("~~~")) {
+        end = next;
+      }
+      break;
+    }
+    registry.set_source(child, {begin, end});
+    previous_end = end;
+  }
+}
+
 /// md4c's callbacks against one element stack: a block or span that has an
 /// element pushes it, and its `leave` pops it again.
 class Parser final {
 public:
-  Parser(ElementRegistry &registry, StyleRegistry &style_registry)
-      : m_registry{&registry}, m_style_registry{&style_registry} {}
+  Parser(ElementRegistry &registry, StyleRegistry &style_registry,
+         const std::string_view source)
+      : m_registry{&registry}, m_style_registry{&style_registry},
+        m_source{source} {}
 
   [[nodiscard]] ElementIdentifier root() const noexcept { return m_root; }
+
+  [[nodiscard]] const std::map<ElementIdentifier, Extent> &
+  extents() const noexcept {
+    return m_extents;
+  }
 
   void enter_block(const MD_BLOCKTYPE type, const void *detail) {
     close_implicit_paragraph_();
@@ -144,8 +271,11 @@ public:
       ++m_quote_depth;
     } break;
     case MD_BLOCK_UL: {
+      const auto *ul = static_cast<const MD_BLOCK_UL_DETAIL *>(detail);
       auto [element_id, element, list] = m_registry->create_list_element();
       list.type = ListType::unordered;
+      list.mark = static_cast<char>(ul->mark);
+      list.tight = ul->is_tight != 0;
       push_(element_id);
       m_lists.push_back({});
     } break;
@@ -153,6 +283,9 @@ public:
       const auto *ol = static_cast<const MD_BLOCK_OL_DETAIL *>(detail);
       auto [element_id, element, list] = m_registry->create_list_element();
       list.type = ListType::ordered;
+      list.mark = static_cast<char>(ol->mark_delimiter);
+      list.start = ol->start;
+      list.tight = ol->is_tight != 0;
       push_(element_id);
       m_lists.push_back({ListType::ordered, ol->start,
                          static_cast<char>(ol->mark_delimiter)});
@@ -175,12 +308,14 @@ public:
       }
       if (li->is_task != 0) {
         // The model has no checkbox, so the box replaces the item's marker.
-        item.marker = li->task_mark == 'x' || li->task_mark == 'X' ? "☑" : "☐";
+        item.checked = li->task_mark == 'x' || li->task_mark == 'X';
+        item.marker = *item.checked ? "☑" : "☐";
       }
       push_(element_id);
     } break;
     case MD_BLOCK_HR:
-      break; // nothing in the model
+      lose_(); // nothing in the model
+      break;
     case MD_BLOCK_H: {
       const auto *heading = static_cast<const MD_BLOCK_H_DETAIL *>(detail);
       push_paragraph_(m_style_registry->heading_style(heading->level));
@@ -190,14 +325,18 @@ public:
       push_span_(m_style_registry->strong_style());
     } break;
     case MD_BLOCK_CODE: {
-      const auto &[element_id, element] =
-          m_registry->create_element(ElementType::group);
+      const auto *code = static_cast<const MD_BLOCK_CODE_DETAIL *>(detail);
+      auto [element_id, element, code_block] =
+          m_registry->create_code_block_element();
+      code_block.info = attribute_to_string(code->info);
       push_(element_id);
       m_in_code_block = true;
+      m_in_fence = code->fence_char != 0;
       m_code.clear();
     } break;
     case MD_BLOCK_HTML:
       m_in_html_block = true;
+      lose_();
       break; // dropped, see `AGENTS.md`
     case MD_BLOCK_P:
       push_paragraph_(0);
@@ -290,13 +429,19 @@ public:
       break;
     case MD_SPAN_A: {
       const auto *link_detail = static_cast<const MD_SPAN_A_DETAIL *>(detail);
+      if (link_detail->title.size != 0) {
+        lose_();
+      }
       open_implicit_paragraph_();
       auto [element_id, element, link] = m_registry->create_link_element();
       link.href = attribute_to_string(link_detail->href);
       push_(element_id);
     } break;
+    case MD_SPAN_IMG:
+      lose_();
+      break; // its alt text passes through as text, see `AGENTS.md`
     default:
-      break; // an image's alt text passes through as text, see `AGENTS.md`
+      break;
     }
   }
 
@@ -315,6 +460,7 @@ public:
   }
 
   void text(const MD_TEXTTYPE type, const std::string_view text) {
+    extend_(text);
     switch (type) {
     case MD_TEXT_NULLCHAR:
       // md4c reports a NUL out of a verbatim block too, so it goes where that
@@ -360,6 +506,7 @@ public:
       }
       break;
     case MD_TEXT_HTML:
+      lose_();
       break; // dropped, see `AGENTS.md`
     default:
       append_text_(text);
@@ -404,12 +551,49 @@ private:
   std::string m_code;
   /// So the NUL bytes md4c reports out of a dropped html block go with it.
   bool m_in_html_block{false};
+  bool m_in_fence{false};
+
+  std::string_view m_source;
+  std::map<ElementIdentifier, Extent> m_extents;
 
   std::exception_ptr m_error;
 
   /// md4c bounds nesting nowhere and `html::translate_element` recurses. Same
   /// order as `rtf::State::max_depth`.
   static constexpr std::size_t max_depth = 1024;
+
+  /// The top-level block being parsed; null outside of one.
+  [[nodiscard]] ElementIdentifier top_() const {
+    return m_stack.size() >= 2 ? m_stack[1] : null_element_id;
+  }
+
+  /// The block being parsed holds what the model does not. One at the top
+  /// level is not in the model at all, and stays as the source has it.
+  void lose_() {
+    if (const ElementIdentifier top = top_(); top != null_element_id) {
+      m_registry->set_lossy(top);
+    }
+  }
+
+  /// md4c hands text over as pointers into the source, except for a few
+  /// replacements of its own.
+  void extend_(const std::string_view text) {
+    const ElementIdentifier top = top_();
+    if (top == null_element_id || text.empty() ||
+        text.data() < m_source.data() ||
+        text.data() + text.size() > m_source.data() + m_source.size()) {
+      return;
+    }
+    const auto first = static_cast<std::size_t>(text.data() - m_source.data());
+    const std::size_t last = first + text.size();
+    const bool fenced = m_in_code_block && m_in_fence;
+    const auto [entry, inserted] =
+        m_extents.try_emplace(top, Extent{first, last, fenced});
+    if (!inserted && last >= entry->second.last) {
+      entry->second.last = last;
+      entry->second.last_fenced = fenced;
+    }
+  }
 
   [[nodiscard]] ElementIdentifier current_() const {
     if (m_stack.empty()) {
@@ -532,7 +716,7 @@ ElementIdentifier markdown::parse_tree(ElementRegistry &registry,
   if (!std::in_range<MD_SIZE>(text.size())) {
     throw std::length_error("markdown: input exceeds md4c's size limit");
   }
-  Parser parser(registry, style_registry);
+  Parser parser(registry, style_registry, text);
 
   MD_PARSER md_parser{};
   md_parser.flags = MD_DIALECT_GITHUB | MD_FLAG_COLLAPSEWHITESPACE;
@@ -568,7 +752,9 @@ ElementIdentifier markdown::parse_tree(ElementRegistry &registry,
     throw std::runtime_error("markdown: md4c failed to parse the document");
   }
 
-  return parser.root();
+  const ElementIdentifier root = parser.root();
+  assign_sources(registry, style_registry, root, text, parser.extents());
+  return root;
 }
 
 } // namespace odr::internal

@@ -497,3 +497,13 @@ TEST(MarkdownDocument, an_image_leaves_its_alt_text_behind) {
 
   EXPECT_EQ(text_of(root(md)), "a diagram");
 }
+
+TEST(MarkdownFile, a_document_saves_as_its_source) {
+  const std::string markdown = "Title\n=====\n\n* a\n* b\n";
+  const Document doc = document(markdown);
+  EXPECT_TRUE(doc.is_savable());
+  std::ostringstream out;
+  doc.save(out);
+  EXPECT_EQ(out.str(), markdown);
+  EXPECT_TRUE(capabilities_by_file_type(FileType::markdown).save);
+}

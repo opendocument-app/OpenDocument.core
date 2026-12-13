@@ -318,6 +318,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/markdown/markdown_file.cpp"
         "src/odr/internal/markdown/markdown_parser.cpp"
         "src/odr/internal/markdown/markdown_style.cpp"
+        "src/odr/internal/markdown/markdown_writer.cpp"
 
         "src/odr/internal/odf/odf_blank.cpp"
         "src/odr/internal/odf/odf_chart.cpp"

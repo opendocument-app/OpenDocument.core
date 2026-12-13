@@ -18,6 +18,10 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A markdown document saves: `Document::is_savable()` is true and
+  `Document::save` writes markdown. A block no edit touched keeps its bytes,
+  and what lies between blocks (link definitions, html, rules) stays.
+
 - A pdf view removes, moves, turns and adds pages:
   `odr.annotation.removePage`, `movePage`, `rotatePage`, `insertPage` and
   `getPages`, undone like a mark. `getAnnotations` then says version 2 with

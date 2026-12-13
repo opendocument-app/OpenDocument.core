@@ -542,7 +542,8 @@ constexpr std::array table{
         {.open = true,
          .translate_html = true,
          .translate_text = true,
-         .color_scheme = true}},
+         .color_scheme = true,
+         .save = true}},
 
     Row{FileType::zip,
         "zip"sv,

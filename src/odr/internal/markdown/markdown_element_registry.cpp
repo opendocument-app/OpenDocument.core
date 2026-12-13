@@ -55,6 +55,14 @@ ElementRegistry::create_table_cell_element() {
   return {element_id, element, table_cell};
 }
 
+std::tuple<ElementIdentifier, ElementRegistry::Element &,
+           ElementRegistry::CodeBlock &>
+ElementRegistry::create_code_block_element() {
+  const auto &[element_id, element] = create_element_(ElementType::group);
+  CodeBlock &code_block = m_code_blocks.emplace(element_id, CodeBlock{});
+  return {element_id, element, code_block};
+}
+
 void ElementRegistry::append_column(const ElementIdentifier table_id,
                                     const ElementIdentifier column_id) {
   Table &table = table_element_at(table_id);
@@ -83,6 +91,50 @@ std::uint32_t ElementRegistry::element_paragraph_style_index(
     const ElementIdentifier id) const {
   const std::uint32_t *index = m_paragraph_style_indices.find(id);
   return index != nullptr ? *index : 0;
+}
+
+ElementIdentifier
+ElementRegistry::top_level_block(const ElementIdentifier id) const {
+  ElementIdentifier at = id;
+  while (true) {
+    const ElementIdentifier parent = element_at(at).parent_id;
+    if (parent == null_element_id) {
+      return null_element_id;
+    }
+    if (element_at(parent).parent_id == null_element_id) {
+      return at;
+    }
+    at = parent;
+  }
+}
+
+void ElementRegistry::set_source(const ElementIdentifier id,
+                                 const Source source) {
+  m_sources.emplace(id, source);
+}
+
+const ElementRegistry::Source *
+ElementRegistry::source(const ElementIdentifier id) const {
+  return m_sources.find(id);
+}
+
+void ElementRegistry::set_lossy(const ElementIdentifier id) {
+  m_lossy.insert(id);
+}
+
+bool ElementRegistry::is_lossy(const ElementIdentifier id) const {
+  return m_lossy.contains(id);
+}
+
+void ElementRegistry::mark_edited(const ElementIdentifier id) {
+  if (const ElementIdentifier block = top_level_block(id);
+      block != null_element_id) {
+    m_edited.insert(block);
+  }
+}
+
+bool ElementRegistry::is_edited(const ElementIdentifier id) const {
+  return m_edited.contains(id);
 }
 
 } // namespace odr::internal::markdown

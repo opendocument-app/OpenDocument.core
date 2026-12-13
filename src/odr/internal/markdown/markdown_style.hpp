@@ -3,6 +3,7 @@
 #include <odr/style.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace odr::internal::markdown {
@@ -21,6 +22,9 @@ public:
 
   /// @throws std::out_of_range unless @p level is 1 to 6.
   [[nodiscard]] std::uint32_t heading_style(std::uint32_t level) const;
+  /// The level whose `heading_style` @p index is; none for any other.
+  [[nodiscard]] std::optional<std::uint32_t>
+  heading_level(std::uint32_t index) const;
   [[nodiscard]] std::uint32_t monospace_style() const;
   [[nodiscard]] std::uint32_t emphasis_style() const;
   [[nodiscard]] std::uint32_t strong_style() const;
