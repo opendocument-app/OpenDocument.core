@@ -424,7 +424,8 @@ private:
 /// level no item of the list showed yet.
 class ListDefinition final {
 public:
-  /// @p style is an ODF list style's name or a docx `w:numId`.
+  /// @p style is an ODF list style's name, a docx `w:numId` or a pptx text
+  /// body.
   ListDefinition(std::string style, std::vector<ListLevel> levels);
 
   /// This definition, reaching the lists of @p family as well.

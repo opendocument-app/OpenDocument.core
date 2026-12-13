@@ -2798,6 +2798,31 @@ TEST(DocumentEdit, restarts_replay_as_the_page_sends_them) {
             "before | (1.{a (a){x})}) | b | (2.{c}) | after");
 }
 
+TEST(DocumentEdit, a_pptx_paragraph_keeps_its_own_numbering_in_its_list) {
+  const Document document =
+      pptx_of(R"(<a:p><a:pPr><a:buAutoNum type="romanUcPeriod"/></a:pPr>)"
+              R"(<a:r><a:t>a</a:t></a:r></a:p>)");
+  paragraph_with(document, "a")
+      .as_paragraph()
+      .set_list(ParagraphList(ListType::ordered, 0));
+  EXPECT_EQ(outline(document.root_element()), "(I.{a})");
+}
+
+TEST(DocumentEdit, a_pptx_list_goes_nine_levels_deep) {
+  std::string paragraphs;
+  for (int level = 0; level < 9; ++level) {
+    paragraphs += R"(<a:p><a:pPr lvl=")" + std::to_string(level) +
+                  R"("><a:buChar char="•"/></a:pPr><a:r><a:t>)" +
+                  std::to_string(level) + "</a:t></a:r></a:p>";
+  }
+  const Document document =
+      pptx_of(paragraphs + "<a:p><a:r><a:t>deeper</a:t></a:r></a:p>");
+  EXPECT_THROW(paragraph_with(document, "deeper")
+                   .as_paragraph()
+                   .set_list(ParagraphList(ListType::unordered, 9)),
+               UnsupportedOperation);
+}
+
 TEST(DocumentEdit, pptx_bullets_read_as_lists) {
   const auto p = [](const std::string &properties, const std::string &text) {
     return "<a:p>" + properties + "<a:r><a:t>" + text + "</a:t></a:r></a:p>";

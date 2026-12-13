@@ -1239,6 +1239,10 @@ public:
     if (list.has_value() && list->level() > deepest_level(element_id)) {
       throw UnsupportedOperation();
     }
+    // the paragraph's own bullet stays where nothing changes
+    if (list == paragraph_list(element_id)) {
+      return;
+    }
     pugi::xml_node node = get_node(element_id);
     pugi::xml_node properties = node.child("a:pPr");
     if (!properties) {
@@ -2068,7 +2072,8 @@ private:
     return null_element_id;
   }
 
-  /// One below the item before @p paragraph_id, as docx and odf allow.
+  /// One below the item before @p paragraph_id, as docx and odf allow, in
+  /// the nine `lvl` allows. [ECMA-376] 21.1.2.2.7
   [[nodiscard]] std::uint32_t
   deepest_level(const ElementIdentifier paragraph_id) const {
     const ElementIdentifier body_id = body_of(paragraph_id);
@@ -2082,7 +2087,8 @@ private:
     }
     return before != null_element_id && element_type(element_parent(before)) ==
                                             ElementType::list_item
-               ? paragraph_level(get_node(before)) + 1
+               ? std::min(paragraph_level(get_node(before)) + 1,
+                          std::uint32_t{8})
                : 0;
   }
 

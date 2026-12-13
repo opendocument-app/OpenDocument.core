@@ -138,7 +138,8 @@ void odr_python::bind_document(py::module_ &m) {
              }
              return definition.family();
            })
-      .def("levels", &odr::ListDefinition::levels);
+      .def("levels", &odr::ListDefinition::levels)
+      .def("can_restart", &odr::ListDefinition::can_restart);
 
   py::class_<odr::ListLabel>(m, "ListLabel")
       .def_static("numbered", &odr::ListLabel::numbered, py::arg("format"))

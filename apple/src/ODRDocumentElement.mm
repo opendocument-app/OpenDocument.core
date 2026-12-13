@@ -946,6 +946,7 @@ list_levels(const std::vector<odr::ListLevel> &levels) {
     _style = to_nsstring(definition.style());
     _family = definition.has_family() ? to_nsstring(definition.family()) : nil;
     _levels = list_levels(definition.levels());
+    _canRestart = definition.can_restart();
   }
   return self;
 }
