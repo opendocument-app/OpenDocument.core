@@ -196,12 +196,11 @@ bool NumberingRegistry::shares_numbering(const std::string &a,
 }
 
 std::string NumberingRegistry::counter(const std::string &num_id) const {
-  if (const auto it = m_numbering.find(num_id); it != std::end(m_numbering)) {
-    if (const std::string abstract_id =
-            it->second.child("w:abstractNumId").attribute("w:val").value();
-        !abstract_id.empty()) {
-      return "w:abstractNum " + abstract_id;
-    }
+  // through a `w:numStyleLink`, as `ListDefinition::family` names it
+  if (const std::string abstract_id =
+          abstract_numbering(num_id).attribute("w:abstractNumId").value();
+      !abstract_id.empty()) {
+    return "w:abstractNum " + abstract_id;
   }
   return "w:numId " + num_id;
 }

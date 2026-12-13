@@ -195,6 +195,52 @@ TEST(DocumentList, docx_counts_per_abstract_numbering) {
             markers);
 }
 
+TEST(DocumentList, docx_counts_on_through_a_list_style) {
+  // a `w:numStyleLink` numbers with the list style's `w:abstractNum`, and
+  // counts on with it, as LibreOffice counts
+  namespace docx = odr::internal::ooxml::text;
+  const auto item = [](const char *num_id) {
+    return std::string(R"(<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/>)") +
+           R"(<w:numId w:val=")" + num_id + R"("/></w:numPr></w:pPr></w:p>)";
+  };
+  const std::string source =
+      R"(<w:document><w:styles><w:style w:type="numbering" w:styleId="S">)"
+      R"(<w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>)"
+      R"(</w:styles><w:numbering><w:abstractNum w:abstractNumId="0">)"
+      R"(<w:styleLink w:val="S"/><w:lvl w:ilvl="0"><w:start w:val="1"/>)"
+      R"(<w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>)"
+      R"(</w:abstractNum><w:abstractNum w:abstractNumId="1">)"
+      R"(<w:numStyleLink w:val="S"/></w:abstractNum>)"
+      R"(<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>)"
+      R"(<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>)"
+      R"(</w:numbering><w:body>)" +
+      item("1") + item("1") + R"(<w:p/>)" + item("2") + item("2") +
+      R"(</w:body></w:document>)";
+  pugi::xml_document document;
+  ASSERT_TRUE(document.load_string(source.c_str()));
+  const pugi::xml_node root = document.first_child();
+  const docx::NumberingRegistry numbering(root.child("w:numbering"),
+                                          root.child("w:styles"));
+  EXPECT_EQ(numbering.counter("2"), numbering.counter("1"));
+  docx::ElementRegistry registry;
+  const ElementIdentifier root_id =
+      docx::parse_tree(registry, numbering, root.child("w:body"));
+  docx::resolve_list_numbering(registry, numbering, root_id);
+
+  std::vector<std::string> markers;
+  for (ElementIdentifier list = registry.element_at(root_id).first_child_id;
+       list != null_element_id;
+       list = registry.element_at(list).next_sibling_id) {
+    for (ElementIdentifier id = registry.element_at(list).first_child_id;
+         id != null_element_id; id = registry.element_at(id).next_sibling_id) {
+      if (registry.element_at(id).type == ElementType::list_item) {
+        markers.push_back(registry.list_marker(id).text);
+      }
+    }
+  }
+  EXPECT_EQ((std::vector<std::string>{"1.", "2.", "3.", "4."}), markers);
+}
+
 TEST(DocumentList, docx_reads_zero_starts_and_ignores_invalid_values) {
   namespace docx = odr::internal::ooxml::text;
   pugi::xml_document document;

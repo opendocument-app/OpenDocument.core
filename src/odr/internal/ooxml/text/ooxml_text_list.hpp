@@ -38,7 +38,8 @@ public:
   [[nodiscard]] pugi::xml_node
   abstract_numbering(const std::string &num_id) const;
   /// The name of the counters @p num_id counts with: those of its
-  /// `w:abstractNum`, which every `w:numId` of it shares.
+  /// `w:abstractNum`, through a style link, which every `w:numId` of it
+  /// shares.
   [[nodiscard]] std::string counter(const std::string &num_id) const;
   /// The number @p num_id starts @p level again at where it is first used,
   /// its `w:startOverride`; none where it counts on.
