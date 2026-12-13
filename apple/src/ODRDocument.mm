@@ -16,6 +16,14 @@ using odr::apple::guarded;
 using odr::apple::guarded_value;
 using odr::apple::to_string;
 
+namespace {
+
+std::string bytes_of(NSData *data) {
+  return {static_cast<const char *>(data.bytes), data.length};
+}
+
+} // namespace
+
 @implementation ODRSheetPosition
 
 - (instancetype)initWithSheet:(uint32_t)sheet
@@ -81,6 +89,7 @@ using odr::apple::to_string;
 @interface ODRDocument ()
 - (nullable ODRText *)wrapText:(odr::Text)handle;
 - (nullable ODRParagraph *)wrapParagraph:(odr::Paragraph)handle;
+- (nullable ODRFrame *)wrapFrame:(odr::Frame)handle;
 @end
 
 @implementation ODRDocument {
@@ -278,6 +287,53 @@ using odr::apple::to_string;
   });
 }
 
+- (nullable ODRFrame *)insertImageBefore:(ODRText *)anchor
+                                    data:(NSData *)data
+                               mediaType:(NSString *)mediaType
+                                   width:(ODRMeasure *)width
+                                  height:(ODRMeasure *)height
+                                   error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self wrapFrame:_handle->insert_image_before(
+                               anchor.handle.as_text(), bytes_of(data),
+                               to_string(mediaType), width.handle.value(),
+                               height.handle.value())];
+  });
+}
+
+- (nullable ODRFrame *)insertImageAfter:(ODRText *)anchor
+                                   data:(NSData *)data
+                              mediaType:(NSString *)mediaType
+                                  width:(ODRMeasure *)width
+                                 height:(ODRMeasure *)height
+                                  error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self wrapFrame:_handle->insert_image_after(
+                               anchor.handle.as_text(), bytes_of(data),
+                               to_string(mediaType), width.handle.value(),
+                               height.handle.value())];
+  });
+}
+
+- (nullable ODRFrame *)appendImageTo:(ODRParagraph *)paragraph
+                                data:(NSData *)data
+                           mediaType:(NSString *)mediaType
+                               width:(ODRMeasure *)width
+                              height:(ODRMeasure *)height
+                               error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self wrapFrame:_handle->append_image(
+                               paragraph.handle.as_paragraph(), bytes_of(data),
+                               to_string(mediaType), width.handle.value(),
+                               height.handle.value())];
+  });
+}
+
+- (nullable ODRFrame *)wrapFrame:(odr::Frame)handle {
+  return static_cast<ODRFrame *>([ODRElement elementWithHandle:std::move(handle)
+                                                         owner:self]);
+}
+
 - (nullable ODRParagraph *)splitParagraph:(ODRParagraph *)paragraph
                                     after:(nullable ODRElement *)after
                                     error:(NSError **)error {
@@ -391,6 +447,22 @@ using odr::apple::to_string;
   });
 }
 
+- (nullable ODRFrame *)insertImageOnPage:(ODRElement *)page
+                                       x:(ODRMeasure *)x
+                                       y:(ODRMeasure *)y
+                                   width:(ODRMeasure *)width
+                                  height:(ODRMeasure *)height
+                                    data:(NSData *)data
+                               mediaType:(NSString *)mediaType
+                                   error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self wrapFrame:self.handle.as_presentation().insert_image(
+                               page.handle, x.handle.value(), y.handle.value(),
+                               width.handle.value(), height.handle.value(),
+                               bytes_of(data), to_string(mediaType))];
+  });
+}
+
 @end
 
 @implementation ODRDrawing
@@ -407,6 +479,22 @@ using odr::apple::to_string;
                               page.handle, x.handle.value(), y.handle.value(),
                               width.handle.value(), height.handle.value())
                     owner:self]);
+  });
+}
+
+- (nullable ODRFrame *)insertImageOnPage:(ODRElement *)page
+                                       x:(ODRMeasure *)x
+                                       y:(ODRMeasure *)y
+                                   width:(ODRMeasure *)width
+                                  height:(ODRMeasure *)height
+                                    data:(NSData *)data
+                               mediaType:(NSString *)mediaType
+                                   error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self wrapFrame:self.handle.as_drawing().insert_image(
+                               page.handle, x.handle.value(), y.handle.value(),
+                               width.handle.value(), height.handle.value(),
+                               bytes_of(data), to_string(mediaType))];
   });
 }
 

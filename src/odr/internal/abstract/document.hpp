@@ -150,6 +150,15 @@ public:
                                       std::uint32_t index) const = 0;
 };
 
+/// A picture an edit inserts: @p data, an image in @p media_type, @p width
+/// by @p height. The public API checked the type, the lengths and the size.
+struct NewImage final {
+  std::string data;
+  std::string media_type;
+  Measure width;
+  Measure height;
+};
+
 /// A presentation's slides.
 class PresentationAdapter {
 public:
@@ -182,6 +191,14 @@ public:
   presentation_insert_text_box(ElementIdentifier slide, const Measure &x,
                                const Measure &y, const Measure &width,
                                const Measure &height) const = 0;
+  /// A picture on the slide @p slide at @p x and @p y.
+  virtual ElementIdentifier
+  presentation_insert_image([[maybe_unused]] ElementIdentifier slide,
+                            [[maybe_unused]] const Measure &x,
+                            [[maybe_unused]] const Measure &y,
+                            [[maybe_unused]] const NewImage &image) const {
+    throw UnsupportedOperation();
+  }
 };
 
 /// A drawing's pages.
@@ -199,6 +216,14 @@ public:
   drawing_insert_text_box(ElementIdentifier page, const Measure &x,
                           const Measure &y, const Measure &width,
                           const Measure &height) const = 0;
+  /// A picture on the page @p page at @p x and @p y.
+  virtual ElementIdentifier
+  drawing_insert_image([[maybe_unused]] ElementIdentifier page,
+                       [[maybe_unused]] const Measure &x,
+                       [[maybe_unused]] const Measure &y,
+                       [[maybe_unused]] const NewImage &image) const {
+    throw UnsupportedOperation();
+  }
 };
 
 class ElementAdapter {
@@ -256,6 +281,14 @@ public:
   /// A line break as the last child of the paragraph @p element_id.
   virtual ElementIdentifier element_append_line_break(
       [[maybe_unused]] const ElementIdentifier element_id) const {
+    throw UnsupportedOperation();
+  }
+
+  /// A picture as the last child of the paragraph @p element_id, as a
+  /// character.
+  virtual ElementIdentifier
+  element_append_image([[maybe_unused]] const ElementIdentifier element_id,
+                       [[maybe_unused]] const NewImage &image) const {
     throw UnsupportedOperation();
   }
 
@@ -736,6 +769,14 @@ public:
   virtual ElementIdentifier
   text_insert_line_break([[maybe_unused]] const ElementIdentifier element_id,
                          [[maybe_unused]] const Placement where) const {
+    throw UnsupportedOperation();
+  }
+
+  /// A picture beside @p element_id in the text, as a character.
+  virtual ElementIdentifier
+  text_insert_image([[maybe_unused]] const ElementIdentifier element_id,
+                    [[maybe_unused]] const Placement where,
+                    [[maybe_unused]] const NewImage &image) const {
     throw UnsupportedOperation();
   }
 

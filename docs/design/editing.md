@@ -111,8 +111,10 @@ page takes the call of that name, so a host can hide its control.
 `odr.onEditChange` reports `dirty`, `canUndo` and `canRedo`;
 `odr.onSelectionChange` reports selection state.
 
-A presentation or drawing page also takes `slideLayouts`, `insertSlide` and
-`insertTextBox`, and a presentation `removeSlide` and `moveSlide`. A workbook's
+Every page takes `insertImage`, at the caret or on a page; see
+[object editing](object-editing.md). A presentation or drawing page also takes
+`slideLayouts`, `insertSlide` and `insertTextBox`, and a presentation
+`removeSlide` and `moveSlide`. A workbook's
 page takes `sheetNames`, `insertSheet`, `removeSheet` and `moveSheet`. See
 [structure editing](structure-editing.md).
 

@@ -344,6 +344,116 @@ LineBreak Document::append_line_break(const Paragraph &paragraph) const {
   return {adapter, identifier, adapter->line_break_adapter(identifier)};
 }
 
+namespace {
+
+/// @throws std::invalid_argument for a picture the editor does not write.
+internal::abstract::NewImage new_image(const std::string &data,
+                                       const std::string &media_type,
+                                       const Measure &width,
+                                       const Measure &height) {
+  if (media_type != "image/png" && media_type != "image/jpeg" &&
+      media_type != "image/gif") {
+    throw std::invalid_argument("no picture of type " + media_type);
+  }
+  if (data.empty()) {
+    throw std::invalid_argument("a picture needs data");
+  }
+  internal::util::document::check_fixed_lengths({width, height});
+  if (width.magnitude() <= 0 || height.magnitude() <= 0) {
+    throw std::invalid_argument("a picture needs a positive size");
+  }
+  return {
+      .data = data, .media_type = media_type, .width = width, .height = height};
+}
+
+} // namespace
+
+Frame Document::insert_image_before(const Text &anchor, const std::string &data,
+                                    const std::string &media_type,
+                                    const Measure &width,
+                                    const Measure &height) const {
+  return insert_image_(anchor, Placement::before, data, media_type, width,
+                       height);
+}
+
+Frame Document::insert_image_after(const Text &anchor, const std::string &data,
+                                   const std::string &media_type,
+                                   const Measure &width,
+                                   const Measure &height) const {
+  return insert_image_(anchor, Placement::after, data, media_type, width,
+                       height);
+}
+
+Frame Document::insert_image_(const Text &anchor, const Placement where,
+                              const std::string &data,
+                              const std::string &media_type,
+                              const Measure &width,
+                              const Measure &height) const {
+  const internal::abstract::NewImage image =
+      new_image(data, media_type, width, height);
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const ElementIdentifier anchor_id = check_(anchor);
+  const internal::abstract::TextAdapter *runs =
+      adapter->text_adapter(anchor_id);
+  if (runs == nullptr) {
+    throw std::invalid_argument("element " + std::to_string(anchor_id) +
+                                " is not a text element");
+  }
+  const ElementIdentifier identifier =
+      runs->text_insert_image(anchor_id, where, image);
+  return {adapter, identifier, adapter->frame_adapter(identifier)};
+}
+
+Frame Document::append_image(const Paragraph &paragraph,
+                             const std::string &data,
+                             const std::string &media_type,
+                             const Measure &width,
+                             const Measure &height) const {
+  const internal::abstract::NewImage image =
+      new_image(data, media_type, width, height);
+  ElementIdentifier paragraph_id{};
+  std::ignore = paragraphs_(paragraph, paragraph_id);
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const ElementIdentifier identifier =
+      adapter->element_append_image(paragraph_id, image);
+  return {adapter, identifier, adapter->frame_adapter(identifier)};
+}
+
+Frame Presentation::insert_image(const Element &page, const Measure &x,
+                                 const Measure &y, const Measure &width,
+                                 const Measure &height, const std::string &data,
+                                 const std::string &media_type) const {
+  return insert_image_(page, x, y, width, height, data, media_type);
+}
+
+Frame Drawing::insert_image(const Element &page, const Measure &x,
+                            const Measure &y, const Measure &width,
+                            const Measure &height, const std::string &data,
+                            const std::string &media_type) const {
+  return insert_image_(page, x, y, width, height, data, media_type);
+}
+
+Frame Document::insert_image_(const Element &page, const Measure &x,
+                              const Measure &y, const Measure &width,
+                              const Measure &height, const std::string &data,
+                              const std::string &media_type) const {
+  const internal::abstract::NewImage image =
+      new_image(data, media_type, width, height);
+  internal::util::document::check_fixed_lengths({x, y});
+  const ElementIdentifier page_id = check_(page);
+  ElementIdentifier identifier = null_element_id;
+  if (const internal::abstract::PresentationAdapter *slides =
+          m_impl->presentation_adapter();
+      slides != nullptr) {
+    identifier = slides->presentation_insert_image(page_id, x, y, image);
+  } else {
+    identifier = required(m_impl->drawing_adapter())
+                     .drawing_insert_image(page_id, x, y, image);
+  }
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  return {adapter, identifier, adapter->frame_adapter(identifier)};
+}
+
 /// The adapter @p paragraph answers to, refusing an element that is not a
 /// paragraph of this document.
 const internal::abstract::ParagraphAdapter *

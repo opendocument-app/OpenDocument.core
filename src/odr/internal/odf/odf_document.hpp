@@ -61,6 +61,11 @@ public:
   /// @throws std::exception if the part cannot be parsed.
   [[nodiscard]] pugi::xml_node part(const AbsPath &path);
 
+  /// A `draw:frame` of @p image's size, placed in @p frame, holding a
+  /// `draw:image` of it: a part under `Pictures/` with its manifest entry,
+  /// or in a flat document `office:binary-data`.
+  void write_picture(pugi::xml_node frame, const abstract::NewImage &image);
+
   /// A slide outside the root per layout, as `presentation_insert_slide`
   /// makes it.
   [[nodiscard]] std::vector<ElementIdentifier> slide_layouts() const;

@@ -166,19 +166,13 @@ pugi::xml_node begin_slide(pugi::xml_document &slide,
   return tree;
 }
 
-/// Fills @p shape as a text box with one empty paragraph and no fill, @p id
-/// on its slide, at @p x and @p y and @p width by @p height EMUs.
-void write_text_box(pugi::xml_node shape, const std::uint32_t id,
-                    const std::int64_t x, const std::int64_t y,
-                    const std::int64_t width, const std::int64_t height) {
-  pugi::xml_node non_visual = shape.append_child("p:nvSpPr");
-  pugi::xml_node properties = non_visual.append_child("p:cNvPr");
-  properties.append_attribute("id").set_value(id);
-  properties.append_attribute("name").set_value(
-      ("TextBox " + std::to_string(id - 1)).c_str());
-  non_visual.append_child("p:cNvSpPr").append_attribute("txBox").set_value("1");
-  non_visual.append_child("p:nvPr");
-
+/// Appends to @p shape a rectangular `p:spPr` at @p x and @p y and @p width
+/// by @p height EMUs.
+pugi::xml_node write_shape_properties(pugi::xml_node shape,
+                                      const std::int64_t x,
+                                      const std::int64_t y,
+                                      const std::int64_t width,
+                                      const std::int64_t height) {
   pugi::xml_node shape_properties = shape.append_child("p:spPr");
   pugi::xml_node transform = shape_properties.append_child("a:xfrm");
   pugi::xml_node offset = transform.append_child("a:off");
@@ -190,7 +184,29 @@ void write_text_box(pugi::xml_node shape, const std::uint32_t id,
   pugi::xml_node geometry = shape_properties.append_child("a:prstGeom");
   geometry.append_attribute("prst").set_value("rect");
   geometry.append_child("a:avLst");
-  shape_properties.append_child("a:noFill");
+  return shape_properties;
+}
+
+/// Appends to @p non_visual the `p:cNvPr` of shape @p id named @p name.
+void write_shape_name(pugi::xml_node non_visual, const std::uint32_t id,
+                      const char *name) {
+  pugi::xml_node properties = non_visual.append_child("p:cNvPr");
+  properties.append_attribute("id").set_value(id);
+  properties.append_attribute("name").set_value(
+      (name + std::string(" ") + std::to_string(id - 1)).c_str());
+}
+
+/// Fills @p shape as a text box with one empty paragraph and no fill, @p id
+/// on its slide, at @p x and @p y and @p width by @p height EMUs.
+void write_text_box(pugi::xml_node shape, const std::uint32_t id,
+                    const std::int64_t x, const std::int64_t y,
+                    const std::int64_t width, const std::int64_t height) {
+  pugi::xml_node non_visual = shape.append_child("p:nvSpPr");
+  write_shape_name(non_visual, id, "TextBox");
+  non_visual.append_child("p:cNvSpPr").append_attribute("txBox").set_value("1");
+  non_visual.append_child("p:nvPr");
+
+  write_shape_properties(shape, x, y, width, height).append_child("a:noFill");
 
   pugi::xml_node body = shape.append_child("p:txBody");
   pugi::xml_node body_properties = body.append_child("a:bodyPr");
@@ -198,6 +214,30 @@ void write_text_box(pugi::xml_node shape, const std::uint32_t id,
   body_properties.append_child("a:spAutoFit");
   body.append_child("a:lstStyle");
   body.append_child("a:p");
+}
+
+/// Fills @p picture as the picture @p id on its slide showing the part of
+/// relationship @p embed, at @p x and @p y and @p width by @p height EMUs.
+void write_picture(pugi::xml_node picture, const std::uint32_t id,
+                   const std::string &embed, const std::int64_t x,
+                   const std::int64_t y, const std::int64_t width,
+                   const std::int64_t height) {
+  pugi::xml_node non_visual = picture.append_child("p:nvPicPr");
+  write_shape_name(non_visual, id, "Picture");
+  non_visual.append_child("p:cNvPicPr")
+      .append_child("a:picLocks")
+      .append_attribute("noChangeAspect")
+      .set_value("1");
+  non_visual.append_child("p:nvPr");
+
+  pugi::xml_node fill = picture.append_child("p:blipFill");
+  pugi::xml_node blip = fill.append_child("a:blip");
+  blip.append_attribute("xmlns:r").set_value(
+      "http://schemas.openxmlformats.org/officeDocument/2006/relationships");
+  blip.append_attribute("r:embed").set_value(embed.c_str());
+  fill.append_child("a:stretch").append_child("a:fillRect");
+
+  write_shape_properties(picture, x, y, width, height);
 }
 
 /// @p slide as a new slide of @p layout: a copy of each of @p placeholders,
@@ -336,6 +376,10 @@ void Document::save(std::ostream &out) const {
       write(path, written(path, xml), true);
     }
   }
+  for (const auto &[path, data] : added_files_()) {
+    archive.insert_file(std::end(archive), path.rebase(AbsPath("/")),
+                        std::make_shared<MemoryFile>(data));
+  }
   if (m_presentation_changed) {
     write(AbsPath("/ppt/presentation.xml"),
           written(AbsPath("/ppt/presentation.xml"), m_document_xml), true);
@@ -418,24 +462,30 @@ void Document::load_slide_styles_(const std::vector<AbsPath> &slides) {
   }
 }
 
+std::optional<AbsPath> Document::slide_path_(const pugi::xml_node node) const {
+  for (const auto &[slide_id, xml] : m_slides_xml) {
+    if (xml == node.root()) {
+      return resolve_part_path(AbsPath("/ppt/presentation.xml"),
+                               m_relations.at(slide_id));
+    }
+  }
+  return std::nullopt;
+}
+
 std::optional<AbsPath>
 Document::slide_related_part(const pugi::xml_node node,
                              const std::string &id) const {
-  for (const auto &[slide_id, xml] : m_slides_xml) {
-    if (xml != node.root()) {
-      continue;
-    }
-    const AbsPath slide = resolve_part_path(AbsPath("/ppt/presentation.xml"),
-                                            m_relations.at(slide_id));
-    // a slide the editor made keeps its relationships in memory
-    const auto written = m_written_parts.find(relationships_path(slide));
-    const Relations relations = written != m_written_parts.end()
-                                    ? parse_relationships(written->second)
-                                    : parse_relationships(*m_files, slide);
-    if (const auto target = relations.find(id); target != relations.end()) {
-      return resolve_part_path(slide, target->second);
-    }
+  const std::optional<AbsPath> slide = slide_path_(node);
+  if (!slide.has_value()) {
     return std::nullopt;
+  }
+  // relationships the editor wrote are kept in memory
+  const auto written = m_written_parts.find(relationships_path(*slide));
+  const Relations relations = written != m_written_parts.end()
+                                  ? parse_relationships(written->second)
+                                  : parse_relationships(*m_files, *slide);
+  if (const auto target = relations.find(id); target != relations.end()) {
+    return resolve_part_path(*slide, target->second);
   }
   return std::nullopt;
 }
@@ -1031,19 +1081,7 @@ ElementIdentifier Document::insert_text_box(const ElementIdentifier slide_id,
                                             const Measure &x, const Measure &y,
                                             const Measure &width,
                                             const Measure &height) {
-  pugi::xml_node tree =
-      m_element_registry.element_at(slide_id).node.child("p:cSld").child(
-          "p:spTree");
-  if (!tree) {
-    throw UnsupportedOperation();
-  }
-
-  // [ECMA-376] 19.3.1.12: a shape id is unique on its slide
-  std::uint32_t shape_id = 1;
-  for (const pugi::xpath_node properties : tree.select_nodes(".//p:cNvPr")) {
-    shape_id =
-        std::max(shape_id, properties.node().attribute("id").as_uint() + 1);
-  }
+  auto [tree, shape_id] = shape_tree_(slide_id);
   // `CT_GroupShape` ends with `p:extLst`
   const pugi::xml_node extensions = tree.child("p:extLst");
   pugi::xml_node shape = extensions
@@ -1056,6 +1094,82 @@ ElementIdentifier Document::insert_text_box(const ElementIdentifier slide_id,
   m_element_registry.append_child(slide_id, frame_id);
   link_lists(*this, m_element_registry, frame_id);
   return frame_id;
+}
+
+ElementIdentifier Document::insert_image(const ElementIdentifier slide_id,
+                                         const Measure &x, const Measure &y,
+                                         const abstract::NewImage &image) {
+  auto [tree, shape_id] = shape_tree_(slide_id);
+  const std::optional<AbsPath> slide = slide_path_(tree);
+  if (!slide.has_value()) {
+    throw UnsupportedOperation();
+  }
+  pugi::xml_node types = written_part_(AbsPath("/[Content_Types].xml"));
+  if (!types) {
+    throw UnsupportedOperation();
+  }
+  const AbsPath relationships_part = relationships_path(*slide);
+  pugi::xml_node relationships = written_part_(relationships_part);
+  if (!relationships) {
+    relationships =
+        m_written_parts[relationships_part].append_child("Relationships");
+    relationships.append_attribute("xmlns").set_value(
+        "http://schemas.openxmlformats.org/package/2006/relationships");
+  }
+
+  const std::string extension =
+      image.media_type.substr(image.media_type.find('/') + 1);
+  const AbsPath media =
+      free_path_(AbsPath("/ppt/media"), "odrImage", extension);
+  add_file_(media, image.data);
+  if (!types.find_child_by_attribute("Default", "Extension",
+                                     extension.c_str())) {
+    pugi::xml_node type = types.prepend_child("Default");
+    type.append_attribute("Extension").set_value(extension.c_str());
+    type.append_attribute("ContentType").set_value(image.media_type.c_str());
+  }
+  std::string relationship_id;
+  for (std::uint32_t n = 1; relationship_id.empty() ||
+                            relationships.find_child_by_attribute(
+                                "Relationship", "Id", relationship_id.c_str());
+       ++n) {
+    relationship_id = "odrImage" + std::to_string(n);
+  }
+  pugi::xml_node relationship = relationships.append_child("Relationship");
+  relationship.append_attribute("Id").set_value(relationship_id.c_str());
+  relationship.append_attribute("Type").set_value(
+      "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+      "image");
+  relationship.append_attribute("Target").set_value(
+      media.rebase(slide->parent()).string().c_str());
+
+  const pugi::xml_node extensions = tree.child("p:extLst");
+  pugi::xml_node picture = extensions
+                               ? tree.insert_child_before("p:pic", extensions)
+                               : tree.append_child("p:pic");
+  write_picture(picture, shape_id, relationship_id, emus(x), emus(y),
+                emus(image.width), emus(image.height));
+
+  const ElementIdentifier frame_id =
+      parse_tree(m_element_registry, ParseContext(m_slides_xml), picture);
+  m_element_registry.append_child(slide_id, frame_id);
+  return frame_id;
+}
+
+std::pair<pugi::xml_node, std::uint32_t>
+Document::shape_tree_(const ElementIdentifier slide_id) const {
+  const pugi::xml_node tree =
+      m_element_registry.element_at(slide_id).node.child("p:cSld").child(
+          "p:spTree");
+  if (!tree) {
+    throw UnsupportedOperation();
+  }
+  std::uint32_t shape_id = 1;
+  for (const pugi::xpath_node properties : tree.select_nodes(".//p:cNvPr")) {
+    shape_id =
+        std::max(shape_id, properties.node().attribute("id").as_uint() + 1);
+  }
+  return {tree, shape_id};
 }
 
 const LayoutStyle *
@@ -1438,6 +1552,15 @@ public:
       throw UnsupportedOperation();
     }
     return m_document->insert_text_box(slide, x, y, width, height);
+  }
+  [[nodiscard]] ElementIdentifier
+  presentation_insert_image(const ElementIdentifier slide, const Measure &x,
+                            const Measure &y,
+                            const abstract::NewImage &image) const override {
+    if (element_type(slide) != ElementType::slide) {
+      throw UnsupportedOperation();
+    }
+    return m_document->insert_image(slide, x, y, image);
   }
 
   [[nodiscard]] PageLayout

@@ -51,18 +51,27 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
   not move puts the caret back into the text.
 - Later: rotation, z-order, wrap and anchor; text boxes in odt and docx.
 
-### 3. Images: insert
+### 3. Images: insert (landed)
 
-- Core: `insert_image(anchor, File, width, height)`. Text documents put an
-  inline picture after a run, a slide gets a picture at a box. odf writes
-  `Pictures/<hash>.<ext>` and a manifest entry, ooxml a media part, its
-  relationship and content type. pptx reads `p:pic` first. A replace keeps
-  the box and swaps the part.
-- Op `insertImage {after | page, box, type, data, id}` with `data` in base64,
-  so replay and collaborators need nothing beside the transaction. A cap on
-  its size (proposed 10 MiB) refuses a bigger one.
-- Page: `odr.editing.insertImage({data, type, width, height})`: the host
-  picks the file; the page draws it from a data URI at once.
+- pptx reads `p:pic` as a frame holding its image, the `a:blip` resolved
+  through the slide's relationships.
+- Core: `insert_image_before`/`insert_image_after` a run and `append_image`
+  to a paragraph put a picture in the text as a character;
+  `Presentation::insert_image` and `Drawing::insert_image` put one on a page
+  at `x` and `y`. PNG, JPEG and GIF. odf writes `Pictures/odrImageN.<ext>`
+  and its manifest entry, a flat document `office:binary-data`; docx
+  `word/media/` with a relationship of `document.xml`, pptx `ppt/media/` with
+  one of the slide, both with a `Default` content type for the extension.
+  The new part is readable before the save (`Document::as_filesystem`).
+- Op `insertImage {id, data, type, width, height}` with `after`, `before` or
+  `parent` as `insertLineBreak` takes them, or `page`, `x` and `y`. `data` is
+  base64 of at most 10 MiB; the inverse is `removeElement`.
+- Page: `odr.editing.insertImage({data, type, width, height})` puts the
+  picture at the caret, cutting the run there, or in a document of pages on
+  the `page`-th or the selected one, at `x` and `y` or in its middle, selected
+  whole. It draws from a data URI, as the renderer does.
+- Later: replacing a picture's part, cropping, and dropping a part a removed
+  picture leaves behind.
 
 ### 4. Tables
 

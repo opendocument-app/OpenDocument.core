@@ -300,8 +300,43 @@ void Document::save(std::ostream &out) const {
     }
     archive.insert_file(std::end(archive), rel_path, m_files->open(abs_path));
   }
+  for (const auto &[abs_path, data] : added_files_()) {
+    archive.insert_file(std::end(archive), abs_path.rebase(AbsPath("/")),
+                        std::make_shared<MemoryFile>(data));
+  }
 
   archive.save(out);
+}
+
+void Document::write_picture(pugi::xml_node frame,
+                             const abstract::NewImage &image) {
+  frame.append_attribute("svg:width")
+      .set_value(length_string(image.width).c_str());
+  frame.append_attribute("svg:height")
+      .set_value(length_string(image.height).c_str());
+  pugi::xml_node picture = frame.append_child("draw:image");
+  if (m_files == nullptr) {
+    picture.append_child("office:binary-data")
+        .text()
+        .set(crypto::util::base64_encode(image.data).c_str());
+    return;
+  }
+  const AbsPath path =
+      free_path_(AbsPath("/Pictures"), "odrImage",
+                 image.media_type.substr(image.media_type.find('/') + 1));
+  const std::string href = path.rebase(AbsPath("/")).string();
+  add_file_(path, image.data);
+  // a package without a manifest was not valid to begin with
+  if (pugi::xml_node manifest = part(AbsPath("/META-INF/manifest.xml"))) {
+    pugi::xml_node entry = manifest.append_child("manifest:file-entry");
+    entry.append_attribute("manifest:full-path").set_value(href.c_str());
+    entry.append_attribute("manifest:media-type")
+        .set_value(image.media_type.c_str());
+  }
+  picture.append_attribute("xlink:href").set_value(href.c_str());
+  picture.append_attribute("xlink:type").set_value("simple");
+  picture.append_attribute("xlink:show").set_value("embed");
+  picture.append_attribute("xlink:actuate").set_value("onLoad");
 }
 
 pugi::xml_node Document::part(const AbsPath &path) {
@@ -2330,6 +2365,42 @@ public:
     return new_id;
   }
 
+  [[nodiscard]] ElementIdentifier
+  text_insert_image(const ElementIdentifier element_id, const Placement where,
+                    const abstract::NewImage &image) const override {
+    pugi::xml_node parent = get_node(element_id).parent();
+    const pugi::xml_node frame =
+        where == Placement::after
+            ? parent.insert_child_after(
+                  "draw:frame", m_registry->text_element_at(element_id).last)
+            : parent.insert_child_before("draw:frame", get_node(element_id));
+    const ElementIdentifier frame_id = write_character_picture_(frame, image);
+    if (where == Placement::after) {
+      m_registry->insert_sibling_after(element_id, frame_id);
+    } else {
+      m_registry->insert_sibling_before(element_id, frame_id);
+    }
+    return frame_id;
+  }
+
+  [[nodiscard]] ElementIdentifier
+  element_append_image(const ElementIdentifier element_id,
+                       const abstract::NewImage &image) const override {
+    const ElementIdentifier frame_id = write_character_picture_(
+        get_node(element_id).append_child("draw:frame"), image);
+    m_registry->append_child(element_id, frame_id);
+    return frame_id;
+  }
+
+  /// Fills @p frame as a picture anchored as a character, and parses it.
+  [[nodiscard]] ElementIdentifier
+  write_character_picture_(pugi::xml_node frame,
+                           const abstract::NewImage &image) const {
+    frame.append_attribute("text:anchor-type").set_value("as-char");
+    m_document->write_picture(frame, image);
+    return parse_tree(*m_registry, frame);
+  }
+
   [[nodiscard]] std::vector<ElementIdentifier>
   presentation_slide_layouts() const override {
     return m_document->slide_layouts();
@@ -2421,13 +2492,42 @@ public:
                           const Measure &height) const override {
     return insert_text_box_(page, x, y, width, height);
   }
+  [[nodiscard]] ElementIdentifier
+  presentation_insert_image(const ElementIdentifier slide, const Measure &x,
+                            const Measure &y,
+                            const abstract::NewImage &image) const override {
+    return insert_page_frame_(slide, [&](pugi::xml_node frame) {
+      frame.append_attribute("draw:layer").set_value("layout");
+      frame.append_attribute("svg:x").set_value(length_string(x).c_str());
+      frame.append_attribute("svg:y").set_value(length_string(y).c_str());
+      m_document->write_picture(frame, image);
+    });
+  }
+  [[nodiscard]] ElementIdentifier
+  drawing_insert_image(const ElementIdentifier page, const Measure &x,
+                       const Measure &y,
+                       const abstract::NewImage &image) const override {
+    return presentation_insert_image(page, x, y, image);
+  }
 
-  /// A `draw:frame` holding a `draw:text-box` with one empty paragraph,
-  /// ahead of the slide's notes, which LibreOffice keeps last.
+  /// A `draw:frame` holding a `draw:text-box` with one empty paragraph.
   [[nodiscard]] ElementIdentifier
   insert_text_box_(const ElementIdentifier element_id, const Measure &x,
                    const Measure &y, const Measure &width,
                    const Measure &height) const {
+    return insert_page_frame_(element_id, [&](pugi::xml_node frame) {
+      write_text_box(frame,
+                     m_document->style_registry().create_text_box_style(
+                         automatic_styles_of(frame.parent())),
+                     x, y, width, height);
+    });
+  }
+
+  /// A `draw:frame` that @p fill writes, ahead of the slide's notes, which
+  /// LibreOffice keeps last.
+  [[nodiscard]] ElementIdentifier
+  insert_page_frame_(const ElementIdentifier element_id,
+                     const std::function<void(pugi::xml_node)> &fill) const {
     if (const ElementType type = element_type(element_id);
         type != ElementType::slide && type != ElementType::page) {
       throw UnsupportedOperation();
@@ -2436,10 +2536,7 @@ public:
     const pugi::xml_node notes = page.child("presentation:notes");
     pugi::xml_node frame = notes ? page.insert_child_before("draw:frame", notes)
                                  : page.append_child("draw:frame");
-    write_text_box(frame,
-                   m_document->style_registry().create_text_box_style(
-                       automatic_styles_of(page)),
-                   x, y, width, height);
+    fill(frame);
 
     const ElementIdentifier frame_id = parse_tree(*m_registry, frame);
     // what the notes hold is parsed into the slide too, after its shapes

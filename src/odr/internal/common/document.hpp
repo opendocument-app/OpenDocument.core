@@ -5,6 +5,7 @@
 
 #include <odr/internal/abstract/document.hpp>
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -81,7 +82,24 @@ protected:
 
   void set_adapters_(EngineAdapters adapters);
 
+  /// Puts @p data at @p path, which @ref as_filesystem serves from then on
+  /// and a save writes after the package's own files.
+  void add_file_(const AbsPath &path, std::string data);
+  /// What @ref add_file_ put, by path.
+  [[nodiscard]] const std::map<AbsPath, std::string> &added_files_() const;
+  /// `<directory>/<stem><n>.<extension>` for the first `n` from 1 that names
+  /// no file.
+  [[nodiscard]] AbsPath free_path_(const AbsPath &directory,
+                                   const std::string &stem,
+                                   const std::string &extension) const;
+
 private:
+  class Overlay;
+  /// shared with @ref m_overlay, which a caller of @ref as_filesystem can keep
+  std::shared_ptr<std::map<AbsPath, std::string>> m_added_files{
+      std::make_shared<std::map<AbsPath, std::string>>()};
+  std::shared_ptr<Overlay> m_overlay;
+
   std::shared_ptr<abstract::CreatedNames> m_created_names{
       std::make_shared<abstract::CreatedNames>()};
   std::unique_ptr<abstract::ElementAdapter> m_element_adapter;
