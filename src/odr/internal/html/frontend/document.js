@@ -1954,10 +1954,45 @@
     }
     var start = placeOf(range.startContainer, range.startOffset, "start");
     var end = placeOf(range.endContainer, range.endOffset, "end");
+    var lineBreak = lineBreakIn(range);
+    if (lineBreak !== null) {
+      var beside = start !== null ? start : end;
+      return beside === null ? null : takingBreak(beside, lineBreak);
+    }
     if (start === null || end === null) {
       return null;
     }
     return { start: start, end: end };
+  }
+
+  /// The line break @p stated covers with nothing else a reader sees, as
+  /// Chrome states a delete key beside one; else null.
+  function lineBreakIn(stated) {
+    // an event states a `StaticRange`, which cannot clone what it covers
+    var range = document.createRange();
+    range.setStart(stated.startContainer, stated.startOffset);
+    range.setEnd(stated.endContainer, stated.endOffset);
+    var paragraph = paragraphOf(range.commonAncestorContainer);
+    if (paragraph === null || range.collapsed) {
+      return null;
+    }
+    var fragment = range.cloneContents();
+    if (fragment.textContent !== "") {
+      return null;
+    }
+    // a run the range only touches comes along as an empty copy
+    var shown = Array.prototype.filter.call(
+      fragment.querySelectorAll("[data-odr-id],img," + FIELD),
+      function (element) {
+        return element.nodeName !== "X-S" || element.textContent !== "";
+      }
+    );
+    if (shown.length !== 1 || shown[0].nodeName !== "BR") {
+      return null;
+    }
+    return breaksOf(paragraph).filter(function (lineBreak) {
+      return range.intersectsNode(lineBreak);
+    })[0];
   }
 
   // ------------------------------------------------------------------ edits
@@ -1971,7 +2006,9 @@
 
     if (at.lineBreak !== undefined) {
       perform(removeElement(at.lineBreak));
-      return start;
+      return text === ""
+        ? start
+        : replaceRange({ start: start, end: start }, text);
     }
 
     // the boundary alone goes, so what either paragraph holds moves with it
@@ -2355,7 +2392,7 @@
   /// the line break or paragraph boundary it stands at - which takes no
   /// character. Null where there is nothing to take.
   function extendForDelete(at, direction) {
-    if (at.start.run !== at.end.run || at.start.offset !== at.end.offset) {
+    if (at.lineBreak !== undefined || !isCollapsed(at)) {
       return at;
     }
     var place = at.start;

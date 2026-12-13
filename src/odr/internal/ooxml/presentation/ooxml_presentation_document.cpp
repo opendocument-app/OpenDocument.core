@@ -1234,24 +1234,15 @@ public:
     return new_id;
   }
 
-  /// An `a:br` before `a:endParaRPr`, carrying its properties.
   [[nodiscard]] ElementIdentifier
   element_append_line_break(const ElementIdentifier element_id) const override {
-    pugi::xml_node paragraph = get_node(element_id);
-    const pugi::xml_node end = paragraph.child("a:endParaRPr");
-    pugi::xml_node node = end ? paragraph.insert_child_before("a:br", end)
-                              : paragraph.append_child("a:br");
-    if (end) {
-      node.append_copy(end).set_name("a:rPr");
-    }
-    const auto &[new_id, unused] =
-        m_registry->create_element(ElementType::line_break, node);
+    const auto &[new_id, unused] = m_registry->create_element(
+        ElementType::line_break, append_before_end_(element_id, "a:br"));
     m_registry->append_child(element_id, new_id);
     return new_id;
   }
 
-  /// Creates a missing `a:r` before `a:endParaRPr`, copying its text
-  /// properties as PowerPoint does for typed text.
+  /// Creates a missing `a:r` before `a:endParaRPr`.
   [[nodiscard]] ElementIdentifier
   element_append_text(const ElementIdentifier element_id,
                       const std::string &text) const override {
@@ -1267,15 +1258,8 @@ public:
     }
     ElementIdentifier run_id = element_id;
     if (type != ElementType::span) {
-      pugi::xml_node parent = get_node(element_id);
-      const pugi::xml_node end = parent.child("a:endParaRPr");
-      pugi::xml_node run = end ? parent.insert_child_before("a:r", end)
-                               : parent.append_child("a:r");
-      if (end) {
-        run.append_copy(end).set_name("a:rPr");
-      }
-      const auto &[new_run_id, unused_run] =
-          m_registry->create_element(ElementType::span, run);
+      const auto &[new_run_id, unused_run] = m_registry->create_element(
+          ElementType::span, append_before_end_(element_id, "a:r"));
       m_registry->append_child(element_id, new_run_id);
       run_id = new_run_id;
     }
@@ -1532,6 +1516,21 @@ private:
   [[nodiscard]] pugi::xml_node
   get_node(const ElementIdentifier element_id) const {
     return m_registry->element_at(element_id).node;
+  }
+
+  /// A new last `<tag>` in the paragraph @p element_id, before `a:endParaRPr`
+  /// and carrying its text properties, as PowerPoint does for typed text.
+  [[nodiscard]] pugi::xml_node
+  append_before_end_(const ElementIdentifier element_id,
+                     const char *const tag) const {
+    pugi::xml_node paragraph = get_node(element_id);
+    const pugi::xml_node end = paragraph.child("a:endParaRPr");
+    if (!end) {
+      return paragraph.append_child(tag);
+    }
+    pugi::xml_node node = paragraph.insert_child_before(tag, end);
+    node.append_copy(end).set_name("a:rPr");
+    return node;
   }
 
   /// The layout, master and theme of the slide the element sits on.

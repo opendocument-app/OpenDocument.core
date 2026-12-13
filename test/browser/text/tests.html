@@ -1700,7 +1700,9 @@
       input("deleteContentBackward");
       check(
         "Backspace there takes the break back off",
-        ops().length === 0 || ops()[ops().length - 1].op === "removeElement",
+        JSON.stringify(ops().map(function (op) {
+          return op.op;
+        })) === '["insertLineBreak","removeElement"]',
         JSON.stringify(ops())
       );
       check(
@@ -1708,6 +1710,38 @@
         paragraph(30).querySelector("br[data-odr-id]") === null &&
           paragraph(30).lastChild.nodeName === "WBR",
         paragraph(30).innerHTML
+      );
+
+      // Chrome states that Backspace over the break, from the run's end to
+      // past it, where no run is.
+      reset();
+      select(run(31).firstChild, 5);
+      input("insertLineBreak");
+      select(paragraph(30), 1, paragraph(30), 2);
+      check(
+        "a range stated over a trailing break takes it",
+        input("deleteContentBackward") === "taken" &&
+          ops()[ops().length - 1].op === "removeElement" &&
+          caret() === "31:5",
+        JSON.stringify(ops()) + " " + caret()
+      );
+
+      // Typing over a selected line break replaces it.
+      reset();
+      lines = paragraph(95);
+      at = Array.prototype.indexOf.call(
+        lines.childNodes,
+        lines.querySelector("br[data-odr-id]")
+      );
+      select(lines, at, lines, at + 1);
+      input("insertText", "x");
+      check(
+        "text typed over a line break takes its place",
+        lines.textContent === "onextwo" &&
+          JSON.stringify(ops()) ===
+            '[{"op":"removeElement","id":101},' +
+              '{"op":"insertText","id":96,"offset":3,"text":"x"}]',
+        lines.textContent + " " + JSON.stringify(ops())
       );
 
       // At the start of a run the break goes before it, and in a paragraph

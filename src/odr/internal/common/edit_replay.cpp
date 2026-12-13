@@ -469,9 +469,6 @@ private:
   nlohmann::json insert_line_break(const nlohmann::json &op) {
     const std::string name = reserve_name(op.at("id"));
     const Anchor anchor = anchor_of(op);
-    if (anchor.parent && !anchor.parent.as_paragraph()) {
-      throw std::invalid_argument("a line break goes into a paragraph");
-    }
     const LineBreak created =
         anchor.parent
             ? m_document->append_line_break(anchor.parent.as_paragraph())
