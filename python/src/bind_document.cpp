@@ -95,6 +95,17 @@ void odr_python::bind_document(py::module_ &m) {
       .value("unordered", odr::ListType::unordered)
       .value("ordered", odr::ListType::ordered);
 
+  py::class_<odr::ParagraphList>(m, "ParagraphList")
+      .def(py::init<odr::ListType, std::uint32_t>(), py::arg("type"),
+           py::arg("level"))
+      .def("with_style", &odr::ParagraphList::with_style, py::arg("style"))
+      .def("type", &odr::ParagraphList::type)
+      .def("level", &odr::ParagraphList::level)
+      .def("has_style", &odr::ParagraphList::has_style)
+      .def("style", &odr::ParagraphList::style)
+      .def("__eq__", [](const odr::ParagraphList &a,
+                        const odr::ParagraphList &b) { return a == b; });
+
   py::enum_<odr::ValueType>(m, "ValueType")
       .value("unknown", odr::ValueType::unknown)
       .value("string", odr::ValueType::string)
@@ -262,7 +273,11 @@ void odr_python::bind_document(py::module_ &m) {
       .def("style", &odr::Paragraph::style)
       .def("set_style", &odr::Paragraph::set_style, py::arg("style"))
       .def("text_style", &odr::Paragraph::text_style)
-      .def("marker", &odr::Paragraph::marker);
+      .def("marker", &odr::Paragraph::marker)
+      .def("has_list", &odr::Paragraph::has_list)
+      .def("list", &odr::Paragraph::list)
+      .def("set_list", &odr::Paragraph::set_list, py::arg("list"))
+      .def("remove_list", &odr::Paragraph::remove_list);
 
   bind_element<odr::Span>(m, "Span").def("style", &odr::Span::style);
 

@@ -606,6 +606,74 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
   });
 }
 
+- (nullable ODRParagraphList *)list {
+  return guarded_value(
+      [&]() -> ODRParagraphList * {
+        const odr::Paragraph paragraph = self.handle.as_paragraph();
+        if (!paragraph.has_list()) {
+          return nil;
+        }
+        const odr::ParagraphList list = paragraph.list();
+        ODRParagraphList *const result = [[ODRParagraphList alloc]
+            initWithType:static_cast<ODRListType>(list.type())
+                   level:list.level()];
+        return list.has_style() ? [result withStyle:to_nsstring(list.style())]
+                                : result;
+      },
+      nil);
+}
+
+- (BOOL)setList:(ODRParagraphList *)list error:(NSError **)error {
+  return guarded(error, [&] {
+    odr::ParagraphList handle(static_cast<odr::ListType>(list.type),
+                              static_cast<std::uint32_t>(list.level));
+    if (list.style != nil) {
+      handle = handle.with_style(to_string(list.style));
+    }
+    self.handle.as_paragraph().set_list(handle);
+    return YES;
+  });
+}
+
+- (BOOL)removeList:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_paragraph().remove_list();
+    return YES;
+  });
+}
+
+@end
+
+@implementation ODRParagraphList
+
+- (instancetype)initWithType:(ODRListType)type level:(NSUInteger)level {
+  if ((self = [super init]) != nil) {
+    _type = type;
+    _level = level;
+  }
+  return self;
+}
+
+- (ODRParagraphList *)withStyle:(NSString *)style {
+  ODRParagraphList *const result =
+      [[ODRParagraphList alloc] initWithType:_type level:_level];
+  result->_style = [style copy];
+  return result;
+}
+
+- (BOOL)isEqual:(id)object {
+  if (![object isKindOfClass:[ODRParagraphList class]]) {
+    return NO;
+  }
+  ODRParagraphList *const other = object;
+  return _type == other.type && _level == other.level &&
+         (_style == other.style || [_style isEqualToString:other.style]);
+}
+
+- (NSUInteger)hash {
+  return static_cast<NSUInteger>(_type) ^ (_level << 1) ^ _style.hash;
+}
+
 @end
 
 @implementation ODRSpan

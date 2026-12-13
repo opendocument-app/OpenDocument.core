@@ -903,6 +903,59 @@ Java_app_opendocument_core_Paragraph_setStyleNative(JNIEnv *env, jobject,
   });
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_app_opendocument_core_Paragraph_hasListNative(JNIEnv *env, jobject,
+                                                   jlong handle) {
+  return guarded(env, [&] {
+    return static_cast<jboolean>(element(handle).as_paragraph().has_list());
+  });
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_app_opendocument_core_Paragraph_listTypeNative(JNIEnv *env, jobject,
+                                                    jlong handle) {
+  return guarded(env, [&] {
+    return static_cast<jint>(element(handle).as_paragraph().list().type());
+  });
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_app_opendocument_core_Paragraph_listLevelNative(JNIEnv *env, jobject,
+                                                     jlong handle) {
+  return guarded(env, [&] {
+    return static_cast<jint>(element(handle).as_paragraph().list().level());
+  });
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_app_opendocument_core_Paragraph_listStyleNative(JNIEnv *env, jobject,
+                                                     jlong handle) {
+  return guarded(env, [&] {
+    const odr::ParagraphList list = element(handle).as_paragraph().list();
+    return to_jstring(env, list.has_style() ? list.style() : "");
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Paragraph_setListNative(JNIEnv *env, jobject,
+                                                   jlong handle, jint type,
+                                                   jint level, jstring style) {
+  guarded(env, [&] {
+    odr::ParagraphList list(static_cast<odr::ListType>(type),
+                            static_cast<std::uint32_t>(level));
+    if (std::string name = to_string(env, style); !name.empty()) {
+      list = list.with_style(std::move(name));
+    }
+    element(handle).as_paragraph().set_list(list);
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Paragraph_removeListNative(JNIEnv *env, jobject,
+                                                      jlong handle) {
+  guarded(env, [&] { element(handle).as_paragraph().remove_list(); });
+}
+
 extern "C" JNIEXPORT jobject JNICALL
 Java_app_opendocument_core_Paragraph_textStyleNative(JNIEnv *env, jobject,
                                                      jlong handle) {

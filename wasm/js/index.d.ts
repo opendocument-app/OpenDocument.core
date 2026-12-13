@@ -47,6 +47,15 @@ export interface ParagraphStyle {
   align?: 'left' | 'center' | 'right' | 'justify';
 }
 
+/** Where `Document.setParagraphList` puts a paragraph: `level` from 0, and
+ * `style` an ODF list style's name or a docx `w:numId`. Without a style a
+ * neighbour's of the kind serves, else the document's default. */
+export interface ParagraphList {
+  type: 'ordered' | 'unordered';
+  level: number;
+  style?: string;
+}
+
 /** What `Document.setCellStyle` states on a cell: the keys of `TextStyle`
  * but `highlight`, and the cell's own ground and alignment. */
 export interface CellStyle extends Omit<TextStyle, 'highlight'> {
@@ -636,6 +645,16 @@ export declare class Document {
    * not know
    */
   setParagraphStyle(id: number, style: ParagraphStyle): this;
+  /** The list a paragraph is an item of, `null` where it is in none. */
+  paragraphList(id: number): ParagraphList | null;
+  /**
+   * Puts a paragraph into `list` - of the list before it where that has the
+   * style, else of the one after, else of a new one - or out of its list
+   * where `list` is `null`; the items after it count on.
+   * @throws OdrError `unsupported_operation` for a level more than one
+   * deeper than the item before
+   */
+  setParagraphList(id: number, list: ParagraphList | null): this;
   /** `afterId` of 0 splits before every child. */
   splitParagraph(paragraphId: number, afterId?: number): number;
   mergeParagraphWithNext(paragraphId: number): this;

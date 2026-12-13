@@ -1,8 +1,8 @@
 # List editing design
 
 Status: phases 1 and 2 landed (items behave, and lists are made, switched,
-leveled and left, in odt and docx, core and page); the bindings, and phases
-3–4, are a plan.
+leveled and left, in odt and docx, core, page and bindings); phases 3–4 are a
+plan.
 Shared rules are in [editing](editing.md) and
 [document editing](document-editing.md).
 

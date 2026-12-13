@@ -315,6 +315,25 @@ describe('edit', () => {
     }
   });
 
+  it('puts a paragraph into a list and out of it', () => {
+    const doc = odr.open(minimalOdt('hello'), { editable: true });
+    try {
+      const id = firstEditableParagraphId(doc.render(0).html);
+      assert.equal(doc.paragraphList(id), null);
+      doc.setParagraphList(id, { type: 'ordered', level: 0 });
+      const list = doc.paragraphList(id);
+      assert.equal(list.type, 'ordered');
+      assert.equal(list.level, 0);
+      assert.equal(typeof list.style, 'string');
+      assert.match(doc.render(0).html, /1\./);
+      assert.throws(() => doc.setParagraphList(id, { type: 'ordered', level: 2 }), OdrError);
+      doc.setParagraphList(id, null);
+      assert.equal(doc.paragraphList(id), null);
+    } finally {
+      doc.close();
+    }
+  });
+
   it('refuses an alignment it does not know', () => {
     const doc = odr.open(minimalOdt('hello'), { editable: true });
     try {

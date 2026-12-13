@@ -149,6 +149,7 @@ add_jar(odr_java
         "java/app/opendocument/core/Page.java"
         "java/app/opendocument/core/PageLayout.java"
         "java/app/opendocument/core/Paragraph.java"
+        "java/app/opendocument/core/ParagraphList.java"
         "java/app/opendocument/core/PlainText.java"
         "java/app/opendocument/core/ParagraphStyle.java"
         "java/app/opendocument/core/PdfAnnotation.java"

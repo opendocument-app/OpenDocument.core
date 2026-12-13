@@ -207,6 +207,35 @@ emscripten::val set_paragraph_style(const Handle handle, const double id,
   });
 }
 
+emscripten::val paragraph_list(const Handle handle, const double id) {
+  return guarded([&] {
+    const Paragraph paragraph = element_of(session(handle), id).as_paragraph();
+    if (!paragraph) {
+      throw std::invalid_argument("not a paragraph");
+    }
+    return ok(emscripten::val(internal::paragraph_list_json(paragraph).dump()));
+  });
+}
+
+emscripten::val set_paragraph_list(const Handle handle, const double id,
+                                   const emscripten::val list) {
+  return guarded([&] {
+    const Paragraph paragraph = element_of(session(handle), id).as_paragraph();
+    if (!paragraph) {
+      throw std::invalid_argument("not a paragraph");
+    }
+    if (const std::optional<ParagraphList> parsed =
+            internal::parse_paragraph_list(
+                list.isNull() ? nlohmann::json(nullptr) : style_json(list));
+        parsed.has_value()) {
+      paragraph.set_list(*parsed);
+    } else {
+      paragraph.remove_list();
+    }
+    return ok();
+  });
+}
+
 emscripten::val set_cell_style(const Handle handle, const double sheet,
                                const double column, const double row,
                                const emscripten::val style) {
@@ -495,6 +524,8 @@ EMSCRIPTEN_BINDINGS(odr_document) {
   emscripten::function("insertColumns", &odr::wasm::insert_columns);
   emscripten::function("deleteColumns", &odr::wasm::delete_columns);
   emscripten::function("setParagraphStyle", &odr::wasm::set_paragraph_style);
+  emscripten::function("paragraphList", &odr::wasm::paragraph_list);
+  emscripten::function("setParagraphList", &odr::wasm::set_paragraph_list);
   emscripten::function("splitParagraph", &odr::wasm::split_paragraph);
   emscripten::function("mergeParagraphWithNext",
                        &odr::wasm::merge_paragraph_with_next);

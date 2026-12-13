@@ -179,6 +179,19 @@ export class Document {
     return this;
   }
 
+  // The list a paragraph is an item of - `{type, level, style}`, as the op
+  // `setParagraphList` spells it - or null.
+  paragraphList(id) {
+    return JSON.parse(unwrap(this.#core.paragraphList(this.#handle, id)));
+  }
+
+  // Puts a paragraph into `list` - `{type, level, style}`, the style
+  // optional - or out of its list where that is null.
+  setParagraphList(id, list) {
+    unwrap(this.#core.setParagraphList(this.#handle, id, list));
+    return this;
+  }
+
   // States `style` - the text keys of `setTextStyle`, and `fill` and
   // `align` - on the cell at a position, as `odr.editing.format` takes it.
   setCellStyle(sheet, column, row, style) {

@@ -771,13 +771,13 @@ final class DocumentSaveTests: XCTestCase {
     XCTAssertNil(styled.fontStyle)
   }
 
-  func testSetStyleRefusesAFontName() throws {
+  func testSetStyleRefusesAFontShadow() throws {
     let document = try self.document()
     let root = try XCTUnwrap(try document.rootElement())
     let text = try XCTUnwrap(root.firstDescendant(ofType: Text.self))
 
     let style = TextStyle()
-    style.fontName = "Comic Sans"
+    style.fontShadow = "1pt 1pt"
     XCTAssertThrowsError(try text.setStyle(style)) { error in
       XCTAssertEqual((error as NSError).code, ODRError.unsupportedOperation.rawValue)
     }
@@ -802,6 +802,23 @@ final class DocumentSaveTests: XCTestCase {
     let reloadedRoot = try XCTUnwrap(try reloaded.rootElement())
     let aligned = try XCTUnwrap(reloadedRoot.firstDescendant(ofType: Paragraph.self)).style
     XCTAssertEqual(aligned.textAlign?.intValue, TextAlign.center.rawValue)
+  }
+
+  func testSetListPutsAParagraphIntoAListAndOut() throws {
+    let document = try self.document()
+    let root = try XCTUnwrap(try document.rootElement())
+    let paragraph = try XCTUnwrap(root.firstDescendant(ofType: Paragraph.self))
+    XCTAssertNil(paragraph.list)
+
+    try paragraph.setList(ParagraphList(type: .ordered, level: 0))
+    let list = try XCTUnwrap(paragraph.list)
+    XCTAssertEqual(list.type, .ordered)
+    XCTAssertEqual(list.level, 0)
+    let style = try XCTUnwrap(list.style)
+    XCTAssertEqual(list, ParagraphList(type: .ordered, level: 0).withStyle(style))
+
+    try paragraph.removeList()
+    XCTAssertNil(paragraph.list)
   }
 
   func testSetParagraphStyleRefusesALineHeight() throws {

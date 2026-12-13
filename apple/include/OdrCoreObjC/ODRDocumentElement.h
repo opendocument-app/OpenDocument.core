@@ -12,6 +12,23 @@ typedef NS_ENUM(NSInteger, ODRListType) {
   ODRListTypeOrdered,
 } NS_SWIFT_NAME(ListType);
 
+/// Where a paragraph sits in a list: the kind, the level counted from 0, and
+/// the list style that numbers it — `odr::ParagraphList`.
+NS_SWIFT_NAME(ParagraphList)
+@interface ODRParagraphList : NSObject
+@property(nonatomic, readonly) ODRListType type;
+@property(nonatomic, readonly) NSUInteger level;
+/// An ODF list style's name or a docx `w:numId`; nil where none is stated.
+@property(nonatomic, readonly, copy, nullable) NSString *style;
+
+- (instancetype)initWithType:(ODRListType)type level:(NSUInteger)level;
+/// A copy in the list style @p style.
+- (ODRParagraphList *)withStyle:(NSString *)style;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 typedef NS_ENUM(NSInteger, ODRElementType) {
   ODRElementTypeNone = 0,
 
@@ -244,6 +261,15 @@ NS_SWIFT_NAME(Paragraph)
 /// rest. Only `textAlign` is written; any other refuses with
 /// `ODRErrorUnsupportedOperation`.
 - (BOOL)setStyle:(ODRParagraphStyle *)style error:(NSError **)error;
+/// The list the paragraph is an item of; nil where it is in none.
+@property(nonatomic, readonly, nullable) ODRParagraphList *list;
+/// Makes the paragraph an item of a list at `list`'s level: of the list
+/// before it where that has the style, else of the one after, else of a new
+/// one. Without a style a neighbour's of the same kind serves, else the
+/// document's default for the kind.
+- (BOOL)setList:(ODRParagraphList *)list error:(NSError **)error;
+/// Takes the paragraph out of its list; the items after it count on.
+- (BOOL)removeList:(NSError **)error;
 @end
 
 /// `odr::Span`.
@@ -260,8 +286,9 @@ NS_SWIFT_NAME(Text)
 - (BOOL)setContent:(NSString *)content error:(NSError **)error;
 @property(nonatomic, readonly) ODRTextStyle *style;
 /// States the non-nil properties of `style` on the run and leaves the rest;
-/// a `backgroundColor` with alpha 0 removes a highlight. `fontName`,
-/// `fontShadow` and `fontPosition` refuse with `ODRErrorUnsupportedOperation`.
+/// a `backgroundColor` with alpha 0 removes a highlight, a `fontColor` with
+/// alpha 0 is automatic. `fontShadow` refuses with
+/// `ODRErrorUnsupportedOperation`.
 - (BOOL)setStyle:(ODRTextStyle *)style error:(NSError **)error;
 @end
 
