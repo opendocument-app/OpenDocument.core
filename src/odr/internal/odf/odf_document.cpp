@@ -14,6 +14,7 @@
 #include <odr/internal/common/sheet_edits.hpp>
 #include <odr/internal/common/table_cursor.hpp>
 #include <odr/internal/crypto/crypto_util.hpp>
+#include <odr/internal/font/sfnt_font.hpp>
 #include <odr/internal/formula/formula_parser.hpp>
 #include <odr/internal/formula/formula_value.hpp>
 #include <odr/internal/number_format/number_format.hpp>
@@ -28,6 +29,7 @@
 #include <odr/internal/odf/odf_table.hpp>
 #include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/number_util.hpp>
+#include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_tree_edit.hpp>
 #include <odr/internal/xml/xml_util.hpp>
@@ -212,6 +214,58 @@ const StyleRegistry &Document::style_registry() const {
 }
 
 bool Document::is_editable() const noexcept { return true; }
+
+std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
+  std::vector<abstract::EmbeddedFont> result;
+  if (m_files == nullptr) {
+    return result;
+  }
+  for (const pugi::xml_node root :
+       {m_styles_xml.document_element(), m_content_xml.document_element()}) {
+    for (const pugi::xml_node face :
+         root.child("office:font-face-decls").children("style:font-face")) {
+      const std::string family = util::string::trim(
+          face.attribute("svg:font-family").value(),
+          [](const char c) { return c == '\'' || c == '"' || c == ' '; });
+      for (const pugi::xml_node uri :
+           face.child("svg:font-face-src").children("svg:font-face-uri")) {
+        const std::string href = uri.attribute("xlink:href").value();
+        if (href.empty() || href.find(':') != std::string::npos) {
+          continue;
+        }
+        const AbsPath path = Path(href).make_absolute();
+        bool bold = false;
+        bool italic = false;
+        if (!m_files->is_file(path) ||
+            std::ranges::any_of(result, [&](const abstract::EmbeddedFont &f) {
+              return f.name == path.string();
+            })) {
+          continue;
+        }
+        abstract::EmbeddedFont font{.family = family,
+                                    .name = path.string(),
+                                    .file = m_files->open(path)};
+        // LibreOffice states the face, other writers leave it to the file
+        const pugi::xml_attribute weight = uri.attribute("loext:font-weight");
+        const pugi::xml_attribute style = uri.attribute("loext:font-style");
+        if (weight || style) {
+          bold = std::string_view(weight.value()) == "bold";
+          italic = std::string_view(style.value()) == "italic";
+        } else if (const std::optional<font::sfnt::FaceName> name =
+                       font::sfnt::read_face_name(
+                           util::stream::read(*font.file->stream()));
+                   name.has_value()) {
+          bold = name->bold;
+          italic = name->italic;
+        }
+        font.weight = bold ? FontWeight::bold : FontWeight::normal;
+        font.style = italic ? FontStyle::italic : FontStyle::normal;
+        result.push_back(std::move(font));
+      }
+    }
+  }
+  return result;
+}
 
 /// `zxx` and `none` state no language. LibreOffice writes `qlt` and the whole
 /// tag in `style:rfc-language-tag` where the three attributes cannot spell it.

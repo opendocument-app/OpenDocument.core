@@ -27,6 +27,9 @@ public:
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
+  /// The faces of each `p:embeddedFont` of the presentation.
+  [[nodiscard]] std::vector<abstract::EmbeddedFont>
+  embedded_fonts() const override;
 
   void save(std::ostream &out) const override;
   void save(std::ostream &out, const char *password) const override;

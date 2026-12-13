@@ -13,6 +13,7 @@
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/presentation/ooxml_presentation_parser.hpp>
 #include <odr/internal/ooxml/presentation/ooxml_presentation_style.hpp>
+#include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/xml/xml_tree_edit.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
@@ -328,6 +329,42 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
 }
 
 bool Document::is_editable() const noexcept { return true; }
+
+std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
+  std::vector<abstract::EmbeddedFont> result;
+  const AbsPath presentation("/ppt/presentation.xml");
+  for (const pugi::xml_node font : m_document_xml.document_element()
+                                       .child("p:embeddedFontLst")
+                                       .children("p:embeddedFont")) {
+    for (const auto &[name, weight, style] :
+         {std::tuple{"p:regular", FontWeight::normal, FontStyle::normal},
+          std::tuple{"p:bold", FontWeight::bold, FontStyle::normal},
+          std::tuple{"p:italic", FontWeight::normal, FontStyle::italic},
+          std::tuple{"p:boldItalic", FontWeight::bold, FontStyle::italic}}) {
+      const auto target =
+          m_relations.find(font.child(name).attribute("r:id").value());
+      if (target == m_relations.end()) {
+        continue;
+      }
+      const AbsPath path = resolve_part_path(presentation, target->second);
+      if (!m_files->is_file(path)) {
+        continue;
+      }
+      std::optional<std::string> data = embedded_open_type_font(
+          util::stream::read(*m_files->open(path)->stream()));
+      if (!data.has_value()) {
+        continue;
+      }
+      result.push_back(
+          {.family = font.child("p:font").attribute("typeface").value(),
+           .weight = weight,
+           .style = style,
+           .name = path.string(),
+           .file = std::make_shared<MemoryFile>(std::move(*data))});
+    }
+  }
+  return result;
+}
 
 bool Document::is_savable(const bool encrypted) const noexcept {
   return !encrypted && !is_decrypted();

@@ -117,6 +117,14 @@ std::vector<AbsPath>
 parse_relationship_targets(const abstract::ReadableFilesystem &filesystem,
                            const AbsPath &path, std::string_view type);
 
+/// The font a Word `.odttf` holds: its first 32 bytes XORed with the
+/// `w:fontKey` GUID @p key, its bytes taken last to first.
+std::string deobfuscate_font(std::string data, std::string_view key);
+/// The font an Embedded OpenType file holds, as PowerPoint stores it in a
+/// `.fntdata`; none for one compressed with MicroType Express. A plain
+/// TrueType or OpenType font is itself.
+std::optional<std::string> embedded_open_type_font(std::string data);
+
 /// Wraps @p paragraphs, a run of list items without a parent, in the lists and
 /// items @p level_of nests them in, and answers the outermost list. Word and
 /// drawingml write a flat run and leave the nesting to a level: one list per

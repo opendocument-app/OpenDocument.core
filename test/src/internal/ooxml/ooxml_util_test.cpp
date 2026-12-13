@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -160,4 +161,54 @@ TEST(ooxml_util, a_run_of_spaces_keeps_them) {
 TEST(ooxml_util, a_tab_is_a_node_and_empty_text_is_still_one) {
   EXPECT_EQ(written("a\tb"), R"(<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t></w:r>)");
   EXPECT_EQ(written(""), R"(<w:r><w:t/></w:r>)");
+}
+
+TEST(OoxmlUtil, an_odttf_is_xored_with_its_key_backwards) {
+  std::string font(40, '\x00');
+  font[39] = 'z';
+  // the key's bytes, last to first, cover the first 32 bytes twice
+  const std::string obfuscated =
+      deobfuscate_font(font, "{00010203-0405-0607-0809-0A0B0C0D0E0F}");
+  EXPECT_EQ(static_cast<std::uint8_t>(obfuscated[0]), 0x0f);
+  EXPECT_EQ(static_cast<std::uint8_t>(obfuscated[15]), 0x00);
+  EXPECT_EQ(static_cast<std::uint8_t>(obfuscated[16]), 0x0f);
+  EXPECT_EQ(obfuscated.substr(32), font.substr(32));
+  EXPECT_EQ(
+      deobfuscate_font(obfuscated, "{00010203-0405-0607-0809-0A0B0C0D0E0F}"),
+      font);
+  EXPECT_EQ(deobfuscate_font(font, "not a key"), font);
+}
+
+namespace {
+
+/// An Embedded OpenType header with @p flags around @p font.
+std::string eot(const std::string &font, const std::uint32_t flags) {
+  std::string header(82, '\0');
+  const auto put = [&](const std::size_t at, const std::uint32_t value,
+                       const std::size_t size) {
+    for (std::size_t i = 0; i < size; ++i) {
+      header[at + i] = static_cast<char>((value >> (8 * i)) & 0xff);
+    }
+  };
+  put(0, static_cast<std::uint32_t>(header.size() + font.size()), 4);
+  put(4, static_cast<std::uint32_t>(font.size()), 4);
+  put(8, 0x00020001, 4);
+  put(12, flags, 4);
+  put(34, 0x504c, 2);
+  return header + font;
+}
+
+} // namespace
+
+TEST(OoxmlUtil, a_fntdata_gives_the_font_inside) {
+  const std::string font = std::string("\x00\x01\x00\x00", 4) + "glyphs";
+  EXPECT_EQ(embedded_open_type_font(eot(font, 0)), font);
+  std::string xored = font;
+  for (char &c : xored) {
+    c = static_cast<char>(static_cast<std::uint8_t>(c) ^ 0x50U);
+  }
+  EXPECT_EQ(embedded_open_type_font(eot(xored, 0x10000000)), font);
+  EXPECT_FALSE(embedded_open_type_font(eot(font, 0x4)).has_value());
+  EXPECT_EQ(embedded_open_type_font(font), font);
+  EXPECT_FALSE(embedded_open_type_font("not a font").has_value());
 }

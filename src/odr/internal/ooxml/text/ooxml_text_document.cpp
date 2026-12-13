@@ -9,6 +9,7 @@
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
 #include <odr/internal/util/document_util.hpp>
+#include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/xml/xml_tree_edit.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
@@ -210,6 +211,42 @@ const Relations &Document::document_relations() const {
 const PageLayout &Document::page_layout() const { return m_page_layout; }
 
 bool Document::is_editable() const noexcept { return true; }
+
+std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
+  std::vector<abstract::EmbeddedFont> result;
+  const AbsPath table("/word/fontTable.xml");
+  if (!m_files->is_file(table)) {
+    return result;
+  }
+  const pugi::xml_document xml = xml::parse(*m_files, table);
+  const Relations relations = parse_relationships(*m_files, table);
+  for (const pugi::xml_node font : xml.document_element().children("w:font")) {
+    for (const auto &[name, weight, style] :
+         {std::tuple{"w:embedRegular", FontWeight::normal, FontStyle::normal},
+          std::tuple{"w:embedBold", FontWeight::bold, FontStyle::normal},
+          std::tuple{"w:embedItalic", FontWeight::normal, FontStyle::italic},
+          std::tuple{"w:embedBoldItalic", FontWeight::bold,
+                     FontStyle::italic}}) {
+      const pugi::xml_node embed = font.child(name);
+      const auto target = relations.find(embed.attribute("r:id").value());
+      if (!embed || target == relations.end()) {
+        continue;
+      }
+      const AbsPath path = resolve_part_path(table, target->second);
+      if (!m_files->is_file(path)) {
+        continue;
+      }
+      result.push_back({.family = font.attribute("w:name").value(),
+                        .weight = weight,
+                        .style = style,
+                        .name = path.string(),
+                        .file = std::make_shared<MemoryFile>(deobfuscate_font(
+                            util::stream::read(*m_files->open(path)->stream()),
+                            embed.attribute("w:fontKey").value()))});
+    }
+  }
+  return result;
+}
 
 bool Document::is_savable(const bool encrypted) const noexcept {
   return !encrypted && !is_decrypted();

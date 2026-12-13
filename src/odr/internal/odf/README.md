@@ -35,6 +35,7 @@ variants. Design and open work are in [`AGENTS.md`](AGENTS.md). Relies on
 
 - [x] font
   - [x] family / name (resolved against `style:font-face`)
+  - [x] embedded fonts (`svg:font-face-uri`)
   - [x] size (absolute and percentage)
   - [x] italic, bold
   - [x] underline, strike through

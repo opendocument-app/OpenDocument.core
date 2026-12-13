@@ -3,13 +3,16 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/image_description.hpp>
 #include <odr/internal/common/path.hpp>
+#include <odr/internal/font/sfnt_font.hpp>
 #include <odr/internal/html/common.hpp>
+#include <odr/internal/util/byte_string.hpp>
 #include <odr/internal/util/color_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -562,6 +565,58 @@ ooxml::parse_relationships(const abstract::ReadableFilesystem &filesystem,
 
   const pugi::xml_document relationships = xml::parse(filesystem, rel_path);
   return parse_relationships(relationships);
+}
+
+std::string ooxml::deobfuscate_font(std::string data,
+                                    const std::string_view key) {
+  std::string hex;
+  for (const char c : key) {
+    if (std::isxdigit(static_cast<unsigned char>(c)) != 0) {
+      hex += c;
+    }
+  }
+  if (hex.size() != 32 || data.size() < 32) {
+    return data;
+  }
+  std::array<std::uint8_t, 16> bytes{};
+  for (std::size_t i = 0; i < bytes.size(); ++i) {
+    // the last byte of the GUID string is the first of the key
+    bytes[15 - i] = static_cast<std::uint8_t>(
+        std::stoul(hex.substr(i * 2, 2), nullptr, 16));
+  }
+  for (std::size_t i = 0; i < 32; ++i) {
+    data[i] =
+        static_cast<char>(static_cast<std::uint8_t>(data[i]) ^ bytes[i % 16]);
+  }
+  return data;
+}
+
+std::optional<std::string> ooxml::embedded_open_type_font(std::string data) {
+  namespace bs = util::byte_string;
+  constexpr std::uint32_t compressed = 0x4;
+  constexpr std::uint32_t xor_encrypted = 0x10000000;
+  constexpr std::uint16_t magic = 0x504c;
+  if (font::sfnt::SfntFont::is_sfnt(data)) {
+    return data;
+  }
+  try {
+    const std::uint32_t size = bs::read_u32_le(data);
+    const std::uint32_t font_size = bs::read_u32_le(data.substr(4));
+    const std::uint32_t flags = bs::read_u32_le(data.substr(12));
+    if (bs::read_u16_le(data.substr(34)) != magic || size > data.size() ||
+        font_size > size || (flags & compressed) != 0) {
+      return std::nullopt;
+    }
+    std::string result = data.substr(size - font_size, font_size);
+    if ((flags & xor_encrypted) != 0) {
+      for (char &c : result) {
+        c = static_cast<char>(static_cast<std::uint8_t>(c) ^ 0x50U);
+      }
+    }
+    return result;
+  } catch (const std::exception &) {
+    return std::nullopt;
+  }
 }
 
 std::vector<AbsPath> ooxml::parse_relationship_targets(
