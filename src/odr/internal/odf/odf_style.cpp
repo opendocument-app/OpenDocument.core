@@ -3,11 +3,11 @@
 #include <odr/internal/odf/odf_document.hpp>
 #include <odr/internal/odf/odf_geometry.hpp>
 #include <odr/internal/odf/odf_parser.hpp>
+#include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
 #include <algorithm>
 #include <array>
-#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -1078,7 +1078,7 @@ void write_text_properties(pugi::xml_node properties, const TextStyle &style) {
     // a `style:font-name` names a font face and would win
     properties.remove_attribute("style:font-name");
     const bool plain = std::ranges::all_of(*style.font_name, [](const char c) {
-      return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '-';
+      return util::string::is_ascii_letter_or_digit(c) || c == '-';
     });
     const char quote =
         style.font_name->find('\'') == std::string::npos ? '\'' : '"';

@@ -340,9 +340,9 @@ saved highlight renders on reopen.
 sets the same declarations: `font-weight:bold`, `font-style:italic`,
 `text-decoration:underline`, `text-decoration:line-through`, `color`,
 `background-color`, `font-size`, `font-family`, `vertical-align`. Underline
-and strikethrough on one run are
-one declaration, `text-decoration:underline line-through`. The selection state
-a host shows (decision 16) reads the same declarations back.
+and strikethrough on one run are one declaration,
+`text-decoration:underline line-through`. The selection state a host shows
+(decision 16) reads the same declarations back.
 
 ### 16. The gesture reaches the editor two ways
 
@@ -352,11 +352,10 @@ a host shows (decision 16) reads the same declarations back.
   The editor reports the computed style of the selection through
   `odr.onSelectionChange(style)`, one key per property and none where the
   covered runs differ.
-- The browser asks: `formatBold`, `formatItalic`, `formatUnderline` and
+- The browser asks: `formatBold`, `formatItalic`, `formatUnderline`,
   `formatStrikeThrough`, `formatSuperscript` and `formatSubscript` are on the
-  whitelist. They are chords, so where a
-  host keeps that class the editor cancels the browser's mark and does
-  nothing else.
+  whitelist. They are chords, so where a host keeps that class the editor
+  cancels the browser's mark and does nothing else.
 
 Under `paragraph`, the host may format a selection within one paragraph; a
 selection spanning paragraphs and formatting chords refuse with `outOfScope`.
