@@ -1,11 +1,18 @@
 #pragma once
 
 #include <odr/document_element.hpp>
+#include <odr/quantity.hpp>
+
+#include <initializer_list>
 
 namespace odr::internal::util::document {
 
 /// The first paragraph under @p element, depth first; null where it holds
 /// none.
 [[nodiscard]] Element first_paragraph_in(const Element &element);
+
+/// @throws std::invalid_argument for a length in @p lengths that has no
+/// fixed size.
+void check_fixed_lengths(std::initializer_list<Measure> lengths);
 
 } // namespace odr::internal::util::document

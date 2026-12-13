@@ -34,14 +34,21 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
   with one `removeElement`; other input does nothing. `odr.editing.removeTable()`
   removes the table the caret is in. Editable tables carry `data-odr-id`.
 
-### 2. Frames: move and resize
+### 2. Frames: move and resize (landed)
 
-- Core: `Frame::set_box(x, y, width, height)` and an op `setFrameBox {id,
-  from, box}`. odf writes `svg:*`, pptx `a:xfrm`, docx `wp:extent` and the
-  `wp:positionH/V` offsets of an anchored drawing; an inline docx picture
-  takes a size only.
-- Page: eight handles and a drag on a selected frame, on slides and for
-  pictures in text. The box is applied once, on release.
+- Core: `Frame::move_to(x, y)` and `Frame::resize(width, height)`, in the
+  bindings too, and an op `setFrameBox {id, from, box}` whose box holds `x`
+  with `y` and `width` with `height`. odf writes `svg:*`; pptx `a:xfrm`,
+  copying a placeholder's from its layout first; docx `wp:extent` with the
+  picture's own `a:ext`, and for an anchored drawing `wp:posOffset` from the
+  column and the paragraph, as the renderer places it. A frame in the text
+  as a character, a rotated odf frame, a line or a connector refuses a move;
+  a frame that states no box refuses both.
+- Page: a frame selected whole shows handles. One the page places (a slide's,
+  `position:absolute`) takes eight and a move layer over it; a picture in the
+  text one corner, for its size. The frame follows the pointer; the box is
+  one edit, in centimetres, on release. A press on the move layer that does
+  not move puts the caret back into the text.
 - Later: rotation, z-order, wrap and anchor; text boxes in odt and docx.
 
 ### 3. Images: insert

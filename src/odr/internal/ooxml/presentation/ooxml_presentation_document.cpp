@@ -1022,10 +1022,6 @@ ElementIdentifier Document::insert_text_box(const ElementIdentifier slide_id,
     shape_id =
         std::max(shape_id, properties.node().attribute("id").as_uint() + 1);
   }
-  const auto emus = [](const Measure &length) {
-    return std::llround(length.magnitude_in(KnownUnit::point) * 12700.0);
-  };
-
   // `CT_GroupShape` ends with `p:extLst`
   const pugi::xml_node extensions = tree.child("p:extLst");
   pugi::xml_node shape = extensions
@@ -1785,6 +1781,18 @@ public:
     return read_emus_attribute(
         get_frame_xfrm(element_id).child("a:ext").attribute("cy"));
   }
+  void frame_move_to(const ElementIdentifier element_id, const Measure &x,
+                     const Measure &y) const override {
+    pugi::xml_node offset = own_frame_xfrm(element_id).child("a:off");
+    xml::set_attribute(offset, "x", std::to_string(emus(x)).c_str());
+    xml::set_attribute(offset, "y", std::to_string(emus(y)).c_str());
+  }
+  void frame_resize(const ElementIdentifier element_id, const Measure &width,
+                    const Measure &height) const override {
+    pugi::xml_node extent = own_frame_xfrm(element_id).child("a:ext");
+    xml::set_attribute(extent, "cx", std::to_string(emus(width)).c_str());
+    xml::set_attribute(extent, "cy", std::to_string(emus(height)).c_str());
+  }
   [[nodiscard]] std::optional<std::int32_t> frame_z_index(
       [[maybe_unused]] const ElementIdentifier element_id) const override {
     return std::nullopt;
@@ -1902,6 +1910,33 @@ private:
     }
     return find_placeholder_sources(get_node(element_id), style->layout,
                                     style->master);
+  }
+
+  /// The frame's own transform, copied from its layout's where it states
+  /// none, with an offset and an extent.
+  [[nodiscard]] pugi::xml_node
+  own_frame_xfrm(const ElementIdentifier element_id) const {
+    pugi::xml_node node = get_node(element_id);
+    if (pugi::xml_node xfrm = node.child("p:xfrm")) {
+      return xfrm;
+    }
+    pugi::xml_node properties = node.child("p:spPr");
+    if (!properties) {
+      throw UnsupportedOperation();
+    }
+    const pugi::xml_node own = properties.child("a:xfrm");
+    const pugi::xml_node source = own ? own : get_frame_xfrm(element_id);
+    if (!source.child("a:off") || !source.child("a:ext")) {
+      throw UnsupportedOperation();
+    }
+    if (own) {
+      return own;
+    }
+    // [ECMA-376] 20.1.2.2.35 `CT_ShapeProperties` opens with `a:xfrm`
+    pugi::xml_node xfrm = properties.prepend_child("a:xfrm");
+    xfrm.append_copy(source.child("a:off"));
+    xfrm.append_copy(source.child("a:ext"));
+    return xfrm;
   }
 
   /// `p:sp` carries its transform in `p:spPr/a:xfrm`, `p:graphicFrame` in

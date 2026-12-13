@@ -190,6 +190,7 @@ The document editor enables `contenteditable` on the body and restricts
 | press on a picture, Escape in a slide's text box | select the object whole |
 | Delete or Backspace on an object selected whole | remove it, or the frame it is all of |
 | other input on an object selected whole | nothing |
+| drag on a handle of a frame selected whole | resize it, or on a slide move it |
 | selection over part of a text box or table, or outside runs | refuse with `range` |
 | unsupported list, rule, drop or other edit | refuse with `unsupportedEdit` |
 

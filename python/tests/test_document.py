@@ -561,6 +561,10 @@ def test_a_slide_from_a_layout_and_a_text_box(file_type, suffix, tmp_path):
         pyodr.Measure("1.5cm"),
     )
     document.append_text(first_paragraph(box), "note")
+    box.move_to(pyodr.Measure("3cm"), pyodr.Measure("12cm"))
+    box.resize(pyodr.Measure("11cm"), pyodr.Measure("1.5cm"))
+    with pytest.raises(ValueError):
+        box.resize(pyodr.Measure("0cm"), pyodr.Measure("1cm"))
     with pytest.raises(ValueError):
         document.insert_text_box(
             slide,

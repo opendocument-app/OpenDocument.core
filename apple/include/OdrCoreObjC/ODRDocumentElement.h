@@ -515,6 +515,14 @@ NS_SWIFT_NAME(Frame)
 /// path guides the text and is not drawn.
 @property(nonatomic, readonly, nullable) NSNumber *textPath;
 @property(nonatomic, readonly) ODRGraphicStyle *style;
+/// Puts the box at `x` and `y`, measured as `x` and `y` are read.
+- (BOOL)moveToX:(ODRMeasure *)x
+              y:(ODRMeasure *)y
+          error:(NSError **)error NS_SWIFT_NAME(move(x:y:));
+/// Makes the box `width` by `height`, a positive size.
+- (BOOL)resizeToWidth:(ODRMeasure *)width
+               height:(ODRMeasure *)height
+                error:(NSError **)error NS_SWIFT_NAME(resize(width:height:));
 @end
 
 /// `odr::Image`.

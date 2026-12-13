@@ -236,6 +236,9 @@ public:
     if (name == "setTextStyle") {
       return set_text_style(op);
     }
+    if (name == "setFrameBox") {
+      return set_frame_box(op);
+    }
     if (name == "setParagraphStyle") {
       return set_paragraph_style(op);
     }
@@ -594,6 +597,46 @@ private:
             {"id", paragraph.identifier()},
             {"from", op.at("style")},
             {"style", op.at("from")}};
+  }
+
+  /// `box` and `from` hold `x` with `y` and `width` with `height`, lengths
+  /// in a fixed unit.
+  nlohmann::json set_frame_box(const nlohmann::json &op) const {
+    const Element element = element_of(op, "id");
+    if (element.type() != ElementType::frame) {
+      throw std::invalid_argument("setFrameBox names no frame");
+    }
+    const nlohmann::json &box = op.at("box");
+    check_same_keys(box, op.at("from"));
+    const auto pair = [&](const char *first, const char *second) {
+      if (box.contains(first) != box.contains(second)) {
+        throw std::invalid_argument(std::string("setFrameBox has ") + first +
+                                    " without " + second);
+      }
+      return box.contains(first)
+                 ? std::optional(
+                       std::pair{Measure(box.at(first).get<std::string>()),
+                                 Measure(box.at(second).get<std::string>())})
+                 : std::nullopt;
+    };
+    const auto position = pair("x", "y");
+    const auto size = pair("width", "height");
+    if (box.size() != (position ? 2 : 0) + (size ? 2 : 0) ||
+        (!position && !size)) {
+      throw std::invalid_argument("setFrameBox states no box");
+    }
+    const Frame frame = element.as_frame();
+    // a move refuses where a resize would not, so it goes first
+    if (position) {
+      frame.move_to(position->first, position->second);
+    }
+    if (size) {
+      frame.resize(size->first, size->second);
+    }
+    return {{"op", "setFrameBox"},
+            {"id", frame.identifier()},
+            {"from", box},
+            {"box", op.at("from")}};
   }
 
   /// The inverse states what the document resolved, a style the op left out

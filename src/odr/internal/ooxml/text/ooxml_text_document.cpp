@@ -1118,6 +1118,50 @@ public:
     const pugi::xml_node inner_node = get_frame_inner_node(element_id);
     return read_emus_attribute(inner_node.child("wp:extent").attribute("cy"));
   }
+  /// An anchored drawing is placed from the column and the paragraph, as the
+  /// renderer reads it; an inline one sits in the text.
+  void frame_move_to(const ElementIdentifier element_id, const Measure &x,
+                     const Measure &y) const override {
+    pugi::xml_node anchor = get_node(element_id).child("wp:anchor");
+    if (!anchor || read_on_off_attribute(anchor.attribute("simplePos"))) {
+      throw UnsupportedOperation();
+    }
+    for (const auto &[name, from, length] :
+         {std::tuple{"wp:positionH", "column", &x},
+          std::tuple{"wp:positionV", "paragraph", &y}}) {
+      pugi::xml_node position = anchor.child(name);
+      if (!position) {
+        throw UnsupportedOperation();
+      }
+      xml::set_attribute(position, "relativeFrom", from);
+      while (position.first_child()) {
+        position.remove_child(position.first_child());
+      }
+      position.append_child("wp:posOffset")
+          .text()
+          .set(std::to_string(emus(*length)).c_str());
+    }
+  }
+  /// The extent, and the transform of a picture or a shape inside, which
+  /// Word sizes the drawing by.
+  void frame_resize(const ElementIdentifier element_id, const Measure &width,
+                    const Measure &height) const override {
+    const pugi::xml_node inner = get_frame_inner_node(element_id);
+    pugi::xml_node extent = inner.child("wp:extent");
+    if (!extent) {
+      throw UnsupportedOperation();
+    }
+    const std::string cx = std::to_string(emus(width));
+    const std::string cy = std::to_string(emus(height));
+    xml::set_attribute(extent, "cx", cx.c_str());
+    xml::set_attribute(extent, "cy", cy.c_str());
+    for (const pugi::xpath_node found : inner.select_nodes(
+             "a:graphic/a:graphicData/*/*[local-name()='spPr']/a:xfrm/a:ext")) {
+      pugi::xml_node inside = found.node();
+      xml::set_attribute(inside, "cx", cx.c_str());
+      xml::set_attribute(inside, "cy", cy.c_str());
+    }
+  }
   [[nodiscard]] std::optional<std::int32_t>
   frame_z_index(const ElementIdentifier element_id) const override {
     // [ECMA-376] 20.4.2.3 `behindDoc`, the drawing word paints under the text.

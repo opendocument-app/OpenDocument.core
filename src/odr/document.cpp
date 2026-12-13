@@ -14,6 +14,7 @@
 #include <odr/internal/common/sheet_dependencies.hpp>
 #include <odr/internal/common/sheet_edits.hpp>
 #include <odr/internal/common/sheet_recalculation.hpp>
+#include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/file_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 
@@ -525,12 +526,7 @@ Frame Drawing::insert_text_box(const Element &page, const Measure &x,
 Frame Document::insert_text_box_(const Element &page, const Measure &x,
                                  const Measure &y, const Measure &width,
                                  const Measure &height) const {
-  for (const Measure *length : {&x, &y, &width, &height}) {
-    if (length->unit().dimension() != Dimension::length) {
-      throw std::invalid_argument("length " + length->to_string() +
-                                  " has no fixed size");
-    }
-  }
+  internal::util::document::check_fixed_lengths({x, y, width, height});
   if (width.magnitude() <= 0 || height.magnitude() <= 0) {
     throw std::invalid_argument("a text box needs a positive size");
   }

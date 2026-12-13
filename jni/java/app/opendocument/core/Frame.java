@@ -60,7 +60,21 @@ public final class Frame extends Element {
     return styleNative(handle());
   }
 
+  /** Puts the box at {@code x} and {@code y}, measured as {@link #x()} and {@link #y()} are. */
+  public void moveTo(Measure x, Measure y) {
+    moveToNative(handle(), x, y);
+  }
+
+  /** Makes the box {@code width} by {@code height}, a positive size. */
+  public void resize(Measure width, Measure height) {
+    resizeNative(handle(), width, height);
+  }
+
   private native int shapeTypeNative(long handle);
+
+  private native void moveToNative(long handle, Measure x, Measure y);
+
+  private native void resizeNative(long handle, Measure width, Measure height);
 
   private native int anchorTypeNative(long handle);
 

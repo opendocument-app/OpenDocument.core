@@ -148,6 +148,101 @@
       check("scope paragraph keeps it", byId(12) !== null &&
         refusals.pop() === "outOfScope" && ops().length === 0);
       document.body.removeAttribute("data-odr-editing-scope");
+
+      note("frame boxes");
+      function tick() {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }
+      function drag(handle, dx, dy) {
+        var rect = handle.getBoundingClientRect();
+        var x = rect.left + 1;
+        var y = rect.top + 1;
+        var event = function (type, ex, ey) {
+          handle.dispatchEvent(new PointerEvent(type, {
+            bubbles: true, cancelable: true, button: 0, pointerId: 7,
+            clientX: ex, clientY: ey,
+          }));
+        };
+        event("pointerdown", x, y);
+        event("pointermove", x + dx, y + dy);
+        event("pointerup", x + dx, y + dy);
+      }
+      function handle(kind) {
+        return document.querySelector('[data-odr-handle="' + kind + '"]');
+      }
+      (async function () {
+        reset();
+        caret(byId(14).firstChild, 1);
+        key("Escape");
+        await tick();
+        check(
+          "a text box selected whole shows its handles and a move layer",
+          byId(12).querySelectorAll(".odr-frame-handle").length === 9
+        );
+        drag(handle("se"), 96, 48);
+        var op = ops()[0];
+        check(
+          "a corner resizes it, in one edit",
+          ops().length === 1 && op.op === "setFrameBox" && op.id === 12 &&
+            op.from.width === "24cm" && op.box.width === "26.54cm" &&
+            op.box.height === "6.27cm" && op.box.x === undefined,
+          ops()
+        );
+        check("which the box shows", byId(12).style.width === "26.54cm");
+        drag(handle("move"), -38, 0);
+        op = ops()[ops().length - 1];
+        check(
+          "the move layer moves it",
+          op.op === "setFrameBox" && op.box.x === "0.995cm" &&
+            op.box.y === "2cm" && op.box.width === undefined,
+          op
+        );
+        odr.editing.undo();
+        odr.editing.undo();
+        check(
+          "and undo puts it back",
+          byId(12).style.left === "2cm" && byId(12).style.width === "24cm" &&
+            ops().length === 0
+        );
+        drag(handle("move"), 0, 0);
+        await tick();
+        check(
+          "a press on the move layer that does not move takes the handles off",
+          document.querySelector(".odr-frame-handles") === null && ops().length === 0
+        );
+
+        reset();
+        byId(4).firstChild.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })
+        );
+        await tick();
+        check(
+          "a picture in the text takes a size only",
+          byId(4).querySelectorAll(".odr-frame-handle").length === 1 &&
+            handle("se") !== null
+        );
+        drag(handle("se"), 38, 0);
+        op = ops()[0];
+        check(
+          "from its corner",
+          op !== undefined && op.box.height === "1cm" && op.box.x === undefined &&
+            Math.abs(parseFloat(op.box.width) - 3.005) < 0.002,
+          ops()
+        );
+
+        reset();
+        odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+        check(
+          "another participant's box is taken",
+          odr.editing.receive({ type: "transaction", revision: 2, ops: [
+            { op: "setFrameBox", id: 15, from: { x: "2cm", y: "8cm" }, box: { x: "5cm", y: "9cm" } },
+          ] }) === true && byId(15).style.left === "5cm" && byId(15).style.top === "9cm",
+          refusals
+        );
+        odr.editing.disconnect();
+      })();
     </script>
   </body>
 </html>

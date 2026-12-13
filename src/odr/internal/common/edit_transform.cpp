@@ -188,20 +188,20 @@ std::vector<nlohmann::json> taken_by(const nlohmann::json &op) {
 /// them, a later one takes over what the other wrote as its `from`. @p first
 /// is true where the session ordered @p op first.
 Ops past_style(const nlohmann::json &op, const nlohmann::json &applied,
-               const bool first) {
+               const bool first, const char *const field = "style") {
   nlohmann::json result = op;
-  for (const auto &[key, value] : applied.at("style").items()) {
-    if (!result.at("style").contains(key)) {
+  for (const auto &[key, value] : applied.at(field).items()) {
+    if (!result.at(field).contains(key)) {
       continue;
     }
     if (first) {
-      result["style"].erase(key);
+      result[field].erase(key);
       result["from"].erase(key);
     } else {
       result["from"][key] = value;
     }
   }
-  if (result.at("style").empty()) {
+  if (result.at(field).empty()) {
     return {};
   }
   return {result};
@@ -408,6 +408,9 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
   if (same_target && name == over &&
       (name == "setTextStyle" || name == "setParagraphStyle")) {
     return past_style(op, applied, first);
+  }
+  if (same_target && name == over && name == "setFrameBox") {
+    return past_style(op, applied, first, "box");
   }
   // where a paragraph lands and what it counts from depend on which list
   // change came last

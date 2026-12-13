@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -234,6 +235,10 @@ ooxml::read_emus_attribute(const pugi::xml_attribute attribute) {
     return {};
   }
   return Measure(attribute.as_double() / 914400.0, DynamicUnit("in"));
+}
+
+std::int64_t ooxml::emus(const Measure &length) {
+  return std::llround(length.magnitude_in(KnownUnit::inch) * 914400.0);
 }
 
 std::optional<Measure> ooxml::read_emus_text(const pugi::xml_node node) {

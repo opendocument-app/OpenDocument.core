@@ -22,6 +22,10 @@ The release run heads these entries with the version and opens a fresh
   and pptx, so no empty frame stays behind. **Breaking:** `Document::remove`
   refuses a table row or cell with `UnsupportedOperation`, as it did a
   column, since it left the grid's spans broken.
+- A frame moves and takes another size, in odt, odp, docx and pptx:
+  `Frame::move_to` and `Frame::resize` in C++ and the bindings, the op
+  `setFrameBox`, and on the page handles on a selected frame, which a slide's
+  frame can also be dragged by.
 - On the page, a press selects a picture and Escape a slide's text box;
   Delete or Backspace removes it. `odr.editing.removeTable()` removes the
   table the caret is in.

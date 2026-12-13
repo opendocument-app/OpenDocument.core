@@ -1,5 +1,7 @@
 #include <odr/internal/util/document_util.hpp>
 
+#include <stdexcept>
+
 namespace odr::internal {
 
 Element util::document::first_paragraph_in(const Element &element) {
@@ -12,6 +14,16 @@ Element util::document::first_paragraph_in(const Element &element) {
     }
   }
   return {};
+}
+
+void util::document::check_fixed_lengths(
+    const std::initializer_list<Measure> lengths) {
+  for (const Measure &length : lengths) {
+    if (length.unit().dimension() != Dimension::length) {
+      throw std::invalid_argument("length " + length.to_string() +
+                                  " has no fixed size");
+    }
+  }
 }
 
 } // namespace odr::internal

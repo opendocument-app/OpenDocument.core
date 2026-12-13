@@ -241,6 +241,28 @@ TEST(EditTransform, the_later_mark_wins_and_takes_back_to_the_earlier) {
   EXPECT_EQ(moved.at(0).at("style").at("bold"), false);
 }
 
+TEST(EditTransform, the_later_box_wins_and_takes_back_to_the_earlier) {
+  const ElementIdentifier id = run_id(text_document(), 0);
+  const nlohmann::json earlier = {{"op", "setFrameBox"},
+                                  {"id", id},
+                                  {"from", {{"x", "1cm"}, {"y", "1cm"}}},
+                                  {"box", {{"x", "2cm"}, {"y", "2cm"}}}};
+  const nlohmann::json later = {
+      {"op", "setFrameBox"},
+      {"id", id},
+      {"from",
+       {{"x", "1cm"}, {"y", "1cm"}, {"width", "1cm"}, {"height", "1cm"}}},
+      {"box",
+       {{"x", "3cm"}, {"y", "3cm"}, {"width", "4cm"}, {"height", "4cm"}}}};
+
+  const nlohmann::json moved = transform(nlohmann::json::array({later}),
+                                         nlohmann::json::array({earlier}));
+
+  EXPECT_EQ(moved.at(0).at("from").at("x"), "2cm");
+  EXPECT_EQ(moved.at(0).at("from").at("width"), "1cm");
+  EXPECT_EQ(moved.at(0).at("box").at("x"), "3cm");
+}
+
 TEST(EditTransform, the_mark_ordered_first_gives_way_either_way_round) {
   const ElementIdentifier id = run_id(text_document(), 0);
   const nlohmann::json first = {{"op", "setTextStyle"},
