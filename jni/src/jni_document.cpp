@@ -88,7 +88,7 @@ jlongArray wrap_elements(JNIEnv *env, const Range &range) {
 odr::Measure text_box_measure(JNIEnv *env, const jobject value) {
   const std::optional<odr::Measure> result = measure_from_java(env, value);
   if (!result.has_value()) {
-    throw std::invalid_argument("a text box needs every length");
+    throw std::invalid_argument("a frame's box needs every length");
   }
   return *result;
 }
@@ -1410,6 +1410,22 @@ Java_app_opendocument_core_Frame_styleNative(JNIEnv *env, jobject,
                                              jlong handle) {
   return guarded(env, [&] {
     return odr_jni::make_graphic_style(env, element(handle).as_frame().style());
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_opendocument_core_Frame_moveToNative(
+    JNIEnv *env, jobject, jlong handle, jobject x, jobject y) {
+  guarded(env, [&] {
+    element(handle).as_frame().move_to(text_box_measure(env, x),
+                                       text_box_measure(env, y));
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL Java_app_opendocument_core_Frame_resizeNative(
+    JNIEnv *env, jobject, jlong handle, jobject width, jobject height) {
+  guarded(env, [&] {
+    element(handle).as_frame().resize(text_box_measure(env, width),
+                                      text_box_measure(env, height));
   });
 }
 

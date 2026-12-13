@@ -7,6 +7,7 @@
 #include <odr/table_position.hpp>
 
 #include <odr/internal/abstract/document.hpp>
+#include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 
 #include <cmath>
@@ -997,6 +998,23 @@ std::optional<DrawingLine> Frame::line() const {
 
 GraphicStyle Frame::style() const {
   return exists_() ? m_adapter2->frame_style(m_identifier) : GraphicStyle();
+}
+
+void Frame::move_to(const Measure &x, const Measure &y) const {
+  internal::util::document::check_fixed_lengths({x, y});
+  if (exists_()) {
+    m_adapter2->frame_move_to(m_identifier, x, y);
+  }
+}
+
+void Frame::resize(const Measure &width, const Measure &height) const {
+  internal::util::document::check_fixed_lengths({width, height});
+  if (width.magnitude() <= 0 || height.magnitude() <= 0) {
+    throw std::invalid_argument("a frame needs a positive size");
+  }
+  if (exists_()) {
+    m_adapter2->frame_resize(m_identifier, width, height);
+  }
 }
 
 bool Image::is_internal() const {

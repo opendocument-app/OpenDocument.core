@@ -607,6 +607,59 @@ TEST(EditReplay, a_list_that_comes_to_continue_another_has_no_inverse) {
   EXPECT_TRUE(result.at("inverse").is_null());
 }
 
+TEST(EditReplay, a_frame_box_takes_back_to_the_one_it_replaced) {
+  const Document document =
+      create_document(FileType::opendocument_presentation);
+  const Frame box = document.as_presentation().insert_text_box(
+      *document.root_element().children().begin(), Measure("1cm"),
+      Measure("1cm"), Measure("5cm"), Measure("2cm"));
+  EditReplay replay(document);
+  const ElementIdentifier frame = box.identifier();
+  const nlohmann::json result =
+      replay.apply(envelope({{{"op", "setFrameBox"},
+                              {"id", frame},
+                              {"from", {{"x", "1cm"}, {"y", "1cm"}}},
+                              {"box", {{"x", "2cm"}, {"y", "3cm"}}}}}));
+  EXPECT_EQ(result.at("inverse").at(0).at("box"),
+            nlohmann::json({{"x", "1cm"}, {"y", "1cm"}}));
+  EXPECT_EQ(box.y()->to_string(), "3cm");
+  for (const nlohmann::json &box :
+       {nlohmann::json({{"x", "2cm"}}), nlohmann::json::object(),
+        nlohmann::json({{"width", "2cm"}, {"height", "0cm"}})}) {
+    EXPECT_THROW(std::ignore = replay.apply(envelope({{{"op", "setFrameBox"},
+                                                       {"id", frame},
+                                                       {"from", box},
+                                                       {"box", box}}})),
+                 std::invalid_argument);
+  }
+  // a bad size refuses before the move beside it is written
+  EXPECT_THROW(
+      std::ignore = replay.apply(envelope(
+          {{{"op", "setFrameBox"},
+            {"id", frame},
+            {"from",
+             {{"x", "2cm"}, {"y", "3cm"}, {"width", "5cm"}, {"height", "2cm"}}},
+            {"box",
+             {{"x", "4cm"},
+              {"y", "4cm"},
+              {"width", "5cm"},
+              {"height", "0cm"}}}}})),
+      std::invalid_argument);
+  EXPECT_THROW(
+      std::ignore = replay.apply(envelope(
+          {{{"op", "setFrameBox"},
+            {"id", frame},
+            {"from",
+             {{"x", "2cm"}, {"y", "3cm"}, {"width", "5cm"}, {"height", "2cm"}}},
+            {"box",
+             {{"x", "4cm"},
+              {"y", "4cm"},
+              {"width", "50%"},
+              {"height", "2cm"}}}}})),
+      std::invalid_argument);
+  EXPECT_EQ(box.x()->to_string(), "2cm");
+}
+
 TEST(EditReplay, a_label_takes_back_to_the_one_it_replaced) {
   const Document document = text_document();
   EditReplay replay(document);

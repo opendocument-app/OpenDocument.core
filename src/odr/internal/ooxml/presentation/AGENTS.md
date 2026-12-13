@@ -148,7 +148,9 @@ which part it writes.
 2. Images are not modelled. There is no `p:pic` or `a:blip` parser entry, and
    `image_href` reads `xlink:href`, which a pptx never carries.
 3. Table cell styles: `a:tcPr` (fills, borders, margins) is not translated.
-4. Editing covers runs, paragraphs and text style only. No editing of a shape,
-   a picture or a table's structure.
+4. A shape moves and resizes through its own `a:xfrm`, which a placeholder
+   that states none gets as a copy of its layout's. Groups are not parsed,
+   so their shapes are not edited. No table structure edits yet
+   ([`object-editing.md`](../../../../../docs/design/object-editing.md)).
 5. Comments are not modelled. A bullet's `a:buSzPct` and `a:buClr` are not
    read. A restart and `decimal_zero` refuse.

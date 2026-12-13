@@ -1437,6 +1437,12 @@ final class DocumentCreateTests: XCTestCase {
         width: Measure(magnitude: 10, unit: "cm"), height: Measure(magnitude: 1.5, unit: "cm"))
       let note = try XCTUnwrap(box.firstDescendant(ofType: Paragraph.self))
       XCTAssertNotNil(try document.appendText(to: note, text: "note"))
+      try box.move(x: Measure(magnitude: 3, unit: "cm"), y: Measure(magnitude: 12, unit: "cm"))
+      try box.resize(
+        width: Measure(magnitude: 11, unit: "cm"), height: Measure(magnitude: 1.5, unit: "cm"))
+      XCTAssertThrowsError(
+        try box.resize(
+          width: Measure(magnitude: 0, unit: "cm"), height: Measure(magnitude: 1, unit: "cm")))
       XCTAssertThrowsError(
         try document.insertTextBox(
           on: slide, x: Measure(magnitude: 2, unit: "cm"), y: Measure(magnitude: 12, unit: "cm"),

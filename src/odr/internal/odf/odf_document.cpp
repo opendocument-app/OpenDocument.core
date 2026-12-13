@@ -2788,6 +2788,27 @@ public:
     }
     return {};
   }
+  /// A line or a connector states its ends, not a box; a rotated frame
+  /// places itself with `draw:transform`.
+  void frame_move_to(const ElementIdentifier element_id, const Measure &x,
+                     const Measure &y) const override {
+    pugi::xml_node node = get_node(element_id);
+    if (!node.attribute("svg:width") || node.attribute("draw:transform") ||
+        frame_anchor_type(element_id) == AnchorType::as_char) {
+      throw UnsupportedOperation();
+    }
+    xml::set_attribute(node, "svg:x", length_string(x).c_str());
+    xml::set_attribute(node, "svg:y", length_string(y).c_str());
+  }
+  void frame_resize(const ElementIdentifier element_id, const Measure &width,
+                    const Measure &height) const override {
+    pugi::xml_node node = get_node(element_id);
+    if (!node.attribute("svg:width")) {
+      throw UnsupportedOperation();
+    }
+    xml::set_attribute(node, "svg:width", length_string(width).c_str());
+    xml::set_attribute(node, "svg:height", length_string(height).c_str());
+  }
   [[nodiscard]] std::optional<std::int32_t>
   frame_z_index(const ElementIdentifier element_id) const override {
     const pugi::xml_attribute attribute =

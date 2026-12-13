@@ -415,7 +415,9 @@ void odr_python::bind_document(py::module_ &m) {
       .def("path", &odr::Frame::path)
       .def("line", &odr::Frame::line)
       .def("text_path", &odr::Frame::text_path)
-      .def("style", &odr::Frame::style);
+      .def("style", &odr::Frame::style)
+      .def("move_to", &odr::Frame::move_to, py::arg("x"), py::arg("y"))
+      .def("resize", &odr::Frame::resize, py::arg("width"), py::arg("height"));
 
   bind_element<odr::Image>(m, "Image")
       .def("is_internal", &odr::Image::is_internal)

@@ -887,6 +887,18 @@ public:
 
   [[nodiscard]] virtual GraphicStyle
   frame_style(ElementIdentifier element_id) const = 0;
+
+  /// The lengths are fixed and the size positive; the public API checks.
+  virtual void frame_move_to([[maybe_unused]] ElementIdentifier element_id,
+                             [[maybe_unused]] const Measure &x,
+                             [[maybe_unused]] const Measure &y) const {
+    throw UnsupportedOperation();
+  }
+  virtual void frame_resize([[maybe_unused]] ElementIdentifier element_id,
+                            [[maybe_unused]] const Measure &width,
+                            [[maybe_unused]] const Measure &height) const {
+    throw UnsupportedOperation();
+  }
 };
 
 class ImageAdapter {

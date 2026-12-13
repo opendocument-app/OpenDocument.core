@@ -62,6 +62,8 @@ std::optional<Measure> read_hundredth_point_attribute(pugi::xml_attribute);
 std::optional<Measure> read_emus_attribute(pugi::xml_attribute);
 /// EMUs written as a node's text, the way `wp:posOffset` states an offset.
 std::optional<Measure> read_emus_text(pugi::xml_node);
+/// @p length in EMUs; it is a length of fixed size.
+std::int64_t emus(const Measure &length);
 std::optional<Measure> read_twips_attribute(pugi::xml_attribute);
 std::optional<Measure> read_pct_attribute(pugi::xml_attribute);
 std::optional<Measure> read_width_attribute(pugi::xml_node);

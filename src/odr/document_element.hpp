@@ -777,6 +777,18 @@ public:
   [[nodiscard]] std::optional<TextPathMode> text_path() const;
 
   [[nodiscard]] GraphicStyle style() const;
+
+  /// Puts the box at @p x and @p y, measured as @ref x and @ref y are.
+  /// @throws std::invalid_argument for a length of no fixed size.
+  /// @throws UnsupportedOperation for a frame that sits in the text as a
+  /// character, a line or a connector, or one that states no box.
+  void move_to(const Measure &x, const Measure &y) const;
+  /// Makes the box @p width by @p height.
+  /// @throws std::invalid_argument for a length of no fixed size, or a size
+  /// that is not positive.
+  /// @throws UnsupportedOperation for a line or a connector, or a frame
+  /// that states no box.
+  void resize(const Measure &width, const Measure &height) const;
 };
 
 /// Represents an image element in a document.

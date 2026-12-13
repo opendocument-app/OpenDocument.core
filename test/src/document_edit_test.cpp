@@ -22,6 +22,7 @@
 #include <pugixml.hpp>
 
 #include <cstdint>
+#include <iomanip>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -1786,6 +1787,110 @@ TEST(DocumentEdit, a_picture_or_a_table_goes_with_its_frame) {
   EXPECT_THROW(pptx.remove(table.first_row().first_child()),
                UnsupportedOperation);
   EXPECT_EQ(text_of(table), "cell");
+}
+
+/// @p frame's box in cm, rounded to a tenth, as "x y width height".
+std::string box_of(const Frame &frame) {
+  std::ostringstream result;
+  result << std::fixed << std::setprecision(1);
+  for (const std::optional<Measure> &length :
+       {frame.x(), frame.y(), frame.width(), frame.height()}) {
+    if (result.tellp() > 0) {
+      result << ' ';
+    }
+    if (length.has_value()) {
+      result << length->magnitude_in(KnownUnit::centimetre);
+    } else {
+      result << '-';
+    }
+  }
+  return result.str();
+}
+
+TEST(DocumentEdit, a_frame_moves_and_takes_another_size) {
+  const Document odt =
+      DecodedFile(
+          open_strategy::open_file(
+              std::make_shared<MemoryFile>(
+                  R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                  R"(<office:document office:mimetype=")"
+                  R"(application/vnd.oasis.opendocument.text">)"
+                  R"(<office:body><office:text><text:p>a<draw:frame )"
+                  R"(text:anchor-type="paragraph" svg:x="1cm" svg:y="1cm" )"
+                  R"(svg:width="2cm" svg:height="2cm"><draw:image )"
+                  R"(xlink:href="x.png"/></draw:frame><draw:frame )"
+                  R"(text:anchor-type="as-char" svg:width="2cm" )"
+                  R"(svg:height="2cm"><draw:image xlink:href="x.png"/>)"
+                  R"(</draw:frame></text:p></office:text></office:body>)"
+                  R"(</office:document>)"),
+              {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const auto drawing = [](const std::string &kind,
+                          const std::string &position) {
+    return R"(<w:drawing><wp:)" + kind + " " +
+           R"(xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">)" +
+           position +
+           R"(<wp:extent cx="720000" cy="720000"/><a:graphic )"
+           R"(xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">)"
+           R"(<a:graphicData uri="x"><pic:pic )"
+           R"(xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">)"
+           R"(<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="720000" )"
+           R"(cy="720000"/></a:xfrm></pic:spPr></pic:pic></a:graphicData>)"
+           R"(</a:graphic></wp:)" +
+           kind + "></w:drawing>";
+  };
+  const Document docx = docx_of(
+      "<w:p><w:r>" +
+      drawing("anchor",
+              R"(<wp:positionH relativeFrom="page"><wp:align>center)"
+              R"(</wp:align></wp:positionH><wp:positionV )"
+              R"(relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset>)"
+              R"(</wp:positionV>)") +
+      "</w:r><w:r>" + drawing("inline", "") + "</w:r></w:p>");
+  const Document pptx =
+      pptx_of(R"(<a:p><a:r><a:t>a</a:t></a:r></a:p></p:txBody></p:sp>)"
+              R"(<p:sp><p:spPr><a:xfrm><a:off x="360000" y="360000"/>)"
+              R"(<a:ext cx="720000" cy="720000"/></a:xfrm></p:spPr><p:txBody>)"
+              R"(<a:p><a:r><a:t>b</a:t></a:r></a:p></p:txBody></p:sp>)"
+              R"(<p:sp><p:txBody><a:p><a:r><a:t>c</a:t></a:r></a:p>)");
+
+  for (const auto &[document, at] :
+       {std::pair{odt, 0}, std::pair{docx, 0}, std::pair{pptx, 1}}) {
+    const Frame frame =
+        nth_of_type(document, ElementType::frame, at).as_frame();
+    frame.move_to(Measure("3cm"), Measure("4cm"));
+    frame.resize(Measure("5cm"), Measure("6cm"));
+    EXPECT_EQ(box_of(frame), "3.0 4.0 5.0 6.0");
+    EXPECT_EQ(
+        box_of(
+            nth_of_type(reopened(document), ElementType::frame, at).as_frame()),
+        "3.0 4.0 5.0 6.0");
+  }
+  EXPECT_NE(part_of(docx, "word/document.xml")
+                .find(R"(<a:ext cx="1800000" cy="2160000"/>)"),
+            std::string::npos);
+
+  // a frame in the text as a character takes a size, not a place
+  for (const Document &document : {odt, docx}) {
+    const Frame inline_frame =
+        nth_of_type(document, ElementType::frame, 1).as_frame();
+    EXPECT_THROW(inline_frame.move_to(Measure("1cm"), Measure("1cm")),
+                 UnsupportedOperation);
+    inline_frame.resize(Measure("1cm"), Measure("1cm"));
+    EXPECT_EQ(inline_frame.width()->magnitude_in(KnownUnit::centimetre), 1);
+  }
+  // a shape without `p:spPr` states no box to change
+  for (const std::uint32_t at : {0, 2}) {
+    const Frame frame = nth_of_type(pptx, ElementType::frame, at).as_frame();
+    EXPECT_THROW(frame.move_to(Measure("1cm"), Measure("1cm")),
+                 UnsupportedOperation);
+  }
+  const Frame frame = nth_of_type(odt, ElementType::frame, 0).as_frame();
+  EXPECT_THROW(frame.move_to(Measure("1em"), Measure("1cm")),
+               std::invalid_argument);
+  EXPECT_THROW(frame.resize(Measure("0cm"), Measure("1cm")),
+               std::invalid_argument);
 }
 
 TEST(DocumentEdit, docx_list_structure_refuses_edits_without_mutation) {

@@ -1211,6 +1211,8 @@
         return { op: op.op, id: op.id, from: op.start, start: op.from };
       case "setListLabel":
         return { op: op.op, id: op.id, from: op.label, label: op.from };
+      case "setFrameBox":
+        return { op: op.op, id: op.id, from: op.box, box: op.from };
       default:
         return null;
     }
@@ -1355,6 +1357,8 @@
         return setRunStyle(byId(op.id), op.style);
       case "setParagraphStyle":
         return setParagraphStyle(byId(op.id), op.style);
+      case "setFrameBox":
+        return setFrameBox(byId(op.id), op.box);
       case "setParagraphList": {
         var listing = setParagraphList(byId(op.id), op.list);
         if (listing === null) {
@@ -2888,6 +2892,214 @@
   document.addEventListener("selectionchange", function () {
     reportSelection(false);
     markActiveFrame();
+    markSelectedFrame();
+  });
+
+  // ------------------------------------------------------------ frame boxes
+
+  // the properties the renderer writes a frame's box into, by `setFrameBox`
+  // key
+  var boxProperties = { x: "left", y: "top", width: "width", height: "height" };
+
+  /// States @p box, lengths by `setFrameBox` key, on @p frame.
+  function setFrameBox(frame, box) {
+    var from = {};
+    Object.keys(box).forEach(function (key) {
+      from[key] = frame.style[boxProperties[key]];
+    });
+    var assign = function (lengths) {
+      Object.keys(lengths).forEach(function (key) {
+        frame.style[boxProperties[key]] = lengths[key];
+      });
+    };
+    return {
+      ops: [{ op: "setFrameBox", id: idOf(frame), from: from, box: box }],
+      apply: function () {
+        assign(box);
+      },
+      revert: function () {
+        assign(from);
+      },
+    };
+  }
+
+  // the handles on the frame the selection holds whole, null for none
+  var handles = null;
+
+  /// Whether @p frame takes a place as well as a size: one the page places
+  /// itself, as on a slide, not one in the flow of the text.
+  function isPlaced(frame) {
+    return frame.style.position === "absolute";
+  }
+
+  /// Draws handles on the frame the selection holds whole, and takes them
+  /// off any other.
+  function markSelectedFrame() {
+    var whole = odr.editing.isEnabled() ? selectedWhole() : null;
+    var frame =
+      whole !== null && whole.tagName !== "BR" && whole.tagName !== "TABLE"
+        ? whole
+        : null;
+    if (handles !== null && handles.parentNode === frame) {
+      return;
+    }
+    if (handles !== null) {
+      handles.parentNode.removeChild(handles);
+      handles = null;
+    }
+    if (frame === null) {
+      return;
+    }
+    handles = document.createElement("div");
+    handles.className = "odr-frame-handles";
+    handles.setAttribute("contenteditable", "false");
+    var kinds = isPlaced(frame)
+      ? ["move", "nw", "n", "ne", "e", "se", "s", "sw", "w"]
+      : ["se"];
+    kinds.forEach(function (kind) {
+      var handle = document.createElement("div");
+      handle.className = "odr-frame-handle";
+      handle.setAttribute("data-odr-handle", kind);
+      handles.appendChild(handle);
+    });
+    frame.appendChild(handles);
+  }
+
+  // CSS pixels per unit of the lengths the renderer writes
+  var pixelsPer = {
+    px: 1,
+    in: 96,
+    cm: 96 / 2.54,
+    mm: 96 / 25.4,
+    q: 96 / 101.6,
+    pt: 96 / 72,
+    pc: 16,
+  };
+
+  /// The CSS @p length in pixels, @p fallback where it is no fixed one.
+  function pixels(length, fallback) {
+    var match = /^(-?[0-9.]+)([a-z]+)$/.exec(length);
+    return match !== null && pixelsPer[match[2]] !== undefined
+      ? parseFloat(match[1]) * pixelsPer[match[2]]
+      : fallback;
+  }
+
+  /// @p px CSS pixels in centimetres, as `setFrameBox` takes them.
+  function centimetres(px) {
+    return String(Math.round((px * 2540) / 96) / 1000) + "cm";
+  }
+
+  // A handle resizes the frame from its edge, the move layer of a placed
+  // frame moves it; the frame follows the pointer and the box is one edit,
+  // on release. A press on the move layer that does not move puts the caret
+  // where it was.
+  root.addEventListener("pointerdown", function (event) {
+    var kind =
+      handles !== null && event.button === 0
+        ? event.target.getAttribute("data-odr-handle")
+        : null;
+    if (kind === null || !handles.contains(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    var frame = handles.parentNode;
+    // the box as the renderer wrote it, which layout rounds to pixels
+    var start = {
+      x: event.clientX,
+      y: event.clientY,
+      left: pixels(frame.style.left, frame.offsetLeft),
+      top: pixels(frame.style.top, frame.offsetTop),
+      width: pixels(frame.style.width, frame.offsetWidth),
+      height: pixels(frame.style.height, frame.offsetHeight),
+    };
+    var zoom = frame.getBoundingClientRect().width / start.width || 1;
+    var before = {};
+    Object.keys(boxProperties).forEach(function (key) {
+      before[key] = frame.style[boxProperties[key]];
+    });
+    var box = null;
+    var target = event.target;
+    try {
+      target.setPointerCapture(event.pointerId);
+    } catch (error) {
+      // a pointer the browser did not report, as a script dispatches one
+    }
+
+    var follow = function (moved) {
+      var dx = (moved.clientX - start.x) / zoom;
+      var dy = (moved.clientY - start.y) / zoom;
+      var left = start.left;
+      var top = start.top;
+      var width = start.width;
+      var height = start.height;
+      if (kind === "move") {
+        left += dx;
+        top += dy;
+      } else {
+        // a frame keeps at least a handle's breadth
+        if (/e/.test(kind)) {
+          width = Math.max(8, start.width + dx);
+        }
+        if (/w/.test(kind)) {
+          width = Math.max(8, start.width - dx);
+          left = start.left + start.width - width;
+        }
+        if (/s/.test(kind)) {
+          height = Math.max(8, start.height + dy);
+        }
+        if (/n/.test(kind)) {
+          height = Math.max(8, start.height - dy);
+          top = start.top + start.height - height;
+        }
+      }
+      box = {};
+      if (left !== start.left || top !== start.top) {
+        box.x = centimetres(left);
+        box.y = centimetres(top);
+      }
+      if (width !== start.width || height !== start.height) {
+        box.width = centimetres(width);
+        box.height = centimetres(height);
+      }
+      Object.keys(boxProperties).forEach(function (key) {
+        frame.style[boxProperties[key]] =
+          box[key] === undefined ? before[key] : box[key];
+      });
+    };
+    var release = function (ended) {
+      target.removeEventListener("pointermove", follow);
+      target.removeEventListener("pointerup", release);
+      target.removeEventListener("pointercancel", release);
+      Object.keys(boxProperties).forEach(function (key) {
+        frame.style[boxProperties[key]] = before[key];
+      });
+      var moved = box !== null && Object.keys(box).length > 0;
+      if (ended.type === "pointerup" && moved) {
+        gesture += 1;
+        if (odr.editing.scope() === "paragraph") {
+          refuse(null, "outOfScope", null);
+          return;
+        }
+        withView(function () {
+          perform(setFrameBox(addressed(idOf(frame)), box));
+        });
+        return;
+      }
+      if (ended.type === "pointerup" && kind === "move") {
+        handles.parentNode.removeChild(handles);
+        handles = null;
+        var at = document.caretRangeFromPoint
+          ? document.caretRangeFromPoint(ended.clientX, ended.clientY)
+          : null;
+        if (at !== null) {
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(at);
+        }
+      }
+    };
+    target.addEventListener("pointermove", follow);
+    target.addEventListener("pointerup", release);
+    target.addEventListener("pointercancel", release);
   });
 
   // Escape in a text box on a slide selects the box, so Delete takes it
@@ -4787,9 +4999,12 @@
       return null;
     }
     var frame = element.parentElement;
+    var held = Array.prototype.filter.call(frame.children, function (child) {
+      return child !== handles;
+    });
     return frame.getAttribute("data-odr-id") !== null &&
       frame.tagName !== "X-P" &&
-      frame.children.length === 1
+      held.length === 1
       ? frame
       : element;
   }

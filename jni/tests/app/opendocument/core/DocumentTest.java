@@ -326,6 +326,10 @@ class DocumentTest {
               new Measure(10, "cm"),
               new Measure(1.5, "cm"));
       document.appendText(firstParagraph(box), "note");
+      box.moveTo(new Measure(3, "cm"), new Measure(12, "cm"));
+      box.resize(new Measure(11, "cm"), new Measure(1.5, "cm"));
+      assertThrows(
+          OdrException.class, () -> box.resize(new Measure(0, "cm"), new Measure(1, "cm")));
       assertThrows(
           OdrException.class,
           () ->

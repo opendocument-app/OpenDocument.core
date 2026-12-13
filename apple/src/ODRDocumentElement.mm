@@ -1064,6 +1064,22 @@ list_levels(const std::vector<odr::ListLevel> &levels) {
 
 @implementation ODRFrame
 
+- (BOOL)moveToX:(ODRMeasure *)x y:(ODRMeasure *)y error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_frame().move_to(x.handle.value(), y.handle.value());
+    return YES;
+  });
+}
+
+- (BOOL)resizeToWidth:(ODRMeasure *)width
+               height:(ODRMeasure *)height
+                error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_frame().resize(width.handle.value(), height.handle.value());
+    return YES;
+  });
+}
+
 - (ODRShapeType)shapeType {
   return guarded_value(
       [&] {
