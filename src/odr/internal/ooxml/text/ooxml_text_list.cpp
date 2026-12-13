@@ -8,7 +8,10 @@
 #include <odr/internal/util/string_util.hpp>
 
 #include <limits>
+#include <set>
 #include <string_view>
+#include <unordered_map>
+#include <utility>
 
 namespace odr::internal::ooxml::text {
 
@@ -189,19 +192,35 @@ bool NumberingRegistry::has(const std::string &num_id) const {
 
 bool NumberingRegistry::shares_numbering(const std::string &a,
                                          const std::string &b) const {
-  if (a == b) {
-    return true;
+  return counter(a) == counter(b);
+}
+
+std::string NumberingRegistry::counter(const std::string &num_id) const {
+  if (const auto it = m_numbering.find(num_id); it != std::end(m_numbering)) {
+    if (const std::string abstract_id =
+            it->second.child("w:abstractNumId").attribute("w:val").value();
+        !abstract_id.empty()) {
+      return "w:abstractNum " + abstract_id;
+    }
   }
-  const auto a_it = m_numbering.find(a);
-  const auto b_it = m_numbering.find(b);
-  if (a_it == std::end(m_numbering) || b_it == std::end(m_numbering)) {
-    return false;
+  return "w:numId " + num_id;
+}
+
+std::optional<std::uint32_t>
+NumberingRegistry::start_override(const std::string &num_id,
+                                  const std::uint32_t level) const {
+  const auto it = m_numbering.find(num_id);
+  if (it == std::end(m_numbering)) {
+    return std::nullopt;
   }
-  const std::string_view abstract_id =
-      a_it->second.child("w:abstractNumId").attribute("w:val").value();
-  return !abstract_id.empty() &&
-         abstract_id ==
-             b_it->second.child("w:abstractNumId").attribute("w:val").value();
+  for (const pugi::xml_node node : it->second.children("w:lvlOverride")) {
+    if (const pugi::xml_attribute start =
+            node.child("w:startOverride").attribute("w:val");
+        start && read_number(node.attribute("w:ilvl"), 0, 8) == level) {
+      return read_number(start, 0);
+    }
+  }
+  return std::nullopt;
 }
 
 ListLevel NumberingRegistry::level(const std::string &num_id,
@@ -229,11 +248,6 @@ ListLevel NumberingRegistry::level(const std::string &num_id,
     result = read_level(node, level);
   }
 
-  if (const pugi::xml_attribute start =
-          override_node.child("w:startOverride").attribute("w:val")) {
-    result = result.with_start(read_number(start, 0));
-  }
-
   return result;
 }
 
@@ -248,9 +262,11 @@ void text::resolve_list_numbering(ElementRegistry &registry,
     return;
   }
 
-  // Word keeps one set of counters per `w:numId`, independent of how the
-  // paragraphs nest, so no stack is needed — only document order.
+  // Word keeps one set of counters per `w:abstractNum`, independent of how the
+  // paragraphs nest, so no stack is needed — only document order. A `w:numId`
+  // with a `w:startOverride` starts its level again where it is first used.
   std::unordered_map<std::string, ListCounter> counters;
+  std::set<std::pair<std::string, std::uint32_t>> used;
 
   const auto numbering_properties = [](const pugi::xml_node node) {
     return node.child("w:pPr").child("w:numPr");
@@ -269,7 +285,7 @@ void text::resolve_list_numbering(ElementRegistry &registry,
         const std::string num_id =
             properties.child("w:numId").attribute("w:val").value();
         const auto level = list_level(element.node);
-        const ListLevel list_level = numbering.level(num_id, level);
+        ListLevel list_level = numbering.level(num_id, level);
         const bool ordered = list_level.format() != ListNumberFormat::bullet &&
                              list_level.format() != ListNumberFormat::none;
 
@@ -282,6 +298,8 @@ void text::resolve_list_numbering(ElementRegistry &registry,
           for (std::uint32_t at = 0; at < level; ++at) {
             above.push_back(numbering.level(num_id, at));
           }
+          const std::string name = numbering.counter(num_id);
+          ListCounter &counter = counters[name];
           ListMarker marker;
           bool restart = false;
           // an item a merge took the paragraph out of counts no more
@@ -291,16 +309,22 @@ void text::resolve_list_numbering(ElementRegistry &registry,
             // a level above that no item opened opens at its start, as
             // LibreOffice counts a docx
             for (std::uint32_t at = 0; at < level; ++at) {
-              counters[num_id].start(at, above[at]);
+              counter.start(at, above[at]);
             }
-            restart = level == 0 && !counters[num_id].is_open(0);
-            marker.text = counters[num_id].advance(level, list_level);
+            if (const std::optional<std::uint32_t> start =
+                    numbering.start_override(num_id, level);
+                start.has_value() && used.emplace(num_id, level).second) {
+              list_level = list_level.with_start(*start);
+              counter.restart(level, 0);
+              restart = true;
+            }
+            restart = restart || (level == 0 && !counter.is_open(0));
+            marker.text = counter.advance(level, list_level);
             if (ordered) {
-              marker.number = counters[num_id].number(level);
+              marker.number = counter.number(level);
             }
           }
-          ListCount count("w:numId " + num_id, level, list_level,
-                          std::move(above));
+          ListCount count(name, level, list_level, std::move(above));
           marker.count = restart ? count.with_restart() : std::move(count);
           registry.set_list_marker(child_id, std::move(marker));
         }

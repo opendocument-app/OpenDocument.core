@@ -4,6 +4,7 @@
 
 #include <odr/internal/common/list_numbering.hpp>
 
+#include <optional>
 #include <string>
 #include <unordered_map>
 
@@ -23,7 +24,8 @@ public:
   NumberingRegistry(pugi::xml_node numbering_root, pugi::xml_node styles_root);
 
   /// The definition `num_id` gives `level` (counted from 0), already resolved
-  /// through the abstract numbering and any override.
+  /// through the abstract numbering and any `w:lvl` override; its start is
+  /// the abstract one, as `start_override` applies only once.
   [[nodiscard]] ListLevel level(const std::string &num_id,
                                 std::uint32_t level) const;
   /// Whether a `w:num` of @p num_id is defined.
@@ -35,6 +37,13 @@ public:
   /// The `w:abstractNum` @p num_id numbers after, through a style link.
   [[nodiscard]] pugi::xml_node
   abstract_numbering(const std::string &num_id) const;
+  /// The name of the counters @p num_id counts with: those of its
+  /// `w:abstractNum`, which every `w:numId` of it shares.
+  [[nodiscard]] std::string counter(const std::string &num_id) const;
+  /// The number @p num_id starts @p level again at where it is first used,
+  /// its `w:startOverride`; none where it counts on.
+  [[nodiscard]] std::optional<std::uint32_t>
+  start_override(const std::string &num_id, std::uint32_t level) const;
 
 private:
   std::unordered_map<std::string, pugi::xml_node> m_abstract_numbering;

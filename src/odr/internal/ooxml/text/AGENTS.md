@@ -38,8 +38,10 @@ numbering share a reader that accepts Word's levels 0–8 ([MS-OE376]
 **Numbering resolves at load**, and again after an edit splits, merges or
 moves an item. `NumberingRegistry` (`ooxml_text_list.*`)
 indexes `word/numbering.xml`. A post-parse pass walks the tree in document
-order and stamps each item with its label. Counters live per `w:numId`, not per
-element, so Word's numbering survives an interleaved list. `w:lvlText` is the
+order and stamps each item with its label. Counters live per `w:abstractNum`,
+not per element, so Word's numbering survives an interleaved list and goes on
+through every `w:numId` of it. A `w:startOverride` starts its level again only
+where its `w:numId` is first used, as Word and LibreOffice count. `w:lvlText` is the
 template, and `%N` names a level's counter. The expansion and the number
 formats are in `common/list_numbering.*`, shared with ODF. The recursive walk
 passes its lambda to itself, because NDK 28.1's clang crashes on a recursive
