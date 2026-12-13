@@ -26,7 +26,7 @@ paragraph properties (`ooxml_presentation_style.cpp`).
 - [x] paragraphs, runs / spans
 - [x] line breaks
 - [x] tables (`p:graphicFrame` / `a:tbl`: grid columns with widths, rows, cells, merged cells)
-- [ ] images
+- [x] images (`p:pic`; no crop)
 - [x] listings (bullets and autonumbering; see phase 4 of [`list-editing.md`](../../../../../docs/design/list-editing.md))
 - [ ] annotations / comments
 

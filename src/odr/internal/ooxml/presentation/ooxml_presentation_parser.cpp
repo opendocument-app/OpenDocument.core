@@ -104,6 +104,18 @@ void parse_graphic_frame_children(ElementRegistry &registry,
                              node.child("a:graphic").child("a:graphicData"));
 }
 
+/// A picture is a frame holding one image, its `p:blipFill`.
+void parse_picture_children(ElementRegistry &registry,
+                            [[maybe_unused]] const ParseContext &context,
+                            const ElementIdentifier parent_id,
+                            const pugi::xml_node node) {
+  if (const pugi::xml_node fill = node.child("p:blipFill")) {
+    const auto &[image_id, _] =
+        registry.create_element(ElementType::image, fill);
+    registry.append_child(parent_id, image_id);
+  }
+}
+
 std::tuple<ElementIdentifier, pugi::xml_node>
 parse_table_element(ElementRegistry &registry, const ParseContext &context,
                     const pugi::xml_node node) {
@@ -166,6 +178,8 @@ parse_any_element_tree(ElementRegistry &registry, const ParseContext &context,
       {"p:sld",
        create_default_tree_parser(ElementType::slide, parse_slide_children)},
       {"p:sp", create_default_tree_parser(ElementType::frame)},
+      {"p:pic",
+       create_default_tree_parser(ElementType::frame, parse_picture_children)},
       {"p:graphicFrame", create_default_tree_parser(
                              ElementType::frame, parse_graphic_frame_children)},
       {"p:txBody", create_default_tree_parser(ElementType::group)},

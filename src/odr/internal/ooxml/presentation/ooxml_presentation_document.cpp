@@ -418,6 +418,28 @@ void Document::load_slide_styles_(const std::vector<AbsPath> &slides) {
   }
 }
 
+std::optional<AbsPath>
+Document::slide_related_part(const pugi::xml_node node,
+                             const std::string &id) const {
+  for (const auto &[slide_id, xml] : m_slides_xml) {
+    if (xml != node.root()) {
+      continue;
+    }
+    const AbsPath slide = resolve_part_path(AbsPath("/ppt/presentation.xml"),
+                                            m_relations.at(slide_id));
+    // a slide the editor made keeps its relationships in memory
+    const auto written = m_written_parts.find(relationships_path(slide));
+    const Relations relations = written != m_written_parts.end()
+                                    ? parse_relationships(written->second)
+                                    : parse_relationships(*m_files, slide);
+    if (const auto target = relations.find(id); target != relations.end()) {
+      return resolve_part_path(slide, target->second);
+    }
+    return std::nullopt;
+  }
+  return std::nullopt;
+}
+
 pugi::xml_node Document::written_part_(const AbsPath &path) {
   if (const auto it = m_written_parts.find(path); it != m_written_parts.end()) {
     return it->second.document_element();
@@ -1844,13 +1866,23 @@ public:
     const AbsPath path = Path(image_href(element_id)).make_absolute();
     return File(m_document->as_filesystem()->open(path));
   }
+  /// A picture's `p:blipFill` names its part by a relationship of the slide.
   [[nodiscard]] std::string
   image_href(const ElementIdentifier element_id) const override {
-    return get_node(element_id).attribute("xlink:href").value();
+    const pugi::xml_node node = get_node(element_id);
+    const std::optional<AbsPath> part = m_document->slide_related_part(
+        node, node.child("a:blip").attribute("r:embed").value());
+    return part.has_value() ? part->string() : "";
   }
-  [[nodiscard]] std::optional<std::string> image_description(
-      [[maybe_unused]] const ElementIdentifier element_id) const override {
-    return std::nullopt;
+  [[nodiscard]] std::optional<std::string>
+  image_description(const ElementIdentifier element_id) const override {
+    const pugi::xml_attribute description = get_node(element_id)
+                                                .parent()
+                                                .child("p:nvPicPr")
+                                                .child("p:cNvPr")
+                                                .attribute("descr");
+    return description ? std::optional<std::string>(description.value())
+                       : std::nullopt;
   }
 
 private:
