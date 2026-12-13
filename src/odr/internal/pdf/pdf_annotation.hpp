@@ -55,8 +55,8 @@ ObjectReference write_ink(IncrementalWriter &writer, const Ink &ink);
 
 /// Append `annotations` to `page`'s `/Annots`, rewriting whichever object holds
 /// it — the page dictionary, or the array itself where `/Annots` is indirect.
-/// Reads the page as the source file has it, so call it once per page with
-/// everything that page gains.
+/// Reads the page as this update writes it, else as the source file has it;
+/// call it once per page with everything that page gains.
 void append_page_annotations(IncrementalWriter &writer, const Page &page,
                              const std::vector<ObjectReference> &annotations);
 

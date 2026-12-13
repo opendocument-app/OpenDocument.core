@@ -198,7 +198,7 @@ TEST(PdfAnnotate, malformed_payloads_are_refused) {
   EXPECT_THROW(annotate("not json"), std::invalid_argument);
   EXPECT_THROW(annotate(R"json({"annotations": []})json"),
                std::invalid_argument);
-  EXPECT_THROW(annotate(R"json({"version": 2, "annotations": []})json"),
+  EXPECT_THROW(annotate(R"json({"version": 3, "annotations": []})json"),
                std::invalid_argument);
   // a type we do not write
   EXPECT_THROW(annotate(R"json({"version": 1, "annotations":

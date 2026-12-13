@@ -597,7 +597,8 @@ public:
 
   /// Appends highlight, underline, strike-out, squiggly or ink annotations in
   /// PDF user space to a copy of the source, using the browser annotator
-  /// schema.
+  /// schema. Its version 2 also states the pages to keep, in order: `pages`,
+  /// each `{"page": index}` or `{"blank": true}`, with `rotate` degrees.
   /// @throws std::invalid_argument if @p annotations is malformed.
   /// @throws std::runtime_error if @ref is_annotatable is false.
   void annotate(std::string_view annotations, std::ostream &out,

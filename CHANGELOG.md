@@ -18,6 +18,11 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A pdf view removes, moves, turns and adds pages:
+  `odr.annotation.removePage`, `movePage`, `rotatePage`, `insertPage` and
+  `getPages`, undone like a mark. `getAnnotations` then says version 2 with
+  the pages to keep, and `PdfFile::annotate` writes them in the same
+  incremental update.
 - A pdf page takes a stamp the host keeps, such as a signature:
   `odr.annotation.setStamp({strokes})` and the `"stamp"` tool. A tap places
   it at `stampWidth` points wide, a drag fits it in the box drawn, and it is

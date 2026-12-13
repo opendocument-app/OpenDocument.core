@@ -139,6 +139,12 @@ ObjectReference IncrementalWriter::mint_object() {
   return ObjectReference(static_cast<std::uint32_t>(m_next_id++), 0);
 }
 
+const Object *
+IncrementalWriter::written(const ObjectReference &reference) const {
+  const auto it = m_entries.find(reference);
+  return it == m_entries.end() ? nullptr : &it->second.object;
+}
+
 void IncrementalWriter::set_object(const ObjectReference &reference,
                                    Object object) {
   set_entry(reference, Entry{std::move(object), std::nullopt});

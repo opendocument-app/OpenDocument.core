@@ -1,0 +1,285 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>pdf page arrangement checks</title>
+<link rel="stylesheet" href="pdf-annotation.css" />
+<style>
+  body {
+    margin: 0;
+    font: 13px/1.5 system-ui, sans-serif;
+  }
+  #report {
+    position: fixed;
+    right: 0;
+    top: 0;
+    width: 30em;
+    max-height: 100vh;
+    overflow: auto;
+    padding: 1em;
+    background: #fff;
+    border-left: 1px solid #ccc;
+    z-index: 10;
+  }
+  /* as a rendered pdf view: pages in a column, each content in a frame */
+  .d {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .p {
+    position: relative;
+    background: #fff;
+    overflow: hidden;
+    box-shadow: 0 0 4px #999;
+  }
+  .pc {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .x0 {
+    width: 300pt;
+  }
+  .y0 {
+    height: 450pt;
+  }
+</style>
+
+<div id="report"></div>
+
+<!-- 300x450pt, y-down, so the map back to user space is [1 0 0 -1 0 450] -->
+<div class="d">
+  <div class="p odr-page x0 y0" id="p1" data-odr-page="0" data-odr-space="1,0,0,-1,0,450"><div class="pc">one</div></div>
+  <div class="p odr-page x0 y0" id="p2" data-odr-page="1" data-odr-space="1,0,0,-1,0,450"><div class="pc">two</div></div>
+  <div class="p odr-page x0 y0" id="p3" data-odr-page="2" data-odr-space="1,0,0,-1,0,450"><div class="pc">three</div></div>
+</div>
+
+<script src="checks.js"></script>
+<script src="pdf-annotation.js"></script>
+<script>
+  const api = window.odr.annotation;
+  const near = (a, b, tolerance) =>
+    Math.abs(a - b) <= (tolerance === undefined ? 0.75 : tolerance);
+  const payload = () => JSON.parse(api.getAnnotations());
+  const ids = () =>
+    Array.from(document.querySelectorAll(".odr-page")).map(
+      (p) => p.id || "blank"
+    );
+  const [p1, p2, p3] = ["p1", "p2", "p3"].map((id) =>
+    document.getElementById(id)
+  );
+  [p1, p2, p3].forEach((p) => (p.setPointerCapture = () => {}));
+
+  /// A pointer event at @p x, @p y page-box points of @p page as shown.
+  function at(page, x, y) {
+    const rect = page.getBoundingClientRect();
+    return {
+      clientX: rect.left + x / 0.75,
+      clientY: rect.top + y / 0.75,
+      bubbles: true,
+      pointerId: 1,
+      button: 0,
+    };
+  }
+
+  function drag(page, points) {
+    const [first, ...rest] = points;
+    document.dispatchEvent(new PointerEvent("pointerdown", at(page, ...first)));
+    rest.forEach((p) =>
+      document.dispatchEvent(new PointerEvent("pointermove", at(page, ...p)))
+    );
+    document.dispatchEvent(
+      new PointerEvent("pointerup", at(page, ...points.at(-1)))
+    );
+  }
+
+  function run() {
+    let changes = [];
+    odr.onAnnotationChange = (event) => changes.push(event.count);
+    let laidOut = 0;
+    document.addEventListener("odr-pages-change", () => ++laidOut);
+
+    check(
+      "the pages start as the document has them",
+      JSON.stringify(api.getPages()) ===
+        '[{"page":0,"rotate":0},{"page":1,"rotate":0},{"page":2,"rotate":0}]',
+      api.getPages()
+    );
+    check(
+      "and the payload states none",
+      payload().version === 1 && payload().pages === undefined
+    );
+
+    check("a move", api.movePage(2, 0) === true);
+    check(
+      "puts the page where it is asked",
+      ids().join() === "p3,p1,p2" && laidOut === 1,
+      ids()
+    );
+    check(
+      "and the payload states them all, in order",
+      payload().version === 2 &&
+        JSON.stringify(payload().pages.map((s) => s.page)) === "[2,0,1]",
+      payload()
+    );
+    check("a move to where it is changes nothing", api.movePage(1, 1) === false);
+
+    api.removePage(1);
+    check(
+      "a removed page leaves the document",
+      ids().join() === "p3,p2" && !p1.isConnected,
+      ids()
+    );
+    api.undo();
+    check("undo brings it back where it was", ids().join() === "p3,p1,p2", ids());
+    api.undo();
+    check("and undoes the move", ids().join() === "p1,p2,p3", ids());
+    api.redo();
+    check("redo moves it again", ids().join() === "p3,p1,p2", ids());
+    api.clear();
+    check(
+      "clear leaves the pages as the document has them",
+      ids().join() === "p1,p2,p3" && payload().pages === undefined,
+      ids()
+    );
+
+    api.insertPage(1);
+    const blank = document.querySelector("[data-odr-blank]");
+    check(
+      "a blank page goes in at the index",
+      ids().join() === "p1,blank,p2,p3" && blank !== null,
+      ids()
+    );
+    check(
+      "in the shape of the page before it",
+      blank.offsetWidth === p1.offsetWidth &&
+        blank.offsetHeight === p1.offsetHeight
+    );
+    check(
+      "and the payload states it",
+      JSON.stringify(payload().pages[1]) === '{"blank":true,"rotate":0}',
+      payload().pages
+    );
+    api.insertPage(4);
+    check("an index past the last appends", ids().at(-1) === "blank", ids());
+    api.clear();
+
+    // as core: the page of the document's own before it, not a blank one
+    api.insertPage(1);
+    api.rotatePage(1);
+    api.insertPage(2);
+    const [turned, after] = document.querySelectorAll("[data-odr-blank]");
+    check(
+      "a blank page after a turned blank one keeps the page's shape",
+      turned.offsetWidth === p1.offsetHeight &&
+        after.offsetWidth === p1.offsetWidth,
+      [turned.offsetWidth, after.offsetWidth]
+    );
+    api.clear();
+
+    api.removePage(0);
+    api.removePage(0);
+    api.insertPage(0);
+    check(
+      "the document's last own page stays",
+      api.removePage(1) === false && ids().join() === "blank,p3",
+      ids()
+    );
+    check("a blank page still goes", api.removePage(0) === true);
+    api.clear();
+
+    let threw = 0;
+    for (const call of [
+      () => api.removePage(3),
+      () => api.removePage(-1),
+      () => api.movePage(0, 3),
+      () => api.rotatePage(0, 45),
+      () => api.insertPage(1.5),
+    ]) {
+      try {
+        call();
+      } catch (e) {
+        threw += e instanceof RangeError ? 1 : 0;
+      }
+    }
+    check("an index or turn out of range throws", threw === 5, threw);
+
+    // --- a turned page: shown on its side, marked where it is shown ---------
+    const tall = [p1.offsetWidth, p1.offsetHeight];
+    api.rotatePage(0);
+    check(
+      "a turn swaps the page's sides",
+      p1.offsetWidth === tall[1] && p1.offsetHeight === tall[0],
+      [p1.offsetWidth, p1.offsetHeight]
+    );
+    check(
+      "and the payload states it",
+      payload().pages[0].rotate === 90,
+      payload().pages
+    );
+    check("an undoable change counts", changes.at(-1) === 1, changes);
+
+    api.setTool("ink");
+    api.setWidth(2);
+    api.setColor([1, 0, 0]);
+    drag(p1, [
+      [50, 100],
+      [150, 100],
+    ]);
+    const ink = payload().annotations[0];
+    // shown (x, y) on a page turned clockwise is (y, 450 - x) as rendered,
+    // which user space flips to (y, x)
+    check(
+      "ink on it lands where the page was rendered",
+      ink &&
+        near(ink.strokes[0][0], 100) &&
+        near(ink.strokes[0][1], 50) &&
+        near(ink.strokes[0].at(-2), 100) &&
+        near(ink.strokes[0].at(-1), 150),
+      ink
+    );
+    const path = p1.querySelector("svg.an path").getBoundingClientRect();
+    const rect = p1.getBoundingClientRect();
+    check(
+      "and is drawn where it was shown",
+      near(path.left - rect.left, 50 / 0.75, 3) &&
+        near(path.right - rect.left, 150 / 0.75, 3) &&
+        near(path.top - rect.top, 100 / 0.75, 3),
+      [path.left - rect.left, path.right - rect.left, path.top - rect.top]
+    );
+
+    // a wide stamp is wide as shown, so tall as rendered
+    api.setStamp({ strokes: [[0, 0, 100, 0], [0, 50, 100, 50]] });
+    api.setTool("stamp");
+    drag(p1, [[200, 100]]);
+    const stamp = payload().annotations[1];
+    const xs = stamp.strokes.flat().filter((v, i) => i % 2 === 0);
+    const ys = stamp.strokes.flat().filter((v, i) => i % 2 === 1);
+    check(
+      "a stamp on it stands upright as shown",
+      near(Math.max(...xs) - Math.min(...xs), 72) &&
+        near(Math.max(...ys) - Math.min(...ys), 144),
+      stamp.strokes
+    );
+
+    api.removePage(0);
+    check(
+      "a removed page takes its marks out of the payload",
+      payload().annotations.length === 0,
+      payload()
+    );
+    api.undo();
+    check(
+      "and undo brings them back",
+      payload().annotations.length === 2 &&
+        p1.querySelectorAll("svg.an path").length === 2
+    );
+    api.clear();
+    check(
+      "clear turns it back",
+      p1.offsetWidth === tall[0] && !p1.hasAttribute("data-odr-turn")
+    );
+  }
+
+  run();
+</script>

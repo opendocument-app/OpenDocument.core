@@ -364,7 +364,10 @@ void pdf::append_page_annotations(
     throw std::invalid_argument("PDF page has no object of its own");
   }
 
-  Dictionary dictionary = page.object.as_dictionary();
+  // an arrangement of the pages may have rewritten it already
+  const Object *written = writer.written(page.object_reference);
+  Dictionary dictionary =
+      (written != nullptr ? *written : page.object).as_dictionary();
   const Object &existing = dictionary.get("Annots");
 
   const auto extend = [&annotations](Array array) {
