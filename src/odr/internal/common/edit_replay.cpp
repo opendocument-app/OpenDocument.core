@@ -628,7 +628,7 @@ private:
     };
     const auto position = pair("x", "y");
     const auto size = pair("width", "height");
-    if (box.size() != (position ? 2 : 0) + (size ? 2 : 0) ||
+    if (box.size() != (position ? 2U : 0U) + (size ? 2U : 0U) ||
         (!position && !size)) {
       throw std::invalid_argument("setFrameBox states no box");
     }

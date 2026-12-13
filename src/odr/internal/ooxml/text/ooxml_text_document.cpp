@@ -1536,7 +1536,8 @@ private:
     for (const pugi::xpath_node &properties :
          get_node(m_document->root_element()).select_nodes(".//wp:docPr")) {
       last_id =
-          std::max(last_id, properties.node().attribute("id").as_ullong());
+          std::max(last_id, static_cast<std::uint64_t>(
+                                properties.node().attribute("id").as_ullong()));
     }
     const std::string id = std::to_string(last_id + 1);
     const std::string name = "Picture " + id;
