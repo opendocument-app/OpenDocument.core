@@ -4265,7 +4265,45 @@
       }
     }
     event.preventDefault();
-    restore(caret);
+    restore((type === "insertText" && listShortcut(caret)) || caret);
+  }
+
+  // a marker that a space typed after it, at a paragraph's start, makes a list
+  var listMarkers = {
+    "-": "unordered",
+    "*": "unordered",
+    "1.": "ordered",
+    "1)": "ordered",
+  };
+
+  /// Makes the paragraph a list item where @p caret follows a marker and the
+  /// space just typed after it, as markdown and Word do, and answers the
+  /// caret then; null where it does not. Undo brings the marker back.
+  function listShortcut(caret) {
+    var paragraph = caret.paragraph;
+    if (
+      caret.run === null ||
+      listOf(paragraph) !== null ||
+      runsOf(paragraph)[0] !== caret.run ||
+      !odr.takesKeys("shortcuts") ||
+      odr.editing.scope() === "paragraph"
+    ) {
+      return null;
+    }
+    var typed = caret.run.textContent.slice(0, caret.offset);
+    var type = listMarkers[typed.slice(0, -1)];
+    var at = { start: caret, end: caret };
+    if (
+      typed.slice(-1) !== " " ||
+      type === undefined ||
+      listTargets([paragraph], { list: type }, at) === null ||
+      !format({ list: type }, at)
+    ) {
+      return null;
+    }
+    // in the gesture `format` opened, so one undo takes both back
+    var marker = { run: caret.run, offset: 0, paragraph: paragraph };
+    return replaceRange({ start: marker, end: caret }, "");
   }
 
   /// A paste is its lines: the first replaces the selection, each one after
