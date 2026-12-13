@@ -1,6 +1,7 @@
 # List editing design
 
-Status: phase 1 landed (items behave in odt and docx); phases 2–4 are a plan.
+Status: phase 1 landed (items behave in odt and docx); phase 2 has its core
+(`setParagraphList` in odt and docx), the page is next; phases 3–4 are a plan.
 Shared rules are in [editing](editing.md) and
 [document editing](document-editing.md).
 
@@ -120,6 +121,43 @@ Headings in an ODF outline list, an item holding a table or a frame where the
 op would have to move it, `text:list-header`, and pptx until phase 4. They
 refuse with `unsupportedEdit`.
 
+## Phase 2 decisions
+
+### 8. One shape, made the same way by the core and the page
+
+Both build the same tree, so an op replays to what the page shows:
+
+- one paragraph per item;
+- an item of level n+1 sits in a list at the end of the level-n item before
+  it, so a paragraph goes at most one level deeper than the item before it,
+  and a deeper target refuses;
+- the top-level items of one style next to each other share a list;
+- the paragraph that leaves the middle of a list splits it, and the part after
+  it continues the numbering (ODF `text:continue-numbering`);
+- where an edit brings two parts of one style together they join again, and an
+  item left with no paragraph joins the item before it.
+
+`setParagraphList` is a leave followed by a join: Tab is a leave and a join one
+level deeper, and switching a list is each paragraph leaving and joining the
+new one, in order. docx writes `w:numPr` and builds the lists around the
+paragraph again as its parser does, which breaks a list where a level-0 item
+has another `w:numId`.
+
+The inverse states the list the paragraph was in, with the style the change
+resolved, so an undo puts the paragraph back into the same list at the same
+level. It does not bring back the items and lists the change cut or joined
+under their old ids, so the undo of a merge made before a list change, once
+that change is taken back, can refuse.
+
+### 9. Styles on the wire
+
+`style` is the ODF list style's name or the docx `w:numId`. A join without one
+takes the neighbour's style where its kind matches, else the document's
+default for the kind, written on first use: bullets `•`, `◦`, `▪` by level,
+numbers `1.`, `a.`, `i.` by level. The list `div` carries its style and every
+level's format (`data-odr-list`), so the page can mark an item at a level no
+item showed yet.
+
 ## Phases
 
 1. **Items behave**: Enter, Backspace and cross-item deletes in existing lists,
@@ -129,8 +167,8 @@ refuse with `unsupportedEdit`.
 2. **`setParagraphList`**: make, unmake and switch lists, plus Tab /
    Shift+Tab levels, in core, page `applyView`, `odr.editing.format({list})` /
    `toggle("list")`, `supports`, and `onSelectionChange`. Public C++
-   `Document::set_paragraph_list(Paragraph, std::optional<ParagraphList>)` and
-   `Paragraph::list()`, then the bindings.
+   `Paragraph::list()`, `set_list(ParagraphList)` and `remove_list()`, then
+   the bindings.
 3. **Numbering control**: restart / continue, start value, format.
 4. **pptx**: read bullets first (`a:buChar`, `a:buAutoNum`, `a:buNone`
    through the `lvl` cascade). That changes the rendering of most decks, so

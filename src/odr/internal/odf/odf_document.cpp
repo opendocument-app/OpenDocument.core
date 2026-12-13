@@ -2189,6 +2189,19 @@ public:
     return TreeEditor(*m_registry).insert_sibling_after(element_id);
   }
 
+  [[nodiscard]] std::optional<ParagraphList>
+  paragraph_list(const ElementIdentifier element_id) const override {
+    return odf::paragraph_list(*m_registry, element_id);
+  }
+
+  void
+  paragraph_set_list(const ElementIdentifier element_id,
+                     const std::optional<ParagraphList> &list) const override {
+    set_paragraph_list(*m_registry, m_document->style_registry(), element_id,
+                       list);
+    m_document->renumber_lists();
+  }
+
   [[nodiscard]] ParagraphStyle
   paragraph_style(const ElementIdentifier element_id) const override {
     return get_intermediate_style(element_id).paragraph_style;
@@ -3253,27 +3266,6 @@ private:
     m_registry->unlink_child(element_id);
     m_registry->append_child(span_id, element_id);
     return span_id;
-  }
-
-  /// The `office:automatic-styles` of the file @p node sits in, made where
-  /// there is none.
-  [[nodiscard]] static pugi::xml_node
-  automatic_styles_of(const pugi::xml_node node) {
-    pugi::xml_node root;
-    for (const pugi::xml_node child : node.root().children()) {
-      if (child.type() == pugi::xml_node_type::node_element) {
-        root = child;
-        break;
-      }
-    }
-    if (const pugi::xml_node automatic_styles =
-            root.child("office:automatic-styles")) {
-      return automatic_styles;
-    }
-    if (const pugi::xml_node body = root.child("office:body")) {
-      return root.insert_child_before("office:automatic-styles", body);
-    }
-    return root.append_child("office:automatic-styles");
   }
 
   /// The only child of @p element_id, null where it has none or several.

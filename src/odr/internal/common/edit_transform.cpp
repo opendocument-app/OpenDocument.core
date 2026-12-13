@@ -404,6 +404,10 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
       (name == "setTextStyle" || name == "setParagraphStyle")) {
     return past_style(op, applied, first);
   }
+  // where a paragraph lands depends on which list change came last
+  if (same_target && name == over && name == "setParagraphList") {
+    return conflict(op, applied);
+  }
   if (is_sheet_style_op(name) && is_sheet_style_op(over) &&
       op.at("sheet") == applied.at("sheet") && styles_meet(op, applied)) {
     if (name == over) {

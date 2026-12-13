@@ -2404,3 +2404,159 @@ TEST(DocumentEdit, docx_a_list_emptied_item_by_item_comes_back) {
   EXPECT_EQ(part_of(document, "word/document.xml"), saved);
   EXPECT_EQ(outline(document.root_element()), "before | (•{one} •{two})");
 }
+
+TEST(DocumentEdit, a_paragraph_out_of_its_list_leaves_the_count_going) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const Paragraph b = paragraph_with(document, "b").as_paragraph();
+    const ParagraphList list = b.list().value();
+    EXPECT_EQ(
+        list,
+        ParagraphList(ListType::ordered, 0).with_style(docx ? "1" : "L1"));
+
+    b.remove_list();
+    EXPECT_FALSE(b.list().has_value());
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{x})}) | b | (2.{c}) | after"
+                   : "before | (1.{a (a){x})}) | b | (2.{c}) | after");
+
+    b.set_list(list);
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{x})} 2.{b} 3.{c}) | after"
+                   : "before | (1.{a (a){x})} 2.{b} 3.{c}) | after");
+  }
+}
+
+TEST(DocumentEdit, a_paragraph_joins_the_list_next_to_it) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    paragraph_with(document, "before")
+        .as_paragraph()
+        .set_list(ParagraphList(ListType::ordered, 0));
+    paragraph_with(document, "after")
+        .as_paragraph()
+        .set_list(ParagraphList(ListType::ordered, 0));
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "(1.{before} 2.{a (2.1.{x})} 3.{b} 4.{c} 5.{after})"
+                   : "(1.{before} 2.{a (a){x})} 3.{b} 4.{c} 5.{after})");
+  }
+}
+
+TEST(DocumentEdit, a_paragraph_of_another_kind_opens_a_list) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const Paragraph after = paragraph_with(document, "after").as_paragraph();
+    after.set_list(ParagraphList(ListType::unordered, 0));
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{x})} 2.{b} 3.{c}) | (•{after})"
+                   : "before | (1.{a (a){x})} 2.{b} 3.{c}) | (•{after})");
+    EXPECT_EQ(after.list()->type(), ListType::unordered);
+  }
+}
+
+TEST(DocumentEdit, a_level_deeper_goes_under_the_item_before) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const Paragraph b = paragraph_with(document, "b").as_paragraph();
+    b.set_list(ParagraphList(ListType::ordered, 1));
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{x} 1.2.{b})} 2.{c}) | after"
+                   : "before | (1.{a (a){x} b){b})} 2.{c}) | after");
+    EXPECT_EQ(b.list()->level(), 1);
+
+    const std::string saved = outline(document.root_element());
+    EXPECT_THROW(paragraph_with(document, "c")
+                     .as_paragraph()
+                     .set_list(ParagraphList(ListType::ordered, 3)),
+                 UnsupportedOperation);
+    EXPECT_EQ(outline(document.root_element()), saved);
+
+    b.set_list(ParagraphList(ListType::ordered, 0));
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{x})} 2.{b} 3.{c}) | after"
+                   : "before | (1.{a (a){x})} 2.{b} 3.{c}) | after");
+  }
+}
+
+TEST(DocumentEdit, a_level_higher_takes_the_items_under_it_along) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const Paragraph a = paragraph_with(document, "a").as_paragraph();
+    paragraph_with(document, "x")
+        .as_paragraph()
+        .set_list(ParagraphList(ListType::ordered, 0));
+    EXPECT_EQ(outline(document.root_element()),
+              "before | (1.{a} 2.{x} 3.{b} 4.{c}) | after");
+
+    a.remove_list();
+    EXPECT_EQ(outline(document.root_element()),
+              "before | a | (1.{x} 2.{b} 3.{c}) | after");
+  }
+}
+
+TEST(DocumentEdit, odt_a_new_list_style_is_written_once) {
+  const Document document = listed_text();
+  paragraph_with(document, "before")
+      .as_paragraph()
+      .set_list(ParagraphList(ListType::unordered, 0));
+  paragraph_with(document, "after")
+      .as_paragraph()
+      .set_list(ParagraphList(ListType::unordered, 0));
+  const std::string saved =
+      std::string(document.save_to_memory().memory_data().value());
+  EXPECT_NE(saved.find(R"(<text:list-style style:name="odrBullets1">)"
+                       R"(<text:list-level-style-bullet text:level="1" )"
+                       R"(text:bullet-char="•">)"),
+            std::string::npos);
+  EXPECT_EQ(saved.find("odrBullets2"), std::string::npos);
+}
+
+TEST(DocumentEdit, docx_a_list_without_a_numbering_part_writes_one) {
+  const Document document = docx_of(R"(<w:p><w:r><w:t>one</w:t></w:r></w:p>)"
+                                    R"(<w:p><w:r><w:t>two</w:t></w:r></w:p>)");
+  for (const char *text : {"one", "two"}) {
+    paragraph_with(document, text)
+        .as_paragraph()
+        .set_list(ParagraphList(ListType::ordered, 0));
+  }
+  EXPECT_EQ(outline(document.root_element()), "(1.{one} 2.{two})");
+
+  const Document saved = reopened(document);
+  EXPECT_EQ(outline(saved.root_element()), "(1.{one} 2.{two})");
+  EXPECT_NE(part_of(saved, "[Content_Types].xml")
+                .find(R"(PartName="/word/numbering.xml")"),
+            std::string::npos);
+  EXPECT_NE(part_of(saved, "word/_rels/document.xml.rels")
+                .find(R"(Target="numbering.xml")"),
+            std::string::npos);
+  EXPECT_NE(part_of(saved, "word/document.xml")
+                .find(R"(<w:pPr><w:numPr><w:ilvl w:val="0"/>)"
+                      R"(<w:numId w:val="1"/></w:numPr></w:pPr>)"),
+            std::string::npos);
+}
+
+TEST(DocumentEdit, odt_a_list_of_no_style_takes_a_level_and_leaves) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text">)"
+      R"(<office:body><office:text><text:list>)"
+      R"(<text:list-item><text:p>a</text:p></text:list-item>)"
+      R"(<text:list-item><text:p>b</text:p></text:list-item>)"
+      R"(</text:list></office:text></office:body></office:document>)";
+  const Document document =
+      DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(source),
+                                           {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Paragraph b = paragraph_with(document, "b").as_paragraph();
+  EXPECT_FALSE(b.list()->has_style());
+
+  b.set_list(ParagraphList(ListType::unordered, 0));
+  EXPECT_TRUE(b.list()->has_style());
+  b.remove_list();
+  EXPECT_EQ(outline(document.root_element()), "(•{a}) | b");
+}

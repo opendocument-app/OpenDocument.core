@@ -740,6 +740,44 @@ std::string Paragraph::marker() const {
   return exists_() ? m_adapter2->paragraph_marker(m_identifier) : "";
 }
 
+std::optional<ParagraphList> Paragraph::list() const {
+  return exists_() ? m_adapter2->paragraph_list(m_identifier) : std::nullopt;
+}
+
+void Paragraph::set_list(const ParagraphList &list) const {
+  if (exists_()) {
+    m_adapter2->paragraph_set_list(m_identifier, list);
+  }
+}
+
+void Paragraph::remove_list() const {
+  if (exists_()) {
+    m_adapter2->paragraph_set_list(m_identifier, std::nullopt);
+  }
+}
+
+ParagraphList::ParagraphList(const ListType type, const std::uint32_t level)
+    : m_type{type}, m_level{level} {}
+
+ParagraphList ParagraphList::with_style(std::string style) const {
+  ParagraphList result = *this;
+  result.m_style = std::move(style);
+  return result;
+}
+
+ListType ParagraphList::type() const noexcept { return m_type; }
+
+std::uint32_t ParagraphList::level() const noexcept { return m_level; }
+
+bool ParagraphList::has_style() const noexcept { return !m_style.empty(); }
+
+const std::string &ParagraphList::style() const {
+  if (m_style.empty()) {
+    throw ValueNotStated();
+  }
+  return m_style;
+}
+
 std::string ListItem::marker() const {
   return exists_() ? m_adapter2->list_item_marker(m_identifier) : "";
 }

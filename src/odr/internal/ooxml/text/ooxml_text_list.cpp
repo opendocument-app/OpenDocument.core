@@ -109,6 +109,20 @@ std::uint32_t text::list_level(const pugi::xml_node paragraph) {
       0, 8);
 }
 
+std::string text::list_num_id(const pugi::xml_node paragraph) {
+  return paragraph.child("w:pPr")
+      .child("w:numPr")
+      .child("w:numId")
+      .attribute("w:val")
+      .value();
+}
+
+bool text::continues_list(const pugi::xml_node first,
+                          const pugi::xml_node paragraph) {
+  return list_level(paragraph) > 0 ||
+         list_num_id(paragraph) == list_num_id(first);
+}
+
 } // namespace odr::internal::ooxml
 
 namespace odr::internal::ooxml::text {
@@ -161,6 +175,10 @@ NumberingRegistry::abstract_numbering_(const std::string &num_id,
   }
 
   return abstract_it->second;
+}
+
+bool NumberingRegistry::has(const std::string &num_id) const {
+  return m_numbering.contains(num_id);
 }
 
 ListLevel NumberingRegistry::level(const std::string &num_id,
@@ -237,6 +255,7 @@ void text::resolve_list_numbering(ElementRegistry &registry,
                                                    : ListType::unordered);
         } else {
           std::vector<ListLevel> above;
+          above.reserve(level);
           for (std::uint32_t at = 0; at < level; ++at) {
             above.push_back(numbering.level(num_id, at));
           }

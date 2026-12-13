@@ -203,6 +203,30 @@ enum class ListType {
   ordered,
 };
 
+/// Where a paragraph sits in a list: the kind, the level counted from 0, and
+/// the list style that numbers it.
+class ParagraphList final {
+public:
+  ParagraphList(ListType type, std::uint32_t level);
+
+  /// A copy in the list style @p style: an ODF list style's name or a docx
+  /// `w:numId`.
+  [[nodiscard]] ParagraphList with_style(std::string style) const;
+
+  [[nodiscard]] ListType type() const noexcept;
+  [[nodiscard]] std::uint32_t level() const noexcept;
+  [[nodiscard]] bool has_style() const noexcept;
+  /// @throws ValueNotStated where no style is stated.
+  [[nodiscard]] const std::string &style() const;
+
+  bool operator==(const ParagraphList &) const = default;
+
+private:
+  ListType m_type;
+  std::uint32_t m_level;
+  std::string m_style;
+};
+
 /// Represents an element in a document.
 class Element {
 public:
@@ -523,6 +547,17 @@ public:
   /// A heading's number in a numbered outline, "1.2"; empty for any other
   /// paragraph, also one in a list (see `ListItem::marker`).
   [[nodiscard]] std::string marker() const;
+
+  /// The list the paragraph is an item of; absent where it is in none.
+  [[nodiscard]] std::optional<ParagraphList> list() const;
+  /// Makes the paragraph an item of a list at @p list's level: of the list
+  /// before it where that has @p list's style, else of the one after, else of
+  /// a new one. Without a style, a neighbour's style of the same kind serves,
+  /// else the document's default for the kind. A level more than one deeper
+  /// than the item before refuses with `UnsupportedOperation`.
+  void set_list(const ParagraphList &list) const;
+  /// Takes the paragraph out of its list; the items after it count on.
+  void remove_list() const;
 };
 
 /// Represents a span element in a document.

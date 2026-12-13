@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <ostream>
 #include <sstream>
@@ -25,8 +26,7 @@
 namespace odr::internal::ooxml::text {
 
 namespace {
-EngineAdapters create_adapters(const Document &document,
-                               ElementRegistry &registry);
+EngineAdapters create_adapters(Document &document, ElementRegistry &registry);
 
 /// `w:top` and `w:bottom` are signed: a negative margin lets the header flow
 /// into the body, which as a CSS margin would push the text off the page.
@@ -144,6 +144,55 @@ void Document::save(std::ostream &out) const {
     throw UnsupportedOperation();
   }
 
+  const auto print = [](const pugi::xml_document &document) {
+    std::stringstream content;
+    xml::print_document(document, content);
+    return content.str();
+  };
+  // the parts written here, in place of a file or, where there is none, new
+  std::map<AbsPath, std::string> parts{
+      {AbsPath("/word/document.xml"), print(m_document_xml)}};
+  if (m_numbering_changed) {
+    const AbsPath numbering_path("/word/numbering.xml");
+    parts[numbering_path] = print(m_numbering_xml);
+    if (!m_files->exists(numbering_path)) {
+      const auto parse_or_make = [&](const AbsPath &path, const char *root,
+                                     const char *ns) {
+        pugi::xml_document result;
+        if (m_files->is_file(path)) {
+          result = xml::parse(*m_files, path);
+        } else {
+          result.append_child(root).append_attribute("xmlns").set_value(ns);
+        }
+        return result;
+      };
+      const AbsPath types_path("/[Content_Types].xml");
+      pugi::xml_document types = parse_or_make(
+          types_path, "Types",
+          "http://schemas.openxmlformats.org/package/2006/content-types");
+      pugi::xml_node type = types.document_element().append_child("Override");
+      type.append_attribute("PartName").set_value("/word/numbering.xml");
+      type.append_attribute("ContentType")
+          .set_value("application/"
+                     "vnd.openxmlformats-officedocument.wordprocessingml."
+                     "numbering+xml");
+      parts[types_path] = print(types);
+
+      const AbsPath relations_path("/word/_rels/document.xml.rels");
+      pugi::xml_document relations = parse_or_make(
+          relations_path, "Relationships",
+          "http://schemas.openxmlformats.org/package/2006/relationships");
+      pugi::xml_node relation =
+          relations.document_element().append_child("Relationship");
+      relation.append_attribute("Id").set_value("odrNumbering");
+      relation.append_attribute("Type").set_value(
+          "http://schemas.openxmlformats.org/officeDocument/2006/"
+          "relationships/numbering");
+      relation.append_attribute("Target").set_value("numbering.xml");
+      parts[relations_path] = print(relations);
+    }
+  }
+
   // TODO this would decrypt/inflate and encrypt/deflate again
   zip::ZipArchive archive;
 
@@ -155,17 +204,102 @@ void Document::save(std::ostream &out) const {
       archive.insert_directory(std::end(archive), rel_path);
       continue;
     }
-    if (abs_path == AbsPath("/word/document.xml")) {
-      std::stringstream content;
-      xml::print_document(m_document_xml, content);
-      auto tmp = std::make_shared<MemoryFile>(content.str());
-      archive.insert_file(std::end(archive), rel_path, tmp);
+    if (const auto part = parts.find(abs_path); part != std::end(parts)) {
+      archive.insert_file(std::end(archive), rel_path,
+                          std::make_shared<MemoryFile>(part->second));
+      parts.erase(part);
       continue;
     }
     archive.insert_file(std::end(archive), rel_path, m_files->open(abs_path));
   }
+  for (const auto &[abs_path, content] : parts) {
+    archive.insert_file(std::end(archive), abs_path.rebase(AbsPath("/")),
+                        std::make_shared<MemoryFile>(content));
+  }
 
   archive.save(out);
+}
+
+std::string Document::default_numbering(const ListType type) {
+  const bool ordered = type == ListType::ordered;
+  const char *name = ordered ? "odrNumbers" : "odrBullets";
+  if (!m_numbering_xml.document_element()) {
+    m_numbering_xml.append_child("w:numbering")
+        .append_attribute("xmlns:w")
+        .set_value(
+            "http://schemas.openxmlformats.org/wordprocessingml/2006/main");
+  }
+  pugi::xml_node numbering = m_numbering_xml.document_element();
+
+  std::uint32_t next_abstract_id = 0;
+  std::string abstract_id;
+  for (const pugi::xml_node abstract : numbering.children("w:abstractNum")) {
+    const pugi::xml_attribute id = abstract.attribute("w:abstractNumId");
+    next_abstract_id = std::max(next_abstract_id, id.as_uint() + 1);
+    if (std::strcmp(abstract.child("w:name").attribute("w:val").value(),
+                    name) == 0) {
+      abstract_id = id.value();
+    }
+  }
+  std::uint32_t next_num_id = 1;
+  for (const pugi::xml_node num : numbering.children("w:num")) {
+    const pugi::xml_attribute id = num.attribute("w:numId");
+    next_num_id = std::max(next_num_id, id.as_uint() + 1);
+    if (!abstract_id.empty() &&
+        abstract_id ==
+            num.child("w:abstractNumId").attribute("w:val").value()) {
+      return id.value();
+    }
+  }
+
+  // [ECMA-376] 17.9.17 `CT_Numbering`: every `w:abstractNum` before every
+  // `w:num`
+  if (abstract_id.empty()) {
+    abstract_id = std::to_string(next_abstract_id);
+    const pugi::xml_node first_num = numbering.child("w:num");
+    pugi::xml_node abstract =
+        first_num ? numbering.insert_child_before("w:abstractNum", first_num)
+                  : numbering.append_child("w:abstractNum");
+    abstract.append_attribute("w:abstractNumId").set_value(abstract_id.c_str());
+    abstract.append_child("w:multiLevelType")
+        .append_attribute("w:val")
+        .set_value("hybridMultilevel");
+    abstract.append_child("w:name").append_attribute("w:val").set_value(name);
+    static constexpr std::array<const char *, 3> formats{
+        "decimal", "lowerLetter", "lowerRoman"};
+    static constexpr std::array<const char *, 3> bullets{"•", "◦", "▪"};
+    for (std::uint32_t level = 0; level < 9; ++level) {
+      pugi::xml_node lvl = abstract.append_child("w:lvl");
+      lvl.append_attribute("w:ilvl").set_value(level);
+      lvl.append_child("w:start").append_attribute("w:val").set_value(1);
+      lvl.append_child("w:numFmt")
+          .append_attribute("w:val")
+          .set_value(ordered ? formats.at(level % 3) : "bullet");
+      const std::string text = ordered ? "%" + std::to_string(level + 1) + "."
+                                       : bullets.at(level % 3);
+      lvl.append_child("w:lvlText")
+          .append_attribute("w:val")
+          .set_value(text.c_str());
+      lvl.append_child("w:lvlJc").append_attribute("w:val").set_value("left");
+      pugi::xml_node indent = lvl.append_child("w:pPr").append_child("w:ind");
+      indent.append_attribute("w:left").set_value(720 * (level + 1));
+      indent.append_attribute("w:hanging").set_value(360);
+    }
+  }
+
+  const std::string num_id = std::to_string(next_num_id);
+  const pugi::xml_node cleanup = numbering.child("w:numIdMacAtCleanup");
+  pugi::xml_node num = cleanup ? numbering.insert_child_before("w:num", cleanup)
+                               : numbering.append_child("w:num");
+  num.append_attribute("w:numId").set_value(num_id.c_str());
+  num.append_child("w:abstractNumId")
+      .append_attribute("w:val")
+      .set_value(abstract_id.c_str());
+
+  m_numbering_registry = NumberingRegistry(m_numbering_xml.document_element(),
+                                           m_styles_xml.document_element());
+  m_numbering_changed = true;
+  return num_id;
 }
 
 void Document::save(std::ostream & /*out*/, const char * /*password*/) const {
@@ -376,7 +510,7 @@ using xml::NodeSpan;
 
 class ElementAdapter final : public AdapterBase {
 public:
-  ElementAdapter(const Document &document, ElementRegistry &registry)
+  ElementAdapter(Document &document, ElementRegistry &registry)
       : AdapterBase(registry), m_document(&document) {}
 
   [[nodiscard]] bool element_is_editable(
@@ -433,6 +567,56 @@ public:
   [[nodiscard]] ElementIdentifier
   paragraph_insert_after(const ElementIdentifier element_id) const override {
     return TreeEditor(*m_registry).insert_sibling_after(element_id);
+  }
+
+  [[nodiscard]] std::optional<ParagraphList>
+  paragraph_list(const ElementIdentifier element_id) const override {
+    if (element_type(element_parent(element_id)) != ElementType::list_item) {
+      return std::nullopt;
+    }
+    const pugi::xml_node node = get_node(element_id);
+    std::string num_id = list_num_id(node);
+    const std::uint32_t level = list_level(node);
+    return ParagraphList(kind_of_(num_id, level), level)
+        .with_style(std::move(num_id));
+  }
+
+  void
+  paragraph_set_list(const ElementIdentifier element_id,
+                     const std::optional<ParagraphList> &list) const override {
+    if (element_type(element_id) != ElementType::paragraph) {
+      throw std::invalid_argument("only a paragraph is a list item");
+    }
+    pugi::xml_node node = get_node(element_id);
+    if (!list.has_value()) {
+      node.child("w:pPr").remove_child("w:numPr");
+    } else {
+      // [ECMA-376] 17.9.3: nine levels
+      if (list->level() >= 9) {
+        throw UnsupportedOperation();
+      }
+      const std::string num_id = num_id_for_(element_id, *list);
+      if (list->level() > 0) {
+        const pugi::xml_node before = paragraph_before_(node);
+        if (!is_list_paragraph(before) || list_num_id(before) != num_id ||
+            list_level(before) + 1 < list->level()) {
+          throw UnsupportedOperation();
+        }
+      }
+      pugi::xml_node properties = node.child("w:pPr");
+      if (!properties) {
+        properties = node.prepend_child("w:pPr");
+      }
+      properties.remove_child("w:numPr");
+      pugi::xml_node numbering = xml::insert_in_sequence(
+          properties, "w:numPr", paragraph_property_order);
+      numbering.append_child("w:ilvl").append_attribute("w:val").set_value(
+          list->level());
+      numbering.append_child("w:numId").append_attribute("w:val").set_value(
+          num_id.c_str());
+    }
+    relist_(element_id);
+    renumber_lists_();
   }
 
   [[nodiscard]] ParagraphStyle
@@ -805,11 +989,152 @@ public:
   }
 
 private:
-  const Document *m_document{nullptr};
+  Document *m_document{nullptr};
 
   void renumber_lists_() const {
     resolve_list_numbering(*m_registry, m_document->numbering_registry(),
                            m_document->root_element());
+  }
+
+  [[nodiscard]] static bool is_list_paragraph(const pugi::xml_node node) {
+    return std::string_view(node.name()) == "w:p" &&
+           node.child("w:pPr").child("w:numPr");
+  }
+
+  /// The block before @p node, past what the registry does not know.
+  [[nodiscard]] static pugi::xml_node
+  paragraph_before_(const pugi::xml_node node) {
+    pugi::xml_node before = node.previous_sibling();
+    while (before && std::string_view(before.name()) != "w:p" &&
+           std::string_view(before.name()) != "w:tbl") {
+      before = before.previous_sibling();
+    }
+    return before;
+  }
+
+  [[nodiscard]] static pugi::xml_node
+  paragraph_after_(const pugi::xml_node node) {
+    pugi::xml_node after = node.next_sibling();
+    while (after && std::string_view(after.name()) != "w:p" &&
+           std::string_view(after.name()) != "w:tbl") {
+      after = after.next_sibling();
+    }
+    return after;
+  }
+
+  [[nodiscard]] ListType kind_of_(const std::string &num_id,
+                                  const std::uint32_t level) const {
+    const ListNumberFormat format =
+        m_document->numbering_registry().level(num_id, level).format();
+    return format == ListNumberFormat::bullet ||
+                   format == ListNumberFormat::none
+               ? ListType::unordered
+               : ListType::ordered;
+  }
+
+  /// @p list's `w:numId`, else the one of a list of its kind next to the
+  /// paragraph, else the document's default.
+  [[nodiscard]] std::string num_id_for_(const ElementIdentifier element_id,
+                                        const ParagraphList &list) const {
+    if (list.has_style()) {
+      if (!m_document->numbering_registry().has(list.style())) {
+        throw std::invalid_argument("no numbering " + list.style());
+      }
+      return list.style();
+    }
+    const pugi::xml_node node = get_node(element_id);
+    for (const pugi::xml_node near :
+         {node, paragraph_before_(node), paragraph_after_(node)}) {
+      if (is_list_paragraph(near) &&
+          kind_of_(list_num_id(near), list.level()) == list.type()) {
+        return list_num_id(near);
+      }
+    }
+    return m_document->default_numbering(list.type());
+  }
+
+  /// Builds the lists around @p paragraph_id again from the `w:numPr` of
+  /// their paragraphs, as the parser does.
+  void relist_(const ElementIdentifier paragraph_id) const {
+    const auto is_list = [&](const ElementIdentifier id) {
+      return id != null_element_id && element_type(id) == ElementType::list;
+    };
+    ElementIdentifier top_id = paragraph_id;
+    for (ElementIdentifier up_id = element_parent(paragraph_id);
+         is_list(up_id) || element_type(up_id) == ElementType::list_item;
+         up_id = element_parent(up_id)) {
+      if (is_list(up_id)) {
+        top_id = up_id;
+      }
+    }
+    const ElementIdentifier parent_id = element_parent(top_id);
+    std::vector<ElementIdentifier> region{top_id};
+    if (const ElementIdentifier previous_id = element_previous_sibling(top_id);
+        is_list(previous_id)) {
+      region.insert(region.begin(), previous_id);
+    }
+    if (const ElementIdentifier next_id = element_next_sibling(top_id);
+        is_list(next_id)) {
+      region.push_back(next_id);
+    }
+    const ElementIdentifier anchor_id =
+        element_previous_sibling(region.front());
+
+    // in document order: a paragraph, or the first child of a list or item
+    // and then what follows it there
+    std::vector<ElementIdentifier> paragraphs;
+    std::vector<ElementIdentifier> pending(region.rbegin(), region.rend());
+    while (!pending.empty()) {
+      const ElementIdentifier id = pending.back();
+      pending.pop_back();
+      if (element_type(id) == ElementType::paragraph) {
+        paragraphs.push_back(id);
+        continue;
+      }
+      std::vector<ElementIdentifier> children;
+      for (ElementIdentifier child_id = element_first_child(id);
+           child_id != null_element_id;
+           child_id = element_next_sibling(child_id)) {
+        children.push_back(child_id);
+      }
+      pending.insert(pending.end(), children.rbegin(), children.rend());
+    }
+    for (const ElementIdentifier id : region) {
+      m_registry->unlink_child(id);
+    }
+    for (const ElementIdentifier id : paragraphs) {
+      if (element_parent(id) != null_element_id) {
+        m_registry->unlink_child(id);
+      }
+    }
+
+    ElementIdentifier after_id = anchor_id;
+    const auto place = [&](const ElementIdentifier id) {
+      if (after_id != null_element_id) {
+        m_registry->insert_sibling_after(after_id, id);
+      } else if (const ElementIdentifier first_id =
+                     element_first_child(parent_id);
+                 first_id != null_element_id) {
+        m_registry->insert_sibling_before(first_id, id);
+      } else {
+        m_registry->append_child(parent_id, id);
+      }
+      after_id = id;
+    };
+    for (auto it = paragraphs.begin(); it != paragraphs.end();) {
+      if (!is_list_paragraph(get_node(*it))) {
+        place(*it++);
+        continue;
+      }
+      const pugi::xml_node first = get_node(*it);
+      const auto end = std::find_if(
+          std::next(it), paragraphs.end(), [&](const ElementIdentifier id) {
+            return !is_list_paragraph(get_node(id)) ||
+                   !continues_list(first, get_node(id));
+          });
+      place(link_list(*m_registry, std::span(it, end)));
+      it = end;
+    }
   }
 
   [[nodiscard]] pugi::xml_node
@@ -953,8 +1278,7 @@ private:
   }
 };
 
-EngineAdapters create_adapters(const Document &document,
-                               ElementRegistry &registry) {
+EngineAdapters create_adapters(Document &document, ElementRegistry &registry) {
   return {.element = std::make_unique<ElementAdapter>(document, registry)};
 }
 

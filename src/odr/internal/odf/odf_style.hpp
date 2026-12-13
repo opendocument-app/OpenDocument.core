@@ -1,6 +1,7 @@
 #pragma once
 
 #include <odr/definitions.hpp>
+#include <odr/document_element.hpp>
 
 #include <odr/internal/common/style.hpp>
 
@@ -157,9 +158,14 @@ public:
   /// A graphic style under @p automatic_styles for a text box: no stroke, no
   /// fill, growing with its text. Made once per @p automatic_styles.
   std::string create_text_box_style(pugi::xml_node automatic_styles);
+  /// A list style under @p automatic_styles of @p type: bullets `•`, `◦`, `▪`
+  /// or numbers `1.`, `a.`, `i.` by level. Made once per @p automatic_styles.
+  std::string default_list_style(pugi::xml_node automatic_styles,
+                                 ListType type);
 
 private:
   std::map<pugi::xml_node, std::string> m_text_box_styles;
+  std::map<std::pair<pugi::xml_node, ListType>, std::string> m_list_styles;
   /// Where the search for a free `T<n>` name starts.
   std::uint32_t m_next_text_style{1};
   std::uint32_t m_next_cell_style{1};
@@ -203,5 +209,9 @@ private:
                                const std::string &base_name, const char *family,
                                const char *prefix, std::uint32_t &next);
 };
+
+/// The `office:automatic-styles` of the file @p node sits in, made where there
+/// is none.
+pugi::xml_node automatic_styles_of(pugi::xml_node node);
 
 } // namespace odr::internal::odf

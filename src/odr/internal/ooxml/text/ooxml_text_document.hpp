@@ -29,6 +29,10 @@ public:
   [[nodiscard]] const Relations &document_relations() const;
   [[nodiscard]] const PageLayout &page_layout() const;
   [[nodiscard]] const NumberingRegistry &numbering_registry() const;
+  /// The `w:numId` of a list of @p type: bullets `•`, `◦`, `▪` or numbers
+  /// `1.`, `a.`, `i.` by level, written on first use, with the numbering part
+  /// where there is none.
+  std::string default_numbering(ListType type);
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
@@ -48,6 +52,7 @@ private:
   ElementRegistry m_element_registry;
   StyleRegistry m_style_registry;
   NumberingRegistry m_numbering_registry;
+  bool m_numbering_changed{false};
 };
 
 } // namespace odr::internal::ooxml::text
