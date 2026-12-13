@@ -171,7 +171,9 @@ item showed yet.
 numbering starting again there, or `null` where it counts on from the item
 before. "Restart at 1" is `1`, "set numbering value" is any other number, and
 "continue numbering" is `null`. The op is its own inverse with `from` and
-`start` swapped. A nested item, a bulleted level and a paragraph in no list
+`start` swapped, except where `null` makes a list continue another: it took
+that list's style and may have joined it, which no op splits off again, so it
+has no inverse. A nested item, a bulleted level and a paragraph in no list
 refuse with `unsupportedEdit`; their numbers follow the item above.
 
 An item reads as starting where its counter starts there: the first item of a

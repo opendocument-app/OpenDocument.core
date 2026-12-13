@@ -2666,6 +2666,7 @@ TEST(DocumentEdit, only_a_first_level_numbered_item_restarts) {
     EXPECT_THROW(paragraph_with(document, "b").as_paragraph().set_list_start(0),
                  std::invalid_argument);
     after.set_list(ParagraphList(ListType::unordered, 0));
+    EXPECT_EQ(after.list_start(), std::nullopt);
     EXPECT_THROW(after.set_list_start(1), UnsupportedOperation);
   }
 }

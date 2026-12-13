@@ -69,7 +69,8 @@ public final class Paragraph extends Element {
    * nested item, a bulleted level and a paragraph in no list are refused.
    */
   public void setListStart(Integer start) {
-    setListStartNative(handle(), start == null ? -1 : start);
+    // a negative start reaches the core as 0, which it refuses
+    setListStartNative(handle(), start == null ? -1 : Math.max(start, 0));
   }
 
   private native ParagraphStyle styleNative(long handle);

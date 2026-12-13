@@ -611,15 +611,23 @@ private:
             {"list", before}};
   }
 
-  nlohmann::json set_list_start(const nlohmann::json &op) const {
+  std::optional<nlohmann::json> set_list_start(const nlohmann::json &op) const {
     const Paragraph paragraph = paragraph_of(op, "id");
     std::ignore = list_start_of(op.at("from"));
-    const nlohmann::json before = list_start_json(paragraph.list_start());
+    const std::optional<std::uint32_t> before = paragraph.list_start();
+    const ListItem item = paragraph.parent().as_list_item();
+    const bool first = item.parent().first_child() == item;
     paragraph.set_list_start(list_start_of(op.at("start")));
-    return {{"op", "setListStart"},
-            {"id", paragraph.identifier()},
-            {"from", list_start_json(paragraph.list_start())},
-            {"start", before}};
+    const std::optional<std::uint32_t> after = paragraph.list_start();
+    // a first item that counts on now continues another list, whose style it
+    // took and which it may have joined; no op splits that off again
+    if (first && before.has_value() && !after.has_value()) {
+      return std::nullopt;
+    }
+    return nlohmann::json{{"op", "setListStart"},
+                          {"id", paragraph.identifier()},
+                          {"from", list_start_json(after)},
+                          {"start", list_start_json(before)}};
   }
 
   static std::optional<std::uint32_t>
