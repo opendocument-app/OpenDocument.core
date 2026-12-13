@@ -241,6 +241,9 @@ public:
     if (name == "setParagraphList") {
       return set_paragraph_list(op);
     }
+    if (name == "setListStart") {
+      return set_list_start(op);
+    }
     if (name == "setCell") {
       return set_cell(op);
     }
@@ -606,6 +609,38 @@ private:
             {"id", paragraph.identifier()},
             {"from", paragraph_list_json(paragraph)},
             {"list", before}};
+  }
+
+  std::optional<nlohmann::json> set_list_start(const nlohmann::json &op) const {
+    const Paragraph paragraph = paragraph_of(op, "id");
+    std::ignore = list_start_of(op.at("from"));
+    const std::optional<std::uint32_t> before = paragraph.list_start();
+    const ListItem item = paragraph.parent().as_list_item();
+    const bool first = item.parent().first_child() == item;
+    paragraph.set_list_start(list_start_of(op.at("start")));
+    const std::optional<std::uint32_t> after = paragraph.list_start();
+    // a first item that counts on now continues another list, whose style it
+    // took and which it may have joined; no op splits that off again
+    if (first && before.has_value() && !after.has_value()) {
+      return std::nullopt;
+    }
+    return nlohmann::json{{"op", "setListStart"},
+                          {"id", paragraph.identifier()},
+                          {"from", list_start_json(after)},
+                          {"start", list_start_json(before)}};
+  }
+
+  static std::optional<std::uint32_t>
+  list_start_of(const nlohmann::json &json) {
+    if (json.is_null()) {
+      return std::nullopt;
+    }
+    return integer<std::uint32_t>(json);
+  }
+
+  static nlohmann::json
+  list_start_json(const std::optional<std::uint32_t> start) {
+    return start.has_value() ? nlohmann::json(*start) : nlohmann::json();
   }
 
   nlohmann::json set_cell(const nlohmann::json &op) const {

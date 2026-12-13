@@ -552,3 +552,57 @@ TEST(EditReplay, a_list_change_takes_back_the_style_it_resolved) {
                               {"list", {{"type", "roman"}, {"level", 0}}}}})),
                std::invalid_argument);
 }
+
+TEST(EditReplay, a_restart_takes_back_to_the_number_it_started_at) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const ElementIdentifier three = paragraph_id(document, 1);
+  std::ignore =
+      replay.apply(envelope({{{"op", "setParagraphList"},
+                              {"id", three},
+                              {"from", nullptr},
+                              {"list", {{"type", "ordered"}, {"level", 0}}}}}));
+
+  const nlohmann::json result = replay.apply(envelope(
+      {{{"op", "setListStart"}, {"id", three}, {"from", 1}, {"start", 4}}}));
+  EXPECT_EQ(
+      result.at("inverse").at(0),
+      nlohmann::json(
+          {{"op", "setListStart"}, {"id", three}, {"from", 4}, {"start", 1}}));
+  EXPECT_THROW(std::ignore = replay.apply(envelope({{{"op", "setListStart"},
+                                                     {"id", three},
+                                                     {"from", 4},
+                                                     {"start", 0}}})),
+               std::invalid_argument);
+}
+
+TEST(EditReplay, a_list_that_comes_to_continue_another_has_no_inverse) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format="1"/>)"
+      R"(</text:list-style><text:list-style style:name="L2">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format="i"/>)"
+      R"(</text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text>)"
+      R"(<text:list text:style-name="L1"><text:list-item><text:p>a</text:p>)"
+      R"(</text:list-item></text:list>)"
+      R"(<text:list text:style-name="L2"><text:list-item><text:p>b</text:p>)"
+      R"(</text:list-item></text:list>)"
+      R"(</office:text></office:body></office:document>)";
+  const Document document =
+      open(File::from_memory(source)).as_document_file().document();
+  const ElementIdentifier b = document.root_element()
+                                  .first_child()
+                                  .next_sibling()
+                                  .first_child()
+                                  .first_child()
+                                  .identifier();
+  EditReplay replay(document);
+
+  const nlohmann::json result = replay.apply(envelope(
+      {{{"op", "setListStart"}, {"id", b}, {"from", 1}, {"start", nullptr}}}));
+  EXPECT_TRUE(result.at("inverse").is_null());
+}

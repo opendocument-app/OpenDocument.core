@@ -559,6 +559,16 @@ public:
   void set_list(const ParagraphList &list) const;
   /// Takes the paragraph out of its list; the items after it count on.
   void remove_list() const;
+  /// The number the paragraph's item starts its list's numbering at: the
+  /// first item of a list that continues no other, and one given a start;
+  /// none where it counts on from the item before.
+  /// @throws ValueNotStated where it is in no list.
+  [[nodiscard]] std::optional<std::uint32_t> list_start() const;
+  /// Starts the numbering again at @p start, from 1, at the paragraph's item,
+  /// or lets it count on where none; on the first item of a list, none
+  /// continues the nearest numbered list before it. A nested item, a bulleted
+  /// level and a paragraph in no list refuse with `UnsupportedOperation`.
+  void set_list_start(std::optional<std::uint32_t> start) const;
 };
 
 /// Represents a span element in a document.

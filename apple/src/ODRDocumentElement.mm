@@ -8,6 +8,7 @@
 #include <odr/table_dimension.hpp>
 #include <odr/table_position.hpp>
 
+#include <algorithm>
 #include <optional>
 
 using odr::apple::box;
@@ -638,6 +639,30 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
 - (BOOL)removeList:(NSError **)error {
   return guarded(error, [&] {
     self.handle.as_paragraph().remove_list();
+    return YES;
+  });
+}
+
+- (nullable NSNumber *)listStart {
+  return guarded_value(
+      [&]() -> NSNumber * {
+        const odr::Paragraph paragraph = self.handle.as_paragraph();
+        if (!paragraph.list().has_value()) {
+          return nil;
+        }
+        const std::optional<std::uint32_t> start = paragraph.list_start();
+        return start.has_value() ? @(*start) : nil;
+      },
+      nil);
+}
+
+- (BOOL)setListStart:(nullable NSNumber *)start error:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_paragraph().set_list_start(
+        start == nil ? std::nullopt
+                     // a negative start reaches the core as 0, which it refuses
+                     : std::optional(static_cast<std::uint32_t>(
+                           std::max(start.longLongValue, 0LL))));
     return YES;
   });
 }

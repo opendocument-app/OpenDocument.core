@@ -2561,6 +2561,116 @@ TEST(DocumentEdit, odt_a_list_of_no_style_takes_a_level_and_leaves) {
   EXPECT_EQ(outline(document.root_element()), "(•{a}) | b");
 }
 
+TEST(DocumentEdit, an_item_restarts_the_numbering_and_counts_on_again) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const std::string x = docx ? "1.1.{x}" : "a){x}";
+    const Paragraph a = paragraph_with(document, "a").as_paragraph();
+    const Paragraph b = paragraph_with(document, "b").as_paragraph();
+    EXPECT_EQ(a.list_start(), 1);
+    EXPECT_EQ(b.list_start(), std::nullopt);
+
+    b.set_list_start(5);
+    const std::string restarted =
+        "before | (1.{a (" + x + ")} 5.{b} 6.{c}) | after";
+    EXPECT_EQ(outline(document.root_element()), restarted);
+    EXPECT_EQ(b.list_start(), 5);
+    EXPECT_EQ(outline(reopened(document).root_element()), restarted);
+
+    b.set_list_start(std::nullopt);
+    const std::string counted =
+        "before | (1.{a (" + x + ")} 2.{b} 3.{c}) | after";
+    EXPECT_EQ(outline(document.root_element()), counted);
+    EXPECT_EQ(b.list_start(), std::nullopt);
+    EXPECT_EQ(outline(reopened(document).root_element()), counted);
+  }
+}
+
+TEST(DocumentEdit, a_restart_stays_with_the_numbering_its_item_leaves) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const Paragraph b = paragraph_with(document, "b").as_paragraph();
+    b.set_list_start(5);
+    b.remove_list();
+    EXPECT_EQ(outline(document.root_element()),
+              docx ? "before | (1.{a (1.1.{x})}) | b | (5.{c}) | after"
+                   : "before | (1.{a (a){x})}) | b | (5.{c}) | after");
+  }
+}
+
+TEST(DocumentEdit, a_list_after_another_continues_or_restarts_it) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const bool docx =
+        document.file_type() == FileType::office_open_xml_document;
+    const std::string first = docx ? "(1.{a (1.1.{x})})" : "(1.{a (a){x})})";
+    paragraph_with(document, "b").as_paragraph().remove_list();
+    const Paragraph c = paragraph_with(document, "c").as_paragraph();
+    EXPECT_EQ(c.list_start(), std::nullopt);
+
+    c.set_list_start(1);
+    EXPECT_EQ(outline(document.root_element()),
+              "before | " + first + " | b | (1.{c}) | after");
+    EXPECT_EQ(c.list_start(), 1);
+
+    c.set_list_start(std::nullopt);
+    EXPECT_EQ(outline(document.root_element()),
+              "before | " + first + " | b | (2.{c}) | after");
+    EXPECT_EQ(outline(reopened(document).root_element()),
+              "before | " + first + " | b | (2.{c}) | after");
+  }
+}
+
+TEST(DocumentEdit, a_continued_list_joins_the_one_right_before_it) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format="1" )"
+      R"(style:num-suffix="."/></text:list-style>)"
+      R"(<text:list-style style:name="L2">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format="i" )"
+      R"(style:num-suffix="."/></text:list-style>)"
+      R"(</office:automatic-styles><office:body><office:text>)"
+      R"(<text:list text:style-name="L1"><text:list-item><text:p>a</text:p>)"
+      R"(</text:list-item></text:list>)"
+      R"(<text:list text:style-name="L2"><text:list-item><text:p>b</text:p>)"
+      R"(</text:list-item></text:list><text:p>p</text:p>)"
+      R"(<text:list text:style-name="L2" text:continue-numbering="true">)"
+      R"(<text:list-item><text:p>c</text:p></text:list-item></text:list>)"
+      R"(</office:text></office:body></office:document>)";
+  const Document document =
+      DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(source),
+                                           {}, Logger::null()))
+          .as_document_file()
+          .document();
+  EXPECT_EQ(outline(document.root_element()),
+            "(1.{a}) | (i.{b}) | p | (ii.{c})");
+
+  // the lists after it that counted on its old style come along
+  paragraph_with(document, "b").as_paragraph().set_list_start(std::nullopt);
+  EXPECT_EQ(outline(document.root_element()), "(1.{a} 2.{b}) | p | (3.{c})");
+  EXPECT_EQ(outline(reopened(document).root_element()),
+            "(1.{a} 2.{b}) | p | (3.{c})");
+}
+
+TEST(DocumentEdit, only_a_first_level_numbered_item_restarts) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    EXPECT_THROW(paragraph_with(document, "x").as_paragraph().set_list_start(2),
+                 UnsupportedOperation);
+    const Paragraph after = paragraph_with(document, "after").as_paragraph();
+    EXPECT_THROW(after.set_list_start(2), UnsupportedOperation);
+    EXPECT_THROW(std::ignore = after.list_start(), ValueNotStated);
+    EXPECT_THROW(paragraph_with(document, "b").as_paragraph().set_list_start(0),
+                 std::invalid_argument);
+    after.set_list(ParagraphList(ListType::unordered, 0));
+    EXPECT_EQ(after.list_start(), std::nullopt);
+    EXPECT_THROW(after.set_list_start(1), UnsupportedOperation);
+  }
+}
+
 TEST(DocumentEdit, a_list_switched_whole_replays_as_the_page_sends_it) {
   // `test/browser/text/lists.html`, a bullet toggle on a caret in `b`
   const Document document = listed_text();

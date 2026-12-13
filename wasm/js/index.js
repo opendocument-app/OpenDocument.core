@@ -204,6 +204,19 @@ export class Document {
     return JSON.parse(unwrap(this.#core.listDefinition(this.#handle, id)));
   }
 
+  // The number a paragraph's list item starts the numbering at, or null where
+  // it counts on.
+  listStart(id) {
+    return unwrap(this.#core.listStart(this.#handle, id));
+  }
+
+  // Starts the numbering again at `start` at a paragraph's list item, or lets
+  // it count on where that is null.
+  setListStart(id, start) {
+    unwrap(this.#core.setListStart(this.#handle, id, start));
+    return this;
+  }
+
   // States `style` - the text keys of `setTextStyle`, and `fill` and
   // `align` - on the cell at a position, as `odr.editing.format` takes it.
   setCellStyle(sheet, column, row, style) {

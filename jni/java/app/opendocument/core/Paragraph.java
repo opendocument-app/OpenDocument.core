@@ -53,7 +53,31 @@ public final class Paragraph extends Element {
     removeListNative(handle());
   }
 
+  /**
+   * The number the paragraph's item starts its list's numbering at: the first item of a list that
+   * continues no other, and one given a start; null where it counts on. Throws where it is in no
+   * list.
+   */
+  public Integer listStart() {
+    int start = listStartNative(handle());
+    return start < 0 ? null : start;
+  }
+
+  /**
+   * Starts the numbering again at {@code start}, from 1, at the paragraph's item, or lets it count on
+   * where null; on the first item of a list, null continues the nearest numbered list before it. A
+   * nested item, a bulleted level and a paragraph in no list are refused.
+   */
+  public void setListStart(Integer start) {
+    // a negative start reaches the core as 0, which it refuses
+    setListStartNative(handle(), start == null ? -1 : Math.max(start, 0));
+  }
+
   private native ParagraphStyle styleNative(long handle);
+
+  private native int listStartNative(long handle);
+
+  private native void setListStartNative(long handle, int start);
 
   private native boolean hasListNative(long handle);
 

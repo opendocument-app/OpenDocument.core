@@ -63,6 +63,10 @@ bool is_text_op(const std::string &name) {
   return name == "insertText" || name == "deleteText";
 }
 
+bool is_list_op(const std::string &name) {
+  return name == "setParagraphList" || name == "setListStart";
+}
+
 TextEdit text_edit_of(const nlohmann::json &op) {
   TextEdit edit;
   edit.insert = op.at("op") == "insertText";
@@ -404,8 +408,9 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
       (name == "setTextStyle" || name == "setParagraphStyle")) {
     return past_style(op, applied, first);
   }
-  // where a paragraph lands depends on which list change came last
-  if (same_target && name == over && name == "setParagraphList") {
+  // where a paragraph lands and what it counts from depend on which list
+  // change came last
+  if (same_target && is_list_op(name) && is_list_op(over)) {
     return conflict(op, applied);
   }
   if (is_sheet_style_op(name) && is_sheet_style_op(over) &&

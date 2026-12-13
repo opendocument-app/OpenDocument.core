@@ -117,10 +117,11 @@ std::string text::list_num_id(const pugi::xml_node paragraph) {
       .value();
 }
 
-bool text::continues_list(const pugi::xml_node first,
+bool text::continues_list(const NumberingRegistry &numbering,
+                          const pugi::xml_node first,
                           const pugi::xml_node paragraph) {
   return list_level(paragraph) > 0 ||
-         list_num_id(paragraph) == list_num_id(first);
+         numbering.shares_numbering(list_num_id(paragraph), list_num_id(first));
 }
 
 } // namespace odr::internal::ooxml
@@ -179,6 +180,23 @@ NumberingRegistry::abstract_numbering_(const std::string &num_id,
 
 bool NumberingRegistry::has(const std::string &num_id) const {
   return m_numbering.contains(num_id);
+}
+
+bool NumberingRegistry::shares_numbering(const std::string &a,
+                                         const std::string &b) const {
+  if (a == b) {
+    return true;
+  }
+  const auto a_it = m_numbering.find(a);
+  const auto b_it = m_numbering.find(b);
+  if (a_it == std::end(m_numbering) || b_it == std::end(m_numbering)) {
+    return false;
+  }
+  const std::string_view abstract_id =
+      a_it->second.child("w:abstractNumId").attribute("w:val").value();
+  return !abstract_id.empty() &&
+         abstract_id ==
+             b_it->second.child("w:abstractNumId").attribute("w:val").value();
 }
 
 ListLevel NumberingRegistry::level(const std::string &num_id,
@@ -260,6 +278,7 @@ void text::resolve_list_numbering(ElementRegistry &registry,
             above.push_back(numbering.level(num_id, at));
           }
           ListMarker marker;
+          bool restart = false;
           // an item a merge took the paragraph out of counts no more
           if (element.first_child_id != null_element_id &&
               registry.element_at(element.first_child_id).type ==
@@ -269,13 +288,15 @@ void text::resolve_list_numbering(ElementRegistry &registry,
             for (std::uint32_t at = 0; at < level; ++at) {
               counters[num_id].start(at, above[at]);
             }
+            restart = level == 0 && !counters[num_id].is_open(0);
             marker.text = counters[num_id].advance(level, list_level);
             if (ordered) {
               marker.number = counters[num_id].number(level);
             }
           }
-          marker.count = ListCount("w:numId " + num_id, level, list_level,
-                                   std::move(above));
+          ListCount count("w:numId " + num_id, level, list_level,
+                          std::move(above));
+          marker.count = restart ? count.with_restart() : std::move(count);
           registry.set_list_marker(child_id, std::move(marker));
         }
       }

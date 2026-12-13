@@ -33,6 +33,9 @@ public:
   /// `1.`, `a.`, `i.` by level, written on first use, with the numbering part
   /// where there is none.
   std::string default_numbering(ListType type);
+  /// A new `w:numId`, numbered as @p num_id but with its first level starting
+  /// at @p start.
+  std::string restart_numbering(const std::string &num_id, std::uint32_t start);
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;

@@ -335,6 +335,12 @@ describe('edit', () => {
       assert.equal(definition.style, list.style);
       assert.equal(definition.levels[0].format, 'decimal');
       assert.throws(() => doc.setParagraphList(id, { type: 'ordered', level: 2 }), OdrError);
+      assert.equal(doc.listStart(id), 1);
+      doc.setListStart(id, 4);
+      assert.equal(doc.listStart(id), 4);
+      assert.match(doc.render(0).html, /4\./);
+      assert.throws(() => doc.setListStart(id, 0), OdrError);
+      doc.setListStart(id, null);
       doc.setParagraphList(id, null);
       assert.equal(doc.paragraphList(id), null);
       assert.equal(doc.listItemCount(id), null);

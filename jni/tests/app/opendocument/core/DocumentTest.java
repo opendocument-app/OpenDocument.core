@@ -493,11 +493,15 @@ class DocumentTest {
     assertEquals(0, count.level());
     assertEquals(ListNumberFormat.DECIMAL, count.definition().format());
     assertEquals(1, count.definition().start());
-    assertFalse(count.restarts());
+    assertTrue(count.restarts());
     assertTrue(count.above().isEmpty());
     ListDefinition definition = item.parent().asList().definition();
     assertEquals(list.style(), definition.style());
     assertEquals(count.definition(), definition.levels().get(0));
+    assertEquals(1, paragraph.listStart());
+    paragraph.setListStart(4);
+    assertEquals(4, paragraph.listStart());
+    paragraph.setListStart(null);
 
     paragraph.removeList();
     assertNull(paragraph.list());

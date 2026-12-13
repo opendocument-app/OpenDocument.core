@@ -24,7 +24,9 @@ preceding cells' `gridSpan`s.
 **Lists are detected structurally**, before the tag table. A paragraph with
 `w:pPr/w:numPr` is a list item. The nesting comes from `w:ilvl`: one list per
 open level, each nested list hanging off the item that opened it, and a
-first-level item of another `w:numId` opens a list of its own. A list edit
+first-level item opens a list of its own where its `w:numId` shares no
+`w:abstractNum` with the one before: Word's restart is a new `w:num` of the
+same abstract numbering, and the list goes on through it. A list edit
 writes `w:numPr` and builds the lists around the paragraph again with the
 parser's `link_list`, so an edited list has the parsed shape. Parsing and
 numbering share a reader that accepts Word's levels 0–8 ([MS-OE376]

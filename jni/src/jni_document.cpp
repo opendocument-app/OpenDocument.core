@@ -984,6 +984,27 @@ Java_app_opendocument_core_Paragraph_setListNative(JNIEnv *env, jobject,
   });
 }
 
+extern "C" JNIEXPORT jint JNICALL
+Java_app_opendocument_core_Paragraph_listStartNative(JNIEnv *env, jobject,
+                                                     jlong handle) {
+  return guarded(env, [&] {
+    const std::optional<std::uint32_t> start =
+        element(handle).as_paragraph().list_start();
+    return start.has_value() ? static_cast<jint>(*start) : jint{-1};
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Paragraph_setListStartNative(JNIEnv *env, jobject,
+                                                        jlong handle,
+                                                        jint start) {
+  guarded(env, [&] {
+    element(handle).as_paragraph().set_list_start(
+        start < 0 ? std::nullopt
+                  : std::optional(static_cast<std::uint32_t>(start)));
+  });
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_app_opendocument_core_Paragraph_removeListNative(JNIEnv *env, jobject,
                                                       jlong handle) {

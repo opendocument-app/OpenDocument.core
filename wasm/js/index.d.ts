@@ -694,6 +694,21 @@ export declare class Document {
   /** The style and levels of the list a paragraph is an item of, `null`
    * where it is in none or the engine states none. */
   listDefinition(id: number): ListDefinition | null;
+  /**
+   * The number a paragraph's list item starts the numbering at - the first
+   * item of a list that continues no other, and one given a start - or
+   * `null` where it counts on.
+   * @throws OdrError `value_not_stated` where it is in no list
+   */
+  listStart(id: number): number | null;
+  /**
+   * Starts the numbering again at `start`, from 1, at a paragraph's list
+   * item, or lets it count on where `start` is `null`; on the first item of
+   * a list, `null` continues the nearest numbered list before it.
+   * @throws OdrError `unsupported_operation` for a nested item, a bulleted
+   * level or a paragraph in no list
+   */
+  setListStart(id: number, start: number | null): this;
   /** `afterId` of 0 splits before every child. */
   splitParagraph(paragraphId: number, afterId?: number): number;
   mergeParagraphWithNext(paragraphId: number): this;

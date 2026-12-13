@@ -42,7 +42,8 @@ The release run heads these entries with the version and opens a fresh
   list style it takes the one of a list of its kind next to it, else a default
   the document gains on first use; a docx without lists gains a numbering
   part. Leaving the middle of a list keeps the numbers after it counting on.
-- A docx list ends where a first-level item has another `w:numId`.
+- A docx list ends where a first-level item has another `w:numId` of another
+  `w:abstractNum`; a restart of the same numbering goes on in the list.
 - The page makes lists: `format({list: "ordered" | "unordered" | null})`,
   `format({level})`, and `toggle("orderedList")` / `toggle("unorderedList")`,
   which on a caret in a list switch the whole list. Tab and Shift+Tab move an
@@ -57,6 +58,11 @@ The release run heads these entries with the version and opens a fresh
   Swift (`ListElement.definition` in Java), and `Document.listItemCount` /
   `listDefinition` by paragraph id in JavaScript, spelled as `data-odr-count`
   and `data-odr-list`.
+- A numbered list starts again at an item, at 1 or any number, or counts on,
+  in odt and docx: `Paragraph::set_list_start` and `list_start` in C++ and the
+  bindings, and the op `setListStart`. On the first item of a list, counting
+  on continues the numbered list before it, as Word's "continue numbering"
+  does.
 
 ### API
 
