@@ -198,6 +198,9 @@ struct HtmlConfig {
   bool text_document_page_borders{true};
   /// Fade in pages as pagination adds them.
   bool text_document_page_animation{true};
+  /// The size the text of a text document opens at, 1 being the size it
+  /// states, from 0.5 to 4; the page's `odr.setTextScale` changes it.
+  double text_scale{1};
 
   /// The colors the output renders against.
   HtmlColorScheme color_scheme{HtmlColorScheme::light};

@@ -24,12 +24,15 @@
 #include <odr/internal/html/sheet.hpp>
 #include <odr/internal/html/style_registry.hpp>
 #include <odr/internal/util/document_util.hpp>
+#include <odr/internal/util/number_util.hpp>
 #include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -353,10 +356,17 @@ void write_body_begin(const Document &document, const WritingState &state) {
   if (document.document_type() == DocumentType::text) {
     const HtmlConfig &config = state.config();
     const WidthFit page_fit = width_fit(config, true);
+    std::optional<HtmlWritable> text_scale;
+    if (std::isfinite(config.text_scale) && config.text_scale != 1) {
+      text_scale =
+          "--odr-text-scale:" + util::number::to_string_significant(
+                                    std::clamp(config.text_scale, 0.5, 4.0), 7);
+    }
     out.write_element_begin(
         "div",
         HtmlElementOptions()
             .set_class(config.text_document_margin ? "odr-pages" : "")
+            .set_style(std::move(text_scale))
             .set_attributes(HtmlAttributesVector{
                 {"data-odr-page-fit", page_fit_name(page_fit)},
                 {"data-odr-page-fit-width",

@@ -40,6 +40,7 @@ describe('render', () => {
       textDocumentPageBreaks: false,
       textDocumentPageBorders: false,
       textDocumentPageAnimation: false,
+      textScale: 1.25,
     });
     try {
       const { html } = doc.render(0);
@@ -47,6 +48,7 @@ describe('render', () => {
       assert.match(html, /data-odr-page-breaks="false"/);
       assert.match(html, /data-odr-page-borders="false"/);
       assert.match(html, /data-odr-page-animation="false"/);
+      assert.match(html, /--odr-text-scale:1\.25/);
     } finally {
       doc.close();
     }

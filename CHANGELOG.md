@@ -138,7 +138,8 @@ The release run heads these entries with the version and opens a fresh
   are more of them. The text read stays at the top of the viewport.
   `odr.getTextScale()`, and `onTextScaleChange` through the host bridge as
   `textScaleChange`. The editor reports and records the sizes the document
-  states.
+  states. `HtmlConfig::text_scale` opens the view at a scale, in the bindings
+  too (`textScale`).
 - `HtmlPageLayout::single` shows a paginated text document (odt, docx, doc,
   rtf, …) one page at a time, as it does slides and pdf pages. Pagination
   keeps two pages ahead of the one shown; `odr.setPage`, End and `#page=N`

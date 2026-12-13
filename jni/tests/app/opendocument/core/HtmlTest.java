@@ -224,6 +224,8 @@ class HtmlTest {
     assertTrue(config.textDocumentPageBreaks);
     assertTrue(config.textDocumentPageBorders);
     assertTrue(config.textDocumentPageAnimation);
+    assertEquals(1, config.textScale, 0);
+    config.textScale = 1.25;
     config.textDocumentPagination = true;
     config.textDocumentPageBreaks = false;
     config.textDocumentPageBorders = false;
@@ -233,6 +235,7 @@ class HtmlTest {
     assertTrue(html.contains("data-odr-page-breaks=\"false\""));
     assertTrue(html.contains("data-odr-page-borders=\"false\""));
     assertTrue(html.contains("data-odr-page-animation=\"false\""));
+    assertTrue(html.contains("--odr-text-scale:1.25"));
     try (DecodedFile file = Odr.open(TestFiles.odtFile(tempDir).toString());
         HtmlService service = Html.translate(file, config)) {
       HtmlConfig readBack = service.config();
@@ -240,6 +243,7 @@ class HtmlTest {
       assertFalse(readBack.textDocumentPageBreaks);
       assertFalse(readBack.textDocumentPageBorders);
       assertFalse(readBack.textDocumentPageAnimation);
+      assertEquals(1.25, readBack.textScale, 0);
     }
   }
 

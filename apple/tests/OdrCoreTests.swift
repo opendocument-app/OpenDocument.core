@@ -286,6 +286,8 @@ final class HtmlTests: XCTestCase {
     XCTAssertTrue(config.textDocumentPageBreaks)
     XCTAssertTrue(config.textDocumentPageBorders)
     XCTAssertTrue(config.textDocumentPageAnimation)
+    XCTAssertEqual(config.textScale, 1)
+    config.textScale = 1.25
     config.textDocumentPagination = true
     config.textDocumentPageBreaks = false
     config.textDocumentPageBorders = false
@@ -298,6 +300,7 @@ final class HtmlTests: XCTestCase {
     XCTAssertTrue(html.contains("data-odr-page-breaks=\"false\""))
     XCTAssertTrue(html.contains("data-odr-page-borders=\"false\""))
     XCTAssertTrue(html.contains("data-odr-page-animation=\"false\""))
+    XCTAssertTrue(html.contains("--odr-text-scale:1.25"))
   }
 
   /// Proves the layout crosses the binding; the C++ suite covers the rest.

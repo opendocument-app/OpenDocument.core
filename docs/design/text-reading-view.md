@@ -1,6 +1,6 @@
 # Text reading view: one page at a time, and text size
 
-Status: built, but for `HtmlConfig::text_scale`.
+Status: built.
 
 Related: [`single-page-layout.md`](single-page-layout.md) shows one sheet, slide
 or pdf page at a time; [`pagination.md`](pagination.md) lays a text document
@@ -56,7 +56,8 @@ it.
 - `odr.getTextScale()`, and `odr.onTextScaleChange(scale)` after a change,
   forwarded by the host bridge as `textScaleChange`.
 - `HtmlConfig::text_scale` opens the view at a scale, so a host that keeps the
-  reader's choice does not render twice.
+  reader's choice does not render twice: core states it as `--odr-text-scale`
+  on the view's root, and the page rewrites the sizes before the first layout.
 
 ## Stack
 

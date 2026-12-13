@@ -248,6 +248,8 @@ def test_pagination_config_reaches_the_html(odt_path):
     assert config.text_document_page_breaks
     assert config.text_document_page_borders
     assert config.text_document_page_animation
+    assert config.text_scale == 1
+    config.text_scale = 1.25
     config.text_document_pagination = True
     config.text_document_page_breaks = False
     config.text_document_page_borders = False
@@ -257,6 +259,7 @@ def test_pagination_config_reaches_the_html(odt_path):
     assert 'data-odr-page-breaks="false"' in html
     assert 'data-odr-page-borders="false"' in html
     assert 'data-odr-page-animation="false"' in html
+    assert "--odr-text-scale:1.25" in html
 
 
 def test_an_edit_session_applies_transactions(odt_path):
