@@ -632,6 +632,32 @@ TEST(EditReplay, a_frame_box_takes_back_to_the_one_it_replaced) {
                                                        {"box", box}}})),
                  std::invalid_argument);
   }
+  // a bad size refuses before the move beside it is written
+  EXPECT_THROW(
+      std::ignore = replay.apply(envelope(
+          {{{"op", "setFrameBox"},
+            {"id", frame},
+            {"from",
+             {{"x", "2cm"}, {"y", "3cm"}, {"width", "5cm"}, {"height", "2cm"}}},
+            {"box",
+             {{"x", "4cm"},
+              {"y", "4cm"},
+              {"width", "5cm"},
+              {"height", "0cm"}}}}})),
+      std::invalid_argument);
+  EXPECT_THROW(
+      std::ignore = replay.apply(envelope(
+          {{{"op", "setFrameBox"},
+            {"id", frame},
+            {"from",
+             {{"x", "2cm"}, {"y", "3cm"}, {"width", "5cm"}, {"height", "2cm"}}},
+            {"box",
+             {{"x", "4cm"},
+              {"y", "4cm"},
+              {"width", "50%"},
+              {"height", "2cm"}}}}})),
+      std::invalid_argument);
+  EXPECT_EQ(box.x()->to_string(), "2cm");
 }
 
 TEST(EditReplay, a_label_takes_back_to_the_one_it_replaced) {

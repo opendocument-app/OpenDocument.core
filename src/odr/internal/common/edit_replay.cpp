@@ -626,7 +626,14 @@ private:
       throw std::invalid_argument("setFrameBox states no box");
     }
     const Frame frame = element.as_frame();
-    // a move refuses where a resize would not, so it goes first
+    // a move refuses where a resize would not, so it goes first; a size the
+    // resize would refuse refuses before the move is written
+    if (size) {
+      util::document::check_fixed_lengths({size->first, size->second});
+      if (size->first.magnitude() <= 0 || size->second.magnitude() <= 0) {
+        throw std::invalid_argument("setFrameBox needs a positive size");
+      }
+    }
     if (position) {
       frame.move_to(position->first, position->second);
     }
