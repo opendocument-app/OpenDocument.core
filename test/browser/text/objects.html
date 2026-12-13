@@ -471,6 +471,43 @@
           ops()
         );
         var added = byId(ops()[0].id);
+        var noteRun = byId(ops()[0].run);
+        check(
+          "its paragraph and run are named",
+          byId(ops()[0].paragraph) === noteRun.parentNode &&
+            added.contains(noteRun) && noteRun.textContent === "note",
+          ops()
+        );
+        caret(noteRun.firstChild, 4);
+        input("insertText", "!");
+        check(
+          "its text edits in place",
+          noteRun.textContent === "note!" && ops().length === 2 &&
+            ops()[1].id === ops()[0].run,
+          ops()
+        );
+        caret(noteRun.firstChild, 5);
+        input("insertParagraph");
+        check(
+          "Enter in it splits its paragraph within it",
+          ops().length === 3 && ops()[2].op === "splitParagraph" &&
+            ops()[2].paragraph === ops()[0].paragraph &&
+            added.contains(byId(ops()[2].id)),
+          ops()
+        );
+        odr.editing.undo();
+        caret(noteRun.firstChild, 0);
+        input("deleteContentBackward");
+        caret(byId(3).firstChild, 1);
+        input("insertText", "x");
+        check(
+          "Backspace at its start leaves the text around it, which edits apart",
+          ops().length === 3 && ops()[2].id === 3 &&
+            byId(3).textContent === "ax" && noteRun.textContent === "note!",
+          ops()
+        );
+        odr.editing.undo();
+        odr.editing.undo();
         span = document.createRange();
         span.setStartBefore(added);
         span.setEndAfter(added);

@@ -2493,7 +2493,10 @@ public:
     if (!annotation.date.empty()) {
       node.append_child("dc:date").text().set(annotation.date.c_str());
     }
-    write_text_nodes(node.append_child("text:p"), {}, annotation.text);
+    pugi::xml_node paragraph = node.append_child("text:p");
+    if (!annotation.text.empty()) {
+      write_text_nodes(paragraph, {}, annotation.text);
+    }
     const ElementIdentifier annotation_id = parse_tree(*m_registry, node);
     if (annotation_id == null_element_id) {
       node.parent().remove_child(node);

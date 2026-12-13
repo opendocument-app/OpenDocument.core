@@ -566,7 +566,17 @@ void html::translate_annotation(const Element &element,
                             clb("aria-label", "comment");
                             write_edit_address(element, state, clb);
                           }));
-  state.out().write_element_begin("aside", HtmlElementOptions());
+  // the comment's text edits apart from the text around it
+  const bool editable = writes_edit_markup(element, state);
+  HtmlElementOptions aside;
+  HtmlElementOptions head_options;
+  head_options.set_class("odr-annotation-head");
+  if (editable) {
+    aside.set_attributes(HtmlAttributesVector{{"contenteditable", "true"}});
+    head_options.set_attributes(
+        HtmlAttributesVector{{"contenteditable", "false"}});
+  }
+  state.out().write_element_begin("aside", aside);
 
   std::string head = annotation.author().value_or("");
   if (std::string date = annotation.date().value_or(""); !date.empty()) {
@@ -577,16 +587,12 @@ void html::translate_annotation(const Element &element,
     head += head.empty() ? date : ", " + date;
   }
   if (!head.empty()) {
-    state.out().write_element_begin(
-        "div", HtmlElementOptions().set_class("odr-annotation-head"));
+    state.out().write_element_begin("div", head_options);
     state.out().write_raw(xml::escape_text(head), false);
     state.out().write_element_end("div");
   }
 
-  // the comment is not the text it marks; editing it is not offered yet
-  WritingState inner = state;
-  inner.set_editable_markup(false);
-  translate_children(element.children(), inner);
+  translate_children(element.children(), state);
 
   state.out().write_element_end("aside");
   state.out().write_element_end("x-annotation");

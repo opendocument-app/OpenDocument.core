@@ -4,16 +4,21 @@
 
 namespace odr::internal {
 
-Element util::document::first_paragraph_in(const Element &element) {
+Element util::document::first_of_type_in(const Element &element,
+                                         const ElementType type) {
   for (const Element child : element.children()) {
-    if (child.type() == ElementType::paragraph) {
+    if (child.type() == type) {
       return child;
     }
-    if (const Element found = first_paragraph_in(child); found) {
+    if (const Element found = first_of_type_in(child, type); found) {
       return found;
     }
   }
   return {};
+}
+
+Element util::document::first_paragraph_in(const Element &element) {
+  return first_of_type_in(element, ElementType::paragraph);
 }
 
 void util::document::check_fixed_lengths(

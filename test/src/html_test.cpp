@@ -1743,7 +1743,9 @@ TEST(html, a_comment_is_a_marker_with_its_text_beside_it) {
   EXPECT_NE(tag.find("data-odr-id"), std::string::npos);
   EXPECT_NE(inside.find("Ann &amp; Bo, 2024-05-01 09:30"), std::string::npos);
   EXPECT_NE(inside.find("note"), std::string::npos);
-  EXPECT_EQ(inside.find("data-odr-id"), std::string::npos);
+  EXPECT_NE(inside.find(R"(<aside contenteditable="true">)"),
+            std::string::npos);
+  EXPECT_NE(inside.find(R"(<x-s data-odr-id=)"), std::string::npos);
 }
 
 // The page still lists the resources of the rows that load later, so

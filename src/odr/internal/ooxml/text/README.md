@@ -33,7 +33,7 @@ Reader and editor for word processing documents (`.docx`). It relies on
   - [ ] a `w:numPr` inherited through `w:pStyle`
   - [ ] picture bullets (`w:lvlPicBulletId`)
 - [x] annotations / comments (`comments.xml`; inserted and removed
-  at a point, its text edited through the API; no range highlight, no
+  at a point, its text edited in place; no range highlight, no
   replies)
 
 ### Styles

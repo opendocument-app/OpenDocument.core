@@ -549,7 +549,7 @@ TEST(EditReplay, a_picture_comes_as_base64_and_goes_by_its_inverse) {
                std::invalid_argument);
 }
 
-TEST(EditReplay, a_comment_names_its_paragraph_and_goes_by_its_inverse) {
+TEST(EditReplay, a_comment_names_its_paragraph_and_run_and_goes_by_inverse) {
   const Document document = text_document();
   EditReplay replay(document);
   const nlohmann::json result =
@@ -557,6 +557,7 @@ TEST(EditReplay, a_comment_names_its_paragraph_and_goes_by_its_inverse) {
                               {"after", run_id(document, 0, 0)},
                               {"id", "0:1"},
                               {"paragraph", "0:2"},
+                              {"run", "0:3"},
                               {"author", "Ann"},
                               {"text", "note"}}}));
   const ElementIdentifier created = result.at("ids").at("0:1");
@@ -565,11 +566,20 @@ TEST(EditReplay, a_comment_names_its_paragraph_and_goes_by_its_inverse) {
   EXPECT_EQ(annotation.author(), "Ann");
   EXPECT_EQ(annotation.date(), std::nullopt);
   EXPECT_EQ(annotation.first_child().identifier(), result.at("ids").at("0:2"));
+  EXPECT_EQ(annotation.first_child().first_child().identifier(),
+            result.at("ids").at("0:3"));
   EXPECT_EQ(
       result.at("inverse"),
       nlohmann::json::array({{{"op", "removeElement"}, {"id", created}}}));
   replay.apply(envelope(result.at("inverse")));
   EXPECT_FALSE(document.element_by_id(created));
+
+  EXPECT_THROW(std::ignore =
+                   replay.apply(envelope({{{"op", "insertAnnotation"},
+                                           {"after", run_id(document, 0, 0)},
+                                           {"id", "0:4"},
+                                           {"run", "0:5"}}})),
+               std::invalid_argument);
 }
 
 TEST(EditReplay, a_table_names_the_paragraph_of_each_cell) {

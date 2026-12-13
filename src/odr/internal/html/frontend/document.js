@@ -115,10 +115,13 @@
   }
 
   /// The runs of @p paragraph, in document order - one under a span or a link
-  /// counts as the paragraph's.
+  /// counts as the paragraph's, one of a comment or text box it holds not.
   function runsOf(paragraph) {
-    return Array.prototype.slice.call(
-      paragraph.querySelectorAll("x-s[data-odr-id]")
+    return Array.prototype.filter.call(
+      paragraph.querySelectorAll("x-s[data-odr-id]"),
+      function (run) {
+        return paragraphOf(run) === paragraph;
+      }
     );
   }
 
@@ -1895,6 +1898,7 @@
     marker.setAttribute("aria-label", "comment");
     marker.setAttribute("data-odr-id", id);
     var aside = marker.appendChild(document.createElement("aside"));
+    aside.setAttribute("contenteditable", "true");
     var date = /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(note.date || "")
       ? note.date.slice(0, 10) + " " + note.date.slice(11, 16)
       : note.date || "";
@@ -1902,12 +1906,30 @@
     if (head !== "") {
       var line = aside.appendChild(document.createElement("div"));
       line.className = "odr-annotation-head";
+      line.setAttribute("contenteditable", "false");
       line.textContent = head;
     }
+    // a local one names its paragraph and run, so its text edits at once;
+    // another participant's has the names its op gave, if any
+    var named = function (name) {
+      return name !== undefined ? name : given === undefined ? mint() : null;
+    };
     var text = aside.appendChild(document.createElement("x-p"));
     text.style.display = "block";
-    text.appendChild(document.createElement("x-s")).textContent =
-      note.text || "";
+    var paragraphId = named(note.paragraph);
+    if (paragraphId !== null) {
+      text.setAttribute("data-odr-id", paragraphId);
+    }
+    var runId = null;
+    if (note.text) {
+      runId = named(note.run);
+      var run = text.appendChild(document.createElement("x-s"));
+      if (runId !== null) {
+        run.setAttribute("data-odr-id", runId);
+      }
+      run.textContent = note.text;
+    }
+    text.appendChild(document.createElement(note.text ? "wbr" : "br"));
 
     var paragraph = where === "parent" ? anchor : paragraphOf(anchor);
     var op = {
@@ -1917,6 +1939,12 @@
       date: note.date || "",
       text: note.text || "",
     };
+    if (paragraphId !== null) {
+      op.paragraph = paragraphId;
+    }
+    if (runId !== null) {
+      op.run = runId;
+    }
     op[where] = idOf(anchor);
     return {
       element: marker,
@@ -4292,7 +4320,10 @@
     return Array.prototype.filter.call(
       paragraph.querySelectorAll("[data-odr-id]"),
       function (element) {
-        return element.tagName === "X-S" || removableWhole(element);
+        return (
+          (element.tagName === "X-S" || removableWhole(element)) &&
+          paragraphOf(element) === paragraph
+        );
       }
     );
   }
@@ -4313,14 +4344,16 @@
   var reachable = { "X-S": 1, A: 1, "X-P": 1, BR: 1, WBR: 1 };
 
   /// Whether a range can take @p element away whole: it carries an address, so
-  /// `removeElement` can name it, and holds no run to orphan. A picture is one;
-  /// a text box is not.
+  /// `removeElement` can name it, and holds no run to orphan. A picture is one,
+  /// and a comment, whose text no range from outside reaches; a text box is
+  /// not.
   function removableWhole(element) {
     return (
       element.getAttribute("data-odr-id") !== null &&
-      element.tagName !== "X-S" &&
-      element.tagName !== "X-P" &&
-      element.querySelector("x-s[data-odr-id]") === null
+      (element.tagName === "X-ANNOTATION" ||
+        (element.tagName !== "X-S" &&
+          element.tagName !== "X-P" &&
+          element.querySelector("x-s[data-odr-id]") === null))
     );
   }
 
@@ -5763,7 +5796,8 @@
     if (
       typeof text !== "string" ||
       typeof author !== "string" ||
-      /[\r\n]/.test(text) ||
+      // one run, as the page names it
+      /[\r\n\t]/.test(text) ||
       selectedPage() !== null
     ) {
       odr.editing.refuse("unsupportedEdit", detail);

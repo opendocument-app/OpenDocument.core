@@ -18,6 +18,9 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A comment's text edits in place in the page: its popover takes the caret,
+  and typing, Enter and Backspace work there as in any paragraph, without
+  reaching the text around it.
 - A comment goes in and out of an odt or docx: `insert_annotation_before`,
   `insert_annotation_after` and `append_annotation` with author, date and
   one paragraph of text, in the bindings too, and `remove`. A docx without
