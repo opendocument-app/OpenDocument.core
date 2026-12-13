@@ -154,6 +154,30 @@ describe('render', () => {
     }
   });
 
+  it('takes fonts from the sources a host orders', () => {
+    const doc = odr.open(fixture('mixed-layout.odt'), {
+      fontSources: [
+        {
+          type: 'faces',
+          faces: [
+            { family: 'Brand', url: 'https://example.com/b.woff2', weight: 'bold', style: 'italic' },
+          ],
+        },
+        { type: 'system' },
+      ],
+    });
+    try {
+      assert.ok(
+        doc.render(0).html.includes(
+          "@font-face{font-family:'Brand';font-weight:bold;font-style:italic;" +
+            "src:url('https://example.com/b.woff2')",
+        ),
+      );
+    } finally {
+      doc.close();
+    }
+  });
+
   it('honours a frame prompt', () => {
     const plain = odr.open(fixture('mixed-layout.odt'), { editable: true });
     const worded = odr.open(fixture('mixed-layout.odt'), {

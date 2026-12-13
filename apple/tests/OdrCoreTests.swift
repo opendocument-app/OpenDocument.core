@@ -280,6 +280,27 @@ final class HtmlTests: XCTestCase {
       html.contains("data-odr-frame-prompt=\"Tippen\""), "the prompt did not reach the html")
   }
 
+  func testFontSourcesReachTheHtml() throws {
+    let config = HtmlConfig()
+    XCTAssertEqual(config.fontSources.map(\.type), [.document, .system])
+    XCTAssertNil(config.fontSources[0].path)
+
+    config.fontSources = [
+      .faces([
+        .url(family: "Brand", url: "https://example.com/b.woff2", weight: .bold, style: .italic),
+      ]),
+      .system(),
+    ]
+    XCTAssertEqual(config.fontSources[0].faces?.first?.isURL, true)
+    let file = try DecodedFile.decode(path: try Fixture.odt())
+    let service = try HtmlTranslator.translate(file: file, config: config)
+    var resources: NSArray?
+    let html = try XCTUnwrap(service.views.first).writeHtml(resources: &resources)
+    XCTAssertTrue(html.contains(
+      "@font-face{font-family:'Brand';font-weight:bold;font-style:italic;"
+        + "src:url('https://example.com/b.woff2')"))
+  }
+
   func testPaginationConfigReachesTheHtml() throws {
     let config = HtmlConfig()
     XCTAssertFalse(config.textDocumentPagination)

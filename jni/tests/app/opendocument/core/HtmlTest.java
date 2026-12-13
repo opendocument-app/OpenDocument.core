@@ -154,6 +154,39 @@ class HtmlTest {
   }
 
   @Test
+  void fontSourcesRoundTrip() throws IOException {
+    HtmlConfig defaults = new HtmlConfig();
+    assertEquals(2, defaults.fontSources.length);
+    assertEquals(HtmlFontSource.Type.DOCUMENT, defaults.fontSources[0].type());
+    assertEquals(HtmlFontSource.Type.SYSTEM, defaults.fontSources[1].type());
+    assertThrows(IllegalStateException.class, () -> defaults.fontSources[0].path());
+
+    HtmlConfig config = new HtmlConfig();
+    config.fontSources = new HtmlFontSource[] {
+      HtmlFontSource.faces(
+          HtmlFontFace.url("Brand", "https://example.com/b.woff2", FontWeight.BOLD, FontStyle.ITALIC),
+          HtmlFontFace.file("Brand", "/fonts/brand.ttf", FontWeight.NORMAL, FontStyle.NORMAL)),
+      HtmlFontSource.directory(tempDir.toString()),
+      HtmlFontSource.system(),
+    };
+    DecodedFile file = Odr.open(TestFiles.odtFile(tempDir).toString());
+    HtmlFontSource[] readBack = Html.translate(file, config).config().fontSources;
+
+    assertEquals(3, readBack.length);
+    List<HtmlFontFace> faces = readBack[0].faces();
+    assertEquals(2, faces.size());
+    assertEquals("Brand", faces.get(0).family());
+    assertTrue(faces.get(0).isUrl());
+    assertEquals("https://example.com/b.woff2", faces.get(0).location());
+    assertEquals(FontWeight.BOLD, faces.get(0).weight());
+    assertEquals(FontStyle.ITALIC, faces.get(0).style());
+    assertFalse(faces.get(1).isUrl());
+    assertEquals("/fonts/brand.ttf", faces.get(1).location());
+    assertEquals(tempDir.toString(), readBack[1].path());
+    assertEquals(HtmlFontSource.Type.SYSTEM, readBack[2].type());
+  }
+
+  @Test
   void editingFramePromptReachesTheHtml() throws IOException {
     HtmlConfig config = new HtmlConfig();
     config.editable = true;

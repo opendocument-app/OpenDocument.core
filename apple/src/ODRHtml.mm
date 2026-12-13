@@ -69,6 +69,172 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
 
 } // namespace
 
+#pragma mark - ODRHtmlFontFace
+
+ODR_SAME_ENUM(ODRHtmlFontSourceTypeDocument,
+              odr::HtmlFontSource::Type::document);
+ODR_SAME_ENUM(ODRHtmlFontSourceTypeDirectory,
+              odr::HtmlFontSource::Type::directory);
+ODR_SAME_ENUM(ODRHtmlFontSourceTypeFaces, odr::HtmlFontSource::Type::faces);
+ODR_SAME_ENUM(ODRHtmlFontSourceTypeSystem, odr::HtmlFontSource::Type::system);
+
+@implementation ODRHtmlFontFace
+
++ (instancetype)faceWithFamily:(NSString *)family
+                      location:(NSString *)location
+                           url:(BOOL)url
+                        weight:(ODRFontWeight)weight
+                         style:(ODRFontStyle)style {
+  ODRHtmlFontFace *const result = [[ODRHtmlFontFace alloc] init];
+  result->_family = [family copy];
+  result->_location = [location copy];
+  result->_isURL = url;
+  result->_weight = weight;
+  result->_style = style;
+  return result;
+}
+
++ (instancetype)faceWithFamily:(NSString *)family
+                          path:(NSString *)path
+                        weight:(ODRFontWeight)weight
+                         style:(ODRFontStyle)style {
+  return [self faceWithFamily:family
+                     location:path
+                          url:NO
+                       weight:weight
+                        style:style];
+}
+
++ (instancetype)faceWithFamily:(NSString *)family
+                           url:(NSString *)url
+                        weight:(ODRFontWeight)weight
+                         style:(ODRFontStyle)style {
+  return [self faceWithFamily:family
+                     location:url
+                          url:YES
+                       weight:weight
+                        style:style];
+}
+
+@end
+
+@implementation ODRHtmlFontSource
+
++ (instancetype)sourceWithType:(ODRHtmlFontSourceType)type
+                          path:(nullable NSString *)path
+                         faces:(nullable NSArray<ODRHtmlFontFace *> *)faces {
+  ODRHtmlFontSource *const result = [[ODRHtmlFontSource alloc] init];
+  result->_type = type;
+  result->_path = [path copy];
+  result->_faces = [faces copy];
+  return result;
+}
+
++ (instancetype)documentSource {
+  return [self sourceWithType:ODRHtmlFontSourceTypeDocument path:nil faces:nil];
+}
+
++ (instancetype)directorySourceWithPath:(NSString *)path {
+  return [self sourceWithType:ODRHtmlFontSourceTypeDirectory
+                         path:path
+                        faces:nil];
+}
+
++ (instancetype)facesSourceWithFaces:(NSArray<ODRHtmlFontFace *> *)faces {
+  return [self sourceWithType:ODRHtmlFontSourceTypeFaces path:nil faces:faces];
+}
+
++ (instancetype)systemSource {
+  return [self sourceWithType:ODRHtmlFontSourceTypeSystem path:nil faces:nil];
+}
+
+@end
+
+namespace {
+
+NSArray<ODRHtmlFontSource *> *
+to_nsarray(const std::vector<odr::HtmlFontSource> &sources) {
+  NSMutableArray<ODRHtmlFontSource *> *const result =
+      [NSMutableArray arrayWithCapacity:sources.size()];
+  for (const odr::HtmlFontSource &source : sources) {
+    switch (source.type()) {
+    case odr::HtmlFontSource::Type::document:
+      [result addObject:[ODRHtmlFontSource documentSource]];
+      break;
+    case odr::HtmlFontSource::Type::directory:
+      [result
+          addObject:[ODRHtmlFontSource
+                        directorySourceWithPath:to_nsstring(source.path())]];
+      break;
+    case odr::HtmlFontSource::Type::faces: {
+      NSMutableArray<ODRHtmlFontFace *> *const faces =
+          [NSMutableArray arrayWithCapacity:source.faces().size()];
+      for (const odr::HtmlFontFace &face : source.faces()) {
+        const auto weight = static_cast<ODRFontWeight>(face.weight());
+        const auto style = static_cast<ODRFontStyle>(face.style());
+        [faces addObject:face.is_url()
+                             ? [ODRHtmlFontFace
+                                   faceWithFamily:to_nsstring(face.family())
+                                              url:to_nsstring(face.location())
+                                           weight:weight
+                                            style:style]
+                             : [ODRHtmlFontFace
+                                   faceWithFamily:to_nsstring(face.family())
+                                             path:to_nsstring(face.location())
+                                           weight:weight
+                                            style:style]];
+      }
+      [result addObject:[ODRHtmlFontSource facesSourceWithFaces:faces]];
+      break;
+    }
+    case odr::HtmlFontSource::Type::system:
+      [result addObject:[ODRHtmlFontSource systemSource]];
+      break;
+    }
+  }
+  return result;
+}
+
+std::vector<odr::HtmlFontSource>
+to_font_sources(NSArray<ODRHtmlFontSource *> *sources) {
+  std::vector<odr::HtmlFontSource> result;
+  result.reserve(sources.count);
+  for (ODRHtmlFontSource *const source in sources) {
+    switch (source.type) {
+    case ODRHtmlFontSourceTypeDocument:
+      result.push_back(odr::HtmlFontSource::document());
+      break;
+    case ODRHtmlFontSourceTypeDirectory:
+      result.push_back(odr::HtmlFontSource::directory(
+          to_string(source.path != nil ? source.path : @"")));
+      break;
+    case ODRHtmlFontSourceTypeFaces: {
+      std::vector<odr::HtmlFontFace> faces;
+      faces.reserve(source.faces.count);
+      for (ODRHtmlFontFace *const face in source.faces) {
+        const auto weight = static_cast<odr::FontWeight>(face.weight);
+        const auto style = static_cast<odr::FontStyle>(face.style);
+        faces.push_back(face.isURL
+                            ? odr::HtmlFontFace::url(to_string(face.family),
+                                                     to_string(face.location),
+                                                     weight, style)
+                            : odr::HtmlFontFace::file(to_string(face.family),
+                                                      to_string(face.location),
+                                                      weight, style));
+      }
+      result.push_back(odr::HtmlFontSource::faces(std::move(faces)));
+      break;
+    }
+    case ODRHtmlFontSourceTypeSystem:
+      result.push_back(odr::HtmlFontSource::system());
+      break;
+    }
+  }
+  return result;
+}
+
+} // namespace
+
 #pragma mark - ODRHtmlConfig
 
 @implementation ODRHtmlConfig
@@ -157,6 +323,7 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
                       : nil;
   _pdfTextMode = static_cast<ODRPdfTextMode>(config.pdf_text_mode);
   _pdfDualLayerFallbackFonts = to_nsarray(config.pdf_dual_layer_fallback_fonts);
+  _fontSources = to_nsarray(config.font_sources);
   _pdfDualLayerFallbackFontSizeAdjust =
       config.pdf_dual_layer_fallback_font_size_adjust;
   _pdfAnnotationMarkOnSelection =
@@ -272,6 +439,7 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
   }
   config.pdf_text_mode = static_cast<odr::PdfTextMode>(_pdfTextMode);
   config.pdf_dual_layer_fallback_fonts = to_strings(_pdfDualLayerFallbackFonts);
+  config.font_sources = to_font_sources(_fontSources);
   config.pdf_dual_layer_fallback_font_size_adjust =
       _pdfDualLayerFallbackFontSizeAdjust;
   config.pdf_annotation_mark_on_selection =

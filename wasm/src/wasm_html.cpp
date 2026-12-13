@@ -40,6 +40,52 @@ void read_enum(const emscripten::val &value, const char *key, T &target) {
   target = static_cast<T>(checked_integer<std::int32_t>(field.as<double>()));
 }
 
+std::string read_string(const emscripten::val &value, const char *key) {
+  const emscripten::val field = value[key];
+  return field.isString() ? field.as<std::string>() : std::string();
+}
+
+/// `{type: "document" | "system"}`, `{type: "directory", path}` or
+/// `{type: "faces", faces: [{family, url | path, weight, style}]}`, with
+/// `weight` and `style` as `@font-face` takes them.
+std::optional<HtmlFontSource> read_font_source(const emscripten::val &value) {
+  const std::string type = read_string(value, "type");
+  if (type == "document") {
+    return HtmlFontSource::document();
+  }
+  if (type == "system") {
+    return HtmlFontSource::system();
+  }
+  if (type == "directory") {
+    return HtmlFontSource::directory(read_string(value, "path"));
+  }
+  if (type != "faces") {
+    return std::nullopt;
+  }
+  std::vector<HtmlFontFace> faces;
+  const emscripten::val list = value["faces"];
+  const auto length =
+      list.isArray() ? list["length"].as<std::uint32_t>() : std::uint32_t{0};
+  for (std::uint32_t i = 0; i < length; ++i) {
+    const emscripten::val face = list[i];
+    const FontWeight weight = read_string(face, "weight") == "bold"
+                                  ? FontWeight::bold
+                                  : FontWeight::normal;
+    const FontStyle style = read_string(face, "style") == "italic"
+                                ? FontStyle::italic
+                                : FontStyle::normal;
+    std::string family = read_string(face, "family");
+    if (face["url"].isString()) {
+      faces.push_back(HtmlFontFace::url(
+          std::move(family), read_string(face, "url"), weight, style));
+    } else {
+      faces.push_back(HtmlFontFace::file(
+          std::move(family), read_string(face, "path"), weight, style));
+    }
+  }
+  return HtmlFontSource::faces(std::move(faces));
+}
+
 /// A css length a caller states as a string, e.g. `"3mm"`.
 void read_measure(const emscripten::val &value, const char *key,
                   std::optional<Measure> &target) {
@@ -291,6 +337,17 @@ HtmlConfig wasm::to_html_config(const emscripten::val &value) {
   read(value, "pdfAnnotationMarkOnSelection",
        config.pdf_annotation_mark_on_selection);
   read(value, "pdfEnforcePermissions", config.pdf_enforce_permissions);
+
+  if (const emscripten::val sources = value["fontSources"]; sources.isArray()) {
+    config.font_sources.clear();
+    const auto length = sources["length"].as<std::uint32_t>();
+    for (std::uint32_t i = 0; i < length; ++i) {
+      if (std::optional<HtmlFontSource> source = read_font_source(sources[i]);
+          source.has_value()) {
+        config.font_sources.push_back(std::move(*source));
+      }
+    }
+  }
 
   if (const emscripten::val margin = value["minContentMargin"];
       !margin.isUndefined() && !margin.isNull()) {
