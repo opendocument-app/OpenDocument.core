@@ -2981,3 +2981,28 @@ TEST(html, a_collaborative_page_carries_the_transform_module) {
   plain.write("text.html", out);
   EXPECT_EQ(out.str().find(module) != std::string::npos, carried);
 }
+
+// A paragraph's last line holds nothing after a trailing line break, so its
+// line box is a `br`; an editable page addresses the break itself.
+TEST(html, a_trailing_line_break_leaves_a_blank_last_line) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document)"
+      R"( xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0")"
+      R"( xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0")"
+      R"( office:mimetype="application/vnd.oasis.opendocument.text">)"
+      R"(<office:body><office:text>)"
+      R"(<text:p>one<text:line-break/></text:p>)"
+      R"(<text:p>two<text:line-break/>three</text:p>)"
+      R"(</office:text></office:body></office:document>)";
+  std::ostringstream out;
+  html::translate(open(File::from_memory(source)), editing_config())
+      .list_views()
+      .at(0)
+      .write_html(out);
+  const std::string page = out.str();
+
+  EXPECT_EQ(count(page, "<br data-odr-id="), 2U);
+  EXPECT_NE(page.find("</x-s><br>"), std::string::npos) << page;
+  EXPECT_NE(page.find("three</x-s><wbr>"), std::string::npos) << page;
+}

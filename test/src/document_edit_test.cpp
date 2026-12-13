@@ -1899,3 +1899,111 @@ TEST(DocumentEdit,
   EXPECT_EQ(first_sheet(workbook).cell_number_format(1, 1), "0.00%");
   EXPECT_EQ(first_sheet(workbook).cell_number_format(1, 0), std::nullopt);
 }
+
+namespace {
+
+/// The types of @p paragraph 's children, a span or a `w:r` seen through.
+std::string shape_of(const Element paragraph) {
+  std::string result;
+  for (const Element child : paragraph.children()) {
+    if (child.type() == ElementType::span) {
+      result += shape_of(child);
+    } else if (child.type() == ElementType::text) {
+      result += child.as_text().content();
+    } else if (child.type() == ElementType::line_break) {
+      result += "|";
+    }
+  }
+  return result;
+}
+
+} // namespace
+
+TEST(DocumentEdit, a_soft_line_break_in_a_run_is_three_ops) {
+  const Document document = two_paragraph_text();
+  const Element run = run_at(document, 0, 2);
+
+  document.edit(ops(R"({"op":"deleteText","id":)" + id_of(run) +
+                    R"(,"offset":4,"text":"ee"},)"
+                    R"({"op":"insertRun","after":)" +
+                    id_of(run) + R"(,"text":"ee","id":"0:1"},)" +
+                    R"({"op":"insertLineBreak","after":)" + id_of(run) +
+                    R"(,"id":"0:2"})"));
+
+  EXPECT_EQ(shape_of(paragraph_at(document, 0)), "one two thr|ee");
+  EXPECT_EQ(shape_of(paragraph_at(reopened(document), 0)), "one two thr|ee");
+  document.edit(ops(R"({"op":"removeElement","id":"0:2"})"));
+  EXPECT_EQ(shape_of(paragraph_at(document, 0)), "one two three");
+}
+
+TEST(DocumentEdit, a_line_break_goes_before_a_run_or_last_in_a_paragraph) {
+  const Document document = two_paragraph_text();
+
+  document.edit(ops(R"({"op":"insertLineBreak","before":)" +
+                    id_of(run_at(document, 0, 0)) +
+                    R"(,"id":"0:1"},)"
+                    R"({"op":"insertLineBreak","parent":)" +
+                    id_of(paragraph_at(document, 1)) + R"(,"id":"0:2"})"));
+
+  EXPECT_EQ(shape_of(paragraph_at(document, 0)), "|one two three");
+  EXPECT_EQ(shape_of(paragraph_at(document, 1)), "second|");
+}
+
+TEST(DocumentEdit, a_line_break_into_something_not_a_paragraph_refuses) {
+  const Document document = two_paragraph_text();
+  const Element span = run_at(document, 0, 1).parent();
+
+  EXPECT_THROW(document.edit(ops(R"({"op":"insertLineBreak","parent":)" +
+                                 id_of(span) + R"(,"id":"0:1"})")),
+               std::invalid_argument);
+}
+
+TEST(DocumentEdit, docx_a_line_break_goes_into_the_runs_w_r) {
+  const Document document = docx_of(docx_paragraphs + R"(<w:p/>)");
+
+  document.edit(ops(R"({"op":"insertLineBreak","after":)" +
+                    id_of(nth_run(document, 0)) +
+                    R"(,"id":"0:1"},)"
+                    R"({"op":"insertLineBreak","parent":)" +
+                    id_of(nth_of_type(document, ElementType::paragraph, 3)) +
+                    R"(,"id":"0:2"})"));
+
+  const std::string xml = part_of(document, "word/document.xml");
+  EXPECT_NE(
+      xml.find(R"(<w:r><w:rPr><w:i/></w:rPr><w:t>one</w:t><w:br/></w:r>)"),
+      std::string::npos);
+  EXPECT_NE(xml.find(R"(<w:p><w:r><w:br/></w:r></w:p>)"), std::string::npos);
+  const Document saved = reopened(document);
+  EXPECT_EQ(shape_of(nth_of_type(saved, ElementType::paragraph, 0)), "one|");
+  EXPECT_EQ(shape_of(nth_of_type(saved, ElementType::paragraph, 3)), "|");
+}
+
+TEST(DocumentEdit, pptx_a_line_break_sits_beside_the_runs_a_r) {
+  const Document document =
+      pptx_of(pptx_paragraphs + R"(<a:p><a:endParaRPr lang="en"/></a:p>)");
+
+  document.edit(ops(R"({"op":"insertLineBreak","after":)" +
+                    id_of(nth_run(document, 0)) +
+                    R"(,"id":"0:1"},)"
+                    R"({"op":"insertLineBreak","before":)" +
+                    id_of(nth_run(document, 1)) +
+                    R"(,"id":"0:2"},)"
+                    R"({"op":"insertLineBreak","parent":)" +
+                    id_of(nth_of_type(document, ElementType::paragraph, 2)) +
+                    R"(,"id":"0:3"})"));
+
+  const std::string xml = part_of(document, "ppt/slides/slide1.xml");
+  EXPECT_NE(
+      xml.find(
+          R"(<a:t>one</a:t></a:r><a:br><a:rPr lang="en" i="1"/></a:br></a:p>)"),
+      std::string::npos);
+  EXPECT_NE(xml.find(R"(<a:p><a:br/><a:r><a:t>plain</a:t></a:r></a:p>)"),
+            std::string::npos);
+  EXPECT_NE(
+      xml.find(
+          R"(<a:p><a:br><a:rPr lang="en"/></a:br><a:endParaRPr lang="en"/></a:p>)"),
+      std::string::npos);
+  const Document saved = reopened(document);
+  EXPECT_EQ(shape_of(nth_of_type(saved, ElementType::paragraph, 0)), "one|");
+  EXPECT_EQ(shape_of(nth_of_type(saved, ElementType::paragraph, 1)), "|plain");
+}

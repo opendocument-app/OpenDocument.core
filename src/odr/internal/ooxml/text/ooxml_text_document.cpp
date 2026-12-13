@@ -485,11 +485,39 @@ public:
     return new_id;
   }
 
-  /// [ECMA-376] 17.3.3.31: creates a missing `w:r` for `w:t`, inheriting
-  /// paragraph-mark properties except revision marks (17.3.1.29).
+  /// [ECMA-376] 17.3.3.1: a `w:br` in the run's `w:r`.
+  [[nodiscard]] ElementIdentifier
+  text_insert_line_break(const ElementIdentifier element_id,
+                         const Placement where) const override {
+    return TreeEditor(*m_registry)
+        .insert_beside(element_id, where, "w:br", ElementType::line_break);
+  }
+
+  [[nodiscard]] ElementIdentifier
+  element_append_line_break(const ElementIdentifier element_id) const override {
+    const ElementIdentifier run_id = append_run_(element_id);
+    const auto &[new_id, unused] = m_registry->create_element(
+        ElementType::line_break, get_node(run_id).append_child("w:br"));
+    m_registry->append_child(run_id, new_id);
+    return new_id;
+  }
+
   [[nodiscard]] ElementIdentifier
   element_append_text(const ElementIdentifier element_id,
                       const std::string &text) const override {
+    const ElementIdentifier run_id = append_run_(element_id);
+    const NodeSpan span = write_text_nodes(get_node(run_id), {}, text, "w");
+    const auto &[new_id, unused_element, unused_text] =
+        m_registry->create_text_element(span.first, span.last);
+    m_registry->append_child(run_id, new_id);
+    return new_id;
+  }
+
+  /// @p element_id where it is a `w:r`, else a new last `w:r` in it.
+  /// [ECMA-376] 17.3.3.31: it inherits the paragraph-mark properties except
+  /// revision marks (17.3.1.29).
+  [[nodiscard]] ElementIdentifier
+  append_run_(const ElementIdentifier element_id) const {
     const ElementType type = element_type(element_id);
     if (type != ElementType::paragraph && type != ElementType::span &&
         type != ElementType::link) {
@@ -516,12 +544,7 @@ public:
       m_registry->append_child(element_id, new_run_id);
       run_id = new_run_id;
     }
-
-    const NodeSpan span = write_text_nodes(get_node(run_id), {}, text, "w");
-    const auto &[new_id, unused_element, unused_text] =
-        m_registry->create_text_element(span.first, span.last);
-    m_registry->append_child(run_id, new_id);
-    return new_id;
+    return run_id;
   }
 
   void element_remove(const ElementIdentifier element_id) const override {

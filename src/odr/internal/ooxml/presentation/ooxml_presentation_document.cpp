@@ -1214,6 +1214,42 @@ public:
     return element_append_text(new_run_id, text);
   }
 
+  /// [ECMA-376] 21.1.2.2.1: an `a:br` beside the run's `a:r`, carrying its
+  /// `a:rPr`.
+  [[nodiscard]] ElementIdentifier
+  text_insert_line_break(const ElementIdentifier element_id,
+                         const Placement where) const override {
+    const ElementIdentifier parent_id = element_parent(element_id);
+    if (parent_id == null_element_id ||
+        element_type(parent_id) != ElementType::span) {
+      throw UnsupportedOperation();
+    }
+    const TreeEditor editor(*m_registry);
+    const ElementIdentifier run_id = editor.isolate(element_id);
+    const ElementIdentifier new_id =
+        editor.insert_beside(run_id, where, "a:br", ElementType::line_break);
+    if (const pugi::xml_node properties = get_node(run_id).child("a:rPr")) {
+      get_node(new_id).append_copy(properties);
+    }
+    return new_id;
+  }
+
+  /// An `a:br` before `a:endParaRPr`, carrying its properties.
+  [[nodiscard]] ElementIdentifier
+  element_append_line_break(const ElementIdentifier element_id) const override {
+    pugi::xml_node paragraph = get_node(element_id);
+    const pugi::xml_node end = paragraph.child("a:endParaRPr");
+    pugi::xml_node node = end ? paragraph.insert_child_before("a:br", end)
+                              : paragraph.append_child("a:br");
+    if (end) {
+      node.append_copy(end).set_name("a:rPr");
+    }
+    const auto &[new_id, unused] =
+        m_registry->create_element(ElementType::line_break, node);
+    m_registry->append_child(element_id, new_id);
+    return new_id;
+  }
+
   /// Creates a missing `a:r` before `a:endParaRPr`, copying its text
   /// properties as PowerPoint does for typed text.
   [[nodiscard]] ElementIdentifier

@@ -191,6 +191,9 @@ public:
     if (name == "insertRun") {
       return insert_run(op);
     }
+    if (name == "insertLineBreak") {
+      return insert_line_break(op);
+    }
     if (name == "removeElement") {
       return remove_element(op);
     }
@@ -423,26 +426,58 @@ private:
             {"text", deleted}};
   }
 
-  nlohmann::json insert_run(const nlohmann::json &op) {
-    const auto text = op.at("text").get<std::string>();
-    const std::string name = reserve_name(op.at("id"));
-    Text created;
+  /// Where an inserted element goes: last in `parent`, or beside the run
+  /// `after` or `before` names.
+  struct Anchor {
+    Element parent;
+    Text run;
+    Placement where{Placement::after};
+  };
+
+  [[nodiscard]] Anchor anchor_of(const nlohmann::json &op) const {
+    const auto name = op.at("op").get<std::string>();
     if (op.contains("parent")) {
       if (op.contains("after") || op.contains("before")) {
         throw std::invalid_argument(
-            "insertRun names `parent` or a run to sit beside, not both");
+            name + " names `parent` or a run to sit beside, not both");
       }
-      created = m_document->append_text(element_of(op, "parent"), text);
-    } else {
-      const bool after = op.contains("after");
-      if (after == op.contains("before")) {
-        throw std::invalid_argument(
-            "insertRun names one of `after`, `before` and `parent`");
-      }
-      const Text anchor = text_of(op, after ? "after" : "before");
-      created = after ? m_document->insert_text_after(anchor, text)
-                      : m_document->insert_text_before(anchor, text);
+      return {.parent = element_of(op, "parent"), .run = {}};
     }
+    const bool after = op.contains("after");
+    if (after == op.contains("before")) {
+      throw std::invalid_argument(
+          name + " names one of `after`, `before` and `parent`");
+    }
+    return {.parent = {},
+            .run = text_of(op, after ? "after" : "before"),
+            .where = after ? Placement::after : Placement::before};
+  }
+
+  nlohmann::json insert_run(const nlohmann::json &op) {
+    const auto text = op.at("text").get<std::string>();
+    const std::string name = reserve_name(op.at("id"));
+    const Anchor anchor = anchor_of(op);
+    const Text created = anchor.parent
+                             ? m_document->append_text(anchor.parent, text)
+                         : anchor.where == Placement::after
+                             ? m_document->insert_text_after(anchor.run, text)
+                             : m_document->insert_text_before(anchor.run, text);
+    mint(name, created.identifier());
+    return {{"op", "removeElement"}, {"id", created.identifier()}};
+  }
+
+  nlohmann::json insert_line_break(const nlohmann::json &op) {
+    const std::string name = reserve_name(op.at("id"));
+    const Anchor anchor = anchor_of(op);
+    if (anchor.parent && !anchor.parent.as_paragraph()) {
+      throw std::invalid_argument("a line break goes into a paragraph");
+    }
+    const LineBreak created =
+        anchor.parent
+            ? m_document->append_line_break(anchor.parent.as_paragraph())
+        : anchor.where == Placement::after
+            ? m_document->insert_line_break_after(anchor.run)
+            : m_document->insert_line_break_before(anchor.run);
     mint(name, created.identifier());
     return {{"op", "removeElement"}, {"id", created.identifier()}};
   }

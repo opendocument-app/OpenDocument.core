@@ -185,7 +185,7 @@ The document editor enables `contenteditable` on the body and restricts
 | inline formatting under `document` scope | split partial runs and restyle |
 | paragraph alignment | align selected paragraphs |
 | composition, autocorrect, dictation | record each `input` |
-| soft line break | refuse with `newLine` |
+| soft line break (Shift+Enter) | insert a line break |
 | selection over a picture | apply using the frame address |
 | selection over a text box or table, or outside runs | refuse with `range` |
 | unsupported list, rule, drop or other edit | refuse with `unsupportedEdit` |

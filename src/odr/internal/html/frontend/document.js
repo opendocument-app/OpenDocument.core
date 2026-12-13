@@ -124,18 +124,52 @@
 
   // ------------------------------------------------------------------- page
 
-  /// The `<br>` or `<wbr>` @p paragraph ends with, or null. A line break in
-  /// the middle of one is a `<br>` too, so only the last child counts.
+  /// Whether @p node is a line box: a `<br>` or `<wbr>` without an address,
+  /// which a line break carries.
+  function isLineBox(node) {
+    return (
+      (node.nodeName === "BR" || node.nodeName === "WBR") &&
+      !node.hasAttribute("data-odr-id")
+    );
+  }
+
+  /// The line box @p paragraph ends with, or null.
   function lineBoxOf(paragraph) {
     var last = paragraph.lastChild;
-    return last !== null && (last.nodeName === "BR" || last.nodeName === "WBR")
+    return last !== null && isLineBox(last) ? last : null;
+  }
+
+  /// The line breaks of @p paragraph, not of a text box it holds.
+  function breaksOf(paragraph) {
+    return Array.prototype.filter.call(
+      paragraph.querySelectorAll("br[data-odr-id]"),
+      function (lineBreak) {
+        return paragraphOf(lineBreak) === paragraph;
+      }
+    );
+  }
+
+  /// The last line break of @p paragraph where nothing a reader sees follows
+  /// it, else null.
+  function trailingBreakOf(paragraph) {
+    var breaks = breaksOf(paragraph);
+    if (breaks.length === 0) {
+      return null;
+    }
+    var last = breaks[breaks.length - 1];
+    var tail = document.createRange();
+    tail.setStartAfter(last);
+    tail.setEnd(paragraph, paragraph.childNodes.length);
+    var fragment = tail.cloneContents();
+    return fragment.textContent === "" &&
+      fragment.querySelector("[data-odr-id],img," + FIELD) === null
       ? last
       : null;
   }
 
-  /// The renderer ends a paragraph with `<br>` where it holds nothing and
-  /// `<wbr>` where it holds something; keeping to that makes an edited page
-  /// look like a freshly rendered one.
+  /// The renderer ends a paragraph with `<br>` where its last line holds
+  /// nothing and `<wbr>` where it holds something; keeping to that makes an
+  /// edited page look like a freshly rendered one.
   function refreshLineBox(paragraph) {
     var box;
     while ((box = lineBoxOf(paragraph)) !== null) {
@@ -144,7 +178,8 @@
     // a picture is content the same way text is, as the renderer has it
     var holds =
       paragraph.textContent !== "" || paragraph.firstElementChild !== null;
-    paragraph.appendChild(document.createElement(holds ? "wbr" : "br"));
+    var blank = !holds || trailingBreakOf(paragraph) !== null;
+    paragraph.appendChild(document.createElement(blank ? "br" : "wbr"));
   }
 
   /// A copy of @p element carrying what it looks like and none of what it
@@ -229,6 +264,7 @@
       case "deleteText":
         return { op: "insertText", id: op.id, offset: op.offset, text: op.text };
       case "insertRun":
+      case "insertLineBreak":
       case "insertParagraph":
       case "insertTextBox":
       case "restoreElement":
@@ -311,6 +347,13 @@
         return op.after !== undefined
           ? insertRun(byId(op.after), "after", op.text, op.id)
           : insertRun(byId(op.before), "before", op.text, op.id);
+      case "insertLineBreak":
+        if (op.parent !== undefined) {
+          return insertLineBreak(byId(op.parent), "parent", op.id);
+        }
+        return op.after !== undefined
+          ? insertLineBreak(byId(op.after), "after", op.id)
+          : insertLineBreak(byId(op.before), "before", op.id);
       case "removeElement": {
         var element = byId(op.id);
         var removal = removeElement(element);
@@ -435,14 +478,23 @@
       throw new Error("no removed element " + id);
     }
     var from = element.odrRemovedFrom;
+    var styled = from.styled || null;
     return {
       ops: [],
       apply: function () {
         putBack(from.parent, element, from.next);
+        if (styled !== null) {
+          from.parent.insertBefore(styled, element.nextSibling);
+          refreshLineBox(paragraphOf(element));
+        }
         removedRemotely.delete(key);
       },
       revert: function () {
         element.parentNode.removeChild(element);
+        if (styled !== null) {
+          styled.parentNode.removeChild(styled);
+          refreshLineBox(paragraphOf(from.parent));
+        }
         removedRemotely.set(key, element);
       },
     };
@@ -741,18 +793,82 @@
     };
   }
 
+  /// A line break beside the run @p anchor, or last in the paragraph
+  /// @p anchor where @p where is `"parent"`. The empty `x-s` after the `<br>`
+  /// is what the renderer writes for the style of the line it opens.
+  function insertLineBreak(anchor, where, given) {
+    var id = given === undefined ? mint() : given;
+    var lineBreak = document.createElement("br");
+    lineBreak.setAttribute("data-odr-id", String(id));
+    var styled = document.createElement("x-s");
+    if (where !== "parent" && anchor.hasAttribute("style")) {
+      styled.setAttribute("style", anchor.getAttribute("style"));
+    }
+    var paragraph = where === "parent" ? anchor : paragraphOf(anchor);
+    var op = { op: "insertLineBreak", id: id };
+    op[where] = idOf(anchor);
+    return {
+      lineBreak: lineBreak,
+      ops: [op],
+      apply: function () {
+        var parent = where === "parent" ? anchor : anchor.parentNode;
+        var before =
+          where === "parent"
+            ? lineBoxOf(anchor)
+            : where === "after"
+              ? anchor.nextSibling
+              : anchor;
+        parent.insertBefore(lineBreak, before);
+        parent.insertBefore(styled, before);
+        refreshLineBox(paragraph);
+      },
+      revert: function () {
+        lineBreak.parentNode.removeChild(lineBreak);
+        styled.parentNode.removeChild(styled);
+        refreshLineBox(paragraph);
+      },
+    };
+  }
+
+  /// The empty, unaddressed `x-s` the renderer writes after line break
+  /// @p element, or null.
+  function styledLineOf(element) {
+    var next = element.nextSibling;
+    return element.nodeName === "BR" &&
+      next !== null &&
+      next.nodeName === "X-S" &&
+      !next.hasAttribute("data-odr-id") &&
+      next.firstChild === null
+      ? next
+      : null;
+  }
+
   function removeElement(element) {
     var parent = element.parentNode;
-    var at = element.nextSibling;
+    var styled = styledLineOf(element);
+    var at = styled === null ? element.nextSibling : styled.nextSibling;
+    var paragraph = element.nodeName === "BR" ? paragraphOf(element) : null;
     return {
       ops: [{ op: "removeElement", id: idOf(element) }],
       apply: function () {
         // where it sat, for a restore another participant sends
-        element.odrRemovedFrom = { parent: parent, next: at };
+        element.odrRemovedFrom = { parent: parent, next: at, styled: styled };
         parent.removeChild(element);
+        if (styled !== null) {
+          parent.removeChild(styled);
+        }
+        if (paragraph !== null) {
+          refreshLineBox(paragraph);
+        }
       },
       revert: function () {
         putBack(parent, element, at);
+        if (styled !== null) {
+          parent.insertBefore(styled, element.nextSibling);
+        }
+        if (paragraph !== null) {
+          refreshLineBox(paragraph);
+        }
       },
     };
   }
@@ -774,7 +890,7 @@
   /// Whether something other than the line box follows @p node.
   function followedByContent(node) {
     for (var next = node.nextSibling; next !== null; next = next.nextSibling) {
-      if (next.nodeName !== "BR" && next.nodeName !== "WBR") {
+      if (!isLineBox(next)) {
         return true;
       }
     }
@@ -797,7 +913,7 @@
     var node = stays === null ? element.firstChild : stays.nextSibling;
     while (node !== null) {
       var next = node.nextSibling;
-      if (node.nodeName !== "BR" && node.nodeName !== "WBR") {
+      if (!isLineBox(node)) {
         moved.push(node);
         copy.appendChild(node);
       }
@@ -894,7 +1010,7 @@
         var node = next.firstChild;
         while (node !== null) {
           var following = node.nextSibling;
-          if (node.nodeName !== "BR" && node.nodeName !== "WBR") {
+          if (!isLineBox(node)) {
             (function (moved, from, back) {
               undoLog.push(function () {
                 from.insertBefore(moved, back);
@@ -1853,6 +1969,11 @@
     var start = at.start;
     var end = at.end;
 
+    if (at.lineBreak !== undefined) {
+      perform(removeElement(at.lineBreak));
+      return start;
+    }
+
     // the boundary alone goes, so what either paragraph holds moves with it
     if (at.boundary === true) {
       perform(mergeParagraph(start.paragraph));
@@ -2099,15 +2220,53 @@
     };
   }
 
-  /// Puts the caret where an edit left it; a paragraph holding no run has
-  /// nowhere but itself.
+  /// Shift+Enter: what the caret covers goes, and a line break goes where
+  /// it then sits. Answers where the caret lands: the start of the next line,
+  /// which `after` names where no run opens it.
+  function breakLineAt(at) {
+    var caret = replaceRange(at, "");
+    if (caret === null) {
+      return null;
+    }
+    var run = caret.run;
+    var paragraph = caret.paragraph;
+    var past = function (lineBreak) {
+      return { run: null, offset: 0, paragraph: paragraph, after: lineBreak };
+    };
+    if (run === null) {
+      return past(perform(insertLineBreak(paragraph, "parent")).lineBreak);
+    }
+    if (caret.offset === 0) {
+      perform(insertLineBreak(run, "before"));
+      return caret;
+    }
+    var text = run.textContent;
+    if (caret.offset < text.length) {
+      perform(setRunText(run, text.slice(0, caret.offset)));
+      var tail = perform(insertRun(run, "after", text.slice(caret.offset)));
+      perform(insertLineBreak(run, "after"));
+      return { run: tail.run, offset: 0, paragraph: paragraph };
+    }
+    var made = perform(insertLineBreak(run, "after"));
+    var next = runAfter(run);
+    return next !== null && next.paragraph === paragraph
+      ? { run: next.run, offset: 0, paragraph: paragraph }
+      : past(made.lineBreak);
+  }
+
+  /// Puts the caret where an edit left it: in a run, past a line break, or in
+  /// a paragraph holding no run, which has nowhere but itself.
   function restore(caret) {
     if (caret.run !== null) {
       placeCaret(caret.run, caret.offset);
       return;
     }
     var range = document.createRange();
-    range.setStart(caret.paragraph, 0);
+    if (caret.after !== undefined) {
+      range.setStartAfter(styledLineOf(caret.after) || caret.after);
+    } else {
+      range.setStart(caret.paragraph, 0);
+    }
     range.collapse(true);
     selectSource(range);
   }
@@ -2135,9 +2294,6 @@
   function empty() {
     return "";
   }
-
-  // no operation carries a soft line break
-  var named = { insertLineBreak: "newLine" };
 
   // A delete whose range the browser did not state is one character, in the
   // direction the key names. The word and line deletes are not on this list:
@@ -2178,8 +2334,25 @@
     return after.length === 0 ? null : { run: after[0], paragraph: next };
   }
 
+  /// The line break between @p run and the run beside it on the
+  /// @p direction side, nearest to @p run; null where there is none.
+  function lineBreakBeside(run, direction) {
+    var gap = besideOf(run, direction);
+    var breaks = breaksOf(paragraphOf(run)).filter(function (lineBreak) {
+      return gap.intersectsNode(lineBreak);
+    });
+    return breaks.length === 0
+      ? null
+      : breaks[direction < 0 ? breaks.length - 1 : 0];
+  }
+
+  /// @p place with the line break @p lineBreak for a delete key to take.
+  function takingBreak(place, lineBreak) {
+    return { start: place, end: place, lineBreak: lineBreak };
+  }
+
   /// Grows a collapsed range by the one character a delete key takes, or by
-  /// the paragraph boundary it stands at - which merges and takes no
+  /// the line break or paragraph boundary it stands at - which takes no
   /// character. Null where there is nothing to take.
   function extendForDelete(at, direction) {
     if (at.start.run !== at.end.run || at.start.offset !== at.end.offset) {
@@ -2187,7 +2360,21 @@
     }
     var place = at.start;
     if (place.run === null) {
-      return null;
+      // past a line break no run follows
+      var trailing = direction < 0 ? trailingBreakOf(place.paragraph) : null;
+      if (trailing === null) {
+        return null;
+      }
+      var last = runsOf(place.paragraph).pop();
+      var end =
+        last === undefined
+          ? place
+          : {
+              run: last,
+              offset: last.textContent.length,
+              paragraph: place.paragraph,
+            };
+      return takingBreak(end, trailing);
     }
     var step = function (run, offset, by) {
       return odr.editing.characterOffset(run.textContent, offset, by);
@@ -2202,6 +2389,10 @@
           },
           end: place,
         };
+      }
+      var lineBefore = lineBreakBeside(place.run, -1);
+      if (lineBefore !== null) {
+        return takingBreak(place, lineBefore);
       }
       // a field takes no character, and the one beyond it is not the key's
       if (holdsField(besideOf(place.run, -1))) {
@@ -2234,6 +2425,10 @@
           paragraph: place.paragraph,
         },
       };
+    }
+    var lineAfter = lineBreakBeside(place.run, 1);
+    if (lineAfter !== null) {
+      return takingBreak(place, lineAfter);
     }
     if (holdsField(besideOf(place.run, 1))) {
       return null;
@@ -2562,6 +2757,21 @@
       return;
     }
 
+    if (type === "insertLineBreak") {
+      if (outOfScope(at)) {
+        refuse(event, "outOfScope", at);
+        return;
+      }
+      var broken = breakLineAt(at);
+      if (broken === null) {
+        refuse(event, "range", at);
+        return;
+      }
+      event.preventDefault();
+      restore(broken);
+      return;
+    }
+
     if (type === "insertFromPaste") {
       var pasted = event.dataTransfer
         ? event.dataTransfer.getData("text/plain")
@@ -2620,7 +2830,7 @@
 
     var text = replacing[type];
     if (text === undefined) {
-      refuse(event, named[type] || "unsupportedEdit", at);
+      refuse(event, "unsupportedEdit", at);
       return;
     }
 

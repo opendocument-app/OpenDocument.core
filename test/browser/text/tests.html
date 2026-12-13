@@ -113,7 +113,7 @@
       >
       <!-- Two lines of one paragraph, as a `text:line-break` renders. -->
       <x-p data-odr-id="95" style="display:block"
-        ><x-s data-odr-id="96">one</x-s><br /><x-s></x-s
+        ><x-s data-odr-id="96">one</x-s><br data-odr-id="101" /><x-s></x-s
         ><x-s data-odr-id="97">two</x-s><wbr></x-p
       >
     </div>
@@ -581,10 +581,6 @@
       check("so is a rule", input("insertHorizontalRule") === "refused");
       check("under the same reason", refusals.pop() === "unsupportedEdit 1007");
       refusals = [];
-
-      select(run(11).firstChild, 3);
-      check("a soft line break is refused", input("insertLineBreak") === "refused");
-      check("by the name the reader knows", refusals.pop() === "newLine 1001");
 
       // A paragraph holding no run has nothing an operation can name, so the
       // edit is taken and changes nothing rather than being refused.
@@ -1600,19 +1596,144 @@
         JSON.stringify(ops())
       );
 
-      // Backspace at the start of the second line: the line break has no
-      // address, so nothing an operation names goes, and no character of the
-      // paragraph either.
+      // ---------------------------------------------------- line breaks
+
+      // A range stated over the line break takes it and no character.
       reset();
       var lines = paragraph(95);
-      var lineBreak = lines.querySelector("br");
+      var lineBreak = lines.querySelector("br[data-odr-id]");
       var at = Array.prototype.indexOf.call(lines.childNodes, lineBreak);
       select(lines, at, lines, at + 1);
       input("deleteContentBackward");
       check(
-        "Backspace over a line break takes no character",
-        lines.textContent === "onetwo" && ops().length === 0,
+        "Backspace over a line break takes it and no character",
+        lines.textContent === "onetwo" &&
+          lines.querySelector("br[data-odr-id]") === null &&
+          JSON.stringify(ops()) === '[{"op":"removeElement","id":101}]',
         lines.textContent + " " + JSON.stringify(ops())
+      );
+      check(
+        "and the empty line after it with it",
+        lines.querySelectorAll("x-s:not([data-odr-id])").length === 0,
+        lines.innerHTML
+      );
+      odr.editing.undo();
+      check(
+        "undo brings the line break back where it was",
+        lines.querySelector("br[data-odr-id]").nextSibling.nodeName === "X-S" &&
+          run(96).nextSibling === lines.querySelector("br[data-odr-id]")
+      );
+
+      // A collapsed caret at the start of the second line: the key's range is
+      // the line break.
+      reset();
+      select(run(97).firstChild, 0);
+      input("deleteContentBackward");
+      check(
+        "Backspace at the start of a line takes the line break",
+        paragraph(95).textContent === "onetwo" &&
+          JSON.stringify(ops()) === '[{"op":"removeElement","id":101}]',
+        JSON.stringify(ops())
+      );
+      check("and leaves the caret where it was", caret() === "97:0", caret());
+      reset();
+      select(run(96).firstChild, 3);
+      input("deleteContentForward");
+      check(
+        "Delete at the end of a line takes the line break",
+        JSON.stringify(ops()) === '[{"op":"removeElement","id":101}]',
+        JSON.stringify(ops())
+      );
+
+      // Shift+Enter in the middle of a run cuts it, as Enter does, and puts a
+      // line break between the halves.
+      reset();
+      select(run(31).firstChild, 2);
+      check("a soft line break is taken", input("insertLineBreak") === "taken");
+      var broken = ops();
+      check(
+        "in the middle of a run it is three ops",
+        broken.length === 3 &&
+          broken[0].op === "deleteText" &&
+          broken[0].text === "ird" &&
+          broken[1].op === "insertRun" &&
+          broken[1].after === 31 &&
+          broken[1].text === "ird" &&
+          broken[2].op === "insertLineBreak" &&
+          broken[2].after === 31,
+        JSON.stringify(broken)
+      );
+      check(
+        "the page shows the break between the halves",
+        paragraph(30).innerHTML.indexOf(
+          'third'.slice(0, 2) + '</x-s><br data-odr-id="' + broken[2].id + '"'
+        ) !== -1,
+        paragraph(30).innerHTML
+      );
+      check("and the caret opens the next line", caret() === broken[1].id + ":0", caret());
+      check("the paragraph stays one", texts().split("|").length === 4);
+
+      // At the end of a paragraph the new last line holds nothing, so the
+      // line box is a `br`, as a fresh render writes it.
+      reset();
+      select(run(31).firstChild, 5);
+      input("insertLineBreak");
+      check(
+        "at the end of a paragraph the last line shows",
+        paragraph(30).lastChild.nodeName === "BR" &&
+          !paragraph(30).lastChild.hasAttribute("data-odr-id"),
+        paragraph(30).innerHTML
+      );
+      input("insertText", "x");
+      check(
+        "text typed there opens a run after the break",
+        JSON.stringify(ops().map(function (op) {
+          return op.op;
+        })) === '["insertLineBreak","insertRun"]' &&
+          ops()[1].parent === 30 &&
+          paragraph(30).lastChild.nodeName === "WBR",
+        JSON.stringify(ops())
+      );
+      reset();
+      select(run(31).firstChild, 5);
+      input("insertLineBreak");
+      input("deleteContentBackward");
+      check(
+        "Backspace there takes the break back off",
+        ops().length === 0 || ops()[ops().length - 1].op === "removeElement",
+        JSON.stringify(ops())
+      );
+      check(
+        "and the last line goes with it",
+        paragraph(30).querySelector("br[data-odr-id]") === null &&
+          paragraph(30).lastChild.nodeName === "WBR",
+        paragraph(30).innerHTML
+      );
+
+      // At the start of a run the break goes before it, and in a paragraph
+      // holding no run it is the paragraph's.
+      reset();
+      select(run(31).firstChild, 0);
+      input("insertLineBreak");
+      check(
+        "at the start of a run the break goes before it",
+        ops()[0].op === "insertLineBreak" && ops()[0].before === 31,
+        JSON.stringify(ops())
+      );
+      reset();
+      var bare = paragraph(40);
+      select(bare, 0);
+      input("insertLineBreak");
+      check(
+        "in a paragraph holding no run the break is its own",
+        ops().length === 1 && ops()[0].parent === 40,
+        JSON.stringify(ops())
+      );
+      odr.editing.undo();
+      check(
+        "and undo takes it out",
+        bare.querySelector("br[data-odr-id]") === null &&
+          bare.querySelector("img") !== null
       );
 
       // ---------------------------------------------- what is not an edit

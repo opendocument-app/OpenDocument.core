@@ -253,6 +253,12 @@ public:
     throw UnsupportedOperation();
   }
 
+  /// A line break as the last child of the paragraph @p element_id.
+  virtual ElementIdentifier element_append_line_break(
+      [[maybe_unused]] const ElementIdentifier element_id) const {
+    throw UnsupportedOperation();
+  }
+
   [[nodiscard]] virtual const TextRootAdapter *
   text_root_adapter([[maybe_unused]] const ElementIdentifier element_id) const {
     return nullptr;
@@ -692,6 +698,13 @@ public:
   text_insert([[maybe_unused]] const ElementIdentifier element_id,
               [[maybe_unused]] const Placement where,
               [[maybe_unused]] const std::string &text) const {
+    throw UnsupportedOperation();
+  }
+
+  /// A line break beside @p element_id, styled as the run.
+  virtual ElementIdentifier
+  text_insert_line_break([[maybe_unused]] const ElementIdentifier element_id,
+                         [[maybe_unused]] const Placement where) const {
     throw UnsupportedOperation();
   }
 
