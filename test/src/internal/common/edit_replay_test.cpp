@@ -574,6 +574,57 @@ TEST(EditReplay, a_table_names_the_paragraph_of_each_cell) {
   EXPECT_THROW(std::ignore = replay.apply(op({"0:4"})), std::invalid_argument);
 }
 
+TEST(EditReplay, a_text_table_takes_the_row_and_column_ops_by_its_id) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const ElementIdentifier table =
+      replay
+          .apply(envelope({{{"op", "insertTable"},
+                            {"before", paragraph_id(document, 0)},
+                            {"rows", 1},
+                            {"columns", 1},
+                            {"id", "0:1"},
+                            {"paragraphs", {"0:2"}}}}))
+          .at("ids")
+          .at("0:1");
+  const nlohmann::json result =
+      replay.apply(envelope({{{"op", "insertRows"},
+                              {"id", table},
+                              {"row", 1},
+                              {"count", 2},
+                              {"paragraphs", {"0:3", "0:4"}}},
+                             {{"op", "insertColumns"},
+                              {"id", table},
+                              {"column", 0},
+                              {"count", 1},
+                              {"paragraphs", {"0:5", "0:6", "0:7"}}}}));
+  EXPECT_EQ(document.element_by_id(table).as_table().dimensions().rows, 3);
+  EXPECT_EQ(document.element_by_id(table).as_table().dimensions().columns, 2);
+  EXPECT_EQ(document.element_by_id(result.at("ids").at("0:6")).type(),
+            ElementType::paragraph);
+  EXPECT_EQ(
+      result.at("inverse").at(1),
+      (nlohmann::json{
+          {"op", "deleteRows"}, {"id", table}, {"row", 1}, {"count", 2}}));
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(document.element_by_id(table).as_table().dimensions().rows, 1);
+  EXPECT_EQ(document.element_by_id(table).as_table().dimensions().columns, 1);
+  EXPECT_THROW(std::ignore =
+                   replay.apply(envelope({{{"op", "insertRows"},
+                                           {"id", table},
+                                           {"row", 0},
+                                           {"count", 1},
+                                           {"paragraphs", {"0:8", "0:9"}}}})),
+               std::invalid_argument);
+  EXPECT_EQ(document.element_by_id(table).as_table().dimensions().rows, 1);
+  EXPECT_THROW(std::ignore =
+                   replay.apply(envelope({{{"op", "insertRows"},
+                                           {"id", paragraph_id(document, 1)},
+                                           {"row", 0},
+                                           {"count", 1}}})),
+               std::invalid_argument);
+}
+
 TEST(EditReplay, a_colour_of_null_is_automatic_on_a_run_and_refused_on_a_cell) {
   EXPECT_EQ(
       internal::parse_text_style(nlohmann::json::parse(R"({"color":null})"))

@@ -1471,6 +1471,11 @@ final class DocumentCreateTests: XCTestCase {
     let table = try document.insertTable(before: first, rows: 2, columns: 3)
     XCTAssertEqual(table.dimensions.rows, 2)
     XCTAssertThrowsError(try document.insertTable(before: first, rows: 0, columns: 1))
+    try table.insertRows(at: 1, count: 2)
+    try table.deleteColumns(at: 0, count: 1)
+    XCTAssertEqual(table.dimensions.rows, 4)
+    XCTAssertEqual(table.dimensions.columns, 2)
+    XCTAssertThrowsError(try table.insertColumns(at: 3, count: 1))
   }
 
   func testMoveAndRemoveSheets() throws {

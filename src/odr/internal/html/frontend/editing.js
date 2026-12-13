@@ -747,6 +747,31 @@
       return delegate("insertTable", request || {});
     },
 
+    /// Inserts `count` (1) rows above the caret's cell, below it with
+    /// `after`. A merge the new rows fall into grows over them. False where
+    /// refused.
+    insertTableRow: function (request) {
+      return delegate("insertTableRow", request || {});
+    },
+
+    /// Removes the rows the caret's cell spans; refused where a merge starts
+    /// in them and reaches past, or they are all the table has. A delete
+    /// cannot be taken back once the page is connected.
+    removeTableRow: function () {
+      return delegate("removeTableRow");
+    },
+
+    /// `insertTableRow` for columns, left of the caret's cell or right of it
+    /// with `after`.
+    insertTableColumn: function (request) {
+      return delegate("insertTableColumn", request || {});
+    },
+
+    /// `removeTableRow` for columns.
+    removeTableColumn: function () {
+      return delegate("removeTableColumn");
+    },
+
     /// Removes the `page`-th slide, else the selected one, else the current
     /// one. False where refused.
     removeSlide: function (request) {

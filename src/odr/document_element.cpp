@@ -909,6 +909,60 @@ TableDimensions Table::dimensions() const {
                    : TableDimensions();
 }
 
+namespace {
+
+/// @throws as `Table::insert_rows` and the rest describe.
+void check_table_edit(const std::uint32_t at, const std::uint32_t count,
+                      const std::uint32_t size, const bool insert,
+                      const std::uint32_t limit) {
+  if (count == 0) {
+    throw std::invalid_argument("a table edit takes at least one row or "
+                                "column");
+  }
+  if (insert ? at > size : at >= size || count > size - at) {
+    throw std::out_of_range("past the table's last row or column");
+  }
+  if (insert ? count > limit - std::min(size, limit) : count == size) {
+    throw std::invalid_argument(insert ? "a table takes at most 1000 rows "
+                                         "and 63 columns"
+                                       : "a table keeps a row and a column");
+  }
+}
+
+} // namespace
+
+void Table::insert_rows(const std::uint32_t row,
+                        const std::uint32_t count) const {
+  if (exists_()) {
+    check_table_edit(row, count, dimensions().rows, true, 1000);
+    m_adapter2->table_insert_rows(m_identifier, row, count);
+  }
+}
+
+void Table::delete_rows(const std::uint32_t row,
+                        const std::uint32_t count) const {
+  if (exists_()) {
+    check_table_edit(row, count, dimensions().rows, false, 0);
+    m_adapter2->table_delete_rows(m_identifier, row, count);
+  }
+}
+
+void Table::insert_columns(const std::uint32_t column,
+                           const std::uint32_t count) const {
+  if (exists_()) {
+    check_table_edit(column, count, dimensions().columns, true, 63);
+    m_adapter2->table_insert_columns(m_identifier, column, count);
+  }
+}
+
+void Table::delete_columns(const std::uint32_t column,
+                           const std::uint32_t count) const {
+  if (exists_()) {
+    check_table_edit(column, count, dimensions().columns, false, 0);
+    m_adapter2->table_delete_columns(m_identifier, column, count);
+  }
+}
+
 TableStyle Table::style() const {
   return exists_() ? m_adapter2->table_style(m_identifier) : TableStyle();
 }

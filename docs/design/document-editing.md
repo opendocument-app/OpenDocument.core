@@ -128,8 +128,8 @@ trusts it.
 | `setListLabel` | `id`, `from`, `label` | marks the paragraph's level of its list style with `label`, `{format}` for a numbered one or `{bullet}` for a bulleted one; see [`list-editing.md`](list-editing.md) | `setListLabel`, swapped |
 | `setCell` | `sheet`, `column`, `row`, `from`, `value` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | `setCell`, swapped |
 | `setCellStyle`, `setRowStyle`, `setColumnStyle` | as there, `from` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | swapped |
-| `insertRows`, `insertColumns` | `sheet`, `row` or `column`, `count` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | the delete |
-| `deleteRows`, `deleteColumns` | `sheet`, `row` or `column`, `count` | see [`spreadsheet-editing.md`](spreadsheet-editing.md) | none yet |
+| `insertRows`, `insertColumns` | `sheet` or `id`, `row` or `column`, `count`, `paragraphs` (with `id`) | see [`spreadsheet-editing.md`](spreadsheet-editing.md); with `id`, of a text table, `paragraphs` naming each new cell's paragraph row by row, see [`object-editing.md`](object-editing.md) | the delete |
+| `deleteRows`, `deleteColumns` | `sheet` or `id`, `row` or `column`, `count` | as the insert | none yet |
 | `insertSheet` | `index`, `name` (optional) | see [`structure-editing.md`](structure-editing.md) | `removeSheet` |
 | `removeSheet` | `sheet` | see [`structure-editing.md`](structure-editing.md) | `restoreElement` |
 | `moveSheet` | `sheet`, `index` | see [`structure-editing.md`](structure-editing.md) | `moveSheet`, swapped |

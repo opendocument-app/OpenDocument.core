@@ -1339,6 +1339,50 @@ Java_app_opendocument_core_Table_styleNative(JNIEnv *env, jobject,
   });
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Table_insertRowsNative(JNIEnv *env, jobject,
+                                                  jlong handle, jint row,
+                                                  jint count) {
+  guarded(env, [&] {
+    element(handle).as_table().insert_rows(
+        checked_integer<std::uint32_t>(row),
+        checked_integer<std::uint32_t>(count));
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Table_deleteRowsNative(JNIEnv *env, jobject,
+                                                  jlong handle, jint row,
+                                                  jint count) {
+  guarded(env, [&] {
+    element(handle).as_table().delete_rows(
+        checked_integer<std::uint32_t>(row),
+        checked_integer<std::uint32_t>(count));
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Table_insertColumnsNative(JNIEnv *env, jobject,
+                                                     jlong handle, jint column,
+                                                     jint count) {
+  guarded(env, [&] {
+    element(handle).as_table().insert_columns(
+        checked_integer<std::uint32_t>(column),
+        checked_integer<std::uint32_t>(count));
+  });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Table_deleteColumnsNative(JNIEnv *env, jobject,
+                                                     jlong handle, jint column,
+                                                     jint count) {
+  guarded(env, [&] {
+    element(handle).as_table().delete_columns(
+        checked_integer<std::uint32_t>(column),
+        checked_integer<std::uint32_t>(count));
+  });
+}
+
 // app.opendocument.core.TableColumn
 
 extern "C" JNIEXPORT jobject JNICALL

@@ -18,6 +18,12 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- Rows and columns of a text table come and go in odt and docx:
+  `Table::insert_rows`, `delete_rows`, `insert_columns` and
+  `delete_columns`, in the bindings too. Merges grow and shrink with them.
+  The sheet ops take an `id` for a text table, and
+  `odr.editing.insertTableRow`, `removeTableRow`, `insertTableColumn` and
+  `removeTableColumn` work at the caret's cell.
 - A table goes before a paragraph of the body in odt and docx:
   `Document::insert_table_before`, in the bindings too, as wide as the text,
   with plain borders and an empty paragraph in each cell. The op

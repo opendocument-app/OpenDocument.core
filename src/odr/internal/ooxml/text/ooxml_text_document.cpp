@@ -1155,6 +1155,188 @@ public:
     return m_document->style_registry().partial_table_style(node).table_style;
   }
 
+  /// A new row copies the merges across of the row at @p row (or the last);
+  /// where a merge down continues past the new rows' place they continue it.
+  void table_insert_rows(const ElementIdentifier element_id,
+                         const std::uint32_t row,
+                         const std::uint32_t count) const override {
+    std::vector<pugi::xml_node> rows = table_rows_(element_id);
+    const std::uint32_t template_row =
+        row < rows.size() ? row : rows.size() - 1;
+    const pugi::xml_node like = rows[template_row];
+    const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
+    pugi::xml_node last = rows.back();
+    for (std::uint32_t k = 0; k < count; ++k) {
+      pugi::xml_node node =
+          row < rows.size()
+              ? like.parent().insert_child_before("w:tr", rows[row])
+              : last.parent().insert_child_after("w:tr", last);
+      last = node;
+      if (const pugi::xml_node properties = like.child("w:trPr")) {
+        node.append_copy(properties);
+      }
+      for (const pugi::xml_node cell : like.children("w:tc")) {
+        const bool continues =
+            row < rows.size() &&
+            is_merge_continuation(cell.child("w:tcPr").child("w:vMerge"));
+        write_cell_(node.append_child("w:tc"), cell, continues, {});
+      }
+      const ElementIdentifier new_id =
+          parse_tree(*m_registry, m_document->numbering_registry(), node);
+      if (row < rows.size()) {
+        m_registry->insert_sibling_before(row_ids[row], new_id);
+      } else {
+        m_registry->append_child(element_id, new_id);
+      }
+    }
+  }
+
+  /// @throws UnsupportedOperation where a merge down starts in the rows and
+  /// continues past them.
+  void table_delete_rows(const ElementIdentifier element_id,
+                         const std::uint32_t row,
+                         const std::uint32_t count) const override {
+    std::vector<pugi::xml_node> rows = table_rows_(element_id);
+    if (row + count < rows.size()) {
+      for (const pugi::xml_node cell : rows[row + count].children("w:tc")) {
+        if (!is_merge_continuation(cell.child("w:tcPr").child("w:vMerge"))) {
+          continue;
+        }
+        const std::uint32_t grid_column = get_grid_column(cell);
+        for (std::uint32_t r = row; r < row + count; ++r) {
+          if (!is_merge_continuation(
+                  get_cell_at_grid_column(rows[r], grid_column)
+                      .child("w:tcPr")
+                      .child("w:vMerge"))) {
+            throw UnsupportedOperation();
+          }
+        }
+      }
+    }
+    const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
+    for (std::uint32_t r = row; r < row + count; ++r) {
+      m_registry->unlink_child(row_ids[r]);
+      rows[r].parent().remove_child(rows[r]);
+    }
+  }
+
+  /// New columns as wide as the grid column at @p column (or the last); a
+  /// cell spanning across their place spans them too.
+  void table_insert_columns(const ElementIdentifier element_id,
+                            const std::uint32_t column,
+                            const std::uint32_t count) const override {
+    std::vector<pugi::xml_node> rows = table_rows_(element_id);
+    pugi::xml_node grid = get_node(element_id).child("w:tblGrid");
+    std::vector<pugi::xml_node> columns;
+    for (const pugi::xml_node node : grid.children("w:gridCol")) {
+      columns.push_back(node);
+    }
+    const std::uint32_t template_column =
+        column < columns.size() ? column : columns.size() - 1;
+    const std::string width = columns[template_column].attribute("w:w").value();
+
+    const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
+    for (std::uint32_t r = 0; r < rows.size(); ++r) {
+      pugi::xml_node like;
+      pugi::xml_node before;
+      for (const pugi::xml_node cell : rows[r].children("w:tc")) {
+        const std::uint32_t start = get_grid_column(cell);
+        const std::uint32_t end = start + grid_span_(cell);
+        if (start <= template_column && template_column < end) {
+          like = cell;
+        }
+        if (start == column) {
+          before = cell;
+        }
+        if (start < column && column < end) {
+          set_grid_span_(cell, grid_span_(cell) + count);
+          like = {};
+          break;
+        }
+      }
+      if (!like) {
+        continue;
+      }
+      const std::vector<ElementIdentifier> cell_ids = children_of_(row_ids[r]);
+      std::uint32_t index = 0;
+      for (pugi::xml_node cell = rows[r].child("w:tc"); cell && cell != before;
+           cell = cell.next_sibling("w:tc")) {
+        ++index;
+      }
+      for (std::uint32_t k = 0; k < count; ++k) {
+        pugi::xml_node node = before
+                                  ? rows[r].insert_child_before("w:tc", before)
+                                  : rows[r].append_child("w:tc");
+        write_cell_(node, like, false, width);
+        const ElementIdentifier new_id =
+            parse_tree(*m_registry, m_document->numbering_registry(), node);
+        if (before) {
+          m_registry->insert_sibling_before(cell_ids[index], new_id);
+        } else {
+          m_registry->append_child(row_ids[r], new_id);
+        }
+      }
+    }
+    for (std::uint32_t k = 0; k < count; ++k) {
+      pugi::xml_node node =
+          column < columns.size()
+              ? grid.insert_child_before("w:gridCol", columns[column])
+              : grid.append_child("w:gridCol");
+      node.append_attribute("w:w").set_value(width.c_str());
+    }
+    relink_columns_(element_id);
+  }
+
+  /// @throws UnsupportedOperation where a cell starts among the columns and
+  /// spans past them.
+  void table_delete_columns(const ElementIdentifier element_id,
+                            const std::uint32_t column,
+                            const std::uint32_t count) const override {
+    std::vector<pugi::xml_node> rows = table_rows_(element_id);
+    const std::uint32_t end = column + count;
+    for (const pugi::xml_node row : rows) {
+      for (const pugi::xml_node cell : row.children("w:tc")) {
+        const std::uint32_t start = get_grid_column(cell);
+        if (start >= column && start < end && start + grid_span_(cell) > end) {
+          throw UnsupportedOperation();
+        }
+      }
+    }
+    const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
+    for (std::uint32_t r = 0; r < rows.size(); ++r) {
+      const std::vector<ElementIdentifier> cell_ids = children_of_(row_ids[r]);
+      std::uint32_t index = 0;
+      std::uint32_t start = 0;
+      std::vector<std::pair<pugi::xml_node, ElementIdentifier>> gone;
+      for (pugi::xml_node cell : rows[r].children("w:tc")) {
+        const std::uint32_t span = grid_span_(cell);
+        const std::uint32_t stop = start + span;
+        if (start >= column && stop <= end) {
+          gone.emplace_back(cell, cell_ids[index]);
+        } else if (start < column && stop > column) {
+          set_grid_span_(cell, span - (std::min(stop, end) - column));
+        }
+        start = stop;
+        ++index;
+      }
+      for (const auto &[cell, id] : gone) {
+        m_registry->unlink_child(id);
+        rows[r].remove_child(cell);
+      }
+    }
+    pugi::xml_node grid = get_node(element_id).child("w:tblGrid");
+    std::uint32_t at = 0;
+    for (pugi::xml_node node = grid.child("w:gridCol"); node;) {
+      const pugi::xml_node next = node.next_sibling("w:gridCol");
+      if (at >= column && at < end) {
+        grid.remove_child(node);
+      }
+      ++at;
+      node = next;
+    }
+    relink_columns_(element_id);
+  }
+
   [[nodiscard]] TableColumnStyle
   table_column_style(const ElementIdentifier element_id) const override {
     const pugi::xml_node node = get_node(element_id);
@@ -1632,6 +1814,115 @@ private:
       return inline_node;
     }
     return {};
+  }
+
+  /// The table's rows, each filling the grid with its cells alone.
+  /// @throws UnsupportedOperation for a row that skips grid columns, holds a
+  /// cell in a content control or fills a grid of another width.
+  [[nodiscard]] std::vector<pugi::xml_node>
+  table_rows_(const ElementIdentifier element_id) const {
+    const pugi::xml_node table = get_node(element_id);
+    std::uint32_t columns = 0;
+    for ([[maybe_unused]] const pugi::xml_node column :
+         table.child("w:tblGrid").children("w:gridCol")) {
+      ++columns;
+    }
+    std::vector<pugi::xml_node> rows;
+    for (const pugi::xml_node child : table.children()) {
+      const std::string_view name = child.name();
+      if (name == "w:tblPr" || name == "w:tblGrid") {
+        continue;
+      }
+      if (name != "w:tr" || child.child("w:trPr").child("w:gridBefore") ||
+          child.child("w:trPr").child("w:gridAfter") || child.child("w:sdt") ||
+          child.child("w:customXml")) {
+        throw UnsupportedOperation();
+      }
+      std::uint32_t filled = 0;
+      for (const pugi::xml_node cell : child.children("w:tc")) {
+        filled += grid_span_(cell);
+      }
+      if (filled != columns) {
+        throw UnsupportedOperation();
+      }
+      rows.push_back(child);
+    }
+    return rows;
+  }
+
+  /// The children of @p element_id, in order.
+  [[nodiscard]] std::vector<ElementIdentifier>
+  children_of_(const ElementIdentifier element_id) const {
+    std::vector<ElementIdentifier> result;
+    for (ElementIdentifier id = element_first_child(element_id);
+         id != null_element_id; id = element_next_sibling(id)) {
+      result.push_back(id);
+    }
+    return result;
+  }
+
+  [[nodiscard]] static std::uint32_t grid_span_(const pugi::xml_node cell) {
+    return cell.child("w:tcPr")
+        .child("w:gridSpan")
+        .attribute("w:val")
+        .as_uint(1);
+  }
+  static void set_grid_span_(pugi::xml_node cell, const std::uint32_t span) {
+    pugi::xml_node properties = cell.child("w:tcPr");
+    if (span <= 1) {
+      properties.remove_child("w:gridSpan");
+      return;
+    }
+    pugi::xml_node grid_span = properties.child("w:gridSpan");
+    if (!grid_span) {
+      // [ECMA-376] 17.4.66: `w:gridSpan` follows `w:cnfStyle` and `w:tcW`
+      pugi::xml_node before = properties.child("w:tcW");
+      if (!before) {
+        before = properties.child("w:cnfStyle");
+      }
+      grid_span = before ? properties.insert_child_after("w:gridSpan", before)
+                         : properties.prepend_child("w:gridSpan");
+    }
+    xml::set_attribute(grid_span, "w:val", std::to_string(span).c_str());
+  }
+
+  /// Fills @p cell as an empty one with the properties of @p like, less its
+  /// merge down unless @p continues; @p width, where given, replaces its
+  /// width and its span.
+  static void write_cell_(pugi::xml_node cell, const pugi::xml_node like,
+                          const bool continues, const std::string &width) {
+    if (const pugi::xml_node properties = like.child("w:tcPr")) {
+      pugi::xml_node copy = cell.append_copy(properties);
+      if (!continues) {
+        copy.remove_child("w:vMerge");
+      }
+      if (!width.empty()) {
+        copy.remove_child("w:gridSpan");
+        pugi::xml_node cell_width = copy.child("w:tcW");
+        if (!cell_width) {
+          cell_width = copy.prepend_child("w:tcW");
+        }
+        xml::set_attribute(cell_width, "w:w", width.c_str());
+        xml::set_attribute(cell_width, "w:type", "dxa");
+      }
+    }
+    pugi::xml_node paragraph = cell.append_child("w:p");
+    if (const pugi::xml_node properties = like.child("w:p").child("w:pPr")) {
+      paragraph.append_copy(properties);
+    }
+  }
+
+  /// Registers the table's columns afresh, after an edit changed them.
+  void relink_columns_(const ElementIdentifier element_id) const {
+    auto &table = m_registry->table_element_at(element_id);
+    table.first_column_id = null_element_id;
+    table.last_column_id = null_element_id;
+    for (const pugi::xml_node node :
+         get_node(element_id).child("w:tblGrid").children("w:gridCol")) {
+      m_registry->append_column(
+          element_id,
+          parse_tree(*m_registry, m_document->numbering_registry(), node));
+    }
   }
 
   /// A `w:vMerge` continues the merge above unless it says `w:val="restart"`.
