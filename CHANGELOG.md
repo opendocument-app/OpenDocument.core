@@ -18,6 +18,12 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A comment goes in and out of an odt or docx: `insert_annotation_before`,
+  `insert_annotation_after` and `append_annotation` with author, date and
+  one paragraph of text, in the bindings too, and `remove`. A docx without
+  comments gets the part, its relationship and content type. The op
+  `insertAnnotation` and `odr.editing.insertComment` put one at the caret; a
+  selection or Backspace takes it away.
 - Tab and Shift+Tab move the caret from cell to cell of a text table, and
   Tab past the last cell adds a row.
 - Rows and columns of a text table come and go in odt and docx:

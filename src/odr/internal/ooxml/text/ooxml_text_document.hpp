@@ -4,6 +4,7 @@
 
 #include <odr/internal/abstract/document.hpp>
 #include <odr/internal/common/document.hpp>
+#include <odr/internal/common/path.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_element_registry.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_list.hpp>
@@ -47,6 +48,9 @@ public:
                            const ListLabel &label);
   /// The relationship id of a new media part holding @p image.
   std::string add_media(const abstract::NewImage &image);
+  /// The `w:id` of a new `w:comment` holding @p annotation, with the comments
+  /// part where there is none.
+  std::string add_comment(const abstract::NewAnnotation &annotation);
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
@@ -59,6 +63,7 @@ private:
   pugi::xml_document m_styles_xml;
   pugi::xml_document m_numbering_xml;
   pugi::xml_document m_comments_xml;
+  AbsPath m_comments_path{"/word/comments.xml"};
 
   Relations m_document_relations;
 

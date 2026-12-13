@@ -17,11 +17,13 @@
 namespace odr::internal::abstract {
 class Document;
 class ParagraphAdapter;
+struct NewAnnotation;
 } // namespace odr::internal::abstract
 
 namespace odr {
 enum class FileType;
 enum class DocumentType;
+class Annotation;
 class DocumentFile;
 class Drawing;
 class Element;
@@ -174,6 +176,25 @@ public:
                                    const Measure &width,
                                    const Measure &height) const;
 
+  /// A comment by @p author at @p date (ISO 8601) in the text beside
+  /// @p anchor, holding one paragraph of @p text. It marks a point, not a
+  /// range. Its paragraph edits like any other; `remove` takes it out.
+  /// @throws std::invalid_argument for a line break in @p text.
+  [[nodiscard]] Annotation
+  insert_annotation_before(const Text &anchor, const std::string &author,
+                           const std::string &date,
+                           const std::string &text) const;
+  [[nodiscard]] Annotation
+  insert_annotation_after(const Text &anchor, const std::string &author,
+                          const std::string &date,
+                          const std::string &text) const;
+  /// A comment as the last child of @p paragraph; as
+  /// @ref insert_annotation_after.
+  [[nodiscard]] Annotation append_annotation(const Paragraph &paragraph,
+                                             const std::string &author,
+                                             const std::string &date,
+                                             const std::string &text) const;
+
   /// Splits @p paragraph after @p after - one of its descendants, or an
   /// element that does not exist to move every child - into a new paragraph
   /// of the same style. Refuses where an element between the two is one it
@@ -242,6 +263,9 @@ protected:
                                     const std::string &media_type,
                                     const Measure &width,
                                     const Measure &height) const;
+  [[nodiscard]] Annotation
+  insert_annotation_(const Text &anchor, Placement where,
+                     const internal::abstract::NewAnnotation &annotation) const;
   [[nodiscard]] Frame insert_image_(const Element &page, const Measure &x,
                                     const Measure &y, const Measure &width,
                                     const Measure &height,

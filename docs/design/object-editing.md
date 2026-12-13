@@ -118,12 +118,20 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
   `w:comment` from `comments.xml`. The renderer draws a marker and, while it
   is hovered or focused, a popover with author, date and text; the popover
   keeps layout as it is, where a margin note has no room in a flow view.
-  The comment's paragraphs carry no edit address yet, so the page leaves
-  them alone; a selection across a marker refuses. The range a comment
-  marks (`office:annotation-end`, `w:commentRangeStart`/`End`) is not read.
-- Write: `insert_annotation(range, author, text)`, its text edited like any
-  paragraph, `remove`. Author and date come from the host, as presence
-  names come today.
+  The range a comment marks (`office:annotation-end`,
+  `w:commentRangeStart`/`End`) is not read.
+- Insert and remove (landed): `insert_annotation_before`/`_after` a run and
+  `append_annotation` put a comment of one paragraph at a point, with
+  author and ISO 8601 date; `remove` takes it away. odf writes
+  `office:annotation` with `dc:creator`/`dc:date`; docx a
+  `w:commentReference` in the run and a `w:comment` in `comments.xml`, with
+  the part, its relationship and content type where there is none. A
+  removed comment's `w:comment` is left out at save and kept until then,
+  for an undo. Op `insertAnnotation`; the page's `insertComment({text,
+  author})` puts one at the caret, dated now, and the marker carries the
+  comment's address, so a selection or Backspace takes it away whole.
+- Next: the comment's text edited in place, in the popover; the range a
+  comment marks.
 - Later: replies and resolved state (`w15:commentsEx`, `office:annotation`
   with `loext:resolved`), pptx modern comments.
 

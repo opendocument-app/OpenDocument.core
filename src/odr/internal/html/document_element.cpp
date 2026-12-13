@@ -557,11 +557,15 @@ void html::translate_annotation(const Element &element,
                                 const WritingState &state) {
   const Annotation annotation = element.as_annotation();
 
+  // its address lets a range take the comment away whole
   state.out().write_element_begin(
       "x-annotation", HtmlElementOptions().set_inline(true).set_attributes(
-                          HtmlAttributesVector{{"tabindex", "0"},
-                                               {"contenteditable", "false"},
-                                               {"aria-label", "comment"}}));
+                          [&](const HtmlAttributeWriterCallback &clb) {
+                            clb("tabindex", "0");
+                            clb("contenteditable", "false");
+                            clb("aria-label", "comment");
+                            write_edit_address(element, state, clb);
+                          }));
   state.out().write_element_begin("aside", HtmlElementOptions());
 
   std::string head = annotation.author().value_or("");

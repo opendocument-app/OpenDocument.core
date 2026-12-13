@@ -549,6 +549,29 @@ TEST(EditReplay, a_picture_comes_as_base64_and_goes_by_its_inverse) {
                std::invalid_argument);
 }
 
+TEST(EditReplay, a_comment_names_its_paragraph_and_goes_by_its_inverse) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const nlohmann::json result =
+      replay.apply(envelope({{{"op", "insertAnnotation"},
+                              {"after", run_id(document, 0, 0)},
+                              {"id", "0:1"},
+                              {"paragraph", "0:2"},
+                              {"author", "Ann"},
+                              {"text", "note"}}}));
+  const ElementIdentifier created = result.at("ids").at("0:1");
+  const Annotation annotation = document.element_by_id(created).as_annotation();
+  ASSERT_TRUE(annotation);
+  EXPECT_EQ(annotation.author(), "Ann");
+  EXPECT_EQ(annotation.date(), std::nullopt);
+  EXPECT_EQ(annotation.first_child().identifier(), result.at("ids").at("0:2"));
+  EXPECT_EQ(
+      result.at("inverse"),
+      nlohmann::json::array({{{"op", "removeElement"}, {"id", created}}}));
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_FALSE(document.element_by_id(created));
+}
+
 TEST(EditReplay, a_table_names_the_paragraph_of_each_cell) {
   const Document document = text_document();
   EditReplay replay(document);

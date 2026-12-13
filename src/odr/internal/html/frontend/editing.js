@@ -740,6 +740,13 @@
       return delegate("insertImage", request || {});
     },
 
+    /// Inserts a comment holding `text`, one line, by `author`, dated now, at
+    /// the caret of a text page; a selection is replaced first. The selection
+    /// or Backspace takes one away. False where refused.
+    insertComment: function (request) {
+      return delegate("insertComment", request || {});
+    },
+
     /// Inserts a table of `rows` by `columns` (2 by 2) at the caret in the
     /// body: before the paragraph the caret opens, else splitting it there.
     /// False where refused.

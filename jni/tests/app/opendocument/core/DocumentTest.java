@@ -976,5 +976,12 @@ class DocumentTest {
             .asAnnotation();
     assertEquals("Ann", annotation.author());
     assertNull(annotation.date());
+
+    Annotation added =
+        document.appendAnnotation(paragraph.asParagraph(), "Bo", "2024-05-01T09:30:00Z", "more");
+    assertEquals("Bo", added.author());
+    assertThrows(
+        OdrException.class,
+        () -> document.appendAnnotation(paragraph.asParagraph(), "", "", "a\nb"));
   }
 }

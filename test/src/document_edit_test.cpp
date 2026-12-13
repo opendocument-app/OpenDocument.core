@@ -1109,8 +1109,8 @@ Document pptx_of(const std::string &paragraphs,
             R"(</p:txBody></p:sp></p:spTree></p:cSld></p:sld>)"}});
 }
 
-/// The @p ordinal -th element of @p type anywhere in @p document.
-Element nth_of_type(const Document &document, const ElementType type,
+/// The @p ordinal -th element of @p type in @p root, @p root itself counted.
+Element nth_of_type(const Element &root, const ElementType type,
                     const std::uint32_t ordinal) {
   std::uint32_t seen = 0;
   const auto walk = [&](this auto &&self, const Element element) -> Element {
@@ -1124,7 +1124,13 @@ Element nth_of_type(const Document &document, const ElementType type,
     }
     return {};
   };
-  return walk(document.root_element());
+  return walk(root);
+}
+
+/// The @p ordinal -th element of @p type anywhere in @p document.
+Element nth_of_type(const Document &document, const ElementType type,
+                    const std::uint32_t ordinal) {
+  return nth_of_type(document.root_element(), type, ordinal);
 }
 
 Element nth_run(const Document &document, const std::uint32_t ordinal) {
@@ -2212,6 +2218,53 @@ TEST(DocumentEdit, a_comment_reads_as_an_annotation_in_its_paragraph) {
     EXPECT_EQ(odr::text::translate(document), "ab\n");
     EXPECT_EQ(count_of(document, ElementType::paragraph), 2);
   }
+}
+
+TEST(DocumentEdit, a_comment_goes_in_edits_and_goes) {
+  const Document odt =
+      DecodedFile(open_strategy::open_file(
+                      std::make_shared<MemoryFile>(
+                          R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                          R"(<office:document office:mimetype=")"
+                          R"(application/vnd.oasis.opendocument.text">)"
+                          R"(<office:body><office:text><text:p>ab</text:p>)"
+                          R"(</office:text></office:body></office:document>)"),
+                      {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Document docx = docx_of(R"(<w:p><w:r><w:t>ab</w:t></w:r></w:p>)");
+
+  for (const Document &document : {odt, docx}) {
+    const Text run = nth_of_type(document, ElementType::text, 0).as_text();
+    const Annotation annotation = document.insert_annotation_after(
+        run, "Ann", "2024-05-01T09:30:00Z", "a  note");
+    EXPECT_EQ(annotation.previous_sibling(), run);
+    const Annotation last = document.append_annotation(
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph(), "", "",
+        "");
+    EXPECT_TRUE(last);
+    EXPECT_THROW(std::ignore = document.insert_annotation_before(run, "", "",
+                                                                 "two\nlines"),
+                 std::invalid_argument);
+
+    nth_of_type(annotation, ElementType::text, 0)
+        .as_text()
+        .set_content("a  changed note");
+    for (const Document &read : {document, reopened(document)}) {
+      const Annotation saved =
+          nth_of_type(read, ElementType::annotation, 0).as_annotation();
+      EXPECT_EQ(saved.author(), "Ann");
+      EXPECT_EQ(saved.date(), "2024-05-01T09:30:00Z");
+      EXPECT_EQ(text_of(saved), "a  changed note");
+      EXPECT_EQ(count_of(read, ElementType::annotation), 2);
+      EXPECT_EQ(odr::text::translate(read), "ab\n");
+    }
+
+    document.remove(annotation);
+    EXPECT_EQ(count_of(reopened(document), ElementType::annotation), 1);
+  }
+  EXPECT_EQ(part_of(docx, "word/comments.xml").find("changed note"),
+            std::string::npos);
 }
 
 TEST(DocumentEdit, a_pptx_picture_reads_as_a_frame_with_its_image) {

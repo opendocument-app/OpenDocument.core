@@ -320,6 +320,33 @@ Java_app_opendocument_core_Document_insertImageNative(
 }
 
 extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Document_insertAnnotationNative(
+    JNIEnv *env, jobject, jlong handle, jlong anchor_handle, jboolean after,
+    jstring author, jstring date, jstring text) {
+  return guarded(env, [&] {
+    const odr::Document &document = *from_handle<odr::Document>(handle);
+    const odr::Text anchor = element(anchor_handle).as_text();
+    const std::string a = to_string(env, author);
+    const std::string d = to_string(env, date);
+    const std::string t = to_string(env, text);
+    return wrap_element(
+        after == JNI_TRUE ? document.insert_annotation_after(anchor, a, d, t)
+                          : document.insert_annotation_before(anchor, a, d, t));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Document_appendAnnotationNative(
+    JNIEnv *env, jobject, jlong handle, jlong paragraph_handle, jstring author,
+    jstring date, jstring text) {
+  return guarded(env, [&] {
+    return wrap_element(from_handle<odr::Document>(handle)->append_annotation(
+        element(paragraph_handle).as_paragraph(), to_string(env, author),
+        to_string(env, date), to_string(env, text)));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_Document_appendImageNative(
     JNIEnv *env, jobject, jlong handle, jlong paragraph_handle, jbyteArray data,
     jstring media_type, jobject width, jobject height) {

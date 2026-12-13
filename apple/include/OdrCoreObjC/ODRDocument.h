@@ -179,6 +179,32 @@ NS_SWIFT_NAME(Document)
                                error:(NSError **)error
     NS_SWIFT_NAME(appendImage(to:data:mediaType:width:height:));
 
+/// A comment before `anchor` by `author` at `date` (ISO 8601), holding one
+/// paragraph of `text`.
+- (nullable ODRAnnotation *)insertAnnotationBefore:(ODRText *)anchor
+                                            author:(NSString *)author
+                                              date:(NSString *)date
+                                              text:(NSString *)text
+                                             error:(NSError **)error
+    NS_SWIFT_NAME(insertAnnotation(before:author:date:text:));
+
+/// A comment after `anchor`, as `insertAnnotation(before:)`.
+- (nullable ODRAnnotation *)insertAnnotationAfter:(ODRText *)anchor
+                                           author:(NSString *)author
+                                             date:(NSString *)date
+                                             text:(NSString *)text
+                                            error:(NSError **)error
+    NS_SWIFT_NAME(insertAnnotation(after:author:date:text:));
+
+/// A comment as the last child of `paragraph`, as
+/// `insertAnnotation(before:)`.
+- (nullable ODRAnnotation *)appendAnnotationTo:(ODRParagraph *)paragraph
+                                        author:(NSString *)author
+                                          date:(NSString *)date
+                                          text:(NSString *)text
+                                         error:(NSError **)error
+    NS_SWIFT_NAME(appendAnnotation(to:author:date:text:));
+
 /// Splits `paragraph` after `after` — one of its descendants — into a new
 /// paragraph of the same style. A `nil` `after` moves every child.
 - (nullable ODRParagraph *)splitParagraph:(ODRParagraph *)paragraph

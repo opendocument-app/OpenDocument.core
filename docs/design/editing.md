@@ -114,7 +114,7 @@ page takes the call of that name, so a host can hide its control.
 Every page takes `insertImage`, at the caret or on a page, and a text page
 `insertTable`, at the caret in the body, and `insertTableRow`,
 `removeTableRow`, `insertTableColumn` and `removeTableColumn` at the caret's
-cell; see
+cell, and `insertComment` at the caret; see
 [object editing](object-editing.md). A presentation or drawing page also takes
 `slideLayouts`, `insertSlide` and `insertTextBox`, and a presentation
 `removeSlide` and `moveSlide`. A workbook's

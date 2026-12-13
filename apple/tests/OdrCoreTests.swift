@@ -1481,6 +1481,13 @@ final class DocumentCreateTests: XCTestCase {
     let annotation = try XCTUnwrap(root.firstDescendant(ofType: Annotation.self))
     XCTAssertEqual(annotation.author, "Ann")
     XCTAssertNil(annotation.date)
+
+    let paragraph = try XCTUnwrap(root.firstDescendant(ofType: Paragraph.self))
+    let added = try document.appendAnnotation(
+      to: paragraph, author: "Bo", date: "2024-05-01T09:30:00Z", text: "more")
+    XCTAssertEqual(added.author, "Bo")
+    XCTAssertThrowsError(
+      try document.appendAnnotation(to: paragraph, author: "", date: "", text: "a\nb"))
   }
 
   func testATableGoesBeforeAParagraphOfTheBody() throws {

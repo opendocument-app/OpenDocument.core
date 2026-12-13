@@ -160,6 +160,14 @@ struct NewImage final {
   Measure height;
 };
 
+/// A comment as an edit writes one: one paragraph of plain text.
+struct NewAnnotation final {
+  std::string author;
+  /// ISO 8601, as both formats write it.
+  std::string date;
+  std::string text;
+};
+
 /// A presentation's slides.
 class PresentationAdapter {
 public:
@@ -290,6 +298,12 @@ public:
   virtual ElementIdentifier
   element_append_image([[maybe_unused]] const ElementIdentifier element_id,
                        [[maybe_unused]] const NewImage &image) const {
+    throw UnsupportedOperation();
+  }
+  /// A comment as the last child of the paragraph @p element_id.
+  virtual ElementIdentifier element_append_annotation(
+      [[maybe_unused]] const ElementIdentifier element_id,
+      [[maybe_unused]] const NewAnnotation &annotation) const {
     throw UnsupportedOperation();
   }
 
@@ -791,6 +805,13 @@ public:
   text_insert_image([[maybe_unused]] const ElementIdentifier element_id,
                     [[maybe_unused]] const Placement where,
                     [[maybe_unused]] const NewImage &image) const {
+    throw UnsupportedOperation();
+  }
+  /// A comment beside the text @p element_id, in its paragraph.
+  virtual ElementIdentifier text_insert_annotation(
+      [[maybe_unused]] const ElementIdentifier element_id,
+      [[maybe_unused]] const Placement where,
+      [[maybe_unused]] const NewAnnotation &annotation) const {
     throw UnsupportedOperation();
   }
 

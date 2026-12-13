@@ -404,6 +404,65 @@ Frame Document::insert_image_(const Text &anchor, const Placement where,
   return {adapter, identifier, adapter->frame_adapter(identifier)};
 }
 
+namespace {
+
+internal::abstract::NewAnnotation new_annotation(const std::string &author,
+                                                 const std::string &date,
+                                                 const std::string &text) {
+  if (text.find_first_of("\r\n") != std::string::npos) {
+    throw std::invalid_argument("a comment holds one paragraph");
+  }
+  return {.author = author, .date = date, .text = text};
+}
+
+} // namespace
+
+Annotation Document::insert_annotation_before(const Text &anchor,
+                                              const std::string &author,
+                                              const std::string &date,
+                                              const std::string &text) const {
+  return insert_annotation_(anchor, Placement::before,
+                            new_annotation(author, date, text));
+}
+
+Annotation Document::insert_annotation_after(const Text &anchor,
+                                             const std::string &author,
+                                             const std::string &date,
+                                             const std::string &text) const {
+  return insert_annotation_(anchor, Placement::after,
+                            new_annotation(author, date, text));
+}
+
+Annotation Document::insert_annotation_(
+    const Text &anchor, const Placement where,
+    const internal::abstract::NewAnnotation &annotation) const {
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const ElementIdentifier anchor_id = check_(anchor);
+  const internal::abstract::TextAdapter *runs =
+      adapter->text_adapter(anchor_id);
+  if (runs == nullptr) {
+    throw std::invalid_argument("element " + std::to_string(anchor_id) +
+                                " is not a text element");
+  }
+  const ElementIdentifier identifier =
+      runs->text_insert_annotation(anchor_id, where, annotation);
+  return {adapter, identifier, adapter->annotation_adapter(identifier)};
+}
+
+Annotation Document::append_annotation(const Paragraph &paragraph,
+                                       const std::string &author,
+                                       const std::string &date,
+                                       const std::string &text) const {
+  const internal::abstract::NewAnnotation annotation =
+      new_annotation(author, date, text);
+  ElementIdentifier paragraph_id{};
+  std::ignore = paragraphs_(paragraph, paragraph_id);
+  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const ElementIdentifier identifier =
+      adapter->element_append_annotation(paragraph_id, annotation);
+  return {adapter, identifier, adapter->annotation_adapter(identifier)};
+}
+
 Frame Document::append_image(const Paragraph &paragraph,
                              const std::string &data,
                              const std::string &media_type,

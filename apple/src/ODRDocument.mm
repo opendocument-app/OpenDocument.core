@@ -90,6 +90,7 @@ std::string bytes_of(NSData *data) {
 - (nullable ODRText *)wrapText:(odr::Text)handle;
 - (nullable ODRParagraph *)wrapParagraph:(odr::Paragraph)handle;
 - (nullable ODRFrame *)wrapFrame:(odr::Frame)handle;
+- (nullable ODRAnnotation *)wrapAnnotation:(odr::Annotation)handle;
 @end
 
 @implementation ODRDocument {
@@ -327,6 +328,48 @@ std::string bytes_of(NSData *data) {
                                to_string(mediaType), width.handle.value(),
                                height.handle.value())];
   });
+}
+
+- (nullable ODRAnnotation *)insertAnnotationBefore:(ODRText *)anchor
+                                            author:(NSString *)author
+                                              date:(NSString *)date
+                                              text:(NSString *)text
+                                             error:(NSError **)error {
+  return guarded(error, [&]() -> ODRAnnotation * {
+    return [self wrapAnnotation:_handle->insert_annotation_before(
+                                    anchor.handle.as_text(), to_string(author),
+                                    to_string(date), to_string(text))];
+  });
+}
+
+- (nullable ODRAnnotation *)insertAnnotationAfter:(ODRText *)anchor
+                                           author:(NSString *)author
+                                             date:(NSString *)date
+                                             text:(NSString *)text
+                                            error:(NSError **)error {
+  return guarded(error, [&]() -> ODRAnnotation * {
+    return [self wrapAnnotation:_handle->insert_annotation_after(
+                                    anchor.handle.as_text(), to_string(author),
+                                    to_string(date), to_string(text))];
+  });
+}
+
+- (nullable ODRAnnotation *)appendAnnotationTo:(ODRParagraph *)paragraph
+                                        author:(NSString *)author
+                                          date:(NSString *)date
+                                          text:(NSString *)text
+                                         error:(NSError **)error {
+  return guarded(error, [&]() -> ODRAnnotation * {
+    return [self
+        wrapAnnotation:_handle->append_annotation(
+                           paragraph.handle.as_paragraph(), to_string(author),
+                           to_string(date), to_string(text))];
+  });
+}
+
+- (nullable ODRAnnotation *)wrapAnnotation:(odr::Annotation)handle {
+  return static_cast<ODRAnnotation *>(
+      [ODRElement elementWithHandle:std::move(handle) owner:self]);
 }
 
 - (nullable ODRFrame *)wrapFrame:(odr::Frame)handle {

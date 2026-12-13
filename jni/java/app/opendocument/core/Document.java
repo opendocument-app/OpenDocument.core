@@ -182,6 +182,37 @@ public class Document extends NativeResource {
     }
   }
 
+  /** A comment before a run: an author, an ISO 8601 date and one paragraph of text. */
+  public Annotation insertAnnotationBefore(Text anchor, String author, String date, String text) {
+    try {
+      return new Annotation(
+          insertAnnotationNative(handle(), anchor.handle(), false, author, date, text), this);
+    } finally {
+      anchor.keepAlive();
+    }
+  }
+
+  /** A comment after a run, as {@link #insertAnnotationBefore}. */
+  public Annotation insertAnnotationAfter(Text anchor, String author, String date, String text) {
+    try {
+      return new Annotation(
+          insertAnnotationNative(handle(), anchor.handle(), true, author, date, text), this);
+    } finally {
+      anchor.keepAlive();
+    }
+  }
+
+  /** A comment as the last child of a paragraph, as {@link #insertAnnotationBefore}. */
+  public Annotation appendAnnotation(
+      Paragraph paragraph, String author, String date, String text) {
+    try {
+      return new Annotation(
+          appendAnnotationNative(handle(), paragraph.handle(), author, date, text), this);
+    } finally {
+      paragraph.keepAlive();
+    }
+  }
+
   /** Splits before every child of the paragraph. */
   public Paragraph splitParagraph(Paragraph paragraph) {
     return splitParagraph(paragraph, null);
@@ -298,6 +329,12 @@ public class Document extends NativeResource {
       String mediaType,
       Measure width,
       Measure height);
+
+  private native long insertAnnotationNative(
+      long handle, long anchorHandle, boolean after, String author, String date, String text);
+
+  private native long appendAnnotationNative(
+      long handle, long paragraphHandle, String author, String date, String text);
 
   private native long splitParagraphNative(long handle, long paragraphHandle, long afterHandle);
 

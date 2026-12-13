@@ -1032,3 +1032,10 @@ def test_a_comment_reads_as_an_annotation(tmp_path):
     ).as_annotation()
     assert annotation.author() == "Ann"
     assert annotation.date() is None
+
+    added = document.append_annotation(
+        paragraph.as_paragraph(), "Bo", "2024-05-01T09:30:00Z", "more"
+    )
+    assert added.author() == "Bo"
+    with pytest.raises(ValueError):
+        document.append_annotation(paragraph.as_paragraph(), "", "", "a\nb")
