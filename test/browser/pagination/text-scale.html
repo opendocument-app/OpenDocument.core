@@ -1,0 +1,283 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Text scale checks</title>
+<pre id="results">Running…</pre>
+<script>
+  (async function () {
+    var lines = [],
+      failures = 0;
+    function check(ok, message) {
+      lines.push((ok ? "PASS " : "FAIL ") + message);
+      if (!ok) ++failures;
+      document.getElementById("results").textContent = lines.join("\n");
+    }
+    function delay(ms) {
+      return new Promise(function (resolve) {
+        setTimeout(resolve, ms);
+      });
+    }
+    async function until(predicate) {
+      for (var i = 0; i < 400; ++i) {
+        if (predicate()) return true;
+        await delay(20);
+      }
+      return false;
+    }
+    async function load(frame) {
+      document.body.appendChild(frame);
+      await until(function () {
+        var w = frame.contentWindow;
+        return w.odr && w.odr.setTextScale && w.odr.editing;
+      });
+      return frame.contentWindow;
+    }
+    var paragraphs = "";
+    for (var n = 0; n < 200; ++n)
+      paragraphs +=
+        '<x-p data-odr-id="p' +
+        n +
+        '" style="line-height:14pt"><x-s data-odr-id="s' +
+        n +
+        '" style="font-size:12pt">Paragraph ' +
+        n +
+        " with a few words to wrap</x-s></x-p>";
+    var frame = document.createElement("iframe");
+    frame.style.cssText = "width:400px;height:600px;border:0";
+    frame.srcdoc =
+      '<!doctype html><base href="' +
+      location.href +
+      '"><link rel="stylesheet" href="document.css">' +
+      '<style>x-p{display:block;margin:0}</style><body data-odr-editable="true">' +
+      '<div data-odr-pagination="false"><div class="odr-pagination-original">' +
+      '<div class="odr-text-flow">' +
+      '<x-p data-odr-id="plain"><x-s data-odr-id="unsized">Unsized</x-s></x-p>' +
+      '<svg><text id="shape" style="font-size:20px">Fitted</text></svg>' +
+      paragraphs +
+      "</div></div>" +
+      '<template data-odr-page-template="root" data-odr-next-layout="root" data-odr-master-page="">' +
+      '<div class="odr-page-outer odr-pagination-page odr-page" style="width:300px;height:400px">' +
+      '<div class="odr-pagination-inner" style="margin:20px">' +
+      '<div class="odr-pagination-header"><x-s style="font-size:8pt">Header</x-s></div>' +
+      '<div class="odr-pagination-body"></div></div></div></template></div>' +
+      '<script src="blocks.js"><\/script><script src="search.js"><\/script>' +
+      '<script src="editing.js"><\/script><script src="document-view.js"><\/script>' +
+      '<script src="pagination.js"><\/script><script src="text-scale.js"><\/script>' +
+      '<script src="viewport.js"><\/script><script src="document.js"><\/script>';
+    try {
+      var w = await load(frame),
+        d = w.document;
+      function px(selector) {
+        return parseFloat(
+          w.getComputedStyle(d.querySelector(selector)).fontSize,
+        );
+      }
+      var reported = [];
+      w.odr.onTextScaleChange = function (scale) {
+        reported.push(scale);
+      };
+      var sized = d.querySelector('[data-odr-id="s0"]');
+      check(w.odr.getTextScale() === 1, "opens at 1");
+      check(
+        sized.getAttribute("style") === "font-size:12pt",
+        "a view never scaled keeps the sizes core wrote",
+      );
+      var unsized = px('[data-odr-id="unsized"]');
+
+      // the reader is at paragraph 100, the text read is where the line at
+      // 80px is crossed
+      var target = d.querySelector('[data-odr-id="p100"]');
+      w.scrollTo(0, target.getBoundingClientRect().top + w.scrollY - 79);
+      var read = d.caretRangeFromPoint(w.innerWidth / 2, 80);
+      check(target.contains(read.startContainer), "reads paragraph 100");
+      var before = read.getBoundingClientRect().top;
+      check(w.odr.setTextScale(2) === 2, "scales the text");
+      check(px('[data-odr-id="s0"]') === 32, "a size stated in pt doubles");
+      check(
+        parseFloat(
+          w.getComputedStyle(d.querySelector('[data-odr-id="p0"]')).lineHeight,
+        ) ===
+          Math.round(14 * 4 * 2) / 3 ||
+          Math.abs(
+            parseFloat(
+              w.getComputedStyle(d.querySelector('[data-odr-id="p0"]'))
+                .lineHeight,
+            ) -
+              (14 * 4 * 2) / 3,
+          ) < 0.1,
+        "a line height stated in pt doubles",
+      );
+      check(
+        px('[data-odr-id="unsized"]') === unsized * 2,
+        "unsized text doubles",
+      );
+      check(px("#shape") === 20, "text fitted to a shape keeps its size");
+      check(
+        Math.abs(read.getBoundingClientRect().top - before) < 2,
+        "the text at the top of the viewport stays there: " +
+          before +
+          " → " +
+          read.getBoundingClientRect().top,
+      );
+      check(
+        reported.length === 1 && reported[0] === 2,
+        "onTextScaleChange reports the scale",
+      );
+
+      // what an edit or an undo puts back in
+      var added = d.createElement("x-s");
+      added.setAttribute("style", "font-size:10pt");
+      added.textContent = "Added";
+      d.querySelector('[data-odr-id="p1"]').appendChild(added);
+      sized.setAttribute("style", "font-size:12pt");
+      await delay(0);
+      check(
+        w.getComputedStyle(added).fontSize === "26.6667px" ||
+          Math.abs(parseFloat(w.getComputedStyle(added).fontSize) - 80 / 3) <
+            0.01,
+        "text put in later scales",
+      );
+      check(px('[data-odr-id="s0"]') === 32, "a size put back scales");
+
+      check(w.odr.setTextScale(9) === 4, "clamped to 4");
+      check(w.odr.setTextScale(0.1) === 0.5, "clamped to 0.5");
+      check(w.odr.setTextScale("x") === 0.5, "not a number changes nothing");
+      w.odr.setTextScale(2);
+
+      // the editor reports and records the size the document states
+      w.odr.editing.enable();
+      var style = null;
+      w.odr.onSelectionChange = function (value) {
+        style = value;
+      };
+      var run = d.querySelector('[data-odr-id="s3"]');
+      w.odr.documentView.restore({
+        anchor: { element: run, offset: 0 },
+        focus: { element: run, offset: 9 },
+      });
+      await until(function () {
+        return style !== null;
+      });
+      check(
+        style && style.size === "12pt",
+        "the selection reports the stated size: " + (style && style.size),
+      );
+      w.odr.editing.format({ size: "20pt" });
+      await delay(0);
+      var ops = JSON.parse(w.odr.editing.getOperations()).ops;
+      var last = ops[ops.length - 1];
+      check(
+        last.op === "setTextStyle" && last.from.size === "12pt",
+        "an op carries the stated size: " + JSON.stringify(last.from),
+      );
+      check(
+        Math.abs(px('[data-odr-id="s3"]') - (20 * 4 * 2) / 3) < 0.1,
+        "a size set while scaled scales",
+      );
+      w.odr.editing.disable();
+
+      // pages: more of them, and the reader's text still at the top
+      var api = w.odr.pagination;
+      w.odr.setTextScale(1);
+      api.setOptions({ enabled: true, animate: false });
+      await until(function () {
+        return api.getState().active && api.getState().pageCount > 2;
+      });
+      w.scrollTo(0, 0);
+      await delay(100);
+      var header = d.querySelector(".odr-pagination-header x-s");
+      check(
+        parseFloat(w.getComputedStyle(header).fontSize) === 32 / 3 ||
+          Math.abs(parseFloat(w.getComputedStyle(header).fontSize) - 32 / 3) <
+            0.01,
+        "a page header keeps its size at 1",
+      );
+      function firstPage() {
+        return d
+          .querySelector(".odr-pagination-page")
+          .querySelectorAll("[data-odr-fragment]").length;
+      }
+      var pagesBefore = firstPage();
+      function lineOf(id) {
+        return Array.from(
+          d.querySelectorAll(".odr-pagination-body [data-odr-fragment]"),
+        ).find(function (n) {
+          return (
+            w.odr.documentView.mapping(n).source ===
+            d.querySelector('[data-odr-id="' + id + '"]')
+          );
+        });
+      }
+      w.odr.setTextScale(1.5);
+      await delay(200);
+      header = d.querySelector(".odr-pagination-header x-s");
+      check(
+        Math.abs(parseFloat(w.getComputedStyle(header).fontSize) - 16) < 0.01,
+        "a page header scales",
+      );
+      check(
+        firstPage() < pagesBefore,
+        "a page holds less text: " + pagesBefore + " → " + firstPage(),
+      );
+      // the text read is where the line at 80px is crossed
+      var shown = lineOf("p8");
+      w.scrollTo(0, shown.getBoundingClientRect().top + w.scrollY - 79);
+      await delay(100);
+      var view = w.odr.documentView;
+      var at = d.caretRangeFromPoint(w.innerWidth / 2, 80);
+      var point = view.sourcePoint(at.startContainer, at.startOffset);
+      function readTop() {
+        var boundary = view.viewPoint(point);
+        var range = d.createRange();
+        range.setStart(boundary[0], boundary[1]);
+        return range.getBoundingClientRect().top;
+      }
+      before = readTop();
+      w.odr.setTextScale(2);
+      check(
+        Math.abs(readTop() - before) < 2,
+        "a paged text keeps the text read at the top: " +
+          before +
+          " → " +
+          readTop(),
+      );
+
+      // one page at a time: the page with the text read shows
+      var single = document.createElement("iframe");
+      single.style.cssText = "width:800px;height:600px;border:0";
+      single.src = "single-document.html";
+      var s = await (async function () {
+        document.body.appendChild(single);
+        await until(function () {
+          var sw = single.contentWindow;
+          return sw.odr && sw.odr.getPageCount && sw.odr.getPageCount() > 2;
+        });
+        return single.contentWindow;
+      })();
+      s.odr.setPage(10);
+      await until(function () {
+        return s.odr.getPage() === 10;
+      });
+      var first = s.document.querySelector(
+        ".odr-page-current [data-odr-fragment]",
+      );
+      var read = s.odr.documentView.mapping(first).source;
+      s.odr.setTextScale(2);
+      await delay(100);
+      var current = s.document.querySelector(".odr-page-current");
+      check(
+        s.odr.getPage() > 10 &&
+          Array.from(current.querySelectorAll("[data-odr-fragment]")).some(
+            function (n) {
+              return s.odr.documentView.mapping(n).source === read;
+            },
+          ),
+        "one page at a time turns to the text read: page " + s.odr.getPage(),
+      );
+    } catch (error) {
+      check(false, "threw " + (error && error.stack ? error.stack : error));
+    }
+    lines.push(failures ? failures + " failed" : "all passed");
+    document.getElementById("results").textContent = lines.join("\n");
+    document.body.setAttribute("data-test-result", failures ? "fail" : "pass");
+  })();
+</script>

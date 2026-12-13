@@ -391,6 +391,7 @@ void write_body_end(const Document &document, const WritingState &state) {
   if (document.document_type() == DocumentType::text) {
     write_document_view_script(state);
     write_pagination_script(state);
+    write_text_scale_script(state);
   }
   if (state.config().editable) {
     write_document_script(state);

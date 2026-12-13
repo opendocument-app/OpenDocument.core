@@ -2749,7 +2749,10 @@
     var computed = window.getComputedStyle(run);
     var weight = computed.fontWeight;
     var lines = computed.textDecorationLine || computed.textDecoration || "";
-    var px = parseFloat(computed.fontSize);
+    // the size the document states, not the one `odr.setTextScale` shows
+    var px =
+      parseFloat(computed.fontSize) /
+      (odr.getTextScale ? odr.getTextScale() : 1);
     return {
       font: familyOf(computed.fontFamily),
       position: positionOf(run),

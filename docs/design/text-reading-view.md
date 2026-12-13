@@ -1,6 +1,6 @@
 # Text reading view: one page at a time, and text size
 
-Status: one page at a time is built; text size is in progress.
+Status: built, but for `HtmlConfig::text_scale`.
 
 Related: [`single-page-layout.md`](single-page-layout.md) shows one sheet, slide
 or pdf page at a time; [`pagination.md`](pagination.md) lays a text document
@@ -50,7 +50,9 @@ it.
 - **The editor reports sizes unscaled:** the size a toolbar shows and an op
   carries divides the scale out.
 - **The reader keeps their place:** the text at the top of the viewport stays
-  there, in the flow and in pages.
+  there, in the flow and in pages; one page at a time turns to the page it is
+  on now. `odr.pagination.restyle(change)` lays the pages out anew around a
+  change of style, laying out up to that text at once however far it moved.
 - `odr.getTextScale()`, and `odr.onTextScaleChange(scale)` after a change,
   forwarded by the host bridge as `textScaleChange`.
 - `HtmlConfig::text_scale` opens the view at a scale, so a host that keeps the

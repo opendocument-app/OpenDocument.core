@@ -137,6 +137,7 @@ set(ODR_FRONTEND_ASSETS
         "search-dark.css"
         "document.js"
         "pagination.js"
+        "text-scale.js"
         "document-view.js"
         "editing.js"
         "highlight.js"

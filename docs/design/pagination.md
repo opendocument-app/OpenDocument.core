@@ -21,6 +21,7 @@ odr.pagination.getOptions();
 odr.pagination.getState();
 odr.pagination.getPages();
 odr.pagination.refresh();
+odr.pagination.restyle(change);
 ```
 
 `getState()` returns `enabled`, `active`, `complete`, `pageCount`,
@@ -30,6 +31,8 @@ Counts cover the pages formatted so far, and are final only when complete is
 true. `getPages()` lists those pages' layout keys, actual dimensions in CSS
 pixels and oversized flags.
 `refresh()` restarts layout after a host changes content or styles directly.
+`restyle(change)` calls `change`, a change of the text's style, and lays the
+pages out anew keeping the text at the top of the viewport there.
 
 `odr.onPaginationChange(state)` and the `odr-pagination-change` DOM event report
 progress. The host bridge forwards `paginationChange`. The viewport's existing

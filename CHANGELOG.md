@@ -133,6 +133,12 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- `odr.setTextScale(f)` makes the text of a text document `f` times its size,
+  from 0.5 to 4, and wraps its lines anew; pages keep their size, so there
+  are more of them. The text read stays at the top of the viewport.
+  `odr.getTextScale()`, and `onTextScaleChange` through the host bridge as
+  `textScaleChange`. The editor reports and records the sizes the document
+  states.
 - `HtmlPageLayout::single` shows a paginated text document (odt, docx, doc,
   rtf, …) one page at a time, as it does slides and pdf pages. Pagination
   keeps two pages ahead of the one shown; `odr.setPage`, End and `#page=N`
