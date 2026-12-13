@@ -1779,6 +1779,34 @@
         JSON.stringify(ops()) + " " + caret()
       );
 
+      // Enter at a paragraph's end leaves one holding no run; Backspace there
+      // merges it back, as Chrome states it and as a collapsed caret.
+      reset();
+      select(run(31).firstChild, 5);
+      input("insertParagraph");
+      var opened = paragraph(30).nextElementSibling;
+      select(paragraph(30), paragraph(30).childNodes.length - 1, opened, 0);
+      input("deleteContentBackward");
+      check(
+        "Backspace in the empty paragraph Enter left merges it back",
+        JSON.stringify(ops().map(function (op) {
+          return op.op;
+        })) === '["splitParagraph","mergeParagraph"]' &&
+          caret() === "31:5",
+        JSON.stringify(ops()) + " " + caret()
+      );
+      reset();
+      select(run(31).firstChild, 5);
+      input("insertParagraph");
+      opened = paragraph(30).nextElementSibling;
+      select(opened, 0);
+      input("deleteContentBackward");
+      check(
+        "and so does Backspace at a caret no range is stated for",
+        ops().length === 2 && ops()[1].op === "mergeParagraph",
+        JSON.stringify(ops())
+      );
+
       // Typing over a selected line break replaces it.
       reset();
       lines = paragraph(95);

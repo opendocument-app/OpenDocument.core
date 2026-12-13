@@ -2197,19 +2197,21 @@ std::string outline(const Element element) {
   }
 }
 
+/// The first paragraph under @p element whose text is @p text.
+Element paragraph_with(const Element element, const std::string &text) {
+  if (element.type() == ElementType::paragraph && text_of(element) == text) {
+    return element;
+  }
+  for (const Element child : element.children()) {
+    if (const Element found = paragraph_with(child, text)) {
+      return found;
+    }
+  }
+  return {};
+}
+
 Element paragraph_with(const Document &document, const std::string &text) {
-  const auto walk = [&](this auto &&self, const Element element) -> Element {
-    if (element.type() == ElementType::paragraph && text_of(element) == text) {
-      return element;
-    }
-    for (const Element child : element.children()) {
-      if (const Element found = self(child)) {
-        return found;
-      }
-    }
-    return {};
-  };
-  return walk(document.root_element());
+  return paragraph_with(document.root_element(), text);
 }
 
 Element last_child(const Element element) {
@@ -2235,6 +2237,18 @@ TEST(DocumentEdit, a_split_in_a_list_item_opens_the_next_item) {
     EXPECT_EQ(outline(document.root_element()),
               docx ? "before | (1.{a} 2.{ (2.1.{x})} 3.{b} 4.{c}) | after"
                    : "before | (1.{a} 2.{ (a){x})} 3.{b} 4.{c}) | after");
+  }
+}
+
+TEST(DocumentEdit, the_item_enter_opened_at_an_end_merges_back) {
+  for (const Document &document : {listed_text(), listed_docx()}) {
+    const std::string before = outline(document.root_element());
+    const Element c = paragraph_with(document, "c");
+
+    std::ignore = document.split_paragraph(c.as_paragraph(), last_child(c));
+    document.merge_paragraph_with_next(c.as_paragraph());
+
+    EXPECT_EQ(outline(document.root_element()), before);
   }
 }
 

@@ -182,6 +182,15 @@
         outline(flow)
       );
 
+      // Enter at the end of an item, then Backspace in the empty one it opened
+      reset();
+      select(run(17).firstChild, 1);
+      input("insertParagraph");
+      var opened = flow.querySelectorAll("div.odr-list-item")[4].firstElementChild;
+      select(run(17).parentNode, run(17).parentNode.childNodes.length - 1, opened, 0);
+      check("Backspace in the item Enter opened is taken", input("deleteContentBackward") === "taken", refusals);
+      check("and takes that item away", outline(flow) === start, outline(flow));
+
       // a selection across items
       reset();
       select(run(7).firstChild, 1, run(17).firstChild, 0);

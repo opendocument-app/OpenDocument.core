@@ -2118,11 +2118,6 @@
     if (from === null || to === null || paragraphAfter(from) !== to) {
       return null;
     }
-    var last = runsOf(from).pop();
-    var first = runsOf(to)[0];
-    if (last === undefined || first === undefined) {
-      return null;
-    }
     var tail = pointAt(range.startContainer, range.startOffset, from);
     tail.setEnd(from, from.childNodes.length);
     var head = pointAt(range.endContainer, range.endOffset, to);
@@ -2130,9 +2125,32 @@
     if (holdsContent(tail) || holdsContent(head)) {
       return null;
     }
+    return boundaryBetween(from, to);
+  }
+
+  /// Whether @p paragraph shows nothing but its marker and line box.
+  function showsNothing(paragraph) {
+    var all = gapOf(paragraph, null, null);
+    return (
+      !holdsContent(all) && all.cloneContents().querySelector("img") === null
+    );
+  }
+
+  /// The boundary between the paragraph @p from and the next, @p to. Either
+  /// may hold no run where it shows nothing, as Enter at a paragraph's end
+  /// leaves one; null where one holds content no run carries.
+  function boundaryBetween(from, to) {
+    var last = runsOf(from).pop();
+    var first = runsOf(to)[0];
+    if (
+      (last === undefined && !showsNothing(from)) ||
+      (first === undefined && !showsNothing(to))
+    ) {
+      return null;
+    }
     return boundary(
-      { run: last, paragraph: from },
-      { run: first, paragraph: to }
+      { run: last === undefined ? null : last, paragraph: from },
+      { run: first === undefined ? null : first, paragraph: to }
     );
   }
 
@@ -2305,9 +2323,15 @@
     // the boundary alone goes, so what either paragraph holds moves with it
     if (at.boundary === true) {
       perform(mergeParagraph(start.paragraph));
+      // an empty paragraph took the runs of the next, so the caret opens them
+      var opened = runsOf(start.paragraph)[0];
+      var joined =
+        start.run === null && opened !== undefined
+          ? { run: opened, offset: 0, paragraph: start.paragraph }
+          : start;
       return text === ""
-        ? start
-        : replaceRange({ start: start, end: start }, text);
+        ? joined
+        : replaceRange({ start: joined, end: joined }, text);
     }
 
     // Everything the range covers has to be expressible before any of it is
@@ -2690,7 +2714,20 @@
       // past a line break no run follows
       var trailing = direction < 0 ? trailingBreakOf(place.paragraph) : null;
       if (trailing === null) {
-        return null;
+        // Backspace past content no run carries, a picture, is not the key's
+        if (direction < 0 && !showsNothing(place.paragraph)) {
+          return null;
+        }
+        var other =
+          direction < 0
+            ? paragraphBefore(place.paragraph)
+            : paragraphAfter(place.paragraph);
+        if (other === null) {
+          return null;
+        }
+        return direction < 0
+          ? boundaryBetween(other, place.paragraph)
+          : boundaryBetween(place.paragraph, other);
       }
       var last = runsOf(place.paragraph).pop();
       var end =
@@ -2780,7 +2817,7 @@
     return {
       start: {
         run: from.run,
-        offset: from.run.textContent.length,
+        offset: from.run === null ? 0 : from.run.textContent.length,
         paragraph: from.paragraph,
       },
       end: { run: to.run, offset: 0, paragraph: to.paragraph },
