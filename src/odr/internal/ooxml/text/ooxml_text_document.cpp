@@ -375,7 +375,9 @@ std::string Document::add_comment(const abstract::NewAnnotation &annotation) {
   pugi::xml_node root = m_comments_xml.document_element();
   std::int64_t next = 0;
   for (const pugi::xml_node comment : root.children("w:comment")) {
-    next = std::max(next, comment.attribute("w:id").as_llong() + 1);
+    next = std::max(
+        next,
+        static_cast<std::int64_t>(comment.attribute("w:id").as_llong()) + 1);
   }
   const std::string id = std::to_string(next);
   pugi::xml_node comment = root.append_child("w:comment");
