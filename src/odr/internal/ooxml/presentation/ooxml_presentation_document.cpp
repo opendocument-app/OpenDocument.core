@@ -1780,11 +1780,18 @@ private:
   /// The bullet of @p paragraph_id along the list styles of its level, then
   /// its own `a:pPr`.
   [[nodiscard]] Bullet get_bullet(const ElementIdentifier paragraph_id) const {
-    const pugi::xml_node node = get_node(paragraph_id);
+    return bullet_of(get_node(paragraph_id), get_list_styles(paragraph_id));
+  }
+
+  /// The bullet of the paragraph @p node along @p list_styles, those of its
+  /// text body, then its own `a:pPr`.
+  [[nodiscard]] static Bullet
+  bullet_of(const pugi::xml_node node,
+            const std::array<pugi::xml_node, 5> &list_styles) {
     const std::string level =
         fmt::format("a:lvl{}pPr", paragraph_level(node) + 1);
     Bullet result;
-    for (const pugi::xml_node list_style : get_list_styles(paragraph_id)) {
+    for (const pugi::xml_node list_style : list_styles) {
       resolve_bullet_properties(list_style.child(level.c_str()), result);
     }
     resolve_bullet_properties(node.child("a:pPr"), result);
@@ -1823,6 +1830,9 @@ private:
            element_type(body_id) != ElementType::group) {
       body_id = element_parent(body_id);
     }
+    // every paragraph of one text body inherits the same list styles
+    const std::array<pugi::xml_node, 5> list_styles =
+        get_list_styles(paragraph_id);
     std::array<std::optional<std::uint32_t>, 9> numbers;
     std::array<Bullet, 9> schemes;
     const auto same_scheme = [](const Bullet &a, const Bullet &b) {
@@ -1835,7 +1845,7 @@ private:
         continue;
       }
       const pugi::xml_node node = get_node(id);
-      const Bullet bullet = get_bullet(id);
+      const Bullet bullet = bullet_of(node, list_styles);
       if (!holds_text(node) || bullet.format == ListNumberFormat::none) {
         if (id == paragraph_id) {
           return {};
