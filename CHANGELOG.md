@@ -66,9 +66,9 @@ The release run heads these entries with the version and opens a fresh
   on continues the numbered list before it, as Word's "continue numbering"
   does.
 - A list level takes another number format (`1`, `01`, `a`, `A`, `i`, `I`) or
-  bullet glyph in odt and docx: `ListLabel`, `ListNumberFormat` and
-  `Paragraph::set_list_label` / `list_label` in C++ and the bindings, and the
-  op `setListLabel`. Each list the editor makes has a list style of its own.
+  bullet glyph in odt and docx: `ListLabel` and `Paragraph::set_list_label` /
+  `list_label` in C++ and the bindings, and the op `setListLabel`. Each list
+  the editor makes has a list style of its own.
 
 ### API
 
@@ -77,6 +77,8 @@ The release run heads these entries with the version and opens a fresh
   again after an edit; absent where the engine states none.
 - `List::definition()` tells a list's style and every level of it, as a
   `ListDefinition`, so a host can mark an item at a level no item showed yet.
+- `ListDefinition::family()` names the lists a level's label change reaches
+  beyond those of its style: in docx, every `w:numId` of one `w:abstractNum`.
 
 ### HTML output
 

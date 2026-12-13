@@ -944,6 +944,7 @@ list_levels(const std::vector<odr::ListLevel> &levels) {
 - (instancetype)initWithHandle:(const odr::ListDefinition &)definition {
   if ((self = [super init]) != nil) {
     _style = to_nsstring(definition.style());
+    _family = definition.has_family() ? to_nsstring(definition.family()) : nil;
     _levels = list_levels(definition.levels());
   }
   return self;

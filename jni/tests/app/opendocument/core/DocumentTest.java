@@ -497,6 +497,7 @@ class DocumentTest {
     assertTrue(count.above().isEmpty());
     ListDefinition definition = item.parent().asList().definition();
     assertEquals(list.style(), definition.style());
+    assertNull(definition.family());
     assertEquals(count.definition(), definition.levels().get(0));
     assertEquals(1, paragraph.listStart());
     paragraph.setListStart(4);

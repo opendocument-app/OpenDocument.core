@@ -2697,6 +2697,8 @@ TEST(DocumentEdit, a_label_changes_the_level_in_its_list) {
         document.file_type() == FileType::office_open_xml_document;
     const Paragraph a = paragraph_with(document, "a").as_paragraph();
     EXPECT_EQ(a.list_label(), ListLabel::numbered(ListNumberFormat::decimal));
+    // docx changes the abstract numbering, which other `w:numId`s may share
+    EXPECT_EQ(a.parent().parent().as_list().definition()->has_family(), docx);
 
     a.set_list_label(ListLabel::numbered(ListNumberFormat::roman_upper));
     const std::string upper =
@@ -2721,6 +2723,30 @@ TEST(DocumentEdit, a_label_changes_the_level_in_its_list) {
                  UnsupportedOperation);
     EXPECT_THROW(std::ignore = after.list_label(), ValueNotStated);
   }
+}
+
+TEST(DocumentEdit, a_level_that_shows_no_number_takes_no_label) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format=""/>)"
+      R"(</text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text>)"
+      R"(<text:list text:style-name="L1"><text:list-item><text:p>a</text:p>)"
+      R"(</text:list-item></text:list></office:text></office:body>)"
+      R"(</office:document>)";
+  const Document document =
+      DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(source),
+                                           {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Paragraph a = paragraph_with(document, "a").as_paragraph();
+  EXPECT_FALSE(a.list_label().is_bulleted());
+  EXPECT_EQ(a.list_label().number_format(), ListNumberFormat::none);
+  EXPECT_THROW(a.set_list_label(ListLabel::numbered(ListNumberFormat::decimal)),
+               UnsupportedOperation);
 }
 
 TEST(DocumentEdit, a_bullet_takes_another_glyph) {

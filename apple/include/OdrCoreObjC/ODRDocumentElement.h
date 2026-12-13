@@ -58,6 +58,10 @@ NS_SWIFT_NAME(ListDefinition)
 @interface ODRListDefinition : NSObject
 /// An ODF list style's name or a docx `w:numId`.
 @property(nonatomic, readonly, copy) NSString *style;
+/// Where a change of a level's label reaches more lists than those of
+/// `style`: in docx, every `w:numId` of one `w:abstractNum`; nil where it
+/// reaches no more.
+@property(nonatomic, readonly, copy, nullable) NSString *family;
 /// From level 0.
 @property(nonatomic, readonly, copy) NSArray<ODRListLevel *> *levels;
 

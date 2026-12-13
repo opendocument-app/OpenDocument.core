@@ -793,6 +793,14 @@ void Paragraph::set_list_label(const ListLabel &label) const {
   if (!list().has_value()) {
     throw UnsupportedOperation();
   }
+  // a level that shows no number has no label to change, nor one to go back
+  // to
+  if (const ListLabel current = list_label();
+      current.is_bulleted() != label.is_bulleted() ||
+      (!current.is_bulleted() &&
+       current.number_format() == ListNumberFormat::none)) {
+    throw UnsupportedOperation();
+  }
   m_adapter2->paragraph_set_list_label(m_identifier, label);
 }
 

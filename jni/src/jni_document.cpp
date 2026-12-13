@@ -1143,8 +1143,11 @@ Java_app_opendocument_core_ListElement_definitionNative(JNIEnv *env, jobject,
     }
     return odr_jni::new_object(
         env, "app/opendocument/core/ListDefinition",
-        "(Ljava/lang/String;[Lapp/opendocument/core/ListLevel;)V",
+        "(Ljava/lang/String;Ljava/lang/String;[Lapp/opendocument/core/"
+        "ListLevel;)V",
         to_jstring(env, definition->style()),
+        definition->has_family() ? to_jstring(env, definition->family())
+                                 : nullptr,
         make_list_levels(env, definition->levels()));
   });
 }
