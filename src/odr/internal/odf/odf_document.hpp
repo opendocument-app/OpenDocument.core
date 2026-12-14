@@ -42,6 +42,10 @@ public:
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
   /// The language of the default style.
   [[nodiscard]] std::optional<std::string> locale() const override;
+  /// The `svg:font-face-uri`s of each `style:font-face` that name a file of
+  /// the package.
+  [[nodiscard]] std::vector<abstract::EmbeddedFont>
+  embedded_fonts() const override;
   /// What `table:calculation-settings` states, and the ODF defaults where it
   /// states nothing.
   [[nodiscard]] formula::Settings formula_settings() const;

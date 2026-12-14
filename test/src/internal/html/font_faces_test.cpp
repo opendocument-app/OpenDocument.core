@@ -4,12 +4,19 @@
 #include <odr/html.hpp>
 #include <odr/odr.hpp>
 
+#include <odr/internal/common/file.hpp>
+#include <odr/internal/common/path.hpp>
+#include <odr/internal/open_strategy.hpp>
+#include <odr/internal/zip/zip_archive.hpp>
+
 #include <internal/font/sfnt_test_util.hpp>
 
 #include <gtest/gtest.h>
 
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -121,4 +128,65 @@ TEST(HtmlFontFaces, a_source_states_only_what_its_type_has) {
                ValueNotStated);
   EXPECT_THROW(static_cast<void>(HtmlFontSource::directory("x").faces()),
                ValueNotStated);
+}
+
+namespace {
+
+/// A text document embedding @p font as Carlito's bold face, as LibreOffice
+/// writes it.
+std::shared_ptr<odr::internal::abstract::File>
+odt_embedding(const std::string &font) {
+  odr::internal::zip::ZipArchive zip;
+  const auto insert = [&](const std::string &path, const std::string &content) {
+    zip.insert_file(std::end(zip), odr::internal::RelPath(path),
+                    std::make_shared<odr::internal::MemoryFile>(content));
+  };
+  insert("mimetype", "application/vnd.oasis.opendocument.text");
+  insert("Fonts/Font_Carlito_2.ttf", font);
+  insert(
+      "content.xml",
+      R"(<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" )"
+      R"(xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" )"
+      R"(xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" )"
+      R"(xmlns:xlink="http://www.w3.org/1999/xlink" )"
+      R"(xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" )"
+      R"(xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">)"
+      R"(<office:font-face-decls><style:font-face style:name="Carlito" svg:font-family="Carlito">)"
+      R"(<svg:font-face-src><svg:font-face-uri xlink:href="Fonts/Font_Carlito_2.ttf" )"
+      R"(loext:font-style="normal" loext:font-weight="bold"/>)"
+      R"(<svg:font-face-uri xlink:href="Fonts/missing.ttf"/></svg:font-face-src>)"
+      R"(</style:font-face></office:font-face-decls>)"
+      R"(<office:body><office:text><text:p>Carlito</text:p></office:text></office:body>)"
+      R"(</office:document-content>)");
+  std::stringstream out;
+  zip.save(out);
+  return std::make_shared<odr::internal::MemoryFile>(out.str());
+}
+
+} // namespace
+
+TEST(HtmlFontFaces, the_document_offers_the_fonts_it_embeds) {
+  HtmlConfig config;
+  // embedded, so the face is in the html
+  config.resource_locator = [](const HtmlResource &resource,
+                               const HtmlConfig &) -> HtmlResourceLocation {
+    if (resource.type() == HtmlResourceType::font) {
+      return std::nullopt;
+    }
+    return resource.path();
+  };
+  std::ostringstream html;
+  html::translate(
+      DecodedFile(odr::internal::open_strategy::open_file(
+          odt_embedding(face_font("Carlito", 700)), {}, Logger::null())),
+      config)
+      .list_views()
+      .at(0)
+      .write_html(html);
+
+  const std::string bold = font_face(html.str(), "bold;font-style:normal");
+  EXPECT_NE(bold.find("src:url('data:font/ttf;base64,AAEAAA"),
+            std::string::npos);
+  EXPECT_NE(bold.find("local('Carlito Bold')"), std::string::npos);
+  EXPECT_EQ(font_face(html.str(), "normal;font-style:normal"), "");
 }

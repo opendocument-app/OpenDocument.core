@@ -1,6 +1,6 @@
 # Font sources design
 
-Status: steps 1 and 2 built; 3 and 4 planned.
+Status: steps 1 to 3 built; 4 planned.
 
 ## Problem
 
@@ -101,13 +101,19 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
 ### 3. Embedded fonts, read as they are stored
 
 - **odf:** `style:font-face/svg:font-face-src/svg:font-face-uri` names a
-  package file, served as it is.
+  package file, served as it is. LibreOffice states each file's face in
+  `loext:font-weight` and `loext:font-style`; without them the file's own
+  `OS/2` table says it.
 - **docx:** `w:embedRegular`, `w:embedBold`, `w:embedItalic`,
   `w:embedBoldItalic` name an `.odttf`, whose first 32 bytes are XORed with
   the `w:fontKey` GUID. Core undoes that.
 - **pptx:** `p:embeddedFont` names `.fntdata` files, Embedded OpenType. Core
-  serves the font inside one stored plainly. One compressed with MicroType
-  Express is skipped, and the next source is asked.
+  serves the font inside one stored plainly or XORed. One compressed with
+  MicroType Express is skipped, and the next source is asked; so is a file
+  that is neither EOT nor a plain font.
+- **Linked, not inlined, by default.** An embedded font can be tens of
+  megabytes (LibreOffice embeds whole CJK fonts), and only the faces the
+  text uses are fetched.
 
 ### 4. The page says what is missing, and takes fonts late
 

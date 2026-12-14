@@ -54,6 +54,9 @@ public:
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
+  /// The `w:embedRegular` and its kin of each font of `word/fontTable.xml`.
+  [[nodiscard]] std::vector<abstract::EmbeddedFont>
+  embedded_fonts() const override;
 
   void save(std::ostream &out) const override;
   void save(std::ostream &out, const char *password) const override;

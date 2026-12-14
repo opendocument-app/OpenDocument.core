@@ -34,6 +34,8 @@ paragraph properties (`ooxml_presentation_style.cpp`).
 
 - [x] font
   - [x] family (`a:latin`)
+  - [x] embedded fonts (`p:embeddedFont`, `.fntdata` not compressed with
+    MicroType Express)
   - [x] size
   - [x] italic, bold
   - [x] underline, strike through

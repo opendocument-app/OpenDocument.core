@@ -162,6 +162,10 @@ The release run heads these entries with the version and opens a fresh
   browser fetches it only for text that uses it. Every font name is followed
   by its metric-compatible stand-ins: Calibri by Carlito, Arial by
   Liberation Sans and Arimo, and so on.
+- The fonts a document embeds show: odf `svg:font-face-uri`, docx
+  `w:embedRegular` and its kin (obfuscated `.odttf`), and pptx
+  `p:embeddedFont` (Embedded OpenType `.fntdata`; not one compressed with
+  MicroType Express).
 - pptx WordArt (`a:prstTxWarp`) draws like Fontwork: a warp fills the box,
   a follow-path preset keeps its height, and text on a curve is laid out
   straight. The box keeps its fill, and the text keeps its own color.

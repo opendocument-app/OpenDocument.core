@@ -40,6 +40,7 @@ Reader and editor for word processing documents (`.docx`). It relies on
 
 - [x] font
   - [x] family (`w:rFonts`, literal names and major/minor Latin theme fonts)
+  - [x] embedded fonts (`w:embedRegular` and kin, obfuscated `.odttf`)
   - [x] size
   - [x] italic, bold
   - [x] underline, strike through

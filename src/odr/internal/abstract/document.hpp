@@ -45,6 +45,7 @@ struct Name;
 } // namespace odr::internal::formula
 
 namespace odr::internal::abstract {
+class File;
 class ReadableFilesystem;
 class SpreadsheetAdapter;
 class PresentationAdapter;
@@ -71,6 +72,17 @@ class TableRowAdapter;
 class TableCellAdapter;
 class FrameAdapter;
 class ImageAdapter;
+
+/// A font file the document carries, and the face of its family it serves.
+struct EmbeddedFont {
+  std::string family;
+  FontWeight weight{FontWeight::normal};
+  FontStyle style{FontStyle::normal};
+  /// The file's name in the document.
+  std::string name;
+  /// What a browser reads: unobfuscated, out of its container.
+  std::shared_ptr<File> file;
+};
 
 /// Elements by the `<client>:<n>` an edit envelope created them under.
 using CreatedNames = std::unordered_map<std::string, ElementIdentifier>;
@@ -99,6 +111,11 @@ public:
 
   [[nodiscard]] virtual std::shared_ptr<ReadableFilesystem>
   as_filesystem() const noexcept = 0;
+  /// The fonts the document embeds; none where it embeds none, or its engine
+  /// reads none.
+  [[nodiscard]] virtual std::vector<EmbeddedFont> embedded_fonts() const {
+    return {};
+  }
 
   [[nodiscard]] virtual ElementIdentifier root_element() const = 0;
   [[nodiscard]] virtual const ElementAdapter *element_adapter() const = 0;

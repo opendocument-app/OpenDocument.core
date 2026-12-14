@@ -4,6 +4,7 @@
 #include <odr/file.hpp>
 #include <odr/html.hpp>
 
+#include <odr/internal/abstract/document.hpp>
 #include <odr/internal/crypto/crypto_util.hpp>
 #include <odr/internal/font/sfnt_font.hpp>
 #include <odr/internal/html/common.hpp>
@@ -195,7 +196,7 @@ html::font_stand_ins(const std::string_view family) {
   return {};
 }
 
-void html::write_font_faces([[maybe_unused]] const Document &document,
+void html::write_font_faces(const Document &document,
                             const WritingState &state) {
   const std::vector<HtmlFontSource> &sources = state.config().font_sources;
   Offers offers;
@@ -220,6 +221,14 @@ void html::write_font_faces([[maybe_unused]] const Document &document,
       }
       break;
     case HtmlFontSource::Type::document:
+      for (const abstract::EmbeddedFont &font :
+           document.impl()->embedded_fonts()) {
+        offer(
+            offers, names, font.family,
+            {font.weight == FontWeight::bold, font.style == FontStyle::italic},
+            i, {.location = font.name, .url = false, .file = File(font.file)});
+      }
+      break;
     case HtmlFontSource::Type::system:
       break;
     }
