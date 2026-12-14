@@ -415,6 +415,126 @@
       page1.querySelectorAll("svg.an path").length === 0
     );
 
+    // --- a stamp the host keeps, placed by a tap or a drag -----------------
+    const armed = api.getTool();
+    let refused = false;
+    try {
+      api.setTool("stamp");
+    } catch (e) {
+      refused = true;
+    }
+    check("the stamp tool needs a stamp", refused && api.getTool() === armed);
+    refused = false;
+    try {
+      api.setStamp({ strokes: [[1, 2, 3]] });
+    } catch (e) {
+      refused = true;
+    }
+    check("a stamp is pairs of numbers", refused);
+
+    // 100 by 50, y-down, off the origin: only its proportions count
+    api.setStamp({ strokes: [[10, 10, 110, 10], [10, 60, 110, 60]] });
+    api.setWidth(1.5);
+    api.setColor([0, 0, 0.5]);
+    tools.length = 0;
+    window.odr.onAnnotationToolChange = (event) => tools.push(event.tool);
+    api.setTool("stamp");
+    check("a stamp arms the page", page1.classList.contains("an-draw"));
+    const stampAt = (x, y, id) => ({ ...at(x, y), pointerId: id || 1 });
+    document.dispatchEvent(new PointerEvent("pointerdown", stampAt(300, 300)));
+    document.dispatchEvent(new PointerEvent("pointerup", stampAt(300, 300)));
+    const tapped = payload().annotations[0];
+    check(
+      "a tap centres it at its tap width",
+      tapped &&
+        tapped.type === "ink" &&
+        near(tapped.strokes[0][0], 228) &&
+        near(tapped.strokes[0][1], 792 - 264) &&
+        near(tapped.strokes[0][2], 372) &&
+        near(tapped.strokes[1][1], 792 - 336),
+      tapped
+    );
+    check(
+      "in the pen's width and colour",
+      tapped && tapped.width === 1.5 && tapped.color[2] === 0.5,
+      tapped
+    );
+    check(
+      "and placing it disarms the tool",
+      api.getTool() === null && JSON.stringify(tools) === '["stamp",null]',
+      tools
+    );
+
+    api.clear();
+    api.setTool("stamp");
+    document.dispatchEvent(new PointerEvent("pointerdown", stampAt(100, 100)));
+    document.dispatchEvent(new PointerEvent("pointermove", stampAt(200, 250)));
+    check(
+      "a drag shows it as it goes",
+      page1.querySelectorAll("svg.an path").length === 1
+    );
+    document.dispatchEvent(new PointerEvent("pointerup", stampAt(300, 400)));
+    const dragged = payload().annotations[0];
+    check(
+      "a drag fits it in the box, from where it started",
+      dragged &&
+        near(dragged.strokes[0][0], 100) &&
+        near(dragged.strokes[0][1], 692) &&
+        near(dragged.strokes[0][2], 300) &&
+        near(dragged.strokes[1][1], 592),
+      dragged
+    );
+
+    api.clear();
+    api.setTool("stamp");
+    document.dispatchEvent(new PointerEvent("pointerdown", stampAt(400, 400)));
+    document.dispatchEvent(new PointerEvent("pointerup", stampAt(200, 401)));
+    const flat = payload().annotations[0];
+    check(
+      "a flat drag sizes it by its width, toward the pointer",
+      flat &&
+        near(flat.strokes[0][0], 200) &&
+        near(flat.strokes[0][2], 400) &&
+        near(flat.strokes[0][1], 792 - 400),
+      flat
+    );
+
+    api.clear();
+    api.setTool("stamp");
+    document.dispatchEvent(new PointerEvent("pointerdown", stampAt(10, 10)));
+    document.dispatchEvent(new PointerEvent("pointerup", stampAt(10, 10)));
+    const edge = payload().annotations[0];
+    check(
+      "the page holds it whole",
+      edge && near(edge.strokes[0][0], 0) && near(edge.strokes[0][1], 792),
+      edge
+    );
+
+    api.clear();
+    api.setTool("stamp");
+    document.dispatchEvent(new PointerEvent("pointerdown", stampAt(300, 300)));
+    document.dispatchEvent(new PointerEvent("pointerup", stampAt(300, 300)));
+    api.undo();
+    api.setTool("stamp");
+    document.dispatchEvent(new PointerEvent("pointerdown", stampAt(100, 100)));
+    document.dispatchEvent(new PointerEvent("pointermove", stampAt(200, 200)));
+    document.dispatchEvent(new PointerEvent("pointercancel", stampAt(0, 0)));
+    check(
+      "a cancelled gesture places nothing, and stays armed",
+      api.list().length === 0 &&
+        page1.querySelectorAll("svg.an path").length === 0 &&
+        api.getTool() === "stamp"
+    );
+    api.redo();
+    check(
+      "and keeps what redo brings back",
+      api.list().length === 1,
+      api.list()
+    );
+    api.setStamp(null);
+    check("taking the stamp away disarms it", api.getTool() === null);
+    window.odr.onAnnotationToolChange = null;
+
     // --- the tool gates pointer capture -----------------------------------
     api.setTool("ink");
     check("ink arms the page for drawing", page1.classList.contains("an-draw"));

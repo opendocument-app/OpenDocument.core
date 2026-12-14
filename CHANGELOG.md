@@ -18,6 +18,11 @@ The release run heads these entries with the version and opens a fresh
 
 ### Editing
 
+- A pdf page takes a stamp the host keeps, such as a signature:
+  `odr.annotation.setStamp({strokes})` and the `"stamp"` tool. A tap places
+  it at `stampWidth` points wide, a drag fits it in the box drawn, and it is
+  written as ink in the pen's colour and width, so undo and save work as for
+  drawing.
 - A comment's text edits in place in the page: its popover takes the caret,
   and typing, Enter and Backspace work there as in any paragraph, without
   reaching the text around it.
