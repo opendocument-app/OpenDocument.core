@@ -182,6 +182,10 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- `odr.getPage()` and the `#page=N` it writes name the page at the top of a
+  continuous view when the page before still shows a pixel or two of its
+  foot, as WebView 83 leaves it after scrolling to `#page=N`. A host that
+  reopened at the page the hash named went back one page each time.
 - `odr.setColorScheme("light" | "dark" | null)` overrides
   `prefers-color-scheme` for a render with `HtmlColorScheme::system`; `null`
   restores it. An Android webview reports the app's theme there, so a host

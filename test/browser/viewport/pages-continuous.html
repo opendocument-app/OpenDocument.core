@@ -69,6 +69,10 @@
             document.body.dispatchEvent(event);
             return event.defaultPrevented;
           })());
+
+          // a webview that scrolls to a page can stop a pixel short of it
+          window.scrollTo(0, window.scrollY + document.getElementById("p2").getBoundingClientRect().bottom - 1);
+          check("the page after a foot a pixel into view is the current one", odr.getPage() === 3, odr.getPage());
         }
       );
     </script>
