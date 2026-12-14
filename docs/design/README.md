@@ -29,6 +29,8 @@
   formatted by position, and formulas computed in the page.
 - [Plain-text editing design](txt-editing.md): the editor of the plain-text
   view. One `setContent` op.
+- [PDF page editing design](pdf-page-editing.md): a pdf view removes, moves,
+  turns and adds pages, and the annotation save writes the arrangement.
 - [Lazy loading design](lazy-loading.md): a large file as chunks that the
   browser lays out only near the viewport, and that core renders on demand;
   a search over the chunks that have not loaded, and images that load near

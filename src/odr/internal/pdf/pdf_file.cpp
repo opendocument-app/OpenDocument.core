@@ -11,6 +11,7 @@
 #include <odr/internal/pdf/pdf_encoding.hpp>
 #include <odr/internal/pdf/pdf_encryption.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
+#include <odr/internal/pdf/pdf_pages.hpp>
 #include <odr/internal/pdf/pdf_parsed_file.hpp>
 #include <odr/internal/pdf/pdf_writer.hpp>
 
@@ -301,13 +302,41 @@ Ink read_ink(const nlohmann::json &value) {
   return result;
 }
 
+std::vector<PageSlot> read_page_slots(const nlohmann::json &value) {
+  if (!value.is_array()) {
+    throw std::invalid_argument("pages must be an array");
+  }
+  std::vector<PageSlot> result;
+  for (const nlohmann::json &slot : value) {
+    PageSlot page_slot;
+    if (!slot.value("blank", false)) {
+      const auto &page = at(slot, "page");
+      if (!page.is_number_integer() || page < 0) {
+        throw std::invalid_argument("arranged page is not a valid index");
+      }
+      page_slot.source = page.get<std::size_t>();
+    }
+    const nlohmann::json rotate = slot.value("rotate", nlohmann::json(0));
+    if (!rotate.is_number_integer()) {
+      throw std::invalid_argument("a page turns by whole degrees");
+    }
+    page_slot.rotate = rotate.get<Integer>();
+    result.push_back(page_slot);
+  }
+  return result;
+}
+
 /// @throws std::invalid_argument for a payload this build cannot write.
 void write_annotations(DocumentParser &parser, const nlohmann::json &json,
                        std::ostream &out) {
-  // the guard against a payload from a frontend this build does not know
+  // the guard against a payload from a frontend this build does not know;
+  // version 2 arranges the pages, which version 1 cannot state
   const auto &version = at(json, "version");
-  if (!version.is_number_integer() || version != 1) {
+  if (!version.is_number_integer() || (version != 1 && version != 2)) {
     throw std::invalid_argument("unsupported annotation format version");
+  }
+  if (version == 1 && json.contains("pages")) {
+    throw std::invalid_argument("pages are arranged from version 2");
   }
 
   const nlohmann::json annotations =
@@ -319,6 +348,10 @@ void write_annotations(DocumentParser &parser, const nlohmann::json &json,
   const std::vector<Page *> pages = document->collect_pages();
 
   IncrementalWriter writer(parser);
+  // first, so an annotation lands on the page as it is arranged
+  if (json.contains("pages")) {
+    arrange_pages(writer, *document, read_page_slots(json.at("pages")));
+  }
   // one page rewrite per page, however many annotations land on it
   std::map<std::size_t, std::vector<ObjectReference>> by_page;
 

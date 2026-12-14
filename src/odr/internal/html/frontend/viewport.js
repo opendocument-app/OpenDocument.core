@@ -872,6 +872,8 @@
     });
 
     document.addEventListener("odr-pagination-change", refreshPages);
+    // a pdf page turned, which changes no child
+    document.addEventListener("odr-pages-change", refreshPages);
     if (single && paginationRoot !== null) {
       // Typing past the foot of the page or an undo elsewhere; not a relayout
       // that puts the caret back on its page while the reader is on another.

@@ -6,6 +6,7 @@ these checks run by hand and not in `odr_test`.
 ```bash
 test/browser/annotation/serve    # serves on :8733
 open http://localhost:8733/tests.html
+open http://localhost:8733/pages.html    # removed, moved, turned, added pages
 ```
 
 `serve` serves `pdf-annotation.js` and `pdf-annotation.css` out of

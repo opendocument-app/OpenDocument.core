@@ -35,6 +35,9 @@ public:
 
   [[nodiscard]] std::size_t size() const noexcept { return m_entries.size(); }
 
+  /// What this update writes at `reference`; null where it writes nothing.
+  [[nodiscard]] const Object *written(const ObjectReference &reference) const;
+
   /// Copy and append, restoring the parser position even on failure.
   void write(std::ostream &out) const;
 

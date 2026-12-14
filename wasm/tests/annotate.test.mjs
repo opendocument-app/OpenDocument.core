@@ -46,7 +46,7 @@ describe('annotate', () => {
   it('refuses a payload it does not understand', () => {
     const doc = odr.open(minimalPdf());
     try {
-      assert.throws(() => doc.annotate('{"version": 2}'), OdrError);
+      assert.throws(() => doc.annotate('{"version": 3}'), OdrError);
       assert.throws(() => doc.annotate('not json'), OdrError);
     } finally {
       doc.close();
