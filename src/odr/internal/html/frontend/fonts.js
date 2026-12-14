@@ -9,11 +9,13 @@
     /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|math|emoji|fangsong)$/i;
 
   // The first family of each `font-family` the view states, inline or in a
-  // rule, as core writes it.
+  // rule, as core writes it. A `var()` is the viewer's own font, not the
+  // document's.
   function families() {
     var seen = {};
     var result = [];
     function take(value) {
+      if (/var\(/.test(value || "")) return;
       var first = (value || "")
         .split(",")[0]
         .trim()

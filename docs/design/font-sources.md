@@ -137,4 +137,4 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
 1. Stand-ins and `system()`: the stack, nothing loaded.
 2. `HtmlFontSource` with `directory` and `faces`: `@font-face` from files.
 3. `document()`: odf, docx and pptx embedded fonts.
-4. `data-odr-fonts-missing` and `odr.fonts.add`.
+4. `odr.fonts.missing()` and `odr.fonts.add()`.
