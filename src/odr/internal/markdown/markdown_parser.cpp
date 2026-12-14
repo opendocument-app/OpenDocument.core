@@ -120,10 +120,11 @@ std::optional<HorizontalAlign> horizontal_align(const MD_ALIGN align) {
 }
 
 /// Where the text of a top-level block is in the source, and whether its
-/// last text is a line of a fenced code block.
+/// first and last text are lines of a fenced code block.
 struct Extent final {
   std::size_t first{0};
   std::size_t last{0};
+  bool first_fenced{false};
   bool last_fenced{false};
 };
 
@@ -197,15 +198,25 @@ void assign_sources(ElementRegistry &registry,
     const Extent &extent = it->second;
     std::size_t begin = line_begin(source, extent.first);
     std::size_t end = line_end(source, extent.last - 1);
-    // the lines above that only open it: a fence, or an empty first item line
-    while (begin > previous_end) {
-      const std::size_t above = line_begin(source, begin - 1);
-      const std::string_view line = source.substr(above, begin - above);
-      if (line.find_first_not_of(" \t\r\n") == std::string_view::npos ||
-          !opens_blocks(line)) {
+    // the lines above that only open it: a fence, past the empty lines at
+    // the start of the code, or an empty first item line
+    bool code_start = extent.first_fenced;
+    for (std::size_t at = begin; at > previous_end;) {
+      const std::size_t above = line_begin(source, at - 1);
+      const std::string_view line = source.substr(above, at - above);
+      if (line.find_first_not_of(" \t\r\n") == std::string_view::npos) {
+        if (!code_start) {
+          break;
+        }
+        at = above;
+        continue;
+      }
+      if (!opens_blocks(line)) {
         break;
       }
       begin = above;
+      at = above;
+      code_start = false;
     }
     const bool setext =
         registry.element_at(child).type == ElementType::paragraph &&
@@ -588,7 +599,7 @@ private:
     const std::size_t last = first + text.size();
     const bool fenced = m_in_code_block && m_in_fence;
     const auto [entry, inserted] =
-        m_extents.try_emplace(top, Extent{first, last, fenced});
+        m_extents.try_emplace(top, Extent{first, last, fenced, fenced});
     if (!inserted && last >= entry->second.last) {
       entry->second.last = last;
       entry->second.last_fenced = fenced;

@@ -495,6 +495,10 @@ private:
 
   /// An autolink as one, since its text in brackets would link again.
   [[nodiscard]] std::string link(const ElementIdentifier id) const {
+    // md4c links a url in a link's text again, which markdown cannot write
+    if (m_in_link) {
+      return inline_text(id, false, false);
+    }
     const std::string &href = m_registry->link_element_at(id).href;
     const ElementIdentifier only = first_child(id);
     const bool plain = only != null_element_id &&

@@ -297,7 +297,10 @@ TEST(MarkdownEdit, an_autolink_typed_into_stays_one_link) {
             "see [https\\://example.com/xy](https://example.com/x) here\n"},
            {"see www.example.com here\n",
             "see [www\\.example.comy](http://www.example.com) here\n"},
-           {"see a@b.co here\n", "see [a\\@b.coy](mailto:a@b.co) here\n"}}) {
+           {"see a@b.co here\n", "see [a\\@b.coy](mailto:a@b.co) here\n"},
+           // md4c reads a url as the text of a link as a link in a link
+           {"see [https://a.org/x](https://a.org/x) here\n",
+            "see [https\\://a.org/xy](https://a.org/x) here\n"}}) {
     const Document doc = document(markdown);
     EditReplay replay(doc);
     const std::vector<Element> links = [&] {
@@ -309,8 +312,11 @@ TEST(MarkdownEdit, an_autolink_typed_into_stays_one_link) {
       }
       return result;
     }();
-    ASSERT_EQ(links.size(), 1) << markdown;
-    const Element text = links.front().first_child();
+    ASSERT_FALSE(links.empty()) << markdown;
+    Element text = links.front().first_child();
+    while (text.type() != ElementType::text) {
+      text = text.first_child();
+    }
     const std::string before = text.as_text().content();
     replay.apply(envelope({{{"op", "setText"},
                             {"id", text.identifier()},
@@ -321,4 +327,15 @@ TEST(MarkdownEdit, an_autolink_typed_into_stays_one_link) {
     EXPECT_EQ(ids_of(read, ElementType::link).size(), 1) << saved(doc);
     EXPECT_EQ(runs(read).size(), 3) << saved(doc);
   }
+}
+
+TEST(MarkdownEdit, a_code_block_opening_on_empty_lines_is_written_whole) {
+  const Document doc = document("a\n\n```\n\ncode\n\n```\n\nb\n");
+  EditReplay replay(doc);
+  const std::vector<ElementIdentifier> text = runs(doc);
+  replay.apply(envelope({{{"op", "setText"},
+                          {"id", text[1]},
+                          {"from", "code"},
+                          {"text", "edited"}}}));
+  EXPECT_EQ(saved(doc), "a\n\n```\n\nedited\n\n```\n\nb\n");
 }
