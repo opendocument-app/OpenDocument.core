@@ -362,6 +362,23 @@
     return applied();
   };
 
+  // Overrides `prefers-color-scheme` for a `system` render; `null` restores it.
+  // An Android webview reports the app's theme, not the reader's choice.
+  odr.setColorScheme = function (scheme) {
+    var dark = "prefers-color-scheme: dark";
+    var styles = document.querySelectorAll("style[media], link[media]");
+    for (var i = 0; i < styles.length; ++i) {
+      var style = styles[i];
+      var media = style.getAttribute("data-odr-media") || style.media;
+      if (media.indexOf(dark) < 0) {
+        continue;
+      }
+      style.setAttribute("data-odr-media", media);
+      style.media =
+        scheme === "light" ? "not all" : scheme === "dark" ? "screen" : media;
+    }
+  };
+
   // The pages of a paged view (`single-page-layout.md`). The current one is
   // kept as the element, so an insert or a removal before it keeps it.
   var single = body.getAttribute("data-odr-page-layout") === "single";

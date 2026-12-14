@@ -15,6 +15,7 @@ open http://localhost:8731/pages.html
 open http://localhost:8731/pages-continuous.html
 open http://localhost:8731/links.html
 open http://localhost:8731/presentation.html
+open http://localhost:8731/color-scheme.html
 ```
 
 `serve` serves `viewport.js` out of `src/odr/internal/html/frontend/`, so the

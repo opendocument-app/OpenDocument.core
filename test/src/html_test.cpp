@@ -766,7 +766,8 @@ TEST(html, color_scheme_writes_the_dark_style) {
   config.color_scheme = HtmlColorScheme::dark;
   const std::string dark = render_odt(config);
   EXPECT_NE(dark.find("color-scheme:dark"), std::string::npos);
-  EXPECT_EQ(dark.find("prefers-color-scheme"), std::string::npos);
+  EXPECT_EQ(dark.find("media=\"screen and (prefers-color-scheme"),
+            std::string::npos);
   EXPECT_NE(dark.find(R"html(<style media="screen">)html"), std::string::npos);
 
   config.color_scheme = HtmlColorScheme::system;

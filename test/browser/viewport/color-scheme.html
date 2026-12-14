@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>color scheme checks</title>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script>
+      // A `system` render: the dark rules sit behind the media query, as
+      // `dark_style_media` writes them, beside a rule that is no scheme's.
+      var view =
+        "<!doctype html><style>body{background:rgb(255,255,255)}</style>" +
+        '<style media="screen and (prefers-color-scheme: dark)">' +
+        "body{background:rgb(0,0,0)}</style>" +
+        '<style media="print">body{color:rgb(1,2,3)}</style>' +
+        "<body><script src=\"viewport.js\"><\/script>";
+      var element = document.createElement("iframe");
+      element.srcdoc = view;
+      element.onload = function () {
+        var odr = element.contentWindow.odr;
+        var page = element.contentDocument;
+        var dark = element.contentWindow.matchMedia(
+          "(prefers-color-scheme: dark)"
+        ).matches;
+        function background() {
+          return element.contentWindow.getComputedStyle(page.body)
+            .backgroundColor;
+        }
+        var black = "rgb(0, 0, 0)";
+        var white = "rgb(255, 255, 255)";
+        check(
+          "the media query decides first",
+          background() === (dark ? black : white),
+          background()
+        );
+        odr.setColorScheme("light");
+        check("light drops the dark rules", background() === white, background());
+        odr.setColorScheme("dark");
+        check("dark takes them whatever the query", background() === black, background());
+        odr.setColorScheme("light");
+        odr.setColorScheme(null);
+        check(
+          "null gives the choice back to the query",
+          background() === (dark ? black : white),
+          background()
+        );
+        check(
+          "a style of no scheme is left alone",
+          page.querySelectorAll("style")[2].media === "print",
+          page.querySelectorAll("style")[2].media
+        );
+      };
+      document.body.appendChild(element);
+    </script>
+  </body>
+</html>

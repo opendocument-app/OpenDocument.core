@@ -182,6 +182,10 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- `odr.setColorScheme("light" | "dark" | null)` overrides
+  `prefers-color-scheme` for a render with `HtmlColorScheme::system`; `null`
+  restores it. An Android webview reports the app's theme there, so a host
+  keeps a document light in a dark app with this.
 - A presentation view presents: `odr.presentation.start(index)`, `stop()`,
   `next()`, `previous()` and `state()` show one slide at a time fitted to
   the window, stepped by keys, taps and swipes, and
