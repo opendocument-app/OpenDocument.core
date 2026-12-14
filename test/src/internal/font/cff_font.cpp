@@ -114,8 +114,9 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
     // Subrs (op 19), offset from the Private DICT's start: right after it.
     dict_int(private_dict, static_cast<std::int32_t>(private_dict.size() + 6));
     private_dict += static_cast<char>(19);
-    private_dict += build_index(local_subrs);
   }
+  const std::string local_subr_index =
+      local_subrs.empty() ? std::string() : build_index(local_subrs);
 
   const std::string name_index = build_index({font_name});
   const std::string string_index =
@@ -170,6 +171,7 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
   out += charstrings;
   out += charset;
   out += private_dict;
+  out += local_subr_index;
   return out;
 }
 
