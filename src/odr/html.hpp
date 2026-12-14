@@ -127,6 +127,70 @@ enum class PdfTextMode {
                 ///< analysis, like pdf2htmlEX
 };
 
+/// A font file a @ref HtmlFontSource offers, and the face it serves.
+class HtmlFontFace final {
+public:
+  /// A file on this machine, written out as a resource of the view.
+  static HtmlFontFace file(std::string family, std::string path,
+                           FontWeight weight = FontWeight::normal,
+                           FontStyle style = FontStyle::normal);
+  /// A url, which the browser fetches only for text that uses the face.
+  static HtmlFontFace url(std::string family, std::string url,
+                          FontWeight weight = FontWeight::normal,
+                          FontStyle style = FontStyle::normal);
+
+  [[nodiscard]] const std::string &family() const noexcept;
+  [[nodiscard]] FontWeight weight() const noexcept;
+  [[nodiscard]] FontStyle style() const noexcept;
+  /// The file's path, or the url.
+  [[nodiscard]] const std::string &location() const noexcept;
+  [[nodiscard]] bool is_url() const noexcept;
+
+private:
+  HtmlFontFace(std::string family, std::string location, FontWeight weight,
+               FontStyle style, bool url);
+
+  std::string m_family;
+  std::string m_location;
+  FontWeight m_weight{FontWeight::normal};
+  FontStyle m_style{FontStyle::normal};
+  bool m_url{false};
+};
+
+/// Where the fonts a document names come from. @ref HtmlConfig::font_sources
+/// lists them in the order they are asked (`font-sources.md`).
+class HtmlFontSource final {
+public:
+  enum class Type {
+    document,  ///< the fonts the document embeds
+    directory, ///< the font files in a directory
+    faces,     ///< faces the host lists
+    system,    ///< the fonts installed where the page is shown
+  };
+
+  static HtmlFontSource document();
+  /// The TrueType and OpenType files in @p path, read for the family, weight
+  /// and style they serve.
+  static HtmlFontSource directory(std::string path);
+  static HtmlFontSource faces(std::vector<HtmlFontFace> faces);
+  static HtmlFontSource system();
+
+  [[nodiscard]] Type type() const noexcept;
+  /// The directory of a `directory` source.
+  /// @throws ValueNotStated for any other.
+  [[nodiscard]] const std::string &path() const;
+  /// The faces of a `faces` source.
+  /// @throws ValueNotStated for any other.
+  [[nodiscard]] const std::vector<HtmlFontFace> &faces() const;
+
+private:
+  explicit HtmlFontSource(Type type);
+
+  Type m_type{Type::system};
+  std::string m_path;
+  std::vector<HtmlFontFace> m_faces;
+};
+
 /// HTML configuration.
 struct HtmlConfig {
   /// File name for the view that writes the whole document.
@@ -266,6 +330,11 @@ struct HtmlConfig {
   /// numbers. Honored by the pdf pipeline.
   std::uint32_t page_range_begin{0};
   std::optional<std::uint32_t> page_range_end;
+
+  /// Where the fonts of a document view come from, first asked first. A name
+  /// is looked for in every source before its metric-compatible stand-ins.
+  std::vector<HtmlFontSource> font_sources{HtmlFontSource::document(),
+                                           HtmlFontSource::system()};
 
   /// How pdf text is written; see @ref PdfTextMode.
   PdfTextMode pdf_text_mode{PdfTextMode::dual_layer};

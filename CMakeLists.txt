@@ -284,6 +284,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/html/document_style.cpp"
         "src/odr/internal/html/document_element.cpp"
         "src/odr/internal/html/filesystem.cpp"
+        "src/odr/internal/html/font_faces.cpp"
         "src/odr/internal/html/font_file.cpp"
         "src/odr/internal/html/frontend.cpp"
         "src/odr/internal/html/html_service.cpp"

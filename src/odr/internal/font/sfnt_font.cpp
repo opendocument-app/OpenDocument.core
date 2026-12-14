@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -189,6 +190,70 @@ bool SfntFont::is_sfnt(const std::string_view data) {
   const std::string_view tag = data.substr(0, 4);
   return tag == std::string_view("\x00\x01\x00\x00", 4) || tag == "OTTO" ||
          tag == "true" || tag == "ttcf" || tag == "typ1";
+}
+
+std::optional<FaceName> read_face_name(const std::string_view data) {
+  if (!SfntFont::is_sfnt(data) || data.substr(0, 4) == "typ1") {
+    return std::nullopt;
+  }
+  try {
+    const std::string_view sfnt =
+        data.substr(0, 4) == "ttcf"
+            ? data.substr(bs::read_u32_be(data.substr(12)))
+            : data;
+    std::string_view name;
+    std::string_view os2;
+    const std::uint16_t count = bs::read_u16_be(sfnt.substr(4));
+    for (std::uint16_t i = 0; i < count; ++i) {
+      const std::string_view entry =
+          sfnt.substr(12 + static_cast<std::size_t>(i) * 16);
+      const std::string_view tag = entry.substr(0, 4);
+      if (tag != "name" && tag != "OS/2") {
+        continue;
+      }
+      // table offsets count from the start of the file, also in a collection
+      const std::string_view table = data.substr(
+          bs::read_u32_be(entry.substr(8)), bs::read_u32_be(entry.substr(12)));
+      (tag == "name" ? name : os2) = table;
+    }
+    if (name.empty()) {
+      return std::nullopt;
+    }
+
+    // the typographic family (16) over the legacy one (1), which splits off
+    // every weight past bold; a Windows or Unicode record over a Mac one
+    FaceName result;
+    std::uint32_t best = 0;
+    const std::uint16_t records = bs::read_u16_be(name.substr(2));
+    const std::uint16_t strings = bs::read_u16_be(name.substr(4));
+    for (std::uint16_t i = 0; i < records; ++i) {
+      const NameEntry entry =
+          read_name_entry(name.substr(6 + static_cast<std::size_t>(i) * 12));
+      const auto id = static_cast<std::uint16_t>(entry.name_id);
+      if (id != 1 && id != 16) {
+        continue;
+      }
+      const std::uint32_t score = (id == 16 ? 10 : 0) + (entry.utf16() ? 2 : 1);
+      if (score <= best) {
+        continue;
+      }
+      const std::string_view value = name.substr(
+          static_cast<std::size_t>(strings) + entry.name_local_offset,
+          entry.name_length);
+      result.family = entry.utf16() ? read_utf16be(value) : read_latin1(value);
+      best = score;
+    }
+    if (result.family.empty()) {
+      return std::nullopt;
+    }
+    if (os2.size() >= 64) {
+      result.bold = bs::read_u16_be(os2.substr(4)) >= 600;
+      result.italic = (bs::read_u16_be(os2.substr(62)) & 1U) != 0;
+    }
+    return result;
+  } catch (const std::exception &) {
+    return std::nullopt;
+  }
 }
 
 SfntFont::SfntFont(std::string data) : m_data{std::move(data)} { parse(); }

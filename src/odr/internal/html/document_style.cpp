@@ -4,6 +4,7 @@
 #include <odr/style.hpp>
 
 #include <odr/internal/html/common.hpp>
+#include <odr/internal/html/font_faces.hpp>
 #include <odr/internal/util/number_util.hpp>
 #include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
@@ -150,7 +151,11 @@ std::string html::translate_font_family(const std::string_view font_name) {
       }
       result += c;
     }
-    return result.append("',").append(generic_font_family(value));
+    result += "'";
+    for (const std::string_view stand_in : font_stand_ins(value)) {
+      result.append(",'").append(stand_in).append("'");
+    }
+    return result.append(",").append(generic_font_family(value));
   }
 
   const std::size_t comma = value.find(',');

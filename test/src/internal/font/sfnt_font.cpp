@@ -294,3 +294,30 @@ TEST(SfntFont, unsupported_cmap_does_not_hide_a_supported_one) {
                 .glyph_for_code_point('B'),
             2);
 }
+
+TEST(SfntFont, a_face_names_its_family_weight_and_slant) {
+  const std::optional<FaceName> regular = read_face_name(face_font("Carlito"));
+  ASSERT_TRUE(regular.has_value());
+  EXPECT_EQ(regular->family, "Carlito");
+  EXPECT_FALSE(regular->bold);
+  EXPECT_FALSE(regular->italic);
+
+  const std::optional<FaceName> bold_italic =
+      read_face_name(face_font("Carlito", 700, true));
+  ASSERT_TRUE(bold_italic.has_value());
+  EXPECT_TRUE(bold_italic->bold);
+  EXPECT_TRUE(bold_italic->italic);
+
+  // the typographic family over the legacy one, which splits off a weight
+  const std::optional<FaceName> black =
+      read_face_name(sfnt_bytes({{"OS/2", os2_table(900, false)},
+                                 {"name", name_table("Inter Black", 1)},
+                                 {"zzzz", ""}}));
+  ASSERT_TRUE(black.has_value());
+  EXPECT_EQ(black->family, "Inter Black");
+  EXPECT_TRUE(black->bold);
+
+  EXPECT_FALSE(read_face_name("not a font").has_value());
+  EXPECT_FALSE(read_face_name(sfnt_bytes({{"OS/2", os2_table(400, false)}}))
+                   .has_value());
+}
