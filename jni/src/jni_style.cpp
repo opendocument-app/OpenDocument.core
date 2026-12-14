@@ -3,7 +3,10 @@
 
 #include <odr/exceptions.hpp>
 
+#include <algorithm>
 #include <cstdarg>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -130,6 +133,163 @@ jint enum_ordinal(JNIEnv *env, jobject value) {
   jclass cls = env->FindClass("java/lang/Enum");
   jmethodID ordinal = env->GetMethodID(cls, "ordinal", "()I");
   const jint result = env->CallIntMethod(value, ordinal);
+  env->DeleteLocalRef(cls);
+  return result;
+}
+
+constexpr const char *font_face_class = "app/opendocument/core/HtmlFontFace";
+constexpr const char *font_source_class =
+    "app/opendocument/core/HtmlFontSource";
+
+jobject font_face_to_java(JNIEnv *env, const odr::HtmlFontFace &face) {
+  jclass cls = env->FindClass(font_face_class);
+  jmethodID factory = env->GetStaticMethodID(
+      cls, face.is_url() ? "url" : "file",
+      "(Ljava/lang/String;Ljava/lang/String;Lapp/opendocument/core/"
+      "FontWeight;Lapp/opendocument/core/FontStyle;)Lapp/opendocument/core/"
+      "HtmlFontFace;");
+  jstring family = to_jstring(env, face.family());
+  jstring location = to_jstring(env, face.location());
+  jobject weight = enum_from_code(env, "app/opendocument/core/FontWeight",
+                                  static_cast<jint>(face.weight()));
+  jobject style = enum_from_code(env, "app/opendocument/core/FontStyle",
+                                 static_cast<jint>(face.style()));
+  jobject result = env->CallStaticObjectMethod(cls, factory, family, location,
+                                               weight, style);
+  env->DeleteLocalRef(style);
+  env->DeleteLocalRef(weight);
+  env->DeleteLocalRef(location);
+  env->DeleteLocalRef(family);
+  env->DeleteLocalRef(cls);
+  return result;
+}
+
+jobject font_source_to_java(JNIEnv *env, const odr::HtmlFontSource &source) {
+  jclass cls = env->FindClass(font_source_class);
+  jobject result = nullptr;
+  switch (source.type()) {
+  case odr::HtmlFontSource::Type::document:
+  case odr::HtmlFontSource::Type::system:
+    result = env->CallStaticObjectMethod(
+        cls,
+        env->GetStaticMethodID(
+            cls,
+            source.type() == odr::HtmlFontSource::Type::document ? "document"
+                                                                 : "system",
+            "()Lapp/opendocument/core/HtmlFontSource;"));
+    break;
+  case odr::HtmlFontSource::Type::directory: {
+    jstring path = to_jstring(env, source.path());
+    result = env->CallStaticObjectMethod(
+        cls,
+        env->GetStaticMethodID(cls, "directory",
+                               "(Ljava/lang/String;)Lapp/opendocument/core/"
+                               "HtmlFontSource;"),
+        path);
+    env->DeleteLocalRef(path);
+    break;
+  }
+  case odr::HtmlFontSource::Type::faces: {
+    jclass face_cls = env->FindClass(font_face_class);
+    const auto count = checked_integer<jsize>(source.faces().size());
+    jobjectArray faces = env->NewObjectArray(count, face_cls, nullptr);
+    for (jsize i = 0; i < count; ++i) {
+      jobject face = font_face_to_java(env, source.faces()[i]);
+      env->SetObjectArrayElement(faces, i, face);
+      env->DeleteLocalRef(face);
+    }
+    result = env->CallStaticObjectMethod(
+        cls,
+        env->GetStaticMethodID(cls, "faces",
+                               "([Lapp/opendocument/core/HtmlFontFace;)Lapp/"
+                               "opendocument/core/HtmlFontSource;"),
+        faces);
+    env->DeleteLocalRef(faces);
+    env->DeleteLocalRef(face_cls);
+    break;
+  }
+  }
+  env->DeleteLocalRef(cls);
+  return result;
+}
+
+odr::HtmlFontFace font_face_from_java(JNIEnv *env, jobject face) {
+  jclass cls = env->GetObjectClass(face);
+  const auto string_field = [&](const char *name) {
+    auto value = static_cast<jstring>(env->GetObjectField(
+        face, env->GetFieldID(cls, name, "Ljava/lang/String;")));
+    std::string result = value == nullptr ? "" : to_string(env, value);
+    env->DeleteLocalRef(value);
+    return result;
+  };
+  const auto ordinal_field = [&](const char *name, const char *signature) {
+    jobject value =
+        env->GetObjectField(face, env->GetFieldID(cls, name, signature));
+    const jint result = std::max<jint>(enum_ordinal(env, value), 0);
+    env->DeleteLocalRef(value);
+    return result;
+  };
+  std::string family = string_field("family");
+  std::string location = string_field("location");
+  const auto weight = static_cast<odr::FontWeight>(
+      ordinal_field("weight", "Lapp/opendocument/core/FontWeight;"));
+  const auto style = static_cast<odr::FontStyle>(
+      ordinal_field("style", "Lapp/opendocument/core/FontStyle;"));
+  const bool url = env->GetBooleanField(face, env->GetFieldID(cls, "url", "Z"));
+  env->DeleteLocalRef(cls);
+  return url ? odr::HtmlFontFace::url(std::move(family), std::move(location),
+                                      weight, style)
+             : odr::HtmlFontFace::file(std::move(family), std::move(location),
+                                       weight, style);
+}
+
+std::optional<odr::HtmlFontSource> font_source_from_java(JNIEnv *env,
+                                                         jobject source) {
+  if (source == nullptr) {
+    return std::nullopt;
+  }
+  jclass cls = env->GetObjectClass(source);
+  jobject type = env->GetObjectField(
+      source, env->GetFieldID(cls, "type",
+                              "Lapp/opendocument/core/HtmlFontSource$Type;"));
+  const jint code = enum_ordinal(env, type);
+  env->DeleteLocalRef(type);
+  std::optional<odr::HtmlFontSource> result;
+  switch (code) {
+  case static_cast<jint>(odr::HtmlFontSource::Type::document):
+    result = odr::HtmlFontSource::document();
+    break;
+  case static_cast<jint>(odr::HtmlFontSource::Type::system):
+    result = odr::HtmlFontSource::system();
+    break;
+  case static_cast<jint>(odr::HtmlFontSource::Type::directory): {
+    auto path = static_cast<jstring>(env->GetObjectField(
+        source, env->GetFieldID(cls, "path", "Ljava/lang/String;")));
+    result = odr::HtmlFontSource::directory(
+        path == nullptr ? "" : to_string(env, path));
+    env->DeleteLocalRef(path);
+    break;
+  }
+  case static_cast<jint>(odr::HtmlFontSource::Type::faces): {
+    auto faces = static_cast<jobjectArray>(env->GetObjectField(
+        source, env->GetFieldID(cls, "faces",
+                                "[Lapp/opendocument/core/HtmlFontFace;")));
+    std::vector<odr::HtmlFontFace> list;
+    const jsize length = faces == nullptr ? 0 : env->GetArrayLength(faces);
+    for (jsize i = 0; i < length; ++i) {
+      jobject face = env->GetObjectArrayElement(faces, i);
+      if (face != nullptr) {
+        list.push_back(font_face_from_java(env, face));
+      }
+      env->DeleteLocalRef(face);
+    }
+    env->DeleteLocalRef(faces);
+    result = odr::HtmlFontSource::faces(std::move(list));
+    break;
+  }
+  default:
+    break;
+  }
   env->DeleteLocalRef(cls);
   return result;
 }
@@ -824,6 +984,19 @@ jobject html_config_to_java(JNIEnv *env, const odr::HtmlConfig &config) {
     set_object("pdfDualLayerFallbackFonts", "[Ljava/lang/String;", fonts);
     env->DeleteLocalRef(string_cls);
   }
+  {
+    jclass source_cls = env->FindClass(font_source_class);
+    const auto count = checked_integer<jsize>(config.font_sources.size());
+    jobjectArray sources = env->NewObjectArray(count, source_cls, nullptr);
+    for (jsize i = 0; i < count; ++i) {
+      jobject source = font_source_to_java(env, config.font_sources[i]);
+      env->SetObjectArrayElement(sources, i, source);
+      env->DeleteLocalRef(source);
+    }
+    set_object("fontSources", "[Lapp/opendocument/core/HtmlFontSource;",
+               sources);
+    env->DeleteLocalRef(source_cls);
+  }
   set_double("pdfDualLayerFallbackFontSizeAdjust",
              config.pdf_dual_layer_fallback_font_size_adjust);
   set_boolean("pdfAnnotationMarkOnSelection",
@@ -1059,6 +1232,23 @@ odr::HtmlConfig html_config_from_java(JNIEnv *env, jobject config) {
         auto font = static_cast<jstring>(env->GetObjectArrayElement(fonts, i));
         result.pdf_dual_layer_fallback_fonts.push_back(to_string(env, font));
         env->DeleteLocalRef(font);
+      }
+    }
+  }
+  {
+    auto sources = static_cast<jobjectArray>(
+        get_object("fontSources", "[Lapp/opendocument/core/HtmlFontSource;"));
+    if (sources != nullptr) {
+      const jsize length = env->GetArrayLength(sources);
+      result.font_sources.clear();
+      for (jsize i = 0; i < length; ++i) {
+        jobject source = env->GetObjectArrayElement(sources, i);
+        if (std::optional<odr::HtmlFontSource> read =
+                font_source_from_java(env, source);
+            read.has_value()) {
+          result.font_sources.push_back(std::move(*read));
+        }
+        env->DeleteLocalRef(source);
       }
     }
   }

@@ -485,6 +485,20 @@ export declare class PdfAnnotation {
   equals(other: unknown): boolean;
 }
 
+/** One face of a family; `weight` and `style` as `@font-face` takes them. */
+export type HtmlFontFace = {
+  family: string;
+  weight?: "normal" | "bold";
+  style?: "normal" | "italic";
+} & ({ url: string } | { path: string });
+
+/** Where the fonts a document names come from. */
+export type HtmlFontSource =
+  | { type: "document" }
+  | { type: "system" }
+  | { type: "directory"; path: string }
+  | { type: "faces"; faces: HtmlFontFace[] };
+
 /** Anything omitted keeps the library's default. */
 export interface HtmlConfig {
   embedImages?: boolean;
@@ -554,6 +568,8 @@ export interface HtmlConfig {
   pdfAnnotationMarkOnSelection?: boolean;
   /** Honor `permissions()`, as pdf.js `enablePermissions` does. */
   pdfEnforcePermissions?: boolean;
+  /** Asked in order; the default is the document's fonts, then the system's. */
+  fontSources?: HtmlFontSource[];
 }
 
 export interface OpenOptions extends HtmlConfig {

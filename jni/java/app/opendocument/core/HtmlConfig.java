@@ -128,6 +128,9 @@ public final class HtmlConfig {
   /** Honor {@link PdfFile#permissions}, as pdf.js {@code enablePermissions} does. */
   public boolean pdfEnforcePermissions = false;
 
+  /** Where the fonts a document names come from, asked in order. */
+  public HtmlFontSource[] fontSources = {HtmlFontSource.document(), HtmlFontSource.system()};
+
   /** {@code null} keeps output in the cache directory. */
   public String outputPath;
 }

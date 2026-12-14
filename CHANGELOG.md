@@ -180,6 +180,9 @@ The release run heads these entries with the version and opens a fresh
   browser fetches it only for text that uses it. Every font name is followed
   by its metric-compatible stand-ins: Calibri by Carlito, Arial by
   Liberation Sans and Arimo, and so on.
+- Font sources in every binding: `HtmlFontSource` and `HtmlFontFace` in
+  Python, Java and Swift, and `fontSources` in wasm as plain objects
+  (`{type: "faces", faces: [{family, url, weight: "bold"}]}`).
 - The fonts a document embeds show: odf `svg:font-face-uri`, docx
   `w:embedRegular` and its kin (obfuscated `.odttf`), and pptx
   `p:embeddedFont` (Embedded OpenType `.fntdata`; not one compressed with

@@ -78,6 +78,65 @@ typedef NS_ENUM(NSInteger, ODRPdfTextMode) {
   ODRPdfTextModeSingleLayer,
 } NS_SWIFT_NAME(PdfTextMode);
 
+typedef NS_ENUM(NSInteger, ODRHtmlFontSourceType) {
+  ODRHtmlFontSourceTypeDocument = 0,
+  ODRHtmlFontSourceTypeDirectory,
+  ODRHtmlFontSourceTypeFaces,
+  ODRHtmlFontSourceTypeSystem,
+} NS_SWIFT_NAME(HtmlFontSourceType);
+
+/// One face of a family, in a file or at a url. `odr::HtmlFontFace`.
+NS_SWIFT_NAME(HtmlFontFace)
+@interface ODRHtmlFontFace : NSObject
+@property(nonatomic, readonly, copy) NSString *family;
+@property(nonatomic, readonly) ODRFontWeight weight;
+@property(nonatomic, readonly) ODRFontStyle style;
+/// The path or url, as `isURL` says.
+@property(nonatomic, readonly, copy) NSString *location;
+@property(nonatomic, readonly) BOOL isURL;
+
+/// A face read from `path` and written into the page or next to it.
++ (instancetype)faceWithFamily:(NSString *)family
+                          path:(NSString *)path
+                        weight:(ODRFontWeight)weight
+                         style:(ODRFontStyle)style
+    NS_SWIFT_NAME(file(family:path:weight:style:));
+/// A face the page loads from `url` itself.
++ (instancetype)faceWithFamily:(NSString *)family
+                           url:(NSString *)url
+                        weight:(ODRFontWeight)weight
+                         style:(ODRFontStyle)style
+    NS_SWIFT_NAME(url(family:url:weight:style:));
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
+/// Where the fonts a document names come from. `odr::HtmlFontSource`.
+NS_SWIFT_NAME(HtmlFontSource)
+@interface ODRHtmlFontSource : NSObject
+@property(nonatomic, readonly) ODRHtmlFontSourceType type;
+/// The directory of a directory source, else `nil`.
+@property(nonatomic, readonly, copy, nullable) NSString *path;
+/// The faces of a faces source, else `nil`.
+@property(nonatomic, readonly, copy, nullable)
+    NSArray<ODRHtmlFontFace *> *faces;
+
+/// The fonts the document embeds.
++ (instancetype)documentSource NS_SWIFT_NAME(document());
+/// The font files under `path`, by the family each names.
++ (instancetype)directorySourceWithPath:(NSString *)path
+    NS_SWIFT_NAME(directory(_:));
+/// Faces the host names one by one, such as ones it downloaded.
++ (instancetype)facesSourceWithFaces:(NSArray<ODRHtmlFontFace *> *)faces
+    NS_SWIFT_NAME(faces(_:));
+/// The fonts installed where the page is shown.
++ (instancetype)systemSource NS_SWIFT_NAME(system());
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 /// How to render — `odr::HtmlConfig`. Every property starts at the C++ default.
 NS_SWIFT_NAME(HtmlConfig)
 @interface ODRHtmlConfig : NSObject
@@ -188,6 +247,8 @@ NS_SWIFT_NAME(HtmlConfig)
 
 @property(nonatomic) ODRPdfTextMode pdfTextMode;
 @property(nonatomic, copy) NSArray<NSString *> *pdfDualLayerFallbackFonts;
+/// Where the fonts a document names come from, asked in order.
+@property(nonatomic, copy) NSArray<ODRHtmlFontSource *> *fontSources;
 @property(nonatomic) double pdfDualLayerFallbackFontSizeAdjust;
 /// Whether an armed annotation tool marks each selection as it is made.
 @property(nonatomic) BOOL pdfAnnotationMarkOnSelection;
