@@ -39,14 +39,19 @@ DecodedFile package(const Parts &parts) {
 
 /// A slide's attributes and what follows its shape tree.
 struct PptxSlide {
+  PptxSlide(std::string attributes_ = "", std::string children_ = "",
+            std::string shapes_ = "")
+      : attributes{std::move(attributes_)}, children{std::move(children_)},
+        shapes{std::move(shapes_)} {}
+
   std::string attributes;
   std::string children;
   std::string shapes;
 };
 
 /// Two slides, by default the second hidden.
-DecodedFile pptx(const PptxSlide &first = {R"(show="1")", ""},
-                 const PptxSlide &second = {R"(show="0")", ""}) {
+DecodedFile pptx(const PptxSlide &first = {R"(show="1")"},
+                 const PptxSlide &second = {R"(show="0")"}) {
   const std::string relationships =
       R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)";
   const std::string type =
