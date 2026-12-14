@@ -501,7 +501,7 @@
   var strokeFrame = 0;
   var pointerDown = false;
   var settle = null;
-  // a stamp being placed: `{annotation, page, from, pointer}`
+  // a stamp being placed: `{annotation, page, from, pointer, redo}`
   var placing = null;
 
   function livePointer() {
@@ -731,12 +731,14 @@
       color: color.slice(),
       width: width,
     };
+    var redo = undone;
     add(annotation);
     placing = {
       annotation: annotation,
       page: page,
       from: from,
       pointer: event.pointerId,
+      redo: redo,
     };
     strokeNode = draw(annotation);
     page.setPointerCapture(event.pointerId);
@@ -750,9 +752,11 @@
     scheduleFlush();
   }
 
-  /// A cancelled gesture places nothing; a placed stamp disarms the tool.
+  /// A cancelled gesture places nothing and keeps what redo would bring back;
+  /// a placed stamp disarms the tool.
   function endStamp(event) {
     var annotation = placing.annotation;
+    var redo = placing.redo;
     if (event.type === "pointerup") {
       moveStamp(event);
       flushStroke();
@@ -763,6 +767,7 @@
       pending = pending.filter(function (a) {
         return a !== annotation;
       });
+      undone = redo;
       redraw();
       return;
     }
@@ -908,12 +913,10 @@
       var box = [Infinity, Infinity, -Infinity, -Infinity];
       strokes.forEach(function (s) {
         for (var i = 0; i < s.length; i += 2) {
-          box = [
-            Math.min(box[0], s[i]),
-            Math.min(box[1], s[i + 1]),
-            Math.max(box[2], s[i]),
-            Math.max(box[3], s[i + 1]),
-          ];
+          box[0] = Math.min(box[0], s[i]);
+          box[1] = Math.min(box[1], s[i + 1]);
+          box[2] = Math.max(box[2], s[i]);
+          box[3] = Math.max(box[3], s[i + 1]);
         }
       });
       stamp = {

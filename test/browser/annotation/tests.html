@@ -512,6 +512,10 @@
 
     api.clear();
     api.setTool("stamp");
+    document.dispatchEvent(new PointerEvent("pointerdown", stampAt(300, 300)));
+    document.dispatchEvent(new PointerEvent("pointerup", stampAt(300, 300)));
+    api.undo();
+    api.setTool("stamp");
     document.dispatchEvent(new PointerEvent("pointerdown", stampAt(100, 100)));
     document.dispatchEvent(new PointerEvent("pointermove", stampAt(200, 200)));
     document.dispatchEvent(new PointerEvent("pointercancel", stampAt(0, 0)));
@@ -520,6 +524,12 @@
       api.list().length === 0 &&
         page1.querySelectorAll("svg.an path").length === 0 &&
         api.getTool() === "stamp"
+    );
+    api.redo();
+    check(
+      "and keeps what redo brings back",
+      api.list().length === 1,
+      api.list()
     );
     api.setStamp(null);
     check("taking the stamp away disarms it", api.getTool() === null);
