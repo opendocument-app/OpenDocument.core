@@ -349,8 +349,9 @@ NS_SWIFT_NAME(HtmlView)
 NS_SWIFT_NAME(HtmlEditSession)
 @interface ODRHtmlEditSession : NSObject
 
-/// Applies what `odr.onTransaction` reported, whole or not at all. Answers what
-/// it did as JSON, with the `revision` for the page's `ack`. Fails with
+/// Applies what `odr.onTransaction` reported, rolling back reversible edits on
+/// failure. A failed rollback invalidates the session; reload the document.
+/// Answers JSON with the `revision` for the page's `ack`. Fails with
 /// `ODRErrorEditConflict` if it cannot run after what was applied since its
 /// base.
 - (nullable NSString *)applyTransaction:(NSString *)transaction

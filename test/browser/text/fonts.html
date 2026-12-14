@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+  <head><meta charset="utf-8" /><title>font discovery checks</title></head>
+  <body>
+    <span style="font-family: constructor">one</span>
+    <span style="font-family: '__proto__'">two</span>
+    <span style="font-family: 'Missing, Review Font', serif">three</span>
+    <div id="report"></div>
+    <script src="fonts.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      odr.fonts.missing().then(function (missing) {
+        check("a prototype name is reported", missing.includes("constructor"));
+        check("__proto__ is reported", missing.includes("__proto__"));
+        check("a comma stays in the family name", missing.includes("Missing, Review Font"));
+      });
+    </script>
+  </body>
+</html>

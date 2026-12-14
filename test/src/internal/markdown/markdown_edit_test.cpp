@@ -484,3 +484,17 @@ TEST(MarkdownEdit, a_task_taken_out_leaves_its_sublist_without_a_box) {
       {set_list(paragraphs(doc)[0], list_of("unordered", 0), nullptr)}));
   EXPECT_EQ(saved(doc), "a\n\n- - [x] b\n");
 }
+
+TEST(MarkdownEdit, unmerge_refuses_a_removed_table) {
+  const Document doc = document("first\n\n| a |\n| --- |\n| b |\n");
+  const Paragraph first = doc.root_element().first_child().as_paragraph();
+  const Element table = first.next_sibling();
+  ASSERT_EQ(table.type(), ElementType::table);
+  const ElementIdentifier id = table.identifier();
+  doc.remove(table);
+  const std::string before = saved(doc);
+  EXPECT_THROW(std::ignore = doc.unmerge_paragraph(first, {}, id),
+               std::invalid_argument);
+  EXPECT_EQ(saved(doc), before);
+  EXPECT_EQ(doc.restore(id).type(), ElementType::table);
+}

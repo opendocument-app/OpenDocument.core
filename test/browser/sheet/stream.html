@@ -267,6 +267,15 @@
               !odr.editing.isConnected() &&
               errors.length === 1
           );
+          odr.editing.connect({ client: 6, revision: 12, submit: function () {} });
+          var before = document.querySelectorAll("td").length;
+          check("an invalid remote style is refused",
+            odr.editing.receive({ type: "transaction", revision: 13, ops: [{
+              op: "setCellStyle", sheet: 2, column: 20, row: 20,
+              style: { unknown: true }, from: { unknown: null }
+            }] }) === false);
+          check("a refused style does not materialize cells",
+            document.querySelectorAll("td").length === before);
         });
     </script>
   </body>

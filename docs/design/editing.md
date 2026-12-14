@@ -77,13 +77,14 @@ not carry the removed payload: core keeps the removed element, and
 `restoreElement` brings it back under its ids. Persistent change tracking
 still belongs to `<text:tracked-changes>`, `w:ins` and `w:del`.
 
-### 7. C++ validates each operation and applies an envelope whole
+### 7. C++ validates operations and rolls back reversible changes
 
 Replay accepts version 3 only and validates every operation. A failure takes
-back the operations before it, so a refused envelope leaves the document as
-it was; the few ops without an inverse are listed in
-[document editing](document-editing.md). Browser checks provide feedback but
-do not replace replay validation.
+back completed reversible operations. Operations without an inverse can leave
+changes applied; [document editing](document-editing.md) lists the exceptions.
+A failed rollback invalidates the HTML edit session, which must be reloaded
+before more edits. Browser checks provide feedback but do not replace replay
+validation.
 
 Saving is separate. Path saves write a temporary file beside the destination
 and replace it after a successful close. Before replacement, `release_source`
@@ -144,6 +145,7 @@ else.
 | `data-odr-sheet-edit-on-click="true" \| "false"` | initial `editOnClick`; absent uses the pointer type |
 | `data-odr-formats="bold italic …"` | the `format` keys the file can hold; absent is all |
 | `data-odr-inserts="picture comment table"` | what the file can take inserted; absent is all |
+| `data-odr-list-defaults` | JSON `numbers` and `bullets` arrays cycled by level for new lists; absent uses the ODF/docx defaults |
 
 `data-odr-id` addresses editable elements. `odr-locked` and
 `data-odr-lock="<reason>"` mark refused regions. Explicit `readOnly`

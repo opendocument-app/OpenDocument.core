@@ -44,10 +44,13 @@ the tests check for every block of a corpus.
 
 Markdown has bold, italic and strikethrough, and no underline, colour, size,
 font, alignment, picture, comment or table edit. The body says so:
-`data-odr-formats="bold italic strikethrough"` and an empty
+`data-odr-formats="bold italic strikethrough list level listStart"` and an empty
 `data-odr-inserts`, which the page reads before it takes a gesture, and
 refuses the rest as `unsupportedEdit`. The engine throws
 `UnsupportedOperation` for them too, for a host that sends ops of its own.
+
+`data-odr-list-defaults` supplies decimal numbering and the same bullet at
+every level when a new list has no neighbouring definition to copy.
 
 **Why:** an edit the file cannot hold would be lost at the save, or be
 refused only once the host applies it, long after the page showed it.

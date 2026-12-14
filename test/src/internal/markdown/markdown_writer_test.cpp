@@ -89,6 +89,7 @@ constexpr auto corpus = std::to_array<std::string_view>({
     "Setext\n======\n\nSub\n---\n\ntext\n",
     "Code `a`, ``a ` b``, `` `x` ``, and ` spaced `.\n",
     "[a](http://x.org/a(b)), [b](<a b>), <http://auto.org>\n",
+    "[escaped](path\\\\_name) and [entity](path&amp;amp;name)\n",
     "\\*a\\* \\_b\\_ \\[x\\] \\<y\\> 1\\. \\# a\\|b &amp;copy; &copy;\n",
     "\\# not a heading\n\n\\- not an item\n\n1\\. not a list\n\n\\> no quote\n",
     "Hard\\\nbreak and soft\nbreak and two  \nspaces\n",

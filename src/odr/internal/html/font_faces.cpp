@@ -100,6 +100,11 @@ void offer_directory(Offers &offers, std::map<std::string, std::string> &names,
 std::string css_string(const std::string_view value) {
   std::string result = "'";
   for (const char c : value) {
+    // A style element is HTML raw text, even inside a CSS string.
+    if (c == '<') {
+      result += "\\3c ";
+      continue;
+    }
     if (c == '\\' || c == '\'') {
       result += '\\';
     }

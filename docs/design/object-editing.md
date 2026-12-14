@@ -6,7 +6,7 @@ docx and pptx, in the core, the bindings and the page. Shared rules are in
 [document editing](document-editing.md), slides and text boxes in
 [structure editing](structure-editing.md).
 
-## Where we start
+## Before these phases
 
 | | read | core write | page |
 |---|---|---|---|
@@ -15,8 +15,8 @@ docx and pptx, in the core, the bindings and the page. Shared rules are in
 | frames | all four; pptx ignores rotation | `insert_text_box` on slides and drawing pages; no setter for position or size; remove is generic | insert a text box; no move or resize, no whole-frame select |
 | annotations | none: the parsers drop `office:annotation`, `w:comment*` and `ppt/comments` | none | none |
 
-`Document::remove` already takes an image, a frame or a table in every format
-(probed on the public corpus), and ops carry no binary data.
+`Document::remove` already took an image, a frame or a table in every format
+(probed on the public corpus), and ops carried no binary data.
 
 ## Phases
 
@@ -27,8 +27,8 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
 - Core: `Document::remove` of a picture or a table that is all its frame
   holds removes the frame, through the groups between (a docx `w:drawing`, a
   pptx `p:graphicFrame`, an odf `draw:frame`); a restore by the inner id
-  brings the frame back. A row or a cell refuses until phase 4 keeps the
-  grid's spans.
+  brings the frame back. Removing an individual row or cell refuses; phase 4 adds table operations
+  that maintain the grid and spans.
 - Page: a press on a picture or Escape in a slide's text box selects it
   whole, and presence reports it as `{frame}`. Delete and Backspace remove it
   with one `removeElement`; other input does nothing. `odr.editing.removeTable()`
@@ -126,8 +126,8 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
   `office:annotation` with `dc:creator`/`dc:date`; docx a
   `w:commentReference` in the run and a `w:comment` in `comments.xml`, with
   the part, its relationship and content type where there is none. A
-  removed comment's `w:comment` is left out at save and kept until then,
-  for an undo. Op `insertAnnotation`; the page's `insertComment({text,
+  removed comment's `w:comment` is left out of the saved copy and kept in
+  memory for undo, including after a save. Op `insertAnnotation`; the page's `insertComment({text,
   author})` puts one at the caret, dated now, and the marker carries the
   comment's address, so a selection or Backspace takes it away whole.
 - Text in place (landed): the popover is an editing host of its own and

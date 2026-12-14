@@ -32,6 +32,10 @@ std::string EditSession::apply(const std::string_view transaction) {
     }
   }
   std::lock_guard lock(m_mutex);
+  if (m_invalidated) {
+    throw EditRollbackFailed(
+        "edit session needs reloading after a failed rollback");
+  }
 
   // a transaction made on an earlier revision is rewritten to run after the
   // ones applied since; created names and their registry ids compare alike
@@ -62,7 +66,13 @@ std::string EditSession::apply(const std::string_view transaction) {
 
   nlohmann::json envelope = parsed;
   envelope["ops"] = ops;
-  nlohmann::json result = apply_ops(envelope);
+  nlohmann::json result;
+  try {
+    result = apply_ops(envelope);
+  } catch (const EditRollbackFailed &) {
+    m_invalidated = true;
+    throw;
+  }
   m_created.update(result.at("ids"));
   m_history.push_back(ops);
   if (m_history.size() > history_length) {

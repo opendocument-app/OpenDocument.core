@@ -84,9 +84,13 @@ void resolve_text_style_(const pugi::xml_node node, TextStyle &result,
       font_shadow.has_value()) {
     result.font_shadow = font_shadow;
   }
-  if (const std::optional<Color> font_color = read_color_attribute(
-          run_properties.child("w:color").attribute("w:val"));
-      font_color.has_value()) {
+  if (std::string_view(
+          run_properties.child("w:color").attribute("w:val").value()) ==
+      "auto") {
+    result.font_color = Color(0, 0, 0, 0);
+  } else if (const std::optional<Color> font_color = read_color_attribute(
+                 run_properties.child("w:color").attribute("w:val"));
+             font_color.has_value()) {
     result.font_color = font_color;
   }
   // [ECMA-376] 17.3.2.32: a highlight paints over a shading, so the shading

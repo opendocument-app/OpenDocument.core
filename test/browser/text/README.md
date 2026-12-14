@@ -54,8 +54,8 @@ ops in the core.
 
 `slides.html` is a presentation cut down to two slides and the templates
 the renderer writes after them: `insertSlide` and `insertTextBox` clone a
-template, give its placeholders fresh negative ids, and log the op that
-names them; typing into a new placeholder is an `insertText` with `parent`.
+template, give its placeholders fresh created names, and log the op that
+names them; typing into an empty placeholder starts with `insertRun`.
 
 `tests.html` holds the shapes the editor handles: two runs beside each other,
 a run under a link, a run under a style-only wrapper, a paragraph with a
@@ -96,3 +96,6 @@ Rules the checks follow:
 - No check uses `execCommand`. Chrome's scripted path raises no cancelable
   `beforeinput`, so `execCommand("insertParagraph")` bypasses the editor. A
   real Enter goes through the gate.
+
+`fonts.html` checks missing-font discovery for quoted family names and names
+that also exist on JavaScript's object prototype.

@@ -733,7 +733,7 @@
           Math.abs(dy) < 4 ? Infinity : Math.abs(dy) / stamp.height,
         );
     if (scale === Infinity) {
-      scale = options.stampWidth / Math.max(stamp.width, stamp.height, 1e-6);
+      scale = options.stampWidth / Math.max(stamp.width || stamp.height, 1e-6);
     }
     scale = Math.min(
       scale,

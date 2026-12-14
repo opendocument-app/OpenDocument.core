@@ -101,6 +101,14 @@ TEST(HtmlFontFaces, no_file_source_writes_no_rule) {
             std::string::npos);
 }
 
+TEST(HtmlFontFaces, font_names_and_urls_cannot_end_the_style_element) {
+  const std::string html = render({HtmlFontSource::faces({HtmlFontFace::url(
+      "</style><script>alert(1)</script>",
+      "https://fonts.example/</style><script>alert(2)</script>.woff2")})});
+  EXPECT_EQ(html.find("</style><script>alert("), std::string::npos);
+  EXPECT_NE(html.find("\\3c /style>"), std::string::npos);
+}
+
 TEST(HtmlFontFaces, files_of_one_name_stay_apart) {
   const std::filesystem::path path =
       std::filesystem::temp_directory_path() / "odr_font_faces_same_name";
@@ -155,6 +163,9 @@ odt_embedding(const std::string &font) {
       R"(<svg:font-face-src><svg:font-face-uri xlink:href="Fonts/Font_Carlito_2.ttf" )"
       R"(loext:font-style="normal" loext:font-weight="bold"/>)"
       R"(<svg:font-face-uri xlink:href="Fonts/missing.ttf"/></svg:font-face-src>)"
+      R"(</style:font-face><style:font-face style:name="Alias" svg:font-family="Alias">)"
+      R"(<svg:font-face-src><svg:font-face-uri xlink:href="Fonts/Font_Carlito_2.ttf" )"
+      R"(loext:font-style="normal" loext:font-weight="bold"/></svg:font-face-src>)"
       R"(</style:font-face></office:font-face-decls>)"
       R"(<office:body><office:text><text:p>Carlito</text:p></office:text></office:body>)"
       R"(</office:document-content>)");
@@ -189,4 +200,6 @@ TEST(HtmlFontFaces, the_document_offers_the_fonts_it_embeds) {
             std::string::npos);
   EXPECT_NE(bold.find("local('Carlito Bold')"), std::string::npos);
   EXPECT_EQ(font_face(html.str(), "normal;font-style:normal"), "");
+  EXPECT_NE(html.str().find("@font-face{font-family:'Alias';"),
+            std::string::npos);
 }

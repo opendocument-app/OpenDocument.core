@@ -255,6 +255,23 @@
             }) && same(peer(7).selection, cells(cell(1, 1), cell(1, 1), true)),
             peer(7).selection
           );
+          var multiple = cells(cell(0, 1), cell(0, 1), false);
+          multiple.ranges.push({ anchor: cell(1, 2), focus: cell(1, 2) });
+          odr.editing.receive({
+            type: "presence", client: 8, seq: 1, base: 5, selection: multiple
+          });
+          odr.editing.submit([
+            { op: "insertSheet", index: 0, name: "new", id: "5:1" },
+            { op: "insertRows", sheet: 3, row: 0, count: 1 }
+          ]);
+          var moved = peer(8).selection;
+          check(
+            "every range moves from the original sheet index",
+            moved.sheet === 3 && moved.ranges[0].anchor.row === 2 &&
+              moved.ranges[1].anchor.row === 3,
+            moved
+          );
+          odr.editing.disconnect();
         });
     </script>
   </body>

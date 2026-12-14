@@ -1114,8 +1114,7 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   } catch (const std::exception &error) {
     // what the ops did is taken back in reverse; a failed take-back, or an op
     // without an inverse, leaves the document changed
-    abstract::CreatedNames none;
-    Replay rollback(m_document, none);
+    Replay rollback(m_document, *m_created);
     bool restored = !irreversible;
     for (const nlohmann::json &inverse : std::ranges::reverse_view(inverses)) {
       try {
@@ -1127,9 +1126,8 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
     }
     if (!restored) {
       // what stayed keeps its names, so a later envelope can still reach it
-      throw std::invalid_argument(
-          std::string(error.what()) +
-          "; the edits before it could not be taken back");
+      throw EditRollbackFailed(std::string(error.what()) +
+                               "; the edits before it could not be taken back");
     }
     replay.forget_created();
     throw;

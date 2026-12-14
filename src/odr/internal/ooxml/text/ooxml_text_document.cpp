@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <optional>
 #include <ostream>
@@ -412,9 +413,13 @@ std::string Document::add_comment(const abstract::NewAnnotation &annotation) {
   pugi::xml_node root = m_comments_xml.document_element();
   std::int64_t next = 0;
   for (const pugi::xml_node comment : root.children("w:comment")) {
-    next = std::max(
-        next,
-        static_cast<std::int64_t>(comment.attribute("w:id").as_llong()) + 1);
+    const auto id =
+        static_cast<std::int64_t>(comment.attribute("w:id").as_llong());
+    if (id == std::numeric_limits<std::int64_t>::max()) {
+      throw std::overflow_error(
+          "no comment identifier after the largest integer");
+    }
+    next = std::max(next, id + 1);
   }
   const std::string id = std::to_string(next);
   pugi::xml_node comment = root.append_child("w:comment");
@@ -1406,8 +1411,7 @@ public:
     }
     const std::vector<ElementIdentifier> row_ids = children_of_(element_id);
     for (std::uint32_t r = row; r < row + count; ++r) {
-      m_registry->unlink_child(row_ids[r]);
-      rows[r].parent().remove_child(rows[r]);
+      xml::TreeEditor(*m_registry).discard(row_ids[r]);
     }
   }
 
@@ -1475,7 +1479,7 @@ public:
               : grid.append_child("w:gridCol");
       node.append_attribute("w:w").set_value(width.c_str());
     }
-    relink_columns_(element_id);
+    relink_columns_(element_id, column, count, true);
   }
 
   /// @throws UnsupportedOperation where a cell starts among the columns and
@@ -1511,8 +1515,7 @@ public:
         ++index;
       }
       for (const auto &[cell, id] : gone) {
-        m_registry->unlink_child(id);
-        rows[r].remove_child(cell);
+        xml::TreeEditor(*m_registry).discard(id);
       }
     }
     pugi::xml_node grid = get_node(element_id).child("w:tblGrid");
@@ -1525,7 +1528,7 @@ public:
       ++at;
       node = next;
     }
-    relink_columns_(element_id);
+    relink_columns_(element_id, column, count, false);
   }
 
   [[nodiscard]] TableColumnStyle
@@ -2103,17 +2106,17 @@ private:
     }
   }
 
-  /// Registers the table's columns afresh, after an edit changed them.
-  void relink_columns_(const ElementIdentifier element_id) const {
-    auto &table = m_registry->table_element_at(element_id);
-    table.first_column_id = null_element_id;
-    table.last_column_id = null_element_id;
+  /// Relinks the columns after an edit, preserving the surviving ids.
+  void relink_columns_(const ElementIdentifier element_id,
+                       const std::uint32_t at, const std::uint32_t count,
+                       const bool insert) const {
+    std::vector<pugi::xml_node> columns;
     for (const pugi::xml_node node :
          get_node(element_id).child("w:tblGrid").children("w:gridCol")) {
-      m_registry->append_column(
-          element_id,
-          parse_tree(*m_registry, m_document->numbering_registry(), node));
+      columns.push_back(node);
     }
+    xml::TreeEditor(*m_registry)
+        .relink_columns(element_id, columns, at, count, insert);
   }
 
   /// A `w:vMerge` continues the merge above unless it says `w:val="restart"`.

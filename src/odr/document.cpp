@@ -19,6 +19,7 @@
 #include <odr/internal/util/string_util.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <fstream>
 #include <memory>
@@ -415,9 +416,31 @@ internal::abstract::NewAnnotation new_annotation(const std::string &author,
   }
   // both formats store it as `xsd:dateTime`, which Word checks on open
   static const std::regex date_time(
-      R"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?)");
-  if (!date.empty() && !std::regex_match(date, date_time)) {
-    throw std::invalid_argument("not an ISO 8601 date and time: " + date);
+      R"((\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-](\d{2}):(\d{2}))?)");
+  if (!date.empty()) {
+    std::smatch parts;
+    bool valid = std::regex_match(date, parts, date_time);
+    if (valid) {
+      const auto number = [&](const std::size_t part) {
+        return std::stoi(parts[part].str());
+      };
+      const std::chrono::year_month_day day{
+          std::chrono::year(number(1)),
+          std::chrono::month(static_cast<unsigned>(number(2))),
+          std::chrono::day(static_cast<unsigned>(number(3)))};
+      const bool midnight =
+          number(4) == 24 && number(5) == 0 && number(6) == 0 &&
+          parts[7].str().find_first_not_of(".0") == std::string::npos;
+      valid = number(1) != 0 && day.ok() && (number(4) < 24 || midnight) &&
+              number(5) < 60 && number(6) < 60;
+      if (parts[9].matched) {
+        valid = valid && number(9) <= 14 && number(10) < 60 &&
+                (number(9) != 14 || number(10) == 0);
+      }
+    }
+    if (!valid) {
+      throw std::invalid_argument("not an ISO 8601 date and time: " + date);
+    }
   }
   return {.author = author, .date = date, .text = text};
 }

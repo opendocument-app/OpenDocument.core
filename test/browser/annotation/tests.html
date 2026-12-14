@@ -531,6 +531,18 @@
       api.list().length === 1,
       api.list()
     );
+    api.clear();
+    api.setStamp({ strokes: [[0, 0, 50, 100]] });
+    api.setTool("stamp");
+    document.dispatchEvent(new PointerEvent("pointerdown", stampAt(300, 300)));
+    document.dispatchEvent(new PointerEvent("pointerup", stampAt(300, 300)));
+    const tall = payload().annotations[0];
+    check(
+      "a tall stamp also takes the requested tap width",
+      tall && near(tall.strokes[0][2] - tall.strokes[0][0], 144),
+      tall
+    );
+    api.setTool("stamp");
     api.setStamp(null);
     check("taking the stamp away disarms it", api.getTool() === null);
     window.odr.onAnnotationToolChange = null;

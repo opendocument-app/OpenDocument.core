@@ -72,7 +72,7 @@ slides    {slide, ranges?, frame?}                                     // a docu
   owner's color, not a tint of its text, with the label on its top edge. A
   document page sends one where its selection covers an addressed element
   that holds no run and no text beside it, which is what a range removes
-  whole. A text box has no such gesture: a caret in it is a text selection.
+  whole. Escape selects a slide's text box whole; a caret inside it is a text selection.
 - In a sheet, the focus cell is outlined, dashed, and a range wider than it
   tinted. A whole row or column, pinned by its header, spans what the page
   renders. `editing` says the peer has the cell editor open: the border

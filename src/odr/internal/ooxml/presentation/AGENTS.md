@@ -87,23 +87,15 @@ writes the slides, every part in `m_written_parts`, and `presentation.xml`
 once an edit changed it, and byte-copies the rest. The `p:sld` dispatch walks
 `parse_slide_children`, so a new slide parses on its own.
 
-`Document::remove_slide` drops the `p:sldId`, the slide's `p:sldLst` entries
-in custom shows and its `p14:sldId` in sections, the presentation
-relationship, and the part, its relationships part and its notes slide with
-their content types (`m_dropped_parts`). The dom stays, because the registry
-holds nodes in it. `Document::move_slide` reorders `p:sldIdLst` and moves the
-slide's `p14:sldId` after the one of the slide it now follows, or to the front
-of the first section: PowerPoint repairs sections out of slide order.
-Removal cleans up surviving parts one at a time.
-Click and mouse-over hyperlinks (`a:hlinkClick`, `a:hlinkMouseOver`,
-[ECMA-376] 21.1.2.3.5–6) lose their action but keep their text or shape;
-`viewProps.xml` outline entries (`p:outlineViewPr/p:sldLst/p:sld`) are removed.
-Their relationships go too unless an unrecognised element also uses them.
-Loaded slides are edited in their live DOM, so existing element handles and
-earlier edits survive. Deletion proceeds with unrecognised incoming references
-to the slide or its notes: those references stay unchanged and may dangle.
-Unsupported and unreadable parts stay untouched. External links and parts
-already removed do not block deletion.
+`Document::remove_slide` parks the `p:sldId` and retires its registry ids.
+The slide DOM and related parts stay available so restore preserves handles,
+notes and earlier edits. On save, copies of the surviving parts lose references
+to slides still removed: custom-show and section entries, relationships, notes,
+content types and view outlines. Recognised hyperlinks lose their actions but
+keep their text or shape. Unrecognised incoming references may remain dangling;
+unsupported and unreadable parts stay untouched. Save-time cleanup does not
+mutate the live DOM. `Document::move_slide` reorders `p:sldIdLst` and section
+entries together, because PowerPoint repairs sections out of slide order.
 
 **Bullets are lists.** A paragraph's bullet resolves along the same `lvl`
 cascade as its other properties: the last of `a:buNone`, `a:buChar`,

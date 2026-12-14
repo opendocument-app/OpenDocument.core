@@ -11,6 +11,7 @@
     data-odr-keyboard="navigation shortcuts"
     data-odr-formats="bold italic strikethrough list level listStart"
     data-odr-inserts=""
+    data-odr-list-defaults='{"numbers":["decimal"],"bullets":["•"]}'
   >
     <!-- A markdown file as `translate` writes it: the body states what the
          file can hold, which is less than an odt can. -->
@@ -18,11 +19,13 @@
       <x-p data-odr-id="2" style="display:block"
         ><x-s data-odr-id="3">one two</x-s><wbr
       /></x-p>
+      <x-p data-odr-id="4" style="display:block"><x-s data-odr-id="5">nested</x-s><wbr /></x-p>
     </div>
 
     <div id="out" contenteditable="false"><div id="report"></div></div>
     <script src="error-codes.js"></script>
     <script src="editing.js"></script>
+    <script src="fonts.js"></script>
     <script src="document.js"></script>
     <script src="checks.js"></script>
     <script>
@@ -111,6 +114,15 @@
         ops()[ops().length - 1].op === "setParagraphList",
         ops()
       );
+      var nested = document.querySelector('x-s[data-odr-id="5"]');
+      var caret = document.createRange();
+      caret.setStart(nested.firstChild, 0);
+      caret.collapse(true);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(caret);
+      check("a new numbered item nests", odr.editing.format({ list: "ordered", level: 1 }) === true);
+      check("a new nested markdown list uses decimal numbers",
+        nested.parentElement.querySelector(".odr-list-marker").textContent.trim() === "1.");
     </script>
   </body>
 </html>

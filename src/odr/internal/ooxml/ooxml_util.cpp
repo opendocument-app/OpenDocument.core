@@ -600,10 +600,11 @@ std::optional<std::string> ooxml::embedded_open_type_font(std::string data) {
     return data;
   }
   try {
-    const std::uint32_t size = bs::read_u32_le(data);
-    const std::uint32_t font_size = bs::read_u32_le(data.substr(4));
-    const std::uint32_t flags = bs::read_u32_le(data.substr(12));
-    if (bs::read_u16_le(data.substr(34)) != magic || size > data.size() ||
+    const std::string_view bytes(data);
+    const std::uint32_t size = bs::read_u32_le(bytes);
+    const std::uint32_t font_size = bs::read_u32_le(bytes.substr(4));
+    const std::uint32_t flags = bs::read_u32_le(bytes.substr(12));
+    if (bs::read_u16_le(bytes.substr(34)) != magic || size > data.size() ||
         font_size > size || (flags & compressed) != 0) {
       return std::nullopt;
     }

@@ -191,17 +191,18 @@ std::string destination(const std::string_view href) {
         return c == ' ' || c == '(' || c == ')' || c == '<' || c == '>' ||
                static_cast<unsigned char>(c) < 0x20;
       });
-  if (plain) {
-    return std::string(href);
-  }
-  std::string result = "<";
+  std::string result = plain ? "" : "<";
   for (const char c : href) {
+    if (c == '&') {
+      result += "&amp;";
+      continue;
+    }
     if (c == '<' || c == '>' || c == '\\') {
       result += '\\';
     }
     result += c;
   }
-  return result + ">";
+  return plain ? result : result + ">";
 }
 
 /// @p text on one line, as a heading or a table cell has to be: a hard break

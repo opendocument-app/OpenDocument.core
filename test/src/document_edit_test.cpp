@@ -24,6 +24,7 @@
 
 #include <cstdint>
 #include <iomanip>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -1900,6 +1901,17 @@ TEST(DocumentEdit, a_frame_moves_and_takes_another_size) {
                std::invalid_argument);
   EXPECT_THROW(frame.resize(Measure("0cm"), Measure("1cm")),
                std::invalid_argument);
+  for (const double value : {std::numeric_limits<double>::quiet_NaN(),
+                             std::numeric_limits<double>::infinity()}) {
+    EXPECT_THROW(
+        frame.move_to(Measure(value, DynamicUnit(KnownUnit::centimetre)),
+                      Measure("1cm")),
+        std::invalid_argument);
+    EXPECT_THROW(
+        frame.resize(Measure(value, DynamicUnit(KnownUnit::centimetre)),
+                     Measure("1cm")),
+        std::invalid_argument);
+  }
 }
 
 TEST(DocumentEdit, a_picture_goes_into_the_text_or_onto_a_slide) {
@@ -2042,6 +2054,25 @@ TEST(DocumentEdit, a_table_goes_before_a_paragraph_of_the_body) {
                UnsupportedOperation);
 }
 
+TEST(DocumentEdit, unmerge_refuses_a_removed_table_without_restoring_it) {
+  for (const Document &document :
+       {two_paragraph_text(),
+        docx_of(R"(<w:p><w:r><w:t>first</w:t></w:r></w:p><w:p/>)")}) {
+    const Paragraph first = paragraph_at(document, 0).as_paragraph();
+    const Table table = document.insert_table_before(
+        paragraph_at(document, 1).as_paragraph(), 1, 1);
+    const ElementIdentifier id = table.identifier();
+    document.remove(table);
+    const std::string before = text_of(document.root_element());
+
+    EXPECT_THROW(std::ignore = document.unmerge_paragraph(first, {}, id),
+                 std::invalid_argument);
+    EXPECT_EQ(text_of(document.root_element()), before);
+    EXPECT_EQ(count_of(document, ElementType::table), 0);
+    EXPECT_EQ(document.restore(id).type(), ElementType::table);
+  }
+}
+
 /// The span of the first cell of row @p row.
 TableDimensions first_span_in_row(const Table &table, const std::uint32_t row) {
   Element element = table.first_row();
@@ -2127,6 +2158,43 @@ TEST(DocumentEdit, rows_and_columns_come_and_go_and_merges_follow) {
       EXPECT_EQ(first_span_in_row(saved, 1).rows, 2);
       EXPECT_EQ(text_of(read.root_element()), "ABCDEFG");
     }
+  }
+}
+
+TEST(DocumentEdit,
+     table_edits_retire_removed_handles_and_keep_surviving_columns) {
+  for (const Document &document :
+       {two_paragraph_text(), docx_of(docx_paragraphs)}) {
+    const Table table = document.insert_table_before(
+        nth_paragraph(document, 0).as_paragraph(), 3, 3);
+    const Element first_column = table.first_column();
+    const Element last_column = first_column.next_sibling().next_sibling();
+    table.insert_columns(1, 1);
+    EXPECT_EQ(table.first_column(), first_column);
+    EXPECT_EQ(table.first_column().next_sibling().next_sibling().next_sibling(),
+              last_column);
+    table.delete_columns(1, 1);
+    EXPECT_EQ(table.first_column().next_sibling().next_sibling(), last_column);
+    const Element row = table.first_row().next_sibling();
+    const Paragraph paragraph =
+        nth_of_type(row, ElementType::paragraph, 0).as_paragraph();
+    const Text text = document.append_text(paragraph, "removed row");
+    table.delete_rows(1, 1);
+    EXPECT_THROW((void)row.first_child(), std::out_of_range);
+    EXPECT_THROW((void)text.content(), std::out_of_range);
+    const Element cell =
+        table.first_row().first_child().next_sibling().next_sibling();
+    const Text in_cell = document.append_text(
+        nth_of_type(cell, ElementType::paragraph, 0).as_paragraph(),
+        "removed column");
+    table.delete_columns(2, 1);
+    EXPECT_THROW((void)last_column.as_table_column().style(),
+                 std::out_of_range);
+    EXPECT_THROW((void)cell.as_table_cell().span(), std::out_of_range);
+    EXPECT_THROW((void)in_cell.content(), std::out_of_range);
+    EXPECT_EQ(table.first_column(), first_column);
+    EXPECT_EQ(text_of(reopened(document).root_element()),
+              text_of(document.root_element()));
   }
 }
 
@@ -2249,6 +2317,17 @@ TEST(DocumentEdit, a_comment_goes_in_edits_and_goes) {
     EXPECT_THROW(std::ignore = document.insert_annotation_before(
                      run, "", "1 May 2024", "text"),
                  std::invalid_argument);
+    for (const char *date : {"2023-02-29T09:30:00Z", "2024-13-01T09:30:00Z",
+                             "2024-05-00T09:30:00Z", "2024-05-01T24:01:00Z",
+                             "2024-05-01T09:60:00Z", "2024-05-01T09:30:60Z",
+                             "2024-05-01T09:30:00+14:01"}) {
+      EXPECT_THROW(std::ignore =
+                       document.insert_annotation_before(run, "", date, "text"),
+                   std::invalid_argument)
+          << date;
+    }
+    document.remove(document.insert_annotation_before(
+        run, "", "2024-02-29T24:00:00.0-14:00", "midnight"));
     document.remove(document.insert_annotation_before(
         run, "", "2024-05-01T09:30:00.5+02:00", "zoned"));
 
@@ -2659,14 +2738,16 @@ TEST(DocumentEdit, a_colour_of_null_is_automatic_in_every_format) {
   const Element odt_run = run_at(odt, 0, 1);
   odt.edit(ops(style_op(odt_run, R"({"color":"#ff0000","bold":true})") + "," +
                style_op(odt_run, R"({"color":null})")));
-  EXPECT_EQ(odt_run.as_text().style().font_color, std::nullopt);
+  ASSERT_TRUE(odt_run.as_text().style().font_color.has_value());
+  EXPECT_EQ(odt_run.as_text().style().font_color->alpha, 0);
   EXPECT_EQ(odt_run.as_text().style().font_weight, FontWeight::bold);
 
   const Document docx = docx_of(docx_paragraphs);
   const Element docx_run = nth_run(docx, 2);
   docx.edit(ops(style_op(docx_run, R"({"color":"#ff0000"})") + "," +
                 style_op(docx_run, R"({"color":null})")));
-  EXPECT_EQ(docx_run.as_text().style().font_color, std::nullopt);
+  ASSERT_TRUE(docx_run.as_text().style().font_color.has_value());
+  EXPECT_EQ(docx_run.as_text().style().font_color->alpha, 0);
   EXPECT_NE(
       part_of(docx, "word/document.xml").find(R"(<w:color w:val="auto"/>)"),
       std::string::npos);

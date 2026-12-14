@@ -50,6 +50,16 @@ TEST(CryptoUtil, pbkdf2_rejects_narrowed_iteration_counts) {
             "0c60c80f961f0e71f3a9b524af6012062fe037a6");
 }
 
+TEST(CryptoUtil, empty_input_still_requires_a_valid_key_and_iv) {
+  const std::string key(16, '\0');
+  const std::string iv(16, '\0');
+  EXPECT_THROW(decrypt_aes_ecb("bad", ""), std::exception);
+  EXPECT_THROW(encrypt_aes_cbc("bad", iv, ""), std::exception);
+  EXPECT_THROW(decrypt_aes_cbc(key, "bad", ""), std::exception);
+  EXPECT_THROW(decrypt_triple_des("bad", std::string(8, '\0'), ""),
+               std::exception);
+}
+
 // RFC 1321, appendix A.5.
 TEST(CryptoUtil, md5) {
   EXPECT_EQ(hex_encode(md5("")), "d41d8cd98f00b204e9800998ecf8427e");

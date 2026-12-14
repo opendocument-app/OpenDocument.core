@@ -11,7 +11,7 @@ const newer = new Set(["?.", "??", "??=", "||=", "&&="]);
 for (const token of acorn.tokenizer(fs.readFileSync(file, "utf8"), {
   ecmaVersion: "latest",
 })) {
-  const text = token.value ?? token.type.label;
+  const text = token.type.label === "_=" ? token.value : token.type.label;
   if (newer.has(text)) {
     throw new Error(`${file}: \`${text}\` at offset ${token.start}`);
   }

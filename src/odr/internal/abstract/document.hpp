@@ -80,7 +80,7 @@ struct EmbeddedFont {
   FontStyle style{FontStyle::normal};
   /// The file's name in the document.
   std::string name;
-  /// What a browser reads: unobfuscated, out of its container.
+  /// The font program, unobfuscated and extracted from its container.
   std::shared_ptr<File> file;
 };
 

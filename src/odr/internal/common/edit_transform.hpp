@@ -15,7 +15,7 @@ namespace odr::internal {
 /// insert at one place, that side's text goes first; where both write one
 /// place, the other side's write wins.
 /// @throws odr::EditConflict where no rewrite keeps what an op of @p ops
-/// meant.
+/// meant; std::invalid_argument if a transformed coordinate overflows.
 nlohmann::json transform(const nlohmann::json &ops,
                          const nlohmann::json &applied,
                          bool applied_first = true,
@@ -23,7 +23,8 @@ nlohmann::json transform(const nlohmann::json &ops,
 
 /// @ref transform for a caller that cannot catch, the page's wasm module: a
 /// conflict is the reason @ref transform throws. @p ops and @p applied must
-/// be op arrays.
+/// be valid op arrays with coordinates that remain representable after
+/// rewriting.
 std::expected<nlohmann::json, std::string>
 try_transform(const nlohmann::json &ops, const nlohmann::json &applied,
               bool applied_first = true,

@@ -13,6 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <random>
 #include <string>
@@ -97,6 +98,29 @@ nlohmann::json erase(const ElementIdentifier id, const std::uint64_t offset,
 }
 
 } // namespace
+
+TEST(EditTransform,
+     an_overflow_cannot_turn_an_invalid_position_into_a_valid_one) {
+  const auto maximum = std::numeric_limits<std::uint64_t>::max();
+  EXPECT_THROW(transform(nlohmann::json::array({insert(1, maximum, "x")}),
+                         nlohmann::json::array({insert(1, 0, "y")})),
+               std::invalid_argument);
+  EXPECT_THROW(transform_position({{"element", 1}, {"offset", maximum}},
+                                  nlohmann::json::array({insert(1, 0, "y")}),
+                                  true),
+               std::invalid_argument);
+  EXPECT_THROW(transform(nlohmann::json::array({{{"op", "setCell"},
+                                                 {"sheet", 0},
+                                                 {"row", maximum},
+                                                 {"column", 0},
+                                                 {"from", nullptr},
+                                                 {"value", "x"}}}),
+                         nlohmann::json::array({{{"op", "insertRows"},
+                                                 {"sheet", 0},
+                                                 {"row", 0},
+                                                 {"count", 1}}})),
+               std::invalid_argument);
+}
 
 TEST(EditTransform, two_inserts_into_one_run_keep_both) {
   const ElementIdentifier id = run_id(text_document(), 0);

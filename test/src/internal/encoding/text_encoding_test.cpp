@@ -411,6 +411,21 @@ TEST(Detect, binary_without_zero_bytes_is_not_text) {
   EXPECT_FALSE(encoding::is_text(binary, encoding::detect(binary)));
 }
 
+TEST(Detect, ascii_and_utf8_controls_are_not_text) {
+  for (const std::string binary : {"\x01\x02\x03hello", "\x01\x02\x03"
+                                                        "café"}) {
+    EXPECT_EQ(encoding::detect(binary), TextEncoding::unknown);
+    EXPECT_FALSE(encoding::is_text(binary, encoding::detect(binary)));
+  }
+}
+
+TEST(Detect, an_invalid_leading_byte_is_not_a_partial_utf8_sequence) {
+  for (const std::string suffix : {"\xc0", "\xc1", "\xf5", "\xff", "\xe0\x80",
+                                   "\xed\xa0", "\xf0\x80", "\xf4\x90"}) {
+    EXPECT_NE(encoding::detect(ascii_run() + suffix, true), TextEncoding::utf8);
+  }
+}
+
 TEST(Detect, control_characters_text_uses_do_not_make_it_binary) {
   const std::string text = "\x1b[1mgr\xfc\xdf"
                            "e\x1b[0m\taus\fM\xfcnchen\r\n\x1a";

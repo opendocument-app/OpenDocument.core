@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <expected>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -38,6 +39,13 @@ struct TextEdit final {
   std::string text;
   std::uint64_t length{0};
 };
+
+std::uint64_t checked_add(const std::uint64_t a, const std::uint64_t b) {
+  if (b > std::numeric_limits<std::uint64_t>::max() - a) {
+    throw std::invalid_argument("edit position overflows");
+  }
+  return a + b;
+}
 
 std::uint64_t utf16_length(const std::string &text) {
   return util::string::string_to_u16string(text).size();
@@ -92,7 +100,7 @@ std::uint64_t past_delete(const std::uint64_t at, const TextEdit &over) {
   if (at <= over.offset) {
     return at;
   }
-  if (at >= over.offset + over.length) {
+  if (at >= checked_add(over.offset, over.length)) {
     return at - over.length;
   }
   return over.offset;
@@ -107,7 +115,7 @@ Ops text_past_text(const nlohmann::json &op, const nlohmann::json &applied,
 
   if (a.insert && b.insert) {
     if (b.offset < a.offset || (b.offset == a.offset && !first)) {
-      return {text_op(op, true, a.offset + b.length, a.text)};
+      return {text_op(op, true, checked_add(a.offset, b.length), a.text)};
     }
     return {op};
   }
@@ -117,20 +125,21 @@ Ops text_past_text(const nlohmann::json &op, const nlohmann::json &applied,
   }
   if (b.insert) {
     if (b.offset <= a.offset) {
-      return {text_op(op, false, a.offset + b.length, a.text)};
+      return {text_op(op, false, checked_add(a.offset, b.length), a.text)};
     }
-    if (b.offset >= a.offset + a.length) {
+    if (b.offset >= checked_add(a.offset, a.length)) {
       return {op};
     }
     // a deletion around an insertion deletes both sides of it and keeps it
     const std::uint64_t cut = b.offset - a.offset;
     return {text_op(op, false, a.offset, utf16_slice(a.text, 0, cut)),
-            text_op(op, false, a.offset + b.length,
+            text_op(op, false, checked_add(a.offset, b.length),
                     utf16_slice(a.text, cut, a.length))};
   }
   // two deletions: delete what the other left of this one's range
   const std::uint64_t start = std::max(a.offset, b.offset);
-  const std::uint64_t end = std::min(a.offset + a.length, b.offset + b.length);
+  const std::uint64_t end = std::min(checked_add(a.offset, a.length),
+                                     checked_add(b.offset, b.length));
   std::string kept = a.text;
   if (start < end) {
     kept = utf16_slice(a.text, 0, start - a.offset) +
@@ -263,10 +272,11 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
       name.ends_with(over.ends_with("Rows") ? "Rows" : "Columns")) {
     // two changes of one axis: an insert is a place, a delete a range
     const bool op_inserts = name.starts_with("insert");
-    const std::uint64_t end = index + op.at("count").get<std::uint64_t>();
+    const std::uint64_t end =
+        checked_add(index, op.at("count").get<std::uint64_t>());
     if (inserts && op_inserts) {
       if (at < index || (at == index && !first)) {
-        result[axis] = index + count;
+        result[axis] = checked_add(index, count);
       }
       return result;
     }
@@ -275,7 +285,7 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
       if (index <= at) {
         return result;
       }
-      if (index >= at + count) {
+      if (index >= checked_add(at, count)) {
         result[axis] = index - count;
         return result;
       }
@@ -283,7 +293,7 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
     }
     if (inserts) {
       if (at <= index) {
-        result[axis] = index + count;
+        result[axis] = checked_add(index, count);
         return result;
       }
       if (at >= end) {
@@ -294,7 +304,7 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
     if (end <= at) {
       return result;
     }
-    if (at + count <= index) {
+    if (checked_add(at, count) <= index) {
       result[axis] = index - count;
       return result;
     }
@@ -303,11 +313,11 @@ std::optional<nlohmann::json> past_axis(const nlohmann::json &op,
 
   if (inserts) {
     if (index >= at) {
-      result[axis] = index + count;
+      result[axis] = checked_add(index, count);
     }
     return result;
   }
-  if (index >= at + count) {
+  if (index >= checked_add(at, count)) {
     result[axis] = index - count;
     return result;
   }
@@ -323,8 +333,9 @@ std::optional<std::uint64_t> sheet_past(const std::uint64_t sheet,
                                         const nlohmann::json &applied) {
   const std::string over = applied.at("op").get<std::string>();
   if (over == "insertSheet") {
-    return sheet >= applied.at("index").get<std::uint64_t>() ? sheet + 1
-                                                             : sheet;
+    return sheet >= applied.at("index").get<std::uint64_t>()
+               ? checked_add(sheet, 1)
+               : sheet;
   }
   if (over == "removeSheet") {
     const auto removed = applied.at("sheet").get<std::uint64_t>();
@@ -342,7 +353,7 @@ std::optional<std::uint64_t> sheet_past(const std::uint64_t sheet,
     return sheet - 1;
   }
   if (to <= sheet && sheet < from) {
-    return sheet + 1;
+    return checked_add(sheet, 1);
   }
   return sheet;
 }
@@ -372,8 +383,8 @@ std::optional<nlohmann::json> cell_past(nlohmann::json cell,
   const auto count = op.at("count").get<std::uint64_t>();
   const auto index = cell.at(axis).get<std::uint64_t>();
   if (name.starts_with("insert")) {
-    cell[axis] = index >= at ? index + count : index;
-  } else if (index >= at + count) {
+    cell[axis] = index >= at ? checked_add(index, count) : index;
+  } else if (index >= checked_add(at, count)) {
     cell[axis] = index - count;
   } else if (index >= at) {
     cell[axis] = at;
@@ -604,7 +615,7 @@ internal::transform_position(const nlohmann::json &position,
       if (!edit.insert) {
         at = past_delete(at, edit);
       } else if (edit.offset < at || (edit.offset == at && moves_with_insert)) {
-        at += edit.length;
+        at = checked_add(at, edit.length);
       }
     } else if (name == "setText") {
       at = std::min(at, utf16_length(op.at("text").get<std::string>()));

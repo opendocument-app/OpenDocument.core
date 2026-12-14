@@ -176,7 +176,7 @@ struct TextStyle final {
   std::optional<bool> font_underline;
   std::optional<bool> font_line_through;
   std::optional<std::string> font_shadow;
-  std::optional<Color> font_color;
+  std::optional<Color> font_color; ///< alpha 0 means explicit automatic colour
   std::optional<Color> background_color;
   std::optional<FontPosition> font_position;
 

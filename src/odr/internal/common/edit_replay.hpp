@@ -5,6 +5,7 @@
 #include <odr/internal/abstract/document.hpp>
 
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 #include <nlohmann/json_fwd.hpp>
@@ -16,6 +17,11 @@ struct TextStyle;
 } // namespace odr
 
 namespace odr::internal {
+
+/// Replay failed after a change that could not be rolled back.
+struct EditRollbackFailed final : std::invalid_argument {
+  using std::invalid_argument::invalid_argument;
+};
 
 /// The `style` of a `setTextStyle` op: a toggle as a bool, a colour as
 /// `#rrggbb`, `null` for no highlight (`docs/design/document-editing.md`).
@@ -55,7 +61,8 @@ public:
                       std::shared_ptr<abstract::CreatedNames> created =
                           std::make_shared<abstract::CreatedNames>());
 
-  /// Applies @p envelope whole or not at all. Answers
+  /// Applies @p envelope, rolling back reversible operations on failure.
+  /// Answers
   /// `{"ids": {"<client>:<n>": id}, "inverse": [op]}`: the ids it created
   /// and the ops that take it back, in the order they apply; `inverse` is
   /// null where an op has none.

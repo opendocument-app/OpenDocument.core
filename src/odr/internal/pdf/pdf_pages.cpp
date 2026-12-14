@@ -20,7 +20,7 @@ Object rectangle(const PdfRect &rect) {
 }
 
 Integer turned(const Integer rotate, const Integer by) {
-  return ((rotate + by) % 360 + 360) % 360;
+  return ((rotate % 360 + by % 360) % 360 + 360) % 360;
 }
 
 /// The size and rotation a blank page copies.
@@ -58,9 +58,13 @@ void pdf::arrange_pages(IncrementalWriter &writer, const Document &document,
     if (taken[*slot.source]) {
       throw std::invalid_argument("a page is arranged twice");
     }
+    const Page &page = *pages[*slot.source];
+    if (page.object_reference.id == 0 ||
+        page.object_reference.id == root.object_reference.id) {
+      throw std::invalid_argument("PDF page has no separate object of its own");
+    }
     taken[*slot.source] = true;
     if (!shape) {
-      const Page &page = *pages[*slot.source];
       shape = Shape{page.crop_box, turned(page.rotate, slot.rotate)};
     }
   }
@@ -92,9 +96,6 @@ void pdf::arrange_pages(IncrementalWriter &writer, const Document &document,
     const bool nested = page.parent != &root;
     if (!nested && rotate == page.rotate) {
       continue;
-    }
-    if (page.object_reference.id == 0) {
-      throw std::invalid_argument("PDF page has no object of its own");
     }
     Dictionary dictionary = page.object.as_dictionary();
     if (nested) {

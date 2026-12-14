@@ -509,18 +509,23 @@
   // the levels of the list style the core writes where no neighbour has one,
   // as `default_list_style` and `default_numbering` do
   function defaultDefinition(type) {
+    var stated = document.body.getAttribute("data-odr-list-defaults");
+    var defaults = stated === null ? {
+      numbers: ["decimal", "letter_lower", "roman_lower"],
+      bullets: ["•", "◦", "▪"]
+    } : JSON.parse(stated);
     var levels = [];
     for (var level = 0; level < 9; ++level) {
       levels.push(
         type === "ordered"
           ? {
-              format: ["decimal", "letter_lower", "roman_lower"][level % 3],
+              format: defaults.numbers[level % defaults.numbers.length],
               label: "\u0001" + String.fromCharCode(level + 1) + ".",
               start: 1,
             }
           : {
               format: "bullet",
-              label: ["•", "◦", "▪"][level % 3],
+              label: defaults.bullets[level % defaults.bullets.length],
               start: 1,
             }
       );
@@ -2726,8 +2731,7 @@
 
   /// The first family of a computed `font-family`, unquoted.
   function familyOf(computed) {
-    var first = computed.split(",")[0].trim();
-    return first.replace(/^(["'])(.*)\1$/, "$2");
+    return odr.firstFontFamily(computed);
   }
 
   /// Where @p run sits against the baseline: `vertical-align` is not
@@ -2837,7 +2841,7 @@
       }
     }
     if (style.color === null) {
-      css.removeProperty("color");
+      css.color = "initial";
     } else if (style.color !== undefined) {
       css.color = style.color;
     }

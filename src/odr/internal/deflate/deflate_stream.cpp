@@ -58,6 +58,9 @@ void DeflatingOstream::Buffer::write(const std::string &output) {
 }
 
 void DeflatingOstream::Buffer::drain() {
+  if (pbase() == nullptr) {
+    throw std::logic_error("deflate: deflater already finished");
+  }
   const auto size = static_cast<std::size_t>(pptr() - pbase());
   write(m_deflater.deflate(std::string_view(pbase(), size)));
   setp(m_input.data(), m_input.data() + m_input.size());

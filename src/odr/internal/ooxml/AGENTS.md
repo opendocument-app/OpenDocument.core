@@ -4,8 +4,9 @@ The shared mechanics of the OOXML engine. The per-feature checklists are in
 the [`README.md`](README.md) files. The element-adapter pattern, the build loop
 and the conventions are in the top-level [`AGENTS.md`](../../../../AGENTS.md).
 
-The three formats share only packaging, encryption and type detection. Each is
-a self-contained module with its own `AGENTS.md`:
+The formats share packaging, encryption, type detection and XML value helpers.
+Text and presentation also share list grouping. Each keeps its own parser,
+registry and editing adapter, with its own `AGENTS.md`:
 
 | Module | Format | Editable | Agent doc |
 |---|---|---|---|

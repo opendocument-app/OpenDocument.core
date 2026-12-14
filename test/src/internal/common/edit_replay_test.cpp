@@ -668,6 +668,34 @@ TEST(EditReplay, a_colour_of_null_is_automatic_on_a_run_and_refused_on_a_cell) {
       std::invalid_argument);
 }
 
+TEST(EditReplay, rollback_resolves_a_table_by_its_created_name) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const nlohmann::json result =
+      replay.apply(envelope({{{"op", "insertTable"},
+                              {"before", paragraph_id(document, 0)},
+                              {"rows", 1},
+                              {"columns", 1},
+                              {"id", "0:1"},
+                              {"paragraphs", {"0:2"}}}}));
+  const Table table =
+      document.element_by_id(result.at("ids").at("0:1")).as_table();
+  EXPECT_THROW(replay.apply(envelope({{{"op", "insertRows"},
+                                       {"id", "0:1"},
+                                       {"row", 1},
+                                       {"count", 1},
+                                       {"paragraphs", {"0:3"}}},
+                                      {{"op", "unknown"}}})),
+               std::invalid_argument);
+  EXPECT_EQ(table.dimensions().rows, 1);
+  EXPECT_NO_THROW(replay.apply(envelope({{{"op", "insertRows"},
+                                          {"id", "0:1"},
+                                          {"row", 1},
+                                          {"count", 1},
+                                          {"paragraphs", {"0:3"}}}})));
+  EXPECT_EQ(table.dimensions().rows, 2);
+}
+
 TEST(EditReplay, a_list_change_takes_back_the_style_it_resolved) {
   const Document document = text_document();
   EditReplay replay(document);

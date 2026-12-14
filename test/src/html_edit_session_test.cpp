@@ -109,6 +109,32 @@ TEST(HtmlEditSession, what_renders_no_editable_document_has_none) {
   EXPECT_THROW(std::ignore = service.edit_session(), UnsupportedOperation);
 }
 
+TEST(HtmlEditSession, a_failed_rollback_invalidates_the_session) {
+  const Document document =
+      open(File::from_memory(flat_text)).as_document_file().document();
+  const HtmlEditSession session =
+      html::translate(document, HtmlConfig()).edit_session();
+  const auto paragraph = document.root_element().first_child().identifier();
+  const auto result = nlohmann::json::parse(
+      session.apply(envelope({{{"op", "insertTable"},
+                               {"before", paragraph},
+                               {"rows", 2},
+                               {"columns", 1},
+                               {"id", "0:1"},
+                               {"paragraphs", {"0:2", "0:3"}}}})));
+  const Table table =
+      document.element_by_id(result.at("ids").at("0:1")).as_table();
+  EXPECT_THROW(
+      std::ignore = session.apply(envelope(
+          {{{"op", "deleteRows"}, {"id", "0:1"}, {"row", 1}, {"count", 1}},
+           {{"op", "unknown"}}})),
+      std::invalid_argument);
+  EXPECT_EQ(table.dimensions().rows, 1);
+  EXPECT_EQ(session.revision(), 1);
+  EXPECT_THROW(std::ignore = session.apply(envelope(nlohmann::json::array())),
+               std::invalid_argument);
+}
+
 namespace {
 
 nlohmann::json text_op(const char *op, const std::uint64_t offset,

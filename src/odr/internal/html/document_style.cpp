@@ -398,7 +398,9 @@ std::string html::translate_text_style(const TextStyle &text_style) {
   }
   if (const std::optional<Color> font_color = text_style.font_color;
       font_color.has_value()) {
-    result.append("color:").append(color(*font_color)).append(";");
+    result.append("color:")
+        .append(font_color->alpha == 0 ? "initial" : color(*font_color))
+        .append(";");
   }
   if (const std::optional<Color> background_color = text_style.background_color;
       background_color.has_value()) {

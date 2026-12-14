@@ -161,6 +161,14 @@ public:
     return null_element_id;
   }
 
+  /// The type of the parked @p id; none if it is not parked.
+  [[nodiscard]] ElementType parked_type(this const auto &self,
+                                        const ElementIdentifier id) {
+    const auto entry = self.m_parked.find(self.resolve_id(id));
+    return entry != std::end(self.m_parked) ? entry->second.type
+                                            : ElementType::none;
+  }
+
   /// The parent the parked @p id sat in; null if it is not parked.
   [[nodiscard]] ElementIdentifier parked_parent(this const auto &self,
                                                 const ElementIdentifier id) {
