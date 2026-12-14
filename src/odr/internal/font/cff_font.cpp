@@ -411,11 +411,12 @@ CffFont::parse_private_dict(const Range private_dict) const {
   if (const auto it = dict.find(op_nominal_width_x); it != dict.end()) {
     result.nominal_width = it->second.at(0);
   }
-  // The local Subr INDEX is addressed from the Private DICT's own start.
+  // The local Subr INDEX is addressed from the Private DICT's own start. The
+  // sum goes through `dict_offset` too, so it cannot wrap.
   if (const auto it = dict.find(op_subrs); it != dict.end()) {
+    const double offset = dict_offset(it->second.at(0));
     std::uint32_t end = 0;
-    result.subrs =
-        read_index(private_dict.offset + dict_offset(it->second.at(0)), end);
+    result.subrs = read_index(dict_offset(private_dict.offset + offset), end);
   }
   return result;
 }
