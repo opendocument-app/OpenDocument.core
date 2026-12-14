@@ -102,6 +102,20 @@ TEST(FlatOpenDocumentFile, automatic_text_colour_overrides_a_coloured_parent) {
             std::string::npos);
 }
 
+TEST(FlatOpenDocumentFile, a_link_keeps_its_colour_over_an_automatic_one) {
+  const Document document =
+      open(
+          File::from_memory(flat_text(
+              R"(<text:p text:style-name="auto"><text:a xlink:href="https://x.org">link</text:a></text:p>)",
+              R"(<office:automatic-styles><style:style style:name="auto" style:family="paragraph"><style:text-properties style:use-window-font-color="true"/></style:style></office:automatic-styles>)")))
+          .as_document_file()
+          .document();
+  EXPECT_FALSE(first_of_type(document.root_element(), ElementType::text)
+                   .as_text()
+                   .style()
+                   .font_color.has_value());
+}
+
 TEST(FlatOdf, a_latin1_document_reads_its_text_once) {
   const Document document =
       open(File::from_memory(

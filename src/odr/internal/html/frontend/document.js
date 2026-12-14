@@ -510,10 +510,13 @@
   // as `default_list_style` and `default_numbering` do
   function defaultDefinition(type) {
     var stated = document.body.getAttribute("data-odr-list-defaults");
-    var defaults = stated === null ? {
-      numbers: ["decimal", "letter_lower", "roman_lower"],
-      bullets: ["•", "◦", "▪"]
-    } : JSON.parse(stated);
+    var defaults =
+      stated === null
+        ? {
+            numbers: ["decimal", "letter_lower", "roman_lower"],
+            bullets: ["•", "◦", "▪"],
+          }
+        : JSON.parse(stated);
     var levels = [];
     for (var level = 0; level < 9; ++level) {
       levels.push(

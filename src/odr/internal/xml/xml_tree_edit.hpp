@@ -5,6 +5,7 @@
 #include <odr/exceptions.hpp>
 
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -98,7 +99,7 @@ public:
   /// Relinks a table's column chain after inserting or deleting @p count
   /// columns at @p at; @p nodes is the resulting grid, one node per column.
   void relink_columns(const ElementIdentifier table_id,
-                      const std::vector<pugi::xml_node> &nodes,
+                      const std::span<const pugi::xml_node> nodes,
                       const std::size_t at, const std::size_t count,
                       const bool insert) const {
     auto &table = m_registry->table_element_at(table_id);

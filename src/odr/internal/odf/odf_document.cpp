@@ -4463,6 +4463,12 @@ private:
       return get_partial_style(element_id);
     }
     ResolvedStyle base = get_intermediate_style(parent_id);
+    // LibreOffice draws a link in its link colour over an automatic one
+    if (std::optional<Color> &colour = base.text_style.font_color;
+        colour.has_value() && colour->alpha == 0 &&
+        element_type(element_id) == ElementType::link) {
+      colour.reset();
+    }
     base.override(get_partial_style(element_id));
     return base;
   }

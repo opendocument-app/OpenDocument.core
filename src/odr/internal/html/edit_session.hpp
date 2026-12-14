@@ -17,10 +17,9 @@
 
 namespace odr::internal::html {
 
-/// Version-3 transactions applied one by one,
-/// counted by a revision. One made on an earlier revision is rewritten to run
-/// after those applied since. See `docs/design/collaborative-editing.md`
-/// decision 1.
+/// Version-3 transactions applied one by one, counted by a revision. One made
+/// on an earlier revision is rewritten to run after those applied since. See
+/// `docs/design/collaborative-editing.md` decision 1.
 class EditSession : public abstract::HtmlEditSession {
 public:
   [[nodiscard]] std::string apply(std::string_view transaction) final;
