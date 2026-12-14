@@ -13,6 +13,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -31,6 +32,7 @@ enum Operator : std::uint16_t {
   op_encoding = 16,
   op_char_strings = 17,
   op_private = 18,
+  op_subrs = 19,
   op_default_width_x = 20,
   op_nominal_width_x = 21,
   op_font_matrix = 1207,
@@ -68,6 +70,8 @@ enum CharstringOp : std::uint8_t {
   cs_hstem = 1,
   cs_vstem = 3,
   cs_vmoveto = 4,
+  cs_callsubr = 10,
+  cs_return = 11,
   cs_endchar = 14,
   cs_hstemhm = 18,
   cs_hintmask = 19,
@@ -75,7 +79,13 @@ enum CharstringOp : std::uint8_t {
   cs_rmoveto = 21,
   cs_hmoveto = 22,
   cs_vstemhm = 23,
+  cs_callgsubr = 29,
 };
+
+/// The number a subroutine operand is offset by (Adobe TN #5177 "callsubr").
+[[nodiscard]] std::int32_t subr_bias(const std::size_t count) {
+  return count < 1240 ? 107 : count < 33900 ? 1131 : 32768;
+}
 
 namespace bs = util::byte_string;
 
@@ -305,7 +315,7 @@ void CffFont::parse() {
   m_strings = read_index(pos, end);
   pos = end;
 
-  // Global Subr INDEX follows; not needed for the facts (skipped).
+  m_global_subrs = read_index(pos, end);
 
   parse_top_dict(top_dicts[0]);
 }
@@ -341,7 +351,7 @@ void CffFont::parse_top_dict(const Range top_dict) {
       it != dict.end() && it->second.size() == 2) {
     const auto size = dict_offset(it->second[0]);
     const auto offset = dict_offset(it->second[1]);
-    m_widths = parse_private_dict({offset, size});
+    m_private = parse_private_dict({offset, size});
   }
 
   // A CID-keyed font keeps its Private DICTs per FD, not in the Top DICT.
@@ -386,21 +396,28 @@ void CffFont::load_predefined_charset(const std::uint32_t id) {
   }
 }
 
-CffFont::Widths CffFont::parse_private_dict(const Range private_dict) const {
-  Widths widths;
+CffFont::PrivateDict
+CffFont::parse_private_dict(const Range private_dict) const {
+  PrivateDict result;
   if (private_dict.length == 0) {
-    return widths;
+    return result;
   }
   const std::string_view d{m_data};
   const Dict dict =
       parse_dict(checked_slice(d, private_dict.offset, private_dict.length));
   if (const auto it = dict.find(op_default_width_x); it != dict.end()) {
-    widths.default_width = it->second.at(0);
+    result.default_width = it->second.at(0);
   }
   if (const auto it = dict.find(op_nominal_width_x); it != dict.end()) {
-    widths.nominal_width = it->second.at(0);
+    result.nominal_width = it->second.at(0);
   }
-  return widths;
+  // The local Subr INDEX is addressed from the Private DICT's own start.
+  if (const auto it = dict.find(op_subrs); it != dict.end()) {
+    std::uint32_t end = 0;
+    result.subrs =
+        read_index(private_dict.offset + dict_offset(it->second.at(0)), end);
+  }
+  return result;
 }
 
 void CffFont::parse_fd_array(const std::uint32_t offset) {
@@ -409,13 +426,13 @@ void CffFont::parse_fd_array(const std::uint32_t offset) {
   for (const Range font_dict : read_index(offset, end)) {
     const Dict dict =
         parse_dict(checked_slice(d, font_dict.offset, font_dict.length));
-    Widths widths;
+    PrivateDict private_dict;
     if (const auto it = dict.find(op_private);
         it != dict.end() && it->second.size() == 2) {
-      widths = parse_private_dict(
+      private_dict = parse_private_dict(
           {dict_offset(it->second[1]), dict_offset(it->second[0])});
     }
-    m_fd_widths.push_back(widths);
+    m_fd_private.push_back(std::move(private_dict));
   }
 }
 
@@ -443,22 +460,22 @@ void CffFont::parse_fd_select(const std::uint32_t offset) {
     const auto first = static_cast<std::uint16_t>(read_be(d, entry, 2));
     const std::uint8_t fd = u8(d, entry + 2);
     const auto next = static_cast<std::uint16_t>(read_be(d, entry + 3, 2));
-    // An FD index out of range falls back in `widths_for_glyph`.
+    // An FD index out of range falls back in `private_dict_for_glyph`.
     for (std::uint32_t gid = first; gid < next && gid < glyphs; ++gid) {
       m_fd_select[gid] = fd;
     }
   }
 }
 
-const CffFont::Widths &
-CffFont::widths_for_glyph(const std::uint16_t glyph) const {
-  if (!m_fd_widths.empty()) {
+const CffFont::PrivateDict &
+CffFont::private_dict_for_glyph(const std::uint16_t glyph) const {
+  if (!m_fd_private.empty()) {
     const std::size_t fd = glyph < m_fd_select.size() ? m_fd_select[glyph] : 0;
-    if (fd < m_fd_widths.size()) {
-      return m_fd_widths[fd];
+    if (fd < m_fd_private.size()) {
+      return m_fd_private[fd];
     }
   }
-  return m_widths;
+  return m_private;
 }
 
 void CffFont::parse_charset(const std::uint32_t offset) {
@@ -533,19 +550,33 @@ CffFont::charstring_width(const std::uint16_t glyph) const {
   if (glyph >= m_charstrings.size()) {
     return std::nullopt;
   }
-  const Range cs = m_charstrings[glyph];
-  const std::string_view d = checked_slice(m_data, cs.offset, cs.length);
-  std::size_t p = 0;
+  const std::vector<Range> &local_subrs = private_dict_for_glyph(glyph).subrs;
+  const auto slice = [&](const Range range) {
+    return checked_slice(m_data, range.offset, range.length);
+  };
 
-  // Walk operands until the first width-bearing operator; the Type2 width, when
-  // present, is the first operand and makes the operand count exceed the
-  // operator's nominal arity (ISO/Adobe Type2 charstring spec, "width").
-  std::size_t count = 0;
-  double first = 0.0;
-  while (p < d.size()) {
+  // Walk operands until the first width-bearing operator, into subroutines
+  // too: a width is often pushed before a call whose subroutine holds the first
+  // stem. The Type2 width, when present, is the first operand and makes the
+  // operand count exceed the operator's nominal arity (Adobe TN #5177,
+  // "width").
+  constexpr std::size_t max_operands = 48;
+  constexpr std::size_t max_call_depth = 10;
+  std::vector<double> operands;
+  std::vector<std::pair<std::string_view, std::size_t>> callers;
+  std::string_view d = slice(m_charstrings[glyph]);
+  std::size_t p = 0;
+  while (true) {
+    if (p >= d.size()) {
+      if (callers.empty()) {
+        return std::nullopt;
+      }
+      std::tie(d, p) = callers.back();
+      callers.pop_back();
+      continue;
+    }
     const std::uint8_t b0 = u8(d, p);
     if (b0 >= marker_int_min || b0 == marker_shortint) {
-      // operand
       double value = 0.0;
       if (b0 == marker_shortint) {
         value = static_cast<std::int16_t>(read_be(d, p + 1, 2));
@@ -565,44 +596,60 @@ CffFont::charstring_width(const std::uint16_t glyph) const {
         value = static_cast<std::int32_t>(read_be(d, p + 1, 4)) / 65536.0;
         p += 5;
       }
-      if (count == 0) {
-        first = value;
-      }
-      ++count;
-    } else {
-      // operator
-      std::uint16_t op = b0;
-      if (b0 == marker_escape) {
-        op = escape_op_base + u8(d, p + 1);
-      }
-      bool width_possible = false;
-      switch (op) {
-      case cs_hstem:
-      case cs_vstem:
-      case cs_hstemhm:
-      case cs_vstemhm:
-      case cs_hintmask:
-      case cs_cntrmask:
-        width_possible = (count % 2) == 1;
-        break;
-      case cs_rmoveto: // 2 args
-        width_possible = count > 2;
-        break;
-      case cs_hmoveto: // 1 arg
-      case cs_vmoveto: // 1 arg
-        width_possible = count > 1;
-        break;
-      case cs_endchar: // 0 args, or 4 for seac
-        width_possible = (count % 2) == 1;
-        break;
-      default:
-        // Any other operator before a width-bearing one: no explicit width.
+      if (operands.size() == max_operands) {
         return std::nullopt;
       }
-      return width_possible ? std::optional<double>(first) : std::nullopt;
+      operands.push_back(value);
+      continue;
+    }
+
+    std::uint16_t op = b0;
+    if (b0 == marker_escape) {
+      op = escape_op_base + u8(d, p + 1);
+      ++p;
+    }
+    ++p;
+    const std::size_t count = operands.size();
+    switch (op) {
+    case cs_callsubr:
+    case cs_callgsubr: {
+      const std::vector<Range> &subrs =
+          op == cs_callsubr ? local_subrs : m_global_subrs;
+      if (operands.empty() || callers.size() == max_call_depth) {
+        return std::nullopt;
+      }
+      const double index = operands.back() + subr_bias(subrs.size());
+      operands.pop_back();
+      if (!(index >= 0 && index < static_cast<double>(subrs.size()))) {
+        return std::nullopt;
+      }
+      callers.emplace_back(d, p);
+      d = slice(subrs[static_cast<std::size_t>(index)]);
+      p = 0;
+      continue;
+    }
+    case cs_return:
+      p = d.size();
+      continue;
+    case cs_hstem:
+    case cs_vstem:
+    case cs_hstemhm:
+    case cs_vstemhm:
+    case cs_hintmask:
+    case cs_cntrmask:
+    case cs_endchar: // 0 args, or 4 for seac
+      return count % 2 == 1 ? std::optional<double>(operands.front())
+                            : std::nullopt;
+    case cs_rmoveto:
+      return count > 2 ? std::optional<double>(operands.front()) : std::nullopt;
+    case cs_hmoveto:
+    case cs_vmoveto:
+      return count > 1 ? std::optional<double>(operands.front()) : std::nullopt;
+    default:
+      // Any other operator before a width-bearing one: no explicit width.
+      return std::nullopt;
     }
   }
-  return std::nullopt;
 }
 
 FontFormat CffFont::format() const noexcept { return FontFormat::cff; }
@@ -624,10 +671,10 @@ bool CffFont::symbolic() const noexcept {
 FontBBox CffFont::bounding_box() const noexcept { return m_bbox; }
 
 std::uint16_t CffFont::advance_width(const std::uint16_t glyph) const {
-  const Widths &widths = widths_for_glyph(glyph);
+  const PrivateDict &private_dict = private_dict_for_glyph(glyph);
   const std::optional<double> width = charstring_width(glyph);
-  const double advance =
-      width.has_value() ? widths.nominal_width + *width : widths.default_width;
+  const double advance = width.has_value() ? private_dict.nominal_width + *width
+                                           : private_dict.default_width;
   // An advance is a uFWord; clamping keeps a hostile Private DICT out of the
   // undefined double -> uint16 conversion.
   return static_cast<std::uint16_t>(std::clamp(advance, 0.0, 65535.0));

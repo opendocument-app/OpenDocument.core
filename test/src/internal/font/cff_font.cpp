@@ -82,19 +82,22 @@ std::string sfnt_table(const std::string &sfnt, const std::string_view tag) {
   return {};
 }
 
+/// Glyph 1's charstring in `build_cff`: the width operand 50 (one byte,
+/// 50 + 139), then endchar.
+const std::string width_50_endchar{static_cast<char>(50 + 139),
+                                   static_cast<char>(14)};
+
 /// Build a minimal name-keyed CFF: two glyphs (.notdef + one named glyph). When
 /// @p glyph1_sid is a custom SID (>= 391) the name comes from the String INDEX
 /// ("myglyph"); a standard SID (< 391) names the glyph via the CFF standard
 /// strings (no String INDEX entry needed).
 std::string build_cff(const std::uint16_t glyph1_sid = 391,
-                      const std::string &font_name = "TestFont") {
-  // Charstrings (Type2): glyph 0 = endchar; glyph 1 = width-operand 50,
-  // endchar. operand 50 -> single byte 50 + 139 = 189; endchar = 14.
+                      const std::string &font_name = "TestFont",
+                      const std::string &glyph1_charstring = width_50_endchar,
+                      const std::vector<std::string> &global_subrs = {},
+                      const std::vector<std::string> &local_subrs = {}) {
   const std::string cs_notdef(1, static_cast<char>(14));
-  std::string cs_glyph;
-  cs_glyph += static_cast<char>(50 + 139);
-  cs_glyph += static_cast<char>(14);
-  const std::string charstrings = build_index({cs_notdef, cs_glyph});
+  const std::string charstrings = build_index({cs_notdef, glyph1_charstring});
 
   // charset format 0: glyph 1 -> the requested SID.
   std::string charset;
@@ -107,11 +110,17 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
   private_dict += static_cast<char>(20);
   dict_int(private_dict, 200);
   private_dict += static_cast<char>(21);
+  if (!local_subrs.empty()) {
+    // Subrs (op 19), offset from the Private DICT's start: right after it.
+    dict_int(private_dict, static_cast<std::int32_t>(private_dict.size() + 6));
+    private_dict += static_cast<char>(19);
+    private_dict += build_index(local_subrs);
+  }
 
   const std::string name_index = build_index({font_name});
   const std::string string_index =
       glyph1_sid >= 391 ? build_index({"myglyph"}) : build_index({});
-  const std::string global_subrs = build_index({});
+  const std::string global_subr_index = build_index(global_subrs);
 
   // Top DICT body with placeholder offsets to measure its (fixed) size, then
   // again with the real absolute offsets once the layout is known.
@@ -139,7 +148,7 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
       header_size + static_cast<std::uint32_t>(name_index.size()) +
       static_cast<std::uint32_t>(top_dict_index_probe.size()) +
       static_cast<std::uint32_t>(string_index.size()) +
-      static_cast<std::uint32_t>(global_subrs.size());
+      static_cast<std::uint32_t>(global_subr_index.size());
   const std::uint32_t cs_off = prefix;
   const std::uint32_t charset_off =
       cs_off + static_cast<std::uint32_t>(charstrings.size());
@@ -157,7 +166,7 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
   out += name_index;
   out += top_dict_index;
   out += string_index;
-  out += global_subrs;
+  out += global_subr_index;
   out += charstrings;
   out += charset;
   out += private_dict;
@@ -356,6 +365,28 @@ TEST(CffFontTest, ResolvesCustomGlyphNameAndWidth) {
   EXPECT_EQ(font.advance_width(1), 250);
   // glyph 0 has no explicit width: defaultWidthX (500).
   EXPECT_EQ(font.advance_width(0), 500);
+}
+
+TEST(CffFontTest, ReadsAWidthPushedBeforeASubroutine) {
+  // `50 -107 callgsubr` / `50 -107 callsubr`: the call takes -107 + bias 107,
+  // subroutine 0, whose `endchar` is the first operator to see the width.
+  const std::string call_global{static_cast<char>(50 + 139),
+                                static_cast<char>(-107 + 139),
+                                static_cast<char>(29)};
+  const std::string call_local{static_cast<char>(50 + 139),
+                               static_cast<char>(-107 + 139),
+                               static_cast<char>(10)};
+  const std::string endchar(1, static_cast<char>(14));
+
+  EXPECT_EQ(CffFont(build_cff(391, "TestFont", call_global, {endchar}))
+                .advance_width(1),
+            250);
+  EXPECT_EQ(CffFont(build_cff(391, "TestFont", call_local, {}, {endchar}))
+                .advance_width(1),
+            250);
+  // A call that reaches no subroutine leaves the default width.
+  EXPECT_EQ(CffFont(build_cff(391, "TestFont", call_global)).advance_width(1),
+            500);
 }
 
 TEST(CffFontTest, ResolvesStandardStringAndReverseMap) {
