@@ -218,6 +218,24 @@ void assign_sources(ElementRegistry &registry,
       at = above;
       code_start = false;
     }
+    // the lines of a paragraph that hold only the brackets of a link
+    if (registry.element_at(child).type == ElementType::paragraph) {
+      while (begin > previous_end) {
+        const std::size_t above = line_begin(source, begin - 1);
+        if (const std::string_view line =
+                util::string::trim_view(source.substr(above, begin - above));
+            line != "[" && line != "![") {
+          break;
+        }
+        begin = above;
+      }
+      while (end < source.size() &&
+             util::string::trim_view(
+                 source.substr(end, line_end(source, end) - end))
+                 .starts_with(']')) {
+        end = line_end(source, end);
+      }
+    }
     const bool setext =
         registry.element_at(child).type == ElementType::paragraph &&
         style_registry.heading_level(registry.element_text_style_index(child))

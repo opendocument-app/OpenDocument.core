@@ -534,7 +534,9 @@ void TreeEditor::leave_(const ElementIdentifier paragraph_id) const {
         m_registry->element_at(list_id).first_child_id == item_id;
     if (m_registry->element_at(paragraph_id).next_sibling_id !=
         null_element_id) {
-      static_cast<void>(split_level_(item_id, paragraph_id));
+      // what stays holds no paragraph, which a task box needs
+      const ElementIdentifier rest_id = split_level_(item_id, paragraph_id);
+      m_registry->list_item_element_at(rest_id).checked = std::nullopt;
     }
     if (m_registry->element_at(item_id).next_sibling_id != null_element_id) {
       // what follows counts on

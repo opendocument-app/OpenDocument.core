@@ -781,11 +781,24 @@ std::string write(const ElementRegistry &registry,
       continue;
     }
     take_out(last.has_value() ? *last + 1 : 0, *index);
-    // a list the one now before it would run into takes another marker
-    const bool anew = registry.is_edited(child) ||
-                      (registry.element_at(child).type == ElementType::list &&
-                       mark_of(registry, source, child) !=
-                           registry.list_element_at(child).mark);
+    // a list the one now before it would run into takes another marker, and
+    // an indented block an edit put after a list, which would take it in as
+    // it does code, is written unindented
+    const ElementIdentifier previous =
+        registry.element_at(child).previous_sibling_id;
+    const ElementRegistry::Source &kept = originals[*index].source;
+    const bool anew =
+        registry.is_edited(child) ||
+        (registry.element_at(child).type == ElementType::list &&
+         mark_of(registry, source, child) !=
+             registry.list_element_at(child).mark) ||
+        (previous != null_element_id &&
+         registry.element_at(previous).type == ElementType::list &&
+         (previous_anew || !last.has_value() || *last + 1 != *index ||
+          originals[*last].id != previous) &&
+         kept.begin < source.size() &&
+         (source[kept.begin] == ' ' || source[kept.begin] == '\t') &&
+         !parted(registry, source, previous, child));
     // a block written anew does not run into the one before it
     if (any && (anew || previous_anew) && !has_blank_line(between)) {
       between.insert(0, eol);
@@ -806,9 +819,17 @@ std::string write(const ElementRegistry &registry,
     previous_anew = anew;
   }
   take_out(last.has_value() ? *last + 1 : 0, originals.size());
+  const bool trailing_text =
+      between.find_first_not_of(" \t\r\n") != std::string::npos;
   // blank lines that parted a block from one gone since end nothing
-  if ((last.has_value() && *last + 1 == originals.size()) ||
-      between.find_first_not_of(" \t\r\n") != std::string::npos) {
+  if ((last.has_value() && *last + 1 == originals.size()) || trailing_text) {
+    // nor does text after a block written anew run into it
+    if (trailing_text && previous_anew && !has_blank_line(between)) {
+      if (!result.empty() && result.back() != '\n') {
+        result += eol;
+      }
+      result += eol;
+    }
     result += between;
   }
   return result;

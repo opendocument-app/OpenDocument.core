@@ -453,3 +453,34 @@ TEST(MarkdownEdit, lists_brought_together_stay_apart) {
     EXPECT_EQ(saved(doc), expected) << markdown;
   }
 }
+
+TEST(MarkdownEdit, a_paragraph_moved_into_a_list_keeps_what_follows_apart) {
+  struct Case final {
+    std::string markdown;
+    std::size_t paragraph{0};
+    std::string expected;
+  };
+  for (const auto &[markdown, paragraph, expected] : std::vector<Case>{
+           // an indented code block would go into the item
+           {"# a\n\n    code\n\n# b\n", 0, "- # a\n\n```\ncode\n```\n\n# b\n"},
+           // link definitions would go on its paragraph
+           {"## a\nb\n\n[1]: https://x.org\n", 1,
+            "## a\n\n- b\n\n[1]: https://x.org\n"},
+           // a line with nothing but a link's bracket is the paragraph's
+           {"a\n\n[\n![b](https://x.org/b.png)\n](https://x.org)\n", 1,
+            "a\n\n- [ b ](https://x.org)\n"}}) {
+    const Document doc = document(markdown);
+    EditReplay replay(doc);
+    replay.apply(envelope({set_list(paragraphs(doc)[paragraph], nullptr,
+                                    list_of("unordered", 0))}));
+    EXPECT_EQ(saved(doc), expected) << markdown;
+  }
+}
+
+TEST(MarkdownEdit, a_task_taken_out_leaves_its_sublist_without_a_box) {
+  const Document doc = document("- [x] a\n  - [x] b\n");
+  EditReplay replay(doc);
+  replay.apply(envelope(
+      {set_list(paragraphs(doc)[0], list_of("unordered", 0), nullptr)}));
+  EXPECT_EQ(saved(doc), "a\n\n- - [x] b\n");
+}
