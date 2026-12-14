@@ -16,6 +16,7 @@ class Document final : public internal::Document {
 public:
   explicit Document(std::string_view text);
 
+  [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
   /// UTF-8, whatever the source was in.
   void save(std::ostream &out) const override;

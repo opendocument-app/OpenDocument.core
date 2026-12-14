@@ -97,6 +97,7 @@ add_executable(odr_test
 
         "src/internal/libarchive/libarchive_archive_test.cpp"
 
+        "src/internal/markdown/markdown_edit_test.cpp"
         "src/internal/markdown/markdown_file_test.cpp"
         "src/internal/markdown/markdown_writer_test.cpp"
 

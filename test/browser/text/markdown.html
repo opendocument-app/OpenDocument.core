@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: what a markdown file holds</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+    data-odr-formats="bold italic strikethrough"
+    data-odr-inserts=""
+  >
+    <!-- A markdown file as `translate` writes it: the body states what the
+         file can hold, which is less than an odt can. -->
+    <div class="odr-text-flow" id="flow">
+      <x-p data-odr-id="2" style="display:block"
+        ><x-s data-odr-id="3">one two</x-s><wbr
+      /></x-p>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="document.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason);
+      };
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function select(from, to) {
+        var text = document.querySelector('x-s[data-odr-id="3"]').firstChild;
+        var range = document.createRange();
+        range.setStart(text, from);
+        range.setEnd(text, to);
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+      }
+      // a refusal repeated within two seconds is reported once, so each
+      // check reads the answer
+      function refused(action) {
+        return action() === false;
+      }
+
+      note("a markdown body");
+      check("the mode turns on", odr.editing.enable() === true);
+      select(0, 3);
+      check("bold is taken", odr.editing.toggle("bold") === true, refusals);
+      check(
+        "and logged",
+        ops()[ops().length - 1].op === "setTextStyle",
+        ops()
+      );
+      select(0, 3);
+      check(
+        "underline is not",
+        refused(function () {
+          return odr.editing.toggle("underline");
+        }),
+        refusals
+      );
+      check(
+        "nor an alignment",
+        refused(function () {
+          return odr.editing.format({ align: "center" });
+        }),
+        refusals
+      );
+      check(
+        "nor a list",
+        refused(function () {
+          return odr.editing.toggle("orderedList");
+        }),
+        refusals
+      );
+      check(
+        "nor a table",
+        refused(function () {
+          return odr.editing.insertTable({ rows: 2, columns: 2 });
+        }),
+        refusals
+      );
+      check(
+        "nor a comment",
+        refused(function () {
+          return odr.editing.insertComment({ text: "x" });
+        }),
+        refusals
+      );
+      check(
+        "as an unsupported edit",
+        refusals.length > 0 &&
+          refusals.every(function (reason) {
+            return reason === "unsupportedEdit";
+          }),
+        refusals
+      );
+      var logged = ops().length;
+      select(0, 3);
+      odr.editing.toggle("underline");
+      check("and nothing more is logged", ops().length === logged, ops());
+    </script>
+  </body>
+</html>

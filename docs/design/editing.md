@@ -142,6 +142,8 @@ else.
 | `data-odr-keyboard="navigation shortcuts"` | enabled key classes (decision 12) |
 | `data-odr-editing-scope` | scope (decision 14) |
 | `data-odr-sheet-edit-on-click="true" \| "false"` | initial `editOnClick`; absent uses the pointer type |
+| `data-odr-formats="bold italic …"` | the `format` keys the file can hold; absent is all |
+| `data-odr-inserts="picture comment table"` | what the file can take inserted; absent is all |
 
 `data-odr-id` addresses editable elements. `odr-locked` and
 `data-odr-lock="<reason>"` mark refused regions. Explicit `readOnly`

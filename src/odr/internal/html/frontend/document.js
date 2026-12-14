@@ -2915,8 +2915,16 @@
     return label === undefined ? null : kindOfLabel(label);
   }
 
-  /// Whether @p style names only properties the wire carries, and an
-  /// `align` it knows.
+  /// Whether the file can hold @p name, a `format` key of
+  /// `data-odr-formats` or an insert of `data-odr-inserts`; an attribute
+  /// that is not there allows all.
+  function offers(attribute, name) {
+    var listed = document.body.getAttribute(attribute);
+    return listed === null || listed.split(" ").indexOf(name) !== -1;
+  }
+
+  /// Whether @p style names only properties the wire carries and the file
+  /// holds, and an `align` it knows.
   function knownStyle(style) {
     if (style === null || typeof style !== "object") {
       return false;
@@ -2924,6 +2932,9 @@
     var any = false;
     for (var key in style) {
       if (Object.prototype.hasOwnProperty.call(style, key)) {
+        if (!offers("data-odr-formats", key)) {
+          return false;
+        }
         if (key === "align") {
           if (alignments.indexOf(style.align) === -1) {
             return false;
@@ -5169,6 +5180,7 @@
       listOf(paragraph) !== null ||
       runsOf(paragraph)[0] !== caret.run ||
       !odr.takesKeys("shortcuts") ||
+      !offers("data-odr-formats", "list") ||
       odr.editing.scope() === "paragraph"
     ) {
       return null;
@@ -5314,13 +5326,19 @@
   }
 
   /// Whether a structure gesture may go ahead, refusing where not.
-  function structureAllowed(detail) {
+  /// Whether a structural edit may go ahead; @p insert names what it puts
+  /// in, which the file has to take.
+  function structureAllowed(detail, insert) {
     recordWritten();
     if (!odr.editing.isEnabled()) {
       return false;
     }
     if (odr.editing.scope() === "paragraph") {
       odr.editing.refuse("outOfScope", detail);
+      return false;
+    }
+    if (insert !== undefined && !offers("data-odr-inserts", insert)) {
+      odr.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     return true;
@@ -5719,7 +5737,7 @@
   /// the caret, in place of what it covers.
   function insertPicture(request) {
     var detail = { type: request.type === undefined ? null : request.type };
-    if (!structureAllowed(detail)) {
+    if (!structureAllowed(detail, "picture")) {
       return false;
     }
     var valid =
@@ -5791,7 +5809,7 @@
   /// pages only.
   function insertComment(request) {
     var detail = {};
-    if (!structureAllowed(detail)) {
+    if (!structureAllowed(detail, "comment")) {
       return false;
     }
     var text = request.text === undefined ? "" : request.text;
@@ -5842,7 +5860,7 @@
       request = request || {};
       var count = request.count === undefined ? 1 : request.count;
       var detail = { rows: rows, count: count };
-      if (!structureAllowed(detail)) {
+      if (!structureAllowed(detail, "table")) {
         return false;
       }
       var at = rangeOf({});
@@ -5910,7 +5928,7 @@
     var rows = request.rows === undefined ? 2 : request.rows;
     var columns = request.columns === undefined ? 2 : request.columns;
     var detail = { rows: rows, columns: columns };
-    if (!structureAllowed(detail)) {
+    if (!structureAllowed(detail, "table")) {
       return false;
     }
     var counts = [

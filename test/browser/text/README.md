@@ -37,6 +37,10 @@ by `test/browser/serve.py`.
 editor decides on load whether a page is its own, so that shape needs a page
 of its own.
 
+`markdown.html` is a body that states what its file can hold, as a markdown
+file's does (`data-odr-formats`, `data-odr-inserts`): bold goes through, and
+underline, alignment, a list, a table and a comment are refused.
+
 `objects.html` holds a picture, a table and a slide with a text box and a
 table frame: a press selects a picture, Escape a text box, and Delete,
 Backspace or `removeTable` takes the object away with one `removeElement`.

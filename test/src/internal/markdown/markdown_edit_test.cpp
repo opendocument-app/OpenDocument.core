@@ -1,0 +1,341 @@
+#include <odr/document.hpp>
+#include <odr/document_element.hpp>
+#include <odr/file.hpp>
+#include <odr/odr.hpp>
+
+#include <odr/internal/common/edit_replay.hpp>
+
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace odr;
+using odr::internal::EditReplay;
+
+namespace {
+
+Document document(const std::string &markdown) {
+  return open(File::from_memory(markdown),
+              DecodeOptions::as(FileType::markdown))
+      .as_markdown_file()
+      .document();
+}
+
+std::string saved(const Document &document) {
+  std::ostringstream out;
+  document.save(out);
+  return out.str();
+}
+
+/// Every element under @p element, depth first.
+std::vector<Element> all(const Element &element) {
+  std::vector<Element> result;
+  for (const Element child : element.children()) {
+    result.push_back(child);
+    for (const Element &descendant : all(child)) {
+      result.push_back(descendant);
+    }
+  }
+  return result;
+}
+
+std::vector<ElementIdentifier> ids_of(const Document &document,
+                                      const ElementType type) {
+  std::vector<ElementIdentifier> result;
+  for (const Element &element : all(document.root_element())) {
+    if (element.type() == type) {
+      result.push_back(element.identifier());
+    }
+  }
+  return result;
+}
+
+std::vector<ElementIdentifier> runs(const Document &document) {
+  return ids_of(document, ElementType::text);
+}
+std::vector<ElementIdentifier> paragraphs(const Document &document) {
+  return ids_of(document, ElementType::paragraph);
+}
+
+nlohmann::json envelope(nlohmann::json ops) {
+  return {{"version", 3}, {"ops", std::move(ops)}};
+}
+
+/// Cuts the paragraph @p paragraph after the first byte of its only run.
+nlohmann::json split_after_first(const ElementIdentifier paragraph,
+                                 const ElementIdentifier run,
+                                 const std::string &rest) {
+  return {{{"op", "deleteText"}, {"id", run}, {"offset", 1}, {"text", rest}},
+          {{"op", "insertRun"}, {"after", run}, {"text", rest}, {"id", "0:1"}},
+          {{"op", "splitParagraph"},
+           {"paragraph", paragraph},
+           {"after", run},
+           {"id", "0:2"}}};
+}
+
+} // namespace
+
+TEST(MarkdownEdit, a_markdown_document_is_editable) {
+  EXPECT_TRUE(document("text\n").is_editable());
+}
+
+TEST(MarkdownEdit, only_the_typed_block_is_written_anew) {
+  const std::string markdown =
+      "Title\n=====\n\n_some_ text\n\n[ref]: http://x\n\n* a\n";
+  const Document doc = document(markdown);
+  EditReplay replay(doc);
+  const ElementIdentifier text = runs(doc)[2];
+  replay.apply(envelope({{{"op", "setText"},
+                          {"id", text},
+                          {"from", " text"},
+                          {"text", " words"}}}));
+  EXPECT_EQ(saved(doc),
+            "Title\n=====\n\n*some* words\n\n[ref]: http://x\n\n* a\n");
+}
+
+TEST(MarkdownEdit, a_split_list_paragraph_opens_an_item_numbered_on) {
+  const Document doc = document("3. ab\n4. c\n");
+  EditReplay replay(doc);
+  const nlohmann::json result = replay.apply(
+      envelope(split_after_first(paragraphs(doc)[0], runs(doc)[0], "b")));
+  EXPECT_EQ(saved(doc), "3. a\n4. b\n5. c\n");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), "3. ab\n4. c\n");
+}
+
+TEST(MarkdownEdit, a_merge_into_a_list_item_takes_the_emptied_list) {
+  const std::string markdown = "para\n\n- item\n\nafter\n";
+  const Document doc = document(markdown);
+  EditReplay replay(doc);
+  const nlohmann::json result =
+      replay.apply(envelope({{{"op", "mergeParagraph"},
+                              {"paragraph", paragraphs(doc)[0]},
+                              {"next", paragraphs(doc)[1]}}}));
+  EXPECT_EQ(saved(doc), "paraitem\n\nafter\n");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), markdown);
+}
+
+TEST(MarkdownEdit, a_removed_block_goes_with_its_source_and_comes_back) {
+  const std::string markdown = "a\n\n_b_\n\nc\n";
+  const Document doc = document(markdown);
+  EditReplay replay(doc);
+  const nlohmann::json result = replay.apply(
+      envelope({{{"op", "removeElement"}, {"id", paragraphs(doc)[1]}}}));
+  EXPECT_EQ(saved(doc), "a\n\nc\n");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), markdown);
+}
+
+TEST(MarkdownEdit, a_run_takes_and_drops_bold_italic_and_strikethrough) {
+  const Document doc = document("*x* y [z](u)\n");
+  EditReplay replay(doc);
+  const std::vector<ElementIdentifier> run = runs(doc);
+  const nlohmann::json result =
+      replay.apply(envelope({{{"op", "setTextStyle"},
+                              {"id", run[0]},
+                              {"from", {{"italic", true}}},
+                              {"style", {{"italic", false}}}},
+                             {{"op", "setTextStyle"},
+                              {"id", run[1]},
+                              {"from", {{"strikethrough", false}}},
+                              {"style", {{"strikethrough", true}}}},
+                             {{"op", "setTextStyle"},
+                              {"id", run[2]},
+                              {"from", {{"bold", false}}},
+                              {"style", {{"bold", true}}}}}));
+  EXPECT_EQ(saved(doc), "x ~~y~~ [**z**](u)\n");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), "*x* y [z](u)\n");
+}
+
+TEST(MarkdownEdit, a_style_on_part_of_a_span_cuts_it) {
+  const Document doc = document("**a *b* c**\n");
+  EditReplay replay(doc);
+  replay.apply(envelope({{{"op", "setTextStyle"},
+                          {"id", runs(doc)[1]},
+                          {"from", {{"bold", true}}},
+                          {"style", {{"bold", false}}}}}));
+  EXPECT_EQ(saved(doc), "**a** *b* **c**\n");
+}
+
+TEST(MarkdownEdit, markdown_has_no_underline) {
+  const Document doc = document("a\n");
+  EditReplay replay(doc);
+  EXPECT_THROW(replay.apply(envelope({{{"op", "setTextStyle"},
+                                       {"id", runs(doc)[0]},
+                                       {"from", {{"underline", false}}},
+                                       {"style", {{"underline", true}}}}})),
+               UnsupportedOperation);
+  EXPECT_EQ(saved(doc), "a\n");
+}
+
+TEST(MarkdownEdit, a_split_heading_is_two_headings) {
+  const Document doc = document("## ab\n");
+  EditReplay replay(doc);
+  replay.apply(
+      envelope(split_after_first(paragraphs(doc)[0], runs(doc)[0], "b")));
+  EXPECT_EQ(saved(doc), "## a\n\n## b\n");
+}
+
+TEST(MarkdownEdit, a_new_paragraph_in_a_list_item_loosens_the_list) {
+  const Document doc = document("- a\n- b\n");
+  EditReplay replay(doc);
+  replay.apply(envelope({{{"op", "insertParagraph"},
+                          {"after", paragraphs(doc)[0]},
+                          {"id", "0:1"}},
+                         {{"op", "insertRun"},
+                          {"parent", "0:1"},
+                          {"text", "more"},
+                          {"id", "0:2"}}}));
+  EXPECT_EQ(saved(doc), "- a\n\n  more\n\n- b\n");
+}
+
+TEST(MarkdownEdit, a_hard_break_is_typed) {
+  const Document doc = document("a\n");
+  EditReplay replay(doc);
+  replay.apply(envelope(
+      {{{"op", "insertLineBreak"}, {"after", runs(doc)[0]}, {"id", "0:1"}}}));
+  // markdown has no break at the end of a paragraph
+  EXPECT_EQ(saved(doc), "a\n");
+  replay.apply(envelope({{{"op", "insertRun"},
+                          {"parent", paragraphs(doc)[0]},
+                          {"text", "b"},
+                          {"id", "0:2"}}}));
+  EXPECT_EQ(saved(doc), "a\\\nb\n");
+}
+
+TEST(MarkdownEdit, what_the_model_cannot_hold_is_not_editable) {
+  const Document doc = document("![i](x.png) a\n\nb\n");
+  std::vector<bool> editable;
+  for (const Element &element : all(doc.root_element())) {
+    if (element.type() == ElementType::paragraph) {
+      editable.push_back(element.is_editable());
+    }
+  }
+  EXPECT_EQ(editable, (std::vector<bool>{false, true}));
+}
+
+TEST(MarkdownEdit, a_paragraph_split_off_comes_before_what_followed) {
+  const Document doc = document("ab\n\n[r]: http://x\n\n- i\n");
+  EditReplay replay(doc);
+  replay.apply(
+      envelope(split_after_first(paragraphs(doc)[0], runs(doc)[0], "b")));
+  EXPECT_EQ(saved(doc), "a\n\nb\n\n[r]: http://x\n\n- i\n");
+}
+
+TEST(MarkdownEdit, emphasis_typed_against_keeps_its_delimiters_working) {
+  const auto text_of = [](const Document &doc) {
+    std::string result;
+    for (const Element &element : all(doc.root_element())) {
+      if (element.type() == ElementType::text) {
+        result += element.as_text().content();
+      }
+    }
+    return result;
+  };
+  const auto spans_of = [](const Document &doc) {
+    return ids_of(doc, ElementType::span).size();
+  };
+  const auto type_around = [](const std::string &markdown,
+                              const std::string &before,
+                              const std::string &after) {
+    const Document doc = document(markdown);
+    EditReplay replay(doc);
+    std::vector<Element> text;
+    for (const Element &element : all(doc.root_element())) {
+      if (element.type() == ElementType::text) {
+        text.push_back(element);
+      }
+    }
+    const std::string first = text.front().as_text().content();
+    const std::string last = text.back().as_text().content();
+    replay.apply(envelope({{{"op", "setText"},
+                            {"id", text.front().identifier()},
+                            {"from", first},
+                            {"text", first + before}},
+                           {{"op", "setText"},
+                            {"id", text.back().identifier()},
+                            {"from", last},
+                            {"text", after + last}}}));
+    return doc;
+  };
+
+  // `x*"This"*y` opens and closes no emphasis: the delimiters go inside the
+  // quotes instead
+  const Document quoted = type_around("footer *\"This\"* as\n", "x", "y");
+  EXPECT_EQ(saved(quoted), "footer x\"*This*\"y as\n");
+  const Document quoted_read = document(saved(quoted));
+  EXPECT_EQ(text_of(quoted_read), text_of(quoted));
+  EXPECT_EQ(spans_of(quoted_read), 1);
+
+  // nothing but punctuation has no letter for a delimiter to sit at
+  const Document hash = type_around("ends at **#** now\n", "x", "");
+  EXPECT_EQ(saved(hash), "ends at x# now\n");
+  EXPECT_EQ(text_of(document(saved(hash))), text_of(hash));
+
+  // an escaped character moves whole
+  const Document escaped = type_around("a **\\*x** b\n", "y", "");
+  EXPECT_EQ(saved(escaped), "a y\\***x** b\n");
+  const Document escaped_read = document(saved(escaped));
+  EXPECT_EQ(text_of(escaped_read), text_of(escaped));
+  EXPECT_EQ(spans_of(escaped_read), 1);
+}
+
+TEST(MarkdownEdit, an_autolink_typed_into_stays_one_link) {
+  for (const auto &[markdown, expected] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"see https://example.com/x here\n",
+            "see [https\\://example.com/xy](https://example.com/x) here\n"},
+           {"see www.example.com here\n",
+            "see [www\\.example.comy](http://www.example.com) here\n"},
+           {"see a@b.co here\n", "see [a\\@b.coy](mailto:a@b.co) here\n"},
+           // md4c reads a url as the text of a link as a link in a link
+           {"see [https://a.org/x](https://a.org/x) here\n",
+            "see [https\\://a.org/xy](https://a.org/x) here\n"}}) {
+    const Document doc = document(markdown);
+    EditReplay replay(doc);
+    const std::vector<Element> links = [&] {
+      std::vector<Element> result;
+      for (const Element &element : all(doc.root_element())) {
+        if (element.type() == ElementType::link) {
+          result.push_back(element);
+        }
+      }
+      return result;
+    }();
+    ASSERT_FALSE(links.empty()) << markdown;
+    Element text = links.front().first_child();
+    while (text.type() != ElementType::text) {
+      text = text.first_child();
+    }
+    const std::string before = text.as_text().content();
+    replay.apply(envelope({{{"op", "setText"},
+                            {"id", text.identifier()},
+                            {"from", before},
+                            {"text", before + "y"}}}));
+    EXPECT_EQ(saved(doc), expected);
+    const Document read = document(saved(doc));
+    EXPECT_EQ(ids_of(read, ElementType::link).size(), 1) << saved(doc);
+    EXPECT_EQ(runs(read).size(), 3) << saved(doc);
+  }
+}
+
+TEST(MarkdownEdit, a_code_block_opening_on_empty_lines_is_written_whole) {
+  const Document doc = document("a\n\n```\n\ncode\n\n```\n\nb\n");
+  EditReplay replay(doc);
+  const std::vector<ElementIdentifier> text = runs(doc);
+  replay.apply(envelope({{{"op", "setText"},
+                          {"id", text[1]},
+                          {"from", "code"},
+                          {"text", "edited"}}}));
+  EXPECT_EQ(saved(doc), "a\n\n```\n\nedited\n\n```\n\nb\n");
+}
