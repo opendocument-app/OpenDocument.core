@@ -41,6 +41,7 @@
   odr.onSearchChange = forward("searchChange");
   odr.onPageChange = forward("pageChange");
   odr.onPaginationChange = forward("paginationChange");
+  odr.onTextScaleChange = forward("textScaleChange");
   odr.onChunksLoaded = forward("chunksLoaded");
   odr.onTransaction = forward("transaction");
   odr.onPresence = forward("presence");

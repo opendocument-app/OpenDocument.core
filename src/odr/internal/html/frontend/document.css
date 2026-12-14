@@ -60,6 +60,8 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 .odr-page-outer{margin:0;box-shadow:none;break-after:page}
 .odr-page-outer:last-child{break-after:auto}
 }
+/* `odr.setTextScale`, for the text that states no size of its own. */
+[data-odr-pagination]{font-size:calc(100% * var(--odr-text-scale, 1))}
 /* The templates are inert; without JS the existing flow/page boxes remain. */
 .odr-pagination-original{display:contents}
 .odr-pagination-original [data-odr-flow-break]{break-before:page}
@@ -90,7 +92,7 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 /* A comment: a marker in the text, the comment shown while it is hovered or
    focused. */
 x-annotation{position:relative;display:inline-block;width:.8em;height:.8em;margin:0 .1em;vertical-align:super;background:#f2c94c;border-radius:.2em .2em .2em 0;cursor:default}
-x-annotation>aside{display:none;position:absolute;z-index:10;top:100%;left:0;width:16em;padding:.4em .6em;background:#fff8c4;border:1px solid #d9c25a;box-shadow:0 2px 6px rgba(0,0,0,.2);color:#000;font:10pt/1.3 sans-serif;text-align:left;text-indent:0;white-space:normal;cursor:auto}
+x-annotation>aside{display:none;position:absolute;z-index:10;top:100%;left:0;width:16em;padding:.4em .6em;background:#fff8c4;border:1px solid #d9c25a;box-shadow:0 2px 6px rgba(0,0,0,.2);color:#000;font:calc(10pt * var(--odr-text-scale, 1))/1.3 sans-serif;text-align:left;text-indent:0;white-space:normal;cursor:auto}
 x-annotation:hover>aside,x-annotation:focus-within>aside{display:block}
 .odr-annotation-head{font-weight:bold;margin-bottom:.2em}
 @media print{x-annotation{display:none}}

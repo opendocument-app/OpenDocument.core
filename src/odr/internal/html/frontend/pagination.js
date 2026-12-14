@@ -330,7 +330,7 @@
       return rect.height ? rect.top : null;
     }
     var before = top();
-    return function () {
+    function restore() {
       var after = top();
       var targetTop =
         before !== null && after !== null
@@ -345,7 +345,9 @@
           top: targetTop,
           behavior: "instant",
         });
-    };
+    }
+    restore.point = point;
+    return restore;
   }
   function blockOf(point) {
     var block = point.element;
@@ -569,10 +571,14 @@
     });
     busy();
   }
-  /// Lays out for a frame's budget, and whatever that takes up to @p required.
+  /// Lays out for a frame's budget, and whatever that takes up to @p required,
+  /// however far from the viewport.
   var step = revealing(function (restorePosition, required) {
     frame = 0;
-    if (!active || view.isComposing() || !near()) return;
+    function short() {
+      return !!required && queue.indexOf(required) >= index;
+    }
+    if (!active || view.isComposing() || !(near() || short())) return;
     var selection = view.capture();
     // Without an edit, a step only adds pages at the frontier: text above it
     // stays put, and pending text below it has no anchor.
@@ -591,7 +597,7 @@
       return wasNear;
     }
     if (current === null) page(restartKey);
-    while (index < queue.length && stillNear()) {
+    while (index < queue.length && (stillNear() || short())) {
       var item = queue[index],
         node = item.node,
         style = getComputedStyle(node);
@@ -664,7 +670,7 @@
       }
       if (
         performance.now() >= deadline &&
-        (!required || queue.indexOf(required) < index)
+        !short()
       )
         break;
     }
@@ -691,8 +697,20 @@
     }
     if (index < queue.length && near()) schedule();
   });
-  function update(records, selection) {
+  function turnTo(point) {
+    var at = projectedPoint(point);
+    var node = at && (at[0].nodeType === 1 ? at[0] : at[0].parentElement);
+    var box = node && node.closest(".odr-pagination-page");
+    var shown = pages.findIndex(function (p) {
+      return p.node === box;
+    });
+    if (shown >= 0) odr.setPage(shown);
+  }
+  /// With @p change, a change of style to make once the reading position is
+  /// taken.
+  function update(records, selection, change) {
     if (restartPending) {
+      if (change) change();
       start();
       return;
     }
@@ -702,6 +720,7 @@
     }
     // Removing page boxes can immediately clamp the browser's scroll offset.
     var restorePosition = readingPosition(true);
+    if (change) change();
     // Keep the scroll range until budgeted reflow has rebuilt the visible pages.
     column.style.minHeight = column.offsetHeight + "px";
     pause();
@@ -859,7 +878,13 @@
     // Render the affected visible area now; distant pages remain frame-budgeted.
     // The line being typed on cannot wait: a browser scrolls to the caret.
     var typedOn = selection && blockOf(selection.focus);
-    step(restorePosition, changed.has(typedOn) ? typedOn : null);
+    var reading = change && restorePosition.point;
+    step(
+      restorePosition,
+      changed.has(typedOn) ? typedOn : reading ? blockOf(reading) : null,
+    );
+    // one page at a time shows the page the text read moved to
+    if (reading && single) turnTo(reading);
     view.restore(selection);
     schedule();
     busy();
@@ -898,6 +923,16 @@
       return state();
     },
     refresh: start,
+    // Lays the pages out anew around @p change, a change of the text's
+    // style, keeping the text at the top of the viewport there.
+    restyle: function (change) {
+      if (!active) {
+        change();
+        return;
+      }
+      var all = { type: "attributes", target: original };
+      update([all], view.capture(), change);
+    },
     getPages: function () {
       return pages.map(function (p) {
         return {

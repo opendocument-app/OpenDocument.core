@@ -23,6 +23,10 @@ wait for `body[data-test-result]` to become `pass` or `fail`.
 `single.html` checks a paginated text under `HtmlPageLayout::single`: one page
 shown, pagination two pages ahead of it, a page asked for before it is there,
 `#page=N` at load, End, and the page following the caret and a relayout.
+`text-scale.html` checks `odr.setTextScale`: sizes stated in pt and unsized
+text scale, shape text does not, later edits follow, the editor reports the
+stated size, and the text read stays put in a flow, in pages and one page at a
+time.
 
 A 2,000-paragraph source checks that work stops beyond the viewport. Shorter
 sources cover manual breaks, different page dimensions, first/continuing
