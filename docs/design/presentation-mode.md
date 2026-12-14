@@ -1,6 +1,6 @@
 # Presentation mode design
 
-Status: step 1 built; 2 and 3 planned.
+Status: steps 1 and 2 built; 3 planned.
 
 Related: [`single-page-layout.md`](single-page-layout.md) shows one page at a
 time and names the current one; presentation mode builds on its page list.
@@ -52,8 +52,8 @@ the `anim:par` tree. Core reads both into one public model:
 
 ```cpp
 struct SlideTransition {
-  TransitionEffect effect;     // cut, fade, push, wipe, cover, uncover, split, zoom, ...
-  std::optional<Direction> direction;
+  SlideTransitionEffect effect; // cut, fade, push, wipe, cover, uncover, split, zoom
+  std::optional<MotionDirection> direction; // where the motion goes
   double duration;             // seconds
   std::optional<double> advance_after; // seconds; none advances on a click
 };
@@ -63,7 +63,7 @@ struct SlideAnimation {
   std::uint32_t step;          // 0 plays with the slide, 1 on the first click, ...
   AnimationClass kind;         // entrance, exit, emphasis
   AnimationEffect effect;      // appear, fade, fly, wipe, zoom, float, split, ...
-  std::optional<Direction> direction;
+  std::optional<MotionDirection> direction;
   double delay;                // seconds after its step starts
   double duration;
 };
@@ -89,6 +89,23 @@ Each effect is a Web Animations keyframe list on the target (opacity,
 transform, clip-path), and a transition is one on the outgoing and incoming
 slide. Going back jumps to the state before the step, unanimated, as slide
 shows do.
+
+- **A transition plays going on**, onto the slide that states it, and not
+  on the first slide a show starts at.
+- **A step during a transition ends it** and goes on at once, so a quick
+  presenter never waits on motion.
+- **`advance_after` counts from the end of the transition.** A step by hand
+  in the meantime cancels it.
+- **`prefers-reduced-motion` cuts.** The slides still change, without
+  motion.
+- **The duration is the file's.** pptx states `spd` (slow 1 s, medium
+  0.75 s, fast 0.5 s, as PowerPoint plays them) and, since 2010, `p14:dur`
+  in `mc:AlternateContent`. odp states the speed on the style and the exact
+  time on the page's `anim:transitionFilter`.
+- **The direction is where the motion goes.** pptx `dir` says so already;
+  an odp `smil:subtype` names where it comes from, so the reader turns it
+  round, and `smil:direction="reverse"` turns it back. A reversed
+  `slideWipe` is an uncover.
 
 ## Steps
 

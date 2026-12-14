@@ -128,6 +128,56 @@ enum class ShapeType {
   custom, ///< an outline of its own, read from @ref Frame::path
 };
 
+/// What a slide show does as a slide comes in.
+enum class SlideTransitionEffect {
+  cut,     ///< nothing: the slide is there at once
+  fade,    ///< it fades in over the last one
+  push,    ///< it comes in and pushes the last one out
+  wipe,    ///< an edge moving across uncovers it
+  cover,   ///< it slides in over the last one
+  uncover, ///< the last one slides out from over it
+  split,   ///< it opens from the middle
+  zoom,    ///< it grows from the middle
+};
+
+/// The way something moves across the screen.
+enum class MotionDirection {
+  left,
+  right,
+  up,
+  down,
+};
+
+/// How a slide comes in during a slide show, and when it goes on by itself.
+class SlideTransition final {
+public:
+  /// @p effect over @p duration seconds.
+  SlideTransition(SlideTransitionEffect effect, double duration);
+
+  /// This transition, its motion going @p direction.
+  [[nodiscard]] SlideTransition with_direction(MotionDirection direction) const;
+  /// This transition, the show going on by itself after @p seconds.
+  [[nodiscard]] SlideTransition with_advance_after(double seconds) const;
+
+  [[nodiscard]] SlideTransitionEffect effect() const noexcept;
+  /// In seconds.
+  [[nodiscard]] double duration() const noexcept;
+  /// Whether the effect moves one way.
+  [[nodiscard]] bool has_direction() const noexcept;
+  /// @throws ValueNotStated where it moves no one way.
+  [[nodiscard]] MotionDirection direction() const;
+  /// Whether the show goes on by itself; else it waits for a click.
+  [[nodiscard]] bool has_advance_after() const noexcept;
+  /// In seconds. @throws ValueNotStated where it waits for a click.
+  [[nodiscard]] double advance_after() const;
+
+private:
+  SlideTransitionEffect m_effect{SlideTransitionEffect::cut};
+  double m_duration{0};
+  std::optional<MotionDirection> m_direction;
+  std::optional<double> m_advance_after;
+};
+
 /// How a Fontwork or WordArt shape fits its text to its path.
 enum class TextPathMode {
   normal, ///< the text at its own size
@@ -424,6 +474,9 @@ public:
 
   /// Whether a slide show skips the slide.
   [[nodiscard]] bool hidden() const;
+  /// How a slide show brings the slide in; none where the file states
+  /// nothing.
+  [[nodiscard]] std::optional<SlideTransition> transition() const;
 };
 
 /// Represents a sheet element in a document.

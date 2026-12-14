@@ -215,6 +215,126 @@ const StyleRegistry &Document::style_registry() const {
 
 bool Document::is_editable() const noexcept { return true; }
 
+namespace {
+
+/// Seconds of a SMIL clock value, `1.5s`, `500ms` or `1.5`; none for anything
+/// else, such as `indefinite`.
+std::optional<double> smil_seconds(std::string_view value) {
+  double scale = 1;
+  if (value.ends_with("ms")) {
+    value.remove_suffix(2);
+    scale = 0.001;
+  } else if (value.ends_with('s')) {
+    value.remove_suffix(1);
+  }
+  const std::optional<double> number = util::number::parse(value);
+  return number.has_value() ? std::optional(*number * scale) : std::nullopt;
+}
+
+/// Seconds of an ISO 8601 duration of hours, minutes and seconds, `PT5S` or
+/// `PT00H01M30S`.
+std::optional<double> iso_seconds(std::string_view value) {
+  if (!value.starts_with("PT")) {
+    return std::nullopt;
+  }
+  value.remove_prefix(2);
+  double result = 0;
+  while (!value.empty()) {
+    const std::size_t unit = value.find_first_of("HMS");
+    if (unit == std::string_view::npos || unit == 0) {
+      return std::nullopt;
+    }
+    const std::optional<double> number =
+        util::number::parse(value.substr(0, unit));
+    if (!number.has_value()) {
+      return std::nullopt;
+    }
+    result += *number * (value[unit] == 'H'   ? 3600
+                         : value[unit] == 'M' ? 60
+                                              : 1);
+    value.remove_prefix(unit + 1);
+  }
+  return result;
+}
+
+/// What the drawing page style @p properties and the page's
+/// `anim:transitionFilter` @p filter, which states the exact duration, say.
+std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
+                                               const pugi::xml_node filter) {
+  const std::string_view type = properties.attribute("smil:type").value();
+  const bool automatic =
+      std::string_view(
+          properties.attribute("presentation:transition-type").value()) ==
+      "automatic";
+  if (type.empty() && !automatic) {
+    return std::nullopt;
+  }
+
+  const std::string_view speed =
+      properties.attribute("presentation:transition-speed").value();
+  const double duration = smil_seconds(filter.attribute("smil:dur").value())
+                              .value_or(speed == "slow"   ? 1
+                                        : speed == "fast" ? 0.5
+                                                          : 0.75);
+
+  SlideTransitionEffect effect = SlideTransitionEffect::cut;
+  if (!type.empty()) {
+    if (type == "pushWipe") {
+      effect = SlideTransitionEffect::push;
+    } else if (type == "barWipe") {
+      effect = SlideTransitionEffect::wipe;
+    } else if (type == "slideWipe") {
+      effect = SlideTransitionEffect::cover;
+    } else if (type == "barnDoorWipe") {
+      effect = SlideTransitionEffect::split;
+    } else if (type == "zoom") {
+      effect = SlideTransitionEffect::zoom;
+    } else {
+      // a fade, and every effect a browser is not asked to draw
+      effect = SlideTransitionEffect::fade;
+    }
+  }
+
+  const bool reverse =
+      std::string_view(properties.attribute("smil:direction").value()) ==
+      "reverse";
+  if (effect == SlideTransitionEffect::cover && reverse) {
+    effect = SlideTransitionEffect::uncover;
+  }
+
+  SlideTransition result(effect, duration);
+  if (automatic) {
+    result = result.with_advance_after(
+        iso_seconds(properties.attribute("presentation:duration").value())
+            .value_or(0));
+  }
+  if (effect == SlideTransitionEffect::push ||
+      effect == SlideTransitionEffect::wipe ||
+      effect == SlideTransitionEffect::cover ||
+      effect == SlideTransitionEffect::uncover) {
+    // the subtype names where the motion comes from; reversed, where it goes
+    const std::string_view from = properties.attribute("smil:subtype").value();
+    MotionDirection direction = MotionDirection::left;
+    if (from == "fromLeft" || from == "leftToRight") {
+      direction = MotionDirection::right;
+    } else if (from == "fromTop" || from == "topToBottom") {
+      direction = MotionDirection::down;
+    } else if (from == "fromBottom") {
+      direction = MotionDirection::up;
+    }
+    if (reverse) {
+      constexpr std::array opposite{MotionDirection::right,
+                                    MotionDirection::left,
+                                    MotionDirection::down, MotionDirection::up};
+      direction = opposite[static_cast<std::size_t>(direction)];
+    }
+    result = result.with_direction(direction);
+  }
+  return result;
+}
+
+} // namespace
+
 std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
   std::vector<abstract::EmbeddedFont> result;
   if (m_files == nullptr) {
@@ -945,6 +1065,15 @@ public:
   [[nodiscard]] GraphicStyle
   slide_background(const ElementIdentifier element_id) const override {
     return page_like_background(element_id, slide_master_page(element_id));
+  }
+  [[nodiscard]] std::optional<SlideTransition>
+  slide_transition(const ElementIdentifier element_id) const override {
+    const pugi::xml_node page = get_node(element_id);
+    return read_transition(m_document->style_registry().drawing_page_properties(
+                               page.attribute("draw:style-name").value()),
+                           page.child("anim:par")
+                               .child("anim:par")
+                               .child("anim:transitionFilter"));
   }
   [[nodiscard]] bool
   slide_hidden(const ElementIdentifier element_id) const override {

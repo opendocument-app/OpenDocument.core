@@ -98,12 +98,51 @@
                 after(function () {
                   check("shows the next one shown", shownText() === "three", shownText());
                   odr.presentation.stop();
+                  transitions();
                 });
               });
             });
           });
         });
       });
+
+      function transitions() {
+        note("transitions");
+        function layers() {
+          return overlay().firstChild.children.length;
+        }
+        function playing() {
+          return overlay().getAnimations({ subtree: true }).length;
+        }
+        document.getElementById("s2").setAttribute("data-odr-transition", '{"effect":"push","duration":0.4,"direction":"left"}');
+        odr.presentation.start(0);
+        after(function () {
+          check("a start plays no transition", layers() === 1 && playing() === 0, [layers(), playing()]);
+          odr.presentation.next();
+          after(function () {
+            check("going on, the slide pushes the last one out", layers() === 2 && playing() === 2, [layers(), playing()]);
+            var moving = overlay().firstChild.lastChild.getBoundingClientRect().left - overlay().firstChild.getBoundingClientRect().left;
+            check("coming in from the right", moving > 0, moving);
+            check("a step in between ends it at once", key("ArrowRight"));
+            after(function () {
+              check("and shows the next slide alone", layers() === 1 && playing() === 0 && shownText() === "four", [layers(), playing(), shownText()]);
+              odr.presentation.previous();
+              after(function () {
+                check("going back plays nothing", layers() === 1 && playing() === 0 && shownText() === "three", [layers(), playing(), shownText()]);
+                odr.presentation.stop();
+
+                note("going on by itself");
+                document.getElementById("s0").setAttribute("data-odr-transition", '{"effect":"cut","duration":0,"after":0.1}');
+                odr.presentation.start(0);
+                setTimeout(function () {
+                  check("the slide goes on after its time", odr.presentation.state().slide === 2, odr.presentation.state());
+                  odr.presentation.stop();
+                }, 600);
+              });
+            });
+          });
+        });
+      }
     </script>
   </body>
 </html>

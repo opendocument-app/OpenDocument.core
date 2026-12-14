@@ -157,6 +157,9 @@ variants. Design and open work are in [`AGENTS.md`](AGENTS.md). Relies on
 ### Presentation documents (`.odp`)
 
 - [x] slides (`draw:page`), slide names
+  - [x] hidden slides (`presentation:visibility`)
+  - [x] transitions (`smil:type` on the drawing page style: fade, pushWipe,
+    barWipe, slideWipe, barnDoorWipe, zoom; any other type fades)
 - [x] slide master page (`style:master-page`)
 - [x] paging (e.g. style slides, center)
 

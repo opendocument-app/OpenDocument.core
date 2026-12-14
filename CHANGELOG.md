@@ -162,6 +162,11 @@ The release run heads these entries with the version and opens a fresh
   `Slide::hidden()` reads pptx `show="0"` and odp
   `presentation:visibility="hidden"`, and the view marks it
   `data-odr-hidden`.
+- A slide show plays slide transitions: `Slide::transition()` reads pptx
+  `p:transition` (also inside `mc:AlternateContent`) and the odp drawing
+  page style into a fade, push, wipe, cover, uncover, split or zoom with
+  its duration and the time after which the show goes on by itself; the
+  view writes it as `data-odr-transition`.
 - Fonts come from `HtmlConfig::font_sources`, asked in their order: the
   document's own (`HtmlFontSource::document()`), a `directory` of font
   files, `faces` the host lists by file or url, and the `system()`. A face

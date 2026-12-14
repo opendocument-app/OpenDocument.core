@@ -15,6 +15,9 @@ paragraph properties (`ooxml_presentation_style.cpp`).
 - [x] slides
   - [x] shapes (`p:sp`), text bodies
   - [x] slide size (`p:sldSz`) and slide names
+  - [x] hidden slides (`@show`)
+  - [x] transitions (`p:transition`: fade, push, wipe, cover, pull, split,
+    zoom; any other effect fades)
   - [x] slide background (`p:bg`, inherited from layout and master)
   - [ ] slide master and layout inheritance beyond theme colours and background
 - [x] text extraction
