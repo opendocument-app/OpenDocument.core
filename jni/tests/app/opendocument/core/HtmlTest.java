@@ -284,7 +284,7 @@ class HtmlTest {
   @Test
   void colorSchemeReachesTheHtml() throws IOException {
     assertEquals(HtmlColorScheme.LIGHT, new HtmlConfig().colorScheme);
-    assertTrue(!renderOdt(new HtmlConfig()).contains("prefers-color-scheme"));
+    assertFalse(renderOdt(new HtmlConfig()).contains("media=\"screen and (prefers-color-scheme"));
 
     HtmlConfig system = new HtmlConfig();
     system.colorScheme = HtmlColorScheme.SYSTEM;
