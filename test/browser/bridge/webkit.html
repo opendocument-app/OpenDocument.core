@@ -107,6 +107,13 @@
         last()
       );
 
+      odr.onPresentationChange({ running: true, slide: 2, step: 1, steps: 3 });
+      check(
+        "a slide show posts its state",
+        last().type === "presentationChange" && last().detail.slide === 2 && last().detail.step === 1,
+        last()
+      );
+
       var count = posted.length;
       odr.onEditChange = function () {};
       odr.editing.changed();

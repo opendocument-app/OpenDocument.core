@@ -335,6 +335,119 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
 
 } // namespace
 
+namespace {
+
+/// A build as the `anim:par` tree states it, its target still an id.
+struct ReadAnimation {
+  std::uint32_t step{0};
+  AnimationKind kind{AnimationKind::entrance};
+  AnimationEffect effect{AnimationEffect::appear};
+  std::optional<MotionDirection> direction;
+  double delay{0};
+  double duration{0};
+  std::string_view target;
+};
+
+/// The build @p effect, an `anim:par` with a `presentation:preset-class`,
+/// which starts @p delay seconds into step @p step.
+std::optional<ReadAnimation> read_animation(const pugi::xml_node effect,
+                                            const std::uint32_t step,
+                                            const double delay) {
+  ReadAnimation result;
+  ReadAnimation &animation = result;
+  animation.step = step;
+  animation.delay =
+      delay + smil_seconds(effect.attribute("smil:begin").value()).value_or(0);
+
+  const std::string_view preset_class =
+      effect.attribute("presentation:preset-class").value();
+  animation.kind = preset_class == "entrance" ? AnimationKind::entrance
+                   : preset_class == "exit"   ? AnimationKind::exit
+                                              : AnimationKind::emphasis;
+  const std::string_view preset =
+      effect.attribute("presentation:preset-id").value();
+  if (animation.kind != AnimationKind::emphasis) {
+    // `ooo-entrance-fade-in-and-zoom` zooms
+    if (preset.contains("zoom")) {
+      animation.effect = AnimationEffect::zoom;
+    } else if (preset.contains("fade")) {
+      animation.effect = AnimationEffect::fade;
+    } else if (preset.contains("fly")) {
+      animation.effect = AnimationEffect::fly;
+    } else if (preset.contains("wipe")) {
+      animation.effect = AnimationEffect::wipe;
+    } else if (preset.contains("split")) {
+      animation.effect = AnimationEffect::split;
+    }
+  }
+  if (animation.effect == AnimationEffect::fly ||
+      animation.effect == AnimationEffect::wipe) {
+    // the sub-type names the side it comes in from or goes out to
+    const std::string_view side =
+        effect.attribute("presentation:preset-sub-type").value();
+    const bool entrance = animation.kind == AnimationKind::entrance;
+    if (side.contains("top")) {
+      animation.direction =
+          entrance ? MotionDirection::down : MotionDirection::up;
+    } else if (side.contains("right")) {
+      animation.direction =
+          entrance ? MotionDirection::left : MotionDirection::right;
+    } else if (side.contains("bottom")) {
+      animation.direction =
+          entrance ? MotionDirection::up : MotionDirection::down;
+    } else if (side.contains("left")) {
+      animation.direction =
+          entrance ? MotionDirection::right : MotionDirection::left;
+    }
+  }
+  // the effect lasts until its last part ends
+  for (const pugi::xml_node part : effect.children()) {
+    if (result.target.empty()) {
+      result.target = part.attribute("smil:targetElement").value();
+    }
+    animation.duration = std::max(
+        animation.duration,
+        smil_seconds(part.attribute("smil:begin").value()).value_or(0) +
+            smil_seconds(part.attribute("smil:dur").value()).value_or(0));
+  }
+  if (result.target.empty()) {
+    return std::nullopt;
+  }
+  return result;
+}
+
+/// The builds of @p page's main sequence in the order they play. A group
+/// that begins on `next` is a step; one that begins at a time plays in the
+/// step it follows. LibreOffice writes each sub-group's begin with the
+/// durations before it already added.
+std::vector<ReadAnimation> read_animations(const pugi::xml_node page) {
+  std::vector<ReadAnimation> result;
+  const pugi::xml_node main =
+      page.child("anim:par")
+          .find_child_by_attribute("anim:seq", "presentation:node-type",
+                                   "main-sequence");
+  std::uint32_t step = 0;
+  for (const pugi::xml_node group : main.children("anim:par")) {
+    if (smil_seconds(group.attribute("smil:begin").value()) == std::nullopt) {
+      ++step;
+    }
+    for (const pugi::xml_node sub_group : group.children("anim:par")) {
+      const double delay =
+          smil_seconds(sub_group.attribute("smil:begin").value()).value_or(0);
+      for (const pugi::xml_node effect : sub_group.children("anim:par")) {
+        if (std::optional<ReadAnimation> animation =
+                read_animation(effect, step, delay);
+            animation.has_value()) {
+          result.push_back(*animation);
+        }
+      }
+    }
+  }
+  return result;
+}
+
+} // namespace
+
 std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
   std::vector<abstract::EmbeddedFont> result;
   if (m_files == nullptr) {
@@ -1074,6 +1187,36 @@ public:
                            page.child("anim:par")
                                .child("anim:par")
                                .child("anim:transitionFilter"));
+  }
+  [[nodiscard]] std::vector<SlideAnimation>
+  slide_animations(const ElementIdentifier element_id) const override {
+    std::vector<SlideAnimation> result;
+    const pugi::xml_node page = get_node(element_id);
+    for (const ReadAnimation &animation : read_animations(page)) {
+      const pugi::xml_node node =
+          page.find_node([&animation](const pugi::xml_node candidate) {
+            return animation.target == candidate.attribute("xml:id").value() ||
+                   animation.target == candidate.attribute("draw:id").value();
+          });
+      const bool paragraph = std::string_view(node.name()) == "text:p" ||
+                             std::string_view(node.name()) == "text:h";
+      const ElementIdentifier target =
+          node ? find_element_(element_id, node,
+                               paragraph ? ElementType::paragraph
+                                         : ElementType::frame)
+               : null_element_id;
+      if (target != null_element_id) {
+        SlideAnimation entry(Element(this, target), animation.step,
+                             animation.kind, animation.effect,
+                             animation.duration);
+        entry = entry.with_delay(animation.delay);
+        if (animation.direction.has_value()) {
+          entry = entry.with_direction(*animation.direction);
+        }
+        result.push_back(entry);
+      }
+    }
+    return result;
   }
   [[nodiscard]] bool
   slide_hidden(const ElementIdentifier element_id) const override {
@@ -3845,6 +3988,23 @@ private:
   [[nodiscard]] pugi::xml_node
   get_node(const ElementIdentifier element_id) const {
     return m_registry->element_at(element_id).node;
+  }
+
+  /// The element of @p type under @p root that @p node is.
+  [[nodiscard]] ElementIdentifier find_element_(const ElementIdentifier root,
+                                                const pugi::xml_node node,
+                                                const ElementType type) const {
+    for (ElementIdentifier child = element_first_child(root);
+         child != null_element_id; child = element_next_sibling(child)) {
+      if (element_type(child) == type && get_node(child) == node) {
+        return child;
+      }
+      if (const ElementIdentifier found = find_element_(child, node, type);
+          found != null_element_id) {
+        return found;
+      }
+    }
+    return null_element_id;
   }
 
   /// The attribute where @p node repeats at all, none where it covers one.

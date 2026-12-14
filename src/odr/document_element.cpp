@@ -409,6 +409,54 @@ std::optional<SlideTransition> Slide::transition() const {
   return exists_() ? m_adapter2->slide_transition(m_identifier) : std::nullopt;
 }
 
+SlideAnimation::SlideAnimation(const Element target, const std::uint32_t step,
+                               const AnimationKind kind,
+                               const AnimationEffect effect,
+                               const double duration)
+    : m_target{target}, m_step{step}, m_kind{kind}, m_effect{effect},
+      m_duration{duration} {}
+
+SlideAnimation
+SlideAnimation::with_direction(const MotionDirection direction) const {
+  SlideAnimation result = *this;
+  result.m_direction = direction;
+  return result;
+}
+
+SlideAnimation SlideAnimation::with_delay(const double seconds) const {
+  SlideAnimation result = *this;
+  result.m_delay = seconds;
+  return result;
+}
+
+const Element &SlideAnimation::target() const noexcept { return m_target; }
+
+std::uint32_t SlideAnimation::step() const noexcept { return m_step; }
+
+AnimationKind SlideAnimation::kind() const noexcept { return m_kind; }
+
+AnimationEffect SlideAnimation::effect() const noexcept { return m_effect; }
+
+double SlideAnimation::delay() const noexcept { return m_delay; }
+
+double SlideAnimation::duration() const noexcept { return m_duration; }
+
+bool SlideAnimation::has_direction() const noexcept {
+  return m_direction.has_value();
+}
+
+MotionDirection SlideAnimation::direction() const {
+  if (!m_direction.has_value()) {
+    throw ValueNotStated();
+  }
+  return *m_direction;
+}
+
+std::vector<SlideAnimation> Slide::animations() const {
+  return exists_() ? m_adapter2->slide_animations(m_identifier)
+                   : std::vector<SlideAnimation>();
+}
+
 bool Slide::hidden() const {
   return exists_() && m_adapter2->slide_hidden(m_identifier);
 }

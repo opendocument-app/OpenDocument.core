@@ -46,6 +46,7 @@
   odr.onTransaction = forward("transaction");
   odr.onPresence = forward("presence");
   odr.onReadAloud = forward("readAloud");
+  odr.onPresentationChange = forward("presentationChange");
   odr.onError = function (code, message) {
     send({ type: "error", detail: { code: code, message: message } });
   };

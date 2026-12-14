@@ -160,6 +160,8 @@ variants. Design and open work are in [`AGENTS.md`](AGENTS.md). Relies on
   - [x] hidden slides (`presentation:visibility`)
   - [x] transitions (`smil:type` on the drawing page style: fade, pushWipe,
     barWipe, slideWipe, barnDoorWipe, zoom; any other type fades)
+  - [x] builds (`anim:par` main sequence: entrance and exit of shapes and
+    paragraphs; emphasis and motion paths play as nothing)
 - [x] slide master page (`style:master-page`)
 - [x] paging (e.g. style slides, center)
 

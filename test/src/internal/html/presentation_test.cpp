@@ -39,13 +39,19 @@ DecodedFile package(const Parts &parts) {
 
 /// A slide's attributes and what follows its shape tree.
 struct PptxSlide {
+  PptxSlide(std::string attributes_ = "", std::string children_ = "",
+            std::string shapes_ = "")
+      : attributes{std::move(attributes_)}, children{std::move(children_)},
+        shapes{std::move(shapes_)} {}
+
   std::string attributes;
   std::string children;
+  std::string shapes;
 };
 
 /// Two slides, by default the second hidden.
-DecodedFile pptx(const PptxSlide &first = {R"(show="1")", ""},
-                 const PptxSlide &second = {R"(show="0")", ""}) {
+DecodedFile pptx(const PptxSlide &first = {R"(show="1")"},
+                 const PptxSlide &second = {R"(show="0")"}) {
   const std::string relationships =
       R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)";
   const std::string type =
@@ -53,9 +59,10 @@ DecodedFile pptx(const PptxSlide &first = {R"(show="1")", ""},
   const auto slide = [](const PptxSlide &slide) {
     return R"(<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" )"
            R"(xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" )"
-           R"(xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" )" +
-           slide.attributes + R"(><p:cSld><p:spTree/></p:cSld>)" +
-           slide.children + "</p:sld>";
+           R"(xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" )"
+           R"(xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" )" +
+           slide.attributes + R"(><p:cSld><p:spTree>)" + slide.shapes +
+           R"(</p:spTree></p:cSld>)" + slide.children + "</p:sld>";
   };
   return package({
       {"[Content_Types].xml",
@@ -82,7 +89,7 @@ DecodedFile pptx(const PptxSlide &first = {R"(show="1")", ""},
 /// Two slides, the second styled `dp2`, which by default hides it.
 DecodedFile
 odp(const std::string &properties = R"(presentation:visibility="hidden")",
-    const std::string &timing = "") {
+    const std::string &timing = "", const std::string &shapes = "") {
   return package({
       {"mimetype", "application/vnd.oasis.opendocument.presentation"},
       {"content.xml",
@@ -91,14 +98,16 @@ odp(const std::string &properties = R"(presentation:visibility="hidden")",
        R"(xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" )"
        R"(xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" )"
        R"(xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" )"
-       R"(xmlns:anim="urn:oasis:names:tc:opendocument:xmlns:animation:1.0">)"
+       R"(xmlns:anim="urn:oasis:names:tc:opendocument:xmlns:animation:1.0" )"
+       R"(xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" )"
+       R"(xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0">)"
        R"(<office:automatic-styles><style:style style:name="dp2" style:family="drawing-page">)"
        R"(<style:drawing-page-properties )" +
            properties +
            R"(/></style:style>)"
            R"(</office:automatic-styles><office:body><office:presentation>)"
            R"(<draw:page draw:name="a"/><draw:page draw:name="b" draw:style-name="dp2">)" +
-           timing +
+           shapes + timing +
            R"(</draw:page></office:presentation></office:body></office:document-content>)"},
   });
 }
@@ -120,6 +129,25 @@ std::optional<SlideTransition> second_transition(const DecodedFile &file) {
       .next_sibling()
       .as_slide()
       .transition();
+}
+
+/// The builds of the second slide, whose targets live as long as @p document.
+std::vector<SlideAnimation> second_animations(const Document &document) {
+  return document.root_element()
+      .first_child()
+      .next_sibling()
+      .as_slide()
+      .animations();
+}
+
+/// The text of @p element and what it holds.
+std::string text_of(const Element &element) {
+  std::string result =
+      element.type() == ElementType::text ? element.as_text().content() : "";
+  for (const Element child : element.children()) {
+    result += text_of(child);
+  }
+  return result;
 }
 
 std::string render(const DecodedFile &file) {
@@ -225,5 +253,127 @@ TEST(HtmlPresentation, the_view_tells_the_page_each_transition) {
           R"(data-odr-transition="{&quot;effect&quot;:&quot;wipe&quot;,)"
           R"(&quot;duration&quot;:0.5,&quot;direction&quot;:&quot;down&quot;,)"
           R"(&quot;after&quot;:2}")"),
+      std::string::npos);
+}
+
+namespace {
+
+/// A shape `2` of two paragraphs, `one` and `two`.
+constexpr const char *pptx_shape =
+    R"(<p:sp><p:nvSpPr><p:cNvPr id="2" name="t"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>)"
+    R"(<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="914400"/></a:xfrm></p:spPr>)"
+    R"(<p:txBody><a:bodyPr/><a:p><a:r><a:t>one</a:t></a:r></a:p>)"
+    R"(<a:p><a:r><a:t>two</a:t></a:r></a:p></p:txBody></p:sp>)";
+
+/// The shape zooms in with the slide; on the first click its second
+/// paragraph flies in from the left, and half a second later the shape
+/// fades out.
+constexpr const char *pptx_timing =
+    R"(<p:timing><p:tnLst><p:par><p:cTn id="1" nodeType="tmRoot"><p:childTnLst>)"
+    R"(<p:seq><p:cTn id="2" nodeType="mainSeq"><p:childTnLst>)"
+    R"(<p:par><p:cTn id="3"><p:stCondLst><p:cond delay="indefinite"/>)"
+    R"(<p:cond evt="onBegin" delay="0"/></p:stCondLst><p:childTnLst>)"
+    R"(<p:par><p:cTn id="4"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>)"
+    R"(<p:par><p:cTn id="5" presetID="53" presetClass="entr" nodeType="afterEffect">)"
+    R"(<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>)"
+    R"(<p:animEffect><p:cBhvr><p:cTn id="6" dur="700"/><p:tgtEl><p:spTgt spid="2"/></p:tgtEl>)"
+    R"(</p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>)"
+    R"(</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>)"
+    R"(<p:par><p:cTn id="7"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst>)"
+    R"(<p:par><p:cTn id="8"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>)"
+    R"(<p:par><p:cTn id="9" presetID="2" presetClass="entr" presetSubtype="8" nodeType="clickEffect">)"
+    R"(<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>)"
+    R"(<p:anim><p:cBhvr><p:cTn id="10" dur="500"/><p:tgtEl><p:spTgt spid="2"><p:txEl>)"
+    R"(<p:pRg st="1" end="1"/></p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:anim>)"
+    R"(</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>)"
+    R"(<p:par><p:cTn id="11"><p:stCondLst><p:cond delay="500"/></p:stCondLst><p:childTnLst>)"
+    R"(<p:par><p:cTn id="12" presetID="10" presetClass="exit" nodeType="afterEffect">)"
+    R"(<p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>)"
+    R"(<p:animEffect><p:cBhvr><p:cTn id="13" dur="250"/><p:tgtEl><p:spTgt spid="2"/></p:tgtEl>)"
+    R"(</p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="14" dur="1">)"
+    R"(<p:stCondLst><p:cond delay="249"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="2"/>)"
+    R"(</p:tgtEl></p:cBhvr></p:set></p:childTnLst></p:cTn></p:par>)"
+    R"(</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>)"
+    R"(</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>)";
+
+/// The same, as LibreOffice writes it.
+constexpr const char *odp_shape =
+    R"(<draw:frame xml:id="s" draw:id="s" svg:x="0cm" svg:y="0cm" svg:width="2cm" svg:height="2cm">)"
+    R"(<draw:text-box><text:p>one</text:p><text:p xml:id="p">two</text:p></draw:text-box></draw:frame>)";
+constexpr const char *odp_timing =
+    R"(<anim:par presentation:node-type="timing-root">)"
+    R"(<anim:seq presentation:node-type="main-sequence">)"
+    R"(<anim:par smil:begin="0s"><anim:par smil:begin="0s">)"
+    R"(<anim:par smil:begin="0s" presentation:node-type="after-previous" presentation:preset-class="entrance" )"
+    R"(presentation:preset-id="ooo-entrance-fade-in-and-zoom">)"
+    R"(<anim:transitionFilter smil:dur="0.7s" smil:targetElement="s"/></anim:par></anim:par></anim:par>)"
+    R"(<anim:par smil:begin="next"><anim:par smil:begin="0s">)"
+    R"(<anim:par smil:begin="0s" presentation:node-type="on-click" presentation:preset-class="entrance" )"
+    R"(presentation:preset-id="ooo-entrance-fly-in" presentation:preset-sub-type="from-left">)"
+    R"(<anim:animate smil:dur="0.5s" smil:targetElement="p"/></anim:par></anim:par>)"
+    R"(<anim:par smil:begin="0.5s">)"
+    R"(<anim:par smil:begin="0s" presentation:node-type="after-previous" presentation:preset-class="exit" )"
+    R"(presentation:preset-id="ooo-exit-fade-out">)"
+    R"(<anim:set smil:begin="0.249s" smil:dur="0.001s" smil:targetElement="s"/>)"
+    R"(<anim:transitionFilter smil:dur="0.25s" smil:targetElement="s"/></anim:par></anim:par></anim:par>)"
+    R"(</anim:seq></anim:par>)";
+
+void expect_builds(const std::vector<SlideAnimation> &animations) {
+  ASSERT_EQ(animations.size(), 3);
+
+  EXPECT_EQ(animations[0].target().type(), ElementType::frame);
+  EXPECT_EQ(animations[0].step(), 0);
+  EXPECT_EQ(animations[0].kind(), AnimationKind::entrance);
+  EXPECT_EQ(animations[0].effect(), AnimationEffect::zoom);
+  EXPECT_DOUBLE_EQ(animations[0].duration(), 0.7);
+  EXPECT_FALSE(animations[0].has_direction());
+  EXPECT_THROW(static_cast<void>(animations[0].direction()), ValueNotStated);
+
+  EXPECT_EQ(animations[1].target().type(), ElementType::paragraph);
+  EXPECT_EQ(text_of(animations[1].target()), "two");
+  EXPECT_EQ(animations[1].step(), 1);
+  EXPECT_EQ(animations[1].effect(), AnimationEffect::fly);
+  EXPECT_EQ(animations[1].direction(), MotionDirection::right);
+  EXPECT_DOUBLE_EQ(animations[1].delay(), 0);
+  EXPECT_DOUBLE_EQ(animations[1].duration(), 0.5);
+
+  EXPECT_EQ(animations[2].target().identifier(),
+            animations[0].target().identifier());
+  EXPECT_EQ(animations[2].step(), 1);
+  EXPECT_EQ(animations[2].kind(), AnimationKind::exit);
+  EXPECT_EQ(animations[2].effect(), AnimationEffect::fade);
+  EXPECT_DOUBLE_EQ(animations[2].delay(), 0.5);
+  EXPECT_DOUBLE_EQ(animations[2].duration(), 0.25);
+}
+
+} // namespace
+
+TEST(HtmlPresentation, a_pptx_slide_tells_its_builds) {
+  EXPECT_TRUE(second_animations(pptx().as_document_file().document()).empty());
+  const Document document =
+      pptx({}, {"", pptx_timing, pptx_shape}).as_document_file().document();
+  expect_builds(second_animations(document));
+}
+
+TEST(HtmlPresentation, an_odp_slide_tells_its_builds) {
+  EXPECT_TRUE(second_animations(odp().as_document_file().document()).empty());
+  const Document document =
+      odp("", odp_timing, odp_shape).as_document_file().document();
+  expect_builds(second_animations(document));
+}
+
+TEST(HtmlPresentation, the_view_tells_the_page_each_build) {
+  const std::string html = render(pptx({}, {"", pptx_timing, pptx_shape}));
+  EXPECT_NE(html.find(R"(data-odr-steps="1")"), std::string::npos);
+  EXPECT_NE(html.find(R"(data-odr-animation="[{&quot;step&quot;:1,)"
+                      R"(&quot;kind&quot;:&quot;entrance&quot;,)"
+                      R"(&quot;effect&quot;:&quot;fly&quot;,)"
+                      R"(&quot;direction&quot;:&quot;right&quot;,)"
+                      R"(&quot;delay&quot;:0,&quot;duration&quot;:0.5}]")"),
+            std::string::npos);
+  EXPECT_NE(
+      html.find(R"(&quot;effect&quot;:&quot;zoom&quot;,&quot;delay&quot;:0,)"
+                R"(&quot;duration&quot;:0.7},{&quot;step&quot;:1,)"
+                R"(&quot;kind&quot;:&quot;exit&quot;)"),
       std::string::npos);
 }

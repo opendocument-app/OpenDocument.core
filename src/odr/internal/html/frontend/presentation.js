@@ -9,6 +9,20 @@
   var overlay = null;
   var shown = null;
   var index = -1;
+  // the shown slide's builds: how many clicks they take, how many are played,
+  // and each target with its list
+  var steps = 0;
+  var stepped = 0;
+  var builds = [];
+  // the seconds after which the shown slide goes on by itself, or null
+  var advance = null;
+
+  function arm() {
+    if (advance !== null)
+      timer = setTimeout(function () {
+        step(1);
+      }, advance * 1000);
+  }
   var showing = null;
   var overflow = "";
 
@@ -26,7 +40,7 @@
   function state() {
     return overlay === null
       ? null
-      : { running: true, slide: index, step: 0, steps: 0 };
+      : { running: true, slide: index, step: stepped, steps: steps };
   }
 
   function changed() {
@@ -172,10 +186,108 @@
     });
   }
 
-  // Shows slide @p i; going on, with the transition it comes in by.
-  function show(i, forward) {
+  function still() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function buildsOf(layer) {
+    return Array.prototype.map.call(
+      layer.querySelectorAll("[data-odr-animation]"),
+      function (target) {
+        var list = [];
+        try {
+          list = JSON.parse(target.getAttribute("data-odr-animation"));
+        } catch (e) {}
+        return { target: target, list: list };
+      },
+    );
+  }
+
+  // Shows each target as it is once step @p last has played; -1 is before
+  // the slide's own builds.
+  function arrange(last) {
+    builds.forEach(function (build) {
+      var visible = null;
+      build.list.forEach(function (animation) {
+        if (animation.kind === "emphasis") return;
+        if (visible === null) visible = animation.kind !== "entrance";
+        if (animation.step <= last) visible = animation.kind === "entrance";
+      });
+      build.target.style.visibility = visible === false ? "hidden" : "";
+    });
+  }
+
+  var opposite = { left: "right", right: "left", up: "down", down: "up" };
+
+  // The keyframes that bring a target in by @p effect going @p direction.
+  function entrance(effect, direction) {
+    var width = shown.offsetWidth;
+    var height = shown.offsetHeight;
+    var away = {
+      left: width + "px 0",
+      right: -width + "px 0",
+      up: "0 " + height + "px",
+      down: "0 " + -height + "px",
+    };
+    switch (effect) {
+      case "fade":
+        return [{ opacity: 0 }, { opacity: 1 }];
+      case "fly":
+        return [
+          { translate: away[direction] || away.up },
+          { translate: "0 0" },
+        ];
+      case "wipe":
+        return [
+          { clipPath: wipes[direction] || wipes.right },
+          { clipPath: "inset(0)" },
+        ];
+      case "split":
+        return [{ clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0)" }];
+      case "zoom":
+        return [{ scale: "0" }, { scale: "1" }];
+    }
+    return null;
+  }
+
+  // Plays the builds of step @p n, and leaves the slide as it is after it.
+  function build(n) {
+    arrange(n);
+    if (still()) return;
+    builds.forEach(function (build) {
+      build.list.forEach(function (animation) {
+        if (animation.step !== n || animation.kind === "emphasis") return;
+        var exit = animation.kind === "exit";
+        var keyframes = entrance(
+          animation.effect,
+          exit ? opposite[animation.direction] : animation.direction,
+        );
+        if (keyframes === null) {
+          keyframes = [{ visibility: "hidden" }, { visibility: "visible" }];
+        } else {
+          keyframes.forEach(function (keyframe) {
+            keyframe.visibility = "visible";
+          });
+        }
+        if (exit) keyframes.reverse();
+        build.target.animate(keyframes, {
+          duration: Math.max(animation.duration * 1000, 1),
+          delay: animation.delay * 1000,
+          easing: "ease-out",
+          // an entrance waits unseen for its delay, an exit seen
+          fill: "backwards",
+        });
+      });
+    });
+  }
+
+  // Shows slide @p i; going on, with the transition it comes in by, else, at
+  // its end, every build played.
+  function show(i, forward, end) {
     settle();
     index = i;
+    steps = stepped = 0;
+    builds = [];
     var page = pages[i];
     // the view follows, so stopping leaves it at the slide shown last
     if (typeof odr.setPage === "function") odr.setPage(i);
@@ -192,33 +304,49 @@
         var from = current;
         var to = (current = copy(page));
         shown = to.firstChild;
+        builds = buildsOf(to);
+        steps = Number(page.getAttribute("data-odr-steps")) || 0;
+        stepped = end ? steps : 0;
+        arrange(end ? steps : -1);
         screen.appendChild(to);
         fit();
         changed();
         var transition = transitionOf(page);
-        var still = window.matchMedia(
-          "(prefers-reduced-motion: reduce)",
-        ).matches;
+        advance =
+          transition !== null && typeof transition.after === "number"
+            ? transition.after
+            : null;
         var played =
-          forward && from !== null && transition !== null && !still
+          forward && from !== null && transition !== null && !still()
             ? play(transition, from, to)
             : Promise.resolve();
         return played.then(function () {
           if (showing !== token || overlay === null) return;
           settle();
-          if (transition !== null && typeof transition.after === "number")
-            timer = setTimeout(function () {
-              step(1);
-            }, transition.after * 1000);
+          if (!end) build(0);
+          arm();
         });
       });
   }
 
+  // A build on or back, else the next or the last slide, which going back
+  // shows with its builds played.
   function step(direction) {
     if (overlay === null) return false;
+    var to = stepped + direction;
+    if (to >= 0 && to <= steps) {
+      settle();
+      stepped = to;
+      if (direction > 0) {
+        build(to);
+        arm();
+      } else arrange(to);
+      changed();
+      return true;
+    }
     var next = reach(index + direction, direction);
     if (next < 0) return false;
-    show(next, direction > 0);
+    show(next, direction > 0, direction < 0);
     return true;
   }
 

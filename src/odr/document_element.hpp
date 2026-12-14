@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <odr/definitions.hpp>
 #include <odr/quantity.hpp>
@@ -176,6 +177,23 @@ private:
   double m_duration{0};
   std::optional<MotionDirection> m_direction;
   std::optional<double> m_advance_after;
+};
+
+/// What a build does to what it targets.
+enum class AnimationKind {
+  entrance, ///< brings it in
+  exit,     ///< takes it out
+  emphasis, ///< draws attention to it, which a show plays as nothing
+};
+
+/// How a build brings something in or takes it out.
+enum class AnimationEffect {
+  appear, ///< at once; also every effect a browser is not asked to draw
+  fade,
+  fly,   ///< moving in from beyond the slide's edge, or out past it
+  wipe,  ///< an edge moving across uncovers or covers it
+  split, ///< it opens from, or closes to, its middle
+  zoom,  ///< it grows from, or shrinks to, its middle
 };
 
 /// How a Fontwork or WordArt shape fits its text to its path.
@@ -457,6 +475,44 @@ public:
   [[nodiscard]] MasterPage first_master_page() const;
 };
 
+/// One build of a slide: an effect on a frame, or on a paragraph of one.
+class SlideAnimation final {
+public:
+  /// @p kind of build on @p target in step @p step, as @p effect over
+  /// @p duration seconds.
+  SlideAnimation(Element target, std::uint32_t step, AnimationKind kind,
+                 AnimationEffect effect, double duration);
+
+  /// This build, its motion going @p direction.
+  [[nodiscard]] SlideAnimation with_direction(MotionDirection direction) const;
+  /// This build, starting @p seconds after its step does.
+  [[nodiscard]] SlideAnimation with_delay(double seconds) const;
+
+  [[nodiscard]] const Element &target() const noexcept;
+  /// 0 plays as the slide comes in, 1 on the first click, and so on.
+  [[nodiscard]] std::uint32_t step() const noexcept;
+  [[nodiscard]] AnimationKind kind() const noexcept;
+  [[nodiscard]] AnimationEffect effect() const noexcept;
+  /// The seconds after its step starts, which take in every effect it plays
+  /// after.
+  [[nodiscard]] double delay() const noexcept;
+  /// In seconds.
+  [[nodiscard]] double duration() const noexcept;
+  /// Whether the effect moves one way.
+  [[nodiscard]] bool has_direction() const noexcept;
+  /// @throws ValueNotStated where it moves no one way.
+  [[nodiscard]] MotionDirection direction() const;
+
+private:
+  Element m_target;
+  std::uint32_t m_step{0};
+  AnimationKind m_kind{AnimationKind::entrance};
+  AnimationEffect m_effect{AnimationEffect::appear};
+  double m_delay{0};
+  double m_duration{0};
+  std::optional<MotionDirection> m_direction;
+};
+
 /// Represents a slide element in a document.
 class Slide final : public ElementBase<internal::abstract::SlideAdapter> {
 public:
@@ -477,6 +533,8 @@ public:
   /// How a slide show brings the slide in; none where the file states
   /// nothing.
   [[nodiscard]] std::optional<SlideTransition> transition() const;
+  /// The slide's builds in the order they play.
+  [[nodiscard]] std::vector<SlideAnimation> animations() const;
 };
 
 /// Represents a sheet element in a document.

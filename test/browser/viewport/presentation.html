@@ -137,7 +137,68 @@
                 setTimeout(function () {
                   check("the slide goes on after its time", odr.presentation.state().slide === 2, odr.presentation.state());
                   odr.presentation.stop();
+                  document.getElementById("s0").removeAttribute("data-odr-transition");
+                  builds();
                 }, 600);
+              });
+            });
+          });
+        });
+      }
+
+      function builds() {
+        note("builds");
+        var slide = document.getElementById("s2");
+        slide.setAttribute("data-odr-steps", "2");
+        [
+          ["b0", '[{"step":0,"kind":"entrance","effect":"zoom","delay":0,"duration":0.2}]'],
+          ["b1", '[{"step":1,"kind":"entrance","effect":"fly","direction":"up","delay":0.1,"duration":0.2}]'],
+          ["b2", '[{"step":2,"kind":"exit","effect":"appear","delay":0,"duration":0}]'],
+        ].forEach(function (build) {
+          var target = document.createElement("div");
+          target.id = build[0];
+          target.textContent = build[0];
+          target.setAttribute("data-odr-animation", build[1]);
+          slide.appendChild(target);
+        });
+        function seen() {
+          return ["b0", "b1", "b2"]
+            .map(function (id) {
+              return getComputedStyle(overlay().querySelector("#" + id)).visibility === "visible" ? id : "";
+            })
+            .join("");
+        }
+        function state() {
+          var state = odr.presentation.state();
+          return state.slide + ":" + state.step + "/" + state.steps;
+        }
+        odr.presentation.start(2);
+        after(function () {
+          check("a slide with builds starts at step 0 of 2", state() === "2:0/2", state());
+          check("its step 0 plays with it", overlay().getAnimations({ subtree: true }).length === 1, overlay().getAnimations({ subtree: true }).length);
+          check("an entrance yet to come is hidden, an exit shown", seen() === "b0b2", seen());
+          check("the next click plays a build", odr.presentation.next() === true && state() === "2:1/2", state());
+          var waiting = overlay().querySelector("#b1");
+          check("that waits for its delay below the slide", waiting.getAnimations().length === 1 && getComputedStyle(waiting).translate !== "none", getComputedStyle(waiting).translate);
+          after(function () {
+            check("and comes in", seen() === "b0b1b2", seen());
+            odr.presentation.next();
+            after(function () {
+              check("an exit takes its target out", seen() === "b0b1" && state() === "2:2/2", [seen(), state()]);
+              check("after the last build the slide goes on", odr.presentation.next() === true);
+              after(function () {
+                check("to the next slide", state() === "3:0/0", state());
+                odr.presentation.previous();
+                after(function () {
+                  check("back, the slide shows every build played", state() === "2:2/2" && seen() === "b0b1", [state(), seen()]);
+                  check("at once", overlay().getAnimations({ subtree: true }).length === 0);
+                  odr.presentation.previous();
+                  check("back a build undoes it at once", state() === "2:1/2" && seen() === "b0b1b2", [state(), seen()]);
+                  odr.presentation.previous();
+                  odr.presentation.previous();
+                  check("back past step 0 is the slide before", odr.presentation.state().slide === 0, state());
+                  odr.presentation.stop();
+                });
               });
             });
           });
