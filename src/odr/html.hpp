@@ -139,12 +139,12 @@ public:
                           FontWeight weight = FontWeight::normal,
                           FontStyle style = FontStyle::normal);
 
-  [[nodiscard]] const std::string &family() const;
-  [[nodiscard]] FontWeight weight() const;
-  [[nodiscard]] FontStyle style() const;
+  [[nodiscard]] const std::string &family() const noexcept;
+  [[nodiscard]] FontWeight weight() const noexcept;
+  [[nodiscard]] FontStyle style() const noexcept;
   /// The file's path, or the url.
-  [[nodiscard]] const std::string &location() const;
-  [[nodiscard]] bool is_url() const;
+  [[nodiscard]] const std::string &location() const noexcept;
+  [[nodiscard]] bool is_url() const noexcept;
 
 private:
   HtmlFontFace(std::string family, std::string location, FontWeight weight,
@@ -175,10 +175,12 @@ public:
   static HtmlFontSource faces(std::vector<HtmlFontFace> faces);
   static HtmlFontSource system();
 
-  [[nodiscard]] Type type() const;
-  /// The directory of a `directory` source; throws for any other.
+  [[nodiscard]] Type type() const noexcept;
+  /// The directory of a `directory` source.
+  /// @throws ValueNotStated for any other.
   [[nodiscard]] const std::string &path() const;
-  /// The faces of a `faces` source; throws for any other.
+  /// The faces of a `faces` source.
+  /// @throws ValueNotStated for any other.
   [[nodiscard]] const std::vector<HtmlFontFace> &faces() const;
 
 private:

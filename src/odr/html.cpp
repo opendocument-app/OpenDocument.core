@@ -23,7 +23,6 @@
 #include <fstream>
 #include <functional>
 #include <mutex>
-#include <stdexcept>
 #include <unordered_set>
 #include <utility>
 
@@ -83,15 +82,17 @@ HtmlFontFace HtmlFontFace::url(std::string family, std::string url,
   return {std::move(family), std::move(url), weight, style, true};
 }
 
-const std::string &HtmlFontFace::family() const { return m_family; }
+const std::string &HtmlFontFace::family() const noexcept { return m_family; }
 
-FontWeight HtmlFontFace::weight() const { return m_weight; }
+FontWeight HtmlFontFace::weight() const noexcept { return m_weight; }
 
-FontStyle HtmlFontFace::style() const { return m_style; }
+FontStyle HtmlFontFace::style() const noexcept { return m_style; }
 
-const std::string &HtmlFontFace::location() const { return m_location; }
+const std::string &HtmlFontFace::location() const noexcept {
+  return m_location;
+}
 
-bool HtmlFontFace::is_url() const { return m_url; }
+bool HtmlFontFace::is_url() const noexcept { return m_url; }
 
 HtmlFontSource::HtmlFontSource(const Type type) : m_type{type} {}
 
@@ -113,18 +114,18 @@ HtmlFontSource HtmlFontSource::faces(std::vector<HtmlFontFace> faces) {
 
 HtmlFontSource HtmlFontSource::system() { return HtmlFontSource(Type::system); }
 
-HtmlFontSource::Type HtmlFontSource::type() const { return m_type; }
+HtmlFontSource::Type HtmlFontSource::type() const noexcept { return m_type; }
 
 const std::string &HtmlFontSource::path() const {
   if (m_type != Type::directory) {
-    throw std::logic_error("font source: not a directory");
+    throw ValueNotStated();
   }
   return m_path;
 }
 
 const std::vector<HtmlFontFace> &HtmlFontSource::faces() const {
   if (m_type != Type::faces) {
-    throw std::logic_error("font source: not a list of faces");
+    throw ValueNotStated();
   }
   return m_faces;
 }

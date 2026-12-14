@@ -1,4 +1,5 @@
 #include <odr/document.hpp>
+#include <odr/exceptions.hpp>
 #include <odr/file.hpp>
 #include <odr/html.hpp>
 #include <odr/odr.hpp>
@@ -58,10 +59,10 @@ TEST(HtmlFontFaces, a_directory_offers_each_face_it_holds) {
       render({HtmlFontSource::directory(font_directory())});
 
   const std::string regular = font_face(html, "normal;font-style:normal");
-  EXPECT_NE(regular.find("src:url('fonts/0/Carlito-Regular.ttf')"),
+  EXPECT_NE(regular.find("src:url('fonts/0/0/Carlito-Regular.ttf')"),
             std::string::npos);
   const std::string bold = font_face(html, "bold;font-style:normal");
-  EXPECT_NE(bold.find("src:url('fonts/0/Carlito-Bold.ttf')"),
+  EXPECT_NE(bold.find("src:url('fonts/0/1/Carlito-Bold.ttf')"),
             std::string::npos);
   EXPECT_EQ(font_face(html, "normal;font-style:italic"), "");
   EXPECT_EQ(html.find("local("), std::string::npos);
@@ -91,4 +92,33 @@ TEST(HtmlFontFaces, no_file_source_writes_no_rule) {
   EXPECT_EQ(render({HtmlFontSource::document(), HtmlFontSource::system()})
                 .find("@font-face"),
             std::string::npos);
+}
+
+TEST(HtmlFontFaces, files_of_one_name_stay_apart) {
+  const std::filesystem::path path =
+      std::filesystem::temp_directory_path() / "odr_font_faces_same_name";
+  std::filesystem::create_directories(path / "a");
+  std::filesystem::create_directories(path / "b");
+  std::ofstream(path / "a" / "Font.ttf", std::ios::binary)
+      << face_font("Carlito");
+  std::ofstream(path / "b" / "Font.ttf", std::ios::binary)
+      << face_font("Carlito", 700);
+
+  const std::string html = render({HtmlFontSource::directory(path.string())});
+  const std::string regular = font_face(html, "normal;font-style:normal");
+  const std::string bold = font_face(html, "bold;font-style:normal");
+  const auto url_of = [](const std::string &rule) {
+    const std::size_t at = rule.find("url(");
+    return rule.substr(at, rule.find(')', at) - at);
+  };
+  ASSERT_NE(regular.find("url("), std::string::npos);
+  ASSERT_NE(bold.find("url("), std::string::npos);
+  EXPECT_NE(url_of(regular), url_of(bold));
+}
+
+TEST(HtmlFontFaces, a_source_states_only_what_its_type_has) {
+  EXPECT_THROW(static_cast<void>(HtmlFontSource::system().path()),
+               ValueNotStated);
+  EXPECT_THROW(static_cast<void>(HtmlFontSource::directory("x").faces()),
+               ValueNotStated);
 }

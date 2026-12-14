@@ -150,15 +150,17 @@ std::string mime_of(const std::string_view location) {
 }
 
 /// Where the face file is read from: a resource the view links, or its bytes
-/// as a data url where the locator gives no place.
+/// as a data url where the locator gives no place. @p serial tells apart files
+/// of one name, as a directory read through has.
 std::string face_url(const FaceFile &face, const std::size_t source,
+                     const std::size_t serial,
                      const html::WritingState &state) {
   if (face.url || !face.file.has_value()) {
     return face.location;
   }
   const std::string mime = mime_of(face.location);
   const std::string path =
-      "fonts/" + std::to_string(source) + "/" +
+      "fonts/" + std::to_string(source) + "/" + std::to_string(serial) + "/" +
       std::filesystem::path(face.location).filename().string();
   odr::HtmlResource resource = html::HtmlResource::create(
       HtmlResourceType::font, mime, path, path, face.file, false, false, true);
@@ -228,6 +230,7 @@ void html::write_font_faces([[maybe_unused]] const Document &document,
 
   HtmlWriter &out = state.out();
   out.write_header_style_begin();
+  std::size_t serial = 0;
   for (const auto &[family, faces] : offers) {
     for (const auto &[key, files] : faces) {
       std::string src;
@@ -236,7 +239,8 @@ void html::write_font_faces([[maybe_unused]] const Document &document,
         if (sources[i].type() == HtmlFontSource::Type::system) {
           next = local_sources(family, key);
         } else if (const auto file = files.find(i); file != files.end()) {
-          next = "url(" + css_string(face_url(file->second, i, state)) + ")";
+          next = "url(" +
+                 css_string(face_url(file->second, i, serial++, state)) + ")";
         }
         if (!next.empty()) {
           src += (src.empty() ? "" : ",") + next;
