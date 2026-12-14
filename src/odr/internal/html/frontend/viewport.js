@@ -362,10 +362,8 @@
     return applied();
   };
 
-  // The scheme a `system` render shows, which a host sets when the reader's
-  // choice differs from what `prefers-color-scheme` reports: an Android
-  // webview reports the app's theme, however the page is to look. `null` goes
-  // back to the media query.
+  // Overrides `prefers-color-scheme` for a `system` render; `null` restores it.
+  // An Android webview reports the app's theme, not the reader's choice.
   odr.setColorScheme = function (scheme) {
     var dark = "prefers-color-scheme: dark";
     var styles = document.querySelectorAll("style[media], link[media]");
