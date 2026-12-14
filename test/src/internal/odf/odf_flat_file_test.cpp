@@ -98,7 +98,8 @@ TEST(FlatOpenDocumentFile, automatic_text_colour_overrides_a_coloured_parent) {
   std::ostringstream out;
   const HtmlService service = html::translate(document, HtmlConfig());
   service.write_html(service.list_views().front().path(), out);
-  EXPECT_NE(out.str().find("color:initial;"), std::string::npos);
+  EXPECT_NE(out.str().find("color:var(--odr-auto-color,initial);"),
+            std::string::npos);
 }
 
 TEST(FlatOdf, a_latin1_document_reads_its_text_once) {

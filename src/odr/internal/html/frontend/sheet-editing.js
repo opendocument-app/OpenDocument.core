@@ -2939,6 +2939,14 @@
     if (style.fill !== undefined) {
       var fill = style.fill === null ? "transparent" : style.fill;
       cell.style.backgroundColor = fill;
+      if (style.fill === null) {
+        cell.style.setProperty("--odr-auto-color", "inherit");
+      } else {
+        var rgb = parseInt(style.fill.slice(1), 16);
+        var dark = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) +
+          114 * (rgb & 255) < 128000;
+        cell.style.setProperty("--odr-auto-color", dark ? "#ffffff" : "initial");
+      }
       cell.style.setProperty("--odr-fill", fill);
       cell.style.setProperty(
         "--odr-dark-fill",

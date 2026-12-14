@@ -25,10 +25,14 @@ std::string EditSession::apply(const std::string_view transaction) {
       !parsed.at("ops").is_array()) {
     throw std::invalid_argument("edit operations must be an array");
   }
-  // A transform must not turn an invalid offset into a valid integer.
+  // Rebasing must not turn an invalid coordinate into an accepted integer.
   for (const nlohmann::json &op : parsed.at("ops")) {
-    if (op.contains("offset") && !op.at("offset").is_number_unsigned()) {
-      throw std::invalid_argument("edit offset must be a nonnegative integer");
+    for (const char *field :
+         {"offset", "sheet", "row", "column", "index", "count"}) {
+      if (op.contains(field) && !op.at(field).is_number_unsigned()) {
+        throw std::invalid_argument(std::string("edit ") + field +
+                                    " must be a nonnegative integer");
+      }
     }
   }
   std::lock_guard lock(m_mutex);

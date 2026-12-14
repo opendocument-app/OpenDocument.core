@@ -2841,15 +2841,20 @@
       }
     }
     if (style.color === null) {
-      css.color = "initial";
+      css.color = "var(--odr-auto-color,initial)";
     } else if (style.color !== undefined) {
       css.color = style.color;
     }
     if (style.highlight !== undefined) {
       if (style.highlight === null) {
         css.removeProperty("background-color");
+        css.removeProperty("--odr-auto-color");
       } else {
         css.backgroundColor = style.highlight;
+        var rgb = parseInt(style.highlight.slice(1), 16);
+        var dark = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) +
+          114 * (rgb & 255) < 128000;
+        css.setProperty("--odr-auto-color", dark ? "#ffffff" : "initial");
       }
     }
     if (style.size !== undefined) {

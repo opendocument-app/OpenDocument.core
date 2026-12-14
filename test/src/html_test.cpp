@@ -809,7 +809,8 @@ TEST(html, a_cell_fill_turns_over_in_the_dark) {
 
   config.color_scheme = HtmlColorScheme::dark;
   const std::string dark = render(path, config);
-  EXPECT_NE(dark.find("background-color:#ffff00;--odr-dark-fill:#"),
+  EXPECT_NE(dark.find("background-color:#ffff00;--odr-auto-color:initial;--odr-"
+                      "dark-fill:#"),
             std::string::npos);
   EXPECT_NE(dark.find(";--odr-fill:#ffff00;"), std::string::npos);
   EXPECT_NE(
@@ -2723,6 +2724,16 @@ TEST(html, a_text_document_keeps_its_styles_inline) {
 
   EXPECT_NE(page.find(R"(<x-p style="display:block;")"), std::string::npos);
   EXPECT_EQ(page.find(".c1.c1.c1"), std::string::npos);
+}
+
+TEST(html, markdown_list_defaults_are_one_escaped_attribute) {
+  HtmlConfig config;
+  config.editable = true;
+  const std::string page = render_markdown("one\n", config);
+  EXPECT_NE(page.find("data-odr-list-defaults=\"{&quot;numbers&quot;:"
+                      "[&quot;decimal&quot;],&quot;bullets&quot;:"
+                      "[&quot;•&quot;]}\""),
+            std::string::npos);
 }
 
 // #816

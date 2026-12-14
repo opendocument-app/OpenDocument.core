@@ -135,6 +135,42 @@ TEST(HtmlEditSession, a_failed_rollback_invalidates_the_session) {
                std::invalid_argument);
 }
 
+TEST(HtmlEditSession,
+     rebasing_does_not_make_fractional_table_coordinates_valid) {
+  for (const bool rows : {false, true}) {
+    const Document document =
+        open(File::from_memory(flat_text)).as_document_file().document();
+    const HtmlEditSession session =
+        html::translate(document, HtmlConfig()).edit_session();
+    const auto paragraph = document.root_element().first_child().identifier();
+    const auto created =
+        nlohmann::json::parse(session.apply(envelope({{{"op", "insertTable"},
+                                                       {"before", paragraph},
+                                                       {"rows", 2},
+                                                       {"columns", 2},
+                                                       {"id", "0:1"}}})));
+    const Table table =
+        document.element_by_id(created.at("ids").at("0:1")).as_table();
+    const char *axis = rows ? "row" : "column";
+    const char *name = rows ? "insertRows" : "insertColumns";
+    std::ignore = session.apply(
+        envelope({{{"op", name}, {"id", "0:1"}, {axis, 0}, {"count", 1}}}));
+    for (const double at : {-0.5, 0.5, 1.5}) {
+      EXPECT_THROW(
+          std::ignore = session.apply(nlohmann::json{
+              {"version", 3},
+              {"base", 1},
+              {"ops",
+               {{{"op", name}, {"id", "0:1"}, {axis, at}, {"count", 1}}}}}
+                                          .dump()),
+          std::invalid_argument);
+      EXPECT_EQ(session.revision(), 2);
+      EXPECT_EQ(table.dimensions().rows, rows ? 3 : 2);
+      EXPECT_EQ(table.dimensions().columns, rows ? 2 : 3);
+    }
+  }
+}
+
 namespace {
 
 nlohmann::json text_op(const char *op, const std::uint64_t offset,

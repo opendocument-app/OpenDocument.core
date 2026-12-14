@@ -854,7 +854,7 @@
       check(
         "a colour of null is taken",
         odr.editing.format({ color: null }) === true &&
-          run(12).style.color === "initial" &&
+          run(12).style.color === "var(--odr-auto-color,initial)" &&
           getComputedStyle(run(12)).color !== "rgb(0, 255, 0)" &&
           ops()[ops().length - 1].style.color === null
       );
@@ -862,6 +862,18 @@
         "and undo brings the colour back",
         odr.editing.undo() === true && run(12).style.color === "rgb(255, 0, 0)"
       );
+
+      reset();
+      selectRuns(12, 0, 12, 4);
+      odr.editing.format({ color: null, highlight: "#000000" });
+      check("automatic text is white over a dark highlight",
+        getComputedStyle(run(12)).color === "rgb(255, 255, 255)");
+      odr.editing.format({ highlight: "#ffffff" });
+      check("automatic text follows a changed light highlight",
+        getComputedStyle(run(12)).color === "rgb(0, 0, 0)");
+      odr.editing.format({ highlight: null });
+      check("clearing a highlight clears its automatic colour override",
+        run(12).style.getPropertyValue("--odr-auto-color") === "");
 
       // a font and a position, and superscript as a toggle
       reset();

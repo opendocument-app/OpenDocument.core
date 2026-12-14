@@ -357,6 +357,7 @@ std::string translate_page_background(const GraphicStyle &background,
   std::string result;
   if (background.fill_color.has_value() && background.fill_color->alpha != 0) {
     result += "background-color:" + html::color(*background.fill_color) + ";";
+    result += html::translate_automatic_color(*background.fill_color);
   }
   if (!background.fill_bitmap.has_value()) {
     return result +

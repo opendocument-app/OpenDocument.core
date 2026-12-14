@@ -23,7 +23,8 @@ The release run heads these entries with the version and opens a fresh
   non-paragraph without restoring it.
 - Failed edit rollback resolves created names correctly. An HTML edit session
   whose rollback cannot complete refuses further edits until reloaded.
-  Transform coordinates reject overflow, multi-range sheet presence moves
+  Rebasing rejects fractional coordinates before transforming them. Transform
+  coordinates reject overflow, multi-range sheet presence moves
   consistently, and refused remote styles leave no extra cells behind.
 - Markdown saves preserve backslashes and entity-like text in link targets;
   new nested lists use Markdown's numbering. Comments reject invalid dates
@@ -31,9 +32,10 @@ The release run heads these entries with the version and opens a fresh
 - `FontFace` and `FontSource` live in `<odr/font.hpp>`; the old `HtmlFontFace`
   and `HtmlFontSource` names remain aliases. Font CSS escapes HTML delimiters,
   embedded font aliases remain available, and browser font discovery and
-  selection preserve quoted family names.
-- Automatic text colour overrides inherited colour in ODF and DOCX. Slide
-  builds advanced during a transition stay advanced. Tall PDF stamps respect
+  selection preserve quoted family names, including commas in ODF family lists.
+- Automatic text colour overrides inherited colour in ODF and DOCX and stays
+  legible over solid dark fills, including after a browser edit. Slide builds
+  advanced during a transition stay advanced. Tall PDF stamps respect
   their configured width, and page arrangements validate references and
   rotation without overflowing.
 - Text detection rejects binary control data and invalid UTF-8 prefixes.
