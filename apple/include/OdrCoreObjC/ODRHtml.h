@@ -129,6 +129,8 @@ NS_SWIFT_NAME(HtmlConfig)
 @property(nonatomic) BOOL textDocumentPageBreaks;
 @property(nonatomic) BOOL textDocumentPageBorders;
 @property(nonatomic) BOOL textDocumentPageAnimation;
+/// The size the text of a text document opens at, 1 being the size it states.
+@property(nonatomic) double textScale;
 
 @property(nonatomic) ODRHtmlColorScheme colorScheme;
 

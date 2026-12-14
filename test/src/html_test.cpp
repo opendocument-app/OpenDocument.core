@@ -2879,6 +2879,8 @@ TEST(html, text_pagination_options_and_templates_are_available_when_disabled) {
   EXPECT_NE(initial.find("data-odr-page-fit=\"auto\""), std::string::npos);
   EXPECT_NE(initial.find("data-odr-page-template=\"root\""), std::string::npos);
   EXPECT_NE(initial.find("pagination.js"), std::string::npos);
+  EXPECT_NE(initial.find("text-scale.js"), std::string::npos);
+  EXPECT_EQ(initial.find("--odr-text-scale:"), std::string::npos);
 
   config.text_document_pagination = true;
   config.text_document_page_breaks = false;
@@ -2889,6 +2891,10 @@ TEST(html, text_pagination_options_and_templates_are_available_when_disabled) {
   EXPECT_NE(paged.find("data-odr-page-breaks=\"false\""), std::string::npos);
   EXPECT_NE(paged.find("data-odr-page-borders=\"false\""), std::string::npos);
   EXPECT_NE(paged.find("data-odr-page-animation=\"false\""), std::string::npos);
+
+  config.text_scale = 1.25;
+  EXPECT_NE(render_odt(config).find("--odr-text-scale:1.25"),
+            std::string::npos);
 }
 
 TEST(html, text_pagination_preserves_viewport_policy_when_disabled) {

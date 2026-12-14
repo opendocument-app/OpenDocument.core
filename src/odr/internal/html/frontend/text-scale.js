@@ -11,6 +11,9 @@
   var maxScale = 4;
   var scale = 1;
   var observer = null;
+  function clamp(value) {
+    return Math.min(maxScale, Math.max(minScale, value));
+  }
   var absolute = /^-?[\d.]+(?:pt|px|pc|in|cm|mm|q)$/i;
 
   // Core writes the sizes of the text inline, in pt. Text fitted to a shape
@@ -78,13 +81,21 @@
     };
   }
 
+  // `HtmlConfig::text_scale`, before the first layout
+  var opening = parseFloat(root.style.getPropertyValue("--odr-text-scale"));
+  if (isFinite(opening) && opening !== 1) {
+    scale = clamp(opening);
+    root.style.setProperty("--odr-text-scale", String(scale));
+    watch();
+  }
+
   odr.getTextScale = function () {
     return scale;
   };
 
   // 1 is the size the document states.
   odr.setTextScale = function (value) {
-    var next = Math.min(maxScale, Math.max(minScale, Number(value)));
+    var next = clamp(Number(value));
     if (!isFinite(next) || next === scale) return scale;
     watch();
     scale = next;

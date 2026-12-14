@@ -111,6 +111,7 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
   _textDocumentPageBreaks = config.text_document_page_breaks ? YES : NO;
   _textDocumentPageBorders = config.text_document_page_borders ? YES : NO;
   _textDocumentPageAnimation = config.text_document_page_animation ? YES : NO;
+  _textScale = config.text_scale;
   _colorScheme = static_cast<ODRHtmlColorScheme>(config.color_scheme);
   if (config.spreadsheet_limit.has_value()) {
     const ODRTableDimensions limit = ODRTableDimensionsMake(
@@ -206,6 +207,7 @@ std::vector<std::string> to_strings(NSArray<NSString *> *strings) {
   config.text_document_page_breaks = _textDocumentPageBreaks == YES;
   config.text_document_page_borders = _textDocumentPageBorders == YES;
   config.text_document_page_animation = _textDocumentPageAnimation == YES;
+  config.text_scale = _textScale;
   config.color_scheme = static_cast<odr::HtmlColorScheme>(_colorScheme);
   if (_spreadsheetLimit != nil) {
     ODRTableDimensions limit{};

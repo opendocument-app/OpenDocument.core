@@ -761,6 +761,7 @@ jobject html_config_to_java(JNIEnv *env, const odr::HtmlConfig &config) {
   set_boolean("textDocumentPageBreaks", config.text_document_page_breaks);
   set_boolean("textDocumentPageBorders", config.text_document_page_borders);
   set_boolean("textDocumentPageAnimation", config.text_document_page_animation);
+  set_double("textScale", config.text_scale);
   set_object("colorScheme", "Lapp/opendocument/core/HtmlColorScheme;",
              enum_from_code(env, "app/opendocument/core/HtmlColorScheme",
                             static_cast<jint>(config.color_scheme)));
@@ -913,6 +914,7 @@ odr::HtmlConfig html_config_from_java(JNIEnv *env, jobject config) {
   result.text_document_page_borders = get_boolean("textDocumentPageBorders");
   result.text_document_page_animation =
       get_boolean("textDocumentPageAnimation");
+  result.text_scale = get_double("textScale");
   {
     const jint code = enum_ordinal(
         env,

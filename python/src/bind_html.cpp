@@ -111,6 +111,7 @@ void odr_python::bind_html(py::module_ &m) {
                      &odr::HtmlConfig::text_document_page_borders)
       .def_readwrite("text_document_page_animation",
                      &odr::HtmlConfig::text_document_page_animation)
+      .def_readwrite("text_scale", &odr::HtmlConfig::text_scale)
       .def_readwrite("color_scheme", &odr::HtmlConfig::color_scheme)
       .def_readwrite("spreadsheet_limit", &odr::HtmlConfig::spreadsheet_limit)
       .def_readwrite("spreadsheet_cell_limit",

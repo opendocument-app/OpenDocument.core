@@ -509,6 +509,8 @@ export interface HtmlConfig {
   textDocumentPageBreaks?: boolean;
   textDocumentPageBorders?: boolean;
   textDocumentPageAnimation?: boolean;
+  /** The size the text of a text document opens at, 1 being the size it states; the page's odr.setTextScale changes it. */
+  textScale?: number;
   formatHtml?: boolean;
   /** Lay out only the lines, rows, pages and slides near the viewport; on by default. */
   lazyLayout?: boolean;

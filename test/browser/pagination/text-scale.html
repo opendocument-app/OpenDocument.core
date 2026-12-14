@@ -273,6 +273,29 @@
           ),
         "one page at a time turns to the text read: page " + s.odr.getPage(),
       );
+
+      // `HtmlConfig::text_scale`
+      var opened = document.createElement("iframe");
+      opened.srcdoc =
+        '<!doctype html><base href="' +
+        location.href +
+        '"><link rel="stylesheet" href="document.css"><body>' +
+        '<div data-odr-pagination="false" style="--odr-text-scale:2">' +
+        '<div class="odr-pagination-original"><div class="odr-text-flow">' +
+        '<x-p><x-s id="run" style="font-size:12pt">Opened</x-s></x-p>' +
+        '</div></div></div><script src="text-scale.js"><\/script>';
+      document.body.appendChild(opened);
+      await until(function () {
+        var ow = opened.contentWindow;
+        return ow.odr && ow.odr.getTextScale;
+      });
+      var ow = opened.contentWindow;
+      check(ow.odr.getTextScale() === 2, "opens at the scale core states");
+      check(
+        ow.getComputedStyle(ow.document.getElementById("run")).fontSize ===
+          "32px",
+        "and the text opens at it",
+      );
     } catch (error) {
       check(false, "threw " + (error && error.stack ? error.stack : error));
     }

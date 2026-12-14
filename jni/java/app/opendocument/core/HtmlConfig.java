@@ -59,6 +59,9 @@ public final class HtmlConfig {
   public boolean textDocumentPageBorders = true;
   public boolean textDocumentPageAnimation = true;
 
+  /** The size the text of a text document opens at, 1 being the size it states. */
+  public double textScale = 1;
+
   /** The colors a document renders against. */
   public HtmlColorScheme colorScheme = HtmlColorScheme.LIGHT;
 
