@@ -359,6 +359,10 @@ std::string Slide::name() const {
   return exists_() ? m_adapter2->slide_name(m_identifier) : "";
 }
 
+bool Slide::hidden() const {
+  return exists_() && m_adapter2->slide_hidden(m_identifier);
+}
+
 GraphicStyle Slide::background() const {
   return exists_() ? m_adapter2->slide_background(m_identifier)
                    : GraphicStyle();

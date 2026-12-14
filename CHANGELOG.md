@@ -155,6 +155,13 @@ The release run heads these entries with the version and opens a fresh
 
 ### HTML output
 
+- A presentation view presents: `odr.presentation.start(index)`, `stop()`,
+  `next()`, `previous()` and `state()` show one slide at a time fitted to
+  the window, stepped by keys, taps and swipes, and
+  `odr.onPresentationChange` tells the host. A hidden slide is skipped:
+  `Slide::hidden()` reads pptx `show="0"` and odp
+  `presentation:visibility="hidden"`, and the view marks it
+  `data-odr-hidden`.
 - Fonts come from `HtmlConfig::font_sources`, asked in their order: the
   document's own (`HtmlFontSource::document()`), a `directory` of font
   files, `faces` the host lists by file or url, and the `system()`. A face

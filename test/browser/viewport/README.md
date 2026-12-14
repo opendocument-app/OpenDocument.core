@@ -14,6 +14,7 @@ open http://localhost:8731/search-many.html
 open http://localhost:8731/pages.html
 open http://localhost:8731/pages-continuous.html
 open http://localhost:8731/links.html
+open http://localhost:8731/presentation.html
 ```
 
 `serve` serves `viewport.js` out of `src/odr/internal/html/frontend/`, so the
@@ -100,3 +101,7 @@ Screen page heights keep six significant digits, matching the page widths
 and the earlier renderer. More digits can change Firefox's subpixel rounding
 and rasterize the SVG differently. The content wrapper fills that screen box;
 only print uses the full-precision height before scaling.
+
+`presentation.html` checks `odr.presentation`: a slide copied into an
+overlay and fitted to the window, keys stepping past a hidden slide, and
+Escape stopping the show (`docs/design/presentation-mode.md`).

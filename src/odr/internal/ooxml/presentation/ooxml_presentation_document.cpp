@@ -1614,6 +1614,10 @@ public:
   slide_name(const ElementIdentifier element_id) const override {
     return get_node(element_id).child("p:cSld").attribute("name").value();
   }
+  [[nodiscard]] bool
+  slide_hidden(const ElementIdentifier element_id) const override {
+    return !get_node(element_id).attribute("show").as_bool(true);
+  }
 
   [[nodiscard]] TextStyle
   line_break_style(const ElementIdentifier element_id) const override {

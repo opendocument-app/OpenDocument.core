@@ -76,6 +76,8 @@ void write_document_script(const WritingState &state);
 /// Progressive text pagination and its runtime options.
 void write_pagination_script(const WritingState &state);
 /// `odr.setTextScale`, the text of a text document larger or smaller.
+/// `odr.presentation`: the slides shown one by one, fitted to the window.
+void write_presentation_script(const WritingState &state);
 /// `odr.fonts`: the families a view cannot draw, and faces added late.
 void write_fonts_script(const WritingState &state);
 void write_text_scale_script(const WritingState &state);

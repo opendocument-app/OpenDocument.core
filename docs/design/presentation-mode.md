@@ -1,0 +1,97 @@
+# Presentation mode design
+
+Status: step 1 built; 2 and 3 planned.
+
+Related: [`single-page-layout.md`](single-page-layout.md) shows one page at a
+time and names the current one; presentation mode builds on its page list.
+
+## Problem
+
+A rendered presentation can be read and edited, but not shown. A host that
+wants to present has to hide the page chrome, fit one slide to the screen,
+step through it, and play what the author animated. Every host would build
+this again, and none can play the animations, which the view does not state.
+
+## Decisions
+
+### 1. The page presents; the host owns the screen
+
+`presentation.js` adds a mode to any view of slides:
+
+| Call | What it does |
+|------|--------------|
+| `odr.presentation.start(index)` | shows slide `index` (default: the current page) alone, fitted to the window, its builds not yet played |
+| `odr.presentation.stop()` | back to the view, at the slide shown last |
+| `odr.presentation.next()` / `previous()` | the next build or slide; false at either end |
+| `odr.presentation.state()` | `{running, slide, step, steps}`, or null outside the mode |
+| `odr.onPresentationChange(state)` | after any of the above, also from a key or a tap |
+
+- **Fullscreen is the host's.** A browser asks for it on a gesture, and an
+  app has its own way to hide its bars. The page fits the slide to whatever
+  window it is given, centred on black.
+- **Keys and touch.** Right, Down, Space, Enter, PageDown, a click or a tap
+  on the right two thirds go forward; Left, Up, Backspace, PageUp and a tap
+  on the left third go back; Home and End jump; Escape stops. A swipe goes
+  either way. `host-bridge.js` forwards `presentationChange` as it does
+  every `odr.on*`.
+- **The view is left alone.** The shown slide is a copy, in an overlay on
+  `<html>` outside the body and its zoom, without the view's page class or
+  its edit markup. The view's editing, selection and zoom stay as they are;
+  it only turns to the shown slide (`odr.setPage`), which also loads the
+  slide's chunk before it is copied. `<body>` carries `data-odr-presenting`
+  while a show runs.
+- **Hidden slides are skipped**, as a slide show skips them. The view marks
+  them `data-odr-hidden`.
+
+### 2. Core states transitions and builds; the page plays them
+
+The formats say the same thing in two vocabularies: pptx in `p:transition`
+and the `p:timing` tree, odp in the drawing page style
+(`smil:type`, `presentation:transition-speed`, `presentation:duration`) and
+the `anim:par` tree. Core reads both into one public model:
+
+```cpp
+struct SlideTransition {
+  TransitionEffect effect;     // cut, fade, push, wipe, cover, uncover, split, zoom, ...
+  std::optional<Direction> direction;
+  double duration;             // seconds
+  std::optional<double> advance_after; // seconds; none advances on a click
+};
+
+struct SlideAnimation {
+  Element target;              // a frame, or a paragraph of one
+  std::uint32_t step;          // 0 plays with the slide, 1 on the first click, ...
+  AnimationClass kind;         // entrance, exit, emphasis
+  AnimationEffect effect;      // appear, fade, fly, wipe, zoom, float, split, ...
+  std::optional<Direction> direction;
+  double delay;                // seconds after its step starts
+  double duration;
+};
+
+std::optional<SlideTransition> Slide::transition() const;
+std::vector<SlideAnimation> Slide::animations() const;
+```
+
+- **Steps and delays are resolved in core.** A "with previous" effect shares
+  its step; an "after previous" one shares it with a delay that adds the
+  durations before it. The page needs no timing tree.
+- **What a browser cannot play is shown.** Motion paths, colour emphasis and
+  the rarer effects read as `appear` (entrance, exit) or nothing (emphasis),
+  so the slide still ends up as the author left it.
+- **The view writes it as data:** the slide gets `data-odr-transition` and
+  `data-odr-steps`, and each target `data-odr-animation`, a JSON list of
+  `{step, kind, effect, direction, delay, duration}`. Outside presentation
+  mode they do nothing, so every slide reads complete.
+
+### 3. CSS does the motion
+
+Each effect is a Web Animations keyframe list on the target (opacity,
+transform, clip-path), and a transition is one on the outgoing and incoming
+slide. Going back jumps to the state before the step, unanimated, as slide
+shows do.
+
+## Steps
+
+1. `odr.presentation` over the page list: fit, keys, touch, hidden slides.
+2. Transitions: model, pptx and odp readers, the page playing them.
+3. Builds: model, pptx and odp readers, the page stepping them.

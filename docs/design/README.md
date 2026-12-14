@@ -36,6 +36,9 @@
 - [Font sources design](font-sources.md): the fonts of a view come from
   the document, the host's files and urls, and the system, in the host's
   order, with metric-compatible stand-ins.
+- [Presentation mode design](presentation-mode.md): a presentation view
+  shows its slides one by one, fitted to the window, and plays what the
+  author animated.
 - [Lazy loading design](lazy-loading.md): a large file as chunks that the
   browser lays out only near the viewport, and that core renders on demand;
   a search over the chunks that have not loaded, and images that load near
