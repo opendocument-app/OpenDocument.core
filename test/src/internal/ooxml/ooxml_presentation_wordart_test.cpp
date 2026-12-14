@@ -78,9 +78,12 @@ std::optional<TextPathMode> text_path_of(const std::string &body_properties) {
       .text_path();
 }
 
-std::string render(const std::string &body_properties) {
+std::string render(const std::string &body_properties,
+                   const bool editable = false) {
+  HtmlConfig config;
+  config.editable = editable;
   std::ostringstream html;
-  html::translate(open(body_properties), HtmlConfig())
+  html::translate(open(body_properties), config)
       .list_views()
       .at(0)
       .write_html(html);
@@ -120,6 +123,13 @@ TEST(OoxmlPresentationWordArt, the_box_keeps_its_fill_and_the_text_its_color) {
 
 TEST(OoxmlPresentationWordArt, plain_text_stays_text) {
   const std::string html = render("<a:bodyPr/>");
+
+  EXPECT_EQ(html.find("<text "), std::string::npos);
+  EXPECT_NE(html.find("Courtesy"), std::string::npos);
+}
+
+TEST(OoxmlPresentationWordArt, text_being_edited_stays_text) {
+  const std::string html = render(warp("textPlain"), true);
 
   EXPECT_EQ(html.find("<text "), std::string::npos);
   EXPECT_NE(html.find("Courtesy"), std::string::npos);

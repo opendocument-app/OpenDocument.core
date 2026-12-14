@@ -1135,9 +1135,10 @@ void translate_plain_frame(const Frame &frame, const GraphicStyle &style,
                  .set_attributes(frame_attributes(frame, state))
                  .set_style(translate_frame_properties(frame) +
                             translate_drawing_style(style) + background));
-  // WordArt: the box keeps its fill, and the text paints itself
+  // WordArt: the box keeps its fill, and the text paints itself; text being
+  // edited stays text
   if (const std::optional<TextPathMode> text_path = frame.text_path();
-      text_path.has_value()) {
+      text_path.has_value() && !writes_edit_markup(frame, state)) {
     translate_text_path(frame, GraphicStyle(), *text_path, "", state);
   } else {
     translate_children(frame.children(), state);
