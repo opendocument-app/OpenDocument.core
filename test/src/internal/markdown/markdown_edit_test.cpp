@@ -339,3 +339,148 @@ TEST(MarkdownEdit, a_code_block_opening_on_empty_lines_is_written_whole) {
                           {"text", "edited"}}}));
   EXPECT_EQ(saved(doc), "a\n\n```\n\nedited\n\n```\n\nb\n");
 }
+
+namespace {
+
+nlohmann::json set_list(const ElementIdentifier paragraph,
+                        const nlohmann::json &from,
+                        const nlohmann::json &list) {
+  return {{"op", "setParagraphList"},
+          {"id", paragraph},
+          {"from", from},
+          {"list", list}};
+}
+
+nlohmann::json list_of(const std::string &type, const std::uint32_t level) {
+  return {{"type", type}, {"level", level}};
+}
+
+} // namespace
+
+TEST(MarkdownEdit, a_paragraph_joins_the_list_before_it_and_leaves_again) {
+  const std::string markdown = "- a\n\nb\n\nc\n";
+  const Document doc = document(markdown);
+  EditReplay replay(doc);
+  const nlohmann::json result = replay.apply(envelope(
+      {set_list(paragraphs(doc)[1], nullptr, list_of("unordered", 0))}));
+  EXPECT_EQ(saved(doc), "- a\n- b\n\nc\n");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), "- a\n\nb\n\nc\n");
+}
+
+TEST(MarkdownEdit, a_paragraph_opens_a_list_of_its_own) {
+  const Document doc = document("a\n\nb\n");
+  EditReplay replay(doc);
+  replay.apply(
+      envelope({set_list(paragraphs(doc)[1], nullptr, list_of("ordered", 0))}));
+  EXPECT_EQ(saved(doc), "a\n\n1. b\n");
+}
+
+TEST(MarkdownEdit, an_item_taken_out_leaves_the_rest_counting_on) {
+  const Document doc = document("1. a\n2. b\n3. c\n");
+  EditReplay replay(doc);
+  const nlohmann::json result = replay.apply(
+      envelope({set_list(paragraphs(doc)[1], list_of("ordered", 0), nullptr)}));
+  EXPECT_EQ(saved(doc), "1. a\n\nb\n\n2. c\n");
+  std::vector<std::string> markers;
+  for (const Element &element : all(doc.root_element())) {
+    if (element.type() == ElementType::list_item) {
+      markers.push_back(element.as_list_item().marker());
+    }
+  }
+  EXPECT_EQ(markers, (std::vector<std::string>{"1.", "2."}));
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), "1. a\n2. b\n3. c\n");
+}
+
+TEST(MarkdownEdit, an_item_goes_a_level_down_and_up) {
+  const Document doc = document("- a\n- b\n- c\n");
+  EditReplay replay(doc);
+  const nlohmann::json result = replay.apply(envelope({set_list(
+      paragraphs(doc)[1], list_of("unordered", 0), list_of("unordered", 1))}));
+  EXPECT_EQ(saved(doc), "- a\n  - b\n- c\n");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), "- a\n- b\n- c\n");
+}
+
+TEST(MarkdownEdit, a_level_needs_an_item_above) {
+  const Document doc = document("- a\n- b\n");
+  EditReplay replay(doc);
+  EXPECT_THROW(replay.apply(envelope(
+                   {set_list(paragraphs(doc)[0], list_of("unordered", 0),
+                             list_of("unordered", 1))})),
+               UnsupportedOperation);
+  EXPECT_EQ(saved(doc), "- a\n- b\n");
+}
+
+TEST(MarkdownEdit, a_list_starts_again_where_it_is_cut) {
+  const Document doc = document("1. a\n2. b\n");
+  EditReplay replay(doc);
+  const nlohmann::json result =
+      replay.apply(envelope({{{"op", "setListStart"},
+                              {"id", paragraphs(doc)[1]},
+                              {"from", nullptr},
+                              {"start", 7}}}));
+  // markdown would read two lists of one delimiter side by side as one
+  EXPECT_EQ(saved(doc), "1. a\n\n7) b\n");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), "1. a\n2. b\n");
+}
+
+TEST(MarkdownEdit, a_list_in_a_table_cell_is_refused) {
+  const Document doc = document("| a |\n|---|\n| b |\n");
+  EditReplay replay(doc);
+  EXPECT_THROW(replay.apply(envelope({set_list(paragraphs(doc)[1], nullptr,
+                                               list_of("unordered", 0))})),
+               UnsupportedOperation);
+}
+
+TEST(MarkdownEdit, lists_brought_together_stay_apart) {
+  for (const auto &[markdown, expected] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"1. a\n\nP\n\n1. b\n", "1. a\n\n1) b\n"},
+           {"- a\n\nP\n\n- b\n* c\n", "- a\n\n* b\n\n- c\n"},
+           // what the model does not hold parts them still
+           {"- a\n\nP\n\n<!-- x -->\n\n- b\n", "- a\n\n<!-- x -->\n\n- b\n"}}) {
+    const Document doc = document(markdown);
+    EditReplay replay(doc);
+    replay.apply(
+        envelope({{{"op", "removeElement"}, {"id", paragraphs(doc)[1]}}}));
+    EXPECT_EQ(saved(doc), expected) << markdown;
+  }
+}
+
+TEST(MarkdownEdit, a_paragraph_moved_into_a_list_keeps_what_follows_apart) {
+  struct Case final {
+    std::string markdown;
+    std::size_t paragraph{0};
+    std::string expected;
+  };
+  for (const auto &[markdown, paragraph, expected] : std::vector<Case>{
+           // an indented code block would go into the item
+           {"# a\n\n    code\n\n# b\n", 0, "- # a\n\n```\ncode\n```\n\n# b\n"},
+           // link definitions would go on its paragraph
+           {"## a\nb\n\n[1]: https://x.org\n", 1,
+            "## a\n\n- b\n\n[1]: https://x.org\n"},
+           // a line with nothing but a link's bracket is the paragraph's
+           {"a\n\n[\n![b](https://x.org/b.png)\n](https://x.org)\n", 1,
+            "a\n\n- [ b ](https://x.org)\n"}}) {
+    const Document doc = document(markdown);
+    EditReplay replay(doc);
+    replay.apply(envelope({set_list(paragraphs(doc)[paragraph], nullptr,
+                                    list_of("unordered", 0))}));
+    EXPECT_EQ(saved(doc), expected) << markdown;
+  }
+}
+
+TEST(MarkdownEdit, a_task_taken_out_leaves_its_sublist_without_a_box) {
+  const Document doc = document("- [x] a\n  - [x] b\n");
+  EditReplay replay(doc);
+  replay.apply(envelope(
+      {set_list(paragraphs(doc)[0], list_of("unordered", 0), nullptr)}));
+  EXPECT_EQ(saved(doc), "a\n\n- - [x] b\n");
+}

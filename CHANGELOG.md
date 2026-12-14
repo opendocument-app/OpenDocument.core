@@ -26,6 +26,9 @@ The release run heads these entries with the version and opens a fresh
   does not, such as an image or raw html, stays read-only. The page refuses
   what markdown cannot hold, as the new body attributes `data-odr-formats`
   and `data-odr-inserts` state.
+- Markdown lists edit like odt ones: a paragraph goes into a list and out,
+  a level down and up, and a numbered list starts again. Two lists of one
+  kind side by side are written with the other marker, as markdown needs.
 
 - A pdf view removes, moves, turns and adds pages:
   `odr.annotation.removePage`, `movePage`, `rotatePage`, `insertPage` and
