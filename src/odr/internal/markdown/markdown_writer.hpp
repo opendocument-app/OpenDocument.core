@@ -17,10 +17,12 @@ class StyleRegistry;
                                 ElementIdentifier root,
                                 std::string_view source);
 
-/// The top-level block @p block written anew, each line ended by @p eol.
+/// The top-level block @p block of a document read from @p source written
+/// anew, each line ended by @p eol.
 [[nodiscard]] std::string write_block(const ElementRegistry &registry,
                                       const StyleRegistry &style_registry,
                                       ElementIdentifier block,
+                                      std::string_view source,
                                       std::string_view eol);
 
 } // namespace odr::internal::markdown

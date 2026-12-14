@@ -229,7 +229,15 @@ void TreeEditor::set_list(const ElementIdentifier paragraph_id,
     join_(paragraph_id, list->type(), list->level());
   }
   m_registry->mark_edited(paragraph_id);
-  renumber(paragraph_id);
+  // the lists a cut or a join left beside it count again too
+  const ElementIdentifier block_id = m_registry->top_level_block(paragraph_id);
+  for (const ElementIdentifier id :
+       {m_registry->element_at(block_id).previous_sibling_id, block_id,
+        m_registry->element_at(block_id).next_sibling_id}) {
+    if (id != null_element_id) {
+      renumber(id);
+    }
+  }
 }
 
 std::optional<std::uint32_t>

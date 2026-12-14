@@ -215,10 +215,70 @@ std::string one_line(std::string text) {
   return text;
 }
 
+/// Whether the save keeps text between blocks @p before and @p after of
+/// @p source: text in it that no block of it holds.
+bool parted(const ElementRegistry &registry, const std::string_view source,
+            const ElementIdentifier before, const ElementIdentifier after) {
+  const ElementRegistry::Source *from = registry.source(before);
+  const ElementRegistry::Source *to = registry.source(after);
+  if (from == nullptr || to == nullptr || from->end > to->begin) {
+    return false;
+  }
+  std::vector<ElementRegistry::Source> blocks;
+  for (ElementIdentifier id = 1; id <= registry.size(); ++id) {
+    if (const ElementRegistry::Source *block = registry.source(id);
+        block != nullptr && block->begin >= from->end &&
+        block->end <= to->begin) {
+      blocks.push_back(*block);
+    }
+  }
+  std::ranges::sort(blocks, {}, &ElementRegistry::Source::begin);
+  const auto text = [&](const std::size_t begin, const std::size_t end) {
+    return source.substr(begin, end - begin).find_first_not_of(" \t\r\n") !=
+           std::string_view::npos;
+  };
+  std::size_t at = from->end;
+  for (const ElementRegistry::Source &block : blocks) {
+    if (text(at, block.begin)) {
+      return true;
+    }
+    at = std::max(at, block.end);
+  }
+  return text(at, to->begin);
+}
+
+/// The list's marker, or another where the list right before it has the
+/// same one, as markdown would read the two as one list.
+char mark_of(const ElementRegistry &registry, const std::string_view source,
+             const ElementIdentifier id) {
+  const ElementRegistry::List &list = registry.list_element_at(id);
+  const ElementIdentifier previous =
+      registry.element_at(id).previous_sibling_id;
+  if (previous == null_element_id ||
+      registry.element_at(previous).type != ElementType::list ||
+      registry.list_element_at(previous).type != list.type ||
+      mark_of(registry, source, previous) != list.mark ||
+      parted(registry, source, previous, id)) {
+    return list.mark;
+  }
+  switch (list.mark) {
+  case '.':
+    return ')';
+  case ')':
+    return '.';
+  case '-':
+    return '*';
+  default:
+    return '-';
+  }
+}
+
 class Writer final {
 public:
-  Writer(const ElementRegistry &registry, const StyleRegistry &style_registry)
-      : m_registry{&registry}, m_style_registry{&style_registry} {}
+  Writer(const ElementRegistry &registry, const StyleRegistry &style_registry,
+         const std::string_view source)
+      : m_registry{&registry}, m_style_registry{&style_registry},
+        m_source{source} {}
 
   [[nodiscard]] Lines block(const ElementIdentifier id) const {
     const auto &element = m_registry->element_at(id);
@@ -240,6 +300,7 @@ public:
 private:
   const ElementRegistry *m_registry{nullptr};
   const StyleRegistry *m_style_registry{nullptr};
+  std::string_view m_source;
   /// Whether the text written is a link's.
   mutable bool m_in_link{false};
 
@@ -322,9 +383,10 @@ private:
       if (!result.empty() && !tight) {
         result.emplace_back();
       }
-      std::string marker = list.type == ListType::ordered
-                               ? std::to_string(number) + mark_of(id)
-                               : std::string(1, mark_of(id));
+      std::string marker =
+          list.type == ListType::ordered
+              ? std::to_string(number) + mark_of(*m_registry, m_source, id)
+              : std::string(1, mark_of(*m_registry, m_source, id));
       const std::string indent(marker.size() + 1, ' ');
       if (const std::optional<bool> checked =
               m_registry->list_item_element_at(item).checked) {
@@ -349,30 +411,6 @@ private:
       }
     }
     return result;
-  }
-
-  /// The list's marker, or another where the list right before it has the
-  /// same one, as markdown would read the two as one list.
-  [[nodiscard]] char mark_of(const ElementIdentifier id) const {
-    const ElementRegistry::List &list = m_registry->list_element_at(id);
-    const ElementIdentifier previous =
-        m_registry->element_at(id).previous_sibling_id;
-    if (previous == null_element_id ||
-        m_registry->element_at(previous).type != ElementType::list ||
-        m_registry->list_element_at(previous).type != list.type ||
-        mark_of(previous) != list.mark) {
-      return list.mark;
-    }
-    switch (list.mark) {
-    case '.':
-      return ')';
-    case ')':
-      return '.';
-    case '-':
-      return '*';
-    default:
-      return '-';
-    }
   }
 
   [[nodiscard]] Lines table(const ElementIdentifier id) const {
@@ -649,10 +687,11 @@ bool has_blank_line(const std::string_view text) {
 std::string write_block(const ElementRegistry &registry,
                         const StyleRegistry &style_registry,
                         const ElementIdentifier block,
+                        const std::string_view source,
                         const std::string_view eol) {
   std::string result;
   for (const std::string &line :
-       Writer(registry, style_registry).block(block)) {
+       Writer(registry, style_registry, source).block(block)) {
     result += line;
     result += eol;
   }
@@ -736,13 +775,17 @@ std::string write(const ElementRegistry &registry,
       if (any && !result.ends_with(std::string(eol) + std::string(eol))) {
         result += eol;
       }
-      result += write_block(registry, style_registry, child, eol);
+      result += write_block(registry, style_registry, child, source, eol);
       any = true;
       previous_anew = true;
       continue;
     }
     take_out(last.has_value() ? *last + 1 : 0, *index);
-    const bool anew = registry.is_edited(child);
+    // a list the one now before it would run into takes another marker
+    const bool anew = registry.is_edited(child) ||
+                      (registry.element_at(child).type == ElementType::list &&
+                       mark_of(registry, source, child) !=
+                           registry.list_element_at(child).mark);
     // a block written anew does not run into the one before it
     if (any && (anew || previous_anew) && !has_blank_line(between)) {
       between.insert(0, eol);
@@ -752,7 +795,7 @@ std::string write(const ElementRegistry &registry,
       result += eol;
     }
     if (anew) {
-      result += write_block(registry, style_registry, child, eol);
+      result += write_block(registry, style_registry, child, source, eol);
     } else {
       const ElementRegistry::Source &block = originals[*index].source;
       result += source.substr(block.begin, block.end - block.begin);

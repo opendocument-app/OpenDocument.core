@@ -383,6 +383,13 @@ TEST(MarkdownEdit, an_item_taken_out_leaves_the_rest_counting_on) {
   const nlohmann::json result = replay.apply(
       envelope({set_list(paragraphs(doc)[1], list_of("ordered", 0), nullptr)}));
   EXPECT_EQ(saved(doc), "1. a\n\nb\n\n2. c\n");
+  std::vector<std::string> markers;
+  for (const Element &element : all(doc.root_element())) {
+    if (element.type() == ElementType::list_item) {
+      markers.push_back(element.as_list_item().marker());
+    }
+  }
+  EXPECT_EQ(markers, (std::vector<std::string>{"1.", "2."}));
 
   replay.apply(envelope(result.at("inverse")));
   EXPECT_EQ(saved(doc), "1. a\n2. b\n3. c\n");
@@ -430,4 +437,19 @@ TEST(MarkdownEdit, a_list_in_a_table_cell_is_refused) {
   EXPECT_THROW(replay.apply(envelope({set_list(paragraphs(doc)[1], nullptr,
                                                list_of("unordered", 0))})),
                UnsupportedOperation);
+}
+
+TEST(MarkdownEdit, lists_brought_together_stay_apart) {
+  for (const auto &[markdown, expected] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"1. a\n\nP\n\n1. b\n", "1. a\n\n1) b\n"},
+           {"- a\n\nP\n\n- b\n* c\n", "- a\n\n* b\n\n- c\n"},
+           // what the model does not hold parts them still
+           {"- a\n\nP\n\n<!-- x -->\n\n- b\n", "- a\n\n<!-- x -->\n\n- b\n"}}) {
+    const Document doc = document(markdown);
+    EditReplay replay(doc);
+    replay.apply(
+        envelope({{{"op", "removeElement"}, {"id", paragraphs(doc)[1]}}}));
+    EXPECT_EQ(saved(doc), expected) << markdown;
+  }
 }
