@@ -362,6 +362,25 @@
     return applied();
   };
 
+  // The scheme a `system` render shows, which a host sets when the reader's
+  // choice differs from what `prefers-color-scheme` reports: an Android
+  // webview reports the app's theme, however the page is to look. `null` goes
+  // back to the media query.
+  odr.setColorScheme = function (scheme) {
+    var dark = "prefers-color-scheme: dark";
+    var styles = document.querySelectorAll("style[media], link[media]");
+    for (var i = 0; i < styles.length; ++i) {
+      var style = styles[i];
+      var media = style.getAttribute("data-odr-media") || style.media;
+      if (media.indexOf(dark) < 0) {
+        continue;
+      }
+      style.setAttribute("data-odr-media", media);
+      style.media =
+        scheme === "light" ? "not all" : scheme === "dark" ? "screen" : media;
+    }
+  };
+
   // The pages of a paged view (`single-page-layout.md`). The current one is
   // kept as the element, so an insert or a removal before it keeps it.
   var single = body.getAttribute("data-odr-page-layout") === "single";
