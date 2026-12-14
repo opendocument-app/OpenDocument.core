@@ -335,6 +335,8 @@
     if (overlay === null) return false;
     var to = stepped + direction;
     if (to >= 0 && to <= steps) {
+      // A transition finishing now must not replay step 0 over this step.
+      showing = {};
       settle();
       stepped = to;
       if (direction > 0) {

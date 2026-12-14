@@ -18,6 +18,7 @@ enum class BreakType;
 
 class Frame;
 
+struct Color;
 struct TextStyle;
 struct ParagraphStyle;
 struct TableStyle;
@@ -49,6 +50,8 @@ std::string translate_page_footer_style(const PageLayout &page_layout);
 /// A bare name is quoted. A generic family follows, unless the value is a
 /// list that ends with one already.
 std::string translate_font_family(std::string_view font_name);
+/// The inherited automatic text colour over a solid background.
+std::string translate_automatic_color(const Color &background);
 std::string translate_text_style(const TextStyle &text_style);
 /// The part of a text style a block may carry: what paints belongs on the run.
 std::string translate_block_font_style(const TextStyle &text_style);

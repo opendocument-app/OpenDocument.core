@@ -761,6 +761,22 @@ TEST(ooxml_text_style, direct_off_values_clear_inherited_formatting) {
   EXPECT_EQ("1pt 1pt", inherited.font_shadow);
 }
 
+TEST(ooxml_text_style, automatic_text_colour_overrides_a_coloured_style) {
+  pugi::xml_document styles;
+  const StyleRegistry registry = registry_of(
+      R"(<w:styles><w:style w:styleId="red"><w:rPr><w:color w:val="FF0000"/></w:rPr></w:style></w:styles>)",
+      styles);
+  pugi::xml_document run;
+  const TextStyle style =
+      registry
+          .partial_text_style(node_of(
+              R"(<w:r><w:rPr><w:rStyle w:val="red"/><w:color w:val="auto"/></w:rPr></w:r>)",
+              run))
+          .text_style;
+  ASSERT_TRUE(style.font_color.has_value());
+  EXPECT_EQ(style.font_color->alpha, 0);
+}
+
 namespace {
 
 constexpr const char *latin_theme =

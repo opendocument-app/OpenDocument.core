@@ -352,6 +352,9 @@ void write_body_begin(const Document &document, const WritingState &state) {
                 clb("data-odr-formats",
                     "bold italic strikethrough list level listStart");
                 clb("data-odr-inserts", "");
+                clb("data-odr-list-defaults",
+                    xml::escape_attribute(
+                        R"({"numbers":["decimal"],"bullets":["•"]})"));
               }
             }
             // not an editing fact: a read-only sheet has a pin to clear

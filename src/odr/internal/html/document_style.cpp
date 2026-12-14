@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <fmt/format.h>
 
@@ -75,38 +76,55 @@ bool is_generic_font_family(const std::string_view family) {
   return false;
 }
 
-/// An ODF `svg:font-family` is a CSS list already: each entry a whole quoted
-/// string or a name of letters, digits, spaces, `-` and `_`.
-bool is_font_family_list(const std::string_view value) {
+/// An ODF `svg:font-family` is a CSS list already; commas inside a quoted
+/// name do not separate entries. Empty where it is not a list we can keep.
+std::vector<std::string_view> font_family_list(const std::string_view value) {
+  std::vector<std::string_view> result;
   std::size_t begin = 0;
-  while (begin <= value.size()) {
-    const std::size_t comma = value.find(',', begin);
-    const std::string_view entry = util::string::trim_view(value.substr(
-        begin, comma == std::string_view::npos ? std::string_view::npos
-                                               : comma - begin));
-    if (entry.empty()) {
-      return false;
-    }
-    if (entry.front() == '\'' || entry.front() == '"') {
-      if (entry.size() < 2 || entry.back() != entry.front() ||
-          entry.substr(1, entry.size() - 2).find_first_of("'\"\\") !=
-              std::string_view::npos) {
-        return false;
+  char quote = 0;
+  bool escaped = false;
+  for (std::size_t at = 0; at <= value.size(); ++at) {
+    const char c = at == value.size() ? ',' : value[at];
+    if (quote != 0) {
+      if (at == value.size() || static_cast<unsigned char>(c) < 0x20) {
+        return {};
       }
-    } else {
-      for (const char c : entry) {
-        if (!util::string::is_ascii_letter_or_digit(c) && c != ' ' &&
-            c != '-' && c != '_' && static_cast<unsigned char>(c) < 0x80) {
-          return false;
+      if (escaped) {
+        escaped = false;
+      } else if (c == '\\') {
+        escaped = true;
+      } else if (c == quote) {
+        quote = 0;
+      }
+    } else if (c == '\'' || c == '"') {
+      if (!util::string::trim_view(value.substr(begin, at - begin)).empty()) {
+        return {};
+      }
+      quote = c;
+    } else if (c == ',') {
+      const std::string_view entry =
+          util::string::trim_view(value.substr(begin, at - begin));
+      if (entry.empty()) {
+        return {};
+      }
+      if (entry.front() == '\'' || entry.front() == '"') {
+        if (entry.back() != entry.front()) {
+          return {};
+        }
+      } else {
+        for (const char letter : entry) {
+          if (!util::string::is_ascii_letter_or_digit(letter) &&
+              letter != ' ' && letter != '-' && letter != '_' &&
+              static_cast<unsigned char>(letter) < 0x80) {
+            return {};
+          }
         }
       }
+      result.push_back(entry);
+      begin = at + 1;
     }
-    if (comma == std::string_view::npos) {
-      return true;
-    }
-    begin = comma + 1;
   }
-  return false;
+  return result;
 }
 
 /// A header or footer box whose least height holds the @p spacing_side
@@ -137,8 +155,11 @@ std::string html::translate_font_family(const std::string_view font_name) {
   if (is_generic_font_family(value)) {
     return std::string(value);
   }
-  if (value.find_first_of("'\",") == std::string_view::npos ||
-      !is_font_family_list(value)) {
+  const std::vector<std::string_view> families =
+      value.find_first_of("'\",") == std::string_view::npos
+          ? std::vector<std::string_view>{}
+          : font_family_list(value);
+  if (families.empty()) {
     std::string result = "'";
     for (const char c : value) {
       if (static_cast<unsigned char>(c) < 0x20) {
@@ -158,16 +179,12 @@ std::string html::translate_font_family(const std::string_view font_name) {
     return result.append(",").append(generic_font_family(value));
   }
 
-  const std::size_t comma = value.find(',');
-  const std::string_view first =
-      util::string::trim_view(value.substr(0, comma), [](const char c) {
-        return util::string::is_ascii_whitespace(c) || c == '\'' || c == '"';
-      });
-  const std::string_view last = util::string::trim_view(
-      comma == std::string_view::npos ? value
-                                      : value.substr(value.rfind(',') + 1));
-  if (is_generic_font_family(last)) {
+  if (is_generic_font_family(families.back())) {
     return std::string(value);
+  }
+  std::string_view first = families.front();
+  if (first.front() == '\'' || first.front() == '"') {
+    first = first.substr(1, first.size() - 2);
   }
   return std::string(value).append(",").append(generic_font_family(first));
 }
@@ -292,7 +309,8 @@ std::string html::translate_outer_page_style(const PageLayout &page_layout) {
       background_color.has_value()) {
     result.append("background-color:")
         .append(color(*background_color))
-        .append(";");
+        .append(";")
+        .append(translate_automatic_color(*background_color));
   }
   return result;
 }
@@ -348,6 +366,17 @@ std::string html::translate_inner_page_style(const PageLayout &page_layout) {
   return result;
 }
 
+std::string html::translate_automatic_color(const Color &background) {
+  if (background.alpha != 255) {
+    return {};
+  }
+  // ODF 1.3, 20.395: the light/dark threshold is implementation-defined.
+  const bool dark =
+      299 * background.red + 587 * background.green + 114 * background.blue <
+      128000;
+  return dark ? "--odr-auto-color:#ffffff;" : "--odr-auto-color:initial;";
+}
+
 std::string html::translate_text_style(const TextStyle &text_style) {
   std::string result;
   if (const std::optional<std::string> &font_name = text_style.font_name;
@@ -398,13 +427,17 @@ std::string html::translate_text_style(const TextStyle &text_style) {
   }
   if (const std::optional<Color> font_color = text_style.font_color;
       font_color.has_value()) {
-    result.append("color:").append(color(*font_color)).append(";");
+    result.append("color:")
+        .append(font_color->alpha == 0 ? "var(--odr-auto-color,initial)"
+                                       : color(*font_color))
+        .append(";");
   }
   if (const std::optional<Color> background_color = text_style.background_color;
       background_color.has_value()) {
     result.append("background-color:")
         .append(color(*background_color))
-        .append(";");
+        .append(";")
+        .append(translate_automatic_color(*background_color));
   }
   if (const std::optional<FontPosition> font_position =
           text_style.font_position;
@@ -566,7 +599,8 @@ html::translate_table_cell_style(const TableCellStyle &table_cell_style,
       background_color.has_value()) {
     result.append("background-color:")
         .append(color(*background_color))
-        .append(";");
+        .append(";")
+        .append(translate_automatic_color(*background_color));
     if (dark_fill) {
       result.append("--odr-dark-fill:")
           .append(color(html::dark_fill(*background_color)))
@@ -656,6 +690,7 @@ std::string html::translate_drawing_style(const GraphicStyle &graphic_style) {
   if (const std::optional<Color> fill_color = graphic_style.fill_color;
       fill_color.has_value()) {
     result.append("fill:").append(color(*fill_color)).append(";");
+    result.append(translate_automatic_color(*fill_color));
   }
   if (const std::optional<VerticalAlign> vertical_align =
           graphic_style.vertical_align;

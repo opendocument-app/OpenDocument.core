@@ -1,5 +1,6 @@
 #include <odr/internal/util/document_util.hpp>
 
+#include <cmath>
 #include <stdexcept>
 
 namespace odr::internal {
@@ -24,7 +25,8 @@ Element util::document::first_paragraph_in(const Element &element) {
 void util::document::check_fixed_lengths(
     const std::initializer_list<Measure> lengths) {
   for (const Measure &length : lengths) {
-    if (length.unit().dimension() != Dimension::length) {
+    if (length.unit().dimension() != Dimension::length ||
+        !std::isfinite(length.magnitude())) {
       throw std::invalid_argument("length " + length.to_string() +
                                   " has no fixed size");
     }

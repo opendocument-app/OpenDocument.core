@@ -16,6 +16,33 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+### Review fixes
+
+- Table row and column deletion invalidates retained handles safely; column
+  edits preserve the IDs of surviving columns. Unmerge refuses a removed
+  non-paragraph without restoring it.
+- Failed edit rollback resolves created names correctly. An HTML edit session
+  whose rollback cannot complete refuses further edits until reloaded.
+  Rebasing rejects fractional coordinates before transforming them. Transform
+  coordinates reject overflow, multi-range sheet presence moves
+  consistently, and refused remote styles leave no extra cells behind.
+- Markdown saves preserve backslashes and entity-like text in link targets;
+  new nested lists use Markdown's numbering. Comments reject invalid dates
+  and frames reject non-finite dimensions before writing them.
+- `FontFace` and `FontSource` live in `<odr/font.hpp>`; the old `HtmlFontFace`
+  and `HtmlFontSource` names remain aliases. Font CSS escapes HTML delimiters,
+  embedded font aliases remain available, and browser font discovery and
+  selection preserve quoted family names, including commas in ODF family lists.
+- Automatic text colour overrides inherited colour in ODF and DOCX and stays
+  legible over solid dark fills, including after a browser edit. Slide builds
+  advanced during a transition stay advanced. Tall PDF stamps respect
+  their configured width, and page arrangements validate references and
+  rotation without overflowing.
+- Text detection rejects binary control data and invalid UTF-8 prefixes.
+  Empty encrypted blocks still validate their key and IV, finished deflate
+  streams reject another finish safely, JPEG decoding releases its state on
+  allocation failure, and archive entry sizes are checked before narrowing.
+
 ### Editing
 
 - A markdown document saves: `Document::is_savable()` is true and

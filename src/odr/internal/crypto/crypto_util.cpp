@@ -56,13 +56,13 @@ void check_whole_blocks(const std::string_view input,
 std::string run(const std::string &algorithm, const Botan::Cipher_Dir direction,
                 const std::string_view key, const std::string_view iv,
                 const std::string_view input) {
+  const auto mode = Botan::Cipher_Mode::create_or_throw(algorithm, direction);
+  mode->set_key(bytes(key));
+  mode->start(bytes(iv));
   // Botan's CBC refuses an empty message, which is a whole number of blocks.
   if (input.empty()) {
     return {};
   }
-  const auto mode = Botan::Cipher_Mode::create_or_throw(algorithm, direction);
-  mode->set_key(bytes(key));
-  mode->start(bytes(iv));
   Botan::secure_vector<byte> buffer(input.begin(), input.end());
   mode->finish(buffer);
   return to_string(buffer);

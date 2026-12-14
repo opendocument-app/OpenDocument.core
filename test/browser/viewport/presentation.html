@@ -198,8 +198,27 @@
                   odr.presentation.previous();
                   check("back past step 0 is the slide before", odr.presentation.state().slide === 0, state());
                   odr.presentation.stop();
+                  buildDuringTransition();
                 });
               });
+            });
+          });
+        });
+      }
+      function buildDuringTransition() {
+        note("a build during a transition");
+        odr.presentation.start(0);
+        after(function () {
+          odr.presentation.next();
+          after(function () {
+            odr.presentation.next();
+            after(function () {
+              check(
+                "finishing the transition keeps the requested build",
+                odr.presentation.state().step === 1 &&
+                  overlay().querySelector("#b1").style.visibility !== "hidden"
+              );
+              odr.presentation.stop();
             });
           });
         });

@@ -469,10 +469,7 @@ std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
         const AbsPath path = Path(href).make_absolute();
         bool bold = false;
         bool italic = false;
-        if (!m_files->is_file(path) ||
-            std::ranges::any_of(result, [&](const abstract::EmbeddedFont &f) {
-              return f.name == path.string();
-            })) {
+        if (!m_files->is_file(path)) {
           continue;
         }
         abstract::EmbeddedFont font{.family = family,
@@ -493,7 +490,15 @@ std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
         }
         font.weight = bold ? FontWeight::bold : FontWeight::normal;
         font.style = italic ? FontStyle::italic : FontStyle::normal;
-        result.push_back(std::move(font));
+        if (!std::ranges::any_of(result,
+                                 [&](const abstract::EmbeddedFont &other) {
+                                   return other.name == font.name &&
+                                          other.family == font.family &&
+                                          other.weight == font.weight &&
+                                          other.style == font.style;
+                                 })) {
+          result.push_back(std::move(font));
+        }
       }
     }
   }
@@ -3308,8 +3313,7 @@ public:
       set_spanned_(owner, true, span);
     }
     for (std::uint32_t r = row; r < row + count; ++r) {
-      m_registry->unlink_child(row_ids[r]);
-      grid.rows[r].parent().remove_child(grid.rows[r]);
+      xml::TreeEditor(*m_registry).discard(row_ids[r]);
     }
   }
 
@@ -3360,7 +3364,7 @@ public:
             definition.attribute("table:number-columns-repeated").as_uint(1) +
             count)
             .c_str());
-    relink_columns_(element_id);
+    relink_columns_(element_id, column, count, true);
   }
 
   void table_delete_columns(const ElementIdentifier element_id,
@@ -3380,8 +3384,7 @@ public:
     for (std::uint32_t r = 0; r < grid.rows.size(); ++r) {
       const std::vector<ElementIdentifier> cell_ids = children_of_(row_ids[r]);
       for (std::uint32_t c = column; c < column + count; ++c) {
-        m_registry->unlink_child(cell_ids[c]);
-        grid.rows[r].remove_child(grid.cells[r][c]);
+        xml::TreeEditor(*m_registry).discard(cell_ids[c]);
       }
     }
     for (pugi::xml_node definition : definitions) {
@@ -3394,7 +3397,7 @@ public:
         definition.parent().remove_child(definition);
       }
     }
-    relink_columns_(element_id);
+    relink_columns_(element_id, column, count, false);
   }
 
   /// The cell whose span covers a grid position.
@@ -3557,18 +3560,20 @@ public:
     return result;
   }
 
-  /// Registers the table's columns afresh, after an edit changed them.
-  void relink_columns_(const ElementIdentifier element_id) const {
-    auto &table = m_registry->table_element_at(element_id);
-    table.first_column_id = null_element_id;
-    table.last_column_id = null_element_id;
+  /// Relinks the columns after an edit, preserving the surviving ids.
+  void relink_columns_(const ElementIdentifier element_id,
+                       const std::uint32_t at, const std::uint32_t count,
+                       const bool insert) const {
+    std::vector<pugi::xml_node> columns;
     for_each_table_column(get_node(element_id), [&](const pugi::xml_node node) {
       const std::uint32_t repeated =
           node.attribute("table:number-columns-repeated").as_uint(1);
       for (std::uint32_t i = 0; i < repeated; ++i) {
-        m_registry->append_column(element_id, parse_tree(*m_registry, node));
+        columns.push_back(node);
       }
     });
+    xml::TreeEditor(*m_registry)
+        .relink_columns(element_id, columns, at, count, insert);
   }
 
   [[nodiscard]] TableColumnStyle
@@ -4458,6 +4463,12 @@ private:
       return get_partial_style(element_id);
     }
     ResolvedStyle base = get_intermediate_style(parent_id);
+    // LibreOffice draws a link in its link colour over an automatic one
+    if (std::optional<Color> &colour = base.text_style.font_color;
+        colour.has_value() && colour->alpha == 0 &&
+        element_type(element_id) == ElementType::link) {
+      colour.reset();
+    }
     base.override(get_partial_style(element_id));
     return base;
   }

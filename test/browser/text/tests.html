@@ -124,6 +124,7 @@
          that reads it; `serve.py` builds it from `odr/error_code.*` -->
     <script src="error-codes.js"></script>
     <script src="editing.js"></script>
+    <script src="fonts.js"></script>
     <script src="document.js"></script>
     <script src="blocks.js"></script>
     <script src="search.js"></script>
@@ -847,18 +848,32 @@
 
       // a colour back to automatic
       reset();
+      run(12).parentElement.style.color = "#00ff00";
       selectRuns(12, 0, 12, 4);
       odr.editing.format({ color: "#ff0000" });
       check(
         "a colour of null is taken",
         odr.editing.format({ color: null }) === true &&
-          run(12).style.color === "" &&
+          run(12).style.color === "var(--odr-auto-color,initial)" &&
+          getComputedStyle(run(12)).color !== "rgb(0, 255, 0)" &&
           ops()[ops().length - 1].style.color === null
       );
       check(
         "and undo brings the colour back",
         odr.editing.undo() === true && run(12).style.color === "rgb(255, 0, 0)"
       );
+
+      reset();
+      selectRuns(12, 0, 12, 4);
+      odr.editing.format({ color: null, highlight: "#000000" });
+      check("automatic text is white over a dark highlight",
+        getComputedStyle(run(12)).color === "rgb(255, 255, 255)");
+      odr.editing.format({ highlight: "#ffffff" });
+      check("automatic text follows a changed light highlight",
+        getComputedStyle(run(12)).color === "rgb(0, 0, 0)");
+      odr.editing.format({ highlight: null });
+      check("clearing a highlight clears its automatic colour override",
+        run(12).style.getPropertyValue("--odr-auto-color") === "");
 
       // a font and a position, and superscript as a toggle
       reset();
@@ -893,6 +908,12 @@
       );
       check("a position it does not know is refused", odr.editing.format({ position: "middle" }) === false);
       check("an empty font is refused", odr.editing.format({ font: "" }) === false);
+      selectRuns(12, 0, 12, 4);
+      var commaFont = 'Review, "Quoted" Font';
+      check("a quoted font name is taken", odr.editing.format({ font: commaFont }) === true);
+      document.dispatchEvent(new Event("selectionchange"));
+      check("the selection keeps commas and quotes in a font name",
+        selections[selections.length - 1].font === commaFont);
       check(
         "the chord for superscript is taken",
         input("formatSuperscript") === "taken" && run(12).style.verticalAlign === "super"

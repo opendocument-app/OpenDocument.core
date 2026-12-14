@@ -9,9 +9,9 @@ hybrid files, forward-scan recovery), decrypt (RC4, AES-128, AES-256), build
 the page tree, execute content streams, and emit HTML: absolutely positioned
 text spans placed by the full text transform, vector graphics, images,
 shadings, patterns and transparency as inline SVG per page, embedded fonts via
-`@font-face`, non-embedded fonts substituted to CSS stacks. The one write path
-appends an incremental update (7.5.6) with highlight, underline, strike-out,
-squiggly and ink annotations. There is no native renderer and no raster
+`@font-face`, non-embedded fonts substituted to CSS stacks. Incremental updates
+(7.5.6) add highlight, underline, strike-out, squiggly and ink annotations,
+and arrange pages (remove, reorder, rotate or insert blanks). There is no native renderer and no raster
 output.
 
 ## Design decisions
@@ -67,27 +67,26 @@ output.
   `std::uint32_t`, so a file of 4 GiB or more is out of scope.
   Parsers live for one render. Their caches retain whole decoded object streams,
   so reading another member does not inflate or parse that stream again.
-  Object IDs and generations must match the cross-reference entry. File indices
+  Object IDs must match the cross-reference entry. A reference with a wrong
+  generation reads the indexed object of that number, with a warning. File indices
   pass `checked_file_index` before narrowing; decoded stream sizes bound xref
   entry counts and object-stream headers before allocation.
-- **Fail early on malformed structure, tolerate unknown content.** A missing
-  `obj`, `endobj`, `stream`, `endstream`, `xref` or `startxref`, an unexpected
-  char, an unknown page-tree type or an exhausted stream throws
-  `std::runtime_error`, except an `endobj` left out before the next object's
-  `n g obj`, as TXT2PDF does: that is logged and accepted. A missing or wrong
-  `/Length` is tolerated by scanning to `endstream`. An image or a content
-  stream that does not decode is left out with a warning
-  (`read_page_content`), not the document. An unknown operator, or one whose
-  operands do not fit (a malformed number or array is dropped), is logged and
-  skipped, an annotation keeps its raw dictionary, an unmapped CMap code
-  passes through as its numeric value, a free or absent reference resolves to
-  null with a warning.
-  A throw in the cross-reference layer is caught once, and the file is
-  forward-scanned to rebuild a synthetic xref (`recover_xref`; the last
-  definition of an id wins). Direct definitions take precedence over compressed
-  copies; otherwise the latest object stream supplies an id. If the trailer
-  has no `/Root`, `recover_root`
-  takes the first `/Type /Catalog` it finds in id order.
+- **Recover producer errors, retain diagnostics.** Missing `endobj` before a
+  following object or xref section, a wrong stream length, and `endstrea` at
+  the declared length are accepted with warnings. Missing page-tree types
+  are inferred from `Kids`; direct page dictionaries and a `/Pages` entry
+  naming a page can be read. Arrangement requires separately referenced page
+  and root objects. Malformed annotations and resources are skipped.
+  An image or content stream that does not decode is left out with a warning;
+  a truncated Flate stream keeps its decoded prefix. Unknown operators and
+  malformed operands are logged and skipped. Free or absent references resolve
+  to null with a warning. Unrecoverable structure still throws.
+  A failure in the cross-reference layer triggers a forward scan to rebuild a
+  synthetic xref (`recover_xref`; the last definition of an id wins). Direct
+  definitions precede compressed copies; otherwise the latest object stream
+  supplies an id. A missing or unusable `/Root` triggers `recover_root`, which
+  takes the first `/Type /Catalog` in id order. Rebuilt files may omit unreadable
+  pages. The incremental writer refuses recovered and encrypted files.
 - **Diagnostics go through `Logger`.** `DocumentParser` and `extract_text`
   take a `const Logger &` (default `Logger::null()`). `Logger` is a value
   handle, so a parser stores it by value.

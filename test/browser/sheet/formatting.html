@@ -362,6 +362,23 @@
       );
       rules.remove();
 
+      note("automatic text follows a changed fill");
+      odr.sheet.pin({ column: 0, row: 0 });
+      cell(0, 0).style.color = "var(--odr-auto-color,initial)";
+      odr.editing.format({ fill: "#000000" });
+      check("automatic text is white on a dark fill", computed(cell(0, 0)).color === "rgb(255, 255, 255)");
+      odr.editing.format({ fill: "#ffffff" });
+      check("automatic text is black on a light fill", computed(cell(0, 0)).color === "rgb(0, 0, 0)");
+      var autoRules = document.createElement("style");
+      autoRules.textContent = ".odr-auto-test{--odr-auto-color:#ffffff}";
+      document.head.appendChild(autoRules);
+      cell(0, 0).classList.add("odr-auto-test");
+      odr.editing.format({ fill: "#000000" });
+      odr.editing.format({ fill: null });
+      check("clearing a fill overrides its interned automatic colour", computed(cell(0, 0)).color === "rgb(0, 0, 0)");
+      autoRules.remove();
+      cell(0, 0).classList.remove("odr-auto-test");
+
       odr.editing.committed();
       check("a save resets the log", ops().length === 0);
     </script>

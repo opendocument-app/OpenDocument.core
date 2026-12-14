@@ -3,6 +3,30 @@
 (function () {
   "use strict";
   var odr = (window.odr = window.odr || {});
+  // The first family in a CSSOM spelling, including quoted commas and escapes.
+  odr.firstFontFamily = function (value) {
+    var match = /^\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|([^,]*))/.exec(
+      value || "",
+    );
+    var first =
+      match[1] !== undefined
+        ? match[1]
+        : match[2] !== undefined
+          ? match[2]
+          : match[3].trim();
+    return first.replace(
+      /\\([0-9a-f]{1,6})[ \t\r\n\f]?|\\(.)/gi,
+      function (_, hex, escaped) {
+        if (hex === undefined) return escaped;
+        var code = parseInt(hex, 16);
+        return String.fromCodePoint(
+          code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)
+            ? 0xfffd
+            : code,
+        );
+      },
+    );
+  };
   if (!window.FontFace || !document.fonts) return;
 
   var generic =
@@ -12,14 +36,11 @@
   // rule, as core writes it. A `var()` is the viewer's own font, not the
   // document's.
   function families() {
-    var seen = {};
+    var seen = Object.create(null);
     var result = [];
     function take(value) {
       if (/var\(/.test(value || "")) return;
-      var first = (value || "")
-        .split(",")[0]
-        .trim()
-        .replace(/^['"]|['"]$/g, "");
+      var first = odr.firstFontFamily(value);
       if (first && !generic.test(first) && !seen[first.toLowerCase()]) {
         seen[first.toLowerCase()] = true;
         result.push(first);

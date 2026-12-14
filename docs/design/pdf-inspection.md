@@ -57,7 +57,7 @@ time; the HTML service keeps a parse of its own and never shares it.
 
 ## Objects
 
-`pdf::Object` keeps its value in `std::any`, with mutable accessors, and the
+`pdf::Object` keeps its value in `std::variant`, with mutable accessors, and the
 parser resolves references in place. So `PdfObject` holds an immutable copy
 of the object it was read from, and a pointer into that copy; its entries
 point into the same copy. An element's own dictionary (`object()` of a page,
@@ -175,6 +175,9 @@ one reads like a test on the others.
   session's one parse by page and annotation index. Its fonts and images are
   plain objects, and an object is a plain tree, `{type, value}`, whose
   references stay unresolved; `object(reference)` reads one.
+- npm represents PDF integers as JavaScript numbers, so integers outside
+  the safe integer range lose precision. The native bindings retain the
+  core's signed 64-bit integer values.
 
 ## Open work
 

@@ -48,7 +48,8 @@ jobs:
 
       - name: spotless
         working-directory: android
-        run: ./gradlew spotlessCheck -Podr.abis=
+        # Revalidate cached missing artifacts after repository throttling.
+        run: ./gradlew spotlessCheck -Podr.abis= --refresh-dependencies
 
   # The one check branch rules require from this workflow, so the rule never
   # names a matrix entry. `always()` because a skipped required check passes.

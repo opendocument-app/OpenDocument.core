@@ -2,6 +2,7 @@
 
 #include <odr/document.hpp>
 #include <odr/file.hpp>
+#include <odr/font.hpp>
 #include <odr/logger.hpp>
 #include <odr/style.hpp>
 #include <odr/table_dimension.hpp>
@@ -127,69 +128,9 @@ enum class PdfTextMode {
                 ///< analysis, like pdf2htmlEX
 };
 
-/// A font file a @ref HtmlFontSource offers, and the face it serves.
-class HtmlFontFace final {
-public:
-  /// A file on this machine, written out as a resource of the view.
-  static HtmlFontFace file(std::string family, std::string path,
-                           FontWeight weight = FontWeight::normal,
-                           FontStyle style = FontStyle::normal);
-  /// A url, which the browser fetches only for text that uses the face.
-  static HtmlFontFace url(std::string family, std::string url,
-                          FontWeight weight = FontWeight::normal,
-                          FontStyle style = FontStyle::normal);
-
-  [[nodiscard]] const std::string &family() const noexcept;
-  [[nodiscard]] FontWeight weight() const noexcept;
-  [[nodiscard]] FontStyle style() const noexcept;
-  /// The file's path, or the url.
-  [[nodiscard]] const std::string &location() const noexcept;
-  [[nodiscard]] bool is_url() const noexcept;
-
-private:
-  HtmlFontFace(std::string family, std::string location, FontWeight weight,
-               FontStyle style, bool url);
-
-  std::string m_family;
-  std::string m_location;
-  FontWeight m_weight{FontWeight::normal};
-  FontStyle m_style{FontStyle::normal};
-  bool m_url{false};
-};
-
-/// Where the fonts a document names come from. @ref HtmlConfig::font_sources
-/// lists them in the order they are asked (`font-sources.md`).
-class HtmlFontSource final {
-public:
-  enum class Type {
-    document,  ///< the fonts the document embeds
-    directory, ///< the font files in a directory
-    faces,     ///< faces the host lists
-    system,    ///< the fonts installed where the page is shown
-  };
-
-  static HtmlFontSource document();
-  /// The TrueType and OpenType files in @p path, read for the family, weight
-  /// and style they serve.
-  static HtmlFontSource directory(std::string path);
-  static HtmlFontSource faces(std::vector<HtmlFontFace> faces);
-  static HtmlFontSource system();
-
-  [[nodiscard]] Type type() const noexcept;
-  /// The directory of a `directory` source.
-  /// @throws ValueNotStated for any other.
-  [[nodiscard]] const std::string &path() const;
-  /// The faces of a `faces` source.
-  /// @throws ValueNotStated for any other.
-  [[nodiscard]] const std::vector<HtmlFontFace> &faces() const;
-
-private:
-  explicit HtmlFontSource(Type type);
-
-  Type m_type{Type::system};
-  std::string m_path;
-  std::vector<HtmlFontFace> m_faces;
-};
+/// Compatibility names; font descriptions are shared by renderers.
+using HtmlFontFace = FontFace;
+using HtmlFontSource = FontSource;
 
 /// HTML configuration.
 struct HtmlConfig {
@@ -333,8 +274,8 @@ struct HtmlConfig {
 
   /// Where the fonts of a document view come from, first asked first. A name
   /// is looked for in every source before its metric-compatible stand-ins.
-  std::vector<HtmlFontSource> font_sources{HtmlFontSource::document(),
-                                           HtmlFontSource::system()};
+  std::vector<FontSource> font_sources{FontSource::document(),
+                                       FontSource::system()};
 
   /// How pdf text is written; see @ref PdfTextMode.
   PdfTextMode pdf_text_mode{PdfTextMode::dual_layer};
@@ -428,7 +369,7 @@ private:
 using HtmlViews = std::vector<HtmlView>;
 
 /// Edits what a service renders: transactions of edit envelope version 3,
-/// each applied whole or not at all and counted by a revision; see
+/// each successful transaction counted by a revision; see
 /// `docs/design/collaborative-editing.md`. Copies share one session.
 class HtmlEditSession final {
 public:
@@ -446,6 +387,8 @@ public:
   /// run after what was applied since, std::invalid_argument for any other
   /// it refuses, both leaving the revision where it was;
   /// `UnsupportedOperation` where the engine cannot write an op.
+  /// A failed rollback leaves the document changed and invalidates the session;
+  /// reload the document and reconnect participants before applying more edits.
   /// Not safe beside a render of the same service: the two read and write
   /// one document, so a host serialises them.
   [[nodiscard]] std::string apply(std::string_view transaction) const;

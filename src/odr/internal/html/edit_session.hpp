@@ -17,10 +17,9 @@
 
 namespace odr::internal::html {
 
-/// Version-3 transactions applied one by one, each whole or not at all,
-/// counted by a revision. One made on an earlier revision is rewritten to run
-/// after those applied since. See `docs/design/collaborative-editing.md`
-/// decision 1.
+/// Version-3 transactions applied one by one, counted by a revision. One made
+/// on an earlier revision is rewritten to run after those applied since. See
+/// `docs/design/collaborative-editing.md` decision 1.
 class EditSession : public abstract::HtmlEditSession {
 public:
   [[nodiscard]] std::string apply(std::string_view transaction) final;
@@ -37,6 +36,7 @@ private:
 
   mutable std::mutex m_mutex;
   std::uint64_t m_revision{0};
+  bool m_invalidated{false};
   /// The ops of the latest transactions as applied, oldest first.
   std::deque<nlohmann::json> m_history;
   /// Created names and their registry ids, including retired elements.

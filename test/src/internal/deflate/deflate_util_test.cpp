@@ -224,3 +224,14 @@ TEST(DeflateStream, deflates_into_a_stream) {
   out.finish();
   EXPECT_EQ(inflate(sink.str(), Format::raw).data, data + "!");
 }
+
+TEST(DeflateStream, refuses_input_and_another_finish_after_finishing) {
+  std::ostringstream sink;
+  DeflatingOstream out(sink, Format::raw);
+  out << "done";
+  out.finish();
+  EXPECT_THROW(out.finish(), std::logic_error);
+  out.exceptions(std::ios::badbit);
+  EXPECT_THROW(out.put('!'), std::logic_error);
+  EXPECT_EQ(inflate(sink.str(), Format::raw).data, "done");
+}

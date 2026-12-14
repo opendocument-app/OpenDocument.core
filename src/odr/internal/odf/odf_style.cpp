@@ -569,9 +569,11 @@ void Style::resolve_text_style_(const StyleRegistry *registry,
       font_shadow.has_value()) {
     result.font_shadow = font_shadow;
   }
-  if (const std::optional<Color> font_color =
-          read_color(text_properties.attribute("fo:color"));
-      font_color.has_value()) {
+  if (text_properties.attribute("style:use-window-font-color").as_bool()) {
+    result.font_color = Color(0, 0, 0, 0);
+  } else if (const std::optional<Color> font_color =
+                 read_color(text_properties.attribute("fo:color"));
+             font_color.has_value()) {
     result.font_color = font_color;
   }
   result.background_color =

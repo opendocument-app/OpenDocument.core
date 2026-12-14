@@ -57,7 +57,7 @@ class OpenDocumentCoreConan(ConanFile):
         "libarchive/*:with_acl": False,
         "libarchive/*:with_iconv": False,
         "libarchive/*:with_zlib": True,
-        # only the decoder is used, through the libjpeg API
+        # decoding and encoding use the libjpeg API, not turbojpeg
         "libjpeg-turbo/*:turbojpeg": False,
         "libjpeg-turbo/*:libjpeg7_compatibility": False,
         "libjpeg-turbo/*:libjpeg8_compatibility": False,

@@ -318,6 +318,7 @@ export interface PdfSubpath {
 /**
  * An object as the parsed file holds it. A reference stays a reference; read
  * what it points to with `PdfDocument.object`.
+ * Integer values outside JavaScript's safe integer range lose precision.
  */
 export type PdfObject =
   | { type: number; value: null }
@@ -639,7 +640,8 @@ export declare class Document {
    * @throws OdrError `NoDocumentFile` for a file that is neither */
   edit(diff: string): this;
   /** Applies one transaction a connected page submitted
-   * (`odr.editing.connect`), whole or not at all, and answers what it did.
+   * (`odr.editing.connect`), rolling back reversible edits on failure.
+   * A failed rollback invalidates the session; reload the document.
    * @throws OdrError for one it refuses, which leaves the revision as it was */
   applyTransaction(transaction: string | object): EditResult;
   /** The transactions `applyTransaction` applied so far. */

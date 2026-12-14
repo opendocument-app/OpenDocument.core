@@ -57,6 +57,10 @@ void TreeEditor::unmerge(const ElementIdentifier element_id,
                                 " has not been removed");
   }
   check_split_(element_id, after_id);
+  if (m_registry->parked_type(next_id) != ElementType::paragraph) {
+    throw std::invalid_argument(
+        "markdown::TreeEditor::unmerge: not a paragraph");
+  }
   // the outermost first: each is linked back into the one before
   std::vector<ElementIdentifier> holders;
   for (ElementIdentifier holder_id = m_registry->parked_parent(next_id);

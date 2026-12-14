@@ -267,8 +267,10 @@ caller.
   log-local negative id, so concurrent creations cannot collide. The result maps
   each to its registry id, and later ops from any client may name either. A
   page that is not connected draws a random one.
-- **Transactions.** A streamed transaction is applied atomically. A compacted
-  envelope (decision 3b) is one transaction.
+- **Transactions.** A compacted envelope (decision 3b) is one transaction.
+  Replay rolls back reversible operations on failure. Operations without an
+  inverse prevent a general atomicity guarantee; see
+  [document editing](document-editing.md#the-op-envelope).
 
 Version 2 is dropped, not kept beside it: `Document::edit`, `TextFile::edit`
 and the session throw on it as they do on version 1. Version 3 therefore
@@ -279,7 +281,7 @@ plain-text `setContent` included, each with its old value and its inverse.
 
 | Component | Responsibility |
 |---|---|
-| Core edit session (native or wasm) | Validate, apply atomically, invert, map ids, count revisions |
+| Core edit session (native or wasm) | Validate, apply, roll back reversible changes, map ids, count revisions |
 | Op algebra (C++, native and wasm) | Transform, position mapping |
 | Frontend | Input to ops, `applyView` for local and remote ops, `connect` / `receive` / `getOperations`, pending queue, rebase, selection and IME |
 | Host | Connects the page to a session or a server, or saves the final envelope |
@@ -298,7 +300,9 @@ instances need document ownership and fencing.
 2. The server checks access, profile, epoch, base revision and transaction id.
    A reused id with different contents is an error.
 3. The server transforms the transaction past the ones accepted since its base,
-   then applies it atomically. Refusal changes no revision.
+   then applies it. Refusal changes no revision. A failed rollback invalidates
+   the session: restore a checkpoint and reconnect all participants before
+   accepting further transactions.
 4. Acceptance is recorded durably before it is acknowledged.
 5. The server broadcasts the accepted ops, revision and id mapping. Clients
    apply them in order, fetch gaps, and do not apply their own twice.

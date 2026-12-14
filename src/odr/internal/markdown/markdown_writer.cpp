@@ -184,6 +184,17 @@ bool is_absolute_uri(const std::string_view href) {
   });
 }
 
+/// Whether @p text starts as the rest of an entity reference: `amp;`, `#38;`.
+bool entity_at(const std::string_view text) {
+  const std::size_t end = text.find(';');
+  const std::string_view name = text.substr(0, end);
+  const std::string_view digits = name.starts_with('#') ? name.substr(1) : name;
+  return end != std::string_view::npos && !digits.empty() &&
+         std::ranges::all_of(digits, [](const char c) {
+           return std::isalnum(static_cast<unsigned char>(c)) != 0;
+         });
+}
+
 /// A link destination, in angle brackets where it would end early otherwise.
 std::string destination(const std::string_view href) {
   const bool plain =
@@ -191,17 +202,20 @@ std::string destination(const std::string_view href) {
         return c == ' ' || c == '(' || c == ')' || c == '<' || c == '>' ||
                static_cast<unsigned char>(c) < 0x20;
       });
-  if (plain) {
-    return std::string(href);
-  }
-  std::string result = "<";
-  for (const char c : href) {
+  std::string result = plain ? "" : "<";
+  for (std::size_t i = 0; i < href.size(); ++i) {
+    const char c = href[i];
+    // only what reads as an entity reference would be decoded
+    if (c == '&' && entity_at(href.substr(i + 1))) {
+      result += "&amp;";
+      continue;
+    }
     if (c == '<' || c == '>' || c == '\\') {
       result += '\\';
     }
     result += c;
   }
-  return result + ">";
+  return plain ? result : result + ">";
 }
 
 /// @p text on one line, as a heading or a table cell has to be: a hard break

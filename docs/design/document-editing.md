@@ -103,9 +103,9 @@ format, page and core come from one build.
 {"version": 3, "ops": [{"op": "insertText", "id": 41, "offset": 3, "text": "x"}]}
 ```
 
-An envelope is one transaction: it applies whole or not at all. Every op
-carries what it replaces (`from`, or the text it deletes), so every op has an
-inverse that needs no other state. Core checks the old value where the model
+Replay rolls back completed reversible operations if a later operation fails.
+Operations with an inverse carry what they replace (`from`, or the text they
+delete), or name state retained by the document. Core checks the old value where the model
 states it exactly, the text of a run, and refuses a mismatch; elsewhere it
 trusts it.
 
@@ -142,9 +142,12 @@ trusts it.
 | `insertAnnotation` | `id`, `after`, `before` or `parent`, `author`, `date`, `text`, `paragraph` and `run` (optional) | a comment by `author` at `date` (ISO 8601) holding one paragraph of `text`, placed as `insertLineBreak` places a line break, `paragraph` and `run` naming that paragraph and the run of its text, which empty `text` has none of; see [`object-editing.md`](object-editing.md) | `removeElement` |
 | `insertTable` | `before`, `rows`, `columns`, `id`, `paragraphs` (optional) | a table of `rows` by `columns` before a paragraph of the body, `paragraphs` naming each cell's one paragraph, row by row; see [`object-editing.md`](object-editing.md) | `removeElement` |
 
-An op without an inverse is the last op core can take back: a failure after
-one leaves the document changed, and the error says so. An envelope holding
-one answers no inverse at all.
+An op without an inverse is a rollback boundary: a failure after one can
+leave earlier edits applied, and the error says so. An envelope holding one
+answers no inverse at all. Row/column deletions and some list-continuation
+changes currently have this limitation. A failed rollback invalidates an HTML
+edit session: reload the document and reconnect its participants before more
+edits. The revision counts successful transactions only.
 
 ### The four reader gestures, as ops
 

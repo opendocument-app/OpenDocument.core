@@ -83,6 +83,39 @@ std::string packaged_text(const std::string &name, const std::string &body) {
 
 } // namespace
 
+TEST(FlatOpenDocumentFile, automatic_text_colour_overrides_a_coloured_parent) {
+  const Document document =
+      open(
+          File::from_memory(flat_text(
+              R"(<text:p text:style-name="red"><text:span text:style-name="auto">text</text:span></text:p>)",
+              R"(<office:automatic-styles><style:style style:name="red" style:family="paragraph"><style:text-properties fo:color="#ff0000"/></style:style><style:style style:name="auto" style:family="text"><style:text-properties style:use-window-font-color="true" fo:color="#00ff00"/></style:style></office:automatic-styles>)")))
+          .as_document_file()
+          .document();
+  const Text run =
+      first_of_type(document.root_element(), ElementType::text).as_text();
+  ASSERT_TRUE(run.style().font_color.has_value());
+  EXPECT_EQ(run.style().font_color->alpha, 0);
+  std::ostringstream out;
+  const HtmlService service = html::translate(document, HtmlConfig());
+  service.write_html(service.list_views().front().path(), out);
+  EXPECT_NE(out.str().find("color:var(--odr-auto-color,initial);"),
+            std::string::npos);
+}
+
+TEST(FlatOpenDocumentFile, a_link_keeps_its_colour_over_an_automatic_one) {
+  const Document document =
+      open(
+          File::from_memory(flat_text(
+              R"(<text:p text:style-name="auto"><text:a xlink:href="https://x.org">link</text:a></text:p>)",
+              R"(<office:automatic-styles><style:style style:name="auto" style:family="paragraph"><style:text-properties style:use-window-font-color="true"/></style:style></office:automatic-styles>)")))
+          .as_document_file()
+          .document();
+  EXPECT_FALSE(first_of_type(document.root_element(), ElementType::text)
+                   .as_text()
+                   .style()
+                   .font_color.has_value());
+}
+
 TEST(FlatOdf, a_latin1_document_reads_its_text_once) {
   const Document document =
       open(File::from_memory(

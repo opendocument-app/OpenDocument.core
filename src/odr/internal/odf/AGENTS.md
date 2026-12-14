@@ -214,8 +214,8 @@ unknown mimetype are tolerated.
 
 - **Text.** Runs and paragraphs: `text_set_content`, `text_insert`,
   `paragraph_split`, `paragraph_merge_next`, `paragraph_insert_after`,
-  `element_remove`. `text_set_style` writes seven properties (weight, style,
-  underline, line-through, size, colour, background). It cuts the `text:span`
+  `element_remove`. `text_set_style` writes weight, style, underline,
+  line-through, size, colour, background, font family and text position. It cuts the `text:span`
   around the run (`TreeEditor::isolate`) or wraps a bare run in a new one,
   and points it at a fresh automatic style `T<n>`
   (`StyleRegistry::create_text_style`): a copy of a shared automatic style

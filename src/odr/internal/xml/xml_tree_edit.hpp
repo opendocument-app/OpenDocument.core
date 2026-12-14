@@ -5,6 +5,7 @@
 #include <odr/exceptions.hpp>
 
 #include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -95,6 +96,42 @@ public:
     remove_nodes(span);
   }
 
+  /// Relinks a table's column chain after inserting or deleting @p count
+  /// columns at @p at; @p nodes is the resulting grid, one node per column.
+  void relink_columns(const ElementIdentifier table_id,
+                      const std::span<const pugi::xml_node> nodes,
+                      const std::size_t at, const std::size_t count,
+                      const bool insert) const {
+    auto &table = m_registry->table_element_at(table_id);
+    std::vector<ElementIdentifier> ids;
+    for (ElementIdentifier id = table.first_column_id; id != null_element_id;
+         id = m_registry->element_at(id).next_sibling_id) {
+      ids.push_back(id);
+    }
+    if (insert) {
+      ids.insert(ids.begin() + at, count, null_element_id);
+    } else {
+      for (std::size_t i = at; i < at + count; ++i) {
+        m_registry->invalidate(ids.at(i));
+      }
+      ids.erase(ids.begin() + at, ids.begin() + at + count);
+    }
+    table.first_column_id = table.last_column_id = null_element_id;
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+      ElementIdentifier id = ids.at(i);
+      if (id == null_element_id) {
+        id = std::get<0>(
+            m_registry->create_element(ElementType::table_column, nodes[i]));
+      } else {
+        auto &element = m_registry->element_at(id);
+        element.node = nodes[i];
+        element.parent_id = element.previous_sibling_id =
+            element.next_sibling_id = null_element_id;
+      }
+      m_registry->append_column(table_id, id);
+    }
+  }
+
   /// Undoes @ref remove: puts the removed element that is or holds
   /// @p element_id back where it was, with the same ids, and returns its id.
   /// @throws std::invalid_argument if nothing removed holds @p element_id, or
@@ -137,6 +174,9 @@ public:
                                   " has not been removed");
     }
     check_split_(element_id, after_id);
+    if (m_registry->parked_type(next_id) != ElementType::paragraph) {
+      throw std::invalid_argument("TreeEditor::unmerge: not a paragraph");
+    }
     // the outermost first: each is linked back into the one before
     std::vector<ElementIdentifier> holders;
     for (ElementIdentifier holder_id = m_registry->parked_parent(next_id);

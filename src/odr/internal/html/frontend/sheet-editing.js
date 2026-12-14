@@ -2939,6 +2939,14 @@
     if (style.fill !== undefined) {
       var fill = style.fill === null ? "transparent" : style.fill;
       cell.style.backgroundColor = fill;
+      if (style.fill === null) {
+        cell.style.setProperty("--odr-auto-color", "inherit");
+      } else {
+        var rgb = parseInt(style.fill.slice(1), 16);
+        var dark = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) +
+          114 * (rgb & 255) < 128000;
+        cell.style.setProperty("--odr-auto-color", dark ? "#ffffff" : "initial");
+      }
       cell.style.setProperty("--odr-fill", fill);
       cell.style.setProperty(
         "--odr-dark-fill",
@@ -3263,6 +3271,13 @@
       }
       return moveLines(axis, op.op.indexOf("insert") === 0, index, op.count);
     }
+    if (op.op === "setCell") {
+      if (op.value.type === "formula" && (formulas === null || formulas.module === null)) {
+        return false;
+      }
+    } else if (STYLE_OPS.indexOf(op.op) === -1 || !styles || !valid(op.style)) {
+      return false;
+    }
     var made = null;
     if (
       (op.op === "setCell" || op.op === "setCellStyle") &&
@@ -3274,12 +3289,6 @@
       }
     }
     if (op.op === "setCell") {
-      if (
-        op.value.type === "formula" &&
-        (formulas === null || formulas.module === null)
-      ) {
-        return false;
-      }
       if (editingAt !== null && editingAt.column === op.column && editingAt.row === op.row) {
         close();
       }
@@ -3298,9 +3307,6 @@
         sheetApi.unmaterialize(made);
       }
       return holds;
-    }
-    if (STYLE_OPS.indexOf(op.op) === -1 || !styles || !valid(op.style)) {
-      return false;
     }
     paintCells(cellsOf(op), op.style, [op]);
     if (made !== null) {

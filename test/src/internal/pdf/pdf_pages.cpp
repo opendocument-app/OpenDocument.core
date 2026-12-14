@@ -144,3 +144,26 @@ TEST(PdfPages, a_bad_arrangement_is_refused) {
   EXPECT_THROW(saved(nested_pdf(), R"({"version": 1, "pages": [{"page": 0}]})"),
                std::invalid_argument);
 }
+
+TEST(PdfPages, pages_without_separate_objects_are_refused) {
+  for (const std::string tree : {"<< /Type /Pages /Kids [<< /Type /Page "
+                                 "/MediaBox [0 0 100 200] >>] /Count 1 >>",
+                                 "<< /Type /Page /MediaBox [0 0 100 200] >>"}) {
+    PdfFileBuilder builder;
+    builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+        .object(tree)
+        .trailer("/Root 1 0 R");
+    const std::string source = builder.build_classic();
+    ASSERT_EQ(reopen(source).pages.size(), 1);
+    EXPECT_THROW(
+        saved(source, R"({"version":2,"annotations":[],"pages":[{"page":0}]})"),
+        std::invalid_argument);
+  }
+}
+
+TEST(PdfPages, large_rotations_do_not_overflow) {
+  const Reopened result =
+      reopen(pages_saved(R"([{"page":0,"rotate":9223372036854775800}])"));
+  ASSERT_EQ(result.pages.size(), 1);
+  EXPECT_EQ(result.pages[0]->rotate, 90 + 9223372036854775800LL % 360);
+}

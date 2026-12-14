@@ -115,8 +115,7 @@ enum class ElementType {
 
   group,
 
-  /// A comment on the text, its paragraphs as children, sitting where the
-  /// range it marks starts.
+  /// A comment on the text, its paragraphs as children, at its reference point.
   annotation,
 };
 

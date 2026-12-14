@@ -1,8 +1,8 @@
 # List editing design
 
-Status: phases 1 and 2 landed (items behave, and lists are made, switched,
-leveled and left, in odt and docx, core, page and bindings); phases 3–4 are a
-plan.
+Status: phases 1–4 landed: list items, list membership, numbering and labels
+in odt and docx, and bullets and numbering in pptx. Markdown support is
+described in [Markdown editing](markdown-editing.md).
 Shared rules are in [editing](editing.md) and
 [document editing](document-editing.md).
 
@@ -23,7 +23,7 @@ The page draws markers as resolved text (`x-s.odr-list-marker`), computed in
 core (`common/list_numbering.*`). Any edit that adds, removes or moves an item
 changes the markers of the items after it, and the page has to redraw them.
 
-## Gestures to support
+## Gestures
 
 1. Make the selected paragraphs a bulleted or numbered list.
 2. Switch a list between bullets and numbers.
@@ -34,24 +34,23 @@ changes the markers of the items after it, and the page has to redraw them.
    merges into the paragraph before.
 6. Tab / Shift+Tab in an item: indent / outdent (change level).
 7. Delete or type over a selection that spans items.
-8. Report `list: "bullet" | "number"` and `level` in `onSelectionChange`, so
+8. Report `list: "unordered" | "ordered"` and `level` in `onSelectionChange`, so
    a host can light its toolbar buttons.
 
-Later: restart or continue numbering, choose a number format (1. / a. / i.)
-or a bullet glyph, set the start value, and the markdown shortcuts ("- " and
-"1. " at a paragraph start). All of these are done.
+Numbering can also restart or continue, take another number format or bullet
+glyph, and use the "- " and "1. " typing shortcuts.
 
-## Decisions to make
+## Decisions
 
 ### 1. One paragraph-centric op
 
 ```json
 {"op": "setParagraphList", "id": 9,
  "from": null,
- "list": {"kind": "number", "level": 0}}
+ "list": {"type": "ordered", "level": 0}}
 ```
 
-`list` is `null` (not in a list) or `{kind, level, style?}`. `from` has the
+`list` is `null` (not in a list) or `{type, level, style?}`. `from` has the
 same shape, which makes the op its own inverse. That covers gestures 1–3, 5
 and 6, one paragraph per op ([document editing](document-editing.md)
 decision 10). docx and pptx store a list on the paragraph, so for them this is
@@ -68,10 +67,10 @@ function of paragraph plus target state.
 A paragraph that becomes a list item joins the list right before it if the
 kind and level match, else the list right after it, else it starts a new list.
 `style` carries the list's identity (ODF list style name, docx `numId`). The
-page reads it from `data-odr-list-style` on the list `div`, so undo puts a
+page reads it from `data-odr-list` on the list `div`, so undo puts a
 paragraph back into exactly the list it left, custom style included. A new
-list with no `style` uses one default bullet style and one default number
-style per document, made on first use and then reused.
+list with no matching neighbour gets its own default style, so changing its
+label does not change unrelated lists.
 
 Collapsed caret plus the toolbar button switches the whole list. A range
 switches only the paragraphs it touches, as Word does. Each switched paragraph
@@ -79,10 +78,9 @@ is still its own op.
 
 ### 3. Leaving the middle of a list keeps the numbering going
 
-Take item 3 out of 1–5, and the rest stay 4, 5. That is what Word and
-LibreOffice show. docx gets it for free (`numId` counters run across). ODF
-splits the list, so the second half needs `text:continue-list` pointing at the
-first half's `xml:id`. Check this against LibreOffice before writing it.
+Take item 3 out of 1–5, and the remaining items count 1, 2, 3, 4. docx
+counts across paragraphs sharing an abstract numbering. ODF splits the list
+and marks the second half with `text:continue-numbering="true"`.
 
 ### 4. `splitParagraph` and `mergeParagraph` learn list items
 
@@ -108,7 +106,7 @@ resolvers fill that record when they number, and the renderer reads it through
 the public `ListItem::count()`, a `ListCount`. Alternative: the wasm page
 module, which only some builds embed, so not that.
 
-### 6. docx: the shared node goes away for edits
+### 6. docx: edit paragraphs and rebuild their wrappers
 
 A docx list wrapper shares `w:p` with its paragraph. `TreeEditor` splits and
 removes such an item in the registry alone, and a split or merge of the
@@ -143,7 +141,7 @@ Both build the same tree, so an op replays to what the page shows:
 level deeper, and switching a list is each paragraph leaving and joining the
 new one, in order. docx writes `w:numPr` and builds the lists around the
 paragraph again as its parser does, which breaks a list where a level-0 item
-has another `w:numId`.
+uses a different abstract numbering.
 
 The inverse states the list the paragraph was in, with the style the change
 resolved, so an undo puts the paragraph back into the same list at the same

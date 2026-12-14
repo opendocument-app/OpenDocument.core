@@ -324,7 +324,7 @@ jobs:
   ok:
     name: apple
     if: always()
-    needs: [matrix, framework, xcframework, test, resolve]
+    needs: [matrix, framework, xcframework, test, resolve, verify]
     runs-on: ubuntu-slim
     steps:
       # A job no runner picked up is neither `failure` nor `cancelled`.
@@ -332,7 +332,9 @@ jobs:
       - if: >-
           needs.matrix.result != 'success'
           || needs.resolve.result != 'success'
+          || (github.event_name == 'release' && needs.verify.result != 'success')
           || (github.event_name != 'release' && needs.framework.result != 'success')
+          || (github.event_name != 'release' && needs.matrix.outputs.full == 'true' && needs.xcframework.result != 'success')
           || (github.event_name != 'release' && needs.matrix.outputs.full == 'true' && needs.test.result != 'success')
         run: |
           echo "${{ join(needs.*.result, ',') }}"

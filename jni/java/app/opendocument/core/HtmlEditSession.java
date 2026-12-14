@@ -12,7 +12,8 @@ public final class HtmlEditSession extends NativeResource {
   }
 
   /**
-   * Applies what {@code odr.onTransaction} reported, whole or not at all.
+   * Applies what {@code odr.onTransaction} reported, rolling back reversible edits on failure.
+   * A failed rollback invalidates the session; reload the document.
    *
    * @return what it did as JSON, with the {@code revision} for the page's {@code ack}
    * @throws OdrException.EditConflict if it cannot run after what was applied since its base

@@ -80,7 +80,16 @@ bool is_utf8(std::string_view probe, const bool cut_off) {
       if (byte >= 0xc0) {
         const auto length =
             static_cast<std::size_t>(std::min(std::countl_one(byte), 4));
-        if (length > back) {
+        if (byte >= 0xc2 && byte <= 0xf4 && length > back) {
+          if (back > 1) {
+            const std::uint8_t second = byte_at(probe, probe.size() - back + 1);
+            if ((byte == 0xe0 && second < 0xa0) ||
+                (byte == 0xed && second >= 0xa0) ||
+                (byte == 0xf0 && second < 0x90) ||
+                (byte == 0xf4 && second >= 0x90)) {
+              return false;
+            }
+          }
           probe.remove_suffix(back);
         }
         break;
@@ -559,6 +568,9 @@ TextEncoding encoding::detect(const std::string_view probe,
       by_zeros != TextEncoding::unknown) {
     return by_zeros;
   }
+  if (is_binary(probe)) {
+    return TextEncoding::unknown;
+  }
   if (std::ranges::none_of(probe, [](const char c) {
         return static_cast<std::uint8_t>(c) >= 0x80;
       })) {
@@ -568,9 +580,6 @@ TextEncoding encoding::detect(const std::string_view probe,
   }
   if (is_utf8(probe, cut_off)) {
     return TextEncoding::utf8;
-  }
-  if (is_binary(probe)) {
-    return TextEncoding::unknown;
   }
   const std::optional<MultiByteCandidate> by_multi_byte =
       encoding_by_multi_byte(probe, cut_off);

@@ -53,7 +53,8 @@ TEST(html_document_style, outer_page_style_paints_the_ground) {
   PageLayout page_layout = a4_page_layout();
   page_layout.background_color = Color(0x12, 0x34, 0x56);
   EXPECT_EQ(ihtml::translate_outer_page_style(page_layout),
-            "width:21cm;height:29.7cm;background-color:#123456;");
+            "width:21cm;height:29.7cm;background-color:#123456;--odr-auto-"
+            "color:#ffffff;");
 }
 
 TEST(html_document_style, outer_flowing_page_style_floors_the_height) {
@@ -65,7 +66,8 @@ TEST(html_document_style, outer_flowing_page_style_paints_the_ground) {
   PageLayout page_layout = a4_page_layout();
   page_layout.background_color = Color(0x12, 0x34, 0x56);
   EXPECT_EQ(ihtml::translate_outer_flowing_page_style(page_layout),
-            "width:21cm;background-color:#123456;min-height:29.7cm;");
+            "width:21cm;background-color:#123456;--odr-auto-color:#ffffff;min-"
+            "height:29.7cm;");
 }
 
 TEST(html_document_style, outer_flowing_page_style_without_height) {
@@ -157,6 +159,21 @@ TEST(html_document_style, font_family_escapes_what_ends_a_css_string) {
   EXPECT_EQ(ihtml::translate_font_family("a\\b"), "'a\\\\b',sans-serif");
   EXPECT_EQ(ihtml::translate_font_family("a\nb"), "'a\\a b',sans-serif");
   EXPECT_EQ(ihtml::translate_font_family("'open"), "'\\'open',sans-serif");
+}
+
+TEST(html_document_style, font_family_keeps_commas_inside_quotes) {
+  EXPECT_EQ(ihtml::translate_font_family("'Atlas, Inc.'"),
+            "'Atlas, Inc.',sans-serif");
+  EXPECT_EQ(ihtml::translate_font_family("'Atlas, Inc.', serif"),
+            "'Atlas, Inc.', serif");
+  EXPECT_EQ(ihtml::translate_font_family("'Courier, Review', 'Other, Face'"),
+            "'Courier, Review', 'Other, Face',monospace");
+  EXPECT_EQ(ihtml::translate_font_family("\"O'Reilly, Review\", serif"),
+            "\"O'Reilly, Review\", serif");
+  EXPECT_EQ(ihtml::translate_font_family(R"('Atlas\'s, Inc.', serif)"),
+            R"('Atlas\'s, Inc.', serif)");
+  EXPECT_EQ(ihtml::translate_font_family("'Atlas';color:red"),
+            R"('\'Atlas\';color:red',sans-serif)");
 }
 
 TEST(html_document_style, font_family_keeps_a_list_and_its_generic) {
@@ -368,4 +385,18 @@ TEST(html_document_style, shadow_reads_a_relative_length_as_zero) {
                         .blur = Measure("1em")};
   EXPECT_EQ(ihtml::translate_shadow(style, true, {}),
             "box-shadow:0 0.1cm 0 #000000;");
+}
+
+TEST(html_document_style, automatic_text_color_follows_solid_backgrounds) {
+  EXPECT_EQ(ihtml::translate_automatic_color(Color(0, 0, 0)),
+            "--odr-auto-color:#ffffff;");
+  EXPECT_EQ(ihtml::translate_automatic_color(Color(255, 255, 255)),
+            "--odr-auto-color:initial;");
+  EXPECT_TRUE(ihtml::translate_automatic_color(Color(0, 0, 0, 0)).empty());
+  TextStyle style;
+  style.font_color = Color(0, 0, 0, 0);
+  style.background_color = Color(0, 0, 0);
+  EXPECT_EQ(ihtml::translate_text_style(style),
+            "color:var(--odr-auto-color,initial);background-color:#000000;"
+            "--odr-auto-color:#ffffff;");
 }

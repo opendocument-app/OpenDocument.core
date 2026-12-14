@@ -133,9 +133,11 @@ pdf::decode_jpeg(const std::string_view data,
   info.err = jpeg_std_error(&error.base);
   error.base.error_exit = error_exit;
   error.base.output_message = output_message;
+  const std::unique_ptr<jpeg_decompress_struct,
+                        decltype(&jpeg_destroy_decompress)>
+      cleanup(&info, &jpeg_destroy_decompress);
   JpegImage result;
   const bool decoded = decode(info, error, data, color_transform, result);
-  jpeg_destroy_decompress(&info);
   if (!decoded) {
     return std::nullopt;
   }

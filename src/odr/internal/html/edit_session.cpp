@@ -25,13 +25,21 @@ std::string EditSession::apply(const std::string_view transaction) {
       !parsed.at("ops").is_array()) {
     throw std::invalid_argument("edit operations must be an array");
   }
-  // A transform must not turn an invalid offset into a valid integer.
+  // Rebasing must not turn an invalid coordinate into an accepted integer.
   for (const nlohmann::json &op : parsed.at("ops")) {
-    if (op.contains("offset") && !op.at("offset").is_number_unsigned()) {
-      throw std::invalid_argument("edit offset must be a nonnegative integer");
+    for (const char *field :
+         {"offset", "sheet", "row", "column", "index", "count"}) {
+      if (op.contains(field) && !op.at(field).is_number_unsigned()) {
+        throw std::invalid_argument(std::string("edit ") + field +
+                                    " must be a nonnegative integer");
+      }
     }
   }
   std::lock_guard lock(m_mutex);
+  if (m_invalidated) {
+    throw EditRollbackFailed(
+        "edit session needs reloading after a failed rollback");
+  }
 
   // a transaction made on an earlier revision is rewritten to run after the
   // ones applied since; created names and their registry ids compare alike
@@ -62,7 +70,13 @@ std::string EditSession::apply(const std::string_view transaction) {
 
   nlohmann::json envelope = parsed;
   envelope["ops"] = ops;
-  nlohmann::json result = apply_ops(envelope);
+  nlohmann::json result;
+  try {
+    result = apply_ops(envelope);
+  } catch (const EditRollbackFailed &) {
+    m_invalidated = true;
+    throw;
+  }
   m_created.update(result.at("ids"));
   m_history.push_back(ops);
   if (m_history.size() > history_length) {

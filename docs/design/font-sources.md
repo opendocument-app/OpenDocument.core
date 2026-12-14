@@ -2,21 +2,36 @@
 
 Status: built.
 
-## Problem
+## Original problem
 
 A rendered document names its fonts (`font-family:'Calibri',sans-serif`)
-and the browser takes them from the system, or else the generic family.
-Three things are lost:
+and previously the browser took them only from the system, or else the generic
+family. This lost:
 
 - **The fonts the document carries.** odf (`svg:font-face-uri`), docx
   (`w:embedRegular`, obfuscated `.odttf`) and pptx (`p:embeddedFont`,
   Embedded OpenType `.fntdata`) embed fonts so a reader without them sees
-  the text as written. The view ignores them.
+  the text as written. The view previously ignored them.
 - **Fonts the host has.** An app can ship fonts (Carlito, Caladea, the
-  Liberation family) or download them on demand, but has no way to hand them
-  to the view.
+  Liberation family) or download them on demand, but previously had no way to
+  hand them to the view.
 - **Near matches.** A document in Calibri on a system with Carlito, which
   has the same metrics, falls back to a generic sans and reflows.
+
+## Boundaries
+
+`FontFace` and `FontSource` live in `odr/font.hpp`. They describe font inputs
+without generating HTML or fetching URLs. The old `HtmlFontFace` and
+`HtmlFontSource` names remain aliases. Document engines expose unobfuscated
+embedded font bytes through the abstract document interface; SFNT name
+parsing and font program conversion stay in `internal/font/`.
+
+HTML owns CSS family stacks, `@font-face`, resource locations and browser
+loading. A `system()` source means the rendering consumer's installed fonts;
+for HTML that is the browser's machine, not the machine translating the file.
+Directory scanning currently happens during HTML rendering. A second renderer
+could justify a shared resolved font catalog and caching, but neither belongs
+in the document parser.
 
 ## Decisions
 
@@ -24,23 +39,23 @@ Three things are lost:
 
 ```cpp
 /// Where the fonts a document names come from.
-class HtmlFontSource final {
+class FontSource final {
 public:
   /// The fonts the document embeds.
-  static HtmlFontSource document();
+  static FontSource document();
   /// Font files in @p path, read for their family, weight and style.
-  static HtmlFontSource directory(std::string path);
+  static FontSource directory(std::string path);
   /// Faces the host lists: a file path or a url each, with the family,
   /// weight and style it serves. A url is fetched by the browser, and only
   /// if the page uses the face.
-  static HtmlFontSource faces(std::vector<HtmlFontFace> faces);
+  static FontSource faces(std::vector<FontFace> faces);
   /// The fonts installed where the page is shown.
-  static HtmlFontSource system();
+  static FontSource system();
 };
 
 struct HtmlConfig {
-  std::vector<HtmlFontSource> font_sources{HtmlFontSource::document(),
-                                           HtmlFontSource::system()};
+  std::vector<FontSource> font_sources{FontSource::document(),
+                                       FontSource::system()};
 };
 ```
 
@@ -78,7 +93,7 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
 
 ```css
 @font-face{font-family:'Carlito';font-weight:bold;font-style:normal;
-  src:url('fonts/1/Carlito-Bold.ttf'),local('Carlito Bold'),local('Carlito-Bold')}
+  src:url('fonts/1/0/Carlito-Bold.ttf'),local('Carlito Bold'),local('Carlito-Bold')}
 ```
 
 - **The order is the browser's, in `src`.** It takes the first that loads,
@@ -95,8 +110,8 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
 - **A face no file serves gets no rule.** The browser then makes it from a
   face of the family it has, as it does for any font.
 - **Fonts are resources.** A file face is an `HtmlResource` of type `font`
-  at `fonts/<source>/<file>`, linked by the standard locator and embedded as
-  a data url where a locator gives no place; a url is written as it is.
+  at `fonts/<source>/<serial>/<file>`, linked by the standard locator and
+  embedded as a data url where a locator gives no place; a url is written as it is.
 
 ### 3. Embedded fonts, read as they are stored
 
@@ -125,8 +140,8 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
 | `odr.fonts.add(family, source, descriptors)` | loads `source`, a url or a font's bytes, as a face of `family` through the `FontFace` api; a promise of whether it loaded |
 
 - **The page knows, core does not.** Only the browser can tell whether a
-  name is installed. A family draws when text in it measures unlike the same
-  text in each generic family.
+  name is installed. The browser estimates availability by comparing sample
+  text widths against generic fallbacks; this is a heuristic, not a glyph-coverage check.
 - **A host downloads and adds.** It asks `missing()`, fetches what it can,
   and calls `add()`, or puts the files in a `directory` source for the next
   render. Text in the family redraws at once, and a paginated text document
@@ -135,6 +150,6 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
 ## Steps
 
 1. Stand-ins and `system()`: the stack, nothing loaded.
-2. `HtmlFontSource` with `directory` and `faces`: `@font-face` from files.
+2. `FontSource` with `directory` and `faces`: `@font-face` from files.
 3. `document()`: odf, docx and pptx embedded fonts.
 4. `odr.fonts.missing()` and `odr.fonts.add()`.

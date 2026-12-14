@@ -99,8 +99,9 @@ from its `ResolvedStyle`, so an inherited flag is seen.
 the new string and splices `w:t` (with `xml:space="preserve"` for spaces) and
 `w:tab` nodes into the live `m_document_xml`. `text_insert`, `element_remove`,
 `paragraph_split` and `paragraph_merge_next` go through `xml::TreeEditor`,
-shared with odf and pptx. `save` re-zips the package and re-serialises only
-`word/document.xml`. `save(path, password)` throws.
+shared with odf and pptx. `save` re-zips the package, serialising the document
+and edited numbering, comments, relationships and content types, while copying
+other parts. `save(path, password)` throws.
 
 `text_set_style` cuts the `w:r` around the run (`TreeEditor::isolate`) and
 writes the text properties into its `w:rPr`. `CT_RPr` is a sequence Word
@@ -139,8 +140,8 @@ rank in `CT_PPr` (`paragraph_property_order`). Justified is `both`
    `w:lineRule="atLeast"` lowers to the same fixed `line-height` as `exact`,
    because css has no minimum line height. A true minimum needs a second field
    on the public `ParagraphStyle`.
-5. Comments and annotations are not modelled.
-6. `append_text` accepts paragraphs, spans, and links. Other parents refuse
-   before mutation. List/list-item wrappers share their paragraph's XML node;
-   structural edits to those wrappers or paragraphs refuse until an editor
-   can update the flat XML and list tree together. Text edits still work.
+5. Comments read as annotations and support insertion, removal and text edits.
+   Comment ranges and replies are not represented in the element model.
+6. `append_text` accepts paragraphs, spans, and links. List edits update both
+   the flat paragraph XML and synthetic list wrappers; see
+   `ooxml_text_document.cpp` and `ooxml_text_list.*`. Unsupported parents refuse before mutation.

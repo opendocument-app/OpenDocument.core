@@ -359,8 +359,8 @@
       var range = selection.ranges[i];
       if (sheet !== undefined) {
         // a cell moves with its rows, columns and sheet
-        var from = connection.movePosition(Object.assign({ sheet: sheet }, range.anchor), ops, false);
-        var to = connection.movePosition(Object.assign({ sheet: sheet }, range.focus), ops, false);
+        var from = connection.movePosition(Object.assign({ sheet: selection.sheet }, range.anchor), ops, false);
+        var to = connection.movePosition(Object.assign({ sheet: selection.sheet }, range.focus), ops, false);
         if (from === null || to === null) {
           return null;
         }
