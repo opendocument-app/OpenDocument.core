@@ -406,7 +406,12 @@ namespace {
 /// A build as `p:timing` states it, its target still a node: a shape, or an
 /// `a:p` of one where @p paragraph.
 struct ReadAnimation {
-  SlideAnimation animation;
+  std::uint32_t step{0};
+  AnimationKind kind{AnimationKind::entrance};
+  AnimationEffect effect{AnimationEffect::appear};
+  std::optional<MotionDirection> direction;
+  double delay{0};
+  double duration{0};
   pugi::xml_node target;
   bool paragraph{false};
 };
@@ -487,7 +492,7 @@ std::optional<ReadAnimation> read_animation(const pugi::xml_node slide,
     return std::nullopt;
   }
   result.paragraph = std::string_view(result.target.name()) == "a:p";
-  SlideAnimation &animation = result.animation;
+  ReadAnimation &animation = result;
   animation.step = step;
   animation.delay = delay + condition_delay(effect) / 1000;
 
@@ -1878,8 +1883,13 @@ public:
           element_id, animation.target,
           animation.paragraph ? ElementType::paragraph : ElementType::frame);
       if (target != null_element_id) {
-        SlideAnimation entry = animation.animation;
-        entry.target = Element(this, target);
+        SlideAnimation entry(Element(this, target), animation.step,
+                             animation.kind, animation.effect,
+                             animation.duration);
+        entry = entry.with_delay(animation.delay);
+        if (animation.direction.has_value()) {
+          entry = entry.with_direction(*animation.direction);
+        }
         result.push_back(entry);
       }
     }

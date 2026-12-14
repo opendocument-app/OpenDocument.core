@@ -339,7 +339,12 @@ namespace {
 
 /// A build as the `anim:par` tree states it, its target still an id.
 struct ReadAnimation {
-  SlideAnimation animation;
+  std::uint32_t step{0};
+  AnimationKind kind{AnimationKind::entrance};
+  AnimationEffect effect{AnimationEffect::appear};
+  std::optional<MotionDirection> direction;
+  double delay{0};
+  double duration{0};
   std::string_view target;
 };
 
@@ -349,7 +354,7 @@ std::optional<ReadAnimation> read_animation(const pugi::xml_node effect,
                                             const std::uint32_t step,
                                             const double delay) {
   ReadAnimation result;
-  SlideAnimation &animation = result.animation;
+  ReadAnimation &animation = result;
   animation.step = step;
   animation.delay =
       delay + smil_seconds(effect.attribute("smil:begin").value()).value_or(0);
@@ -1201,8 +1206,13 @@ public:
                                          : ElementType::frame)
                : null_element_id;
       if (target != null_element_id) {
-        SlideAnimation entry = animation.animation;
-        entry.target = Element(this, target);
+        SlideAnimation entry(Element(this, target), animation.step,
+                             animation.kind, animation.effect,
+                             animation.duration);
+        entry = entry.with_delay(animation.delay);
+        if (animation.direction.has_value()) {
+          entry = entry.with_direction(*animation.direction);
+        }
         result.push_back(entry);
       }
     }

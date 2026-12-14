@@ -492,21 +492,21 @@ std::string json_number(const double value) {
 /// One entry of a target's `data-odr-animation`.
 std::string animation_json(const SlideAnimation &animation) {
   std::string result = R"({"step":)";
-  result += std::to_string(animation.step);
+  result += std::to_string(animation.step());
   result += R"(,"kind":")";
-  result += animation_kind_name(animation.kind);
+  result += animation_kind_name(animation.kind());
   result += R"(","effect":")";
-  result += animation_effect_name(animation.effect);
+  result += animation_effect_name(animation.effect());
   result += '"';
-  if (animation.direction.has_value()) {
+  if (animation.has_direction()) {
     result += R"(,"direction":")";
-    result += motion_direction_name(*animation.direction);
+    result += motion_direction_name(animation.direction());
     result += '"';
   }
   result += R"(,"delay":)";
-  result += json_number(animation.delay);
+  result += json_number(animation.delay());
   result += R"(,"duration":)";
-  result += json_number(animation.duration);
+  result += json_number(animation.duration());
   return result + "}";
 }
 
@@ -544,10 +544,10 @@ void html::translate_slide(const Slide &slide, const WritingState &state) {
   std::unordered_map<ElementIdentifier, std::string> animations;
   std::uint32_t steps = 0;
   for (const SlideAnimation &animation : slide.animations()) {
-    std::string &list = animations[animation.target.identifier()];
+    std::string &list = animations[animation.target().identifier()];
     list += list.empty() ? "[" : ",";
     list += animation_json(animation);
-    steps = std::max(steps, animation.step);
+    steps = std::max(steps, animation.step());
   }
   for (auto &[target, list] : animations) {
     list += "]";

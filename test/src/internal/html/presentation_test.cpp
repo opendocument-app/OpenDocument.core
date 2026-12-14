@@ -316,27 +316,29 @@ constexpr const char *odp_timing =
 void expect_builds(const std::vector<SlideAnimation> &animations) {
   ASSERT_EQ(animations.size(), 3);
 
-  EXPECT_EQ(animations[0].target.type(), ElementType::frame);
-  EXPECT_EQ(animations[0].step, 0);
-  EXPECT_EQ(animations[0].kind, AnimationKind::entrance);
-  EXPECT_EQ(animations[0].effect, AnimationEffect::zoom);
-  EXPECT_DOUBLE_EQ(animations[0].duration, 0.7);
+  EXPECT_EQ(animations[0].target().type(), ElementType::frame);
+  EXPECT_EQ(animations[0].step(), 0);
+  EXPECT_EQ(animations[0].kind(), AnimationKind::entrance);
+  EXPECT_EQ(animations[0].effect(), AnimationEffect::zoom);
+  EXPECT_DOUBLE_EQ(animations[0].duration(), 0.7);
+  EXPECT_FALSE(animations[0].has_direction());
+  EXPECT_THROW(static_cast<void>(animations[0].direction()), ValueNotStated);
 
-  EXPECT_EQ(animations[1].target.type(), ElementType::paragraph);
-  EXPECT_EQ(text_of(animations[1].target), "two");
-  EXPECT_EQ(animations[1].step, 1);
-  EXPECT_EQ(animations[1].effect, AnimationEffect::fly);
-  EXPECT_EQ(animations[1].direction, MotionDirection::right);
-  EXPECT_DOUBLE_EQ(animations[1].delay, 0);
-  EXPECT_DOUBLE_EQ(animations[1].duration, 0.5);
+  EXPECT_EQ(animations[1].target().type(), ElementType::paragraph);
+  EXPECT_EQ(text_of(animations[1].target()), "two");
+  EXPECT_EQ(animations[1].step(), 1);
+  EXPECT_EQ(animations[1].effect(), AnimationEffect::fly);
+  EXPECT_EQ(animations[1].direction(), MotionDirection::right);
+  EXPECT_DOUBLE_EQ(animations[1].delay(), 0);
+  EXPECT_DOUBLE_EQ(animations[1].duration(), 0.5);
 
-  EXPECT_EQ(animations[2].target.identifier(),
-            animations[0].target.identifier());
-  EXPECT_EQ(animations[2].step, 1);
-  EXPECT_EQ(animations[2].kind, AnimationKind::exit);
-  EXPECT_EQ(animations[2].effect, AnimationEffect::fade);
-  EXPECT_DOUBLE_EQ(animations[2].delay, 0.5);
-  EXPECT_DOUBLE_EQ(animations[2].duration, 0.25);
+  EXPECT_EQ(animations[2].target().identifier(),
+            animations[0].target().identifier());
+  EXPECT_EQ(animations[2].step(), 1);
+  EXPECT_EQ(animations[2].kind(), AnimationKind::exit);
+  EXPECT_EQ(animations[2].effect(), AnimationEffect::fade);
+  EXPECT_DOUBLE_EQ(animations[2].delay(), 0.5);
+  EXPECT_DOUBLE_EQ(animations[2].duration(), 0.25);
 }
 
 } // namespace

@@ -476,19 +476,41 @@ public:
 };
 
 /// One build of a slide: an effect on a frame, or on a paragraph of one.
-struct SlideAnimation final {
-  Element target;
+class SlideAnimation final {
+public:
+  /// @p kind of build on @p target in step @p step, as @p effect over
+  /// @p duration seconds.
+  SlideAnimation(Element target, std::uint32_t step, AnimationKind kind,
+                 AnimationEffect effect, double duration);
+
+  /// This build, its motion going @p direction.
+  [[nodiscard]] SlideAnimation with_direction(MotionDirection direction) const;
+  /// This build, starting @p seconds after its step does.
+  [[nodiscard]] SlideAnimation with_delay(double seconds) const;
+
+  [[nodiscard]] const Element &target() const noexcept;
   /// 0 plays as the slide comes in, 1 on the first click, and so on.
-  std::uint32_t step{0};
-  AnimationKind kind{AnimationKind::entrance};
-  AnimationEffect effect{AnimationEffect::appear};
-  /// Where the motion goes, for an effect that moves one way.
-  std::optional<MotionDirection> direction;
+  [[nodiscard]] std::uint32_t step() const noexcept;
+  [[nodiscard]] AnimationKind kind() const noexcept;
+  [[nodiscard]] AnimationEffect effect() const noexcept;
   /// The seconds after its step starts, which take in every effect it plays
   /// after.
-  double delay{0};
+  [[nodiscard]] double delay() const noexcept;
   /// In seconds.
-  double duration{0};
+  [[nodiscard]] double duration() const noexcept;
+  /// Whether the effect moves one way.
+  [[nodiscard]] bool has_direction() const noexcept;
+  /// @throws ValueNotStated where it moves no one way.
+  [[nodiscard]] MotionDirection direction() const;
+
+private:
+  Element m_target;
+  std::uint32_t m_step{0};
+  AnimationKind m_kind{AnimationKind::entrance};
+  AnimationEffect m_effect{AnimationEffect::appear};
+  double m_delay{0};
+  double m_duration{0};
+  std::optional<MotionDirection> m_direction;
 };
 
 /// Represents a slide element in a document.
