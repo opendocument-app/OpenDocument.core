@@ -230,3 +230,61 @@ TEST(MarkdownEdit, a_paragraph_split_off_comes_before_what_followed) {
       envelope(split_after_first(paragraphs(doc)[0], runs(doc)[0], "b")));
   EXPECT_EQ(saved(doc), "a\n\nb\n\n[r]: http://x\n\n- i\n");
 }
+
+TEST(MarkdownEdit, emphasis_typed_against_keeps_its_delimiters_working) {
+  const auto text_of = [](const Document &doc) {
+    std::string result;
+    for (const Element &element : all(doc.root_element())) {
+      if (element.type() == ElementType::text) {
+        result += element.as_text().content();
+      }
+    }
+    return result;
+  };
+  const auto spans_of = [](const Document &doc) {
+    return ids_of(doc, ElementType::span).size();
+  };
+  const auto type_around = [](const std::string &markdown,
+                              const std::string &before,
+                              const std::string &after) {
+    const Document doc = document(markdown);
+    EditReplay replay(doc);
+    std::vector<Element> text;
+    for (const Element &element : all(doc.root_element())) {
+      if (element.type() == ElementType::text) {
+        text.push_back(element);
+      }
+    }
+    const std::string first = text.front().as_text().content();
+    const std::string last = text.back().as_text().content();
+    replay.apply(envelope({{{"op", "setText"},
+                            {"id", text.front().identifier()},
+                            {"from", first},
+                            {"text", first + before}},
+                           {{"op", "setText"},
+                            {"id", text.back().identifier()},
+                            {"from", last},
+                            {"text", after + last}}}));
+    return doc;
+  };
+
+  // `x*"This"*y` opens and closes no emphasis: the delimiters go inside the
+  // quotes instead
+  const Document quoted = type_around("footer *\"This\"* as\n", "x", "y");
+  EXPECT_EQ(saved(quoted), "footer x\"*This*\"y as\n");
+  const Document quoted_read = document(saved(quoted));
+  EXPECT_EQ(text_of(quoted_read), text_of(quoted));
+  EXPECT_EQ(spans_of(quoted_read), 1);
+
+  // nothing but punctuation has no letter for a delimiter to sit at
+  const Document hash = type_around("ends at **#** now\n", "x", "");
+  EXPECT_EQ(saved(hash), "ends at x# now\n");
+  EXPECT_EQ(text_of(document(saved(hash))), text_of(hash));
+
+  // an escaped character moves whole
+  const Document escaped = type_around("a **\\*x** b\n", "y", "");
+  EXPECT_EQ(saved(escaped), "a y\\***x** b\n");
+  const Document escaped_read = document(saved(escaped));
+  EXPECT_EQ(text_of(escaped_read), text_of(escaped));
+  EXPECT_EQ(spans_of(escaped_read), 1);
+}

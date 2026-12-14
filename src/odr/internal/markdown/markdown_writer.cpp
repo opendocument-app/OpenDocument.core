@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace odr::internal::markdown {
@@ -33,6 +34,77 @@ std::size_t longest_run(const std::string_view text, const char character) {
 }
 
 bool is_space(const char c) { return c == ' ' || c == '\t'; }
+
+/// What emphasis sees beside a delimiter: CommonMark's flanking rules tell a
+/// letter from whitespace and punctuation, and the edge of the line or of a
+/// bracket or delimiter around counts as neither letter.
+enum class Flank : std::uint8_t { edge, space, punctuation, letter };
+
+/// The code point of UTF-8 @p text at @p at, and its length in bytes.
+std::pair<char32_t, std::size_t> code_point(const std::string_view text,
+                                            const std::size_t at) {
+  const auto byte = static_cast<unsigned char>(text[at]);
+  const std::size_t length = byte < 0x80   ? 1
+                             : byte < 0xE0 ? 2
+                             : byte < 0xF0 ? 3
+                                           : 4;
+  if (length == 1 || at + length > text.size()) {
+    return {byte, 1};
+  }
+  char32_t result = byte & (0xFF >> (length + 1));
+  for (std::size_t i = 1; i < length; ++i) {
+    result = (result << 6) | (static_cast<unsigned char>(text[at + i]) & 0x3F);
+  }
+  return {result, length};
+}
+
+/// The start of the code point that ends before @p end.
+std::size_t code_point_before(const std::string_view text, std::size_t end) {
+  do {
+    --end;
+  } while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80);
+  return end;
+}
+
+/// Over Unicode, the blocks of punctuation and symbols, as md4c counts both.
+Flank flank_of(const char32_t c) {
+  if (c == ' ' || c == '\t' || c == '\n' || c == 0xA0 || c == 0x1680 ||
+      (c >= 0x2000 && c <= 0x200A) || c == 0x202F || c == 0x205F ||
+      c == 0x3000) {
+    return Flank::space;
+  }
+  if ((c < 0x80 && std::ispunct(static_cast<int>(c)) != 0) ||
+      (c >= 0xA1 && c <= 0xBF) || c == 0xD7 || c == 0xF7 ||
+      (c >= 0x2010 && c <= 0x2BFF) || (c >= 0x2E00 && c <= 0x2E7F) ||
+      (c >= 0x3001 && c <= 0x303F) || (c >= 0xFE10 && c <= 0xFE6F) ||
+      (c >= 0xFF01 && c <= 0xFF0F) || (c >= 0xFF1A && c <= 0xFF20)) {
+    return Flank::punctuation;
+  }
+  return Flank::letter;
+}
+
+/// How long the text a delimiter may move over is at @p at: whitespace, an
+/// escaped character or punctuation that is no markup; 0 for anything else.
+std::size_t movable_at(const std::string_view text, const std::size_t at) {
+  if (text[at] == '\\') {
+    return at + 1 < text.size() && text[at + 1] != '\n' ? 2 : 0;
+  }
+  if (std::string_view("*_~`[]<>|\n").contains(text[at])) {
+    return 0;
+  }
+  const auto [c, length] = code_point(text, at);
+  return flank_of(c) == Flank::letter ? 0 : length;
+}
+
+/// Whether the character before @p end is escaped by a backslash of its own.
+bool escaped_before(const std::string_view text, const std::size_t end) {
+  std::size_t backslashes = 0;
+  for (std::size_t i = code_point_before(text, end);
+       i > 0 && text[i - 1] == '\\'; --i) {
+    ++backslashes;
+  }
+  return backslashes % 2 == 1;
+}
 
 /// `&name;` or `&#123;`, which reads as a character reference.
 bool starts_entity(const std::string_view text) {
@@ -327,6 +399,13 @@ private:
   [[nodiscard]] std::string inline_text(const ElementIdentifier id,
                                         const bool own_strong,
                                         const bool line_start) const {
+    // a span's delimiters go in once what is beside them is known
+    struct Piece final {
+      std::string text;
+      std::optional<std::uint32_t> style;
+      std::string inner;
+    };
+    std::vector<Piece> pieces;
     std::string result;
     bool at_line_start = line_start;
     for (ElementIdentifier child = first_child(id); child != null_element_id;) {
@@ -345,15 +424,42 @@ private:
                        ? plain_text(end)
                        : inline_text(end, false, false);
         }
-        result += own_strong && style == m_style_registry->strong_style()
-                      ? inner
-                      : span(style, inner);
+        if (own_strong && style == m_style_registry->strong_style()) {
+          pieces.push_back({inner, std::nullopt, {}});
+        } else {
+          pieces.push_back(
+              {span(style, inner, Flank::edge, Flank::edge), style, inner});
+        }
         child = end;
       } else {
-        result += inline_element(child, at_line_start);
+        pieces.push_back({inline_element(child, at_line_start), {}, {}});
         child = next(child);
       }
+      result += pieces.back().text;
       at_line_start = result.empty() ? line_start : result.back() == '\n';
+    }
+
+    result.clear();
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
+      const Piece &piece = pieces[i];
+      if (!piece.style.has_value()) {
+        result += piece.text;
+        continue;
+      }
+      Flank after = Flank::edge;
+      for (std::size_t j = i + 1; j < pieces.size(); ++j) {
+        if (!pieces[j].text.empty()) {
+          after = flank_of(code_point(pieces[j].text, 0).first);
+          break;
+        }
+      }
+      const Flank before =
+          result.empty()
+              ? Flank::edge
+              : flank_of(
+                    code_point(result, code_point_before(result, result.size()))
+                        .first);
+      result += span(*piece.style, piece.inner, before, after);
     }
     return result;
   }
@@ -391,10 +497,13 @@ private:
     return "[" + inline_text(id, false, false) + "](" + destination(href) + ")";
   }
 
-  /// @p inner between the delimiters of @p style, the whitespace at either
-  /// end outside them, as emphasis would not open or close on it.
+  /// @p inner between the delimiters of @p style, with @p before and
+  /// @p after beside it. A delimiter goes in past the whitespace and
+  /// punctuation at its end where emphasis would not open or close on it
+  /// there; with no letter to reach, the span is written without it.
   [[nodiscard]] std::string span(const std::uint32_t style,
-                                 const std::string &inner) const {
+                                 const std::string &inner, const Flank before,
+                                 const Flank after) const {
     if (style == m_style_registry->monospace_style()) {
       if (inner.empty()) {
         return {};
@@ -417,13 +526,49 @@ private:
     if (delimiter.empty() || begin == std::string::npos) {
       return inner;
     }
-    const std::size_t end = inner.find_last_not_of(" \t\n") + 1;
+    std::size_t begin_at = begin;
+    std::size_t end = inner.find_last_not_of(" \t\n") + 1;
     // a hard break's backslash must not end up escaping the delimiter
     if (inner[end - 1] == '\\' && end < inner.size() && inner[end] == '\n') {
       return inner;
     }
-    return inner.substr(0, begin) + std::string(delimiter) +
-           inner.substr(begin, end - begin) + std::string(delimiter) +
+    const Flank first = flank_of(code_point(inner, begin_at).first);
+    if (first == Flank::space ||
+        (first == Flank::punctuation && before == Flank::letter)) {
+      while (begin_at < end &&
+             flank_of(code_point(inner, begin_at).first) != Flank::letter) {
+        const std::size_t length = movable_at(inner, begin_at);
+        if (length == 0) {
+          return inner;
+        }
+        begin_at += length;
+      }
+    }
+    const std::size_t last_at = code_point_before(inner, end);
+    const Flank last = escaped_before(inner, end)
+                           ? Flank::punctuation
+                           : flank_of(code_point(inner, last_at).first);
+    if (last == Flank::space ||
+        (last == Flank::punctuation && after == Flank::letter)) {
+      while (end > begin_at) {
+        const bool escaped = escaped_before(inner, end);
+        const std::size_t at =
+            code_point_before(inner, end) - (escaped ? 1 : 0);
+        if (!escaped &&
+            flank_of(code_point(inner, at).first) == Flank::letter) {
+          break;
+        }
+        if (movable_at(inner, at) != end - at) {
+          return inner;
+        }
+        end = at;
+      }
+    }
+    if (begin_at >= end) {
+      return inner;
+    }
+    return inner.substr(0, begin_at) + std::string(delimiter) +
+           inner.substr(begin_at, end - begin_at) + std::string(delimiter) +
            inner.substr(end);
   }
 };
