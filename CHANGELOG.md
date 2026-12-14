@@ -16,6 +16,8 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+## v7.15.0 - 2026-12-14
+
 ### Review fixes
 
 - Table row and column deletion invalidates retained handles safely; column
