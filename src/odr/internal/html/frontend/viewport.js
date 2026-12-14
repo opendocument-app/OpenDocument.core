@@ -799,14 +799,15 @@
     pageChanged();
   }
 
-  // The first page whose foot is below the top of the viewport.
+  // The first page whose foot is below the top of the viewport, by more than
+  // the pixel a webview leaves of the page before after scrolling to one.
   function topPage() {
     var low = 0;
     var high = pageList.length - 1;
     var found = null;
     while (low <= high) {
       var middle = (low + high) >> 1;
-      if (pageList[middle].getBoundingClientRect().bottom > 0) {
+      if (pageList[middle].getBoundingClientRect().bottom > 2) {
         found = pageList[middle];
         high = middle - 1;
       } else {
