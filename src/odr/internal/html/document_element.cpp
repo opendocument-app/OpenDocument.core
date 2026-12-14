@@ -980,6 +980,134 @@ std::string shape_style(const GraphicStyle &style) {
   return result;
 }
 
+/// A line of a text path and the style of its first run.
+struct TextPathLine {
+  std::string text;
+  std::optional<TextStyle> style;
+};
+
+/// Paragraphs and explicit line breaks each start a line, including empty ones.
+void text_path_lines(const Element &element, std::vector<TextPathLine> &lines) {
+  for (const Element child : element.children()) {
+    if (child.type() == ElementType::paragraph ||
+        child.type() == ElementType::line_break) {
+      lines.emplace_back();
+    }
+    if (child.type() == ElementType::text && !lines.empty()) {
+      const Text text = child.as_text();
+      TextPathLine &line = lines.back();
+      line.text += text.content();
+      if (!line.style.has_value()) {
+        line.style = text.style();
+      }
+    } else {
+      text_path_lines(child, lines);
+    }
+  }
+}
+
+/// The paint of a text path's glyphs: the fill and outline of @p style, as
+/// LibreOffice paints Fontwork, else the text's color. A gradient or hatch
+/// gives its first color.
+std::string text_path_paint(const GraphicStyle &style,
+                            const std::optional<TextStyle> &text_style) {
+  std::string result = "fill:";
+  if (style.fill_gradient.has_value()) {
+    result += color(style.fill_gradient->start_color);
+  } else if (style.fill_hatch.has_value()) {
+    result += color(style.fill_hatch->color);
+  } else if (style.fill_color.has_value()) {
+    result += style.fill_color->alpha == 0 ? "none" : color(*style.fill_color);
+  } else if (text_style.has_value() && text_style->font_color.has_value()) {
+    result += color(*text_style->font_color);
+  } else {
+    result += "#000000";
+  }
+  result += ";";
+  if (style.stroke_color.has_value() && style.stroke_color->alpha != 0) {
+    result +=
+        "stroke:" + color(*style.stroke_color) + ";stroke-width:" +
+        (style.stroke_width.has_value() && style.stroke_width->magnitude() != 0
+             ? css_length(*style.stroke_width)
+             : std::string("1px")) +
+        ";";
+  }
+  return result;
+}
+
+/// The text of @p frame fitted to its path, one svg element per line, painted
+/// with @p paint and else with the text's own color. Text on a curve is laid
+/// out straight.
+void translate_text_path(const Frame &frame, const GraphicStyle &paint,
+                         const TextPathMode mode, const std::string &svg_style,
+                         const WritingState &state) {
+  std::vector<TextPathLine> lines;
+  text_path_lines(frame, lines);
+
+  const std::optional<double> width = css_pixels(frame.width());
+  const std::optional<double> height = css_pixels(frame.height());
+  if (!lines.empty() && width.has_value() && height.has_value() && *width > 0 &&
+      *height > 0) {
+    const auto number = [](const double value) {
+      return util::number::to_string_significant(value, 7);
+    };
+    state.out().write_new_line();
+    state.out().write_element_begin(
+        "svg",
+        HtmlElementOptions()
+            .set_attributes(HtmlAttributesVector{
+                {"xmlns", "http://www.w3.org/2000/svg"},
+                {"version", "1.1"},
+                {"overflow", "visible"},
+                {"preserveAspectRatio", "none"},
+                {"viewBox", "0 0 " + number(*width) + " " + number(*height)}})
+            .set_style("position:absolute;top:0;left:0;width:100%;"
+                       "height:100%;" +
+                       svg_style));
+    const double line_height = *height / static_cast<double>(lines.size());
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+      const TextPathLine &line = lines[i];
+      if (line.text.empty()) {
+        continue;
+      }
+      const double top = line_height * static_cast<double>(i);
+      HtmlAttributesVector attributes;
+      std::string text_style = line.style.has_value()
+                                   ? translate_text_style(*line.style)
+                                   : std::string();
+      if (mode == TextPathMode::normal) {
+        attributes.emplace_back("x", number(*width / 2));
+        attributes.emplace_back("y", number(top + line_height / 2));
+        attributes.emplace_back("text-anchor", "middle");
+        attributes.emplace_back("dominant-baseline", "central");
+      } else {
+        attributes.emplace_back("x", "0");
+        attributes.emplace_back("textLength", number(*width));
+        attributes.emplace_back("lengthAdjust", "spacingAndGlyphs");
+        if (mode == TextPathMode::shape) {
+          // the line's ascent and descent fill its share of the height
+          const double font_size = line_height / 1.15;
+          attributes.emplace_back("y", number(top + font_size * 0.92));
+          text_style += "font-size:" + number(font_size) + "px;";
+        } else {
+          attributes.emplace_back("y", number(top + line_height / 2));
+          attributes.emplace_back("dominant-baseline", "central");
+        }
+      }
+      attributes.emplace_back("vector-effect", "non-scaling-stroke");
+      state.out().write_element_begin(
+          "text", HtmlElementOptions()
+                      .set_class("odr-text-path")
+                      .set_attributes(std::move(attributes))
+                      .set_style(text_style + "white-space:pre;" +
+                                 text_path_paint(paint, line.style)));
+      state.out().write_raw(escape_text(line.text));
+      state.out().write_element_end("text");
+    }
+    state.out().write_element_end("svg");
+  }
+}
+
 void translate_plain_frame(const Frame &frame, const GraphicStyle &style,
                            const WritingState &state) {
   // A plain frame is a box, so its fill has to be a background - the `fill`
@@ -1007,7 +1135,14 @@ void translate_plain_frame(const Frame &frame, const GraphicStyle &style,
                  .set_attributes(frame_attributes(frame, state))
                  .set_style(translate_frame_properties(frame) +
                             translate_drawing_style(style) + background));
-  translate_children(frame.children(), state);
+  // WordArt: the box keeps its fill, and the text paints itself; text being
+  // edited stays text
+  if (const std::optional<TextPathMode> text_path = frame.text_path();
+      text_path.has_value() && !writes_edit_markup(frame, state)) {
+    translate_text_path(frame, GraphicStyle(), *text_path, "", state);
+  } else {
+    translate_children(frame.children(), state);
+  }
   state.out().write_element_end("div");
 }
 
@@ -1082,138 +1217,18 @@ void translate_line(const Frame &frame, const GraphicStyle &style,
   }
 }
 
-/// A Fontwork line and the style of its first run.
-struct TextPathLine {
-  std::string text;
-  std::optional<TextStyle> style;
-};
-
-/// Paragraphs and explicit line breaks each start a line, including empty ones.
-void text_path_lines(const Element &element, std::vector<TextPathLine> &lines) {
-  for (const Element child : element.children()) {
-    if (child.type() == ElementType::paragraph ||
-        child.type() == ElementType::line_break) {
-      lines.emplace_back();
-    }
-    if (child.type() == ElementType::text && !lines.empty()) {
-      const Text text = child.as_text();
-      TextPathLine &line = lines.back();
-      line.text += text.content();
-      if (!line.style.has_value()) {
-        line.style = text.style();
-      }
-    } else {
-      text_path_lines(child, lines);
-    }
-  }
-}
-
-/// The paint of a Fontwork shape's glyphs: its fill and its outline, as
-/// LibreOffice paints them. A gradient or hatch gives its first color.
-std::string text_path_paint(const GraphicStyle &style,
-                            const std::optional<TextStyle> &text_style) {
-  std::string result = "fill:";
-  if (style.fill_gradient.has_value()) {
-    result += color(style.fill_gradient->start_color);
-  } else if (style.fill_hatch.has_value()) {
-    result += color(style.fill_hatch->color);
-  } else if (style.fill_color.has_value()) {
-    result += style.fill_color->alpha == 0 ? "none" : color(*style.fill_color);
-  } else if (text_style.has_value() && text_style->font_color.has_value()) {
-    result += color(*text_style->font_color);
-  } else {
-    result += "#000000";
-  }
-  result += ";";
-  if (style.stroke_color.has_value() && style.stroke_color->alpha != 0) {
-    result +=
-        "stroke:" + color(*style.stroke_color) + ";stroke-width:" +
-        (style.stroke_width.has_value() && style.stroke_width->magnitude() != 0
-             ? css_length(*style.stroke_width)
-             : std::string("1px")) +
-        ";";
-  }
-  return result;
-}
-
-/// A Fontwork shape: its text, one svg element per line, painted with the
-/// shape's fill and outline. The path only guides the text, so it is not
-/// drawn. Text on a curve is laid out straight.
+/// A Fontwork shape: its text painted with the shape's fill and outline. The
+/// path only guides the text, so it is not drawn.
 void translate_text_path_shape(const Frame &frame, const GraphicStyle &style,
                                const TextPathMode mode,
                                const WritingState &state) {
-  std::vector<TextPathLine> lines;
-  text_path_lines(frame, lines);
-
   state.out().write_element_begin(
       "div", HtmlElementOptions()
                  .set_class(shadow_class(style))
                  .set_attributes(frame_attributes(frame, state))
                  .set_style(translate_shape_properties(frame)));
-
-  const std::optional<double> width = css_pixels(frame.width());
-  const std::optional<double> height = css_pixels(frame.height());
-  if (!lines.empty() && width.has_value() && height.has_value() && *width > 0 &&
-      *height > 0) {
-    const auto number = [](const double value) {
-      return util::number::to_string_significant(value, 7);
-    };
-    state.out().write_new_line();
-    state.out().write_element_begin(
-        "svg",
-        HtmlElementOptions()
-            .set_attributes(HtmlAttributesVector{
-                {"xmlns", "http://www.w3.org/2000/svg"},
-                {"version", "1.1"},
-                {"overflow", "visible"},
-                {"preserveAspectRatio", "none"},
-                {"viewBox", "0 0 " + number(*width) + " " + number(*height)}})
-            .set_style("position:absolute;top:0;left:0;width:100%;"
-                       "height:100%;" +
-                       translate_shadow(style, false, frame.transform())));
-    const double line_height = *height / static_cast<double>(lines.size());
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-      const TextPathLine &line = lines[i];
-      if (line.text.empty()) {
-        continue;
-      }
-      const double top = line_height * static_cast<double>(i);
-      HtmlAttributesVector attributes;
-      std::string text_style = line.style.has_value()
-                                   ? translate_text_style(*line.style)
-                                   : std::string();
-      if (mode == TextPathMode::normal) {
-        attributes.emplace_back("x", number(*width / 2));
-        attributes.emplace_back("y", number(top + line_height / 2));
-        attributes.emplace_back("text-anchor", "middle");
-        attributes.emplace_back("dominant-baseline", "central");
-      } else {
-        attributes.emplace_back("x", "0");
-        attributes.emplace_back("textLength", number(*width));
-        attributes.emplace_back("lengthAdjust", "spacingAndGlyphs");
-        if (mode == TextPathMode::shape) {
-          // the line's ascent and descent fill its share of the height
-          const double font_size = line_height / 1.15;
-          attributes.emplace_back("y", number(top + font_size * 0.92));
-          text_style += "font-size:" + number(font_size) + "px;";
-        } else {
-          attributes.emplace_back("y", number(top + line_height / 2));
-          attributes.emplace_back("dominant-baseline", "central");
-        }
-      }
-      attributes.emplace_back("vector-effect", "non-scaling-stroke");
-      state.out().write_element_begin(
-          "text", HtmlElementOptions()
-                      .set_class("odr-text-path")
-                      .set_attributes(std::move(attributes))
-                      .set_style(text_style + "white-space:pre;" +
-                                 text_path_paint(style, line.style)));
-      state.out().write_raw(escape_text(line.text));
-      state.out().write_element_end("text");
-    }
-    state.out().write_element_end("svg");
-  }
-
+  translate_text_path(frame, style, mode,
+                      translate_shadow(style, false, frame.transform()), state);
   state.out().write_element_end("div");
 }
 
