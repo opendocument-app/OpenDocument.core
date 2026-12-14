@@ -63,6 +63,14 @@ std::uint32_t StyleRegistry::heading_style(const std::uint32_t level) const {
   return first_heading_style_index + level - 1;
 }
 
+std::optional<std::uint32_t>
+StyleRegistry::heading_level(const std::uint32_t index) const {
+  if (index < first_heading_style_index || index >= monospace_style_index) {
+    return std::nullopt;
+  }
+  return index - first_heading_style_index + 1;
+}
+
 std::uint32_t StyleRegistry::monospace_style() const {
   return monospace_style_index;
 }

@@ -31,6 +31,8 @@
   view. One `setContent` op.
 - [PDF page editing design](pdf-page-editing.md): a pdf view removes, moves,
   turns and adds pages, and the annotation save writes the arrangement.
+- [Markdown editing design](markdown-editing.md): a markdown file edits like
+  an odt and saves back, rewriting only the blocks an edit touched.
 - [Lazy loading design](lazy-loading.md): a large file as chunks that the
   browser lays out only near the viewport, and that core renders on demand;
   a search over the chunks that have not loaded, and images that load near

@@ -84,7 +84,8 @@ would compound. A `TH` cell is built the same way.
 The model has no pre-formatted block and `ParagraphStyle` has no
 `white-space`, so one paragraph would collapse the newlines. `html::escape_text`
 turns leading and doubled spaces into `&nbsp;`, so indentation survives. The
-info string is dropped. There is nowhere to put a language yet (`PLAN.md`).
+info string is kept in the registry for a save, but no element api reports it
+(`PLAN.md`).
 
 ### Why a tight list item opens a paragraph of its own
 
@@ -121,6 +122,22 @@ overflows the stack at render time. `Parser::push_` refuses past `max_depth`
 
 The model has no checkbox, so the box (`☐` / `☑`) replaces the item's marker.
 An ordered item keeps the `number()` the element api reports.
+
+## Saving
+
+Design: [`docs/design/markdown-editing.md`](../../../../docs/design/markdown-editing.md).
+`Document` keeps the source. The parser gives each top-level block a byte
+range (`ElementRegistry::source`) from where md4c's text pointers land, and
+marks lossy any block the model cannot hold whole: images, raw html, link
+titles, a rule inside a container, a block with no text. `markdown_writer`
+copies every range no edit marked (`mark_edited`) with the gap after it, and
+writes the rest anew. A removed block's gap keeps its non-blank lines, so a
+link definition outlives the paragraph above it.
+
+The writer's spelling must re-parse to the same tree. `markdown_writer_test`
+checks that over a corpus, and the same check passed on every markdown file
+of a large local checkout when it was written: run it on new input when the
+writer changes.
 
 ## Known gaps
 

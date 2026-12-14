@@ -5,8 +5,10 @@
 
 #include <odr/internal/common/element_adapter.hpp>
 #include <odr/internal/markdown/markdown_parser.hpp>
+#include <odr/internal/markdown/markdown_writer.hpp>
 
 #include <memory>
+#include <ostream>
 
 namespace odr::internal::markdown {
 
@@ -16,14 +18,21 @@ EngineAdapters create_adapters(const ElementRegistry &registry,
 }
 
 Document::Document(const std::string_view text)
-    : internal::Document(FileType::markdown, DocumentType::text, nullptr) {
-  m_root_element = parse_tree(m_element_registry, m_style_registry, text);
+    : internal::Document(FileType::markdown, DocumentType::text, nullptr),
+      m_source{text} {
+  m_root_element = parse_tree(m_element_registry, m_style_registry, m_source);
 
   set_adapters_(create_adapters(m_element_registry, m_style_registry));
 }
 
-const ElementRegistry &Document::element_registry() const {
-  return m_element_registry;
+bool Document::is_savable(const bool encrypted) const noexcept {
+  return !encrypted;
+}
+
+void Document::save(std::ostream &out) const { out << text(); }
+
+std::string Document::text() const {
+  return write(m_element_registry, m_style_registry, m_root_element, m_source);
 }
 
 const StyleRegistry &Document::style_registry() const {
