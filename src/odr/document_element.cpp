@@ -359,6 +359,52 @@ std::string Slide::name() const {
   return exists_() ? m_adapter2->slide_name(m_identifier) : "";
 }
 
+SlideTransition::SlideTransition(const SlideTransitionEffect effect,
+                                 const double duration)
+    : m_effect{effect}, m_duration{duration} {}
+
+SlideTransition
+SlideTransition::with_direction(const MotionDirection direction) const {
+  SlideTransition result = *this;
+  result.m_direction = direction;
+  return result;
+}
+
+SlideTransition
+SlideTransition::with_advance_after(const double seconds) const {
+  SlideTransition result = *this;
+  result.m_advance_after = seconds;
+  return result;
+}
+
+SlideTransitionEffect SlideTransition::effect() const noexcept {
+  return m_effect;
+}
+
+double SlideTransition::duration() const noexcept { return m_duration; }
+
+bool SlideTransition::has_direction() const noexcept {
+  return m_direction.has_value();
+}
+
+MotionDirection SlideTransition::direction() const {
+  if (!m_direction.has_value()) {
+    throw ValueNotStated();
+  }
+  return *m_direction;
+}
+
+bool SlideTransition::has_advance_after() const noexcept {
+  return m_advance_after.has_value();
+}
+
+double SlideTransition::advance_after() const {
+  if (!m_advance_after.has_value()) {
+    throw ValueNotStated();
+  }
+  return *m_advance_after;
+}
+
 std::optional<SlideTransition> Slide::transition() const {
   return exists_() ? m_adapter2->slide_transition(m_identifier) : std::nullopt;
 }

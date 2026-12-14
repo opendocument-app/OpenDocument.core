@@ -270,48 +270,48 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
     return std::nullopt;
   }
 
-  SlideTransition result;
   const std::string_view speed =
       properties.attribute("presentation:transition-speed").value();
-  result.duration = speed == "slow" ? 1 : speed == "fast" ? 0.5 : 0.75;
-  if (const std::optional<double> duration =
-          smil_seconds(filter.attribute("smil:dur").value());
-      duration.has_value()) {
-    result.duration = *duration;
-  }
-  if (automatic) {
-    result.advance_after =
-        iso_seconds(properties.attribute("presentation:duration").value())
-            .value_or(0);
-  }
-  if (type.empty()) {
-    return result;
+  const double duration = smil_seconds(filter.attribute("smil:dur").value())
+                              .value_or(speed == "slow"   ? 1
+                                        : speed == "fast" ? 0.5
+                                                          : 0.75);
+
+  SlideTransitionEffect effect = SlideTransitionEffect::cut;
+  if (!type.empty()) {
+    if (type == "pushWipe") {
+      effect = SlideTransitionEffect::push;
+    } else if (type == "barWipe") {
+      effect = SlideTransitionEffect::wipe;
+    } else if (type == "slideWipe") {
+      effect = SlideTransitionEffect::cover;
+    } else if (type == "barnDoorWipe") {
+      effect = SlideTransitionEffect::split;
+    } else if (type == "zoom") {
+      effect = SlideTransitionEffect::zoom;
+    } else {
+      // a fade, and every effect a browser is not asked to draw
+      effect = SlideTransitionEffect::fade;
+    }
   }
 
-  if (type == "pushWipe") {
-    result.effect = SlideTransitionEffect::push;
-  } else if (type == "barWipe") {
-    result.effect = SlideTransitionEffect::wipe;
-  } else if (type == "slideWipe") {
-    result.effect = SlideTransitionEffect::cover;
-  } else if (type == "barnDoorWipe") {
-    result.effect = SlideTransitionEffect::split;
-  } else if (type == "zoom") {
-    result.effect = SlideTransitionEffect::zoom;
-  } else {
-    // a fade, and every effect a browser is not asked to draw
-    result.effect = SlideTransitionEffect::fade;
-  }
   const bool reverse =
       std::string_view(properties.attribute("smil:direction").value()) ==
       "reverse";
-  if (result.effect == SlideTransitionEffect::cover && reverse) {
-    result.effect = SlideTransitionEffect::uncover;
+  if (effect == SlideTransitionEffect::cover && reverse) {
+    effect = SlideTransitionEffect::uncover;
   }
-  if (result.effect == SlideTransitionEffect::push ||
-      result.effect == SlideTransitionEffect::wipe ||
-      result.effect == SlideTransitionEffect::cover ||
-      result.effect == SlideTransitionEffect::uncover) {
+
+  SlideTransition result(effect, duration);
+  if (automatic) {
+    result = result.with_advance_after(
+        iso_seconds(properties.attribute("presentation:duration").value())
+            .value_or(0));
+  }
+  if (effect == SlideTransitionEffect::push ||
+      effect == SlideTransitionEffect::wipe ||
+      effect == SlideTransitionEffect::cover ||
+      effect == SlideTransitionEffect::uncover) {
     // the subtype names where the motion comes from; reversed, where it goes
     const std::string_view from = properties.attribute("smil:subtype").value();
     MotionDirection direction = MotionDirection::left;
@@ -328,7 +328,7 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
                                     MotionDirection::down, MotionDirection::up};
       direction = opposite[static_cast<std::size_t>(direction)];
     }
-    result.direction = direction;
+    result = result.with_direction(direction);
   }
   return result;
 }

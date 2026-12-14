@@ -149,15 +149,33 @@ enum class MotionDirection {
 };
 
 /// How a slide comes in during a slide show, and when it goes on by itself.
-struct SlideTransition final {
-  SlideTransitionEffect effect{SlideTransitionEffect::cut};
-  /// Where the motion goes, for an effect that moves one way.
-  std::optional<MotionDirection> direction;
+class SlideTransition final {
+public:
+  /// @p effect over @p duration seconds.
+  SlideTransition(SlideTransitionEffect effect, double duration);
+
+  /// This transition, its motion going @p direction.
+  [[nodiscard]] SlideTransition with_direction(MotionDirection direction) const;
+  /// This transition, the show going on by itself after @p seconds.
+  [[nodiscard]] SlideTransition with_advance_after(double seconds) const;
+
+  [[nodiscard]] SlideTransitionEffect effect() const noexcept;
   /// In seconds.
-  double duration{0};
-  /// The seconds after which the show goes on by itself; none waits for a
-  /// click.
-  std::optional<double> advance_after;
+  [[nodiscard]] double duration() const noexcept;
+  /// Whether the effect moves one way.
+  [[nodiscard]] bool has_direction() const noexcept;
+  /// @throws ValueNotStated where it moves no one way.
+  [[nodiscard]] MotionDirection direction() const;
+  /// Whether the show goes on by itself; else it waits for a click.
+  [[nodiscard]] bool has_advance_after() const noexcept;
+  /// In seconds. @throws ValueNotStated where it waits for a click.
+  [[nodiscard]] double advance_after() const;
+
+private:
+  SlideTransitionEffect m_effect{SlideTransitionEffect::cut};
+  double m_duration{0};
+  std::optional<MotionDirection> m_direction;
+  std::optional<double> m_advance_after;
 };
 
 /// How a Fontwork or WordArt shape fits its text to its path.

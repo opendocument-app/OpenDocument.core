@@ -1,5 +1,6 @@
 #include <odr/document.hpp>
 #include <odr/document_element.hpp>
+#include <odr/exceptions.hpp>
 #include <odr/file.hpp>
 #include <odr/html.hpp>
 #include <odr/logger.hpp>
@@ -153,10 +154,10 @@ TEST(HtmlPresentation, a_pptx_slide_tells_how_it_comes_in) {
       {"",
        R"(<p:transition spd="slow" advTm="2500"><p:push dir="u"/></p:transition>)"}));
   ASSERT_TRUE(push.has_value());
-  EXPECT_EQ(push->effect, SlideTransitionEffect::push);
-  EXPECT_EQ(push->direction, MotionDirection::up);
-  EXPECT_EQ(push->duration, 1);
-  EXPECT_EQ(push->advance_after, 2.5);
+  EXPECT_EQ(push->effect(), SlideTransitionEffect::push);
+  EXPECT_EQ(push->direction(), MotionDirection::up);
+  EXPECT_EQ(push->duration(), 1);
+  EXPECT_EQ(push->advance_after(), 2.5);
 
   // PowerPoint 2010 states the exact duration where an older reader skips it
   const std::optional<SlideTransition> wrapped = second_transition(pptx(
@@ -167,18 +168,26 @@ TEST(HtmlPresentation, a_pptx_slide_tells_how_it_comes_in) {
        R"(</mc:Choice><mc:Fallback><p:transition spd="slow"><p:pull dir="r"/>)"
        R"(</p:transition></mc:Fallback></mc:AlternateContent>)"}));
   ASSERT_TRUE(wrapped.has_value());
-  EXPECT_EQ(wrapped->effect, SlideTransitionEffect::uncover);
-  EXPECT_EQ(wrapped->direction, MotionDirection::right);
-  EXPECT_EQ(wrapped->duration, 1.2);
-  EXPECT_FALSE(wrapped->advance_after.has_value());
+  EXPECT_EQ(wrapped->effect(), SlideTransitionEffect::uncover);
+  EXPECT_EQ(wrapped->direction(), MotionDirection::right);
+  EXPECT_EQ(wrapped->duration(), 1.2);
+  EXPECT_FALSE(wrapped->has_advance_after());
 
   // an effect a browser is not asked to draw fades; no effect is a cut
   EXPECT_EQ(second_transition(
                 pptx({}, {"", R"(<p:transition><p:dissolve/></p:transition>)"}))
-                ->effect,
+                ->effect(),
             SlideTransitionEffect::fade);
-  EXPECT_EQ(second_transition(pptx({}, {"", R"(<p:transition/>)"}))->effect,
+  EXPECT_EQ(second_transition(pptx({}, {"", R"(<p:transition/>)"}))->effect(),
             SlideTransitionEffect::cut);
+
+  // a fade moves no way, and a show waits for a click where no time is stated
+  const SlideTransition fade = *second_transition(
+      pptx({}, {"", R"(<p:transition><p:fade/></p:transition>)"}));
+  EXPECT_FALSE(fade.has_direction());
+  EXPECT_THROW(static_cast<void>(fade.direction()), ValueNotStated);
+  EXPECT_FALSE(fade.has_advance_after());
+  EXPECT_THROW(static_cast<void>(fade.advance_after()), ValueNotStated);
 }
 
 TEST(HtmlPresentation, an_odp_slide_tells_how_it_comes_in) {
@@ -192,18 +201,18 @@ TEST(HtmlPresentation, an_odp_slide_tells_how_it_comes_in) {
       R"(<anim:transitionFilter smil:dur="0.8s" smil:type="barWipe" smil:subtype="leftToRight"/>)"
       R"(</anim:par></anim:par>)"));
   ASSERT_TRUE(wipe.has_value());
-  EXPECT_EQ(wipe->effect, SlideTransitionEffect::wipe);
-  EXPECT_EQ(wipe->direction, MotionDirection::right);
-  EXPECT_EQ(wipe->duration, 0.8);
-  EXPECT_EQ(wipe->advance_after, 3);
+  EXPECT_EQ(wipe->effect(), SlideTransitionEffect::wipe);
+  EXPECT_EQ(wipe->direction(), MotionDirection::right);
+  EXPECT_EQ(wipe->duration(), 0.8);
+  EXPECT_EQ(wipe->advance_after(), 3);
 
   // a reversed slide wipe uncovers, going the other way
   const std::optional<SlideTransition> uncover = second_transition(odp(
       R"(smil:type="slideWipe" smil:subtype="fromLeft" smil:direction="reverse")"));
   ASSERT_TRUE(uncover.has_value());
-  EXPECT_EQ(uncover->effect, SlideTransitionEffect::uncover);
-  EXPECT_EQ(uncover->direction, MotionDirection::left);
-  EXPECT_EQ(uncover->duration, 0.75);
+  EXPECT_EQ(uncover->effect(), SlideTransitionEffect::uncover);
+  EXPECT_EQ(uncover->direction(), MotionDirection::left);
+  EXPECT_EQ(uncover->duration(), 0.75);
 }
 
 TEST(HtmlPresentation, the_view_tells_the_page_each_transition) {

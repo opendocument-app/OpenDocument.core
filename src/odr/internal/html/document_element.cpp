@@ -448,15 +448,15 @@ std::string transition_json(const SlideTransition &transition) {
     return util::number::to_string_significant(value, 6);
   };
   std::string result = R"({"effect":")";
-  result += transition_effect_name(transition.effect);
-  result += R"(","duration":)" + number(transition.duration);
-  if (transition.direction.has_value()) {
+  result += transition_effect_name(transition.effect());
+  result += R"(","duration":)" + number(transition.duration());
+  if (transition.has_direction()) {
     result += R"(,"direction":")";
-    result += motion_direction_name(*transition.direction);
+    result += motion_direction_name(transition.direction());
     result += '"';
   }
-  if (transition.advance_after.has_value()) {
-    result += R"(,"after":)" + number(*transition.advance_after);
+  if (transition.has_advance_after()) {
+    result += R"(,"after":)" + number(transition.advance_after());
   }
   return result + "}";
 }

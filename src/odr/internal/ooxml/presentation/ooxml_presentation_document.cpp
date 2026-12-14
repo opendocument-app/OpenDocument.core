@@ -347,14 +347,10 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node slide) {
     return std::nullopt;
   }
 
-  SlideTransition result;
   const std::string_view speed = transition.attribute("spd").value();
-  result.duration = speed == "slow" ? 1 : speed == "med" ? 0.75 : 0.5;
-  if (const pugi::xml_attribute duration = transition.attribute("p14:dur")) {
-    result.duration = duration.as_double() / 1000;
-  }
-  if (const pugi::xml_attribute after = transition.attribute("advTm")) {
-    result.advance_after = after.as_double() / 1000;
+  double duration = speed == "slow" ? 1 : speed == "med" ? 0.75 : 0.5;
+  if (const pugi::xml_attribute exact = transition.attribute("p14:dur")) {
+    duration = exact.as_double() / 1000;
   }
 
   // the first element child names the effect; a transition without one is a
@@ -365,35 +361,40 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node slide) {
                     std::string_view(effect.name()) == "p:extLst")) {
     effect = effect.next_sibling();
   }
-  if (!effect) {
-    return result;
+  const std::string_view name = effect ? effect.name() : "";
+  SlideTransitionEffect kind = SlideTransitionEffect::cut;
+  if (effect) {
+    if (name == "p:push") {
+      kind = SlideTransitionEffect::push;
+    } else if (name == "p:wipe") {
+      kind = SlideTransitionEffect::wipe;
+    } else if (name == "p:cover") {
+      kind = SlideTransitionEffect::cover;
+    } else if (name == "p:pull") {
+      kind = SlideTransitionEffect::uncover;
+    } else if (name == "p:split") {
+      kind = SlideTransitionEffect::split;
+    } else if (name == "p:zoom") {
+      kind = SlideTransitionEffect::zoom;
+    } else {
+      // a fade, and every effect a browser is not asked to draw
+      kind = SlideTransitionEffect::fade;
+    }
   }
-  const std::string_view name = effect.name();
-  if (name == "p:push") {
-    result.effect = SlideTransitionEffect::push;
-  } else if (name == "p:wipe") {
-    result.effect = SlideTransitionEffect::wipe;
-  } else if (name == "p:cover") {
-    result.effect = SlideTransitionEffect::cover;
-  } else if (name == "p:pull") {
-    result.effect = SlideTransitionEffect::uncover;
-  } else if (name == "p:split") {
-    result.effect = SlideTransitionEffect::split;
-  } else if (name == "p:zoom") {
-    result.effect = SlideTransitionEffect::zoom;
-  } else {
-    // a fade, and every effect a browser is not asked to draw
-    result.effect = SlideTransitionEffect::fade;
+
+  SlideTransition result(kind, duration);
+  if (const pugi::xml_attribute after = transition.attribute("advTm")) {
+    result = result.with_advance_after(after.as_double() / 1000);
   }
-  if (result.effect == SlideTransitionEffect::push ||
-      result.effect == SlideTransitionEffect::wipe ||
-      result.effect == SlideTransitionEffect::cover ||
-      result.effect == SlideTransitionEffect::uncover) {
+  if (kind == SlideTransitionEffect::push ||
+      kind == SlideTransitionEffect::wipe ||
+      kind == SlideTransitionEffect::cover ||
+      kind == SlideTransitionEffect::uncover) {
     const std::string_view direction = effect.attribute("dir").value();
-    result.direction = direction == "r"   ? MotionDirection::right
-                       : direction == "u" ? MotionDirection::up
-                       : direction == "d" ? MotionDirection::down
-                                          : MotionDirection::left;
+    result = result.with_direction(direction == "r"   ? MotionDirection::right
+                                   : direction == "u" ? MotionDirection::up
+                                   : direction == "d" ? MotionDirection::down
+                                                      : MotionDirection::left);
   }
   return result;
 }
