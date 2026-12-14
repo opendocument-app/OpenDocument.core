@@ -166,6 +166,8 @@ The release run heads these entries with the version and opens a fresh
   `w:embedRegular` and its kin (obfuscated `.odttf`), and pptx
   `p:embeddedFont` (Embedded OpenType `.fntdata`; not one compressed with
   MicroType Express).
+- `odr.fonts.missing()` tells the families a view names that no font draws,
+  and `odr.fonts.add(family, source)` loads one into the open page.
 - pptx WordArt (`a:prstTxWarp`) draws like Fontwork: a warp fills the box,
   a follow-path preset keeps its height, and text on a curve is laid out
   straight. The box keeps its fill, and the text keeps its own color.

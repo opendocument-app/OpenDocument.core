@@ -96,6 +96,8 @@ constexpr Asset document_view_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset pagination_js_asset{HtmlResourceType::js, "text/javascript",
                                     "pagination.js",
                                     frontend_assets::pagination_js};
+constexpr Asset fonts_js_asset{HtmlResourceType::js, "text/javascript",
+                               "fonts.js", frontend_assets::fonts_js};
 constexpr Asset text_scale_js_asset{HtmlResourceType::js, "text/javascript",
                                     "text-scale.js",
                                     frontend_assets::text_scale_js};
@@ -415,6 +417,10 @@ void html::write_pagination_script(const WritingState &state) {
   write_script(pagination_js_asset, state);
 }
 
+void html::write_fonts_script(const WritingState &state) {
+  write_script(fonts_js_asset, state);
+}
+
 void html::write_text_scale_script(const WritingState &state) {
   write_script(text_scale_js_asset, state);
 }
@@ -483,10 +489,10 @@ void html::write_host_bridge_script(const WritingState &state) {
 HtmlResources html::locate_document_resources(const HtmlConfig &config,
                                               const DocumentType type) {
   const bool spreadsheet = type == DocumentType::spreadsheet;
-  static constexpr std::array assets{document_css_asset,  search_css_asset,
-                                     blocks_js_asset,     search_js_asset,
-                                     read_aloud_js_asset, editing_js_asset,
-                                     highlight_js_asset,  viewport_js_asset};
+  static constexpr std::array assets{
+      document_css_asset, search_css_asset,    blocks_js_asset,
+      search_js_asset,    read_aloud_js_asset, editing_js_asset,
+      highlight_js_asset, viewport_js_asset,   fonts_js_asset};
   static constexpr std::array dark{document_dark_css_asset,
                                    search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
