@@ -3,7 +3,8 @@
 Status: built.
 
 Related: [`pagination.md`](pagination.md) describes progressive text pages and
-their provisional count. Single-page text navigation remains unsupported.
+their provisional count; [`text-reading-view.md`](text-reading-view.md) how
+`single` turns its pages.
 
 [`lazy-loading.md`](lazy-loading.md) holds the chunks a page is
 laid out in. [`structure-editing.md`](structure-editing.md) holds the slide
@@ -46,10 +47,10 @@ struct HtmlConfig {
 - An enum, not a `bool`: a spread of two pages is the next layout, and it
   then needs no second field. A new value goes at the end, because the
   bindings map the enum by ordinal.
-- It applies to the sheets of a spreadsheet, slides, drawing pages and pdf
-  pages. A view of one sheet or one slide has one page, so it changes
-  nothing there. A text document is read as a column, page boxes or not, so
-  it ignores the layout; so does every view without pages.
+- It applies to the sheets of a spreadsheet, slides, drawing pages, pdf
+  pages and the pages of a boxed or paginated text document. A view of one
+  sheet or one slide has one page, so it changes nothing there; neither does
+  a view without pages, such as reflowed text.
 - `continuous` is the default, so nothing changes for a host that does not
   ask.
 

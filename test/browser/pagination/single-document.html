@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="document.css" />
+<style>
+  @media screen {
+    [data-odr-page-current] .odr-page:not(.odr-page-current) {
+      display: none;
+    }
+  }
+  x-p {
+    display: block;
+    height: 90px;
+    margin: 0;
+  }
+</style>
+<body data-odr-page-layout="single" data-odr-keyboard="navigation">
+  <div data-odr-pagination="true" data-odr-page-animation="false">
+    <div class="odr-pagination-original">
+      <div class="odr-text-flow" id="source"></div>
+    </div>
+    <template
+      data-odr-page-template="root"
+      data-odr-next-layout="root"
+      data-odr-master-page=""
+    >
+      <div
+        class="odr-page-outer odr-pagination-page odr-page"
+        style="width: 300px; height: 400px"
+      >
+        <div class="odr-pagination-inner" style="margin: 20px">
+          <div class="odr-pagination-body"></div>
+        </div>
+      </div>
+    </template>
+  </div>
+  <script>
+    // 4 paragraphs a page, 100 pages
+    for (var n = 0; n < 400; ++n) {
+      var p = document.createElement("x-p");
+      p.textContent = "Paragraph " + n;
+      document.getElementById("source").appendChild(p);
+    }
+  </script>
+  <script src="document-view.js"></script>
+  <script src="pagination.js"></script>
+  <script src="viewport.js"></script>
+</body>

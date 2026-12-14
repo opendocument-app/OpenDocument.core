@@ -376,14 +376,45 @@
     return Array.prototype.indexOf.call(pageList, page);
   }
 
+  // The 0-based page `#page=N` names, or null for none.
+  function hashedIndex(hash) {
+    var match = /^#(?:.*&)?page=(\d+)(?:&|$)/.exec(hash);
+    return match === null ? null : parseInt(match[1], 10) - 1;
+  }
+
   // The 0-based page `#page=N` names, or null for none or one past the last.
   function hashedPage(hash) {
-    var match = /^#(?:.*&)?page=(\d+)(?:&|$)/.exec(hash);
-    if (match === null) {
-      return null;
-    }
-    var index = parseInt(match[1], 10) - 1;
-    return index >= 0 && index < pageList.length ? index : null;
+    var index = hashedIndex(hash);
+    return index !== null && index >= 0 && index < pageList.length
+      ? index
+      : null;
+  }
+
+  // Whether text pagination may still add pages: under `single` a page past
+  // them is asked for, and turned to once it is there.
+  function paginating() {
+    var state = odr.pagination && odr.pagination.getState();
+    return !!state && state.enabled && !state.complete;
+  }
+  var wantedPage = null;
+  function want(index) {
+    wantedPage = index;
+    document.dispatchEvent(
+      new CustomEvent("odr-page-wanted", {
+        detail: { page: index === null ? -1 : index },
+      })
+    );
+  }
+
+  // The page of a paginated text the caret is on.
+  function caretPage() {
+    var selection = window.getSelection();
+    var node = selection && selection.focusNode;
+    var element = node && (node.nodeType === 1 ? node : node.parentElement);
+    var page = element && element.closest(".odr-page");
+    return page && paginationRoot !== null && paginationRoot.contains(page)
+      ? page
+      : null;
   }
 
   // Under `single`, the body naming a current page turns on the rule that
@@ -404,6 +435,11 @@
   var opening = pageList.length > 0 ? hashedPage(window.location.hash) : null;
   if (pageList.length > 0) {
     mark(pageList[opening === null ? 0 : opening]);
+  } else if (single && paginating()) {
+    var asked = hashedIndex(window.location.hash);
+    if (asked !== null && asked > 0) {
+      want(asked);
+    }
   }
 
   // Before the first measurement, so every one of them reads the same state.
@@ -790,10 +826,23 @@
     if (Math.abs(applied() - previous) > 0.000001) {
       apply(anchor());
     }
+    if (wantedPage !== null && (pageList[wantedPage] || !paginating())) {
+      var index = Math.min(wantedPage, pageList.length - 1);
+      want(null);
+      if (index >= 0) {
+        turnTo(pageList[index], true);
+        return;
+      }
+    }
     if (pageList.length === 0) {
       currentPage = null;
     } else if (currentPage === null || !currentPage.isConnected) {
-      mark(pageList[Math.min(currentIndex, pageList.length - 1)]);
+      // a relayout has the page again once it reaches it
+      if (pageList[currentIndex] || !paginating()) {
+        mark(pageList[Math.min(currentIndex, pageList.length - 1)]);
+      } else {
+        return;
+      }
     } else {
       currentIndex = pageIndex(currentPage);
     }
@@ -823,6 +872,22 @@
     });
 
     document.addEventListener("odr-pagination-change", refreshPages);
+    if (single && paginationRoot !== null) {
+      // Typing past the foot of the page or an undo elsewhere; not a relayout
+      // that puts the caret back on its page while the reader is on another.
+      var caretIndex = null;
+      document.addEventListener("selectionchange", function () {
+        var page = caretPage();
+        var index = page === null ? null : pageIndex(page);
+        if (index === null || index === caretIndex) {
+          return;
+        }
+        caretIndex = index;
+        if (page !== currentPage) {
+          turnTo(page, true);
+        }
+      });
+    }
     if (typeof MutationObserver === "function" && pageList.length > 0) {
       new MutationObserver(refreshPages).observe(pageList[0].parentNode, {
         childList: true,
@@ -861,7 +926,7 @@
             next = 0;
             break;
           case "End":
-            next = pageList.length - 1;
+            next = paginating() ? Number.MAX_SAFE_INTEGER : pageList.length - 1;
             break;
           default:
             return;
@@ -884,14 +949,23 @@
     return page === null ? null : pageIndex(page);
   };
 
-  // False for an index that names no page.
+  // False for an index that names no page. Under `single`, a page that text
+  // pagination has yet to reach is turned to once it is there, and the last
+  // one if the text ends before.
   odr.setPage = function (index) {
-    if (typeof index !== "number" || index !== Math.floor(index)) {
+    if (typeof index !== "number" || index !== Math.floor(index) || index < 0) {
       return false;
     }
     var page = pageList[index];
     if (page === undefined) {
-      return false;
+      if (!single || !paginating()) {
+        return false;
+      }
+      want(index);
+      return true;
+    }
+    if (wantedPage !== null) {
+      want(null);
     }
     turnTo(page, true);
     return true;

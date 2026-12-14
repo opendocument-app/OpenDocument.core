@@ -33,8 +33,10 @@ pixels and oversized flags.
 
 `odr.onPaginationChange(state)` and the `odr-pagination-change` DOM event report
 progress. The host bridge forwards `paginationChange`. The viewport's existing
-page count/navigation API sees pages as they become available. It cannot jump
-to an unformatted page; text documents still use continuous page layout.
+page count/navigation API sees pages as they become available. Under
+`continuous` it cannot jump to an unformatted page. Under `single` it shows one
+page at a time, and pagination works two pages ahead of the page shown rather
+than of the viewport: see [`text-reading-view.md`](text-reading-view.md).
 
 While a frame, a restart or a deferred restart is queued, the pagination root
 carries `aria-busy="true"`. It is cleared once layout is idle, which includes

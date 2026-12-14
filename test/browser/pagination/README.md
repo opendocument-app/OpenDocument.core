@@ -20,6 +20,9 @@ Run `test/browser/pagination/serve`, then open
 actual frontend assets and reports PASS/FAIL in `#results`; automation can
 wait for `body[data-test-result]` to become `pass` or `fail`.
 `opening.html` checks that a first pass that throws shows the document at once.
+`single.html` checks a paginated text under `HtmlPageLayout::single`: one page
+shown, pagination two pages ahead of it, a page asked for before it is there,
+`#page=N` at load, End, and the page following the caret and a relayout.
 
 A 2,000-paragraph source checks that work stops beyond the viewport. Shorter
 sources cover manual breaks, different page dimensions, first/continuing

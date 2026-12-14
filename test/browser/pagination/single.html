@@ -1,0 +1,145 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Single-page text checks</title>
+<pre id="results">Running…</pre>
+<script>
+  (async function () {
+    var lines = [],
+      failures = 0;
+    function check(ok, message) {
+      lines.push((ok ? "PASS " : "FAIL ") + message);
+      if (!ok) ++failures;
+      document.getElementById("results").textContent = lines.join("\n");
+    }
+    function delay(ms) {
+      return new Promise(function (resolve) {
+        setTimeout(resolve, ms);
+      });
+    }
+    async function until(predicate) {
+      for (var i = 0; i < 400; ++i) {
+        if (predicate()) return true;
+        await delay(20);
+      }
+      return false;
+    }
+    async function open(hash) {
+      var frame = document.createElement("iframe");
+      frame.style.cssText = "width:800px;height:600px;border:0";
+      frame.src = "single-document.html" + hash;
+      document.body.appendChild(frame);
+      await until(function () {
+        var w = frame.contentWindow;
+        return w.odr && w.odr.pagination && w.odr.getPageCount() > 0;
+      });
+      return frame.contentWindow;
+    }
+    function shown(w) {
+      return Array.from(w.document.querySelectorAll(".odr-page")).filter(
+        function (page) {
+          return w.getComputedStyle(page).visibility === "visible";
+        },
+      );
+    }
+    try {
+      var w = await open("");
+      var d = w.document,
+        api = w.odr.pagination;
+      await delay(300);
+      check(w.odr.getPage() === 0, "opens at the first page");
+      check(shown(w).length === 1, "one page shows");
+      var state = api.getState();
+      check(
+        !state.complete && state.pageCount === 3,
+        "lays out two pages past the shown one: " + state.pageCount,
+      );
+      var next = d.querySelectorAll(".odr-page")[1];
+      check(
+        w.getComputedStyle(next).position === "absolute" &&
+          next.querySelectorAll("[data-odr-fragment]").length === 4,
+        "a page not shown is laid out out of the flow",
+      );
+      check(
+        w.getComputedStyle(d.querySelector(".odr-pagination-pending"))
+          .display === "none",
+        "the unformatted text does not show",
+      );
+
+      check(w.odr.setPage(1) && w.odr.getPage() === 1, "turns to a page");
+      await until(function () {
+        return api.getState().pageCount === 4;
+      });
+      check(api.getState().pageCount === 4, "the next page follows the turn");
+
+      check(w.odr.setPage(40), "a page not laid out yet is asked for");
+      check(
+        await until(function () {
+          return w.odr.getPage() === 40;
+        }),
+        "and turned to once it is there",
+      );
+      check(
+        api.getState().pageCount <= 43 && shown(w).length === 1,
+        "laid out only up to it",
+      );
+
+      d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "End" }));
+      check(
+        await until(function () {
+          return w.odr.getPage() === 99;
+        }),
+        "End turns to the last page once the text is laid out",
+      );
+      check(api.getState().complete, "End lays out the whole text");
+      d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Home" }));
+      check(w.odr.getPage() === 0, "Home turns to the first page");
+      check(!w.odr.setPage(100), "no page past the last of a laid out text");
+
+      // the caret on a page that is not shown, as typing or an undo puts it
+      var paragraph = d.querySelectorAll(".odr-pagination-original x-p")[21];
+      w.odr.documentView.restore({
+        anchor: { element: paragraph, offset: 1 },
+        focus: { element: paragraph, offset: 1 },
+      });
+      check(
+        await until(function () {
+          return w.odr.getPage() === 5;
+        }),
+        "the page follows the caret",
+      );
+
+      // the reader turns away from the caret, and a relayout keeps them there
+      w.odr.setPage(7);
+      d.querySelectorAll(".odr-pagination-original x-p")[0].textContent = "A";
+      await delay(300);
+      check(w.odr.getPage() === 7, "a relayout leaves the caret's page alone");
+      w.odr.setPage(5);
+
+      // a relayout replaces the page shown
+      var before = d.querySelector(".odr-page-current");
+      d.querySelectorAll(".odr-pagination-original x-p")[20].textContent =
+        "Edited";
+      await until(function () {
+        return !before.isConnected && d.querySelector(".odr-page-current");
+      });
+      await delay(100);
+      check(
+        w.odr.getPage() === 5 && shown(w).length === 1,
+        "a relayout keeps the page shown: " + w.odr.getPage(),
+      );
+
+      var asked = await open("#page=30");
+      check(
+        await until(function () {
+          return asked.odr.getPage() === 29;
+        }),
+        "#page=N opens at a page not laid out yet",
+      );
+    } catch (error) {
+      check(false, "threw " + (error && error.stack ? error.stack : error));
+    }
+    lines.push(failures ? failures + " failed" : "all passed");
+    document.getElementById("results").textContent = lines.join("\n");
+    document.body.setAttribute("data-test-result", failures ? "fail" : "pass");
+  })();
+</script>
