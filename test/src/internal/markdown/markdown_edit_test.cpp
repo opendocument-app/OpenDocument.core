@@ -10,6 +10,7 @@
 
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace odr;
@@ -287,4 +288,37 @@ TEST(MarkdownEdit, emphasis_typed_against_keeps_its_delimiters_working) {
   const Document escaped_read = document(saved(escaped));
   EXPECT_EQ(text_of(escaped_read), text_of(escaped));
   EXPECT_EQ(spans_of(escaped_read), 1);
+}
+
+TEST(MarkdownEdit, an_autolink_typed_into_stays_one_link) {
+  for (const auto &[markdown, expected] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"see https://example.com/x here\n",
+            "see [https\\://example.com/xy](https://example.com/x) here\n"},
+           {"see www.example.com here\n",
+            "see [www\\.example.comy](http://www.example.com) here\n"},
+           {"see a@b.co here\n", "see [a\\@b.coy](mailto:a@b.co) here\n"}}) {
+    const Document doc = document(markdown);
+    EditReplay replay(doc);
+    const std::vector<Element> links = [&] {
+      std::vector<Element> result;
+      for (const Element &element : all(doc.root_element())) {
+        if (element.type() == ElementType::link) {
+          result.push_back(element);
+        }
+      }
+      return result;
+    }();
+    ASSERT_EQ(links.size(), 1) << markdown;
+    const Element text = links.front().first_child();
+    const std::string before = text.as_text().content();
+    replay.apply(envelope({{{"op", "setText"},
+                            {"id", text.identifier()},
+                            {"from", before},
+                            {"text", before + "y"}}}));
+    EXPECT_EQ(saved(doc), expected);
+    const Document read = document(saved(doc));
+    EXPECT_EQ(ids_of(read, ElementType::link).size(), 1) << saved(doc);
+    EXPECT_EQ(runs(read).size(), 3) << saved(doc);
+  }
 }

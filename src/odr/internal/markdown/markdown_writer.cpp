@@ -123,8 +123,11 @@ bool starts_entity(const std::string_view text) {
 }
 
 /// @p text escaped wherever it would read as inline syntax, and at the start
-/// of a line wherever it would read as the start of a block.
-std::string escape(const std::string_view text, const bool line_start) {
+/// of a line wherever it would read as the start of a block. In the text of a
+/// link, what would read as a link of its own too: a link cannot hold one, so
+/// the outer one would fall apart.
+std::string escape(const std::string_view text, const bool line_start,
+                   const bool in_link) {
   std::string result;
   std::size_t i = 0;
   if (line_start) {
@@ -150,8 +153,17 @@ std::string escape(const std::string_view text, const bool line_start) {
   }
   for (; i < text.size(); ++i) {
     const char c = text[i];
+    const bool links =
+        in_link &&
+        (c == '@' || (c == ':' && text.substr(i + 1).starts_with("//")) ||
+         (c == '.' && result.size() >= 3 &&
+          std::ranges::equal(std::string_view(result).substr(result.size() - 3),
+                             std::string_view("www"), [](char a, char b) {
+                               return std::tolower(
+                                          static_cast<unsigned char>(a)) == b;
+                             })));
     if (std::string_view("\\`*_[]<>~|").contains(c) ||
-        (c == '&' && starts_entity(text.substr(i)))) {
+        (c == '&' && starts_entity(text.substr(i))) || links) {
       result += '\\';
     }
     result += c;
@@ -228,6 +240,8 @@ public:
 private:
   const ElementRegistry *m_registry{nullptr};
   const StyleRegistry *m_style_registry{nullptr};
+  /// Whether the text written is a link's.
+  mutable bool m_in_link{false};
 
   [[nodiscard]] ElementIdentifier
   first_child(const ElementIdentifier id) const {
@@ -468,7 +482,8 @@ private:
                                            const bool line_start) const {
     switch (m_registry->element_at(id).type) {
     case ElementType::text:
-      return escape(m_registry->text_element_at(id).text, line_start);
+      return escape(m_registry->text_element_at(id).text, line_start,
+                    m_in_link);
     case ElementType::line_break:
       return "\\\n";
     case ElementType::link:
@@ -494,7 +509,10 @@ private:
     if (plain && text.starts_with("www.") && "http://" + text == href) {
       return text;
     }
-    return "[" + inline_text(id, false, false) + "](" + destination(href) + ")";
+    m_in_link = true;
+    const std::string inner = inline_text(id, false, false);
+    m_in_link = false;
+    return "[" + inner + "](" + destination(href) + ")";
   }
 
   /// @p inner between the delimiters of @p style, with @p before and
