@@ -885,6 +885,36 @@
       check("clearing a highlight clears its automatic colour override",
         run(12).style.getPropertyValue("--odr-auto-color") === "");
 
+      // `from` is what the run states, not what the page makes of it
+      function fromOf(style) {
+        reset();
+        run(12).style.cssText = style;
+        selectRuns(12, 0, 12, 4);
+        odr.editing.format({ color: "#00ff00", highlight: "#0000ff" });
+        return ops()[ops().length - 1].from;
+      }
+      var bare = fromOf("");
+      check("an edit names no colour where the run states none",
+        bare.color === null && bare.highlight === null, bare);
+      var automatic = fromOf(
+        "color:var(--odr-auto-color,initial);background-color:#000000;--odr-auto-color:#ffffff");
+      check("null for an automatic one a dark highlight turns white",
+        automatic.color === null && automatic.highlight === "#000000", automatic);
+      var darkRules = document.createElement("style");
+      darkRules.textContent =
+        "x-p,x-s{color:#e6edf3!important;background-color:transparent!important}";
+      document.head.appendChild(darkRules);
+      var dark = fromOf("color:#cc0000;background-color:#ffff00");
+      check("and the stated ones in dark mode",
+        dark.color === "#cc0000" && dark.highlight === "#ffff00", dark);
+      darkRules.remove();
+      reset();
+      run(12).parentElement.style.color = "#123456";
+      selectRuns(12, 0, 12, 4);
+      odr.editing.format({ color: "#00ff00" });
+      check("or the one of what the run is in",
+        ops()[ops().length - 1].from.color === "#123456", ops());
+
       // a font and a position, and superscript as a toggle
       reset();
       selectRuns(12, 0, 12, 4);

@@ -283,7 +283,8 @@ showed.
 toggles carry `true` or `false`, `highlight` carries `#rrggbb` or `null`,
 `color` carries `#rrggbb` or `null` for automatic, `size` carries a length
 as `Measure` spells it, `font` a family name, and `position` one of
-`normal`, `super` and `sub`.
+`normal`, `super` and `sub`. The `color` and `highlight` of `from` are what
+the run states, not what a link or dark mode shows.
 
 ### 8. The wire carries a value, not a toggle
 

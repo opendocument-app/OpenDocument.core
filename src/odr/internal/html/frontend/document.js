@@ -2612,11 +2612,26 @@
     }
   }
 
+  /// The colour @p run states or takes from what it is in, null for automatic
+  /// or none; the computed one is also what a highlight, a link or the dark
+  /// sheet makes of it.
+  function statedColor(run) {
+    for (var at = run; at !== null && at !== root; at = at.parentElement) {
+      if (at.style.color !== "") {
+        return hexOf(at.style.color);
+      }
+    }
+    return null;
+  }
+
   /// States @p style on @p run as the renderer writes it; undo puts the
   /// attribute back as it was.
   function setRunStyle(run, style) {
     var before = run.getAttribute("style");
     var shown = styleOf(run);
+    shown.color = statedColor(run);
+    // the dark sheet shows none
+    shown.highlight = hexOf(run.style.backgroundColor);
     var from = {};
     for (var key in style) {
       if (Object.prototype.hasOwnProperty.call(style, key)) {
