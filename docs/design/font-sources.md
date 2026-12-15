@@ -104,14 +104,15 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
   shipped Carlito beats a generic sans.
 - **Nothing is fetched that is not used.** A browser loads a face only for
   text that uses it, so a directory of fonts or a catalog of urls costs a
-  rule each, not a download.
+  rule each, not a download. Embedded, each file is in the page, used or not.
 - **The stack does not depend on the sources**, so a chunk rendered later,
   which has no head, writes the same `font-family` as the first page.
 - **A face no file serves gets no rule.** The browser then makes it from a
   face of the family it has, as it does for any font.
 - **Fonts are resources.** A file face is an `HtmlResource` of type `font`
   at `fonts/<source>/<serial>/<file>`, linked by the standard locator and
-  embedded as a data url where a locator gives no place; a url is written as it is.
+  embedded as a data url where a locator gives no place, as the standard one
+  does under `HtmlConfig::embed_fonts`; a url is written as it is.
 
 ### 3. Embedded fonts, read as they are stored
 
@@ -128,7 +129,8 @@ the `local(...)` names the face has on Windows, macOS and fontconfig.
   that is neither EOT nor a plain font.
 - **Linked, not inlined, by default.** An embedded font can be tens of
   megabytes (LibreOffice embeds whole CJK fonts), and only the faces the
-  text uses are fetched.
+  text uses are fetched. The npm package embeds by default: its pages go into
+  frames without an origin, which cannot load a linked font.
 
 ### 4. The page says what is missing, and takes fonts late
 

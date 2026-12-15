@@ -507,8 +507,9 @@ export type HtmlFontSource =
 /** Anything omitted keeps the library's default. */
 export interface HtmlConfig {
   embedImages?: boolean;
-  /** Embed the files of `fontSources` too, unlike the other packages by
-   * default; off, they are linked, and `read` gives them. */
+  /** Embed every font file `fontSources` offers, used or not; a `url` stays a
+   * link. Unlike in the other packages on by default; off, they are linked,
+   * and `read` gives them. */
   embedFonts?: boolean;
   /** Load the images a document names outside itself, and keep its relative links. */
   allowExternalContent?: boolean;

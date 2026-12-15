@@ -152,10 +152,10 @@ struct HtmlConfig {
 
   /// Embed images as data urls rather than writing them beside the document.
   bool embed_images{true};
-  /// Embed the font files of @ref font_sources as data urls too. Off, they are
-  /// linked, which a page without an origin, as a `srcdoc` or `blob:` frame in
-  /// a sandbox, cannot load. A pdf carries its fonts either way, save for the
-  /// pages it loads later.
+  /// Embed every font file @ref font_sources offers as data urls too, used or
+  /// not. Off, they are linked, which a page without an origin, as a `srcdoc`
+  /// or `blob:` frame in a sandbox, cannot load. A pdf carries its fonts either
+  /// way, and links them all under @ref lazy_loading.
   bool embed_fonts{false};
   /// Load the images a document names outside itself, and keep its relative
   /// links. Off, only a navigable scheme leaves the view, in a new window.

@@ -162,7 +162,8 @@ NS_SWIFT_NAME(HtmlConfig)
 @property(nonatomic, copy) NSString *pageOutputFileName;
 
 @property(nonatomic) BOOL embedImages;
-/// Embed the font files of `fontSources` as data urls too; linked otherwise.
+/// Embed every font file `fontSources` offers as data urls too; linked
+/// otherwise.
 @property(nonatomic) BOOL embedFonts;
 /// Load the images a document names outside itself, and keep its relative
 /// links. Off, only a navigable scheme leaves the view, in a new window.

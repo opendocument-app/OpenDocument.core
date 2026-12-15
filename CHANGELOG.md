@@ -46,8 +46,9 @@ The release run heads these entries with the version and opens a fresh
   puts the caret in the moved slide, so moving again takes the same one.
 - A slide show that ends after the device turned leaves the view at the slide
   shown last. It could be at another one.
-- `HtmlConfig::embed_fonts` embeds the font files a page uses as data urls. The
-  npm package does so by default: a sandboxed frame cannot load linked ones.
+- `HtmlConfig::embed_fonts` embeds every font file the font sources offer as
+  data urls. The npm package does so by default: a sandboxed frame cannot load
+  linked ones.
 - `HtmlView::kind()` tells whether a view shows the document, a slide, a sheet
   or a page.
 
