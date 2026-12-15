@@ -581,6 +581,29 @@
           ops()
         );
 
+        // past a closing picture the selection covers that paragraph too
+        reset();
+        byId(9).insertAdjacentHTML("afterend",
+          '<x-p style="display:block;" data-odr-id="30"><x-s data-odr-id="31">next</x-s>' +
+          '<div style="display:inline-block;width:1cm;height:1cm;" data-odr-id="32"></div><wbr></x-p>');
+        selectFrom(byId(10).firstChild, 0, byId(30), 2);
+        odr.editing.insertComment({ text: "note" });
+        check("a comment after a closing picture stays in its paragraph",
+          byId(32).nextElementSibling.tagName === "X-ANNOTATION", ops());
+
+        // a paragraph with a text box and a closing picture, then the next
+        reset();
+        byId(9).insertAdjacentHTML("beforeend",
+          '<div class="odr-text-frame" data-odr-id="33"><x-p data-odr-id="34">' +
+          '<x-s data-odr-id="35">box</x-s><wbr></x-p></div>');
+        byId(9).insertAdjacentHTML("afterend",
+          '<x-p style="display:block;" data-odr-id="30"><x-s data-odr-id="31">next</x-s><wbr></x-p>');
+        selectFrom(byId(10).firstChild, 0, byId(30), 0);
+        odr.editing.insertComment({ text: "note" });
+        check("and one on a whole paragraph goes past its text box, not into it",
+          byId(33).nextElementSibling.tagName === "X-ANNOTATION" &&
+            byId(34).querySelector("x-annotation") === null, ops());
+
         reset();
         check("a page of slides takes no table and no comment",
           !odr.editing.supports("insertTable") && !odr.editing.supports("insertTableRow") &&

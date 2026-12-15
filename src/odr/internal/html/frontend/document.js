@@ -5916,17 +5916,20 @@
   /// paragraph, as a triple click leaves it, covers none of that one.
   function caretAfter(at) {
     var end = at.end;
+    var first = runsOf(end.paragraph)[0];
     var opens =
-      end.run === null ||
-      (end.offset === 0 && runsOf(end.paragraph)[0] === end.run);
+      first === undefined ||
+      (end.run === first &&
+        end.offset === 0 &&
+        !holdsContent(gapOf(end.paragraph, null, first)));
     var paragraphs = opens ? paragraphsAt(at) : null;
     if (paragraphs !== null && paragraphs.length > 1) {
-      var before = paragraphs[paragraphs.length - 2];
-      var last = runsOf(before).pop();
-      end =
-        last === undefined
-          ? { run: null, offset: 0, paragraph: before }
-          : { run: last, offset: last.textContent.length, paragraph: before };
+      // no run is the paragraph's end, past a picture that closes it
+      end = {
+        run: null,
+        offset: 0,
+        paragraph: paragraphs[paragraphs.length - 2],
+      };
     }
     return { start: end, end: end };
   }
