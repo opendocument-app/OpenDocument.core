@@ -1798,13 +1798,13 @@ private:
                : ListType::ordered;
   }
 
-  /// Whether items of @p num_id show a marker of @p type on @p level.
-  [[nodiscard]] bool marks_(const std::string &num_id, const ListType type,
-                            const std::uint32_t level) const {
+  /// Whether items of @p num_id show a marker on @p level.
+  [[nodiscard]] bool shows_marker_(const std::string &num_id,
+                                   const std::uint32_t level) const {
     const ListLevel definition =
         m_document->numbering_registry().level(num_id, level);
     return definition.format() != ListNumberFormat::none &&
-           !definition.label().empty() && kind_of_(num_id, level) == type;
+           !definition.label().empty();
   }
 
   /// Whether the items around the list item @p node that share its numbering
@@ -1831,8 +1831,9 @@ private:
   }
 
   /// The `w:numId` of the paragraph or a neighbour that shares its numbering
-  /// with @p list's, else @p list's; without a style, the one of a list of its
-  /// kind there that does not number headings, else the document's default.
+  /// with @p list's, else @p list's; without a style, its own of that kind,
+  /// else a neighbour's that shows a marker and does not number headings, else
+  /// the document's default.
   [[nodiscard]] std::string num_id_for_(const ElementIdentifier element_id,
                                         const ParagraphList &list) const {
     const NumberingRegistry &numbering = m_document->numbering_registry();
@@ -1845,8 +1846,10 @@ private:
       if (is_list_paragraph(near) &&
           (list.has_style()
                ? numbering.shares_numbering(list_num_id(near), list.style())
-               : marks_(list_num_id(near), list.type(), list.level()) &&
-                     (near == node || !numbers_headings_(near)))) {
+               : kind_of_(list_num_id(near), list.level()) == list.type() &&
+                     (near == node ||
+                      (shows_marker_(list_num_id(near), list.level()) &&
+                       !numbers_headings_(near))))) {
         return list_num_id(near);
       }
     }

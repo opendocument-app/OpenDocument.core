@@ -573,21 +573,25 @@ private:
     }
   }
 
-  /// Whether items of @p style show a marker of @p type on @p level.
   [[nodiscard]] bool is_kind_(const std::string &style, const ListType type,
                               const std::uint32_t level) const {
     const pugi::xml_node list_style = m_styles->list_style_node(style);
-    if (!list_style) {
-      return false;
-    }
-    const ListNumberFormat format =
-        read_level(list_style, level, *m_styles).format();
-    return format != ListNumberFormat::none &&
-           is_ordered(format) == (type == ListType::ordered);
+    return list_style &&
+           is_ordered(read_level(list_style, level, *m_styles).format()) ==
+               (type == ListType::ordered);
   }
 
-  /// @p list's style, else the one of a list of its kind next to the
-  /// paragraph, else the document's default.
+  /// Whether items of @p style show a marker on @p level.
+  [[nodiscard]] bool shows_marker_(const std::string &style,
+                                   const std::uint32_t level) const {
+    const pugi::xml_node list_style = m_styles->list_style_node(style);
+    return list_style && read_level(list_style, level, *m_styles).format() !=
+                             ListNumberFormat::none;
+  }
+
+  /// @p list's style, else the paragraph's own of that kind, else the one of a
+  /// list of its kind next to it that shows a marker, else the document's
+  /// default.
   [[nodiscard]] std::string
   style_for_(const ElementIdentifier paragraph_id, const ParagraphList &list,
              const std::optional<ParagraphList> &current) const {
@@ -605,7 +609,8 @@ private:
          {paragraph_before_(paragraph_id), paragraph_after_(paragraph_id)}) {
       if (near_id != null_element_id && is_item_(parent_(near_id))) {
         if (std::string style = style_of_(top_(near_id));
-            is_kind_(style, list.type(), list.level())) {
+            is_kind_(style, list.type(), list.level()) &&
+            shows_marker_(style, list.level())) {
           return style;
         }
       }

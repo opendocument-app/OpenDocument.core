@@ -3352,6 +3352,40 @@ TEST(DocumentEdit, odt_a_list_without_markers_is_not_joined) {
   EXPECT_EQ(outline(document.root_element()), "({a}) | (•{after})");
 }
 
+TEST(DocumentEdit, an_item_without_a_marker_keeps_its_list_on_another_level) {
+  const Document docx = docx_with_headings("none", "", "Heading1");
+  for (const char *text : {"text", "heading too"}) {
+    paragraph_with(docx, text)
+        .as_paragraph()
+        .set_list(ParagraphList(ListType::unordered, 0).with_style("1"));
+  }
+  paragraph_with(docx, "text")
+      .as_paragraph()
+      .set_list(ParagraphList(ListType::unordered, 1));
+  EXPECT_EQ(paragraph_with(docx, "text").as_paragraph().list()->style(), "1");
+
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format=""/>)"
+      R"(<text:list-level-style-number text:level="2" style:num-format=""/>)"
+      R"(</text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text><text:list text:style-name="L1">)"
+      R"(<text:list-item><text:p>a</text:p></text:list-item>)"
+      R"(<text:list-item><text:p>b</text:p></text:list-item></text:list>)"
+      R"(</office:text></office:body></office:document>)";
+  const Document odt =
+      DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(source),
+                                           {}, Logger::null()))
+          .as_document_file()
+          .document();
+  paragraph_with(odt, "b").as_paragraph().set_list(
+      ParagraphList(ListType::unordered, 1));
+  EXPECT_EQ(outline(odt.root_element()), "({a ({b})})");
+}
+
 TEST(DocumentEdit, docx_a_list_joins_items_that_are_no_headings) {
   const Document document = docx_with_headings("decimal", "%1.", "Body");
   paragraph_with(document, "text")
