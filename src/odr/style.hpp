@@ -179,6 +179,8 @@ struct TextStyle final {
   std::optional<Color> font_color; ///< alpha 0 means explicit automatic colour
   std::optional<Color> background_color;
   std::optional<FontPosition> font_position;
+  /// Whether the document hides the text; read only, no edit writes it.
+  std::optional<bool> hidden;
 
   void override(const TextStyle &other);
 };

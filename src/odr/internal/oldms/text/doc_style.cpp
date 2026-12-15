@@ -197,6 +197,10 @@ text::apply_character_sprms(TextStyle style, const std::string_view grpprl,
           toggle_on(static_cast<std::uint8_t>(operand[0]),
                     style_value.font_line_through.value_or(false));
       break;
+    case sprmCFVanish:
+      style.hidden = toggle_on(static_cast<std::uint8_t>(operand[0]),
+                               style_value.hidden.value_or(false));
+      break;
     case sprmCHighlight:
       style.background_color = ico_color(static_cast<std::uint8_t>(operand[0]));
       break;

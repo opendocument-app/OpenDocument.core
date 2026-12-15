@@ -4081,7 +4081,12 @@
   function boundaryOf(range) {
     var from = paragraphOf(range.startContainer);
     var to = paragraphOf(range.endContainer);
-    if (from === null || to === null || paragraphAfter(from) !== to) {
+    if (
+      from === null ||
+      to === null ||
+      from.hidden ||
+      paragraphAfter(from) !== to
+    ) {
       return null;
     }
     var tail = pointAt(range.startContainer, range.startOffset, from);
@@ -4237,7 +4242,42 @@
     if (start === null || end === null) {
       return null;
     }
-    return { start: start, end: end };
+    var shown = shownStart(start, end);
+    return { start: shown, end: samePlace(start, end) ? shown : end };
+  }
+
+  /// @p start, or where it lies in text the document hides, the next run that
+  /// shows, up to @p end: what is typed there would not show.
+  function shownStart(start, end) {
+    if (start.run === null || !start.run.hidden) {
+      return start;
+    }
+    var runs = runsOf(start.paragraph);
+    var at = runs.indexOf(start.run);
+    if (samePlace(start, end)) {
+      var shows = function (run) {
+        return !run.hidden;
+      };
+      var next = runs.slice(at).find(shows);
+      if (next !== undefined) {
+        return { run: next, offset: 0, paragraph: start.paragraph };
+      }
+      var last = runs.slice(0, at).filter(shows).pop();
+      return last === undefined
+        ? start
+        : {
+            run: last,
+            offset: last.textContent.length,
+            paragraph: start.paragraph,
+          };
+    }
+    var step = start;
+    while (step !== null && step.run.hidden && step.run !== end.run) {
+      step = runAfter(step.run);
+    }
+    return step === null || step.run.hidden
+      ? start
+      : { run: step.run, offset: 0, paragraph: step.paragraph };
   }
 
   /// The line break @p stated covers with nothing else a reader sees, as
@@ -4745,7 +4785,7 @@
       // at the start of a paragraph the boundary itself is what goes, so the
       // range takes no character with it
       if (before.paragraph !== place.paragraph) {
-        return boundary(before, place);
+        return before.paragraph.hidden ? null : boundary(before, place);
       }
       return {
         start: {

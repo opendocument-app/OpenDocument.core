@@ -6,6 +6,8 @@ x-p,td,.odr-page-outer{position:relative}
    sheet says its own, more specifically. */
 td{vertical-align:top}
 x-p{display:block}
+/* Text the document hides; its paragraph states a `display` of its own. */
+x-p[hidden],x-s[hidden],br[hidden]{display:none!important}
 /* A run holds its text as is, spaces and tabs included, so the editor reads
    back what the document holds. The wrap mode stays the parent's, so a sheet
    cell keeps its `nowrap`. A tab goes to the next default tab stop of Word

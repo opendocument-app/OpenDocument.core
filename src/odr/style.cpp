@@ -63,6 +63,7 @@ void TextStyle::override(const TextStyle &other) {
   override_if_set(font_color, other.font_color);
   override_if_set(background_color, other.background_color);
   override_if_set(font_position, other.font_position);
+  override_if_set(hidden, other.hidden);
 }
 
 void ParagraphStyle::override(const ParagraphStyle &other) {

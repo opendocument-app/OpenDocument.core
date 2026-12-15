@@ -576,15 +576,18 @@ void html::translate_master_page(const MasterPage &masterPage,
 
 void html::translate_text(const Element &element, const WritingState &state) {
   const Text text = element.as_text();
+  const TextStyle style = text.style();
 
   state.out().write_element_begin(
-      "x-s",
-      HtmlElementOptions()
-          .set_inline(true)
-          .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
-            write_edit_address(element, state, clb);
-          })
-          .set_style(translate_text_style(text.style()), state.styles()));
+      "x-s", HtmlElementOptions()
+                 .set_inline(true)
+                 .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
+                   write_edit_address(element, state, clb);
+                   if (style.hidden.value_or(false)) {
+                     clb("hidden", "");
+                   }
+                 })
+                 .set_style(translate_text_style(style), state.styles()));
   // the editor reads the run's text back, so it is written as is
   state.out().out() << xml::escape_text(text.content());
   state.out().write_element_end("x-s");
@@ -593,16 +596,20 @@ void html::translate_text(const Element &element, const WritingState &state) {
 void html::translate_line_break(const Element &element,
                                 const WritingState &state) {
   const LineBreak line_break = element.as_line_break();
+  const TextStyle style = line_break.style();
 
   state.out().write_element_begin(
       "br", HtmlElementOptions()
                 .set_close_type(HtmlCloseType::none)
                 .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
                   write_edit_address(element, state, clb);
+                  if (style.hidden.value_or(false)) {
+                    clb("hidden", "");
+                  }
                 }));
   state.out().write_element_begin(
       "x-s", HtmlElementOptions().set_inline(true).set_style(
-                 translate_text_style(line_break.style())));
+                 translate_text_style(style)));
   state.out().write_element_end("x-s");
 }
 
@@ -620,6 +627,51 @@ void html::translate_page_break(const Element & /*element*/,
   state.out().write_element_end("div");
 }
 
+namespace {
+
+struct Shown final {
+  bool visible{false};
+  bool hidden{false};
+};
+
+/// Whether @p children hold something that shows, and else hidden text.
+Shown shown_of(const ElementRange &children) {
+  Shown result;
+  for (const Element child : children) {
+    if (result.visible) {
+      break;
+    }
+    switch (child.type()) {
+    case ElementType::bookmark:
+      break;
+    case ElementType::span:
+    case ElementType::link:
+    case ElementType::group: {
+      const Shown inner = shown_of(child.children());
+      result.visible = result.visible || inner.visible;
+      result.hidden = result.hidden || inner.hidden;
+    } break;
+    case ElementType::text:
+      if (!child.as_text().content().empty()) {
+        (child.as_text().style().hidden.value_or(false) ? result.hidden
+                                                        : result.visible) =
+            true;
+      }
+      break;
+    case ElementType::line_break:
+      (child.as_line_break().style().hidden.value_or(false) ? result.hidden
+                                                            : result.visible) =
+          true;
+      break;
+    default:
+      result.visible = true;
+    }
+  }
+  return result;
+}
+
+} // namespace
+
 void html::translate_paragraph(const Element &element,
                                const WritingState &state,
                                const std::string &marker,
@@ -633,6 +685,11 @@ void html::translate_paragraph(const Element &element,
           .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
             write_edit_address(element, state, clb);
             write_animations(element, state, clb);
+            // as in LibreOffice and Word, it takes no line
+            if (const Shown shown = shown_of(paragraph.children());
+                shown.hidden && !shown.visible) {
+              clb("hidden", "");
+            }
             if (const MasterPage master = paragraph.master_page(); master) {
               clb("data-odr-master-page", std::to_string(master.identifier()));
             }

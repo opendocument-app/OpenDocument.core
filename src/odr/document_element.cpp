@@ -565,7 +565,7 @@ void refuse_unwritable(const TableCellStyle &cell_style,
       cell_style.wrap_text.has_value() || text_style.font_name.has_value() ||
       text_style.font_shadow.has_value() ||
       text_style.background_color.has_value() ||
-      text_style.font_position.has_value()) {
+      text_style.font_position.has_value() || text_style.hidden.has_value()) {
     throw UnsupportedOperation();
   }
 }
@@ -825,7 +825,7 @@ void Text::set_style(const TextStyle &style) const {
   if (!exists_()) {
     return;
   }
-  if (style.font_shadow.has_value()) {
+  if (style.font_shadow.has_value() || style.hidden.has_value()) {
     throw UnsupportedOperation();
   }
   m_adapter2->text_set_style(m_identifier, style);

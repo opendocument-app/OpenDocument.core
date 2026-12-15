@@ -1,0 +1,95 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: text the document hides</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <div class="odr-text-flow" id="flow">
+      <x-p style="display:block;" data-odr-id="2" hidden><x-s data-odr-id="3" hidden>unseen</x-s><wbr></x-p>
+      <x-p style="display:block;" data-odr-id="4"><x-s data-odr-id="5">after</x-s><wbr></x-p>
+      <x-p style="display:block;" data-odr-id="6"><x-s data-odr-id="7" hidden>lead</x-s><x-s data-odr-id="8">tail</x-s><wbr></x-p>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var flow = document.getElementById("flow");
+      var source = flow.innerHTML;
+
+      function reset() {
+        odr.editing.disable();
+        flow.innerHTML = source;
+        odr.editing.committed();
+        odr.editing.enable();
+      }
+      function byId(id) {
+        return document.querySelector('[data-odr-id="' + id + '"]');
+      }
+      function select(from, start, to, end) {
+        window
+          .getSelection()
+          .setBaseAndExtent(
+            byId(from).firstChild,
+            start,
+            byId(to).firstChild,
+            end
+          );
+      }
+      function input(type, data) {
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", {
+            inputType: type,
+            data: data === undefined ? null : data,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      }
+      function texts() {
+        return [3, 5, 7, 8]
+          .map(function (id) {
+            return byId(id) === null ? "-" : byId(id).textContent;
+          })
+          .join();
+      }
+
+      note("text the document hides");
+      reset();
+      check(
+        "takes no room",
+        byId(2).offsetHeight === 0 && byId(7).offsetWidth === 0
+      );
+      select(5, 0, 5, 0);
+      input("deleteContentBackward");
+      check(
+        "Backspace joins no paragraph to one that does not show",
+        byId(5).closest("x-p") === byId(4) && byId(4).offsetHeight > 0,
+        texts()
+      );
+
+      reset();
+      select(7, 0, 7, 0);
+      input("insertText", "x");
+      check("typing goes beside it", texts() === "unseen,after,lead,xtail", texts());
+
+      reset();
+      select(3, 0, 5, 5);
+      input("insertText", "x");
+      check(
+        "and so does what replaces a selection that starts in it",
+        texts() === "unseen,x,lead,tail" && byId(5).offsetHeight > 0,
+        texts()
+      );
+    </script>
+  </body>
+</html>

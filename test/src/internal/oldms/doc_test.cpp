@@ -210,6 +210,7 @@ TEST(OldMs, doc_apply_character_sprms) {
     grpprl += doc_prl(0x0835, "\x01"); // bold: on
     grpprl += doc_prl(0x0836, "\x81"); // italic: invert style default -> on
     grpprl += doc_prl(0x0837, "\x80"); // strike: match style default -> off
+    grpprl += doc_prl(0x083C, "\x01"); // vanish: on
     grpprl += doc_prl(0x2A3E, "\x01"); // single underline
     grpprl += doc_prl(0x4A43, std::string("\x20\x00", 2)); // 32 half-points
     grpprl += doc_prl(0x4A4F, std::string("\x01\x00", 2)); // font index 1
@@ -219,6 +220,7 @@ TEST(OldMs, doc_apply_character_sprms) {
     EXPECT_EQ(style.font_weight, FontWeight::bold);
     EXPECT_EQ(style.font_style, FontStyle::italic);
     EXPECT_EQ(style.font_line_through, false);
+    EXPECT_EQ(style.hidden, true);
     EXPECT_EQ(style.font_underline, true);
     EXPECT_EQ(style.font_size, Measure("16pt"));
     EXPECT_EQ(style.font_name, "Courier New");

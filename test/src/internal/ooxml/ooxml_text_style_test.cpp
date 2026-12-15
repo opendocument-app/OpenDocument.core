@@ -921,3 +921,31 @@ TEST(ooxml_text_style, missing_or_external_theme_keeps_the_literal_font) {
           .font_name,
       "Fallback");
 }
+
+/// [ECMA-376] 17.3.2.41
+TEST(ooxml_text_style, vanish_hides_a_run_and_not_the_text_of_a_mark) {
+  using namespace odr::internal;
+  auto files = std::make_shared<VirtualFilesystem>();
+  files->copy(
+      std::make_shared<MemoryFile>(
+          R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>)"
+          R"(<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>a</w:t></w:r>)"
+          R"(<w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t>b</w:t></w:r></w:p>)"
+          R"(<w:p><w:pPr><w:rPr><w:vanish/></w:rPr></w:pPr>)"
+          R"(<w:r><w:t>c</w:t></w:r></w:p>)"
+          R"(</w:body></w:document>)"),
+      AbsPath("/word/document.xml"));
+  const odr::Document document(
+      std::make_shared<odr::internal::ooxml::text::Document>(
+          files, EncryptionState::not_encrypted));
+
+  const Element first = document.root_element().first_child();
+  const auto hidden = [](const Element &run) {
+    const Element text =
+        run.type() == ElementType::text ? run : run.first_child();
+    return text.as_text().style().hidden;
+  };
+  EXPECT_EQ(hidden(first.first_child()), true);
+  EXPECT_EQ(hidden(first.first_child().next_sibling()), false);
+  EXPECT_FALSE(hidden(first.next_sibling().first_child()).value_or(false));
+}

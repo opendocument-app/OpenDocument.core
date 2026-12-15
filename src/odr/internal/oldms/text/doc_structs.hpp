@@ -172,6 +172,7 @@ enum CharacterSprms : std::uint16_t {
   sprmCFBold = 0x0835,     //< ToggleOperand
   sprmCFItalic = 0x0836,   //< ToggleOperand
   sprmCFStrike = 0x0837,   //< ToggleOperand
+  sprmCFVanish = 0x083C,   //< ToggleOperand
   sprmCHighlight = 0x2A0C, //< Ico
   sprmCKul = 0x2A3E,       //< Kul; 0x00 = none
   sprmCIco = 0x2A42,       //< Ico (legacy palette color)

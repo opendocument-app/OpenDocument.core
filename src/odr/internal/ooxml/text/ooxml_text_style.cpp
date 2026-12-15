@@ -104,6 +104,9 @@ void resolve_text_style_(const pugi::xml_node node, TextStyle &result,
              shading.has_value()) {
     result.background_color = shading;
   }
+  if (const pugi::xml_node vanish = run_properties.child("w:vanish")) {
+    result.hidden = read_on_off_attribute(vanish);
+  }
 }
 
 void resolve_paragraph_style_(const pugi::xml_node node,
@@ -513,7 +516,10 @@ StyleRegistry::partial_paragraph_style(const pugi::xml_node node) const {
     result = style->resolved();
   }
   resolve_paragraph_style_(node, result.paragraph_style);
+  // [ECMA-376] 17.3.2.41: a hidden paragraph mark hides no text
+  const std::optional<bool> hidden = result.text_style.hidden;
   result.override(partial_text_style(paragraph_properties));
+  result.text_style.hidden = hidden;
 
   bool contextual_spacing = style != nullptr && style->contextual_spacing();
   if (const pugi::xml_node contextual_spacing_node =

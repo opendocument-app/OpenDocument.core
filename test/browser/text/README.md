@@ -11,6 +11,7 @@ open http://localhost:8734/empty.html
 open http://localhost:8734/slides.html
 open http://localhost:8734/lists.html
 open http://localhost:8734/objects.html
+open http://localhost:8734/hidden.html
 ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/text/serve
 open http://localhost:8734/concurrent.html   # ?seed=N repeats a run
 open http://localhost:8734/presence.html
@@ -45,6 +46,9 @@ refused.
 `objects.html` holds a picture, a table and a slide with a text box and a
 table frame: a press selects a picture, Escape a text box, and Delete,
 Backspace or `removeTable` takes the object away with one `removeElement`.
+
+`hidden.html` holds a paragraph and a run the document hides: neither takes
+room, and no edit starts in one, so what is typed shows.
 
 `lists.html` is an odt list as `translate` writes it, nested list and
 whitespace included: Enter opens the next item, Backspace and Delete join
