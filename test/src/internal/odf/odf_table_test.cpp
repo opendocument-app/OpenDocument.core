@@ -266,3 +266,32 @@ TEST(OdfTable, a_table_with_a_width_has_a_fixed_layout) {
       html.str().find("width:3cm;table-layout:fixed;overflow-wrap:break-word;"),
       std::string::npos);
 }
+
+/// The border of a nested table as wide as its cell reaches into the padding.
+TEST(OdfTable, a_nested_table_is_clipped_at_the_edge_of_its_cell) {
+  const std::string path =
+      (std::filesystem::current_path() / "odf_table_nested.fodt").string();
+  std::ofstream(path)
+      << R"(<?xml version="1.0" encoding="UTF-8"?>)"
+         R"(<office:document office:mimetype=")"
+         R"(application/vnd.oasis.opendocument.text">)"
+         R"(<office:automatic-styles>)"
+         R"(<style:style style:name="T" style:family="table">)"
+         R"(<style:table-properties style:width="3cm"/></style:style>)"
+         R"(<style:style style:name="C" style:family="table-cell">)"
+         R"(<style:table-cell-properties fo:padding="0.1cm"/></style:style>)"
+         R"(</office:automatic-styles><office:body><office:text>)"
+         R"(<table:table table:style-name="T"><table:table-column/>)"
+         R"(<table:table-row><table:table-cell table:style-name="C">)"
+         R"(<table:table table:style-name="T"><table:table-column/>)"
+         R"(<table:table-row><table:table-cell/></table:table-row>)"
+         R"(</table:table></table:table-cell></table:table-row>)"
+         R"(</table:table></office:text></office:body></office:document>)";
+
+  const Document document = odr::open(path).as_document_file().document();
+  std::ostringstream html;
+  html::translate(document, {}).list_views().at(0).write_html(html);
+  EXPECT_NE(
+      html.str().find(R"(<div style="overflow:hidden;margin-right:-0.1cm;">)"),
+      std::string::npos);
+}
