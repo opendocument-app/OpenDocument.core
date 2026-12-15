@@ -2016,6 +2016,10 @@
     table.setAttribute("cellspacing", "0");
     table.setAttribute("data-odr-id", String(id));
     table.style.width = "100%";
+    if (document.body.getAttribute("data-odr-table-layout") === "fixed") {
+      table.style.tableLayout = "fixed";
+      table.style.overflowWrap = "break-word";
+    }
     for (var column = 0; column < columns; ++column) {
       table.appendChild(document.createElement("col")).style.width =
         100 / columns + "%";

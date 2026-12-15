@@ -371,6 +371,9 @@ void write_body_begin(const Document &document, const WritingState &state) {
                   automatic != nullptr) {
                 clb("data-odr-automatic-color", automatic);
               }
+              if (document.file_type() == FileType::opendocument_text) {
+                clb("data-odr-table-layout", "fixed");
+              }
               // markdown has no more than these to write them in
               if (document.file_type() == FileType::markdown) {
                 clb("data-odr-formats",
