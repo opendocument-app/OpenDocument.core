@@ -55,6 +55,12 @@ public final class HtmlConfig {
    */
   public String hostMessageHandler = "";
 
+  /**
+   * The origin of the page that embeds the view in a frame, which may then call the page's API with
+   * {@code postMessage}. Empty takes no calls.
+   */
+  public String hostOrigin = "";
+
   public boolean textDocumentMargin = false;
   public boolean textDocumentPagination = false;
   public boolean textDocumentPageBreaks = true;

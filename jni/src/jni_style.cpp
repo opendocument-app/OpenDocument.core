@@ -927,6 +927,7 @@ jobject html_config_to_java(JNIEnv *env, const odr::HtmlConfig &config) {
   set_object("sheetEditOnClick", "Ljava/lang/Boolean;",
              box_boolean(env, config.sheet_edit_on_click));
   set_string("hostMessageHandler", config.host_message_handler);
+  set_string("hostOrigin", config.host_origin);
   set_boolean("textDocumentMargin", config.text_document_margin);
   set_boolean("textDocumentPagination", config.text_document_pagination);
   set_boolean("textDocumentPageBreaks", config.text_document_page_breaks);
@@ -1093,6 +1094,7 @@ odr::HtmlConfig html_config_from_java(JNIEnv *env, jobject config) {
     env->DeleteLocalRef(on_click);
   }
   result.host_message_handler = get_string("hostMessageHandler");
+  result.host_origin = get_string("hostOrigin");
   result.text_document_margin = get_boolean("textDocumentMargin");
   result.text_document_pagination = get_boolean("textDocumentPagination");
   result.text_document_page_breaks = get_boolean("textDocumentPageBreaks");

@@ -123,6 +123,35 @@ supported.
   in a Web Worker. Pass `doc.handle` across `postMessage`, never the
   `Document`.
 
+## Talking to the document in its frame
+
+Render with `hostOrigin` to call the document's API from the page around it,
+also where the frame is sandboxed and its window out of reach:
+
+```js
+const doc = odr.open(bytes, { name, hostOrigin: location.origin });
+const { html } = doc.render(0);
+frame.sandbox = 'allow-scripts';
+frame.srcdoc = html;
+
+addEventListener('message', (event) => {
+  if (event.source !== frame.contentWindow) return;
+  const { type, detail } = JSON.parse(event.data);
+  if (type === 'ready') {
+    // detail: what this document offers
+    frame.contentWindow.postMessage({ call: 'editing.enable' }, '*');
+    frame.contentWindow.postMessage({ id: 1, call: 'getPosition' }, '*');
+  } else if (type === 'answer') {
+    // { id, value } or { id, error }
+  }
+});
+```
+
+A sandboxed frame has no origin to name, hence the `'*'`. The document takes
+calls only from its parent window, only from that origin, and only of a fixed
+list of functions that take and answer JSON. Every `odr.on*` callback arrives
+the same way.
+
 ## Content-Security-Policy
 
 A frame inherits the embedding page's policy, so the embedder's CSP decides

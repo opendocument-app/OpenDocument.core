@@ -290,6 +290,7 @@ HtmlConfig wasm::to_html_config(const emscripten::val &value) {
     config.sheet_edit_on_click = on_click.as<bool>();
   }
   read(value, "hostMessageHandler", config.host_message_handler);
+  read(value, "hostOrigin", config.host_origin);
   read(value, "textDocumentMargin", config.text_document_margin);
   read(value, "textDocumentPagination", config.text_document_pagination);
   read(value, "textDocumentPageBreaks", config.text_document_page_breaks);

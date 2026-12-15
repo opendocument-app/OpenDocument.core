@@ -253,6 +253,21 @@ export interface ReadingPosition {
   y?: number;
 }
 
+/** A call of the page's API, posted to a frame rendered with `hostOrigin`: `call` is the name
+ * below `odr`, such as `editing.format`. */
+export interface HostCall {
+  call: string;
+  args?: unknown[];
+  /** Asks for an `answer` with this id. */
+  id?: string | number;
+}
+
+/** What a page rendered with `hostOrigin` posts, as a JSON string: an `odr.on*` callback by its
+ * name without `on`, or the `answer` to a call. */
+export type HostMessage =
+  | { type: "answer"; detail: { id: string | number; value?: unknown; error?: string } }
+  | { type: string; detail: unknown };
+
 /** What `odr.onReady` of a rendered page tells, and `odr.getCapabilities()`
  * answers. */
 export interface PageCapabilities {
@@ -584,6 +599,9 @@ export interface HtmlConfig {
   sheetEditOnClick?: boolean;
   /** The function, as a path from `window`, that takes every `odr.on*` callback as a JSON string. */
   hostMessageHandler?: string;
+  /** The origin of the page that embeds the html in a frame, such as `location.origin`. That page
+   * then posts a `HostCall` to the frame and gets `HostMessage`s back; see the README. */
+  hostOrigin?: string;
   textDocumentMargin?: boolean;
   /** Progressive block pagination; runtime controls are odr.pagination. */
   textDocumentPagination?: boolean;

@@ -1,0 +1,115 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>host bridge checks: calls into a frame</title>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script>
+      // A frame as a sandboxed host shows one: an opaque origin, whose window
+      // the page cannot reach into.
+      function frame(origin, body) {
+        var element = document.createElement("iframe");
+        element.sandbox = "allow-scripts";
+        element.srcdoc =
+          '<!doctype html><base href="' + location.href + '">' +
+          '<body data-odr-editable="true" data-odr-keyboard="">' +
+          (body ||
+            ["error-codes", "editing", "blocks", "search", "viewport"]
+              .map(function (name) {
+                return '<script src="' + name + '.js"><\/script>';
+              })
+              .join("") +
+              "<script>window.odr.hostOrigin = " + JSON.stringify(origin) + ";<\/script>" +
+              '<script src="host-bridge.js"><\/script>');
+        document.body.appendChild(element);
+        return element.contentWindow;
+      }
+      var got = new Map();
+      window.addEventListener("message", function (event) {
+        if (!got.has(event.source)) {
+          got.set(event.source, []);
+        }
+        got.get(event.source).push(
+          typeof event.data === "string" ? JSON.parse(event.data) : event.data
+        );
+      });
+      function of(target, type) {
+        return (got.get(target) || []).filter(function (message) {
+          return message.type === type;
+        });
+      }
+      function answer(target, id) {
+        var found = of(target, "answer").find(function (message) {
+          return message.detail.id === id;
+        });
+        return found && found.detail;
+      }
+
+      var shown = frame(location.origin);
+      var other = frame("https://example.org");
+      var any = frame("*");
+      var none = frame("null");
+      // a page of the same parent, which reaches its sibling through `parent`
+      var sibling = frame(
+        "",
+        "<script>addEventListener('message', function () {" +
+          "parent.frames[0].postMessage({ id: 'sibling', call: 'getZoom' }, '*');" +
+          "});<\/script>"
+      );
+
+      window.addEventListener("load", function () {
+        setTimeout(function () {
+          check(
+            "the frame tells its host it is ready",
+            of(shown, "ready").length === 1 && of(shown, "ready")[0].detail.search === true,
+            got.get(shown)
+          );
+          [shown, other, any, none].forEach(function (target) {
+            target.postMessage({ id: 1, call: "setZoom", args: [2] }, "*");
+            target.postMessage({ id: 2, call: "getZoom" }, "*");
+          });
+          shown.postMessage({ call: "editing.enable" }, "*");
+          shown.postMessage({ id: "on", call: "editing.isEnabled" }, "*");
+          shown.postMessage({ id: 3, call: "preparePrint" }, "*");
+          shown.postMessage({ id: 4, call: "editing.constructor", args: ["return 1"] }, "*");
+          shown.postMessage({ id: 5, call: "__proto__.toString" }, "*");
+          shown.postMessage({ id: 6, call: "annotation.undo" }, "*");
+          shown.postMessage({ id: 7, call: "editing.attach", args: [{}] }, "*");
+          shown.postMessage("not a call", "*");
+          shown.postMessage(null, "*");
+          sibling.postMessage("go", "*");
+
+          setTimeout(function () {
+            check("a call is made and answered", answer(shown, 2) && answer(shown, 2).value === 2, got.get(shown));
+            check("a callback comes the same way", of(shown, "zoomChange").length === 1, of(shown, "zoomChange"));
+            check("a call without an id is made", answer(shown, "on").value === true, answer(shown, "on"));
+            check(
+              "and gets no answer",
+              of(shown, "answer").every(function (message) {
+                return message.detail.id !== undefined;
+              })
+            );
+            check("a promise is waited for", answer(shown, 3).value.complete === true, answer(shown, 3));
+            check(
+              "what is not listed is refused",
+              [4, 5, 7].every(function (id) {
+                return /^no such call/.test(answer(shown, id).error);
+              }),
+              [answer(shown, 4), answer(shown, 5), answer(shown, 7)]
+            );
+            check("what the page does not have says so", /^not in this page/.test(answer(shown, 6).error), answer(shown, 6));
+            check("a sibling gets no call through", answer(shown, "sibling") === undefined);
+            check(
+              "a frame for another origin posts and answers nothing",
+              !got.has(other) && !got.has(any) && !got.has(none),
+              [got.get(other), got.get(any), got.get(none)]
+            );
+          }, 800);
+        }, 800);
+      });
+    </script>
+  </body>
+</html>

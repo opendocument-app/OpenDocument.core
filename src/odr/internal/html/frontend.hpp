@@ -113,7 +113,7 @@ void write_pdf_annotation_script(const WritingState &state);
 /// Holds the reading position.
 void write_viewport_script(const WritingState &state);
 /// Last in the body, after every script that sets an `odr.on*` default.
-/// Nothing unless `HtmlConfig::host_message_handler` names a function.
+/// Nothing unless `HtmlConfig::host_message_handler` or `host_origin` is set.
 void write_host_bridge_script(const WritingState &state);
 
 /// What the corresponding `write_*` calls would link, without writing anything:

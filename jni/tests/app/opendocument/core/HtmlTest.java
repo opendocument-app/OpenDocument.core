@@ -114,6 +114,7 @@ class HtmlTest {
     config.editingFramePrompt = "Tippen";
     config.pdfAnnotationMarkOnSelection = true;
     config.hostMessageHandler = "reader.postMessage";
+    config.hostOrigin = "https://example.org";
 
     DecodedFile file = Odr.open(TestFiles.odtFile(tempDir).toString());
     HtmlConfig readBack = Html.translate(file, config).config();
@@ -132,6 +133,7 @@ class HtmlTest {
     assertEquals("Tippen", readBack.editingFramePrompt);
     assertTrue(readBack.pdfAnnotationMarkOnSelection);
     assertEquals("reader.postMessage", readBack.hostMessageHandler);
+    assertEquals("https://example.org", readBack.hostOrigin);
   }
 
   /** Proves the scope crosses JNI; the C++ suite covers the rest. */

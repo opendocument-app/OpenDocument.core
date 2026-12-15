@@ -138,6 +138,7 @@ void odr_python::bind_html(py::module_ &m) {
                      &odr::HtmlConfig::sheet_edit_on_click)
       .def_readwrite("host_message_handler",
                      &odr::HtmlConfig::host_message_handler)
+      .def_readwrite("host_origin", &odr::HtmlConfig::host_origin)
       .def_readwrite("text_document_margin",
                      &odr::HtmlConfig::text_document_margin)
       .def_readwrite("text_document_pagination",
