@@ -72,6 +72,8 @@
     "searchDone",
     "resetSearch",
     "goToCell",
+    "sheet.setGrid",
+    "sheet.hasGrid",
     "generateDiff",
     "pagination.getOptions",
     "pagination.setOptions",
@@ -126,6 +128,8 @@
     "editing.getOperations",
     "editing.committed",
     "editing.loadFormulas",
+    "editing.setSheetOptions",
+    "editing.getSheetOptions",
     "editing.insertRows",
     "editing.deleteRows",
     "editing.insertColumns",
@@ -148,6 +152,15 @@
     "editing.removeTableRow",
     "editing.insertTableColumn",
     "editing.removeTableColumn",
+    // without a `submit`, which no message carries, `connect` streams through
+    // the callbacks
+    "editing.connect",
+    "editing.disconnect",
+    "editing.isConnected",
+    "editing.receive",
+    "editing.revision",
+    "editing.peers",
+    "editing.follow",
   ];
 
   function run(call, args) {

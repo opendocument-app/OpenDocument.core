@@ -104,7 +104,9 @@ odr.editing.disconnect();
 Over a WebView, `submit` is the `host_message_handler` bridge from
 [editing](editing.md) decision 2 with a `transaction` message type, and the
 host calls `odr.editing.receive` with a JSON string. In a browser the host
-script wires it to a socket or to a wasm session.
+script wires it to a socket or to a wasm session. Around a sandboxed frame,
+`HtmlConfig::host_origin` carries both ways, with a `connect` that names no
+`submit`.
 
 | Host | Flow |
 |---|---|

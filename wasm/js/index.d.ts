@@ -262,11 +262,36 @@ export interface HostCall {
   id?: string | number;
 }
 
-/** What a page rendered with `hostOrigin` posts, as a JSON string: an `odr.on*` callback by its
- * name without `on`, or the `answer` to a call. */
+/** An `odr.on*` callback, by its name without `on`. */
+export type HostCallback =
+  | "editModeChange"
+  | "editChange"
+  | "editRefused"
+  | "cellsStale"
+  | "selectionChange"
+  | "annotationChange"
+  | "annotationRefused"
+  | "annotationToolChange"
+  | "searchChange"
+  | "pageChange"
+  | "paginationChange"
+  | "textScaleChange"
+  | "chunksLoaded"
+  | "printReady"
+  | "positionReached"
+  | "ready"
+  | "transaction"
+  | "presence"
+  | "readAloud"
+  | "presentationChange"
+  | "error"
+  | "zoomChange";
+
+/** What a page rendered with `hostOrigin` posts, as a JSON string: a callback, or the `answer` to
+ * a call. */
 export type HostMessage =
   | { type: "answer"; detail: { id: string | number; value?: unknown; error?: string } }
-  | { type: string; detail: unknown };
+  | { type: HostCallback; detail: unknown };
 
 /** What `odr.onReady` of a rendered page tells, and `odr.getCapabilities()`
  * answers. */

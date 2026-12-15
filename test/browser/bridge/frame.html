@@ -77,6 +77,9 @@
           shown.postMessage({ id: 4, call: "editing.constructor", args: ["return 1"] }, "*");
           shown.postMessage({ id: 5, call: "__proto__.toString" }, "*");
           shown.postMessage({ id: 6, call: "annotation.undo" }, "*");
+          shown.postMessage({ id: 8, call: "editing.connect", args: [{ client: 3 }] }, "*");
+          shown.postMessage({ id: 9, call: "editing.peers" }, "*");
+          shown.postMessage({ id: 10, call: "editing.receive", args: [{ type: "none" }] }, "*");
           shown.postMessage({ id: 7, call: "editing.attach", args: [{}] }, "*");
           shown.postMessage("not a call", "*");
           shown.postMessage(null, "*");
@@ -99,6 +102,13 @@
                 return /^no such call/.test(answer(shown, id).error);
               }),
               [answer(shown, 4), answer(shown, 5), answer(shown, 7)]
+            );
+            check(
+              "a host can connect and push",
+              [8, 9, 10].every(function (id) {
+                return "value" in answer(shown, id);
+              }),
+              [answer(shown, 8), answer(shown, 9), answer(shown, 10)]
             );
             check("what the page does not have says so", /^not in this page/.test(answer(shown, 6).error), answer(shown, 6));
             check("a sibling gets no call through", answer(shown, "sibling") === undefined);
