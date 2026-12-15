@@ -16,6 +16,11 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+- A table in an OpenDocument text or slide keeps its column widths, and a word
+  wider than its column breaks. Wide content pushed the table off the page.
+
+## v7.15.1 - 2026-12-15
+
 - In a paginated text, typing after a paragraph became a list item, as `- `
   at its start makes it, stays in that paragraph. It went into another one.
 - A list change keeps the caret or the selection where it was. It selected
@@ -47,8 +52,6 @@ The release run heads these entries with the version and opens a fresh
   dark fill turned white.
 - A link selected whole takes formatting and typing. It showed the handles of
   a picture and took neither.
-- A table in an OpenDocument text or slide keeps its column widths, and a word
-  wider than its column breaks. Wide content pushed the table off the page.
 
 ## v7.15.0 - 2026-12-14
 
