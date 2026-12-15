@@ -73,6 +73,17 @@ std::string read_line(std::istream &in) {
   return util::stream::read_line(in, false);
 }
 
+/// How many UTF-16 code units @p line, in UTF-8, is in the page, where an empty
+/// line is a `br`, which counts as one.
+std::size_t page_length(const std::string_view line) {
+  std::size_t result = 0;
+  for (const char c : line) {
+    const auto byte = static_cast<std::uint8_t>(c);
+    result += (byte & 0xc0) == 0x80 ? 0 : byte >= 0xf0 ? 2 : 1;
+  }
+  return std::max<std::size_t>(result, 1);
+}
+
 /// The lines from @p in, @p count of them at most, the first of which is line
 /// @p first. A chunk has style containment, so the line counter does not count
 /// on past it, and its first line sets where it starts.
@@ -291,6 +302,7 @@ public:
       }
       if (placeholder) {
         HtmlAttributesVector attributes{
+            {"data-odr-chunk-length", std::to_string(all.lengths[index])},
             {"data-odr-chunk", std::to_string(index)},
             {"data-odr-chunk-src", chunk_path(index)}};
         resources.emplace_back(
@@ -386,11 +398,13 @@ public:
   }
 
 protected:
-  /// The text, how many lines it has, and where each chunk starts in it.
+  /// The text, how many lines it has, where each chunk starts in it, and the
+  /// @ref page_length of each chunk.
   struct Lines final {
     std::string text;
     std::size_t count{0};
     std::vector<std::size_t> offsets;
+    std::vector<std::size_t> lengths;
 
     /// The text of chunks [@p first, @p end) alone, so a request copies what
     /// it reads and not the whole text.
@@ -420,9 +434,9 @@ protected:
     while (!in.eof()) {
       if (result.count % chunk_lines == 0) {
         result.offsets.push_back(static_cast<std::size_t>(in.tellg()));
+        result.lengths.push_back(0);
       }
-      NullStream null;
-      util::stream::pipe_line(in, null, false);
+      result.lengths.back() += page_length(read_line(in));
       ++result.count;
     }
     return result;

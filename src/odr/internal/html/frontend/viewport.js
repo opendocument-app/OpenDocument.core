@@ -1172,12 +1172,25 @@
       : /^(SCRIPT|STYLE|TEMPLATE)$/.test(node.nodeName);
   }
 
-  function sizeOf(leaf) {
-    return leaf.nodeType === Node.TEXT_NODE ? leaf.length : 1;
+  // A chunk of a text file that has not loaded, which states its length.
+  function isUnloaded(node) {
+    return (
+      node.nodeType === Node.ELEMENT_NODE &&
+      node.hasAttribute("data-odr-chunk-src") &&
+      node.hasAttribute("data-odr-chunk-length")
+    );
   }
 
-  // Calls @p visit with the text nodes and atoms under @p element in order,
-  // until it answers true.
+  function sizeOf(leaf) {
+    return leaf.nodeType === Node.TEXT_NODE
+      ? leaf.length
+      : isUnloaded(leaf)
+      ? Number(leaf.getAttribute("data-odr-chunk-length"))
+      : 1;
+  }
+
+  // Calls @p visit with the text nodes, atoms and unloaded chunks under
+  // @p element in order, until it answers true.
   function eachLeaf(element, visit) {
     var walk = document.createTreeWalker(
       element,
@@ -1190,7 +1203,9 @@
           ) {
             return NodeFilter.FILTER_REJECT;
           }
-          return node.nodeType === Node.TEXT_NODE || isAtom(node)
+          return node.nodeType === Node.TEXT_NODE ||
+            isAtom(node) ||
+            isUnloaded(node)
             ? NodeFilter.FILTER_ACCEPT
             : NodeFilter.FILTER_SKIP;
         },
@@ -1282,6 +1297,10 @@
       if (box.height > 0 && !reaches(box)) {
         continue;
       }
+      if (isUnloaded(node) && box.height > 0) {
+        var above = Math.max(0, -box.top) / box.height;
+        return { leaf: node, offset: Math.floor(above * sizeOf(node)) };
+      }
       if (isAtom(node)) {
         if (box.height > 0) {
           return { leaf: node, offset: 0 };
@@ -1344,6 +1363,9 @@
       for (var j = 0; j < blocks.length && blocks[j] !== source; ++j) {
         text += textLength(blocks[j]);
       }
+      if (isUnloaded(top.leaf)) {
+        return { text: text, y: 0 };
+      }
       var line = leafBox(top.leaf, top.offset);
       return { text: text, y: line.height ? -line.top / line.height : 0 };
     }
@@ -1352,6 +1374,22 @@
       return sum + textLength(block);
     }, 0);
     return { text: length, y: 0 };
+  }
+
+  // The box a place on @p page is a fraction of. That of a sheet is its rows,
+  // as the empty grid around them grows with the view.
+  function placeBox(page) {
+    var rows = page.querySelectorAll(".odr-sheet-rows");
+    if (rows.length === 0) {
+      return boxOf(page);
+    }
+    var first = boxOf(rows[0]);
+    return {
+      left: first.left,
+      top: first.top,
+      width: first.width,
+      height: boxOf(rows[rows.length - 1]).bottom - first.top,
+    };
   }
 
   // Where the reader is, for `setPosition` in this or another render of the
@@ -1368,7 +1406,7 @@
     if (page === null && pageList.length > 0) {
       page = pageList[pageList.length - 1];
     }
-    var box = boxOf(page || body);
+    var box = placeBox(page || body);
     return {
       page: page === null ? 0 : pageIndex(page),
       x: box.width ? -box.left / box.width : 0,
@@ -1388,29 +1426,30 @@
     return found;
   }
 
-  // The block the text position @p text is in, and the offset in it.
+  // The index in @p blocks of the one the text position @p text is in, and the
+  // offset in it.
   function blockAt(blocks, text) {
     var last = null;
     for (var i = 0; i < blocks.length; ++i) {
       var length = textLength(blocks[i]);
       if (length > 0) {
         if (text < length) {
-          return { block: blocks[i], offset: text };
+          return { blocks: blocks, index: i, offset: text };
         }
-        last = { block: blocks[i], offset: length - 1 };
+        last = { blocks: blocks, index: i, offset: length - 1 };
       }
       text -= length;
     }
     return last;
   }
 
-  // Where @p place is now, as what `restore` takes; null while it is not laid
-  // out.
-  function placeOfText(place) {
-    var element = place.block;
-    var offset = place.offset;
+  // Where the line at @p offset of @p block is, as what `restore` takes, with
+  // @p y of it above the viewport; null while it is not laid out, undefined
+  // where nothing from there on in the block shows.
+  function placeInBlock(block, offset, y) {
+    var element = block;
     if (odr.documentView && odr.documentView.active()) {
-      element = odr.documentView.reach(place.block, offset);
+      element = odr.documentView.reach(block, offset);
       if (element === null) {
         return null;
       }
@@ -1418,40 +1457,64 @@
     }
     var at = leafAt(element, offset);
     if (at === null) {
+      return undefined;
+    }
+    var leaf = at.leaf;
+    showElement(leaf.nodeType === Node.TEXT_NODE ? leaf.parentElement : leaf);
+    if (isUnloaded(leaf)) {
+      // it goes on once the chunk is filled
       return null;
     }
-    showElement(
-      at.leaf.nodeType === Node.TEXT_NODE ? at.leaf.parentElement : at.leaf
-    );
-    var line = leafBox(at.leaf, at.offset);
+    var line = leafBox(leaf, at.offset);
     if (line.height === 0) {
-      // collapsed white space, or folded
+      // collapsed white space, hidden or folded
       var passed = false;
-      eachLeaf(element, function (leaf) {
+      eachLeaf(element, function (next) {
         if (passed) {
+          leaf = next;
           line = leafBox(leaf, 0);
         }
-        passed = passed || leaf === at.leaf;
+        passed = passed || next === at.leaf;
         return line.height > 0;
       });
+      if (line.height === 0) {
+        return undefined;
+      }
     }
-    var box = boxOf(element);
-    if (line.height === 0 || box.height === 0) {
-      return null;
+    // the closest box, as what is above it may yet change its height
+    var holder = leaf.nodeType === Node.TEXT_NODE ? leaf.parentElement : leaf;
+    var box = boxOf(holder);
+    if (box.height === 0) {
+      holder = element;
+      box = boxOf(holder);
     }
     // what was above the line elsewhere must not push it out of sight here
     var into = Math.max(
-      place.y * line.height,
+      y * line.height,
       -Math.min(window.innerHeight / 2, Math.max(0, window.innerHeight - line.height))
     );
     return {
-      element: element,
+      element: holder,
       x: null,
       y: 0,
       top: false,
       intoX: 0,
-      intoY: (line.top + into - box.top) / box.height,
+      intoY: box.height ? (line.top + into - box.top) / box.height : 0,
     };
+  }
+
+  // The same for @p place, or for the next block that shows, else the one
+  // before.
+  function placeOfText(place) {
+    var blocks = place.blocks;
+    var found = placeInBlock(blocks[place.index], place.offset, place.y);
+    for (var i = place.index + 1; found === undefined && i < blocks.length; ++i) {
+      found = placeInBlock(blocks[i], 0, 0);
+    }
+    for (i = place.index - 1; found === undefined && i >= 0; --i) {
+      found = placeInBlock(blocks[i], 0, 0);
+    }
+    return found === undefined ? null : found;
   }
 
   function placeOfPage(position) {
@@ -1466,14 +1529,31 @@
     if (page !== null) {
       showElement(page);
     }
-    return {
-      element: page || body,
+    var element = page || body;
+    var target = {
+      element: element,
       x: position.x === undefined ? null : 0,
       y: 0,
       top: false,
       intoX: position.x || 0,
       intoY: position.y || 0,
     };
+    var rows = element.querySelectorAll(".odr-sheet-rows");
+    if (position.y === undefined || rows.length === 0) {
+      return target;
+    }
+    // the rows at the place, as those above may yet change their height
+    var whole = placeBox(element);
+    var top = whole.top + position.y * whole.height;
+    var i = 0;
+    while (i < rows.length - 1 && boxOf(rows[i]).bottom <= top) {
+      ++i;
+    }
+    showElement(rows[i]);
+    var box = boxOf(rows[i]);
+    target.element = rows[i];
+    target.intoY = box.height ? (top - box.top) / box.height : 0;
+    return target;
   }
 
   function seek() {
@@ -1524,6 +1604,13 @@
     endSeek();
   }
 
+  // a chunk of the text, the one gone to or one above it
+  document.addEventListener("odr-chunk-filled", function () {
+    if (seeking !== null && seeking.place) {
+      seek();
+    }
+  });
+
   function isFraction(value) {
     return value === undefined || (typeof value === "number" && isFinite(value));
   }
@@ -1567,7 +1654,10 @@
         resolve: resolve,
         timer: setTimeout(
           endSeek,
-          typeof limit === "number" && limit >= 0 ? limit : 30000
+          // a longer delay than a timer takes would end at once
+          typeof limit === "number" && limit >= 0
+            ? Math.min(limit, 0x7fffffff)
+            : 30000
         ),
       };
       seek();

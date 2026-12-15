@@ -247,6 +247,103 @@
       check(there < 20 && jump.odr.setPage(19) === true, "setPage takes a page not laid out yet", there);
       await delay(1200);
       check(jump.odr.getPage() === 19, "and goes there", jump.odr.getPage());
+
+      // a page as @p body states it, with the scripts of a view
+      async function plain(body) {
+        var frame = document.createElement("iframe");
+        frame.style.cssText = "width:500px;height:300px;border:0";
+        document.body.appendChild(frame);
+        var loaded = new Promise(function (resolve) {
+          frame.onload = resolve;
+        });
+        frame.src = URL.createObjectURL(
+          new Blob(
+            [
+              '<!doctype html><base href="' + location.href + '">' +
+                "<style>body{margin:0;font:16px/20px sans-serif}" +
+                ".odr-chunk:empty{height:2000px}</style><body>" +
+                body +
+                '<script src="viewport.js"><\/script>',
+            ],
+            { type: "text/html" },
+          ),
+        );
+        await loaded;
+        await delay(200);
+        return frame.contentWindow;
+      }
+      // a text file of five chunks, the later ones loaded as they come near
+      function textLines(chunk) {
+        var html = "";
+        for (var n = 0; n < 100; ++n)
+          html += "<div>Line " + (1000 + chunk * 100 + n) + "</div>";
+        return html;
+      }
+      function textFile(lazy) {
+        var html = '<div class="odr-text-body">';
+        for (var c = 0; c < 5; ++c)
+          html +=
+            lazy && c > 0
+              ? '<div class="odr-chunk" data-odr-chunk-length="900" data-odr-chunk="' + c +
+                '" data-odr-chunk-src="data:text/javascript,' +
+                encodeURIComponent("odr.chunks.fill(" + c + ',"' + textLines(c) + '")') +
+                '"></div>'
+              : '<div class="odr-chunk">' + textLines(c) + "</div>";
+        return html + "</div>";
+      }
+      var full = await plain(textFile(false));
+      full.scrollTo(0, 350 * 20);
+      var line = full.odr.getPosition();
+      check(line.text === 350 * 9, "a text file answers its line", line);
+      var loads = await plain(textFile(true));
+      check(
+        (await loads.odr.setPosition(line)) === true &&
+          loads.document.elementFromPoint(20, 5).textContent === "Line 1350",
+        "a chunk that has not loaded is gone to",
+        loads.document.elementFromPoint(20, 5).textContent,
+      );
+      check(
+        loads.odr.getPosition().text === line.text &&
+          loads.document.querySelector("[data-odr-chunk-src]") !== null,
+        "and those before it count unloaded",
+        loads.odr.getPosition(),
+      );
+
+      var hidden = await plain(
+        '<div class="odr-pagination-original"><div class="odr-text-flow"><p>' +
+          "shown ".repeat(2000) + "</p><p hidden>not shown</p></div></div>",
+      );
+      var started = performance.now();
+      check(
+        (await hidden.odr.setPosition({ text: 12003 })) === true &&
+          performance.now() - started < 5000,
+        "a place in hidden text at the end is the text that shows",
+      );
+
+      function sheet(filler) {
+        return (
+          '<div class="odr-page"><table class="odr-sheet-rows">' +
+          "<tr><td>cell</td></tr>".repeat(200) +
+          '</table><div style="height:' + filler + 'px"></div></div>'
+        );
+      }
+      var small = await plain(sheet(500));
+      small.scrollTo(0, 2000);
+      var grown = await plain(sheet(5000));
+      await grown.odr.setPosition(small.odr.getPosition());
+      check(
+        Math.abs(grown.scrollY - 2000) < 2,
+        "the empty grid of a sheet does not move its place",
+        grown.scrollY,
+      );
+
+      var endless = await open("pages", "", true);
+      var ended = null;
+      endless.odr.setPosition(position, { timeout: Infinity }).then(function (value) {
+        ended = value;
+      });
+      await delay(1500);
+      check(ended === true, "no limit is none", ended);
     } catch (error) {
       check(false, "harness: " + error.message);
     }
