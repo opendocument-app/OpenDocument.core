@@ -29,7 +29,8 @@ stated size, and the text read stays put in a flow, in pages and one page at a
 time.
 `position.html` takes `odr.getPosition()` in one layout of a text and goes to
 it in others with `odr.setPosition`, through a relayout, a reader who scrolls
-away and pages that are not laid out yet.
+away and pages that are not laid out yet. It also checks that a relayout alone
+keeps the place, in both layouts.
 
 A 2,000-paragraph source checks that work stops beyond the viewport. Shorter
 sources cover manual breaks, different page dimensions, first/continuing

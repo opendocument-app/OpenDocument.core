@@ -553,6 +553,16 @@
   }
   window.addEventListener("wheel", interrupted, { passive: true });
   window.addEventListener("touchstart", interrupted, { passive: true });
+  // a finger down since before a relayout, once the place is there again
+  window.addEventListener(
+    "touchmove",
+    function () {
+      if (seeking !== null && seeking.reached) {
+        interrupted();
+      }
+    },
+    { passive: true }
+  );
   window.addEventListener("keydown", interrupted);
   // dragging the scroll bar
   window.addEventListener("mousedown", interrupted, { passive: true });
@@ -1644,11 +1654,46 @@
     if (ended.place && odr.documentView && odr.documentView.active()) {
       odr.documentView.reach(null);
     }
+    if (ended.resolve === null) {
+      return;
+    }
     ended.resolve(ended.reached);
     if (typeof odr.onPositionReached === "function") {
       odr.onPositionReached({ reached: ended.reached });
     }
   }
+
+  // Goes to @p position, and to @p place in the text if it is one. A null
+  // @p resolve holds it without a word to the host.
+  function startSeek(position, place, limit, resolve) {
+    seeking = {
+      position: Object.assign({}, position),
+      place: place,
+      reached: false,
+      resolve: resolve,
+      timer: setTimeout(endSeek, limit),
+    };
+  }
+
+  // Pagination lays the text out anew over several frames, and a scroll offset
+  // is another place until it is done.
+  document.addEventListener("odr-pagination-leave", function () {
+    if (wantedPage !== null) {
+      // the reader is on the way to another page
+      return;
+    }
+    var top = window.scrollY <= 0 && (!single || currentIndex === 0);
+    var blocks = seeking === null && !top ? textBlocks() : null;
+    if (blocks === null) {
+      return;
+    }
+    var position = textPosition(blocks);
+    var place = blockAt(blocks, position.text);
+    if (place !== null) {
+      place.y = position.y;
+      startSeek(position, place, 30000, null);
+    }
+  });
 
   // The page stood still at the place. A font that arrives lays it out anew.
   function settled() {
@@ -1710,19 +1755,15 @@
     }
     var limit = options && options.timeout;
     return new Promise(function (resolve) {
-      seeking = {
-        position: Object.assign({}, position),
-        place: place,
-        reached: false,
-        resolve: resolve,
-        timer: setTimeout(
-          endSeek,
-          // a longer delay than a timer takes would end at once
-          typeof limit === "number" && limit >= 0
-            ? Math.min(limit, 0x7fffffff)
-            : 30000
-        ),
-      };
+      startSeek(
+        position,
+        place,
+        // a longer delay than a timer takes would end at once
+        typeof limit === "number" && limit >= 0
+          ? Math.min(limit, 0x7fffffff)
+          : 30000,
+        resolve
+      );
       seek();
     });
   };
