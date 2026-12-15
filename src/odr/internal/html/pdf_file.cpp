@@ -1220,8 +1220,6 @@ lift_group_text(std::vector<pdf::PageElement> elements) {
   return result;
 }
 
-/// A page's content stream, then the annotation appearances painting on top of
-/// it (ISO 32000-1 12.5.5).
 /// The crop box as displayed: `/Rotate` turns the page clockwise (7.7.3.3), so
 /// a quarter turn swaps what the reader sees as its width and height.
 HtmlPageSize shown_size(const pdf::Page &page) {
@@ -1232,6 +1230,8 @@ HtmlPageSize shown_size(const pdf::Page &page) {
                       : HtmlPageSize{width, height};
 }
 
+/// A page's content stream, then the annotation appearances painting on top of
+/// it (ISO 32000-1 12.5.5).
 std::vector<pdf::PageElement> page_elements(const pdf::Page &page,
                                             const std::string &content,
                                             const Logger &logger) {
