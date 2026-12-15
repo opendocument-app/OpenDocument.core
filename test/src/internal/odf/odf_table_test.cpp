@@ -267,8 +267,6 @@ TEST(OdfTable, a_table_with_a_width_has_a_fixed_layout) {
       std::string::npos);
 }
 
-/// The border of a nested table as wide as its cell reaches into the padding,
-/// which must not move or widen the table.
 TEST(OdfTable, a_nested_table_is_clipped_at_the_edge_of_its_cell) {
   const std::string path =
       (std::filesystem::current_path() / "odf_table_nested.fodt").string();

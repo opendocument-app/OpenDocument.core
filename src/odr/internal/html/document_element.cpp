@@ -851,9 +851,8 @@ void html::translate_table(const Element &element, const WritingState &state) {
       cell.parent().parent().as_table().style().layout == TableLayout::fixed;
   if (clip) {
     std::string style = "overflow:hidden;";
-    // Up to the edges of the cell: the border of a table that fills the cell
-    // reaches into its padding. The margin and the padding cancel out, so the
-    // table keeps its place and a width in percent.
+    // The border of a table that fills the cell reaches into its padding.
+    // Margin and padding cancel out, so only the clip grows.
     const DirectionalStyle<Measure> padding =
         cell.as_table_cell().style().padding;
     if (padding.left.has_value()) {

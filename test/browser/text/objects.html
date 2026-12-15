@@ -348,6 +348,27 @@
         );
         odr.editing.undo();
         check("and undo takes it out", table.parentNode === null && ops().length === 0);
+
+        ["fixed", null].forEach(function (layout) {
+          reset();
+          if (layout !== null) {
+            document.body.setAttribute("data-odr-table-layout", layout);
+          }
+          caret(byId(10).firstChild, 0);
+          odr.editing.insertTable({ rows: 1, columns: 2 });
+          document.body.removeAttribute("data-odr-table-layout");
+          var made = byId(ops()[0].id);
+          var width = made.offsetWidth;
+          made.querySelector("x-p").textContent = "w".repeat(1000);
+          check(
+            layout === "fixed"
+              ? "a long word breaks in a table of fixed layout"
+              : "and widens one without",
+            (made.offsetWidth === width) === (layout === "fixed"),
+            [width, made.offsetWidth]
+          );
+        });
+        reset();
         caret(byId(10).firstChild, 2);
         odr.editing.insertTable({});
         check(

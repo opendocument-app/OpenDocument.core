@@ -2062,6 +2062,21 @@ TEST(html, an_editable_page_states_what_an_automatic_colour_shows) {
             std::string::npos);
 }
 
+TEST(html, an_editable_odt_states_the_layout_of_a_new_table) {
+  HtmlConfig config;
+  config.editable = true;
+  const auto states_fixed = [&](const FileType type) {
+    std::ostringstream out;
+    const HtmlService service = html::translate(create_document(type), config);
+    service.list_views().front().write_html(out);
+    return out.str().find(R"(data-odr-table-layout="fixed")") !=
+           std::string::npos;
+  };
+
+  EXPECT_TRUE(states_fixed(FileType::opendocument_text));
+  EXPECT_FALSE(states_fixed(FileType::office_open_xml_document));
+}
+
 // The rows a sheet keeps follow how wide it turns out to be.
 TEST(html, the_cell_budget_bounds_columns_and_rows) {
   HtmlConfig config;

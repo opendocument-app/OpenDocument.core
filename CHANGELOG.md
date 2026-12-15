@@ -23,6 +23,8 @@ The release run heads these entries with the version and opens a fresh
   left it out when the page was drawn before the font had loaded.
 - A table in an OpenDocument text or slide keeps its column widths, and a word
   wider than its column breaks. Wide content pushed the table off the page.
+- So does a table inserted into an `.odt` while it is edited. It did only once
+  the document was opened again.
 
 ## v7.15.1 - 2026-12-15
 
