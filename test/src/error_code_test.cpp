@@ -115,6 +115,7 @@ TEST(ErrorCode, edit_band_is_pinned) {
   EXPECT_EQ(static_cast<std::int32_t>(ErrorCode::edit_sheet_cut), 1011);
   EXPECT_EQ(static_cast<std::int32_t>(ErrorCode::edit_formula_invalid), 1012);
   EXPECT_EQ(static_cast<std::int32_t>(ErrorCode::edit_array), 1013);
+  EXPECT_EQ(static_cast<std::int32_t>(ErrorCode::edit_last_page), 1014);
 }
 
 TEST(ErrorCode, every_code_is_named_once) {

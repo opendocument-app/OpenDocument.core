@@ -5574,6 +5574,10 @@
       odr.editing.refuse("unsupportedEdit", detail);
       return false;
     }
+    if (pages().length === 1) {
+      odr.editing.refuse("lastPage", detail);
+      return false;
+    }
 
     gesture += 1;
     var parent = slide.parentNode;
@@ -6440,6 +6444,11 @@
       }
       markFrames();
       return taken;
+    },
+    formats: function () {
+      return properties.concat(paragraphKeys).filter(function (key) {
+        return offers("data-odr-formats", key);
+      });
     },
     supports: function (gesture) {
       var needs = {

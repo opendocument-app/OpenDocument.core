@@ -102,6 +102,7 @@
         d.body.appendChild(editor);
       });
       check(!api.getState().active, "default disabled");
+      check(!w.odr.getCapabilities().pages, "an unpaginated text offers no pages");
       var paginated = d.querySelector("[data-odr-pagination]");
       check(!paginated.hasAttribute("aria-busy"), "disabled is never busy");
       api.setOptions({ enabled: true, animate: false });
@@ -114,6 +115,7 @@
       });
       await delay(300);
       var partial = api.getState();
+      check(w.odr.getCapabilities().pages, "a paginated one does");
       check(
         !partial.complete && partial.processedBlocks < 100,
         "long document only formats near the viewport",

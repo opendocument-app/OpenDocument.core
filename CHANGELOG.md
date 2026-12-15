@@ -54,6 +54,11 @@ The release run heads these entries with the version and opens a fresh
 - `odr.preparePrint()` loads every part of the page, its fonts and its images
   before a print, and always answers; `odr.onPrintReady` hears it too.
 - A print of a text document leaves out the reader's text scale.
+- `odr.onReady` tells a host what a page offers, as `odr.getCapabilities()`
+  answers: the edits and format keys its document takes, annotation, pages,
+  search and more.
+- Removing the only slide is refused with the reason `lastPage`, and
+  `odr.onAnnotationRefused` tells the same for the last page of a pdf.
 
 ## v7.15.1 - 2026-12-15
 

@@ -86,6 +86,8 @@ enum class ErrorCode : std::int32_t {
   edit_formula_invalid = 1012,
   /// The cell is part of an array formula, which the page does not edit.
   edit_array = 1013,
+  /// Removing the only slide, or the last page of a pdf's own.
+  edit_last_page = 1014,
 };
 
 /// @brief The code's name, as the bindings already spell it.

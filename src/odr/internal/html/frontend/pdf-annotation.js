@@ -41,6 +41,11 @@
   /// Raised as the pending count changes, as `{count, canRedo}`; a stroke
   /// counts once it ends.
   odr.onAnnotationChange = function () {};
+  // `{reason, page}`: `lastPage` where `removePage` would leave no page of the
+  // document's own.
+  odr.onAnnotationRefused = function (event) {
+    console.warn("annotation refused: " + event.reason);
+  };
 
   /// Raised as another tool is armed, or none: `{tool}`, as `getTool` answers.
   odr.onAnnotationToolChange = function () {};
@@ -1011,15 +1016,22 @@
     ) {
       throw new RangeError("odr.annotation: a page turns by 90 degrees");
     }
-    var noop =
+    if (
       (op.op === "move" && op.to === op.index) ||
-      (op.op === "rotate" && op.degrees % 360 === 0) ||
-      (op.op === "remove" &&
-        slots[op.index].blank === undefined &&
-        slots.filter(function (slot) {
-          return slot.blank === undefined;
-        }).length === 1);
-    if (noop) {
+      (op.op === "rotate" && op.degrees % 360 === 0)
+    ) {
+      return false;
+    }
+    if (
+      op.op === "remove" &&
+      slots[op.index].blank === undefined &&
+      slots.filter(function (slot) {
+        return slot.blank === undefined;
+      }).length === 1
+    ) {
+      if (typeof odr.onAnnotationRefused === "function") {
+        odr.onAnnotationRefused({ reason: "lastPage", page: op.index });
+      }
       return false;
     }
     op.id = nextId++;
@@ -1246,7 +1258,8 @@
           : { blank: true, rotate: slot.rotate };
       });
     },
-    /// Not the last page of the document's own.
+    /// Not the last page of the document's own, which `onAnnotationRefused`
+    /// tells.
     removePage: function (index) {
       return arrange({ op: "remove", index: index });
     },

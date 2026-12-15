@@ -26,6 +26,7 @@
     <script src="pdf-annotation.js"></script>
     <script src="blocks.js"></script>
     <script src="search.js"></script>
+    <script src="viewport.js"></script>
     <!-- what `write_host_bridge_script` writes, last in the body -->
     <script>
       window.odr = window.odr || {};
@@ -37,6 +38,25 @@
       function last() {
         return posted[posted.length - 1];
       }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        var offered = last().detail;
+        check(
+          "the page tells what it offers once its scripts ran",
+          last().type === "ready" && offered.editing.editable === true &&
+            offered.editing.gestures.length === 0 && offered.search === true &&
+            offered.annotation === true && offered.pages === false,
+          last()
+        );
+        var supports = odr.editing.supports;
+        odr.editing.supports = function () { return true; };
+        var named = odr.getCapabilities().editing.gestures.slice().sort();
+        odr.editing.supports = supports;
+        var calls = Object.keys(odr.editing).filter(function (name) {
+          return /^((insert|remove|move|delete)[A-Z]|(format|toggle)$)/.test(name);
+        }).sort();
+        check("every gesture is among them", named.join() === calls.join(), [named, calls]);
+      });
 
       odr.editing.changed();
       check(

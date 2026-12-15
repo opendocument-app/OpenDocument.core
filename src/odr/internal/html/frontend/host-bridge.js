@@ -37,6 +37,7 @@
   odr.onCellsStale = forward("cellsStale");
   odr.onSelectionChange = forward("selectionChange");
   odr.onAnnotationChange = forward("annotationChange");
+  odr.onAnnotationRefused = forward("annotationRefused");
   odr.onAnnotationToolChange = forward("annotationToolChange");
   odr.onSearchChange = forward("searchChange");
   odr.onPageChange = forward("pageChange");
@@ -44,6 +45,7 @@
   odr.onTextScaleChange = forward("textScaleChange");
   odr.onChunksLoaded = forward("chunksLoaded");
   odr.onPrintReady = forward("printReady");
+  odr.onReady = forward("ready");
   odr.onTransaction = forward("transaction");
   odr.onPresence = forward("presence");
   odr.onReadAloud = forward("readAloud");

@@ -13,7 +13,7 @@ struct Row final {
 
 using odr::ErrorCode;
 
-constexpr std::array<Row, 68> rows{{
+constexpr std::array<Row, 69> rows{{
     {ErrorCode::unknown, "Unknown"},
     {ErrorCode::unsupported_operation, "UnsupportedOperation"},
     {ErrorCode::file_not_found, "FileNotFound"},
@@ -84,6 +84,7 @@ constexpr std::array<Row, 68> rows{{
     {ErrorCode::edit_sheet_cut, "sheetCut"},
     {ErrorCode::edit_formula_invalid, "formulaInvalid"},
     {ErrorCode::edit_array, "array"},
+    {ErrorCode::edit_last_page, "lastPage"},
 }};
 
 } // namespace

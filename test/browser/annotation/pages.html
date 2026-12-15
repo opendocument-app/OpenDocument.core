@@ -58,6 +58,8 @@
 <script src="pdf-annotation.js"></script>
 <script>
   const api = window.odr.annotation;
+  const refused = [];
+  window.odr.onAnnotationRefused = (event) => refused.push(event);
   const near = (a, b, tolerance) =>
     Math.abs(a - b) <= (tolerance === undefined ? 0.75 : tolerance);
   const payload = () => JSON.parse(api.getAnnotations());
@@ -182,7 +184,8 @@
     api.insertPage(0);
     check(
       "the document's last own page stays",
-      api.removePage(1) === false && ids().join() === "blank,p3",
+      api.removePage(1) === false && ids().join() === "blank,p3" &&
+        refused.length === 1 && refused[0].reason === "lastPage" && refused[0].page === 1,
       ids()
     );
     check("a blank page still goes", api.removePage(0) === true);

@@ -225,6 +225,52 @@ export interface TextBoxPlacement {
   height: string;
 }
 
+/** Why a rendered page refused an edit: `reason` of `odr.onEditRefused`.
+ * `lastPage` is also the one of `odr.onAnnotationRefused`. */
+export type EditRefusalReason =
+  | "newLine"
+  | "formula"
+  | "rich"
+  | "shapes"
+  | "readOnly"
+  | "formulaInput"
+  | "unsupportedEdit"
+  | "range"
+  | "unnameableEdit"
+  | "outOfScope"
+  | "sheetCut"
+  | "formulaInvalid"
+  | "array"
+  | "lastPage"
+  | "EditConflict";
+
+/** What `odr.onReady` of a rendered page tells, and `odr.getCapabilities()`
+ * answers. */
+export interface PageCapabilities {
+  /** Null where the page was rendered without `editable`. */
+  editing: {
+    /** False where the document refuses edits. */
+    editable: boolean;
+    scope: "paragraph" | "document";
+    /** The calls of `odr.editing` that the document takes. */
+    gestures: string[];
+    /** The keys `odr.editing.format` takes. */
+    formats: string[];
+  } | null;
+  annotation: boolean;
+  /** Whether `odr.getPage` and `odr.setPage` have pages; a text has them
+   * while it is paginated. */
+  pages: boolean;
+  /** Whether `odr.pagination` is there to turn on and off. */
+  pagination: boolean;
+  /** Whether a slide show can start. */
+  presentation: boolean;
+  sheets: boolean;
+  search: boolean;
+  readAloud: boolean;
+  textScale: boolean;
+}
+
 export interface View {
   name: string;
   index: number;
