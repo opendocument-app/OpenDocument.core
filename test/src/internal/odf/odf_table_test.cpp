@@ -3,7 +3,9 @@
 #include <odr/document.hpp>
 #include <odr/document_element.hpp>
 #include <odr/file.hpp>
+#include <odr/html.hpp>
 #include <odr/odr.hpp>
+#include <odr/style.hpp>
 #include <odr/table_dimension.hpp>
 
 #include <odr/internal/common/file.hpp>
@@ -18,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -231,4 +234,35 @@ TEST(OdfTable, a_row_in_a_group_is_not_dropped_from_a_spreadsheet) {
   std::vector<std::string> body;
   collect_text(sheet.cell(0, 1), body);
   EXPECT_EQ(body, (std::vector<std::string>{"BODY_A"}));
+}
+
+/// Columns keep their stated widths, whatever their content.
+TEST(OdfTable, a_table_with_a_width_has_a_fixed_layout) {
+  const std::string path =
+      (std::filesystem::current_path() / "odf_table_layout.fodt").string();
+  std::ofstream(path)
+      << R"(<?xml version="1.0" encoding="UTF-8"?>)"
+         R"(<office:document office:mimetype=")"
+         R"(application/vnd.oasis.opendocument.text">)"
+         R"(<office:automatic-styles>)"
+         R"(<style:style style:name="T" style:family="table">)"
+         R"(<style:table-properties style:width="3cm"/></style:style>)"
+         R"(</office:automatic-styles><office:body><office:text>)"
+         R"(<table:table table:style-name="T"><table:table-column/>)"
+         R"(<table:table-row><table:table-cell/></table:table-row>)"
+         R"(</table:table><table:table><table:table-column/>)"
+         R"(<table:table-row><table:table-cell/></table:table-row>)"
+         R"(</table:table></office:text></office:body></office:document>)";
+
+  const Document document = odr::open(path).as_document_file().document();
+  const Element stated = document.root_element().first_child();
+  EXPECT_EQ(stated.as_table().style().layout, TableLayout::fixed);
+  const Element unstated = stated.next_sibling();
+  EXPECT_FALSE(unstated.as_table().style().layout.has_value());
+
+  std::ostringstream html;
+  html::translate(document, {}).list_views().at(0).write_html(html);
+  EXPECT_NE(
+      html.str().find("width:3cm;table-layout:fixed;overflow-wrap:break-word;"),
+      std::string::npos);
 }

@@ -47,6 +47,8 @@ The release run heads these entries with the version and opens a fresh
   dark fill turned white.
 - A link selected whole takes formatting and typing. It showed the handles of
   a picture and took neither.
+- A table in an OpenDocument text or slide keeps its column widths, and a word
+  wider than its column breaks. Wide content pushed the table off the page.
 
 ## v7.15.0 - 2026-12-14
 
