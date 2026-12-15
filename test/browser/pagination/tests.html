@@ -958,6 +958,26 @@
         "a block put back before the first shows",
       );
 
+      await blocks(
+        table + block(9420, "after").replace("<x-p ", '<x-p data-odr-master-page="wide" '),
+      );
+      function layouts() {
+        return Array.from(d.querySelectorAll(".odr-pagination-page"), function (page) {
+          return page.getAttribute("data-odr-page") || page.offsetWidth;
+        }).join();
+      }
+      var laidOut = layouts();
+      select(at(9461), 1, 1);
+      w.odr.editing.removeTable();
+      await finish();
+      w.odr.editing.undo();
+      await finish();
+      check(
+        layouts() === laidOut,
+        "a block put back before one with a page style has its own page: " +
+          laidOut + " and " + layouts(),
+      );
+
       await blocks(block(9400, "Title") + table);
       select(at(9461), 1, 1);
       w.odr.editing.removeTable();
@@ -1037,6 +1057,20 @@
       w.odr.editing.undo();
       w.odr.editing.undo();
       check(at(9472) !== null && selectedPicture(), "undo brings it back selected");
+
+      await blocks(
+        block(9400, "Title") +
+          '<x-p data-odr-id="9480"><x-s data-odr-id="9481">a</x-s><a href="#q" data-odr-id="9482">' +
+          '<x-s data-odr-id="9483">link</x-s></a><x-s data-odr-id="9484">b</x-s><wbr></x-p>',
+      );
+      var held = d.createRange();
+      held.selectNode(d.querySelector('.odr-pagination-body [data-odr-source-id="9482"]'));
+      w.getSelection().removeAllRanges();
+      w.getSelection().addRange(held);
+      d.dispatchEvent(new w.Event("selectionchange"));
+      check(d.querySelector(".odr-frame-handles") === null, "a link selected whole takes no handles");
+      input("insertText", "x");
+      check(at(9483) !== null && at(9483).textContent === "x", "and typing replaces its text");
 
       select(at(9401), 2, 2);
       w.odr.editing.format({ bold: true });

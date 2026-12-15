@@ -5716,7 +5716,8 @@
       element.nodeType !== 1 ||
       element.getAttribute("data-odr-id") === null ||
       element.tagName === "X-S" ||
-      element.tagName === "X-P"
+      element.tagName === "X-P" ||
+      (element.tagName === "A" && element.querySelector("x-s") !== null)
     ) {
       return null;
     }

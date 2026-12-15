@@ -816,7 +816,7 @@
       pageIndex > 0
         ? pages[pageIndex].checkpoint
         : { item: next[0], offset: 0, pendingBreak: false };
-    restartKey = pages[pageIndex] ? pages[pageIndex].layout : "root";
+    restartKey = pageIndex > 0 ? pages[pageIndex].layout : "root";
     index = Math.max(0, next.indexOf(checkpoint.item));
     replacingPages = pages.length - pageIndex;
     pages.splice(pageIndex).forEach(function (p) {
