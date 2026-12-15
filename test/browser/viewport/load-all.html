@@ -73,6 +73,23 @@
         empty.setAttribute("data-odr-chunk-src", source(4));
         await odr.chunks.loadAll();
         check("a non-filling script can be retried", empty.textContent === "loaded 4");
+
+        var picture = chunk(5, "data:text/javascript," + encodeURIComponent(
+          'odr.chunks.fill(5, \'<img loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=">\');'
+        ));
+        picture.classList.remove("odr-chunk-near");
+        var ready = await odr.preparePrint();
+        check("a print is prepared", ready.complete === true && picture.querySelector("img").complete, ready);
+        check("the host is told", last().type === "printReady" && last().detail.complete === true, last());
+        check("the chunk is no longer laid out", !picture.classList.contains("odr-chunk-near"));
+        var failing = chunk(6, "missing-chunk.js");
+        var rest = chunk(7);
+        ready = await odr.preparePrint();
+        check("a part that fails is told, and the others load", ready.complete === false && rest.textContent === "loaded 7", ready);
+        failing.remove();
+        chunk(8, location.href.replace(/[^/]*$/, "hangs.js"));
+        ready = await odr.preparePrint({ timeout: 0 });
+        check("the time running out too", ready.complete === false, ready);
       })().catch(function (error) {
         check("unexpected error", false, String(error));
       }).finally(function () {

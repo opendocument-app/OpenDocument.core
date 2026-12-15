@@ -758,6 +758,90 @@
       }
     },
   };
+  // Lays out @p chunk as if it were near until the returned function runs.
+  function laidOut(chunk) {
+    if (chunk.classList.contains("odr-chunk-near")) {
+      return function () {};
+    }
+    chunk.classList.add("odr-chunk-near");
+    return function () {
+      chunk.classList.remove("odr-chunk-near");
+      // it may have come near meanwhile, which the observer does not repeat
+      if (near !== null) {
+        near.unobserve(chunk);
+        near.observe(chunk);
+      }
+    };
+  }
+
+  function imageLoaded(image) {
+    image.loading = "eager";
+    return new Promise(function (resolve) {
+      if (image.complete) {
+        resolve();
+        return;
+      }
+      image.addEventListener("load", resolve, { once: true });
+      image.addEventListener("error", resolve, { once: true });
+    });
+  }
+
+  // Loads what a print needs, as `beforeprint` cannot wait for it: every
+  // chunk, and the fonts and images of the page. Always resolves, and reports
+  // to `odr.onPrintReady`, at the latest after `timeout` milliseconds (30000):
+  // `{complete}`, false where a chunk did not load or the time ran out. An
+  // image that fails to load does not count.
+  odr.preparePrint = function (options) {
+    var limit = options && options.timeout;
+    var all = Array.prototype.slice.call(chunks);
+    var undo = [];
+    var timer = 0;
+    var loaded = Promise.all(
+      all.map(function (chunk) {
+        return load(chunk).then(
+          function () {
+            return true;
+          },
+          function () {
+            return false;
+          }
+        );
+      })
+    ).then(function (results) {
+      undo = all.map(laidOut);
+      // a font loads once a layout asks for it
+      void body.offsetHeight;
+      var waits = Array.prototype.map.call(
+        document.querySelectorAll("img"),
+        imageLoaded
+      );
+      if (document.fonts && document.fonts.ready) {
+        waits.push(document.fonts.ready);
+      }
+      return Promise.all(waits).then(function () {
+        return results.indexOf(false) < 0;
+      });
+    });
+    var late = new Promise(function (resolve) {
+      timer = setTimeout(
+        resolve,
+        typeof limit === "number" && limit >= 0 ? limit : 30000,
+        false
+      );
+    });
+    return Promise.race([loaded, late]).then(function (complete) {
+      clearTimeout(timer);
+      undo.forEach(function (revert) {
+        revert();
+      });
+      var detail = { complete: complete };
+      if (typeof odr.onPrintReady === "function") {
+        odr.onPrintReady(detail);
+      }
+      return detail;
+    });
+  };
+
   // The hash follows the current page, late: a browser limits how often a
   // page may replace its history entry, and a scroll passes many pages.
   function writeHash() {
