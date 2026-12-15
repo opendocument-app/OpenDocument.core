@@ -267,7 +267,8 @@ TEST(OdfTable, a_table_with_a_width_has_a_fixed_layout) {
       std::string::npos);
 }
 
-/// The border of a nested table as wide as its cell reaches into the padding.
+/// The border of a nested table as wide as its cell reaches into the padding,
+/// which must not move or widen the table.
 TEST(OdfTable, a_nested_table_is_clipped_at_the_edge_of_its_cell) {
   const std::string path =
       (std::filesystem::current_path() / "odf_table_nested.fodt").string();
@@ -291,7 +292,8 @@ TEST(OdfTable, a_nested_table_is_clipped_at_the_edge_of_its_cell) {
   const Document document = odr::open(path).as_document_file().document();
   std::ostringstream html;
   html::translate(document, {}).list_views().at(0).write_html(html);
-  EXPECT_NE(
-      html.str().find(R"(<div style="overflow:hidden;margin-right:-0.1cm;">)"),
-      std::string::npos);
+  EXPECT_NE(html.str().find(R"(<div style="overflow:hidden;)"
+                            R"(margin-left:-0.1cm;padding-left:0.1cm;)"
+                            R"(margin-right:-0.1cm;padding-right:0.1cm;">)"),
+            std::string::npos);
 }
