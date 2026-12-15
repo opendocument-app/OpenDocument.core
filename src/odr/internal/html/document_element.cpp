@@ -634,10 +634,13 @@ struct Shown final {
   bool hidden{false};
 };
 
-/// Whether @p children hold something that shows, and text that is hidden.
+/// Whether @p children hold something that shows, and else hidden text.
 Shown shown_of(const ElementRange &children) {
   Shown result;
   for (const Element child : children) {
+    if (result.visible) {
+      break;
+    }
     switch (child.type()) {
     case ElementType::bookmark:
       break;
