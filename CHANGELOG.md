@@ -38,6 +38,9 @@ The release run heads these entries with the version and opens a fresh
 - The text of a cell takes the automatic colour in ods and xlsx:
   `odr.editing.format({color: null})`, and a `font_color` with alpha 0 in
   `Sheet::set_cell_style`.
+- A change of a cell's text colour names the colour the cell stated before,
+  null for automatic. It named the one shown, such as that of dark mode, and
+  taking the change back wrote it into the file.
 
 ## v7.15.0 - 2026-12-14
 
