@@ -61,6 +61,11 @@
         check("and the space above it is no place", single.odr.getPosition().y === 0, single.odr.getPosition());
         single.odr.setPage(1);
         is(single, "a taller page starts at its top and scrolls", 16, -516, true);
+        single.scrollTo(0, 0);
+        var margin = single.odr.getPosition();
+        single.scrollTo(0, 300);
+        await single.odr.setPosition(margin);
+        check("and is gone back to with its margin", single.scrollY === 0, [margin, single.scrollY]);
         single.odr.setPage(2);
         is(single, "a smaller one is in the middle again", 150, 150, false);
         single.odr.setZoom(2);

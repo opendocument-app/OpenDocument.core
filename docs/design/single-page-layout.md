@@ -86,7 +86,8 @@ rule:
   so with `data-odr-page-alone` on `<body>` and states the height of the
   screen as `--odr-view-height`. The column is then at least that high, and the
   page has automatic margins above and below, so a taller page starts at its
-  top. A sheet stands in no column and stays at the top.
+  top. A sheet stands in no column and stays at the top. An image view has no
+  page, but its picture stands in the middle the same way (`odr-picture`).
 - A print shows every page, as `continuous` does: the rule is screen only.
 - Lazy loading keeps working. The current page and its two neighbours are
   near, so a page is laid out before it is shown. At level 3, a page whose

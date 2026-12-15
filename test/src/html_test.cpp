@@ -3269,3 +3269,16 @@ TEST(html, a_text_chunk_that_loads_states_its_length) {
   EXPECT_NE(page.str().find(R"(data-odr-chunk-length="6" data-odr-chunk="1" )"),
             std::string::npos);
 }
+
+TEST(html, a_picture_stands_in_the_middle_of_the_screen) {
+  const std::string svg =
+      R"(<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>)";
+  std::ostringstream page;
+  html::translate(open(File::from_memory(svg, "a.svg")), HtmlConfig())
+      .list_views()
+      .at(0)
+      .write_html(page);
+  EXPECT_NE(page.str().find(R"(<body class="odr-picture")"), std::string::npos);
+  EXPECT_NE(page.str().find("@media screen{body{display:flex;"),
+            std::string::npos);
+}
