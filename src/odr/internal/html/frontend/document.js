@@ -3363,6 +3363,7 @@
     };
 
     var text = textKeysOf(style);
+    var caretInWord = null;
     if (text === null) {
       align();
       if (listed || restarting || relabelling) {
@@ -3380,6 +3381,7 @@
         reportSelection(true);
         return true;
       }
+      caretInWord = at.start.offset - word.start.offset;
       at = word;
     }
     var marked = markRange(at, text);
@@ -3388,7 +3390,12 @@
       return false;
     }
     align();
-    selectRange(marked);
+    if (caretInWord === null) {
+      selectRange(marked);
+    } else {
+      placeCaret(marked.start.run, caretInWord);
+      reportSelection(true);
+    }
     return true;
   }
 
@@ -3554,13 +3561,31 @@
     return frame.style.position === "absolute";
   }
 
+  /// What shows @p element of the model, itself outside a view's pages.
+  function shownOf(element) {
+    var view = viewAdapter();
+    return view ? view.shown(element) : element;
+  }
+
+  /// The element of the model @p element shows; null for none, as in the
+  /// header of a page.
+  function modelOf(element) {
+    var view = viewAdapter();
+    if (!view) {
+      return element;
+    }
+    var shown = element.closest("[data-odr-source-id]");
+    var record = shown === null ? undefined : view.mapping(shown);
+    return record === undefined ? null : record.source;
+  }
+
   /// Draws handles on the frame the selection holds whole, and takes them
   /// off any other.
   function markSelectedFrame() {
     var whole = odr.editing.isEnabled() ? selectedWhole() : null;
     var frame =
       whole !== null && whole.tagName !== "BR" && whole.tagName !== "TABLE"
-        ? whole
+        ? shownOf(whole)
         : null;
     if (handles !== null && handles.parentNode === frame) {
       return;
@@ -3703,7 +3728,7 @@
           return;
         }
         withView(function () {
-          perform(setFrameBox(addressed(idOf(frame)), box));
+          perform(setFrameBox(modelOf(frame), box));
         });
         return;
       }
@@ -3745,7 +3770,8 @@
     if (!odr.editing.isEnabled() || event.button !== 0) {
       return;
     }
-    var picture = pictureOf(event.target, root);
+    var pressed = modelOf(event.target);
+    var picture = pressed === null ? null : pictureOf(pressed, root);
     if (picture !== null) {
       event.preventDefault();
       selectWhole(picture);
@@ -5208,6 +5234,7 @@
     var typed = caret.run.textContent.slice(0, caret.offset);
     var type = listMarkers[typed.slice(0, -1)];
     var at = { start: caret, end: caret };
+    var first = done.length;
     if (
       typed.slice(-1) !== " " ||
       type === undefined ||
@@ -5217,6 +5244,7 @@
       return null;
     }
     // in the gesture `format` opened, so one undo takes both back
+    done[first].caretBefore = caret;
     var marker = { run: caret.run, offset: 0, paragraph: paragraph };
     return replaceRange({ start: marker, end: caret }, "");
   }
@@ -5695,6 +5723,11 @@
 
   /// Selects @p element whole, so Delete takes it away.
   function selectWhole(element) {
+    var view = viewAdapter();
+    if (view) {
+      view.selectWhole(element);
+      return;
+    }
     var range = document.createRange();
     range.selectNode(element);
     window.getSelection().removeAllRanges();
@@ -6385,7 +6418,11 @@
           }
         });
         var view = viewAdapter();
-        if (view) view.restore(step.selectionBefore);
+        if (step.caretBefore !== undefined) {
+          restore(step.caretBefore);
+        } else if (view) {
+          view.restore(step.selectionBefore);
+        }
         odr.editing.changed();
         markFrames();
         return true;

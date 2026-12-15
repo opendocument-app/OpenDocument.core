@@ -811,9 +811,11 @@
     pageIndex = Math.max(0, pageIndex - 1);
     while (pageIndex > 0 && next.indexOf(pages[pageIndex].checkpoint.item) < 0)
       --pageIndex;
-    var checkpoint = pages[pageIndex]
-      ? pages[pageIndex].checkpoint
-      : { item: next[0], offset: 0, pendingBreak: false };
+    // The first page starts at the first block, which may be a new one.
+    var checkpoint =
+      pageIndex > 0
+        ? pages[pageIndex].checkpoint
+        : { item: next[0], offset: 0, pendingBreak: false };
     restartKey = pages[pageIndex] ? pages[pageIndex].layout : "root";
     index = Math.max(0, next.indexOf(checkpoint.item));
     replacingPages = pages.length - pageIndex;

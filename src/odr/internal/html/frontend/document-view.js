@@ -149,13 +149,61 @@
         ? [point.node, point.offset]
         : null;
   }
+  /// The element of a page @p r holds and nothing else, such as a picture,
+  /// which has no text and so no range of offsets; null for any other range.
+  function wholeIn(r) {
+    var node = r.startContainer;
+    var child =
+      r.endContainer === node && r.endOffset === r.startOffset + 1
+        ? node.childNodes[r.startOffset]
+        : null;
+    return child &&
+      child.nodeType === 1 &&
+      child.hasAttribute("data-odr-source-id") &&
+      !/^(X-S|X-P|BR)$/.test(child.nodeName) &&
+      mappings.has(child)
+      ? child
+      : null;
+  }
+  function selectedWhole() {
+    var s = window.getSelection();
+    return active() && s && s.rangeCount ? wholeIn(s.getRangeAt(0)) : null;
+  }
+  /// What shows the source's @p element in a page, null for nothing yet.
+  function shown(element) {
+    if (!element || !source.contains(element)) return null;
+    if (!active()) return element;
+    var id = element.getAttribute("data-odr-id");
+    return (
+      Array.from(
+        document.querySelectorAll('[data-odr-source-id="' + id + '"]'),
+      ).find(function (n) {
+        return (
+          mappings.has(n) &&
+          mappings.get(n).source === element &&
+          !n.closest(".odr-pagination-pending")
+        );
+      }) || null
+    );
+  }
   function readSelection() {
     if (desired) return desired;
     var s = window.getSelection();
     if (!s || !s.anchorNode) return null;
+    var whole = selectedWhole();
+    if (whole) return wholeSelection(mappings.get(whole).source);
     var a = sourcePoint(s.anchorNode, s.anchorOffset),
       b = sourcePoint(s.focusNode, s.focusOffset);
     return a && b ? { anchor: a, focus: b } : null;
+  }
+  /// The selection of the source's @p element whole, at the caret before it.
+  function wholeSelection(element) {
+    var parent = element.parentNode;
+    var at = sourcePoint(
+      parent,
+      Array.prototype.indexOf.call(parent.childNodes, element),
+    );
+    return { anchor: at, focus: at, whole: element };
   }
   function viewBoundary(point) {
     if (!active()) return sourceBoundary(point);
@@ -166,6 +214,15 @@
     if (!selection) return;
     desired = selection;
     if (depth || composing) return;
+    var whole = shown(selection.whole);
+    if (whole) {
+      var around = document.createRange();
+      around.selectNode(whole);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(around);
+      desired = null;
+      return;
+    }
     var a = viewBoundary(selection.anchor),
       b = viewBoundary(selection.focus);
     if (a && b) {
@@ -293,8 +350,27 @@
         focus: sourcePoint(r.endContainer, r.endOffset),
       });
     },
+    /// Selects the source's @p element whole.
+    selectWhole: function (element) {
+      restore(wholeSelection(element));
+    },
+    shown: shown,
     inputRange: function (r) {
       if (!active()) return r;
+      var whole = wholeIn(r),
+        held = whole ? null : selectedWhole();
+      if (held) {
+        // a browser may state the text around what is selected
+        var stated = document.createRange();
+        stated.setStart(r.startContainer, r.startOffset);
+        stated.setEnd(r.endContainer, r.endOffset);
+        if (!stated.collapsed && stated.intersectsNode(held)) whole = held;
+      }
+      if (whole) {
+        var around = document.createRange();
+        around.selectNode(mappings.get(whole).source);
+        return around;
+      }
       var a = sourceBoundary(sourcePoint(r.startContainer, r.startOffset));
       var b = sourceBoundary(sourcePoint(r.endContainer, r.endOffset));
       if (!a || !b) return null;

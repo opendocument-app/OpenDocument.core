@@ -750,6 +750,8 @@
         outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c}) - after",
         outline(flow)
       );
+      check("with the caret after it",
+        selected(run(19).firstChild, 2, run(19).firstChild, 2));
       odr.editing.undo();
       odr.editing.undo();
       check("and the rest takes the typing back", flow.innerHTML === source);
