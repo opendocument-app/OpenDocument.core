@@ -272,6 +272,18 @@
           refusedSince(before) === "unsupportedEdit" && ops().length === count);
       check("so is a move with no place",
         odr.editing.moveSlide({ page: 0 }) === false && ops().length === count);
+      check("so is a place and a distance",
+        odr.editing.moveSlide({ page: 0, index: 1, by: 1 }) === false && ops().length === count);
+      order = slides();
+      check("a distance moves it by as much",
+        odr.editing.moveSlide({ page: 1, by: 2 }) === true && slides()[3] === order[1] &&
+          ops()[count].index === 3, ops()[count]);
+      odr.editing.undo();
+      check("also towards the first",
+        odr.editing.moveSlide({ page: 2, by: -1 }) === true && slides()[1] === order[2]);
+      odr.editing.undo();
+      check("but not past it",
+        odr.editing.moveSlide({ page: 0, by: -1 }) === false && ops().length === count);
 
       note("a removal");
       order = slides();
@@ -300,6 +312,7 @@
       note("without a selection");
       window.getSelection().removeAllRanges();
       count = ops().length;
+      check("without a current page, there is no current slide", odr.editing.currentSlide() === null);
       check("without a current page, a text box is refused",
         odr.editing.insertTextBox() === false && ops().length === count);
       odr.getPage = function () {
@@ -320,6 +333,13 @@
       check("a new slide follows the current one",
         odr.editing.insertSlide({ layout: 1 }) === true && slides().indexOf(order[0]) === 1 &&
           slides().length === order.length + 1 && order.indexOf(slides()[2]) === -1);
+      caretIn(slides()[0].querySelector("x-p"));
+      slides()[0].scrollIntoView();
+      check("the selected slide is the current one", odr.editing.currentSlide() === 0,
+        odr.editing.currentSlide());
+      window.scrollTo(0, window.scrollY + slides()[0].getBoundingClientRect().bottom + 1);
+      check("but not once the reader scrolled away from it", odr.editing.currentSlide() === 1,
+        odr.editing.currentSlide());
       window.getSelection().removeAllRanges();
       order = slides();
       check("a removal takes the current slide",

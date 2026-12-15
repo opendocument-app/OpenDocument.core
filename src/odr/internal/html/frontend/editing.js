@@ -795,10 +795,22 @@
     },
 
     /// Puts the `page`-th slide, else the selected one, else the current one,
-    /// at `index` among the slides, counted after the move. False where
-    /// refused.
+    /// at `index` among the slides, counted after the move, or `by` places
+    /// from where it is, negative towards the first. False where refused.
     moveSlide: function (request) {
       return delegate("moveSlide", request || {});
+    },
+
+    /// The index of the slide that `removeSlide`, `moveSlide` and
+    /// `insertSlide` take without one: the selected one while any of it is in
+    /// the viewport, else the current one. Null where there is none.
+    currentSlide: function () {
+      for (var i = editors.length - 1; i >= 0; --i) {
+        if (typeof editors[i].currentSlide === "function") {
+          return editors[i].currentSlide();
+        }
+      }
+      return null;
     },
 
     /// Removes the table the caret is in, with the frame it is all of. False

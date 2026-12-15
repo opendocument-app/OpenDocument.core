@@ -97,7 +97,10 @@
                 odr.presentation.start(1);
                 after(function () {
                   check("shows the next one shown", shownText() === "three", shownText());
+                  // as turning the device moves the view behind the show
+                  window.scrollTo(0, 0);
                   odr.presentation.stop();
+                  check("the view is left at the slide shown last", odr.getPage() === 2, odr.getPage());
                   transitions();
                 });
               });

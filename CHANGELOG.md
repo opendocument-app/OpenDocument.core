@@ -40,6 +40,11 @@ The release run heads these entries with the version and opens a fresh
   webview could move on, and the next page tool took another page.
 - A search hit shown right after a change of the zoom stays in view. The page
   went back to where it was.
+- `odr.editing.moveSlide({by: -1})` moves a slide by as many places, and
+  `odr.editing.currentSlide()` tells which slide a slide tool takes. A tool no
+  longer takes a selected slide that the reader scrolled away from.
+- A slide show that ends after the device turned leaves the view at the slide
+  shown last. It could be one off.
 
 ## v7.15.1 - 2026-12-15
 
