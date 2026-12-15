@@ -16,6 +16,7 @@
     <table class="odr-sheet"><tbody><tr>
       <td id="wraps" style="max-width:60px"><x-p><x-s>several words that   break</x-s></x-p></td>
       <td id="nowrap" style="max-width:0;white-space:nowrap"><x-p><x-s>several words that break</x-s></x-p></td>
+      <td id="raised" class="odr-sheet-raised" style="max-width:0;white-space:nowrap"><x-p><x-s>a          b</x-s></x-p></td>
     </tr></tbody></table>
 
     <div id="report"></div>
@@ -54,6 +55,8 @@
         check("and keeps its spaces", getComputedStyle(wraps).whiteSpace === "pre-wrap", getComputedStyle(wraps).whiteSpace);
         var nowrap = document.querySelector("#nowrap x-s");
         check("a cell that does not stays on its line", lines(nowrap) === 1, lines(nowrap));
+        var raised = document.querySelector("#raised x-s");
+        check("raised, it wraps and keeps its spaces", getComputedStyle(raised).whiteSpace === "pre-wrap", getComputedStyle(raised).whiteSpace);
       });
     </script>
   </body>
