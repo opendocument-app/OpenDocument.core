@@ -45,6 +45,15 @@
           }
         })();
       }
+      function frames(count, then) {
+        requestAnimationFrame(function () {
+          if (count > 1) {
+            frames(count - 1, then);
+          } else {
+            then();
+          }
+        });
+      }
       var shown = Array.prototype.every.call(document.getElementsByClassName("odr-page"), function (page) {
         return getComputedStyle(page).display !== "none";
       });
@@ -73,6 +82,26 @@
           // a webview that scrolls to a page can stop a pixel short of it
           window.scrollTo(0, window.scrollY + document.getElementById("p2").getBoundingClientRect().bottom - 1);
           check("the page after a foot a pixel into view is the current one", odr.getPage() === 3, odr.getPage());
+
+          odr.setPage(1);
+          odr.setZoom(0.5);
+          odr.setPage(2);
+          // as a webview does late, after a change of the scale
+          window.scrollTo(0, 0);
+          check("the page turned to is current whatever the browser scrolls to", odr.getPage() === 2, odr.getPage());
+          frames(5, function () {
+            check("and is scrolled back to", Math.abs(topOf("p2")) < 2 && odr.getPage() === 2, topOf("p2"));
+
+            // past the frames it is held for
+            frames(40, function () {
+              window.scrollTo(0, 0);
+              odr.setZoom(1);
+              window.scrollTo(0, 400);
+              frames(5, function () {
+                check("a host that scrolls away from the top stays there", Math.abs(window.scrollY - 400) < 2, window.scrollY);
+              });
+            });
+          });
         }
       );
     </script>

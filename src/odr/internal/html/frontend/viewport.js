@@ -54,6 +54,8 @@
   var held = null;
   // Our own scrolling, which must not be mistaken for the reader's.
   var restoring = false;
+  // While the browser may still move the page after a change of the scale.
+  var shifting = false;
   // Identifies the settling run below, so a newer one - or the reader - ends it.
   var settling = 0;
 
@@ -216,6 +218,7 @@
       element: element,
       x: point ? x : null,
       y: y,
+      top: !point && window.scrollY <= 0,
       intoX: box.width ? (x - box.left) / box.width : 0,
       intoY: box.height ? (y - box.top) / box.height : 0,
     };
@@ -264,9 +267,11 @@
   }
 
   // The browser applies a scroll offset of its own a few frames later, so
-  // @p target is re-asserted until it settles.
+  // @p target is re-asserted until it settles. It has none to apply at the
+  // top, where the next scroll is a host's, restoring a place after the load.
   function settle(target) {
-    restoring = true;
+    restoring = !!target && !target.top;
+    shifting = true;
     restore(target);
 
     var token = ++settling;
@@ -278,10 +283,13 @@
       }
       if (frames-- <= 0) {
         restoring = false;
+        shifting = false;
         remember();
         return;
       }
-      restore(target);
+      if (restoring) {
+        restore(target);
+      }
       requestAnimationFrame(again);
     })();
   }
@@ -316,6 +324,7 @@
   function taken() {
     ++settling;
     restoring = false;
+    shifting = false;
   }
 
   // `1` is actual size. Excludes the browser's own page and pinch zoom.
@@ -481,6 +490,8 @@
   window.addEventListener("wheel", taken, { passive: true });
   window.addEventListener("touchstart", taken, { passive: true });
   window.addEventListener("keydown", taken);
+  // dragging the scroll bar
+  window.addEventListener("mousedown", taken, { passive: true });
 
   // The browser lays out a chunk within a screen of the viewport, and not one
   // further away, so it holds the layout of a few chunks at a time. A chunk
@@ -788,7 +799,9 @@
   // to its top.
   function turnTo(page, scroll) {
     mark(page);
-    // a settling run would scroll back to where the reader was
+    // a settling run would scroll back to where the reader was, and what it
+    // guards against would move @p page
+    var late = shifting;
     taken();
     showChunk(page);
     if (single) {
@@ -805,12 +818,24 @@
         if (next !== fit) {
           fit = next;
           zoomBody(applied());
+          late = true;
           notify();
         }
       }
     }
     if (scroll) {
       page.scrollIntoView({ block: "start", inline: "nearest" });
+      if (late) {
+        held = {
+          element: page,
+          x: null,
+          y: boxOf(page).top,
+          top: false,
+          intoX: 0,
+          intoY: 0,
+        };
+        settle(held);
+      }
     }
     remember();
     pageChanged();
@@ -834,6 +859,14 @@
     return found;
   }
 
+  // The current page under `continuous`: while the place turned to is held,
+  // that page, whatever the browser scrolls to in between.
+  function readPage() {
+    return restoring && held !== null && held.element === currentPage
+      ? currentPage
+      : topPage();
+  }
+
   // A timer, not a frame: a page in the background gets few frames, and its
   // host still wants to know.
   var tracking = 0;
@@ -843,7 +876,7 @@
     }
     tracking = setTimeout(function () {
       tracking = 0;
-      var page = topPage();
+      var page = readPage();
       if (page !== null && page !== currentPage) {
         mark(page);
         pageChanged();
@@ -982,7 +1015,7 @@
   // The shown page under `single`, the one at the top of the viewport under
   // `continuous`; null without pages.
   odr.getPage = function () {
-    var page = single ? currentPage : topPage();
+    var page = single ? currentPage : readPage();
     return page === null ? null : pageIndex(page);
   };
 
