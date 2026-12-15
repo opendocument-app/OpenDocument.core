@@ -737,6 +737,19 @@
         styleOps().length === 3 && styleOps()[0].style.bold === false
       );
 
+      // a selection around a link holds its text, not an object
+      reset();
+      var link = run(12).parentNode;
+      link.setAttribute("data-odr-id", "90");
+      var aroundLink = document.createRange();
+      aroundLink.selectNode(link);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(aroundLink);
+      document.dispatchEvent(new Event("selectionchange"));
+      check("a link selected whole takes no handles", link.querySelector(".odr-frame-handles") === null);
+      check("and its text takes a mark",
+        odr.editing.format({ bold: true }) === true && run(12).style.fontWeight === "bold");
+
       // a collapsed caret marks the word it sits in
       reset();
       select(run(11).firstChild, 2);

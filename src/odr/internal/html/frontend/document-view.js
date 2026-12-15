@@ -161,6 +161,7 @@
       child.nodeType === 1 &&
       child.hasAttribute("data-odr-source-id") &&
       !/^(X-S|X-P|BR)$/.test(child.nodeName) &&
+      !(child.nodeName === "A" && child.querySelector("x-s") !== null) &&
       mappings.has(child)
       ? child
       : null;

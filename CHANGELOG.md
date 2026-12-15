@@ -45,6 +45,8 @@ The release run heads these entries with the version and opens a fresh
   It made the run black.
 - The page shows a `color: null` as the next render does. An xlsx cell on a
   dark fill turned white.
+- A link selected whole takes formatting and typing. It showed the handles of
+  a picture and took neither.
 
 ## v7.15.0 - 2026-12-14
 
