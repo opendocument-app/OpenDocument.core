@@ -3206,3 +3206,35 @@ TEST(html, a_view_tells_what_it_shows) {
   EXPECT_EQ(kinds(html::translate(open(File::from_memory(pdf)), {})),
             (std::vector{document, page}));
 }
+
+TEST(html, a_view_tells_its_page_size) {
+  const auto size = [](const HtmlService &service, const std::size_t view) {
+    return service.list_views().at(view).page_size();
+  };
+  const HtmlService slides =
+      html::translate(create_document(FileType::opendocument_presentation), {});
+  ASSERT_TRUE(size(slides, 0).has_value());
+  EXPECT_EQ(size(slides, 0), size(slides, 1));
+  EXPECT_GT(size(slides, 0)->width, size(slides, 0)->height);
+  EXPECT_FALSE(
+      size(html::translate(create_document(FileType::opendocument_spreadsheet),
+                           {}),
+           1)
+          .has_value());
+  EXPECT_FALSE(
+      size(html::translate(open(File::from_memory("hello", "a.txt")), {}), 0)
+          .has_value());
+
+  // the crop box, turned
+  const std::string pdf =
+      test::pdf::PdfFileBuilder()
+          .object("<< /Type /Catalog /Pages 2 0 R >>")
+          .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+          .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] "
+                  "/CropBox [10 20 110 220] /Rotate 90 >>")
+          .trailer("/Root 1 0 R")
+          .build_classic();
+  const HtmlService pages = html::translate(open(File::from_memory(pdf)), {});
+  EXPECT_EQ(size(pages, 0), (HtmlPageSize{200, 100}));
+  EXPECT_EQ(size(pages, 1), (HtmlPageSize{200, 100}));
+}

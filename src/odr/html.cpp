@@ -228,6 +228,10 @@ const std::string &HtmlView::path() const { return deref(m_impl).path(); }
 
 HtmlViewKind HtmlView::kind() const { return deref(m_impl).kind(); }
 
+std::optional<HtmlPageSize> HtmlView::page_size() const {
+  return deref(m_impl).page_size();
+}
+
 const HtmlConfig &HtmlView::config() const { return deref(m_impl).config(); }
 
 const std::optional<HtmlSheetCut> &HtmlView::sheet_cut() const {

@@ -588,6 +588,17 @@ NSArray<ODRHtmlResource *> *to_nsarray(const odr::HtmlResources &resources) {
 
 @end
 
+@implementation ODRHtmlPageSize
+
++ (instancetype)sizeWithHandle:(const odr::HtmlPageSize &)handle {
+  ODRHtmlPageSize *const result = [[ODRHtmlPageSize alloc] init];
+  result->_width = handle.width;
+  result->_height = handle.height;
+  return result;
+}
+
+@end
+
 @implementation ODRHtmlView {
   std::optional<odr::HtmlView> _handle;
   // The view's impl holds a bare pointer to its service, so the view has to
@@ -623,6 +634,15 @@ NSArray<ODRHtmlResource *> *to_nsarray(const odr::HtmlResources &resources) {
   return guarded_value(
       [&] { return static_cast<ODRHtmlViewKind>(_handle->kind()); },
       ODRHtmlViewKindDocument);
+}
+
+- (ODRHtmlPageSize *)pageSize {
+  return guarded_value(
+      [&]() -> ODRHtmlPageSize * {
+        const std::optional<odr::HtmlPageSize> size = _handle->page_size();
+        return size.has_value() ? [ODRHtmlPageSize sizeWithHandle:*size] : nil;
+      },
+      static_cast<ODRHtmlPageSize *>(nil));
 }
 
 - (ODRHtmlSheetCut *)sheetCut {

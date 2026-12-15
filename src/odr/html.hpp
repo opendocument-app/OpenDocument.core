@@ -350,6 +350,14 @@ struct HtmlSheetCut final {
   TableDimensions rendered;
 };
 
+/// The size of a page as shown, in points.
+struct HtmlPageSize final {
+  double width{0};
+  double height{0};
+
+  bool operator==(const HtmlPageSize &) const = default;
+};
+
 /// One page of a rendering: a slide, a sheet, a pdf page, or the whole of
 /// a text document. @ref write_html emits it and names the resources it
 /// needs.
@@ -363,6 +371,10 @@ public:
   [[nodiscard]] std::size_t index() const;
   [[nodiscard]] const std::string &path() const;
   [[nodiscard]] HtmlViewKind kind() const;
+  /// The size of the first page the view shows, such as for the paper of a
+  /// print. Nothing for a sheet, a file without pages and a page that states
+  /// no size.
+  [[nodiscard]] std::optional<HtmlPageSize> page_size() const;
   [[nodiscard]] const HtmlConfig &config() const;
 
   /// What the spreadsheet limits cut from this view's sheet, or nothing where

@@ -59,7 +59,11 @@ describe('render', () => {
     try {
       const views = doc.listViews();
       assert.equal(views.length, 1);
-      assert.deepEqual(views[0], {
+      const { pageSize, ...view } = views[0];
+      // A4
+      assert.ok(Math.abs(pageSize.width - 595.3) < 1, pageSize.width);
+      assert.ok(Math.abs(pageSize.height - 841.9) < 1, pageSize.height);
+      assert.deepEqual(view, {
         name: 'document',
         index: 0,
         path: 'document.html',

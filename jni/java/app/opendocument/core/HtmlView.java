@@ -22,6 +22,14 @@ public final class HtmlView extends NativeResource {
     return HtmlViewKind.fromNative(kindNative(handle()));
   }
 
+  /**
+   * The size of the first page this view shows, such as for the paper of a print, or {@code null}
+   * for a sheet and for what has no pages or states no size.
+   */
+  public HtmlPageSize pageSize() {
+    return pageSizeNative(handle());
+  }
+
   public HtmlConfig config() {
     return configNative(handle());
   }
@@ -53,6 +61,8 @@ public final class HtmlView extends NativeResource {
   private native String pathNative(long handle);
 
   private native int kindNative(long handle);
+
+  private native HtmlPageSize pageSizeNative(long handle);
 
   private native HtmlConfig configNative(long handle);
 

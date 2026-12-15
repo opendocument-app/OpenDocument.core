@@ -278,6 +278,9 @@ export interface View {
   /** `HtmlViewKind`: what the view shows, all of the document or one of its
    * slides, sheets or pages. */
   kind: number;
+  /** The first page's size in points; unset for a sheet and where no size is
+   * stated. */
+  pageSize?: { width: number; height: number };
   /** Set where `spreadsheetLimit` or `spreadsheetCellLimit` cut this view's sheet. */
   sheetCut?: SheetCut;
 }

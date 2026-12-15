@@ -211,6 +211,10 @@ ODRMeasure *_Nullable box(const std::optional<odr::Measure> &measure);
 + (instancetype)htmlWithHandle:(const odr::Html &)handle;
 @end
 
+@interface ODRHtmlPageSize (Private)
++ (instancetype)sizeWithHandle:(const odr::HtmlPageSize &)handle;
+@end
+
 @interface ODRHtmlSheetCut (Private)
 + (instancetype)cutWithHandle:(const odr::HtmlSheetCut &)handle;
 @end

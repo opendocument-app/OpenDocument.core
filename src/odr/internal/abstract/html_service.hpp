@@ -60,6 +60,7 @@ public:
   [[nodiscard]] virtual std::size_t index() const = 0;
   [[nodiscard]] virtual const std::string &path() const = 0;
   [[nodiscard]] virtual HtmlViewKind kind() const = 0;
+  [[nodiscard]] virtual std::optional<HtmlPageSize> page_size() const = 0;
   [[nodiscard]] virtual const HtmlConfig &config() const = 0;
   [[nodiscard]] virtual const std::optional<HtmlSheetCut> &
   sheet_cut() const = 0;

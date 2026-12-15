@@ -123,6 +123,13 @@ emscripten::val list_views(const Handle handle) {
       entry.set("index", static_cast<double>(view.index()));
       entry.set("path", view.path());
       entry.set("kind", static_cast<int>(view.kind()));
+      if (const std::optional<HtmlPageSize> size = view.page_size();
+          size.has_value()) {
+        emscripten::val page_size = emscripten::val::object();
+        page_size.set("width", size->width);
+        page_size.set("height", size->height);
+        entry.set("pageSize", page_size);
+      }
       if (const std::optional<HtmlSheetCut> &cut = view.sheet_cut();
           cut.has_value()) {
         emscripten::val sheet_cut = emscripten::val::object();

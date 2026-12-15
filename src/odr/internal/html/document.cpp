@@ -61,6 +61,16 @@ bool is_paged_content(const Document &document, const HtmlConfig &config) {
          document.document_type() == DocumentType::drawing;
 }
 
+std::optional<HtmlPageSize> page_size_of(const PageLayout &page_layout) {
+  constexpr double points_per_pixel = 72.0 / 96.0;
+  const std::optional<double> width = css_pixels(page_layout.width);
+  const std::optional<double> height = css_pixels(page_layout.height);
+  if (!width.has_value() || !height.has_value()) {
+    return {};
+  }
+  return HtmlPageSize{*width * points_per_pixel, *height * points_per_pixel};
+}
+
 /// A page box plus the gutters the column puts around it, in css pixels.
 std::optional<double> page_content_pixels(const PageLayout &page_layout,
                                           const HtmlConfig &config,
@@ -651,6 +661,7 @@ public:
   [[nodiscard]] const Document &document() const { return m_document; }
 
   [[nodiscard]] virtual HtmlViewKind kind() const = 0;
+  [[nodiscard]] virtual std::optional<HtmlPageSize> page_size() const = 0;
 
   virtual void write_fragment(HtmlWriter &out,
                               const WritingState &state) const = 0;
@@ -703,6 +714,9 @@ public:
   [[nodiscard]] HtmlViewKind kind() const override {
     return m_fragment->kind();
   }
+  [[nodiscard]] std::optional<HtmlPageSize> page_size() const override {
+    return m_fragment->page_size();
+  }
   [[nodiscard]] const HtmlConfig &config() const override {
     return m_service->config();
   }
@@ -737,6 +751,11 @@ public:
       const std::vector<std::shared_ptr<HtmlFragmentBase>> &fragments)
       : HtmlView(service, std::move(name), index, std::move(path)),
         m_fragments{&fragments} {}
+
+  [[nodiscard]] std::optional<HtmlPageSize> page_size() const override {
+    return m_fragments->empty() ? std::nullopt
+                                : m_fragments->front()->page_size();
+  }
 
   [[nodiscard]] const std::optional<HtmlSheetCut> &sheet_cut() const override {
     for (const auto &fragment : *m_fragments) {
@@ -1194,6 +1213,9 @@ public:
   [[nodiscard]] HtmlViewKind kind() const override {
     return HtmlViewKind::document;
   }
+  [[nodiscard]] std::optional<HtmlPageSize> page_size() const override {
+    return page_size_of(m_document.root_element().as_text_root().page_layout());
+  }
 
   [[nodiscard]] std::optional<double>
   content_pixels(const HtmlConfig &config) const override {
@@ -1242,6 +1264,13 @@ public:
         m_element{element} {}
 
   [[nodiscard]] HtmlViewKind kind() const override { return Kind; }
+  [[nodiscard]] std::optional<HtmlPageSize> page_size() const override {
+    if constexpr (Kind == HtmlViewKind::sheet) {
+      return {};
+    } else {
+      return page_size_of(m_element.page_layout());
+    }
+  }
 
   [[nodiscard]] std::optional<double>
   content_pixels(const HtmlConfig &config) const override {

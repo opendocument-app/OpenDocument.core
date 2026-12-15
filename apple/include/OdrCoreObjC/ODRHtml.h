@@ -326,6 +326,16 @@ NS_SWIFT_NAME(HtmlSheetCut)
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
+/// The size of a page as shown, in points. `odr::HtmlPageSize`.
+NS_SWIFT_NAME(HtmlPageSize)
+@interface ODRHtmlPageSize : NSObject
+@property(nonatomic, readonly) double width;
+@property(nonatomic, readonly) double height;
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 /// One renderable view of a document — a slide, a sheet, a page, or the whole
 /// thing. `odr::HtmlView`.
 NS_SWIFT_NAME(HtmlView)
@@ -335,6 +345,9 @@ NS_SWIFT_NAME(HtmlView)
 /// The path this view is served at.
 @property(nonatomic, readonly, copy) NSString *path;
 @property(nonatomic, readonly) ODRHtmlViewKind kind;
+/// The size of the first page this view shows, such as for the paper of a
+/// print, or `nil` for a sheet and for what has no pages or states no size.
+@property(nonatomic, readonly, nullable) ODRHtmlPageSize *pageSize;
 
 /// The sheet this view cuts down to `spreadsheetLimit` and
 /// `spreadsheetCellLimit`, or `nil` where it writes every cell.

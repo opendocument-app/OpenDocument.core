@@ -27,12 +27,14 @@ class HtmlView : public abstract::HtmlView {
 public:
   HtmlView(const abstract::HtmlService &service, std::string name,
            std::size_t index, std::string path,
-           HtmlViewKind kind = HtmlViewKind::document);
+           HtmlViewKind kind = HtmlViewKind::document,
+           std::optional<HtmlPageSize> page_size = {});
 
   [[nodiscard]] const std::string &name() const override;
   [[nodiscard]] std::size_t index() const override;
   [[nodiscard]] const std::string &path() const override;
   [[nodiscard]] HtmlViewKind kind() const override;
+  [[nodiscard]] std::optional<HtmlPageSize> page_size() const override;
   [[nodiscard]] const HtmlConfig &config() const override;
   [[nodiscard]] const std::optional<HtmlSheetCut> &sheet_cut() const override;
   [[nodiscard]] const abstract::HtmlService &service() const;
@@ -46,6 +48,7 @@ private:
   std::size_t m_index{};
   std::string m_path;
   HtmlViewKind m_kind{HtmlViewKind::document};
+  std::optional<HtmlPageSize> m_page_size;
 };
 
 /// The resource a service serves at @p path, or `nullptr`. An embedded resource

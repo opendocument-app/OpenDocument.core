@@ -333,6 +333,7 @@ class HtmlTest {
     HtmlConfig full = new HtmlConfig();
     for (HtmlView view : Html.translate(file, full).listViews()) {
       assertNull(view.sheetCut());
+      assertNull(view.pageSize());
       assertEquals(view.index() == 0 ? HtmlViewKind.DOCUMENT : HtmlViewKind.SHEET, view.kind());
     }
 
@@ -401,5 +402,14 @@ class HtmlTest {
       assertEquals(2, session.revision());
       session.close();
     }
+  }
+
+  @Test
+  void aViewTellsItsPageSize() {
+    Document document = Odr.createDocument(FileType.OPENDOCUMENT_PRESENTATION);
+    HtmlView view = Html.translate(document, new HtmlConfig()).listViews().get(1);
+    assertEquals(HtmlViewKind.SLIDE, view.kind());
+    assertTrue(view.pageSize().width > view.pageSize().height);
+    assertTrue(view.pageSize().height > 0);
   }
 }

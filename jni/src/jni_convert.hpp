@@ -52,6 +52,8 @@ jobject make_table_position(JNIEnv *env, const odr::TablePosition &position);
 /// `nullptr` where nothing was cut.
 jobject make_html_sheet_cut(JNIEnv *env,
                             const std::optional<odr::HtmlSheetCut> &cut);
+jobject make_html_page_size(JNIEnv *env,
+                            const std::optional<odr::HtmlPageSize> &size);
 jobject make_file_meta(JNIEnv *env, const odr::FileMeta &meta);
 jobject make_file_type_capabilities(JNIEnv *env,
                                     const odr::FileTypeCapabilities &);
