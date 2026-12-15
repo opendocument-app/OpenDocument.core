@@ -46,6 +46,11 @@ body{margin:0;background:var(--odr-sheet-canvas)}
    The writer indents nothing inside a cell. Important over the `white-space`
    shorthand of a cell's own style, which would collapse it again. */
 .odr-sheet td{white-space-collapse:preserve!important;tab-size:.5in;--odr-align-by-type:start}
+/* An engine without it has no way to say so beside a cell's `nowrap`, which
+   then collapses its spaces; any other cell keeps them. */
+@supports not (white-space-collapse:preserve){.odr-sheet td{white-space:pre-wrap}
+.odr-sheet x-s{white-space:inherit}
+.odr-sheet td.odr-sheet-raised>x-p,.odr-sheet td.odr-sheet-raised>.odr-sheet-raised-box{white-space:pre-wrap!important}}
 .odr-sheet td.odr-value-type-float,.odr-sheet td.odr-value-type-date,.odr-sheet td.odr-value-type-time{text-align:right;--odr-align-by-type:right}
 /* `background-image` layers over the document's own cell background instead of
    replacing it, and leaves `box-shadow` to the ruler. */

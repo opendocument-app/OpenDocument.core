@@ -32,6 +32,8 @@ The release run heads these entries with the version and opens a fresh
   are all headings.
 - Text an odt, docx or doc hides is not shown, found by search or read aloud,
   and a paragraph of nothing else takes no line. `TextStyle::hidden` tells it.
+- Runs of spaces and tabs in a text or slide keep their width in a browser
+  before Chrome 114 or Safari 17.4, such as the webview of an older Android.
 
 ## v7.15.1 - 2026-12-15
 

@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>white space checks</title>
+  </head>
+  <body>
+    <!-- The stylesheets with `white-space-collapse` renamed, which puts this
+         engine where one without the property is. -->
+    <div id="text" style="width:600px">
+      <x-p><x-s id="spaces">a          b</x-s></x-p>
+      <x-p><x-s id="one">a b</x-s></x-p>
+      <x-p><x-s id="tab">a&#9;b</x-s></x-p>
+    </div>
+    <x-p style="width:60px"><x-s id="breaks">several words that break</x-s></x-p>
+    <table class="odr-sheet"><tbody><tr>
+      <td id="wraps" style="max-width:60px"><x-p><x-s>several words that   break</x-s></x-p></td>
+      <td id="nowrap" style="max-width:0;white-space:nowrap"><x-p><x-s>several words that break</x-s></x-p></td>
+    </tr></tbody></table>
+
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script>
+      function sheet(name) {
+        return fetch(name)
+          .then(function (response) {
+            return response.text();
+          })
+          .then(function (css) {
+            var style = document.createElement("style");
+            style.textContent = css.replace(/white-space-collapse/g, "x-unknown");
+            document.head.appendChild(style);
+          });
+      }
+      function width(id) {
+        return document.getElementById(id).getBoundingClientRect().width;
+      }
+      function lines(element) {
+        var range = document.createRange();
+        range.selectNodeContents(element);
+        var tops = {};
+        Array.prototype.forEach.call(range.getClientRects(), function (rect) {
+          tops[Math.round(rect.bottom)] = true;
+        });
+        return Object.keys(tops).length;
+      }
+
+      Promise.all([sheet("document.css"), sheet("spreadsheet.css")]).then(function () {
+        check("a run keeps its spaces", width("spaces") > width("one") + 20, width("spaces"));
+        check("and its tab", width("tab") > 48, width("tab"));
+        check("and breaks between words", lines(document.getElementById("breaks")) > 1);
+        var wraps = document.querySelector("#wraps x-s");
+        check("a cell that wraps does so", lines(wraps) > 1, lines(wraps));
+        check("and keeps its spaces", getComputedStyle(wraps).whiteSpace === "pre-wrap", getComputedStyle(wraps).whiteSpace);
+        var nowrap = document.querySelector("#nowrap x-s");
+        check("a cell that does not stays on its line", lines(nowrap) === 1, lines(nowrap));
+      });
+    </script>
+  </body>
+</html>
