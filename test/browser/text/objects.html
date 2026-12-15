@@ -106,6 +106,9 @@
       check("removeTable is a gesture", odr.editing.supports("removeTable"));
       check("removeTable takes the table the caret is in", odr.editing.removeTable());
       check("as one removal", byId(6) === null && removed(6), ops());
+      range = window.getSelection().getRangeAt(0);
+      check("the caret goes into the paragraph after it",
+        range.collapsed && byId(9).contains(range.startContainer));
       odr.editing.undo();
       check("and undo brings it back", byId(6) !== null && byId(7) !== null);
 

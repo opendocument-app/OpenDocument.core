@@ -3222,11 +3222,14 @@
 
   /// Puts the selection back on @p at after its paragraphs moved.
   function reselect(at) {
-    if (at.start.run !== null && at.end.run !== null) {
-      selectRange(at);
-    } else {
+    if (at.start.run === null || at.end.run === null) {
       restore(at.start);
+      return;
     }
+    var range = document.createRange();
+    range.setStart.apply(range, pointIn(at.start));
+    range.setEnd.apply(range, pointIn(at.end));
+    selectSource(range);
   }
 
   /// Moves the listed paragraphs @p paragraphs a level deeper, or higher
@@ -3873,10 +3876,15 @@
     return node;
   }
 
+  /// The DOM point of @p place, which is in a run.
+  function pointIn(place) {
+    var node = textNodeOf(place.run);
+    return [node, Math.max(0, Math.min(place.offset, node.data.length))];
+  }
+
   function placeCaret(run, offset) {
-    var node = textNodeOf(run);
     var range = document.createRange();
-    range.setStart(node, Math.max(0, Math.min(offset, node.data.length)));
+    range.setStart.apply(range, pointIn({ run: run, offset: offset }));
     range.collapse(true);
     selectSource(range);
   }
@@ -5706,13 +5714,53 @@
     }
     var parent = element.parentNode;
     var index = Array.prototype.indexOf.call(parent.childNodes, element);
+    var beside = placeBeside(element);
     perform(removeElement(element));
-    var caret = document.createRange();
-    caret.setStart(parent, index);
-    window.getSelection().removeAllRanges();
-    window.getSelection().addRange(caret);
+    if (beside !== null) {
+      restore(beside);
+    } else if (viewAdapter() && paragraphOf(parent) === null) {
+      // the pages show no place outside every paragraph
+      window.getSelection().removeAllRanges();
+    } else {
+      var caret = document.createRange();
+      caret.setStart(parent, index);
+      caret.collapse(true);
+      selectSource(caret);
+    }
     reportSelection(true);
     return true;
+  }
+
+  /// Where the caret goes once @p element, a block of a text, is gone: the
+  /// start of the paragraph after it, else the end of the one before. Null
+  /// without either, and for an element in a paragraph or on a slide.
+  function placeBeside(element) {
+    var flow = element.closest(".odr-page-body, .odr-text-flow");
+    if (flow === null || paragraphOf(element.parentNode) !== null) {
+      return null;
+    }
+    var before = null;
+    var paragraphs = flow.querySelectorAll("x-p[data-odr-id]");
+    for (var i = 0; i < paragraphs.length; ++i) {
+      var paragraph = paragraphs[i];
+      if (element.contains(paragraph)) {
+        continue;
+      }
+      if (
+        element.compareDocumentPosition(paragraph) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+      ) {
+        return { run: null, offset: 0, paragraph: paragraph };
+      }
+      before = paragraph;
+    }
+    if (before === null) {
+      return null;
+    }
+    var last = runsOf(before).pop();
+    return last === undefined
+      ? { run: null, offset: 0, paragraph: before }
+      : { run: last, offset: last.textContent.length, paragraph: before };
   }
 
   /// The element the selection starts in that matches @p selector, null for
@@ -5720,6 +5768,13 @@
   function selectedIn(selector) {
     var selection = window.getSelection();
     var node = selection === null ? null : selection.anchorNode;
+    var view = viewAdapter();
+    if (view) {
+      var point = view.sourceBoundary(
+        view.sourcePoint(node, selection.anchorOffset)
+      );
+      node = point && point[0];
+    }
     var element =
       node === null || node.nodeType === 1 ? node : node.parentElement;
     var found = element === null ? null : element.closest(selector);
@@ -5729,14 +5784,17 @@
   /// Removes the table the caret is in, with the frame it is all of.
   function removeTable() {
     finishComposition();
-    var table = selectedIn("table[data-odr-id]");
-    if (table === null) {
-      refuse(null, "range", null);
-      return false;
-    }
-    var range = document.createRange();
-    range.selectNode(table);
-    return removeWhole(wholeIn(range));
+    return withView(function () {
+      recordWritten();
+      var table = selectedIn("table[data-odr-id]");
+      if (table === null) {
+        refuse(null, "range", null);
+        return false;
+      }
+      var range = document.createRange();
+      range.selectNode(table);
+      return removeWhole(wholeIn(range));
+    });
   }
 
   var IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];

@@ -134,13 +134,19 @@
     wasColumn = false;
     wasBackdrop = false;
   }
+  /// The blocks there are now. One a list item or a cell took in is none, so
+  /// `sources` drops it: a point in it belongs to the block around it.
   function collect() {
+    var known = sources;
+    sources = new WeakMap();
     return nodes().map(function (node) {
-      var item = sources.get(node);
-      if (!item) {
-        item = { node: node, offset: 0, views: [], tail: null };
-        sources.set(node, item);
-      }
+      var item = known.get(node) || {
+        node: node,
+        offset: 0,
+        views: [],
+        tail: null,
+      };
+      sources.set(node, item);
       return item;
     });
   }

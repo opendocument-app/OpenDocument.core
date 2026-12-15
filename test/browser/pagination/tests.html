@@ -53,7 +53,7 @@
       location.href +
       '">' +
       '<link rel="stylesheet" href="document.css"><style>x-p{height:90px;margin:0}body{overflow-anchor:none}</style>' +
-      '<body data-odr-editable="true"><div data-odr-pagination="false">' +
+      '<body data-odr-editable="true" data-odr-keyboard="navigation shortcuts"><div data-odr-pagination="false">' +
       '<div class="odr-pagination-original"><div class="odr-text-flow" id="source"></div></div>' +
       template("root", "normal", 300, 400, "First header") +
       template("normal", "normal", 300, 400, "Running header") +
@@ -61,7 +61,7 @@
       template("wide", "wide", 500, 300, "Wide header") +
       // WebViews before 86 lack it
       "</div><script>delete Element.prototype.replaceChildren<\/script>" +
-      '<script src="blocks.js"><\/script><script src="search.js"><\/script><script src="editing.js"><\/script><script src="document-view.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
+      '<script src="blocks.js"><\/script><script src="search.js"><\/script><script src="editing.js"><\/script><script src="fonts.js"><\/script><script src="document-view.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
     try {
       await until(function () {
         return frame.contentWindow.odr && frame.contentWindow.odr.pagination;
@@ -870,6 +870,99 @@
       );
       w.performance.now = now;
       w.odr.editing.undo();
+      w.odr.editing.disable();
+
+      // gestures that move or remove a whole block
+      function block(id, text) {
+        return (
+          '<x-p data-odr-id="' + id + '"><x-s data-odr-id="' + (id + 1) +
+          '">' + text + "</x-s><wbr></x-p>"
+        );
+      }
+      async function blocks(html) {
+        w.odr.editing.disable();
+        w.odr.editing.committed();
+        api.setOptions({ enabled: false });
+        adapter.source.firstElementChild.innerHTML = html;
+        api.setOptions({ enabled: true });
+        await finish();
+        w.odr.editing.enable();
+      }
+      function at(id) {
+        return adapter.source.querySelector('[data-odr-id="' + id + '"]');
+      }
+      function caretIn(id, offset) {
+        var selection = adapter.capture();
+        return (
+          w.getSelection().isCollapsed &&
+          selection.focus.element === at(id) &&
+          selection.focus.offset === offset
+        );
+      }
+      var table =
+        '<table data-odr-id="9450"><tbody><tr><td>' +
+        block(9460, "cell") + "</td></tr></tbody></table>";
+
+      await blocks(block(9400, "Title") + block(9410, "item") + block(9420, "after"));
+      select(at(9411), 0, 0);
+      input("insertText", "-");
+      input("insertText", " ");
+      input("insertText", "x");
+      input("insertText", "y");
+      check(
+        at(9410).closest(".odr-list-item") !== null &&
+          at(9411).textContent === "xyitem" &&
+          at(9401).textContent === "Title",
+        "typing after a list marker stays in the paragraph it made an item",
+      );
+      check(caretIn(9411, 2), "and the caret shows there");
+      // the two letters, then the list, which leaves the marker typed
+      for (var undone = 0; undone < 3; ++undone) w.odr.editing.undo();
+      select(at(9411), 2, 2);
+      input("insertText", "z");
+      check(
+        at(9410).closest(".odr-list-item") === null &&
+          at(9411).textContent === "- zitem" &&
+          at(9401).textContent === "Title",
+        "and after undo in the paragraph out of the list",
+      );
+
+      await blocks(block(9400, "Title") + block(9410, "item") + block(9420, "after"));
+      select(at(9411), 2, 2);
+      w.odr.editing.toggle("unorderedList");
+      check(caretIn(9411, 2), "a list toggle keeps the caret");
+      input("insertText", "x");
+      check(
+        at(9411).textContent === "itxem" && at(9401).textContent === "Title",
+        "and the next key is typed at it",
+      );
+
+      await blocks(block(9400, "Title") + table + block(9420, "after"));
+      select(at(9461), 1, 1);
+      check(w.odr.editing.removeTable() === true, "removeTable finds the table shown");
+      check(at(9450) === null && caretIn(9420, 0), "and the caret goes after it");
+      input("insertText", "x");
+      check(at(9421).textContent === "xafter", "where typing goes on");
+      w.odr.editing.undo();
+      w.odr.editing.undo();
+      check(at(9450) !== null && caretIn(9461, 1), "undo brings both back");
+      select(at(9401), 1, 1);
+      check(w.odr.editing.removeTable() === false, "outside a table it refuses");
+
+      await blocks(block(9400, "Title") + table);
+      select(at(9461), 1, 1);
+      w.odr.editing.removeTable();
+      check(caretIn(9401, 5), "a last table leaves the caret before it");
+
+      await blocks(table);
+      select(at(9461), 1, 1);
+      w.odr.editing.removeTable();
+      check(
+        at(9450) === null && adapter.capture() === null,
+        "an only table leaves no caret",
+      );
+      w.odr.editing.undo();
+      check(at(9450) !== null, "and undo brings it back");
       w.odr.editing.disable();
     } catch (error) {
       check(false, error.stack);

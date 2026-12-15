@@ -16,6 +16,14 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+- In a paginated text, typing after a paragraph became a list item, as `- `
+  at its start makes it, stays in that paragraph. It went into another one.
+- A list change keeps the caret or the selection where it was. It selected
+  the whole item, so the next key replaced its text.
+- `odr.editing.removeTable` works in a paginated text, and the caret goes
+  into the paragraph after the table, else the one before it.
+- `capabilities_by_file_type` says that markdown can be edited.
+
 ## v7.15.0 - 2026-12-14
 
 ### Review fixes
