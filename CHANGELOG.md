@@ -25,6 +25,11 @@ The release run heads these entries with the version and opens a fresh
   wider than its column breaks. Wide content pushed the table off the page.
 - So does a table inserted into an `.odt` while it is edited. It did only once
   the document was opened again.
+- A paragraph next to a docx heading with numbering of its own opens a list of
+  its own. It took the heading's, and showed no bullet where that shows no
+  marker. The same holds next to an odt list without markers.
+- `ListDefinition::numbers_headings()` tells whether the items of a docx list
+  are all headings.
 
 ## v7.15.1 - 2026-12-15
 

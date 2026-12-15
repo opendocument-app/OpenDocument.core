@@ -701,9 +701,10 @@ public:
   [[nodiscard]] std::optional<ParagraphList> list() const;
   /// Makes the paragraph an item of a list at @p list's level: of the list
   /// before it where that has @p list's style, else of the one after, else of
-  /// a new one. Without a style, a neighbour's style of the same kind serves,
-  /// else the document's default for the kind. A level more than one deeper
-  /// than the item before refuses with `UnsupportedOperation`.
+  /// a new one. Without a style, its own or a neighbour's of the same kind
+  /// serves, the latter only where it shows a marker and is no docx list of
+  /// headings, else the document's default for the kind. A level more than one
+  /// deeper than the item before refuses with `UnsupportedOperation`.
   void set_list(const ParagraphList &list) const;
   /// Takes the paragraph out of its list; the items after it count on.
   void remove_list() const;

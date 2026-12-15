@@ -3267,6 +3267,144 @@ TEST(DocumentEdit, a_paragraph_of_another_kind_opens_a_list) {
   }
 }
 
+/// A docx of "heading", "text", "heading too" and "plain"; the headings are
+/// items of `w:num` 1, which counts as @p format and @p label.
+Document docx_with_headings(const std::string &format, const std::string &label,
+                            const std::string &heading_style) {
+  const auto heading = [&](const char *text) {
+    return R"(<w:p><w:pPr><w:pStyle w:val=")" + heading_style +
+           R"("/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>)"
+           R"(</w:pPr><w:r><w:t>)" +
+           text + "</w:t></w:r></w:p>";
+  };
+  return package_of(
+      {{"_rels/.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>)"
+        R"(</Relationships>)"},
+       {"word/_rels/document.xml.rels",
+        R"(<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">)"
+        R"(<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>)"
+        R"(</Relationships>)"},
+       {"word/styles.xml",
+        R"(<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">)"
+        R"(<w:style w:type="paragraph" w:styleId="Heading1"><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>)"
+        R"(<w:style w:type="paragraph" w:styleId="Mine"><w:basedOn w:val="Heading1"/></w:style>)"
+        R"(<w:style w:type="paragraph" w:styleId="Body"><w:basedOn w:val="Heading1"/><w:pPr><w:outlineLvl w:val="9"/></w:pPr></w:style>)"
+        R"(</w:styles>)"},
+       {"word/numbering.xml",
+        R"(<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">)"
+        R"(<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val=")" +
+            format + R"("/><w:lvlText w:val=")" + label +
+            R"("/></w:lvl></w:abstractNum>)"
+            R"(<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>)"},
+       {"word/document.xml",
+        R"(<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>)" +
+            heading("heading") + "<w:p><w:r><w:t>text</w:t></w:r></w:p>" +
+            heading("heading too") +
+            "<w:p><w:r><w:t>plain</w:t></w:r></w:p></w:body></w:document>"}});
+}
+
+TEST(DocumentEdit, docx_a_list_leaves_the_numbering_of_a_heading_alone) {
+  for (const char *text : {"text", "plain"}) {
+    {
+      const Document document = docx_with_headings("none", "", "Heading1");
+      paragraph_with(document, text)
+          .as_paragraph()
+          .set_list(ParagraphList(ListType::unordered, 0));
+      EXPECT_EQ(outline(reopened(document).root_element()),
+                std::string(text) == "text"
+                    ? "({heading}) | (•{text}) | ({heading too}) | plain"
+                    : "({heading}) | text | ({heading too}) | (•{plain})");
+    }
+    for (const char *style : {"Heading1", "Mine"}) {
+      const Document document = docx_with_headings("decimal", "%1.", style);
+      paragraph_with(document, text)
+          .as_paragraph()
+          .set_list(ParagraphList(ListType::ordered, 0));
+      EXPECT_EQ(outline(reopened(document).root_element()),
+                std::string(text) == "text"
+                    ? "(1.{heading}) | (1.{text}) | (2.{heading too}) | plain"
+                    : "(1.{heading}) | text | (2.{heading too}) | (1.{plain})");
+    }
+  }
+}
+
+TEST(DocumentEdit, odt_a_list_without_markers_is_not_joined) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format=""/>)"
+      R"(</text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text><text:list text:style-name="L1">)"
+      R"(<text:list-item><text:p>a</text:p></text:list-item></text:list>)"
+      R"(<text:p>after</text:p></office:text></office:body></office:document>)";
+  const Document document =
+      DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(source),
+                                           {}, Logger::null()))
+          .as_document_file()
+          .document();
+  paragraph_with(document, "after")
+      .as_paragraph()
+      .set_list(ParagraphList(ListType::unordered, 0));
+  EXPECT_EQ(outline(document.root_element()), "({a}) | (•{after})");
+}
+
+TEST(DocumentEdit, an_item_without_a_marker_keeps_its_list_on_another_level) {
+  const Document docx = docx_with_headings("none", "", "Heading1");
+  for (const char *text : {"text", "heading too"}) {
+    paragraph_with(docx, text)
+        .as_paragraph()
+        .set_list(ParagraphList(ListType::unordered, 0).with_style("1"));
+  }
+  paragraph_with(docx, "text")
+      .as_paragraph()
+      .set_list(ParagraphList(ListType::unordered, 1));
+  EXPECT_EQ(paragraph_with(docx, "text").as_paragraph().list()->style(), "1");
+
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text"><office:automatic-styles>)"
+      R"(<text:list-style style:name="L1">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format=""/>)"
+      R"(<text:list-level-style-number text:level="2" style:num-format=""/>)"
+      R"(</text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text><text:list text:style-name="L1">)"
+      R"(<text:list-item><text:p>a</text:p></text:list-item>)"
+      R"(<text:list-item><text:p>b</text:p></text:list-item></text:list>)"
+      R"(</office:text></office:body></office:document>)";
+  const Document odt =
+      DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(source),
+                                           {}, Logger::null()))
+          .as_document_file()
+          .document();
+  paragraph_with(odt, "b").as_paragraph().set_list(
+      ParagraphList(ListType::unordered, 1));
+  EXPECT_EQ(outline(odt.root_element()), "({a ({b})})");
+}
+
+TEST(DocumentEdit, docx_a_list_joins_items_that_are_no_headings) {
+  const Document document = docx_with_headings("decimal", "%1.", "Body");
+  paragraph_with(document, "text")
+      .as_paragraph()
+      .set_list(ParagraphList(ListType::ordered, 0));
+  EXPECT_EQ(outline(document.root_element()),
+            "(1.{heading} 2.{text} 3.{heading too}) | plain");
+}
+
+TEST(DocumentEdit, a_list_tells_the_page_that_it_numbers_headings) {
+  const auto first_list = [](const Document &document) {
+    return document.root_element().first_child().as_list().definition();
+  };
+  EXPECT_TRUE(first_list(docx_with_headings("decimal", "%1.", "Mine"))
+                  ->numbers_headings());
+  EXPECT_FALSE(first_list(docx_with_headings("decimal", "%1.", "Body"))
+                   ->numbers_headings());
+}
+
 TEST(DocumentEdit, a_level_deeper_goes_under_the_item_before) {
   for (const Document &document : {listed_text(), listed_docx()}) {
     const bool docx =

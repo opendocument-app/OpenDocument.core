@@ -433,6 +433,8 @@ public:
   /// This definition, of a list no item of which can start the numbering
   /// again.
   [[nodiscard]] ListDefinition without_restarts() const;
+  /// This definition, of a list whose items are all headings.
+  [[nodiscard]] ListDefinition of_headings() const;
 
   [[nodiscard]] const std::string &style() const noexcept;
   /// Whether a change of a level's label reaches more lists than those of
@@ -446,12 +448,16 @@ public:
   /// `Paragraph::set_list_start` does; drawingml cannot say so where a
   /// scheme would count on.
   [[nodiscard]] bool can_restart() const noexcept;
+  /// Whether the items of the list are all headings, as docx states them; a new
+  /// item next to such a list opens one of its own.
+  [[nodiscard]] bool numbers_headings() const noexcept;
 
 private:
   std::string m_style;
   std::optional<std::string> m_family;
   std::vector<ListLevel> m_levels;
   bool m_can_restart{true};
+  bool m_numbers_headings{false};
 };
 
 } // namespace odr

@@ -171,6 +171,12 @@ ListDefinition ListDefinition::without_restarts() const {
   return result;
 }
 
+ListDefinition ListDefinition::of_headings() const {
+  ListDefinition result = *this;
+  result.m_numbers_headings = true;
+  return result;
+}
+
 const std::string &ListDefinition::style() const noexcept { return m_style; }
 
 bool ListDefinition::has_family() const noexcept {
@@ -189,5 +195,9 @@ const std::vector<ListLevel> &ListDefinition::levels() const noexcept {
 }
 
 bool ListDefinition::can_restart() const noexcept { return m_can_restart; }
+
+bool ListDefinition::numbers_headings() const noexcept {
+  return m_numbers_headings;
+}
 
 } // namespace odr

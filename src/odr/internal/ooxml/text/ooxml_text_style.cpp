@@ -349,6 +349,11 @@ pugi::xml_node block_within(const pugi::xml_node node, const bool previous) {
   return {};
 }
 
+/// [ECMA-376] 17.3.1.20: levels 0 to 8 are headings, 9 is body text.
+bool is_heading_level(const pugi::xml_node outline_level) {
+  return outline_level.attribute("w:val").as_uint(9) < 9;
+}
+
 /// The block that neighbours `node` in document order, stepping over marker
 /// elements and seeing through the wrappers. Stops at anything else — a cell
 /// or the body end — so a paragraph never neighbours one outside its container.
@@ -397,6 +402,7 @@ Style::Style(std::string name, const pugi::xml_node node, const Style *parent,
   if (parent != nullptr) {
     m_resolved = parent->m_resolved;
     m_contextual_spacing = parent->m_contextual_spacing;
+    m_is_heading = parent->m_is_heading;
   }
 
   resolve_style_(fonts);
@@ -410,10 +416,16 @@ const ResolvedStyle &Style::resolved() const { return m_resolved; }
 
 bool Style::contextual_spacing() const { return m_contextual_spacing; }
 
+bool Style::is_heading() const { return m_is_heading; }
+
 void Style::resolve_style_(const ThemeFonts &fonts) {
   if (const pugi::xml_node contextual_spacing =
           m_node.child("w:pPr").child("w:contextualSpacing")) {
     m_contextual_spacing = read_on_off_attribute(contextual_spacing);
+  }
+  if (const pugi::xml_node outline_level =
+          m_node.child("w:pPr").child("w:outlineLvl")) {
+    m_is_heading = is_heading_level(outline_level);
   }
 
   resolve_text_style_(m_node, m_resolved.text_style, fonts);
@@ -475,6 +487,17 @@ StyleRegistry::partial_text_style(const pugi::xml_node node) const {
   }
   resolve_text_style_(node, result.text_style, m_fonts);
   return result;
+}
+
+bool StyleRegistry::is_heading(const pugi::xml_node node) const {
+  const pugi::xml_node properties = node.child("w:pPr");
+  if (const pugi::xml_node outline_level = properties.child("w:outlineLvl")) {
+    return is_heading_level(outline_level);
+  }
+  const pugi::xml_attribute style_name =
+      properties.child("w:pStyle").attribute("w:val");
+  const Style *style = style_name ? this->style(style_name.value()) : nullptr;
+  return style != nullptr && style->is_heading();
 }
 
 ResolvedStyle

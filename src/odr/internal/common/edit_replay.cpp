@@ -1278,6 +1278,9 @@ internal::list_definition_json(const ListDefinition &definition) {
   if (!definition.can_restart()) {
     result["restarts"] = false;
   }
+  if (definition.numbers_headings()) {
+    result["headings"] = true;
+  }
   for (const ListLevel &level : definition.levels()) {
     result["levels"].push_back(list_level_json(level));
   }
