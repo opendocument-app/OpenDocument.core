@@ -16,6 +16,7 @@ open http://localhost:8731/pages-continuous.html
 open http://localhost:8731/links.html
 open http://localhost:8731/presentation.html
 open http://localhost:8731/color-scheme.html
+open http://localhost:8731/text-clips.html
 ```
 
 `serve` serves `viewport.js` out of `src/odr/internal/html/frontend/`, so the
@@ -76,6 +77,15 @@ document, and in a page with a URL of its own, which the browser scrolls.
 
 `load-all.html` checks completion before printing, concurrent and in-flight
 loads, failures and retries, and the host bridge without turning pages.
+
+## A text clip whose font arrives late
+
+Chromium 91 (the WebView of an Android 12 emulator image) keeps what a
+`<clipPath>` of `<text>` drew before its `@font-face` loaded. A current
+browser does not, so `text-clips.html` only checks that the clips are touched
+once a font has loaded. To see the fault, render a PDF with a `7 Tr` title,
+serve it, and open it in Chrome on that emulator several times: without
+`redrawTextClips` most loads show the page without its title.
 
 ## PDF printing in WKWebView
 

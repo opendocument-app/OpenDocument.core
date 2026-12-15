@@ -614,6 +614,23 @@
     }
   }
 
+  // Chromium 91 keeps what a text clip drew before its font arrived, which is
+  // nothing. Only a change inside the clip makes it draw again.
+  function redrawTextClips() {
+    var clips = document.querySelectorAll("clipPath");
+    for (var i = 0; i < clips.length; ++i) {
+      var last = clips[i].lastElementChild;
+      if (last !== null && last.localName === "text") {
+        clips[i].appendChild(last);
+      }
+    }
+  }
+  if (document.fonts && document.fonts.addEventListener) {
+    document.fonts.ready.then(redrawTextClips);
+    // a page that loads later brings fonts of its own
+    document.fonts.addEventListener("loadingdone", redrawTextClips);
+  }
+
   odr.chunks = {
     // Loads every chunk without changing the selected page or viewport.
     // Resolves once all scripts have filled their chunks; rejects on failure.
