@@ -553,6 +553,16 @@
   }
   window.addEventListener("wheel", interrupted, { passive: true });
   window.addEventListener("touchstart", interrupted, { passive: true });
+  // a finger down since before a relayout, once the place is there again
+  window.addEventListener(
+    "touchmove",
+    function () {
+      if (seeking !== null && seeking.reached) {
+        interrupted();
+      }
+    },
+    { passive: true }
+  );
   window.addEventListener("keydown", interrupted);
   // dragging the scroll bar
   window.addEventListener("mousedown", interrupted, { passive: true });
@@ -1668,6 +1678,10 @@
   // Pagination lays the text out anew over several frames, and a scroll offset
   // is another place until it is done.
   document.addEventListener("odr-pagination-leave", function () {
+    if (wantedPage !== null) {
+      // the reader is on the way to another page
+      return;
+    }
     var top = window.scrollY <= 0 && (!single || currentIndex === 0);
     var blocks = seeking === null && !top ? textBlocks() : null;
     if (blocks === null) {

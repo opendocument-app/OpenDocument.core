@@ -74,8 +74,8 @@ The release run heads these entries with the version and opens a fresh
   of it: under `HtmlPageLayout::single`, and the only page of a document. So
   does a picture. They stood at the top. A sheet stays there.
 - A paginated text keeps the reader's place when its pages are laid out anew,
-  after a rotation, another text size, a font that arrives late or a print. In a long document on
-  a slow device it ended up pages away.
+  after a rotation, another text size, a font that arrives late or a print. In
+  a long document on a slow device it ended up pages away.
 
 ## v7.15.1 - 2026-12-15
 

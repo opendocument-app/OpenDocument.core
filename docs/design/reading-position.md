@@ -58,7 +58,9 @@ the message bridge.
 
 A relayout holds the reader's place the same way, without a report: the text
 size, another width, a font that arrives, a print and a search all lay the
-pages out anew, over as many frames as it takes to reach the place.
+pages out anew, over as many frames as it takes to reach the place. A page asked
+for and not laid out yet goes first, and a finger that was down already takes
+over once the place is reached.
 
 `odr.setPage(N)` and `#page=N` under the continuous layout go the same way to
 a page the pagination has yet to reach. They did nothing before.
