@@ -1209,7 +1209,7 @@
   // What this page offers, so a host shows no control it has no use for.
   // `editing` is null in a render without it; `editable` is false where the
   // document refuses edits. `gestures` names the calls of `odr.editing` that
-  // can work here, `formats` the keys of its `format`.
+  // the document takes, `formats` the keys of its `format`.
   odr.getCapabilities = function () {
     var stated = body.getAttribute("data-odr-editable");
     var editing = null;
@@ -1224,7 +1224,10 @@
     return {
       editing: editing,
       annotation: odr.annotation !== undefined,
-      pages: pageList.length > 0 || paginationRoot !== null,
+      // a text has them while it is paginated
+      pages:
+        pageList.length > 0 ||
+        (odr.pagination !== undefined && odr.pagination.getState().enabled),
       pagination: odr.pagination !== undefined,
       presentation: odr.presentation !== undefined,
       sheets: odr.sheets !== undefined && odr.sheets.length > 0,

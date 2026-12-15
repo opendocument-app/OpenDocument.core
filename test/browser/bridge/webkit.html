@@ -48,6 +48,14 @@
             offered.annotation === true && offered.pages === false,
           last()
         );
+        var supports = odr.editing.supports;
+        odr.editing.supports = function () { return true; };
+        var named = odr.getCapabilities().editing.gestures.slice().sort();
+        odr.editing.supports = supports;
+        var calls = Object.keys(odr.editing).filter(function (name) {
+          return /^((insert|remove|move|delete)[A-Z]|(format|toggle)$)/.test(name);
+        }).sort();
+        check("every gesture is among them", named.join() === calls.join(), [named, calls]);
       });
 
       odr.editing.changed();

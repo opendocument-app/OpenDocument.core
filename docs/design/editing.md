@@ -37,9 +37,10 @@ edit. Replay works offline and fits the one-shot `translate` and
 `detail` carries the arguments, including both arguments of `onError` and
 `onZoomChange`.
 
-`ready` comes first, once the page's scripts have run, with what
+`ready` comes once the page's scripts have run, with what
 `odr.getCapabilities()` answers: which parts of the script API this page has,
-and which gestures and format keys its document takes.
+and which gestures and format keys its document takes. Another message, such
+as `paginationChange`, can come before it.
 
 Do not name an Android interface `odr`; the page uses that namespace. The
 bridge script runs last, and hosts can replace its callbacks afterwards.
