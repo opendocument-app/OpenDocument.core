@@ -421,8 +421,14 @@
     timer = 0;
     busy();
   }
+  /// Says that what shows the text is about to change, for `viewport.js` to
+  /// hold the reader's place over it.
+  function leaving() {
+    document.dispatchEvent(new CustomEvent("odr-pagination-leave"));
+  }
   function stop() {
     if (!active) return;
+    leaving();
     if (view.finishComposition) view.finishComposition();
     pause();
     var selection = view.capture();
@@ -455,12 +461,14 @@
     view.restore(selection);
   }
   var start = revealing(function () {
+    var first = !started;
     started = true;
     if (view.isComposing()) {
       restartPending = true;
       busy();
       return;
     }
+    if (!first && !active) leaving();
     restartPending = false;
     var selection = view.capture();
     // a relayout replaces pages already seen, which fade in only once
@@ -733,15 +741,6 @@
     }
     if (index < queue.length && near()) schedule();
   });
-  function turnTo(point) {
-    var at = projectedPoint(point);
-    var node = at && (at[0].nodeType === 1 ? at[0] : at[0].parentElement);
-    var box = node && node.closest(".odr-pagination-page");
-    var shown = pages.findIndex(function (p) {
-      return p.node === box;
-    });
-    if (shown >= 0) odr.setPage(shown);
-  }
   /// With @p change, a change of style to make once the reading position is
   /// taken.
   function update(records, selection, change) {
@@ -921,8 +920,6 @@
       restorePosition,
       changed.has(typedOn) ? typedOn : reading ? blockOf(reading) : null,
     );
-    // one page at a time shows the page the text read moved to
-    if (reading && single) turnTo(reading);
     view.restore(selection);
     schedule();
     busy();
@@ -969,6 +966,7 @@
         change();
         return;
       }
+      leaving();
       var all = { type: "attributes", target: original };
       update([all], view.capture(), change);
     },

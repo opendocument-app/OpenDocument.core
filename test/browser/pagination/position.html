@@ -337,6 +337,58 @@
         grown.scrollY,
       );
 
+      // a relayout the host did not ask for a place in
+      for (var layout of ["pages", "single"]) {
+        var read = await open(layout);
+        await read.odr.setPosition(position);
+        await delay(100);
+        var place = read.odr.getPosition();
+        var reports = read.reports.length;
+        var causes = {
+          refresh: function () {
+            read.odr.pagination.refresh();
+          },
+          "a font": function () {
+            read.document.fonts.dispatchEvent(new read.Event("loadingdone"));
+          },
+          "a print": function () {
+            read.dispatchEvent(new read.Event("beforeprint"));
+            read.dispatchEvent(new read.Event("afterprint"));
+          },
+          "a larger text": function () {
+            read.odr.pagination.restyle(function () {
+              read.document.body.style.fontSize = "19px";
+            });
+          },
+          "the pages off and on": function () {
+            read.odr.pagination.setOptions({ enabled: false });
+            read.odr.pagination.setOptions({ enabled: true });
+          },
+        };
+        for (var cause in causes) {
+          causes[cause]();
+          await delay(1500);
+          check(
+            // another size starts the line at another word
+            visible(read, 150) &&
+              Math.abs(read.odr.getPosition().text - place.text) < 40,
+            layout + ": " + cause + " keeps the place",
+            [place, read.odr.getPosition()],
+          );
+        }
+        check(read.reports.length === reports, layout + ": and reports nothing", read.reports);
+        read.odr.pagination.refresh();
+        read.dispatchEvent(new read.WheelEvent("wheel"));
+        read.odr.setPage(0);
+        await delay(1200);
+        check(read.odr.getPage() === 0, layout + ": the reader ends it", read.odr.getPage());
+        read.scrollTo(0, 0);
+        read.odr.pagination.refresh();
+        await delay(800);
+        check(read.scrollY === 0 && read.odr.getPage() === 0, layout + ": the top stays the top", read.scrollY);
+        read.frameElement.remove();
+      }
+
       var endless = await open("pages", "", true);
       var ended = null;
       endless.odr.setPosition(position, { timeout: Infinity }).then(function (value) {

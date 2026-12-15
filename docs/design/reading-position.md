@@ -56,6 +56,10 @@ the message bridge.
   that is hidden or folded is the next that shows.
 - `false` at once for what is no position, or a `text` in a view of pages.
 
+A relayout holds the reader's place the same way, without a report: the text
+size, another width, a font that arrives, a print and a search all lay the
+pages out anew, over as many frames as it takes to reach the place.
+
 `odr.setPage(N)` and `#page=N` under the continuous layout go the same way to
 a page the pagination has yet to reach. They did nothing before.
 
