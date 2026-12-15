@@ -5743,7 +5743,11 @@
     var paragraphs = flow.querySelectorAll("x-p[data-odr-id]");
     for (var i = 0; i < paragraphs.length; ++i) {
       var paragraph = paragraphs[i];
-      if (element.contains(paragraph)) {
+      // one in a text box or a comment is not beside the element
+      if (
+        element.contains(paragraph) ||
+        paragraphOf(paragraph.parentNode) !== null
+      ) {
         continue;
       }
       if (
@@ -5769,7 +5773,7 @@
     var selection = window.getSelection();
     var node = selection === null ? null : selection.anchorNode;
     var view = viewAdapter();
-    if (view) {
+    if (view && node !== null) {
       var point = view.sourceBoundary(
         view.sourcePoint(node, selection.anchorOffset)
       );
