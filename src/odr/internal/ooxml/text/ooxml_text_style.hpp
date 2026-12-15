@@ -34,6 +34,8 @@ public:
   /// `w:contextualSpacing`, which is applied per paragraph and so is not part
   /// of the resolved style.
   [[nodiscard]] bool contextual_spacing() const;
+  /// Whether `w:outlineLvl` makes a paragraph of the style a heading.
+  [[nodiscard]] bool is_heading() const;
 
 private:
   std::string m_name;
@@ -42,6 +44,7 @@ private:
 
   ResolvedStyle m_resolved;
   bool m_contextual_spacing{false};
+  bool m_is_heading{false};
 
   void resolve_style_(const ThemeFonts &fonts);
   void resolve_default_style_(const ThemeFonts &fonts);
@@ -59,6 +62,9 @@ public:
   [[nodiscard]] ResolvedStyle partial_text_style(pugi::xml_node node) const;
   [[nodiscard]] ResolvedStyle
   partial_paragraph_style(pugi::xml_node node) const;
+  /// Whether the `w:p` @p node is a heading, by its own `w:outlineLvl` or its
+  /// style's.
+  [[nodiscard]] bool is_heading(pugi::xml_node node) const;
   [[nodiscard]] ResolvedStyle partial_table_style(pugi::xml_node node) const;
   [[nodiscard]] ResolvedStyle
   partial_table_row_style(pugi::xml_node node) const;

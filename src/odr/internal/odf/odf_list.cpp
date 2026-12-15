@@ -573,12 +573,17 @@ private:
     }
   }
 
+  /// Whether items of @p style show a marker of @p type on @p level.
   [[nodiscard]] bool is_kind_(const std::string &style, const ListType type,
                               const std::uint32_t level) const {
     const pugi::xml_node list_style = m_styles->list_style_node(style);
-    return list_style &&
-           is_ordered(read_level(list_style, level, *m_styles).format()) ==
-               (type == ListType::ordered);
+    if (!list_style) {
+      return false;
+    }
+    const ListNumberFormat format =
+        read_level(list_style, level, *m_styles).format();
+    return format != ListNumberFormat::none &&
+           is_ordered(format) == (type == ListType::ordered);
   }
 
   /// @p list's style, else the one of a list of its kind next to the

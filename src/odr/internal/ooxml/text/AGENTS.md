@@ -28,7 +28,10 @@ first-level item opens a list of its own where its `w:numId` shares no
 `w:abstractNum` with the one before: Word's restart is a new `w:num` of the
 same abstract numbering, and the list goes on through it. A list edit
 writes `w:numPr` and builds the lists around the paragraph again with the
-parser's `link_list`, so an edited list has the parsed shape. A label edit
+parser's `link_list`, so an edited list has the parsed shape. A new item joins
+the numbering of a neighbour only where that shows a marker of its kind and
+numbers more than headings (`w:outlineLvl`); `definitionFor` in `document.js`
+picks by the same rule. A label edit
 changes the `w:lvl` of the `w:abstractNum` and of every `w:lvlOverride` of
 it, since an override's `w:lvl` wins. Parsing and
 numbering share a reader that accepts Word's levels 0–8 ([MS-OE376]

@@ -1305,6 +1305,9 @@ public:
       levels.push_back(numbering.level(num_id, level));
     }
     ListDefinition result(num_id, std::move(levels));
+    if (numbers_headings_(get_node(element_id))) {
+      result = result.of_headings();
+    }
     // a label changes the abstract numbering, which other `w:numId`s share
     if (const std::string_view abstract_id =
             numbering.abstract_numbering(num_id)
@@ -1795,9 +1798,41 @@ private:
                : ListType::ordered;
   }
 
+  /// Whether items of @p num_id show a marker of @p type on @p level.
+  [[nodiscard]] bool marks_(const std::string &num_id, const ListType type,
+                            const std::uint32_t level) const {
+    const ListLevel definition =
+        m_document->numbering_registry().level(num_id, level);
+    return definition.format() != ListNumberFormat::none &&
+           !definition.label().empty() && kind_of_(num_id, level) == type;
+  }
+
+  /// Whether the items around the list item @p node that share its numbering
+  /// are all headings, as it is.
+  [[nodiscard]] bool numbers_headings_(const pugi::xml_node node) const {
+    const std::string num_id = list_num_id(node);
+    const auto in_list = [&](const pugi::xml_node each) {
+      return is_list_paragraph(each) &&
+             m_document->numbering_registry().shares_numbering(
+                 list_num_id(each), num_id);
+    };
+    const StyleRegistry &styles = m_document->style_registry();
+    for (pugi::xml_node at = node; in_list(at); at = paragraph_before_(at)) {
+      if (!styles.is_heading(at)) {
+        return false;
+      }
+    }
+    for (pugi::xml_node at = node; in_list(at); at = paragraph_after_(at)) {
+      if (!styles.is_heading(at)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /// The `w:numId` of the paragraph or a neighbour that shares its numbering
   /// with @p list's, else @p list's; without a style, the one of a list of its
-  /// kind there, else the document's default.
+  /// kind there that does not number headings, else the document's default.
   [[nodiscard]] std::string num_id_for_(const ElementIdentifier element_id,
                                         const ParagraphList &list) const {
     const NumberingRegistry &numbering = m_document->numbering_registry();
@@ -1810,7 +1845,8 @@ private:
       if (is_list_paragraph(near) &&
           (list.has_style()
                ? numbering.shares_numbering(list_num_id(near), list.style())
-               : kind_of_(list_num_id(near), list.level()) == list.type())) {
+               : marks_(list_num_id(near), list.type(), list.level()) &&
+                     (near == node || !numbers_headings_(near)))) {
         return list_num_id(near);
       }
     }

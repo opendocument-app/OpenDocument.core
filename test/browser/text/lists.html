@@ -786,6 +786,43 @@
         outline(flow) === "before (1.{a (a){x})} 2.{* b} 3.{c}) after",
         outline(flow)
       );
+
+      // a list a new item does not join
+      function listed(change) {
+        reset();
+        odr.editing.disable();
+        var list = flow.querySelector("[data-odr-list]");
+        var definition = JSON.parse(list.getAttribute("data-odr-list"));
+        change(definition);
+        // a copy, as the editor has read the definition of this one
+        var copy = list.cloneNode(true);
+        copy.setAttribute("data-odr-list", JSON.stringify(definition));
+        list.replaceWith(copy);
+        odr.editing.enable();
+      }
+      function typed(marker) {
+        select(run(19).firstChild, 0);
+        Array.from(marker).forEach(function (key) {
+          input("insertText", key);
+        });
+        return outline(flow);
+      }
+      listed(function (definition) {
+        definition.headings = true;
+      });
+      check(
+        "a numbered item next to headings opens a list of its own",
+        typed("1. ") === "before (1.{a (a){x})} 2.{b} 3.{c}) (1.{after})",
+        outline(flow)
+      );
+      listed(function (definition) {
+        definition.levels[0] = { format: "none", label: "", start: 1 };
+      });
+      check(
+        "a bulleted item next to a list that shows no marker gets its bullet",
+        typed("- ") === "before (1.{a (a){x})} 2.{b} 3.{c}) (•{after})",
+        outline(flow)
+      );
     </script>
   </body>
 </html>

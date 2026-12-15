@@ -536,15 +536,20 @@
     return { style: "default:" + type, levels: levels };
   }
 
-  /// Whether @p definition marks @p type at @p level.
+  /// Whether @p definition shows a marker of @p type at @p level.
   function marks(definition, type, level) {
     var at = definition === null ? undefined : definition.levels[level];
-    return at !== undefined && isOrdered(at.format) === (type === "ordered");
+    return (
+      at !== undefined &&
+      at.format !== "none" &&
+      at.label !== "" &&
+      isOrdered(at.format) === (type === "ordered")
+    );
   }
 
   /// The definition @p paragraph takes for @p list, as the core picks a
-  /// style: the one stated, else its own list's or a neighbour's of the kind,
-  /// else the default.
+  /// style: the one stated, else its own list's or a neighbour's of the kind
+  /// that does not number headings, else the default.
   function definitionFor(paragraph, list) {
     var candidates = [paragraph, paragraphBefore(paragraph)];
     candidates.push(paragraphAfter(paragraph));
@@ -560,7 +565,8 @@
       if (
         list.style !== undefined
           ? definition.style === list.style
-          : marks(definition, list.type, list.level)
+          : marks(definition, list.type, list.level) &&
+            (i === 0 || definition.headings !== true)
       ) {
         return definition;
       }
