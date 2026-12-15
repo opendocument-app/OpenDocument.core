@@ -51,6 +51,16 @@ typedef NS_ENUM(NSInteger, ODRHtmlViewportMode) {
   ODRHtmlViewportModeFitWidthByView,
 } NS_SWIFT_NAME(HtmlViewportMode);
 
+/// What one view shows — `odr::HtmlViewKind`.
+typedef NS_ENUM(NSInteger, ODRHtmlViewKind) {
+  /// All of it, also of a file that is no document.
+  ODRHtmlViewKindDocument = 0,
+  ODRHtmlViewKindSlide,
+  ODRHtmlViewKindSheet,
+  /// Of a drawing or a pdf.
+  ODRHtmlViewKindPage,
+} NS_SWIFT_NAME(HtmlViewKind);
+
 /// How a view of sheets, slides, drawing pages or pdf pages lays them out —
 /// `odr::HtmlPageLayout`.
 typedef NS_ENUM(NSInteger, ODRHtmlPageLayout) {
@@ -152,6 +162,9 @@ NS_SWIFT_NAME(HtmlConfig)
 @property(nonatomic, copy) NSString *pageOutputFileName;
 
 @property(nonatomic) BOOL embedImages;
+/// Embed every font file `fontSources` offers as data urls too; linked
+/// otherwise.
+@property(nonatomic) BOOL embedFonts;
 /// Load the images a document names outside itself, and keep its relative
 /// links. Off, only a navigable scheme leaves the view, in a new window.
 @property(nonatomic) BOOL allowExternalContent;
@@ -321,6 +334,7 @@ NS_SWIFT_NAME(HtmlView)
 @property(nonatomic, readonly) NSUInteger index;
 /// The path this view is served at.
 @property(nonatomic, readonly, copy) NSString *path;
+@property(nonatomic, readonly) ODRHtmlViewKind kind;
 
 /// The sheet this view cuts down to `spreadsheetLimit` and
 /// `spreadsheetCellLimit`, or `nil` where it writes every cell.

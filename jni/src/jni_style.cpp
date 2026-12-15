@@ -900,6 +900,7 @@ jobject html_config_to_java(JNIEnv *env, const odr::HtmlConfig &config) {
   set_string("sheetOutputFileName", config.sheet_output_file_name);
   set_string("pageOutputFileName", config.page_output_file_name);
   set_boolean("embedImages", config.embed_images);
+  set_boolean("embedFonts", config.embed_fonts);
   set_boolean("allowExternalContent", config.allow_external_content);
   set_boolean("embedShippedResources", config.embed_shipped_resources);
   set_string("resourcePath", config.resource_path);
@@ -1055,6 +1056,7 @@ odr::HtmlConfig html_config_from_java(JNIEnv *env, jobject config) {
   result.sheet_output_file_name = get_string("sheetOutputFileName");
   result.page_output_file_name = get_string("pageOutputFileName");
   result.embed_images = get_boolean("embedImages");
+  result.embed_fonts = get_boolean("embedFonts");
   result.allow_external_content = get_boolean("allowExternalContent");
   result.embed_shipped_resources = get_boolean("embedShippedResources");
   if (const auto resource_path = get_string_opt("resourcePath");

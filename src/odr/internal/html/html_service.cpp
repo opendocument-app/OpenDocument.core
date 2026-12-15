@@ -17,15 +17,17 @@ const HtmlConfig &HtmlService::config() const { return m_config; }
 const Logger &HtmlService::logger() const { return m_logger; }
 
 HtmlView::HtmlView(const abstract::HtmlService &service, std::string name,
-                   std::size_t index, std::string path)
+                   std::size_t index, std::string path, const HtmlViewKind kind)
     : m_service{&service}, m_name{std::move(name)}, m_index{index},
-      m_path{std::move(path)} {}
+      m_path{std::move(path)}, m_kind{kind} {}
 
 const std::string &HtmlView::name() const { return m_name; }
 
 std::size_t HtmlView::index() const { return m_index; }
 
 const std::string &HtmlView::path() const { return m_path; }
+
+HtmlViewKind HtmlView::kind() const { return m_kind; }
 
 const HtmlConfig &HtmlView::config() const { return m_service->config(); }
 

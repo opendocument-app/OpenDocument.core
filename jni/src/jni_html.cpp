@@ -380,6 +380,12 @@ Java_app_opendocument_core_HtmlView_pathNative(JNIEnv *env, jobject,
   return guarded(env, [&] { return to_jstring(env, view(handle).path()); });
 }
 
+extern "C" JNIEXPORT jint JNICALL
+Java_app_opendocument_core_HtmlView_kindNative(JNIEnv *env, jobject,
+                                               jlong handle) {
+  return guarded(env, [&] { return static_cast<jint>(view(handle).kind()); });
+}
+
 extern "C" JNIEXPORT jobject JNICALL
 Java_app_opendocument_core_HtmlView_configNative(JNIEnv *env, jobject,
                                                  jlong handle) {

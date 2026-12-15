@@ -12,6 +12,7 @@ export interface EnumTables {
   HtmlColorScheme: Record<string, number>;
   HtmlTableGridlines: Record<string, number>;
   HtmlViewportMode: Record<string, number>;
+  HtmlViewKind: Record<string, number>;
   HtmlPageLayout: Record<string, number>;
   HtmlEditingScope: Record<string, number>;
   PdfTextMode: Record<string, number>;
@@ -228,13 +229,16 @@ export interface View {
   name: string;
   index: number;
   path: string;
+  /** `HtmlViewKind`: what the view shows, all of the document or one of its
+   * slides, sheets or pages. */
+  kind: number;
   /** Set where `spreadsheetLimit` or `spreadsheetCellLimit` cut this view's sheet. */
   sheetCut?: SheetCut;
 }
 
 /** A resource the markup links to rather than inlining. Fetch with
  * {@link Document.read}. Empty unless the document carries media, or
- * `embedImages` was turned off. */
+ * `embedImages` or `embedFonts` was turned off. */
 export interface ExternalResource {
   path: string;
   mimeType: string;
@@ -503,6 +507,10 @@ export type HtmlFontSource =
 /** Anything omitted keeps the library's default. */
 export interface HtmlConfig {
   embedImages?: boolean;
+  /** Embed every font file `fontSources` offers, used or not; a `url` stays a
+   * link. Unlike in the other packages on by default; off, they are linked,
+   * and `read` gives them. */
+  embedFonts?: boolean;
   /** Load the images a document names outside itself, and keep its relative links. */
   allowExternalContent?: boolean;
   editable?: boolean;
@@ -620,7 +628,7 @@ export declare class Document {
   decrypt(password: string): this;
 
   listViews(): View[];
-  /** With the default `embedImages`, `html` is self-contained and can go
+  /** With the default `embedImages` and `embedFonts`, `html` is self-contained and can go
    * straight into a `blob:` iframe. */
   render(index?: number): Rendered;
   /** The text in reading order, for speech or search; edits included.

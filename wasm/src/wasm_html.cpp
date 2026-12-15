@@ -122,6 +122,7 @@ emscripten::val list_views(const Handle handle) {
       entry.set("name", view.name());
       entry.set("index", static_cast<double>(view.index()));
       entry.set("path", view.path());
+      entry.set("kind", static_cast<int>(view.kind()));
       if (const std::optional<HtmlSheetCut> &cut = view.sheet_cut();
           cut.has_value()) {
         emscripten::val sheet_cut = emscripten::val::object();
@@ -138,8 +139,8 @@ emscripten::val list_views(const Handle handle) {
 }
 
 /// Returns rendered HTML and the resources it references externally. Under the
-/// default `embedImages` the HTML is self-contained, so it fits a `blob:`
-/// iframe.
+/// default `embedImages` and `embedFonts` the HTML is self-contained, so it
+/// fits a `blob:` iframe.
 emscripten::val render_view(const Handle handle, const double requested_index) {
   return guarded([&] {
     const std::size_t index = checked_integer<std::size_t>(requested_index);
@@ -259,11 +260,14 @@ namespace odr {
 
 HtmlConfig wasm::to_html_config(const emscripten::val &value) {
   HtmlConfig config;
+  // a `blob:` frame cannot load what a view links
+  config.embed_fonts = true;
   if (value.isUndefined() || value.isNull()) {
     return config;
   }
 
   read(value, "embedImages", config.embed_images);
+  read(value, "embedFonts", config.embed_fonts);
   read(value, "allowExternalContent", config.allow_external_content);
   read(value, "editable", config.editable);
   read_enum(value, "editingScope", config.editing_scope);

@@ -39,8 +39,10 @@ std::string font_directory() {
   return path.string();
 }
 
-std::string render(const std::vector<HtmlFontSource> &sources) {
+std::string render(const std::vector<HtmlFontSource> &sources,
+                   const bool embed = false) {
   HtmlConfig config;
+  config.embed_fonts = embed;
   config.font_sources = sources;
   std::ostringstream html;
   html::translate(create_document(FileType::opendocument_text), config)
@@ -93,6 +95,15 @@ TEST(HtmlFontFaces, sources_are_asked_in_their_order) {
                 "normal;font-style:normal");
   EXPECT_NE(last.find("src:url('https://fonts.example/carlito.woff2'),local("),
             std::string::npos);
+}
+
+TEST(HtmlFontFaces, an_embedded_face_carries_its_file) {
+  const std::string html =
+      render({HtmlFontSource::directory(font_directory())}, true);
+  EXPECT_NE(font_face(html, "normal;font-style:normal")
+                .find("src:url('data:font/ttf;base64,"),
+            std::string::npos);
+  EXPECT_EQ(html.find("fonts/0/"), std::string::npos);
 }
 
 TEST(HtmlFontFaces, no_file_source_writes_no_rule) {

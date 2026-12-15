@@ -131,6 +131,10 @@ emscripten::val enum_tables() {
             entry("actual_size", HtmlViewportMode::actual_size),
             entry("none", HtmlViewportMode::none),
             entry("fit_width_by_view", HtmlViewportMode::fit_width_by_view)));
+  result.set("HtmlViewKind", table(entry("document", HtmlViewKind::document),
+                                   entry("slide", HtmlViewKind::slide),
+                                   entry("sheet", HtmlViewKind::sheet),
+                                   entry("page", HtmlViewKind::page)));
   result.set("HtmlPageLayout",
              table(entry("continuous", HtmlPageLayout::continuous),
                    entry("single", HtmlPageLayout::single)));

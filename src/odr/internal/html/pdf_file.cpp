@@ -1372,7 +1372,8 @@ public:
       const std::size_t page = m_first_page + i;
       m_views.emplace_back(std::make_shared<HtmlView>(
           *this, "page" + std::to_string(page + 1), page + 1,
-          fill_path_variables(config().page_output_file_name, page)));
+          fill_path_variables(config().page_output_file_name, page),
+          HtmlViewKind::page));
     }
   }
 

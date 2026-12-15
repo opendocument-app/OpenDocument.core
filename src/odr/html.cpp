@@ -226,6 +226,8 @@ std::size_t HtmlView::index() const { return deref(m_impl).index(); }
 
 const std::string &HtmlView::path() const { return deref(m_impl).path(); }
 
+HtmlViewKind HtmlView::kind() const { return deref(m_impl).kind(); }
+
 const HtmlConfig &HtmlView::config() const { return deref(m_impl).config(); }
 
 const std::optional<HtmlSheetCut> &HtmlView::sheet_cut() const {
@@ -380,7 +382,8 @@ HtmlResourceLocator html::standard_resource_locator() {
     }
 
     if ((config.embed_shipped_resources && resource.is_shipped()) ||
-        (config.embed_images && resource.type() == HtmlResourceType::image)) {
+        (config.embed_images && resource.type() == HtmlResourceType::image) ||
+        (config.embed_fonts && resource.type() == HtmlResourceType::font)) {
       return std::nullopt;
     }
 

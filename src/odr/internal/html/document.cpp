@@ -650,6 +650,8 @@ public:
   [[nodiscard]] const std::string &path() const { return m_path; }
   [[nodiscard]] const Document &document() const { return m_document; }
 
+  [[nodiscard]] virtual HtmlViewKind kind() const = 0;
+
   virtual void write_fragment(HtmlWriter &out,
                               const WritingState &state) const = 0;
 
@@ -697,6 +699,9 @@ public:
   }
   [[nodiscard]] const std::string &path() const override {
     return m_fragment->path();
+  }
+  [[nodiscard]] HtmlViewKind kind() const override {
+    return m_fragment->kind();
   }
   [[nodiscard]] const HtmlConfig &config() const override {
     return m_service->config();
@@ -1186,6 +1191,10 @@ public:
       : HtmlFragmentBase(std::move(name), index, std::move(path),
                          std::move(document)) {}
 
+  [[nodiscard]] HtmlViewKind kind() const override {
+    return HtmlViewKind::document;
+  }
+
   [[nodiscard]] std::optional<double>
   content_pixels(const HtmlConfig &config) const override {
     return fragment_content_pixels(m_document.root_element().as_text_root(),
@@ -1221,7 +1230,7 @@ protected:
 
 /// A fragment rendering one top-level element handle (slide, sheet, page)
 /// through its `translate_*` function.
-template <typename Handle,
+template <typename Handle, HtmlViewKind Kind,
           void (*Translate)(const Handle &, const WritingState &)>
 class ElementHtmlFragment final : public HtmlFragmentBase {
 public:
@@ -1231,6 +1240,8 @@ public:
       : HtmlFragmentBase(std::move(name), index, std::move(path),
                          std::move(document)),
         m_element{element} {}
+
+  [[nodiscard]] HtmlViewKind kind() const override { return Kind; }
 
   [[nodiscard]] std::optional<double>
   content_pixels(const HtmlConfig &config) const override {
@@ -1251,9 +1262,12 @@ private:
   Handle m_element;
 };
 
-using SlideHtmlFragment = ElementHtmlFragment<Slide, translate_slide>;
-using SheetHtmlFragment = ElementHtmlFragment<Sheet, translate_sheet>;
-using PageHtmlFragment = ElementHtmlFragment<Page, translate_page>;
+using SlideHtmlFragment =
+    ElementHtmlFragment<Slide, HtmlViewKind::slide, translate_slide>;
+using SheetHtmlFragment =
+    ElementHtmlFragment<Sheet, HtmlViewKind::sheet, translate_sheet>;
+using PageHtmlFragment =
+    ElementHtmlFragment<Page, HtmlViewKind::page, translate_page>;
 
 } // namespace
 } // namespace odr::internal::html

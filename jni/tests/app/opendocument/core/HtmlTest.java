@@ -47,6 +47,7 @@ class HtmlTest {
   void htmlConfigDefaults() {
     HtmlConfig config = new HtmlConfig();
     assertTrue(config.embedImages);
+    assertTrue(!config.embedFonts);
     assertTrue(!config.allowExternalContent);
     assertTrue(!config.pdfEnforcePermissions);
     assertTrue(!config.editable);
@@ -332,6 +333,7 @@ class HtmlTest {
     HtmlConfig full = new HtmlConfig();
     for (HtmlView view : Html.translate(file, full).listViews()) {
       assertNull(view.sheetCut());
+      assertEquals(view.index() == 0 ? HtmlViewKind.DOCUMENT : HtmlViewKind.SHEET, view.kind());
     }
 
     HtmlConfig cut = new HtmlConfig();
