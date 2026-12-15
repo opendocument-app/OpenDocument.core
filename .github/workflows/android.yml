@@ -156,13 +156,15 @@ jobs:
 
       # -Podr.abis= : the libraries are the artifacts downloaded above, so the
       # build must not try to cross compile them again
+      # --refresh-dependencies : a restored cache may hold an artifact as
+      # missing, after a repository was throttled
       - name: lint
         working-directory: android
-        run: ./gradlew lint -Podr.abis=
+        run: ./gradlew lint -Podr.abis= --refresh-dependencies
 
       - name: assemble
         working-directory: android
-        run: ./gradlew assembleRelease -Podr.abis=
+        run: ./gradlew assembleRelease -Podr.abis= --refresh-dependencies
 
       - name: upload aar
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -215,7 +217,7 @@ jobs:
           arch: x86_64
           target: ${{ matrix.api-level >= 30 && 'google_apis' || 'default' }}
           working-directory: android
-          script: ./gradlew connectedDebugAndroidTest -Podr.abis=
+          script: ./gradlew connectedDebugAndroidTest -Podr.abis= --refresh-dependencies
 
       - name: upload test report
         if: failure()
@@ -268,13 +270,13 @@ jobs:
 
       - name: publish to github packages
         working-directory: android
-        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -Podr.abis=
+        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository -Podr.abis= --refresh-dependencies
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: publish to maven central
         working-directory: android
-        run: ./gradlew publishToMavenCentral -Podr.abis=
+        run: ./gradlew publishToMavenCentral -Podr.abis= --refresh-dependencies
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
