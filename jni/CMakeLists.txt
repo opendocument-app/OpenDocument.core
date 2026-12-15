@@ -128,6 +128,7 @@ add_jar(odr_java
         "java/app/opendocument/core/HtmlFontSource.java"
         "java/app/opendocument/core/HtmlPage.java"
         "java/app/opendocument/core/HtmlPageLayout.java"
+        "java/app/opendocument/core/HtmlPageSize.java"
         "java/app/opendocument/core/HtmlResource.java"
         "java/app/opendocument/core/HtmlResourceType.java"
         "java/app/opendocument/core/HtmlService.java"

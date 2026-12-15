@@ -387,6 +387,14 @@ Java_app_opendocument_core_HtmlView_kindNative(JNIEnv *env, jobject,
 }
 
 extern "C" JNIEXPORT jobject JNICALL
+Java_app_opendocument_core_HtmlView_pageSizeNative(JNIEnv *env, jobject,
+                                                   jlong handle) {
+  return guarded(env, [&] {
+    return odr_jni::make_html_page_size(env, view(handle).page_size());
+  });
+}
+
+extern "C" JNIEXPORT jobject JNICALL
 Java_app_opendocument_core_HtmlView_configNative(JNIEnv *env, jobject,
                                                  jlong handle) {
   return guarded(env, [&] {

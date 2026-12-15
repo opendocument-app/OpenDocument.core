@@ -385,6 +385,7 @@ final class HtmlTests: XCTestCase {
     let view = try viewOnly()
     XCTAssertFalse(view.path.isEmpty)
     XCTAssertEqual(view.kind, .document)
+    XCTAssertGreaterThan(try XCTUnwrap(view.pageSize).height, 0)
     var resources: NSArray?
     XCTAssertFalse(try view.writeHtml(resources: &resources).isEmpty)
   }

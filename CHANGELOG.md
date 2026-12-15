@@ -59,6 +59,8 @@ The release run heads these entries with the version and opens a fresh
   search and more.
 - Removing the only slide is refused with the reason `lastPage`, and
   `odr.onAnnotationRefused` tells the same for the last page of a pdf.
+- `HtmlView::page_size()` gives the size of the first page in points, such as
+  for the paper of a print.
 
 ## v7.15.1 - 2026-12-15
 

@@ -1220,6 +1220,16 @@ lift_group_text(std::vector<pdf::PageElement> elements) {
   return result;
 }
 
+/// The crop box as displayed: `/Rotate` turns the page clockwise (7.7.3.3), so
+/// a quarter turn swaps what the reader sees as its width and height.
+HtmlPageSize shown_size(const pdf::Page &page) {
+  const double width = page.crop_box.width();
+  const double height = page.crop_box.height();
+  const bool quarter_turn = page.rotate == 90 || page.rotate == 270;
+  return quarter_turn ? HtmlPageSize{height, width}
+                      : HtmlPageSize{width, height};
+}
+
 /// A page's content stream, then the annotation appearances painting on top of
 /// it (ISO 32000-1 12.5.5).
 std::vector<pdf::PageElement> page_elements(const pdf::Page &page,
@@ -1367,13 +1377,16 @@ public:
                    pages.begin() + static_cast<std::ptrdiff_t>(end));
 
     m_views.emplace_back(std::make_shared<HtmlView>(
-        *this, "document", 0, config().document_output_file_name));
+        *this, "document", 0, config().document_output_file_name,
+        HtmlViewKind::document,
+        m_pages.empty() ? std::nullopt
+                        : std::optional(shown_size(*m_pages.front()))));
     for (std::size_t i = 0; i < m_pages.size(); ++i) {
       const std::size_t page = m_first_page + i;
       m_views.emplace_back(std::make_shared<HtmlView>(
           *this, "page" + std::to_string(page + 1), page + 1,
           fill_path_variables(config().page_output_file_name, page),
-          HtmlViewKind::page));
+          HtmlViewKind::page, shown_size(*m_pages[i])));
     }
   }
 
@@ -3106,12 +3119,7 @@ public:
     const double box_y0 = page.crop_box.y1;
     const double box_width = page.crop_box.width();
     const double box_height = page.crop_box.height();
-
-    // `/Rotate` turns the page clockwise as displayed (7.7.3.3), so a quarter
-    // turn swaps what the reader sees as its width and height.
-    const bool quarter_turn = page.rotate == 90 || page.rotate == 270;
-    const double width = quarter_turn ? box_height : box_width;
-    const double height = quarter_turn ? box_width : box_height;
+    const auto [width, height] = shown_size(page);
 
     std::string classes = "p odr-page";
     {

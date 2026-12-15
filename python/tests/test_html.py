@@ -60,6 +60,7 @@ def test_html_view_sheet_cut(csv_path):
         pyodr.HtmlViewKind.document,
         pyodr.HtmlViewKind.sheet,
     ]
+    assert all(view.page_size() is None for view in service.list_views())
 
     config.spreadsheet_limit = pyodr.TableDimensions(2, 1)
     config.spreadsheet_cell_limit = None
@@ -317,3 +318,11 @@ def test_font_sources_reach_the_html(odt_path):
     ]
     assert config.font_sources[0].face_list()[0].location() == url
     assert f"src:url('{url}')" in render(odt_path, config)
+
+
+def test_html_view_page_size():
+    document = pyodr.create_document(pyodr.FileType.opendocument_presentation)
+    view = pyodr.html.translate(document, pyodr.HtmlConfig()).list_views()[1]
+    assert view.kind() == pyodr.HtmlViewKind.slide
+    size = view.page_size()
+    assert size.width > size.height > 0

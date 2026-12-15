@@ -193,6 +193,10 @@ void odr_python::bind_html(py::module_ &m) {
       .def_readonly("content", &odr::HtmlSheetCut::content)
       .def_readonly("rendered", &odr::HtmlSheetCut::rendered);
 
+  py::class_<odr::HtmlPageSize>(m, "HtmlPageSize")
+      .def_readonly("width", &odr::HtmlPageSize::width)
+      .def_readonly("height", &odr::HtmlPageSize::height);
+
   py::class_<odr::HtmlPage>(m, "HtmlPage")
       .def_readonly("name", &odr::HtmlPage::name)
       .def_readonly("path", &odr::HtmlPage::path)
@@ -211,6 +215,8 @@ void odr_python::bind_html(py::module_ &m) {
       .def("index", &odr::HtmlView::index)
       .def("path", &odr::HtmlView::path)
       .def("kind", &odr::HtmlView::kind)
+      .def("page_size", &odr::HtmlView::page_size,
+           "The size of the first page in points, or None.")
       .def("config", &odr::HtmlView::config)
       .def(
           "sheet_cut",

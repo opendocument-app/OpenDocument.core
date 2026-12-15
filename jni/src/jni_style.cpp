@@ -810,6 +810,16 @@ jobject make_html_sheet_cut(JNIEnv *env,
                     make_table_dimensions(env, cut->rendered));
 }
 
+jobject make_html_page_size(JNIEnv *env,
+                            const std::optional<odr::HtmlPageSize> &size) {
+  if (!size.has_value()) {
+    return nullptr;
+  }
+  return new_object(env, "app/opendocument/core/HtmlPageSize", "(DD)V",
+                    static_cast<jdouble>(size->width),
+                    static_cast<jdouble>(size->height));
+}
+
 jobject make_table_position(JNIEnv *env, const odr::TablePosition &position) {
   return new_object(env, "app/opendocument/core/TablePosition", "(II)V",
                     checked_integer<jint>(position.column),
