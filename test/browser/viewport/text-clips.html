@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>viewport.js: text clips</title>
+  </head>
+  <body>
+    <div id="report"></div>
+    <svg width="100" height="20">
+      <defs>
+        <clipPath id="text"><text y="15">a</text><text x="20" y="15">b</text></clipPath>
+        <clipPath id="path"><path d="M0 0h9v9h-9z" /></clipPath>
+        <clipPath id="empty"></clipPath>
+      </defs>
+      <rect width="100" height="20" clip-path="url(#text)" />
+    </svg>
+    <script src="checks.js"></script>
+    <script src="viewport.js"></script>
+    <script>
+      // Only Chromium 91 shows the fault; what every browser can tell is that
+      // the clips are touched, and that nothing else is.
+      var touched = [];
+      var before = document.querySelector("svg").innerHTML;
+      var observer = new MutationObserver(function (records) {
+        records.forEach(function (record) {
+          if (touched.indexOf(record.target.id) === -1) {
+            touched.push(record.target.id);
+          }
+        });
+      });
+      observer.observe(document.querySelector("defs"), {
+        childList: true,
+        subtree: true,
+      });
+
+      function settled() {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 100);
+        });
+      }
+
+      note("text clips");
+      document.fonts.ready
+        .then(settled)
+        .then(function () {
+          check(
+            "the fonts of the page draw the text clips again",
+            touched.join() === "text",
+            touched.join()
+          );
+          touched = [];
+          document.fonts.dispatchEvent(new Event("loadingdone"));
+          return settled();
+        })
+        .then(function () {
+          check(
+            "and so do those of a page that loads later",
+            touched.join() === "text",
+            touched.join()
+          );
+          check(
+            "with every clip as it was",
+            document.querySelector("svg").innerHTML === before
+          );
+        });
+    </script>
+  </body>
+</html>

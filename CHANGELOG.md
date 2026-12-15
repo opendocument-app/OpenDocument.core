@@ -19,6 +19,8 @@ The release run heads these entries with the version and opens a fresh
 - Large legacy Office files (`.doc`, `.xls`, `.ppt`) and encrypted ones open
   much faster. Every read walked the stream's sector chain from its start; a
   5 MB `.doc` took 33 seconds and now takes less than one.
+- A pdf title filled with a picture shows in an older webview too. Chromium 91
+  left it out when the page was drawn before the font had loaded.
 
 ## v7.15.1 - 2026-12-15
 
@@ -53,8 +55,6 @@ The release run heads these entries with the version and opens a fresh
   dark fill turned white.
 - A link selected whole takes formatting and typing. It showed the handles of
   a picture and took neither.
-- A pdf title filled with a picture shows in an older webview too. Chromium 91
-  left it out when the page was drawn before the font had loaded.
 
 ## v7.15.0 - 2026-12-14
 
