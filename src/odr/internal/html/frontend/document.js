@@ -5912,8 +5912,30 @@
     return true;
   }
 
-  /// A comment of @p request `{text, author}` at the caret, dated now; text
-  /// pages only.
+  /// The caret after what @p at covers. An end at the start of a later
+  /// paragraph, as a triple click leaves it, covers none of that one.
+  function caretAfter(at) {
+    var end = at.end;
+    var first = runsOf(end.paragraph)[0];
+    var opens =
+      first === undefined ||
+      (end.run === first &&
+        end.offset === 0 &&
+        !holdsContent(gapOf(end.paragraph, null, first)));
+    var paragraphs = opens ? paragraphsAt(at) : null;
+    if (paragraphs !== null && paragraphs.length > 1) {
+      // no run is the paragraph's end, past a picture that closes it
+      end = {
+        run: null,
+        offset: 0,
+        paragraph: paragraphs[paragraphs.length - 2],
+      };
+    }
+    return { start: end, end: end };
+  }
+
+  /// A comment of @p request `{text, author}` at the caret, or after what is
+  /// selected, dated now; text pages only.
   function insertComment(request) {
     var detail = {};
     if (!structureAllowed(detail, "comment")) {
@@ -5942,7 +5964,7 @@
       text: text,
     };
     gesture += 1;
-    var caret = insertAt(at, function (anchor, where) {
+    var caret = insertAt(caretAfter(at), function (anchor, where) {
       return insertAnnotation(anchor, where, note);
     });
     if (caret === null) {
@@ -6324,10 +6346,31 @@
         removeSlide: "template.odr-slide-template",
         moveSlide: "template.odr-slide-template",
       }[gesture];
+      // what `data-odr-inserts` names it, null where every file takes it
+      var inserts = {
+        insertTable: "table",
+        insertTableRow: "table",
+        removeTableRow: "table",
+        insertTableColumn: "table",
+        removeTableColumn: "table",
+        insertComment: "comment",
+        insertImage: "picture",
+        removeTable: null,
+      }[gesture];
+      if (needs === undefined && inserts === undefined) {
+        return true;
+      }
+      if (odr.editing.scope() === "paragraph") {
+        return false;
+      }
+      if (needs !== undefined) {
+        return document.querySelector(needs) !== null;
+      }
+      // of these, a slide takes a picture only
       return (
-        needs === undefined ||
-        (odr.editing.scope() !== "paragraph" &&
-          document.querySelector(needs) !== null)
+        inserts === null ||
+        (offers("data-odr-inserts", inserts) &&
+          (inserts === "picture" || pages().length === 0))
       );
     },
     insertSlide: insertSlide,

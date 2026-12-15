@@ -567,7 +567,8 @@ public:
   /// as writing an empty string.
   void clear_cell(std::uint32_t column, std::uint32_t row) const;
   /// States the set fields of both styles on the cell and leaves the rest; a
-  /// fill of alpha 0 takes the fill away.
+  /// fill of alpha 0 takes the fill away, a `font_color` of alpha 0 is
+  /// automatic.
   /// @throws UnsupportedOperation where the cell cannot be styled, or a style
   ///         sets a field no engine writes.
   void set_cell_style(std::uint32_t column, std::uint32_t row,

@@ -30,6 +30,14 @@ The release run heads these entries with the version and opens a fresh
   the next key replaced it.
 - Undoing the list that `- ` made puts the caret after the marker again.
 - `capabilities_by_file_type` says that markdown can be edited.
+- `odr.editing.insertComment` keeps the selected text and puts the comment
+  after it. It replaced the selection.
+- `odr.editing.supports` answers false for a table, a picture or a comment
+  where the file or the page takes none, as markdown, slides and the scope
+  `paragraph` do.
+- The text of a cell takes the automatic colour in ods and xlsx:
+  `odr.editing.format({color: null})`, and a `font_color` with alpha 0 in
+  `Sheet::set_cell_style`.
 
 ## v7.15.0 - 2026-12-14
 

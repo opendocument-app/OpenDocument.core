@@ -2899,7 +2899,10 @@
         node.style.fontStyle = style.italic ? "italic" : "normal";
       }
       if (style.color !== undefined) {
-        node.style.color = style.color;
+        node.style.color =
+          style.color === null
+            ? "var(--odr-auto-color,initial)"
+            : style.color;
       }
       if (style.size !== undefined) {
         node.style.fontSize = style.size;
@@ -2965,10 +2968,7 @@
       if (TOGGLES.indexOf(key) !== -1) {
         return typeof value === "boolean";
       }
-      if (key === "color") {
-        return COLOR.test(value);
-      }
-      if (key === "fill") {
+      if (key === "color" || key === "fill") {
         return value === null || COLOR.test(value);
       }
       if (key === "size") {
@@ -3001,10 +3001,7 @@
     Object.keys(style).forEach(function (key) {
       op.from[key] = shown[key];
     });
-    // the wire has no null colour and no unsized cell
-    if (op.from.color === null) {
-      op.from.color = "#000000";
-    }
+    // the wire has no unsized cell
     if (op.from.size === null) {
       op.from.size = "11pt";
     }

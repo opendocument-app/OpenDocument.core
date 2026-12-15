@@ -740,6 +740,12 @@
       // a collapsed caret marks the word it sits in
       reset();
       select(run(11).firstChild, 2);
+      var structural = ["insertTable", "insertTableRow", "removeTable", "insertImage", "insertComment"];
+      check("a text takes tables, pictures and comments", structural.every(odr.editing.supports));
+      document.body.setAttribute("data-odr-editing-scope", "paragraph");
+      check("and none under scope paragraph",
+        !structural.some(odr.editing.supports) && odr.editing.supports("format"));
+      document.body.removeAttribute("data-odr-editing-scope");
       check("italic with a caret inside a word is taken", odr.editing.format({ italic: true }) === true);
       check(
         "and marks the word",

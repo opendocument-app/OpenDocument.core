@@ -414,7 +414,11 @@ std::uint32_t StyleRegistry::create_cell_format(
                                                  KnownUnit::point))
                              .c_str());
     }
-    if (text_style.font_color.has_value()) {
+    // a font without a colour is automatic
+    if (text_style.font_color.has_value() &&
+        text_style.font_color->alpha == 0) {
+      font.remove_child("color");
+    } else if (text_style.font_color.has_value()) {
       pugi::xml_node color = ordered_child(font, "color", font_order);
       color.remove_attributes();
       color.append_attribute("rgb").set_value(

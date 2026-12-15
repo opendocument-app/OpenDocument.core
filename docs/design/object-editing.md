@@ -127,9 +127,10 @@ Each phase is one or two stacked PRs: core and bindings, then the page.
   `w:commentReference` in the run and a `w:comment` in `comments.xml`, with
   the part, its relationship and content type where there is none. A
   removed comment's `w:comment` is left out of the saved copy and kept in
-  memory for undo, including after a save. Op `insertAnnotation`; the page's `insertComment({text,
-  author})` puts one at the caret, dated now, and the marker carries the
-  comment's address, so a selection or Backspace takes it away whole.
+  memory for undo, including after a save. Op `insertAnnotation`; the page's
+  `insertComment({text, author})` puts one at the caret or after what is
+  selected, dated now, and the marker carries the comment's address, so a
+  selection or Backspace takes it away whole.
 - Text in place (landed): the popover is an editing host of its own and
   its paragraphs and runs carry addresses, so a comment's text edits, splits
   and merges like any other, never out of the comment. `insertAnnotation`

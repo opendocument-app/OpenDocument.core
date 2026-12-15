@@ -117,6 +117,26 @@ TEST(OoxmlSpreadsheetStyleWrite, a_font_takes_every_text_key) {
   EXPECT_EQ(read.font_size, Measure("16pt"));
 }
 
+TEST(OoxmlSpreadsheetStyleWrite, a_colour_of_null_is_automatic) {
+  const Document document = decode(workbook(one_string));
+  document.edit(R"({"version": 3, "ops": [)"
+                R"({"op": "setCellStyle", "sheet": 0, "column": 0, "row": 0,)"
+                R"( "from": {"color": "#000000", "bold": false},)"
+                R"( "style": {"color": "#cc0000", "bold": true}}]})");
+  EXPECT_TRUE(text_style_at(first_sheet(saved_document(document)), 0)
+                  .font_color.has_value());
+
+  document.edit(
+      R"({"version": 3, "ops": [)"
+      R"({"op": "setCellStyle", "sheet": 0, "column": 0, "row": 0,)"
+      R"( "from": {"color": "#cc0000"}, "style": {"color": null}}]})");
+
+  const TextStyle read =
+      text_style_at(first_sheet(saved_document(document)), 0);
+  EXPECT_FALSE(read.font_color.has_value());
+  EXPECT_EQ(read.font_weight, FontWeight::bold);
+}
+
 TEST(OoxmlSpreadsheetStyleWrite, a_format_shared_with_another_cell_is_copied) {
   const Document document =
       decode(workbook(two_red, "", "", "", "", red_styles));

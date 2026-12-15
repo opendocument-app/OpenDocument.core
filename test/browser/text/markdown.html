@@ -96,6 +96,13 @@
         refusals
       );
       check(
+        "which the page says before",
+        ["insertTable", "insertTableRow", "removeTableColumn", "insertImage", "insertComment"]
+          .every(function (gesture) {
+            return !odr.editing.supports(gesture);
+          }) && odr.editing.supports("format") && odr.editing.supports("toggle")
+      );
+      check(
         "as an unsupported edit",
         refusals.length > 0 &&
           refusals.every(function (reason) {

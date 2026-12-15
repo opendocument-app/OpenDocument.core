@@ -101,6 +101,23 @@ TEST(OdfSheetStyle, a_fill_lands_on_the_cell) {
   EXPECT_EQ(sheet.cell(0, 0).value().text(), "a");
 }
 
+TEST(OdfSheetStyle, a_colour_of_null_is_automatic) {
+  const Document document = document_of(flat_sheet(string_cell("a")));
+  document.edit(
+      R"({"version": 3, "ops": [)"
+      R"({"op": "setCellStyle", "sheet": 0, "column": 0, "row": 0,)"
+      R"( "from": {"color": "#000000"},)"
+      R"( "style": {"color": "#cc0000"}},)"
+      R"({"op": "setCellStyle", "sheet": 0, "column": 0, "row": 0,)"
+      R"( "from": {"color": "#cc0000"}, "style": {"color": null}}]})");
+
+  const TextStyle style = text_style_of(first_sheet(document), 0);
+  ASSERT_TRUE(style.font_color.has_value());
+  EXPECT_EQ(style.font_color->alpha, 0);
+  EXPECT_NE(saved(document).find(R"(style:use-window-font-color="true")"),
+            std::string::npos);
+}
+
 TEST(OdfSheetStyle, a_style_shared_with_another_cell_is_copied) {
   const Document document = document_of(flat_sheet(
       string_cell("a", "ce1") + string_cell("b", "ce1"), red_cell_style));
