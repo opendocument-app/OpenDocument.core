@@ -116,6 +116,7 @@ CompoundFileReader::parse_entry(std::istream &in,
 
 void CompoundFileReader::read_file(std::istream &in,
                                    const CompoundFileEntry &entry,
+                                   std::vector<Sector> &chain,
                                    const std::uint64_t offset, char *buffer,
                                    const std::uint64_t len) const {
   if (offset > entry.size) {
@@ -135,21 +136,33 @@ void CompoundFileReader::read_file(std::istream &in,
   if (entry.size < m_header.mini_stream_cutoff_size) {
     read_mini_stream(in, {entry.start_sector_location, offset}, buffer, len);
   } else {
-    read_stream(in, {entry.start_sector_location, offset}, buffer, len);
+    read_stream(in, entry.start_sector_location, chain, offset, buffer, len);
   }
 }
 
-void CompoundFileReader::read_stream(std::istream &in,
-                                     const SectorOffset &sector_offset,
-                                     char *buffer, std::uint64_t length) const {
-  SectorOffset current_sector_offset =
-      normalize_sector_offset(in, sector_offset);
+void CompoundFileReader::read_stream(std::istream &in, const Sector start,
+                                     std::vector<Sector> &chain,
+                                     const std::uint64_t offset, char *buffer,
+                                     std::uint64_t length) const {
+  if (chain.empty()) {
+    chain.push_back(start);
+  }
 
+  std::uint64_t index = offset / m_sector_size;
+  std::uint64_t sector_offset = offset % m_sector_size;
   while (length > 0) {
+    // A longer chain visits a sector twice.
+    if (index >= m_file_size / m_sector_size) {
+      throw CfbFileCorrupted();
+    }
+    while (chain.size() <= index) {
+      chain.push_back(resolve_next_sector(in, chain.back()));
+    }
+
     const std::uint64_t address =
-        sector_offset_to_address(current_sector_offset);
+        sector_offset_to_address({chain[index], sector_offset});
     const std::size_t copy_length =
-        std::min(length, m_sector_size - current_sector_offset.offset);
+        std::min(length, m_sector_size - sector_offset);
     if (address + copy_length > m_file_size) {
       throw CfbFileCorrupted();
     }
@@ -159,12 +172,8 @@ void CompoundFileReader::read_stream(std::istream &in,
     buffer += copy_length;
     length -= copy_length;
 
-    if (length == 0) {
-      break;
-    }
-    current_sector_offset.sector =
-        resolve_next_sector(in, current_sector_offset.sector);
-    current_sector_offset.offset = 0;
+    ++index;
+    sector_offset = 0;
   }
 }
 

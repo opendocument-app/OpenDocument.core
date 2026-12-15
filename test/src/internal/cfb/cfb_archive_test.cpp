@@ -224,7 +224,87 @@ TEST(CfbArchive, mini_sectors_must_be_inside_the_root_stream) {
   impl::CompoundFileEntry entry{};
   entry.size = 1;
   entry.start_sector_location = 0;
+  std::vector<impl::Sector> chain;
   char byte{};
-  EXPECT_THROW(reader.read_file(in, entry, 0, &byte, 1), CfbFileCorrupted);
-  EXPECT_NO_THROW(reader.read_file(in, entry, 1, &byte, 0));
+  EXPECT_THROW(reader.read_file(in, entry, chain, 0, &byte, 1),
+               CfbFileCorrupted);
+  EXPECT_NO_THROW(reader.read_file(in, entry, chain, 1, &byte, 0));
+}
+
+namespace {
+
+constexpr std::size_t stream_sectors = 64;
+constexpr std::uint32_t first_stream_sector = 3;
+
+/// A stream of `stream_sectors` sectors stored last to first, each filled with
+/// its index.
+std::string backward_stream_archive(const std::uint32_t last_link) {
+  std::string bytes = directory_archive();
+  for (std::uint32_t i = 0; i < stream_sectors; ++i) {
+    const std::uint32_t sector = first_stream_sector + i;
+    const std::uint32_t next = i == 0 ? last_link : sector - 1;
+    std::memcpy(bytes.data() + 512 + sector * 4, &next, sizeof(next));
+    bytes.append(512, static_cast<char>(stream_sectors - 1 - i));
+  }
+  return bytes;
+}
+
+impl::CompoundFileEntry stream_entry(const std::uint64_t size) {
+  impl::CompoundFileEntry entry{};
+  entry.size = size;
+  entry.start_sector_location = first_stream_sector + stream_sectors - 1;
+  return entry;
+}
+
+class SeekCounter final : public std::stringbuf {
+public:
+  using std::stringbuf::stringbuf;
+
+  std::size_t seeks{0};
+
+protected:
+  pos_type seekpos(const pos_type pos,
+                   const std::ios_base::openmode which) override {
+    ++seeks;
+    return std::stringbuf::seekpos(pos, which);
+  }
+};
+
+} // namespace
+
+TEST(CfbArchive, reads_of_a_stream_follow_its_chain_once) {
+  const std::string bytes = backward_stream_archive(0xfffffffe);
+  SeekCounter buffer(bytes);
+  std::istream in(&buffer);
+  const impl::CompoundFileReader reader(in, bytes.size());
+  const impl::CompoundFileEntry entry = stream_entry(stream_sectors * 512);
+  buffer.seeks = 0;
+
+  std::vector<impl::Sector> chain;
+  for (std::size_t i = 0; i < stream_sectors; ++i) {
+    char byte{};
+    reader.read_file(in, entry, chain, i * 512 + 7, &byte, 1);
+    EXPECT_EQ(byte, static_cast<char>(i));
+  }
+  // one for the data of a sector, one for its link
+  EXPECT_LE(buffer.seeks, 2 * stream_sectors);
+
+  std::string across(1024, '\0');
+  reader.read_file(in, entry, chain, 10 * 512 + 256, across.data(),
+                   across.size());
+  EXPECT_EQ(across,
+            std::string(256, 10) + std::string(512, 11) + std::string(256, 12));
+}
+
+TEST(CfbArchive, a_looping_chain_is_corrupt) {
+  const std::string bytes =
+      backward_stream_archive(first_stream_sector + stream_sectors - 1);
+  std::istringstream in(bytes);
+  const impl::CompoundFileReader reader(in, bytes.size());
+  const impl::CompoundFileEntry entry = stream_entry(std::uint64_t{1} << 30);
+
+  std::vector<impl::Sector> chain;
+  char byte{};
+  EXPECT_THROW(reader.read_file(in, entry, chain, entry.size - 1, &byte, 1),
+               CfbFileCorrupted);
 }

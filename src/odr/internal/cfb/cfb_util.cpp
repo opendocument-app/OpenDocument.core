@@ -10,6 +10,7 @@
 #include <limits>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace odr::internal::cfb::util {
 
@@ -35,7 +36,8 @@ protected:
     const std::uint64_t remaining = m_entry.size - m_offset;
     const std::uint64_t amount =
         std::min<std::uint64_t>(remaining, m_buffer.size());
-    m_reader->read_file(*m_stream, m_entry, m_offset, m_buffer.data(), amount);
+    m_reader->read_file(*m_stream, m_entry, m_chain, m_offset, m_buffer.data(),
+                        amount);
     m_offset += amount;
     setg(m_buffer.data(), m_buffer.data(), m_buffer.data() + amount);
 
@@ -84,6 +86,7 @@ private:
   const impl::CompoundFileEntry m_entry;
   std::unique_ptr<std::istream> m_stream;
   std::uint64_t m_offset{0};
+  std::vector<impl::Sector> m_chain;
   std::vector<char> m_buffer;
 };
 
