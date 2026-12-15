@@ -42,9 +42,10 @@ The release run heads these entries with the version and opens a fresh
   went back to where it was.
 - `odr.editing.moveSlide({by: -1})` moves a slide by as many places, and
   `odr.editing.currentSlide()` tells which slide a slide tool takes. A tool no
-  longer takes a selected slide that the reader scrolled away from.
+  longer takes a selected slide that the reader scrolled away from. A move
+  puts the caret in the moved slide, so moving again takes the same one.
 - A slide show that ends after the device turned leaves the view at the slide
-  shown last. It could be one off.
+  shown last. It could be at another one.
 
 ## v7.15.1 - 2026-12-15
 

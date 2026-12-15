@@ -5660,10 +5660,9 @@
       odr.chunks.show(slide);
     }
     slide.scrollIntoView({ block: "nearest" });
-    // the next gesture is the same slide's
-    if (typeof odr.setPage === "function" && gesturePage() !== slide) {
-      odr.setPage(index);
-    }
+    // the next gesture is the same slide's, also where it has no text
+    window.getSelection().collapse(slide, 0);
+    caretInto(slide);
     return true;
   }
 

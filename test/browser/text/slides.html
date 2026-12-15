@@ -329,6 +329,17 @@
       order = slides();
       check("a move takes the current slide",
         odr.editing.moveSlide({ index: 0 }) === true && slides()[0] === order[1]);
+      check("which the next gesture takes again", odr.editing.currentSlide() === 0,
+        odr.editing.currentSlide());
+      caretIn(slides()[0].querySelector("x-p"));
+      odr.editing.insertSlide({ index: 1, layout: 1 });
+      var blank = slides()[1];
+      caretIn(slides()[0].querySelector("x-p"));
+      check("also one without text, next to the selected one",
+        odr.editing.moveSlide({ page: 1, by: 1 }) === true && slides()[2] === blank &&
+          odr.editing.currentSlide() === 2, odr.editing.currentSlide());
+      odr.editing.undo();
+      odr.editing.undo();
       window.getSelection().removeAllRanges();
       check("a new slide follows the current one",
         odr.editing.insertSlide({ layout: 1 }) === true && slides().indexOf(order[0]) === 1 &&
