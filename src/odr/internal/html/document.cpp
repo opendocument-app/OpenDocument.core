@@ -316,6 +316,25 @@ void write_head(const Document &document, const WritingState &state,
   out.write_header_end();
 }
 
+/// What the page shows for a text colour set to automatic, where not the
+/// automatic colour itself: `none` where the file then states no colour,
+/// `link` where that is so for a text in a link.
+const char *automatic_color_rule(const FileType type) {
+  switch (type) {
+  case FileType::office_open_xml_presentation:
+  case FileType::office_open_xml_workbook:
+    return "none";
+  case FileType::office_open_xml_document:
+  case FileType::opendocument_text:
+  case FileType::opendocument_presentation:
+  case FileType::opendocument_spreadsheet:
+  case FileType::opendocument_graphics:
+    return "link";
+  default:
+    return nullptr;
+  }
+}
+
 void write_body_begin(const Document &document, const WritingState &state) {
   HtmlWriter &out = state.out();
 
@@ -346,6 +365,11 @@ void write_body_begin(const Document &document, const WritingState &state) {
               }
               if (document.document_type() == DocumentType::spreadsheet) {
                 write_sheet_body_attributes(document, state, clb);
+              }
+              if (const char *automatic =
+                      automatic_color_rule(document.file_type());
+                  automatic != nullptr) {
+                clb("data-odr-automatic-color", automatic);
               }
               // markdown has no more than these to write them in
               if (document.file_type() == FileType::markdown) {

@@ -1236,6 +1236,11 @@ public:
       properties = run_node.prepend_child("w:rPr");
     }
     write_run_properties(properties, style);
+    // Word draws a run that says automatic black, also in a link
+    if (style.font_color.has_value() && style.font_color->alpha == 0 &&
+        is_in_link(run_id)) {
+      properties.remove_child("w:color");
+    }
   }
 
   [[nodiscard]] std::string

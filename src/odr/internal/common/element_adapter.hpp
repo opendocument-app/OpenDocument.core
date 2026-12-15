@@ -168,6 +168,18 @@ public:
   }
 
 protected:
+  /// Whether a link of its paragraph holds @p element_id.
+  [[nodiscard]] bool is_in_link(const ElementIdentifier element_id) const {
+    for (ElementIdentifier id = element_id; id != null_element_id;
+         id = element_parent(id)) {
+      const ElementType type = element_type(id);
+      if (type == ElementType::link || type == ElementType::paragraph) {
+        return type == ElementType::link;
+      }
+    }
+    return false;
+  }
+
   Registry *m_registry{nullptr};
 };
 

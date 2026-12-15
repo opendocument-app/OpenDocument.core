@@ -2938,7 +2938,7 @@
       if (style.color !== undefined) {
         node.style.color =
           style.color === null
-            ? "var(--odr-auto-color,initial)"
+            ? odr.editing.automaticColor(node)
             : style.color;
       }
       if (style.size !== undefined) {

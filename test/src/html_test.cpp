@@ -2041,6 +2041,27 @@ TEST(html, an_editable_csv_states_that_it_takes_no_style) {
             std::string::npos);
 }
 
+TEST(html, an_editable_page_states_what_an_automatic_colour_shows) {
+  HtmlConfig config;
+  config.editable = true;
+  const auto body_of = [&](const FileType type) {
+    std::ostringstream out;
+    const HtmlService service = html::translate(create_document(type), config);
+    service.list_views().front().write_html(out);
+    return out.str();
+  };
+
+  EXPECT_NE(body_of(FileType::opendocument_text)
+                .find(R"(data-odr-automatic-color="link")"),
+            std::string::npos);
+  EXPECT_NE(body_of(FileType::office_open_xml_workbook)
+                .find(R"(data-odr-automatic-color="none")"),
+            std::string::npos);
+  EXPECT_NE(body_of(FileType::office_open_xml_document)
+                .find(R"(data-odr-automatic-color="link")"),
+            std::string::npos);
+}
+
 // The rows a sheet keeps follow how wide it turns out to be.
 TEST(html, the_cell_budget_bounds_columns_and_rows) {
   HtmlConfig config;

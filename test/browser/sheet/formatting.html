@@ -393,6 +393,12 @@
       odr.editing.undo();
       check("undo brings the colour back", computed(auto).color === "rgb(204, 0, 0)");
 
+      document.body.setAttribute("data-odr-automatic-color", "none");
+      odr.editing.format({ fill: "#000000", color: null });
+      check("and black where the file then states none", computed(auto).color === "rgb(0, 0, 0)");
+      document.body.removeAttribute("data-odr-automatic-color");
+      odr.editing.undo();
+
       note("an edit names the colour the cell stated");
       function from(column, row) {
         odr.editing.committed();

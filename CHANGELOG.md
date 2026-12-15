@@ -41,6 +41,10 @@ The release run heads these entries with the version and opens a fresh
 - A change of a text colour or highlight names the one the run or the cell
   stated before, null for automatic. It named the one shown, such as that of
   dark mode, and taking the change back wrote it into the file.
+- `color: null` on a run in an odt or docx link gives the link's colour back.
+  It made the run black.
+- The page shows a `color: null` as the next render does. An xlsx cell on a
+  dark fill turned white.
 
 ## v7.15.0 - 2026-12-14
 

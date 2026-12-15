@@ -145,6 +145,7 @@ else.
 | `data-odr-sheet-edit-on-click="true" \| "false"` | initial `editOnClick`; absent uses the pointer type |
 | `data-odr-formats="bold italic …"` | the `format` keys the file can hold; absent is all |
 | `data-odr-inserts="picture comment table"` | what the file can take inserted; absent is all |
+| `data-odr-automatic-color="none" \| "link"` | where the file states no colour for an automatic one, so the text shows what it is in: everywhere, or in a link; absent is nowhere |
 | `data-odr-list-defaults` | JSON `numbers` and `bullets` arrays cycled by level for new lists; absent uses the ODF/docx defaults |
 
 `data-odr-id` addresses editable elements. `odr-locked` and

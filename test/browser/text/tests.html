@@ -908,6 +908,32 @@
       check("and the stated ones in dark mode",
         dark.color === "#cc0000" && dark.highlight === "#ffff00", dark);
       darkRules.remove();
+
+      // an automatic colour shows as the next render will
+      function painted(rule, inLink) {
+        reset();
+        document.body.setAttribute("data-odr-automatic-color", rule);
+        if (inLink && run(12).closest("a") === null) {
+          var link = run(12).parentElement.insertBefore(document.createElement("a"), run(12));
+          link.appendChild(run(12));
+        } else if (!inLink && run(12).closest("a") !== null) {
+          run(12).closest("a").replaceWith(run(12));
+        }
+        run(12).style.cssText =
+          "color:var(--odr-auto-color,initial);background-color:#000000;--odr-auto-color:#ffffff";
+        selectRuns(12, 0, 12, 4);
+        odr.editing.format({ color: "#00ff00" });
+        var from = ops()[ops().length - 1].from.color;
+        odr.editing.format({ color: null });
+        document.body.removeAttribute("data-odr-automatic-color");
+        return run(12).style.color + " " + from;
+      }
+      check("the colour of what it is in where the file then states none",
+        painted("none", false) === "inherit null", painted("none", false));
+      check("or only in a link, where a change names the white an automatic one showed",
+        painted("link", true) === "inherit #ffffff", painted("link", true));
+      check("and automatic out of one",
+        painted("link", false) === "var(--odr-auto-color,initial) null", painted("link", false));
       reset();
       run(12).parentElement.style.color = "#123456";
       selectRuns(12, 0, 12, 4);

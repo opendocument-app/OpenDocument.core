@@ -1311,7 +1311,8 @@ pugi::xml_node StyleRegistry::create_style_(pugi::xml_node automatic_styles,
 
 std::string StyleRegistry::create_text_style(pugi::xml_node automatic_styles,
                                              const char *base_name,
-                                             const TextStyle &style) {
+                                             const TextStyle &style,
+                                             const bool in_link) {
   std::string name;
   for (;; ++m_next_text_style) {
     name = "T" + std::to_string(m_next_text_style);
@@ -1349,6 +1350,10 @@ std::string StyleRegistry::create_text_style(pugi::xml_node automatic_styles,
     properties = node.append_child("style:text-properties");
   }
   write_text_properties(properties, style);
+  // LibreOffice draws a run that says automatic black, also in a link
+  if (in_link && style.font_color.has_value() && style.font_color->alpha == 0) {
+    properties.remove_attribute("style:use-window-font-color");
+  }
 
   m_index_style[name] = node;
   generate_style_(name, node);

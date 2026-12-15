@@ -2614,11 +2614,18 @@
 
   /// The colour @p run states or takes from what it is in, null for automatic
   /// or none; the computed one is also what a highlight, a link or the dark
-  /// sheet makes of it.
+  /// sheet makes of it. Where null gives a link's colour back, an automatic
+  /// one is the black or white it shows.
   function statedColor(run) {
     for (var at = run; at !== null && at !== root; at = at.parentElement) {
-      if (at.style.color !== "") {
-        return hexOf(at.style.color);
+      var color = at.style.color;
+      if (/^var\(/.test(color) && run.closest("a") !== null &&
+          odr.editing.automaticColor(run) === "inherit") {
+        var shown = getComputedStyle(run).getPropertyValue("--odr-auto-color");
+        return shown.trim() === "#ffffff" ? "#ffffff" : "#000000";
+      }
+      if (color !== "") {
+        return hexOf(color);
       }
     }
     return null;
@@ -2859,7 +2866,7 @@
       }
     }
     if (style.color === null) {
-      css.color = "var(--odr-auto-color,initial)";
+      css.color = odr.editing.automaticColor(run);
     } else if (style.color !== undefined) {
       css.color = style.color;
     }
