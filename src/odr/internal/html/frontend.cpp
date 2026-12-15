@@ -159,7 +159,8 @@ constexpr Asset pdf_annotation_css_asset{HtmlResourceType::css, "text/css",
 constexpr Asset pdf_annotation_js_asset{HtmlResourceType::js, "text/javascript",
                                         "pdf-annotation.js",
                                         frontend_assets::pdf_annotation_js};
-/// Sends the `odr.on*` callbacks to `HtmlConfig::host_message_handler`.
+/// Sends the `odr.on*` callbacks to `HtmlConfig::host_message_handler`, and
+/// takes calls from `HtmlConfig::host_origin`.
 constexpr Asset host_bridge_js_asset{HtmlResourceType::js, "text/javascript",
                                      "host-bridge.js",
                                      frontend_assets::host_bridge_js};
@@ -190,9 +191,13 @@ HtmlResources locate_all(const std::span<const Asset> assets,
   return resources;
 }
 
+bool has_host(const HtmlConfig &config) {
+  return !config.host_message_handler.empty() || !config.host_origin.empty();
+}
+
 /// Every view with `viewport.js` takes the bridge too, for `onZoomChange`.
 void locate_host_bridge(const HtmlConfig &config, HtmlResources &resources) {
-  if (!config.host_message_handler.empty()) {
+  if (has_host(config)) {
     locate(host_bridge_js_asset, config, resources);
   }
 }
@@ -479,15 +484,21 @@ void html::write_viewport_script(const WritingState &state) {
 
 void html::write_host_bridge_script(const WritingState &state) {
   const HtmlConfig &config = state.config();
-  if (config.host_message_handler.empty()) {
+  if (!has_host(config)) {
     return;
   }
 
   // per-render data, so inline even where the config links the scripts
   state.out().write_script_begin();
-  state.out().out() << "\nwindow.odr = window.odr || {};\n"
-                    << "window.odr.hostMessageHandler = "
-                    << script_string(config.host_message_handler) << ";\n";
+  state.out().out() << "\nwindow.odr = window.odr || {};\n";
+  if (!config.host_message_handler.empty()) {
+    state.out().out() << "window.odr.hostMessageHandler = "
+                      << script_string(config.host_message_handler) << ";\n";
+  }
+  if (!config.host_origin.empty()) {
+    state.out().out() << "window.odr.hostOrigin = "
+                      << script_string(config.host_origin) << ";\n";
+  }
   state.out().write_script_end();
 
   write_script(host_bridge_js_asset, state);

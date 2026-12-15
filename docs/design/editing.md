@@ -42,6 +42,15 @@ edit. Replay works offline and fits the one-shot `translate` and
 and which gestures and format keys its document takes. Another message, such
 as `paginationChange`, can come before it.
 
+`HtmlConfig::host_origin` is the way in, for a page that embeds the view in a
+frame it cannot reach into, as a sandboxed one. It posts `{call, args, id}`,
+and the frame posts `answer` with `{id, value}` or `{id, error}`, and the
+callbacks above unless a handler takes them. `host-bridge.js` takes a call only
+from the parent window, only where that has the stated origin, and only of the
+functions it lists: those that take and answer JSON. An opaque origin cannot
+be stated, as that would let any page in. An app with a WebView needs none of
+this, as it evaluates scripts in the page.
+
 Do not name an Android interface `odr`; the page uses that namespace. The
 bridge script runs last, and hosts can replace its callbacks afterwards.
 The CLI reads the same operation envelope from a file.

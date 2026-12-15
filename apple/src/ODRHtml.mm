@@ -277,6 +277,7 @@ to_font_sources(NSArray<ODRHtmlFontSource *> *sources) {
                           ? @(*config.sheet_edit_on_click)
                           : nil;
   _hostMessageHandler = to_nsstring(config.host_message_handler);
+  _hostOrigin = to_nsstring(config.host_origin);
   _textDocumentMargin = config.text_document_margin ? YES : NO;
   _textDocumentPagination = config.text_document_pagination ? YES : NO;
   _textDocumentPageBreaks = config.text_document_page_breaks ? YES : NO;
@@ -375,6 +376,7 @@ to_font_sources(NSArray<ODRHtmlFontSource *> *sources) {
     config.sheet_edit_on_click.reset();
   }
   config.host_message_handler = to_string(_hostMessageHandler);
+  config.host_origin = to_string(_hostOrigin);
   config.text_document_margin = _textDocumentMargin == YES;
   config.text_document_pagination = _textDocumentPagination == YES;
   config.text_document_page_breaks = _textDocumentPageBreaks == YES;

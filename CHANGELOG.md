@@ -67,6 +67,9 @@ The release run heads these entries with the version and opens a fresh
   layout, text size or width.
 - Under the continuous layout, `odr.setPage` and `#page=N` go to a page of a
   text that is not laid out yet. They did nothing before.
+- `HtmlConfig::host_origin` names the page that may call the script API of a
+  view in a frame through `postMessage`, also where the frame is sandboxed. It
+  gets answers and the `odr.on*` callbacks the same way. Off by default.
 
 ## v7.15.1 - 2026-12-15
 

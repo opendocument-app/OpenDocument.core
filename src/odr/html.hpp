@@ -200,6 +200,13 @@ struct HtmlConfig {
   /// as a JSON `{type, detail}` string. Empty sends nothing.
   std::string host_message_handler;
 
+  /// The origin of the page that embeds the view in a frame, such as
+  /// `https://example.org`. That page, and no other, then calls the page's API
+  /// with `postMessage`, and gets the `odr.on*` callbacks the same way unless
+  /// @ref host_message_handler takes them. It needs no access to the frame, so
+  /// the frame can be sandboxed. Empty takes no calls.
+  std::string host_origin;
+
   /// Whether a click opens the sheet editor, where a double click always does.
   /// Unset asks the pointer. The page's `setSheetOptions` overrides it.
   std::optional<bool> sheet_edit_on_click;

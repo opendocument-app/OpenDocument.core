@@ -2330,8 +2330,21 @@ TEST(html, a_pdf_states_mark_on_selection_in_both_text_modes) {
 }
 
 TEST(html, a_render_without_a_host_bridge_writes_none) {
-  EXPECT_EQ(render_odt(HtmlConfig()).find("odr.hostMessageHandler"),
-            std::string::npos);
+  const std::string page = render_odt(HtmlConfig());
+  EXPECT_EQ(page.find("odr.hostMessageHandler"), std::string::npos);
+  EXPECT_EQ(page.find("odr.hostOrigin"), std::string::npos);
+}
+
+TEST(html, a_host_origin_alone_writes_the_host_bridge) {
+  HtmlConfig config;
+  config.host_origin = "https://example.org</script>";
+
+  const std::string page = render_odt(config);
+  EXPECT_NE(
+      page.find(
+          R"(window.odr.hostOrigin = "https://example.org\u003c/script>";)"),
+      std::string::npos);
+  EXPECT_EQ(page.find("window.odr.hostMessageHandler = "), std::string::npos);
 }
 
 TEST(html, the_host_bridge_comes_after_every_other_script) {

@@ -196,6 +196,9 @@ NS_SWIFT_NAME(HtmlConfig)
 /// The function, as a path from `window`, that takes every `odr.on*` callback
 /// as a JSON string. Empty sends nothing.
 @property(nonatomic, copy) NSString *hostMessageHandler;
+/// The origin of the page that embeds the view in a frame, which may then call
+/// the page's API with `postMessage`. Empty takes no calls.
+@property(nonatomic, copy) NSString *hostOrigin;
 @property(nonatomic) BOOL textDocumentMargin;
 @property(nonatomic) BOOL textDocumentPagination;
 @property(nonatomic) BOOL textDocumentPageBreaks;
