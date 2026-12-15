@@ -51,6 +51,9 @@ The release run heads these entries with the version and opens a fresh
   linked ones.
 - `HtmlView::kind()` tells whether a view shows the document, a slide, a sheet
   or a page.
+- `odr.preparePrint()` loads every part of the page, its fonts and its images
+  before a print, and always answers; `odr.onPrintReady` hears it too.
+- A print of a text document leaves out the reader's text scale.
 
 ## v7.15.1 - 2026-12-15
 

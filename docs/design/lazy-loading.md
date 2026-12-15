@@ -203,16 +203,17 @@ without them.
 - **Resources.** A chunk resource holds a bare pointer to its service, so
   it must not outlive the service.
 
+- **Print at level 3.** A host awaits `odr.preparePrint({timeout})` before
+  printing, because `beforeprint` cannot wait. It loads every chunk, and the
+  fonts and images of the page, and always answers `{complete}`, also to
+  `odr.onPrintReady`, forwarded as `printReady`: false where a chunk did not
+  load or the time ran out, 30 seconds if unstated.
+- `odr.chunks.loadAll()` loads the chunks alone. It rejects on the first one
+  that fails, and a later call retries it. It does not turn pages or scroll.
+  `odr.onChunksLoaded({success, message?})` is forwarded as `chunksLoaded`.
+
 ## Open questions
 
-- **Print at level 3.** A host awaits `odr.chunks.loadAll()` before printing,
-  because `beforeprint` cannot wait. The Promise resolves with no value after
-  all chunk scripts have filled their chunks, including loads already running;
-  a failed script or one that does not fill its chunk rejects. A later call
-  retries failed chunks. The call does not turn pages or scroll. For Android,
-  `odr.onChunksLoaded({success, message?})` is forwarded as `chunksLoaded`;
-  every call reports once, with a message on failure. This loads content only:
-  fonts and images may still need the host's usual print-readiness wait.
 - **A pdf in the single layer at level 3.** The single layer votes over
   the runs it meets for the code point of each glyph, and re-encodes the
   font with the winners, so a page rendered alone has fonts of its own.

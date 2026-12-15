@@ -758,6 +758,93 @@
       }
     },
   };
+  // Lays out every chunk, and off screen the pages `single` hides, until the
+  // returned element is removed: a font loads once a layout asks for it.
+  function layOutAll() {
+    var style = document.createElement("style");
+    style.textContent =
+      "@media screen{.odr-chunk{content-visibility:visible!important}" +
+      "[data-odr-page-current] .odr-page:not(.odr-page-current){" +
+      "display:block!important;position:fixed!important;left:-99999px!important}}";
+    document.head.appendChild(style);
+    void body.offsetHeight;
+    return style;
+  }
+
+  function imageLoaded(image) {
+    image.loading = "eager";
+    return new Promise(function (resolve) {
+      if (image.complete) {
+        resolve();
+        return;
+      }
+      image.addEventListener("load", resolve, { once: true });
+      image.addEventListener("error", resolve, { once: true });
+    });
+  }
+
+  // Loads what a print needs, as `beforeprint` cannot wait for it: every
+  // chunk, and the fonts and images of the page. Always resolves, and reports
+  // to `odr.onPrintReady`, at the latest after `timeout` milliseconds (30000):
+  // `{complete}`, false where a chunk did not load or the time ran out. An
+  // image or a font that fails to load does not count.
+  odr.preparePrint = function (options) {
+    var limit = options && options.timeout;
+    var all = Array.prototype.slice.call(chunks);
+    var layout = null;
+    var over = false;
+    var timer = 0;
+    var loaded = Promise.all(
+      all.map(function (chunk) {
+        return load(chunk).then(
+          function () {
+            return true;
+          },
+          function () {
+            return false;
+          }
+        );
+      })
+    ).then(function (results) {
+      if (over) {
+        return false;
+      }
+      layout = layOutAll();
+      var waits = Array.prototype.map.call(
+        document.querySelectorAll("img"),
+        imageLoaded
+      );
+      if (document.fonts && document.fonts.ready) {
+        waits.push(document.fonts.ready);
+      }
+      return Promise.all(waits).then(function () {
+        return results.indexOf(false) < 0;
+      });
+    });
+    var late = new Promise(function (resolve) {
+      timer = setTimeout(
+        resolve,
+        // a longer delay than a timer takes would end at once
+        typeof limit === "number" && limit >= 0
+          ? Math.min(limit, 0x7fffffff)
+          : 30000,
+        false
+      );
+    });
+    return Promise.race([loaded, late]).then(function (complete) {
+      clearTimeout(timer);
+      over = true;
+      if (layout !== null) {
+        layout.remove();
+      }
+      var detail = { complete: complete };
+      if (typeof odr.onPrintReady === "function") {
+        odr.onPrintReady(detail);
+      }
+      return detail;
+    });
+  };
+
   // The hash follows the current page, late: a browser limits how often a
   // page may replace its history entry, and a scroll passes many pages.
   function writeHash() {

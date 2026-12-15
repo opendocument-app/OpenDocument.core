@@ -43,6 +43,7 @@
   odr.onPaginationChange = forward("paginationChange");
   odr.onTextScaleChange = forward("textScaleChange");
   odr.onChunksLoaded = forward("chunksLoaded");
+  odr.onPrintReady = forward("printReady");
   odr.onTransaction = forward("transaction");
   odr.onPresence = forward("presence");
   odr.onReadAloud = forward("readAloud");

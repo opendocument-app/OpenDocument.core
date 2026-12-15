@@ -63,6 +63,8 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 }
 /* `odr.setTextScale`, for the text that states no size of its own. */
 [data-odr-pagination]{font-size:calc(100% * var(--odr-text-scale, 1))}
+/* Paper does not take the reader's size. */
+@media print{[data-odr-pagination]{--odr-text-scale:1!important}}
 /* The templates are inert; without JS the existing flow/page boxes remain. */
 .odr-pagination-original{display:contents}
 .odr-pagination-original [data-odr-flow-break]{break-before:page}
