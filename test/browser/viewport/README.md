@@ -10,6 +10,7 @@ open http://localhost:8731/chunks.html
 open http://localhost:8731/load-all.html
 open http://localhost:8731/search.html
 open http://localhost:8731/search-early.html
+open http://localhost:8731/white-space.html
 open http://localhost:8731/search-many.html
 open http://localhost:8731/pages.html
 open http://localhost:8731/pages-continuous.html
@@ -71,6 +72,9 @@ report is text of the page too, so no check names a keyword.
 `search-early.html` fills a chunk before the index has counted it.
 `search-many.html` loads a chunk with 150,000 hits, beyond the browser's
 function argument limit, and checks selection and navigation.
+
+`white-space.html` renames `white-space-collapse` in the stylesheets, so the
+fallback for an engine without it is what renders.
 
 `links.html` clicks fragment links in a `srcdoc` frame, which must stay on its
 document, and in a page with a URL of its own, which the browser scrolls.

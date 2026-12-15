@@ -46,6 +46,10 @@ body{margin:0;background:var(--odr-sheet-canvas)}
    The writer indents nothing inside a cell. Important over the `white-space`
    shorthand of a cell's own style, which would collapse it again. */
 .odr-sheet td{white-space-collapse:preserve!important;tab-size:.5in;--odr-align-by-type:start}
+/* An engine without it has no way to say so beside a cell's `nowrap`, which
+   then collapses its spaces; any other cell keeps them. */
+@supports not (white-space-collapse:preserve){.odr-sheet td{white-space:pre-wrap}
+.odr-sheet x-s{white-space:inherit}}
 .odr-sheet td.odr-value-type-float,.odr-sheet td.odr-value-type-date,.odr-sheet td.odr-value-type-time{text-align:right;--odr-align-by-type:right}
 /* `background-image` layers over the document's own cell background instead of
    replacing it, and leaves `box-shadow` to the ruler. */
@@ -60,6 +64,7 @@ body{margin:0;background:var(--odr-sheet-canvas)}
 .odr-sheet td.odr-sheet-raised{overflow:visible!important;clip-path:none!important;z-index:4}
 .odr-sheet td.odr-sheet-raised.odr-sheet-pinned-cell{outline:none}
 .odr-sheet td.odr-sheet-raised>x-p,.odr-sheet td.odr-sheet-raised>.odr-sheet-raised-box{position:absolute!important;left:0;top:0;z-index:4;height:auto!important;min-width:100%;width:max-content;max-width:60vw;padding:1px 6px;margin:-1px -6px;background:var(--odr-sheet-raised)!important;box-shadow:0 1px 4px rgba(0,0,0,.35);outline:2px solid var(--odr-sheet-focus);outline-offset:-2px;overflow:visible!important;white-space:normal!important;white-space-collapse:preserve!important}
+@supports not (white-space-collapse:preserve){.odr-sheet td.odr-sheet-raised>x-p,.odr-sheet td.odr-sheet-raised>.odr-sheet-raised-box{white-space:pre-wrap!important}}
 .odr-sheet-raised-box{display:block}
 /* The editor is an overlay: over the ruler, which sticks at 3, and over the
    raise at 4. */
