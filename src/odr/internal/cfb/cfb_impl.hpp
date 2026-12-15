@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace odr::internal::cfb::impl {
 
@@ -91,8 +92,11 @@ public:
                    CompoundFileEntry &entry) const;
 
   /// Reads @p len bytes at @p offset into a buffer of at least @p len bytes.
+  /// @p chain keeps the sectors found so far. Pass the same one, empty at
+  /// first, to every read of @p entry.
   void read_file(std::istream &in, const CompoundFileEntry &entry,
-                 std::uint64_t offset, char *buffer, std::uint64_t len) const;
+                 std::vector<Sector> &chain, std::uint64_t offset, char *buffer,
+                 std::uint64_t len) const;
 
 private:
   struct SectorOffset final {
@@ -102,8 +106,9 @@ private:
 
   static constexpr Sector MaxSector = 0xFFFFFFFA;
 
-  void read_stream(std::istream &in, const SectorOffset &sector_offset,
-                   char *buffer, std::uint64_t length) const;
+  void read_stream(std::istream &in, Sector start, std::vector<Sector> &chain,
+                   std::uint64_t offset, char *buffer,
+                   std::uint64_t length) const;
 
   /// Reads a stream stored in mini sectors ([MS-CFB] 2.4).
   void read_mini_stream(std::istream &in, const SectorOffset &sector_offset,
