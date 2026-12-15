@@ -106,8 +106,22 @@
       check("removeTable is a gesture", odr.editing.supports("removeTable"));
       check("removeTable takes the table the caret is in", odr.editing.removeTable());
       check("as one removal", byId(6) === null && removed(6), ops());
+      range = window.getSelection().getRangeAt(0);
+      check("the caret goes into the paragraph after it",
+        range.collapsed && byId(9).contains(range.startContainer));
       odr.editing.undo();
       check("and undo brings it back", byId(6) !== null && byId(7) !== null);
+
+      reset();
+      byId(9).remove();
+      byId(5).insertAdjacentHTML("afterend",
+        '<div class="odr-text-frame" data-odr-id="20"><x-p data-odr-id="21">' +
+        '<x-s data-odr-id="22">box</x-s><wbr></x-p></div>');
+      caret(byId(8).firstChild, 2);
+      odr.editing.removeTable();
+      range = window.getSelection().getRangeAt(0);
+      check("after a last table it goes to the paragraph before, not into its text box",
+        range.startContainer === byId(5).firstChild && range.startOffset === 1);
 
       reset();
       caret(byId(18).firstChild, 1);

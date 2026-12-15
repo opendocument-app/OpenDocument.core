@@ -134,13 +134,19 @@
     wasColumn = false;
     wasBackdrop = false;
   }
+  /// The blocks there are now. One a list item or a cell took in is none, so
+  /// `sources` drops it: a point in it belongs to the block around it.
   function collect() {
+    var known = sources;
+    sources = new WeakMap();
     return nodes().map(function (node) {
-      var item = sources.get(node);
-      if (!item) {
-        item = { node: node, offset: 0, views: [], tail: null };
-        sources.set(node, item);
-      }
+      var item = known.get(node) || {
+        node: node,
+        offset: 0,
+        views: [],
+        tail: null,
+      };
+      sources.set(node, item);
       return item;
     });
   }
@@ -805,9 +811,11 @@
     pageIndex = Math.max(0, pageIndex - 1);
     while (pageIndex > 0 && next.indexOf(pages[pageIndex].checkpoint.item) < 0)
       --pageIndex;
-    var checkpoint = pages[pageIndex]
-      ? pages[pageIndex].checkpoint
-      : { item: next[0], offset: 0, pendingBreak: false };
+    // The first page starts at the first block, which may be a new one.
+    var checkpoint =
+      pageIndex > 0
+        ? pages[pageIndex].checkpoint
+        : { item: next[0], offset: 0, pendingBreak: false };
     restartKey = pages[pageIndex] ? pages[pageIndex].layout : "root";
     index = Math.max(0, next.indexOf(checkpoint.item));
     replacingPages = pages.length - pageIndex;

@@ -543,6 +543,7 @@ constexpr std::array table{
          .translate_html = true,
          .translate_text = true,
          .color_scheme = true,
+         .edit = true,
          .save = true}},
 
     Row{FileType::zip,

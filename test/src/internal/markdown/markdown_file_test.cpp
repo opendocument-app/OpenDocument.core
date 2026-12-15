@@ -506,4 +506,6 @@ TEST(MarkdownFile, a_document_saves_as_its_source) {
   doc.save(out);
   EXPECT_EQ(out.str(), markdown);
   EXPECT_TRUE(capabilities_by_file_type(FileType::markdown).save);
+  EXPECT_TRUE(doc.is_editable());
+  EXPECT_TRUE(capabilities_by_file_type(FileType::markdown).edit);
 }

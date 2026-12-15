@@ -249,6 +249,27 @@
       odr.editing.toggle("unorderedList");
       check("and again takes it away", outline(flow) === start, outline(flow));
 
+      // the selection stays where it was, so the next key replaces no text
+      function selected(node, offset, endNode, endOffset) {
+        var range = window.getSelection().getRangeAt(0);
+        return (
+          range.startContainer === node && range.startOffset === offset &&
+          range.endContainer === endNode && range.endOffset === endOffset
+        );
+      }
+      reset();
+      select(run(19).firstChild, 2);
+      odr.editing.toggle("unorderedList");
+      check("a list toggle keeps the caret",
+        selected(run(19).firstChild, 2, run(19).firstChild, 2));
+      input("insertText", "x");
+      check("and the next key is typed at it", run(19).textContent === "afxter");
+      reset();
+      select(run(17).firstChild, 0, run(19).firstChild, 3);
+      odr.editing.toggle("unorderedList");
+      check("and a selection keeps its ends",
+        selected(run(17).firstChild, 0, run(19).firstChild, 3));
+
       // a numbered paragraph next to a numbered list joins it
       reset();
       select(run(19).firstChild, 2);
@@ -331,6 +352,8 @@
         JSON.stringify(ops()[0].list) === '{"type":"ordered","level":1,"style":"L1"}',
         ops()
       );
+      check("with the caret where it was",
+        selected(run(14).firstChild, 0, run(14).firstChild, 0));
       key(true);
       check("Shift+Tab takes it back up", outline(flow) === start, outline(flow));
       key(true);
@@ -727,6 +750,8 @@
         outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c}) - after",
         outline(flow)
       );
+      check("with the caret after it",
+        selected(run(19).firstChild, 2, run(19).firstChild, 2));
       odr.editing.undo();
       odr.editing.undo();
       check("and the rest takes the typing back", flow.innerHTML === source);

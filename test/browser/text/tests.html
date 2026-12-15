@@ -747,6 +747,10 @@
           run(11).style.fontStyle === "italic" &&
           run(11).nextSibling.textContent === " run "
       );
+      check(
+        "keeping the caret",
+        caret() === "11:2" && window.getSelection().isCollapsed
+      );
       select(run(11).nextSibling.firstChild, 1);
       var marked = ops().length;
       check(
