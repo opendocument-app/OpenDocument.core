@@ -23,6 +23,7 @@ def render(path, config):
 def test_html_config_defaults():
     config = pyodr.HtmlConfig()
     assert config.embed_images
+    assert not config.embed_fonts
     assert not config.allow_external_content
     assert not config.pdf_enforce_permissions
     assert not config.editable
@@ -55,6 +56,10 @@ def test_html_view_sheet_cut(csv_path):
     config = pyodr.HtmlConfig()
     service = pyodr.html.translate(file, config)
     assert all(view.sheet_cut() is None for view in service.list_views())
+    assert [view.kind() for view in service.list_views()] == [
+        pyodr.HtmlViewKind.document,
+        pyodr.HtmlViewKind.sheet,
+    ]
 
     config.spreadsheet_limit = pyodr.TableDimensions(2, 1)
     config.spreadsheet_cell_limit = None

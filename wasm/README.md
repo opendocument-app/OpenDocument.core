@@ -130,7 +130,7 @@ what the document may load, and the failures are quiet.
 
 | Directive | What in the output needs it |
 |---|---|
-| `font-src data:` | embedded subset fonts (pdf) |
+| `font-src data:` | embedded fonts |
 | `img-src data:` | embedded images |
 | `style-src 'unsafe-inline'` | the document's `<style>` blocks and its `style` attributes |
 | `script-src 'unsafe-inline'` | the renderer's own js, written into every document |

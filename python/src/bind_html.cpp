@@ -43,6 +43,12 @@ void odr_python::bind_html(py::module_ &m) {
       .value("none", odr::HtmlViewportMode::none)
       .value("fit_width_by_view", odr::HtmlViewportMode::fit_width_by_view);
 
+  py::enum_<odr::HtmlViewKind>(m, "HtmlViewKind")
+      .value("document", odr::HtmlViewKind::document)
+      .value("slide", odr::HtmlViewKind::slide)
+      .value("sheet", odr::HtmlViewKind::sheet)
+      .value("page", odr::HtmlViewKind::page);
+
   py::enum_<odr::HtmlPageLayout>(m, "HtmlPageLayout")
       .value("continuous", odr::HtmlPageLayout::continuous)
       .value("single", odr::HtmlPageLayout::single);
@@ -111,6 +117,7 @@ void odr_python::bind_html(py::module_ &m) {
       .def_readwrite("page_output_file_name",
                      &odr::HtmlConfig::page_output_file_name)
       .def_readwrite("embed_images", &odr::HtmlConfig::embed_images)
+      .def_readwrite("embed_fonts", &odr::HtmlConfig::embed_fonts)
       .def_readwrite("allow_external_content",
                      &odr::HtmlConfig::allow_external_content)
       .def_readwrite("embed_shipped_resources",
@@ -203,6 +210,7 @@ void odr_python::bind_html(py::module_ &m) {
       .def("name", &odr::HtmlView::name)
       .def("index", &odr::HtmlView::index)
       .def("path", &odr::HtmlView::path)
+      .def("kind", &odr::HtmlView::kind)
       .def("config", &odr::HtmlView::config)
       .def(
           "sheet_cut",

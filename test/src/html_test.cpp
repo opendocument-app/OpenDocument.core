@@ -3174,3 +3174,35 @@ TEST(html, hidden_text_takes_no_room) {
   EXPECT_TRUE(is_hidden("x-s", "out"));
   EXPECT_FALSE(is_hidden("x-s", "in"));
 }
+
+TEST(html, a_view_tells_what_it_shows) {
+  const auto kinds = [](const HtmlService &service) {
+    std::vector<HtmlViewKind> result;
+    for (const HtmlView &view : service.list_views()) {
+      result.push_back(view.kind());
+    }
+    return result;
+  };
+  using enum HtmlViewKind;
+  EXPECT_EQ(
+      kinds(html::translate(create_document(FileType::opendocument_text), {})),
+      std::vector{document});
+  EXPECT_EQ(kinds(html::translate(
+                create_document(FileType::opendocument_spreadsheet), {})),
+            (std::vector{document, sheet}));
+  EXPECT_EQ(kinds(html::translate(
+                create_document(FileType::opendocument_presentation), {})),
+            (std::vector{document, slide}));
+  EXPECT_EQ(
+      kinds(html::translate(open(File::from_memory("hello", "a.txt")), {})),
+      std::vector{document});
+  const std::string pdf =
+      test::pdf::PdfFileBuilder()
+          .object("<< /Type /Catalog /Pages 2 0 R >>")
+          .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+          .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>")
+          .trailer("/Root 1 0 R")
+          .build_classic();
+  EXPECT_EQ(kinds(html::translate(open(File::from_memory(pdf)), {})),
+            (std::vector{document, page}));
+}

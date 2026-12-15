@@ -119,6 +119,14 @@ enum class HtmlEditingScope {
   document,  ///< across paragraphs: every operation
 };
 
+/// What one @ref HtmlView shows.
+enum class HtmlViewKind {
+  document, ///< all of it, also of a file that is no document
+  slide,
+  sheet,
+  page, ///< of a drawing or a pdf
+};
+
 /// How text is emitted in PDF→HTML output. Neither mode needs JavaScript.
 enum class PdfTextMode {
   dual_layer,   ///< a visual layer (paint order, embedded PUA glyphs) plus a
@@ -144,6 +152,11 @@ struct HtmlConfig {
 
   /// Embed images as data urls rather than writing them beside the document.
   bool embed_images{true};
+  /// Embed the font files of @ref font_sources as data urls too. Off, they are
+  /// linked, which a page without an origin, as a `srcdoc` or `blob:` frame in
+  /// a sandbox, cannot load. A pdf carries its fonts either way, save for the
+  /// pages it loads later.
+  bool embed_fonts{false};
   /// Load the images a document names outside itself, and keep its relative
   /// links. Off, only a navigable scheme leaves the view, in a new window.
   bool allow_external_content{false};
@@ -349,6 +362,7 @@ public:
   [[nodiscard]] const std::string &name() const;
   [[nodiscard]] std::size_t index() const;
   [[nodiscard]] const std::string &path() const;
+  [[nodiscard]] HtmlViewKind kind() const;
   [[nodiscard]] const HtmlConfig &config() const;
 
   /// What the spreadsheet limits cut from this view's sheet, or nothing where

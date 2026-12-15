@@ -18,6 +18,10 @@ public final class HtmlView extends NativeResource {
     return pathNative(handle());
   }
 
+  public HtmlViewKind kind() {
+    return HtmlViewKind.fromNative(kindNative(handle()));
+  }
+
   public HtmlConfig config() {
     return configNative(handle());
   }
@@ -47,6 +51,8 @@ public final class HtmlView extends NativeResource {
   private native long indexNative(long handle);
 
   private native String pathNative(long handle);
+
+  private native int kindNative(long handle);
 
   private native HtmlConfig configNative(long handle);
 

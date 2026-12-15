@@ -38,6 +38,10 @@ ODR_SAME_ENUM(ODRHtmlViewportModeActualSize,
 ODR_SAME_ENUM(ODRHtmlViewportModeNone, odr::HtmlViewportMode::none);
 ODR_SAME_ENUM(ODRHtmlViewportModeFitWidthByView,
               odr::HtmlViewportMode::fit_width_by_view);
+ODR_SAME_ENUM(ODRHtmlViewKindDocument, odr::HtmlViewKind::document);
+ODR_SAME_ENUM(ODRHtmlViewKindSlide, odr::HtmlViewKind::slide);
+ODR_SAME_ENUM(ODRHtmlViewKindSheet, odr::HtmlViewKind::sheet);
+ODR_SAME_ENUM(ODRHtmlViewKindPage, odr::HtmlViewKind::page);
 ODR_SAME_ENUM(ODRHtmlPageLayoutContinuous, odr::HtmlPageLayout::continuous);
 ODR_SAME_ENUM(ODRHtmlPageLayoutSingle, odr::HtmlPageLayout::single);
 
@@ -256,6 +260,7 @@ to_font_sources(NSArray<ODRHtmlFontSource *> *sources) {
   _sheetOutputFileName = to_nsstring(config.sheet_output_file_name);
   _pageOutputFileName = to_nsstring(config.page_output_file_name);
   _embedImages = config.embed_images ? YES : NO;
+  _embedFonts = config.embed_fonts ? YES : NO;
   _allowExternalContent = config.allow_external_content ? YES : NO;
   _embedShippedResources = config.embed_shipped_resources ? YES : NO;
   _resourcePath = to_nsstring(config.resource_path);
@@ -344,6 +349,7 @@ to_font_sources(NSArray<ODRHtmlFontSource *> *sources) {
   config.sheet_output_file_name = to_string(_sheetOutputFileName);
   config.page_output_file_name = to_string(_pageOutputFileName);
   config.embed_images = _embedImages == YES;
+  config.embed_fonts = _embedFonts == YES;
   config.allow_external_content = _allowExternalContent == YES;
   config.embed_shipped_resources = _embedShippedResources == YES;
   // A nil resource path means "keep odrcore's default", which is what the
@@ -611,6 +617,12 @@ NSArray<ODRHtmlResource *> *to_nsarray(const odr::HtmlResources &resources) {
 
 - (NSString *)path {
   return guarded_value([&] { return to_nsstring(_handle->path()); }, @"");
+}
+
+- (ODRHtmlViewKind)kind {
+  return guarded_value(
+      [&] { return static_cast<ODRHtmlViewKind>(_handle->kind()); },
+      ODRHtmlViewKindDocument);
 }
 
 - (ODRHtmlSheetCut *)sheetCut {

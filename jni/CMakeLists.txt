@@ -133,6 +133,7 @@ add_jar(odr_java
         "java/app/opendocument/core/HtmlService.java"
         "java/app/opendocument/core/HtmlSheetCut.java"
         "java/app/opendocument/core/HtmlTableGridlines.java"
+        "java/app/opendocument/core/HtmlViewKind.java"
         "java/app/opendocument/core/HtmlView.java"
         "java/app/opendocument/core/HtmlViewportMode.java"
         "java/app/opendocument/core/HttpServer.java"

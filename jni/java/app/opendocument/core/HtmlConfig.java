@@ -13,6 +13,8 @@ public final class HtmlConfig {
   public String pageOutputFileName = "page{index}.html";
 
   public boolean embedImages = true;
+  /** Embed the font files of {@link #fontSources} as data urls too; linked otherwise. */
+  public boolean embedFonts = false;
   /**
    * Load the images a document names outside itself, and keep its relative links. Off, only a
    * navigable scheme leaves the view, in a new window.

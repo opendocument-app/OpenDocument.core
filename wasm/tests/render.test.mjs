@@ -63,6 +63,7 @@ describe('render', () => {
         name: 'document',
         index: 0,
         path: 'document.html',
+        kind: odr.enums.HtmlViewKind.document,
       });
 
       const { html, externalResources } = doc.render(0);

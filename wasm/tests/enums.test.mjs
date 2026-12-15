@@ -28,6 +28,7 @@ const pinned = {
     fit_width_by_view: 4,
   },
   HtmlEditingScope: { paragraph: 0, document: 1 },
+  HtmlViewKind: { document: 0, slide: 1, sheet: 2, page: 3 },
   HtmlPageLayout: { continuous: 0, single: 1 },
   PdfTextMode: { dual_layer: 0, single_layer: 1 },
   PdfObjectType: {
