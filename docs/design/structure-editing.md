@@ -122,7 +122,8 @@ editable presentation or drawing view carries what it needs to draw one.
 | `odr.editing.insertSlide({index, layout})` | before the `index`-th slide; without `index`, after the selected one |
 | `odr.editing.insertTextBox({page, x, y, width, height})` | on the `page`-th page or the selected one; CSS lengths in a fixed unit, or none of the four for a box in the middle |
 | `odr.editing.removeSlide({page})` | the `page`-th slide or the selected one |
-| `odr.editing.moveSlide({page, index})` | the `page`-th slide or the selected one, to `index` |
+| `odr.editing.moveSlide({page, index})` | the `page`-th slide or the selected one, to `index`; with `by` in place of `index`, by as many places |
+| `odr.editing.currentSlide()` | the index of the slide the calls above take without one, or null |
 | `odr.editing.removeTable()` | the table the caret is in, with the frame it is all of; see [`object-editing.md`](object-editing.md) |
 
 - Without a selection, the selected page is the current one

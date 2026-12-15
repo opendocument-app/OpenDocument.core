@@ -5379,11 +5379,23 @@
     return element === null ? null : element.closest("[data-odr-page]");
   }
 
+  /// Whether any of @p page is in the viewport.
+  function inView(page) {
+    if (page.getClientRects().length === 0) {
+      return false;
+    }
+    var box = odr.getViewportRect
+      ? odr.getViewportRect(page)
+      : page.getBoundingClientRect();
+    return box.bottom > 0 && box.top < window.innerHeight;
+  }
+
   /// The page a gesture without one takes: the selected one, else the current
-  /// one. A selection can stay behind on a slide `single` no longer shows.
+  /// one. A selection can stay behind on a slide the reader scrolled away
+  /// from, or that `single` no longer shows.
   function gesturePage() {
     var selected = selectedPage();
-    if (selected !== null && selected.getClientRects().length > 0) {
+    if (selected !== null && inView(selected)) {
       return selected;
     }
     var index = typeof odr.getPage === "function" ? odr.getPage() : null;
@@ -5582,21 +5594,32 @@
     return true;
   }
 
+  /// The index of the slide a gesture without one takes; null for none.
+  function currentSlide() {
+    var slide = slideOf({});
+    return slide === null ? null : pages().indexOf(slide);
+  }
+
   /// Puts the @p page -th slide, else `gesturePage`, at @p index among the
-  /// slides, counted after the move.
+  /// slides, counted after the move, or @p by places from where it is.
   function moveSlide(request) {
     var detail = {
       page: request.page === undefined ? null : request.page,
       index: request.index === undefined ? null : request.index,
     };
+    if (request.by !== undefined) {
+      detail.by = request.by;
+    }
     if (!structureAllowed(detail)) {
       return false;
     }
     var slide = slideOf(request);
     var all = pages();
-    var index = request.index;
+    var from = all.indexOf(slide);
+    var index = request.by === undefined ? request.index : from + request.by;
     if (
       slide === null ||
+      (request.by !== undefined && request.index !== undefined) ||
       typeof index !== "number" ||
       index < 0 ||
       index >= all.length ||
@@ -5605,7 +5628,6 @@
       odr.editing.refuse("unsupportedEdit", detail);
       return false;
     }
-    var from = all.indexOf(slide);
     if (from === index) {
       return true;
     }
@@ -5638,6 +5660,9 @@
       odr.chunks.show(slide);
     }
     slide.scrollIntoView({ block: "nearest" });
+    // the next gesture is the same slide's, also where it has no text
+    window.getSelection().collapse(slide, 0);
+    caretInto(slide);
     return true;
   }
 
@@ -6454,6 +6479,7 @@
     insertTextBox: insertTextBox,
     removeSlide: removeSlide,
     moveSlide: moveSlide,
+    currentSlide: currentSlide,
     removeTable: removeTable,
     insertTable: function (request) {
       finishComposition();

@@ -452,6 +452,8 @@
       overlay = screen = current = shown = showing = null;
       document.documentElement.style.overflow = overflow;
       document.body.removeAttribute("data-odr-presenting");
+      // the overlay hid the place from the view, which loses it in a resize
+      if (typeof odr.setPage === "function") odr.setPage(index);
       changed();
       return true;
     },
