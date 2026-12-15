@@ -1,0 +1,255 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Reading position checks</title>
+<pre id="results">Running…</pre>
+<script>
+  // The reading position of `docs/design/reading-position.md`, taken in one
+  // layout of a text and gone to in another, each in a frame of its own.
+  (async function () {
+    var lines = [],
+      failures = 0;
+    function check(ok, message, value) {
+      lines.push(
+        (ok ? "PASS " : "FAIL ") +
+          message +
+          (ok || value === undefined ? "" : ": " + JSON.stringify(value)),
+      );
+      if (!ok) ++failures;
+      document.getElementById("results").textContent = lines.join("\n");
+    }
+    function delay(ms) {
+      return new Promise(function (resolve) {
+        setTimeout(resolve, ms);
+      });
+    }
+    var picture =
+      "data:image/svg+xml," +
+      encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="500"/>',
+      );
+    var paragraphs = "";
+    for (var n = 0; n < 300; ++n) {
+      paragraphs +=
+        '<x-p data-odr-id="' +
+        (2 * n + 1) +
+        '"><x-s data-odr-id="' +
+        (2 * n + 2) +
+        '">Paragraph ' +
+        n +
+        " of a text that takes more than a line where the page is narrow.</x-s></x-p>" +
+        (n === 200
+          ? '<x-p data-odr-id="900"><img data-odr-id="901" src="' +
+            picture +
+            '" style="width:100px;height:500px"></x-p>'
+          : "");
+    }
+    var shapes = {
+      // no pages
+      flow: { paginated: false, width: 400 },
+      pages: { paginated: true, width: 300 },
+      // other line breaks and other pages
+      wide: { paginated: true, width: 420, height: 500 },
+      single: { paginated: true, width: 300, single: true },
+    };
+    async function open(name, hash, early) {
+      var shape = shapes[name];
+      var frame = document.createElement("iframe");
+      frame.style.cssText = "width:500px;height:300px;border:0";
+      document.body.appendChild(frame);
+      var height = shape.height || 400;
+      var html =
+        '<!doctype html><base href="' +
+        location.href +
+        '"><link rel="stylesheet" href="document.css">' +
+        "<style>body{margin:0;font:16px/20px sans-serif}x-p{display:block}</style>" +
+        "<script>window.reports=[];window.odr={onPositionReached:function(e){reports.push(e.reached)}}<\/script>" +
+        "<body" +
+        (shape.single ? ' data-odr-page-layout="single"' : "") +
+        '><div data-odr-pagination="' +
+        shape.paginated +
+        '"><div class="odr-pagination-original"><div class="odr-text-flow">' +
+        paragraphs +
+        "</div></div>" +
+        '<template data-odr-page-template="root" data-odr-next-layout="root">' +
+        '<div class="odr-page-outer odr-pagination-page odr-page" style="width:' +
+        shape.width +
+        "px;height:" +
+        height +
+        'px">' +
+        '<div class="odr-pagination-inner" style="height:100%;display:flex;flex-direction:column"><div class="odr-pagination-header">Header</div>' +
+        '<div class="odr-pagination-body" style="flex:1;min-height:0"></div></div></div></template>' +
+        "</div>" +
+        ["blocks", "search", "editing", "document-view", "pagination", "viewport"]
+          .map(function (script) {
+            return '<script src="' + script + '.js"><\/script>';
+          })
+          .join("");
+      var blob = new Blob([html], { type: "text/html" });
+      var loaded = new Promise(function (resolve) {
+        frame.onload = resolve;
+      });
+      frame.src = URL.createObjectURL(blob) + (hash || "");
+      await loaded;
+      if (!early) await delay(300);
+      return frame.contentWindow;
+    }
+    // The number of the paragraph shown at the top, read off a hit test.
+    function top(win) {
+      for (var y = 2; y < 120; y += 4) {
+        var hit = win.document
+          .elementsFromPoint(150, y)
+          .concat(win.document.elementsFromPoint(40, y))
+          .find(function (element) {
+            return /^(X-S|X-P)$/.test(element.nodeName);
+          });
+        var match = hit && /^Paragraph (\d+)/.exec(hit.textContent);
+        if (match) return Number(match[1]);
+      }
+      return null;
+    }
+    function visible(win, paragraph) {
+      return Array.from(win.document.querySelectorAll("x-s")).some(
+        function (run) {
+          var box = run.getBoundingClientRect();
+          return (
+            run.textContent.indexOf("Paragraph " + paragraph + " ") === 0 &&
+            box.height > 0 &&
+            box.top < win.innerHeight &&
+            box.bottom > 0
+          );
+        },
+      );
+    }
+    function scrollTo(win, paragraph) {
+      var line = Array.from(win.document.querySelectorAll("x-s")).find(
+        function (run) {
+          return (
+            run.textContent.indexOf("Paragraph " + paragraph + " ") === 0 &&
+            run.getBoundingClientRect().height > 0
+          );
+        },
+      );
+      win.scrollBy(0, line.getBoundingClientRect().top - 1);
+    }
+    try {
+      var flow = await open("flow");
+      scrollTo(flow, 150);
+      await delay(100);
+      var position = flow.odr.getPosition();
+      check(top(flow) === 150, "the flow shows the paragraph", top(flow));
+      check(
+        typeof position.text === "number" && position.page === undefined,
+        "a text answers a place in the text",
+        position,
+      );
+
+      for (var name of ["flow", "pages", "wide", "single"]) {
+        var other = await open(name, "", true);
+        var before = other.odr.getPageCount();
+        var reached = await other.odr.setPosition(position);
+        await delay(100);
+        // a page shown alone ends where its foot is on screen
+        var foot =
+          name === "single" &&
+          other.scrollY + other.innerHeight >=
+            other.document.documentElement.scrollHeight - 1;
+        check(
+          reached === true && (foot ? visible(other, 150) : top(other) === 150),
+          name + " goes to it",
+          [reached, top(other)],
+        );
+        check(
+          foot || other.odr.getPosition().text === position.text,
+          name + " answers it again",
+          [position, other.odr.getPosition()],
+        );
+        check(
+          other.reports.join() === "true",
+          name + " reports it once",
+          other.reports,
+        );
+        if (name !== "flow")
+          check(
+            before < 10 && other.odr.getPageCount() > 10,
+            name + " laid the pages out up to it",
+            [before, other.odr.getPageCount()],
+          );
+        other.frameElement.remove();
+      }
+
+      var pages = await open("pages");
+      var picturePosition = (function () {
+        var image = flow.document.querySelector("img");
+        flow.scrollBy(0, image.getBoundingClientRect().top + 250);
+        return flow.odr.getPosition();
+      })();
+      await pages.odr.setPosition(picturePosition);
+      await delay(100);
+      var image = Array.from(pages.document.querySelectorAll("img")).find(
+        function (candidate) {
+          return candidate.getBoundingClientRect().height > 0;
+        },
+      );
+      check(
+        Math.abs(picturePosition.y - 0.5) < 0.01 &&
+          Math.abs(image.getBoundingClientRect().top + 250) < 3,
+        "a place half down a picture",
+        [picturePosition, image.getBoundingClientRect().top],
+      );
+
+      // a relayout, as a font that arrives causes
+      pages.odr.setPosition(position);
+      await delay(150);
+      pages.odr.pagination.refresh();
+      await delay(1500);
+      check(top(pages) === 150, "a relayout meanwhile keeps it", top(pages));
+
+      pages.scrollTo(0, 0);
+      await delay(700);
+      check(pages.scrollY === 0, "nothing holds the page after that");
+
+      var away = pages.odr.setPosition(position);
+      pages.dispatchEvent(new pages.WheelEvent("wheel"));
+      await away;
+      pages.scrollTo(0, 0);
+      await delay(300);
+      check(pages.scrollY === 0, "the reader ends it", pages.scrollY);
+
+      var searched = pages.odr.setPosition(position);
+      pages.odr.search("Paragraph 3 ");
+      pages.odr.searchNext();
+      await searched;
+      await delay(700);
+      check(visible(pages, 3), "so does a search hit", top(pages));
+      pages.odr.resetSearch();
+      await delay(500);
+
+      check(
+        (await pages.odr.setPosition({ text: 1e9 })) === true &&
+          top(pages) > 280,
+        "a place past the end is the end",
+        top(pages),
+      );
+      var refused = [];
+      for (var wrong of [null, {}, { text: -1 }, { text: 1.5 }, { text: 3, y: "1" }])
+        refused.push(await pages.odr.setPosition(wrong));
+      check(refused.join() === "false,false,false,false,false", "what is no position is refused", refused);
+
+      var late = await open("pages", "#page=15");
+      await delay(1200);
+      check(late.odr.getPage() === 14, "#page=15 waits for the page", late.odr.getPage());
+      late.odr.setPage(0);
+      await delay(100);
+      check(late.odr.getPage() === 0, "and a page turned to ends that", late.odr.getPage());
+
+      var jump = await open("pages");
+      var there = jump.odr.getPageCount();
+      check(there < 20 && jump.odr.setPage(19) === true, "setPage takes a page not laid out yet", there);
+      await delay(1200);
+      check(jump.odr.getPage() === 19, "and goes there", jump.odr.getPage());
+    } catch (error) {
+      check(false, "harness: " + error.message);
+    }
+    document.body.setAttribute("data-test-result", failures ? "fail" : "pass");
+  })();
+</script>

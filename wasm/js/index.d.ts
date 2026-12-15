@@ -244,6 +244,15 @@ export type EditRefusalReason =
   | "lastPage"
   | "EditConflict";
 
+/** What `odr.getPosition()` of a rendered page answers and `odr.setPosition`
+ * takes: `text` and `y` in a text, `page`, `x` and `y` in a view of pages. */
+export interface ReadingPosition {
+  text?: number;
+  page?: number;
+  x?: number;
+  y?: number;
+}
+
 /** What `odr.onReady` of a rendered page tells, and `odr.getCapabilities()`
  * answers. */
 export interface PageCapabilities {
