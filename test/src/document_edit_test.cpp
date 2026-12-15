@@ -2779,6 +2779,43 @@ TEST(DocumentEdit, odt_automatic_is_the_window_font_colour) {
             std::string::npos);
 }
 
+TEST(DocumentEdit, docx_automatic_in_a_link_is_the_colour_of_the_link) {
+  const Document document =
+      docx_of("<w:p><w:hyperlink w:anchor=\"x\"><w:r><w:t>link</w:t></w:r>"
+              "</w:hyperlink></w:p>");
+  const Element run = run_at(document, 0, 0);
+
+  document.edit(ops(style_op(run, R"({"color":"#ff0000"})") + "," +
+                    style_op(run, R"({"color":null})")));
+
+  EXPECT_FALSE(run.as_text().style().font_color.has_value());
+  EXPECT_EQ(part_of(document, "word/document.xml").find("w:color"),
+            std::string::npos);
+}
+
+TEST(DocumentEdit, odt_automatic_in_a_link_is_the_colour_of_the_link) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text">)"
+      R"(<office:body><office:text><text:p>)"
+      R"(<text:a xlink:href="http://example.org">link</text:a>)"
+      R"(</text:p></office:text></office:body></office:document>)";
+  const Document document =
+      DecodedFile(open_strategy::open_file(std::make_shared<MemoryFile>(source),
+                                           {}, Logger::null()))
+          .as_document_file()
+          .document();
+  const Element run = run_at(document, 0, 0);
+
+  document.edit(ops(style_op(run, R"({"color":"#ff0000"})") + "," +
+                    style_op(run, R"({"color":null})")));
+
+  EXPECT_FALSE(run.as_text().style().font_color.has_value());
+  const std::string saved(document.save_to_memory().memory_data().value());
+  EXPECT_EQ(saved.find("use-window-font-color"), std::string::npos);
+}
+
 namespace {
 
 /// An odt whose list numbers its first level `1.` and its second `a)`:

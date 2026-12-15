@@ -142,9 +142,11 @@ public:
 
   /// A text style under @p automatic_styles carrying @p style, under a fresh
   /// name it answers: a copy of the automatic style @p base_name names, a
-  /// child of a named one, the delta alone where it is null.
+  /// child of a named one, the delta alone where it is null. With @p in_link
+  /// an automatic colour is none, so the link's shows.
   std::string create_text_style(pugi::xml_node automatic_styles,
-                                const char *base_name, const TextStyle &style);
+                                const char *base_name, const TextStyle &style,
+                                bool in_link);
   /// A table-cell style carrying @p cell and @p text, made as a text style is.
   /// Two calls with one base and one delta answer one style.
   std::string create_cell_style(pugi::xml_node automatic_styles,

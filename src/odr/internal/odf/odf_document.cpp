@@ -3150,7 +3150,7 @@ public:
 
     pugi::xml_node span_node = get_node(span_id);
     const std::string name = m_document->style_registry().create_text_style(
-        automatic_styles_of(span_node), base_name, style);
+        automatic_styles_of(span_node), base_name, style, is_in_link(span_id));
     pugi::xml_attribute attribute = span_node.attribute("text:style-name");
     if (!attribute) {
       attribute = span_node.prepend_attribute("text:style-name");

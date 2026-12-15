@@ -393,6 +393,47 @@
       odr.editing.undo();
       check("undo brings the colour back", computed(auto).color === "rgb(204, 0, 0)");
 
+      document.body.setAttribute("data-odr-automatic-color", "none");
+      odr.editing.format({ fill: "#000000", color: null });
+      check("and black where the file then states none", computed(auto).color === "rgb(0, 0, 0)");
+      document.body.removeAttribute("data-odr-automatic-color");
+      odr.editing.undo();
+
+      note("an edit names the colour the cell stated");
+      function from(column, row) {
+        odr.editing.committed();
+        odr.sheet.pin({ column: column, row: row });
+        odr.editing.format({ color: "#00ff00" });
+        var color = ops()[0].from.color;
+        odr.editing.undo();
+        return color;
+      }
+      check("null where it states none", from(0, 2) === null);
+      cell(0, 2).style.cssText =
+        "color:var(--odr-auto-color,initial);background-color:#000000;--odr-auto-color:#ffffff";
+      check("and for an automatic one a dark fill turns white",
+        computed(cell(0, 2)).color === "rgb(255, 255, 255)" && from(0, 2) === null);
+      var stated = document.createElement("style");
+      stated.textContent =
+        ".c7.c7.c7{color:#123456}.c8.c8.c8{color:var(--odr-auto-color,initial)}" +
+        "td,x-p,x-s{color:#e6edf3!important}";
+      document.head.appendChild(stated);
+      cell(0, 2).style.cssText = "";
+      cell(0, 2).classList.add("c7");
+      check("the one of an interned style, also in dark mode", from(0, 2) === "#123456");
+      cell(0, 2).classList.replace("c7", "c8");
+      check("and null for an automatic one", from(0, 2) === null);
+      cell(0, 2).classList.remove("c8");
+      cell(1, 0).querySelector("x-s").style.color = "#cc0000";
+      check("a run's own before its cell's", from(1, 0) === "#cc0000");
+      odr.editing.committed();
+      click(document.querySelectorAll(".odr-sheet-column-header")[0]);
+      odr.editing.format({ color: "#00ff00" });
+      check("a column takes its first cell's",
+        ops()[0].op === "setColumnStyle" && ops()[0].from.color === null, ops());
+      odr.editing.undo();
+      stated.remove();
+
       odr.editing.committed();
       check("a save resets the log", ops().length === 0);
     </script>

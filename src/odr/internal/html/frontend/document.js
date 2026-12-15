@@ -2612,11 +2612,33 @@
     }
   }
 
+  /// The colour @p run states or takes from what it is in, null for automatic
+  /// or none; the computed one is also what a highlight, a link or the dark
+  /// sheet makes of it. Where null gives a link's colour back, an automatic
+  /// one is the black or white it shows.
+  function statedColor(run) {
+    for (var at = run; at !== null && at !== root; at = at.parentElement) {
+      var color = at.style.color;
+      if (/^var\(/.test(color) && run.closest("a") !== null &&
+          odr.editing.automaticColor(run) === "inherit") {
+        var shown = getComputedStyle(run).getPropertyValue("--odr-auto-color");
+        return shown.trim() === "#ffffff" ? "#ffffff" : "#000000";
+      }
+      if (color !== "") {
+        return hexOf(color);
+      }
+    }
+    return null;
+  }
+
   /// States @p style on @p run as the renderer writes it; undo puts the
   /// attribute back as it was.
   function setRunStyle(run, style) {
     var before = run.getAttribute("style");
     var shown = styleOf(run);
+    shown.color = statedColor(run);
+    // the dark sheet shows none
+    shown.highlight = hexOf(run.style.backgroundColor);
     var from = {};
     for (var key in style) {
       if (Object.prototype.hasOwnProperty.call(style, key)) {
@@ -2844,7 +2866,7 @@
       }
     }
     if (style.color === null) {
-      css.color = "var(--odr-auto-color,initial)";
+      css.color = odr.editing.automaticColor(run);
     } else if (style.color !== undefined) {
       css.color = style.color;
     }

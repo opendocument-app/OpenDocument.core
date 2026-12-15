@@ -747,7 +747,8 @@ public:
   [[nodiscard]] TextStyle style() const;
   /// States the set fields of @p style on the run and leaves the rest. A
   /// `background_color` with alpha 0 removes a highlight, a `font_color` with
-  /// alpha 0 is automatic. `font_shadow` refuses with `UnsupportedOperation`.
+  /// alpha 0 is automatic, and in an ODF or docx link the link's. `font_shadow`
+  /// refuses with `UnsupportedOperation`.
   void set_style(const TextStyle &style) const;
 };
 

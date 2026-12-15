@@ -565,6 +565,14 @@
       }
       return event.dataTransfer ? event.dataTransfer.getData("text/plain") : "";
     },
+    /// The css colour that shows @p node's text at automatic, as the next
+    /// render will (`data-odr-automatic-color`).
+    automaticColor: function (node) {
+      var rule = body.getAttribute("data-odr-automatic-color");
+      return rule === "none" || (rule === "link" && node.closest("a") !== null)
+        ? "inherit"
+        : "var(--odr-auto-color,initial)";
+    },
     /// Adjacent code-point boundary for a fallback delete, in UTF-16 offsets.
     characterOffset: function (text, offset, direction) {
       var next = Math.max(0, Math.min(text.length, offset + direction));

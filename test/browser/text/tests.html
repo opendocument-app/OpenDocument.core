@@ -885,6 +885,62 @@
       check("clearing a highlight clears its automatic colour override",
         run(12).style.getPropertyValue("--odr-auto-color") === "");
 
+      // `from` is what the run states, not what the page makes of it
+      function fromOf(style) {
+        reset();
+        run(12).style.cssText = style;
+        selectRuns(12, 0, 12, 4);
+        odr.editing.format({ color: "#00ff00", highlight: "#0000ff" });
+        return ops()[ops().length - 1].from;
+      }
+      var bare = fromOf("");
+      check("an edit names no colour where the run states none",
+        bare.color === null && bare.highlight === null, bare);
+      var automatic = fromOf(
+        "color:var(--odr-auto-color,initial);background-color:#000000;--odr-auto-color:#ffffff");
+      check("null for an automatic one a dark highlight turns white",
+        automatic.color === null && automatic.highlight === "#000000", automatic);
+      var darkRules = document.createElement("style");
+      darkRules.textContent =
+        "x-p,x-s{color:#e6edf3!important;background-color:transparent!important}";
+      document.head.appendChild(darkRules);
+      var dark = fromOf("color:#cc0000;background-color:#ffff00");
+      check("and the stated ones in dark mode",
+        dark.color === "#cc0000" && dark.highlight === "#ffff00", dark);
+      darkRules.remove();
+
+      // an automatic colour shows as the next render will
+      function painted(rule, inLink) {
+        reset();
+        document.body.setAttribute("data-odr-automatic-color", rule);
+        if (inLink && run(12).closest("a") === null) {
+          var link = run(12).parentElement.insertBefore(document.createElement("a"), run(12));
+          link.appendChild(run(12));
+        } else if (!inLink && run(12).closest("a") !== null) {
+          run(12).closest("a").replaceWith(run(12));
+        }
+        run(12).style.cssText =
+          "color:var(--odr-auto-color,initial);background-color:#000000;--odr-auto-color:#ffffff";
+        selectRuns(12, 0, 12, 4);
+        odr.editing.format({ color: "#00ff00" });
+        var from = ops()[ops().length - 1].from.color;
+        odr.editing.format({ color: null });
+        document.body.removeAttribute("data-odr-automatic-color");
+        return run(12).style.color + " " + from;
+      }
+      check("the colour of what it is in where the file then states none",
+        painted("none", false) === "inherit null", painted("none", false));
+      check("or only in a link, where a change names the white an automatic one showed",
+        painted("link", true) === "inherit #ffffff", painted("link", true));
+      check("and automatic out of one",
+        painted("link", false) === "var(--odr-auto-color,initial) null", painted("link", false));
+      reset();
+      run(12).parentElement.style.color = "#123456";
+      selectRuns(12, 0, 12, 4);
+      odr.editing.format({ color: "#00ff00" });
+      check("or the one of what the run is in",
+        ops()[ops().length - 1].from.color === "#123456", ops());
+
       // a font and a position, and superscript as a toggle
       reset();
       selectRuns(12, 0, 12, 4);

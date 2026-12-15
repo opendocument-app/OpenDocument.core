@@ -89,7 +89,8 @@ write's `value`. The log is idempotent.
 ```
 
 `Document::edit` applies an envelope whole or not at all. A style op carries
-`from` the same way, with the keys of its `style`. `deleteRows` and
+`from` the same way, with the keys of its `style`. Its `color` is what the cell
+states, null for automatic, not what a fill or dark mode shows. `deleteRows` and
 `deleteColumns` have no inverse yet: an envelope that fails after one leaves
 the document changed, and says so. `version` is the wire version. A document stamp (`editing.md`
 decision 7) is not needed for a sheet: a position is meaningful against any
