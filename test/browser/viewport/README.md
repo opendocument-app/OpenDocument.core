@@ -77,6 +77,14 @@ document, and in a page with a URL of its own, which the browser scrolls.
 `load-all.html` checks completion before printing, concurrent and in-flight
 loads, failures and retries, and the host bridge without turning pages.
 
+## A text clip whose font arrives late
+
+Chromium 91 (the WebView of an Android 12 emulator image) keeps what a
+`<clipPath>` of `<text>` drew before its `@font-face` loaded. A current
+browser does not, so no page above can fail on it. Render a PDF with a
+`7 Tr` title, serve it, and open it in Chrome on that emulator several times:
+without `redrawTextClips` most loads show the page without its title.
+
 ## PDF printing in WKWebView
 
 Issue #1280 needs iOS's `WKWebView.viewPrintFormatter()`, which the browser
