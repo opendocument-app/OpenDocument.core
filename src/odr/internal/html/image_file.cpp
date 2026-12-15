@@ -183,6 +183,11 @@ public:
                  "var(--odr-min-margin-right,0px) "
                  "var(--odr-min-margin-bottom,0px) "
                  "var(--odr-min-margin-left,0px);background:#fff}";
+    // in the middle of the screen, as `document.css` has a page that shows
+    // alone; a larger picture starts at its top left
+    out.out() << "@media screen{body{display:flex;box-sizing:border-box;"
+                 "min-height:calc(var(--odr-view-height,100vh)"
+                 "/var(--odr-zoom,1))}img{flex:none;margin:auto}}";
     if (width_fit(config(), true) != WidthFit::none) {
       // `100%` of a zoomed body is the viewport again, so the factor has to
       // be put back for the image to grow with it
@@ -197,7 +202,7 @@ public:
     }
     out.write_header_end();
 
-    out.write_body_begin();
+    out.write_body_begin(HtmlElementOptions().set_class("odr-picture"));
 
     {
       out.write_new_line();

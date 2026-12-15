@@ -80,6 +80,14 @@ rule:
   top in that column anyway, so the first frame shows the page the script
   then keeps, unless `#page=N` names another one. No `<noscript>` rule and
   no current page in the markup are needed.
+- **A page that shows alone stands in the middle of the screen** where it is
+  smaller: the current page here, and under `continuous` the only page of a
+  document, once text pagination is sure there is no other. `viewport.js` says
+  so with `data-odr-page-alone` on `<body>` and states the height of the
+  screen as `--odr-view-height`. The column is then at least that high, and the
+  page has automatic margins above and below, so a taller page starts at its
+  top. A sheet stands in no column and stays at the top. An image view has no
+  page, but its picture stands in the middle the same way (`odr-picture`).
 - A print shows every page, as `continuous` does: the rule is screen only.
 - Lazy loading keeps working. The current page and its two neighbours are
   near, so a page is laid out before it is shown. At level 3, a page whose

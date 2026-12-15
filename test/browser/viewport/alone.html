@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>checks of a page that shows alone</title>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script>
+      // Pages of 200px and one of 900px, in a frame 400px high.
+      function open(layout, heights, hash) {
+        var frame = document.createElement("iframe");
+        frame.style.cssText = "width:500px;height:400px;border:0";
+        var html =
+          '<!doctype html><base href="' + location.href + '">' +
+          '<link rel="stylesheet" href="document.css">' +
+          "<style>body{margin:0}" +
+          "@media screen{[data-odr-page-current] .odr-page:not(.odr-page-current){display:none}}</style>" +
+          '<body class="odr-background"' +
+          (layout === "single" ? ' data-odr-page-layout="single"' : "") +
+          '><div class="odr-pages">' +
+          heights
+            .map(function (height) {
+              return '<div class="odr-page-outer odr-page" style="width:300px;height:' + height + 'px"></div>';
+            })
+            .join("") +
+          '</div><script src="viewport.js"><\/script>';
+        frame.src = URL.createObjectURL(new Blob([html], { type: "text/html" })) + (hash || "");
+        return new Promise(function (resolve) {
+          frame.onload = function () {
+            setTimeout(resolve, 100, frame.contentWindow);
+          };
+          document.body.appendChild(frame);
+        });
+      }
+      function wait(ms) {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, ms);
+        });
+      }
+      // what is free above and below the shown page, and whether it scrolls
+      function gaps(win) {
+        var page = Array.from(win.document.querySelectorAll(".odr-page")).find(function (element) {
+          return element.getBoundingClientRect().height > 0;
+        });
+        var box = page.getBoundingClientRect();
+        return [
+          Math.round(box.top + win.scrollY),
+          Math.round(win.innerHeight - box.bottom - win.scrollY),
+          win.document.documentElement.scrollHeight > win.innerHeight,
+        ];
+      }
+      function is(win, message, above, below, scrolls) {
+        var got = gaps(win);
+        check(message, Math.abs(got[0] - above) <= 1 && Math.abs(got[1] - below) <= 1 && got[2] === scrolls, got);
+      }
+      (async function () {
+        var single = await open("single", [200, 900, 100]);
+        is(single, "the page shown of several stands in the middle", 100, 100, false);
+        check("and the space above it is no place", single.odr.getPosition().y === 0, single.odr.getPosition());
+        single.odr.setPage(1);
+        is(single, "a taller page starts at its top and scrolls", 16, -516, true);
+        single.scrollTo(0, 0);
+        var margin = single.odr.getPosition();
+        single.scrollTo(0, 300);
+        await single.odr.setPosition(margin);
+        check("and is gone back to with its margin", single.scrollY === 0, [margin, single.scrollY]);
+        single.odr.setPage(2);
+        is(single, "a smaller one is in the middle again", 150, 150, false);
+        single.odr.setZoom(2);
+        await wait(700);
+        is(single, "and under a zoom", 100, 100, false);
+        single.odr.setZoom(0.5);
+        await wait(700);
+        is(single, "and under a smaller one", 175, 175, false);
+        single.odr.setZoom(1);
+        single.frameElement.style.height = "600px";
+        await wait(700);
+        is(single, "and in a higher window", 250, 250, false);
+
+        var only = await open("continuous", [200]);
+        is(only, "the only page of a document stands in the middle", 100, 100, false);
+        var column = only.document.querySelector(".odr-pages");
+        column.appendChild(column.firstElementChild.cloneNode(true));
+        await wait(100);
+        is(only, "a second one puts it at the top", 16, 184, true);
+        column.lastElementChild.remove();
+        await wait(100);
+        is(only, "and its removal back", 100, 100, false);
+
+        var several = await open("continuous", [100, 100]);
+        is(several, "several pages start at the top", 16, 284, false);
+      })();
+    </script>
+  </body>
+</html>

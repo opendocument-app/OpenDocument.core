@@ -82,6 +82,9 @@ document, and in a page with a URL of its own, which the browser scrolls.
 `load-all.html` checks completion before printing, concurrent and in-flight
 loads, failures and retries, and the host bridge without turning pages.
 
+`alone.html` checks that a page that shows alone stands in the middle of the
+window, through page turns, zooms, another window height and a second page.
+
 ## A text clip whose font arrives late
 
 Chromium 91 (the WebView of an Android 12 emulator image) keeps what a
