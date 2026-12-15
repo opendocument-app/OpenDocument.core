@@ -99,6 +99,16 @@
               window.scrollTo(0, 400);
               frames(5, function () {
                 check("a host that scrolls away from the top stays there", Math.abs(window.scrollY - 400) < 2, window.scrollY);
+
+                odr.setZoom(0.5);
+                odr.setPage(1);
+                // as a search does for its hit
+                odr.chunks.show(document.getElementById("p3"));
+                document.getElementById("p3").scrollIntoView({ block: "center" });
+                var shown = window.scrollY;
+                frames(5, function () {
+                  check("and so does a place shown after a page is turned to", Math.abs(window.scrollY - shown) < 2, [shown, window.scrollY]);
+                });
               });
             });
           });

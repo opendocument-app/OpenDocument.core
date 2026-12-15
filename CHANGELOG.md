@@ -38,6 +38,8 @@ The release run heads these entries with the version and opens a fresh
   that place. The page went back to the top.
 - `odr.setPage` right after `odr.annotation.rotatePage` stays on that page. A
   webview could move on, and the next page tool took another page.
+- A search hit shown right after a change of the zoom stays in view. The page
+  went back to where it was.
 
 ## v7.15.1 - 2026-12-15
 

@@ -663,8 +663,10 @@
       );
     },
     // Lays out the chunk that holds @p element, so it can be measured and
-    // scrolled to. Under `single`, its page becomes the one shown.
+    // scrolled to, which no place held before undoes. Under `single`, its page
+    // becomes the one shown.
     show: function (element) {
+      taken();
       var page = single ? element.closest(".odr-page") : null;
       if (page !== null && page !== currentPage) {
         turnTo(page, false);
@@ -1078,7 +1080,6 @@
     var index = hashedPage(hash);
     if (target !== null) {
       odr.chunks.show(target);
-      taken();
     }
     // An `about:srcdoc` frame resolves the link against the page that embeds
     // it, and following it would replace the document.
