@@ -3238,3 +3238,21 @@ TEST(html, a_view_tells_its_page_size) {
   EXPECT_EQ(size(pages, 0), (HtmlPageSize{200, 100}));
   EXPECT_EQ(size(pages, 1), (HtmlPageSize{200, 100}));
 }
+
+TEST(html, a_text_chunk_that_loads_states_its_length) {
+  std::string text;
+  for (int i = 0; i < 256; ++i) {
+    text += "a\n";
+  }
+  // 1 + 1 + 2 code units, a line break and a letter
+  text += "a\u00e4\U0001f600\n\nb";
+  HtmlConfig config;
+  config.lazy_loading = true;
+  std::ostringstream page;
+  html::translate(open(File::from_memory(text, "a.txt")), config)
+      .list_views()
+      .at(0)
+      .write_html(page);
+  EXPECT_NE(page.str().find(R"(data-odr-chunk-length="6" data-odr-chunk="1" )"),
+            std::string::npos);
+}

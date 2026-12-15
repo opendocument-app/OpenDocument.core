@@ -94,7 +94,7 @@ In `viewport.js`, next to the zoom, and in both layouts:
 |------|--------------|
 | `odr.getPageCount()` | the number of pages |
 | `odr.getPage()` | the 0-based index of the current page: the shown one in `single`, the one at the top of the viewport in `continuous` |
-| `odr.setPage(index)` | shows the page in `single` and scrolls to it in `continuous`; false for an index past the last |
+| `odr.setPage(index)` | shows the page in `single` and scrolls to it in `continuous`; false for an index past the last, true for one that text pagination may still reach |
 | `odr.onPageChange({page, count})` | after the current page changed, for whatever reason |
 
 - The index is 0-based, as `odr.editing.insertTextBox({page})` takes it, and

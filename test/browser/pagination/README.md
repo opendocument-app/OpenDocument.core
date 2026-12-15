@@ -27,6 +27,9 @@ shown, pagination two pages ahead of it, a page asked for before it is there,
 text scale, shape text does not, later edits follow, the editor reports the
 stated size, and the text read stays put in a flow, in pages and one page at a
 time.
+`position.html` takes `odr.getPosition()` in one layout of a text and goes to
+it in others with `odr.setPosition`, through a relayout, a reader who scrolls
+away and pages that are not laid out yet.
 
 A 2,000-paragraph source checks that work stops beyond the viewport. Shorter
 sources cover manual breaks, different page dimensions, first/continuing

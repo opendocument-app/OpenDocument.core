@@ -61,6 +61,12 @@ The release run heads these entries with the version and opens a fresh
   `odr.onAnnotationRefused` tells the same for the last page of a pdf.
 - `HtmlView::page_size()` gives the size of the first page in points, such as
   for the paper of a print.
+- `odr.getPosition()` tells where the reader is, and `odr.setPosition` goes
+  there in this or another render of the same file, in any layout and once the
+  page is laid out. A text tells the place in its text, so it survives another
+  layout, text size or width.
+- Under the continuous layout, `odr.setPage` and `#page=N` go to a page of a
+  text that is not laid out yet. They did nothing before.
 
 ## v7.15.1 - 2026-12-15
 

@@ -36,9 +36,10 @@ pages out anew keeping the text at the top of the viewport there.
 
 `odr.onPaginationChange(state)` and the `odr-pagination-change` DOM event report
 progress. The host bridge forwards `paginationChange`. The viewport's existing
-page count/navigation API sees pages as they become available. Under
-`continuous` it cannot jump to an unformatted page. Under `single` it shows one
-page at a time, and pagination works two pages ahead of the page shown rather
+page count/navigation API sees pages as they become available. A
+jump to an unformatted page waits for it, as
+[`reading-position.md`](reading-position.md) describes. Under `single` it shows
+one page at a time, and pagination works two pages ahead of the page shown rather
 than of the viewport: see [`text-reading-view.md`](text-reading-view.md).
 
 While a frame, a restart or a deferred restart is queued, the pagination root

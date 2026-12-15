@@ -356,6 +356,10 @@
       restore(wholeSelection(element));
     },
     shown: shown,
+    /// See `reach` of `pagination.js`.
+    reach: function (element, offset) {
+      return projection.reach(element, offset);
+    },
     inputRange: function (r) {
       if (!active()) return r;
       var whole = wholeIn(r),

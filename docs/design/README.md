@@ -49,6 +49,8 @@
 - [Text reading view design](text-reading-view.md): a paginated text
   document one page at a time, and its text larger or smaller with the lines
   wrapped anew.
+- [Reading position design](reading-position.md): where the reader is, read
+  in one render of a file and gone to in another, whatever its layout.
 - [Sheet scripts design](sheet-scripts.md): every sheet of a workbook's
   page bound by the sheet scripts, `odr.sheet` answering for the one the
   reader is in, and one history for all of them.
