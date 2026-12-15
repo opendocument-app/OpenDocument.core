@@ -82,6 +82,13 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 .odr-pagination-pending{margin:auto}
 .odr-pagination-chunk{content-visibility:auto}
 .odr-pagination-active:not(.odr-pagination-borders) .odr-pagination-page{box-shadow:none}
+/* One page shows, as `viewport.js` states: in the middle of the screen where
+   it is smaller. The zoom of the body scales the column. */
+@media screen{
+body[data-odr-page-alone] .odr-pages{box-sizing:border-box;min-height:calc(var(--odr-view-height,100vh)/var(--odr-zoom,1))}
+body[data-odr-page-alone] .odr-pages>.odr-page{margin-top:auto;margin-bottom:auto}
+[data-odr-page-alone] .odr-pagination-pending{display:none}
+}
 /* One page at a time: the others stay laid out, as pagination measures the
    page it fills, and the unformatted text has no page to show in. */
 @media screen{

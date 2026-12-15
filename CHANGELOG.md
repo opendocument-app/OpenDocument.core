@@ -70,6 +70,9 @@ The release run heads these entries with the version and opens a fresh
 - `HtmlConfig::host_origin` names the page that may call the script API of a
   view in a frame through `postMessage`, also where the frame is sandboxed. It
   gets answers and the `odr.on*` callbacks the same way. Off by default.
+- A page that shows alone and is smaller than the screen stands in the middle
+  of it: under `HtmlPageLayout::single`, and the only page of a document. It
+  stood at the top. A sheet stays there.
 
 ## v7.15.1 - 2026-12-15
 

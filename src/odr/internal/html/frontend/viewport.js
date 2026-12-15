@@ -299,6 +299,7 @@
     zoomBody(applied());
 
     settle(target);
+    restateHeight();
     notify();
   }
 
@@ -444,6 +445,50 @@
       : null;
   }
 
+  // The height a page that shows alone is centred in. Not `100vh`, which leaves
+  // out what a webview gains by showing a wide page smaller, and not
+  // `innerHeight`, which changes as the reader pinches.
+  function stateHeight() {
+    var probe = document.createElement("div");
+    probe.style.cssText =
+      "position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden";
+    root.appendChild(probe);
+    var height = Math.floor(probe.getBoundingClientRect().height);
+    root.removeChild(probe);
+    if (height > 0) {
+      root.style.setProperty("--odr-view-height", height + "px");
+    }
+  }
+
+  // A page of another width changes the height a webview shows, two frames
+  // later.
+  function restateHeight() {
+    if (body.hasAttribute("data-odr-page-alone")) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(stateHeight);
+      });
+    }
+  }
+
+  // What a page that shows alone leaves free above it, which is no place in
+  // the document.
+  function aloneAbove() {
+    var page = single ? currentPage : pageList[0];
+    return page && body.hasAttribute("data-odr-page-alone")
+      ? Math.max(0, boxOf(page).top)
+      : 0;
+  }
+
+  // One page shows: the current one under `single`, or the only one there is,
+  // once pagination is sure of that.
+  function markAlone() {
+    body.toggleAttribute(
+      "data-odr-page-alone",
+      single ? currentPage !== null : pageList.length === 1 && !paginating()
+    );
+    restateHeight();
+  }
+
   // Under `single`, the body naming a current page turns on the rule that
   // hides the others; before it does, every page shows.
   function mark(page) {
@@ -455,6 +500,15 @@
     if (single) {
       page.classList.add("odr-page-current");
       body.setAttribute("data-odr-page-current", "");
+    }
+    markAlone();
+  }
+
+  if (pageList.length > 0 || paginationRoot !== null) {
+    stateHeight();
+    window.addEventListener("resize", stateHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", stateHeight);
     }
   }
 
@@ -987,6 +1041,7 @@
   // hands over to the one now in its place, else the one before.
   function refreshPages() {
     var previous = applied();
+    markAlone();
     paginationFit();
     if (measures && pinned === null) fit = measureFit();
     // Ordinary edits must not restart scroll restoration at an unchanged fit.
@@ -1367,7 +1422,10 @@
         return { text: text, y: 0 };
       }
       var line = leafBox(top.leaf, top.offset);
-      return { text: text, y: line.height ? -line.top / line.height : 0 };
+      return {
+        text: text,
+        y: line.height ? (aloneAbove() - line.top) / line.height : 0,
+      };
     }
     // below all of it
     var length = blocks.reduce(function (sum, block) {
@@ -1410,7 +1468,7 @@
     return {
       page: page === null ? 0 : pageIndex(page),
       x: box.width ? -box.left / box.width : 0,
-      y: box.height ? -box.top / box.height : 0,
+      y: box.height ? (aloneAbove() - box.top) / box.height : 0,
     };
   };
 

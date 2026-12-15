@@ -3262,6 +3262,12 @@ public:
                  "gap:16px;padding:max(16px,var(--odr-min-margin-top,0px)) 0 "
                  "max(16px,var(--odr-min-margin-bottom,0px));"
                  "width:max-content;min-width:100%}";
+    // See `data-odr-page-alone` in `document.css`.
+    out.out() << "@media screen{body[data-odr-page-alone] .d{"
+                 "box-sizing:border-box;min-height:calc("
+                 "var(--odr-view-height,100vh)/var(--odr-zoom,1))}"
+                 "body[data-odr-page-alone] .d>.p{"
+                 "margin-top:auto;margin-bottom:auto}}";
     // `overflow:hidden` clips to the crop box, as a viewer does: content may
     // sit outside it (a bleed, or an InDesign spread's other page).
     // A page is a chunk (`write_chunk_style`). The box states its own size,

@@ -31,7 +31,8 @@ markup for a paragraph and polled the height of the page until it held.
 
 `x` and `y` are fractions of the box, the line or the page, so no zoom enters.
 That of a sheet is its rows, without the empty grid that grows with the view.
-`y` is negative where the box starts below the top of the viewport.
+`y` is negative where the box starts below the top of the viewport. The space
+above a page that shows alone in the middle of the screen does not count.
 
 An edit before the position moves what it names. A host that renders an edited
 file reads the position after the edit.
