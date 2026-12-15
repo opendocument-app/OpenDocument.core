@@ -15,6 +15,7 @@
          both (`lazy-loading.md` decision 4). Both are far from the
          viewport. -->
     <div class="odr-chunk odr-chunk-near"><div>zeile 1</div><div>zeile 2</div></div>
+    <x-p><x-s hidden>unsichtbar</x-s></x-p>
     <div style="height:400vh"></div>
     <div class="odr-chunk" id="first" data-odr-chunk="1" data-odr-chunk-src="search-1.js" data-odr-chunk-text="search-index.js" style="min-height:40px"></div>
     <div style="height:400vh"></div>
@@ -51,6 +52,11 @@
           }
         })();
       }
+
+      var unseen = odr.search("unsichtbar");
+      check("a search finds no text the document hides", unseen === 0, unseen);
+      odr.resetSearch();
+      changes = [];
 
       // the report is text of the page too, so no check names a keyword
       var known = odr.search("zeile");

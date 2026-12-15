@@ -30,6 +30,8 @@ The release run heads these entries with the version and opens a fresh
   marker. The same holds next to an odt list without markers.
 - `ListDefinition::numbers_headings()` tells whether the items of a docx list
   are all headings.
+- Text an odt, docx or doc hides is not shown, found by search or read aloud,
+  and a paragraph of nothing else takes no line. `TextStyle::hidden` tells it.
 
 ## v7.15.1 - 2026-12-15
 

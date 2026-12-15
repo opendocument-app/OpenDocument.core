@@ -46,12 +46,13 @@
 
   // `aria-hidden` keeps a pdf's glyph layer out, which repeats the text of
   // its text layer. The numbers and letters of a sheet label its rows and
-  // columns; they are not its content.
+  // columns; they are not its content. Nor is text the document hides.
   function hidden(element) {
     var name = element.nodeName;
     return (
       name === "SCRIPT" ||
       name === "STYLE" ||
+      element.hidden ||
       element.getAttribute("aria-hidden") === "true" ||
       (name === "TH" &&
         (element.classList.contains("odr-sheet-row-header") ||

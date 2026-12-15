@@ -3129,3 +3129,48 @@ TEST(html, an_editable_list_states_its_style_and_levels) {
   EXPECT_EQ(document_html(document, false).find("data-odr-list="),
             std::string::npos);
 }
+
+TEST(html, hidden_text_takes_no_room) {
+  const Document document =
+      open(
+          File::from_memory(
+              R"(<?xml version="1.0" encoding="UTF-8"?>)"
+              R"(<office:document office:mimetype=")"
+              R"(application/vnd.oasis.opendocument.text">)"
+              R"(<office:automatic-styles>)"
+              R"(<style:style style:name="H" style:family="text">)"
+              R"(<style:text-properties text:display="none"/></style:style>)"
+              R"(<style:style style:name="V" style:family="text">)"
+              R"(<style:text-properties text:display="true"/></style:style>)"
+              R"(<style:style style:name="P" style:family="paragraph">)"
+              R"(<style:text-properties text:display="none"/></style:style>)"
+              R"(</office:automatic-styles><office:body><office:text>)"
+              R"(<text:p><text:span text:style-name="H">all</text:span></text:p>)"
+              R"(<text:p>some<text:span text:style-name="H">part</text:span></text:p>)"
+              R"(<text:p text:style-name="P">out)"
+              R"(<text:span text:style-name="V">in</text:span></text:p>)"
+              R"(<text:p/></office:text></office:body></office:document>)",
+              "hidden.fodt"))
+          .as_document_file()
+          .document();
+
+  std::ostringstream out;
+  html::translate(document, {}).list_views().at(0).write_html(out);
+  const std::string page = out.str();
+  // whether the `tag` that opens last before `text` is hidden
+  const auto is_hidden = [&](const std::string &tag, const std::string &text) {
+    const std::size_t at = page.find(">" + text + "<");
+    EXPECT_NE(at, std::string::npos) << text;
+    const std::size_t begin = page.rfind("<" + tag, at);
+    return page.substr(begin, page.find('>', begin) - begin).find(" hidden") !=
+           std::string::npos;
+  };
+  EXPECT_TRUE(is_hidden("x-p", "all"));
+  EXPECT_TRUE(is_hidden("x-s", "all"));
+  EXPECT_FALSE(is_hidden("x-p", "some"));
+  EXPECT_FALSE(is_hidden("x-s", "some"));
+  EXPECT_TRUE(is_hidden("x-s", "part"));
+  EXPECT_FALSE(is_hidden("x-p", "out"));
+  EXPECT_TRUE(is_hidden("x-s", "out"));
+  EXPECT_FALSE(is_hidden("x-s", "in"));
+}

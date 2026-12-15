@@ -579,6 +579,10 @@ void Style::resolve_text_style_(const StyleRegistry *registry,
   result.background_color =
       read_background(text_properties.attribute("fo:background-color"),
                       result.background_color);
+  if (const pugi::xml_attribute display =
+          text_properties.attribute("text:display")) {
+    result.hidden = std::string_view(display.value()) == "none";
+  }
   if (const pugi::xml_attribute text_position =
           text_properties.attribute("style:text-position")) {
     if (const std::optional<FontPosition> font_position =
