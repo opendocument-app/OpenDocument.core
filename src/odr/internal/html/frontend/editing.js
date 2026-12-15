@@ -741,7 +741,7 @@
     },
 
     /// Inserts a comment holding `text`, one line without tabs, by `author`,
-    /// dated now, at the caret of a text page; a selection is replaced first.
+    /// dated now, at the caret of a text page, or after what is selected.
     /// Its text then edits in its popover; the selection or Backspace takes
     /// it away. False where refused.
     insertComment: function (request) {

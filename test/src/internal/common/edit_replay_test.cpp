@@ -658,14 +658,15 @@ TEST(EditReplay, a_text_table_takes_the_row_and_column_ops_by_its_id) {
                std::invalid_argument);
 }
 
-TEST(EditReplay, a_colour_of_null_is_automatic_on_a_run_and_refused_on_a_cell) {
+TEST(EditReplay, a_colour_of_null_is_automatic) {
   EXPECT_EQ(
       internal::parse_text_style(nlohmann::json::parse(R"({"color":null})"))
           .font_color->alpha,
       0);
-  EXPECT_THROW(
-      internal::parse_cell_style(nlohmann::json::parse(R"({"color":null})")),
-      std::invalid_argument);
+  EXPECT_EQ(
+      internal::parse_cell_style(nlohmann::json::parse(R"({"color":null})"))
+          .second.font_color->alpha,
+      0);
 }
 
 TEST(EditReplay, rollback_resolves_a_table_by_its_created_name) {

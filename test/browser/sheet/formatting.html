@@ -379,6 +379,20 @@
       autoRules.remove();
       cell(0, 0).classList.remove("odr-auto-test");
 
+      note("a colour of null is automatic");
+      odr.editing.committed();
+      odr.sheet.pin({ column: 1, row: 0 });
+      var auto = cell(1, 0).querySelector("x-s");
+      odr.editing.format({ color: "#cc0000" });
+      check("it is taken", odr.editing.format({ color: null }) === true);
+      check("and goes out as null", ops().length === 1 && ops()[0].style.color === null, ops());
+      check("the text shows black", computed(auto).color === "rgb(0, 0, 0)");
+      odr.editing.format({ fill: "#000000" });
+      check("and white on a dark fill", computed(auto).color === "rgb(255, 255, 255)");
+      odr.editing.undo();
+      odr.editing.undo();
+      check("undo brings the colour back", computed(auto).color === "rgb(204, 0, 0)");
+
       odr.editing.committed();
       check("a save resets the log", ops().length === 0);
     </script>

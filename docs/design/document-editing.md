@@ -299,7 +299,9 @@ bold. `highlight: null` writes `transparent` in ODF and `w:val="none"` in
 docx. `color: null`, automatic, writes `w:color w:val="auto"` in docx and
 `style:use-window-font-color="true"` in ODF, without `fo:color`, because
 LibreOffice reads that flag over a colour. pptx has no word for it, so
-there it is the one removal: the fill goes from the `a:rPr`.
+there it is the one removal: the fill goes from the `a:rPr`. A cell takes it
+too: ods writes the same flag, and an xlsx font is automatic without a
+`color`.
 
 ### 10. One run per op
 

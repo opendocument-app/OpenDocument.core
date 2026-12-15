@@ -538,6 +538,54 @@
         odr.editing.undo();
         check("and undo brings it back", byId(ops()[0].id) === added, ops());
 
+        // a comment goes to what is selected and not in its place
+        function selectFrom(node, offset, endNode, endOffset) {
+          var range = document.createRange();
+          range.setStart(node, offset);
+          range.setEnd(endNode, endOffset);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+        }
+        reset();
+        selectFrom(byId(10).firstChild, 1, byId(10).firstChild, 3);
+        check(
+          "a comment on selected text keeps it",
+          odr.editing.insertComment({ text: "note" }) === true &&
+            byId(10).textContent === "aft" &&
+            byId(10).nextSibling.tagName === "X-ANNOTATION" &&
+            byId(10).nextSibling.nextSibling.textContent === "er",
+          ops()
+        );
+        check(
+          "with the caret past it",
+          window.getSelection().isCollapsed &&
+            window.getSelection().anchorNode.textContent === "er"
+        );
+        input("insertText", "x");
+        check("where typing replaces nothing", byId(10).textContent === "aft" &&
+          byId(9).textContent.slice(-3) === "xer");
+        odr.editing.undo();
+        odr.editing.undo();
+        check("and one undo takes it out", byId(10).textContent === "after" && ops().length === 0, ops());
+
+        // a triple click ends at the start of the next paragraph
+        reset();
+        byId(9).insertAdjacentHTML("afterend",
+          '<x-p style="display:block;" data-odr-id="30"><x-s data-odr-id="31">next</x-s><wbr></x-p>');
+        selectFrom(byId(10).firstChild, 0, byId(30), 0);
+        odr.editing.insertComment({ text: "note" });
+        check(
+          "a comment on a whole paragraph goes to its end",
+          byId(9).querySelector("x-annotation") !== null &&
+            byId(10).textContent === "after" && byId(30).textContent === "next",
+          ops()
+        );
+
+        reset();
+        check("a page of slides takes no table and no comment",
+          !odr.editing.supports("insertTable") && !odr.editing.supports("insertTableRow") &&
+            !odr.editing.supports("insertComment") && odr.editing.supports("insertImage"));
+
         reset();
         caret(byId(14).firstChild, 1);
         check(
