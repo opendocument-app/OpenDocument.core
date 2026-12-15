@@ -758,20 +758,17 @@
       }
     },
   };
-  // Lays out @p chunk as if it were near until the returned function runs.
-  function laidOut(chunk) {
-    if (chunk.classList.contains("odr-chunk-near")) {
-      return function () {};
-    }
-    chunk.classList.add("odr-chunk-near");
-    return function () {
-      chunk.classList.remove("odr-chunk-near");
-      // it may have come near meanwhile, which the observer does not repeat
-      if (near !== null) {
-        near.unobserve(chunk);
-        near.observe(chunk);
-      }
-    };
+  // Lays out every chunk, and off screen the pages `single` hides, until the
+  // returned element is removed: a font loads once a layout asks for it.
+  function layOutAll() {
+    var style = document.createElement("style");
+    style.textContent =
+      "@media screen{.odr-chunk{content-visibility:visible!important}" +
+      "[data-odr-page-current] .odr-page:not(.odr-page-current){" +
+      "display:block!important;position:fixed!important;left:-99999px!important}}";
+    document.head.appendChild(style);
+    void body.offsetHeight;
+    return style;
   }
 
   function imageLoaded(image) {
@@ -790,11 +787,12 @@
   // chunk, and the fonts and images of the page. Always resolves, and reports
   // to `odr.onPrintReady`, at the latest after `timeout` milliseconds (30000):
   // `{complete}`, false where a chunk did not load or the time ran out. An
-  // image that fails to load does not count.
+  // image or a font that fails to load does not count.
   odr.preparePrint = function (options) {
     var limit = options && options.timeout;
     var all = Array.prototype.slice.call(chunks);
-    var undo = [];
+    var layout = null;
+    var over = false;
     var timer = 0;
     var loaded = Promise.all(
       all.map(function (chunk) {
@@ -808,9 +806,10 @@
         );
       })
     ).then(function (results) {
-      undo = all.map(laidOut);
-      // a font loads once a layout asks for it
-      void body.offsetHeight;
+      if (over) {
+        return false;
+      }
+      layout = layOutAll();
       var waits = Array.prototype.map.call(
         document.querySelectorAll("img"),
         imageLoaded
@@ -825,15 +824,19 @@
     var late = new Promise(function (resolve) {
       timer = setTimeout(
         resolve,
-        typeof limit === "number" && limit >= 0 ? limit : 30000,
+        // a longer delay than a timer takes would end at once
+        typeof limit === "number" && limit >= 0
+          ? Math.min(limit, 0x7fffffff)
+          : 30000,
         false
       );
     });
     return Promise.race([loaded, late]).then(function (complete) {
       clearTimeout(timer);
-      undo.forEach(function (revert) {
-        revert();
-      });
+      over = true;
+      if (layout !== null) {
+        layout.remove();
+      }
       var detail = { complete: complete };
       if (typeof odr.onPrintReady === "function") {
         odr.onPrintReady(detail);
