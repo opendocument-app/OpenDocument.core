@@ -682,6 +682,8 @@ void Style::resolve_table_style_(const pugi::xml_node node,
           read_measure(table_properties.attribute("style:width"));
       width.has_value()) {
     result.width = width;
+    // Columns have no autofit in OpenDocument.
+    result.layout = TableLayout::fixed;
   }
 }
 

@@ -21,6 +21,8 @@ The release run heads these entries with the version and opens a fresh
   5 MB `.doc` took 33 seconds and now takes less than one.
 - A pdf title filled with a picture shows in an older webview too. Chromium 91
   left it out when the page was drawn before the font had loaded.
+- A table in an OpenDocument text or slide keeps its column widths, and a word
+  wider than its column breaks. Wide content pushed the table off the page.
 
 ## v7.15.1 - 2026-12-15
 

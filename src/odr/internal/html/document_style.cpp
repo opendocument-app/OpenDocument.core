@@ -547,7 +547,8 @@ std::string html::translate_table_style(const TableStyle &table_style) {
     result.append("width:").append(css_length(*width)).append(";");
   }
   if (table_style.layout == TableLayout::fixed) {
-    result.append("table-layout:fixed;");
+    // a word wider than its column breaks, as in LibreOffice and Word
+    result.append("table-layout:fixed;overflow-wrap:break-word;");
   }
   return result;
 }

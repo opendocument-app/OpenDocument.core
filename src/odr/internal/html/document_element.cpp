@@ -850,8 +850,22 @@ void html::translate_table(const Element &element, const WritingState &state) {
       cell.type() == ElementType::table_cell &&
       cell.parent().parent().as_table().style().layout == TableLayout::fixed;
   if (clip) {
+    std::string style = "overflow:hidden;";
+    // Up to the edges of the cell: the border of a table that fills the cell
+    // reaches into its padding. The margin and the padding cancel out, so the
+    // table keeps its place and a width in percent.
+    const DirectionalStyle<Measure> padding =
+        cell.as_table_cell().style().padding;
+    if (padding.left.has_value()) {
+      const std::string length = css_length(*padding.left);
+      style += "margin-left:-" + length + ";padding-left:" + length + ";";
+    }
+    if (padding.right.has_value()) {
+      const std::string length = css_length(*padding.right);
+      style += "margin-right:-" + length + ";padding-right:" + length + ";";
+    }
     state.out().write_element_begin(
-        "div", HtmlElementOptions().set_style("overflow:hidden;"));
+        "div", HtmlElementOptions().set_style(std::move(style)));
   }
 
   state.out().write_element_begin(

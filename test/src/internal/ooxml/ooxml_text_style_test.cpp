@@ -404,7 +404,8 @@ TEST(ooxml_text_style, a_fixed_table_clips_a_nested_table_in_html) {
   const std::string html = out.str();
 
   const std::size_t outer =
-      html.find("<table style=\"width:1in;table-layout:fixed;\"");
+      html.find("<table style=\"width:1in;table-layout:fixed;"
+                "overflow-wrap:break-word;\"");
   ASSERT_NE(std::string::npos, outer);
   const std::size_t inner = html.find("<table", outer + 1);
   ASSERT_NE(std::string::npos, inner);
