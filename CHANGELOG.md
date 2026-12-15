@@ -16,6 +16,12 @@ The release run heads these entries with the version and opens a fresh
 
 ## Unreleased
 
+- Large legacy Office files (`.doc`, `.xls`, `.ppt`) and encrypted ones open
+  much faster. Every read walked the stream's sector chain from its start; a
+  5 MB `.doc` took 33 seconds and now takes less than one.
+
+## v7.15.1 - 2026-12-15
+
 - In a paginated text, typing after a paragraph became a list item, as `- `
   at its start makes it, stays in that paragraph. It went into another one.
 - A list change keeps the caret or the selection where it was. It selected
@@ -47,9 +53,6 @@ The release run heads these entries with the version and opens a fresh
   dark fill turned white.
 - A link selected whole takes formatting and typing. It showed the handles of
   a picture and took neither.
-- Large legacy Office files (`.doc`, `.xls`, `.ppt`) and encrypted ones open
-  much faster. Every read walked the stream's sector chain from its start; a
-  5 MB `.doc` took 33 seconds and now takes less than one.
 
 ## v7.15.0 - 2026-12-14
 
