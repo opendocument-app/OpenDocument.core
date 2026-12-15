@@ -525,6 +525,11 @@
     insertSheet: sheetGesture("insertSheet"),
     removeSheet: sheetGesture("removeSheet"),
     moveSheet: sheetGesture("moveSheet"),
+    formats: function () {
+      return document.body.getAttribute("data-odr-sheet-styles") === "false"
+        ? []
+        : ["bold", "italic", "underline", "strikethrough", "color", "fill", "size", "align"];
+    },
     supports: function (gesture) {
       if (/Sheet$/.test(gesture)) {
         return template !== null;

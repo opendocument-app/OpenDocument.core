@@ -33,6 +33,7 @@
     sheetCut: "the sheet reaches past what this page renders",
     formulaInvalid: "the formula does not parse",
     array: "cell is part of an array formula",
+    lastPage: "the last page cannot be removed",
     EditConflict: "another participant's edit took what this one changed",
   };
 
@@ -689,6 +690,18 @@
         }
       }
       return false;
+    },
+
+    /// The keys `format` takes here; empty where none.
+    formats: function () {
+      if (editable) {
+        for (var i = editors.length - 1; i >= 0; --i) {
+          if (typeof editors[i].formats === "function") {
+            return editors[i].formats();
+          }
+        }
+      }
+      return [];
     },
 
     /// Formats the selection; false if refused. Text accepts `bold`, `italic`,

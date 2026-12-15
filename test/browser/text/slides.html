@@ -363,6 +363,19 @@
           slides()[0] === order[0]);
       slides()[0].style.display = "";
 
+      note("the only slide");
+      while (slides().length > 1) {
+        odr.editing.removeSlide({ page: 0 });
+      }
+      count = ops().length;
+      before = refusals.length;
+      check("stays",
+        odr.editing.removeSlide({ page: 0 }) === false && slides().length === 1 &&
+          refusedSince(before) === "lastPage" && ops().length === count, refusals[refusals.length - 1]);
+      while (slides().length < 2) {
+        odr.editing.undo();
+      }
+
       note("scope paragraph");
       var shown = slides().length;
       document.body.setAttribute("data-odr-editing-scope", "paragraph");

@@ -1181,4 +1181,68 @@
       odr.setPage(index);
     }
   });
+
+  var gestures = [
+    "format",
+    "toggle",
+    "insertTextBox",
+    "insertImage",
+    "insertComment",
+    "insertTable",
+    "removeTable",
+    "insertTableRow",
+    "removeTableRow",
+    "insertTableColumn",
+    "removeTableColumn",
+    "insertSlide",
+    "removeSlide",
+    "moveSlide",
+    "insertRows",
+    "deleteRows",
+    "insertColumns",
+    "deleteColumns",
+    "insertSheet",
+    "removeSheet",
+    "moveSheet",
+  ];
+
+  // What this page offers, so a host shows no control it has no use for.
+  // `editing` is null in a render without it; `editable` is false where the
+  // document refuses edits. `gestures` names the calls of `odr.editing` that
+  // can work here, `formats` the keys of its `format`.
+  odr.getCapabilities = function () {
+    var stated = body.getAttribute("data-odr-editable");
+    var editing = null;
+    if (odr.editing && stated !== null) {
+      editing = {
+        editable: stated === "true",
+        scope: odr.editing.scope(),
+        gestures: gestures.filter(odr.editing.supports),
+        formats: odr.editing.formats(),
+      };
+    }
+    return {
+      editing: editing,
+      annotation: odr.annotation !== undefined,
+      pages: pageList.length > 0 || paginationRoot !== null,
+      pagination: odr.pagination !== undefined,
+      presentation: odr.presentation !== undefined,
+      sheets: odr.sheets !== undefined && odr.sheets.length > 0,
+      search: typeof odr.search === "function",
+      readAloud: odr.readAloud !== undefined,
+      textScale: typeof odr.setTextScale === "function",
+    };
+  };
+
+  // once the scripts after this one have run
+  function ready() {
+    if (typeof odr.onReady === "function") {
+      odr.onReady(odr.getCapabilities());
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ready);
+  } else {
+    setTimeout(ready, 0);
+  }
 })();

@@ -130,5 +130,6 @@ describe('enums', () => {
     assert.equal(enums.ErrorCode.sheetCut, 1011);
     assert.equal(enums.ErrorCode.formulaInvalid, 1012);
     assert.equal(enums.ErrorCode.array, 1013);
+    assert.equal(enums.ErrorCode.lastPage, 1014);
   });
 });
