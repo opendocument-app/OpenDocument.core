@@ -27,7 +27,8 @@
       document.body.appendChild(frame);
       await until(function () {
         var w = frame.contentWindow;
-        return w.odr && w.odr.setTextScale && w.odr.editing;
+        // the scripts run one after another
+        return w.odr && w.odr.setTextScale && w.document.readyState === "complete";
       });
       return frame.contentWindow;
     }

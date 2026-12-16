@@ -75,11 +75,11 @@ void write_document_view_script(const WritingState &state);
 void write_document_script(const WritingState &state);
 /// Progressive text pagination and its runtime options.
 void write_pagination_script(const WritingState &state);
-/// `odr.setTextScale`, the text of a text document larger or smaller.
 /// `odr.presentation`: the slides shown one by one, fitted to the window.
 void write_presentation_script(const WritingState &state);
 /// `odr.fonts`: the families a view cannot draw, and faces added late.
 void write_fonts_script(const WritingState &state);
+/// `odr.setTextScale`, the text of a text document larger or smaller.
 void write_text_scale_script(const WritingState &state);
 /// Written in addition to the editing script.
 void write_spreadsheet_script(const WritingState &state);
@@ -110,7 +110,8 @@ void write_pdf_annotation_script(const WritingState &state);
 /// `odr.getZoom()`, `setZoom(value, focus)`, `adjustZoom(factor, focus)`,
 /// `resetZoom(focus)`, `isZoomFitted()`, `getViewportRect(element)`,
 /// `onZoomChange`, plus the fit @ref write_zoom_style left to be measured.
-/// Holds the reading position.
+/// Holds the reading position, and has the calls for pages, chunks, print,
+/// positions, links and `odr.getCapabilities()`.
 void write_viewport_script(const WritingState &state);
 /// Last in the body, after every script that sets an `odr.on*` default.
 /// Nothing unless `HtmlConfig::host_message_handler` or `host_origin` is set.

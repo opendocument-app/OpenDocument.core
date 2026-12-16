@@ -17,11 +17,15 @@
   // the seconds after which the shown slide goes on by itself, or null
   var advance = null;
 
-  function arm() {
+  // @p playing is how long the builds of the step take, which go first.
+  function arm(playing) {
     if (advance !== null)
-      timer = setTimeout(function () {
-        step(1);
-      }, advance * 1000);
+      timer = setTimeout(
+        function () {
+          step(1);
+        },
+        Math.max(advance, playing) * 1000,
+      );
   }
   var showing = null;
   var overflow = "";
@@ -251,9 +255,11 @@
   }
 
   // Plays the builds of step @p n, and leaves the slide as it is after it.
+  // Answers the seconds they take.
   function build(n) {
+    var playing = 0;
     arrange(n);
-    if (still()) return;
+    if (still()) return playing;
     builds.forEach(function (build) {
       build.list.forEach(function (animation) {
         if (animation.step !== n || animation.kind === "emphasis") return;
@@ -270,6 +276,7 @@
           });
         }
         if (exit) keyframes.reverse();
+        playing = Math.max(playing, animation.delay + animation.duration);
         build.target.animate(keyframes, {
           duration: Math.max(animation.duration * 1000, 1),
           delay: animation.delay * 1000,
@@ -279,6 +286,7 @@
         });
       });
     });
+    return playing;
   }
 
   // Shows slide @p i; going on, with the transition it comes in by, else, at
@@ -323,8 +331,7 @@
         return played.then(function () {
           if (showing !== token || overlay === null) return;
           settle();
-          if (!end) build(0);
-          arm();
+          arm(end ? 0 : build(0));
         });
       });
   }
@@ -340,8 +347,7 @@
       settle();
       stepped = to;
       if (direction > 0) {
-        build(to);
-        arm();
+        arm(build(to));
       } else arrange(to);
       changed();
       return true;
@@ -382,16 +388,25 @@
       default:
         handled = false;
     }
-    if (handled) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
+    if (handled) swallow(event);
+  }
+
+  // Typing would edit the view behind the show, where its caret still is. A
+  // composition cannot be stopped, so the editor has to hear of it.
+  function onInput(event) {
+    if (event.cancelable) swallow(event);
+  }
+
+  function swallow(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 
   // A tap on the left third goes back, anywhere else forward; a swipe goes
   // the way it is drawn.
   var down = null;
   function onDown(event) {
+    if (event.button !== 0 || !event.isPrimary) return;
     down = { x: event.clientX, y: event.clientY };
   }
   function onUp(event) {
@@ -438,6 +453,7 @@
         document.documentElement.style.overflow = "hidden";
         document.body.setAttribute("data-odr-presenting", "");
         window.addEventListener("keydown", onKey, true);
+        window.addEventListener("beforeinput", onInput, true);
         window.addEventListener("resize", fit);
       }
       show(first);
@@ -447,6 +463,7 @@
       if (overlay === null) return false;
       settle();
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("beforeinput", onInput, true);
       window.removeEventListener("resize", fit);
       overlay.remove();
       overlay = screen = current = shown = showing = null;

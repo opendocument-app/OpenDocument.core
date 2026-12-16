@@ -104,7 +104,7 @@ enum class HtmlViewportMode {
 };
 
 /// How a view lays out its pages: the sheets of a spreadsheet, slides, drawing
-/// pages, pdf pages and the pages of a boxed or paginated text document. The
+/// pages, pdf pages and the pages of a paginated text document. The
 /// page script reads and writes `#page=N` in either layout.
 enum class HtmlPageLayout {
   continuous, ///< every page in one column

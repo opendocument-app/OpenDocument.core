@@ -10,12 +10,10 @@
     this.textBody = textBody;
     this.past = [];
     this.future = [];
-    // what this page sent and the session has not answered yet, oldest
-    // first, each with how to take it back: `takeBack` until another
-    // participant's edit lands after it, then `inverse`, rewritten past it
-    this.sent = [];
-
     var self = this;
+    this.sent = odr.editing.sentLog(invertOp, function (ops) {
+      return self.applyOps(ops);
+    });
 
     this.textBody.addEventListener("beforeinput", function (event) {
       event.preventDefault();
@@ -464,14 +462,7 @@
   /// Sends @p change while connected, with how to take it back.
   TextEditor.prototype.send = function (change, takeBack) {
     var op = this.opOf(change);
-    var transaction = odr.editing.submit([op]);
-    if (transaction !== null) {
-      this.sent.push({
-        transaction: transaction,
-        takeBack: takeBack,
-        inverse: [invertOp(op)],
-      });
-    }
+    this.sent.remember(odr.editing.submit([op]), [op], takeBack);
   };
 
   /// Applies another participant's @p ops, whole or not at all, keeping the
@@ -653,16 +644,12 @@
       editor.future = [];
     },
     connect: function () {
-      editor.sent = [];
+      editor.sent.clear();
     },
     disconnect: function () {
-      editor.sent = [];
+      editor.sent.clear();
     },
-    acknowledged: function (transaction) {
-      editor.sent = editor.sent.filter(function (entry) {
-        return entry.transaction > transaction;
-      });
-    },
+    acknowledged: editor.sent.acknowledged,
     applyRemote: function (ops) {
       return editor.applyOps(ops);
     },
@@ -672,42 +659,9 @@
     resolveSelection: function (selection) {
       return editor.shownSelection(selection);
     },
-    /// The take-back of @p event's transaction, its inverse rewritten past
-    /// the ops another participant's edit ran as after it.
-    rebase: function (event) {
-      var inverse = [];
-      var at = -1;
-      for (var i = editor.sent.length - 1; i >= 0; --i) {
-        if (editor.sent[i].transaction === event.transaction) {
-          inverse = inverse.concat(editor.sent[i].inverse);
-          editor.sent.splice(i, 1);
-          at = i;
-        }
-      }
-      if (at === -1) {
-        return;
-      }
-      var moved = event.transform(inverse, event.ops, true);
-      editor.sent.splice(at, 0, {
-        transaction: event.transaction,
-        takeBack: null,
-        inverse: moved === null || moved.conflict ? null : moved.ops,
-      });
-    },
-    /// Takes back what the refused @p transactions sent, newest first.
+    rebase: editor.sent.rebase,
     rollback: function (transactions) {
-      var taken = true;
-      for (var i = editor.sent.length - 1; i >= 0; --i) {
-        var entry = editor.sent[i];
-        if (transactions.indexOf(entry.transaction) !== -1) {
-          editor.sent.splice(i, 1);
-          if (entry.takeBack !== null) {
-            entry.takeBack();
-          } else if (entry.inverse === null || !editor.applyOps(entry.inverse)) {
-            taken = false;
-          }
-        }
-      }
+      var taken = editor.sent.rollback(transactions);
       odr.editing.changed();
       return taken;
     },

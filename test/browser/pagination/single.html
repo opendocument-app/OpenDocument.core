@@ -30,7 +30,7 @@
       document.body.appendChild(frame);
       await until(function () {
         var w = frame.contentWindow;
-        return w.odr && w.odr.pagination && w.odr.getPageCount() > 0;
+        return w.odr && w.odr.getPageCount && w.odr.getPageCount() > 0;
       });
       return frame.contentWindow;
     }

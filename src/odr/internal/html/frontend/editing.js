@@ -125,6 +125,96 @@
     });
   }
 
+  /// The ops that take @p ops back, last first; null where @p invert answers
+  /// null for one.
+  function inverseOf(ops, invert) {
+    var inverse = [];
+    for (var i = ops.length - 1; i >= 0; --i) {
+      var op = invert(ops[i]);
+      if (op === null) {
+        return null;
+      }
+      inverse.push(op);
+    }
+    return inverse;
+  }
+
+  /// What an editor sent and the session has not answered yet, oldest first,
+  /// each with how to take it back should the session refuse it: `takeBack`
+  /// puts the page back, until another participant's edit lands after it; then
+  /// `inverse`, the ops that take it back, rewritten past that edit, null where
+  /// one has none. @p invert answers the op that takes one back, or null;
+  /// @p apply runs ops on the page and answers whether it could.
+  function sentLog(invert, apply) {
+    var sent = [];
+    return {
+      clear: function () {
+        sent = [];
+      },
+      /// Nothing where @p transaction is null: the page is not connected.
+      remember: function (transaction, ops, takeBack) {
+        if (transaction === null) {
+          return;
+        }
+        sent.push({
+          transaction: transaction,
+          takeBack: takeBack,
+          inverse: inverseOf(ops, invert),
+        });
+      },
+      acknowledged: function (transaction) {
+        sent = sent.filter(function (entry) {
+          return entry.transaction > transaction;
+        });
+      },
+      /// One take-back for what @p event's transaction sent, its inverse
+      /// rewritten past the ops another participant's edit ran as after it.
+      rebase: function (event) {
+        var inverse = [];
+        var at = -1;
+        for (var i = sent.length - 1; i >= 0; --i) {
+          if (sent[i].transaction === event.transaction) {
+            inverse =
+              inverse === null || sent[i].inverse === null
+                ? null
+                : inverse.concat(sent[i].inverse);
+            sent.splice(i, 1);
+            at = i;
+          }
+        }
+        if (at === -1) {
+          return;
+        }
+        if (inverse !== null) {
+          var moved = event.transform(inverse, event.ops, true);
+          inverse = moved === null || moved.conflict ? null : moved.ops;
+        }
+        sent.splice(at, 0, {
+          transaction: event.transaction,
+          takeBack: null,
+          inverse: inverse,
+        });
+      },
+      /// Takes back what the refused @p transactions sent, newest first. False
+      /// where one has no inverse past another participant's edit.
+      rollback: function (transactions) {
+        var taken = true;
+        for (var i = sent.length - 1; i >= 0; --i) {
+          var entry = sent[i];
+          if (transactions.indexOf(entry.transaction) !== -1) {
+            sent.splice(i, 1);
+            if (entry.takeBack !== null) {
+              entry.takeBack();
+            } else if (entry.inverse === null || !apply(entry.inverse)) {
+              taken = false;
+            }
+          }
+        }
+        return taken;
+      },
+    };
+  }
+
   /// The transactions the page has not had answered, oldest first.
   function unanswered() {
     return (connection.inFlight === null ? [] : [connection.inFlight]).concat(
@@ -557,6 +647,8 @@
   }
 
   odr.editing = {
+    sentLog: sentLog,
+    inverseOf: inverseOf,
     /// The text an input event puts in. In an editable element WebKit hands a
     /// picked suggestion or autocorrection over in `dataTransfer`, with
     /// `data` null.

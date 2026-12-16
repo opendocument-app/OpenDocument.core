@@ -97,6 +97,12 @@
                 odr.presentation.start(1);
                 after(function () {
                   check("shows the next one shown", shownText() === "three", shownText());
+                  check(
+                    "typing does not reach the view behind",
+                    !document.body.dispatchEvent(
+                      new InputEvent("beforeinput", { data: "x", inputType: "insertText", bubbles: true, cancelable: true })
+                    )
+                  );
                   // as turning the device moves the view behind the show
                   window.scrollTo(0, 0);
                   odr.presentation.stop();

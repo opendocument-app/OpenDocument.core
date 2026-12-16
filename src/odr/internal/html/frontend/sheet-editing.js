@@ -18,10 +18,7 @@
     // the steps before it hold another participant's edits, which undo does
     // not reach
     floor: 0,
-    // what this page sent and the session has not answered yet, oldest
-    // first, each with how to take it back: `takeBack` until another
-    // participant's edit lands after it, then `inverse`, rewritten past it
-    sent: [],
+    sent: odr.editing.sentLog(invertOp, applyRemote),
     connected: false,
     // while the page applies another participant's ops: what the editors
     // record then is not sent
@@ -35,7 +32,7 @@
       shared.history.push(entry);
       shared.undone = [];
       if (!shared.remote) {
-        remember(odr.editing.submit(entry.ops), entry.ops, function () {
+        shared.sent.remember(odr.editing.submit(entry.ops), entry.ops, function () {
           entry.undo();
           shared.history.splice(shared.history.lastIndexOf(entry), 1);
         });
@@ -283,31 +280,6 @@
     }
   }
 
-  /// The ops that take @p ops back, last first; null where one has none.
-  function inverseOf(ops) {
-    var inverse = [];
-    for (var i = ops.length - 1; i >= 0; --i) {
-      var op = invertOp(ops[i]);
-      if (op === null) {
-        return null;
-      }
-      inverse.push(op);
-    }
-    return inverse;
-  }
-
-  /// Keeps how to take back @p ops, which went out in @p transaction;
-  /// nothing where the page is not connected.
-  function remember(transaction, ops, takeBack) {
-    if (transaction !== null) {
-      shared.sent.push({
-        transaction: transaction,
-        takeBack: takeBack,
-        inverse: inverseOf(ops),
-      });
-    }
-  }
-
   function editorOf(index) {
     for (var i = 0; i < editors.length; ++i) {
       if (editors[i].index() === index) {
@@ -420,7 +392,7 @@
         return false;
       }
       var entry = shared.history[shared.history.length - 1];
-      var inverse = shared.connected ? inverseOf(entry.ops) : [];
+      var inverse = shared.connected ? odr.editing.inverseOf(entry.ops, invertOp) : [];
       if (inverse === null) {
         odr.editing.refuse("unsupportedEdit", { sheet: entry.sheet });
         return false;
@@ -428,7 +400,7 @@
       shared.history.pop();
       shared.undone.push(entry);
       entry.replay(entry.undo);
-      remember(odr.editing.submit(inverse), inverse, function () {
+      shared.sent.remember(odr.editing.submit(inverse), inverse, function () {
         shared.undone.splice(shared.undone.lastIndexOf(entry), 1);
         shared.history.push(entry);
         entry.redo();
@@ -442,7 +414,7 @@
       var entry = shared.undone.pop();
       shared.history.push(entry);
       entry.replay(entry.redo);
-      remember(odr.editing.submit(entry.ops), entry.ops, function () {
+      shared.sent.remember(odr.editing.submit(entry.ops), entry.ops, function () {
         shared.history.splice(shared.history.lastIndexOf(entry), 1);
         shared.undone.push(entry);
         entry.undo();
@@ -451,17 +423,13 @@
     },
     connect: function () {
       shared.connected = true;
-      shared.sent = [];
+      shared.sent.clear();
     },
     disconnect: function () {
       shared.connected = false;
-      shared.sent = [];
+      shared.sent.clear();
     },
-    acknowledged: function (transaction) {
-      shared.sent = shared.sent.filter(function (entry) {
-        return entry.transaction > transaction;
-      });
-    },
+    acknowledged: shared.sent.acknowledged,
     applyRemote: applyRemote,
     presence: function () {
       return active().presence();
@@ -470,52 +438,12 @@
       var editor = selection.sheet === undefined ? null : editorOf(selection.sheet);
       return editor === null ? null : editor.resolveSelection(selection);
     },
-    /// One take-back for what @p event's transaction sent, its inverse
-    /// rewritten past the ops another participant's edit ran as after it.
-    rebase: function (event) {
-      var inverse = [];
-      var at = -1;
-      for (var i = shared.sent.length - 1; i >= 0; --i) {
-        if (shared.sent[i].transaction === event.transaction) {
-          inverse =
-            inverse === null || shared.sent[i].inverse === null
-              ? null
-              : inverse.concat(shared.sent[i].inverse);
-          shared.sent.splice(i, 1);
-          at = i;
-        }
-      }
-      if (at === -1) {
-        return;
-      }
-      if (inverse !== null) {
-        var moved = event.transform(inverse, event.ops, true);
-        inverse = moved === null || moved.conflict ? null : moved.ops;
-      }
-      shared.sent.splice(at, 0, {
-        transaction: event.transaction,
-        takeBack: null,
-        inverse: inverse,
-      });
-    },
-    /// Takes back what the refused @p transactions sent, newest first.
-    /// False where one has no inverse past another participant's edit.
+    rebase: shared.sent.rebase,
     rollback: function (transactions) {
       editors.forEach(function (editor) {
         editor.close();
       });
-      var taken = true;
-      for (var i = shared.sent.length - 1; i >= 0; --i) {
-        var entry = shared.sent[i];
-        if (transactions.indexOf(entry.transaction) !== -1) {
-          shared.sent.splice(i, 1);
-          if (entry.takeBack !== null) {
-            entry.takeBack();
-          } else if (entry.inverse === null || !applyRemote(entry.inverse)) {
-            taken = false;
-          }
-        }
-      }
+      var taken = shared.sent.rollback(transactions);
       editors.forEach(function (editor) {
         editor.repaint();
       });
