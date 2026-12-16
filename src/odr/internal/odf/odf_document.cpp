@@ -354,49 +354,46 @@ std::optional<ReadAnimation> read_animation(const pugi::xml_node effect,
                                             const std::uint32_t step,
                                             const double delay) {
   ReadAnimation result;
-  ReadAnimation &animation = result;
-  animation.step = step;
-  animation.delay =
+  result.step = step;
+  result.delay =
       delay + smil_seconds(effect.attribute("smil:begin").value()).value_or(0);
 
   const std::string_view preset_class =
       effect.attribute("presentation:preset-class").value();
-  animation.kind = preset_class == "entrance" ? AnimationKind::entrance
-                   : preset_class == "exit"   ? AnimationKind::exit
-                                              : AnimationKind::emphasis;
+  result.kind = preset_class == "entrance" ? AnimationKind::entrance
+                : preset_class == "exit"   ? AnimationKind::exit
+                                           : AnimationKind::emphasis;
   const std::string_view preset =
       effect.attribute("presentation:preset-id").value();
-  if (animation.kind != AnimationKind::emphasis) {
+  if (result.kind != AnimationKind::emphasis) {
     // `ooo-entrance-fade-in-and-zoom` zooms
     if (preset.contains("zoom")) {
-      animation.effect = AnimationEffect::zoom;
+      result.effect = AnimationEffect::zoom;
     } else if (preset.contains("fade")) {
-      animation.effect = AnimationEffect::fade;
+      result.effect = AnimationEffect::fade;
     } else if (preset.contains("fly")) {
-      animation.effect = AnimationEffect::fly;
+      result.effect = AnimationEffect::fly;
     } else if (preset.contains("wipe")) {
-      animation.effect = AnimationEffect::wipe;
+      result.effect = AnimationEffect::wipe;
     } else if (preset.contains("split")) {
-      animation.effect = AnimationEffect::split;
+      result.effect = AnimationEffect::split;
     }
   }
-  if (animation.effect == AnimationEffect::fly ||
-      animation.effect == AnimationEffect::wipe) {
+  if (result.effect == AnimationEffect::fly ||
+      result.effect == AnimationEffect::wipe) {
     // the sub-type names the side it comes in from or goes out to
     const std::string_view side =
         effect.attribute("presentation:preset-sub-type").value();
-    const bool entrance = animation.kind == AnimationKind::entrance;
+    const bool entrance = result.kind == AnimationKind::entrance;
     if (side.contains("top")) {
-      animation.direction =
-          entrance ? MotionDirection::down : MotionDirection::up;
+      result.direction = entrance ? MotionDirection::down : MotionDirection::up;
     } else if (side.contains("right")) {
-      animation.direction =
+      result.direction =
           entrance ? MotionDirection::left : MotionDirection::right;
     } else if (side.contains("bottom")) {
-      animation.direction =
-          entrance ? MotionDirection::up : MotionDirection::down;
+      result.direction = entrance ? MotionDirection::up : MotionDirection::down;
     } else if (side.contains("left")) {
-      animation.direction =
+      result.direction =
           entrance ? MotionDirection::right : MotionDirection::left;
     }
   }
@@ -405,8 +402,8 @@ std::optional<ReadAnimation> read_animation(const pugi::xml_node effect,
     if (result.target.empty()) {
       result.target = part.attribute("smil:targetElement").value();
     }
-    animation.duration = std::max(
-        animation.duration,
+    result.duration = std::max(
+        result.duration,
         smil_seconds(part.attribute("smil:begin").value()).value_or(0) +
             smil_seconds(part.attribute("smil:dur").value()).value_or(0));
   }

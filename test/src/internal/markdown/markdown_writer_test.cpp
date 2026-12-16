@@ -42,6 +42,9 @@ std::string dump(const ElementRegistry &registry, const ElementIdentifier id,
   case ElementType::list_item: {
     const auto &item = registry.list_item_element_at(id);
     result += " " + item.marker;
+    if (item.checked.has_value()) {
+      result += *item.checked ? " done" : " open";
+    }
   } break;
   case ElementType::table_cell: {
     const auto align = registry.table_cell_element_at(id).horizontal_align;
@@ -119,6 +122,21 @@ constexpr auto corpus = std::to_array<std::string_view>({
     "bare https://example.com/a_b, www.example.com and a@example.com\n",
     "| | |\n|---|---|\n| **`x`** | y |\n",
     "```\ncode\n\n\n```\nafter\n",
+    "# ends with \\#\n",
+    "wow\\![link](x)\n",
+    "**a\\\nb** and *c\\\nd*\n",
+    "~~~ a`b\ncode\n~~~\n",
+    "- [ ] a\n- [ ]\n- [x] c\n",
+    "- a\n-\n",
+    "- a\n  - b\n  -\n",
+    "- a\n+\n+ b\n",
+    "1. a\n  -\n",
+    "- a\n+\n",
+    "1. a\n2)\n",
+    "1. a\n2.\n",
+    "> a\n>\n> ---\n",
+    "> a\n>\n> > \n",
+    "> - a\n> -\n",
 });
 
 } // namespace
@@ -145,6 +163,14 @@ TEST(MarkdownWriter, a_block_written_anew_reads_back_the_same) {
   const std::string fixture = odr::internal::util::file::read(
       odr::test::TestData::test_file_path("odr-public/md/feature-matrix.md"));
   EXPECT_EQ(dump(Document(rewritten(fixture))), dump(Document(fixture)));
+}
+
+TEST(MarkdownWriter, what_ends_a_quote_stays_apart_from_it) {
+  Document document("> a\n>\n> ---\n");
+  ElementRegistry &registry = document.element_registry();
+  registry.mark_edited(
+      registry.element_at(document.root_element()).first_child_id);
+  EXPECT_EQ(document.text(), "> a\n\n>\n> ---\n");
 }
 
 TEST(MarkdownWriter, only_the_edited_block_is_written_anew) {

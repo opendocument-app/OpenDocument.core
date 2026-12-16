@@ -653,3 +653,54 @@ TEST(EditTransform, a_cell_moves_with_its_rows_columns_and_sheet) {
   EXPECT_FALSE(moved({{"op", "removeSheet"}, {"sheet", 1}}));
   EXPECT_EQ(moved({{"op", "removeSheet"}, {"sheet", 0}})->at("sheet"), 0);
 }
+
+TEST(EditTransform, what_the_order_decides_conflicts_either_way_round) {
+  const nlohmann::json split = {{"op", "splitParagraph"},
+                                {"paragraph", 1},
+                                {"after", 2},
+                                {"newParagraph", -1}};
+  const nlohmann::json merge = {
+      {"op", "mergeParagraph"}, {"paragraph", 1}, {"next", 5}};
+  const nlohmann::json insert_paragraph = {
+      {"op", "insertParagraph"}, {"after", 1}, {"newParagraph", -2}};
+  const nlohmann::json append_text = {
+      {"op", "insertRun"}, {"parent", 1}, {"newRun", -3}, {"text", "x"}};
+  const nlohmann::json align = {{"op", "setParagraphStyle"},
+                                {"id", 1},
+                                {"from", nlohmann::json::object()},
+                                {"style", nlohmann::json::object()}};
+  const nlohmann::json label = {
+      {"op", "setListLabel"}, {"id", 1}, {"from", nullptr}, {"label", "a"}};
+  nlohmann::json other_label = label;
+  other_label["id"] = 9;
+  const nlohmann::json formula = {
+      {"op", "setCell"},
+      {"sheet", 1},
+      {"column", 0},
+      {"row", 0},
+      {"from", {{"type", "empty"}}},
+      {"value", {{"type", "formula"}, {"formula", "Sheet1!A9"}}}};
+  const nlohmann::json rows = {
+      {"op", "insertRows"}, {"sheet", 0}, {"row", 2}, {"count", 3}};
+
+  // the split names the run only to cut after it
+  const nlohmann::json bold = {{"op", "setTextStyle"},
+                               {"id", 2},
+                               {"from", nlohmann::json::object()},
+                               {"style", {{"bold", true}}}};
+  EXPECT_NO_THROW(std::ignore = transform(nlohmann::json::array({bold}),
+                                          nlohmann::json::array({split})));
+
+  for (const auto &[a, b] :
+       {std::pair(insert_paragraph, split), std::pair(append_text, split),
+        std::pair(insert_paragraph, merge), std::pair(append_text, merge),
+        std::pair(align, split), std::pair(align, insert_paragraph),
+        std::pair(label, other_label), std::pair(formula, rows)}) {
+    for (const auto &[op, applied] : {std::pair(a, b), std::pair(b, a)}) {
+      EXPECT_THROW(std::ignore = transform(nlohmann::json::array({op}),
+                                           nlohmann::json::array({applied})),
+                   EditConflict)
+          << op << applied;
+    }
+  }
+}

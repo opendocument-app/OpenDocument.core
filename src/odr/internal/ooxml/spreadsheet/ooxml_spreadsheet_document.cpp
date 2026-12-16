@@ -17,6 +17,7 @@
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_parser.hpp>
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_references.hpp>
 #include <odr/internal/util/number_util.hpp>
+#include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
 
@@ -32,6 +33,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -386,8 +388,12 @@ ElementIdentifier Document::insert_sheet(const std::uint32_t index,
   std::string id;
   for (std::uint32_t number = 1;; ++number) {
     id = fmt::format("rId{}", number);
+    // a removed sheet comes back under the id it had
     if (!relationships.find_child_by_attribute("Relationship", "Id",
-                                               id.c_str())) {
+                                               id.c_str()) &&
+        std::ranges::find(m_removed_sheets, id,
+                          &RemovedSheet::relationship_id) ==
+            m_removed_sheets.end()) {
       break;
     }
   }
@@ -412,6 +418,10 @@ ElementIdentifier Document::insert_sheet(const std::uint32_t index,
   for (const pugi::xml_node entry : sheets.children("sheet")) {
     sheet_id = std::max(sheet_id, entry.attribute("sheetId").as_uint());
     entries.push_back(entry);
+  }
+  for (const RemovedSheet &removed : m_removed_sheets) {
+    sheet_id = std::max(
+        sheet_id, removed.parked.child("sheet").attribute("sheetId").as_uint());
   }
   pugi::xml_node entry =
       index < entries.size()
@@ -552,6 +562,14 @@ void Document::restore_sheet(const ElementIdentifier sheet) {
     throw std::invalid_argument("sheet " + std::to_string(sheet) +
                                 " was not removed");
   }
+  for (const pugi::xml_node entry :
+       workbook().child("sheets").children("sheet")) {
+    if (util::string::equals_ignore_case(entry.attribute("name").value(),
+                                         found->name)) {
+      throw std::invalid_argument("a sheet is named " + found->name +
+                                  " by now");
+    }
+  }
   m_element_registry.unpark(sheet);
   RemovedSheet removed = std::move(*found);
   m_removed_sheets.erase(found);
@@ -666,7 +684,7 @@ void drop_stale_results(const pugi::xml_node live, const pugi::xml_node copy) {
     cell.remove_child("v");
     cell.remove_attribute("t");
   };
-  std::vector<std::string> shared;
+  std::unordered_set<std::string> shared;
   pugi::xml_node live_row = live.child("sheetData").child("row");
   for (pugi::xml_node row : copy.child("sheetData").children("row")) {
     pugi::xml_node live_cell = live_row.child("c");
@@ -676,7 +694,7 @@ void drop_stale_results(const pugi::xml_node live, const pugi::xml_node copy) {
                          live_cell.child("f").text().get()) {
         drop(cell);
         if (std::string_view(formula.attribute("t").value()) == "shared") {
-          shared.emplace_back(formula.attribute("si").value());
+          shared.emplace(formula.attribute("si").value());
         }
       }
       live_cell = live_cell.next_sibling("c");
@@ -688,8 +706,7 @@ void drop_stale_results(const pugi::xml_node live, const pugi::xml_node copy) {
   }
   for (pugi::xml_node row : copy.child("sheetData").children("row")) {
     for (pugi::xml_node cell : row.children("c")) {
-      if (std::ranges::find(shared, cell.child("f").attribute("si").value()) !=
-          shared.end()) {
+      if (shared.contains(cell.child("f").attribute("si").value())) {
         drop(cell);
       }
     }
@@ -760,15 +777,27 @@ Document::without_removed_sheets_() const {
     }
   }
 
+  // a sheet inserted under the name of a removed one takes its references
+  std::vector<const RemovedSheet *> unreplaced;
+  for (const RemovedSheet &removed : m_removed_sheets) {
+    if (std::ranges::none_of(names, [&](const std::string &name) {
+          return util::string::equals_ignore_case(name, removed.name);
+        })) {
+      unreplaced.push_back(&removed);
+    }
+  }
+
   // a reference over a range of sheets counts them in their order at each
   // removal: the sheets as they were, taken out again one by one
-  for (const RemovedSheet &removed : std::views::reverse(m_removed_sheets)) {
+  for (const RemovedSheet *entry : std::views::reverse(unreplaced)) {
+    const RemovedSheet &removed = *entry;
     names.insert(names.begin() +
                      std::min<std::ptrdiff_t>(removed.index, std::ssize(names)),
                  removed.name);
   }
   const AbsPath workbook_path("/xl/workbook.xml");
-  for (const RemovedSheet &removed : m_removed_sheets) {
+  for (const RemovedSheet *entry : unreplaced) {
+    const RemovedSheet &removed = *entry;
     formula::SheetEdit rows{.sheet = removed.name,
                             .count = std::numeric_limits<std::uint32_t>::max(),
                             .insert = false,

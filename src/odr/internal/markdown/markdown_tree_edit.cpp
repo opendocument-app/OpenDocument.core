@@ -189,6 +189,22 @@ TreeEditor::paragraph_list(const ElementIdentifier paragraph_id) const {
                        depth_(item_id));
 }
 
+bool TreeEditor::is_in_lists_of_(const ElementIdentifier item_id,
+                                 const ListType type,
+                                 const std::uint32_t level) const {
+  ElementIdentifier at_id = item_id;
+  for (std::uint32_t depth = depth_(item_id);; --depth) {
+    const ElementIdentifier list_id = m_registry->element_at(at_id).parent_id;
+    if (depth < level && m_registry->list_element_at(list_id).type != type) {
+      return false;
+    }
+    if (depth == 0) {
+      return true;
+    }
+    at_id = m_registry->element_at(list_id).parent_id;
+  }
+}
+
 void TreeEditor::set_list(const ElementIdentifier paragraph_id,
                           const std::optional<ParagraphList> &list) const {
   if (m_registry->element_at(paragraph_id).type != ElementType::paragraph) {
@@ -222,6 +238,7 @@ void TreeEditor::set_list(const ElementIdentifier paragraph_id,
         top_list_(m_registry->element_at(paragraph_id).parent_id);
     if (!is_list_of_(top_id, list->type()) ||
         depth_(item_id) + 1 < list->level() ||
+        !is_in_lists_of_(item_id, list->type(), list->level()) ||
         (top_id != own_id &&
          top_id != m_registry->element_at(paragraph_id).previous_sibling_id)) {
       throw UnsupportedOperation();
@@ -576,6 +593,17 @@ void TreeEditor::join_(const ElementIdentifier paragraph_id,
   ElementIdentifier list_id = previous_id;
   if (level == 0 && !is_list_of_(previous_id, type) &&
       is_list_of_(next_id, type)) {
+    // the rest of the item the paragraph left takes it back
+    if (const ElementIdentifier rest_id =
+            m_registry->element_at(next_id).first_child_id;
+        m_registry->element_at(rest_id).first_child_id != null_element_id &&
+        m_registry->element_at(m_registry->element_at(rest_id).first_child_id)
+                .type == ElementType::list) {
+      m_registry->unlink_child(paragraph_id);
+      m_registry->insert_sibling_before(
+          m_registry->element_at(rest_id).first_child_id, paragraph_id);
+      return;
+    }
     const auto [item_id, element, item] =
         m_registry->create_list_item_element();
     m_registry->insert_sibling_before(

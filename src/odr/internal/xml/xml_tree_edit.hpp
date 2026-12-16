@@ -4,10 +4,13 @@
 #include <odr/document_element.hpp>
 #include <odr/exceptions.hpp>
 
+#include <algorithm>
+#include <array>
 #include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <pugixml.hpp>
@@ -197,7 +200,10 @@ public:
       throw std::invalid_argument(
           "TreeEditor::unmerge: the removed element did not follow");
     }
+    const std::vector<pugi::xml_node> trailing =
+        drop_edges_(next_id, element_id, after_id);
     static_cast<void>(split_(element_id, after_id, next_id));
+    move_behind_(trailing, next_id);
   }
 
   /// Splits @p element_id after @p after_id - one of its descendants, or null
@@ -257,7 +263,7 @@ public:
     }
     require_owned_node_(element_id, true);
     require_owned_node_(next_id, true);
-    move_children_(next_id, null_element_id, element_id);
+    move_content_(next_id, element_id);
     const ElementIdentifier holder_id =
         m_registry->element_at(next_id).parent_id;
     remove_(next_id);
@@ -485,12 +491,12 @@ private:
     for (const pugi::xml_attribute attribute : node.attributes()) {
       copy.append_copy(attribute);
     }
-    // `w:pPr`, `w:rPr` and their like sit ahead of the first child the
-    // registry knows, which is where the content starts and they end
     const pugi::xml_node content = first_child_node_(element_id);
     for (pugi::xml_node child = node.first_child(); child && child != content;
          child = child.next_sibling()) {
-      copy.append_copy(child);
+      if (is_shell_(child)) {
+        copy.append_copy(child);
+      }
     }
 
     const auto &[copy_id, unused] = m_registry->create_element(type, copy);
@@ -504,8 +510,11 @@ private:
     if (is_registry_item_(element_id)) {
       return split_registry_item_(element_id, after_id);
     }
+    // what ends after the last child ends after it still
+    const std::vector<pugi::xml_node> trailing = tail_nodes_(element_id);
     const ElementIdentifier copy_id = clone_shell_after_(element_id, true);
     move_children_(element_id, after_id, copy_id);
+    move_behind_(trailing, copy_id);
     return copy_id;
   }
 
@@ -578,6 +587,191 @@ private:
     }
   }
 
+  /// Whether @p node says how its parent looks rather than what it holds.
+  [[nodiscard]] static bool is_shell_(const pugi::xml_node node) {
+    static constexpr std::array<std::string_view, 5> names{
+        "w:pPr", "w:rPr", "a:pPr", "a:rPr", "a:endParaRPr"};
+    return std::ranges::find(names, std::string_view(node.name())) !=
+           names.end();
+  }
+
+  /// The elements of @p element_id's node the registry does not know ahead of
+  /// its first child, or after its last: ends of bookmarks and of commented
+  /// ranges, and what is not modelled.
+  [[nodiscard]] std::vector<pugi::xml_node>
+  edge_nodes_(const ElementIdentifier element_id, const bool leading) const {
+    const auto &element = m_registry->element_at(element_id);
+    const pugi::xml_node node = element.node;
+    pugi::xml_node at = node.first_child();
+    pugi::xml_node end;
+    if (element.first_child_id != null_element_id) {
+      const pugi::xml_node first = node_span(element.first_child_id).first;
+      const pugi::xml_node last = node_span(element.last_child_id).last;
+      if (first.parent() != node || last.parent() != node) {
+        return {};
+      }
+      at = leading ? at : last.next_sibling();
+      end = leading ? first : pugi::xml_node();
+    } else if (!leading) {
+      return {};
+    }
+    std::vector<pugi::xml_node> result;
+    for (; at && at != end; at = at.next_sibling()) {
+      if (at.type() == pugi::node_element && !is_shell_(at)) {
+        result.push_back(at);
+      }
+    }
+    return result;
+  }
+
+  /// What follows the last child of @p element_id: its trailing
+  /// @ref edge_nodes_ and the markers among them.
+  [[nodiscard]] std::vector<pugi::xml_node>
+  tail_nodes_(const ElementIdentifier element_id) const {
+    const ElementIdentifier last_id =
+        m_registry->element_at(element_id).last_child_id;
+    if (last_id == null_element_id) {
+      return {};
+    }
+    const pugi::xml_node last = node_span(last_id).last;
+    if (last.parent() != m_registry->element_at(element_id).node) {
+      return {};
+    }
+    std::vector<pugi::xml_node> result;
+    for (pugi::xml_node at = last.next_sibling(); at; at = at.next_sibling()) {
+      if (is_marker_(at) ||
+          (at.type() == pugi::node_element && !is_shell_(at))) {
+        result.push_back(at);
+      }
+    }
+    return result;
+  }
+
+  /// Moves the children of @p next_id to the end of @p element_id, between
+  /// copies of its @ref edge_nodes_. It keeps its own, for @ref drop_edges_.
+  void move_content_(const ElementIdentifier next_id,
+                     const ElementIdentifier element_id) const {
+    const std::vector<pugi::xml_node> leading = edge_nodes_(next_id, true);
+    const std::vector<pugi::xml_node> trailing = tail_nodes_(next_id);
+    pugi::xml_node target = m_registry->element_at(element_id).node;
+    const ElementIdentifier first_id =
+        m_registry->element_at(next_id).first_child_id;
+    move_children_(next_id, null_element_id, element_id);
+
+    if (first_id != null_element_id) {
+      const pugi::xml_node first = node_span(first_id).first;
+      for (const pugi::xml_node node : leading) {
+        first.parent().insert_copy_before(node, first);
+      }
+      pugi::xml_node last =
+          node_span(m_registry->element_at(element_id).last_child_id).last;
+      for (const pugi::xml_node node : trailing) {
+        // a marker is where a removed element comes back, so it goes along
+        last = is_marker_(node) ? last.parent().insert_move_after(node, last)
+                                : last.parent().insert_copy_after(node, last);
+      }
+      return;
+    }
+    const pugi::xml_node close = target.child("a:endParaRPr");
+    for (const pugi::xml_node node : leading) {
+      if (close) {
+        target.insert_copy_before(node, close);
+      } else {
+        target.append_copy(node);
+      }
+    }
+  }
+
+  /// Whether both hold the same names, attributes and text.
+  [[nodiscard]] static bool same_node_(const pugi::xml_node a,
+                                       const pugi::xml_node b) {
+    pugi::xml_attribute left = a.first_attribute();
+    pugi::xml_attribute right = b.first_attribute();
+    while (left && right && std::string_view(left.name()) == right.name() &&
+           std::string_view(left.value()) == right.value()) {
+      left = left.next_attribute();
+      right = right.next_attribute();
+    }
+    if (left || right || a.type() != b.type() ||
+        std::string_view(a.name()) != b.name() ||
+        std::string_view(a.value()) != b.value()) {
+      return false;
+    }
+    pugi::xml_node in_a = a.first_child();
+    pugi::xml_node in_b = b.first_child();
+    while (in_a && in_b && same_node_(in_a, in_b)) {
+      in_a = in_a.next_sibling();
+      in_b = in_b.next_sibling();
+    }
+    return !in_a && !in_b;
+  }
+
+  /// Removes from @p element_id the copies @ref move_content_ made around what
+  /// follows @p after_id, or none where they are not those of @p next_id.
+  /// Answers what goes after the content @p next_id gets back: nodes of its
+  /// own, and the markers among the copies.
+  [[nodiscard]] std::vector<pugi::xml_node>
+  drop_edges_(const ElementIdentifier next_id,
+              const ElementIdentifier element_id,
+              const ElementIdentifier after_id) const {
+    const std::vector<pugi::xml_node> own = edge_nodes_(next_id, true);
+    ElementIdentifier cut_id = after_id;
+    while (cut_id != null_element_id &&
+           m_registry->element_at(cut_id).parent_id !=
+               m_registry->resolve_id(element_id)) {
+      cut_id = m_registry->element_at(cut_id).parent_id;
+    }
+    const ElementIdentifier first_id =
+        cut_id == null_element_id
+            ? m_registry->element_at(element_id).first_child_id
+            : m_registry->element_at(cut_id).next_sibling_id;
+
+    const bool empty =
+        m_registry->element_at(element_id).first_child_id == null_element_id;
+    std::vector<pugi::xml_node> copies = edge_nodes_(element_id, empty);
+    std::vector<pugi::xml_node> tail;
+    std::size_t trailing = 0;
+    if (first_id != null_element_id) {
+      tail = tail_nodes_(element_id);
+      trailing = copies.size();
+      for (pugi::xml_node at = node_span(first_id).first.previous_sibling();
+           at && copies.size() < own.size(); at = at.previous_sibling()) {
+        if (at.type() == pugi::node_element) {
+          copies.insert(copies.begin(), at);
+        }
+      }
+    } else if (copies.size() > own.size()) {
+      copies.erase(copies.begin(), copies.end() - own.size());
+    }
+    if (!std::ranges::equal(copies, own, same_node_)) {
+      return {};
+    }
+    auto kept = own.end() - trailing;
+    for (pugi::xml_node &node : tail) {
+      if (!is_marker_(node)) {
+        node = *kept++;
+      }
+    }
+    for (pugi::xml_node copy : copies) {
+      copy.parent().remove_child(copy);
+    }
+    return tail;
+  }
+
+  /// Moves @p nodes, of @p element_id, to right after its last child.
+  void move_behind_(const std::span<const pugi::xml_node> nodes,
+                    const ElementIdentifier element_id) const {
+    const ElementIdentifier last_id =
+        m_registry->element_at(element_id).last_child_id;
+    if (last_id == null_element_id) {
+      return;
+    }
+    pugi::xml_node last = node_span(last_id).last;
+    for (const pugi::xml_node node : nodes) {
+      last = last.parent().insert_move_after(node, last);
+    }
+  }
+
   void relink_(const ElementIdentifier child_id,
                const ElementIdentifier target_id) const {
     m_registry->unlink_child(child_id);
@@ -599,7 +793,15 @@ private:
         m_registry->element_at(target_id).last_child_id;
     pugi::xml_node after =
         last_id != null_element_id ? node_span(last_id).last : pugi::xml_node();
-    while (after && is_marker_(after.next_sibling())) {
+    const ElementType type = m_registry->element_at(target_id).type;
+    // past the ends of ranges too, in what holds text
+    const bool in_text =
+        after.parent() == target &&
+        (type == ElementType::paragraph || type == ElementType::span ||
+         type == ElementType::link);
+    while (after && (is_marker_(after.next_sibling()) ||
+                     (in_text && after.next_sibling() &&
+                      !is_shell_(after.next_sibling())))) {
       after = after.next_sibling();
     }
     const pugi::xml_node close = target.child("a:endParaRPr");

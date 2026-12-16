@@ -831,6 +831,8 @@ public:
                   const ElementIdentifier after_id) const override {
     const TreeEditor editor(*m_registry);
     const ElementIdentifier next_id = editor.split(element_id, after_id);
+    // [ECMA-376] 17.6.18: the last paragraph of a section holds it
+    get_node(element_id).child("w:pPr").remove_child("w:sectPr");
     // each `w:p` with a `w:numPr` is an item, and the copy kept it
     if (const ElementIdentifier item_id = element_parent(element_id);
         element_type(item_id) == ElementType::list_item) {
@@ -847,7 +849,9 @@ public:
         element_type(next_id) != ElementType::paragraph) {
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
+    const pugi::xml_node next = get_node(next_id);
     editor.merge(element_id, next_id);
+    take_section_(get_node(element_id), next);
     renumber_lists_();
   }
 
@@ -855,12 +859,16 @@ public:
                          const ElementIdentifier after_id,
                          const ElementIdentifier next_id) const override {
     TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
+    return_section_(get_node(element_id), get_node(next_id));
     renumber_lists_();
   }
 
   [[nodiscard]] ElementIdentifier
   paragraph_insert_after(const ElementIdentifier element_id) const override {
-    return TreeEditor(*m_registry).insert_sibling_after(element_id);
+    const ElementIdentifier new_id =
+        TreeEditor(*m_registry).insert_sibling_after(element_id);
+    get_node(new_id).child("w:pPr").remove_child("w:sectPr");
+    return new_id;
   }
 
   /// A `w:tbl` as wide as the text, single borders all round and inside,
@@ -1128,6 +1136,7 @@ public:
   [[nodiscard]] ElementIdentifier
   text_insert_image(const ElementIdentifier element_id, const Placement where,
                     const abstract::NewImage &image) const override {
+    require_main_part_(element_id);
     const pugi::xml_node anchor = get_node(element_id);
     pugi::xml_node run = anchor.parent();
     const pugi::xml_node drawing =
@@ -1147,6 +1156,7 @@ public:
   [[nodiscard]] ElementIdentifier
   element_append_image(const ElementIdentifier element_id,
                        const abstract::NewImage &image) const override {
+    require_main_part_(element_id);
     const ElementIdentifier run_id = append_run_(element_id);
     const ElementIdentifier frame_id =
         write_drawing_(get_node(run_id).append_child("w:drawing"), image);
@@ -1157,6 +1167,7 @@ public:
   [[nodiscard]] ElementIdentifier text_insert_annotation(
       const ElementIdentifier element_id, const Placement where,
       const abstract::NewAnnotation &annotation) const override {
+    require_main_part_(element_id);
     const pugi::xml_node anchor = get_node(element_id);
     pugi::xml_node run = anchor.parent();
     const pugi::xml_node reference =
@@ -1178,11 +1189,21 @@ public:
   [[nodiscard]] ElementIdentifier element_append_annotation(
       const ElementIdentifier element_id,
       const abstract::NewAnnotation &annotation) const override {
+    require_main_part_(element_id);
     const ElementIdentifier run_id = append_run_(element_id);
     const ElementIdentifier annotation_id = write_comment_reference_(
         get_node(run_id).append_child("w:commentReference"), annotation);
     m_registry->append_child(run_id, annotation_id);
     return annotation_id;
+  }
+
+  /// A picture and a comment are of the main part: a comment's text sits in
+  /// another, whose relationships are not written, and holds no comment.
+  void require_main_part_(const ElementIdentifier element_id) const {
+    if (get_node(element_id).root() !=
+        get_node(m_document->root_element()).root()) {
+      throw UnsupportedOperation();
+    }
   }
 
   /// Points @p reference at a new comment holding @p annotation, and parses
@@ -1744,6 +1765,51 @@ private:
                            m_document->root_element());
   }
 
+  /// What @ref take_section_ keeps a replaced `w:sectPr` as, in the removed
+  /// paragraph.
+  static constexpr const char *replaced_section_ = "odr:sectPr";
+
+  /// Gives @p paragraph the section that ends with @p next, merged into it. One
+  /// it ended itself goes: the sections are one now.
+  static void take_section_(pugi::xml_node paragraph,
+                            const pugi::xml_node next) {
+    pugi::xml_node next_properties = next.child("w:pPr");
+    const pugi::xml_node section = next_properties.child("w:sectPr");
+    if (!section) {
+      return;
+    }
+    pugi::xml_node properties = paragraph.child("w:pPr");
+    if (!properties) {
+      properties = paragraph.prepend_child("w:pPr");
+    }
+    if (const pugi::xml_node own = properties.child("w:sectPr")) {
+      properties.insert_copy_before(section, own);
+      next_properties.append_move(own).set_name(replaced_section_);
+      return;
+    }
+    // [ECMA-376] 17.3.1.26: only `w:pPrChange` follows it
+    if (const pugi::xml_node change = properties.child("w:pPrChange")) {
+      properties.insert_copy_before(section, change);
+    } else {
+      properties.append_copy(section);
+    }
+  }
+
+  /// Undoes @ref take_section_.
+  static void return_section_(const pugi::xml_node paragraph,
+                              const pugi::xml_node next) {
+    pugi::xml_node next_properties = next.child("w:pPr");
+    if (!next_properties.child("w:sectPr")) {
+      return;
+    }
+    pugi::xml_node properties = paragraph.child("w:pPr");
+    const pugi::xml_node taken = properties.child("w:sectPr");
+    if (const pugi::xml_node own = next_properties.child(replaced_section_)) {
+      properties.insert_move_before(own, taken).set_name("w:sectPr");
+    }
+    properties.remove_child(taken);
+  }
+
   [[nodiscard]] static bool is_list_paragraph(const pugi::xml_node node) {
     return std::string_view(node.name()) == "w:p" &&
            node.child("w:pPr").child("w:numPr");
@@ -1771,9 +1837,12 @@ private:
   }
 
   /// The `w:numId` of the nearest paragraph before @p node that numbers the
-  /// first level, empty where there is none.
+  /// first level, one that shares its numbering if there is any, empty where
+  /// there is none.
   [[nodiscard]] std::string numbered_before_(const pugi::xml_node node) const {
-    std::string result;
+    const std::string own = list_num_id(node);
+    std::string nearest;
+    std::string shared;
     for (const pugi::xpath_node each :
          node.root().select_nodes("//w:p[w:pPr/w:numPr]")) {
       if (each.node() == node) {
@@ -1782,10 +1851,13 @@ private:
       if (const std::string num_id = list_num_id(each.node());
           list_level(each.node()) == 0 &&
           kind_of_(num_id, 0) == ListType::ordered) {
-        result = num_id;
+        nearest = num_id;
+        if (m_document->numbering_registry().shares_numbering(num_id, own)) {
+          shared = num_id;
+        }
       }
     }
-    return result;
+    return shared.empty() ? nearest : shared;
   }
 
   [[nodiscard]] ListType kind_of_(const std::string &num_id,

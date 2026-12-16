@@ -392,7 +392,10 @@ public:
                          std::to_string(*start).c_str());
       return;
     }
-    if (at_(list_id).first_child_id != item_id) {
+    // a list that continued another before the start still does without it
+    if (at_(list_id).first_child_id != item_id ||
+        (item.attribute("text:start-value") &&
+         at_(list_id).node.attribute("text:continue-numbering").as_bool())) {
       item.remove_attribute("text:start-value");
       return;
     }
