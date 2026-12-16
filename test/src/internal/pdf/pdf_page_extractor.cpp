@@ -1696,3 +1696,17 @@ TEST(PdfPageExtractor, skips_inline_images_with_invalid_parameters) {
                            resources, Logger::null())
                   .empty());
 }
+
+TEST(PdfPageExtractor, an_operand_that_does_not_read_costs_its_operator_only) {
+  for (const std::string broken :
+       {"<< /A", "<< /A (x >> Tj", "<zz> Tj", "/", "<<>", "[ << ] TJ"}) {
+    const std::vector<TextElement> texts =
+        run("BT 1 0 0 1 0 0 Tm (a) Tj " + broken);
+    ASSERT_FALSE(texts.empty()) << broken;
+    EXPECT_EQ(texts[0].text, "a") << broken;
+  }
+  const std::vector<TextElement> texts =
+      run("BT (a) Tj << /A 1 /B >> BDC (b) Tj ET");
+  ASSERT_EQ(texts.size(), 2);
+  EXPECT_EQ(texts[1].text, "b");
+}

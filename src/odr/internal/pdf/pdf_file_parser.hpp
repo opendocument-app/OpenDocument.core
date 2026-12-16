@@ -29,6 +29,11 @@ public:
   [[nodiscard]] std::string read_stream(std::uint32_t size);
   [[nodiscard]] std::string read_stream();
 
+  /// Whether an object ends at the current position, at `endobj`, which is
+  /// consumed, or, where that is missing, at the next object, a
+  /// cross-reference section or the end of the file.
+  [[nodiscard]] bool take_object_end_();
+
   /// Read /N members from a decoded /ObjStm payload with header size /First.
   /// The stream begins at offset zero (ISO 32000-1 7.5.7).
   [[nodiscard]] ObjectStream read_object_stream(std::uint32_t n,

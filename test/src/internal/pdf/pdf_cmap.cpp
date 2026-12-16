@@ -272,13 +272,13 @@ TEST(PdfCMap, imposed_code_width_keeps_a_mixed_codespace_distinct) {
   EXPECT_EQ(cmap.translate_string("\x21\x20"), "B");
 }
 
-TEST(PdfCMap, an_invalid_record_count_skips_its_block) {
-  for (const std::string count : {"-1", "4294967296", "1.5", "1 pop", ""}) {
+TEST(PdfCMap, a_wrong_record_count_loses_no_record) {
+  for (const std::string count :
+       {"-1", "0", "5", "4294967296", "1.5", "1 pop", ""}) {
     SCOPED_TRACE(count);
     const CMap cmap = parse(count + " beginbfchar <41> <0058> endbfchar\n"
                                     "1 beginbfchar <42> <0059> endbfchar");
-    // the skipped code falls back to itself
-    EXPECT_EQ(cmap.translate_string("\x41\x42"), "AY");
+    EXPECT_EQ(cmap.translate_string("\x41\x42"), "XY");
   }
 }
 

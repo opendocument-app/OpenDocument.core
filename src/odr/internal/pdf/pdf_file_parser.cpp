@@ -66,7 +66,15 @@ IndirectObject FileParser::read_indirect_object() {
   // an indirect object whose body is itself a reference (`5 0 obj 12 0 R
   // endobj`): the body is followed by `endobj`/`stream`, so a digit here can
   // only be the generation of an `n g R`
-  m_parser.promote_indirect_reference(result.object);
+  // or the next object's number, where this one is an integer with no `endobj`
+  if (const std::streamoff position = in().tellg();
+      result.object.is_integer() && m_parser.peek_unsigned_integer() &&
+      take_object_end_()) {
+    in().clear();
+    in().seekg(position);
+  } else {
+    m_parser.promote_indirect_reference(result.object);
+  }
 
   // TXT2PDF omits `endobj` before the next `n g obj`; qpdf and Ghostscript
   // accept it
@@ -192,12 +200,68 @@ StartXref FileParser::read_start_xref() {
   return result;
 }
 
+bool FileParser::take_object_end_() {
+  // a payload can hold `endstream` many times, so each look ahead is bounded
+  constexpr std::size_t max_ahead = 256;
+  const std::streamoff before = in().tellg();
+  m_parser.skip_whitespace();
+  in().clear();
+  const std::streamoff start = in().tellg();
+  const std::string ahead = util::stream::read(in(), max_ahead);
+  in().clear();
+  in().seekg(before);
+
+  std::size_t at = 0;
+  const auto skip_white_space = [&] {
+    // a comment is white space (7.2.4)
+    for (bool comment = false; at < ahead.size(); ++at) {
+      const char c = ahead[at];
+      if (comment) {
+        comment = c != '\n' && c != '\r';
+      } else if (c == '%') {
+        comment = true;
+      } else if (!ObjectParser::is_whitespace(c)) {
+        return;
+      }
+    }
+  };
+  const auto read_word = [&] {
+    skip_white_space();
+    const std::size_t begin = at;
+    while (at < ahead.size() && !ObjectParser::is_whitespace(ahead[at]) &&
+           !ObjectParser::is_delimiter(ahead[at])) {
+      ++at;
+    }
+    return std::string_view(ahead).substr(begin, at - begin);
+  };
+  const auto is_number = [](const std::string_view word) {
+    return !word.empty() &&
+           word.find_first_not_of("0123456789") == std::string_view::npos;
+  };
+
+  const std::string_view word = read_word();
+  if (word.empty() && at == ahead.size()) {
+    return ahead.size() < max_ahead;
+  }
+  if (constexpr std::string_view end_obj = "endobj";
+      word.starts_with(end_obj)) {
+    in().seekg(start +
+               static_cast<std::streamoff>(at - word.size() + end_obj.size()));
+    m_parser.skip_whitespace();
+    return true;
+  }
+  // some producers leave `endobj` out; the next object or section tells
+  return word == "xref" || word == "trailer" || word == "startxref" ||
+         (is_number(word) && is_number(read_word()) &&
+          read_word().starts_with("obj"));
+}
+
 std::string FileParser::read_stream(const std::uint32_t size) {
   constexpr std::string_view end_stream = "endstream";
 
   const std::streamoff start = in().tellg();
   if (const std::uint64_t remaining = stream_size(in()) - start;
-      size + end_stream.size() > remaining) {
+      std::uint64_t{size} + end_stream.size() > remaining) {
     ODR_WARNING(m_logger,
                 "pdf: stream /Length " << size << " runs past the file");
     return read_stream();
@@ -229,21 +293,17 @@ std::string FileParser::read_stream(const std::uint32_t size) {
     in().clear();
     in().seekg(keyword_start + static_cast<std::streamoff>(truncated.size()));
   }
-  // a comment is white space (7.2.4)
-  m_parser.skip_whitespace_and_comments();
-  m_parser.expect_characters("endobj");
-  m_parser.skip_whitespace();
-
+  if (!take_object_end_()) {
+    ODR_WARNING(m_logger, "pdf: no endobj after endstream");
+  }
   return result;
 }
 
 std::string FileParser::read_stream() {
-  // Length unknown (recovery path), so scan for the terminator (7.3.8.1). It
-  // must be the whole `endstream <ws> endobj` sequence: a bare `endstream` also
-  // occurs inside binary payload, and stopping there would truncate the stream.
-  // Bytes consumed probing a false match are folded back into the data.
+  // Length unknown (recovery path), so scan for the terminator (7.3.8.1). The
+  // object has to end there: a bare `endstream` also occurs inside binary
+  // payload, and stopping there would truncate the stream.
   static const std::string end_stream = "endstream";
-  static const std::string end_obj = "endobj";
 
   std::string result;
   while (true) {
@@ -252,25 +312,9 @@ std::string FileParser::read_stream() {
       continue;
     }
 
-    // Probe for `<ws>* endobj`. `probe` collects everything consumed so it can
-    // be returned to the data if this `endstream` turns out to be payload.
-    std::string probe;
-    while (m_parser.peek_whitespace()) {
-      probe.push_back(m_parser.bumpc());
-    }
-    bool is_terminator = true;
-    for (const char expected : end_obj) {
-      if (m_parser.geti() != expected) {
-        is_terminator = false;
-        break;
-      }
-      probe.push_back(m_parser.bumpc());
-    }
-    if (!is_terminator) {
-      result += probe;
+    if (!take_object_end_()) {
       continue;
     }
-    m_parser.skip_whitespace();
 
     // Drop the `endstream` keyword and the single EOL that delimits it from the
     // data (7.3.8.1) — one CRLF / LF / CR.
@@ -602,7 +646,8 @@ std::pair<Xref, Dictionary> FileParser::recover_xref() {
       // Skip the stream body so its (possibly object-shaped) bytes are not
       // mis-scanned. The length is unknown here, so scan past `endstream`.
       stream.clear();
-      p.skip_past("endstream");
+      // `endstrea` ends one too, see `read_stream`
+      p.skip_past("endstrea");
       continue;
     }
 

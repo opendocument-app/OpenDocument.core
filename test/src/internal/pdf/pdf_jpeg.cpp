@@ -153,3 +153,9 @@ TEST(PdfJpeg, an_inverting_decode_array_applies) {
     EXPECT_NEAR(channel(rgb, c), 205, 2);
   }
 }
+
+TEST(PdfJpeg, the_adobe_marker_wins_over_color_transform) {
+  const auto image = decode_jpeg(cmyk_jpeg(), 1);
+  ASSERT_TRUE(image.has_value());
+  EXPECT_EQ(image->samples.substr(0, 4), std::string("\xff\x00\x00\x00", 4));
+}

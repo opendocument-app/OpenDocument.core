@@ -975,9 +975,11 @@ void run_content(const std::string &content, const Resources &resources,
   };
 
   while (!ss.eof()) {
-    const GraphicsOperator op = parser.read_operator();
-    // an operator whose operands do not fit is skipped, as in pdf.js
+    const std::streamoff position = ss.tellg();
+    // an operator that does not read or whose operands do not fit is skipped,
+    // as in pdf.js
     try {
+      const GraphicsOperator op = parser.read_operator();
       state.execute(op);
 
       switch (op.type) {
@@ -1102,6 +1104,10 @@ void run_content(const std::string &content, const Resources &resources,
     } catch (const std::exception &e) {
       ODR_WARNING(logger, "pdf: skipping a malformed content stream operator: "
                               << e.what());
+      // one that read nothing would come up again
+      if (ss.good() && ss.tellg() == position) {
+        ss.ignore();
+      }
     }
   }
   marked.resize(marked_depth);

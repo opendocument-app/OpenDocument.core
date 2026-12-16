@@ -50,19 +50,22 @@ bool decode(jpeg_decompress_struct &info, ErrorManager &error,
           max_pixels) {
     return false;
   }
+  // the marker wins over `/ColorTransform` (ISO 32000-1 table 13)
+  const std::optional<bool> transform =
+      info.saw_Adobe_marker ? std::nullopt : color_transform;
   switch (info.num_components) {
   case 1:
     info.out_color_space = JCS_GRAYSCALE;
     break;
   case 3:
-    if (color_transform.has_value()) {
-      info.jpeg_color_space = *color_transform ? JCS_YCbCr : JCS_RGB;
+    if (transform.has_value()) {
+      info.jpeg_color_space = *transform ? JCS_YCbCr : JCS_RGB;
     }
     info.out_color_space = JCS_RGB;
     break;
   case 4:
-    if (color_transform.has_value()) {
-      info.jpeg_color_space = *color_transform ? JCS_YCCK : JCS_CMYK;
+    if (transform.has_value()) {
+      info.jpeg_color_space = *transform ? JCS_YCCK : JCS_CMYK;
     }
     info.out_color_space = JCS_CMYK;
     break;

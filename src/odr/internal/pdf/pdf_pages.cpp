@@ -81,6 +81,8 @@ void pdf::arrange_pages(IncrementalWriter &writer, const Document &document,
       dictionary["Parent"] = Object(root.object_reference);
       dictionary["MediaBox"] =
           rectangle(PdfRect{0, 0, shape->box.width(), shape->box.height()});
+      // else it inherits the root's
+      dictionary["CropBox"] = dictionary["MediaBox"];
       dictionary["Resources"] = Object(Dictionary{});
       dictionary["Rotate"] =
           Object(Integer{turned(shape->rotate, slot.rotate)});
@@ -105,8 +107,6 @@ void pdf::arrange_pages(IncrementalWriter &writer, const Document &document,
       if (!dictionary.has_value("Resources")) {
         dictionary["Resources"] = page.resources == nullptr
                                       ? Object(Dictionary{})
-                                  : page.resources->object_reference.id != 0
-                                      ? Object(page.resources->object_reference)
                                       : page.resources->object;
       }
     }

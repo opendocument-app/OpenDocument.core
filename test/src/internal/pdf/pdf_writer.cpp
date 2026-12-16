@@ -77,7 +77,7 @@ TEST(IncrementalWriter, no_op_update_preserves_the_document) {
                                           : DocumentParser::XrefKind::stream);
 
     const std::unique_ptr<Document> document = parser.parse_document();
-    ASSERT_EQ(document->catalog->pages->count, 1);
+    ASSERT_EQ(document->catalog->pages->kids.size(), 1);
     const Page *page = first_page(*document);
     ASSERT_NE(page, nullptr);
     ASSERT_EQ(page->contents_reference.size(), 1);

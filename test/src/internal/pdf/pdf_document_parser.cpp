@@ -65,7 +65,7 @@ void check_mini_pdf(const std::string &pdf) {
 
   const std::unique_ptr<Document> document = parser.parse_document();
 
-  ASSERT_EQ(document->catalog->pages->count, 1);
+  ASSERT_EQ(document->catalog->pages->kids.size(), 1);
   ASSERT_EQ(document->catalog->pages->kids.size(), 1);
   const auto *page =
       dynamic_cast<Page *>(document->catalog->pages->kids.front());
@@ -1282,4 +1282,99 @@ TEST(DocumentParser, identical_font_programs_are_read_once) {
   EXPECT_EQ(f1->embedded_font, f2->embedded_font);
   EXPECT_NE(f1->embedded_font, f3->embedded_font);
   EXPECT_NE(f1->embedded_font, f4->embedded_font);
+}
+
+TEST(DocumentParser, a_page_tree_node_named_again_is_skipped) {
+  // each node names the next twice, which makes 2^40 pages
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>");
+  for (int id = 2; id < 42; ++id) {
+    const std::string next = std::to_string(id + 1) + " 0 R";
+    builder.object("<< /Type /Pages /Count 2 /Kids [" + next + " " + next +
+                   "] >>");
+  }
+  builder.object("<< /Type /Page /MediaBox [0 0 10 20] >>")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+
+  // the page itself may be named twice
+  EXPECT_EQ(parser.parse_document()->collect_pages().size(), 2);
+  EXPECT_FALSE(parser.is_recovered());
+}
+
+TEST(DocumentParser, kids_may_be_indirect_and_count_missing) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids 3 0 R >>")
+      .object("[4 0 R]")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] >>")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+
+  EXPECT_EQ(parser.parse_document()->collect_pages().size(), 1);
+  EXPECT_FALSE(parser.is_recovered());
+}
+
+TEST(DocumentParser, an_undecodable_to_unicode_is_left_out) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] "
+              "/Resources << /Font << /F 4 0 R >> >> >>")
+      .object("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica "
+              "/ToUnicode 5 0 R >>")
+      .stream_object("/Filter /FlateDecode", "no deflate")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+
+  const std::unique_ptr<Document> document = parser.parse_document();
+  ASSERT_EQ(document->collect_pages().size(), 1);
+  EXPECT_EQ(document->collect_pages()[0]->resources->font.size(), 1);
+  EXPECT_FALSE(parser.is_recovered());
+}
+
+TEST(DocumentParser, a_damaged_annotation_costs_only_itself) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] "
+              "/Annots [4 0 R 5 0 R] >>")
+      .object("(no annotation)")
+      .object("<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+
+  const std::unique_ptr<Document> document = parser.parse_document();
+  ASSERT_EQ(document->collect_pages().size(), 1);
+  EXPECT_EQ(document->collect_pages()[0]->annotations.size(), 1);
+  EXPECT_FALSE(parser.is_recovered());
+}
+
+TEST(DocumentParser, a_stream_reads_without_endobj_or_a_length) {
+  for (const std::string length : {"/Length 5", "/Length 99 0 R", ""}) {
+    const std::string pdf = "%PDF-1.4\n"
+                            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n"
+                            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> "
+                            "endobj\n"
+                            "3 0 obj << /Type /Page /Parent 2 0 R "
+                            "/MediaBox [0 0 10 20] /Contents 4 0 R >> endobj\n"
+                            "4 0 obj << " +
+                            length +
+                            " >> stream\nBT ET\nendstream\n"
+                            "5 0 obj << >> endobj\n"
+                            "trailer << /Root 1 0 R >>\n";
+    DocumentParser parser(std::make_unique<std::istringstream>(pdf));
+    const std::unique_ptr<Document> document = parser.parse_document();
+    const std::vector<Page *> pages = document->collect_pages();
+    ASSERT_EQ(pages.size(), 1) << length;
+    ASSERT_EQ(pages[0]->contents_reference.size(), 1) << length;
+    EXPECT_EQ(parser.read_decoded_stream(pages[0]->contents_reference[0])
+                  .substr(0, 5),
+              "BT ET")
+        << length;
+  }
 }

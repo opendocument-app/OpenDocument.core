@@ -381,7 +381,11 @@ void pdf::append_page_annotations(
   // untouched
   if (existing.is_reference()) {
     const ObjectReference reference = existing.as_reference();
-    const Object &array = writer.parser().read_object(reference).object;
+    // another page that shares it may have extended it already
+    const Object *extended = writer.written(reference);
+    const Object array = extended != nullptr
+                             ? *extended
+                             : writer.parser().read_object(reference).object;
     writer.set_object(
         reference,
         Object(extend(array.is_array() ? array.as_array() : Array{})));
