@@ -249,8 +249,8 @@ Two rules the checks pin down:
 
 `replaceRange` removes the runs between its ends. It also removes a frame that
 holds no run, a picture or a plain shape. A frame that holds runs is a text
-box, and the edit refuses. A picture alone in its paragraph is out of reach,
-because there is no run to anchor the edit to; the edit changes nothing.
+box, and the edit refuses. A picture alone in its paragraph has no run to
+anchor an edit to; a delete removes it once it is selected whole.
 
 ## Inline formatting
 

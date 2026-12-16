@@ -336,7 +336,11 @@ its error code: an op naming what another removed or merged away, a row or
 column style and a style of a cell or line it crosses that share a key,
 `setText` against any other text change of its run, two structural changes
 of one paragraph, row or column changes whose ranges meet, a cell a delete
-took, and two ops that place slides.
+took, two ops that place slides, two insertions at one place of the tree, a
+paragraph's style or list against its split or a paragraph inserted after it,
+a run's style against an insertion beside it, two list labels, a row against a
+column change of one text table, and a formula against a row or column change,
+which moves the cells it names.
 
 Define transform, reported no-op or conflict for: disjoint edits, same-position
 insertions, overlapping deletions, insertion into a deleted range, text against
