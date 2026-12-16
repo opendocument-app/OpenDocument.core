@@ -77,27 +77,22 @@ CompoundFileReader::CompoundFileReader(std::istream &in,
     throw CfbFileCorrupted();
   }
 
+  m_directory = read_chain(in, m_header.first_directory_sector_location);
+  m_mini_fat = read_chain(in, m_header.first_mini_fat_sector_location);
+
   parse_entry(in, RootId, m_root);
   if (m_root.type != 5) {
     throw CfbFileCorrupted();
   }
 
-  m_mini_stream_start_sector = m_root.start_sector_location;
+  m_mini_stream = read_chain(in, m_root.start_sector_location);
 }
 
 void CompoundFileReader::parse_entry(std::istream &in,
                                      const std::uint32_t entry_id,
                                      CompoundFileEntry &entry) const {
-  const std::uint64_t offset =
-      std::uint64_t{entry_id} * sizeof(CompoundFileEntry);
-
-  if (offset >= m_file_size) {
-    throw CfbFileCorrupted();
-  }
-
-  const SectorOffset sector_offset = normalize_sector_offset(
-      in, {m_header.first_directory_sector_location, offset});
-  const std::uint64_t address = sector_offset_to_address(sector_offset);
+  const std::uint64_t address = chain_address(
+      m_directory, std::uint64_t{entry_id} * sizeof(CompoundFileEntry));
   in.seekg(static_cast<std::streampos>(address));
   impl::parse_entry(in, entry);
   if (m_header.major_version == 3) {
@@ -138,6 +133,25 @@ void CompoundFileReader::read_file(std::istream &in,
   } else {
     read_stream(in, entry.start_sector_location, chain, offset, buffer, len);
   }
+}
+
+std::vector<Sector> CompoundFileReader::read_chain(std::istream &in,
+                                                   const Sector start) const {
+  std::vector<Sector> result;
+  // a longer chain visits a sector twice
+  const std::uint64_t max_length = m_file_size / m_sector_size;
+  try {
+    for (Sector sector = start;
+         sector < MaxSector && result.size() < max_length;
+         sector = resolve_next_sector(in, sector)) {
+      result.push_back(sector);
+    }
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const std::exception &) {
+    in.clear();
+  }
+  return result;
 }
 
 void CompoundFileReader::read_stream(std::istream &in, const Sector start,
@@ -186,7 +200,7 @@ void CompoundFileReader::read_mini_stream(std::istream &in,
 
   while (length > 0) {
     const std::uint64_t address =
-        mini_sector_offset_to_address(in, current_sector_offset);
+        mini_sector_offset_to_address(current_sector_offset);
     const std::size_t copy_length =
         std::min(length, m_mini_sector_size - current_sector_offset.offset);
     const std::uint64_t mini_offset =
@@ -227,10 +241,8 @@ Sector CompoundFileReader::resolve_next_sector(std::istream &in,
 
 Sector CompoundFileReader::resolve_next_mini_sector(
     std::istream &in, const std::uint32_t mini_sector) const {
-  const SectorOffset sector_offset = normalize_sector_offset(
-      in, {m_header.first_mini_fat_sector_location,
-           static_cast<std::uint64_t>(mini_sector) * 4});
-  const std::uint64_t address = sector_offset_to_address(sector_offset);
+  const std::uint64_t address =
+      chain_address(m_mini_fat, std::uint64_t{mini_sector} * 4);
   in.seekg(static_cast<std::streampos>(address));
   return parse_uint32(in);
 }
@@ -249,7 +261,7 @@ std::uint64_t CompoundFileReader::sector_offset_to_address(
 }
 
 std::uint64_t CompoundFileReader::mini_sector_offset_to_address(
-    std::istream &in, const SectorOffset &sector_offset) const {
+    const SectorOffset &sector_offset) const {
   const std::uint64_t address =
       sector_offset.offset + sector_offset.sector * m_mini_sector_size;
 
@@ -258,18 +270,17 @@ std::uint64_t CompoundFileReader::mini_sector_offset_to_address(
     throw CfbFileCorrupted();
   }
 
-  return sector_offset_to_address(
-      normalize_sector_offset(in, {m_mini_stream_start_sector, address}));
+  return chain_address(m_mini_stream, address);
 }
 
-CompoundFileReader::SectorOffset
-CompoundFileReader::normalize_sector_offset(std::istream &in,
-                                            SectorOffset sector_offset) const {
-  while (sector_offset.offset >= m_sector_size) {
-    sector_offset.offset -= m_sector_size;
-    sector_offset.sector = resolve_next_sector(in, sector_offset.sector);
+std::uint64_t
+CompoundFileReader::chain_address(const std::vector<Sector> &chain,
+                                  const std::uint64_t offset) const {
+  const std::uint64_t index = offset / m_sector_size;
+  if (index >= chain.size()) {
+    throw CfbFileCorrupted();
   }
-  return sector_offset;
+  return sector_offset_to_address({chain[index], offset % m_sector_size});
 }
 
 CompoundFileReader::SectorOffset

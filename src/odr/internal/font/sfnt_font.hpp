@@ -15,6 +15,8 @@ namespace odr::internal::font::sfnt {
 /// The family a font file serves, and which of its faces it is.
 struct FaceName {
   std::string family;
+  /// `usWeightClass`: 400 is regular, 700 bold.
+  std::uint16_t weight{400};
   bool bold{false};
   bool italic{false};
 };

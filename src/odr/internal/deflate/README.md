@@ -11,10 +11,8 @@ Only this module and `zip/` include miniz; their public headers hide its types.
 - `inflate`, `deflate`: whole buffers. `inflate` reports the bytes after the
   stream end, which ODF checks to tell a right password from a wrong one.
 - `Inflater`, `Deflater`: pieces as they arrive.
-- `InflatingIstream`, `DeflatingOstream`: the same over `std::istream` and
-  `std::ostream`.
 
 Inflating the zlib wrapper checks the header but uses a full 32 KiB window
 and ignores the Adler-32 trailer, tolerating producers that write either
-incorrectly. Whole-buffer and stream reads reject truncated deflate data;
+incorrectly. Whole-buffer reads reject truncated deflate data;
 PDF alone keeps the decoded prefix through `Inflater`.

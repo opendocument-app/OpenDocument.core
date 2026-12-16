@@ -113,7 +113,9 @@ FileType magic::file_type(const std::string &magic) {
   if (match_magic(magic, "FF D8 FF")) {
     return FileType::jpeg;
   }
-  if (match_magic(magic, "42 4D")) {
+  // the size of the header at 14 is small
+  if (match_magic(magic, "42 4D ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? "
+                         "00 00")) {
     return FileType::bitmap_image_file;
   }
   if (match_magic(magic, "47 49 46 38 37 61") ||
@@ -132,9 +134,9 @@ FileType magic::file_type(const std::string &magic) {
   if (match_magic(magic, "4F 54 54 4F")) { // 'OTTO' — OpenType with CFF
     return FileType::opentype_font;
   }
-  if (match_magic(magic, "00 01 00 00") || // TrueType outlines (sfnt 1.0)
-      match_magic(magic, "74 72 75 65") || // 'true'
-      match_magic(magic, "74 74 63 66")) { // 'ttcf' — TrueType Collection
+  if (match_magic(magic, "00 01 00 00") ||    // TrueType outlines (sfnt 1.0)
+      match_magic(magic, "74 72 75 65 00") || // 'true'
+      match_magic(magic, "74 74 63 66 00")) { // 'ttcf' — TrueType Collection
     return FileType::truetype_font;
   }
 
@@ -161,11 +163,13 @@ FileType magic::file_type(const std::string &magic) {
   if (match_magic(magic, "66 4C 61 43")) { // 'fLaC'
     return FileType::free_lossless_audio_codec;
   }
-  if (match_magic(magic, "49 44 33") || // 'ID3' tag
-      match_magic(magic, "FF FB") ||    // frame sync, no crc
-      match_magic(magic, "FF F3") ||    //
-      match_magic(magic, "FF F2") ||    //
-      match_magic(magic, "FF FA")) {    // frame sync, with crc
+  if (match_magic(magic, "49 44 33 02") || // 'ID3' tag, by version
+      match_magic(magic, "49 44 33 03") || //
+      match_magic(magic, "49 44 33 04") || //
+      match_magic(magic, "FF FB") ||       // frame sync, no crc
+      match_magic(magic, "FF F3") ||       //
+      match_magic(magic, "FF F2") ||       //
+      match_magic(magic, "FF FA")) {       // frame sync, with crc
     return FileType::mpeg_audio;
   }
 

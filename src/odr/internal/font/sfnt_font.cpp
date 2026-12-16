@@ -247,7 +247,8 @@ std::optional<FaceName> read_face_name(const std::string_view data) {
       return std::nullopt;
     }
     if (os2.size() >= 64) {
-      result.bold = bs::read_u16_be(os2.substr(4)) >= 600;
+      result.weight = bs::read_u16_be(os2.substr(4));
+      result.bold = result.weight >= 600;
       result.italic = (bs::read_u16_be(os2.substr(62)) & 1U) != 0;
     }
     return result;

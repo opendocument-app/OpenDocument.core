@@ -440,3 +440,14 @@ TEST(Detect, a_few_letters_are_not_taken_for_hanzi) {
       text_encoding_is_decodable(encoding::detect("Malta hija g\xbf"
                                                   "g\xb1ira fil-Mediterran.")));
 }
+
+TEST(Detect, separators_between_fields_are_text) {
+  std::string text;
+  for (int i = 0; i < 20; ++i) {
+    text += "35=D\x01";
+    text += "a\x1f";
+    text += "b\x1e";
+  }
+  EXPECT_EQ(encoding::detect(text), TextEncoding::utf8);
+  EXPECT_EQ(encoding::detect(text + "caf\u00e9"), TextEncoding::utf8);
+}

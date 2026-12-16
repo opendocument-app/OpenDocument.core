@@ -459,3 +459,13 @@ TEST(LibarchiveArchive, a_stream_that_throws_is_rethrown) {
                                  FileType::tape_archive),
                std::range_error);
 }
+
+TEST(LibarchiveArchive, gz_of_an_empty_file) {
+  const LibarchiveFile file(
+      std::make_shared<MemoryFile>(gzip_bytes(""), "EMPTY.TXT.GZ"),
+      FileType::gzip);
+  const auto filesystem = file.archive()->as_filesystem();
+
+  EXPECT_EQ(file.file_meta().entry_count, 1);
+  EXPECT_EQ(filesystem->open(AbsPath("/EMPTY.TXT"))->size(), 0);
+}

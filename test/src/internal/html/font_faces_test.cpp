@@ -214,3 +214,18 @@ TEST(HtmlFontFaces, the_document_offers_the_fonts_it_embeds) {
   EXPECT_NE(html.str().find("@font-face{font-family:'Alias';"),
             std::string::npos);
 }
+
+TEST(HtmlFontFaces, the_nearest_weight_is_the_face) {
+  const std::filesystem::path path =
+      std::filesystem::temp_directory_path() / "odr_font_faces_weights";
+  std::filesystem::create_directories(path);
+  for (const int weight : {100, 300, 400, 700, 900}) {
+    std::ofstream(path / (std::to_string(weight) + ".ttf"), std::ios::binary)
+        << face_font("Carlito", static_cast<std::uint16_t>(weight));
+  }
+  const std::string html = render({HtmlFontSource::directory(path.string())});
+
+  EXPECT_NE(font_face(html, "normal").find("400.ttf"), std::string::npos)
+      << html;
+  EXPECT_NE(font_face(html, "bold").find("700.ttf"), std::string::npos) << html;
+}

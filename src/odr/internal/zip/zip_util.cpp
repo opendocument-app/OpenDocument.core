@@ -150,6 +150,11 @@ public:
         std::make_unique<ReaderBuffer>(m_archive, m_index));
   }
 
+  [[nodiscard]] bool is_readable() const override {
+    mz_zip_archive zip = m_archive->reader().zip;
+    return mz_zip_reader_is_file_supported(&zip, m_index) != 0;
+  }
+
 private:
   std::shared_ptr<const Archive> m_archive;
   std::uint32_t m_index;

@@ -37,6 +37,9 @@ public:
   [[nodiscard]] virtual std::optional<std::string_view> memory_data() const = 0;
 
   [[nodiscard]] virtual std::unique_ptr<std::istream> stream() const = 0;
+
+  /// Whether `stream` can read the file; false for an encrypted archive entry.
+  [[nodiscard]] virtual bool is_readable() const { return true; }
 };
 
 class DecodedFile {
