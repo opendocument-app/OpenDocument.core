@@ -577,6 +577,11 @@
     );
   }
 
+  /// The name of the sheet in @p other, as the file spells it.
+  function statedName(other) {
+    return other.getAttribute("data-odr-sheet-name") || "";
+  }
+
   /// Coalesces values and style keys by position, with later writes winning.
   /// Overlapping style operations and structural edits are merge barriers.
   /// With @p all, the wire operations. Otherwise this sheet's operations
@@ -595,8 +600,7 @@
         }
         if (!all && structure) {
           op = Object.assign({}, op, {
-            sheetName:
-              shared.history[i].table.getAttribute("data-odr-sheet-name") || "",
+            sheetName: statedName(shared.history[i].table),
             otherSheet: otherSheet,
           });
         }
@@ -1187,7 +1191,8 @@
     if (formula === null || formulas === null || formulas.module === null) {
       return null;
     }
-    var on = own === undefined ? formulas.name : own;
+    // spelled as `op.sheetName` is: the module folds the case of ASCII alone
+    var on = own === undefined ? statedName(table) : own;
     var key = JSON.stringify([formula, on, op]);
     if (!movedFormulas.has(key)) {
       movedFormulas.set(
@@ -1395,7 +1400,7 @@
       savedMoves: [],
       locale: document.body.getAttribute("data-odr-locale") || "",
       booleanWords: null,
-      name: (table.getAttribute("data-odr-sheet-name") || "").toLowerCase(),
+      name: statedName(table).toLowerCase(),
       module: null,
       loading: null,
     };

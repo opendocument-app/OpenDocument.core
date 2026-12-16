@@ -24,7 +24,6 @@ The release run heads these entries with the version and opens a fresh
 - Undoing a paragraph merge keeps removed runs with their original paragraph
   in ODT, DOCX and PPTX. Restoring them could look correct in the live document
   but put their text in the preceding paragraph after saving.
-
 - A merge of two paragraphs keeps the bookmarks and commented ranges that start
   or end in the second one, and a split or a new paragraph does not repeat
   them. A docx section stays with its last paragraph: a split made two of it,
