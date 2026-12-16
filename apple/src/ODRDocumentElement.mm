@@ -68,6 +68,24 @@ ODR_SAME_ENUM(ODRValueTypeBoolean, odr::ValueType::boolean);
 ODR_SAME_ENUM(ODRValueTypeDate, odr::ValueType::date);
 ODR_SAME_ENUM(ODRValueTypeTime, odr::ValueType::time);
 ODR_SAME_ENUM(ODRValueTypeError, odr::ValueType::error);
+ODR_SAME_ENUM(ODRListNumberFormatNone, odr::ListNumberFormat::none);
+ODR_SAME_ENUM(ODRListNumberFormatBullet, odr::ListNumberFormat::bullet);
+ODR_SAME_ENUM(ODRListNumberFormatDecimal, odr::ListNumberFormat::decimal);
+ODR_SAME_ENUM(ODRListNumberFormatDecimalZero,
+              odr::ListNumberFormat::decimal_zero);
+ODR_SAME_ENUM(ODRListNumberFormatLetterLower,
+              odr::ListNumberFormat::letter_lower);
+ODR_SAME_ENUM(ODRListNumberFormatLetterUpper,
+              odr::ListNumberFormat::letter_upper);
+ODR_SAME_ENUM(ODRListNumberFormatRomanLower,
+              odr::ListNumberFormat::roman_lower);
+ODR_SAME_ENUM(ODRListNumberFormatRomanUpper,
+              odr::ListNumberFormat::roman_upper);
+
+@interface ODRListLabel ()
+- (instancetype)initWithFormat:(ODRListNumberFormat)format
+                        bullet:(nullable NSString *)bullet;
+@end
 
 namespace {
 
@@ -679,12 +697,12 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
           return nil;
         }
         const odr::ListLabel label = paragraph.list_label();
-        return label.is_bulleted()
-                   ? [ODRListLabel
-                         bulletedWithGlyph:to_nsstring(label.bullet())]
-                   : [ODRListLabel
-                         numberedWithFormat:static_cast<ODRListNumberFormat>(
-                                                label.number_format())];
+        // not the checked factories: a level may state no label at all
+        return [[ODRListLabel alloc]
+            initWithFormat:static_cast<ODRListNumberFormat>(
+                               label.number_format())
+                    bullet:label.is_bulleted() ? to_nsstring(label.bullet())
+                                               : nil];
       },
       nil);
 }
@@ -975,6 +993,7 @@ list_levels(const std::vector<odr::ListLevel> &levels) {
     _family = definition.has_family() ? to_nsstring(definition.family()) : nil;
     _levels = list_levels(definition.levels());
     _canRestart = definition.can_restart();
+    _numbersHeadings = definition.numbers_headings();
   }
   return self;
 }

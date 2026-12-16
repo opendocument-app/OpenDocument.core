@@ -703,3 +703,21 @@ TEST(CffFontTest, BuilderRejectsInvalidGlyphSets) {
   EXPECT_THROW((void)build_cff("TooMany", too_many, 0, 0, {}),
                std::runtime_error);
 }
+
+TEST(CffFontTest, SubroutinesThatMultiplyEnd) {
+  // each but the last calls the next 32 times: 32^9 calls
+  std::vector<std::string> subroutines;
+  for (int i = 0; i < 9; ++i) {
+    std::string body;
+    for (int call = 0; call < 32; ++call) {
+      body += static_cast<char>(i + 1 - 107 + 139);
+      body += static_cast<char>(29);
+    }
+    subroutines.push_back(body);
+  }
+  subroutines.emplace_back(1, static_cast<char>(11));
+  const std::string glyph{static_cast<char>(-107 + 139), static_cast<char>(29)};
+  EXPECT_EQ(
+      CffFont(build_cff(391, "TestFont", glyph, subroutines)).advance_width(1),
+      500);
+}

@@ -5,7 +5,6 @@
 #include <odr/logger.hpp>
 
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -127,9 +126,9 @@ std::variant<Object, std::string> CMapParser::read_token() {
   }
 }
 
-void CMapParser::read_codespacerange(const std::uint32_t n, CMap &cmap) {
+void CMapParser::read_codespacerange(CMap &cmap) {
   m_parser.skip_whitespace_and_comments();
-  for (std::uint32_t i = 0; i < n; ++i) {
+  while (m_parser.peek_string()) {
     std::string low = m_parser.read_object().as_string();
     m_parser.skip_whitespace_and_comments();
     std::string high = m_parser.read_object().as_string();
@@ -145,9 +144,9 @@ void CMapParser::read_codespacerange(const std::uint32_t n, CMap &cmap) {
   }
 }
 
-void CMapParser::read_bfchar(const std::uint32_t n, CMap &cmap) {
+void CMapParser::read_bfchar(CMap &cmap) {
   m_parser.skip_whitespace_and_comments();
-  for (std::uint32_t i = 0; i < n; ++i) {
+  while (m_parser.peek_string()) {
     std::string code = m_parser.read_object().as_string();
     m_parser.skip_whitespace_and_comments();
     std::string destination = m_parser.read_object().as_string();
@@ -163,9 +162,9 @@ void CMapParser::read_bfchar(const std::uint32_t n, CMap &cmap) {
   }
 }
 
-void CMapParser::read_bfrange(const std::uint32_t n, CMap &cmap) {
+void CMapParser::read_bfrange(CMap &cmap) {
   m_parser.skip_whitespace_and_comments();
-  for (std::uint32_t i = 0; i < n; ++i) {
+  while (m_parser.peek_string()) {
     std::string low = m_parser.read_object().as_string();
     m_parser.skip_whitespace_and_comments();
     std::string high = m_parser.read_object().as_string();
@@ -234,9 +233,9 @@ void CMapParser::read_bfrange(const std::uint32_t n, CMap &cmap) {
   }
 }
 
-void CMapParser::read_cidchar(const std::uint32_t n, CMap &cmap) {
+void CMapParser::read_cidchar(CMap &cmap) {
   m_parser.skip_whitespace_and_comments();
-  for (std::uint32_t i = 0; i < n; ++i) {
+  while (m_parser.peek_string()) {
     std::string code = m_parser.read_object().as_string();
     m_parser.skip_whitespace_and_comments();
     const Object cid = m_parser.read_object();
@@ -253,9 +252,9 @@ void CMapParser::read_cidchar(const std::uint32_t n, CMap &cmap) {
   }
 }
 
-void CMapParser::read_cidrange(const std::uint32_t n, CMap &cmap) {
+void CMapParser::read_cidrange(CMap &cmap) {
   m_parser.skip_whitespace_and_comments();
-  for (std::uint32_t i = 0; i < n; ++i) {
+  while (m_parser.peek_string()) {
     std::string low = m_parser.read_object().as_string();
     m_parser.skip_whitespace_and_comments();
     std::string high = m_parser.read_object().as_string();
@@ -292,39 +291,26 @@ void CMapParser::read_cidrange(const std::uint32_t n, CMap &cmap) {
 CMap CMapParser::parse_cmap() {
   CMap cmap;
 
-  std::optional<std::int64_t> last_int;
   while (true) {
     m_parser.skip_whitespace_and_comments();
     if (m_parser.geti() == eof) {
       break;
     }
     const Token token = read_token();
-    if (const auto *object = std::get_if<Object>(&token)) {
-      last_int = object->as_integer_opt();
-    } else {
-      // A bad count loses only its own block: the records then pass through
-      // this loop as operands.
-      const auto read_records =
-          [&](void (CMapParser::*read)(std::uint32_t, CMap &)) {
-            if (!last_int.has_value() || *last_int < 0 ||
-                *last_int > std::numeric_limits<std::uint32_t>::max()) {
-              ODR_WARNING(m_logger, "pdf: skipping CMap block with an invalid "
-                                    "record count");
-              return;
-            }
-            (this->*read)(static_cast<std::uint32_t>(*last_int), cmap);
-          };
+    // the count ahead of a block is not read: its records are the strings that
+    // follow, whatever a writer counted
+    if (std::holds_alternative<std::string>(token)) {
       if (const std::string &command = std::get<std::string>(token);
           command == "begincodespacerange") {
-        read_records(&CMapParser::read_codespacerange);
+        read_codespacerange(cmap);
       } else if (command == "beginbfchar") {
-        read_records(&CMapParser::read_bfchar);
+        read_bfchar(cmap);
       } else if (command == "beginbfrange") {
-        read_records(&CMapParser::read_bfrange);
+        read_bfrange(cmap);
       } else if (command == "begincidchar") {
-        read_records(&CMapParser::read_cidchar);
+        read_cidchar(cmap);
       } else if (command == "begincidrange") {
-        read_records(&CMapParser::read_cidrange);
+        read_cidrange(cmap);
       } else if (command == "endcmap") {
         break;
       } else if (command == "usecmap") {
@@ -337,7 +323,6 @@ CMap CMapParser::parse_cmap() {
                     "pdf: unresolved 'usecmap'; local codespace not treated as "
                     "authoritative");
       }
-      last_int.reset();
     }
   }
 

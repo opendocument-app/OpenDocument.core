@@ -3840,3 +3840,112 @@ TEST(DocumentEdit, a_list_switched_whole_replays_as_the_page_sends_it) {
   EXPECT_EQ(outline(document.root_element()),
             "before | (•{a (◦{x})} •{b} •{c}) | after");
 }
+
+TEST(DocumentEdit, docx_a_section_stays_with_its_last_paragraph) {
+  const Document document = docx_of(
+      R"(<w:p><w:r><w:t>a</w:t></w:r></w:p>)"
+      R"(<w:p><w:pPr><w:sectPr><w:type w:val="one"/></w:sectPr></w:pPr>)"
+      R"(<w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p>)");
+  const auto sections = [&] {
+    const std::string xml = part_of(document, "word/document.xml");
+    std::string result;
+    for (std::size_t at = 0; at < xml.size(); ++at) {
+      const std::string_view rest = std::string_view(xml).substr(at);
+      if (rest.starts_with("<w:p>")) {
+        result += '|';
+      } else if (rest.starts_with("<w:sectPr>")) {
+        result += 'S';
+      } else if (rest.starts_with("<w:t>")) {
+        result += rest[5];
+      }
+    }
+    return result;
+  };
+  ASSERT_EQ(sections(), "|a|Sb|c");
+
+  const Paragraph b = nth_paragraph(document, 1).as_paragraph();
+  const Paragraph next = document.split_paragraph(b, {});
+  EXPECT_EQ(sections(), "|a||Sb|c");
+  document.merge_paragraph_with_next(b);
+  EXPECT_EQ(sections(), "|a|Sb|c");
+  static_cast<void>(document.unmerge_paragraph(b, {}, next.identifier()));
+  EXPECT_EQ(sections(), "|a||Sb|c");
+}
+
+TEST(DocumentEdit, docx_a_merge_and_its_undo_keep_what_is_not_modelled) {
+  const auto text = [](const std::string &of) {
+    return "<w:r><w:t>" + of + "</w:t></w:r>";
+  };
+  const std::string start = R"(<w:commentRangeStart w:id="0"/>)";
+  const std::string end = R"(<w:commentRangeEnd w:id="0"/>)";
+  const std::string error = R"(<w:proofErr w:type="spellStart"/>)";
+  const auto tag = [&](const std::string &of) {
+    return "<w:smartTag>" + text(of) + "</w:smartTag>";
+  };
+  const std::vector<std::pair<std::string, std::string>> cases{
+      {text("a"), start + text("b") + end},
+      {start + text("a") + end, text("b")},
+      {start + text("a"), text("b") + end},
+      {text("a"), tag("1") + text("b") + tag("2") + text("c")},
+      {tag("1") + text("a") + tag("1"), tag("1") + text("b") + tag("1")},
+      {text("a") + error, error + text("b") + error + text("c") + error},
+      {text("a"), start + end},
+      {start + end, text("b")},
+      {start, end},
+  };
+  for (const auto &[left, right] : cases) {
+    const Document document =
+        docx_of("<w:p>" + left + "</w:p><w:p>" + right + "</w:p>");
+    const auto body = [&] {
+      const std::string xml = part_of(document, "word/document.xml");
+      const std::size_t begin = xml.find("<w:body>") + 8;
+      return xml.substr(begin, xml.find("</w:body>") - begin);
+    };
+    const Paragraph a = nth_paragraph(document, 0).as_paragraph();
+    const Element last = last_child(a);
+    const ElementIdentifier b = nth_paragraph(document, 1).identifier();
+    const std::string before = body();
+
+    for (int round = 0; round < 2; ++round) {
+      document.merge_paragraph_with_next(a);
+      EXPECT_TRUE(body().starts_with("<w:p>" + left + right + "</w:p>"))
+          << body();
+      static_cast<void>(document.unmerge_paragraph(a, last, b));
+      EXPECT_EQ(body(), before);
+    }
+  }
+}
+
+TEST(DocumentEdit,
+     pptx_a_run_removed_before_a_split_comes_back_after_its_undo) {
+  const std::string field =
+      R"(<a:fld id="{0}" type="slidenum"><a:t>1</a:t></a:fld>)";
+  for (const bool at_start : {true, false}) {
+    const Document document =
+        pptx_of("<a:p><a:r><a:t>a</a:t></a:r><a:r><a:t>b</a:t></a:r>" + field +
+                "<a:r><a:t>c</a:t></a:r></a:p>");
+    const std::string before = part_of(document, "ppt/slides/slide1.xml");
+    const Paragraph paragraph =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    const Element a = paragraph.first_child();
+    const Element c = last_child(paragraph);
+
+    document.remove(c);
+    static_cast<void>(
+        document.split_paragraph(paragraph, at_start ? Element() : a));
+    document.merge_paragraph_with_next(paragraph);
+    document.restore(c.identifier());
+    EXPECT_EQ(part_of(document, "ppt/slides/slide1.xml"), before);
+  }
+}
+
+TEST(DocumentEdit, docx_a_split_at_the_start_takes_the_end_of_a_range_along) {
+  const Document document =
+      docx_of(R"(<w:p><w:commentRangeStart w:id="0"/><w:r><w:t>b</w:t></w:r>)"
+              R"(<w:commentRangeEnd w:id="0"/></w:p>)");
+  static_cast<void>(
+      document.split_paragraph(nth_paragraph(document, 0).as_paragraph(), {}));
+  const std::string xml = part_of(document, "word/document.xml");
+  EXPECT_LT(xml.find("<w:commentRangeStart"), xml.find("<w:t>b"));
+  EXPECT_LT(xml.find("<w:t>b"), xml.find("<w:commentRangeEnd"));
+}

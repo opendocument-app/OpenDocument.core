@@ -178,8 +178,9 @@ NS_SWIFT_NAME(PdfImage)
 @property(nonatomic, readonly) int64_t width;
 /// In samples, `/Height`; 0 where the file states none.
 @property(nonatomic, readonly) int64_t height;
-/// The image as a browser shows it: a jpeg as the file has it, anything else
-/// as a png. Empty for a stencil mask and where the image cannot be decoded.
+/// The image as a browser shows it: a jpeg, converted to rgb where needed,
+/// without its soft mask, or a png with its mask applied. Empty for a stencil
+/// mask and where the image cannot be decoded.
 @property(nonatomic, readonly) NSData *data;
 /// `image/jpeg` or `image/png`; empty with `data`.
 @property(nonatomic, readonly, copy) NSString *mimeType;

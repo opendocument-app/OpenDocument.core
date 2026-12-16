@@ -90,6 +90,10 @@ export interface ListDefinition {
   /** Where a label change reaches more lists than those of `style`: in
    * docx, every `w:numId` of one `w:abstractNum`. */
   family?: string;
+  /** `false` where no item can start the numbering again, as in pptx. */
+  restarts?: false;
+  /** `true` where the items are all headings, as docx states them. */
+  headings?: true;
   levels: ListLevel[];
 }
 
@@ -202,10 +206,13 @@ export interface InsertedSlide {
 }
 
 /** What `Document.applyTransaction` did: the session's revision after it,
- * the ids it created and the ops that take it back, null where one has none. */
+ * the ids it created, the ops it applied and those that take it back, null
+ * where one has none. */
 export interface EditResult {
   revision: number;
   ids: Record<string, number>;
+  /** The ops as applied, rebased onto the revision: what to broadcast. */
+  ops: object[];
   inverse: object[] | null;
 }
 
@@ -226,7 +233,8 @@ export interface TextBoxPlacement {
 }
 
 /** Why a rendered page refused an edit: `reason` of `odr.onEditRefused`.
- * `lastPage` is also the one of `odr.onAnnotationRefused`. */
+ * `odr.onAnnotationRefused` has `lastPage` too, and `partialDocument` where the
+ * view shows only some pages of a pdf, which then cannot be arranged. */
 export type EditRefusalReason =
   | "newLine"
   | "formula"
@@ -452,7 +460,7 @@ export interface PdfImage {
   /** In samples; 0 where the file states none. */
   width: number;
   height: number;
-  /** A jpeg as the file has it, anything else as a png. Empty for a stencil
+  /** A jpeg, converted to rgb where needed, or a png. Empty for a stencil
    * mask and where the image cannot be decoded. */
   data: Uint8Array;
   /** `image/jpeg` or `image/png`; empty with `data`. */
@@ -764,7 +772,7 @@ export declare class Document {
    * A slide goes with what the format keeps for it, and its view from the
    * next `listViews`.
    * @throws OdrError `UnsupportedOperation` where the engine cannot write,
-   *   `invalid_argument` for an id this document does not hold.
+   *   `OdrError` for an id this document does not hold.
    */
   removeElement(id: number): this;
   insertTextBefore(anchorId: number, text: string): number;
@@ -774,13 +782,13 @@ export declare class Document {
    * States `style` on one run and leaves what it does not name. A property
    * set is written, never removed; `highlight: null` takes a highlight away.
    * The same object the page's `odr.editing.format` takes.
-   * @throws OdrError `invalid_argument` for a property it does not know
+   * @throws OdrError for a property it does not know
    */
   setTextStyle(id: number, style: TextStyle): this;
   /**
    * States `style` on the cell at (`column`, `row`) of the `sheet`-th sheet
    * and leaves what it does not name.
-   * @throws OdrError `invalid_argument` for a property it does not know
+   * @throws OdrError for a property it does not know
    */
   setCellStyle(sheet: number, column: number, row: number, style: CellStyle): this;
   /** `setCellStyle` on every cell of the row, also past what the file states. */
@@ -789,37 +797,37 @@ export declare class Document {
   setColumnStyle(sheet: number, column: number, style: CellStyle): this;
   /**
    * Inserts `count` empty rows at `row`, shifting cells and references.
-   * @throws OdrError `unsupported_operation` if the edit cuts a merge or
+   * @throws OdrError `UnsupportedOperation` if the edit cuts a merge or
    * pushes a cell off-grid.
    */
   insertRows(sheet: number, row: number, count: number): this;
   /**
    * Deletes `count` rows at `row`; deleted references become `#REF!`.
-   * @throws OdrError `unsupported_operation` if the edit cuts a merge.
+   * @throws OdrError `UnsupportedOperation` if the edit cuts a merge.
    */
   deleteRows(sheet: number, row: number, count: number): this;
   /**
    * Inserts `count` empty columns at `column`, shifting cells and references.
-   * @throws OdrError `unsupported_operation` if the edit cuts a merge or
+   * @throws OdrError `UnsupportedOperation` if the edit cuts a merge or
    * pushes a cell off-grid.
    */
   insertColumns(sheet: number, column: number, count: number): this;
   /**
    * Deletes `count` columns at `column`; deleted references become `#REF!`.
-   * @throws OdrError `unsupported_operation` if the edit cuts a merge.
+   * @throws OdrError `UnsupportedOperation` if the edit cuts a merge.
    */
   deleteColumns(sheet: number, column: number, count: number): this;
   /**
    * Recalculates stale formulas and stores their results; save does this after
    * edits. Empty for a document that is no spreadsheet.
-   * @throws OdrError `unsupported_operation` if repeated formulas exceed the
+   * @throws OdrError `UnsupportedOperation` if repeated formulas exceed the
    * recalculation limit.
    */
   recalculate(): Recalculation;
   /**
    * States `style` on one paragraph and leaves what it does not name. The
    * same object the page's `odr.editing.format` takes.
-   * @throws OdrError `invalid_argument` for a property or a value it does
+   * @throws OdrError for a property or a value it does
    * not know
    */
   setParagraphStyle(id: number, style: ParagraphStyle): this;
@@ -829,7 +837,7 @@ export declare class Document {
    * Puts a paragraph into `list` - of the list before it where that has the
    * style, else of the one after, else of a new one - or out of its list
    * where `list` is `null`; the items after it count on.
-   * @throws OdrError `unsupported_operation` for a level more than one
+   * @throws OdrError `UnsupportedOperation` for a level more than one
    * deeper than the item before
    */
   setParagraphList(id: number, list: ParagraphList | null): this;
@@ -843,27 +851,27 @@ export declare class Document {
    * The number a paragraph's list item starts the numbering at - the first
    * item of a list that continues no other, and one given a start - or
    * `null` where it counts on.
-   * @throws OdrError `value_not_stated` where it is in no list
+   * @throws OdrError `ValueNotStated` where it is in no list
    */
   listStart(id: number): number | null;
   /**
    * Starts the numbering again at `start`, from 1, at a paragraph's list
    * item, or lets it count on where `start` is `null`; on the first item of
    * a list, `null` continues the nearest numbered list before it.
-   * @throws OdrError `unsupported_operation` for a nested item, a bulleted
+   * @throws OdrError `UnsupportedOperation` for a nested item, a bulleted
    * level or a paragraph in no list
    */
   setListStart(id: number, start: number | null): this;
   /**
    * How a paragraph's level of its list marks its items.
-   * @throws OdrError `value_not_stated` where it is in no list
+   * @throws OdrError `ValueNotStated` where it is in no list
    */
-  listLabel(id: number): ListLabel;
+  listLabel(id: number): ListLabel | { format: 'none' };
   /**
    * Marks the items at a paragraph's level, in every list of its list's
    * style, with `label`: another number format for a numbered level,
    * another glyph for a bulleted one.
-   * @throws OdrError `unsupported_operation` for a switch between the two,
+   * @throws OdrError `UnsupportedOperation` for a switch between the two,
    * which is `setParagraphList`'s, and for a paragraph in no list
    */
   setListLabel(id: number, label: ListLabel): this;
@@ -910,13 +918,13 @@ export declare class Spreadsheet extends Document {
   /**
    * An empty sheet at `index` among the sheets; an empty `name` takes the
    * first free `SheetN`. The views list it from the next `listViews`.
-   * @throws OdrError `invalid_argument` for a name another sheet has,
+   * @throws OdrError for a name another sheet has,
    * ignoring case, or one Excel and LibreOffice refuse.
    */
   insertSheet(index: number, name?: string): this;
   /**
    * Removes the `sheet`-th sheet; a reference to it becomes `#REF!`.
-   * @throws OdrError `invalid_argument` for the last sheet of a workbook.
+   * @throws OdrError for the last sheet of a workbook.
    */
   removeSheet(sheet: number): this;
   /** Puts the `sheet`-th sheet at `index` among the sheets, counted after the

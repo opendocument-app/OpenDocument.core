@@ -214,8 +214,10 @@ public:
       const Path file_path(file_walker.path());
       const File file = m_filesystem.open(file_path.string());
       const std::string name = file_path.basename();
+      // an encrypted entry is only named
+      const bool readable = file.impl()->is_readable();
       const HtmlResourceLocation location =
-          locate_entry(state, file_path, file);
+          readable ? locate_entry(state, file_path, file) : std::nullopt;
 
       out.write_element_begin("tr");
 
@@ -254,7 +256,8 @@ public:
       if (const std::optional<std::string> href =
               location.has_value()
                   ? std::optional(xml::escape_attribute(*location))
-                  : entry_data_url(file, mime_type_of(file_path));
+              : readable ? entry_data_url(file, mime_type_of(file_path))
+                         : std::nullopt;
           href.has_value()) {
         out.write_element_begin(
             "a", HtmlElementOptions()

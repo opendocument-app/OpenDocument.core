@@ -221,5 +221,14 @@ TEST(magic, short_stream) {
   EXPECT_EQ(magic::file_type(one_byte), FileType::unknown);
 
   std::istringstream two_bytes("BM");
-  EXPECT_EQ(magic::file_type(two_bytes), FileType::bitmap_image_file);
+  EXPECT_EQ(magic::file_type(two_bytes), FileType::unknown);
+}
+
+TEST(magic, words_are_not_signatures) {
+  EXPECT_EQ(magic::file_type("BMI,weight,height,name\n1,2,3,4\n"),
+            FileType::unknown);
+  EXPECT_EQ(magic::file_type("true"), FileType::unknown);
+  EXPECT_EQ(magic::file_type("true story"), FileType::unknown);
+  EXPECT_EQ(magic::file_type("ttcf is a tag"), FileType::unknown);
+  EXPECT_EQ(magic::file_type("ID3 is a tag"), FileType::unknown);
 }

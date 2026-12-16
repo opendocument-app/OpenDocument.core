@@ -694,7 +694,112 @@
           refusals
         );
         odr.editing.disconnect();
-      })();
+      })().then(wholeObjects);
+
+      function wholeObjects() {
+      note("selections and whole objects");
+      var gif = "R0lGODlhAQABAAAAACw=";
+      function paragraph(id, inner) {
+        return '<x-p style="display:block;" data-odr-id="' + id + '">' + (inner || "<br>") + "</x-p>";
+      }
+      function run(id, text) {
+        return '<x-s data-odr-id="' + id + '">' + text + "</x-s><wbr>";
+      }
+      function comment(id) {
+        return '<x-annotation tabindex="0" contenteditable="false" data-odr-id="' + id +
+          '"><aside contenteditable="true">' + paragraph(id + 1, run(id + 2, "note")) + "</aside></x-annotation>";
+      }
+      function picture(id) {
+        return '<div style="position:relative;display:inline-block;width:2cm;height:1cm;" data-odr-id="' + id +
+          '"><img style="width:100%;height:100%" alt="" src="data:image/gif;base64,' + gif + '"></div>';
+      }
+      function show(html) {
+        reset();
+        odr.editing.disable();
+        flow.innerHTML = html;
+        odr.editing.committed();
+        odr.editing.enable();
+        refusals = [];
+      }
+      function select(from, fromOffset, to, toOffset) {
+        window.getSelection().setBaseAndExtent(from, fromOffset, to, toOffset);
+      }
+      function names() {
+        return ops().map(function (op) { return op.op; }).join();
+      }
+
+      show(paragraph(20, '<x-s data-odr-id="21">foo</x-s>' + comment(22) + '<x-s data-odr-id="25">bar</x-s><wbr>'));
+      byId(24).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      range = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0) : null;
+      check("a press in a comment's text does not select the comment",
+        range === null || !range.intersectsNode(byId(22)) || byId(22).contains(range.startContainer),
+        range && range.startContainer.nodeName);
+      select(byId(21).firstChild, 0, byId(25).firstChild, 3);
+      odr.editing.format({ bold: true });
+      check("a format across a comment leaves its text",
+        ops().every(function (op) { return op.id !== 24; }) && ops().length === 2, ops());
+
+      show(paragraph(20, run(21, "a")) + paragraph(22) + paragraph(23, run(24, "b")) + paragraph(25) + paragraph(26, run(27, "c")));
+      select(byId(22), 0, byId(25), 0);
+      input("deleteContentBackward");
+      check("a selection between two empty paragraphs is no caret",
+        ops().length === 0 && refusals.join() === "range", [ops(), refusals]);
+
+      show(paragraph(20, run(21, "a")) + paragraph(22, picture(23) + "<wbr>") + paragraph(24, run(25, "b")));
+      byId(23).firstChild.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      input("deleteContentBackward");
+      check("a picture alone in its paragraph goes too", byId(23) === null && removed(23), ops());
+
+      show(paragraph(20, run(21, "hello")));
+      caret(byId(21).firstChild, 3);
+      input("insertText", "x");
+      odr.editing.undo();
+      input("insertText", "y");
+      check("undo puts the caret back", byId(21).textContent === "helylo", byId(21).textContent);
+
+      show(paragraph(20, run(21, "hello")));
+      select(byId(21).firstChild, 0, byId(21).firstChild, 5);
+      [{ color: "red" }, { highlight: 5 }, { size: "huge" }, { bold: "yes" }].forEach(function (style) {
+        check("a style core does not read is refused: " + JSON.stringify(style),
+          odr.editing.format(style) === false && ops().length === 0, ops());
+      });
+      check("and one it reads is not", odr.editing.format({ color: "#ff0000" }) !== false && ops().length === 1, ops());
+
+      show(paragraph(20, run(21, "hello")));
+      caret(byId(21).firstChild, 2);
+      input("insertParagraph");
+      odr.editing.undo();
+      odr.editing.committed();
+      odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+      check("a session has nothing to redo from before it", odr.editing.redo() === false);
+      odr.editing.disconnect();
+
+      show(paragraph(20, '<x-s data-odr-id="21">a</x-s>' + picture(22) + "<wbr>") + paragraph(23, run(24, "b")));
+      caret(byId(20), 2);
+      odr.editing.insertTable({ rows: 1, columns: 1 });
+      check("a table after a picture that ends its paragraph follows it",
+        flow.querySelector("table") !== null &&
+          (byId(20).compareDocumentPosition(flow.querySelector("table")) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+        names());
+
+      show(paragraph(20, picture(22) + "<wbr>") + paragraph(23, run(24, "b")));
+      caret(byId(20), 0);
+      odr.editing.insertTable({ rows: 1, columns: 1 });
+      check("and one before a picture that opens it goes ahead",
+        (byId(20).compareDocumentPosition(flow.querySelector("table")) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,
+        names());
+
+      // a drawn shape has a paragraph even where it holds no text
+      show('<div data-odr-id="30" style="position:relative;width:4cm;height:3cm;">' +
+        '<svg style="position:absolute;width:100%;height:100%"></svg>' + paragraph(31) + "</div>" + paragraph(20, run(21, "a")));
+      [["beside", byId(30).firstChild, true], ["on", byId(31), false]].forEach(function (press) {
+        window.getSelection().removeAllRanges();
+        var taken = !press[1].dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })
+        );
+        check("a press " + press[0] + " the text of a shape " + (press[2] ? "selects it" : "does not"), taken === press[2]);
+      });
+      }
     </script>
   </body>
 </html>

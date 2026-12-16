@@ -17,11 +17,36 @@ using odr::apple::to_nsdata;
 using odr::apple::to_nsstring;
 using odr::apple::to_string;
 
+ODR_SAME_ENUM(ODRPdfObjectTypeNull, odr::PdfObjectType::null);
+ODR_SAME_ENUM(ODRPdfObjectTypeBoolean, odr::PdfObjectType::boolean);
+ODR_SAME_ENUM(ODRPdfObjectTypeInteger, odr::PdfObjectType::integer);
+ODR_SAME_ENUM(ODRPdfObjectTypeReal, odr::PdfObjectType::real);
+ODR_SAME_ENUM(ODRPdfObjectTypeString, odr::PdfObjectType::string);
+ODR_SAME_ENUM(ODRPdfObjectTypeName, odr::PdfObjectType::name);
+ODR_SAME_ENUM(ODRPdfObjectTypeArray, odr::PdfObjectType::array);
+ODR_SAME_ENUM(ODRPdfObjectTypeDictionary, odr::PdfObjectType::dictionary);
 ODR_SAME_ENUM(ODRPdfObjectTypeReference, odr::PdfObjectType::reference);
+ODR_SAME_ENUM(ODRPdfTextRenderingModeFill, odr::PdfTextRenderingMode::fill);
+ODR_SAME_ENUM(ODRPdfTextRenderingModeStroke, odr::PdfTextRenderingMode::stroke);
+ODR_SAME_ENUM(ODRPdfTextRenderingModeFillStroke,
+              odr::PdfTextRenderingMode::fill_stroke);
+ODR_SAME_ENUM(ODRPdfTextRenderingModeInvisible,
+              odr::PdfTextRenderingMode::invisible);
+ODR_SAME_ENUM(ODRPdfTextRenderingModeFillClip,
+              odr::PdfTextRenderingMode::fill_clip);
+ODR_SAME_ENUM(ODRPdfTextRenderingModeStrokeClip,
+              odr::PdfTextRenderingMode::stroke_clip);
+ODR_SAME_ENUM(ODRPdfTextRenderingModeFillStrokeClip,
+              odr::PdfTextRenderingMode::fill_stroke_clip);
 ODR_SAME_ENUM(ODRPdfTextRenderingModeClip, odr::PdfTextRenderingMode::clip);
+ODR_SAME_ENUM(ODRPdfLineCapButt, odr::PdfLineCap::butt);
+ODR_SAME_ENUM(ODRPdfLineCapRound, odr::PdfLineCap::round);
 ODR_SAME_ENUM(ODRPdfLineCapProjectingSquare,
               odr::PdfLineCap::projecting_square);
+ODR_SAME_ENUM(ODRPdfLineJoinMiter, odr::PdfLineJoin::miter);
+ODR_SAME_ENUM(ODRPdfLineJoinRound, odr::PdfLineJoin::round);
 ODR_SAME_ENUM(ODRPdfLineJoinBevel, odr::PdfLineJoin::bevel);
+ODR_SAME_ENUM(ODRPdfPathSegmentTypeLine, odr::PdfPathSegmentType::line);
 ODR_SAME_ENUM(ODRPdfPathSegmentTypeCubic, odr::PdfPathSegmentType::cubic);
 
 @interface ODRPdfSubpath ()

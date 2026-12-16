@@ -7,6 +7,8 @@
 #include <odr/exceptions.hpp>
 #include <odr/file.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <exception>
 #include <sstream>
 
@@ -41,12 +43,30 @@ NSString *apple::to_nsstring(const std::string &string) {
 }
 
 NSString *apple::to_nsstring(std::string_view string) {
-  NSString *result = [[NSString alloc] initWithBytes:string.data()
-                                              length:string.size()
-                                            encoding:NSUTF8StringEncoding];
-  // odrcore hands out bytes out of the document, which are not always valid
-  // UTF-8; losing the string entirely is worse than replacing it
-  return result != nil ? result : @"";
+  const auto decode = [](const std::string_view bytes) {
+    return [[NSString alloc] initWithBytes:bytes.data()
+                                    length:bytes.size()
+                                  encoding:NSUTF8StringEncoding];
+  };
+  if (NSString *const result = decode(string); result != nil) {
+    return result;
+  }
+  // a name out of a document is not always UTF-8: what is not reads as U+FFFD,
+  // as in the other bindings
+  NSMutableString *const result = [NSMutableString string];
+  while (!string.empty()) {
+    NSString *character = nil;
+    std::size_t length = 1;
+    for (; length <= std::min<std::size_t>(4, string.size()); ++length) {
+      character = decode(string.substr(0, length));
+      if (character != nil) {
+        break;
+      }
+    }
+    [result appendString:character != nil ? character : @"\uFFFD"];
+    string.remove_prefix(character != nil ? length : 1);
+  }
+  return result;
 }
 
 NSData *apple::to_nsdata(const std::string &bytes) {

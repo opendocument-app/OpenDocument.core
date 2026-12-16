@@ -41,7 +41,7 @@ An editable page records the user's edits as an op log, and
 | pdf | yes | no | Own parser. Encrypted files are decrypted. Supports annotation. |
 | pages, key, numbers | yes | no | Apple iWork. Text and tables. No styles, images, masters, presenter notes, number formats or merged cells. Password-protected files are decrypted. |
 | rtf | yes | no | Body text only. |
-| md | yes | no | CommonMark plus GitHub extensions. No raw html, images or horizontal rules. A `.md` or `.markdown` name selects it for text input; unnamed bytes need `FileType::markdown`. |
+| md | yes | yes | CommonMark plus GitHub extensions. No raw html, images or horizontal rules. A `.md` or `.markdown` name selects it for text input; unnamed bytes need `FileType::markdown`. |
 | txt | yes | yes | |
 | csv | yes | yes | Cell values only. Saves as UTF-8. |
 | json, xml | yes | no | |

@@ -2,13 +2,19 @@
 #include <odr/html.hpp>
 #include <odr/odr.hpp>
 
+#include <odr/internal/common/file.hpp>
+#include <odr/internal/common/path.hpp>
 #include <odr/internal/html/html_service.hpp>
 #include <odr/internal/html/html_writer.hpp>
+#include <odr/internal/zip/zip_archive.hpp>
 
 #include <gtest/gtest.h>
 
 #include <memory>
 #include <ostream>
+#include <sstream>
+#include <string>
+#include <utility>
 
 using namespace odr;
 namespace ihtml = odr::internal::html;
@@ -63,4 +69,30 @@ TEST(HtmlExport, failed_pages_and_resources_are_reported) {
         static_cast<void>(view.bring_offline("output/html_export_failure")),
         FileWriteError);
   }
+}
+
+TEST(HtmlExport, an_encrypted_archive_entry_is_named_only) {
+  odr::internal::zip::ZipArchive archive;
+  for (const std::string name : {"secret.txt", "plain.txt"}) {
+    archive.insert_file(
+        std::end(archive), odr::internal::RelPath(name),
+        std::make_shared<odr::internal::MemoryFile>(std::string("text")));
+  }
+  std::ostringstream out;
+  archive.save(out);
+  std::string bytes = std::move(out).str();
+  // general purpose bit 0, at 8 of the first central directory header and at 6
+  // of its local one
+  bytes[bytes.find("PK\x01\x02") + 8] |= 1;
+  bytes[6] |= 1;
+
+  std::ostringstream html;
+  html::translate(open(File::from_memory(bytes)), {})
+      .list_views()
+      .at(0)
+      .write_html(html);
+  const std::string listing = std::move(html).str();
+  EXPECT_NE(listing.find("secret.txt"), std::string::npos);
+  EXPECT_EQ(listing.find(R"(download="secret.txt")"), std::string::npos);
+  EXPECT_NE(listing.find(R"(download="plain.txt")"), std::string::npos);
 }

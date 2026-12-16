@@ -42,7 +42,8 @@
   /// counts once it ends.
   odr.onAnnotationChange = function () {};
   // `{reason, page}`: `lastPage` where `removePage` would leave no page of the
-  // document's own.
+  // document's own, `partialDocument` where a page call would arrange a document
+  // of which the view shows only some pages.
   odr.onAnnotationRefused = function (event) {
     console.warn("annotation refused: " + event.reason);
   };
@@ -1031,6 +1032,14 @@
     ) {
       if (typeof odr.onAnnotationRefused === "function") {
         odr.onAnnotationRefused({ reason: "lastPage", page: op.index });
+      }
+      return false;
+    }
+    // the arrangement names every page the document keeps, and this view does
+    // not know them all
+    if (document.body.hasAttribute("data-odr-partial")) {
+      if (typeof odr.onAnnotationRefused === "function") {
+        odr.onAnnotationRefused({ reason: "partialDocument", page: op.index });
       }
       return false;
     }

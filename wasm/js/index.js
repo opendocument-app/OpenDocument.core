@@ -133,7 +133,7 @@ export class Document {
   }
 
   // Applies one transaction a connected page submitted, rolling back reversible edits on failure,
-  // and answers `{revision, ids, inverse}`; see `odr.editing.connect`.
+  // and answers `{revision, ids, ops, inverse}`; see `odr.editing.connect`.
   applyTransaction(transaction) {
     const text = typeof transaction === 'string' ? transaction : JSON.stringify(transaction);
     return JSON.parse(unwrap(this.#core.applyTransaction(this.#handle, text)));

@@ -75,15 +75,18 @@ struct State {
     m_patterns[reference] = pattern;
   }
 
-  /// The `Pages` nodes on the current `/Kids` path. The page tree is required
-  /// to be acyclic (ISO 32000-1 7.7.3.2); without this a `/Kids` cycle recurses
-  /// until the stack overflows. `enter_pages` returns false on re-entry.
+  /// Whether the `Pages` node @p reference is the first of its name and not too
+  /// deep. The nodes are a tree (ISO 32000-1 7.7.3.2); one that is named twice
+  /// makes a loop, or pages that double with each level.
   [[nodiscard]] bool enter_pages(const ObjectReference &reference) {
-    return m_active_pages.insert(reference).second;
+    constexpr std::size_t max_depth = 256;
+    if (m_pages_depth == max_depth || !m_pages.insert(reference).second) {
+      return false;
+    }
+    ++m_pages_depth;
+    return true;
   }
-  void leave_pages(const ObjectReference &reference) {
-    m_active_pages.erase(reference);
-  }
+  void leave_pages() { --m_pages_depth; }
 
 private:
   DocumentParser *m_parser{};
@@ -104,18 +107,18 @@ private:
   /// since a tiling pattern's `/Resources` may name patterns (even itself).
   std::map<ObjectReference, Pattern *> m_patterns;
 
-  std::set<ObjectReference> m_active_pages;
+  std::set<ObjectReference> m_pages;
+  std::size_t m_pages_depth{0};
 };
 
 /// RAII counterpart of `State::enter_pages` / `State::leave_pages`.
 class PagesScope {
 public:
   PagesScope(State &state, const ObjectReference &reference)
-      : m_state{&state}, m_reference{reference},
-        m_entered{state.enter_pages(reference)} {}
+      : m_state{&state}, m_entered{state.enter_pages(reference)} {}
   ~PagesScope() {
     if (m_entered) {
-      m_state->leave_pages(m_reference);
+      m_state->leave_pages();
     }
   }
   PagesScope(const PagesScope &) = delete;
@@ -125,9 +128,25 @@ public:
 
 private:
   State *m_state;
-  ObjectReference m_reference;
   bool m_entered;
 };
+
+/// Runs @p read. What fails there costs only that, with a warning that @p what
+/// does not decode.
+template <typename Read>
+void read_part(const DocumentParser &parser, const std::string &what,
+               Read &&read) {
+  try {
+    std::forward<Read>(read)();
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const UnauthenticatedReadError &) {
+    throw;
+  } catch (const std::exception &e) {
+    ODR_WARNING(parser.logger(),
+                "pdf: " << what << " does not decode: " << e.what());
+  }
+}
 
 /// Normalize /Rotate to {0, 90, 180, 270}: the spec requires a multiple of 90,
 /// but real files carry 360 and negatives.
@@ -661,11 +680,16 @@ void parse_font_dictionary(State &state, const Dictionary &dictionary,
   // 7.3.8); anything else (`null`, a name) carries no CMap.
   if (const Object &to_unicode = dictionary.get("ToUnicode");
       to_unicode.is_reference()) {
-    const std::string stream =
-        parser.read_decoded_stream(to_unicode.as_reference());
-    util::stream::ViewStream ss(stream);
-    CMapParser cmap_parser(ss, parser.logger());
-    font.cmap = cmap_parser.parse_cmap();
+    const IndirectObject object = parser.read_object(to_unicode.as_reference());
+    if (object.has_stream) {
+      read_part(parser, "/ToUnicode " + to_unicode.as_reference().to_string(),
+                [&] {
+                  const std::string stream = parser.read_decoded_stream(object);
+                  util::stream::ViewStream ss(stream);
+                  CMapParser cmap_parser(ss, parser.logger());
+                  font.cmap = cmap_parser.parse_cmap();
+                });
+    }
   }
 
   if (is_type0) {
@@ -961,18 +985,10 @@ void parse_image_data(DocumentParser &parser, const Dictionary &dictionary,
 /// decode, so only that stream is left out.
 std::string read_content_stream(DocumentParser &parser,
                                 const ObjectReference &reference) {
-  try {
-    return parser.read_decoded_stream(reference);
-  } catch (const std::bad_alloc &) {
-    throw;
-  } catch (const UnauthenticatedReadError &) {
-    throw;
-  } catch (const std::exception &e) {
-    ODR_WARNING(parser.logger(), "pdf: content stream "
-                                     << reference
-                                     << " does not decode: " << e.what());
-    return {};
-  }
+  std::string result;
+  read_part(parser, "content stream " + reference.to_string(),
+            [&] { result = parser.read_decoded_stream(reference); });
+  return result;
 }
 
 XObject *parse_x_object(State &state, const ObjectReference &reference,
@@ -1021,21 +1037,13 @@ XObject *parse_x_object(State &state, const ObjectReference &reference,
     const bool image_mask =
         dictionary.get("ImageMask").as_bool_opt().value_or(false);
     // an image that does not decode is left out, not the page
-    try {
+    read_part(parser, "image " + reference.to_string(), [&] {
       if (image_mask) {
         parse_stencil_mask(parser, dictionary, object, *x_object);
       } else {
         parse_image_data(parser, dictionary, object, *x_object, resources);
       }
-    } catch (const std::bad_alloc &) {
-      throw;
-    } catch (const UnauthenticatedReadError &) {
-      throw;
-    } catch (const std::exception &e) {
-      ODR_WARNING(parser.logger(), "pdf: image "
-                                       << reference
-                                       << " does not decode: " << e.what());
-    }
+    });
     return x_object;
   }
   if (subtype != "Form") {
@@ -1179,7 +1187,8 @@ Pattern *parse_pattern(State &state, const ObjectReference &reference,
       }
     }
     if (object.has_stream) {
-      pattern->content = parser.read_decoded_stream(object);
+      read_part(parser, "tiling pattern " + reference.to_string(),
+                [&] { pattern->content = parser.read_decoded_stream(object); });
     }
     if (dictionary.has_value("Resources")) {
       pattern->resources = parse_resources(state, dictionary["Resources"]);
@@ -1528,31 +1537,36 @@ Page *parse_page(State &state, const ObjectReference &reference,
     for (const Object &annotation : annotations.as_array()) {
       // entries are usually indirect references, but inline annotation
       // dictionaries are equally valid (12.5.2)
-      if (annotation.is_reference()) {
-        if (Annotation *parsed =
-                parse_annotation(state, annotation.as_reference());
-            parsed != nullptr) {
-          page->annotations.push_back(parsed);
+      read_part(parser, "an annotation of page " + reference.to_string(), [&] {
+        if (annotation.is_reference()) {
+          if (Annotation *parsed =
+                  parse_annotation(state, annotation.as_reference());
+              parsed != nullptr) {
+            page->annotations.push_back(parsed);
+          }
+        } else if (annotation.is_dictionary()) {
+          page->annotations.push_back(
+              parse_annotation(state, annotation.as_dictionary()));
         }
-      } else if (annotation.is_dictionary()) {
-        page->annotations.push_back(
-            parse_annotation(state, annotation.as_dictionary()));
-      }
+      });
     }
   }
 
   return page;
 }
 
+/// Null for a node the tree has named already, or one too deep.
 Pages *parse_pages(State &state, const ObjectReference &reference,
                    PageAttributes attributes) {
+  DocumentParser &parser = state.parser();
   const PagesScope scope(state, reference);
   if (!scope.entered()) {
-    throw std::runtime_error("cyclic PDF page tree at " +
-                             reference.to_string());
+    ODR_WARNING(parser.logger(), "pdf: skipping page tree node "
+                                     << reference
+                                     << ", named twice or too deep");
+    return nullptr;
   }
 
-  DocumentParser &parser = state.parser();
   Document &document = state.document();
 
   auto *pages = document.create_element<Pages>();
@@ -1567,19 +1581,21 @@ Pages *parse_pages(State &state, const ObjectReference &reference,
   if (!dictionary.has_key("Kids")) {
     ODR_WARNING(parser.logger(),
                 "pdf: page tree node " << reference << " is a page");
-    pages->count = 1;
     pages->kids.push_back(
         parse_page(state, reference, dictionary, pages, attributes));
     return pages;
   }
-  pages->count = dictionary["Count"].as_integer();
 
   // this node overlays its own inheritable attributes before recursing
   attributes.overlay(dictionary);
 
-  for (const Object &kid : dictionary["Kids"].as_array()) {
+  const Object kids = parser.resolve_object_copy(dictionary["Kids"]);
+  for (const Object &kid : kids.as_array()) {
     try {
-      pages->kids.push_back(parse_page_or_pages(state, kid, pages, attributes));
+      if (Element *child = parse_page_or_pages(state, kid, pages, attributes);
+          child != nullptr) {
+        pages->kids.push_back(child);
+      }
     } catch (const std::bad_alloc &) {
       throw;
     } catch (const UnauthenticatedReadError &) {
@@ -1648,13 +1664,14 @@ Catalog *parse_catalog(State &state, const ObjectReference &reference) {
   return catalog;
 }
 
-bool root_is_a_dictionary(DocumentParser &parser, const Dictionary &trailer) {
+bool root_is_a_catalog(DocumentParser &parser, const Dictionary &trailer) {
   const Object root = trailer.get("Root");
   if (!root.is_reference()) {
     return false;
   }
   try {
-    return parser.read_object(root.as_reference()).object.is_dictionary();
+    const Object &catalog = parser.read_object(root.as_reference()).object;
+    return catalog.is_dictionary() && catalog.as_dictionary().has_key("Pages");
   } catch (const std::exception &) {
     return false;
   }
@@ -1910,7 +1927,14 @@ DocumentParser::read_object_stream(const ObjectReference &reference) {
 
 std::string DocumentParser::read_object_stream(const IndirectObject &object) {
   Object length = object.object.as_dictionary().get("Length");
-  resolve_object(length);
+  try {
+    resolve_object(length);
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const std::exception &e) {
+    ODR_WARNING(logger(), "pdf: stream /Length does not read: " << e.what());
+    length = Object();
+  }
 
   in().clear();
   // a stream object always carries a stream position
@@ -2124,7 +2148,7 @@ void DocumentParser::recover_xref() {
 
   // a /Root that names no object, such as one with the wrong generation, is
   // searched for as a missing one is
-  if (!root_is_a_dictionary(*this, m_trailer)) {
+  if (!root_is_a_catalog(*this, m_trailer)) {
     recover_root();
   }
   // the catalog search above may run before a decryptor exists; what it read

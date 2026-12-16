@@ -168,4 +168,4 @@ implementation serves Android, iOS (`AVSpeechSynthesizer`) and the browser
 
 - Announcing tables ("table, 3 columns") and pictures.
 - Reading headers, footers and the list numbering.
-- The descriptions of pictures: the renderer writes none yet.
+- Speaking the descriptions of pictures, which the page has as `alt`.

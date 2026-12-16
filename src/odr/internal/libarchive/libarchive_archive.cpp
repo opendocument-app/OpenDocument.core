@@ -4,7 +4,9 @@
 #include <odr/file.hpp>
 
 #include <odr/internal/abstract/file.hpp>
+#include <odr/internal/common/file.hpp>
 #include <odr/internal/common/filesystem.hpp>
+#include <odr/internal/util/string_util.hpp>
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -43,6 +45,7 @@ void support(archive *const handle, const FileType file_type) {
     archive_read_support_format_tar(handle);
     // a single compressed file, which is not a tar
     archive_read_support_format_raw(handle);
+    archive_read_support_format_empty(handle);
     return;
   default:
     throw UnsupportedFileType(file_type);
@@ -332,6 +335,8 @@ public:
     return std::make_unique<EntryStream>(m_reader, m_index);
   }
 
+  [[nodiscard]] bool is_readable() const override { return !m_encrypted; }
+
 private:
   std::shared_ptr<EntryReader> m_reader;
   std::size_t m_index{0};
@@ -358,7 +363,7 @@ std::optional<AbsPath> entry_path(const std::string &pathname) {
 std::string raw_entry_name(const std::string &archive_name) {
   const Path path(archive_name);
   const std::string name = path.basename();
-  const std::string extension = path.extension();
+  const std::string extension = util::string::to_lower(path.extension());
   if (extension == "gz" && name.size() > 3) {
     return name.substr(0, name.size() - 3);
   }
@@ -443,6 +448,12 @@ LibarchiveArchive::LibarchiveArchive(
     }
 
     reader.skip_data();
+  }
+
+  if (reader.format() == ARCHIVE_FORMAT_EMPTY) {
+    const std::string name = raw_entry_name(file->name());
+    add({.path = AbsPath("/" + name),
+         .file = std::make_shared<MemoryFile>(std::string(), name)});
   }
 }
 

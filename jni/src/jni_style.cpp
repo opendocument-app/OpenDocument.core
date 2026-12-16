@@ -638,14 +638,16 @@ jobject make_text_style(JNIEnv *env, const odr::TextStyle &style) {
       env, "app/opendocument/core/TextStyle",
       "(Ljava/lang/String;Lapp/opendocument/core/Measure;II"
       "Ljava/lang/Boolean;Ljava/lang/Boolean;Ljava/lang/String;"
-      "Lapp/opendocument/core/Color;Lapp/opendocument/core/Color;I)V",
+      "Lapp/opendocument/core/Color;Lapp/opendocument/core/Color;I"
+      "Ljava/lang/Boolean;)V",
       make_string_opt(env, style.font_name), make_measure(env, style.font_size),
       enum_code(style.font_weight), enum_code(style.font_style),
       box_boolean(env, style.font_underline),
       box_boolean(env, style.font_line_through),
       make_string_opt(env, style.font_shadow),
       make_color(env, style.font_color),
-      make_color(env, style.background_color), enum_code(style.font_position));
+      make_color(env, style.background_color), enum_code(style.font_position),
+      box_boolean(env, style.hidden));
 }
 
 jobject make_paragraph_style(JNIEnv *env, const odr::ParagraphStyle &style) {

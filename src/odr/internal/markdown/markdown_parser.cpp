@@ -179,6 +179,102 @@ std::size_t line_end(const std::string_view source,
   return newline == std::string_view::npos ? source.size() : newline + 1;
 }
 
+/// Where the items or rows that hold no text end, right below a block.
+struct TextlessTail final {
+  std::size_t end{0};
+  /// What follows may be the block's or another's.
+  bool ambiguous{false};
+};
+
+/// The @ref TextlessTail of a table whose last text ends at @p begin, the start
+/// of a line.
+TextlessTail table_tail(const std::string_view source,
+                        const std::size_t begin) {
+  std::size_t end = begin;
+  while (end < source.size()) {
+    const std::size_t next = line_end(source, end);
+    const std::string_view line = source.substr(end, next - end);
+    if (!line.contains('|') || !opens_blocks(line)) {
+      break;
+    }
+    end = next;
+  }
+  return {.end = end};
+}
+
+/// Whether @p line, with no text, is an item of a list with @p mark or of one
+/// in it, whose content starts at @p column.
+bool is_own_item(const std::string_view line, const char mark,
+                 const std::size_t column) {
+  const std::size_t indent = line.find_first_not_of(" \t");
+  if (indent >= column || line.starts_with('\t')) {
+    return true;
+  }
+  const std::size_t at = line.find_first_not_of("0123456789", indent);
+  return at != std::string_view::npos && line[at] == mark;
+}
+
+/// As @ref table_tail, of a list with @p mark whose items start at @p column.
+TextlessTail list_tail(const std::string_view source, const std::size_t begin,
+                       const char mark, const std::size_t column) {
+  TextlessTail result{.end = begin};
+  bool apart = false;
+  for (std::size_t at = begin; at < source.size();) {
+    const std::size_t next = line_end(source, at);
+    const std::string_view line = source.substr(at, next - at);
+    at = next;
+    if (util::string::trim_view(line).empty()) {
+      apart = true;
+      continue;
+    }
+    if (!opens_blocks(line) || line.contains("```") || line.contains("~~~") ||
+        line.contains('|') || line.contains('>') ||
+        !is_own_item(line, mark, column)) {
+      break;
+    }
+    if (apart) {
+      result.ambiguous = true;
+      break;
+    }
+    result.end = next;
+  }
+  return result;
+}
+
+/// As @ref table_tail, of a quote.
+TextlessTail quote_tail(const std::string_view source,
+                        const std::size_t begin) {
+  // how deep a line is quoted, and what it says
+  const auto unquote = [](const std::string_view line) {
+    const std::size_t at = line.find_first_not_of("> \t\r\n");
+    const std::string_view prefix = line.substr(0, at);
+    return std::pair(std::ranges::count(prefix, '>'),
+                     at == std::string_view::npos
+                         ? std::string_view()
+                         : util::string::trim_view(line.substr(at)));
+  };
+  const std::size_t above = line_begin(source, begin - 1);
+  const auto [depth, text] = unquote(source.substr(above, begin - above));
+  TextlessTail result{.end = begin};
+  while (result.end < source.size()) {
+    const std::size_t next = line_end(source, result.end);
+    const std::string_view line = source.substr(result.end, next - result.end);
+    if (!util::string::trim_view(line).starts_with('>')) {
+      break;
+    }
+    const auto [line_depth, rest] = unquote(line);
+    // an item beside the last one of a list in the quote
+    const bool item =
+        (rest == "-" || rest == "+" || rest == "*") && text.starts_with(rest);
+    if (line_depth > depth || (!rest.empty() && !item)) {
+      // a line of only `>` stays too: it sets the two apart
+      return {.end = begin, .ambiguous = true};
+    }
+    result.end = next;
+  }
+  return result;
+}
+
 /// The source each top-level block takes: whole lines, the fences of a code
 /// block it starts or ends with, and a setext underline. A block with no text
 /// in the source has none, and is not written anew.
@@ -260,6 +356,29 @@ void assign_sources(ElementRegistry &registry,
         end = next;
       }
       break;
+    }
+    std::optional<TextlessTail> tail;
+    if (const ElementType type = registry.element_at(child).type;
+        type == ElementType::table) {
+      tail = table_tail(source, end);
+    } else if (type == ElementType::list && !extent.last_fenced) {
+      const ElementRegistry::List &list = registry.list_element_at(child);
+      const std::size_t column =
+          list.type == ListType::ordered
+              ? registry.list_item_element_at(
+                            registry.element_at(child).last_child_id)
+                        .marker.size() +
+                    1
+              : 2;
+      tail = list_tail(source, end, list.mark, column);
+    } else if (type == ElementType::group && !extent.last_fenced) {
+      tail = quote_tail(source, end);
+    }
+    if (tail.has_value()) {
+      end = tail->end;
+      if (tail->ambiguous) {
+        registry.set_lossy(child);
+      }
     }
     registry.set_source(child, {begin, end});
     previous_end = end;

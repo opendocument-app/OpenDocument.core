@@ -1,5 +1,7 @@
 package app.opendocument.core;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -19,7 +21,7 @@ public final class ListCount {
     this.level = level;
     this.definition = definition;
     this.restarts = restarts;
-    this.above = List.of(above);
+    this.above = Collections.unmodifiableList(Arrays.asList(above));
   }
 
   public String counter() {

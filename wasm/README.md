@@ -88,8 +88,9 @@ and the page refuses the rest with code 1010, `outOfScope`.
 `example/index.html` wires the whole surface.
 
 `doc.isEditable()` and `doc.isSavable()` answer for this document, where
-`doc.capabilities()` answers for the format. ODF, docx, pptx, xlsx and txt
-save. Anything else throws `UnsupportedOperation`. A txt saves as UTF-8.
+`doc.capabilities()` answers for the format. ODF, docx, pptx, xlsx, csv,
+md and txt save. Anything else throws `UnsupportedOperation`. A csv, md or txt
+saves as UTF-8.
 
 A pdf takes markup annotations through `doc.isAnnotatable()` and
 `doc.annotate(annotations)`.

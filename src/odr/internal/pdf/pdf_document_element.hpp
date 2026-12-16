@@ -65,7 +65,6 @@ struct Catalog final : Element {
 
 struct Pages final : Element {
   std::vector<Element *> kids;
-  std::uint32_t count{0};
 };
 
 struct Page final : Element {

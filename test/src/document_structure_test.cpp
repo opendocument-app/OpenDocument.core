@@ -210,6 +210,57 @@ TEST_P(DocumentInsertSheet, a_formula_reading_a_removed_sheet_shows_ref) {
   EXPECT_EQ(sheet_at(document, 0).cell(0, 0).value().number(), 7);
 }
 
+TEST(DocumentStructure, xlsx_a_sheet_takes_the_name_of_a_removed_one) {
+  const Document document = create_document(FileType::office_open_xml_workbook);
+  const Sheet old = document.as_spreadsheet().insert_sheet(1, "Data");
+  document.remove(old);
+  const Sheet added = document.as_spreadsheet().insert_sheet(1, "Data");
+  added.set_cell(0, 0, CellValue("new"));
+  sheet_at(document, 0)
+      .set_cell(1, 0, CellValue().with_formula("Data!A1&\"er\""));
+
+  EXPECT_THROW(document.restore(old.identifier()), std::invalid_argument);
+
+  const Document saved = reopen(document);
+  EXPECT_EQ(sheet_names(saved), (std::vector<std::string>{"Sheet1", "Data"}));
+  EXPECT_EQ(sheet_at(saved, 1).cell(0, 0).value().text(), "new");
+  EXPECT_EQ(sheet_at(saved, 0).cell(1, 0).value().formula(), "Data!A1&\"er\"");
+}
+
+TEST(DocumentStructure, xlsx_a_restored_sheet_stands_beside_one_added_since) {
+  const Document document = create_document(FileType::office_open_xml_workbook);
+  const Sheet two = document.as_spreadsheet().insert_sheet(1, "Two");
+  two.set_cell(0, 0, CellValue("two"));
+  document.remove(two);
+  const Sheet three = document.as_spreadsheet().insert_sheet(0, "Three");
+  three.set_cell(0, 0, CellValue("three"));
+  document.restore(two.identifier());
+
+  const Document saved = reopen(document);
+  EXPECT_EQ(sheet_names(saved),
+            (std::vector<std::string>{"Three", "Sheet1", "Two"}));
+  EXPECT_EQ(sheet_at(saved, 0).cell(0, 0).value().text(), "three");
+  EXPECT_EQ(sheet_at(saved, 2).cell(0, 0).value().text(), "two");
+}
+
+TEST_P(DocumentInsertSheet, a_restore_refuses_a_name_taken_since) {
+  const Document document = create_document(GetParam());
+  const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");
+  data.set_cell(0, 0, CellValue("old"));
+  document.remove(data);
+  const Sheet taker = document.as_spreadsheet().insert_sheet(0, "data");
+
+  EXPECT_THROW(document.restore(data.identifier()), std::invalid_argument);
+  EXPECT_EQ(sheet_names(document),
+            (std::vector<std::string>{"data", "Sheet1"}));
+
+  document.remove(taker);
+  document.restore(data.identifier());
+  const Document saved = reopen(document);
+  EXPECT_EQ(sheet_names(saved), (std::vector<std::string>{"Sheet1", "Data"}));
+  EXPECT_EQ(sheet_at(saved, 1).cell(0, 0).value().text(), "old");
+}
+
 TEST_P(DocumentInsertSheet, a_restored_sheet_is_read_again) {
   const Document document = create_document(GetParam());
   const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");

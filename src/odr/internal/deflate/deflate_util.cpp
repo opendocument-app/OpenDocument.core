@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -50,6 +51,13 @@ struct Inflater::State {
   bool finished{false};
 
   explicit State(const Format f) : format{f} {
+    // miniz copies from before the start of a damaged stream, so its window
+    // must not hold what the heap did
+    stream.zalloc = [](void *, const std::size_t items,
+                       const std::size_t size) {
+      return std::calloc(items, size);
+    };
+    stream.zfree = [](void *, void *address) { std::free(address); };
     // Negative window bits: no wrapper. The zlib header is checked here.
     if (mz_inflateInit2(&stream, -MZ_DEFAULT_WINDOW_BITS) != MZ_OK) {
       throw std::runtime_error("deflate: cannot initialise inflater");

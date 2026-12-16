@@ -563,6 +563,9 @@ CffFont::charstring_width(const std::uint16_t glyph) const {
   // "width").
   constexpr std::size_t max_operands = 48;
   constexpr std::size_t max_call_depth = 10;
+  // subroutines that call each other several times multiply
+  constexpr std::size_t max_calls = 1000;
+  std::size_t calls = 0;
   std::vector<double> operands;
   std::vector<std::pair<std::string_view, std::size_t>> callers;
   std::string_view d = slice(m_charstrings[glyph]);
@@ -616,7 +619,8 @@ CffFont::charstring_width(const std::uint16_t glyph) const {
     case cs_callgsubr: {
       const std::vector<Range> &subrs =
           op == cs_callsubr ? local_subrs : m_global_subrs;
-      if (operands.empty() || callers.size() == max_call_depth) {
+      if (operands.empty() || callers.size() == max_call_depth ||
+          ++calls > max_calls) {
         return std::nullopt;
       }
       const double index = operands.back() + subr_bias(subrs.size());

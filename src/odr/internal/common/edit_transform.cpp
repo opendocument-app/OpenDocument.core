@@ -392,6 +392,66 @@ std::optional<nlohmann::json> cell_past(nlohmann::json cell,
   return cell;
 }
 
+/// Whether @p op says in @p field what @p other says in @p other_field.
+bool same_field(const nlohmann::json &op, const char *const field,
+                const nlohmann::json &other, const char *const other_field,
+                const nlohmann::json *aliases) {
+  return op.contains(field) && other.contains(other_field) &&
+         same_id(op.at(field), other.at(other_field), aliases);
+}
+
+/// Whether what @p op and @p other leave depends on which runs first, beyond
+/// what @ref past rewrites. Asked both ways round.
+bool order_matters(const nlohmann::json &op, const nlohmann::json &other,
+                   const nlohmann::json *aliases) {
+  const std::string name = op.at("op").get<std::string>();
+  const std::string over = other.at("op").get<std::string>();
+
+  // two elements put at one place
+  for (const char *const field : {"after", "before", "parent"}) {
+    if (same_field(op, field, other, field, aliases)) {
+      return true;
+    }
+  }
+  // the end of a paragraph moves with its split and its merge
+  if ((over == "splitParagraph" || over == "mergeParagraph") &&
+      same_field(op, "parent", other, "paragraph", aliases)) {
+    return true;
+  }
+  // a new paragraph copies the one before it, and lands next to it
+  if (name == "insertParagraph" &&
+      (over == "splitParagraph" || over == "mergeParagraph") &&
+      same_field(op, "after", other, "paragraph", aliases)) {
+    return true;
+  }
+  if ((name == "setParagraphStyle" || is_list_op(name)) &&
+      ((over == "splitParagraph" &&
+        same_field(op, "id", other, "paragraph", aliases)) ||
+       (over == "insertParagraph" &&
+        same_field(op, "id", other, "after", aliases)))) {
+    return true;
+  }
+  // so does a new run, where a split only cuts after one
+  if (name == "setTextStyle" && over != "splitParagraph" &&
+      (same_field(op, "id", other, "after", aliases) ||
+       same_field(op, "id", other, "before", aliases))) {
+    return true;
+  }
+  // a label is the list's, which the paragraphs do not name
+  if (name == "setListLabel" && over == "setListLabel") {
+    return true;
+  }
+  if (is_axis_op(name) && is_axis_op(over)) {
+    // `paragraphs` names one per new cell, which the other axis counts
+    return op.contains("paragraphs") &&
+           name.ends_with("Rows") != over.ends_with("Rows") &&
+           same_field(op, "id", other, "id", aliases);
+  }
+  // a formula names cells, of any sheet, that rows and columns move
+  return name == "setCell" && is_axis_op(over) && other.contains("sheet") &&
+         op.at("value").at("type") == "formula";
+}
+
 /// Rewrites @p op to run after @p applied, both made on the same document.
 /// @p first is true where the session ordered @p op first.
 Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
@@ -403,6 +463,11 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
     if (names(op, id, aliases)) {
       return conflict(op, applied);
     }
+  }
+
+  if (order_matters(op, applied, aliases) ||
+      order_matters(applied, op, aliases)) {
+    return conflict(op, applied);
   }
 
   // two text ops naming no element both edit a plain file's whole text

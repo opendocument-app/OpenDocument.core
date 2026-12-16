@@ -161,9 +161,13 @@ TextEncoding encoding_by_zeros(const std::string_view probe) {
 }
 
 /// Whether more than 2% of @p probe are control characters text does not use.
-bool is_binary(const std::string_view probe) {
-  const auto controls = std::ranges::count_if(probe, [](const char c) {
+/// @p separators lets those pass that logs and exports put between fields.
+bool is_binary(const std::string_view probe, const bool separators) {
+  const auto controls = std::ranges::count_if(probe, [&](const char c) {
     const auto byte = static_cast<std::uint8_t>(c);
+    if (separators && (byte == 0x01 || in(byte, 0x1c, 0x1f))) {
+      return false;
+    }
     return in(byte, 0x00, 0x06) || in(byte, 0x0e, 0x19) ||
            in(byte, 0x1c, 0x1f) || byte == 0x7f;
   });
@@ -568,7 +572,8 @@ TextEncoding encoding::detect(const std::string_view probe,
       by_zeros != TextEncoding::unknown) {
     return by_zeros;
   }
-  if (is_binary(probe)) {
+  const bool utf8 = is_utf8(probe, cut_off);
+  if (is_binary(probe, utf8)) {
     return TextEncoding::unknown;
   }
   if (std::ranges::none_of(probe, [](const char c) {
@@ -578,7 +583,7 @@ TextEncoding encoding::detect(const std::string_view probe,
     return by_escapes == TextEncoding::unknown ? TextEncoding::utf8
                                                : by_escapes;
   }
-  if (is_utf8(probe, cut_off)) {
+  if (utf8) {
     return TextEncoding::utf8;
   }
   const std::optional<MultiByteCandidate> by_multi_byte =

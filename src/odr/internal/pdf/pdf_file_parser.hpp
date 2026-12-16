@@ -51,6 +51,11 @@ public:
   std::pair<Xref, Dictionary> recover_xref();
 
 private:
+  /// Whether an object ends at the current position, at `endobj`, which is
+  /// consumed, or, where that is missing, at the next object, a
+  /// cross-reference section or the end of the file.
+  [[nodiscard]] bool take_object_end_();
+
   ObjectParser m_parser;
   Logger m_logger;
 };

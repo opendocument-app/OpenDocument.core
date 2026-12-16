@@ -21,8 +21,9 @@ public final class PdfImage extends NativeResource {
   }
 
   /**
-   * The image as a browser shows it: a jpeg as the file has it, anything else as a png. Empty for
-   * a stencil mask and where the image cannot be decoded.
+   * The image as a browser shows it: a jpeg, converted to rgb where needed, without its soft mask,
+   * or a png with its mask applied. Empty for a stencil mask and where the image cannot be
+   * decoded.
    */
   public byte[] data() {
     return dataNative(handle());

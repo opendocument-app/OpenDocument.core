@@ -492,49 +492,48 @@ std::optional<ReadAnimation> read_animation(const pugi::xml_node slide,
     return std::nullopt;
   }
   result.paragraph = std::string_view(result.target.name()) == "a:p";
-  ReadAnimation &animation = result;
-  animation.step = step;
-  animation.delay = delay + condition_delay(effect) / 1000;
+  result.step = step;
+  result.delay = delay + condition_delay(effect) / 1000;
 
   const std::string_view preset_class = effect.attribute("presetClass").value();
-  animation.kind = preset_class == "entr"   ? AnimationKind::entrance
-                   : preset_class == "exit" ? AnimationKind::exit
-                                            : AnimationKind::emphasis;
-  if (animation.kind != AnimationKind::emphasis) {
+  result.kind = preset_class == "entr"   ? AnimationKind::entrance
+                : preset_class == "exit" ? AnimationKind::exit
+                                         : AnimationKind::emphasis;
+  if (result.kind != AnimationKind::emphasis) {
     switch (effect.attribute("presetID").as_uint()) {
     case 2:
-      animation.effect = AnimationEffect::fly;
+      result.effect = AnimationEffect::fly;
       break;
     case 10:
-      animation.effect = AnimationEffect::fade;
+      result.effect = AnimationEffect::fade;
       break;
     case 16:
-      animation.effect = AnimationEffect::split;
+      result.effect = AnimationEffect::split;
       break;
     case 22:
-      animation.effect = AnimationEffect::wipe;
+      result.effect = AnimationEffect::wipe;
       break;
     case 23:
     case 53:
-      animation.effect = AnimationEffect::zoom;
+      result.effect = AnimationEffect::zoom;
       break;
     default:
       break;
     }
   }
-  if (animation.effect == AnimationEffect::fly ||
-      animation.effect == AnimationEffect::wipe) {
-    animation.direction =
+  if (result.effect == AnimationEffect::fly ||
+      result.effect == AnimationEffect::wipe) {
+    result.direction =
         preset_direction(effect.attribute("presetSubtype").as_uint(),
-                         animation.kind == AnimationKind::entrance);
+                         result.kind == AnimationKind::entrance);
   }
   // the effect lasts until its last behaviour ends
   for (const pugi::xpath_node behaviour : effect.select_nodes(".//p:cTn")) {
     const pugi::xml_node node = behaviour.node();
     if (const pugi::xml_attribute duration = node.attribute("dur");
         duration && std::string_view(duration.value()) != "indefinite") {
-      animation.duration =
-          std::max(animation.duration,
+      result.duration =
+          std::max(result.duration,
                    (condition_delay(node) + duration.as_double()) / 1000);
     }
   }
@@ -2336,13 +2335,8 @@ public:
   }
   [[nodiscard]] std::optional<std::string>
   image_description(const ElementIdentifier element_id) const override {
-    const pugi::xml_attribute description = get_node(element_id)
-                                                .parent()
-                                                .child("p:nvPicPr")
-                                                .child("p:cNvPr")
-                                                .attribute("descr");
-    return description ? std::optional<std::string>(description.value())
-                       : std::nullopt;
+    return read_image_description(
+        get_node(element_id).parent().child("p:nvPicPr").child("p:cNvPr"));
   }
 
 private:

@@ -106,6 +106,11 @@ private:
 
   static constexpr Sector MaxSector = 0xFFFFFFFA;
 
+  /// The sectors of the chain from @p start, up to its end or to where it
+  /// breaks. Only a read past that fails, so a file is readable up to it.
+  [[nodiscard]] std::vector<Sector> read_chain(std::istream &in,
+                                               Sector start) const;
+
   void read_stream(std::istream &in, Sector start, std::vector<Sector> &chain,
                    std::uint64_t offset, char *buffer,
                    std::uint64_t length) const;
@@ -124,14 +129,14 @@ private:
   [[nodiscard]] std::uint64_t
   sector_offset_to_address(const SectorOffset &sector_offset) const;
 
+  /// The absolute address of @p offset in the stream that @p chain holds.
+  [[nodiscard]] std::uint64_t chain_address(const std::vector<Sector> &chain,
+                                            std::uint64_t offset) const;
+
   [[nodiscard]] std::uint64_t
-  mini_sector_offset_to_address(std::istream &in,
-                                const SectorOffset &sector_offset) const;
+  mini_sector_offset_to_address(const SectorOffset &sector_offset) const;
 
-  /// Follows the sector chain to the requested offset.
-  [[nodiscard]] SectorOffset
-  normalize_sector_offset(std::istream &in, SectorOffset sector_offset) const;
-
+  /// Follows the mini sector chain to the requested offset.
   [[nodiscard]] SectorOffset
   normalize_mini_sector_offset(std::istream &in,
                                SectorOffset sector_offset) const;
@@ -145,7 +150,9 @@ private:
   CompoundFileEntry m_root{};
   std::uint64_t m_sector_size{512};
   std::uint64_t m_mini_sector_size{64};
-  std::uint32_t m_mini_stream_start_sector{0};
+  std::vector<Sector> m_directory;
+  std::vector<Sector> m_mini_fat;
+  std::vector<Sector> m_mini_stream;
 };
 
 } // namespace odr::internal::cfb::impl

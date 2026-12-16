@@ -178,7 +178,6 @@ NS_SWIFT_NAME(DirectionalString)
 /// property `nil`, and a `nil` property is left alone on the run.
 NS_SWIFT_NAME(TextStyle)
 @interface ODRTextStyle : NSObject
-/// Read only: `setStyle:` refuses it.
 @property(nonatomic, nullable, copy) NSString *fontName;
 @property(nonatomic, nullable) ODRMeasure *fontSize;
 /// `ODRFontWeight`, boxed.
@@ -196,6 +195,9 @@ NS_SWIFT_NAME(TextStyle)
 @property(nonatomic, nullable) NSValue *backgroundColor;
 /// `ODRFontPosition`, boxed.
 @property(nonatomic, nullable) NSNumber *fontPosition;
+/// `BOOL`, boxed: whether the document hides the text. Read only: `setStyle:`
+/// does not write it.
+@property(nonatomic, nullable) NSNumber *hidden;
 
 /// Every property `nil`.
 - (instancetype)init;

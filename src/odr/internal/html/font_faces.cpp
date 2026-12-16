@@ -15,10 +15,13 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -45,6 +48,8 @@ struct FaceFile {
   bool url{false};
   /// What a resource of the view holds; none for a url.
   std::optional<File> file;
+  /// How far the file's weight is from the face's.
+  std::int32_t distance{0};
 };
 
 struct FaceKey {
@@ -65,17 +70,24 @@ void offer(Offers &offers, std::map<std::string, std::string> &names,
   // one rule per family, however its sources spell it
   const std::string &name =
       names.try_emplace(util::string::to_lower(family), family).first->second;
-  offers[name][key].try_emplace(source, file);
+  const auto [it, added] = offers[name][key].try_emplace(source, file);
+  if (!added && file.distance < it->second.distance) {
+    it->second = file;
+  }
 }
 
 void offer_directory(Offers &offers, std::map<std::string, std::string> &names,
                      const std::string &path, const std::size_t source,
                      const Logger &logger) {
   std::error_code error;
-  for (auto it = std::filesystem::recursive_directory_iterator(path, error);
+  // the order of a directory is not specified
+  std::set<std::filesystem::path> files;
+  for (auto it = std::filesystem::recursive_directory_iterator(
+           path, std::filesystem::directory_options::skip_permission_denied,
+           error);
        !error && it != std::filesystem::recursive_directory_iterator();
        it.increment(error)) {
-    if (!it->is_regular_file(error)) {
+    if (std::error_code ignored; !it->is_regular_file(ignored)) {
       continue;
     }
     const std::string extension =
@@ -83,17 +95,25 @@ void offer_directory(Offers &offers, std::map<std::string, std::string> &names,
     if (extension != ".ttf" && extension != ".otf" && extension != ".ttc") {
       continue;
     }
-    std::ifstream in(it->path(), std::ios::binary);
+    files.insert(it->path());
+  }
+  if (error) {
+    ODR_WARNING(logger,
+                "font source: cannot list " << path << ": " << error.message());
+  }
+  for (const std::filesystem::path &file : files) {
+    std::ifstream in(file, std::ios::binary);
     const std::optional<font::sfnt::FaceName> face =
         font::sfnt::read_face_name(util::stream::read(in));
     if (!face.has_value()) {
-      ODR_WARNING(logger, "font source: cannot read " << it->path().string());
+      ODR_WARNING(logger, "font source: cannot read " << file.string());
       continue;
     }
     offer(offers, names, face->family, {face->bold, face->italic}, source,
-          {.location = it->path().string(),
+          {.location = file.string(),
            .url = false,
-           .file = File::from_disk(it->path().string())});
+           .file = File::from_disk(file.string()),
+           .distance = std::abs(face->weight - (face->bold ? 700 : 400))});
   }
 }
 

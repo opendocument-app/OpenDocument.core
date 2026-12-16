@@ -862,13 +862,22 @@
     });
   }
 
+  var defaultTimeout = 30000;
+
+  function timeLimit(options) {
+    var limit = options && options.timeout;
+    // a longer delay than a timer takes would end at once
+    return typeof limit === "number" && limit >= 0
+      ? Math.min(limit, 0x7fffffff)
+      : defaultTimeout;
+  }
+
   // Loads what a print needs, as `beforeprint` cannot wait for it: every
   // chunk, and the fonts and images of the page. Always resolves, and reports
   // to `odr.onPrintReady`, at the latest after `timeout` milliseconds (30000):
   // `{complete}`, false where a chunk did not load or the time ran out. An
   // image or a font that fails to load does not count.
   odr.preparePrint = function (options) {
-    var limit = options && options.timeout;
     var all = Array.prototype.slice.call(chunks);
     var layout = null;
     var over = false;
@@ -903,10 +912,7 @@
     var late = new Promise(function (resolve) {
       timer = setTimeout(
         resolve,
-        // a longer delay than a timer takes would end at once
-        typeof limit === "number" && limit >= 0
-          ? Math.min(limit, 0x7fffffff)
-          : 30000,
+        timeLimit(options),
         false
       );
     });
@@ -1119,14 +1125,26 @@
     if (single && paginationRoot !== null) {
       // Typing past the foot of the page or an undo elsewhere; not a relayout
       // that puts the caret back on its page while the reader is on another.
-      var caretIndex = null;
+      var caretAt = null;
       document.addEventListener("selectionchange", function () {
         var page = caretPage();
-        var index = page === null ? null : pageIndex(page);
-        if (index === null || index === caretIndex) {
+        if (page === null) {
           return;
         }
-        caretIndex = index;
+        var selection = window.getSelection();
+        var at = odr.documentView.sourcePoint(
+          selection.focusNode,
+          selection.focusOffset
+        );
+        var same =
+          at !== null &&
+          caretAt !== null &&
+          at.element === caretAt.element &&
+          at.offset === caretAt.offset;
+        caretAt = at;
+        if (same) {
+          return;
+        }
         if (page !== currentPage) {
           turnTo(page, true);
         }
@@ -1205,11 +1223,11 @@
       if (!paginating()) {
         return false;
       }
+      endSeek();
       if (single) {
-        endSeek();
         want(index);
       } else {
-        odr.setPosition({ page: index });
+        seekTo({ page: index }, null, defaultTimeout, null);
       }
       return true;
     }
@@ -1691,7 +1709,7 @@
     var place = blockAt(blocks, position.text);
     if (place !== null) {
       place.y = position.y;
-      startSeek(position, place, 30000, null);
+      startSeek(position, place, defaultTimeout, null);
     }
   });
 
@@ -1749,24 +1767,45 @@
     if (place !== null) {
       place.y = position.y || 0;
     }
+    return new Promise(function (resolve) {
+      seekTo(position, place, timeLimit(options), resolve);
+    });
+  };
+
+  // Goes to @p position, at @p place where it is in the text, and keeps at it
+  // until the page has brought it; @p resolve learns how that went, if given.
+  function seekTo(position, place, limit, resolve) {
     taken();
     if (wantedPage !== null) {
       want(null);
     }
-    var limit = options && options.timeout;
-    return new Promise(function (resolve) {
-      startSeek(
-        position,
-        place,
-        // a longer delay than a timer takes would end at once
-        typeof limit === "number" && limit >= 0
-          ? Math.min(limit, 0x7fffffff)
-          : 30000,
-        resolve
-      );
-      seek();
-    });
-  };
+    startSeek(position, place, limit, resolve);
+    seek();
+  }
+
+  /// Goes to @p target once text pagination has laid it out; false where it is
+  /// on a page, or the text is not paginated.
+  function seekPending(target) {
+    var shown = target.closest(".odr-pagination-pending [data-odr-fragment]");
+    if (shown === null) {
+      return false;
+    }
+    var mapped = odr.documentView.mapping(shown);
+    var blocks = textBlocks();
+    var index = blocks.indexOf(mapped.source);
+    var offset = mapped.start + odr.documentView.offsetIn(shown, target, 0);
+    var text = offset;
+    for (var i = 0; i < index; ++i) {
+      text += textLength(blocks[i]);
+    }
+    seekTo(
+      { text: text, y: 0 },
+      { blocks: blocks, index: index, offset: offset, y: 0 },
+      defaultTimeout,
+      null
+    );
+    return true;
+  }
 
   function withoutHash(url) {
     return url.split("#")[0];
@@ -1804,8 +1843,10 @@
     var target = hashedElement(hash);
     var index = hashedPage(hash);
     endSeek();
+    var pending = false;
     if (target !== null) {
       odr.chunks.show(target);
+      pending = seekPending(target);
     }
     // An `about:srcdoc` frame resolves the link against the page that embeds
     // it, and following it would replace the document.
@@ -1813,6 +1854,9 @@
       return;
     }
     event.preventDefault();
+    if (pending) {
+      return;
+    }
     if (target !== null) {
       target.scrollIntoView({ block: "start", inline: "nearest" });
       remember();

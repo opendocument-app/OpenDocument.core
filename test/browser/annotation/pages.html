@@ -282,6 +282,20 @@
       "clear turns it back",
       p1.offsetWidth === tall[0] && !p1.hasAttribute("data-odr-turn")
     );
+
+    // a view of some pages, as `HtmlConfig::page_range_end` writes it
+    document.body.setAttribute("data-odr-partial", "true");
+    refused.length = 0;
+    const before = api.getAnnotations();
+    check(
+      "a view of some pages leaves the arrangement alone",
+      api.removePage(0) === false &&
+        refused.length === 1 &&
+        refused[0].reason === "partialDocument" &&
+        api.getAnnotations() === before,
+      refused
+    );
+    document.body.removeAttribute("data-odr-partial");
   }
 
   run();

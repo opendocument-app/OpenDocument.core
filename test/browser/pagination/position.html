@@ -36,7 +36,10 @@
         (2 * n + 2) +
         '">Paragraph ' +
         n +
-        " of a text that takes more than a line where the page is narrow.</x-s></x-p>" +
+        " of a text that takes more than a line where the page is narrow.</x-s>" +
+        (n === 0 ? '<a href="#deep">deep</a>' : "") +
+        (n === 250 ? '<a id="deep"></a>' : "") +
+        "</x-p>" +
         (n === 200
           ? '<x-p data-odr-id="900"><img data-odr-id="901" src="' +
             picture +
@@ -419,6 +422,28 @@
         [dragStart, dragged.scrollY],
       );
       dragged.frameElement.remove();
+
+      for (var layout of ["pages", "single"]) {
+        var linked = await open(layout, "", true);
+        linked.document.querySelector('a[href="#deep"]').click();
+        await delay(2000);
+        check(
+          visible(linked, 250),
+          layout + ": a link goes to a place not laid out yet",
+          top(linked),
+        );
+        linked.frameElement.remove();
+      }
+
+      var requested = await open("pages", "", true);
+      requested.odr.setPage(30);
+      await delay(2000);
+      check(
+        requested.odr.getPage() === 30 && requested.reports.length === 0,
+        "setPage reports no position",
+        [requested.odr.getPage(), requested.reports],
+      );
+      requested.frameElement.remove();
 
       var endless = await open("pages", "", true);
       var ended = null;

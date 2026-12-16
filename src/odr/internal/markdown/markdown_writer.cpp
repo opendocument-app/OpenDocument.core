@@ -131,8 +131,9 @@ std::string escape(const std::string_view text, const bool line_start,
   std::string result;
   std::size_t i = 0;
   if (line_start) {
+    // markdown drops the whitespace a line starts with, or reads it as code
     while (i < text.size() && is_space(text[i])) {
-      result += text[i++];
+      ++i;
     }
     if (i < text.size() && std::string_view("#>-+=").contains(text[i])) {
       result += '\\';
@@ -331,7 +332,14 @@ private:
         m_registry->element_text_style_index(id));
     if (level) {
       // the bold the parser adds to a heading is the heading's own
-      const std::string text = one_line(inline_text(id, true, false));
+      std::string text = one_line(inline_text(id, true, false));
+      text.resize(text.find_last_not_of(" \t") + 1);
+      // trailing `#` after a space would read as the closing sequence
+      if (const std::size_t last = text.find_last_not_of('#');
+          text.ends_with('#') &&
+          (last == std::string::npos || is_space(text[last]))) {
+        text.insert(text.size() - 1, 1, '\\');
+      }
       std::string result(*level, '#');
       if (!text.empty()) {
         result += ' ' + text;
@@ -340,22 +348,27 @@ private:
     }
     // a break at the end of a paragraph is no break in markdown
     std::string text = inline_text(id, false, true);
-    while (text.ends_with("\\\n") && !text.ends_with("\\\\\n")) {
+    while (text.ends_with("\\\n")) {
       text.resize(text.size() - 2);
     }
     return split_lines(text);
   }
 
   [[nodiscard]] Lines code_block(const ElementIdentifier id) const {
+    const std::string &info = m_registry->code_block_element(id)->info;
+    // the info string after backticks holds none
+    const char character = info.contains('`') ? '~' : '`';
     Lines content;
     std::size_t fence = 3;
     for (ElementIdentifier line = first_child(id); line != null_element_id;
          line = next(line)) {
-      content.push_back(plain_text(line));
-      fence = std::max(fence, longest_run(content.back(), '`') + 1);
+      for (std::string &text : split_lines(plain_text(line))) {
+        fence = std::max(fence, longest_run(text, character) + 1);
+        content.push_back(std::move(text));
+      }
     }
-    const std::string marker(fence, '`');
-    Lines result{marker + m_registry->code_block_element(id)->info};
+    const std::string marker(fence, character);
+    Lines result{marker + info};
     result.insert(result.end(), content.begin(), content.end());
     result.push_back(marker);
     return result;
@@ -375,6 +388,29 @@ private:
     return result;
   }
 
+  /// Whether @p after, right below the paragraph @p before, would read as more
+  /// of it: a paragraph, or a list no line of a paragraph can open.
+  [[nodiscard]] bool runs_together(const ElementIdentifier before,
+                                   const ElementIdentifier after) const {
+    const auto is_text = [&](const ElementIdentifier id) {
+      return m_registry->element_at(id).type == ElementType::paragraph &&
+             !m_style_registry
+                  ->heading_level(m_registry->element_text_style_index(id))
+                  .has_value();
+    };
+    if (!is_text(before)) {
+      return false;
+    }
+    if (m_registry->element_at(after).type != ElementType::list) {
+      return is_text(after);
+    }
+    const ElementRegistry::List &list = m_registry->list_element_at(after);
+    const ElementIdentifier item = first_child(after);
+    return (list.type == ListType::ordered && list.start != 1) ||
+           item == null_element_id || first_child(item) == null_element_id ||
+           block(first_child(item)).front().empty();
+  }
+
   [[nodiscard]] Lines list(const ElementIdentifier id) const {
     const ElementRegistry::List &list = m_registry->list_element_at(id);
     // paragraphs side by side in an item are only apart in a loose list
@@ -384,10 +420,7 @@ private:
       for (ElementIdentifier child = first_child(item);
            child != null_element_id && next(child) != null_element_id;
            child = next(child)) {
-        tight = tight && !(m_registry->element_at(child).type ==
-                               ElementType::paragraph &&
-                           m_registry->element_at(next(child)).type ==
-                               ElementType::paragraph);
+        tight = tight && !runs_together(child, next(child));
       }
     }
     Lines result;
@@ -403,7 +436,11 @@ private:
               : std::string(1, mark_of(*m_registry, m_source, id));
       const std::string indent(marker.size() + 1, ' ');
       if (const std::optional<bool> checked =
-              m_registry->list_item_element_at(item).checked) {
+              m_registry->list_item_element_at(item).checked;
+          checked.has_value() &&
+          (first_child(item) == null_element_id ||
+           m_registry->element_at(first_child(item)).type ==
+               ElementType::paragraph)) {
         marker += *checked ? " [x]" : " [ ]";
       }
       Lines content;
@@ -476,6 +513,9 @@ private:
     if (element.type == ElementType::text) {
       return m_registry->text_element_at(id).text;
     }
+    if (element.type == ElementType::line_break) {
+      return "\n";
+    }
     std::string result;
     for (ElementIdentifier child = element.first_child_id;
          child != null_element_id; child = next(child)) {
@@ -511,7 +551,7 @@ private:
                m_registry->element_text_style_index(end) == style;
              end = next(end)) {
           inner += style == m_style_registry->monospace_style()
-                       ? plain_text(end)
+                       ? one_line(plain_text(end))
                        : inline_text(end, false, false);
         }
         if (own_strong && style == m_style_registry->strong_style()) {
@@ -522,8 +562,19 @@ private:
         }
         child = end;
       } else {
-        pieces.push_back({inline_element(child, at_line_start), {}, {}});
-        child = next(child);
+        if (element.type == ElementType::text) {
+          // runs side by side are one text to the escaping
+          std::string text;
+          for (; child != null_element_id &&
+                 m_registry->element_at(child).type == ElementType::text;
+               child = next(child)) {
+            text += m_registry->text_element_at(child).text;
+          }
+          pieces.push_back({escape(text, at_line_start, m_in_link), {}, {}});
+        } else {
+          pieces.push_back({inline_element(child, at_line_start), {}, {}});
+          child = next(child);
+        }
       }
       result += pieces.back().text;
       at_line_start = result.empty() ? line_start : result.back() == '\n';
@@ -533,6 +584,11 @@ private:
     for (std::size_t i = 0; i < pieces.size(); ++i) {
       const Piece &piece = pieces[i];
       if (!piece.style.has_value()) {
+        // `![` opens an image
+        if (piece.text.starts_with('[') && result.ends_with('!') &&
+            !escaped_before(result, result.size())) {
+          result.insert(result.size() - 1, 1, '\\');
+        }
         result += piece.text;
         continue;
       }
@@ -620,15 +676,28 @@ private:
     } else if (style == m_style_registry->strikethrough_style()) {
       delimiter = "~~";
     }
-    const std::size_t begin = inner.find_first_not_of(" \t\n");
-    if (delimiter.empty() || begin == std::string::npos) {
+    // whitespace and line breaks at its ends stay outside
+    std::size_t begin_at = 0;
+    while (begin_at < inner.size()) {
+      if (is_space(inner[begin_at]) || inner[begin_at] == '\n') {
+        ++begin_at;
+      } else if (inner.substr(begin_at).starts_with("\\\n")) {
+        begin_at += 2;
+      } else {
+        break;
+      }
+    }
+    if (delimiter.empty() || begin_at == inner.size()) {
       return inner;
     }
-    std::size_t begin_at = begin;
-    std::size_t end = inner.find_last_not_of(" \t\n") + 1;
-    // a hard break's backslash must not end up escaping the delimiter
-    if (inner[end - 1] == '\\' && end < inner.size() && inner[end] == '\n') {
-      return inner;
+    std::size_t end = inner.size();
+    while (is_space(inner[end - 1]) || inner[end - 1] == '\n') {
+      --end;
+      // the backslash of a hard break goes with it
+      if (inner[end] == '\n' && inner[end - 1] == '\\' &&
+          !escaped_before(inner, end)) {
+        --end;
+      }
     }
     const Flank first = flank_of(code_point(inner, begin_at).first);
     if (first == Flank::space ||

@@ -92,6 +92,10 @@ private:
   [[nodiscard]] bool is_item_(ElementIdentifier element_id) const;
   [[nodiscard]] bool is_list_of_(ElementIdentifier element_id,
                                  ListType type) const;
+  /// Whether the lists around @p item_id from the top to above @p level are
+  /// all of @p type.
+  [[nodiscard]] bool is_in_lists_of_(ElementIdentifier item_id, ListType type,
+                                     std::uint32_t level) const;
   [[nodiscard]] std::uint32_t depth_(ElementIdentifier item_id) const;
   [[nodiscard]] ElementIdentifier
   paragraph_before_(ElementIdentifier paragraph_id) const;

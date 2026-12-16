@@ -221,11 +221,17 @@ LinkResolver build_link_resolver(pdf::DocumentParser &parser,
   return resolver;
 }
 
-void write_pdf_body_begin(HtmlWriter &out, const HtmlConfig &config) {
+/// @p partial is true where the view leaves out pages of the document, which
+/// then cannot be arranged.
+void write_pdf_body_begin(HtmlWriter &out, const HtmlConfig &config,
+                          const bool partial) {
   out.write_body_begin(HtmlElementOptions().set_attributes(
       [&](const HtmlAttributeWriterCallback &clb) {
         if (config.pdf_annotation_mark_on_selection) {
           clb("data-odr-annotation-mark-on-selection", "true");
+        }
+        if (partial) {
+          clb("data-odr-partial", "true");
         }
         write_page_layout_attribute(config, clb);
       }));
@@ -2412,7 +2418,9 @@ public:
       out.out() << ".sw{letter-spacing:1000pt}";
     });
 
-    write_pdf_body_begin(out, config());
+    write_pdf_body_begin(out, config(),
+                         pages_out.size() + later.size() <
+                             m_document->collect_pages().size());
     out.write_element_begin("div", HtmlElementOptions().set_class("d"));
     std::size_t page_number = first_page_number;
     for (const DualPageOut &page : pages_out) {
@@ -2936,7 +2944,8 @@ public:
       out.write_element_end("div");
     };
 
-    write_pdf_body_begin(out, config());
+    write_pdf_body_begin(out, config(),
+                         pages_out.size() < m_document->collect_pages().size());
     out.write_element_begin("div", HtmlElementOptions().set_class("d"));
     std::size_t page_number = first_page_number;
     for (const SinglePageOut &page : pages_out) {

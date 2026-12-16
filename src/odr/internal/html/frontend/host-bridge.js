@@ -66,6 +66,8 @@
     "setPosition",
     "preparePrint",
     "chunks.loadAll",
+    "fonts.missing",
+    "fonts.add",
     "search",
     "searchNext",
     "searchPrevious",

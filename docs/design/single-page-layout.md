@@ -48,7 +48,7 @@ struct HtmlConfig {
   then needs no second field. A new value goes at the end, because the
   bindings map the enum by ordinal.
 - It applies to the sheets of a spreadsheet, slides, drawing pages, pdf
-  pages and the pages of a boxed or paginated text document. A view of one
+  pages and the pages of a paginated text document. A view of one
   sheet or one slide has one page, so it changes nothing there; neither does
   a view without pages, such as reflowed text.
 - `continuous` is the default, so nothing changes for a host that does not

@@ -73,7 +73,7 @@ TEST(PdfPages, a_page_leaves_and_another_moves_up) {
   ASSERT_EQ(result.pages.size(), 2);
   EXPECT_EQ(result.pages[0]->object_reference.id, 6);
   EXPECT_EQ(result.pages[1]->object_reference.id, 4);
-  EXPECT_EQ(result.document->catalog->pages->count, 2);
+  EXPECT_EQ(result.document->catalog->pages->kids.size(), 2);
 }
 
 TEST(PdfPages, a_page_from_under_a_node_keeps_what_it_inherited) {
@@ -166,4 +166,38 @@ TEST(PdfPages, large_rotations_do_not_overflow) {
       reopen(pages_saved(R"([{"page":0,"rotate":9223372036854775800}])"));
   ASSERT_EQ(result.pages.size(), 1);
   EXPECT_EQ(result.pages[0]->rotate, 90 + 9223372036854775800LL % 360);
+}
+
+TEST(PdfPages, a_blank_page_is_not_cut_by_the_crop_box_of_the_root) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 /CropBox [0 0 5 5] >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 200] "
+              "/CropBox [0 0 100 200] >>")
+      .trailer("/Root 1 0 R");
+  const Reopened result = reopen(saved(builder.build_classic(),
+                                       R"({"version": 2, "annotations": [],
+                "pages": [{"page": 0}, {"blank": true}]})"));
+  ASSERT_EQ(result.pages.size(), 2);
+  EXPECT_EQ(result.pages[1]->crop_box, (odr::PdfRect{0, 0, 100, 200}));
+}
+
+TEST(PdfPages, two_pages_that_share_their_annots_keep_both_annotations) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 "
+              "/MediaBox [0 0 100 200] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Annots 5 0 R >>")
+      .object("<< /Type /Page /Parent 2 0 R /Annots 5 0 R >>")
+      .object("[]")
+      .trailer("/Root 1 0 R");
+  const Reopened result = reopen(saved(builder.build_classic(), R"({
+    "version": 2,
+    "annotations": [
+      {"page": 0, "type": "ink", "strokes": [[10, 10, 20, 20]],
+       "color": [0, 0, 0], "width": 1},
+      {"page": 1, "type": "ink", "strokes": [[30, 30, 40, 40]],
+       "color": [0, 0, 0], "width": 1}]})"));
+  ASSERT_EQ(result.pages.size(), 2);
+  EXPECT_EQ(result.pages[0]->annotations.size(), 2);
 }

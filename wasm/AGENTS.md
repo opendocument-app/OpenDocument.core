@@ -47,7 +47,8 @@ structured-cloned. Three rules follow.
 
 - Bind the public API only. Never include `odr/internal/...`, except
   `odr_meta_util.hpp`, so the meta blob matches `cli/src/meta.cpp` byte for
-  byte. `formula/` is the exception: it has no public API to bind, and it
+  byte, and `edit_replay.hpp` and `document_util.hpp`, whose json is what the
+  page speaks. `page/` is the exception: it has no public API to bind, and it
   links `odr_formula_oz` and `odr_oz`, the library at `-Oz`.
 - An embind `std::string` parameter is binary-safe, a `std::string` return is
   not: it goes through `UTF8ToString`. Binary results go through

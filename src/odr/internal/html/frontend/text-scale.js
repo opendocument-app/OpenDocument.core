@@ -74,10 +74,10 @@
     } else if (document.caretRangeFromPoint) {
       range = document.caretRangeFromPoint(x, y);
     }
-    var before = range && range.getBoundingClientRect().top;
+    var before = range && odr.getViewportRect(range).top;
     return function () {
       if (!range || !range.startContainer.isConnected) return;
-      window.scrollBy(0, range.getBoundingClientRect().top - before);
+      window.scrollBy(0, odr.getViewportRect(range).top - before);
     };
   }
 

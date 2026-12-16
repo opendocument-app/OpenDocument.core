@@ -1,11 +1,8 @@
-#include <odr/internal/deflate/deflate_stream.hpp>
 #include <odr/internal/deflate/deflate_util.hpp>
 
 #include <gtest/gtest.h>
 
 #include <cstdint>
-#include <memory>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -131,6 +128,25 @@ TEST(Deflate, rejects_corrupt_input) {
 
 // A fuzzed stream whose code lengths are invalid (zlib: "invalid code lengths
 // set") fails rather than inflating without end.
+TEST(Deflate, a_match_before_the_start_copies_no_heap) {
+  // a match of length 257 at a distance past the 20-odd bytes ahead of it
+  const std::string stream(
+      "\x78\x9c\x73\x0a\x51\xd0\x77\x53\x30\x32\x50\x08\x49\x53"
+      "\x30\x35\x50\x30\x37\x30\x50\x08\x49\x51\xd0\x18\xf1\xf7"
+      "\xff\x6b\x2a\x84\x64\x29\xb8\x86\x00\x00\x00\x00\x00\x00",
+      42);
+  // leaves a window full of `x` on the heap
+  static_cast<void>(
+      inflate(deflate(std::string(100000, 'x'), Format::zlib), Format::zlib));
+  std::string result;
+  try {
+    result = inflate(stream, Format::zlib).data;
+  } catch (const std::runtime_error &) {
+    return;
+  }
+  EXPECT_EQ(result.find('x'), std::string::npos);
+}
+
 TEST(Deflate, rejects_invalid_code_lengths) {
   const std::string stream("\x78\x9c\x5c\x00\x20\x00\x85\x29\x86\x5c\x00\x20"
                            "\xb9\x03\x74\x78\xa5\x60",
@@ -190,48 +206,4 @@ TEST(Deflate, deflates_in_pieces) {
   stream += deflater.finish();
   EXPECT_EQ(inflate(stream, Format::zlib).data, data);
   EXPECT_THROW((void)deflater.deflate("more"), std::logic_error);
-}
-
-TEST(DeflateStream, inflates_a_stream) {
-  const std::string data = text(200'000) + pseudo_random(100'000);
-  auto source = std::make_unique<std::istringstream>(
-      deflate(data, Format::zlib) + "tail");
-  InflatingIstream in(std::move(source), Format::zlib);
-  const std::string result((std::istreambuf_iterator<char>(in)),
-                           std::istreambuf_iterator<char>());
-  EXPECT_EQ(result, data);
-}
-
-TEST(DeflateStream, rejects_a_truncated_stream) {
-  const std::string stream = deflate(text(100'000), Format::raw);
-  InflatingIstream in(
-      std::make_unique<std::istringstream>(stream.substr(0, stream.size() / 2)),
-      Format::raw);
-  in.exceptions(std::ios::badbit);
-  EXPECT_THROW((std::string((std::istreambuf_iterator<char>(in)),
-                            std::istreambuf_iterator<char>())),
-               std::exception);
-}
-
-TEST(DeflateStream, deflates_into_a_stream) {
-  const std::string data = text(200'000) + pseudo_random(100'000);
-  std::ostringstream sink;
-  DeflatingOstream out(sink, Format::raw);
-  for (std::size_t i = 0; i < data.size(); i += 999) {
-    out << std::string_view(data).substr(i, 999);
-  }
-  out.put('!');
-  out.finish();
-  EXPECT_EQ(inflate(sink.str(), Format::raw).data, data + "!");
-}
-
-TEST(DeflateStream, refuses_input_and_another_finish_after_finishing) {
-  std::ostringstream sink;
-  DeflatingOstream out(sink, Format::raw);
-  out << "done";
-  out.finish();
-  EXPECT_THROW(out.finish(), std::logic_error);
-  out.exceptions(std::ios::badbit);
-  EXPECT_THROW(out.put('!'), std::logic_error);
-  EXPECT_EQ(inflate(sink.str(), Format::raw).data, "done");
 }
