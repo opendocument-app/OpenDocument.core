@@ -166,7 +166,8 @@ void odr_python::bind_style(py::module_ &m) {
       .def_readwrite("font_shadow", &odr::TextStyle::font_shadow)
       .def_readwrite("font_color", &odr::TextStyle::font_color)
       .def_readwrite("background_color", &odr::TextStyle::background_color)
-      .def_readwrite("font_position", &odr::TextStyle::font_position);
+      .def_readwrite("font_position", &odr::TextStyle::font_position)
+      .def_readwrite("hidden", &odr::TextStyle::hidden);
 
   py::class_<odr::ParagraphStyle>(m, "ParagraphStyle")
       .def(py::init<>())

@@ -446,6 +446,8 @@ def test_set_list_puts_a_paragraph_into_a_list_and_out(odt_path, tmp_path):
     assert definition.style() == listed.style()
     assert definition.family() is None
     assert definition.can_restart()
+    assert not definition.numbers_headings()
+    assert listed != None  # noqa: E711
     assert definition.levels()[0].format() == pyodr.ListNumberFormat.decimal
     assert paragraph.list_start() == 1
     paragraph.set_list_start(4)

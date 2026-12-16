@@ -6,7 +6,6 @@ package app.opendocument.core;
  * left alone on the run.
  */
 public final class TextStyle {
-  /** Read only: {@link Text#setStyle} refuses it. */
   public String fontName;
   public Measure fontSize;
   public FontWeight fontWeight;
@@ -18,6 +17,8 @@ public final class TextStyle {
   /** An alpha of 0 takes a highlight away. */
   public Color backgroundColor;
   public FontPosition fontPosition;
+  /** Whether the document hides the text. Read only: {@link Text#setStyle} does not write it. */
+  public Boolean hidden;
 
   /** Every field {@code null}. */
   public TextStyle() {}
@@ -32,7 +33,8 @@ public final class TextStyle {
       String fontShadow,
       Color fontColor,
       Color backgroundColor,
-      int fontPosition) {
+      int fontPosition,
+      Boolean hidden) {
     this.fontName = fontName;
     this.fontSize = fontSize;
     this.fontWeight = FontWeight.fromNative(fontWeight);
@@ -43,5 +45,6 @@ public final class TextStyle {
     this.fontColor = fontColor;
     this.backgroundColor = backgroundColor;
     this.fontPosition = FontPosition.fromNative(fontPosition);
+    this.hidden = hidden;
   }
 }

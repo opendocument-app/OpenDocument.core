@@ -104,8 +104,7 @@ void odr_python::bind_document(py::module_ &m) {
       .def("level", &odr::ParagraphList::level)
       .def("has_style", &odr::ParagraphList::has_style)
       .def("style", &odr::ParagraphList::style)
-      .def("__eq__", [](const odr::ParagraphList &a,
-                        const odr::ParagraphList &b) { return a == b; });
+      .def(py::self == py::self);
 
   py::enum_<odr::ListNumberFormat>(m, "ListNumberFormat")
       .value("none", odr::ListNumberFormat::none)
@@ -140,7 +139,8 @@ void odr_python::bind_document(py::module_ &m) {
              return definition.family();
            })
       .def("levels", &odr::ListDefinition::levels)
-      .def("can_restart", &odr::ListDefinition::can_restart);
+      .def("can_restart", &odr::ListDefinition::can_restart)
+      .def("numbers_headings", &odr::ListDefinition::numbers_headings);
 
   py::class_<odr::ListLabel>(m, "ListLabel")
       .def_static("numbered", &odr::ListLabel::numbered, py::arg("format"))
@@ -148,9 +148,7 @@ void odr_python::bind_document(py::module_ &m) {
       .def("is_bulleted", &odr::ListLabel::is_bulleted)
       .def("number_format", &odr::ListLabel::number_format)
       .def("bullet", &odr::ListLabel::bullet)
-      .def("__eq__", [](const odr::ListLabel &a, const odr::ListLabel &b) {
-        return a == b;
-      });
+      .def(py::self == py::self);
 
   py::enum_<odr::ValueType>(m, "ValueType")
       .value("unknown", odr::ValueType::unknown)

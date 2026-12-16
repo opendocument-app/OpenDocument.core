@@ -856,6 +856,7 @@ final class DocumentSaveTests: XCTestCase {
     XCTAssertEqual(definition.style, style)
     XCTAssertNil(definition.family)
     XCTAssertTrue(definition.canRestart)
+    XCTAssertFalse(definition.numbersHeadings)
     XCTAssertEqual(definition.levels.first?.format, .decimal)
     XCTAssertEqual(paragraph.listStart?.intValue, 1)
     try paragraph.setListStart(4)
@@ -1307,6 +1308,19 @@ final class PdfDocumentTests: XCTestCase {
     XCTAssertEqual(images[0].mimeType, "image/png")
     XCTAssertEqual(images[0].data.first, 0x89)
     XCTAssertEqual(try images[0].object().get("Subtype").asName(), "Image")
+  }
+
+  func testReadsANameThatIsNotUtf8() throws {
+    var data = try Data(contentsOf: URL(fileURLWithPath: try Fixture.twoPagePdf()))
+    let name = try XCTUnwrap(data.range(of: Data("/Helvetica".utf8)))
+    // as long as the name it replaces
+    data.replaceSubrange(name, with: Data("/#CB#CEabc".utf8))
+    let path = FileManager.default.temporaryDirectory
+      .appendingPathComponent("odr-not-utf8.pdf")
+    try data.write(to: path)
+
+    let page = try DecodedFile.decode(path: path.path).asPdfFile().document().page(0)
+    XCTAssertEqual(try page.fonts()[0].name, "\u{FFFD}\u{FFFD}abc")
   }
 
   func testReadsPageContent() throws {

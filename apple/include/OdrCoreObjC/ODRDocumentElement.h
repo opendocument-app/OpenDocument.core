@@ -67,6 +67,8 @@ NS_SWIFT_NAME(ListDefinition)
 /// Whether an item of the list can start its numbering again, as
 /// `setListStart` does; a pptx list cannot.
 @property(nonatomic, readonly) BOOL canRestart;
+/// Whether the items of the list are all headings, as docx states them.
+@property(nonatomic, readonly) BOOL numbersHeadings;
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;

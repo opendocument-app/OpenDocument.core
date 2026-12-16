@@ -238,6 +238,7 @@ odr::Color unbox_color(NSValue *const value) {
   result->_fontColor = box(handle.font_color);
   result->_backgroundColor = box(handle.background_color);
   result->_fontPosition = box_enum(handle.font_position);
+  result->_hidden = box_number(handle.hidden);
   return result;
 }
 
@@ -273,6 +274,9 @@ odr::Color unbox_color(NSValue *const value) {
   if (_fontPosition != nil) {
     result.font_position =
         static_cast<odr::FontPosition>(_fontPosition.integerValue);
+  }
+  if (_hidden != nil) {
+    result.hidden = _hidden.boolValue != NO;
   }
   return result;
 }

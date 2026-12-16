@@ -1,5 +1,7 @@
 package app.opendocument.core;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /** A list style and every level of it. Mirrors {@code odr::ListDefinition}. */
@@ -8,12 +10,19 @@ public final class ListDefinition {
   private final String family;
   private final List<ListLevel> levels;
   private final boolean canRestart;
+  private final boolean numbersHeadings;
 
-  ListDefinition(String style, String family, ListLevel[] levels, boolean canRestart) {
+  ListDefinition(
+      String style,
+      String family,
+      ListLevel[] levels,
+      boolean canRestart,
+      boolean numbersHeadings) {
     this.style = style;
     this.family = family;
-    this.levels = List.of(levels);
+    this.levels = Collections.unmodifiableList(Arrays.asList(levels));
     this.canRestart = canRestart;
+    this.numbersHeadings = numbersHeadings;
   }
 
   /** An ODF list style's name, a docx {@code w:numId} or a pptx text body. */
@@ -40,5 +49,10 @@ public final class ListDefinition {
    */
   public boolean canRestart() {
     return canRestart;
+  }
+
+  /** Whether the items of the list are all headings, as docx states them. */
+  public boolean numbersHeadings() {
+    return numbersHeadings;
   }
 }
