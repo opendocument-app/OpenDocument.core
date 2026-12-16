@@ -49,6 +49,9 @@ public:
     return *entry;
   }
 
+  [[nodiscard]] auto begin() const noexcept { return m_entries.begin(); }
+  [[nodiscard]] auto end() const noexcept { return m_entries.end(); }
+
 private:
   std::unordered_map<ElementIdentifier, T> m_entries;
 };

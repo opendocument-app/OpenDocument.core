@@ -16,7 +16,9 @@ xml does differently, and why. Open work is in [`PLAN.md`](PLAN.md).
   siblings around the element. `restore` moves both back under the same ids,
   and refuses where those siblings are no longer side by side, so removals
   come back in reverse order. A move of children takes the markers among
-  them along. Every writer prints through `print_document`, which leaves the
+  them along. Unmerge takes leading markers by their parked parent, so a
+  removed run returns to the right paragraph in both the registry and the
+  saved XML. Every writer prints through `print_document`, which leaves the
   parking out. `discard` frees, for a rewrite no edit takes back.
 - `xml_file` is the format: xml opened as a file of its own and rendered as a
   source view. The rest of this file is about it.

@@ -1,0 +1,258 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>cross-sheet formula editing checks</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <!-- what `write_page_layout_style` writes -->
+    <style>
+      @media screen {
+        [data-odr-page-current] .odr-page:not(.odr-page-current) {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body
+    class="odr-body odr-gridlines-soft"
+    data-odr-editable="true"
+    data-odr-formula-syntax="ooxml"
+    data-odr-keyboard="navigation shortcuts"
+    data-odr-page-layout="single"
+  >
+    <!-- A workbook's whole-document view as `translate_sheet` writes it: every
+         sheet in one page, each an `odr-page` (`sheet-scripts.md`). -->
+    <div
+      class="odr-sheet odr-page"
+      data-odr-sheet="0"
+      data-odr-sheet-name="Übersicht"
+      data-odr-sheet-extent="2,2"
+      data-odr-sheet-max="6,8"
+      data-odr-sheet-default-size="50,20"
+      style="--odr-sheet-gutter: 30px; --odr-sheet-width: 190px"
+    >
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+          </tr>
+        </thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <tbody>
+          <tr>
+            <th class="odr-sheet-row-header">1</th>
+            <td
+              data-odr-formula="two!A1+B1"
+              data-odr-reads="1,0,0,0,0 0,1,1,0,0"
+            >
+              7
+            </td>
+            <td>b1</td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">2</th>
+            <td>a2</td>
+            <td>b2</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div
+      class="odr-sheet odr-page"
+      data-odr-sheet="1"
+      data-odr-sheet-name="two"
+      data-odr-sheet-extent="2,2"
+      data-odr-sheet-max="6,8"
+      data-odr-sheet-default-size="50,20"
+      style="--odr-sheet-gutter: 30px; --odr-sheet-width: 190px"
+    >
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+          </tr>
+        </thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <tbody>
+          <tr>
+            <th class="odr-sheet-row-header">1</th>
+            <td>x1</td>
+            <td>y1</td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">2</th>
+            <td>x2</td>
+            <td>y2</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="viewport.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      odr.editing.enable();
+      odr.editing.loadFormulas().then(function (loaded) {
+        check("the module loads", loaded);
+        function formula() {
+          return odr.sheets[0].formulaAt(0, 0);
+        }
+        odr.setPage(1);
+        odr.sheet.pin({ column: 0, row: 0 });
+        check("insert on the other sheet", odr.editing.insertRows());
+        check(
+          "only the qualified reference moves",
+          formula() === "two!A2+B1",
+          formula(),
+        );
+        check("undo the other sheet's insert", odr.editing.undo());
+        check(
+          "undo restores the reference",
+          formula() === "two!A1+B1",
+          formula(),
+        );
+        check("redo the insert", odr.editing.redo());
+        check(
+          "redo moves the reference again",
+          formula() === "two!A2+B1",
+          formula(),
+        );
+        odr.setPage(0);
+        check("open the formula", odr.editing.editAt(0, 0));
+        var input = document.querySelector(".odr-sheet-editor");
+        check(
+          "the editor opens on the moved formula",
+          input && input.value === "=two!A2+B1",
+          input && input.value,
+        );
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        );
+        odr.editing.editAt(0, 0);
+        input = document.querySelector(".odr-sheet-editor");
+        input.value = "=two!A2+B1+1";
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+        );
+        check(
+          "a formula typed after the insert is not shifted twice",
+          formula() === "two!A2+B1+1",
+          formula(),
+        );
+        var pending = JSON.parse(odr.editing.getOperations()).ops;
+        check(
+          "the pending edit follows the insert and expects the moved formula",
+          pending.length === 2 &&
+            pending[0].op === "insertRows" &&
+            pending[1].from.formula === "two!A2+B1",
+          pending,
+        );
+        odr.editing.undo();
+        check(
+          "undo the edit keeps the earlier reference move",
+          formula() === "two!A2+B1",
+          formula(),
+        );
+        odr.editing.committed();
+        check(
+          "commit keeps the moved reference",
+          formula() === "two!A2+B1",
+          formula(),
+        );
+        odr.setPage(1);
+        odr.sheet.pin({ column: 0, row: 1 });
+        check("insert a column after the save", odr.editing.insertColumns());
+        check(
+          "only the qualified column moves",
+          formula() === "two!B2+B1",
+          formula(),
+        );
+        odr.editing.undo();
+        check(
+          "undo after commit keeps the saved row",
+          formula() === "two!A2+B1",
+          formula(),
+        );
+        odr.setPage(0);
+        check("edit after the foreign row insert", odr.editing.editAt(0, 0));
+        input = document.querySelector(".odr-sheet-editor");
+        input.value = "=two!A2+B1+1";
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+        );
+        check(
+          "the new formula is not moved twice",
+          formula() === "two!A2+B1+1",
+          formula(),
+        );
+        var ops = JSON.parse(odr.editing.getOperations()).ops;
+        check(
+          "the wire uses the moved formula as its precondition",
+          ops.length === 1 && ops[0].from.formula === "two!A2+B1",
+          ops,
+        );
+        odr.setPage(1);
+        odr.sheet.pin({ column: 0, row: 1 });
+        check("delete the row being read", odr.editing.deleteRows());
+        check(
+          "the reference becomes REF",
+          formula() === "#REF!+B1+1",
+          formula(),
+        );
+        ops = JSON.parse(odr.editing.getOperations()).ops;
+        check(
+          "internal sheet tracking stays off the wire",
+          ops.every(function (op) {
+            return op.sheetName === undefined && op.otherSheet === undefined;
+          }),
+          ops,
+        );
+        odr.editing.undo();
+        check(
+          "undo restores the new reference",
+          formula() === "two!A2+B1+1",
+          formula(),
+        );
+        odr.editing.undo();
+        check(
+          "undo restores the original saved formula",
+          formula() === "two!A2+B1",
+          formula(),
+        );
+        odr.setPage(0);
+        odr.sheet.pin({ column: 0, row: 0 });
+        check("insert on the formula's own sheet", odr.editing.insertRows());
+        check(
+          "a name with an umlaut still names the own sheet",
+          odr.sheets[0].formulaAt(0, 1) === "two!A2+B2",
+          odr.sheets[0].formulaAt(0, 1),
+        );
+      });
+    </script>
+  </body>
+</html>

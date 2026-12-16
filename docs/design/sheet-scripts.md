@@ -54,13 +54,16 @@ of sheets. Its steps are one history, in the order taken.
   `=two!A5` on `one`. Replaying the sheets one after the other would move a
   reference typed after the insert as well.
 - **Undo and redo take the last step, on whichever sheet** it was, and
-  repaint that sheet.
+  repaint every sheet whose references may have moved.
 - **A save** lets every sheet read the log it saved, then empties it, then
   repaints every sheet's stale marks.
-- A sheet's formula bookkeeping reads its own steps only, as a view of one
-  sheet did: which formula cells a write makes stale, the moves the formula
-  module replays. What one sheet's edit does to a formula on another is
-  computed by the save, as before.
+- A sheet's formula bookkeeping reads its own writes and every sheet's row
+  and column moves, in history order. A move carries the affected sheet's
+  name internally, so qualified references move while the formula cell's
+  position and unqualified references stay on their own sheet. Capture every
+  sheet's formulas before changing the grid; an editor first opened after
+  the move must still start from the original references. These tags never
+  enter the exported edit operations.
 
 ### 4. What goes to which sheet
 
@@ -76,5 +79,5 @@ A sheet that is inserted, removed or moved rebinds the list through
 
 ## Left
 
-- **Formulas across sheets in the page.** A write on one sheet does not
+- **Formulas across sheets in the page.** A value write on one sheet does not
   mark the formulas of another that read it stale; the save computes them.

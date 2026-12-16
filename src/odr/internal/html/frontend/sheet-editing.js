@@ -317,9 +317,7 @@
       shared.floor = shared.history.length;
       shared.undone = [];
     }
-    editors.forEach(function (editor) {
-      editor.repaint();
-    });
+    shared.repaint();
     odr.editing.changed();
     return applied;
   }
@@ -341,6 +339,9 @@
       });
     };
   }
+
+  shared.captureFormulas = onEach("captureFormulas");
+  shared.repaint = onEach("repaint");
 
   function onActive(name) {
     return function (first, second) {
@@ -444,9 +445,7 @@
         editor.close();
       });
       var taken = shared.sent.rollback(transactions);
-      editors.forEach(function (editor) {
-        editor.repaint();
-      });
+      shared.repaint();
       odr.editing.changed();
       return taken;
     },
@@ -482,9 +481,7 @@
       shared.history = [];
       shared.undone = [];
       shared.floor = 0;
-      editors.forEach(function (editor) {
-        editor.repaint();
-      });
+      shared.repaint();
     },
   });
 })(function (table, shared) {
@@ -580,21 +577,34 @@
     );
   }
 
+  /// The name of the sheet in @p other, as the file spells it.
+  function statedName(other) {
+    return other.getAttribute("data-odr-sheet-name") || "";
+  }
+
   /// Coalesces values and style keys by position, with later writes winning.
   /// Overlapping style operations and structural edits are merge barriers.
-  /// This sheet's steps as the ops a save replays; with @p all, every
-  /// sheet's, in the order taken.
+  /// With @p all, the wire operations. Otherwise this sheet's operations
+  /// and the other sheets' reference moves, tagged with their stable names.
   function coalesced(all) {
     var result = [];
     var byKey = new Map();
     for (var i = 0; i < shared.history.length; ++i) {
-      if (!all && shared.history[i].table !== table) {
-        continue;
-      }
+      var otherSheet = shared.history[i].table !== table;
       var ops = shared.history[i].ops;
       for (var j = 0; j < ops.length; ++j) {
         var op = ops[j];
-        if (STRUCTURE_OPS[op.op] !== undefined || /Sheet$/.test(op.op)) {
+        var structure = STRUCTURE_OPS[op.op] !== undefined;
+        if (!all && otherSheet && !structure) {
+          continue;
+        }
+        if (!all && structure) {
+          op = Object.assign({}, op, {
+            sheetName: statedName(shared.history[i].table),
+            otherSheet: otherSheet,
+          });
+        }
+        if (structure || /Sheet$/.test(op.op)) {
           byKey.clear();
           result.push(op);
           continue;
@@ -640,7 +650,7 @@
   function replay(move) {
     close();
     move();
-    repaintStale();
+    shared.repaint();
     odr.editing.changed();
     reportSelection(true);
   }
@@ -1181,12 +1191,13 @@
     if (formula === null || formulas === null || formulas.module === null) {
       return null;
     }
-    var on = own === undefined ? formulas.name : own;
+    // spelled as `op.sheetName` is: the module folds the case of ASCII alone
+    var on = own === undefined ? statedName(table) : own;
     var key = JSON.stringify([formula, on, op]);
     if (!movedFormulas.has(key)) {
       movedFormulas.set(
         key,
-        formulas.module.move(formula, formulas.syntax, formulas.name, op, on)
+        formulas.module.move(formula, formulas.syntax, op.sheetName, op, on)
       );
     }
     return movedFormulas.get(key);
@@ -1310,8 +1321,11 @@
         // As in native recalculation: position-sensitive formulas can change
         // even when the values they read do not.
         entry.marked = true;
-        entry.at[axis] = movedIndex(op, entry.at[axis]);
         entry.moves.push(op);
+        if (op.otherSheet) {
+          return true;
+        }
+        entry.at[axis] = movedIndex(op, entry.at[axis]);
         entry.reads = entry.reads
           .map(function (box) {
             var span = movedSpan(op, box[low], box[low + 1]);
@@ -1386,7 +1400,7 @@
       savedMoves: [],
       locale: document.body.getAttribute("data-odr-locale") || "",
       booleanWords: null,
-      name: (table.getAttribute("data-odr-sheet-name") || "").toLowerCase(),
+      name: statedName(table).toLowerCase(),
       module: null,
       loading: null,
     };
@@ -3183,6 +3197,7 @@
 
   /// Inserts or deletes @p count rows or columns at @p index as one step.
   function moveLines(axis, insert, index, count) {
+    shared.captureFormulas();
     var plural = axis === "row" ? "Rows" : "Columns";
     var taken = sheetApi[(insert ? "insert" : "delete") + plural](index, count);
     if (taken === null) {
@@ -3205,7 +3220,7 @@
       undo: insert ? takeOut : putBack,
       redo: insert ? putBack : takeOut,
     });
-    repaintStale();
+    shared.repaint();
     odr.editing.changed();
     return true;
   }
@@ -3374,6 +3389,7 @@
     resolveSelection: resolveSelection,
     close: close,
     coalesced: coalesced,
+    captureFormulas: readersOf,
     loadFormulas: loadFormulas,
     setOptions: setSheetOptions,
     getOptions: getSheetOptions,
