@@ -455,7 +455,7 @@ private:
       level_id = m_registry->element_at(level_id).parent_id;
     }
     if (into != null_element_id) {
-      move_children_(element_id, stays_id, into);
+      move_children_(element_id, stays_id, into, true);
       return into;
     }
     return split_level_(element_id, stays_id);
@@ -547,7 +547,8 @@ private:
   /// that is null - to the end of @p target_id.
   void move_children_(const ElementIdentifier element_id,
                       const ElementIdentifier after_id,
-                      const ElementIdentifier target_id) const {
+                      const ElementIdentifier target_id,
+                      const bool unmerging = false) const {
     std::vector<ElementIdentifier> children;
     for (ElementIdentifier child_id =
              after_id == null_element_id
@@ -565,10 +566,12 @@ private:
     NodeSpan span{node_span(children.front()).first,
                   node_span(children.back()).last};
     if (span.first.parent() == span.last.parent()) {
-      // a marker between the cut and the first moved child stays: restoring
-      // its element needs the cut undone first anyway
-      while (after_id == null_element_id &&
-             is_marker_(span.first.previous_sibling())) {
+      // An unmerge also takes markers of children originally removed from
+      // its restored paragraph; markers of the paragraph before it stay.
+      while (is_marker_(span.first.previous_sibling()) &&
+             (unmerging
+                  ? marker_parent_(span.first.previous_sibling()) == target_id
+                  : after_id == null_element_id)) {
         span.first = span.first.previous_sibling();
       }
       while (is_marker_(span.last.next_sibling())) {
@@ -781,6 +784,16 @@ private:
   /// Whether @p node is the empty text node @ref remove leaves.
   [[nodiscard]] static bool is_marker_(const pugi::xml_node node) {
     return node.type() == pugi::node_pcdata && *node.value() == '\0';
+  }
+
+  [[nodiscard]] ElementIdentifier
+  marker_parent_(const pugi::xml_node marker) const {
+    for (const auto &[id, node] : m_registry->parked_markers()) {
+      if (node == marker) {
+        return m_registry->parked_parent(id);
+      }
+    }
+    return null_element_id;
   }
 
   /// Moves @p span to the end of @p target_id's content: after its last

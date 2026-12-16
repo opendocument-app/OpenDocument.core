@@ -15,7 +15,6 @@
       <rect width="100" height="20" clip-path="url(#text)" />
     </svg>
     <script src="checks.js"></script>
-    <script src="viewport.js"></script>
     <script>
       // Only Chromium 91 shows the fault; what every browser can tell is that
       // the clips are touched, and that nothing else is.
@@ -39,6 +38,9 @@
         });
       }
 
+    </script>
+    <script src="viewport.js"></script>
+    <script>
       note("text clips");
       document.fonts.ready
         .then(settled)

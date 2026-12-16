@@ -30,6 +30,7 @@ open http://localhost:8732/formulas.html
 open http://localhost:8732/formula-old-chrome.html
 open http://localhost:8732/formula-chain.html
 open http://localhost:8732/formula-structure.html
+open http://localhost:8732/formula-sheets.html
 open http://localhost:8732/formula-input.html
 open http://localhost:8732/formula-scope.html
 open http://localhost:8732/formula-words.html
@@ -138,6 +139,9 @@ frame on `<body>` with `data-odr-editable` and `data-odr-keyboard`, where
   evaluation nests in another.
 - `formula-structure.html`: row and column edits recalculate position-sensitive
   formulas, including ones with no reads, through undo, redo and commits.
+- `formula-sheets.html`: references follow row and column edits on another
+  sheet, through undo, redo, commit and editing the moved formula. Internal
+  tracking does not enter the wire operations.
 - `formula-input.html`: formula input in a German sheet. A formula cell
   opens as the user types it, `;` and `,` read as the locale spells them,
   the op states the syntax of the file, and the result shows at once. A new

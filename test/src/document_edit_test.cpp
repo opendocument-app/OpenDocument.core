@@ -3949,3 +3949,69 @@ TEST(DocumentEdit, docx_a_split_at_the_start_takes_the_end_of_a_range_along) {
   EXPECT_LT(xml.find("<w:commentRangeStart"), xml.find("<w:t>b"));
   EXPECT_LT(xml.find("<w:t>b"), xml.find("<w:commentRangeEnd"));
 }
+
+TEST(DocumentEdit, removed_leading_runs_return_to_their_unmerged_paragraph) {
+  const Document odt =
+      DecodedFile(
+          open_strategy::open_file(
+              std::make_shared<MemoryFile>(std::string(
+                  R"(<office:document office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text>)"
+                  R"(<text:p><text:span>left</text:span><text:span>stay</text:span></text:p><text:p><text:span>a</text:span><text:span>b</text:span><text:span>c</text:span></text:p>)"
+                  R"(</office:text></office:body></office:document>)")),
+              {}, Logger::null()))
+          .as_document_file()
+          .document();
+  for (
+      const Document &document :
+      {odt,
+       docx_of(
+           R"(<w:p><w:r><w:t>left</w:t></w:r><w:r><w:t>stay</w:t></w:r></w:p><w:p><w:r><w:t>a</w:t></w:r><w:r><w:t>b</w:t></w:r><w:r><w:t>c</w:t></w:r></w:p>)"),
+       pptx_of(
+           R"(<a:p><a:r><a:t>left</a:t></a:r><a:r><a:t>stay</a:t></a:r></a:p><a:p><a:r><a:t>a</a:t></a:r><a:r><a:t>b</a:t></a:r><a:r><a:t>c</a:t></a:r></a:p>)")}) {
+    SCOPED_TRACE(static_cast<int>(document.file_type()));
+    const Paragraph left =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    const Paragraph right =
+        nth_of_type(document, ElementType::paragraph, 1).as_paragraph();
+    const Element cut = left.first_child();
+    const Element stay = last_child(left);
+    const Element a = right.first_child();
+    const Element b = a.next_sibling();
+    for (int round = 0; round < 2; ++round) {
+      document.remove(stay);
+      document.remove(a);
+      document.remove(b);
+      document.merge_paragraph_with_next(left);
+      static_cast<void>(
+          document.unmerge_paragraph(left, cut, right.identifier()));
+      document.restore(b.identifier());
+      document.restore(a.identifier());
+      document.restore(stay.identifier());
+      EXPECT_EQ(text_of(left), "leftstay");
+      EXPECT_EQ(text_of(right), "abc");
+      const Document saved = reopened(document);
+      EXPECT_EQ(text_of(nth_of_type(saved, ElementType::paragraph, 0)),
+                "leftstay");
+      EXPECT_EQ(text_of(nth_of_type(saved, ElementType::paragraph, 1)), "abc");
+    }
+  }
+}
+
+TEST(DocumentEdit,
+     unmerging_into_an_empty_paragraph_keeps_each_removal_marker) {
+  const Document document = docx_of(
+      R"(<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:r><w:t>b</w:t></w:r><w:r><w:t>c</w:t></w:r></w:p>)");
+  const Paragraph left = nth_paragraph(document, 0).as_paragraph();
+  const Paragraph right = nth_paragraph(document, 1).as_paragraph();
+  const Element a = left.first_child();
+  const Element b = right.first_child();
+  document.remove(a);
+  document.remove(b);
+  document.merge_paragraph_with_next(left);
+  static_cast<void>(document.unmerge_paragraph(left, {}, right.identifier()));
+  document.restore(b.identifier());
+  document.restore(a.identifier());
+  const Document saved = reopened(document);
+  EXPECT_EQ(text_of(nth_paragraph(saved, 0)), "a");
+  EXPECT_EQ(text_of(nth_paragraph(saved, 1)), "bc");
+}
