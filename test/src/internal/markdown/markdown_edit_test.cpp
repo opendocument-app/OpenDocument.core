@@ -498,3 +498,16 @@ TEST(MarkdownEdit, unmerge_refuses_a_removed_table) {
   EXPECT_EQ(saved(doc), before);
   EXPECT_EQ(doc.restore(id).type(), ElementType::table);
 }
+
+TEST(MarkdownEdit, a_styled_run_may_start_and_end_with_line_breaks) {
+  for (const auto &[text, expected] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"x\n", "**x**\n\n"},
+           {"\nx", "\n**x**\n"},
+           {"x\\\n", "**x\\\\**\n\n"},
+           {"a\nb", "**a\nb**\n"}}) {
+    const Document doc = document("**a**\n");
+    all(doc.root_element()).back().as_text().set_content(text);
+    EXPECT_EQ(saved(doc), expected);
+  }
+}

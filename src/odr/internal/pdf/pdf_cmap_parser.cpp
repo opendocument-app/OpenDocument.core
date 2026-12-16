@@ -5,7 +5,6 @@
 #include <odr/logger.hpp>
 
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <sstream>
 #include <stdexcept>

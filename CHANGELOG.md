@@ -27,6 +27,7 @@ The release run heads these entries with the version and opens a fresh
 - An xlsx takes a sheet with the name of one that was removed, and keeps both
   apart. The saved file could show the removed one. Undoing the removal then
   throws `std::invalid_argument`, as two sheets would have the name.
+- An ods refuses that restore too. It kept two sheets of one name.
 - Taking back the start of an odt list that continues another one leaves it
   continuing.
 - Markdown keeps a heading that ends with `#`, a `!` ahead of a link, a line
@@ -48,8 +49,8 @@ The release run heads these entries with the version and opens a fresh
 - Undo and redo put the caret back in a text without pages.
 - `odr.editing.format` answers false for a colour, size or mark that the
   document could not take. It failed at the save.
-- `odr.editing.connect` drops what was undone before it, a redo of which the
-  session could not know.
+- In a text document and on slides, `odr.editing.connect` drops what was undone
+  before it, a redo of which the session could not know.
 - A picture another participant puts on a slide is drawn. It ended the
   connection.
 - A link to a place that text pagination has yet to lay out goes there.
@@ -68,8 +69,8 @@ The release run heads these entries with the version and opens a fresh
   operand, a font map or an annotation that does not decode or a missing
   `endobj` loses only that, and not the page or the document. A page tree that
   names its nodes over and over no longer runs out of memory.
-- A damaged deflate stream no longer puts old memory of the process into the
-  output.
+- A damaged deflate stream, in a pdf or a zip, no longer puts old memory of the
+  process into the output.
 - A blank page put into a pdf is not cut by the crop box of the document, and
   two pages that share their annotations both keep the added ones.
 - A listing of an archive with encrypted entries names those, and links the
@@ -85,6 +86,12 @@ The release run heads these entries with the version and opens a fresh
 
 - `ListDefinition::numbers_headings()` and `TextStyle::hidden` are in Python,
   Java and Swift too.
+- Java's `ListCount` and `ListDefinition` no longer use `List.of`, which an
+  Android older than API 34 may not have.
+- Swift's `Paragraph.listLabel` is a label of format `none`, and not nil, where
+  the level states none. The npm types say so too: `listLabel()` may answer
+  `{ format: 'none' }`, which `setListLabel` does not take. `EditResult.ops` and
+  `restarts` and `headings` of a list definition are in them now.
 - Swift reads a name that is not valid UTF-8, such as that of a pdf font, with
   U+FFFD for what is not. It was empty.
 

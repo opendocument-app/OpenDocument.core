@@ -5012,11 +5012,10 @@
         return;
       }
     }
-    var view = viewAdapter();
     unrecorded.push({
       run: run,
       before: run.textContent,
-      selection: view ? view.capture() : null,
+      selection: (viewAdapter() || plainView).capture(),
     });
   }
 
@@ -6462,7 +6461,11 @@
     connect: function (id) {
       client = id;
       sent.clear();
-      undone.length = 0;
+      if (undone.length > 0) {
+        undone.length = 0;
+        // a host shows whether there is a redo
+        odr.editing.changed();
+      }
     },
     applyRemote: applyRemote,
     presence: presence,

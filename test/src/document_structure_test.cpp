@@ -243,6 +243,24 @@ TEST(DocumentStructure, xlsx_a_restored_sheet_stands_beside_one_added_since) {
   EXPECT_EQ(sheet_at(saved, 2).cell(0, 0).value().text(), "two");
 }
 
+TEST_P(DocumentInsertSheet, a_restore_refuses_a_name_taken_since) {
+  const Document document = create_document(GetParam());
+  const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");
+  data.set_cell(0, 0, CellValue("old"));
+  document.remove(data);
+  const Sheet taker = document.as_spreadsheet().insert_sheet(0, "data");
+
+  EXPECT_THROW(document.restore(data.identifier()), std::invalid_argument);
+  EXPECT_EQ(sheet_names(document),
+            (std::vector<std::string>{"data", "Sheet1"}));
+
+  document.remove(taker);
+  document.restore(data.identifier());
+  const Document saved = reopen(document);
+  EXPECT_EQ(sheet_names(saved), (std::vector<std::string>{"Sheet1", "Data"}));
+  EXPECT_EQ(sheet_at(saved, 1).cell(0, 0).value().text(), "old");
+}
+
 TEST_P(DocumentInsertSheet, a_restored_sheet_is_read_again) {
   const Document document = create_document(GetParam());
   const Sheet data = document.as_spreadsheet().insert_sheet(1, "Data");

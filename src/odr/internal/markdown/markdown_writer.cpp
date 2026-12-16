@@ -676,18 +676,28 @@ private:
     } else if (style == m_style_registry->strikethrough_style()) {
       delimiter = "~~";
     }
-    // whitespace and hard breaks at its ends stay outside
-    std::size_t begin_at = inner.find_first_not_of(" \t");
-    while (begin_at < inner.size() &&
-           inner.substr(begin_at).starts_with("\\\n")) {
-      begin_at = inner.find_first_not_of(" \t", begin_at + 2);
+    // whitespace and line breaks at its ends stay outside
+    std::size_t begin_at = 0;
+    while (begin_at < inner.size()) {
+      if (is_space(inner[begin_at]) || inner[begin_at] == '\n') {
+        ++begin_at;
+      } else if (inner.substr(begin_at).starts_with("\\\n")) {
+        begin_at += 2;
+      } else {
+        break;
+      }
     }
-    if (delimiter.empty() || begin_at == std::string::npos) {
+    if (delimiter.empty() || begin_at == inner.size()) {
       return inner;
     }
-    std::size_t end = inner.find_last_not_of(" \t") + 1;
-    while (inner[end - 1] == '\n') {
-      end = inner.find_last_not_of(" \t", end - 3) + 1;
+    std::size_t end = inner.size();
+    while (is_space(inner[end - 1]) || inner[end - 1] == '\n') {
+      --end;
+      // the backslash of a hard break goes with it
+      if (inner[end] == '\n' && inner[end - 1] == '\\' &&
+          !escaped_before(inner, end)) {
+        --end;
+      }
     }
     const Flank first = flank_of(code_point(inner, begin_at).first);
     if (first == Flank::space ||

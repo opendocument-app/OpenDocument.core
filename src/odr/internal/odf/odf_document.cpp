@@ -3082,6 +3082,16 @@ public:
     const ElementIdentifier restored_id =
         TreeEditor(*m_registry).restore(element_id);
     if (element_type(restored_id) == ElementType::sheet) {
+      const std::string name = sheet_name(restored_id);
+      for (ElementIdentifier id =
+               element_first_child(element_parent(restored_id));
+           id != null_element_id; id = element_next_sibling(id)) {
+        if (id != restored_id && element_type(id) == ElementType::sheet &&
+            util::string::equals_ignore_case(sheet_name(id), name)) {
+          TreeEditor(*m_registry).remove(restored_id);
+          throw std::invalid_argument("a sheet is named " + name + " by now");
+        }
+      }
       m_edits.note_moved();
     }
     return restored_id;

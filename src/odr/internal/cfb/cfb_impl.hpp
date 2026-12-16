@@ -136,8 +136,7 @@ private:
   [[nodiscard]] std::uint64_t
   mini_sector_offset_to_address(const SectorOffset &sector_offset) const;
 
-  /// Follows the sector chain to the requested offset.
-
+  /// Follows the mini sector chain to the requested offset.
   [[nodiscard]] SectorOffset
   normalize_mini_sector_offset(std::istream &in,
                                SectorOffset sector_offset) const;

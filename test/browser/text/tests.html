@@ -1335,6 +1335,11 @@
       check("then the insert", odr.editing.undo() && run(31).textContent === "thirdxy");
       check("then each change the browser wrote", odr.editing.undo() && run(31).textContent === "thirdx");
       check("back to the text before it", odr.editing.undo() && run(31).textContent === "third");
+      check(
+        "and the caret before it",
+        document.getSelection().anchorNode === run(31).firstChild && document.getSelection().anchorOffset === 5,
+        document.getSelection().anchorOffset
+      );
       check("and redo writes it again", odr.editing.redo() && run(31).textContent === "thirdx");
 
       // a browser that ends a composition without an `input` for what it wrote

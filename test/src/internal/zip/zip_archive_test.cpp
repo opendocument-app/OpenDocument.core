@@ -326,6 +326,22 @@ TEST(ZipArchive, extraction_releases_buffers_on_completion_and_early_close) {
   }
 }
 
+TEST(ZipArchive, a_window_holds_nothing_of_the_heap) {
+  const util::Archive archive(
+      std::make_shared<MemoryFile>(entry_archive("a", 6)));
+  const mz_zip_archive &zip = archive.reader().zip;
+  constexpr std::size_t size = 43000;
+  for (int round = 0; round < 4; ++round) {
+    auto *const window =
+        static_cast<char *>(zip.m_pAlloc(zip.m_pAlloc_opaque, 1, size));
+    ASSERT_NE(window, nullptr);
+    EXPECT_TRUE(std::all_of(window, window + size,
+                            [](const char c) { return c == '\0'; }));
+    std::fill_n(window, size, 'x');
+    zip.m_pFree(zip.m_pAlloc_opaque, window);
+  }
+}
+
 TEST(ZipArchive, exact_size_reads_reject_bad_crc_and_truncated_data) {
   for (const std::uint32_t level : {0U, 6U}) {
     const auto good = entry_archive(std::string(8192, 'x'), level);

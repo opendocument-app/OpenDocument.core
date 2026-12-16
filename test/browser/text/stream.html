@@ -407,7 +407,18 @@
             odr.editing.connect({ client: 4 }) === false
           );
           odr.editing.committed();
+          caretIn(run(11).firstChild, 0);
+          input("insertText", "+");
+          odr.editing.undo();
+          var redo = [];
+          odr.onEditChange = function (change) {
+            redo.push(change.canRedo);
+          };
           odr.editing.connect({ client: 4 });
+          check(
+            "a connection drops the redo and says so",
+            redo.pop() === false && odr.editing.redo() === false
+          );
           caretIn(run(11).firstChild, 0);
           input("insertText", "Z");
           return settled().then(function () {

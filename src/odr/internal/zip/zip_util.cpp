@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <limits>
@@ -22,6 +23,11 @@ namespace {
 
 void open_from_file(mz_zip_archive &archive, const abstract::File &file,
                     ReadSource &source) {
+  // an entry's window must not hold what the heap did, see `deflate::Inflater`
+  archive.m_pAlloc = [](void *, const std::size_t items,
+                        const std::size_t size) {
+    return std::calloc(items, size);
+  };
   archive.m_pIO_opaque = &source;
   archive.m_pRead = [](void *opaque, const std::uint64_t offset, void *buffer,
                        const std::size_t size) {
