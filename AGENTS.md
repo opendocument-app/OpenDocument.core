@@ -205,7 +205,7 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
   paragraph follows it.
 - Pull requests: put the `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
   line at the top of the body. A change a consumer notices gets a
-  `CHANGELOG.md` entry in the same PR.
+  `changelog.d` entry in the same PR.
 
 ## Adding a document format
 
@@ -234,10 +234,10 @@ Both run by hand, and `--dry-run` mutates nothing.
 - `main` carries no version. `git cliff --bumped-version` derives it from the
   commit subjects, so write them properly. `release.py version` answers the
   same question locally.
-- `CHANGELOG.md` is written as the changes land, under `## Unreleased`, in the
-  pull request. The file header says what earns an entry. An empty
-  `## Unreleased` fails the first job. Write "no consumer-visible changes"
-  rather than nothing.
+- The changelog is written as the changes land, one file per pull request in
+  `changelog.d` (see its README). The `CHANGELOG.md` header says what earns an
+  entry. No entries fails the first job. Write "no consumer-visible changes"
+  rather than nothing. `release.py cut` writes them into `CHANGELOG.md`.
 - To patch an older line, branch off the tag (`git branch release/v6.1.X
   v6.1.0`) and dispatch against that. A `feat:` there bumps the minor to a
   number main may have shipped, so `release.py version` refuses a version that
@@ -247,7 +247,7 @@ Both run by hand, and `--dry-run` mutates nothing.
   created by `GITHUB_TOKEN` raises no `release: published` event, and that
   event starts the conan, maven and android workflows.
 - `release.py stamp` commits the version to main as `chore(release): vX.Y.Z
-  [skip ci]`. Today that is `Package.swift` and the changelog heading. The push
+  [skip ci]`. Today that is `Package.swift` and the changelog cut. The push
   needs a token from a GitHub App on the bypass list (`RELEASE_APP_CLIENT_ID`,
   `RELEASE_APP_PRIVATE_KEY`), because `GITHUB_TOKEN` cannot bypass the main
   ruleset.

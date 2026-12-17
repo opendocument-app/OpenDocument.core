@@ -1,6 +1,7 @@
 ## C++
 # Prerequisites
 *.d
+!/changelog.d/
 
 # Compiled Object files
 *.slo
