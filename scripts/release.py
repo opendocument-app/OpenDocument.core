@@ -10,7 +10,7 @@ Driven by `.github/workflows/release.yml`:
 
     version   what the commits since the last reachable tag say comes next
     changelog the CHANGELOG.md section a release would be built from
-    cut       rename `## Unreleased` to the version, and open a fresh one
+    cut       write the changelog.d entries into CHANGELOG.md under the version
     notes     the release body: that section above the generated commit list
     stamp     commit whatever the workflow wrote into the tree, if anything
     publish   create or update the draft release, targeting HEAD, with assets
@@ -29,19 +29,19 @@ Runnable by hand; `--dry-run` mutates nothing:
 from __future__ import annotations
 
 import argparse
-import datetime
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+import changelog
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CLIFF_CONFIG = REPO_ROOT / ".github" / "cliff.toml"
 CHANGELOG = REPO_ROOT / "CHANGELOG.md"
-UNRELEASED = "Unreleased"
 
-# `## v6.3.0 - 2026-08-08`, or `## Unreleased`; the date is decoration
+# `## v6.3.0 - 2026-08-08`; the date is decoration
 VERSION_HEADING = re.compile(r"^## +(\S+)")
 
 # skipped by `cliff.toml`, so it stays out of the next release's notes.
@@ -146,24 +146,18 @@ def section(text: str, wanted: str) -> str | None:
 def changelog_section(version: str) -> str:
     """What the release body will be built from.
 
-    `## <version>` once `cut` has run, `## Unreleased` before it — the same
-    lines either way, so the workflow can read them before it builds anything.
+    `## <version>` once `cut` has run, the changelog.d entries before it — the
+    same lines either way, so the workflow can read them before it builds
+    anything.
     """
-    text = CHANGELOG.read_text()
-    body = section(text, version)
+    body = section(CHANGELOG.read_text(), version)
     if body is None:
-        body = section(text, "Unreleased")
-    if body is None:
-        raise SystemExit(
-            f"CHANGELOG.md has neither a `## {version}` nor a `## Unreleased` "
-            f"section. One of them has to hold the release copy."
-        )
+        try:
+            return changelog.unreleased()
+        except ValueError as reason:
+            raise SystemExit(str(reason))
     if not body.strip():
-        raise SystemExit(
-            f"CHANGELOG.md says nothing about {version}. Write what a consumer "
-            f"would notice under `## Unreleased` — a release with nothing worth "
-            f"telling them should say so, not nothing."
-        )
+        raise SystemExit(f"the `## {version}` section of CHANGELOG.md is empty")
     return body
 
 
@@ -172,25 +166,22 @@ def command_changelog(arguments: argparse.Namespace) -> None:
 
 
 def command_cut(arguments: argparse.Namespace) -> None:
-    """Rename `## Unreleased` to the version and open an empty one above it.
+    """Write the changelog.d entries into CHANGELOG.md under the version.
 
     A version that already has a section keeps it, so re-running a release
     neither cuts twice nor swallows what landed in between.
     """
-    text = CHANGELOG.read_text()
-    if section(text, arguments.version) is not None:
+    if section(CHANGELOG.read_text(), arguments.version) is not None:
         print(f"{arguments.version} is already cut")
         return
 
-    heading = f"## {UNRELEASED}\n"
-    if heading not in text:
-        raise SystemExit(f"CHANGELOG.md has no `## {UNRELEASED}` heading to cut")
-
-    date = arguments.date or datetime.date.today().isoformat()
-    cut = f"## {UNRELEASED}\n\n## {arguments.version} - {date}\n"
-    print(f"cutting `## {UNRELEASED}` to `## {arguments.version} - {date}`")
-    if not arguments.dry_run:
-        CHANGELOG.write_text(text.replace(heading, cut, 1))
+    if arguments.dry_run:
+        print(f"would cut changelog.d to `## {arguments.version}`")
+        return
+    try:
+        changelog.cut(arguments.version, arguments.date)
+    except ValueError as reason:
+        raise SystemExit(str(reason))
 
 
 def command_notes(arguments: argparse.Namespace) -> None:
