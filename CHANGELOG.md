@@ -14,6 +14,126 @@ generated list already. A breaking change says **Breaking** first.
 The release run writes these entries here under the version and deletes the
 files. A release with no entries is refused.
 
+## v7.16.1 - 2026-12-19
+
+### Editing
+
+- Text composed in a text shown in pages is saved where it is all its line
+  holds, or where it replaces a whole run of one format, such as a bold word.
+  It was lost, or went into the text beside it.
+- Text typed on an on-screen keyboard over a selection of differently formatted
+  text, or of several paragraphs, is saved, and so is what it replaced. Either
+  could show on the page and be in no operation.
+- Text composed in WebKit, as with a Japanese or Chinese keyboard on iOS, is
+  saved where it is all its line holds. The line went from the page.
+- A new OpenDocument file states version 1.2, so OpenOffice opens it without a
+  warning.
+- The title and text of a new `.odp` slide are placeholders in other office
+  apps, to click into. They were empty boxes nobody could see.
+- A title or text of an `.odp` nobody typed into takes text. OpenOffice and
+  LibreOffice save it without a paragraph, so the page had nowhere to type. One
+  left empty is saved as it was.
+- Row and column edits update formula references on other sheets in the page,
+  including undo and redo. Editing a dependent formula could otherwise save
+  its old references over the correctly shifted ones.
+- Undoing a paragraph merge keeps removed runs with their original paragraph
+  in ODT, DOCX and PPTX. Restoring them could look correct in the live document
+  but put their text in the preceding paragraph after saving.
+- A merge of two paragraphs keeps the bookmarks and commented ranges that start
+  or end in the second one, and a split or a new paragraph does not repeat
+  them. A docx section stays with its last paragraph: a split made two of it,
+  and a merge lost it.
+- A docx refuses a picture or a comment in a comment's text. It wrote a file
+  with references that name nothing.
+- An xlsx takes a sheet with the name of one that was removed, and keeps both
+  apart. The saved file could show the removed one. Undoing the removal then
+  throws `std::invalid_argument`, as two sheets would have the name.
+- An ods refuses that restore too. It kept two sheets of one name.
+- Taking back the start of an odt list that continues another one leaves it
+  continuing.
+- Markdown keeps a heading that ends with `#`, a `!` ahead of a link, a line
+  break in bold text and a `~~~` block whose info has a backtick. A list item
+  or a table row without text at the end of a block is not dropped.
+- Concurrent edits whose result depends on the order are a conflict: two
+  elements put at one place, a paragraph's style or end against its split, rows
+  against columns of a text table, two list labels, a formula against rows or
+  columns of a sheet. Each participant could end with another document.
+- Text typed on an on-screen keyboard into an empty line is saved: a new text
+  box, the line after Enter, or one whose text was deleted. It showed on the
+  page but was in no operation.
+
+### Formats and rendering
+
+- The outline of Fontwork and WordArt scales with the slide. It was a hairline
+  on a phone, so the text showed its fill colour only.
+- With `HtmlConfig::format_html`, Fontwork takes the width of its shape. It took
+  about half of it.
+- A line spacing in percent is as wide as in office apps, in OpenDocument,
+  Word and PowerPoint files. It was taken of the font size and not of the
+  font's line height, so single spacing came out too tight and 150% as little
+  more than single.
+- A pdf with a damaged object, a content stream that ends in the middle of an
+  operand, a font map or an annotation that does not decode or a missing
+  `endobj` loses only that, and not the page or the document. A page tree that
+  names its nodes over and over no longer runs out of memory.
+- A damaged deflate stream, in a pdf or a zip, no longer puts old memory of the
+  process into the output.
+- A blank page put into a pdf is not cut by the crop box of the document, and
+  two pages that share their annotations both keep the added ones.
+- A listing of an archive with encrypted entries names those, and links the
+  others. It failed as a whole.
+- A gzip of an empty file opens.
+- Text that starts with `BM`, `true` or `ID3` opens as text, and so does text
+  with the separators U+0001 and U+001C to U+001F between its fields.
+- A directory of fonts with several weights draws text in the one nearest to
+  regular or bold, and an unreadable folder in it costs only its own fonts.
+- Legacy Office files with many small streams open faster.
+
+### Host page API
+
+- The dark theme keeps the colour of another participant's caret and name, and
+  of the block read aloud where the browser paints no highlights. They were
+  see-through.
+- A click into a comment's text no longer selects the comment, which the next
+  key deleted. A format across a comment leaves its text alone.
+- Backspace on a selection between two empty paragraphs no longer merges others
+  and keeps the text, but is refused.
+- Backspace removes a picture alone in its paragraph, and a line break at the
+  start of a list item before the item's marker.
+- Undo and redo put the caret back in a text without pages.
+- `odr.editing.format` answers false for a colour, size or mark that the
+  document could not take. It failed at the save.
+- In a text document and on slides, `odr.editing.connect` drops what was undone
+  before it, a redo of which the session could not know.
+- A picture another participant puts on a slide is drawn. It ended the
+  connection.
+- A link to a place that text pagination has yet to lay out goes there.
+- Under `HtmlPageLayout::single`, a relayout of a text, such as one by
+  `odr.setTextScale`, keeps the page read and not the caret's.
+- `odr.setPage` no longer reports an `odr.onPositionReached`.
+- Page calls of `odr.annotation` in a view of some pages of a pdf are refused
+  with `partialDocument`. The save dropped the pages the view left out.
+- A slide that goes on by itself waits for its animations, and typing during a
+  slide show does not edit the document behind it.
+- The host bridge takes `fonts.missing` and `fonts.add`.
+- A slide show covers the page in the dark theme too, where the view showed
+  beside the slide.
+- A slide show runs in Chrome and WebView before 87 too, where it showed an
+  empty black page.
+
+### Bindings
+
+- `ListDefinition::numbers_headings()` and `TextStyle::hidden` are in Python,
+  Java and Swift too.
+- Java's `ListCount` and `ListDefinition` no longer use `List.of`, which an
+  Android older than API 34 may not have.
+- Swift's `Paragraph.listLabel` is a label of format `none`, and not nil, where
+  the level states none. The npm types say so too: `listLabel()` may answer
+  `{ format: 'none' }`, which `setListLabel` does not take. `EditResult.ops` and
+  `restarts` and `headings` of a list definition are in them now.
+- Swift reads a name that is not valid UTF-8, such as that of a pdf font, with
+  U+FFFD for what is not. It was empty.
+
 ## v7.16.0 - 2026-12-15
 
 - Large legacy Office files (`.doc`, `.xls`, `.ppt`) and encrypted ones open
