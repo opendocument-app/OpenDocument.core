@@ -1424,6 +1424,93 @@
       check("two runs the browser took away come back in order", /"31".*"32".*"33"/.test(paragraph(30).innerHTML), paragraph(30).innerHTML);
       composition("compositionend");
 
+      // over several runs the editor takes the rest, and the browser one run
+      function mixed() {
+        reset();
+        paragraph(20).innerHTML =
+          '<x-s data-odr-id="21">one</x-s><x-s data-odr-id="22">two</x-s><x-s data-odr-id="23">three</x-s><wbr>';
+      }
+      mixed();
+      note("a composition over several runs");
+      select(run(21).firstChild, 1, run(23).firstChild, 2);
+      composition("compositionstart");
+      check("leaves the part in the first run selected", document.getSelection().toString() === "ne", document.getSelection().toString());
+      check("the rest is gone", paragraph(20).textContent === "oneree", paragraph(20).innerHTML);
+      compose(21, "oq");
+      check(
+        "all of it is on the log",
+        ops().map(function (op) { return op.op + " " + op.id; }).join() === "removeElement 22,deleteText 23,setText 21",
+        ops()
+      );
+      composition("compositionend");
+      odr.editing.undo();
+      check("one undo brings all back", paragraph(20).textContent === "onetwothree", paragraph(20).innerHTML);
+      check("and the selection", document.getSelection().toString() === "netwoth", document.getSelection().toString());
+
+      mixed();
+      select(run(22).firstChild, 1, run(31).firstChild, 2);
+      composition("compositionstart");
+      check("over two paragraphs they are joined", paragraph(30) === null && paragraph(20).textContent === "onetwoird", texts());
+      composition("compositionend");
+      odr.editing.undo();
+      check("and undone", paragraph(30) !== null && paragraph(20).textContent === "onetwothree", texts());
+
+      mixed();
+      document.body.setAttribute("data-odr-editing-scope", "paragraph");
+      select(run(22).firstChild, 1, run(31).firstChild, 2);
+      composition("compositionstart");
+      check(
+        "refused, the text goes to the start",
+        ops().length === 0 && document.getSelection().isCollapsed && document.getSelection().anchorNode === run(22).firstChild,
+        texts()
+      );
+      composition("compositionend");
+      document.body.removeAttribute("data-odr-editing-scope");
+
+      mixed();
+      run(22).textContent = "";
+      select(run(22), 0);
+      composition("compositionstart");
+      compose(23, "qthree");
+      check("text the browser writes beside an empty run is on the log", ops().length === 1 && ops()[0].id === 23, ops());
+      composition("compositionend");
+
+      // WebKit takes the composed text away, its line with it, and puts the
+      // final text in apart
+      reset();
+      select(run(31).firstChild, 0, run(31).firstChild, 5);
+      composition("compositionstart");
+      compose(31, "qu");
+      function webkit(type, data, cancelable) {
+        var event = new InputEvent(type, { data: data, bubbles: true, cancelable: cancelable });
+        // Chrome drops a type it does not know
+        Object.defineProperty(event, "inputType", { value: data === null ? "deleteCompositionText" : "insertFromComposition" });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+      select(run(31).firstChild, 0, run(31).firstChild, 2);
+      webkit("beforeinput", null, false);
+      paragraph(30).remove();
+      webkit("input", null, false);
+      check("a line taken away with its composed text comes back", paragraph(30) !== null && paragraph(30).textContent === "", texts());
+      check("the final text is the editor's", webkit("beforeinput", "qux", true));
+      composition("compositionend");
+      check("and goes where the composed was", run(31).textContent === "qux" && ops().length === 1 && ops()[0].text === "qux", ops());
+      odr.editing.undo();
+      check("one undo takes both steps back", run(31).textContent === "qu", run(31).textContent);
+
+      // a script that moves the caret ends a composition in WebKit
+      reset();
+      select(run(31).firstChild, 5);
+      input("insertParagraph");
+      composition("compositionstart");
+      var placeholder = caretRun().firstChild;
+      document.body.dispatchEvent(
+        new InputEvent("beforeinput", { inputType: "insertCompositionText", data: "q", bubbles: true })
+      );
+      check("the caret is placed once", placeholder.isConnected);
+      composition("compositionend");
+
       // WebKit may let a composition's `beforeinput` be cancelled
       reset();
       select(run(31).firstChild, 5);

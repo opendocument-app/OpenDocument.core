@@ -98,6 +98,18 @@ CASES = {
             {"compose": ["a", ""], "commit": ""},
         ],
     ),
+    "compose-over-marks": (
+        STYLED,
+        [{"select": [0, 3, 0, 18]}, {"compose": ["n", "ne"], "commit": "new"}],
+    ),
+    "compose-over-line": (
+        STYLED,
+        [{"select": [0, 0, 0, 20]}, {"compose": ["n", "ne"], "commit": "new"}],
+    ),
+    "compose-over-paragraphs": (
+        TWO,
+        [{"select": [0, 6, 1, 7]}, {"compose": ["n", "ne"], "commit": "new"}],
+    ),
     # marks and history
     "mark-bold": (
         TWO,
