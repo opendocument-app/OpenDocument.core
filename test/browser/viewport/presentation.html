@@ -20,6 +20,13 @@
     <div id="report"></div>
     <script src="checks.js"></script>
     <script>
+      // A webview before 84 has neither of these, nor `inset` before 87. The
+      // show has to do without, so only the checks keep the first.
+      var getAnimations = Element.prototype.getAnimations;
+      delete Element.prototype.getAnimations;
+      delete Document.prototype.getAnimations;
+      delete Animation.prototype.finished;
+
       var changes = [];
       window.odr = {
         onPresentationChange: function (state) {
@@ -54,6 +61,12 @@
       check("start shows a slide", odr.presentation.start(0) === true);
       after(function () {
         check("in an overlay outside the body", overlay() !== null && overlay().parentNode === document.documentElement);
+        check(
+          "without the inset shorthand",
+          [overlay(), overlay().firstChild.firstChild].every(function (element) {
+            return !/inset/.test(element.getAttribute("style"));
+          }),
+        );
         check("the first slide", shownText() === "one", shownText());
         check("which says so", JSON.stringify(odr.presentation.state()) === '{"running":true,"slide":0,"step":0,"steps":0}', odr.presentation.state());
         check("and tells the host", changes.length === 1 && changes[0].slide === 0, changes);
@@ -121,7 +134,7 @@
           return overlay().firstChild.children.length;
         }
         function playing() {
-          return overlay().getAnimations({ subtree: true }).length;
+          return getAnimations.call(overlay(), { subtree: true }).length;
         }
         document.getElementById("s2").setAttribute("data-odr-transition", '{"effect":"push","duration":0.4,"direction":"left"}');
         odr.presentation.start(0);
@@ -184,11 +197,11 @@
         odr.presentation.start(2);
         after(function () {
           check("a slide with builds starts at step 0 of 2", state() === "2:0/2", state());
-          check("its step 0 plays with it", overlay().getAnimations({ subtree: true }).length === 1, overlay().getAnimations({ subtree: true }).length);
+          check("its step 0 plays with it", getAnimations.call(overlay(), { subtree: true }).length === 1, getAnimations.call(overlay(), { subtree: true }).length);
           check("an entrance yet to come is hidden, an exit shown", seen() === "b0b2", seen());
           check("the next click plays a build", odr.presentation.next() === true && state() === "2:1/2", state());
           var waiting = overlay().querySelector("#b1");
-          check("that waits for its delay below the slide", waiting.getAnimations().length === 1 && getComputedStyle(waiting).translate !== "none", getComputedStyle(waiting).translate);
+          check("that waits for its delay below the slide", getAnimations.call(waiting).length === 1 && getComputedStyle(waiting).translate !== "none", getComputedStyle(waiting).translate);
           after(function () {
             check("and comes in", seen() === "b0b1b2", seen());
             odr.presentation.next();
@@ -200,7 +213,7 @@
                 odr.presentation.previous();
                 after(function () {
                   check("back, the slide shows every build played", state() === "2:2/2" && seen() === "b0b1", [state(), seen()]);
-                  check("at once", overlay().getAnimations({ subtree: true }).length === 0);
+                  check("at once", getAnimations.call(overlay(), { subtree: true }).length === 0);
                   odr.presentation.previous();
                   check("back a build undoes it at once", state() === "2:1/2" && seen() === "b0b1b2", [state(), seen()]);
                   odr.presentation.previous();
