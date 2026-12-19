@@ -44,7 +44,7 @@ html, _ = service.list_views()[0].write_html()
 # Keep continuous flow readable when pagination is toggled off.
 html = html.replace(
     "</head>",
-    "<style>.odr-text-flow{max-width:38em;margin:24px auto;padding:32px;background:white}body.odr-editing{background:#eef1f5}</style></head>",
+    "<style>.odr-text-flow{max-width:38em;margin:24px auto;padding:32px;background:white}body:not(.odr-background){background:#eef1f5}</style></head>",
 )
 (HERE / "demo-document.fodt").write_text(source)
 (HERE / "demo-document.html").write_text(html)
