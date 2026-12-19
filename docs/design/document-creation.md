@@ -17,9 +17,12 @@ because its session holds a decoded file.
 Text documents start with one empty paragraph; spreadsheets start with
 `Sheet1`. ODS also requires one column and one row. Presentations start with
 one title slide whose placeholders each hold one empty paragraph, so the
-editor has a caret position. An odp slide frame therefore omits
-`presentation:placeholder="true"`, which LibreOffice reserves for an empty
-`draw:text-box`. The layouts are in [structure editing](structure-editing.md).
+editor has a caret position. An odp slide frame is marked
+`presentation:placeholder="true"`, and a save leaves its empty paragraph out:
+other office apps then show it as a title or text to click into. The layouts
+are in [structure editing](structure-editing.md).
+
+ODF documents state version 1.2. OpenOffice warns about a later one.
 Drawings start with one blank page and a master page; text boxes are added
 through `Drawing::insert_text_box`.
 The argument is a `FileType`, since `DocumentType` does not distinguish odt
