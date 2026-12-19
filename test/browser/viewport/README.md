@@ -124,3 +124,4 @@ only print uses the full-precision height before scaling.
 overlay and fitted to the window, black around it under the dark stylesheet,
 keys stepping past a hidden slide, and Escape stopping the show
 (`docs/design/presentation-mode.md`).
+`presentation.html?old` runs the same without what Chrome before 84 lacks.
