@@ -90,6 +90,9 @@ private:
 
   void init_(pugi::xml_node content_root, pugi::xml_node styles_root);
   void load_layouts_(pugi::xml_node body);
+  /// Writes `content.xml` with its placeholders as `settle_placeholders`
+  /// leaves them.
+  void print_content_(std::ostream &out) const;
 
   pugi::xml_document m_content_xml;
   pugi::xml_document m_styles_xml;

@@ -100,6 +100,34 @@ std::vector<pugi::xml_node> text_placeholders(const pugi::xml_node layout) {
   return result;
 }
 
+/// The `draw:text-box` of every placeholder on the slides of @p presentation.
+std::vector<pugi::xml_node>
+placeholder_boxes(const pugi::xml_node presentation) {
+  std::vector<pugi::xml_node> result;
+  for (const pugi::xml_node page : presentation.children("draw:page")) {
+    for (const pugi::xml_node frame : page.children("draw:frame")) {
+      const pugi::xml_node box = frame.child("draw:text-box");
+      if (box && frame.attribute("presentation:placeholder").as_bool()) {
+        result.push_back(box);
+      }
+    }
+  }
+  return result;
+}
+
+/// Whether @p box holds one paragraph, and that no text: an edit to nothing
+/// leaves an empty text node.
+bool holds_an_empty_paragraph(const pugi::xml_node box) {
+  const pugi::xml_node paragraph = box.first_child();
+  return std::string_view(paragraph.name()) == "text:p" &&
+         !paragraph.next_sibling() &&
+         !paragraph.find_node([](const pugi::xml_node node) {
+           return node.type() == pugi::node_pcdata
+                      ? *node.value() != '\0'
+                      : std::string_view(node.name()) != "text:span";
+         });
+}
+
 } // namespace
 
 } // namespace odr::internal::odf
@@ -202,6 +230,28 @@ void odf::write_slide(pugi::xml_node page, const std::string &name,
     frame.append_attribute("presentation:class")
         .set_value(std::string(object).c_str());
     frame.append_child("draw:text-box").append_child("text:p");
+  }
+}
+
+bool odf::has_placeholders(const pugi::xml_node presentation) {
+  return !placeholder_boxes(presentation).empty();
+}
+
+void odf::fill_placeholders(const pugi::xml_node presentation) {
+  for (pugi::xml_node box : placeholder_boxes(presentation)) {
+    if (!box.first_child()) {
+      box.append_child("text:p");
+    }
+  }
+}
+
+void odf::settle_placeholders(const pugi::xml_node presentation) {
+  for (pugi::xml_node box : placeholder_boxes(presentation)) {
+    if (holds_an_empty_paragraph(box)) {
+      box.remove_children();
+    } else if (box.first_child()) {
+      box.parent().remove_attribute("presentation:placeholder");
+    }
   }
 }
 

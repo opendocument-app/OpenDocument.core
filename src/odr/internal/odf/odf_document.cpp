@@ -110,6 +110,7 @@ Document::Document(const FileType file_type, const DocumentType document_type,
 
 void Document::init_(const pugi::xml_node content_root,
                      const pugi::xml_node styles_root) {
+  fill_placeholders(body_content(content_root));
   m_root_element = parse_tree(m_element_registry, body_content(content_root));
 
   m_styles_root = styles_root;
@@ -548,7 +549,7 @@ void Document::save(std::ostream &out) const {
   // declaration the parse dropped
   if (m_files == nullptr) {
     out << R"(<?xml version="1.0"?>)";
-    xml::print_document(m_content_xml, out);
+    print_content_(out);
     return;
   }
 
@@ -581,9 +582,11 @@ void Document::save(std::ostream &out) const {
     }
     if (abs_path == Path("/content.xml") || abs_path == Path("/styles.xml")) {
       std::stringstream content;
-      xml::print_document(abs_path == Path("/content.xml") ? m_content_xml
-                                                           : m_styles_xml,
-                          content);
+      if (abs_path == Path("/content.xml")) {
+        print_content_(content);
+      } else {
+        xml::print_document(m_styles_xml, content);
+      }
       auto tmp = std::make_shared<MemoryFile>(content.str());
       archive.insert_file(std::end(archive), rel_path, tmp);
       continue;
@@ -596,6 +599,18 @@ void Document::save(std::ostream &out) const {
   }
 
   archive.save(out);
+}
+
+void Document::print_content_(std::ostream &out) const {
+  if (!has_placeholders(body_content(m_content_xml.document_element()))) {
+    xml::print_document(m_content_xml, out);
+    return;
+  }
+  // a copy: the paragraph of an empty placeholder stays editable after a save
+  pugi::xml_document content;
+  content.reset(m_content_xml);
+  settle_placeholders(body_content(content.document_element()));
+  xml::print_document(content, out);
 }
 
 void Document::write_picture(pugi::xml_node frame,
