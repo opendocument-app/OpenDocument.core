@@ -191,7 +191,9 @@ private:
   std::unordered_map<std::string, pugi::xml_node> m_index_list_style;
   std::unordered_map<std::string, pugi::xml_node> m_index_outline_style;
   std::unordered_map<std::string, pugi::xml_node> m_index_page_layout;
-  std::unordered_map<std::string, pugi::xml_node> m_index_master_page;
+  /// Ordered, as its order numbers the elements, which two platforms that edit
+  /// one document have to agree on.
+  std::map<std::string, pugi::xml_node> m_index_master_page;
   std::unordered_map<std::string, pugi::xml_node> m_index_gradient;
   std::unordered_map<std::string, pugi::xml_node> m_index_hatch;
   std::unordered_map<std::string, pugi::xml_node> m_index_fill_image;

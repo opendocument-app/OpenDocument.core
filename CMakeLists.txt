@@ -73,6 +73,12 @@ elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /EHsc")
 endif ()
 
+# No fused multiply-add: it rounds once where x86-64 rounds twice, so arm64
+# would write other numbers.
+if (NOT MSVC)
+    add_compile_options(-ffp-contract=off)
+endif ()
+
 # MSVC reads sources in the system codepage by default; force UTF-8 so non-ASCII
 # literals (e.g. the PDFDocEncoding table) compile (C2015) and encode correctly.
 # GCC/Clang already default to UTF-8.

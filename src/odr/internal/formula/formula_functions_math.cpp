@@ -595,7 +595,8 @@ Result<Value> modulo(const Call &call, const double x,
     return std::unexpected(floor.error());
   }
   if (!is_libreoffice(call)) {
-    const double result = x - y * *floor;
+    // unrounded, as `0.1 * 30` rounds to 3 and would leave no remainder
+    const double result = std::fma(-y, *floor, x);
     if (nearly_cancels(result, std::abs(x))) {
       return no_answer();
     }
