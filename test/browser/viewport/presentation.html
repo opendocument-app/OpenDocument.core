@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>presentation mode checks</title>
+    <link rel="stylesheet" href="document-dark.css" />
     <style>
       .odr-page{margin:16px;background:#eee;position:relative}
     </style>
@@ -66,6 +67,8 @@
             Math.abs(box.top + box.height / 2 - innerHeight / 2) < 1,
           [box.left, box.top, box.width, box.height],
         );
+        var ground = getComputedStyle(overlay()).backgroundColor;
+        check("on black, in the dark theme too", ground === "rgb(0, 0, 0)", ground);
 
         note("stepping");
         check("ArrowRight is taken", key("ArrowRight"));
