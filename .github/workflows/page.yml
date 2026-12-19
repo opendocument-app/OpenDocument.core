@@ -35,7 +35,8 @@ jobs:
   build:
     runs-on: ubuntu-26.04
     env:
-      CACHE_FLAVOR: formula
+      # the caches are those of `wasm.yml`, which builds this module as well
+      CACHE_FLAVOR: wasm-emscripten-wasm
       HOST_PROFILE: emscripten-wasm-no-eh
       BUILD_PROFILE: ubuntu-26.04-clang-22
     steps:
@@ -60,14 +61,13 @@ jobs:
         shell: bash
         run: echo "CONAN_CACHE_KEY=${{ hashFiles('conanfile.py', '.github/config/conan/**') }}" >> "$GITHUB_ENV"
 
-      # its own: the dependencies are built without exception handling
-      - name: cache conan
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      - name: restore conan
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
           path: ${{ env.CONAN_HOME }}
-          key: conan-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CONAN_KEY_SUFFIX }}-${{ env.CONAN_CACHE_KEY }}
+          key: conan-${{ env.CACHE_FLAVOR }}-${{ env.CONAN_KEY_SUFFIX }}-${{ env.CONAN_CACHE_KEY }}
           restore-keys: |
-            conan-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CONAN_KEY_SUFFIX }}-
+            conan-${{ env.CACHE_FLAVOR }}-${{ env.CONAN_KEY_SUFFIX }}-
 
       - name: conan config
         run: conan config install .github/config/conan
@@ -76,9 +76,9 @@ jobs:
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CCACHE_KEY_SUFFIX }}-${{ github.run_id }}
+          key: ccache-${{ env.CACHE_FLAVOR }}-${{ env.CCACHE_KEY_SUFFIX }}-${{ github.run_id }}
           restore-keys: |
-            ccache-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CCACHE_KEY_SUFFIX }}-
+            ccache-${{ env.CACHE_FLAVOR }}-${{ env.CCACHE_KEY_SUFFIX }}-
 
       # `--lockfile-partial`: the lockfile knows nothing of `emsdk`. The
       # standard is stated again, because a profile that includes another one
@@ -86,7 +86,7 @@ jobs:
       - name: conan install
         run: >
           conan install .
-          --output-folder build
+          --output-folder build-page
           -o '&:with_wasm=True'
           --profile:host '${{ env.HOST_PROFILE }}'
           --profile:build '${{ env.BUILD_PROFILE }}'
@@ -96,7 +96,7 @@ jobs:
 
       - name: cmake configure
         run: >
-          cmake -B build -S .
+          cmake -B build-page -S .
           -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake
           -DCMAKE_BUILD_TYPE=Release
           -DBUILD_SHARED_LIBS=OFF
@@ -106,15 +106,15 @@ jobs:
           -DODR_TEST=OFF
 
       - name: cmake build
-        run: cmake --build build --target odr_page_wasm
+        run: cmake --build build-page --target odr_page_wasm
 
       - name: check the module has no native exceptions
-        run: scripts/wasm_has_no_native_eh.py build/wasm/page/odr-page.js
+        run: scripts/wasm_has_no_native_eh.py build-page/wasm/page/odr-page.js
 
       - name: name the page module
         env:
           VERSION: ${{ inputs.version }}
-        run: cp build/wasm/page/odr-page.js "odr-page-${VERSION}.js"
+        run: cp build-page/wasm/page/odr-page.js "odr-page-${VERSION}.js"
 
       # `release.yml` attaches every `release-asset-*` artifact of the run, and
       # the apple build of the run downloads this one

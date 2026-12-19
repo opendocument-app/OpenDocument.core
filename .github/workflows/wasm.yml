@@ -106,24 +106,6 @@ jobs:
       - name: cmake build
         run: cmake --build build --target odr_wasm odr_page_wasm
 
-      # Only the default branch saves: its entries are the only ones other
-      # branches can restore.
-      - name: save conan
-        if: github.ref == 'refs/heads/main' && steps.conan.outputs.cache-hit != 'true'
-        uses: ./.github/actions/save-cache
-        with:
-          path: ${{ env.CONAN_HOME }}
-          key: conan-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CONAN_KEY_SUFFIX }}-${{ env.CONAN_CACHE_KEY }}
-          prefix: conan-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CONAN_KEY_SUFFIX }}-
-      - name: save ccache
-        if: github.ref == 'refs/heads/main'
-        uses: ./.github/actions/save-cache
-        with:
-          path: ${{ env.CCACHE_DIR }}
-          key: ccache-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CCACHE_KEY_SUFFIX }}-${{ github.run_id }}
-          prefix: ccache-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CCACHE_KEY_SUFFIX }}-
-          ccache: true
-
       - name: test
         # `--no-tests=error`: without a usable node the suite is skipped, and a
         # silently green job would be worse than a red one
@@ -148,6 +130,49 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DODR_CLI=ON -DODR_WITH_HTTP_SERVER=OFF -DODR_TEST=OFF
           cmake --build build-native --target translate
+
+      # What `page.yml` builds for a release, which restores the caches saved
+      # below.
+      - name: build the page module of a release
+        run: |
+          set -euo pipefail
+          conan install . \
+            --output-folder build-page \
+            -o '&:with_wasm=True' \
+            --profile:host emscripten-wasm-no-eh \
+            --profile:build '${{ env.BUILD_PROFILE }}' \
+            -s:h compiler.cppstd=23 \
+            --lockfile-partial \
+            --build missing
+          cmake -B build-page -S . \
+            -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DODR_WASM=ON \
+            -DODR_CLI=OFF \
+            -DODR_WITH_HTTP_SERVER=OFF \
+            -DODR_TEST=OFF
+          cmake --build build-page --target odr_page_wasm
+          scripts/wasm_has_no_native_eh.py build-page/wasm/page/odr-page.js
+
+      # After the last build, so that all three share the caches.
+      # Only the default branch saves: its entries are the only ones other
+      # branches can restore.
+      - name: save conan
+        if: github.ref == 'refs/heads/main' && steps.conan.outputs.cache-hit != 'true'
+        uses: ./.github/actions/save-cache
+        with:
+          path: ${{ env.CONAN_HOME }}
+          key: conan-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CONAN_KEY_SUFFIX }}-${{ env.CONAN_CACHE_KEY }}
+          prefix: conan-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CONAN_KEY_SUFFIX }}-
+      - name: save ccache
+        if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/save-cache
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CCACHE_KEY_SUFFIX }}-${{ github.run_id }}
+          prefix: ccache-${{ env.CACHE_FLAVOR }}-${{ env.HOST_PROFILE }}-${{ env.CCACHE_KEY_SUFFIX }}-
+          ccache: true
 
       - name: render matches the native build
         run: |
