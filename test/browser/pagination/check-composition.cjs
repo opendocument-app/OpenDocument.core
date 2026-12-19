@@ -157,6 +157,7 @@ run(
         }),
       );
       const selection = getSelection();
+      selection.deleteFromDocument();
       const node = selection.anchorNode;
       const offset = selection.anchorOffset;
       node.insertData(offset, "X");
