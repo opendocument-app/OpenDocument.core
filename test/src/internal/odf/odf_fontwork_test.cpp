@@ -75,12 +75,9 @@ std::optional<TextPathMode> text_path_of(const std::string &path) {
       .text_path();
 }
 
-std::string render(const std::string &path) {
+std::string render(const std::string &path, const HtmlConfig &config = {}) {
   std::ostringstream html;
-  html::translate(odr::open(path), HtmlConfig())
-      .list_views()
-      .at(0)
-      .write_html(html);
+  html::translate(odr::open(path), config).list_views().at(0).write_html(html);
   return html.str();
 }
 
@@ -122,6 +119,26 @@ TEST(OdfFontwork, the_text_is_painted_with_the_shape_and_the_path_is_not) {
   EXPECT_NE(element.find(">Courtesy"), std::string::npos);
   // the dark sheet keeps it legible, as text
   EXPECT_NE(element.find(R"(class="odr-text-path")"), std::string::npos);
+}
+
+TEST(OdfFontwork, the_outline_scales_with_the_slide) {
+  const std::string html = render(
+      write_odg("odf_fontwork_outline.odg",
+                shape(R"(draw:text-path="true" draw:text-path-mode="shape")",
+                      "Courtesy")));
+  // it would measure the outline in device pixels, a hairline on a phone
+  EXPECT_EQ(html.find("non-scaling-stroke"), std::string::npos);
+}
+
+TEST(OdfFontwork, a_formatted_page_adds_no_space_to_the_text) {
+  HtmlConfig config;
+  config.format_html = true;
+  const std::string html = render(
+      write_odg("odf_fontwork_formatted.odg",
+                shape(R"(draw:text-path="true" draw:text-path-mode="shape")",
+                      "Courtesy")),
+      config);
+  EXPECT_NE(html.find(">Courtesy</text>"), std::string::npos);
 }
 
 TEST(OdfFontwork, explicit_breaks_split_lines_inside_spans) {

@@ -1322,9 +1322,10 @@ void translate_text_path(const Frame &frame, const GraphicStyle &paint,
           attributes.emplace_back("dominant-baseline", "central");
         }
       }
-      attributes.emplace_back("vector-effect", "non-scaling-stroke");
+      // inline: white space in the element would count into its length
       state.out().write_element_begin(
           "text", HtmlElementOptions()
+                      .set_inline(true)
                       .set_class("odr-text-path")
                       .set_attributes(std::move(attributes))
                       .set_style(text_style + "white-space:pre;" +
