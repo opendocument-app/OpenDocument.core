@@ -271,6 +271,47 @@
       });
     return view;
   }
+  /// The run of @p paragraph with text that is nearest before @p run, else
+  /// after it.
+  function besideIn(paragraph, run) {
+    var runs = Array.from(
+      paragraph.querySelectorAll("x-s[data-odr-source-id]"),
+    ).filter(function (n) {
+      return n === run || (mappings.has(n) && n.textContent !== "");
+    });
+    var at = runs.indexOf(run);
+    var before = at > 0;
+    var found = runs[before ? at - 1 : at + 1];
+    return found ? { run: found, before: before } : null;
+  }
+  /// Selects @p start to @p end of the source's @p run where one fragment shows
+  /// all of it, for the browser to write over.
+  function selectInFragment(run, start, end) {
+    var id = run.getAttribute("data-odr-id");
+    var view = Array.from(
+      document.querySelectorAll('x-s[data-odr-source-id="' + id + '"]'),
+    ).find(function (n) {
+      var record = mappings.get(n);
+      return (
+        record &&
+        record.source === run &&
+        record.start <= start &&
+        record.end >= end &&
+        !n.closest(".odr-pagination-pending")
+      );
+    });
+    if (!view) return false;
+    var from = mappings.get(view).start;
+    var r = range(textMap(view), start - from, end - from);
+    var s = window.getSelection();
+    s.setBaseAndExtent(
+      r.startContainer,
+      r.startOffset,
+      r.endContainer,
+      r.endOffset,
+    );
+    return true;
+  }
   function compositionStart() {
     if (!active() || composing) return false;
     var s = window.getSelection();
@@ -279,15 +320,31 @@
     var run = element && element.closest("x-s[data-odr-source-id]");
     var record = run && mappings.get(run);
     if (!record) return false;
-    // Browsers insert beside an empty inline element, inside its paragraph.
     var paragraph = run.closest("x-p");
+    var empty = record.source.textContent === "";
+    if (empty && paragraph && paragraph.textContent !== "") {
+      // the browser writes into the text beside an empty run
+      var beside = besideIn(paragraph, run);
+      if (beside === null) return false;
+      run = beside.run;
+      record = mappings.get(run);
+      empty = false;
+      s.collapse(run, beside.before ? run.childNodes.length : 0);
+    }
+    var filler = null;
+    if (empty) {
+      // it would write into the next paragraph, as an empty run holds no caret
+      filler = document.createElement("br");
+      run.textContent = "";
+      run.appendChild(filler);
+      s.collapse(run, 0);
+    }
     composing = {
+      // a browser may still write beside the run, inside its paragraph
       view:
-        record.source.textContent === "" &&
-        paragraph &&
-        paragraph.textContent === ""
-          ? paragraph
-          : run,
+        empty && paragraph && paragraph.textContent === "" ? paragraph : run,
+      paragraph: paragraph,
+      filler: filler,
       source: record.source,
       prefix: record.source.textContent.slice(0, record.start),
       suffix: record.source.textContent.slice(record.end),
@@ -296,13 +353,20 @@
     return true;
   }
   function compositionSync() {
-    if (!composing || !composing.view.isConnected) return;
-    var value =
-      composing.prefix + composing.view.textContent + composing.suffix;
+    if (!composing) return;
+    // a browser may take the run away with the last of its text
+    var erased =
+      !composing.view.isConnected &&
+      composing.paragraph &&
+      composing.paragraph.isConnected;
+    if (!composing.view.isConnected && !erased) return;
+    var text = erased ? "" : composing.view.textContent;
+    if (composing.filler && text !== "") composing.filler.remove();
+    var value = composing.prefix + text + composing.suffix;
     if (composing.source.textContent !== value)
       composing.source.textContent = value;
     mappings.get(composing.view).end =
-      composing.prefix.length + composing.view.textContent.length;
+      composing.prefix.length + text.length;
   }
   odr.documentView = {
     source: source,
@@ -384,14 +448,16 @@
       result.setEnd(b[0], b[1]);
       return result;
     },
+    selectInFragment: selectInFragment,
     compositionStart: compositionStart,
     compositionSync: compositionSync,
     isComposing: function () {
       return composing !== null;
     },
-    compositionEnd: function () {
+    /// @p settled where the source holds the final text already.
+    compositionEnd: function (settled) {
       if (!composing) return;
-      compositionSync();
+      if (!settled) compositionSync();
       var selection = readSelection();
       composing = null;
       desired = selection;

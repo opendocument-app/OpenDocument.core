@@ -5034,10 +5034,15 @@
     }
     if (!isCollapsed(at) || at.start.run === null) {
       var caret;
+      var run = at.lineBreak === undefined && at.boundary !== true ? at.start.run : null;
+      var from = at.start.offset;
+      var until = run === at.end.run ? at.end.offset : undefined;
+      var kept = run === null ? "" : run.textContent.slice(from, until);
       withView(function () {
         gesture += 1;
         compositionGesture = gesture;
-        caret = replaceRange(at, "");
+        // the browser writes over what is left selected, in its run
+        caret = replaceRange(at, kept);
         if (caret && caret.run === null) {
           var inserted = perform(appendRun(caret.paragraph, ""));
           caret.run = inserted.run;
@@ -5048,6 +5053,15 @@
         compositionGesture = null;
         refuse(null, "range", at);
         return false;
+      }
+      var to = from + kept.length;
+      if (kept !== "" && !view.selectInFragment(run, from, to)) {
+        // it lies on two pages
+        withView(function () {
+          var end = { run: run, offset: to, paragraph: at.start.paragraph };
+          caret = replaceRange({ start: at.start, end: end }, "");
+          restore(caret);
+        });
       }
     }
     if (view.compositionStart()) return true;
@@ -5142,14 +5156,20 @@
   }
 
   /// Puts the final text where the composed was, which WebKit may have taken
-  /// away with its run. One undo takes both.
+  /// away with its run; under a view the source still holds it. One undo takes
+  /// both.
   function commitComposition(text) {
     var at = committing;
+    var view = viewAdapter();
     committing = null;
     gesture = at.gesture;
     withView(function () {
-      restore(replaceRange({ start: at.place, end: at.place }, text));
+      restore(replaceRange({ start: at.start, end: view ? at.end : at.start }, text));
     });
+    if (view) {
+      view.compositionEnd(true);
+      compositionGesture = null;
+    }
   }
 
   /// One step for what the browser wrote into the watched runs.
@@ -5221,6 +5241,8 @@
   root.addEventListener("input", function (event) {
     if (odr.editing.isEnabled()) {
       var view = viewAdapter();
+      // the view may have lost the run, and the final text is to come
+      if (view && committing) return;
       if (view) view.compositionSync();
       withView(recordWritten);
       if (view && !event.isComposing) {
@@ -5235,6 +5257,8 @@
     composing = false;
     if (odr.editing.isEnabled()) {
       var view = viewAdapter();
+      // taken away, and nothing put in
+      if (view && committing) commitComposition("");
       if (view) view.compositionSync();
       withView(recordWritten);
       if (view) view.compositionEnd();
@@ -5328,13 +5352,15 @@
         return;
       }
       watchSelection();
-      if (type === "deleteCompositionText" && !viewAdapter() && at !== null && at.end.run !== null) {
+      if (type === "deleteCompositionText" && at !== null && at.end.run !== null) {
+        // a view keeps one gesture for all of a composition
+        if (compositionGesture === null) compositionGesture = gesture;
         committing = {
           // the start may be stated as the end of the run before
-          place: at.start.run === at.end.run ? at.start : { run: at.end.run, offset: 0, paragraph: at.end.paragraph },
-          gesture: gesture,
+          start: at.start.run === at.end.run ? at.start : { run: at.end.run, offset: 0, paragraph: at.end.paragraph },
+          end: at.end,
+          gesture: compositionGesture,
         };
-        compositionGesture = gesture;
       }
       return;
     }

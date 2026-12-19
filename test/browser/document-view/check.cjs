@@ -168,7 +168,99 @@ const { chromium, firefox } = require(
         assert.equal(await text(), after);
         console.log("PASS native composition at " + mode);
       }
+      // three runs; the one in the middle replaced, erased and emptied
+      for (const mode of ["whole-run", "whole-run-erased", "emptied-run"]) {
+        await page.reload();
+        await page.evaluate((mode) => {
+          odr.documentView.source.querySelector("x-p").innerHTML =
+            '<x-s data-odr-id="2">one</x-s><x-s data-odr-id="5">' +
+            (mode === "emptied-run" ? "" : "two") +
+            '</x-s><x-s data-odr-id="6">six</x-s>';
+        }, mode);
+        await page.evaluate(() => {
+          const run = document.querySelector('[data-odr-source-id="5"]');
+          document.body.focus();
+          getSelection().setBaseAndExtent(run, 0, run, run.childNodes.length);
+        });
+        for (const text of mode === "whole-run-erased" ? ["漢", ""] : ["漢"]) {
+          await client.send("Input.imeSetComposition", {
+            text,
+            selectionStart: text.length,
+            selectionEnd: text.length,
+          });
+        }
+        const committed = mode === "whole-run-erased" ? "" : "漢";
+        await client.send("Input.insertText", { text: committed });
+        assert.equal(await text(), "one" + committed + "six");
+        const ops = await page.evaluate(
+          () => JSON.parse(odr.generateDiff()).ops,
+        );
+        assert.deepEqual(
+          [...new Set(ops.map((op) => op.id))],
+          [mode === "emptied-run" ? 2 : 5],
+        );
+        console.log("PASS native composition: " + mode);
+      }
     }
+    // WebKit commits in two steps and takes the line away in between
+    await page.reload();
+    await page.evaluate(() => {
+      const shown = () =>
+        document.querySelector('#projection [data-odr-source-id="4"]');
+      const send = (type, inputType, data, cancelable) => {
+        const event = new InputEvent(type, {
+          data,
+          cancelable,
+          bubbles: true,
+          isComposing: true,
+        });
+        Object.defineProperty(event, "inputType", { value: inputType });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const select = () =>
+        getSelection().setBaseAndExtent(shown(), 0, shown(), 1);
+      document.body.focus();
+      select();
+      document.body.dispatchEvent(
+        new CompositionEvent("compositionstart", { bubbles: true }),
+      );
+      send("beforeinput", "insertCompositionText", "qu", false);
+      shown().textContent = "qu";
+      send("input", "insertCompositionText", "qu", false);
+      select();
+      send("beforeinput", "deleteCompositionText", null, false);
+      shown().closest("x-p").remove();
+      send("input", "deleteCompositionText", null, false);
+      window.taken = send("beforeinput", "insertFromComposition", "qux", true);
+      document.body.dispatchEvent(
+        new CompositionEvent("compositionend", { bubbles: true }),
+      );
+    });
+    assert.deepEqual(
+      await page.evaluate(() => [
+        window.taken,
+        Array.from(
+          document.querySelectorAll('#projection [data-odr-source-id="4"]'),
+          (n) => n.textContent,
+        ).join(""),
+        JSON.parse(odr.generateDiff()).ops,
+      ]),
+      // the first fragment held "Second p"
+      [
+        true,
+        "quxaragraph",
+        [{ op: "setText", id: 4, from: "Second paragraph", text: "quxaragraph" }],
+      ],
+    );
+    await page.evaluate(() => odr.editing.undo());
+    assert.equal(
+      await page.evaluate(
+        () => odr.documentView.source.querySelector('[data-odr-id="4"]').textContent,
+      ),
+      "Second paragraph",
+    );
+    console.log("PASS a commit in two steps keeps its line and is one undo");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
