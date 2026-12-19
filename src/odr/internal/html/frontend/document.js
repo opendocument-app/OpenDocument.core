@@ -4942,9 +4942,46 @@
   var unrecorded = [];
   var compositionGesture = null;
 
+  /// Puts the caret into @p run, which holds no text. The browser keeps none in
+  /// an empty run and would write beside it; it takes the `<br>` away as it
+  /// writes.
+  function caretInEmpty(run) {
+    run.textContent = "";
+    run.appendChild(document.createElement("br"));
+    var range = document.createRange();
+    range.setStart(run, 0);
+    range.collapse(true);
+    selectSource(range);
+  }
+
+  /// Gives the browser a run to write into where the caret's line is empty: no
+  /// operation can name text beside the runs.
+  function openRun() {
+    var at = rangeOf({});
+    if (!at || !isCollapsed(at)) {
+      return;
+    }
+    var paragraph = at.start.paragraph;
+    var run = at.start.run;
+    if (paragraph.textContent !== "" || paragraph.querySelector("img,br[data-odr-id]")) {
+      return;
+    }
+    if (run === null) {
+      gesture += 1;
+      run = perform(appendRun(paragraph, "")).run;
+      // the first text goes with it in one undo
+      compositionGesture = gesture;
+    }
+    caretInEmpty(run);
+  }
+
   function beginComposition() {
     var view = viewAdapter();
-    if (!view || view.isComposing()) return true;
+    if (!view) {
+      openRun();
+      return true;
+    }
+    if (view.isComposing()) return true;
     var at = rangeOf({});
     if (!at || outOfScope(at)) {
       refuse(null, at ? "outOfScope" : "range", at);
@@ -5012,8 +5049,14 @@
         return;
       }
     }
+    var places = [];
+    var paragraph = paragraphOf(run);
+    for (var node = run; paragraph !== null && node !== paragraph; node = node.parentNode) {
+      places.unshift({ node: node, parent: node.parentNode, next: node.nextSibling });
+    }
     unrecorded.push({
       run: run,
+      places: places,
       before: run.textContent,
       selection: (viewAdapter() || plainView).capture(),
     });
@@ -5027,12 +5070,42 @@
     }
   }
 
+  /// The browser takes a run away with the last of its text. The file keeps it,
+  /// and so does the page, for what is typed next.
+  function putRunBack(entry) {
+    if (entry.places.length === 0 || !entry.places[0].parent.isConnected) {
+      return;
+    }
+    var paragraph = entry.places[0].parent;
+    // it may have gone with its text still in it, and a `<br>` in its place
+    entry.run.textContent = "";
+    Array.prototype.filter.call(paragraph.childNodes, isLineBox).forEach(function (box) {
+      box.remove();
+    });
+    entry.places.forEach(function (place) {
+      if (place.node.parentNode !== place.parent) {
+        var next = place.next;
+        place.parent.insertBefore(
+          place.node,
+          next !== null && next.parentNode === place.parent ? next : null
+        );
+      }
+    });
+    refreshLineBox(paragraph);
+    if (paragraph.textContent === "") {
+      caretInEmpty(entry.run);
+    }
+  }
+
   /// One step for what the browser wrote into the watched runs.
   function recordWritten() {
     var before = unrecorded.length ? unrecorded[0].selection : null;
     var changes = [];
     for (var i = 0; i < unrecorded.length; ++i) {
       var entry = unrecorded[i];
+      if (!entry.run.isConnected) {
+        putRunBack(entry);
+      }
       var after = entry.run.textContent;
       if (after === entry.before) {
         continue;
@@ -5066,6 +5139,7 @@
         });
       }
     });
+    if (!viewAdapter()) compositionGesture = null;
   }
 
   root.addEventListener("compositionstart", function (event) {

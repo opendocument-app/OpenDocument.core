@@ -72,6 +72,32 @@ CASES = {
         TWO,
         [{"at": [0, 5]}, {"compose": ["k", "か", "かん"], "commit": "漢"}],
     ),
+    "compose-in-new-line": (
+        TWO,
+        [
+            {"at": [0, 11]},
+            {"press": "Enter"},
+            {"compose": ["n", "ne", "new"], "commit": "new"},
+            {"type": " line"},
+        ],
+    ),
+    "compose-in-cleared-line": (
+        "<text:p>ab</text:p><text:p>next</text:p>",
+        [
+            {"at": [0, 2]},
+            {"press": "Backspace"},
+            {"press": "Backspace"},
+            {"compose": ["c"], "commit": "cd"},
+        ],
+    ),
+    "compose-erased": (
+        TWO,
+        [
+            {"at": [0, 11]},
+            {"press": "Enter"},
+            {"compose": ["a", ""], "commit": ""},
+        ],
+    ),
     # marks and history
     "mark-bold": (
         TWO,

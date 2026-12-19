@@ -2,6 +2,7 @@
 // page `make.py` rendered, connected to a host that acknowledges each
 // transaction. Writes, per case, the save envelope, the transactions and
 // what the page shows, for `replay.py`. Usage: node record.cjs [out.json]
+const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { run } = require("../pagination/browser.cjs");
@@ -9,6 +10,22 @@ const { run } = require("../pagination/browser.cjs");
 const HERE = __dirname;
 const cases = JSON.parse(fs.readFileSync(path.join(HERE, "out", "cases.json")));
 const target = process.argv[2] || path.join(HERE, "recorded.json");
+
+// Text beside the runs: it shows, but no operation names it, so a save loses it.
+function stray() {
+  const found = [];
+  const walker = document.createTreeWalker(
+    document.querySelector(".odr-text-flow"),
+    NodeFilter.SHOW_TEXT,
+  );
+  while (walker.nextNode()) {
+    const owner = walker.currentNode.parentElement.closest("[data-odr-id]");
+    if (owner && owner.matches("x-p") && walker.currentNode.data.trim() !== "") {
+      found.push(walker.currentNode.data);
+    }
+  }
+  return found;
+}
 
 // What a page shows: per paragraph, its addressed runs joined where they
 // look alike, with the marks the replay compares.
@@ -123,6 +140,7 @@ run(async ({ page }) => {
       }),
       snapshot.toString(),
     );
+    assert.deepEqual(await page.evaluate(stray), [], name);
     console.log(`${name}: ${recorded[name].transactions.length} transactions`);
   }
   fs.writeFileSync(target, JSON.stringify(recorded, null, 1) + "\n");
