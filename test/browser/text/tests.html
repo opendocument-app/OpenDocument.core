@@ -1445,6 +1445,7 @@
       composition("compositionend");
       odr.editing.undo();
       check("one undo brings all back", paragraph(20).textContent === "onetwothree", paragraph(20).innerHTML);
+      check("and the selection", document.getSelection().toString() === "netwoth", document.getSelection().toString());
 
       mixed();
       select(run(22).firstChild, 1, run(31).firstChild, 2);
@@ -1472,6 +1473,42 @@
       composition("compositionstart");
       compose(23, "qthree");
       check("text the browser writes beside an empty run is on the log", ops().length === 1 && ops()[0].id === 23, ops());
+      composition("compositionend");
+
+      // WebKit takes the composed text away, its line with it, and puts the
+      // final text in apart
+      reset();
+      select(run(31).firstChild, 0, run(31).firstChild, 5);
+      composition("compositionstart");
+      compose(31, "qu");
+      function webkit(type, data, cancelable) {
+        var event = new InputEvent(type, { data: data, bubbles: true, cancelable: cancelable });
+        // Chrome drops a type it does not know
+        Object.defineProperty(event, "inputType", { value: data === null ? "deleteCompositionText" : "insertFromComposition" });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+      select(run(31).firstChild, 0, run(31).firstChild, 2);
+      webkit("beforeinput", null, false);
+      paragraph(30).remove();
+      webkit("input", null, false);
+      check("a line taken away with its composed text comes back", paragraph(30) !== null && paragraph(30).textContent === "", texts());
+      check("the final text is the editor's", webkit("beforeinput", "qux", true));
+      composition("compositionend");
+      check("and goes where the composed was", run(31).textContent === "qux" && ops().length === 1 && ops()[0].text === "qux", ops());
+      odr.editing.undo();
+      check("one undo takes both steps back", run(31).textContent === "qu", run(31).textContent);
+
+      // a script that moves the caret ends a composition in WebKit
+      reset();
+      select(run(31).firstChild, 5);
+      input("insertParagraph");
+      composition("compositionstart");
+      var placeholder = caretRun().firstChild;
+      document.body.dispatchEvent(
+        new InputEvent("beforeinput", { inputType: "insertCompositionText", data: "q", bubbles: true })
+      );
+      check("the caret is placed once", placeholder.isConnected);
       composition("compositionend");
 
       // WebKit may let a composition's `beforeinput` be cancelled

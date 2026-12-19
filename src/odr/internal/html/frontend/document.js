@@ -4941,6 +4941,11 @@
   // the runs the browser may write into, each with the text it held before
   var unrecorded = [];
   var compositionGesture = null;
+  // between its start and its end the caret is the browser's: WebKit gives a
+  // composition up where a script moves it
+  var composing = false;
+  // where WebKit took composed text away to put the final text in
+  var committing = null;
 
   /// Puts the caret into @p run, which holds no text. The browser keeps none in
   /// an empty run and would write beside it; it takes the `<br>` away as it
@@ -5014,8 +5019,11 @@
   function beginComposition() {
     var view = viewAdapter();
     if (!view) {
-      narrowToRun();
-      openRun();
+      if (composing) return true;
+      withView(function () {
+        narrowToRun();
+        openRun();
+      });
       return true;
     }
     if (view.isComposing()) return true;
@@ -5083,13 +5091,14 @@
         return;
       }
     }
+    // WebKit takes a paragraph away with its last text
     var places = [];
-    var paragraph = paragraphOf(run);
-    for (var node = run; paragraph !== null && node !== paragraph; node = node.parentNode) {
+    for (var node = run; node !== root; node = node.parentNode) {
       places.unshift({ node: node, parent: node.parentNode, next: node.nextSibling });
     }
     unrecorded.push({
       run: run,
+      paragraph: paragraphOf(run),
       places: places,
       before: run.textContent,
       // the first one's is what undo goes back to
@@ -5110,15 +5119,12 @@
   /// The browser takes a run away with the last of its text. The file keeps it,
   /// and so does the page, for what is typed next.
   function putRunBack(entry) {
-    if (entry.places.length === 0 || !entry.places[0].parent.isConnected) {
+    // a paragraph goes too only where WebKit takes composed text away
+    if (committing === null && !entry.paragraph.isConnected) {
       return;
     }
-    var paragraph = entry.places[0].parent;
     // it may have gone with its text still in it, and a `<br>` in its place
     entry.run.textContent = "";
-    Array.prototype.filter.call(paragraph.childNodes, isLineBox).forEach(function (box) {
-      box.remove();
-    });
     entry.places.forEach(function (place) {
       if (place.node.parentNode !== place.parent) {
         var next = place.next;
@@ -5128,22 +5134,39 @@
         );
       }
     });
+    var paragraph = entry.paragraph;
+    Array.prototype.filter.call(paragraph.childNodes, isLineBox).forEach(function (box) {
+      box.remove();
+    });
     refreshLineBox(paragraph);
-    if (paragraph.textContent === "") {
-      caretInEmpty(entry.run);
-    }
+  }
+
+  /// Puts the final text where the composed was, which WebKit may have taken
+  /// away with its run. One undo takes both.
+  function commitComposition(text) {
+    var at = committing;
+    committing = null;
+    gesture = at.gesture;
+    withView(function () {
+      restore(replaceRange({ start: at.place, end: at.place }, text));
+    });
   }
 
   /// One step for what the browser wrote into the watched runs.
   function recordWritten() {
     var before = unrecorded.length ? unrecorded[0].selection : null;
     var changes = [];
+    var first = null;
     // the last first, as each goes ahead of what followed it
     unrecorded.slice().reverse().forEach(function (entry) {
       if (!entry.run.isConnected) {
         putRunBack(entry);
+        first = entry.run;
       }
     });
+    if (first !== null && first.isConnected && paragraphOf(first).textContent === "") {
+      caretInEmpty(first);
+    }
     for (var i = 0; i < unrecorded.length; ++i) {
       var entry = unrecorded[i];
       var after = entry.run.textContent;
@@ -5183,11 +5206,14 @@
   }
 
   root.addEventListener("compositionstart", function (event) {
+    composing = false;
+    committing = null;
     if (odr.editing.isEnabled()) {
       if (!beginComposition()) {
         abortComposition(event);
         return;
       }
+      composing = true;
       watchSelection();
     }
   });
@@ -5206,6 +5232,7 @@
 
   // for a browser that writes a composition without an `input` for it
   root.addEventListener("compositionend", function () {
+    composing = false;
     if (odr.editing.isEnabled()) {
       var view = viewAdapter();
       if (view) view.compositionSync();
@@ -5213,6 +5240,7 @@
       if (view) view.compositionEnd();
       compositionGesture = null;
     }
+    committing = null;
   });
 
   root.addEventListener("beforeinput", function (event) {
@@ -5294,7 +5322,20 @@
         abortComposition(event);
         return;
       }
+      if (type === "insertFromComposition" && committing && event.cancelable) {
+        event.preventDefault();
+        commitComposition(odr.editing.insertedText(event));
+        return;
+      }
       watchSelection();
+      if (type === "deleteCompositionText" && !viewAdapter() && at !== null && at.end.run !== null) {
+        committing = {
+          // the start may be stated as the end of the run before
+          place: at.start.run === at.end.run ? at.start : { run: at.end.run, offset: 0, paragraph: at.end.paragraph },
+          gesture: gesture,
+        };
+        compositionGesture = gesture;
+      }
       return;
     }
 
