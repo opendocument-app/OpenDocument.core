@@ -135,6 +135,27 @@ TEST(OdfPresentation, a_placeholder_emptied_again_stays_one) {
   EXPECT_EQ(count(saved, "<text:p"), 0U);
 }
 
+TEST(OdfPresentation, a_percent_line_height_is_of_the_fonts_own) {
+  const auto deck = [](const std::string &line_height) {
+    return R"(<?xml version="1.0" encoding="UTF-8"?>)"
+           R"(<office:document office:mimetype=")"
+           R"(application/vnd.oasis.opendocument.presentation">)"
+           R"(<office:automatic-styles><style:style style:name="P1")"
+           R"( style:family="paragraph"><style:paragraph-properties)"
+           R"( fo:line-height=")" +
+           line_height +
+           R"("/></style:style></office:automatic-styles><office:body>)"
+           R"(<office:presentation><draw:page draw:name="page1">)"
+           R"(<draw:frame svg:x="1cm" svg:y="1cm" svg:width="20cm")"
+           R"( svg:height="2cm"><draw:text-box><text:p text:style-name="P1">)"
+           R"(Agenda</text:p></draw:text-box></draw:frame></draw:page>)"
+           R"(</office:presentation></office:body></office:document>)";
+  };
+  EXPECT_EQ(count(render(deck("100%")), "line-height:normal;"), 1U);
+  EXPECT_EQ(count(render(deck("150%")), "line-height:1.725;"), 1U);
+  EXPECT_EQ(count(render(deck("18pt")), "line-height:18pt;"), 1U);
+}
+
 TEST(OdfPresentation, a_master_page_keeps_no_placeholder) {
   const Document document =
       open(File::from_memory(presentation_with_placeholders()))

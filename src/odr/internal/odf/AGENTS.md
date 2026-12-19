@@ -117,7 +117,8 @@ no paper size and prints to the printer's paper.
 
 **Percent units.** A percent font size, and the relative size of
 `style:text-position`, multiply the inherited size. A percent line height
-passes through, and the renderer writes it as a unitless CSS ratio. A percent
+passes through. It is of the font's own line height, so the renderer writes
+100% as `normal`, and others as a CSS ratio of 1.15 font sizes. A percent
 margin is of the same margin in the parent style ([OpenDocument] 16.2), and
 is dropped when the parent states none.
 
