@@ -115,13 +115,16 @@ placeholder_boxes(const pugi::xml_node presentation) {
   return result;
 }
 
-/// Whether @p box holds one paragraph, and that nothing but empty spans.
+/// Whether @p box holds one paragraph, and that no text: an edit to nothing
+/// leaves an empty text node.
 bool holds_an_empty_paragraph(const pugi::xml_node box) {
   const pugi::xml_node paragraph = box.first_child();
   return std::string_view(paragraph.name()) == "text:p" &&
          !paragraph.next_sibling() &&
          !paragraph.find_node([](const pugi::xml_node node) {
-           return std::string_view(node.name()) != "text:span";
+           return node.type() == pugi::node_pcdata
+                      ? *node.value() != '\0'
+                      : std::string_view(node.name()) != "text:span";
          });
 }
 

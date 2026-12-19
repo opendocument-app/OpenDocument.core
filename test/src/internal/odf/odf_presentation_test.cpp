@@ -117,6 +117,24 @@ TEST(OdfPresentation, an_untouched_placeholder_takes_text) {
   EXPECT_EQ(count(save(document), "presentation:placeholder"), 0U);
 }
 
+TEST(OdfPresentation, a_placeholder_emptied_again_stays_one) {
+  const Document document = open(File::from_memory(untouched_placeholders()))
+                                .as_document_file()
+                                .document();
+  const Element paragraph = document.root_element()
+                                .first_child()
+                                .as_slide()
+                                .first_child()
+                                .first_child()
+                                .first_child();
+  const Text text = document.append_text(paragraph, "Agenda");
+  text.set_content("");
+
+  const std::string saved = save(document);
+  EXPECT_EQ(count(saved, "presentation:placeholder"), 2U);
+  EXPECT_EQ(count(saved, "<text:p"), 0U);
+}
+
 TEST(OdfPresentation, a_master_page_keeps_no_placeholder) {
   const Document document =
       open(File::from_memory(presentation_with_placeholders()))
