@@ -1424,6 +1424,56 @@
       check("two runs the browser took away come back in order", /"31".*"32".*"33"/.test(paragraph(30).innerHTML), paragraph(30).innerHTML);
       composition("compositionend");
 
+      // over several runs the editor takes the rest, and the browser one run
+      function mixed() {
+        reset();
+        paragraph(20).innerHTML =
+          '<x-s data-odr-id="21">one</x-s><x-s data-odr-id="22">two</x-s><x-s data-odr-id="23">three</x-s><wbr>';
+      }
+      mixed();
+      note("a composition over several runs");
+      select(run(21).firstChild, 1, run(23).firstChild, 2);
+      composition("compositionstart");
+      check("leaves the part in the first run selected", document.getSelection().toString() === "ne", document.getSelection().toString());
+      check("the rest is gone", paragraph(20).textContent === "oneree", paragraph(20).innerHTML);
+      compose(21, "oq");
+      check(
+        "all of it is on the log",
+        ops().map(function (op) { return op.op + " " + op.id; }).join() === "removeElement 22,deleteText 23,setText 21",
+        ops()
+      );
+      composition("compositionend");
+      odr.editing.undo();
+      check("one undo brings all back", paragraph(20).textContent === "onetwothree", paragraph(20).innerHTML);
+
+      mixed();
+      select(run(22).firstChild, 1, run(31).firstChild, 2);
+      composition("compositionstart");
+      check("over two paragraphs they are joined", paragraph(30) === null && paragraph(20).textContent === "onetwoird", texts());
+      composition("compositionend");
+      odr.editing.undo();
+      check("and undone", paragraph(30) !== null && paragraph(20).textContent === "onetwothree", texts());
+
+      mixed();
+      document.body.setAttribute("data-odr-editing-scope", "paragraph");
+      select(run(22).firstChild, 1, run(31).firstChild, 2);
+      composition("compositionstart");
+      check(
+        "refused, the text goes to the start",
+        ops().length === 0 && document.getSelection().isCollapsed && document.getSelection().anchorNode === run(22).firstChild,
+        texts()
+      );
+      composition("compositionend");
+      document.body.removeAttribute("data-odr-editing-scope");
+
+      mixed();
+      run(22).textContent = "";
+      select(run(22), 0);
+      composition("compositionstart");
+      compose(23, "qthree");
+      check("text the browser writes beside an empty run is on the log", ops().length === 1 && ops()[0].id === 23, ops());
+      composition("compositionend");
+
       // WebKit may let a composition's `beforeinput` be cancelled
       reset();
       select(run(31).firstChild, 5);

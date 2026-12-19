@@ -4975,9 +4975,46 @@
     caretInEmpty(run);
   }
 
+  /// Takes what the selection covers past its first run, so the browser writes
+  /// over text of one run: over more it takes runs away, joins paragraphs and
+  /// writes beside the runs. Where that is refused the text goes to one end, as
+  /// a composition cannot be cancelled.
+  function narrowToRun() {
+    var at = rangeOf({});
+    if (
+      !at ||
+      (at.lineBreak === undefined &&
+        at.boundary !== true &&
+        at.start.run === at.end.run &&
+        at.start.paragraph === at.end.paragraph)
+    ) {
+      return;
+    }
+    var run = at.lineBreak === undefined ? at.start.run : null;
+    var kept = run === null ? "" : run.textContent.slice(at.start.offset);
+    gesture += 1;
+    var outside = outOfScope(at);
+    var caret = outside ? null : replaceRange(at, kept);
+    if (caret === null) {
+      refuse(null, outside ? "outOfScope" : "range", at);
+      restore(at.start.run === null ? at.end : at.start);
+      return;
+    }
+    // the first text goes with it in one undo
+    compositionGesture = gesture;
+    restore(caret);
+    if (kept !== "") {
+      var range = document.createRange();
+      range.setStart.apply(range, pointIn(at.start));
+      range.setEnd.apply(range, pointIn(caret));
+      selectSource(range);
+    }
+  }
+
   function beginComposition() {
     var view = viewAdapter();
     if (!view) {
+      narrowToRun();
       openRun();
       return true;
     }
@@ -5041,9 +5078,6 @@
   if (odr.documentView) odr.documentView.finishComposition = finishComposition;
 
   function watch(run) {
-    if (run === null) {
-      return;
-    }
     for (var i = 0; i < unrecorded.length; ++i) {
       if (unrecorded[i].run === run) {
         return;
@@ -5058,15 +5092,18 @@
       run: run,
       places: places,
       before: run.textContent,
-      selection: (viewAdapter() || plainView).capture(),
+      // the first one's is what undo goes back to
+      selection: unrecorded.length ? null : (viewAdapter() || plainView).capture(),
     });
   }
 
+  /// All runs of the paragraph: beside an empty run the browser writes into the
+  /// next one that holds text.
   function watchSelection() {
     var at = rangeOf({});
     if (at) {
-      watch(at.start.run);
-      watch(at.end.run);
+      runsOf(at.start.paragraph).forEach(watch);
+      runsOf(at.end.paragraph).forEach(watch);
     }
   }
 
@@ -5257,13 +5294,7 @@
         abortComposition(event);
         return;
       }
-      at = rangeOf({});
-      if (at === null) {
-        watchSelection();
-      } else {
-        watch(at.start.run);
-        watch(at.end.run);
-      }
+      watchSelection();
       return;
     }
 

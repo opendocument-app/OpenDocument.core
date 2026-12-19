@@ -1468,6 +1468,323 @@
    ]
   ]
  },
+ "compose-over-marks": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "removeElement",
+     "id": 5
+    },
+    {
+     "op": "deleteText",
+     "id": 6,
+     "offset": 0,
+     "text": " ta"
+    },
+    {
+     "op": "setText",
+     "id": 3,
+     "from": "plain ",
+     "text": "planew"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "removeElement",
+      "id": 5
+     },
+     {
+      "op": "deleteText",
+      "id": 6,
+      "offset": 0,
+      "text": " ta"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 3,
+      "text": "in "
+     },
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 3,
+      "text": "n"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 3,
+    "base": 2,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 4,
+      "text": "e"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 4,
+    "base": 3,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 5,
+      "text": "w"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "planewil",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "compose-over-line": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "removeElement",
+     "id": 5
+    },
+    {
+     "op": "deleteText",
+     "id": 6,
+     "offset": 0,
+     "text": " tail"
+    },
+    {
+     "op": "setText",
+     "id": 3,
+     "from": "plain ",
+     "text": "new"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "removeElement",
+      "id": 5
+     },
+     {
+      "op": "deleteText",
+      "id": 6,
+      "offset": 0,
+      "text": " tail"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 0,
+      "text": "plain "
+     },
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 0,
+      "text": "n"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 3,
+    "base": 2,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 1,
+      "text": "e"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 4,
+    "base": 3,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 2,
+      "text": "w"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "new",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
+ "compose-over-paragraphs": {
+  "envelope": {
+   "version": 3,
+   "ops": [
+    {
+     "op": "deleteText",
+     "id": 5,
+     "offset": 0,
+     "text": "second "
+    },
+    {
+     "op": "mergeParagraph",
+     "paragraph": 2,
+     "next": 4
+    },
+    {
+     "op": "setText",
+     "id": 3,
+     "from": "hello world",
+     "text": "hello new"
+    }
+   ]
+  },
+  "transactions": [
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 1,
+    "base": 0,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 5,
+      "offset": 0,
+      "text": "second "
+     },
+     {
+      "op": "mergeParagraph",
+      "paragraph": 2,
+      "next": 4
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 2,
+    "base": 1,
+    "version": 3,
+    "ops": [
+     {
+      "op": "deleteText",
+      "id": 3,
+      "offset": 6,
+      "text": "world"
+     },
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 6,
+      "text": "n"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 3,
+    "base": 2,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 7,
+      "text": "e"
+     }
+    ]
+   },
+   {
+    "type": "transaction",
+    "client": 1,
+    "id": 4,
+    "base": 3,
+    "version": 3,
+    "ops": [
+     {
+      "op": "insertText",
+      "id": 3,
+      "offset": 8,
+      "text": "w"
+     }
+    ]
+   }
+  ],
+  "page": [
+   [
+    {
+     "text": "hello newline",
+     "bold": false,
+     "italic": false,
+     "link": false
+    }
+   ]
+  ]
+ },
  "mark-bold": {
   "envelope": {
    "version": 3,
