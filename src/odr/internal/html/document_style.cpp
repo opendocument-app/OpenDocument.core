@@ -22,6 +22,10 @@ namespace odr::internal {
 
 namespace {
 
+/// Ascent and descent of a font over its size, as Arial, Times New Roman and
+/// their metric-compatible stand-ins have it.
+constexpr double font_line_height = 1.15;
+
 /// Whether @p word is in @p family and no letter follows it: "Liberation Mono"
 /// and "RobotoMono-Regular", not "Monotype Corsiva".
 bool contains_word(const std::string_view family, const std::string_view word) {
@@ -506,12 +510,15 @@ html::translate_paragraph_style(const ParagraphStyle &paragraph_style,
   }
   if (const std::optional<Measure> line_height = paragraph_style.line_height;
       line_height.has_value()) {
-    // a percent line height is relative to the text font size, which is
-    // emitted on nested text spans; a CSS percentage would resolve against
-    // this block's font size, while a unitless ratio inherits per element
+    // a percent line height is of the font's own, a css ratio of the font
+    // size; a ratio and `normal` inherit per element, so they follow the
+    // nested text spans, which carry the font
     if (line_height->unit().known() == KnownUnit::percent) {
+      const double ratio = line_height->magnitude_in(KnownUnit::none);
       result.append("line-height:")
-          .append(line_height->to(KnownUnit::none).to_string())
+          .append(ratio == 1 ? "normal"
+                             : util::number::to_string_significant(
+                                   ratio * font_line_height, 4))
           .append(";");
     } else {
       result.append("line-height:")
