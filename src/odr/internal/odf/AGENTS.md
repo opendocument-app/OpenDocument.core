@@ -232,6 +232,11 @@ unknown mimetype are tolerated.
   never saved. `presentation_insert_slide` writes a `draw:page` the same way
   (`write_slide`); a built-in goes into `office:styles` on first use. See
   `docs/design/structure-editing.md`.
+- **A placeholder.** An untouched one holds no paragraph, so
+  `fill_placeholders` gives it one at open to type in. `settle_placeholders`
+  takes it out of the copy a save writes, or the `presentation:placeholder`
+  mark where there is text: LibreOffice drops the mark of a frame that holds
+  any paragraph.
 - **A text box.** `presentation_insert_text_box` and
   `drawing_insert_text_box` add a `draw:frame` with a `draw:text-box` to a
   slide or a drawing page (`write_text_box`), styled by the one

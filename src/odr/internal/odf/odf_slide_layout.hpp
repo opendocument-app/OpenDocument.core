@@ -41,6 +41,18 @@ void write_slide(pugi::xml_node page, const std::string &name,
                  const std::string &master, pugi::xml_node layout,
                  pugi::xml_node styles);
 
+/// Whether a slide of @p presentation has a frame marked
+/// `presentation:placeholder`, which holds the prompt and no text.
+[[nodiscard]] bool has_placeholders(pugi::xml_node presentation);
+
+/// Gives each placeholder of @p presentation with an empty `draw:text-box` a
+/// paragraph to type in.
+void fill_placeholders(pugi::xml_node presentation);
+
+/// The reverse, for a save: a placeholder still without text loses its
+/// paragraph, and one with text its mark.
+void settle_placeholders(pugi::xml_node presentation);
+
 /// Fills @p frame as a text box of graphic style @p style holding one empty
 /// paragraph, at @p x and @p y and @p width by @p height.
 void write_text_box(pugi::xml_node frame, const std::string &style,

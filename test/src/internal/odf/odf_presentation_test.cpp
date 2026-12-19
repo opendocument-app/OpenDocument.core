@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <sstream>
 #include <string>
+#include <tuple>
 
 using namespace odr;
 
@@ -23,6 +24,12 @@ std::string render(const std::string &source) {
       .list_views()
       .at(0)
       .write_html(out);
+  return out.str();
+}
+
+std::string save(const Document &document) {
+  std::ostringstream out;
+  out << document.save_to_memory().stream()->rdbuf();
   return out.str();
 }
 
@@ -63,7 +70,52 @@ std::string presentation_with_placeholders() {
          R"(</office:document>)";
 }
 
+/// A slide with a title and an outline nobody typed into, as OpenOffice
+/// saves them.
+std::string untouched_placeholders() {
+  return R"(<?xml version="1.0" encoding="UTF-8"?>)"
+         R"(<office:document office:mimetype=")"
+         R"(application/vnd.oasis.opendocument.presentation"><office:body>)"
+         R"(<office:presentation><draw:page draw:name="page1">)"
+         R"(<draw:frame presentation:class="title" svg:x="1cm" svg:y="1cm")"
+         R"( svg:width="20cm" svg:height="2cm" presentation:placeholder="true">)"
+         R"(<draw:text-box/></draw:frame>)"
+         R"(<draw:frame presentation:class="outline" svg:x="1cm" svg:y="4cm")"
+         R"( svg:width="20cm" svg:height="9cm" presentation:placeholder="true">)"
+         R"(<draw:text-box/></draw:frame>)"
+         R"(</draw:page></office:presentation></office:body>)"
+         R"(</office:document>)";
+}
+
 } // namespace
+
+TEST(OdfPresentation, an_untouched_placeholder_takes_text) {
+  const Document document = open(File::from_memory(untouched_placeholders()))
+                                .as_document_file()
+                                .document();
+  HtmlConfig config;
+  config.editable = true;
+  std::ostringstream html;
+  html::translate(document, config).list_views().at(0).write_html(html);
+  EXPECT_EQ(count(html.str(), R"(class="odr-text-frame")"), 2U);
+
+  const Element frame =
+      document.root_element().first_child().as_slide().first_child();
+  const Element paragraph = frame.first_child().first_child();
+  ASSERT_EQ(paragraph.type(), ElementType::paragraph);
+  std::ignore = document.append_text(paragraph, "Agenda");
+
+  const std::string saved = save(document);
+  // text ends the placeholder; the other one stays as the file had it
+  EXPECT_EQ(count(saved, "presentation:placeholder"), 1U);
+  EXPECT_EQ(count(saved, "Agenda"), 1U);
+  EXPECT_EQ(count(saved, "<text:p"), 1U);
+
+  // the document goes on taking edits after the save
+  const Element second = frame.next_sibling().first_child().first_child();
+  std::ignore = document.append_text(second, "First point");
+  EXPECT_EQ(count(save(document), "presentation:placeholder"), 0U);
+}
 
 TEST(OdfPresentation, a_master_page_keeps_no_placeholder) {
   const Document document =
