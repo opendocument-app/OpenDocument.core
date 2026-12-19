@@ -21,12 +21,11 @@ editor has a caret position. An odp slide frame is marked
 `presentation:placeholder="true"`, and a save leaves its empty paragraph out:
 other office apps then show it as a title or text to click into. The layouts
 are in [structure editing](structure-editing.md).
-
-ODF documents state version 1.2. OpenOffice warns about a later one.
 Drawings start with one blank page and a master page; text boxes are added
 through `Drawing::insert_text_box`.
 The argument is a `FileType`, since `DocumentType` does not distinguish odt
-from docx.
+from docx. ODF documents state version 1.2, as OpenOffice warns about a later
+one.
 
 **Why literals, not a committed file:** a file that Word or LibreOffice saves
 holds rsids, a theme, latent styles and font tables that nobody can explain,
