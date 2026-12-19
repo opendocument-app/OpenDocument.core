@@ -132,6 +132,10 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
   gigabytes and `odr_test` builds without it. The `update_test_data` target
   moves existing checkouts onto the pins. Two repositories are private.
   Data stays in the source tree for shared builds and reference-output updates.
+- Reference output is what x86-64 writes, which CI compares with. An arm64 Mac
+  writes the same, except for JPEG 2000 images of pdfs: OpenJPEG rounds a few
+  samples by one. Leave those files out of an update, or build OpenJPEG with
+  `-ffp-contract=off`.
   It is not a submodule: SwiftPM would fetch it in every consumer checkout.
 - pugixml is built with `PUGIXML_COMPACT`. The odf, ooxml, svg and xml engines
   keep the parsed DOM as their backing store, so the node size is the document
