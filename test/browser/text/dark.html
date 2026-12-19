@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: overlays in the dark theme</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="document-dark.css" />
+  </head>
+  <body class="odr-body">
+    <!-- What is drawn over the text keeps its background, which the dark
+         stylesheet clears from every `div`. -->
+    <div class="odr-text-flow">
+      <x-p id="text" style="display:block"><x-s>hello world</x-s></x-p>
+    </div>
+
+    <div aria-hidden="true"><div id="report"></div></div>
+    <script src="highlight.js"></script>
+    <script src="blocks.js"></script>
+    <script>
+      // without it read-aloud draws boxes, as in a browser with no highlights
+      var Highlight_ = window.Highlight;
+      window.Highlight = undefined;
+    </script>
+    <script src="read-aloud.js"></script>
+    <script>
+      window.Highlight = Highlight_;
+    </script>
+    <script src="checks.js"></script>
+    <script>
+      var text = document.getElementById("text");
+      function background(selector) {
+        var element = document.querySelector(selector);
+        return element === null ? null : getComputedStyle(element).backgroundColor;
+      }
+      function painted(name, selector) {
+        var found = background(selector);
+        check(name, found !== null && found !== "rgba(0, 0, 0, 0)", found);
+      }
+      function box() {
+        return text.getBoundingClientRect();
+      }
+
+      odr.highlight.set("near", {
+        color: "#1a73e8",
+        label: "Ada",
+        where: "1",
+        resolve: function () {
+          var range = document.createRange();
+          range.setStart(text.firstChild.firstChild, 2);
+          return { caret: range, boxes: [{ rect: box, fill: true }] };
+        },
+      });
+      odr.highlight.set("far", {
+        color: "#1a73e8",
+        label: "Bob",
+        where: "1",
+        resolve: function () {
+          return { away: "bottom" };
+        },
+      });
+      odr.onReadAloud = function () {};
+      odr.readAloud.start("start");
+
+      setTimeout(function () {
+        painted("another's caret", '[data-odr-highlight="near"]');
+        painted("their name", '[data-odr-highlight="near"] .odr-highlight-label');
+        painted("a box they fill", ".odr-highlight-box");
+        painted("the marker to one out of view", '[data-odr-highlight-marker="far"]');
+        painted("the block read aloud", ".odr-read-box");
+      }, 200);
+    </script>
+  </body>
+</html>

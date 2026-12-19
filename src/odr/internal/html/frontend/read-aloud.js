@@ -495,7 +495,8 @@
         boxes.push(box);
       }
       box.style.border = given.outline ? "2px solid rgb(255,170,0)" : "none";
-      box.style.background = given.outline ? "none" : "rgba(255,213,0,.25)";
+      // important, as `document-dark.css` clears the background of every `div`
+      box.style.setProperty("background", given.outline ? "none" : "rgba(255,213,0,.25)", "important");
       box.style.width = rect.width + "px";
       box.style.height = rect.height + "px";
       box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";

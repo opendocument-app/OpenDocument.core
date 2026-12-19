@@ -12,6 +12,7 @@ open http://localhost:8734/slides.html
 open http://localhost:8734/lists.html
 open http://localhost:8734/objects.html
 open http://localhost:8734/hidden.html
+open http://localhost:8734/dark.html
 ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/text/serve
 open http://localhost:8734/concurrent.html   # ?seed=N repeats a run
 open http://localhost:8734/presence.html
@@ -27,6 +28,9 @@ module compiles in real time, so drive it over the DevTools protocol, not
 
 `presence.html` plays the host of one connected page: what it sends of its
 selection and when, and where it shows the others' as edits move them.
+
+`dark.html` checks that what is drawn over the text, others' carets and the
+block read aloud, keeps its colour under `document-dark.css`.
 
 `serve` serves `document.css`, `editing.js`, `document.js`, `blocks.js` and
 `search.js` out of `src/odr/internal/html/frontend/`, and `checks.js` out of
