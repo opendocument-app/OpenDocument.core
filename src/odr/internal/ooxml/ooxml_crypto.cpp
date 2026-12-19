@@ -536,8 +536,9 @@ EncryptedStreams encrypt_agile(const std::string_view package,
   std::string password_hash = algorithms::sha512(
       password_salt + util::string::string_to_utf16le(password));
   for (std::uint32_t i = 0; i < spin_count; ++i) {
-    password_hash =
-        algorithms::sha512(util::byte_string::u32_le(i) + password_hash);
+    std::string input = util::byte_string::u32_le(i);
+    input += password_hash;
+    password_hash = algorithms::sha512(input);
   }
   const auto encrypt_with_password = [&](const std::string_view block_key,
                                          const std::string &input) {
