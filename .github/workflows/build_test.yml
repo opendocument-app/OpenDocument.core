@@ -46,11 +46,10 @@ jobs:
           - { os: ubuntu-26.04, build_profile: ubuntu-26.04-clang-22, host_profile: ubuntu-26.04-clang-22, bindings: true }
           - { os: ubuntu-26.04, build_profile: ubuntu-26.04-gcc-15, host_profile: ubuntu-26.04-gcc-15 }
           - { os: macos-26, build_profile: macos-26-armv8-clang-17, host_profile: macos-26-armv8-clang-17, bindings: true }
-          - { os: windows-2025, build_profile: windows-2025-msvc-195, host_profile: windows-2025-msvc-195 }
           # android is covered by `android.yml`, which cross compiles the core
           # *and* the JNI bindings for every ABI the AAR ships and runs them on
           # an emulator
-    steps:
+    steps: &build-steps
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
@@ -64,6 +63,11 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install ccache
+          ccache -V
+      - name: windows install ccache
+        if: runner.os == 'Windows'
+        run: |
+          choco install ccache --no-progress -y
           ccache -V
 
       - name: setup java
@@ -124,10 +128,21 @@ jobs:
           -DODR_TEST=ON
           ${{ matrix.bindings && '-DODR_JNI=ON -DODR_PYTHON=ON' || '' }}
 
+      # Ninja finds `cl` by the environment, unlike the Visual Studio generator,
+      # which in turn ignores the compiler launcher.
+      - name: windows compiler environment
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call conanbuild.bat
+          >>"%GITHUB_ENV%" echo INCLUDE=%INCLUDE%
+          >>"%GITHUB_ENV%" echo LIB=%LIB%
+          >>"%GITHUB_ENV%" echo LIBPATH=%LIBPATH%
+          >>"%GITHUB_ENV%" echo PATH=%PATH%
       - name: cmake
         if: runner.os == 'Windows'
         run: >
-          cmake -B build -S .
+          cmake -B build -S . -G Ninja
           -DCMAKE_TOOLCHAIN_FILE="conan_toolchain.cmake"
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           -DCMAKE_BUILD_TYPE=Release
@@ -184,9 +199,20 @@ jobs:
           path: |
             install
             build/test/odr_test
-            build/test/Release/odr_test.exe
+            build/test/odr_test.exe
           if-no-files-found: error
           include-hidden-files: true
+
+  # Apart from `build`, so that `test` and `docker` do not wait for it.
+  build-windows:
+    runs-on: ${{ matrix.os }}
+    env:
+      CACHE_FLAVOR: main
+    strategy:
+      matrix:
+        include:
+          - { os: windows-2025, build_profile: windows-2025-msvc-195, host_profile: windows-2025-msvc-195, bindings: false }
+    steps: *build-steps
 
   docker:
     needs: build
@@ -320,11 +346,11 @@ jobs:
 
       - name: windows fix artifact permissions
         if: runner.os == 'Windows'
-        run:  chmod +x build/test/Release/odr_test.exe
+        run:  chmod +x build/test/odr_test.exe
       - name: windows test
         if: runner.os == 'Windows'
         working-directory: build/test
-        run: ./Release/odr_test.exe
+        run: ./odr_test.exe
 
       # OTS is what every browser puts in front of an `@font-face`, and a font
       # it rejects is dropped whole. Deterministic, needs no browser, and — the
@@ -479,7 +505,7 @@ jobs:
   ok:
     name: build-test
     if: always()
-    needs: [build, docker, test, build-test-downstream]
+    needs: [build, build-windows, docker, test, build-test-downstream]
     runs-on: ubuntu-slim
     steps:
       # A job no runner picked up is neither `failure` nor `cancelled`.
