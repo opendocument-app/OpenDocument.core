@@ -45,7 +45,6 @@ jobs:
         include:
           - { os: ubuntu-26.04, build_profile: ubuntu-26.04-clang-22, host_profile: ubuntu-26.04-clang-22, bindings: true }
           - { os: ubuntu-26.04, build_profile: ubuntu-26.04-gcc-15, host_profile: ubuntu-26.04-gcc-15 }
-          - { os: macos-26, build_profile: macos-26-armv8-clang-17, host_profile: macos-26-armv8-clang-17, bindings: true }
           # android is covered by `android.yml`, which cross compiles the core
           # *and* the JNI bindings for every ABI the AAR ships and runs them on
           # an emulator
@@ -153,7 +152,6 @@ jobs:
         run: cmake --build build --config Release
 
       - name: portable core smoke tests
-        if: runner.os != 'macOS'
         run: >
           ctest --test-dir build/test -C Release --output-on-failure
           -R '^(ViewStream|Stream|ByteStream|DeferredBuffer|CryptoUtil|Path|PngUtil|PdfImage|TablePosition)\.'
@@ -180,7 +178,7 @@ jobs:
           prefix: ccache-${{ env.CACHE_FLAVOR }}-${{ matrix.host_profile }}-${{ env.CCACHE_KEY_SUFFIX }}-
           ccache: true
 
-      # Bindings and smoke tests need no fetched data. The macOS `test` job
+      # Bindings and smoke tests need no fetched data. The `test` job
       # handles the document corpus and reference output.
       - name: junit
         if: matrix.bindings
@@ -204,13 +202,15 @@ jobs:
           include-hidden-files: true
 
   # Apart from `build`, so that `test` and `docker` do not wait for it.
-  build-windows:
+  build-other:
     runs-on: ${{ matrix.os }}
     env:
-      CACHE_FLAVOR: main
+      CACHE_FLAVOR: main${{ matrix.bindings && '-bindings' || '' }}
     strategy:
+      fail-fast: false
       matrix:
         include:
+          - { os: macos-26, build_profile: macos-26-armv8-clang-17, host_profile: macos-26-armv8-clang-17, bindings: true }
           - { os: windows-2025, build_profile: windows-2025-msvc-195, host_profile: windows-2025-msvc-195, bindings: false }
     steps: *build-steps
 
@@ -278,12 +278,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Disabled while pdf2htmlEX was still built; that blocker is gone, but
-          # the reference output is generated on macOS, so re-enabling needs a
-          # cross-platform comparison run first.
-          #- { os: ubuntu-26.04, host_profile: ubuntu-26.04-clang-22 }
-          #- { os: ubuntu-26.04, host_profile: ubuntu-26.04-gcc-15 }
-          - { os: macos-26, host_profile: macos-26-armv8-clang-17 }
+          # Not macOS, whose runners are few; the output is the same there.
+          - { os: ubuntu-26.04, host_profile: ubuntu-26.04-clang-22 }
           # Windows test disabled because:
           # Running main() from C:\Users\runneradmin\.conan2\p\b\gtestdd9407d368b89\b\src\googletest\src\gtest_main.cc
           # [ FATAL ] C:/Users/runneradmin/.conan2/p/gtest28fa6787e7f6e/p/include\gtest/internal/gtest-param-util.h(585):: Condition IsValidParamName(param_name) failed. Parameterized test name 'odr_private\docx\03_smpldap_docx' is invalid, in D:\a\OpenDocument.core\OpenDocument.core\test\src\html_output_test.cpp line 129
@@ -310,18 +306,10 @@ jobs:
       - name: fetch test data
         run: cmake -DODR_TEST_DATA_UPDATE=ON -P cmake/test_data.cmake
 
-      - name: ubuntu install tidy
-        if: runner.os == 'Linux'
-        run: sudo apt install tidy
-      - name: macos install tidy
-        if: runner.os == 'macOS'
-        run: brew install tidy-html5
-      - name: ubuntu install ghostscript
-        if: runner.os == 'Linux'
-        run: sudo apt install ghostscript
-      - name: macos install ghostscript
-        if: runner.os == 'macOS'
-        run: brew install ghostscript
+      - name: install tidy and ghostscript
+        run: |
+          sudo apt update
+          sudo apt install -y tidy ghostscript
 
       - name: set up python 3.14
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
@@ -351,6 +339,7 @@ jobs:
         if: runner.os == 'Windows'
         working-directory: build/test
         run: ./odr_test.exe
+
 
       # OTS is what every browser puts in front of an `@font-face`, and a font
       # it rejects is dropped whole. Deterministic, needs no browser, and — the
@@ -505,7 +494,7 @@ jobs:
   ok:
     name: build-test
     if: always()
-    needs: [build, build-windows, docker, test, build-test-downstream]
+    needs: [build, build-other, docker, test, build-test-downstream]
     runs-on: ubuntu-slim
     steps:
       # A job no runner picked up is neither `failure` nor `cancelled`.

@@ -6,6 +6,7 @@
 #include <array>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <gtest/gtest.h>
 
@@ -210,10 +211,12 @@ TEST(PdfFilter, decode_no_filter) {
 }
 
 TEST(PdfFilter, decode_flate) {
+  std::string deflated = odr::internal::deflate::deflate(
+      "hello", odr::internal::deflate::Format::zlib);
+  // a short result may stay in the memory of the input
+  deflated.shrink_to_fit();
   const DecodeResult result =
-      decode(name("FlateDecode"), Object(),
-             odr::internal::deflate::deflate(
-                 "hello", odr::internal::deflate::Format::zlib));
+      decode(name("FlateDecode"), Object(), std::move(deflated));
   EXPECT_EQ(result.data, "hello");
   EXPECT_LT(result.data.capacity(), std::size_t{1024});
 }
