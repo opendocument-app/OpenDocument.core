@@ -121,5 +121,6 @@ and rasterize the SVG differently. The content wrapper fills that screen box;
 only print uses the full-precision height before scaling.
 
 `presentation.html` checks `odr.presentation`: a slide copied into an
-overlay and fitted to the window, keys stepping past a hidden slide, and
-Escape stopping the show (`docs/design/presentation-mode.md`).
+overlay and fitted to the window, black around it under the dark stylesheet,
+keys stepping past a hidden slide, and Escape stopping the show
+(`docs/design/presentation-mode.md`).

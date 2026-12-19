@@ -436,7 +436,7 @@
         overlay.setAttribute(
           "style",
           "position:fixed;inset:0;z-index:2147483647;overflow:hidden;" +
-            "background:#000;user-select:none;-webkit-user-select:none;" +
+            "background:#000!important;user-select:none;-webkit-user-select:none;" +
             "touch-action:none",
         );
         screen = document.createElement("div");
