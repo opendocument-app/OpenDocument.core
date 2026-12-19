@@ -229,6 +229,7 @@ void odf::write_slide(pugi::xml_node page, const std::string &name,
     }
     frame.append_attribute("presentation:class")
         .set_value(std::string(object).c_str());
+    frame.append_attribute("presentation:placeholder").set_value("true");
     frame.append_child("draw:text-box").append_child("text:p");
   }
 }

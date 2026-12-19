@@ -62,6 +62,7 @@ creation rules are in [document creation](document-creation.md).
   `style:display-name`, else by the built-in whose placeholders they hold
   (LibreOffice names them `AL<n>T<m>`), followed by each built-in whose name
   is not taken. A new `draw:page` takes the master of the slide before it.
+  Its frames are placeholders until they hold text.
 - A text box draws no fill and no outline. Its lengths need a fixed unit
   (`cm`, `mm`, `in`, `pt`, `pc`, `px`) and a positive size. odf gives it a
   graphic style `odrTextBox<n>`, because LibreOffice's default graphic style

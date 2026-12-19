@@ -1,7 +1,9 @@
+#include <odr/archive.hpp>
 #include <odr/document.hpp>
 #include <odr/document_element.hpp>
 #include <odr/exceptions.hpp>
 #include <odr/file.hpp>
+#include <odr/filesystem.hpp>
 #include <odr/html.hpp>
 #include <odr/odr.hpp>
 #include <odr/style.hpp>
@@ -57,6 +59,19 @@ Document reopen(const Document &document) {
               DecodeOptions::as(document.file_type()))
       .as_document_file()
       .document();
+}
+
+/// The part @p path of the package @p document saves.
+std::string saved_part(const Document &document, const std::string &path) {
+  std::ostringstream out;
+  out << open(document.save_to_memory(), DecodeOptions::as(FileType::zip))
+             .as_archive_file()
+             .archive()
+             .as_filesystem()
+             .open(path)
+             .stream()
+             ->rdbuf();
+  return std::move(out).str();
 }
 
 /// @p zip with the DOS time and date of every local and central header
@@ -335,6 +350,46 @@ TEST_P(DocumentCreatePresentation, takes_an_edit_and_keeps_it_through_a_save) {
   ASSERT_EQ(saved_frames.size(), 2);
   EXPECT_EQ(text_of(saved_frames[0]), "hello");
   EXPECT_EQ(text_of(saved_frames[1]), "");
+}
+
+TEST(DocumentCreate, odf_states_the_version_openoffice_reads) {
+  for (const FileType type :
+       {FileType::opendocument_text, FileType::opendocument_spreadsheet,
+        FileType::opendocument_presentation, FileType::opendocument_graphics}) {
+    const Document document = create_document(type);
+    EXPECT_NE(
+        saved_part(document, "/content.xml").find(R"(office:version="1.2")"),
+        std::string::npos);
+    EXPECT_EQ(saved_part(document, "/META-INF/manifest.xml")
+                  .find(R"(manifest:version="1.3")"),
+              std::string::npos);
+  }
+}
+
+TEST(DocumentCreate, odp_frames_are_placeholders_until_typed_into) {
+  const Document document =
+      create_document(FileType::opendocument_presentation);
+  std::ignore = document.as_presentation().insert_slide(1, 1);
+
+  const auto placeholders = [&] {
+    const std::string content = saved_part(document, "/content.xml");
+    std::size_t result = 0;
+    for (std::size_t at = content.find("presentation:placeholder=");
+         at != std::string::npos;
+         at = content.find("presentation:placeholder=", at + 1)) {
+      ++result;
+    }
+    return result;
+  };
+  EXPECT_EQ(placeholders(), 4U);
+
+  Element paragraph = document.root_element().first_child().first_child();
+  while (paragraph && paragraph.type() != ElementType::paragraph) {
+    paragraph = paragraph.first_child();
+  }
+  ASSERT_TRUE(paragraph);
+  std::ignore = document.append_text(paragraph, "Agenda");
+  EXPECT_EQ(placeholders(), 3U);
 }
 
 TEST(DocumentCreate, pptx_placeholders_take_the_style_of_layout_and_master) {

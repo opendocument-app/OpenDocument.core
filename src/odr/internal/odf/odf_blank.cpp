@@ -24,6 +24,7 @@ namespace odr::internal::odf {
 
 namespace {
 
+/// ODF 1.2, the latest OpenOffice opens without a warning.
 constexpr std::string_view root_attributes =
     R"( xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0")"
     R"( xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0")"
@@ -38,7 +39,7 @@ constexpr std::string_view root_attributes =
     R"( xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0")"
     R"( xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0")"
     R"( xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2")"
-    R"( office:version="1.3")";
+    R"( office:version="1.2")";
 
 constexpr std::string_view declaration =
     R"(<?xml version="1.0" encoding="UTF-8"?>)"
@@ -136,11 +137,11 @@ std::string geometry(const BlankPlaceholder &placeholder) {
                      centimetres(placeholder.height));
 }
 
-/// A placeholder frame on a slide, holding one empty paragraph to type in.
+/// A placeholder on a slide; `fill_placeholders` gives it its paragraph.
 std::string slide_frame(const BlankPlaceholder &placeholder) {
   return fmt::format(
-      R"(<draw:frame presentation:style-name="{}"{} presentation:class="{}">)"
-      R"(<draw:text-box><text:p/></draw:text-box></draw:frame>)",
+      R"(<draw:frame presentation:style-name="{}"{} presentation:class="{}" presentation:placeholder="true">)"
+      R"(<draw:text-box/></draw:frame>)",
       presentation_style(placeholder.kind), geometry(placeholder),
       presentation_class(placeholder.kind));
 }
@@ -216,9 +217,9 @@ Blank find_blank(const FileType type) {
 std::string manifest(const Blank &blank) {
   std::string result(declaration);
   result +=
-      R"(<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">)";
+      R"(<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">)";
   result +=
-      R"(<manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type=")";
+      R"(<manifest:file-entry manifest:full-path="/" manifest:version="1.2" manifest:media-type=")";
   result += blank.mimetype;
   result += R"("/>)";
   for (const std::string_view path :
