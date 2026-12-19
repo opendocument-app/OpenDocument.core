@@ -32,6 +32,11 @@
     document.head.appendChild(rules);
   }
 
+  /// Important, as `document-dark.css` clears the background of every `div`.
+  function paint(element, background) {
+    element.style.setProperty("background", background, "important");
+  }
+
   function tintRules() {
     var text = "";
     marks.forEach(function (mark, key) {
@@ -99,8 +104,7 @@
       }
       box.style.border =
         !element && given.fill ? "none" : "2px " + (given.dashed ? "dashed " : "solid ") + mark.color;
-      box.style.background =
-        !element && given.fill ? "color-mix(in srgb," + mark.color + " 18%,transparent)" : "none";
+      paint(box, !element && given.fill ? "color-mix(in srgb," + mark.color + " 18%,transparent)" : "none");
       box.style.width = rect.width + "px";
       box.style.height = rect.height + "px";
       box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
@@ -172,7 +176,7 @@
       return;
     }
     marker.textContent = ARROWS[away.edge] + (mark.label.textContent ? " " + mark.label.textContent : "");
-    marker.style.background = mark.color;
+    paint(marker, mark.color);
     marker.style.display = "";
     var width = marker.offsetWidth;
     var height = marker.offsetHeight;
@@ -332,8 +336,8 @@
       shown.reveal = mark.reveal || null;
       if (shown.color !== mark.color) {
         shown.color = mark.color;
-        shown.element.style.background = mark.color;
-        shown.label.style.background = mark.color;
+        paint(shown.element, mark.color);
+        paint(shown.label, mark.color);
         tintRules();
       }
       shown.label.textContent = mark.label || "";
