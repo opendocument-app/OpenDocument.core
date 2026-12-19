@@ -8,6 +8,9 @@
 
 namespace odr::internal::crypto::util {
 
+/// @p size bytes from the system's source of randomness.
+std::string random_bytes(std::size_t size);
+
 std::string base64_encode(std::string_view);
 std::string base64_decode(std::string_view);
 
@@ -19,6 +22,8 @@ std::string sha1(std::string_view);
 std::string sha256(std::string_view);
 /// HMAC (RFC 2104) with SHA-1.
 std::string hmac_sha1(std::string_view key, std::string_view message);
+/// HMAC with SHA-512.
+std::string hmac_sha512(std::string_view key, std::string_view message);
 std::string sha384(std::string_view);
 std::string sha512(std::string_view);
 
@@ -35,7 +40,7 @@ std::string decrypt_aes_ecb(std::string_view key, std::string_view input);
 std::string decrypt_aes_cbc(std::string_view key, std::string_view iv,
                             std::string_view input);
 /// Raw AES-CBC encryption, no padding (`input` must be a multiple of the block
-/// size). Needed by the PDF R 6 hardened-hash algorithm (ISO 32000-2 2.B).
+/// size).
 std::string encrypt_aes_cbc(std::string_view key, std::string_view iv,
                             std::string_view input);
 /// AES-GCM per XML Encryption 1.1 §5.2.4: @p input is `iv || ciphertext ||

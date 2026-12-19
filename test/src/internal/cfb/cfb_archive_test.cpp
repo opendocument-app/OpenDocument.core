@@ -3,6 +3,7 @@
 #include <odr/internal/cfb/cfb_archive.hpp>
 #include <odr/internal/cfb/cfb_file.hpp>
 #include <odr/internal/cfb/cfb_util.hpp>
+#include <odr/internal/cfb/cfb_writer.hpp>
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/util/stream_util.hpp>
 
@@ -307,4 +308,51 @@ TEST(CfbArchive, a_looping_chain_is_corrupt) {
   char byte{};
   EXPECT_THROW(reader.read_file(in, entry, chain, entry.size - 1, &byte, 1),
                CfbFileCorrupted);
+}
+
+TEST(CfbWriter, what_it_writes_reads_back) {
+  const auto content = [](const std::size_t size) {
+    std::string result(size, '\0');
+    for (std::size_t i = 0; i < size; ++i) {
+      result[i] = static_cast<char>(i * 31 + i / 251);
+    }
+    return result;
+  };
+  // around the mini stream's cutoff, and past 109 FAT sectors, where the DIFAT
+  // goes on outside the header: 7 MB need one sector of it, 16 MB two
+  for (const std::size_t size : {0, 1, 64, 65, 511, 4095, 4096, 4097, 7'000'000,
+                                 7'200'000, 16'000'000}) {
+    std::ostringstream out;
+    cfb::write(out, {WriteEntry::stream("b", content(size)),
+                     WriteEntry::storage(
+                         "\x06Storage",
+                         {WriteEntry::stream("Inner", content(size / 2)),
+                          WriteEntry::storage("Empty", {})}),
+                     WriteEntry::stream("A", content(100)),
+                     WriteEntry::stream("Longer name", content(5000)),
+                     WriteEntry::stream("c", content(3))});
+    EXPECT_EQ(out.str().size() % 512, 0) << size;
+
+    const auto archive = std::make_shared<cfb::util::Archive>(
+        std::make_shared<MemoryFile>(out.str()));
+    const auto read = [&](const char *path) {
+      return MemoryFile(*archive->find(RelPath(path))->file()).content();
+    };
+    EXPECT_TRUE(read("b") == content(size)) << size;
+    EXPECT_TRUE(read("\x06Storage/Inner") == content(size / 2)) << size;
+    EXPECT_TRUE(archive->find(RelPath("\x06Storage/Empty"))->is_directory());
+    EXPECT_TRUE(read("A") == content(100)) << size;
+    EXPECT_TRUE(read("Longer name") == content(5000)) << size;
+    EXPECT_TRUE(read("c") == content(3)) << size;
+  }
+}
+
+TEST(CfbWriter, refuses_a_name_it_cannot_hold) {
+  std::ostringstream out;
+  EXPECT_THROW(cfb::write(out, {WriteEntry::stream("", "")}),
+               std::invalid_argument);
+  EXPECT_THROW(cfb::write(out, {WriteEntry::stream(std::string(32, 'a'), "")}),
+               std::invalid_argument);
+  EXPECT_NO_THROW(
+      cfb::write(out, {WriteEntry::stream(std::string(31, 'a'), "")}));
 }

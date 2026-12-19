@@ -483,11 +483,11 @@ TEST(Document, edit_ods_diff) {
 
 // Saving would rebuild the package from the decrypted filesystem, handing out
 // what the password protects.
-TEST(Document, a_decrypted_package_is_not_savable) {
+TEST(Document, a_decrypted_package_is_not_savable_without_a_password) {
   const Document document = decrypted_pages_ods();
 
   EXPECT_FALSE(document.is_savable());
-  EXPECT_FALSE(document.is_savable(true));
+  EXPECT_TRUE(document.is_savable(true));
 
   const std::string path =
       (std::filesystem::current_path() / "decrypted_save.ods").string();

@@ -67,8 +67,8 @@ public:
   presentation_adapter() const final;
   [[nodiscard]] const abstract::DrawingAdapter *drawing_adapter() const final;
 
-  /// Decoded from a package that was password-encrypted. `save` has no
-  /// encryption to put back, so a savable engine refuses one.
+  /// Decoded from a package that was password-encrypted. A savable engine
+  /// refuses to save one without a password.
   [[nodiscard]] bool is_decrypted() const noexcept;
 
 protected:

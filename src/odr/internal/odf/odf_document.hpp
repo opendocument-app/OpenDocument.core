@@ -18,6 +18,10 @@ namespace odr::internal {
 struct BlankSlideLayout;
 } // namespace odr::internal
 
+namespace odr::internal::zip {
+class ZipArchive;
+} // namespace odr::internal::zip
+
 namespace odr::internal::odf {
 
 class Document final : public internal::Document {
@@ -90,6 +94,8 @@ private:
 
   void init_(pugi::xml_node content_root, pugi::xml_node styles_root);
   void load_layouts_(pugi::xml_node body);
+  /// The package as `save` writes it, unencrypted.
+  [[nodiscard]] zip::ZipArchive package_() const;
   /// Writes `content.xml` with its placeholders as `settle_placeholders`
   /// leaves them.
   void print_content_(std::ostream &out) const;

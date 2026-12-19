@@ -51,7 +51,7 @@ describe('edit', () => {
     try {
       assert.equal(doc.isEditable(), true);
       assert.equal(doc.isSavable(), true);
-      assert.equal(doc.isSavable(true), false);
+      assert.equal(doc.isSavable(true), true);
     } finally {
       doc.close();
     }

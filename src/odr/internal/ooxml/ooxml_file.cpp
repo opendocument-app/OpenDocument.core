@@ -114,9 +114,11 @@ std::shared_ptr<abstract::Document> OfficeOpenXmlFile::document() const {
     return std::make_shared<text::Document>(m_files, m_encryption_state,
                                             m_archive);
   case FileType::office_open_xml_presentation:
-    return std::make_shared<presentation::Document>(m_files, m_archive);
+    return std::make_shared<presentation::Document>(m_files, m_encryption_state,
+                                                    m_archive);
   case FileType::office_open_xml_workbook:
-    return std::make_shared<spreadsheet::Document>(m_files, m_archive);
+    return std::make_shared<spreadsheet::Document>(m_files, m_encryption_state,
+                                                   m_archive);
   default:
     throw UnsupportedFileType(file_type());
   }

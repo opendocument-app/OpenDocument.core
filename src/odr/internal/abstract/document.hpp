@@ -94,8 +94,8 @@ public:
   /// Editable in any way.
   [[nodiscard]] virtual bool is_editable() const noexcept = 0;
 
-  /// Savable, @p encrypted to ask for an encrypted save. A decrypted package
-  /// is not: `save` would write it out in the clear.
+  /// Savable, @p encrypted to ask for a save with a password, which is the
+  /// only one a decrypted package has.
   [[nodiscard]] virtual bool is_savable(bool encrypted) const noexcept = 0;
 
   virtual void save(std::ostream &out) const = 0;

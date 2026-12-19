@@ -2,6 +2,7 @@
 
 #include <odr/document.hpp>
 #include <odr/document_element.hpp>
+#include <odr/exceptions.hpp>
 #include <odr/file.hpp>
 #include <odr/odr.hpp>
 #include <odr/table_dimension.hpp>
@@ -13,6 +14,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace odr;
@@ -81,16 +83,17 @@ std::vector<std::string> edit(const Document &document) {
 /// The document of @p test_file, where it decodes into one that can edit and
 /// save.
 std::optional<Document> editable_document(const TestFile &test_file) {
-  if (test_file.password.has_value()) {
-    return std::nullopt;
-  }
   try {
-    const DecodedFile file = open(test_file.absolute_path);
+    DecodedFile file = open(test_file.absolute_path);
+    if (file.password_encrypted()) {
+      file = file.decrypt(test_file.password.value());
+    }
     if (!file.is_document_file()) {
       return std::nullopt;
     }
     Document document = file.as_document_file().document();
-    if (!document.is_editable() || !document.is_savable()) {
+    if (!document.is_editable() ||
+        !document.is_savable(test_file.password.has_value())) {
       return std::nullopt;
     }
     return document;
@@ -99,15 +102,28 @@ std::optional<Document> editable_document(const TestFile &test_file) {
   }
 }
 
-/// Edits @p document, saves it to @p path and opens the file again.
-void round_trip(const Document &document, const std::filesystem::path &path) {
+/// Edits @p document, saves it to @p path, with @p password if there is one,
+/// and opens the file again.
+void round_trip(const Document &document, const std::filesystem::path &path,
+                const std::optional<std::string> &password) {
   const bool sheet = document.document_type() == DocumentType::spreadsheet;
   const std::uint32_t column = sheet ? edited_column(document) : 0;
   const std::vector<std::string> expected = edit(document);
   std::filesystem::create_directories(path.parent_path());
-  document.save(path.string());
+  const DocumentFile file = [&] {
+    if (!password.has_value()) {
+      document.save(path.string());
+      return open(path.string()).as_document_file();
+    }
+    document.save(path.string(), *password);
+    const DocumentFile encrypted = open(path.string()).as_document_file();
+    EXPECT_EQ(encrypted.encryption_state(), EncryptionState::encrypted);
+    EXPECT_THROW(std::ignore = encrypted.decrypt(*password + "x"),
+                 WrongPasswordError);
+    return encrypted.decrypt(*password);
+  }();
 
-  const Document reopened = open(path.string()).as_document_file().document();
+  const Document reopened = file.document();
   EXPECT_EQ(reopened.document_type(), document.document_type());
 
   if (sheet) {
@@ -132,6 +148,7 @@ TEST(SaveCorpus, a_small_edit_saves_and_opens_again) {
   const std::filesystem::path saved_root =
       std::filesystem::current_path() / "output" / "saved";
   std::size_t saved = 0;
+  std::size_t encrypted = 0;
 
   for (const TestFile &test_file : TestData::test_files()) {
     const std::optional<Document> document = editable_document(test_file);
@@ -140,14 +157,17 @@ TEST(SaveCorpus, a_small_edit_saves_and_opens_again) {
     }
     SCOPED_TRACE(test_file.short_path);
     try {
-      round_trip(*document, saved_root / test_file.short_path);
+      round_trip(*document, saved_root / test_file.short_path,
+                 test_file.password);
     } catch (const std::exception &e) {
       ADD_FAILURE() << e.what();
     }
     ++saved;
+    encrypted += test_file.password.has_value() ? 1 : 0;
   }
 
   if (saved == 0) {
     GTEST_SKIP() << "No editable corpus files available";
   }
+  EXPECT_GT(encrypted, 0u);
 }

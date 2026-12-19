@@ -10,6 +10,7 @@
 #include <odr/internal/common/list_numbering.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/common/style.hpp>
+#include <odr/internal/ooxml/ooxml_crypto.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/presentation/ooxml_presentation_parser.hpp>
 #include <odr/internal/ooxml/presentation/ooxml_presentation_style.hpp>
@@ -278,10 +279,11 @@ void write_placeholder_slide(
 } // namespace
 
 Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
+                   const EncryptionState encryption_state,
                    std::shared_ptr<zip::util::Archive> archive)
     : internal::Document(FileType::office_open_xml_presentation,
                          DocumentType::presentation, std::move(files),
-                         EncryptionState::not_encrypted, std::move(archive)) {
+                         encryption_state, std::move(archive)) {
   m_document_xml = xml::parse(*m_files, AbsPath("/ppt/presentation.xml"));
 
   // Only the parts the slide-id list names: a package may relate anything at
@@ -618,16 +620,25 @@ std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
 }
 
 bool Document::is_savable(const bool encrypted) const noexcept {
-  return !encrypted && !is_decrypted();
+  return encrypted || !is_decrypted();
 }
 
-/// Only the slides are re-serialised; everything else is copied through as
-/// bytes, so a part we never parsed survives untouched.
 void Document::save(std::ostream &out) const {
   if (!is_savable(false)) {
     throw UnsupportedOperation();
   }
+  write_package_(out);
+}
 
+void Document::save(std::ostream &out, const char *password) const {
+  crypto::save_encrypted(out, password, [this](std::ostream &package) {
+    write_package_(package);
+  });
+}
+
+/// Only the slides are re-serialised; everything else is copied through as
+/// bytes, so a part we never parsed survives untouched.
+void Document::write_package_(std::ostream &out) const {
   // TODO this would decrypt/inflate and encrypt/deflate again
   zip::ZipArchive archive;
 
@@ -699,10 +710,6 @@ void Document::save(std::ostream &out) const {
   }
 
   archive.save(out);
-}
-
-void Document::save(std::ostream & /*out*/, const char * /*password*/) const {
-  throw UnsupportedOperation();
 }
 
 /// slide → layout → master → theme; the master's `p:clrMap` says which slot

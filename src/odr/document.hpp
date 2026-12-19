@@ -80,9 +80,9 @@ public:
   [[nodiscard]] Drawing as_drawing() const;
 
   [[nodiscard]] bool is_editable() const noexcept;
-  /// Savable, @p encrypted to ask for an encrypted save. False for a document
-  /// decrypted from a password-protected package: saving one can only write it
-  /// out in the clear.
+  /// Savable, @p encrypted to ask for a save with a password. A document
+  /// decrypted from a password-protected package is only savable with one, so
+  /// that it is never written in the clear unnoticed.
   [[nodiscard]] bool is_savable(bool encrypted = false) const noexcept;
 
   /// Replaces the destination only after writing and closing successfully.

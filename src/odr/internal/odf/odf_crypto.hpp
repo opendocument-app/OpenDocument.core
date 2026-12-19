@@ -10,6 +10,10 @@ namespace odr::internal::abstract {
 class ReadableFilesystem;
 } // namespace odr::internal::abstract
 
+namespace odr::internal::zip {
+class ZipArchive;
+} // namespace odr::internal::zip
+
 namespace odr::internal::odf {
 
 bool can_decrypt(const Manifest::Entry &entry) noexcept;
@@ -36,5 +40,11 @@ bool validate_password(const Manifest::Entry &entry,
 std::shared_ptr<abstract::ReadableFilesystem>
 decrypt(const std::shared_ptr<abstract::ReadableFilesystem> &filesystem,
         const Manifest &manifest, const std::string &password);
+
+/// @p package with every file encrypted with @p password but `mimetype` and
+/// those in `META-INF`, as ODF 1.2 part 3 states it: AES-256 in CBC mode, the
+/// key from PBKDF2.
+[[nodiscard]] zip::ZipArchive encrypt(const zip::ZipArchive &package,
+                                      const std::string &password);
 
 } // namespace odr::internal::odf
