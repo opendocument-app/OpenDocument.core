@@ -5101,11 +5101,14 @@
   function recordWritten() {
     var before = unrecorded.length ? unrecorded[0].selection : null;
     var changes = [];
-    for (var i = 0; i < unrecorded.length; ++i) {
-      var entry = unrecorded[i];
+    // the last first, as each goes ahead of what followed it
+    unrecorded.slice().reverse().forEach(function (entry) {
       if (!entry.run.isConnected) {
         putRunBack(entry);
       }
+    });
+    for (var i = 0; i < unrecorded.length; ++i) {
+      var entry = unrecorded[i];
       var after = entry.run.textContent;
       if (after === entry.before) {
         continue;

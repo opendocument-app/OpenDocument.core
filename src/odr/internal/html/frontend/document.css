@@ -8,6 +8,9 @@ td{vertical-align:top}
 x-p{display:block}
 /* Text the document hides; its paragraph states a `display` of its own. */
 x-p[hidden],x-s[hidden],br[hidden]{display:none!important}
+/* An empty run a keyboard composes into holds a `<br>`; after it the line box
+   would open a second line in Chrome. */
+x-p:has(x-s[data-odr-id]>br:only-child:not([data-odr-id]))>wbr{display:none}
 /* A run holds its text as is, spaces and tabs included, so the editor reads
    back what the document holds. The wrap mode stays the parent's, so a sheet
    cell keeps its `nowrap`. A tab goes to the next default tab stop of Word

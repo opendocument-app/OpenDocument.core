@@ -1407,6 +1407,21 @@
       }
       composition("compositionstart");
       check("a line whose text was deleted keeps its run", caretRun() === run(31), document.getSelection().anchorNode.nodeName);
+      var tall = paragraph(30).getBoundingClientRect().height;
+      composition("compositionend");
+      check("and is one line high", tall === paragraph(20).getBoundingClientRect().height, tall);
+
+      // Chrome takes both runs away where a composition replaces them
+      reset();
+      paragraph(30).innerHTML =
+        '<x-s data-odr-id="31">one</x-s><x-s data-odr-id="32">two</x-s><x-s data-odr-id="33">three</x-s><wbr>';
+      var taken = [run(31), run(32)];
+      select(taken[0].firstChild, 0, taken[1].firstChild, 3);
+      composition("compositionstart");
+      taken[0].remove();
+      taken[1].remove();
+      document.body.dispatchEvent(new InputEvent("input", { inputType: "insertCompositionText", bubbles: true }));
+      check("two runs the browser took away come back in order", /"31".*"32".*"33"/.test(paragraph(30).innerHTML), paragraph(30).innerHTML);
       composition("compositionend");
 
       // WebKit may let a composition's `beforeinput` be cancelled
