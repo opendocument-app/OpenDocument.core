@@ -2,7 +2,7 @@
 // framework: the symbols are read off the headers and the Swift sources.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -26,6 +26,7 @@ function run(...command) {
 }
 
 const work = mkdtempSync(path.join(tmpdir(), 'odr-swift-'));
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 for (const name of ['clang', 'swift', 'graphs', 'module', 'OdrCore.docc', 'OdrCoreObjC.framework/Modules']) {
   mkdirSync(path.join(work, name), { recursive: true });
 }
@@ -52,9 +53,25 @@ run(
   '-target', target, '-F', work, '--product-name=OdrCoreObjC',
   ...globSync(path.join(work, 'OdrCoreObjC.framework/Headers/*.h')), '-o', clangGraph,
 );
+const graphs = globSync(path.join(work, 'swift/*.symbols.json')).map((file) => ({
+  file,
+  graph: JSON.parse(readFileSync(file, 'utf8')),
+}));
+const swiftNames = new Map(
+  graphs.flatMap(({ graph }) =>
+    graph.symbols.map((symbol) => [symbol.identifier.precise, symbol.pathComponents.join('.')]),
+  ),
+);
+const { symbols } = JSON.parse(readFileSync(clangGraph, 'utf8'));
+const renamed = new Map(
+  symbols.map(({ identifier, names }) => [names.title, swiftNames.get(identifier.precise)]),
+);
 const comments = new Map();
-for (const { identifier, docComment } of JSON.parse(readFileSync(clangGraph, 'utf8')).symbols) {
+for (const { identifier, docComment } of symbols) {
   if (!docComment) continue;
+  for (const line of docComment.lines) {
+    line.text = line.text.replace(/\bODR\w+/g, (name) => renamed.get(name) ?? name);
+  }
   comments.set(identifier.precise, docComment);
   // a property that the Swift layer declares anew, with a Swift optional
   const property = identifier.precise.match(/^c:objc\(cs\)ODR(\w+)\(py\)(\w+)$/);
@@ -64,8 +81,7 @@ for (const { identifier, docComment } of JSON.parse(readFileSync(clangGraph, 'ut
 // One import brings both modules, so they are one in the reference.
 let documented = 0;
 let total = 0;
-for (const file of globSync(path.join(work, 'swift/*.symbols.json'))) {
-  const graph = JSON.parse(readFileSync(file, 'utf8'));
+for (const { file, graph } of graphs) {
   graph.module.name = 'OdrCore';
   for (const symbol of graph.symbols) {
     symbol.docComment ??=
@@ -100,4 +116,9 @@ run(
   '--transform-for-static-hosting', '--hosting-base-path', 'swift',
   '--warnings-as-errors',
   '--output-path', 'public/swift',
+);
+// DocC leaves a "not found" page at the root
+writeFileSync(
+  'public/swift/index.html',
+  '<!doctype html><meta http-equiv="refresh" content="0; url=/swift/documentation/odrcore/">\n',
 );
