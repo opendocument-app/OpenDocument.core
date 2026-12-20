@@ -12,6 +12,8 @@ npm run dev        # the pages, with the API reference last built
 `npm run api` writes the references. `api:java` needs a JDK 17 or newer, from
 `JAVA_HOME` or the `PATH`. `api:cpp` needs [doxygen](https://www.doxygen.nl/)
 1.11 or newer on the `PATH`. Older ones report references that are fine.
+`api:python` needs Doxygen too, and a Python (`PYTHON`, else `python3`) with
+`pip install -r requirements.txt pyodr`.
 
 | Path | What |
 |---|---|
@@ -19,6 +21,7 @@ npm run dev        # the pages, with the API reference last built
 | `scripts/sync.mjs` | Writes the pages whose text lives elsewhere: the binding READMEs, the format table of the main README, `docs/design` and the changelog. Edit the source, not the copy. |
 | `doxygen/` | The C++ reference, written to `public/cpp`. |
 | `scripts/api-java.mjs` | The Java reference, by javadoc, written to `public/java`. It serves Android too, which has the same classes. |
+| `scripts/api_python.py` | The Python reference, written to `public/python`: the signatures of the installed `pyodr`, with the C++ comment wherever the bindings have no docstring. |
 | `typedoc.json` | The JavaScript reference, from `wasm/js/index.d.ts`, written to `public/js`. |
 
 The build fails on a broken link and on a reference in a doc comment that names
