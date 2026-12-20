@@ -1,0 +1,3 @@
+# what scripts/api_python.py needs, beside pyodr
+pdoc==16.0.0
+pybind11-stubgen==3.0.0

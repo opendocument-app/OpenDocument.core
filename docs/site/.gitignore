@@ -7,6 +7,7 @@ dist/
 # written by the npm scripts
 public/cpp/
 public/java/
+public/python/
 public/js/
 public/internals/
 src/content/docs/bindings/
