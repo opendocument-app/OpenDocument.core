@@ -43,6 +43,10 @@ html[data-reference='java'][data-theme='theme-dark'] {
   --link-color-active: #c7e7ff;
 }
 
+html[data-reference='java'] .top-nav .nav-list a:hover {
+  color: #c7e7ff;
+}
+
 /* TypeDoc */
 html[data-reference='js'] {
   --light-color-background: #fff;
@@ -54,6 +58,28 @@ html[data-reference='js'] {
 /* pdoc */
 #navtoggle {
   top: 4rem;
+}
+
+/* its sidebar is fixed, so the header stays above it */
+@media (min-width: 770px) {
+  html[data-reference='python'] {
+    scroll-padding-top: 3rem;
+  }
+
+  html[data-reference='python'] body {
+    height: auto;
+  }
+
+  html[data-reference='python'] odr-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  nav.pdoc {
+    top: 3rem;
+    height: calc(100vh - 3rem);
+  }
 }
 
 .pdoc {

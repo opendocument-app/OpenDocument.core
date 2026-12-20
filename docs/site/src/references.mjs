@@ -30,13 +30,15 @@ function header(current) {
 }
 
 function addHeader(html, current) {
-  const [head, body] = html.split(/(?<=<\/head>)/);
+  const end = html.indexOf('</head>');
+  const head = html.slice(0, end);
+  const body = html.slice(end);
   // doxygen measures this element to lay out the rest
   const start = /<body[^>]*>(\s*<div id="top">)?/;
-  if (!body || !start.test(body)) throw new Error('not a page');
-  const style = `<link rel="stylesheet" href="/reference.css"></head>`;
+  if (end < 0 || !start.test(body)) throw new Error('not a page');
   return (
-    head.replace('<html', `<html data-reference="${directory(current)}"`).replace('</head>', style) +
+    head.replace('<html', `<html data-reference="${directory(current)}"`) +
+    '<link rel="stylesheet" href="/reference.css">' +
     body.replace(start, (tag) => tag + header(current))
   );
 }
