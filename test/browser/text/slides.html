@@ -135,6 +135,13 @@
         document.body.style.getPropertyValue("--odr-frame-prompt") ===
           '"Tippen \\"hier\\""',
         document.body.style.getPropertyValue("--odr-frame-prompt"));
+      caretIn(document.querySelector('x-p[data-odr-id="5"]'));
+      moved();
+      var prompt = getComputedStyle(document.querySelector('x-p[data-odr-id="10"]'), "::before");
+      check("the prompt keeps to one line, cut short in a narrow frame, not over the next one",
+        prompt.whiteSpace === "nowrap" && prompt.overflow === "hidden" &&
+          prompt.textOverflow === "ellipsis",
+        prompt.content + " " + prompt.whiteSpace + " " + prompt.overflow);
 
       note("a slide after the selected one");
       caretIn(document.querySelector('x-p[data-odr-id="5"]'));
