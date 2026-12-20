@@ -1,13 +1,15 @@
+import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 
-import { referenceHeader, references } from './src/references.mjs';
+import { languages, linkNames, referenceSidebar } from './src/references.mjs';
 
 const repository = 'https://github.com/opendocument-app/OpenDocument.core';
 
 export default defineConfig({
   site: 'https://docs.opendocument.app',
+  markdown: { processor: unified({ remarkPlugins: [linkNames] }) },
   integrations: [
     starlight({
       title: 'OpenDocument.core',
@@ -16,15 +18,43 @@ export default defineConfig({
       logo: { src: './public/favicon.svg' },
       favicon: '/favicon.svg',
       customCss: ['./src/styles/theme.css'],
-      expressiveCode: { shiki: { langAlias: { gradle: 'groovy' } } },
-      social: [{ icon: 'github', label: 'GitHub', href: repository }],
-      // The api references are not pages Astro knows.
-      plugins: [starlightLinksValidator({ exclude: ['/cpp/**', '/java/**', '/js/**', '/python/**', '/swift/**'] })],
+      expressiveCode: {
+        themes: ['github-dark-default', 'github-light-default'],
+        styleOverrides: {
+          borderRadius: '0.625rem',
+          borderColor: 'var(--odr-line)',
+          codeBackground: 'var(--odr-card)',
+          frames: { frameBoxShadowCssValue: 'none' },
+        },
+        shiki: { langAlias: { gradle: 'groovy' } },
+      },
+      social: [
+        { icon: 'external', label: 'opendocument.app', href: 'https://opendocument.app/' },
+        { icon: 'github', label: 'GitHub', href: repository },
+      ],
+      head: [
+        {
+          // the references are long: show where the page is in the menu
+          tag: 'script',
+          content: `addEventListener('DOMContentLoaded', () => {
+            const pane = document.getElementById('starlight__sidebar');
+            const link = pane?.querySelector('[aria-current="page"]');
+            if (!link) return;
+            const { top, bottom } = link.getBoundingClientRect();
+            if (top < pane.getBoundingClientRect().top || bottom > innerHeight) {
+              pane.scrollTop += top - innerHeight / 2;
+            }
+          });`,
+        },
+      ],
+      plugins: [starlightLinksValidator()],
+      routeMiddleware: './src/sidebar.ts',
       sidebar: [
         { label: 'Overview', slug: 'index' },
         {
           label: 'Guides',
           items: [
+            'guides/install',
             'guides/open',
             'guides/render',
             'guides/read',
@@ -49,7 +79,7 @@ export default defineConfig({
         },
         {
           label: 'API reference',
-          items: references,
+          items: languages.map(({ id, label }) => ({ label, link: `/${id}/` })),
         },
         {
           label: 'Internals',
@@ -57,8 +87,8 @@ export default defineConfig({
           items: [{ autogenerate: { directory: 'internals' } }],
         },
         { label: 'Changelog', slug: 'changelog' },
+        ...referenceSidebar(),
       ],
     }),
-    referenceHeader(),
   ],
 });

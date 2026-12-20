@@ -1,31 +1,42 @@
-// Writes the Java reference to public/java. Needs a JDK, from JAVA_HOME or the PATH.
+// Writes the Java API to .api/java.json, through a doclet. Needs a JDK of 21 or
+// newer, from JAVA_HOME or the PATH.
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const javadoc = process.env.JAVA_HOME
-  ? path.join(process.env.JAVA_HOME, 'bin/javadoc')
-  : 'javadoc';
-const version = process.env.ODR_DOCS_VERSION ?? '';
+const work = mkdtempSync(path.join(tmpdir(), 'odr-java-'));
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 
-mkdirSync('public', { recursive: true });
-const { status, error } = spawnSync(
-  javadoc,
-  [
-    '-quiet',
-    '-d', 'public/java',
-    '--source-path', '../../jni/java',
-    '-subpackages', 'app.opendocument.core',
-    '--release', '17',
-    '-encoding', 'UTF-8',
-    '-notimestamp',
-    '-windowtitle', 'OpenDocument.core for Java and Android',
-    '-doctitle', `OpenDocument.core for Java and Android ${version}`,
-    '-Xdoclint:all,-missing',
-    '-Werror',
-  ],
-  { stdio: 'inherit' },
+function run(tool, ...options) {
+  const command = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin', tool) : tool;
+  const env = { ...process.env, ODR_API_OUTPUT: path.resolve('.api/java.json') };
+  const { status, error } = spawnSync(command, options, { stdio: 'inherit', env });
+  if (error) throw error;
+  if (status !== 0) process.exit(status ?? 1);
+}
+
+mkdirSync('.api', { recursive: true });
+run('javac', '-d', work, 'scripts/ApiDoclet.java');
+// a doclet of its own does not check the comments
+run(
+  'javac',
+  '-Xdoclint:all/protected,-missing',
+  '-Werror',
+  '-proc:none',
+  '--release', '17',
+  '-encoding', 'UTF-8',
+  '-d', path.join(work, 'checked'),
+  ...globSync('../../jni/java/**/*.java'),
 );
-if (error) throw error;
-process.exit(status ?? 1);
+run(
+  'javadoc',
+  '-quiet',
+  '-doclet', 'ApiDoclet',
+  '-docletpath', work,
+  '--source-path', '../../jni/java',
+  '-subpackages', 'app.opendocument.core',
+  '--release', '17',
+  '-encoding', 'UTF-8',
+);

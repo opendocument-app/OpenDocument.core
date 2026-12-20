@@ -84,7 +84,7 @@ NS_SWIFT_NAME(ParagraphList)
 @property(nonatomic, readonly, copy, nullable) NSString *style;
 
 - (instancetype)initWithType:(ODRListType)type level:(NSUInteger)level;
-/// A copy in the list style @p style.
+/// A copy in the list style `style`.
 - (ODRParagraphList *)withStyle:(NSString *)style;
 
 - (instancetype)init NS_UNAVAILABLE;

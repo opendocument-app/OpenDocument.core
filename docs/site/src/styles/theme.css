@@ -1,12 +1,388 @@
-/* The colors of opendocument.app. */
+/* The palette of opendocument.app: the Material roles of the apps, and the three
+   pages of the icon for the three kinds of documents. */
 :root {
+  --odr-text: #4bb3e8;
+  --odr-sheet: #62bc77;
+  --odr-slide: #fca110;
+
+  --sl-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --sl-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+  --sl-text-h1: 2.5rem;
+
   --sl-color-accent-low: #004c6d;
   --sl-color-accent: #00658f;
-  --sl-color-accent-high: #c7e7ff;
+  --sl-color-accent-high: #86cfff;
+  --sl-color-white: #f2f3f5;
+  --sl-color-gray-1: #e2e2e5;
+  --sl-color-gray-2: #c1c7ce;
+  --sl-color-gray-3: #8b9198;
+  --sl-color-gray-4: #52595f;
+  --sl-color-gray-5: #343a3f;
+  --sl-color-gray-6: #1f2325;
+  --sl-color-black: #17191b;
+
+  --odr-card: #1d2022;
+  --odr-line: #343a3f;
+  --odr-soft: #86cfff14;
 }
 
 :root[data-theme='light'] {
   --sl-color-accent-low: #c7e7ff;
   --sl-color-accent: #00658f;
-  --sl-color-accent-high: #001e2f;
+  --sl-color-accent-high: #004c6d;
+  --sl-color-white: #191c1e;
+  --sl-color-gray-1: #262a2d;
+  --sl-color-gray-2: #41484d;
+  --sl-color-gray-3: #5c646a;
+  --sl-color-gray-4: #8b9198;
+  --sl-color-gray-5: #c1c7ce;
+  --sl-color-gray-6: #eceff3;
+  --sl-color-gray-7: #f5f7f9;
+  --sl-color-black: #fcfcff;
+
+  --odr-card: #f6f8fa;
+  --odr-line: #dde3ea;
+  --odr-soft: #00658f0f;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.015em;
+}
+
+.sl-markdown-content {
+  --sl-text-h2: 1.6rem;
+  --sl-text-h3: 1.3rem;
+}
+
+.sl-markdown-content h2:not(:where(.not-content *)) {
+  margin-top: 2.75rem;
+}
+
+.sl-markdown-content :not(pre) > code:not(:where(.not-content *)) {
+  border-radius: 0.3rem;
+}
+
+.hero {
+  padding-block: clamp(1.5rem, 6vmin, 5rem);
+}
+
+/* to the previous and next page: links, not boxes */
+.pagination-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--odr-line);
+}
+
+.pagination-links a {
+  width: auto;
+  flex: 0 1 auto;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-color-gray-3);
+}
+
+.pagination-links [rel='next'] {
+  margin-inline-start: auto;
+}
+
+.pagination-links svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.pagination-links .link-title {
+  font-size: var(--sl-text-base);
+  font-weight: 600;
+  color: var(--sl-color-text-accent);
+}
+
+.pagination-links a:hover .link-title {
+  text-decoration: underline;
+}
+
+.pagination-links:empty {
+  display: none;
+}
+
+/* the table of the formats */
+.odr-yes::before {
+  content: '✓ ';
+  color: var(--odr-sheet);
+  font-weight: 700;
+}
+
+.odr-yes,
+.odr-no {
+  white-space: nowrap;
+}
+
+.odr-no {
+  color: var(--sl-color-gray-3);
+}
+
+/* ---- the pages of the API references ---- */
+
+.odr-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: -0.5rem;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}
+
+.odr-facts:empty {
+  display: none;
+}
+
+.odr-facts code {
+  font-size: var(--sl-text-xs);
+}
+
+.odr-kind {
+  padding: 0.1rem 0.6rem;
+  border-radius: 99rem;
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  color: var(--sl-color-white);
+  background: color-mix(in srgb, var(--kind, var(--odr-text)) 28%, transparent);
+}
+
+.odr-kind-struct,
+.odr-kind-interface,
+.odr-kind-protocol,
+.odr-kind-type {
+  --kind: var(--odr-sheet);
+}
+
+.odr-kind-enum {
+  --kind: var(--odr-slide);
+}
+
+.odr-twins {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline-start: auto;
+}
+
+.odr-twins a {
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--odr-line);
+  border-radius: 99rem;
+  font-size: var(--sl-text-xs);
+  text-decoration: none;
+  color: var(--sl-color-gray-2);
+}
+
+.odr-twins a:hover {
+  border-color: var(--sl-color-text-accent);
+  color: var(--sl-color-text-accent);
+}
+
+.sl-markdown-content pre.odr-signature {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--odr-line);
+  border-radius: 0.625rem;
+  background: var(--odr-card);
+  font-size: var(--sl-text-code-sm);
+  line-height: 1.65;
+}
+
+.sl-markdown-content pre.odr-signature code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.odr-signature span {
+  color: var(--shiki-dark);
+}
+
+:root[data-theme='light'] .odr-signature span {
+  color: var(--shiki-light);
+}
+
+.odr-signature a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--sl-color-text-accent) 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.odr-signature a:hover {
+  text-decoration-color: var(--sl-color-text-accent);
+}
+
+.sl-markdown-content .odr-member {
+  margin-top: 1.75rem;
+}
+
+.odr-member :is(h3, h4, h5) code {
+  padding: 0;
+  background: none;
+  font-size: var(--sl-text-base);
+  overflow-wrap: anywhere;
+}
+
+.odr-member > :is(p, ul, ol) {
+  margin-inline-start: 1rem;
+}
+
+.sl-markdown-content .odr-member .odr-member {
+  margin-inline-start: 1rem;
+}
+
+/* a field: its signature is its heading, which stays for the table of contents */
+.sl-markdown-content .odr-field {
+  margin-top: 0.75rem;
+}
+
+.odr-field > .sl-heading-wrapper {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.sl-markdown-content .odr-field > pre.odr-signature {
+  margin-top: 0;
+}
+
+.sl-markdown-content .odr-field > p {
+  margin-top: 0.5rem;
+  font-size: var(--sl-text-sm);
+}
+
+.odr-relations {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.odr-relations div {
+  min-width: 0;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.odr-relations dt {
+  flex: none;
+  width: 6rem;
+  color: var(--sl-color-gray-3);
+  font-weight: 400;
+  font-size: var(--sl-text-sm);
+}
+
+.odr-relations dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.odr-relations dd code {
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content .odr-values {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  border: 1px solid var(--odr-line);
+  border-radius: 0.625rem;
+  overflow: hidden;
+}
+
+.sl-markdown-content .odr-values > * {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--odr-line);
+}
+
+.sl-markdown-content .odr-values > :nth-child(-n + 2) {
+  border-top: 0;
+}
+
+.odr-values > dt:target,
+.odr-values > dt:target + dd {
+  background: var(--odr-soft);
+}
+
+/* values without a comment, side by side */
+.sl-markdown-content .odr-bare {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+}
+
+.sl-markdown-content .odr-bare > dt {
+  border: 0;
+}
+
+.odr-bare > dd {
+  display: none;
+}
+
+.odr-index {
+  display: grid;
+  gap: 0;
+  margin-top: 1rem;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--odr-line);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.odr-index li {
+  display: grid;
+  grid-template-columns: minmax(12rem, 17rem) 1fr;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  padding: 0.55rem 1rem;
+}
+
+.odr-index li + li {
+  border-top: 1px solid var(--odr-line);
+}
+
+.odr-index li:hover {
+  background: var(--odr-soft);
+}
+
+.odr-index a {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-size: var(--sl-text-sm);
+  text-decoration: none;
+  color: var(--sl-color-text-accent);
+}
+
+.odr-index span {
+  font-size: var(--sl-text-sm);
+  color: var(--sl-color-gray-3);
+}
+
+@media (max-width: 40rem) {
+  .odr-index li,
+  .sl-markdown-content .odr-values:not(.odr-bare) {
+    grid-template-columns: 1fr;
+  }
+
+  .sl-markdown-content .odr-values > dd {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .odr-twins {
+    margin-inline-start: 0;
+  }
 }

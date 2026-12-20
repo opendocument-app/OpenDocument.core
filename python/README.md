@@ -3,6 +3,10 @@
 Decode office documents (ODF, OOXML, legacy MS binary, PDF, CSV, ...) and
 render them to HTML from Python.
 
+```sh
+pip install pyodr
+```
+
 ```python
 import pyodr
 

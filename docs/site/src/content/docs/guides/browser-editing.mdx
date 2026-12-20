@@ -5,13 +5,12 @@ description: Render an editable page, collect the edits, and save them.
 
 import { TabItem, Tabs } from '@astrojs/starlight/components';
 
+import EditLoop from '../../../components/EditLoop.astro';
+
 The rendered page can be an editor. The reader types in it, the page records each
 edit as an operation, and the library replays the operations on the document.
 
-```
-render with editable ─▶ page.editing.enable() ─▶ the reader edits
-        save ◀─ document.edit(operations) ◀─ page.editing.getOperations()
-```
+<EditLoop />
 
 ## 1. Render the document as editable
 
