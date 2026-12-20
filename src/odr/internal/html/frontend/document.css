@@ -24,7 +24,7 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
    in says what it is for over its first paragraph, taking no room. */
 @media screen{.odr-editing .odr-text-frame{outline:1px dashed rgba(128,128,128,.8);outline-offset:-1px}
 .odr-editing .odr-text-frame-active{outline-style:solid}
-.odr-editing .odr-text-frame-empty:not(.odr-text-frame-active)>x-p:first-of-type::before{content:var(--odr-frame-prompt,"Add text");position:absolute;left:0;right:0;color:rgba(128,128,128,.9);pointer-events:none}
+.odr-editing .odr-text-frame-empty:not(.odr-text-frame-active)>x-p:first-of-type::before{content:var(--odr-frame-prompt,"Add text");position:absolute;left:0;right:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(128,128,128,.9);pointer-events:none}
 /* The handles of a frame selected whole: its edges resize it, and on a frame
    the page places, a layer over it moves it. */
 .odr-frame-handles{position:absolute;inset:0;outline:1px solid #1a73e8;pointer-events:none;user-select:none}
