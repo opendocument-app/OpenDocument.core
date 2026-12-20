@@ -10,8 +10,9 @@ npm run dev        # the pages, with the API reference last built
 ```
 
 `npm run api` writes the references. `api:java` needs a JDK 25 or newer, from
-`JAVA_HOME` or the `PATH`. The pages of older ones cover the header of the site. `api:cpp` needs [doxygen](https://www.doxygen.nl/)
-1.11 or newer on the `PATH`. Older ones report references that are fine.
+`JAVA_HOME` or the `PATH`. The pages of older ones cover the header of the site.
+`api:cpp` needs [doxygen](https://www.doxygen.nl/) 1.11 or newer on the `PATH`.
+Older ones report references that are fine.
 `api:python` needs Doxygen too, and a Python (`PYTHON`, else `python3`) with
 `pip install -r requirements.txt pyodr`. `api:swift` needs Xcode, and is skipped
 off macOS.
