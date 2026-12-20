@@ -1,0 +1,26 @@
+# Read by scripts/doxygen_xml.py. Only what differs from the default.
+
+PROJECT_NAME           = odr
+
+INPUT                  = ../../src/odr
+FILE_PATTERNS          = *.hpp
+STRIP_FROM_PATH        = ../../src
+STRIP_FROM_INC_PATH    = ../../src
+EXCLUDE_SYMBOLS        = odr::internal::* std::*
+BUILTIN_STL_SUPPORT    = YES
+# the word "File" in a sentence is not the class
+AUTOLINK_SUPPORT       = NO
+
+# A symbol without a comment is listed, so references to it resolve.
+EXTRACT_ALL            = YES
+SORT_MEMBER_DOCS       = NO
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
+QUIET                  = YES
+
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+GENERATE_XML           = YES
+XML_PROGRAMLISTING     = NO
+# the XML carries these too, up to a size the exceptions pass
+CLASS_GRAPH            = NO
+COLLABORATION_GRAPH    = NO

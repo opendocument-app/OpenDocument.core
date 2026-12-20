@@ -1,6 +1,6 @@
 package app.opendocument.core;
 
-/** Per-direction strings (e.g. borders). Any side may be {@code null}. */
+/** Per-direction strings, such as borders. Any side may be {@code null}. */
 public final class DirectionalString {
   public final String right;
   public final String top;

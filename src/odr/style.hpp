@@ -314,7 +314,7 @@ struct Shadow final {
 /// Represents a style for graphics.
 struct GraphicStyle final {
   std::optional<Measure> stroke_width;
-  /// An alpha of 0 is no stroke, as it is no fill for @ref fill_color: whether
+  /// An alpha of 0 is no stroke, as it is no fill for @ref fill_color. Whether
   /// there is one and its color cascade independently.
   std::optional<Color> stroke_color;
   /// Also behind a solid hatch. The alpha, 0 or 255, says whether it paints.

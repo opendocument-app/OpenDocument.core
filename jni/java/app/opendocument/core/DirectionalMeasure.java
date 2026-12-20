@@ -1,6 +1,6 @@
 package app.opendocument.core;
 
-/** Per-direction measures (e.g. margins). Any side may be {@code null}. */
+/** Per-direction measures, such as margins. Any side may be {@code null}. */
 public final class DirectionalMeasure {
   public final Measure right;
   public final Measure top;

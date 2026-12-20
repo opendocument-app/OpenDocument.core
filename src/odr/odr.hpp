@@ -101,7 +101,7 @@ list_file_types(const std::string &path, const Logger &logger = Logger::null());
 [[nodiscard]] DecodedFile open(const File &file,
                                const DecodeOptions &options = {},
                                const Logger &logger = Logger::null());
-/// Opens and decodes the file at @p path, per @p options.
+/// Opens and decodes the file at the absolute @p path, per @p options.
 [[nodiscard]] DecodedFile open(const std::string &path,
                                const DecodeOptions &options = {},
                                const Logger &logger = Logger::null());

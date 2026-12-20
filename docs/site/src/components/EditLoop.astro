@@ -1,0 +1,130 @@
+---
+// An edit on a page, from the key to the saved file.
+---
+
+<figure class="not-content">
+  <svg viewBox="0 0 760 236" role="img" aria-label="The page sends operations to the document, which applies them and writes the file">
+    <defs>
+      <marker id="odr-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0 0l10 5-10 5z" fill="var(--sl-color-gray-3)" />
+      </marker>
+    </defs>
+
+    <g class="box">
+      <rect x="2" y="34" width="200" height="150" rx="12" />
+      <path d="M2 60h200" />
+      <rect x="22" y="78" width="96" height="9" rx="4.5" style="fill: var(--odr-text); stroke: none" />
+      <rect x="22" y="100" width="156" height="6" rx="3" class="soft" />
+      <rect x="22" y="115" width="120" height="6" rx="3" class="soft" />
+      <rect class="caret" x="146" y="110" width="2.5" height="16" />
+      <rect x="22" y="130" width="140" height="6" rx="3" class="soft" />
+    </g>
+    <circle cx="18" cy="47" r="4" fill="var(--odr-slide)" /><circle cx="31" cy="47" r="4" fill="var(--odr-sheet)" />
+    <text x="102" y="212">Editable page</text>
+
+    <g class="ops">
+      <path d="M210 108h130" />
+      <g><rect x="232" y="66" width="76" height="22" rx="11" /><text x="270" y="81">insert</text></g>
+      <g><rect x="232" y="120" width="76" height="22" rx="11" /><text x="270" y="135">style</text></g>
+    </g>
+    <text x="275" y="166" class="note">operations</text>
+
+    <g class="box">
+      <rect x="350" y="34" width="180" height="150" rx="12" />
+      <g class="tree">
+        <path d="M440 70v22M396 122v-15h88v15M440 92v15" />
+        <circle cx="440" cy="62" r="11" /><circle cx="396" cy="133" r="11" /><circle cx="440" cy="133" r="11" /><circle cx="484" cy="133" r="11" class="hit" />
+        <path d="M440 107v15" />
+      </g>
+    </g>
+    <text x="440" y="212">Document</text>
+
+    <path class="save" d="M538 108h76" />
+    <text x="576" y="96" class="note">save</text>
+
+    <path d="M636 46h66l34 34v92a8 8 0 0 1-8 8h-92a8 8 0 0 1-8-8V54a8 8 0 0 1 8-8Z" fill="var(--odr-text)" />
+    <path d="M702 46l34 34h-26a8 8 0 0 1-8-8Z" fill="#c7e7ff" />
+    <g fill="#fff"><rect x="646" y="98" width="72" height="7" rx="3.5" /><rect x="646" y="116" width="72" height="7" rx="3.5" opacity=".55" /><rect x="646" y="134" width="50" height="7" rx="3.5" opacity=".55" /></g>
+    <text x="682" y="212">The same format</text>
+  </svg>
+</figure>
+
+<style>
+  figure {
+    margin: 1.5rem 0 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--odr-line);
+    border-radius: 1rem;
+    background: var(--odr-card);
+    overflow-x: auto;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    min-width: 34rem;
+    font-family: var(--sl-font);
+  }
+  text {
+    fill: var(--sl-color-white);
+    font-size: 14px;
+    font-weight: 600;
+    text-anchor: middle;
+  }
+  .note {
+    fill: var(--sl-color-gray-3);
+    font-weight: 400;
+    font-size: 13px;
+  }
+  .box > rect:first-child {
+    fill: var(--sl-color-bg);
+  }
+  .box > rect:first-child,
+  .box > path {
+    stroke: var(--sl-color-gray-5);
+    stroke-width: 1.5;
+  }
+  .soft {
+    fill: var(--sl-color-gray-5);
+  }
+  .caret {
+    fill: var(--odr-slide);
+    animation: blink 1.1s steps(1) infinite;
+  }
+  .ops > path,
+  .save {
+    stroke: var(--sl-color-gray-3);
+    stroke-width: 2;
+    marker-end: url(#odr-arrow);
+  }
+  .ops g rect {
+    fill: color-mix(in srgb, var(--odr-slide) 25%, var(--odr-card));
+    stroke: var(--odr-slide);
+  }
+  .ops g text {
+    font-size: 12px;
+  }
+  .tree path {
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 2;
+    fill: none;
+  }
+  .tree circle {
+    fill: color-mix(in srgb, var(--odr-sheet) 30%, var(--sl-color-bg));
+    stroke: var(--odr-sheet);
+    stroke-width: 2;
+  }
+  .tree .hit {
+    fill: var(--odr-slide);
+    stroke: var(--odr-slide);
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .caret {
+      animation: none;
+    }
+  }
+</style>

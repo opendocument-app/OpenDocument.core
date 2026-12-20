@@ -29,6 +29,7 @@ EXPECTED = {
     "python": "`pyodr` wheels — PyPI",
     "apple": "`OdrCoreObjC.xcframework` — the release asset and its manifest",
     "wasm": "`@opendocument/odr-core` — npm",
+    "docs": "the documentation — docs.opendocument.app",
 }
 
 BEGIN = "<!-- release-status -->"

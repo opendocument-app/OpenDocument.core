@@ -1,0 +1,213 @@
+name: docs
+
+# The site of `docs/site`, at https://docs.opendocument.app. Every push builds
+# it; a release deploys it, so the reference matches the published packages.
+on:
+  push:
+    # branches only: publishing a release pushes a tag, which is not a change
+    branches: ['**']
+  release:
+    types: [published]
+  # deploys a fix of the text between releases; run it against main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The Python reference is read off the built extension module. The wheel job
+  # of `python.yml` fills the caches this restores.
+  pyodr:
+    runs-on: ubuntu-24.04
+    env:
+      PROFILE: ubuntu-24.04-clang-20
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CONAN_HOME: ${{ github.workspace }}/.conan2
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          # setuptools-scm derives the package version from git tags.
+          fetch-depth: 0
+
+      - name: install ccache and clang
+        run: |
+          sudo apt update
+          sudo apt install -y ccache clang-20
+
+      - name: setup python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        with:
+          python-version: 3.14
+      - name: install python dependencies
+        run: pip install conan build
+
+      - name: restore conan
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: ${{ env.CONAN_HOME }}
+          key: conan-wheel-${{ env.PROFILE }}-r1-${{ hashFiles('conanfile.py', 'pyproject.toml', '.github/config/conan/**') }}
+          restore-keys: |
+            conan-wheel-${{ env.PROFILE }}-r1-
+
+      - name: conan config
+        run: conan config install .github/config/conan
+
+      - name: restore ccache
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-wheel-${{ env.PROFILE }}-r1-${{ github.run_id }}
+          restore-keys: |
+            ccache-wheel-${{ env.PROFILE }}-r1-
+
+      - name: conan install
+        run: >
+          conan install .
+          -o '&:with_python=True'
+          --profile:host "$PROFILE"
+          --profile:build "$PROFILE"
+          --build missing
+
+      - name: build wheel
+        run: python -m build --wheel
+        env:
+          CMAKE_ARGS: -DCMAKE_TOOLCHAIN_FILE=${{ github.workspace }}/conan_toolchain.cmake
+
+      - name: upload wheel
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: pyodr
+          path: dist/*.whl
+          if-no-files-found: error
+
+  # Reads headers and Swift sources, nothing is compiled for it.
+  swift:
+    runs-on: macos-26
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          fetch-depth: 0
+
+      - name: select xcode
+        uses: maxim-lobanov/setup-xcode@60606e260d2fc5762a71e64e74b2174e8ea3c8bd # v1.6.0
+        with:
+          xcode-version: '26.6'
+
+      - name: setup node
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6
+        with:
+          node-version: 24
+
+      - name: build
+        working-directory: docs/site
+        run: npm run api:swift
+
+      - name: upload the symbols
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: swift
+          path: docs/site/.api/swift.json
+          include-hidden-files: true
+          if-no-files-found: error
+
+  build:
+    needs: [pyodr, swift]
+    runs-on: ubuntu-26.04
+    outputs:
+      deploy: ${{ steps.deploy.outputs.deploy }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          # `git describe` names the version, and the tags say which is newest
+          fetch-depth: 0
+
+      # A patch of an older line must not replace the documentation.
+      - name: decide whether to deploy
+        id: deploy
+        if: github.event_name != 'push'
+        run: |
+          newest=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9.]+$' | head -1)
+          if [[ "$GITHUB_EVENT_NAME" == release && "$GITHUB_REF_NAME" != "$newest" ]]; then
+            echo "$GITHUB_REF_NAME is older than $newest, not deploying"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: install doxygen
+        run: |
+          sudo apt update
+          sudo apt install -y doxygen
+          doxygen --version
+
+      - name: setup java
+        uses: actions/setup-java@f4f1212c880fdec8162ea9a6493f4495191887b4 # v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: setup python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+        with:
+          python-version: 3.14
+
+      - name: download pyodr
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: pyodr
+          path: ${{ runner.temp }}/pyodr
+
+      - name: download the swift reference
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: swift
+          path: docs/site/.api
+
+      - name: install pyodr
+        run: pip install "$RUNNER_TEMP"/pyodr/*.whl -r docs/site/requirements.txt
+
+      - name: setup node
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/site/package-lock.json
+
+      - name: install
+        working-directory: docs/site
+        run: npm ci
+
+      - name: build
+        working-directory: docs/site
+        env:
+          ODR_DOCS_REF: ${{ github.event_name == 'release' && github.ref_name || 'main' }}
+        run: |
+          ODR_DOCS_VERSION=$(git describe --tags --always)
+          export ODR_DOCS_VERSION
+          npm run build
+
+      - name: upload
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: docs/site/dist
+
+  deploy:
+    if: needs.build.outputs.deploy == 'true'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: deploy
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

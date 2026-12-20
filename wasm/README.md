@@ -102,7 +102,7 @@ if (doc.isPasswordEncrypted()) {
   try {
     doc.decrypt(password);
   } catch (e) {
-    if (e.name === 'WrongPassword') { /* ask again */ }
+    if (e.code === odr.enums.ErrorCode.WrongPassword) { /* ask again */ }
   }
 }
 ```

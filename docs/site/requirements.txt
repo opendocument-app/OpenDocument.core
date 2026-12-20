@@ -1,0 +1,2 @@
+# what scripts/api_python.py needs, beside pyodr
+pybind11-stubgen==3.0.0

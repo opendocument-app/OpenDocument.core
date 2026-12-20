@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 380" fill="none" font-family="system-ui, sans-serif">
+  <style>
+    .flow { stroke-dasharray: 5 9; animation: flow 1.6s linear infinite; }
+    .line { transform-box: fill-box; transform-origin: left; animation: write 7s ease-out infinite; }
+    .l2 { animation-delay: .25s } .l3 { animation-delay: .5s } .l4 { animation-delay: .75s }
+    @keyframes flow { to { stroke-dashoffset: -28 } }
+    @keyframes write { 0% { transform: scaleX(0) } 14%, 100% { transform: scaleX(1) } }
+    @media (prefers-reduced-motion: reduce) { .flow, .line { animation: none } }
+  </style>
+  <g stroke-width="3" stroke-linecap="round">
+    <path class="flow" d="M138 78C206 78 188 168 236 182" stroke="#4bb3e8"/>
+    <path class="flow" d="M138 190H236" stroke="#62bc77"/>
+    <path class="flow" d="M138 302C206 302 188 212 236 198" stroke="#fca110"/>
+  </g>
+  <g>
+    <path d="M40 34h58l26 26v62a8 8 0 0 1-8 8H40a8 8 0 0 1-8-8V42a8 8 0 0 1 8-8Z" fill="#4bb3e8"/>
+    <path d="M98 34l26 26h-18a8 8 0 0 1-8-8V34Z" fill="#c7e7ff"/>
+    <g fill="#fff"><rect x="46" y="62" width="40" height="6" rx="3"/><rect x="46" y="77" width="62" height="5" rx="2.5" opacity=".8"/><rect x="46" y="89" width="62" height="5" rx="2.5" opacity=".8"/><rect x="46" y="101" width="44" height="5" rx="2.5" opacity=".8"/></g>
+  </g>
+  <g>
+    <path d="M40 146h58l26 26v62a8 8 0 0 1-8 8H40a8 8 0 0 1-8-8v-80a8 8 0 0 1 8-8Z" fill="#62bc77"/>
+    <path d="M98 146l26 26h-18a8 8 0 0 1-8-8v-18Z" fill="#d3f0da"/>
+    <path d="M46 182h64v42H46zM46 196h64M46 210h64M67 182v42M89 182v42" stroke="#fff" stroke-width="3"/>
+  </g>
+  <g>
+    <path d="M40 258h58l26 26v62a8 8 0 0 1-8 8H40a8 8 0 0 1-8-8v-80a8 8 0 0 1 8-8Z" fill="#fca110"/>
+    <path d="M98 258l26 26h-18a8 8 0 0 1-8-8v-18Z" fill="#ffe3b5"/>
+    <path d="M48 336v-14h12v14zM68 336v-26h12v26zM88 336v-38h12v38z" fill="#fff"/>
+  </g>
+  <rect x="236" y="82" width="256" height="216" rx="14" fill="#fff" stroke="#8b9198" stroke-opacity=".5" stroke-width="1.5"/>
+  <path d="M236 112V96a14 14 0 0 1 14-14h228a14 14 0 0 1 14 14v16Z" fill="#004c6d"/>
+  <circle cx="254" cy="97" r="4" fill="#fca110"/><circle cx="268" cy="97" r="4" fill="#62bc77"/><circle cx="282" cy="97" r="4" fill="#4bb3e8"/>
+  <rect x="300" y="90" width="172" height="14" rx="7" fill="#fff" opacity=".18"/>
+  <rect class="line" x="258" y="132" width="112" height="11" rx="5.5" fill="#00658f"/>
+  <g fill="#c1c7ce"><rect class="line l2" x="258" y="156" width="212" height="7" rx="3.5"/><rect class="line l3" x="258" y="171" width="196" height="7" rx="3.5"/><rect class="line l4" x="258" y="186" width="140" height="7" rx="3.5"/></g>
+  <rect x="258" y="210" width="98" height="68" rx="6" fill="#62bc77" fill-opacity=".14"/>
+  <path d="M258 227h98M258 244h98M258 261h98M291 210v68M324 210v68" stroke="#62bc77" stroke-opacity=".7" stroke-width="1.5"/>
+  <rect x="372" y="210" width="98" height="68" rx="6" fill="#fca110" fill-opacity=".14"/>
+  <path d="M386 268v-16h12v16zM408 268v-28h12v28zM430 268v-42h12v42z" fill="#fca110"/>
+</svg>

@@ -10,7 +10,7 @@ import app.opendocument.core.HtmlConfig;
 import app.opendocument.core.HtmlService;
 import app.opendocument.core.Odr;
 
-DecodedFile file = Odr.open("document.odt");
+DecodedFile file = Odr.open("/path/to/document.odt");
 HtmlService service = Html.translate(file, new HtmlConfig());
 app.opendocument.core.Html html = service.bringOffline("output-dir");
 for (var page : html.pages()) {

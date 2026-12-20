@@ -130,7 +130,7 @@ public:
   /// @throws UnsupportedOperation for a table's row, column or cell.
   void remove(const Element &element) const;
 
-  /// Undoes @ref remove: puts the removed element back where it was, with the
+  /// Undoes @ref remove. Puts the removed element back where it was, with the
   /// same identifiers, and returns it. @p identifier may also name an element
   /// inside the removed one.
   /// @throws std::invalid_argument if nothing removed holds @p identifier, or
@@ -208,7 +208,7 @@ public:
   /// goes. What @ref split_paragraph undoes.
   void merge_paragraph_with_next(const Paragraph &paragraph) const;
 
-  /// Undoes @ref merge_paragraph_with_next: puts back @p next, the paragraph
+  /// Undoes @ref merge_paragraph_with_next. Puts back @p next, the paragraph
   /// the merge removed, after @p paragraph, and moves everything after
   /// @p after into it, splitting as @ref split_paragraph does.
   [[nodiscard]] Paragraph unmerge_paragraph(const Paragraph &paragraph,
