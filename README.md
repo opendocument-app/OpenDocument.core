@@ -76,7 +76,7 @@ every accepted extension and MIME type, including aliases such as `docm`,
 | Java, Android | [`app.opendocument:odr-core-android`](https://central.sonatype.com/artifact/app.opendocument/odr-core-android) | [jni](jni/README.md), [android](android/README.md) |
 | Swift (Apple) | `OdrCore`, a Swift package | [apple](apple/README.md) |
 | JavaScript (WebAssembly) | [`@opendocument/odr-core`](https://www.npmjs.com/package/@opendocument/odr-core) | [wasm](wasm/README.md) |
-| C++ | `odrcore` on [Conan](https://artifactory.opendocument.app/) | [Build](#build) |
+| C++ | `odrcore`, a Conan recipe | [Build](#build) |
 
 ## Build
 
@@ -84,8 +84,7 @@ The build requires CMake 3.20 or newer, Conan 2 and a C++23 compiler. Public
 headers support C++20 consumers. See [`AGENTS.md`](AGENTS.md) for the build and
 test loop and the coding conventions.
 
-A Conan remote is at https://artifactory.opendocument.app/. You can also export
-the package locally:
+To use the library from another Conan project, export the recipe:
 
 ```bash
 conan export . --name odrcore --version VERSION
