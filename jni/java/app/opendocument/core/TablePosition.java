@@ -16,10 +16,10 @@ public final class TablePosition {
     this.row = row;
   }
 
-  /** Parses a column letter (e.g. {@code "A"}) to a 0-based column number. */
+  /** Parses a column letter, such as {@code "A"}, to a 0-based column number. */
   public static native int toColumnNum(String string);
 
-  /** Parses a row label (e.g. {@code "1"}) to a 0-based row number. */
+  /** Parses a row label, such as {@code "1"}, to a 0-based row number. */
   public static native int toRowNum(String string);
 
   /** Formats a 0-based column number as a column letter. */

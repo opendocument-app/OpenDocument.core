@@ -22,7 +22,6 @@ const { status, error } = spawnSync(
     '-notimestamp',
     '-windowtitle', 'OpenDocument.core for Java and Android',
     '-doctitle', `OpenDocument.core for Java and Android ${version}`,
-    '-link', 'https://docs.oracle.com/en/java/javase/17/docs/api/',
     '-Xdoclint:all,-missing',
     '-Werror',
   ],
