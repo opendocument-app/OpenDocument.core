@@ -1,0 +1,13 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "@opendocument/odr-core",
+  "entryPoints": ["../../wasm/js/index.d.ts"],
+  "tsconfig": "typedoc.tsconfig.json",
+  "out": "public/js",
+  "readme": "none",
+  "includeVersion": false,
+  "disableSources": true,
+  "validation": { "invalidLink": true, "notExported": true },
+  "treatWarningsAsErrors": true,
+  "treatValidationWarningsAsErrors": true
+}
