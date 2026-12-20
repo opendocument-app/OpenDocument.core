@@ -120,9 +120,11 @@ public final class ApiDoclet implements Doclet {
         values.add(item(element, element.getSimpleName().toString(), "value"));
         continue;
       }
-      // a default constructor, or `values` and `valueOf` of an enum
+      // `values` and `valueOf` of an enum, or the constructor of an abstract class
       boolean generated =
-          environment.getElementUtils().getOrigin(element) != Elements.Origin.EXPLICIT;
+          environment.getElementUtils().getOrigin(element) != Elements.Origin.EXPLICIT
+              && !(element.getKind() == ElementKind.CONSTRUCTOR
+                  && !type.getModifiers().contains(Modifier.ABSTRACT));
       boolean inInterface = type.getKind().isInterface();
       if (generated || !(isPublic(element) || inInterface)) {
         continue;
@@ -282,7 +284,7 @@ public final class ApiDoclet implements Doclet {
         case EntityTree t -> out.append(t);
         case LiteralTree t -> {
           String quote = t.getKind() == DocTree.Kind.CODE ? "`" : "";
-          out.append(quote).append(t.getBody().getBody().replaceAll("\\s+", " ")).append(quote);
+          out.append(quote).append(t.getBody().getBody().strip().replaceAll("\\s+", " ")).append(quote);
         }
         case LinkTree t -> {
           StringBuilder label = new StringBuilder();

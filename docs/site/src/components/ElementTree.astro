@@ -112,8 +112,7 @@ const tree: [id: string, depth: number, name: string, text: string][] = [
     cursor: default;
   }
   .page [data-on] {
-    outline: 2px solid var(--odr-slide);
-    outline-offset: 2px;
+    box-shadow: 0 2px var(--odr-slide);
     background: color-mix(in srgb, var(--odr-slide) 18%, transparent);
   }
   @media (max-width: 40rem) {

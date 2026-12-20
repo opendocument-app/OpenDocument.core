@@ -47,7 +47,10 @@ function type(node) {
         ' | ',
       );
     case 'intersection':
-      return between(node.types.map(type), ' & ');
+      return between(
+        node.types.map((t) => (t.type === 'union' ? ['(', ...type(t), ')'] : type(t))),
+        ' & ',
+      );
     case 'tuple':
       return ['[', ...between((node.elements ?? []).map(type), ', '), ']'];
     case 'namedTupleMember':

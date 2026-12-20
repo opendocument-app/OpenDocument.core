@@ -48,7 +48,9 @@ def markdown(node: Element, reference: Reference) -> str:
         elif child.tag == "computeroutput":
             ref = child.find("ref")
             whole = ref is not None and text_of(ref) == text_of(child)
-            parts.append(reference(text_of(child), ref.get("refid") if whole else None))
+            # doxygen keeps the comment marker of a code span that wraps
+            code = re.sub(r"\s+/\s+", " ", text_of(child))
+            parts.append(reference(code, ref.get("refid") if whole else None))
         elif child.tag == "para":
             parts.append(markdown(child, reference) + "\n\n")
         elif child.tag in ("itemizedlist", "orderedlist"):

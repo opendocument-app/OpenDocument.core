@@ -264,7 +264,9 @@ def main() -> None:
     for item in reader.members(core.body, ""):
         if item["kind"] == "function":
             functions.append(item)
-        elif item["kind"] != "property":
+        elif item["kind"] == "property":
+            functions.append({**item, "section": "Constants"})
+        else:
             native = getattr(pyodr._core, item["name"])
             if issubclass(native, BaseException):
                 errors.append({**item, "section": "Exceptions"})

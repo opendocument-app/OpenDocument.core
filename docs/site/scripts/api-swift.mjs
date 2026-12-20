@@ -69,7 +69,7 @@ const comments = new Map();
 for (const { identifier, docComment } of symbols) {
   if (!docComment) continue;
   for (const line of docComment.lines) {
-    line.text = line.text.replace(/\bODR\w+/g, (name) => renamed.get(name) ?? name);
+    line.text = line.text.replace(/\bODR\w+/g, (name) => renamed.get(name) ?? name).replace('@warning', 'Warning:');
   }
   comments.set(identifier.precise, docComment);
   // a property that the Swift layer declares anew, with a Swift optional
@@ -160,13 +160,14 @@ for (const [name, alias] of byPath) {
   if (!struct) continue;
   byPath.delete(name);
   struct.name = name;
+  struct.signature.pre = struct.signature.pre.map((token) =>
+    typeof token === 'string' ? token.replace(`ODR${name}`, name) : token,
+  );
   struct.doc ||= alias.doc;
 }
 const shortName = ([name, id]) => (name === `ODR${byId.get(id)?.name}` ? name.slice(3) : name);
 const unprefixed = (list) =>
-  list.map((token) =>
-    typeof token === 'string' ? token.replace(/\bODR(?=[A-Z][a-z]\w+$)/, '') : [shortName(token), token[1]],
-  );
+  list.map((token) => (typeof token === 'string' ? token : [shortName(token), token[1]]));
 for (const { signature: parts } of byPath.values()) {
   for (const key of ['pre', 'post']) if (parts[key]) parts[key] = unprefixed(parts[key]);
   if (parts.params) parts.params = parts.params.map(unprefixed);
