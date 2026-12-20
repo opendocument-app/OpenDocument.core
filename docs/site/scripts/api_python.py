@@ -361,8 +361,6 @@ def main() -> None:
         pdoc.render.configure(
             docformat="google",
             show_source=False,
-            logo="/favicon.svg",
-            logo_link="/",
             footer_text=f"pyodr {os.environ.get('ODR_DOCS_VERSION', '')}".strip(),
         )
         pdoc.pdoc("pyodr", output_directory=OUTPUT)

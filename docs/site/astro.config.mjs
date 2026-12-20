@@ -2,6 +2,8 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightLinksValidator from 'starlight-links-validator';
 
+import { referenceHeader, references } from './src/references.mjs';
+
 const repository = 'https://github.com/opendocument-app/OpenDocument.core';
 
 export default defineConfig({
@@ -47,13 +49,7 @@ export default defineConfig({
         },
         {
           label: 'API reference',
-          items: [
-            { label: 'C++', link: '/cpp/' },
-            { label: 'Python', link: '/python/' },
-            { label: 'Java and Android', link: '/java/' },
-            { label: 'Swift', link: '/swift/documentation/odrcore/' },
-            { label: 'JavaScript', link: '/js/' },
-          ],
+          items: references,
         },
         {
           label: 'Internals',
@@ -63,5 +59,6 @@ export default defineConfig({
         { label: 'Changelog', slug: 'changelog' },
       ],
     }),
+    referenceHeader(),
   ],
 });

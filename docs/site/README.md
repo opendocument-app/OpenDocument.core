@@ -9,8 +9,8 @@ npm run build      # everything, into dist/; also checks every link
 npm run dev        # the pages, with the API reference last built
 ```
 
-`npm run api` writes the references. `api:java` needs a JDK 17 or newer, from
-`JAVA_HOME` or the `PATH`. `api:cpp` needs [doxygen](https://www.doxygen.nl/)
+`npm run api` writes the references. `api:java` needs a JDK 25 or newer, from
+`JAVA_HOME` or the `PATH`. The pages of older ones cover the header of the site. `api:cpp` needs [doxygen](https://www.doxygen.nl/)
 1.11 or newer on the `PATH`. Older ones report references that are fine.
 `api:python` needs Doxygen too, and a Python (`PYTHON`, else `python3`) with
 `pip install -r requirements.txt pyodr`. `api:swift` needs Xcode, and is skipped
@@ -25,6 +25,7 @@ off macOS.
 | `scripts/api_python.py` | The Python reference, written to `public/python`: the signatures of the installed `pyodr`, with the C++ comment wherever the bindings have no docstring. |
 | `scripts/api-swift.mjs` | The Swift reference, by DocC, written to `public/swift`. It reads the headers and Swift sources under `apple/`, so it needs no built framework. |
 | `typedoc.json` | The JavaScript reference, from `wasm/js/index.d.ts`, written to `public/js`. |
+| `src/references.mjs` | The header that every page of the references gets in `dist/`. `npm run dev` shows them without it. `public/reference.css` gives them the colors of the site. |
 
 The build fails on a broken link and on a reference in a doc comment that names
 nothing. It does not ask for a comment on every symbol.
