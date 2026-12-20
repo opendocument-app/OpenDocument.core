@@ -346,8 +346,9 @@ struct FileMeta final {
 /// Represents a file.
 class File final {
 public:
-  /// A file read from @p path on disk; @p name is what it is called, where that
-  /// is not its name on disk, such as for a cached copy.
+  /// A file read from the absolute @p path on disk; @p name is what it is
+  /// called, where that is not its name on disk, such as for a cached copy.
+  /// @throws std::invalid_argument for a relative path.
   [[nodiscard]] static File from_disk(const std::string &path,
                                       std::string name = {});
   /// @brief A file held in memory; @p data is its bytes, moved in, @p name

@@ -1,0 +1,217 @@
+---
+title: Render to HTML
+description: Write a document to disk, render one view, or serve it.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+Translating a file gives a service. It renders nothing by itself. It lists the
+views of the file and renders what you ask for.
+
+## Write everything to a directory
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/html.hpp>
+#include <odr/odr.hpp>
+
+const odr::DecodedFile file = odr::open("/path/to/report.odt");
+const odr::HtmlService service = odr::html::translate(file, odr::HtmlConfig());
+for (const odr::HtmlPage &page : service.bring_offline("output").pages()) {
+  std::cout << page.name << ": " << page.path << '\n';
+}
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import pyodr
+
+file = pyodr.open("/path/to/report.odt")
+service = pyodr.html.translate(file, pyodr.HtmlConfig())
+for page in service.bring_offline("output").pages():
+    print(page.name, page.path)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+import app.opendocument.core.*;
+
+DecodedFile file = Odr.open("/path/to/report.odt");
+HtmlService service = Html.translate(file, new HtmlConfig());
+for (HtmlPage page : service.bringOffline("output").pages()) {
+  System.out.println(page.name + ": " + page.path);
+}
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+import OdrCore
+
+let file = try DecodedFile.decode(path: "/path/to/report.odt")
+let service = try HtmlTranslator.translate(file: file, config: HtmlConfig())
+for page in try service.bringOffline(to: "output").pages {
+  print(page.name, page.path)
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Render one view
+
+A text document has one view. A spreadsheet, a presentation and a pdf have one
+for the whole file, and one for each sheet, slide or page.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+for (const odr::HtmlView &view : service.list_views()) {
+  std::ostringstream html;
+  view.write_html(html);
+}
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+for view in service.list_views():
+    html, resources = view.write_html()
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+for (HtmlView view : service.listViews()) {
+  String html = view.writeHtml().html;
+}
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+for view in service.views {
+  let html = try view.writeHtml(resources: nil)
+}
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+for (const view of doc.listViews()) {
+  const { html } = doc.render(view.index);
+}
+```
+
+</TabItem>
+</Tabs>
+
+With the default configuration the HTML carries its images, styles and scripts.
+What stays linked, such as audio and video, is in the list of resources that
+comes back.
+
+## Serve it
+
+The HTTP server renders when a view is asked for. That suits a WebView, and a
+large file. It is not part of the JavaScript package.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/http_server.hpp>
+
+const odr::HttpServer server;
+server.connect_service(service, "report");
+const std::uint32_t port = server.bind("127.0.0.1", 0);
+std::thread thread([&] { server.listen(); });
+// http://127.0.0.1:<port>/file/report/<view path>
+server.stop();
+thread.join();
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import threading
+
+server = pyodr.HttpServer()
+server.connect_service(service, "report")
+port = server.bind("127.0.0.1", 0)
+thread = threading.Thread(target=server.listen)
+thread.start()
+url = f"http://127.0.0.1:{port}/file/report/{service.list_views()[0].path}"
+server.stop()
+thread.join()
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+HttpServer server = new HttpServer();
+server.connectService(service, "report");
+int port = server.bind("127.0.0.1", 0);
+Thread thread = new Thread(server::listen);
+thread.start();
+String url =
+    "http://127.0.0.1:" + port + "/file/report/" + service.listViews().get(0).path();
+server.stop();
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+let server = HttpServer()
+try server.connect(service, prefix: "report")
+let handle = try server.serve()
+let url = handle.url(prefix: "report").appendingPathComponent(service.views[0].path)
+handle.stop()
+```
+
+</TabItem>
+</Tabs>
+
+`listen` blocks, so it gets a thread. `stop` waits until it has returned.
+
+## Configure the output
+
+`HtmlConfig` holds the options. The names below are the C++ ones. Java, Swift
+and JavaScript write them in camel case, and JavaScript takes them in the second
+argument of `open`.
+
+| Option | What it does |
+|---|---|
+| `color_scheme` | light, dark, or what the reader's system prefers |
+| `page_layout` | all pages in one column, or one at a time |
+| `text_document_margin` | a text document as pages instead of flowing text |
+| `viewport_mode`, `initial_zoom` | the zoom the view opens at |
+| `spreadsheet_limit`, `spreadsheet_cell_limit` | how much of a large sheet is written |
+| `page_range_begin`, `page_range_end` | some pages of a pdf |
+| `embed_images`, `embed_fonts` | data urls instead of files |
+| `allow_external_content` | load what a document links from the network. Off by default |
+| `editable` | see [Edit in the browser](/guides/browser-editing/) |
+
+All of them are in the [reference](/cpp/structodr_1_1HtmlConfig.html).
+
+## Files you do not trust
+
+The renderer writes its own markup. Text is escaped, a script in a document does
+not end up in the page, and only safe link schemes are kept. Still, show such a
+file in a sandboxed frame or a WebView with no access to the rest of your app.
+The [JavaScript page](/bindings/javascript/#content-security-policy) has a
+content security policy that works.

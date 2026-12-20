@@ -1,0 +1,247 @@
+---
+title: Open a file
+description: Detect a file, open it, and handle passwords and errors.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+Opening a file detects its type and decodes it. The type comes from the bytes,
+so a wrong extension does no harm. The path has to be absolute.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/odr.hpp>
+
+const odr::DecodedFile file = odr::open("/path/to/report.odt");
+std::cout << odr::file_type_to_string(file.file_type()) << '\n';
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import pyodr
+
+file = pyodr.open("/path/to/report.odt")
+print(pyodr.file_type_to_string(file.file_type()))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+import app.opendocument.core.*;
+
+DecodedFile file = Odr.open("/path/to/report.odt");
+System.out.println(Odr.fileTypeToString(file.fileType()));
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+import OdrCore
+
+let file = try DecodedFile.decode(path: "/path/to/report.odt")
+print(Odr.string(fileType: file.fileType))
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+import { Odr } from '@opendocument/odr-core';
+
+const odr = await Odr.load();
+const doc = odr.open(bytes, { name: 'report.odt' });
+console.log(odr.fileTypes().find((t) => t.fileType === doc.fileType).name);
+```
+
+</TabItem>
+</Tabs>
+
+## From memory
+
+C++ and Python also take the bytes of a file that is not on disk, and JavaScript
+takes nothing else. Give the name along if you know it. A format without a
+signature, such as Markdown, is only recognized by its name.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+const odr::File source = odr::File::from_memory(std::move(bytes), "notes.md");
+const odr::DecodedFile file = odr::open(source);
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+source = pyodr.File.from_memory(b"# Notes", "notes.md")
+file = pyodr.open(source)
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const doc = odr.open(bytes, { name: 'notes.md' });
+```
+
+</TabItem>
+</Tabs>
+
+`DecodeOptions` names the type outright, where you know better than the
+detection.
+
+## What can be done with it
+
+`capabilities` says whether the file can be rendered, edited, saved or
+annotated. The same question can be asked about a file type before there is a
+file, for example to fill a file picker.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+const bool renders = file.capabilities().translate_html;
+const bool edits =
+    odr::capabilities_by_file_type(odr::FileType::office_open_xml_document)
+        .edit;
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+renders = file.capabilities().translate_html
+edits = pyodr.capabilities_by_file_type(
+    pyodr.FileType.office_open_xml_document
+).edit
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+boolean renders = file.capabilities().translateHtml;
+boolean edits =
+    Odr.capabilitiesByFileType(FileType.OFFICE_OPEN_XML_DOCUMENT).edit;
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+let renders = file.capabilities.translateHtml
+let edits = Odr.capabilities(fileType: .officeOpenXmlDocument).edit
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const renders = doc.capabilities().translateHtml;
+const edits = odr.fileTypes().filter((t) => t.capabilities.edit);
+```
+
+</TabItem>
+</Tabs>
+
+The capabilities of a type are an upper bound. Whether one document can be
+edited is what its `is_editable` says, see [Edit and save](/guides/edit/).
+
+## Passwords
+
+An encrypted file opens, but can only be used once it is decrypted.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+odr::DecodedFile file = odr::open("/path/to/secret.docx");
+if (file.password_encrypted()) {
+  try {
+    file = file.decrypt(password);
+  } catch (const odr::WrongPasswordError &) {
+    // ask again
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+file = pyodr.open("/path/to/secret.docx")
+if file.password_encrypted():
+    try:
+        file = file.decrypt(password)
+    except pyodr.WrongPasswordError:
+        pass  # ask again
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+DecodedFile file = Odr.open("/path/to/secret.docx");
+if (file.passwordEncrypted()) {
+  try {
+    file = file.decrypt(password);
+  } catch (OdrException.WrongPassword e) {
+    // ask again
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+var file = try DecodedFile.decode(path: "/path/to/secret.docx")
+if file.isPasswordEncrypted {
+  do {
+    file = try file.decrypt(withPassword: password)
+  } catch let error as NSError where error.code == ODRError.wrongPassword.rawValue {
+    // ask again
+  }
+}
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const doc = odr.open(bytes, { name: 'secret.docx' });
+if (doc.isPasswordEncrypted()) {
+  try {
+    doc.decrypt(password);
+  } catch (error) {
+    if (error.name !== 'WrongPassword') throw error;
+    // ask again
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Errors
+
+Every failure the library names has a code from `odr::ErrorCode`. The numbers are
+the same in every language.
+
+| Language | What is thrown | The code |
+|---|---|---|
+| C++ | a type of `odr/exceptions.hpp`, derived from `odr::Exception` | `odr::error_code(exception)` |
+| Python | a subclass of `pyodr.Error`, or `FileNotFoundError` | none, the class names the failure |
+| Java | `OdrException`, or one of the classes nested in it | `getCode()` |
+| Swift | `NSError` in `ODRErrorDomain` | `error.code` |
+| JavaScript | `OdrError` | `error.code` |
+
+In C++ a malformed file can also throw a plain `std::runtime_error`, so catch
+that for files you do not control.
