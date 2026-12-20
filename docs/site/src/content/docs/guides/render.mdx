@@ -154,7 +154,7 @@ server.connect_service(service, "report")
 port = server.bind("127.0.0.1", 0)
 thread = threading.Thread(target=server.listen)
 thread.start()
-url = f"http://127.0.0.1:{port}/file/report/{service.list_views()[0].path}"
+url = f"http://127.0.0.1:{port}/file/report/{service.list_views()[0].path()}"
 server.stop()
 thread.join()
 ```

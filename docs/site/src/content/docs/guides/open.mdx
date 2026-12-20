@@ -221,7 +221,7 @@ if (doc.isPasswordEncrypted()) {
   try {
     doc.decrypt(password);
   } catch (error) {
-    if (error.name !== 'WrongPassword') throw error;
+    if (error.code !== odr.enums.ErrorCode.WrongPassword) throw error;
     // ask again
   }
 }
