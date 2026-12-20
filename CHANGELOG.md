@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in the engine, for whoever builds against it — the apps, the
-bindings, and the packages on conan, maven, PyPI, npm and SwiftPM. Each
+bindings, and the packages on maven, PyPI, npm and SwiftPM. Each
 [release](https://github.com/opendocument-app/OpenDocument.core/releases) puts
 its section on top of the generated per-pull-request list. Back to v5.3.0;
 before that the releases are all there is.
