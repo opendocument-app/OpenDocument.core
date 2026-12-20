@@ -1,0 +1,89 @@
+name: docs
+
+# The site of `docs/site`, at https://docs.opendocument.app. Every push builds
+# it; a release deploys it, so the reference matches the published packages.
+on:
+  push:
+    # branches only: publishing a release pushes a tag, which is not a change
+    branches: ['**']
+  release:
+    types: [published]
+  # deploys a fix of the text between releases; run it against main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    outputs:
+      deploy: ${{ steps.deploy.outputs.deploy }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          # `git describe` names the version, and the tags say which is newest
+          fetch-depth: 0
+
+      # A patch of an older line must not replace the documentation.
+      - name: decide whether to deploy
+        id: deploy
+        if: github.event_name != 'push'
+        run: |
+          newest=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9.]+$' | head -1)
+          if [[ "$GITHUB_EVENT_NAME" == release && "$GITHUB_REF_NAME" != "$newest" ]]; then
+            echo "$GITHUB_REF_NAME is older than $newest, not deploying"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: install doxygen
+        run: |
+          sudo apt update
+          sudo apt install -y doxygen
+          doxygen --version
+
+      - name: setup node
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/site/package-lock.json
+
+      - name: install
+        working-directory: docs/site
+        run: npm ci
+
+      - name: build
+        working-directory: docs/site
+        env:
+          ODR_DOCS_REF: ${{ github.event_name == 'release' && github.ref_name || 'main' }}
+        run: |
+          ODR_DOCS_VERSION=$(git describe --tags --always)
+          export ODR_DOCS_VERSION
+          npm run build
+
+      - name: upload
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: docs/site/dist
+
+  deploy:
+    if: needs.build.outputs.deploy == 'true'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: deploy
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

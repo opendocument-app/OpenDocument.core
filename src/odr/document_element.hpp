@@ -416,7 +416,7 @@ private:
   const internal::abstract::ElementAdapter *m_adapter{nullptr};
   ElementIdentifier m_identifier{null_element_id};
 
-  /// Same rule as @ref Element: compare the adapter too, and treat every
+  /// Same rule as @ref Element. Compare the adapter too, and treat every
   /// exhausted iterator as the end iterator regardless of which range it came
   /// from.
   friend bool operator==(const ElementIterator &lhs,

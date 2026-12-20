@@ -97,7 +97,7 @@ enum class HtmlViewportMode {
   fit_width,   ///< initial zoom fits the content's full width on screen
   actual_size, ///< initial zoom locked to 100% (`initial-scale=1.0`)
   none,        ///< no viewport meta tag at all
-  /// Like @ref fit_width, but measured by the view and kept current, so a
+  /// Like `fit_width`, but measured by the view and kept current, so a
   /// rotation refits. Needs the script. Last because the bindings map this
   /// enum by ordinal.
   fit_width_by_view,
@@ -119,7 +119,7 @@ enum class HtmlEditingScope {
   document,  ///< across paragraphs: every operation
 };
 
-/// What one @ref HtmlView shows.
+/// What one @ref odr::HtmlView shows.
 enum class HtmlViewKind {
   document, ///< all of it, also of a file that is no document
   slide,

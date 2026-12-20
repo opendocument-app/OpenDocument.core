@@ -1,0 +1,13 @@
+# the root ignores them
+!*.svg
+
+node_modules/
+dist/
+.astro/
+# written by the npm scripts
+public/cpp/
+public/internals/
+src/content/docs/bindings/
+src/content/docs/internals/
+src/content/docs/formats.md
+src/content/docs/changelog.md

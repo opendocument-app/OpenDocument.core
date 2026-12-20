@@ -128,6 +128,7 @@ the [compare-html](https://github.com/opendocument-app/compare-html) server:
 
 ## Documentation
 
+- [docs.opendocument.app](https://docs.opendocument.app/): guides, the API reference and the design docs
 - [`AGENTS.md`](AGENTS.md): architecture, directory map, conventions, releasing
 - [`docs/design/`](docs/design/README.md): design decisions
 - [`tools/pdf`](tools/pdf/README.md): generators for the PDF encoding data
