@@ -16,7 +16,8 @@ render with editable ─▶ page.editing.enable() ─▶ the reader edits
 ## 1. Render the document as editable
 
 Render the `Document`, not the file. The operations name elements of that
-document, so it has to be the one you edit later.
+document, so it has to be the one you edit later. A csv or Markdown file has its
+document on `as_csv_file` or `as_markdown_file`.
 
 <Tabs syncKey="language">
 <TabItem label="C++">
@@ -106,9 +107,12 @@ has an example.
 
 ## 3. Take the edits and save
 
-Ask the page for its operations, and hand the string over as it is:
+Ask the page for its operations, and hand the string over as it is. Switch the
+editor off until the save is done, because the last step clears everything the
+page has recorded:
 
 ```js
+odr.editing.disable();
 const operations = odr.editing.getOperations();
 ```
 
@@ -117,7 +121,7 @@ const operations = odr.editing.getOperations();
 
 ```cpp
 document.edit(operations);
-document.save("report-edited.odt");
+document.save("/path/to/report-edited.odt");
 ```
 
 </TabItem>
@@ -125,7 +129,7 @@ document.save("report-edited.odt");
 
 ```python
 document.edit(operations)
-document.save("report-edited.odt")
+document.save("/path/to/report-edited.odt")
 ```
 
 </TabItem>
@@ -133,7 +137,7 @@ document.save("report-edited.odt")
 
 ```java
 document.edit(operations);
-document.save("report-edited.odt");
+document.save("/path/to/report-edited.odt");
 ```
 
 </TabItem>
@@ -141,7 +145,7 @@ document.save("report-edited.odt");
 
 ```swift
 try document.edit(operations: operations)
-try document.save(to: "report-edited.odt")
+try document.save(to: "/path/to/report-edited.odt")
 ```
 
 </TabItem>
@@ -160,7 +164,11 @@ new:
 
 ```js
 odr.editing.committed();
+odr.editing.enable();
 ```
+
+If `edit` worked and `save` failed, only repeat `save`. The document has the
+edits already, and the same operations would apply twice.
 
 Use the operations with the version of the library that rendered the page. Their
 format can change between releases, so they are no format to store.

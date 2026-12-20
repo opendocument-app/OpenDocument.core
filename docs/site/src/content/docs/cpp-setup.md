@@ -9,19 +9,20 @@ compiler.
 
 ## Add it to a project
 
-Export the recipe from a checkout of the repository, under the version of the
-release you checked out:
+Export the recipe from a checkout of the repository. `VERSION` is the newest
+[release](https://github.com/opendocument-app/OpenDocument.core/releases),
+without the `v`:
 
 ```bash
-git clone --branch v7.16.1 https://github.com/opendocument-app/OpenDocument.core
-conan export OpenDocument.core --name odrcore --version 7.16.1
+git clone --branch vVERSION https://github.com/opendocument-app/OpenDocument.core
+conan export OpenDocument.core --name odrcore --version VERSION
 ```
 
 Then require it in the `conanfile.txt` of your project:
 
 ```ini
 [requires]
-odrcore/7.16.1
+odrcore/VERSION
 
 [generators]
 CMakeDeps
@@ -37,6 +38,10 @@ target_link_libraries(app PRIVATE odrcore::odrcore)
 
 `conan install . --build=missing -s compiler.cppstd=23` builds the library and
 what it depends on.
+
+To compute formulas in an editable spreadsheet page, the build has to embed a
+script. Download `odr-page-vVERSION.js` from the release, and set the environment
+variable `ODR_PAGE_MODULE` to its absolute path before you run `conan install`.
 
 Set the recipe option `with_http_server` to `False` to build without
 `odr::HttpServer`, and `with_cli` to `False` to leave out the command line

@@ -19,7 +19,8 @@ views of the file and renders what you ask for.
 
 const odr::DecodedFile file = odr::open("/path/to/report.odt");
 const odr::HtmlService service = odr::html::translate(file, odr::HtmlConfig());
-for (const odr::HtmlPage &page : service.bring_offline("output").pages()) {
+const odr::Html html = service.bring_offline("/path/to/output");
+for (const odr::HtmlPage &page : html.pages()) {
   std::cout << page.name << ": " << page.path << '\n';
 }
 ```
@@ -32,7 +33,7 @@ import pyodr
 
 file = pyodr.open("/path/to/report.odt")
 service = pyodr.html.translate(file, pyodr.HtmlConfig())
-for page in service.bring_offline("output").pages():
+for page in service.bring_offline("/path/to/output").pages():
     print(page.name, page.path)
 ```
 
@@ -44,7 +45,7 @@ import app.opendocument.core.*;
 
 DecodedFile file = Odr.open("/path/to/report.odt");
 HtmlService service = Html.translate(file, new HtmlConfig());
-for (HtmlPage page : service.bringOffline("output").pages()) {
+for (HtmlPage page : service.bringOffline("/path/to/output").pages()) {
   System.out.println(page.name + ": " + page.path);
 }
 ```
@@ -57,7 +58,7 @@ import OdrCore
 
 let file = try DecodedFile.decode(path: "/path/to/report.odt")
 let service = try HtmlTranslator.translate(file: file, config: HtmlConfig())
-for page in try service.bringOffline(to: "output").pages {
+for page in try service.bringOffline(to: "/path/to/output").pages {
   print(page.name, page.path)
 }
 ```
@@ -186,7 +187,9 @@ handle.stop()
 </TabItem>
 </Tabs>
 
-`listen` blocks, so it gets a thread. `stop` waits until it has returned.
+`listen` blocks, so it gets a thread. `stop` waits until it has returned. Once
+something was served that can take about five seconds, so keep `stop` off the
+main thread of an app. Releasing the server stops it too.
 
 ## Configure the output
 

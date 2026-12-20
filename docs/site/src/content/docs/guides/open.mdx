@@ -243,5 +243,5 @@ the same in every language.
 | Swift | `NSError` in `ODRErrorDomain` | `error.code` |
 | JavaScript | `OdrError` | `error.code` |
 
-In C++ a malformed file can also throw a plain `std::runtime_error`, so catch
-that for files you do not control.
+A malformed file can also throw a plain `std::runtime_error` in C++, which is a
+`RuntimeError` in Python. Catch that for files you do not control.

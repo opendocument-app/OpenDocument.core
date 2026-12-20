@@ -61,13 +61,18 @@ const possible = doc.isEditable() && doc.isSavable();
 </TabItem>
 </Tabs>
 
+The other files with a document of their own are csv and Markdown. They go
+through `as_csv_file` and `as_markdown_file` instead of `as_document_file`. Plain
+text has no document, and is edited and saved on `as_text_file`.
+
 A document that was decrypted from a password-protected file is not savable,
 because saving would write it without its protection.
 
 ## Change it
 
 Text is in text elements. Structural edits are methods of the document and take
-the element they apply to.
+the element they apply to. The example is for a text document that starts with a
+paragraph. One can start with a table or a list too.
 
 <Tabs syncKey="language">
 <TabItem label="C++">
@@ -129,28 +134,28 @@ What only one kind of document has is on a handle of its own:
 <TabItem label="C++">
 
 ```cpp
-document.save("report-edited.odt");
+document.save("/path/to/report-edited.odt");
 ```
 
 </TabItem>
 <TabItem label="Python">
 
 ```python
-document.save("report-edited.odt")
+document.save("/path/to/report-edited.odt")
 ```
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-document.save("report-edited.odt");
+document.save("/path/to/report-edited.odt");
 ```
 
 </TabItem>
 <TabItem label="Swift">
 
 ```swift
-try document.save(to: "report-edited.odt")
+try document.save(to: "/path/to/report-edited.odt")
 ```
 
 </TabItem>
