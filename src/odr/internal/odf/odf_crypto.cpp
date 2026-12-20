@@ -126,7 +126,7 @@ bool odf::validate_password(const Manifest::Entry &entry,
 namespace odf {
 namespace {
 
-const AbsPath manifest_path("/META-INF/manifest.xml");
+constexpr std::string_view manifest_path = "META-INF/manifest.xml";
 
 std::string print_manifest(const pugi::xml_document &manifest) {
   std::ostringstream out;
@@ -173,7 +173,7 @@ public:
 
   [[nodiscard]] std::shared_ptr<abstract::File>
   open(const AbsPath &path) const override {
-    if (path == manifest_path) {
+    if (path == AbsPath("/").join(RelPath(manifest_path))) {
       return std::make_shared<MemoryFile>(
           decrypted_manifest(*m_parent->open(path)));
     }
@@ -303,7 +303,7 @@ pugi::xml_node append_file_entry(pugi::xml_node manifest,
 }
 
 pugi::xml_document read_manifest(const zip::ZipArchive &package) {
-  if (const auto it = package.find(manifest_path.rebase(AbsPath("/")));
+  if (const auto it = package.find(RelPath(manifest_path));
       it != package.end()) {
     return xml::parse(util::stream::read(*it->file()->stream()));
   }
@@ -365,7 +365,7 @@ std::string encrypt_file(const std::string &input, const std::string &key,
 
 zip::ZipArchive odf::encrypt(const zip::ZipArchive &package,
                              const std::string &password) {
-  const RelPath manifest_file = manifest_path.rebase(AbsPath("/"));
+  const RelPath manifest_file(manifest_path);
   pugi::xml_document manifest_xml = read_manifest(package);
   pugi::xml_node manifest = manifest_xml.document_element();
   std::unordered_map<std::string, pugi::xml_node> entries =
