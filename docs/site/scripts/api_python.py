@@ -92,6 +92,7 @@ class _Default:
 STANDARD_EXCEPTIONS = {
     "std::invalid_argument": "ValueError",
     "std::out_of_range": "IndexError",
+    "std::runtime_error": "RuntimeError",
 }
 
 
@@ -101,6 +102,8 @@ def python_name(name: str) -> str:
     if name in STANDARD_EXCEPTIONS:
         return STANDARD_EXCEPTIONS[name]
     name = re.sub(r"^(odr::)+", "", name).replace("::", ".")
+    if name == "Exception":
+        return "Error"
     return f"{name}Error" if hasattr(pyodr, f"{name}Error") else name
 
 
@@ -114,6 +117,8 @@ def markdown(node: ElementTree.Element) -> str:
             code = "".join(child.itertext())
             if re.fullmatch(r"[A-Za-z_][\w:]*(\(\))?", code):
                 code = python_name(code)
+            else:
+                code = re.sub(r"\w+(::\w+)+", lambda m: python_name(m[0]), code)
             parts.append(f"`{code}`")
         elif child.tag == "para":
             parts.append(markdown(child) + "\n\n")
@@ -242,8 +247,9 @@ class Documenter:
                 node.body = node.body[1:]
             if isinstance(node, ast.ClassDef):
                 node.body = self.body(node.body, qualified)
-            if text:
-                node.body.insert(0, ast.Expr(ast.Constant(text)))
+            # an empty one, or pdoc shows that of a base class, as of RuntimeError
+            if text or isinstance(node, ast.ClassDef):
+                node.body.insert(0, ast.Expr(ast.Constant(text or "")))
             if not node.body:
                 node.body = [ast.Pass()]
             result.append(node)
