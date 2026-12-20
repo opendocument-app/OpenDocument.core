@@ -94,6 +94,11 @@ TEST(OoxmlCrypto, a_decrypted_document_is_not_saved_in_the_clear) {
     EXPECT_THROW(std::ignore = document.save_to_memory(),
                  odr::UnsupportedOperation)
         << path;
+
+    document.remove_password();
+    EXPECT_TRUE(document.is_savable()) << path;
+    EXPECT_FALSE(odr::open(document.save_to_memory()).password_encrypted())
+        << path;
   }
 }
 

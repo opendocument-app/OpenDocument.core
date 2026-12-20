@@ -42,6 +42,7 @@ public:
   /// Read-only, which every engine but odf and ooxml text is.
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
+  void remove_password() noexcept final;
   void save(std::ostream &out) const override;
   void save(std::ostream &out, const char *password) const override;
   void release_source(const AbsPath &path) const final;
@@ -67,8 +68,8 @@ public:
   presentation_adapter() const final;
   [[nodiscard]] const abstract::DrawingAdapter *drawing_adapter() const final;
 
-  /// Decoded from a package that was password-encrypted. A savable engine
-  /// refuses to save one without a password.
+  /// Decoded from a package that was password-encrypted, and the password not
+  /// removed. A savable engine refuses to save one without a password.
   [[nodiscard]] bool is_decrypted() const noexcept;
 
 protected:

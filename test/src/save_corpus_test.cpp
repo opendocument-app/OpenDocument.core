@@ -113,7 +113,9 @@ void round_trip(const Document &document, const std::filesystem::path &path,
   const DocumentFile file = [&] {
     if (!password.has_value()) {
       document.save(path.string());
-      return open(path.string()).as_document_file();
+      const DocumentFile clear = open(path.string()).as_document_file();
+      EXPECT_EQ(clear.encryption_state(), EncryptionState::not_encrypted);
+      return clear;
     }
     document.save(path.string(), *password);
     const DocumentFile encrypted = open(path.string()).as_document_file();
@@ -159,6 +161,11 @@ TEST(SaveCorpus, a_small_edit_saves_and_opens_again) {
     try {
       round_trip(*document, saved_root / test_file.short_path,
                  test_file.password);
+      if (test_file.password.has_value()) {
+        document->remove_password();
+        round_trip(*document, saved_root / "clear" / test_file.short_path,
+                   std::nullopt);
+      }
     } catch (const std::exception &e) {
       ADD_FAILURE() << e.what();
     }

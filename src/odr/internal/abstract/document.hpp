@@ -95,8 +95,9 @@ public:
   [[nodiscard]] virtual bool is_editable() const noexcept = 0;
 
   /// Savable, @p encrypted to ask for a save with a password, which is the
-  /// only one a decrypted package has.
+  /// only one a decrypted package has until @ref remove_password.
   [[nodiscard]] virtual bool is_savable(bool encrypted) const noexcept = 0;
+  virtual void remove_password() noexcept = 0;
 
   virtual void save(std::ostream &out) const = 0;
   virtual void save(std::ostream &out, const char *password) const = 0;

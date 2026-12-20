@@ -71,6 +71,12 @@ agile file with only a certificate key encryptor throw
 `MsUnsupportedCryptoAlgorithm`. A big-endian host throws `UnsupportedEndian`,
 because the crypto structs are `#pragma pack(1)` and read by `memcpy`.
 
+A save with a password (`crypto::save_encrypted`) always writes agile
+encryption with AES-256 and SHA-512, also for a document that came with another
+one. A document that was decrypted refuses a save without a password until
+`remove_password()`. The password itself is not kept: the caller has it from
+`decrypt`.
+
 ## Shared open work
 
 - Big-endian hosts.

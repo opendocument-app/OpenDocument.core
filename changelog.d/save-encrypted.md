@@ -6,3 +6,5 @@
   for them. A flat OpenDocument file cannot be encrypted.
 - An xlsx or pptx that was opened with a password no longer saves without one.
   `is_savable()` was true for it, and the save wrote it in the clear.
+- `Document::remove_password` lets a document that was opened with a password
+  be saved without one. It is `removePassword` in Java, Swift and JavaScript.

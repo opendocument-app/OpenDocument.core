@@ -200,7 +200,8 @@ source view's options cannot substitute for them.
 **Decryption is manifest-driven, two layouts.** `odf_crypto.cpp` supports a
 single `encrypted-package` blob (decrypt, inflate, new ZIP filesystem) and
 lazy per-file decryption (`DecryptedFilesystem` decrypts on `open()` and
-validates the password up front against the smallest encrypted file).
+validates the password up front against the smallest encrypted file). Its
+manifest reads without the encryption data, which a save would state again.
 Algorithms: AES256-CBC, AES256-GCM, Triple-DES-CBC, Blowfish-CFB. Key
 derivation: PBKDF2 and Argon2id (the LibreOffice `loext:` extension). Start
 key: SHA1 and SHA256, with the 1K variants. An unknown algorithm throws.

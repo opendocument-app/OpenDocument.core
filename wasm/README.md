@@ -107,6 +107,9 @@ if (doc.isPasswordEncrypted()) {
 }
 ```
 
+A decrypted document saves with `doc.save(password)`. `doc.removePassword()`
+lets it save without one.
+
 Close what you open. A `Document` holds a handle into the wasm heap until you
 call `close()`. `using doc = odr.open(...)` works where `Symbol.dispose` is
 supported.

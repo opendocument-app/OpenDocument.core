@@ -1072,6 +1072,21 @@ final class DocumentStructuralEditTests: XCTestCase {
       .asDocumentFile().document()
   }
 
+  func testAPasswordIsKeptUntilItIsRemoved() throws {
+    let path = URL(fileURLWithPath: try temporaryDirectory())
+      .appendingPathComponent("password.odt").path
+    try document().save(to: path, password: "secret")
+    let encrypted = try DecodedFile.decode(path: path)
+    XCTAssertTrue(encrypted.isPasswordEncrypted)
+
+    let decrypted = try encrypted.decrypt(withPassword: "secret")
+      .asDocumentFile().document()
+    XCTAssertFalse(decrypted.isSavable)
+    decrypted.removePassword()
+    try decrypted.save(to: path)
+    XCTAssertFalse(try DecodedFile.decode(path: path).isPasswordEncrypted)
+  }
+
   func testElementByIdentifierResolvesWhatIdentifierHandedOut() throws {
     let document = try self.document()
     let root = try XCTUnwrap(try document.rootElement())

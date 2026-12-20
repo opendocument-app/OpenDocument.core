@@ -52,7 +52,8 @@ An editable page records the user's edits as an op log, and
 | mp3, m4a, ogg, wav, flac, mp4, mov, 3gp, mkv, avi | passthrough | no | Detected by content; the browser plays the original bytes in an html media page. |
 
 Detected but not decoded: wpd, xlsb and html. A caller can name them, but
-opening one throws. Saving with a password is not supported for any format.
+opening one throws. Saving with a password is supported for odt, odp, ods, odg,
+docx, pptx and xlsx.
 
 `odr::text::translate` (`<odr/text.hpp>`) writes the text of a document, a
 pdf or a text file in reading order, for speech or search, without the HTML.

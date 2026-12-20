@@ -58,6 +58,17 @@ emscripten::val is_savable(const Handle handle, const bool encrypted) {
   });
 }
 
+/// A plain text file has no password to remove.
+emscripten::val remove_password(const Handle handle) {
+  return guarded([&] {
+    Session &s = session(handle);
+    if (!s.file.is_text_file()) {
+      document_of(s).remove_password();
+    }
+    return ok(emscripten::val::undefined());
+  });
+}
+
 /// Nothing; throws `WrongDocumentType` where @p as fails, so `js/index.js`
 /// hands out a handle only for its own type.
 template <auto as> emscripten::val check_document_type(const Handle handle) {
@@ -582,6 +593,7 @@ EMSCRIPTEN_BINDINGS(odr_document) {
       "asDrawing", &odr::wasm::check_document_type<&odr::Document::as_drawing>);
   emscripten::function("isEditable", &odr::wasm::is_editable);
   emscripten::function("isSavable", &odr::wasm::is_savable);
+  emscripten::function("removePassword", &odr::wasm::remove_password);
   emscripten::function("locale", &odr::wasm::locale);
   emscripten::function("recalculate", &odr::wasm::recalculate);
   emscripten::function("removeElement", &odr::wasm::remove_element);

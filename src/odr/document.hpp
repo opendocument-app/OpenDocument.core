@@ -81,9 +81,12 @@ public:
 
   [[nodiscard]] bool is_editable() const noexcept;
   /// Savable, @p encrypted to ask for a save with a password. A document
-  /// decrypted from a password-protected package is only savable with one, so
-  /// that it is never written in the clear unnoticed.
+  /// decrypted from a password-protected package is only savable with one until
+  /// @ref remove_password, so that it is never written in the clear unnoticed.
   [[nodiscard]] bool is_savable(bool encrypted = false) const noexcept;
+  /// Lets a document that was decrypted be saved without a password, which
+  /// writes its content in the clear. Nothing changes for any other document.
+  void remove_password() const noexcept;
 
   /// Replaces the destination only after writing and closing successfully.
   void save(const std::string &path) const;

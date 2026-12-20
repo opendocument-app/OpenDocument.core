@@ -522,6 +522,9 @@ void odr_python::bind_document(py::module_ &m) {
           "for a document that is no spreadsheet.")
       .def("is_savable", &odr::Document::is_savable,
            py::arg("encrypted") = false)
+      .def("remove_password", &odr::Document::remove_password,
+           "Let a document that was decrypted be saved without a password, "
+           "which writes its content in the clear.")
       // saving serialises the whole document; holding the GIL for it blocks
       // every other Python thread
       .def("save",

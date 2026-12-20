@@ -125,6 +125,28 @@ bool odf::validate_password(const Manifest::Entry &entry,
 
 namespace odf {
 namespace {
+
+const AbsPath manifest_path("/META-INF/manifest.xml");
+
+std::string print_manifest(const pugi::xml_document &manifest) {
+  std::ostringstream out;
+  out << R"(<?xml version="1.0" encoding="UTF-8"?>)";
+  xml::print_document(manifest, out);
+  return out.str();
+}
+
+/// The manifest as it reads once its files are decrypted.
+std::string decrypted_manifest(const abstract::File &file) {
+  const pugi::xml_document manifest = xml::parse(file);
+  for (pugi::xml_node entry :
+       manifest.document_element().children("manifest:file-entry")) {
+    if (entry.remove_child("manifest:encryption-data")) {
+      entry.remove_attribute("manifest:size");
+    }
+  }
+  return print_manifest(manifest);
+}
+
 class DecryptedFilesystem final : public abstract::ReadableFilesystem {
 public:
   DecryptedFilesystem(std::shared_ptr<ReadableFilesystem> parent,
@@ -151,6 +173,10 @@ public:
 
   [[nodiscard]] std::shared_ptr<abstract::File>
   open(const AbsPath &path) const override {
+    if (path == manifest_path) {
+      return std::make_shared<MemoryFile>(
+          decrypted_manifest(*m_parent->open(path)));
+    }
     const auto it = m_manifest.entries.find(path);
     if (it == std::end(m_manifest.entries)) {
       return m_parent->open(path);
@@ -277,7 +303,7 @@ pugi::xml_node append_file_entry(pugi::xml_node manifest,
 }
 
 pugi::xml_document read_manifest(const zip::ZipArchive &package) {
-  if (const auto it = package.find(RelPath("META-INF/manifest.xml"));
+  if (const auto it = package.find(manifest_path.rebase(AbsPath("/")));
       it != package.end()) {
     return xml::parse(util::stream::read(*it->file()->stream()));
   }
@@ -339,16 +365,11 @@ std::string encrypt_file(const std::string &input, const std::string &key,
 
 zip::ZipArchive odf::encrypt(const zip::ZipArchive &package,
                              const std::string &password) {
-  const RelPath manifest_path("META-INF/manifest.xml");
+  const RelPath manifest_file = manifest_path.rebase(AbsPath("/"));
   pugi::xml_document manifest_xml = read_manifest(package);
   pugi::xml_node manifest = manifest_xml.document_element();
   std::unordered_map<std::string, pugi::xml_node> entries =
       file_entries(manifest);
-  // what a decrypted package still states
-  for (auto &[path, entry] : entries) {
-    while (entry.remove_child("manifest:encryption-data")) {
-    }
-  }
 
   // one key for the package, so that a save derives it once; each file has an
   // initialisation vector of its own
@@ -363,7 +384,7 @@ zip::ZipArchive odf::encrypt(const zip::ZipArchive &package,
       result.insert_directory(result.end(), file.path());
       continue;
     }
-    if (file.path() == manifest_path) {
+    if (file.path() == manifest_file) {
       continue;
     }
     if (path == "mimetype" || path.starts_with("META-INF/")) {
@@ -383,11 +404,9 @@ zip::ZipArchive odf::encrypt(const zip::ZipArchive &package,
                        0);
   }
 
-  std::ostringstream manifest_data;
-  manifest_data << R"(<?xml version="1.0" encoding="UTF-8"?>)";
-  xml::print_document(manifest_xml, manifest_data);
-  result.insert_file(result.end(), manifest_path,
-                     std::make_shared<MemoryFile>(manifest_data.str()));
+  result.insert_file(
+      result.end(), manifest_file,
+      std::make_shared<MemoryFile>(print_manifest(manifest_xml)));
   return result;
 }
 

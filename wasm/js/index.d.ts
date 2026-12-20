@@ -749,6 +749,9 @@ export declare class Document {
   /** `capabilities()` narrowed to this document. */
   isEditable(): boolean;
   isSavable(encrypted?: boolean): boolean;
+  /** Lets a document that was decrypted be saved without a password, which
+   * writes its content in the clear. */
+  removePassword(): this;
   /** The language the document states for its content, as a BCP 47 tag such
    * as `de-DE`; null where it states none. */
   locale(): string | null;
