@@ -85,8 +85,43 @@ jobs:
           path: dist/*.whl
           if-no-files-found: error
 
+  # Reads headers and Swift sources, nothing is compiled for it.
+  swift:
+    runs-on: macos-26
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          fetch-depth: 0
+
+      - name: select xcode
+        uses: maxim-lobanov/setup-xcode@60606e260d2fc5762a71e64e74b2174e8ea3c8bd # v1.6.0
+        with:
+          xcode-version: '26.6'
+
+      - name: setup node
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6
+        with:
+          node-version: 24
+
+      - name: build
+        working-directory: docs/site
+        run: |
+          ODR_DOCS_VERSION=$(git describe --tags --always)
+          export ODR_DOCS_VERSION
+          npm run api:swift
+          # its file names contain colons, which an artifact may not
+          tar -cf swift.tar -C public swift
+
+      - name: upload the reference
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: swift
+          path: docs/site/swift.tar
+          if-no-files-found: error
+
   build:
-    needs: pyodr
+    needs: [pyodr, swift]
     runs-on: ubuntu-26.04
     outputs:
       deploy: ${{ steps.deploy.outputs.deploy }}
@@ -131,6 +166,14 @@ jobs:
         with:
           name: pyodr
           path: ${{ runner.temp }}/pyodr
+
+      - name: download the swift reference
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: swift
+          path: ${{ runner.temp }}/swift
+      - name: unpack the swift reference
+        run: tar -xf "$RUNNER_TEMP/swift/swift.tar" -C docs/site/public
 
       - name: install pyodr
         run: pip install "$RUNNER_TEMP"/pyodr/*.whl -r docs/site/requirements.txt

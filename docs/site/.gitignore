@@ -8,6 +8,7 @@ dist/
 public/cpp/
 public/java/
 public/python/
+public/swift/
 public/js/
 public/internals/
 src/content/docs/bindings/

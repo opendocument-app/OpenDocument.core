@@ -13,7 +13,8 @@ npm run dev        # the pages, with the API reference last built
 `JAVA_HOME` or the `PATH`. `api:cpp` needs [doxygen](https://www.doxygen.nl/)
 1.11 or newer on the `PATH`. Older ones report references that are fine.
 `api:python` needs Doxygen too, and a Python (`PYTHON`, else `python3`) with
-`pip install -r requirements.txt pyodr`.
+`pip install -r requirements.txt pyodr`. `api:swift` needs Xcode, and is skipped
+off macOS.
 
 | Path | What |
 |---|---|
@@ -22,6 +23,7 @@ npm run dev        # the pages, with the API reference last built
 | `doxygen/` | The C++ reference, written to `public/cpp`. |
 | `scripts/api-java.mjs` | The Java reference, by javadoc, written to `public/java`. It serves Android too, which has the same classes. |
 | `scripts/api_python.py` | The Python reference, written to `public/python`: the signatures of the installed `pyodr`, with the C++ comment wherever the bindings have no docstring. |
+| `scripts/api-swift.mjs` | The Swift reference, by DocC, written to `public/swift`. It reads the headers and Swift sources under `apple/`, so it needs no built framework. |
 | `typedoc.json` | The JavaScript reference, from `wasm/js/index.d.ts`, written to `public/js`. |
 
 The build fails on a broken link and on a reference in a doc comment that names
