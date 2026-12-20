@@ -3,9 +3,13 @@ title: How it works
 description: From the bytes of a file to a page in the browser.
 ---
 
-```
-bytes ─▶ detection ─▶ DecodedFile ─▶ Document ─▶ HtmlService ─▶ HtmlView ─▶ HTML
-```
+import EditLoop from '../../components/EditLoop.astro';
+import ElementTree from '../../components/ElementTree.astro';
+import FollowAFile from '../../components/FollowAFile.astro';
+
+Pick a file, then follow it from its bytes to a page in the browser.
+
+<FollowAFile />
 
 ## Detection
 
@@ -33,6 +37,8 @@ elements: paragraphs, spans, text, lists, tables, frames, sheets, slides. The
 same code walks an `.odt` and a `.docx`. Handles are cheap to copy and share
 the state of their document, so an edit is visible through all of them.
 
+<ElementTree />
+
 Each element has an identifier that edits keep. A removed element, and what it
 contained, can no longer be used.
 
@@ -59,6 +65,8 @@ linked, the color scheme, the page layout, the zoom, and whether the page can be
 edited.
 
 ## Editing and saving
+
+<EditLoop />
 
 There are two ways to change a document:
 

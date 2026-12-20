@@ -1,0 +1,82 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+
+const packages = [
+  { name: 'C++', icon: 'seti:cpp', color: '#4b8fd0', code: 'odrcore, a Conan recipe', guide: '/cpp-setup/', api: '/cpp/' },
+  { name: 'Python', icon: 'seti:python', color: '#3776ab', code: 'pip install pyodr', guide: '/bindings/python/', api: '/python/', registry: ['PyPI', 'https://pypi.org/project/pyodr/'] },
+  { name: 'JavaScript', icon: 'seti:javascript', color: '#e0b400', code: 'npm i @opendocument/odr-core', guide: '/bindings/javascript/', api: '/js/', registry: ['npm', 'https://www.npmjs.com/package/@opendocument/odr-core'] },
+  { name: 'Java', icon: 'seti:java', color: '#d8633b', code: 'app.opendocument:odr-core-java', guide: '/bindings/java/', api: '/java/', registry: ['Maven', 'https://central.sonatype.com/artifact/app.opendocument/odr-core-java'] },
+  { name: 'Android', icon: 'mobile-android', color: '#3ba55d', code: 'app.opendocument:odr-core-android', guide: '/bindings/android/', api: '/java/', registry: ['Maven', 'https://central.sonatype.com/artifact/app.opendocument/odr-core-android'] },
+  { name: 'Swift', icon: 'seti:swift', color: '#f05138', code: 'OdrCore, a Swift package', guide: '/bindings/swift/', api: '/swift/' },
+] as const;
+---
+
+<div class="not-content">
+  {
+    packages.map((item) => (
+      <section style={`--c: ${item.color}`}>
+        <h3><Icon name={item.icon} size="1.5rem" />{item.name}</h3>
+        <code>{item.code}</code>
+        <p>
+          <a href={item.guide}>Guide</a>
+          <a href={item.api}>API</a>
+          {'registry' in item && <a href={item.registry[1]}>{item.registry[0]}</a>}
+        </p>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  section {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--odr-line);
+    border-radius: 1rem;
+    background: var(--odr-card);
+    transition: border-color 0.2s;
+  }
+  section:hover {
+    border-color: var(--c);
+  }
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: var(--sl-text-lg);
+    color: var(--sl-color-white);
+  }
+  h3 :global(svg) {
+    color: var(--c);
+  }
+  code {
+    padding: 0.4rem 0.7rem;
+    border-radius: 0.5rem;
+    overflow-x: auto;
+    white-space: nowrap;
+    font-size: var(--sl-text-xs);
+    background: var(--sl-color-bg);
+    border: 1px solid var(--odr-line);
+  }
+  p {
+    display: flex;
+    gap: 1rem;
+    margin: 0;
+    font-size: var(--sl-text-sm);
+  }
+  a {
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+</style>

@@ -1,0 +1,447 @@
+---
+// What the library does with a file, stage by stage. The facts are what it
+// answers for the sample files of opendocument.app.
+
+type Node = [name: string, text?: string, children?: Node[]];
+
+const files = [
+  {
+    name: 'sample.odt',
+    label: 'Text',
+    color: 'var(--odr-text)',
+    bytes: '50 4b 03 04 14 00 00 08',
+    ascii: 'PK······',
+    candidates: ['zip', 'opendocument_text'],
+    mime: 'application/vnd.oasis.opendocument.text',
+    can: ['edit', 'save', 'decrypt', 'translate_html', 'translate_text'],
+    tree: [
+      ['root', '', [
+        ['paragraph', '', [['text', 'A sample document']]],
+        ['paragraph', '', [['text', 'What you are looking at is a real '], ['span', '', [['text', 'office document']]], ['text', ', decoded …']]],
+        ['list', '', [['list_item', '…']]],
+      ]],
+    ] as Node[],
+    views: ['document.html'],
+  },
+  {
+    name: 'sample.ods',
+    label: 'Spreadsheet',
+    color: 'var(--odr-sheet)',
+    bytes: '50 4b 03 04 14 00 00 08',
+    ascii: 'PK······',
+    candidates: ['zip', 'opendocument_spreadsheet'],
+    mime: 'application/vnd.oasis.opendocument.spreadsheet',
+    can: ['edit', 'save', 'decrypt', 'translate_html', 'translate_text'],
+    tree: [['root', '', [['sheet', 'Budget', [['sheet_cell', 'read by position']]]]]] as Node[],
+    views: ['document.html', 'sheet0.html'],
+  },
+  {
+    name: 'sample.odp',
+    label: 'Presentation',
+    color: 'var(--odr-slide)',
+    bytes: '50 4b 03 04 14 00 00 08',
+    ascii: 'PK······',
+    candidates: ['zip', 'opendocument_presentation'],
+    mime: 'application/vnd.oasis.opendocument.presentation',
+    can: ['edit', 'save', 'decrypt', 'translate_html', 'translate_text'],
+    tree: [
+      ['root', '', [['slide', 'Title', [['frame', '', [['group', '', [['paragraph', '', [['span', '', [['text', 'A sample presentation']]]]]]]]]]], ['slide', 'Slides'], ['slide', 'End']]],
+    ] as Node[],
+    views: ['document.html', 'slide0.html', 'slide1.html', 'slide2.html'],
+  },
+  {
+    name: 'sample.pdf',
+    label: 'PDF',
+    color: '#e5675f',
+    bytes: '25 50 44 46 2d 31 2e 37',
+    ascii: '%PDF-1.7',
+    candidates: ['portable_document_format'],
+    mime: 'application/pdf',
+    can: ['annotate', 'decrypt', 'translate_html', 'translate_text'],
+    tree: null,
+    views: ['document.html', 'page0.html'],
+  },
+];
+
+const stages = [
+  { title: 'Bytes', code: 'File', icon: 'M5 4h9l5 5v11H5zM14 4v5h5M8.500 13h2v4h-2zM13.500 13h2v4' },
+  { title: 'Detect', code: 'list_file_types', icon: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13ZM15.500 15.500 20 20' },
+  { title: 'Decode', code: 'DecodedFile', icon: 'M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9' },
+  { title: 'Walk', code: 'Document', icon: 'M12 4v5M5 19v-4h14v4M12 9v6M10 4h4M3.500 19h3M17.500 19h3' },
+  { title: 'Render', code: 'HtmlView', icon: 'M3 5h18v14H3zM3 9h18M7 13h7M7 16h10' },
+];
+
+const flat = (nodes: Node[], depth = 0): { name: string; text?: string; depth: number }[] =>
+  nodes.flatMap(([name, text, children]) => [{ name, text, depth }, ...flat(children ?? [], depth + 1)]);
+---
+
+<follow-a-file class="not-content" data-file="0" data-stage="0">
+  <div class="files" role="group" aria-label="File">
+    {
+      files.map((file, i) => (
+        <button type="button" data-set-file={i} aria-pressed={String(i === 0)} style={`--c: ${file.color}`}>
+          <svg viewBox="0 0 20 24" width="15" height="18" aria-hidden="true">
+            <path d="M2 0h11l7 7v15a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Z" fill="currentColor" />
+            <path d="M13 0l7 7h-5a2 2 0 0 1-2-2z" fill="#fff" fill-opacity=".6" />
+          </svg>
+          {file.name}
+        </button>
+      ))
+    }
+  </div>
+
+  <ol class="stages">
+    {
+      stages.map((stage, i) => (
+        <li>
+          <button type="button" data-set-stage={i} aria-pressed={String(i === 0)}>
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d={stage.icon.replaceAll('.500', '.5')} />
+            </svg>
+            <strong>{stage.title}</strong>
+            <code>{stage.code}</code>
+          </button>
+        </li>
+      ))
+    }
+  </ol>
+
+  <div class="panel" aria-live="polite">
+    {
+      files.map((file, f) => (
+        <>
+          <div data-panel={`${f}-0`} hidden={f !== 0}>
+            <p>A file is its bytes. These are the first eight of {file.name}.</p>
+            <div class="bytes">
+              {file.bytes.split(' ').map((byte, i) => (
+                <span><b>{byte}</b><i>{file.ascii[i]}</i></span>
+              ))}
+            </div>
+          </div>
+          <div data-panel={`${f}-1`} hidden>
+            <p>
+              {file.candidates.length > 1
+                ? 'The bytes say zip. What is inside the zip says which document it is.'
+                : 'The bytes name the type themselves.'}
+            </p>
+            <div class="chain">
+              {file.candidates.map((type, i) => (
+                <>
+                  {i > 0 && <svg viewBox="0 0 30 12" width="30" height="12" aria-hidden="true"><path d="M0 6h26M21 1l6 5-6 5" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>}
+                  <span class={i === file.candidates.length - 1 ? 'chip on' : 'chip'}>{type}</span>
+                </>
+              ))}
+            </div>
+            <p class="small">{file.mime}</p>
+          </div>
+          <div data-panel={`${f}-2`} hidden>
+            <p>The decoded file knows what can be done with it.</p>
+            <div class="chain">
+              {['edit', 'save', 'annotate', 'decrypt', 'translate_html', 'translate_text'].map((name) => (
+                <span class={file.can.includes(name) ? 'chip on' : 'chip off'}>
+                  {file.can.includes(name) ? '✓' : '–'} {name}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div data-panel={`${f}-3`} hidden>
+            {file.tree ? (
+              <>
+                <p>Every office format is the same kind of tree.</p>
+                <ul class="tree">
+                  {flat(file.tree).map(({ name, text, depth }) => (
+                    <li style={`--d: ${depth}`}><code>{name}</code>{text && <span>{text}</span>}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <>
+                <p>A PDF has no such tree. A <code>PdfDocument</code> gives its pages, and what is drawn on them.</p>
+                <ul class="tree">
+                  <li style="--d: 0"><code>PdfDocument</code></li>
+                  <li style="--d: 1"><code>PdfPage</code></li>
+                  {['PdfText', 'PdfPath', 'PdfImageDraw', 'PdfAnnotation'].map((name) => <li style="--d: 2"><code>{name}</code></li>)}
+                </ul>
+              </>
+            )}
+          </div>
+          <div data-panel={`${f}-4`} hidden>
+            <p>The service lists views, and renders one when you ask for it.</p>
+            <div class="views">
+              {file.views.map((view, i) => (
+                <figure>
+                  <svg viewBox="0 0 120 84" aria-hidden="true">
+                    <rect x=".75" y=".75" width="118.5" height="82.5" rx="6" fill="var(--sl-color-bg)" stroke="var(--odr-line)" stroke-width="1.5" />
+                    <path d="M1 14h118" stroke="var(--odr-line)" stroke-width="1.5" />
+                    <g fill="var(--c)"><circle cx="9" cy="7.5" r="2" /><circle cx="16" cy="7.5" r="2" /></g>
+                    {f === 1 ? (
+                      <path d="M12 24h96v46H12zM12 35h96M12 47h96M12 58h96M36 24v46M60 24v46M84 24v46" fill="none" stroke="var(--c)" stroke-width="1.5" />
+                    ) : f === 2 ? (
+                      i === 0 ? (
+                        <g fill="var(--c)" fill-opacity=".75"><rect x="34" y="20" width="52" height="17" rx="2" /><rect x="34" y="41" width="52" height="17" rx="2" /><rect x="34" y="62" width="52" height="17" rx="2" /></g>
+                      ) : (
+                        <g><rect x="16" y="22" width="88" height="52" rx="3" fill="var(--c)" fill-opacity=".2" /><rect x="28" y="36" width="64" height="7" rx="3.5" fill="var(--c)" /><rect x="40" y="50" width="40" height="5" rx="2.5" fill="var(--c)" fill-opacity=".6" /></g>
+                      )
+                    ) : (
+                      <g fill="var(--c)"><rect x="16" y="24" width="46" height="6" rx="3" /><g fill-opacity=".45"><rect x="16" y="38" width="88" height="4" rx="2" /><rect x="16" y="47" width="82" height="4" rx="2" /><rect x="16" y="56" width="88" height="4" rx="2" /><rect x="16" y="65" width="52" height="4" rx="2" /></g></g>
+                    )}
+                  </svg>
+                  <figcaption><code>{view}</code>{i === 0 ? 'the whole file' : f === 1 ? 'one sheet' : f === 2 ? `slide ${i}` : 'one page'}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </>
+      ))
+    }
+  </div>
+</follow-a-file>
+
+<style>
+  follow-a-file {
+    --c: var(--odr-text);
+    display: block;
+    margin-block: 1.5rem 2.5rem;
+    border: 1px solid var(--odr-line);
+    border-radius: 1rem;
+    background: var(--odr-card);
+    overflow: hidden;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 1rem;
+  }
+  .files button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.9rem;
+    border: 1px solid var(--odr-line);
+    border-radius: 99rem;
+    font-size: var(--sl-text-sm);
+    background: var(--sl-color-bg);
+  }
+  .files svg {
+    color: var(--c);
+  }
+  .files [aria-pressed='true'] {
+    border-color: var(--c);
+    box-shadow: inset 0 0 0 1px var(--c);
+    color: var(--sl-color-white);
+  }
+  .stages {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    margin: 0;
+    padding: 0.25rem 1rem 1rem;
+    list-style: none;
+  }
+  .stages li {
+    position: relative;
+  }
+  .stages li + li::before {
+    content: '';
+    position: absolute;
+    top: 2.1rem;
+    right: calc(50% + 2rem);
+    width: calc(100% - 4rem);
+    border-top: 2px dashed var(--odr-line);
+  }
+  .stages li + li[data-done]::before {
+    border-top: 2px solid var(--c);
+  }
+  .stages button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    width: 100%;
+    padding: 0.5rem 0;
+  }
+  .stages svg {
+    box-sizing: content-box;
+    padding: 0.75rem;
+    border: 1.5px solid var(--odr-line);
+    border-radius: 99rem;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-3);
+    transition: color 0.2s, background 0.2s;
+  }
+  .stages [data-done] svg {
+    border-color: var(--c);
+    color: var(--sl-color-white);
+  }
+  .stages [aria-pressed='true'] svg {
+    background: var(--c);
+    color: #10222d;
+  }
+  .stages strong {
+    margin-top: 0.35rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+  .stages code {
+    font-size: var(--sl-text-2xs);
+    color: var(--sl-color-gray-3);
+  }
+  .panel {
+    min-height: 15.5rem;
+    padding: 1.25rem 1.5rem 1.5rem;
+    border-top: 1px solid var(--odr-line);
+    background: var(--sl-color-bg);
+  }
+  .panel p {
+    margin: 0 0 1rem;
+    color: var(--sl-color-gray-2);
+  }
+  .panel .small {
+    margin: 1rem 0 0;
+    font-size: var(--sl-text-xs);
+    font-family: var(--sl-font-mono);
+    color: var(--sl-color-gray-3);
+  }
+  .bytes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-family: var(--sl-font-mono);
+  }
+  .bytes span {
+    display: grid;
+    width: 3rem;
+    text-align: center;
+    border: 1px solid var(--odr-line);
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+  .bytes b {
+    padding: 0.4rem 0;
+    color: var(--sl-color-white);
+  }
+  .bytes i {
+    padding: 0.2rem 0;
+    font-style: normal;
+    font-size: var(--sl-text-xs);
+    background: color-mix(in srgb, var(--c) 22%, transparent);
+  }
+  .chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .chip {
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--odr-line);
+    border-radius: 99rem;
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+  }
+  .chip.on {
+    border-color: var(--c);
+    background: color-mix(in srgb, var(--c) 18%, transparent);
+    color: var(--sl-color-white);
+  }
+  .chip.off {
+    color: var(--sl-color-gray-3);
+    border-style: dashed;
+  }
+  .tree {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--sl-text-sm);
+  }
+  .tree li {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+    margin-inline-start: calc(var(--d) * 1.4rem);
+    padding: 0.1rem 0 0.1rem 0.7rem;
+    border-inline-start: 2px solid color-mix(in srgb, var(--c) 55%, transparent);
+  }
+  .tree code {
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-xs);
+  }
+  .tree span {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+  .views {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    gap: 1rem;
+  }
+  .views figure {
+    margin: 0;
+    max-width: 11rem;
+  }
+  .views figcaption {
+    display: grid;
+    margin-top: 0.4rem;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+  .views figcaption code {
+    color: var(--sl-color-white);
+  }
+  @media (max-width: 40rem) {
+    .stages {
+      padding-inline: 0.25rem;
+    }
+    .stages code {
+      display: none;
+    }
+    .stages svg {
+      width: 1.25rem;
+      height: 1.25rem;
+      padding: 0.6rem;
+    }
+    .stages li + li::before {
+      top: 1.75rem;
+      right: calc(50% + 1.4rem);
+      width: calc(100% - 2.8rem);
+    }
+  }
+</style>
+
+<script>
+  class FollowAFile extends HTMLElement {
+    connectedCallback() {
+      this.addEventListener('click', (event) => {
+        const button = (event.target as Element).closest('button');
+        if (button?.dataset.setFile) this.dataset.file = button.dataset.setFile;
+        if (button?.dataset.setStage) this.dataset.stage = button.dataset.setStage;
+        if (button) this.update();
+      });
+      this.update();
+    }
+
+    update() {
+      const { file, stage } = this.dataset;
+      for (const button of this.querySelectorAll<HTMLElement>('[data-set-file]')) {
+        const on = button.dataset.setFile === file;
+        button.ariaPressed = String(on);
+        if (on) this.style.setProperty('--c', button.style.getPropertyValue('--c'));
+      }
+      for (const button of this.querySelectorAll<HTMLElement>('[data-set-stage]')) {
+        button.ariaPressed = String(button.dataset.setStage === stage);
+        button.closest('li')!.toggleAttribute('data-done', Number(button.dataset.setStage) <= Number(stage));
+      }
+      for (const panel of this.querySelectorAll<HTMLElement>('[data-panel]')) {
+        panel.hidden = panel.dataset.panel !== `${file}-${stage}`;
+      }
+    }
+  }
+  customElements.define('follow-a-file', FollowAFile);
+</script>

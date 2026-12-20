@@ -1,14 +1,30 @@
 ---
 title: OpenDocument.core
 description: A C++ library that reads documents and renders them to HTML, and edits and saves the office formats.
+template: splash
+next: false
+hero:
+  title: Documents in,<br>HTML out
+  tagline: A C++ library that reads office files and PDFs, renders them to HTML, and edits and saves the office formats. With bindings for Python, Java, Android, Swift and JavaScript.
+  image:
+    alt: A text document, a spreadsheet and a presentation become one page in a browser
+    file: ../../assets/hero.svg
+  actions:
+    - text: Get started
+      link: /guides/install/
+      icon: right-arrow
+    - text: How it works
+      link: /architecture/
+      variant: secondary
+    - text: Try it in your browser
+      link: https://opendocument.app/tryit
+      icon: external
+      variant: minimal
 ---
 
 import { CardGrid, LinkCard, TabItem, Tabs } from '@astrojs/starlight/components';
 
-OpenDocument.core reads documents, renders them to HTML, and edits and saves
-the office formats. It is written in C++ and has bindings for Python, Java and
-Android, Swift and JavaScript. It is the engine of
-[OpenDocument Reader](https://opendocument.app/).
+import Packages from '../../components/Packages.astro';
 
 ## Render a document
 
@@ -72,22 +88,18 @@ doc.close();
 </TabItem>
 </Tabs>
 
-## Packages
+## Your language
 
-| Language | Package | |
-|---|---|---|
-| C++ | `odrcore`, a Conan recipe | [Guide](/cpp-setup/), [API](/cpp/) |
-| Python | [`pyodr`](https://pypi.org/project/pyodr/) | [Guide](/bindings/python/), [API](/python/) |
-| Java | [`app.opendocument:odr-core-java`](https://central.sonatype.com/artifact/app.opendocument/odr-core-java) | [Guide](/bindings/java/), [API](/java/) |
-| Android | [`app.opendocument:odr-core-android`](https://central.sonatype.com/artifact/app.opendocument/odr-core-android) | [Guide](/bindings/android/), [API](/java/) |
-| Swift | `OdrCore`, a Swift package | [Guide](/bindings/swift/), [API](/swift/documentation/odrcore/) |
-| JavaScript | [`@opendocument/odr-core`](https://www.npmjs.com/package/@opendocument/odr-core) | [Guide](/bindings/javascript/), [API](/js/) |
+<Packages />
 
 ## Read on
 
 <CardGrid>
-  <LinkCard title="Guides" href="/guides/open/" description="Open, render, read, edit and save, in every language." />
+  <LinkCard title="Guides" href="/guides/install/" description="Install, open, render, read, edit and save, in every language." />
   <LinkCard title="How it works" href="/architecture/" description="From the bytes of a file to a page in the browser." />
   <LinkCard title="Supported formats" href="/formats/" description="What can be read, edited and saved." />
   <LinkCard title="Design docs" href="/internals/" description="Decisions behind editing, pagination, PDF and more." />
 </CardGrid>
+
+OpenDocument.core is the engine of [OpenDocument Reader](https://opendocument.app/)
+for Android, iOS and the web.

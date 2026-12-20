@@ -1,5 +1,5 @@
-// Writes the Swift reference to public/swift. Needs Xcode, but no built
-// framework: the symbols are read off the headers and the Swift sources.
+// Writes the Swift API to .api/swift.json. Needs Xcode, but no built framework:
+// the symbols are read off the headers and the Swift sources.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ const apple = path.resolve('../../apple');
 const target = 'arm64-apple-macos12';
 
 if (process.platform !== 'darwin') {
-  const found = existsSync('public/swift') ? 'using the one in public/swift' : 'leaving it out';
+  const found = existsSync('.api/swift.json') ? 'using the one in .api' : 'leaving it out';
   console.log(`the Swift reference needs macOS, ${found}`);
   process.exit(0);
 }
@@ -27,7 +27,7 @@ function run(...command) {
 
 const work = mkdtempSync(path.join(tmpdir(), 'odr-swift-'));
 process.on('exit', () => rmSync(work, { recursive: true, force: true }));
-for (const name of ['clang', 'swift', 'graphs', 'module', 'OdrCore.docc', 'OdrCoreObjC.framework/Modules']) {
+for (const name of ['clang', 'swift', 'module', 'OdrCoreObjC.framework/Modules']) {
   mkdirSync(path.join(work, name), { recursive: true });
 }
 symlinkSync(path.join(apple, 'include/OdrCoreObjC'), path.join(work, 'OdrCoreObjC.framework/Headers'));
@@ -53,12 +53,11 @@ run(
   '-target', target, '-F', work, '--product-name=OdrCoreObjC',
   ...globSync(path.join(work, 'OdrCoreObjC.framework/Headers/*.h')), '-o', clangGraph,
 );
-const graphs = globSync(path.join(work, 'swift/*.symbols.json')).map((file) => ({
-  file,
-  graph: JSON.parse(readFileSync(file, 'utf8')),
-}));
+const graphs = globSync(path.join(work, 'swift/*.symbols.json')).map((file) =>
+  JSON.parse(readFileSync(file, 'utf8')),
+);
 const swiftNames = new Map(
-  graphs.flatMap(({ graph }) =>
+  graphs.flatMap((graph) =>
     graph.symbols.map((symbol) => [symbol.identifier.precise, symbol.pathComponents.join('.')]),
   ),
 );
@@ -78,47 +77,113 @@ for (const { identifier, docComment } of symbols) {
   if (property) comments.set(`${property[1]}.${property[2]}`, docComment);
 }
 
-// One import brings both modules, so they are one in the reference.
-let documented = 0;
-let total = 0;
-for (const { file, graph } of graphs) {
-  graph.module.name = 'OdrCore';
-  for (const symbol of graph.symbols) {
-    symbol.docComment ??=
-      comments.get(symbol.identifier.precise) ?? comments.get(symbol.pathComponents.join('.'));
-    total += 1;
-    documented += symbol.docComment ? 1 : 0;
+const isOwn = ({ identifier, kind, pathComponents }) =>
+  // what the compiler adds to every enum and option set
+  !identifier.precise.includes('::SYNTHESIZED::') &&
+  kind.identifier !== 'swift.func.op' &&
+  !['hash(into:)', 'hashValue', 'init(rawValue:)', 'rawValue'].includes(pathComponents.at(-1)) &&
+  !pathComponents.some((name) => name.startsWith('__'));
+
+/** Takes the declaration apart at its parameters. */
+function signature(symbol) {
+  const parts = { pre: [], params: [[]], post: [] };
+  let list = parts.pre;
+  let depth = 0;
+  const isCall = /func|method|init/.test(symbol.kind.identifier);
+  const add = (text) => {
+    if (typeof list.at(-1) === 'string') list.push(list.pop() + text);
+    else list.push(text);
+  };
+  for (const { kind, spelling, preciseIdentifier } of symbol.declarationFragments) {
+    if (kind === 'typeIdentifier') {
+      list.push(preciseIdentifier ? [spelling, preciseIdentifier] : spelling);
+      continue;
+    }
+    for (const c of spelling) {
+      if (isCall && c === '(' && ++depth === 1 && list === parts.pre) {
+        list = parts.params[0];
+      } else if (isCall && c === ')' && --depth === 0 && parts.params.includes(list)) {
+        list = parts.post;
+      } else if (c === ',' && depth === 1 && parts.params.includes(list)) {
+        list = [];
+        parts.params.push(list);
+      } else if (c !== ' ' || list.length || !parts.params.includes(list)) {
+        add(c);
+      }
+    }
   }
-  const name = path.basename(file).replace(/^OdrCoreObjC/, 'OdrCore.objc').replace('@', '.');
-  writeFileSync(path.join(work, 'graphs', name), JSON.stringify(graph));
+  if (!isCall) return { pre: parts.pre };
+  return { ...parts, params: parts.params.filter((p) => p.length) };
 }
-console.log(`${documented} of ${total} symbols are documented`);
 
-const version = process.env.ODR_DOCS_VERSION ?? '';
-writeFileSync(
-  path.join(work, 'OdrCore.docc/OdrCore.md'),
-  `# \`\`OdrCore\`\`
+const sections = {
+  'swift.init': 'Initializers',
+  'swift.method': 'Methods',
+  'swift.type.method': 'Type methods',
+  'swift.property': 'Properties',
+  'swift.type.property': 'Type properties',
+  'swift.typealias': 'Types',
+};
+const kinds = { 'swift.typealias': 'type', 'swift.func': 'function', 'swift.var': 'variable' };
 
-OpenDocument.core ${version} for iOS and macOS.
+// One import brings both modules, so they are one in the reference.
+const byPath = new Map();
+for (const symbol of graphs.flatMap((graph) => graph.symbols).filter(isOwn)) {
+  const name = symbol.pathComponents.join('.');
+  const comment = symbol.docComment ?? comments.get(symbol.identifier.precise) ?? comments.get(name);
+  const title = symbol.pathComponents.at(-1);
+  const item = {
+    id: symbol.identifier.precise,
+    name: title.replace(/\(.*/, ''),
+    kind: kinds[symbol.kind.identifier] ?? symbol.kind.identifier.split('.').at(-1),
+    section: sections[symbol.kind.identifier] ?? 'Types',
+    signature: signature(symbol),
+    doc: (comment?.lines ?? []).map(({ text }) => text).join('\n').trim(),
+    bases: [],
+    values: [],
+    members: [],
+  };
+  // the Swift layer declares some of the Objective-C names anew
+  const known = byPath.get(name);
+  if (!known) byPath.set(name, item);
+  else if (!known.doc) known.doc = item.doc;
+}
+const byId = new Map([...byPath].map(([, item]) => [item.id, item]));
+for (const { kind, source, target } of graphs.flatMap((graph) => graph.relationships)) {
+  if (kind === 'inheritsFrom' && byId.has(source) && byId.has(target)) {
+    byId.get(source).bases.push([byId.get(target).name, target]);
+  }
+}
+// `Color` is an alias of the C struct `ODRColor`; the reference only has `Color`
+for (const [name, alias] of byPath) {
+  const struct = alias.kind === 'type' && byPath.get(`ODR${name}`);
+  if (!struct) continue;
+  byPath.delete(name);
+  struct.name = name;
+  struct.doc ||= alias.doc;
+}
+const shortName = ([name, id]) => (name === `ODR${byId.get(id)?.name}` ? name.slice(3) : name);
+const unprefixed = (list) =>
+  list.map((token) =>
+    typeof token === 'string' ? token.replace(/\bODR(?=[A-Z][a-z]\w+$)/, '') : [shortName(token), token[1]],
+  );
+for (const { signature: parts } of byPath.values()) {
+  for (const key of ['pre', 'post']) if (parts[key]) parts[key] = unprefixed(parts[key]);
+  if (parts.params) parts.params = parts.params.map(unprefixed);
+}
 
-## Overview
+const pages = [];
+const functions = [];
+for (const [name, item] of byPath) {
+  const parent = byPath.get(name.split('.').slice(0, -1).join('.'));
+  if (parent) (item.kind === 'case' ? parent.values : parent.members).push(item);
+  else if (['function', 'variable', 'type'].includes(item.kind)) {
+    functions.push({ ...item, section: { function: 'Functions', type: 'Types' }[item.kind] ?? 'Constants' });
+  } else if (!name.includes('.')) pages.push({ items: [item] });
+  // what it adds to a type of the system
+  else functions.push({ ...item, name: `${name.split('.')[0]}.${item.name}`, section: 'Extensions' });
+}
+if (functions.length) pages.push({ title: 'OdrCore', file: 'odr.hpp', items: functions });
 
-The [guides](https://docs.opendocument.app/guides/open/) show how to open,
-render, read and edit a document. Start with \`\`DecodedFile\`\` here.
-`,
-);
-mkdirSync('public', { recursive: true });
-run(
-  'docc', 'convert', path.join(work, 'OdrCore.docc'),
-  '--fallback-display-name', 'OdrCore',
-  '--fallback-bundle-identifier', 'app.opendocument.core',
-  '--additional-symbol-graph-dir', path.join(work, 'graphs'),
-  '--transform-for-static-hosting', '--hosting-base-path', 'swift',
-  '--warnings-as-errors',
-  '--output-path', 'public/swift',
-);
-// DocC leaves a "not found" page at the root
-writeFileSync(
-  'public/swift/index.html',
-  '<!doctype html><meta http-equiv="refresh" content="0; url=/swift/documentation/odrcore/">\n',
-);
+mkdirSync('.api', { recursive: true });
+writeFileSync('.api/swift.json', JSON.stringify({ pages }, null, 1));

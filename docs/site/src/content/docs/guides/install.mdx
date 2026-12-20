@@ -1,0 +1,141 @@
+---
+title: Install
+description: Add the library to a project, and render the first document.
+---
+
+import { LinkCard, CardGrid, TabItem, Tabs } from '@astrojs/starlight/components';
+
+Pick your language. The choice stays for the other guides.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+The package is a Conan recipe that you export from a checkout. `VERSION` is the
+newest [release](https://github.com/opendocument-app/OpenDocument.core/releases),
+without the `v`:
+
+```sh
+git clone --branch vVERSION https://github.com/opendocument-app/OpenDocument.core
+conan export OpenDocument.core --name odrcore --version VERSION
+```
+
+[C++](/cpp-setup/) has the rest: the `conanfile.txt`, CMake and the options.
+
+</TabItem>
+<TabItem label="Python">
+
+Python 3.9 or newer:
+
+```sh
+pip install pyodr
+```
+
+</TabItem>
+<TabItem label="Java">
+
+For Android, the native library is in the package. Nothing else is needed:
+
+```gradle
+dependencies {
+    implementation "app.opendocument:odr-core-android:VERSION"
+}
+```
+
+Elsewhere, `app.opendocument:odr-core-java` has the Java classes only. You build
+the native library for your platform, as [Java](/bindings/java/) describes.
+
+</TabItem>
+<TabItem label="Swift">
+
+iOS 15 or macOS 12, and newer:
+
+```swift
+.package(url: "https://github.com/opendocument-app/OpenDocument.core", from: "7.3.0")
+```
+
+Then depend on the product `OdrCore`.
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```sh
+npm install @opendocument/odr-core
+```
+
+It also loads from a CDN, with no build step. See
+[JavaScript](/bindings/javascript/).
+
+</TabItem>
+</Tabs>
+
+## Render a document
+
+This writes the document as HTML into a directory. JavaScript has no files, and
+gives the HTML as a string.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/html.hpp>
+#include <odr/odr.hpp>
+
+const odr::DecodedFile file = odr::open("/path/to/report.odt");
+const odr::HtmlService service = odr::html::translate(file, odr::HtmlConfig());
+const odr::Html html = service.bring_offline("/path/to/output");
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import pyodr
+
+file = pyodr.open("/path/to/report.odt")
+service = pyodr.html.translate(file, pyodr.HtmlConfig())
+html = service.bring_offline("/path/to/output")
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+import app.opendocument.core.*;
+
+DecodedFile file = Odr.open("/path/to/report.odt");
+HtmlService service = Html.translate(file, new HtmlConfig());
+Html html = service.bringOffline("/path/to/output");
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+import OdrCore
+
+let file = try DecodedFile.decode(path: "/path/to/report.odt")
+let service = try HtmlTranslator.translate(file: file, config: HtmlConfig())
+let html = try service.bringOffline(to: "/path/to/output")
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+import { Odr } from '@opendocument/odr-core';
+
+const odr = await Odr.load();
+const doc = odr.open(bytes, { name: 'report.odt' });
+const { html } = doc.render(0);
+doc.close();
+```
+
+</TabItem>
+</Tabs>
+
+## Next
+
+<CardGrid>
+  <LinkCard title="Open a file" href="/guides/open/" description="Types, passwords and errors." />
+  <LinkCard title="Render to HTML" href="/guides/render/" description="One view, a server, and the options." />
+</CardGrid>

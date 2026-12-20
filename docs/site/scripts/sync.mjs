@@ -66,6 +66,12 @@ for (const { source, section, slug, title, order } of pages) {
   const heading = text.match(/^# (.+)\n/);
   text = section ? takeSection(source, text, section) : text.replace(/^# .+\n/, '');
 
+  if (slug === 'formats') {
+    text = text
+      .replaceAll('| yes ', '| <span class="odr-yes">yes</span> ')
+      .replaceAll('| no ', '| <span class="odr-no">no</span> ');
+  }
+
   let fenced = false;
   const lines = [];
   for (const line of text.trim().split('\n')) {

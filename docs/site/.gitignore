@@ -5,13 +5,15 @@ node_modules/
 dist/
 .astro/
 # written by the npm scripts
-public/cpp/
-public/java/
-public/python/
-public/swift/
-public/js/
+.api/
 public/internals/
+src/content/docs/cpp/
+src/content/docs/java/
+src/content/docs/js/
+src/content/docs/python/
+src/content/docs/swift/
 src/content/docs/bindings/
 src/content/docs/internals/
 src/content/docs/formats.md
 src/content/docs/changelog.md
+__pycache__/

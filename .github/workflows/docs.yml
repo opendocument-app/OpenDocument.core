@@ -106,18 +106,14 @@ jobs:
 
       - name: build
         working-directory: docs/site
-        run: |
-          ODR_DOCS_VERSION=$(git describe --tags --always)
-          export ODR_DOCS_VERSION
-          npm run api:swift
-          # its file names contain colons, which an artifact may not
-          tar -cf swift.tar -C public swift
+        run: npm run api:swift
 
-      - name: upload the reference
+      - name: upload the symbols
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: swift
-          path: docs/site/swift.tar
+          path: docs/site/.api/swift.json
+          include-hidden-files: true
           if-no-files-found: error
 
   build:
@@ -171,9 +167,7 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: swift
-          path: ${{ runner.temp }}/swift
-      - name: unpack the swift reference
-        run: tar -xf "$RUNNER_TEMP/swift/swift.tar" -C docs/site/public
+          path: docs/site/.api
 
       - name: install pyodr
         run: pip install "$RUNNER_TEMP"/pyodr/*.whl -r docs/site/requirements.txt

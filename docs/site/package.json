@@ -9,12 +9,13 @@
   },
   "scripts": {
     "sync": "node scripts/sync.mjs",
-    "api:cpp": "node scripts/api-cpp.mjs",
+    "api:cpp": "${PYTHON:-python3} scripts/api_cpp.py",
     "api:java": "node scripts/api-java.mjs",
-    "api:js": "typedoc",
+    "api:js": "node scripts/api-js.mjs",
     "api:python": "${PYTHON:-python3} scripts/api_python.py",
     "api:swift": "node scripts/api-swift.mjs",
-    "api": "npm run api:cpp && npm run api:java && npm run api:js && npm run api:python && npm run api:swift",
+    "api:pages": "node scripts/api-pages.mjs",
+    "api": "npm run api:cpp && npm run api:java && npm run api:js && npm run api:python && npm run api:swift && npm run api:pages",
     "dev": "npm run sync && astro dev",
     "build": "npm run sync && npm run api && astro build",
     "preview": "astro preview"
@@ -22,9 +23,10 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/starlight": "^0.43.3",
-    "@jothepro/doxygen-awesome-css": "github:jothepro/doxygen-awesome-css#v2.5.0",
     "astro": "^7.5.2",
+    "github-slugger": "^2.0.0",
     "sharp": "^0.35.6",
+    "shiki": "^4.6.1",
     "starlight-links-validator": "^0.27.2",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3"

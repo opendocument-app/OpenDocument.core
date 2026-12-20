@@ -1,0 +1,153 @@
+// Writes the JavaScript API to .api/js.json, as TypeDoc reads the declarations.
+
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { ReflectionKind as Kind } from 'typedoc';
+
+const work = mkdtempSync(path.join(tmpdir(), 'odr-js-'));
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
+const json = path.join(work, 'api.json');
+const { status, error } = spawnSync('npx', ['typedoc', '--json', json], { stdio: 'inherit' });
+if (error) throw error;
+if (status !== 0) process.exit(status ?? 1);
+
+const api = JSON.parse(readFileSync(json, 'utf8'));
+
+// a link can name the signature of a function instead of the function
+const owners = new Map();
+for (const { children = [] } of api.children) {
+  for (const { id, signatures = [] } of children) for (const signature of signatures) owners.set(signature.id, id);
+}
+
+const between = (lists, separator) => lists.flatMap((list, i) => (i ? [separator, ...list] : list));
+
+function type(node) {
+  switch (node?.type) {
+    case undefined:
+      return ['any'];
+    case 'intrinsic':
+    case 'unknown':
+      return [node.name];
+    case 'literal':
+      return [typeof node.value === 'string' ? `'${node.value}'` : String(node.value)];
+    case 'reference': {
+      const name = typeof node.target === 'number' ? [node.name, String(node.target)] : node.name;
+      return node.typeArguments ? [name, '<', ...between(node.typeArguments.map(type), ', '), '>'] : [name];
+    }
+    case 'array': {
+      const simple = !['union', 'reflection', 'intersection'].includes(node.elementType.type);
+      return simple ? [...type(node.elementType), '[]'] : ['(', ...type(node.elementType), ')[]'];
+    }
+    case 'union':
+      return between(
+        node.types.map((t) => (t.type === 'reflection' && t.declaration.signatures ? ['(', ...type(t), ')'] : type(t))),
+        ' | ',
+      );
+    case 'intersection':
+      return between(node.types.map(type), ' & ');
+    case 'tuple':
+      return ['[', ...between((node.elements ?? []).map(type), ', '), ']'];
+    case 'namedTupleMember':
+      return [`${node.name}: `, ...type(node.element)];
+    case 'typeOperator':
+      return [`${node.operator} `, ...type(node.target)];
+    case 'indexedAccess':
+      return [...type(node.objectType), '[', ...type(node.indexType), ']'];
+    case 'query':
+      return ['typeof ', ...type(node.queryType)];
+    case 'reflection': {
+      const [signature] = node.declaration.signatures ?? [];
+      if (signature) return ['(', ...between(parameters(signature), ', '), ') => ', ...type(signature.type)];
+      return ['{ ', ...between((node.declaration.children ?? []).map(field), '; '), ' }'];
+    }
+    default:
+      throw new Error(`no text for the type ${node.type}`);
+  }
+}
+
+const field = ({ name, flags, type: t }) => [`${name}${flags.isOptional ? '?' : ''}: `, ...type(t)];
+const parameters = ({ parameters: list = [] }) =>
+  list.map((p) => [...(p.flags.isRest ? ['...'] : []), ...field(p), ...(p.defaultValue ? [` = ${p.defaultValue}`] : [])]);
+
+function text(parts = []) {
+  return parts
+    .map((part) => {
+      if (part.kind !== 'inline-tag') return part.text;
+      return typeof part.target === 'number' ? `[\`${part.text}\`](ref:${owners.get(part.target) ?? part.target})` : `\`${part.text}\``;
+    })
+    .join('');
+}
+
+function doc(comment) {
+  if (!comment) return '';
+  const tags = (comment.blockTags ?? []).map(
+    ({ tag, name, content }) => `- ${{ '@returns': 'Returns', '@throws': 'Throws' }[tag] ?? `\`${name}\`:`} ${text(content).trim()}`,
+  );
+  return [text(comment.summary).trim(), tags.join('\n')].filter(Boolean).join('\n\n');
+}
+
+function member(node) {
+  const prefix = [node.flags.isStatic && 'static ', node.flags.isReadonly && 'readonly '].filter(Boolean);
+  const base = { id: String(node.id), name: node.name.replace(/^\[(.*)\]$/, 'Symbol.$1') };
+  if (node.signatures) {
+    const constructor = node.kind === Kind.Constructor;
+    return node.signatures.map((signature) => ({
+      ...base,
+      kind: 'function',
+      section: constructor ? 'Constructors' : node.flags.isStatic ? 'Static methods' : 'Methods',
+      signature: {
+        pre: [...prefix, node.name.replace(/^\[(.*)\]$/, '[Symbol.$1]')],
+        params: parameters(signature),
+        post: constructor ? [] : [': ', ...type(signature.type)],
+      },
+      doc: doc(signature.comment),
+    }));
+  }
+  const read = node.getSignature ?? node;
+  return [
+    {
+      ...base,
+      kind: 'property',
+      section: 'Properties',
+      signature: { pre: [...prefix, ...field({ ...node, type: read.type })] },
+      doc: doc(read.comment ?? node.comment),
+    },
+  ];
+}
+
+// the constructor TypeScript assumes where none is declared
+const isCalled = ({ section, signature: { params }, doc: text }) => section !== 'Constructors' || params.length || text;
+
+const hasPage = ({ target }) => typeof target === 'number';
+
+const pages = api
+  .children.filter(({ kind }) => kind !== Kind.Reference)
+  .map((node) => {
+    const kind = { [Kind.Class]: 'class', [Kind.Interface]: 'interface', [Kind.TypeAlias]: 'type' }[node.kind];
+    if (!kind) throw new Error(`no page for ${node.name}`);
+    return {
+      items: [
+        {
+          id: String(node.id),
+          name: node.name,
+          kind,
+          signature: { pre: kind === 'type' ? [`type ${node.name} = `, ...type(node.type)] : [`${kind} ${node.name}`] },
+          doc: doc(node.comment),
+          bases: (node.extendedTypes ?? []).map((base) =>
+            hasPage(base) ? [base.name, String(base.target)] : [type(base).map((t) => (Array.isArray(t) ? t[0] : t)).join('')],
+          ),
+          // what it inherits is on the page of its base, if that has one
+          members: (node.children ?? [])
+            .filter((child) => !child.inheritedFrom || !node.extendedTypes.every(hasPage))
+            .flatMap(member)
+            .filter(isCalled),
+        },
+      ],
+    };
+  });
+
+mkdirSync('.api', { recursive: true });
+writeFileSync('.api/js.json', JSON.stringify({ pages }, null, 1));
