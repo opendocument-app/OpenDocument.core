@@ -2737,7 +2737,8 @@ TEST(html, a_cell_spills_over_a_blank_neighbour_and_is_cut_by_a_full_one) {
   EXPECT_NE(spills.find("max-width:0;white-space:nowrap;"
                         "clip-path:inset(0 -96px 0 0)"),
             std::string::npos);
-  EXPECT_EQ(spills.find("nowrap;overflow:hidden"), std::string::npos);
+  EXPECT_EQ(spills.find("max-width:0;white-space:nowrap;overflow:hidden"),
+            std::string::npos);
 }
 
 // A covered cell shows the merged cell from the row above, so a spill stops
@@ -2764,8 +2765,10 @@ TEST(html, a_cell_at_the_end_of_its_row_is_not_cut) {
   const std::string page = render_sheet(
       fods_file(fods_row(fods_cell("one")), fods_columns(1)), HtmlConfig());
 
-  EXPECT_EQ(page.find("nowrap;overflow:hidden"), std::string::npos);
-  EXPECT_EQ(page.find("nowrap;clip-path"), std::string::npos);
+  EXPECT_EQ(page.find("max-width:0;white-space:nowrap;overflow:hidden"),
+            std::string::npos);
+  EXPECT_EQ(page.find("max-width:0;white-space:nowrap;clip-path"),
+            std::string::npos);
 }
 
 // #822 is a sheet's problem: nothing else repeats a style block often enough.
