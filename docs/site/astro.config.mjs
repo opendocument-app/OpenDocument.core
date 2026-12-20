@@ -17,7 +17,7 @@ export default defineConfig({
       expressiveCode: { shiki: { langAlias: { gradle: 'groovy' } } },
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
       // The api references are not pages Astro knows.
-      plugins: [starlightLinksValidator({ exclude: ['/cpp/**', '/java/**', '/js/**', '/python/**'] })],
+      plugins: [starlightLinksValidator({ exclude: ['/cpp/**', '/java/**', '/js/**', '/python/**', '/swift/**'] })],
       sidebar: [
         { label: 'Overview', slug: 'index' },
         {
@@ -51,6 +51,7 @@ export default defineConfig({
             { label: 'C++', link: '/cpp/' },
             { label: 'Python', link: '/python/' },
             { label: 'Java and Android', link: '/java/' },
+            { label: 'Swift', link: '/swift/documentation/odrcore/' },
             { label: 'JavaScript', link: '/js/' },
           ],
         },

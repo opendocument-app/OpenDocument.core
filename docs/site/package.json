@@ -13,7 +13,8 @@
     "api:java": "node scripts/api-java.mjs",
     "api:js": "typedoc",
     "api:python": "${PYTHON:-python3} scripts/api_python.py",
-    "api": "npm run api:cpp && npm run api:java && npm run api:js && npm run api:python",
+    "api:swift": "node scripts/api-swift.mjs",
+    "api": "npm run api:cpp && npm run api:java && npm run api:js && npm run api:python && npm run api:swift",
     "dev": "npm run sync && astro dev",
     "build": "npm run sync && npm run api && astro build",
     "preview": "astro preview"
