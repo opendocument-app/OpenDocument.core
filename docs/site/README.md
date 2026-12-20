@@ -9,14 +9,17 @@ npm run build      # everything, into dist/; also checks every link
 npm run dev        # the pages, with the API reference last built
 ```
 
-`npm run api:cpp` needs [doxygen](https://www.doxygen.nl/) 1.11 or newer on the
-`PATH`. Older ones report references that are fine.
+`npm run api` writes the references. `api:java` needs a JDK 17 or newer, from
+`JAVA_HOME` or the `PATH`. `api:cpp` needs [doxygen](https://www.doxygen.nl/)
+1.11 or newer on the `PATH`. Older ones report references that are fine.
 
 | Path | What |
 |---|---|
 | `src/content/docs/` | The pages written for the site. |
 | `scripts/sync.mjs` | Writes the pages whose text lives elsewhere: the binding READMEs, the format table of the main README, `docs/design` and the changelog. Edit the source, not the copy. |
 | `doxygen/` | The C++ reference, written to `public/cpp`. |
+| `scripts/api-java.mjs` | The Java reference, by javadoc, written to `public/java`. It serves Android too, which has the same classes. |
+| `typedoc.json` | The JavaScript reference, from `wasm/js/index.d.ts`, written to `public/js`. |
 
 The build fails on a broken link and on a reference in a doc comment that names
 nothing. It does not ask for a comment on every symbol.

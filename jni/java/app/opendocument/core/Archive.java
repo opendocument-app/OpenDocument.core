@@ -1,6 +1,6 @@
 package app.opendocument.core;
 
-/** An archive (e.g. ZIP contents). Mirrors {@code odr::Archive}. */
+/** An archive, such as the contents of a ZIP. Mirrors {@code odr::Archive}. */
 public final class Archive extends NativeResource {
   Archive(long handle) {
     super(handle, null, Archive::destroy);

@@ -10,7 +10,9 @@
   "scripts": {
     "sync": "node scripts/sync.mjs",
     "api:cpp": "node scripts/api-cpp.mjs",
-    "api": "npm run api:cpp",
+    "api:java": "node scripts/api-java.mjs",
+    "api:js": "typedoc",
+    "api": "npm run api:cpp && npm run api:java && npm run api:js",
     "dev": "npm run sync && astro dev",
     "build": "npm run sync && npm run api && astro build",
     "preview": "astro preview"
@@ -21,6 +23,8 @@
     "@jothepro/doxygen-awesome-css": "github:jothepro/doxygen-awesome-css#v2.5.0",
     "astro": "^7.5.2",
     "sharp": "^0.35.6",
-    "starlight-links-validator": "^0.27.2"
+    "starlight-links-validator": "^0.27.2",
+    "typedoc": "^0.28.20",
+    "typescript": "^6.0.3"
   }
 }

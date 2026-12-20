@@ -6,6 +6,8 @@ dist/
 .astro/
 # written by the npm scripts
 public/cpp/
+public/java/
+public/js/
 public/internals/
 src/content/docs/bindings/
 src/content/docs/internals/

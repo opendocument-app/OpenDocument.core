@@ -14,9 +14,10 @@ export default defineConfig({
       logo: { src: './public/favicon.svg' },
       favicon: '/favicon.svg',
       customCss: ['./src/styles/theme.css'],
+      expressiveCode: { shiki: { langAlias: { gradle: 'groovy' } } },
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
-      // The api reference is not a page Astro knows.
-      plugins: [starlightLinksValidator({ exclude: ['/cpp/**'] })],
+      // The api references are not pages Astro knows.
+      plugins: [starlightLinksValidator({ exclude: ['/cpp/**', '/java/**', '/js/**'] })],
       sidebar: [
         { label: 'Overview', slug: 'index' },
         {
@@ -35,7 +36,11 @@ export default defineConfig({
         },
         {
           label: 'API reference',
-          items: [{ label: 'C++', link: '/cpp/' }],
+          items: [
+            { label: 'C++', link: '/cpp/' },
+            { label: 'Java and Android', link: '/java/' },
+            { label: 'JavaScript', link: '/js/' },
+          ],
         },
         {
           label: 'Internals',
