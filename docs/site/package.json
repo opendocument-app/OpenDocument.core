@@ -1,0 +1,26 @@
+{
+  "name": "odr-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The documentation site of OpenDocument.core, docs.opendocument.app",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "api:cpp": "node scripts/api-cpp.mjs",
+    "api": "npm run api:cpp",
+    "dev": "npm run sync && astro dev",
+    "build": "npm run sync && npm run api && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/starlight": "^0.43.3",
+    "@jothepro/doxygen-awesome-css": "github:jothepro/doxygen-awesome-css#v2.5.0",
+    "astro": "^7.5.2",
+    "sharp": "^0.35.6",
+    "starlight-links-validator": "^0.27.2"
+  }
+}

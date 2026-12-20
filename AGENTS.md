@@ -104,6 +104,7 @@ Two model rules that every engine follows:
 | `test/browser/` | Checks for the embedded scripts, run in a browser, not by `odr_test`. Each directory has a `README.md`. |
 | `offline/documentation/` | Vendored specs. See [Specs](#specs). |
 | `docs/design/` | Design decisions. |
+| `docs/site/` | The documentation site, docs.opendocument.app: pages, and the API reference built from the doc comments. See [`docs/site/README.md`](docs/site/README.md). |
 
 ## Build and test
 
@@ -206,7 +207,8 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
   module's `AGENTS.md`.
 - Doc-comment markers: `///` for functions, classes, structs and enums.
   Trailing `///<` for a member or enumerator. `@brief` only where a detail
-  paragraph follows it.
+  paragraph follows it. An `@ref` that names nothing fails the docs build, and
+  a colon right after one counts as part of the name.
 - Pull requests: put the `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
   line at the top of the body. A change a consumer notices gets a
   `changelog.d` entry in the same PR.

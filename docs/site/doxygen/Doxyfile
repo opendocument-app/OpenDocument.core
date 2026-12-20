@@ -1,0 +1,30 @@
+# Run from docs/site, by `npm run api:cpp`. Only what differs from the default.
+
+PROJECT_NAME           = odr
+PROJECT_NUMBER         = $(ODR_DOCS_VERSION)
+PROJECT_BRIEF          = "The C++ API of OpenDocument.core"
+PROJECT_LOGO           = public/favicon.svg
+OUTPUT_DIRECTORY       = public
+HTML_OUTPUT            = cpp
+
+INPUT                  = ../../src/odr doxygen/mainpage.md
+FILE_PATTERNS          = *.hpp
+USE_MDFILE_AS_MAINPAGE = doxygen/mainpage.md
+STRIP_FROM_PATH        = ../../src
+STRIP_FROM_INC_PATH    = ../../src
+EXCLUDE_SYMBOLS        = odr::internal::* std::*
+BUILTIN_STL_SUPPORT    = YES
+
+# A symbol without a comment is listed, so references to it resolve.
+EXTRACT_ALL            = YES
+SORT_MEMBER_DOCS       = NO
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
+QUIET                  = YES
+
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+FULL_SIDEBAR           = NO
+HAVE_DOT               = NO
+HTML_COLORSTYLE        = LIGHT
+HTML_EXTRA_STYLESHEET  = node_modules/@jothepro/doxygen-awesome-css/doxygen-awesome.css

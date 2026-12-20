@@ -1,0 +1,92 @@
+---
+title: OpenDocument.core
+description: A C++ library that reads documents and renders them to HTML, and edits and saves the office formats.
+---
+
+import { CardGrid, LinkCard, TabItem, Tabs } from '@astrojs/starlight/components';
+
+OpenDocument.core reads documents, renders them to HTML, and edits and saves
+the office formats. It is written in C++ and has bindings for Python, Java and
+Android, Swift and JavaScript. It is the engine of
+[OpenDocument Reader](https://opendocument.app/).
+
+## Render a document
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/html.hpp>
+#include <odr/odr.hpp>
+
+const odr::DecodedFile file = odr::open("document.odt");
+const odr::HtmlService service = odr::html::translate(file, odr::HtmlConfig());
+const odr::Html html = service.bring_offline("output-dir");
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import pyodr
+
+file = pyodr.open("document.odt")
+service = pyodr.html.translate(file, pyodr.HtmlConfig())
+html = service.bring_offline("output-dir")
+```
+
+</TabItem>
+<TabItem label="Kotlin">
+
+```kotlin
+import app.opendocument.core.*
+
+val file = Odr.open("document.odt")
+val service = Html.translate(file, HtmlConfig())
+val html = service.bringOffline("output-dir")
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+import OdrCore
+
+let file = try DecodedFile.decode(path: "document.odt")
+let service = try HtmlTranslator.translate(file: file, config: HtmlConfig())
+let html = try service.views[0].writeHtml(resources: nil)
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+import { Odr } from '@opendocument/odr-core';
+
+const odr = await Odr.load();
+const doc = odr.open(bytes, { name: 'document.odt' });
+const { html } = doc.render(0);
+doc.close();
+```
+
+</TabItem>
+</Tabs>
+
+## Packages
+
+| Language | Package | |
+|---|---|---|
+| C++ | `odrcore` on [Conan](https://artifactory.opendocument.app/) | [API](/cpp/) |
+| Python | [`pyodr`](https://pypi.org/project/pyodr/) | [Guide](/bindings/python/) |
+| Java | [`app.opendocument:odr-core-java`](https://central.sonatype.com/artifact/app.opendocument/odr-core-java) | [Guide](/bindings/java/) |
+| Android | [`app.opendocument:odr-core-android`](https://central.sonatype.com/artifact/app.opendocument/odr-core-android) | [Guide](/bindings/android/) |
+| Swift | `OdrCore`, a Swift package | [Guide](/bindings/swift/) |
+| JavaScript | [`@opendocument/odr-core`](https://www.npmjs.com/package/@opendocument/odr-core) | [Guide](/bindings/javascript/) |
+
+## Read on
+
+<CardGrid>
+  <LinkCard title="How it works" href="/architecture/" description="From the bytes of a file to a page in the browser." />
+  <LinkCard title="Supported formats" href="/formats/" description="What can be read, edited and saved." />
+  <LinkCard title="Design docs" href="/internals/" description="Decisions behind editing, pagination, PDF and more." />
+</CardGrid>

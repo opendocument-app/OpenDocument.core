@@ -1,0 +1,12 @@
+/* The colors of opendocument.app. */
+:root {
+  --sl-color-accent-low: #004c6d;
+  --sl-color-accent: #00658f;
+  --sl-color-accent-high: #c7e7ff;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #c7e7ff;
+  --sl-color-accent: #00658f;
+  --sl-color-accent-high: #001e2f;
+}
