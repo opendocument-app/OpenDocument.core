@@ -5,7 +5,7 @@ render them to HTML.
 
 Example:
     >>> import pyodr
-    >>> file = pyodr.open("document.odt")
+    >>> file = pyodr.open("/path/to/document.odt")
     >>> service = pyodr.html.translate(file, pyodr.HtmlConfig())
     >>> html = service.bring_offline(output_path)
     >>> [page.path for page in html.pages()]

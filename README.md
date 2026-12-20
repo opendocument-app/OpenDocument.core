@@ -19,7 +19,7 @@ saves the office formats. It is the engine behind
 
 #include <iostream>
 
-const odr::DecodedFile file = odr::open("document.odt");
+const odr::DecodedFile file = odr::open("/path/to/document.odt");
 const odr::HtmlService service = odr::html::translate(file, odr::HtmlConfig());
 const odr::Html html = service.bring_offline("output-dir");
 for (const odr::HtmlPage &page : html.pages()) {

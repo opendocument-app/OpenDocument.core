@@ -1,0 +1,216 @@
+---
+title: Edit and save
+description: Change a document in code, create a new one, and save it.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+Which formats can be edited and saved is in
+[Supported formats](/formats/). Ask the document itself before you offer it:
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/document.hpp>
+#include <odr/document_element.hpp>
+#include <odr/odr.hpp>
+
+const odr::Document document =
+    odr::open("/path/to/report.odt").as_document_file().document();
+const bool possible = document.is_editable() && document.is_savable();
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import pyodr
+
+document = pyodr.open("/path/to/report.odt").as_document_file().document()
+possible = document.is_editable() and document.is_savable()
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+import app.opendocument.core.*;
+
+Document document = Odr.open("/path/to/report.odt").asDocumentFile().document();
+boolean possible = document.isEditable() && document.isSavable();
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+import OdrCore
+
+let document = try DecodedFile.decode(path: "/path/to/report.odt").asDocumentFile().document()
+let possible = document.isEditable && document.isSavable
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const possible = doc.isEditable() && doc.isSavable();
+```
+
+</TabItem>
+</Tabs>
+
+The other files with a document of their own are csv and Markdown. They go
+through `as_csv_file` and `as_markdown_file` instead of `as_document_file`. Plain
+text has no document, and is edited and saved on `as_text_file`.
+
+A document that was decrypted from a password-protected file is not savable,
+because saving would write it without its protection.
+
+## Change it
+
+Text is in text elements. Structural edits are methods of the document and take
+the element they apply to. The example is for a text document that starts with a
+paragraph. One can start with a table or a list too.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+const odr::Paragraph paragraph =
+    document.root_element().first_child().as_paragraph();
+const odr::Text text = document.append_text(paragraph, "Hello");
+text.set_content("Hello, world");
+const odr::Paragraph next = document.insert_paragraph_after(paragraph);
+document.remove(next);
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+paragraph = document.root_element().first_child().as_paragraph()
+text = document.append_text(paragraph, "Hello")
+text.set_content("Hello, world")
+following = document.insert_paragraph_after(paragraph)
+document.remove(following)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Paragraph paragraph = document.rootElement().firstChild().asParagraph();
+Text text = document.appendText(paragraph, "Hello");
+text.setContent("Hello, world");
+Paragraph next = document.insertParagraphAfter(paragraph);
+document.remove(next);
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+let paragraph = try document.rootElement().firstDescendant(ofType: Paragraph.self)!
+let text = try document.appendText(to: paragraph, text: "Hello")
+try text.setContent("Hello, world")
+let next = try document.insertParagraph(after: paragraph)
+try document.remove(next)
+```
+
+</TabItem>
+</Tabs>
+
+A removed element can no longer be used, and neither can what it contained.
+
+What only one kind of document has is on a handle of its own:
+`as_spreadsheet` inserts and moves sheets and recalculates formulas,
+`as_presentation` inserts and moves slides.
+
+## Save it
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+document.save("/path/to/report-edited.odt");
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+document.save("/path/to/report-edited.odt")
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+document.save("/path/to/report-edited.odt");
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+try document.save(to: "/path/to/report-edited.odt")
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const saved = new Blob([doc.save()]);
+```
+
+</TabItem>
+</Tabs>
+
+Saving to a path replaces the file only once everything is written, so a failed
+save does not cost the original. The format stays what it was.
+
+## Start a new document
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+const odr::Document created =
+    odr::create_document(odr::FileType::office_open_xml_document);
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+created = pyodr.create_document(pyodr.FileType.office_open_xml_document)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Document created = Odr.createDocument(FileType.OFFICE_OPEN_XML_DOCUMENT);
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+let created = try Document.create(fileType: .officeOpenXmlDocument)
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const created = odr.create(odr.enums.FileType.docx);
+```
+
+</TabItem>
+</Tabs>
+
+The types with the `create` capability can be created: odt, ods, odp, odg,
+docx, xlsx and pptx.

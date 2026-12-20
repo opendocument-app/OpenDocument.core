@@ -6,7 +6,7 @@ render them to HTML from Python.
 ```python
 import pyodr
 
-file = pyodr.open("document.odt")
+file = pyodr.open("/path/to/document.odt")
 print(pyodr.file_type_to_string(file.file_type()))
 
 service = pyodr.html.translate(file, pyodr.HtmlConfig())

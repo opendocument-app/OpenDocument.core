@@ -1,0 +1,184 @@
+---
+title: Read a document
+description: Walk the elements of a document, read cells, and extract the text.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+## Take the text
+
+For search or speech the text alone is enough. It comes in reading order, also
+from a pdf.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/odr.hpp>
+#include <odr/text.hpp>
+
+const std::string text = odr::text::translate(odr::open("/path/to/report.odt"));
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import pyodr
+
+text = pyodr.text.translate(pyodr.open("/path/to/report.odt"))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+import app.opendocument.core.*;
+
+String text = PlainText.translate(Odr.open("/path/to/report.odt"));
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+import OdrCore
+
+let text = try TextTranslator.translate(file: DecodedFile.decode(path: "/path/to/report.odt"))
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const text = doc.text();
+```
+
+</TabItem>
+</Tabs>
+
+## Walk the elements
+
+A document is a tree that looks the same for every format. Not for a pdf, which
+has [a model of its own](/cpp/classodr_1_1PdfDocument.html). JavaScript has no
+elements. It addresses them by the ids in the rendered page.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/document.hpp>
+#include <odr/document_element.hpp>
+
+void print_text(const odr::Element &element) {
+  if (const odr::Text text = element.as_text()) {
+    std::cout << text.content() << '\n';
+  }
+  for (const odr::Element child : element.children()) {
+    print_text(child);
+  }
+}
+
+const odr::Document document = file.as_document_file().document();
+print_text(document.root_element());
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+def print_text(element):
+    if element.type() == pyodr.ElementType.text:
+        print(element.as_text().content())
+    for child in element.children():
+        print_text(child)
+
+
+document = file.as_document_file().document()
+print_text(document.root_element())
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+static void printText(Element element) {
+  if (element.type() == ElementType.TEXT) {
+    System.out.println(element.asText().content());
+  }
+  for (Element child : element.children()) {
+    printText(child);
+  }
+}
+
+Document document = file.asDocumentFile().document();
+printText(document.rootElement());
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+let document = try file.asDocumentFile().document()
+for text in try document.rootElement().descendants(ofType: Text.self) {
+  print(text.content)
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Read a spreadsheet
+
+The children of the root are the sheets. Cells are asked for by column and row,
+both counted from 0.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+for (const odr::Element child : document.root_element().children()) {
+  const odr::Sheet sheet = child.as_sheet();
+  const odr::SheetCell cell = sheet.cell(0, 0);
+  std::cout << sheet.name() << ": ";
+  if (cell.value().has_number()) {
+    std::cout << cell.value().number() << '\n';
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+for child in document.root_element().children():
+    sheet = child.as_sheet()
+    cell = sheet.cell(0, 0)
+    print(sheet.name(), cell.value_type(), cell.number_format())
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+for (Element child : document.rootElement().children()) {
+  Sheet sheet = child.asSheet();
+  SheetCell cell = sheet.cell(0, 0);
+  System.out.println(sheet.name() + ": " + cell.valueType());
+}
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+for case let sheet as Sheet in try document.rootElement().children {
+  print(sheet.name, sheet.dimensions.rows)
+}
+```
+
+</TabItem>
+</Tabs>
+
+Use `content` instead of `dimensions` for the part of a sheet that holds
+something. A sheet can state far more rows than it fills.

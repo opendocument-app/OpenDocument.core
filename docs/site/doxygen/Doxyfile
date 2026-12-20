@@ -25,6 +25,8 @@ GENERATE_LATEX         = NO
 GENERATE_TREEVIEW      = YES
 DISABLE_INDEX          = NO
 FULL_SIDEBAR           = NO
+# the guides link pages by name, which a Mac would spell differently
+CASE_SENSE_NAMES       = YES
 HAVE_DOT               = NO
 HTML_COLORSTYLE        = LIGHT
 HTML_EXTRA_STYLESHEET  = node_modules/@jothepro/doxygen-awesome-css/doxygen-awesome.css

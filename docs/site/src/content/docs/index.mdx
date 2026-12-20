@@ -19,7 +19,7 @@ Android, Swift and JavaScript. It is the engine of
 #include <odr/html.hpp>
 #include <odr/odr.hpp>
 
-const odr::DecodedFile file = odr::open("document.odt");
+const odr::DecodedFile file = odr::open("/path/to/document.odt");
 const odr::HtmlService service = odr::html::translate(file, odr::HtmlConfig());
 const odr::Html html = service.bring_offline("output-dir");
 ```
@@ -30,20 +30,20 @@ const odr::Html html = service.bring_offline("output-dir");
 ```python
 import pyodr
 
-file = pyodr.open("document.odt")
+file = pyodr.open("/path/to/document.odt")
 service = pyodr.html.translate(file, pyodr.HtmlConfig())
 html = service.bring_offline("output-dir")
 ```
 
 </TabItem>
-<TabItem label="Kotlin">
+<TabItem label="Java">
 
-```kotlin
-import app.opendocument.core.*
+```java
+import app.opendocument.core.*;
 
-val file = Odr.open("document.odt")
-val service = Html.translate(file, HtmlConfig())
-val html = service.bringOffline("output-dir")
+DecodedFile file = Odr.open("/path/to/document.odt");
+HtmlService service = Html.translate(file, new HtmlConfig());
+Html html = service.bringOffline("output-dir");
 ```
 
 </TabItem>
@@ -52,7 +52,7 @@ val html = service.bringOffline("output-dir")
 ```swift
 import OdrCore
 
-let file = try DecodedFile.decode(path: "document.odt")
+let file = try DecodedFile.decode(path: "/path/to/document.odt")
 let service = try HtmlTranslator.translate(file: file, config: HtmlConfig())
 let html = try service.views[0].writeHtml(resources: nil)
 ```
@@ -76,7 +76,7 @@ doc.close();
 
 | Language | Package | |
 |---|---|---|
-| C++ | `odrcore` on [Conan](https://artifactory.opendocument.app/) | [API](/cpp/) |
+| C++ | `odrcore` on [Conan](https://artifactory.opendocument.app/) | [Guide](/cpp-setup/), [API](/cpp/) |
 | Python | [`pyodr`](https://pypi.org/project/pyodr/) | [Guide](/bindings/python/) |
 | Java | [`app.opendocument:odr-core-java`](https://central.sonatype.com/artifact/app.opendocument/odr-core-java) | [Guide](/bindings/java/), [API](/java/) |
 | Android | [`app.opendocument:odr-core-android`](https://central.sonatype.com/artifact/app.opendocument/odr-core-android) | [Guide](/bindings/android/), [API](/java/) |
@@ -86,6 +86,7 @@ doc.close();
 ## Read on
 
 <CardGrid>
+  <LinkCard title="Guides" href="/guides/open/" description="Open, render, read, edit and save, in every language." />
   <LinkCard title="How it works" href="/architecture/" description="From the bytes of a file to a page in the browser." />
   <LinkCard title="Supported formats" href="/formats/" description="What can be read, edited and saved." />
   <LinkCard title="Design docs" href="/internals/" description="Decisions behind editing, pagination, PDF and more." />

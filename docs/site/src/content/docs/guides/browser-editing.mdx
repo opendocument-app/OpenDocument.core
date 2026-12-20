@@ -1,0 +1,183 @@
+---
+title: Edit in the browser
+description: Render an editable page, collect the edits, and save them.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+The rendered page can be an editor. The reader types in it, the page records each
+edit as an operation, and the library replays the operations on the document.
+
+```
+render with editable ─▶ page.editing.enable() ─▶ the reader edits
+        save ◀─ document.edit(operations) ◀─ page.editing.getOperations()
+```
+
+## 1. Render the document as editable
+
+Render the `Document`, not the file. The operations name elements of that
+document, so it has to be the one you edit later. A csv or Markdown file has its
+document on `as_csv_file` or `as_markdown_file`.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+#include <odr/html.hpp>
+#include <odr/odr.hpp>
+
+const odr::Document document =
+    odr::open("/path/to/report.odt").as_document_file().document();
+odr::HtmlConfig config;
+config.editable = true;
+const odr::HtmlService service = odr::html::translate(document, config);
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+import pyodr
+
+document = pyodr.open("/path/to/report.odt").as_document_file().document()
+config = pyodr.HtmlConfig()
+config.editable = True
+service = pyodr.html.translate(document, config)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+import app.opendocument.core.*;
+
+Document document = Odr.open("/path/to/report.odt").asDocumentFile().document();
+HtmlConfig config = new HtmlConfig();
+config.editable = true;
+HtmlService service = Html.translate(document, config);
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+import OdrCore
+
+let document = try DecodedFile.decode(path: "/path/to/report.odt").asDocumentFile().document()
+let config = HtmlConfig()
+config.editable = true
+let service = try HtmlTranslator.translate(document: document, config: config)
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const doc = odr.open(bytes, { name: 'report.odt', editable: true });
+const { html } = doc.render(0);
+```
+
+</TabItem>
+</Tabs>
+
+## 2. Turn the editor on
+
+The page puts its API on `window.odr`. Editing starts switched off, so a host can
+offer it behind a button. An app with a WebView evaluates these lines in the
+page:
+
+```js
+odr.editing.isEditable(); // whether to offer it
+odr.editing.enable();
+```
+
+The page reports back through callbacks. The most useful ones:
+
+| Callback | Says |
+|---|---|
+| `odr.onEditChange` | whether there are unsaved edits, and whether undo and redo are possible |
+| `odr.onSelectionChange` | what is selected, to update a toolbar |
+| `odr.onEditRefused` | an edit the page does not take, with a code |
+
+Set `host_message_handler` to have all of them sent to one function of your app
+as JSON, such as `webkit.messageHandlers.odr.postMessage`. A page that shows the
+document in a sandboxed frame uses `host_origin` and `postMessage` instead. The
+[JavaScript page](/bindings/javascript/#talking-to-the-document-in-its-frame)
+has an example.
+
+## 3. Take the edits and save
+
+Ask the page for its operations, and hand the string over as it is. Switch the
+editor off until the save is done, because the last step clears everything the
+page has recorded:
+
+```js
+odr.editing.disable();
+const operations = odr.editing.getOperations();
+```
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+document.edit(operations);
+document.save("/path/to/report-edited.odt");
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+document.edit(operations)
+document.save("/path/to/report-edited.odt")
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+document.edit(operations);
+document.save("/path/to/report-edited.odt");
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+try document.edit(operations: operations)
+try document.save(to: "/path/to/report-edited.odt")
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+doc.edit(operations);
+const saved = new Blob([doc.save()]);
+```
+
+</TabItem>
+</Tabs>
+
+Then tell the page. Its log starts over, and the next save only carries what is
+new:
+
+```js
+odr.editing.committed();
+odr.editing.enable();
+```
+
+If `edit` worked and `save` failed, only repeat `save`. The document has the
+edits already, and the same operations would apply twice.
+
+Use the operations with the version of the library that rendered the page. Their
+format can change between releases, so they are no format to store.
+
+## More
+
+- [Editing design](/internals/editing/): every call and callback, and which
+  edits a page takes
+- [Spreadsheet editing design](/internals/spreadsheet-editing/): cells and
+  formulas
+- [Collaborative editing design](/internals/collaborative-editing/): several
+  people in one document

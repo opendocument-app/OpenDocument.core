@@ -21,12 +21,23 @@ export default defineConfig({
       sidebar: [
         { label: 'Overview', slug: 'index' },
         {
+          label: 'Guides',
+          items: [
+            'guides/open',
+            'guides/render',
+            'guides/read',
+            'guides/edit',
+            'guides/browser-editing',
+          ],
+        },
+        {
           label: 'Concepts',
           items: ['architecture', 'formats'],
         },
         {
-          label: 'Bindings',
+          label: 'Languages',
           items: [
+            'cpp-setup',
             'bindings/python',
             'bindings/java',
             'bindings/android',
