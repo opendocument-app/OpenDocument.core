@@ -82,6 +82,9 @@ NS_SWIFT_NAME(Document)
 @property(nonatomic, readonly) BOOL isSavable;
 /// Whether `saveTo:password:` works.
 @property(nonatomic, readonly) BOOL isSavableEncrypted;
+/// Lets a document that was decrypted be saved without a password, which
+/// writes its content in the clear.
+- (void)removePassword;
 
 /// Applies the operations our browser-side editor produces, in order.
 ///

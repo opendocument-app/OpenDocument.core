@@ -20,8 +20,9 @@ namespace odr::internal::ooxml::spreadsheet {
 
 class Document final : public internal::Document {
 public:
-  explicit Document(std::shared_ptr<abstract::ReadableFilesystem> files,
-                    std::shared_ptr<zip::util::Archive> archive = nullptr);
+  Document(std::shared_ptr<abstract::ReadableFilesystem> files,
+           EncryptionState encryption_state,
+           std::shared_ptr<zip::util::Archive> archive = nullptr);
 
   [[nodiscard]] const ElementRegistry &element_registry() const;
   [[nodiscard]] const StyleRegistry &style_registry() const;
@@ -79,6 +80,8 @@ public:
   void save(std::ostream &out, const char *password) const override;
 
 private:
+  void write_package_(std::ostream &out) const;
+
   XmlDocumentsAndRelations m_xml_documents_and_relations;
   SharedStrings m_shared_strings;
   /// The parts `save` writes back from their dom; the rest is byte-copied.

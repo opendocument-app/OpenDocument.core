@@ -65,8 +65,9 @@ The other files with a document of their own are csv and Markdown. They go
 through `as_csv_file` and `as_markdown_file` instead of `as_document_file`. Plain
 text has no document, and is edited and saved on `as_text_file`.
 
-A document that was decrypted from a password-protected file is not savable,
-because saving would write it without its protection.
+A document that was decrypted from a password-protected file is only savable
+[with a password](#save-with-a-password), so that it does not lose its
+protection unnoticed.
 
 ## Change it
 
@@ -170,6 +171,65 @@ const saved = new Blob([doc.save()]);
 
 Saving to a path replaces the file only once everything is written, so a failed
 save does not cost the original. The format stays what it was.
+
+## Save with a password
+
+OpenDocument, docx, pptx and xlsx files can be saved with a password. The
+library does not keep the one a file was opened with, so pass it again to keep
+it, or another one to change it. To save such a document without a password,
+remove it first.
+
+<Tabs syncKey="language">
+<TabItem label="C++">
+
+```cpp
+document.save("/path/to/protected.odt", password);
+
+document.remove_password();
+document.save("/path/to/unprotected.odt");
+```
+
+</TabItem>
+<TabItem label="Python">
+
+```python
+document.save("/path/to/protected.odt", password)
+
+document.remove_password()
+document.save("/path/to/unprotected.odt")
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+document.save("/path/to/protected.odt", password);
+
+document.removePassword();
+document.save("/path/to/unprotected.odt");
+```
+
+</TabItem>
+<TabItem label="Swift">
+
+```swift
+try document.save(to: "/path/to/protected.odt", password: password)
+
+document.removePassword()
+try document.save(to: "/path/to/unprotected.odt")
+```
+
+</TabItem>
+<TabItem label="JavaScript">
+
+```js
+const encrypted = new Blob([doc.save(password)]);
+
+const clear = new Blob([doc.removePassword().save()]);
+```
+
+</TabItem>
+</Tabs>
 
 ## Start a new document
 

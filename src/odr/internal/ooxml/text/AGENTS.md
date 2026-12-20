@@ -104,7 +104,7 @@ the new string and splices `w:t` (with `xml:space="preserve"` for spaces) and
 `paragraph_split` and `paragraph_merge_next` go through `xml::TreeEditor`,
 shared with odf and pptx. `save` re-zips the package, serialising the document
 and edited numbering, comments, relationships and content types, while copying
-other parts. `save(path, password)` throws.
+other parts. With a password, the package is encrypted ([ooxml](../AGENTS.md)).
 
 `text_set_style` cuts the `w:r` around the run (`TreeEditor::isolate`) and
 writes the text properties into its `w:rPr`. `CT_RPr` is a sequence Word

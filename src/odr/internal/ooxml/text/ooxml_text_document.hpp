@@ -62,6 +62,8 @@ public:
   void save(std::ostream &out, const char *password) const override;
 
 private:
+  void write_package_(std::ostream &out) const;
+
   pugi::xml_document m_document_xml;
   pugi::xml_document m_styles_xml;
   pugi::xml_document m_numbering_xml;

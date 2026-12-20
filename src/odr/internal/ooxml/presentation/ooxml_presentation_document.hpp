@@ -22,8 +22,9 @@ namespace odr::internal::ooxml::presentation {
 
 class Document final : public internal::Document {
 public:
-  explicit Document(std::shared_ptr<abstract::ReadableFilesystem> files,
-                    std::shared_ptr<zip::util::Archive> archive = nullptr);
+  Document(std::shared_ptr<abstract::ReadableFilesystem> files,
+           EncryptionState encryption_state,
+           std::shared_ptr<zip::util::Archive> archive = nullptr);
 
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
@@ -83,6 +84,8 @@ public:
   slide_page_layout(ElementIdentifier element_id) const;
 
 private:
+  void write_package_(std::ostream &out) const;
+
   pugi::xml_document m_document_xml;
   /// the relationships of `presentation.xml`
   Relations m_relations;

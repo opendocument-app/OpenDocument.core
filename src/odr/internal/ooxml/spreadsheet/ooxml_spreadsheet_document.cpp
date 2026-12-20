@@ -13,6 +13,7 @@
 #include <odr/internal/formula/formula_parser.hpp>
 #include <odr/internal/formula/formula_value.hpp>
 #include <odr/internal/formula/formula_writer.hpp>
+#include <odr/internal/ooxml/ooxml_crypto.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_parser.hpp>
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_references.hpp>
@@ -83,10 +84,11 @@ pugi::xml_node calc_pr(pugi::xml_node workbook) {
 } // namespace
 
 Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
+                   const EncryptionState encryption_state,
                    std::shared_ptr<zip::util::Archive> archive)
     : internal::Document(FileType::office_open_xml_workbook,
                          DocumentType::spreadsheet, std::move(files),
-                         EncryptionState::not_encrypted, std::move(archive)) {
+                         encryption_state, std::move(archive)) {
   const AbsPath workbook_path("/xl/workbook.xml");
   const auto [workbook_xml, workbook_relations] = parse_xml_(workbook_path);
   m_written_parts.push_back(workbook_path);
@@ -671,7 +673,7 @@ void Document::move_sheet(const ElementIdentifier sheet,
 bool Document::is_editable() const noexcept { return true; }
 
 bool Document::is_savable(const bool encrypted) const noexcept {
-  return !encrypted && !is_decrypted();
+  return encrypted || !is_decrypted();
 }
 
 namespace {
@@ -845,7 +847,16 @@ void Document::save(std::ostream &out) const {
   if (!is_savable(false)) {
     throw UnsupportedOperation();
   }
+  write_package_(out);
+}
 
+void Document::save(std::ostream &out, const char *password) const {
+  crypto::save_encrypted(out, password, [this](std::ostream &package) {
+    write_package_(package);
+  });
+}
+
+void Document::write_package_(std::ostream &out) const {
   // ECMA-376 18.2.2: refresh formulas the evaluator cannot compute.
   pugi::xml_node calc_node = calc_pr(workbook());
   calc_node.remove_attribute("fullCalcOnLoad");
@@ -893,10 +904,6 @@ void Document::save(std::ostream &out) const {
   }
 
   archive.save(out);
-}
-
-void Document::save(std::ostream & /*out*/, const char * /*password*/) const {
-  throw UnsupportedOperation();
 }
 
 std::pair<pugi::xml_document &, Relations &>

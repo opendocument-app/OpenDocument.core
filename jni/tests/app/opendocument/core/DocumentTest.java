@@ -160,6 +160,20 @@ class DocumentTest {
   }
 
   @Test
+  void aPasswordIsKeptUntilItIsRemoved() throws IOException {
+    String path = tempDir.resolve("password.odt").toString();
+    openDocument().save(path, "secret");
+    DecodedFile encrypted = Odr.open(path);
+    assertTrue(encrypted.passwordEncrypted());
+
+    Document decrypted = encrypted.decrypt("secret").asDocumentFile().document();
+    assertFalse(decrypted.isSavable());
+    decrypted.removePassword();
+    decrypted.save(path);
+    assertFalse(Odr.open(path).passwordEncrypted());
+  }
+
+  @Test
   void elementByIdResolvesWhatIdentifierHandedOut() throws IOException {
     Document document = openDocument();
     Element run = document.rootElement().firstChild().firstChild();

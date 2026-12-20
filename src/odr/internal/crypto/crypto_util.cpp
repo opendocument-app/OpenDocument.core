@@ -4,6 +4,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <random>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -41,6 +42,14 @@ std::string hash(const std::string_view name, const std::string_view input) {
       Botan::HashFunction::create_or_throw(name)->process(bytes(input)));
 }
 
+std::string hmac(const std::string_view name, const std::string_view key,
+                 const std::string_view message) {
+  const auto hmac = Botan::MessageAuthenticationCode::create_or_throw(name);
+  hmac->set_key(bytes(key));
+  hmac->update(bytes(message));
+  return to_string(hmac->final());
+}
+
 /// "AES-128", "AES-192" or "AES-256" after the key; any other size throws.
 std::string aes(const std::string_view key) {
   return "AES-" + std::to_string(key.size() * 8);
@@ -72,6 +81,16 @@ constexpr std::size_t max_uint32 = std::numeric_limits<std::uint32_t>::max();
 
 } // namespace
 
+// `random_device` reads the system's generator on every platform built for.
+std::string util::random_bytes(const std::size_t size) {
+  std::random_device device;
+  std::string result(size, '\0');
+  for (char &c : result) {
+    c = static_cast<char>(device() & 0xff);
+  }
+  return result;
+}
+
 std::string util::base64_encode(const std::string_view in) {
   return Botan::base64_encode(bytes(in));
 }
@@ -102,11 +121,12 @@ std::string util::sha1(const std::string_view in) { return hash("SHA-1", in); }
 
 std::string util::hmac_sha1(const std::string_view key,
                             const std::string_view message) {
-  const auto hmac =
-      Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-1)");
-  hmac->set_key(bytes(key));
-  hmac->update(bytes(message));
-  return to_string(hmac->final());
+  return hmac("HMAC(SHA-1)", key, message);
+}
+
+std::string util::hmac_sha512(const std::string_view key,
+                              const std::string_view message) {
+  return hmac("HMAC(SHA-512)", key, message);
 }
 
 std::string util::sha256(const std::string_view in) {

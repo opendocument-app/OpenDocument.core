@@ -200,7 +200,8 @@ source view's options cannot substitute for them.
 **Decryption is manifest-driven, two layouts.** `odf_crypto.cpp` supports a
 single `encrypted-package` blob (decrypt, inflate, new ZIP filesystem) and
 lazy per-file decryption (`DecryptedFilesystem` decrypts on `open()` and
-validates the password up front against the smallest encrypted file).
+validates the password up front against the smallest encrypted file). Its
+manifest reads without the encryption data, which a save would state again.
 Algorithms: AES256-CBC, AES256-GCM, Triple-DES-CBC, Blowfish-CFB. Key
 derivation: PBKDF2 and Argon2id (the LibreOffice `loext:` extension). Start
 key: SHA1 and SHA256, with the 1K variants. An unknown algorithm throws.
@@ -321,10 +322,9 @@ Larger tables fall back to the embedded replacement image.
 
 ## Open work
 
-1. **Save never re-encrypts.** A document decrypted from a password-protected
-   package reports `is_savable(false) == false`, and every `save` overload
-   throws `UnsupportedOperation`. Unencrypted saves re-serialize `content.xml`,
-   `styles.xml` and every part an edit loaded, such as an embedded chart.
+1. **An encrypted save always writes ODF 1.2 encryption** (AES-256-CBC,
+   PBKDF2), also for a package that came with Argon2id and AES-GCM, which only
+   LibreOffice 24.8 and later read. A flat document cannot be encrypted.
 2. **Covered and repeated cells are heuristic.** `// TODO covered cells` and
    `// TODO mark as repeated` in `odf_parser.cpp`.
 3. **Style gaps.** `transparent` reads as no colour; as a background it clears

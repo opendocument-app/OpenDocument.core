@@ -51,7 +51,7 @@ describe('edit', () => {
     try {
       assert.equal(doc.isEditable(), true);
       assert.equal(doc.isSavable(), true);
-      assert.equal(doc.isSavable(true), false);
+      assert.equal(doc.isSavable(true), true);
     } finally {
       doc.close();
     }
@@ -489,13 +489,33 @@ describe('edit', () => {
     }
   });
 
-  it('refuses an encrypted save, which no format supports yet', () => {
+  it('saves with a password, which the saved file then asks for', () => {
     const doc = odr.open(minimalOdt());
     try {
-      assert.throws(() => doc.save('secret'), (error) => {
-        assert.equal(error.name, 'UnsupportedOperation');
-        return true;
-      });
+      const saved = odr.open(doc.save('secret'));
+      try {
+        assert.equal(saved.isPasswordEncrypted(), true);
+        assert.throws(() => saved.decrypt('wrong'), (error) => {
+          assert.equal(error.name, 'WrongPassword');
+          return true;
+        });
+        saved.decrypt('secret');
+        assert.match(saved.render().html, /hello/);
+
+        // saved without one, it would lose its password
+        assert.equal(saved.isSavable(), false);
+        assert.equal(saved.isSavable(true), true);
+
+        const clear = odr.open(saved.removePassword().save());
+        try {
+          assert.equal(clear.isPasswordEncrypted(), false);
+          assert.match(clear.render().html, /hello/);
+        } finally {
+          clear.close();
+        }
+      } finally {
+        saved.close();
+      }
     } finally {
       doc.close();
     }

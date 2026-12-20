@@ -9,7 +9,8 @@ in `cfb_impl.*`.
 - [x] from file
 - [x] list entries
 - [x] read as stream
-- [ ] write as stream (`CfbArchive::save` throws `UnsupportedOperation`)
+- [x] write a new file (`cfb_writer.*`)
+- [ ] save an opened one (`CfbArchive::save` throws `UnsupportedOperation`)
 
 ## References
 

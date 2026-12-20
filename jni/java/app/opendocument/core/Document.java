@@ -42,6 +42,14 @@ public class Document extends NativeResource {
     return isSavableNative(handle(), encrypted);
   }
 
+  /**
+   * Lets a document that was decrypted be saved without a password, which writes its content in the
+   * clear.
+   */
+  public void removePassword() {
+    removePasswordNative(handle());
+  }
+
   public void save(String path) {
     saveNative(handle(), path);
   }
@@ -284,6 +292,8 @@ public class Document extends NativeResource {
   private native boolean isEditableNative(long handle);
 
   private native boolean isSavableNative(long handle, boolean encrypted);
+
+  private native void removePasswordNative(long handle);
 
   private native void saveNative(long handle, String path);
 

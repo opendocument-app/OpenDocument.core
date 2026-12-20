@@ -61,6 +61,10 @@ bool Document::is_savable(const bool /*encrypted*/) const noexcept {
   return false;
 }
 
+void Document::remove_password() noexcept {
+  m_encryption_state = EncryptionState::not_encrypted;
+}
+
 void Document::release_source(const AbsPath &path) const {
   if (m_archive != nullptr) {
     m_archive->release_source(path);

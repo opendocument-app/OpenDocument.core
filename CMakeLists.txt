@@ -238,6 +238,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/cfb/cfb_file.cpp"
         "src/odr/internal/cfb/cfb_impl.cpp"
         "src/odr/internal/cfb/cfb_util.cpp"
+        "src/odr/internal/cfb/cfb_writer.cpp"
 
         "src/odr/internal/common/document.cpp"
         "src/odr/internal/common/edit_replay.cpp"

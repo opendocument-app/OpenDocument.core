@@ -121,6 +121,12 @@ export class Document {
     return unwrap(this.#core.isSavable(this.#handle, encrypted));
   }
 
+  // Lets a decrypted document save without a password, in the clear.
+  removePassword() {
+    unwrap(this.#core.removePassword(this.#handle));
+    return this;
+  }
+
   // The language the document states, as a BCP 47 tag, or null.
   locale() {
     return unwrap(this.#core.locale(this.#handle));

@@ -38,7 +38,7 @@ class Drawing final : public Document { /* text boxes */ };
 
 | Handle | Methods |
 |--------|---------|
-| `Document` | `is_editable`, `is_savable`, `save*`, `file_type`, `document_type`, `locale`, `edit`, `root_element`, `element_by_id`, `remove`, `insert_text_before/after`, `append_text`, `split_paragraph`, `merge_paragraph_with_next`, `insert_paragraph_after`, `as_filesystem`, `impl` |
+| `Document` | `is_editable`, `is_savable`, `remove_password`, `save*`, `file_type`, `document_type`, `locale`, `edit`, `root_element`, `element_by_id`, `remove`, `insert_text_before/after`, `append_text`, `split_paragraph`, `merge_paragraph_with_next`, `insert_paragraph_after`, `as_filesystem`, `impl` |
 | `TextDocument` | none yet |
 | `Spreadsheet` | `insert_sheet`, `move_sheet`, `dependents` (both), `unresolved_formulas`, `recalculate` |
 | `Presentation` | `slide_layouts`, `insert_slide`, `move_slide`, `insert_text_box` |

@@ -181,6 +181,10 @@ std::string bytes_of(NSData *data) {
                        NO);
 }
 
+- (void)removePassword {
+  _handle->remove_password();
+}
+
 - (BOOL)saveTo:(NSString *)path error:(NSError **)error {
   return guarded(error, [&] {
     _handle->save(to_string(path));

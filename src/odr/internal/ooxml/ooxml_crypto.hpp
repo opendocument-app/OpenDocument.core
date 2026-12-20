@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <iosfwd>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -130,5 +132,20 @@ public:
 private:
   std::unique_ptr<Algorithm> impl;
 };
+
+/// The streams of an encrypted package.
+struct EncryptedStreams {
+  std::string info;    ///< `EncryptionInfo`
+  std::string package; ///< `EncryptedPackage`
+};
+
+/// Agile encryption with AES-256 and SHA-512, as Office writes it.
+[[nodiscard]] EncryptedStreams encrypt_agile(std::string_view package,
+                                             std::string_view password);
+
+/// Writes the package @p write_package writes as a compound file encrypted
+/// with @p password ([MS-OFFCRYPTO] 2.3.4).
+void save_encrypted(std::ostream &out, std::string_view password,
+                    const std::function<void(std::ostream &)> &write_package);
 
 } // namespace odr::internal::ooxml::crypto

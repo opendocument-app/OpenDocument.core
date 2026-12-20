@@ -90,6 +90,8 @@ bool Document::is_savable(const bool encrypted) const noexcept {
   return m_impl->is_savable(encrypted);
 }
 
+void Document::remove_password() const noexcept { m_impl->remove_password(); }
+
 // Every overload checks before it writes, so an unsavable format leaves no
 // empty file behind and no half-written stream.
 void Document::save(const std::string &path) const {

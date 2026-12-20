@@ -115,6 +115,7 @@ add_executable(odr_test
         "src/internal/rtf/rtf_tokenizer_test.cpp"
 
         "src/internal/odf/odf_chart_test.cpp"
+        "src/internal/odf/odf_crypto_test.cpp"
         "src/internal/odf/odf_enhanced_geometry_test.cpp"
         "src/internal/odf/odf_field_test.cpp"
         "src/internal/odf/odf_fill_test.cpp"

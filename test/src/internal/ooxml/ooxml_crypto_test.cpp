@@ -81,6 +81,41 @@ TEST(OoxmlCrypto, ECMA376Agile_decrypts_word_excel_and_powerpoint) {
   }
 }
 
+TEST(OoxmlCrypto, a_decrypted_document_is_not_saved_in_the_clear) {
+  for (const std::string path : {"odr-public/docx/encrypted-agile.docx",
+                                 "odr-public/xlsx/encrypted-agile.xlsx",
+                                 "odr-public/pptx/encrypted-agile.pptx"}) {
+    const odr::Document document =
+        odr::open(TestData::test_file_path(path))
+            .as_document_file()
+            .decrypt(TestData::test_file(path).password.value())
+            .document();
+    EXPECT_FALSE(document.is_savable()) << path;
+    EXPECT_THROW(std::ignore = document.save_to_memory(),
+                 odr::UnsupportedOperation)
+        << path;
+
+    document.remove_password();
+    EXPECT_TRUE(document.is_savable()) << path;
+    EXPECT_FALSE(odr::open(document.save_to_memory()).password_encrypted())
+        << path;
+  }
+}
+
+TEST(OoxmlCrypto, encrypt_agile_decrypts_to_the_same_package) {
+  for (const std::size_t size : {0, 1, 16, 4095, 4096, 4097, 10000}) {
+    const std::string package(size, 'p');
+    const crypto::EncryptedStreams streams =
+        crypto::encrypt_agile(package, "pässword");
+    EXPECT_EQ(streams.package.size(), 8 + (size + 15) / 16 * 16);
+    const crypto::Util util(streams.info);
+    EXPECT_FALSE(util.verify(util.derive_key("password")));
+    const std::string key = util.derive_key("pässword");
+    EXPECT_TRUE(util.verify(key));
+    EXPECT_EQ(util.decrypt(streams.package, key), package) << size;
+  }
+}
+
 TEST(OoxmlCrypto, ECMA376Agile_refuses_what_it_cannot_decrypt) {
   EXPECT_NO_THROW(
       (void)crypto::Util(make_agile_info(make_password_encryptor("100000"))));

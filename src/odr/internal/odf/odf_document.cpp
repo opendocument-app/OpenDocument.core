@@ -19,6 +19,7 @@
 #include <odr/internal/formula/formula_value.hpp>
 #include <odr/internal/number_format/number_format.hpp>
 #include <odr/internal/odf/odf_chart.hpp>
+#include <odr/internal/odf/odf_crypto.hpp>
 #include <odr/internal/odf/odf_element_registry.hpp>
 #include <odr/internal/odf/odf_geometry.hpp>
 #include <odr/internal/odf/odf_list.hpp>
@@ -537,7 +538,8 @@ std::optional<std::string> Document::locale() const {
 }
 
 bool Document::is_savable(const bool encrypted) const noexcept {
-  return !encrypted && !is_decrypted();
+  // a flat document is no package, which is what carries the encryption
+  return encrypted ? m_files != nullptr : !is_decrypted();
 }
 
 void Document::save(std::ostream &out) const {
@@ -553,6 +555,17 @@ void Document::save(std::ostream &out) const {
     return;
   }
 
+  package_().save(out);
+}
+
+void Document::save(std::ostream &out, const char *password) const {
+  if (!is_savable(true)) {
+    throw UnsupportedOperation();
+  }
+  encrypt(package_(), password).save(out);
+}
+
+zip::ZipArchive Document::package_() const {
   // TODO this would decrypt/inflate and encrypt/deflate again
   zip::ZipArchive archive;
 
@@ -598,7 +611,7 @@ void Document::save(std::ostream &out) const {
                         std::make_shared<MemoryFile>(data));
   }
 
-  archive.save(out);
+  return archive;
 }
 
 void Document::print_content_(std::ostream &out) const {
@@ -660,10 +673,6 @@ pugi::xml_node Document::part(const AbsPath &path) {
   pugi::xml_document document = xml::parse(*m_files, path);
   return m_parts.emplace(path, std::move(document))
       .first->second.document_element();
-}
-
-void Document::save(std::ostream & /*out*/, const char * /*password*/) const {
-  throw UnsupportedOperation();
 }
 
 namespace {

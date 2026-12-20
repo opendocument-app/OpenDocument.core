@@ -174,6 +174,12 @@ Java_app_opendocument_core_Document_isSavableNative(JNIEnv *env, jobject,
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Document_removePasswordNative(JNIEnv *env, jobject,
+                                                         jlong handle) {
+  guarded(env, [&] { from_handle<odr::Document>(handle)->remove_password(); });
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_app_opendocument_core_Document_saveNative(JNIEnv *env, jobject,
                                                jlong handle, jstring path) {
   guarded(env, [&] {

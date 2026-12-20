@@ -6,6 +6,7 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/element_adapter.hpp>
 #include <odr/internal/common/file.hpp>
+#include <odr/internal/ooxml/ooxml_crypto.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
 #include <odr/internal/util/document_util.hpp>
@@ -250,14 +251,23 @@ std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
 }
 
 bool Document::is_savable(const bool encrypted) const noexcept {
-  return !encrypted && !is_decrypted();
+  return encrypted || !is_decrypted();
 }
 
 void Document::save(std::ostream &out) const {
   if (!is_savable(false)) {
     throw UnsupportedOperation();
   }
+  write_package_(out);
+}
 
+void Document::save(std::ostream &out, const char *password) const {
+  crypto::save_encrypted(out, password, [this](std::ostream &package) {
+    write_package_(package);
+  });
+}
+
+void Document::write_package_(std::ostream &out) const {
   const auto print = [](const pugi::xml_document &document) {
     std::stringstream content;
     xml::print_document(document, content);
@@ -593,10 +603,6 @@ std::string Document::restart_numbering(const std::string &num_id,
                                            m_styles_xml.document_element());
   m_numbering_changed = true;
   return result;
-}
-
-void Document::save(std::ostream & /*out*/, const char * /*password*/) const {
-  throw UnsupportedOperation();
 }
 
 namespace {
