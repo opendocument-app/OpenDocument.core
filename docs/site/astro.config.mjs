@@ -49,7 +49,7 @@ export default defineConfig({
           label: 'API reference',
           items: [
             { label: 'C++', link: '/cpp/' },
-            { label: 'Python', link: '/python/pyodr.html' },
+            { label: 'Python', link: '/python/' },
             { label: 'Java and Android', link: '/java/' },
             { label: 'JavaScript', link: '/js/' },
           ],

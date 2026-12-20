@@ -111,7 +111,10 @@ def markdown(node: ElementTree.Element) -> str:
         if child.tag == "ref":
             parts.append(f"`{python_name(''.join(child.itertext()))}`")
         elif child.tag == "computeroutput":
-            parts.append(f"`{python_name(''.join(child.itertext()))}`")
+            code = "".join(child.itertext())
+            if re.fullmatch(r"[A-Za-z_][\w:]*(\(\))?", code):
+                code = python_name(code)
+            parts.append(f"`{code}`")
         elif child.tag == "para":
             parts.append(markdown(child) + "\n\n")
         elif child.tag == "itemizedlist":
@@ -226,8 +229,11 @@ class Documenter:
 
             text = ast.get_docstring(node)
             if isinstance(node, ast.ClassDef):
-                if text and text.startswith("Members:"):
-                    result.append(self.enum(node, qualified))
+                native = operator.attrgetter(qualified)(pyodr._core)
+                if hasattr(native, "__members__"):
+                    # pybind11 appends the list of members to the docstring
+                    text = (text or "").split("Members:")[0].strip()
+                    result.append(self.enum(native, qualified, text))
                     continue
             text = text or self.look_up(qualified, parameters)
             if name != "__init__":
@@ -283,11 +289,10 @@ class Documenter:
         function.body = [ast.Expr(ast.Constant("\n\n".join(parts)))]
         return function
 
-    def enum(self, node: ast.ClassDef, name: str) -> ast.ClassDef:
+    def enum(self, native: type, name: str, text: str) -> ast.ClassDef:
         """The pybind11 enum as one of the standard library."""
-        native = operator.attrgetter(name)(pyodr._core)
         body = []
-        text = self.look_up(name, set())
+        text = text or self.look_up(name, set())
         self.count(text)
         if text:
             body.append(ast.Expr(ast.Constant(text)))
@@ -298,7 +303,7 @@ class Documenter:
             if text:
                 body.append(ast.Expr(ast.Constant(text)))
         return ast.ClassDef(
-            name=node.name,
+            name=native.__name__,
             bases=[ast.Attribute(ast.Name("enum"), "Enum")],
             keywords=[],
             body=body,
