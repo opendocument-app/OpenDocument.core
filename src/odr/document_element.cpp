@@ -502,7 +502,7 @@ std::vector<SlideAnimation> Slide::animations() const {
     if (animation.has_direction()) {
       editable = editable.with_direction(animation.direction());
     }
-    result.push_back(std::move(editable));
+    result.push_back(editable);
   }
   return result;
 }

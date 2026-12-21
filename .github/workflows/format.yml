@@ -48,8 +48,8 @@ jobs:
 
       - name: spotless
         working-directory: android
-        # The plugin portal now and then answers that a published plugin is
-        # not found. Only that is retried; a format violation fails at once.
+        # A repository now and then answers that a published artifact is not
+        # found. Only that is retried; a format violation fails at once.
         # --refresh-dependencies keeps a cached miss from sticking.
         shell: bash
         run: |
