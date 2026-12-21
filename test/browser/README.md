@@ -16,13 +16,11 @@ test/browser/<dir>/serve    # prints the URL of every page it serves
 | [`annotation`](annotation/README.md) | 8733 | `pdf-annotation.js` |
 | [`text`](text/README.md) | 8734 | the text editor, collaboration and presence |
 | [`pagination`](pagination/README.md) | 8735 | `pagination.js` and editing across pages |
-| [`plaintext`](plaintext/README.md) | 8735 | the `.txt` editor |
 | [`bridge`](bridge/README.md) | 8736 | `host-bridge.js` |
 | [`corpus`](corpus/README.md) | 8737 | recorded gestures, replayed through core |
 | [`read-aloud`](read-aloud/README.md) | 8738 | `read-aloud.js` |
+| [`plaintext`](plaintext/README.md) | 8739 | the `.txt` editor |
 | [`document-view`](document-view/README.md) | 8756 | `document-view.js` with a projection |
-
-`pagination` and `plaintext` share a port, so run one at a time.
 
 ## How the pages run
 

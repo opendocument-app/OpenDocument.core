@@ -397,6 +397,9 @@ TEST(FileTypeCapabilities, declaration_matches_the_engines) {
       EXPECT_TRUE(declared_actual.open) << test_file.short_path;
       EXPECT_TRUE(!actual.decrypt || declared_actual.decrypt)
           << test_file.short_path;
+      EXPECT_TRUE(file->encryption_state() != EncryptionState::encrypted ||
+                  declared_actual.decrypt)
+          << test_file.short_path;
       EXPECT_TRUE(!actual.translate_html || declared_actual.translate_html)
           << test_file.short_path;
       // a plain file is not a document, so `Document::is_savable` never
