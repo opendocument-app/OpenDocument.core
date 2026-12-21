@@ -9,37 +9,14 @@ heading and the control word: *Conventions of an RTF Reader*, *Control Word*,
 *Table Definitions*. `[MS-OXRTFEX]` and `[MS-OXRTFCP]` are different documents
 and out of scope.
 
-## Shape
+The pipeline is tokenizer → `parse_tree` → element registry → document. The
+tokenizer knows nothing about groups or destinations. An rtf is one byte
+stream, so `internal::Document` gets a null `ReadableFilesystem`, as `csv`
+does.
 
-```
-bytes ─▶ Tokenizer ─▶ TreeBuilder ─▶ ElementRegistry ─▶ Document ─▶ RtfFile
-         (rtf_tokenizer)  (rtf_parser)                  (rtf_document)  (rtf_file)
-```
-
-| File | What |
-|------|------|
-| `rtf_token.hpp` | The `Token` variant: `GroupOpen`, `GroupClose`, `ControlWord`, `ControlSymbol`, `HexEscape`, `Text`, `Binary`, `End`. |
-| `rtf_tokenizer.*` | Bytes to tokens. Knows nothing about groups or destinations. |
-| `rtf_state.*` | The group stack: `{` saves, `}` restores. `max_depth` bounds it. |
-| `rtf_parser.*` | `parse_tree`: tokens to `root → (paragraph \| page_break) → (text \| line_break)`. |
-| `rtf_element_registry.*` | `internal::ElementRegistry` plus one `Text` payload. The smallest registry in the tree. |
-| `rtf_document.*` | `internal::Document` plus the element adapter. Every style hook returns a default. |
-| `rtf_file.*` | `abstract::DocumentFile`. Validates the magic and hands out the document. |
-
-An rtf is one byte stream, so `internal::Document` gets a null
-`ReadableFilesystem`, as `csv` does.
-
-## What it decodes
-
-Paragraph structure and text: `\par`, `\line`, `\tab`, `\page`, `\sect`, the
-literal-character control words (`\emdash`, `\bullet`, the quotes), the escapes
-`\\` `\{` `\}` `\~` `\_` `\-`, `\'hh` in the run's encoding, and `\uN` with
-surrogate pairs. The encoding comes from `\ansi`, `\mac`, `\pc`, `\pca` and
-`\ansicpgN` through `internal/encoding`. A bare CR or LF is not text.
-
-Every other control word is ignored. That is the spec's rule for a reader that
-meets a control word it does not know. Formatting, page layout, tables and
-pictures are the stages in `PLAN.md`.
+Today the module decodes paragraph structure and text only. Every other
+control word is ignored, which is the spec's rule for a reader that meets a
+control word it does not know, and every style hook returns a default.
 
 ## Rules
 
@@ -51,20 +28,18 @@ pictures are the stages in `PLAN.md`.
 - **The tokenizer reads `\binN`, not the parser.** The payload is raw bytes
   that can contain braces, so a brace-counting scan over it desyncs the group
   nesting. That is why a discarded destination is still tokenized.
-- **Text is bytes until the run ends.** `\'hh` yields one byte. In a
-  double-byte run two escapes are one character. The accumulator is `m_bytes`
-  plus the run's `TextEncoding`, decoded through `encoding::to_utf8` at a
-  flush. An undecodable run degrades per byte: ascii passes, a byte at or above
-  0x80 becomes U+FFFD.
+- **Text is bytes until the run ends.** `\'hh` yields one byte, and in a
+  double-byte run two escapes are one character. The run is decoded through
+  `internal/encoding` at a flush. An undecodable run degrades per byte: ascii
+  passes, a byte at or above 0x80 becomes U+FFFD. A bare CR or LF is not text.
 - **`\uN` is a signed UTF-16 code unit.** `U+F020` arrives as `\u-4064`, so
-  fold with `+ 0x10000` before the surrogate test. A code point above the BMP
-  arrives as two `\uN`. A high surrogate waits for its low one. An unpaired
-  surrogate becomes U+FFFD. `\u0` is dropped, because a parameterless `\u`
-  folds to it and a NUL byte would reach the html.
-- **`\ucN` counts a control word or symbol as one character**, a `\binN` with
-  its payload included. A group boundary cancels a pending skip.
-- **`HexEscape` is its own token.** `\ucN` counts an escape as one character,
-  where a text run counts bytes.
+  fold with `+ 0x10000` before the surrogate test. A high surrogate waits for
+  its low one; an unpaired surrogate becomes U+FFFD. `\u0` is dropped, because
+  a parameterless `\u` folds to it and a NUL byte would reach the html.
+- **`\ucN` counts a control word, a symbol or a `\'hh` escape as one
+  character**, a `\binN` with its payload included. That is why `HexEscape`
+  is its own token: a text run counts bytes. A group boundary cancels a pending
+  skip.
 - **`\page` emits `ElementType::page_break`** as a child of root, as
   `oldms/text` does. It closes an open paragraph without opening a new one, as
   `\sect` and the end of the file do. Writers emit `\par\page`, so a new
@@ -80,7 +55,5 @@ pictures are the stages in `PLAN.md`.
 
 ## Testing
 
-Every test is an inline string literal. There is no `.rtf` under `test/data`.
-`test/src/internal/rtf/rtf_tokenizer_test.cpp` covers the delimiter rules
-token by token. `rtf_document_test.cpp` runs `parse_tree` and flattens the
-tree to one line (`P(…)`, `|`, `PB`).
+Every test is an inline string literal; there is no `.rtf` under `test/data`.
+`rtf_document_test.cpp` flattens the tree to one line (`P(…)`, `|`, `PB`).

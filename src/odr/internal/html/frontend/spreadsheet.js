@@ -1,5 +1,5 @@
 // Every sheet of the page gets the script below to itself, and `odr.sheet`
-// answers for the one the reader is in (`sheet-scripts.md`).
+// answers for the one the reader is in (`spreadsheet-editing.md`).
 (function (bindSheet) {
   "use strict";
 
@@ -161,8 +161,8 @@
   var pinnedRow = null;
   var pinnedCell = null;
 
-  // The empty grid past the content (`sheet-grid.md`), read off what the
-  // renderer states.
+  // The empty grid past the content (`spreadsheet-editing.md`), read off what
+  // the renderer states.
   function pairOf(name) {
     var value = table.getAttribute(name);
     if (value === null) {
@@ -1106,8 +1106,8 @@
 
   // ------------------------------------------------------------------- grid
   // The empty grid past the content, up to the format's last row and column
-  // (`sheet-grid.md`). Drawn, not written: gridlines are backgrounds, and
-  // only the labels in view are elements.
+  // (`spreadsheet-editing.md`). Drawn, not written: gridlines are
+  // backgrounds, and only the labels in view are elements.
 
   function cellWidth() {
     return defaultSize[0];
@@ -1645,8 +1645,8 @@
   }
 
   // An edit past the content needs a `td`: the columns and rows up to it are
-  // made as an insert makes them, at the grid's size (`sheet-grid.md`
-  // decision 3). Within a budget, because a jump far out would make a cell
+  // made as an insert makes them, at the grid's size (`spreadsheet-editing.md`
+  // decision 14). Within a budget, because a jump far out would make a cell
   // for every row and column on the way.
   var materializeBudget = 200000;
 

@@ -144,7 +144,7 @@ void evaluate_file(const TestFile &file, Tally &tally) {
 } // namespace
 
 /// Compare supported formulas with cached results (spreadsheet-editing decision
-/// 29).
+/// 11).
 TEST(FormulaCorpus, every_answer_is_the_result_the_file_caches) {
   Tally tally;
   for (const FileType type : {FileType::opendocument_spreadsheet,

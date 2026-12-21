@@ -82,8 +82,8 @@ body{margin:0;background:var(--odr-sheet-canvas)}
 .odr-sheet-sort:hover{background:var(--odr-sheet-wash-ruler)}
 .odr-sheet-sort::after{content:"\25BE";font-size:15px;line-height:1}
 .odr-sheet-sort-asc::after{content:"\25B4"}
-/* The empty grid past the content (`sheet-grid.md`): backgrounds, not cells.
-   Lines sit on the top and the left of a cell, as the cells draw theirs. */
+/* The empty grid past the content (`spreadsheet-editing.md`): backgrounds,
+   not cells. Lines sit on the top and the left of a cell, as the cells draw theirs. */
 .odr-sheet.odr-sheet-grid{position:relative}
 .odr-sheet:not(.odr-sheet-grid)>[class*="odr-sheet-grid-"]{display:none!important}
 .odr-sheet-grid-below{position:relative;background:#fff}

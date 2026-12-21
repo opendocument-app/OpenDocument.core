@@ -2,7 +2,7 @@
 // the `setCell` and `setCellStyle` ops. The mode itself is `editing.js`.
 // Every sheet of the page gets the editor below to itself. One history holds
 // the steps of all of them in the order taken, because an op on one sheet can
-// move what a formula on another names (`sheet-scripts.md`).
+// move what a formula on another names (`spreadsheet-editing.md`).
 (function (bindEditor) {
   "use strict";
 
@@ -2117,7 +2117,7 @@
     var cell = sheetApi.cellAt(column, row);
     if (cell === null) {
       // an empty cell of the grid past the content gets its rows and columns
-      // made first (`sheet-grid.md` decision 3)
+      // made first (`spreadsheet-editing.md` decision 14)
       if (!sheetApi.inGrid(column, row)) {
         return false;
       }
@@ -2778,9 +2778,9 @@
     odr.editing.selectionMoved();
   });
 
-  /// The pin and the focus as `docs/design/presence.md` decision 2 addresses
-  /// them; a header's row or column spans what the page renders. Null where
-  /// nothing is pinned.
+  /// The pin and the focus as `collaborative-editing.md` presence item 2
+  /// addresses them; a header's row or column spans what the page renders.
+  /// Null where nothing is pinned.
   function presence() {
     var range = sheetApi.selection();
     if (range === null) {
@@ -2995,8 +2995,8 @@
 
   /// Formats the selection; on an empty cell of the grid past the content,
   /// its rows and columns are made first, and the step owns them as an
-  /// edit's does (`sheet-grid.md` decision 3). A style `formatCells` refuses
-  /// takes them away again.
+  /// edit's does (`spreadsheet-editing.md` decision 14). A style
+  /// `formatCells` refuses takes them away again.
   function format(style) {
     var pin = sheetApi.pinned();
     var made = null;

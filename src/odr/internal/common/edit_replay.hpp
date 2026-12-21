@@ -52,7 +52,7 @@ ListLabel parse_list_label(const nlohmann::json &json);
 nlohmann::json list_label_json(const ListLabel &label);
 
 /// Applies version-3 edit envelopes to one document; see
-/// `docs/design/document-editing.md`. The ids an envelope creates stay
+/// `docs/design/editing.md`. The ids an envelope creates stay
 /// nameable by later ones.
 class EditReplay final {
 public:

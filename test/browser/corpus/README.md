@@ -7,16 +7,15 @@ it: a caret or selection, keys, text, an IME composition, a toolbar call.
 ```bash
 cd test/browser/corpus
 PYTHONPATH=<build>/python python make.py   # renders out/<case>.html
-./serve                                        # serves on :8737
+./serve
 PLAYWRIGHT_MODULE=<playwright-core> node record.cjs   # writes recorded.json
 PYTHONPATH=<build>/python python replay.py
 ```
 
 `record.cjs` plays each case in Chromium with real key events and CDP IME
-events, on a page connected to a host that acknowledges every transaction.
-It records the save envelope (`getOperations`), the transactions and what the
-page shows: per paragraph, its addressed runs, joined where they look alike,
-with bold, italic and link.
+events, on a page connected to a host that acknowledges every transaction. It
+records the save envelope (`getOperations`), the transactions and what the
+page shows: per paragraph its addressed runs, with bold, italic and link.
 
 `replay.py` applies the envelope through `Document.edit` and, on a second
 fresh document, the transactions through an edit session. Both must show what

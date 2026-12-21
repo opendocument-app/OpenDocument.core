@@ -1,0 +1,48 @@
+# Browser checks
+
+Checks for the scripts the renderer embeds
+(`src/odr/internal/html/frontend/`). What they do is visible only in a
+browser, so these run by hand and not in `odr_test`. Each directory has a
+`README.md` that says what its pages cover.
+
+```bash
+test/browser/<dir>/serve    # prints the URL of every page it serves
+```
+
+| Directory | Port | Checks |
+|---|---|---|
+| [`viewport`](viewport/README.md) | 8731 | `viewport.js`: zoom, pages, chunks, search, printing |
+| [`sheet`](sheet/README.md) | 8732 | the sheet scripts: overflow, grid, editing, formulas |
+| [`annotation`](annotation/README.md) | 8733 | `pdf-annotation.js` |
+| [`text`](text/README.md) | 8734 | the text editor, collaboration and presence |
+| [`pagination`](pagination/README.md) | 8735 | `pagination.js` and editing across pages |
+| [`plaintext`](plaintext/README.md) | 8735 | the `.txt` editor |
+| [`bridge`](bridge/README.md) | 8736 | `host-bridge.js` |
+| [`corpus`](corpus/README.md) | 8737 | recorded gestures, replayed through core |
+| [`read-aloud`](read-aloud/README.md) | 8738 | `read-aloud.js` |
+| [`document-view`](document-view/README.md) | 8756 | `document-view.js` with a projection |
+
+`pagination` and `plaintext` share a port, so run one at a time.
+
+## How the pages run
+
+- `serve.py` serves the check directory. A file name that is not there is
+  answered out of `src/odr/internal/html/frontend/`, then out of
+  `test/browser/`, so a page runs the file the library embeds and the shared
+  `checks.js`. `error-codes.js` is built from `src/odr/error_code.{hpp,cpp}`,
+  because the library writes that table into the page.
+- A page loads the scripts in the order the library writes them:
+  `editing.js` first.
+- Each page prints its own report with a count (`checks.js`).
+- Pages that compute formulas or transform ops load `odr-page.js`, which the
+  wasm build writes (`wasm/page`). Pass it to `serve`:
+  `ODR_PAGE_WASM=<build-wasm>/wasm/page/odr-page.js test/browser/<dir>/serve`.
+  Without it those pages fail their first check.
+- Keep the tab on screen. A background window throttles
+  `requestAnimationFrame`. Headless Chrome works. A page that loads the wasm
+  module compiles it in real time, so drive it over the DevTools protocol, not
+  `--virtual-time-budget`.
+- The script-driven checks (`*.cjs`) use Playwright. `PLAYWRIGHT_MODULE`
+  points at `playwright` or `playwright-core` when Node cannot find it,
+  `BROWSER=firefox` switches the engine (Chromium is the default), and
+  `BROWSER_EXECUTABLE` picks a browser binary.

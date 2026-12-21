@@ -20,7 +20,7 @@ struct SheetRecalculation final {
   std::vector<SheetPosition> unevaluated;
 };
 
-/// Recalculates stale formulas and writes their results. See decision 32 in
+/// Recalculates stale formulas and writes their results. See decision 11 in
 /// `docs/design/spreadsheet-editing.md` for invalidation rules.
 SheetRecalculation recalculate(const abstract::Document &document);
 

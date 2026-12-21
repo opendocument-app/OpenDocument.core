@@ -52,10 +52,7 @@ webView.load(URLRequest(url: handle.url(prefix: "doc")
 ```
 
 `handle.stop()` blocks until the server has stopped. Releasing the handle
-does the same. Both are idempotent. Call `stop()` off the main thread: once
-anything has been served it takes about five seconds, because the accept loop
-waits out the web view's keep-alive connection
-([#641](https://github.com/opendocument-app/OpenDocument.core/issues/641)).
+does the same. Both are idempotent.
 
 Bind `127.0.0.1`, the default of `serve()`. `0.0.0.0` triggers the iOS Local
 Network permission prompt, and nothing off the device needs the server.
@@ -94,5 +91,4 @@ ODR_XCFRAMEWORK=OdrCoreObjC.xcframework swift test
 ```
 
 `ODR_XCFRAMEWORK` is relative to the package root, because SwiftPM rejects an
-absolute path for a binary target. See [`AGENTS.md`](AGENTS.md) for how the
-pieces fit.
+absolute path for a binary target.

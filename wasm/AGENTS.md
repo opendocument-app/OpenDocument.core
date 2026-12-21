@@ -1,8 +1,8 @@
 # AGENTS.md — the WebAssembly bindings
 
 Embind bindings for the public C++ API (`src/odr/*.hpp`), packaged as the npm
-package `@opendocument/odr-core`. The layout convention is the one in
-[`../python/AGENTS.md`](../python/AGENTS.md). Read that first.
+package `@opendocument/odr-core`. Build, test and
+host-facing usage: [`README.md`](README.md).
 
 The goal is a viewer that renders client-side with no upload and no backend.
 Every renderer writes to a `std::ostream`, the CSS and JS are compiled in
@@ -13,8 +13,7 @@ is a complete HTML document whose JS is pure DOM.
 
 | Path | What |
 |------|------|
-| `CMakeLists.txt` | The `odr_wasm` target, behind `ODR_WASM`. Fails without Emscripten and with `BUILD_SHARED_LIBS`. |
-| `src/` | The bindings, one unit per public-API area. `odr_wasm.{hpp,cpp}` holds the session registry, the result envelope and the exception mapping. |
+| `src/` | The `odr_wasm` target, one unit per public-API area. `odr_wasm.{hpp,cpp}` holds the session registry, the result envelope and the exception mapping. |
 | `js/` | The hand-written half of the package: `index.js`, `index.d.ts`, `package.json`. Copied next to the generated glue at build time. |
 | `page/` | The `odr_page_wasm` target: the formula evaluator and the op transform, one script with the wasm inside, for a page that computes its formula cells (`docs/design/spreadsheet-editing.md`) or takes another participant's edits past its own (`docs/design/collaborative-editing.md`). Not part of the npm package. |
 | `tests/` | `node --test` suite, run by ctest as `odr_wasm_node`. |
@@ -82,42 +81,40 @@ Emscripten only. See [`README.md`](README.md) for the conan invocation and
 - `-fwasm-exceptions` lives in the profile's `[conf] tools.build:*flags`, not
   in CMake flags. The EH mode is an ABI, so every dependency needs the same
   one.
-- The page module that the native builds embed is the exception:
-  `page.yml` builds it with `emscripten-wasm-no-eh`, because an app's
-  WebView may predate native wasm exceptions (Chrome 95). That profile builds
-  without exception handling (`-fignore-exceptions`: a `throw` ends the call
-  as a JavaScript exception, a `catch` never runs), and names its flags in the
-  package id, or conan would reuse the dependencies built with
-  `-fwasm-exceptions`. `scripts/wasm_has_no_native_eh.py` checks the result.
-- The page module targets Chrome 74 (`-sMIN_CHROME_VERSION`), for the same
-  WebViews. Emscripten transpiles its glue below 85, but adds the MODULARIZE
-  wrapper after that, so a post-link step runs emscripten's babel over the
-  whole script again. `page/check_syntax.cjs` then fails the build on an
-  operator that Chrome 74 cannot parse. Emscripten #25880 fixes the wrapper,
-  but only below Firefox 74 or with `LEGACY_VM_SUPPORT`; once the emsdk has
-  it and one of those is set, the babel step can go.
-- Below Chrome 74 the page does not load the module (`editing.js`,
-  `odr.editing.hasModule()`). Its sheet then behaves as one rendered without
-  the module: formula cells are locked, and go stale instead of computing.
-  V8 6.9 (WebView 69, Android 8 without WebView updates) fails it either way.
-  Built for 74 it uses sign extension, which 6.9 at times computes wrong:
-  `std::stoi` in `round_decimal` then aborts. Built for 69 the sign extension
-  is lowered, and 6.9 crashes the process with SIGILL while compiling it
-  (#1475, reverted in #1476). If old WebViews ever matter, a `-sWASM=0` build
-  of the same module could compute there, at the cost of a second module in
-  the page.
-- The formula code (`odr_formula_oz`) and `page/odr_page.cpp` build
-  with `-fno-exceptions` in every wasm build, so a `throw` or a `catch` there
-  fails it. The rest of the library they link (`odr_oz`) still throws.
 - `compiler.threads` is omitted from the profile, not set to `null`. A profile
   value is a string, so `null` fails against `settings.yml`.
-- `-sSTACK_SIZE=8388608` in `CMakeLists.txt` is required. Emscripten defaults
-  to 64 KB, and the registry builders, the renderer's tree walk and the PDF
-  object parser all recurse. The failure at 64 KB does not look like a stack
-  overflow.
+- `-sSTACK_SIZE=8388608` is required. Emscripten defaults to 64 KB, the
+  registry builders, the renderer's tree walk and the PDF object parser all
+  recurse, and the failure at 64 KB does not look like a stack overflow.
+- The formula code (`odr_formula_oz`) and `page/odr_page.cpp` build with
+  `-fno-exceptions` in every wasm build, so a `throw` or a `catch` there
+  fails it. The rest of the
+  library they link (`odr_oz`) still throws.
 
-Every dependency cross-compiles unpatched, Botan included. Output is
-byte-identical to the native build across every format, including encrypted
-docx, ods and odt. The whole library is about 2.9 MB of wasm, about 830 KB
+### The page module
+
+The page module that the native builds embed targets old app WebViews.
+
+- `page.yml` builds it with `emscripten-wasm-no-eh`, because a WebView may
+  predate native wasm exceptions (Chrome 95). That profile builds with
+  `-fignore-exceptions` (a `throw` ends the call as a JavaScript exception, a
+  `catch` never runs) and names its flags in the package id, or conan would
+  reuse dependencies built with `-fwasm-exceptions`.
+  `scripts/wasm_has_no_native_eh.py` checks the result.
+- It targets Chrome 74 (`-sMIN_CHROME_VERSION`). Emscripten adds the
+  MODULARIZE wrapper after its transpile step, so a post-link step runs
+  emscripten's babel over the whole script again, and `page/check_syntax.cjs`
+  fails the build on syntax Chrome 74 cannot parse. Emscripten #25880 fixes
+  the wrapper only below Firefox 74 or with `LEGACY_VM_SUPPORT`; once one of
+  those is set, the babel step can go.
+- Below Chrome 74 the page does not load the module
+  (`odr.editing.hasModule()`), and formula cells are locked and go stale
+  instead of computing. V8 6.9 (WebView 69) cannot run it either way: built
+  for 74 it miscomputes sign extension, built for 69 it crashes compiling the
+  lowered code. A `-sWASM=0` build would be the way to compute there.
+
+Every dependency cross-compiles unpatched. Output is byte-identical to the
+native build across every format. `odr_wasm` is about 2.9 MB, about 830 KB
 with brotli, so splitting PDF into a lazily loaded bundle is not worth it.
-`-Oz` and `-flto` are untried.
+`-Oz` and `-flto` are used for the page module (`odr_oz`), not yet tried for
+`odr_wasm`.

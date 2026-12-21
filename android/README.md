@@ -86,34 +86,17 @@ the weight. This needs both `build_native.py` not stripping and the
 ./gradlew spotlessApply                   # ktfmt, kotlinlang style
 ```
 
-The instrumented suite (`src/androidTest`) loads the native library, decodes
-and renders documents, drives a java log sink from native code, and serves a
-document over HTTP. Its inputs come from `../jni/testfixtures`, the same ones
-the host junit suite uses.
-
 CI (`.github/workflows/android.yml`) cross compiles each ABI, assembles and
-lints the AAR, and runs the suite on API 26 and on a current API level.
+lints the AAR, and runs the instrumented suite on API 26 and API 36.
 
 ## Publishing
 
 Releases go to Maven Central and GitHub Packages, only after the instrumented
-suite has passed on every API level.
+suite has passed on every API level. Central is the one that matters: GitHub
+Packages demands `read:packages` even to read a public artifact, which rules
+out f-droid, because it builds from source with no credentials. The artifact
+stays on GitHub Packages because the maven jar is there too.
 
-Maven Central is the one that matters. GitHub Packages demands `read:packages`
-even to read a public artifact, which rules out f-droid, because it builds from
-source with no credentials. The artifact stays on GitHub Packages because the
-maven jar is there too.
-
-Central requires sources and javadoc jars, a POM with `developers`, and a PGP
-signature over every file. Signing is conditional on a configured key, so
-`publishToMavenLocal` and the GitHub Packages publish work without one. The
-portal rejects an unsigned upload, so the release path stays guarded.
-
-Publishing releases the deployment without a click in the portal. The build
-waits until the version is published, so a green publish job means it is on
-Central, and a rejected bundle fails the release.
-
-OpenDocument.droid still builds odrcore from the conan package
-(`with_jni=True`) and deploys `libodr_jni.so` and `odr-core-java.jar` out of
-it. The AAR is a second packaging of the same build, for consumers that want a
-dependency.
+The publish releases the deployment in the portal and waits until the version
+is published, so a green publish job means it is on Central, and a rejected
+bundle fails the release.

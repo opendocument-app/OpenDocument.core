@@ -1,7 +1,7 @@
 # pyodr — Python bindings for OpenDocument.core
 
 Decode office documents (ODF, OOXML, legacy MS binary, PDF, CSV, ...) and
-render them to HTML from Python.
+render them to HTML from Python 3.9 or newer.
 
 ```sh
 pip install pyodr
@@ -19,6 +19,10 @@ for page in html.pages():
     print(page.name, page.path)
 ```
 
+The renderer's css and js are part of the library, and MIME detection needs no
+database, so there is no runtime data to install. `mimetype` runs the open
+strategy, so it names what is inside a zip or a compound file.
+
 The `pyodr <file>` command renders a document and opens it in the browser.
 `pyodr <file> --serve` hosts it over HTTP. The server needs a build with
 `ODR_WITH_HTTP_SERVER`.
@@ -35,16 +39,9 @@ PYTHONPATH=build/python python -m pytest python/tests
 ```
 
 `pip install .` from the repository root builds a wheel with scikit-build-core
-(root `pyproject.toml`). Run `conan install` first and point `CMAKE_ARGS` at
-the generated toolchain file:
+(root `pyproject.toml`). Point `CMAKE_ARGS` at the toolchain file that
+`conan install` wrote:
 
 ```bash
-conan install . -o '&:with_python=True' --build missing
 CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE=$PWD/conan_toolchain.cmake" pip install .
 ```
-
-## Runtime data
-
-There is none. The renderer's css and js are part of the library, and MIME
-detection needs no database. `mimetype` runs the open strategy, so it names
-what is inside a zip or a compound file.

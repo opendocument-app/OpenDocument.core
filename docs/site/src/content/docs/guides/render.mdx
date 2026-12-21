@@ -187,9 +187,8 @@ handle.stop()
 </TabItem>
 </Tabs>
 
-`listen` blocks, so it gets a thread. `stop` waits until it has returned. Once
-something was served that can take about five seconds, so keep `stop` off the
-main thread of an app. Releasing the server stops it too.
+`listen` blocks, so it gets a thread. `stop` waits until it has returned.
+Releasing the server stops it too.
 
 ## Configure the output
 

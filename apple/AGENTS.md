@@ -7,17 +7,13 @@ Read that first. `jni/src/*.cpp` is the per-area template.
 
 ## Layout
 
-| Path | What |
-|------|------|
-| `CMakeLists.txt` | The framework target, behind `ODR_APPLE`. |
-| `include/OdrCoreObjC/` | The public headers, one per public-API area. |
-| `src/*.mm` | The bindings. `ODRInternal.{h,mm}` holds string conversion, the error mapping and the guards. |
-| `swift/` | The Swift layer: optionals, tree walking, `serve`. |
-| `module.modulemap` | Explicit, so `export *` is under control. |
-| `exported_symbols.txt` | The ld64 export list. |
-| `Info.plist.in` | CMake's template carries no platform keys. |
-| `build_xcframework.py` | conan plus cmake per slice, then `create-xcframework`. `apple/build/` is output. |
-| `tests/` | The XCTest suite. `Fixtures/mixed-layout.odt` is the one fixture. |
+`include/OdrCoreObjC/` holds the public headers, `src/*.mm` the bindings
+(`ODRInternal.{h,mm}` has string conversion, the error mapping and the
+guards), `swift/` the thin Swift layer, `tests/` the XCTest suite.
+`build_xcframework.py` runs conan plus cmake per slice, then
+`create-xcframework`. The module map is explicit, so `export *` is under
+control; `exported_symbols.txt` is the ld64 export list; `Info.plist.in`
+exists because CMake's template carries no platform keys.
 
 ## Slices
 
@@ -79,7 +75,6 @@ archive.
 - Pin `os.version` in every conan profile. An unset deployment target floats
   with the runner's SDK and disagrees with `Package.swift`. `CMakeLists.txt`
   fails the configure when it is empty.
-- C++ and ObjC++ follow the repo clang-format.
 
 ## Releasing
 
@@ -102,8 +97,8 @@ rendering works with nothing configured, and `temp_directory_path()` is
 writable inside an app container. A new binding is covered only once
 `tests/` calls it.
 
-`tests/Fixtures/mixed-layout.odt` is 9 KB from OpenDocument.test, carried
-here because a package checkout has no `test/data/`, and `Package.swift` must
-never reach for a submodule. Text and CSV inputs stay inline. Do not grow the
-fixture set. The same document backs `../jni/testfixtures`, so an assertion
-can be compared across the two suites.
+`tests/Fixtures/` holds the same two small documents as
+`../jni/testfixtures` (`mixed-layout.odt`, `span.ods`), so an assertion can be
+compared across the two suites. A package checkout has no `test/data/`, and
+`Package.swift` must never reach for a submodule. Text and CSV inputs stay
+inline. Do not grow the fixture set.

@@ -106,7 +106,7 @@ public:
   [[nodiscard]] std::optional<std::string> locale() const;
 
   /// Applies the version-3 edit envelope, rolling back reversible operations
-  /// on failure; see `docs/design/document-editing.md` and
+  /// on failure; see `docs/design/editing.md` and
   /// `docs/design/spreadsheet-editing.md`.
   /// @throws std::invalid_argument for an envelope or an operation it
   /// refuses. The document is as it was, unless the message says the edits

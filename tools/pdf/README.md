@@ -22,10 +22,5 @@ python3 tools/pdf/generate_cid_data.py
 python3 tools/pdf/generate_afm_data.py
 ```
 
-The vendored `*_encoding.txt` files share one format: `#` comment lines, blank
-lines ignored, two `;`-delimited fields per record (`HH;glyphname`, sparse,
-missing means `.notdef`). The AGL uses `glyphname;CCCC CCCC` with hex UTF-16
-code points.
-
 The Unicode CMaps (`Uni*-UCS2/UTF16/UTF32`) need no table. `pdf_cid.cpp`
 handles them directly, because their codes are Unicode already.

@@ -516,7 +516,7 @@ odr_configure_library(odr "${CMAKE_CURRENT_BINARY_DIR}/generated")
 #
 # The formula code is `odr_formula_oz`, built with `-fno-exceptions`, so a
 # `throw` or a `catch` in it fails the build
-# (`docs/design/formula-without-exceptions.md`). `odr_oz` is the rest.
+# (`docs/design/spreadsheet-editing.md` decision 5). `odr_oz` is the rest.
 if (ODR_WASM)
     set(ODR_OZ_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated-oz")
     set(ODR_OZ_FRONTEND_ASSETS_HEADER

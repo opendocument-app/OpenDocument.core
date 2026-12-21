@@ -288,7 +288,7 @@
   // --------------------------------------------------------------- presence
 
   // Where the other participants are, as each last said and moved since by
-  // what the page applied. See `docs/design/presence.md`.
+  // what the page applied. See `collaborative-editing.md`.
   var peers = new Map();
   var following = null;
   var presenceFrame = 0;

@@ -1201,7 +1201,7 @@
   var continuations = new WeakSet();
 
   /// The op that takes @p op back, null for one that has none. See
-  /// `docs/design/document-editing.md`.
+  /// `docs/design/editing.md`.
   function invertOp(op) {
     switch (op.op) {
       case "setText":
@@ -6484,9 +6484,9 @@
       : { ranges: [{ anchor: anchor, focus: focus }] };
   }
 
-  /// The local selection as `docs/design/presence.md` decision 2 addresses
-  /// it, with the slide it is on; null where it is in neither text nor a
-  /// slide.
+  /// The local selection as `collaborative-editing.md` presence item 2
+  /// addresses it, with the slide it is on; null where it is in neither text
+  /// nor a slide.
   function presence() {
     var selection = window.getSelection();
     if (selection === null || selection.anchorNode === null) {

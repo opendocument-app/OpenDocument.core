@@ -1,6 +1,6 @@
 // `odr.highlight`: marks drawn over the page that the editor never sees, a
-// tint of ranges and a caret with a label. See `docs/design/presence.md`
-// decision 6.
+// tint of ranges and a caret with a label. See
+// `docs/design/collaborative-editing.md`, presence item 5.
 (function () {
   "use strict";
 

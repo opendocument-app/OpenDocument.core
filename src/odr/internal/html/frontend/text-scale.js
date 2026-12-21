@@ -1,5 +1,5 @@
 // The text of a text document larger or smaller, its lines wrapped anew; see
-// `docs/design/text-reading-view.md`.
+// `docs/design/pagination.md`.
 (function () {
   "use strict";
   var odr = (window.odr = window.odr || {});
