@@ -1726,7 +1726,7 @@
   // browser's height limit, where the grid is drawn; else the content's.
   function reach() {
     var column = contentColumns() - 1;
-    var row = contentRows - 1;
+    var row = contentRowCount() - 1;
     if (gridOn && growsRight) {
       column = maximum[0] - 1;
     }
@@ -1742,7 +1742,12 @@
 
   // The rows and columns the page writes, the grid past them.
   function contentExtent() {
-    return { columns: contentColumns(), rows: contentRows };
+    return { columns: contentColumns(), rows: contentRowCount() };
+  }
+
+  // A page without the grid states no extent: its rows are the ones it holds.
+  function contentRowCount() {
+    return extent === null ? lastRow() + 1 : contentRows;
   }
 
   window.addEventListener("scroll", refresh, { passive: true });
@@ -1826,6 +1831,18 @@
       return;
     }
 
+    // the click that ends a drag lands on a cell the drag already selected
+    if (dragged) {
+      dragged = false;
+      return;
+    }
+
+    if (cell === pinnedCell && focus !== null) {
+      focus = null;
+      paintSelection();
+      return;
+    }
+
     // Clicking what is pinned clears it - but `detail` counts the clicks, and
     // the second of a double click is the reader selecting a word. Clearing
     // the pin under that flickers the border off again. A cell in an edited
@@ -1850,17 +1867,18 @@
     }
   });
 
-  // A mouse drawn over the cells in the editing mode spans a selection; a
-  // touch scrolls, and a read-only sheet leaves the text to select.
+  // A mouse drawn across cells spans a selection, and within one cell selects
+  // its text; a touch scrolls.
   var dragFrom = null;
+  var dragged = false;
   table.addEventListener("pointerdown", function (event) {
     var cell = event.target.closest("td");
+    dragged = false;
     dragFrom =
       event.pointerType === "mouse" &&
       event.button === 0 &&
       !event.shiftKey &&
-      cell !== null &&
-      editingEnabled()
+      cell !== null
         ? cell
         : null;
   });
@@ -1877,11 +1895,17 @@
       pin(rulerColumn(dragFrom), dragFrom.parentElement, dragFrom);
     }
     event.preventDefault();
+    window.getSelection().removeAllRanges();
+    table.classList.add("odr-sheet-dragging");
+    dragged = true;
     select(positionOf(cell));
   });
-  document.addEventListener("pointerup", function () {
+  function endDrag() {
     dragFrom = null;
-  });
+    table.classList.remove("odr-sheet-dragging");
+  }
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", endDrag);
 
   // The canvas around the sheet included.
   document.addEventListener("click", function (event) {
@@ -1898,6 +1922,172 @@
       }
     });
   }
+
+  var arrows = {
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+  };
+
+  /// Whether a key at @p target types into a field the page or the host owns.
+  function typingIn(target) {
+    return (
+      target !== null &&
+      (target.isContentEditable ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+    );
+  }
+
+  /// Whether the cell at a position shows anything; the grid past the
+  /// content shows nothing.
+  function isFilled(column, row) {
+    var cell = cellAt(column, row);
+    return cell !== null && cell.textContent.trim() !== "";
+  }
+
+  /// Where Ctrl with an arrow lands from @p at, as in a desktop application:
+  /// from a filled cell to the last filled one before a gap, else to the
+  /// next filled one, else to the edge the page reaches. Past the content
+  /// nothing is filled, so the walk stops there and goes to the edge.
+  function jumpTarget(at, step) {
+    var content = contentExtent();
+    var edge = reach();
+    function inside(column, row) {
+      return (
+        column >= 0 && row >= 0 && column <= edge.column && row <= edge.row
+      );
+    }
+    var column = at.column + step[0];
+    var row = at.row + step[1];
+    if (!inside(column, row)) {
+      return { column: at.column, row: at.row };
+    }
+    if (isFilled(at.column, at.row) && isFilled(column, row)) {
+      while (
+        inside(column + step[0], row + step[1]) &&
+        isFilled(column + step[0], row + step[1])
+      ) {
+        column += step[0];
+        row += step[1];
+      }
+      return { column: column, row: row };
+    }
+    while (!isFilled(column, row)) {
+      var past =
+        (step[0] > 0 && column >= content.columns) ||
+        (step[1] > 0 && row >= content.rows);
+      if (past || !inside(column + step[0], row + step[1])) {
+        return {
+          column: step[0] > 0 ? edge.column : column,
+          row: step[1] > 0 ? edge.row : row,
+        };
+      }
+      column += step[0];
+      row += step[1];
+    }
+    return { column: column, row: row };
+  }
+
+  /// Ctrl or Cmd with an arrow, Home or End jumps the pin; true where the key
+  /// was one of them.
+  function jumpKey(event, from) {
+    var to;
+    if (arrows[event.key] !== undefined) {
+      to = jumpTarget(from, arrows[event.key]);
+    } else if (event.key === "Home") {
+      to = { column: 0, row: 0 };
+    } else if (event.key === "End") {
+      var content = contentExtent();
+      to = { column: content.columns - 1, row: content.rows - 1 };
+    } else {
+      return false;
+    }
+    if (event.shiftKey) {
+      select(to);
+    } else {
+      goToCell(to.column, to.row);
+    }
+    return true;
+  }
+
+  /// The arrows and Tab move the pin, read-only or not; Shift with an arrow
+  /// widens the selection. A move the sheet cannot make is raised as
+  /// `odr-sheet-move-refused` for the editor, which knows the cut.
+  function navigationKey(event) {
+    if (event.altKey || typingIn(event.target)) {
+      return;
+    }
+    var at = pinnedPosition();
+    if (at === null || at.column === null || at.row === null) {
+      return;
+    }
+    var from = event.shiftKey && focus !== null ? focus : at;
+    if (event.ctrlKey || event.metaKey) {
+      if (!jumpKey(event, from)) {
+        return;
+      }
+    } else {
+      var step =
+        arrows[event.key] ||
+        (event.key === "Tab" ? [event.shiftKey ? -1 : 1, 0] : null);
+      if (step === null) {
+        return;
+      }
+      var widens = event.shiftKey && event.key !== "Tab";
+      var base = widens ? from : at;
+      var to = { column: base.column + step[0], row: base.row + step[1] };
+      if (!(widens ? select(to) : pinAt(to))) {
+        table.dispatchEvent(
+          new CustomEvent("odr-sheet-move-refused", { detail: to })
+        );
+      }
+    }
+    event.stopPropagation();
+    event.preventDefault();
+  }
+
+  if (odr.takesKeys("navigation")) {
+    document.addEventListener("keydown", navigationKey, true);
+  }
+
+  /// A cell's text for the clipboard, quoted where it holds a tab, a line or
+  /// a quote, as spreadsheets paste it.
+  function clipboardText(cell) {
+    var text = textOf(cell);
+    return /[\t\n"]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  // Copying with nothing selected but cells copies them, tab-separated; text
+  // the reader selected is the browser's to copy.
+  document.addEventListener("copy", function (event) {
+    var range = selectionOf();
+    var selection = window.getSelection();
+    if (
+      range === null ||
+      (selection !== null && !selection.isCollapsed) ||
+      typingIn(event.target)
+    ) {
+      return;
+    }
+    var lines = [];
+    for (var row = range.rows[0]; row <= range.rows[1]; ++row) {
+      var fields = [];
+      for (var column = range.columns[0]; column <= range.columns[1]; ++column) {
+        var cell = cellAt(column, row);
+        var position = cell === null ? null : positionOf(cell);
+        // a merge is copied once, at its anchor
+        fields.push(
+          position !== null && position.column === column && position.row === row
+            ? clipboardText(cell)
+            : ""
+        );
+      }
+      lines.push(fields.join("\t"));
+    }
+    event.clipboardData.setData("text/plain", lines.join("\n"));
+    event.preventDefault();
+  });
 
 
   var sortedColumn = -1;

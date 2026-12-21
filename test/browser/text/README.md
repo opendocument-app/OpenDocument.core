@@ -35,7 +35,8 @@ room, and no edit starts in one, so what is typed shows.
 
 `lists.html` is an odt list as `translate` writes it, nested list and
 whitespace included: Enter opens the next item, Backspace and Delete join
-items, and the markers count again from each item's `data-odr-count`.
+items, and the markers count again from each item's `data-odr-count`. Tab
+outside a list types a tab.
 `DocumentEdit.a_delete_across_items_replays_as_the_page_sends_it` replays its
 ops in the core.
 

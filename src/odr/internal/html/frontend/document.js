@@ -3896,7 +3896,7 @@
   }
 
   // Tab and Shift+Tab move list items a level, and else from cell to cell;
-  // outside both Tab is the browser's
+  // outside both Tab types a tab, as it does in Word
   document.addEventListener("keydown", function (event) {
     if (
       event.key !== "Tab" ||
@@ -3910,14 +3910,24 @@
     }
     var at = rangeOf({});
     var paragraphs = at === null ? null : paragraphsAt(at);
-    var list = paragraphs === null ? null : listOf(paragraphs[0]);
-    var cell = paragraphs === null ? null : paragraphs[0].closest("td");
-    if (list === null && cell === null) {
+    // a control the host put on the page keeps its Tab
+    var target = event.target;
+    if (
+      paragraphs === null ||
+      (target instanceof Element &&
+        target !== document.body &&
+        !target.isContentEditable)
+    ) {
       return;
     }
+    var list = listOf(paragraphs[0]);
+    var cell = paragraphs[0].closest("td");
     event.preventDefault();
-    if (list === null) {
+    if (list === null && cell !== null) {
       moveToCell(cell, event.shiftKey);
+      return;
+    }
+    if (list === null && event.shiftKey) {
       return;
     }
     if (outOfScope(at)) {
@@ -3927,7 +3937,16 @@
     finishComposition();
     withView(function () {
       recordWritten();
-      return shiftLevels(paragraphs, event.shiftKey ? -1 : 1, at);
+      if (list !== null) {
+        return shiftLevels(paragraphs, event.shiftKey ? -1 : 1, at);
+      }
+      gesture += 1;
+      var caret = typeOver(at, "\t", at);
+      if (caret === null) {
+        refuse(null, "range", at);
+        return;
+      }
+      restore(caret);
     });
   });
 
@@ -5523,22 +5542,28 @@
       return;
     }
 
-    var typed = text(event);
-    var caret = replaceRange(covering, typed);
+    var caret = typeOver(covering, text(event), at);
     if (caret === null) {
       refuse(event, "range", at);
       return;
     }
-    if (typed !== "" && pendingApplies(at)) {
-      // the gate may have narrowed since the mark was set
-      if (odr.editing.scope() === "paragraph") {
-        dropPending();
-      } else {
-        caret = applyPending(caret, typed);
-      }
-    }
     event.preventDefault();
     restore((type === "insertText" && listShortcut(caret)) || caret);
+  }
+
+  /// Writes @p typed over @p covering, in the style marked at @p at for the
+  /// next character; the caret after it, null where the range refuses it.
+  function typeOver(covering, typed, at) {
+    var caret = replaceRange(covering, typed);
+    if (caret === null || typed === "" || !pendingApplies(at)) {
+      return caret;
+    }
+    // the gate may have narrowed since the mark was set
+    if (odr.editing.scope() === "paragraph") {
+      dropPending();
+      return caret;
+    }
+    return applyPending(caret, typed);
   }
 
   // a marker that a space typed after it, at a paragraph's start, makes a list

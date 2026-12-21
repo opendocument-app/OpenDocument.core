@@ -64,6 +64,11 @@ read them. The page states the frame on `<body>` with `data-odr-editable` and
 - `keyboard.html`: a page whose config took both key classes away. The
   arrows, Escape, a printable key and the undo chord belong to the host. The
   commands (`editAt`, `undo`) and the keys of an open editor still work.
+- `read-only.html`: a page with no editor. A drag across cells spans a
+  range, the click that ends it keeps it, and a click on the pin collapses
+  it. The arrows, Tab and the Ctrl jumps move the pin; Shift with an arrow
+  widens the range. Copy writes the range tab-separated, a merge once and a
+  quote quoted, and leaves text the reader selected to the browser.
 - `formatting.html`: a selection and what `odr.editing.format` and `toggle`
   do with it. The rectangle from the pin, a shift click, a shift arrow and a
   header; a fill with the dark colour `html::dark_fill` computes; the text

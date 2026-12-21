@@ -58,6 +58,7 @@ body{margin:0;background:var(--odr-sheet-canvas)}
 .odr-sheet tbody tr:hover>th,.odr-sheet tbody tr.odr-sheet-pinned>th{background-image:linear-gradient(var(--odr-sheet-wash-ruler),var(--odr-sheet-wash-ruler))}
 .odr-sheet .odr-sheet-pinned-cell{outline:2px solid var(--odr-sheet-focus);outline-offset:-2px}
 .odr-sheet tbody tr>td.odr-sheet-selected{background-image:linear-gradient(var(--odr-sheet-wash-selected),var(--odr-sheet-wash-selected))}
+.odr-sheet-dragging td{user-select:none}
 /* The clipped cell a reader asked to see: out of flow so the row cannot move,
    sized to the string, over its neighbours. `.odr-sheet-raised-box` is the
    wrapper the script adds to a cell that writes its string without one. */

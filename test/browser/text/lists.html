@@ -369,7 +369,17 @@
         refusals.length === 1 && outline(flow) === start, refusals);
       reset();
       select(run(19).firstChild, 0);
-      check("Tab outside a list is the browser's", key(false) === false);
+      check(
+        "Tab outside a list types a tab",
+        key(false) === true && ops().length === 1 &&
+          ops()[0].op === "insertText" && ops()[0].text === "\t" &&
+          run(19).textContent.charAt(0) === "\t",
+        ops()
+      );
+      check("and undoes as one step", odr.editing.undo() === true && ops().length === 0);
+      reset();
+      select(run(19).firstChild, 0);
+      check("Shift+Tab there writes nothing", key(true) === true && ops().length === 0, ops());
 
       // a host states a level
       reset();
