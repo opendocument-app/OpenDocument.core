@@ -118,8 +118,20 @@ h3 {
 }
 
 .odr-yes,
-.odr-no {
+.odr-no,
+.odr-partial {
   white-space: nowrap;
+}
+
+/* a phone gives the notes the room */
+@media (min-width: 50rem) {
+  .odr-format {
+    white-space: nowrap;
+  }
+}
+
+.odr-partial {
+  font-style: italic;
 }
 
 .odr-no {

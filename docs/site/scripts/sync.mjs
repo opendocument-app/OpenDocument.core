@@ -54,6 +54,20 @@ async function resolveLink(source, target) {
   return `${repository}/${info.isDirectory() ? 'tree' : 'blob'}/${ref}/${linked}${hash}`;
 }
 
+/** A row of the formats table: the family kept on one line, and Read and Edit
+ * marked as yes, no or something between. */
+function formatRow(line) {
+  const cells = line.split('|');
+  if (cells.length < 6 || /^[\s:-]*$/.test(cells[2]) || cells[1].trim() === 'Format') return line;
+  cells[1] = ` <span class="odr-format">${cells[1].trim()}</span> `;
+  for (const i of [2, 3]) {
+    const value = cells[i].trim();
+    const kind = value === 'yes' ? 'odr-yes' : value === 'no' ? 'odr-no' : 'odr-partial';
+    cells[i] = ` <span class="${kind}">${value}</span> `;
+  }
+  return cells.join('|');
+}
+
 function takeSection(source, text, section) {
   const parts = text.split(/^(?=## )/m);
   const found = parts.find((part) => part.startsWith(`## ${section}\n`));
@@ -67,9 +81,7 @@ for (const { source, section, slug, title, order } of pages) {
   text = section ? takeSection(source, text, section) : text.replace(/^# .+\n/, '');
 
   if (slug === 'formats') {
-    text = text
-      .replaceAll('| yes ', '| <span class="odr-yes">yes</span> ')
-      .replaceAll('| no ', '| <span class="odr-no">no</span> ');
+    text = text.split('\n').map(formatRow).join('\n');
   }
 
   let fenced = false;
