@@ -206,7 +206,7 @@ mavenPublishing {
         description =
             "Android bindings for OpenDocument.core — decode office documents " +
                 "(ODF, OOXML, legacy MS binary, PDF, CSV, ...) and render them to HTML"
-        url = "https://github.com/opendocument-app/OpenDocument.core"
+        url = "https://opendocument.app/"
         licenses {
             license {
                 name = "MPL-2.0"

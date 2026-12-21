@@ -12,7 +12,7 @@
     "webassembly",
     "viewer"
   ],
-  "homepage": "https://github.com/opendocument-app/OpenDocument.core/tree/main/wasm",
+  "homepage": "https://opendocument.app/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/opendocument-app/OpenDocument.core.git",
