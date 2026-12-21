@@ -338,7 +338,7 @@ TEST(OldMs, ppt_anchor_differences_do_not_overflow) {
                              std::numeric_limits<std::int32_t>::min(),
                              std::numeric_limits<std::int32_t>::max(),
                              std::numeric_limits<std::int32_t>::max()};
-  const Frame handle = Element(document.element_adapter(), id).as_frame();
+  const Frame handle = Element(document.element_view(), id).as_frame();
   const Measure extent(4294967295.0 / ppt::master_units_per_inch,
                        DynamicUnit("in"));
   EXPECT_EQ(handle.width(), extent);

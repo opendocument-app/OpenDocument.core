@@ -1361,50 +1361,52 @@ public:
   void warmup() const override {
     std::lock_guard lock(m_mutex);
 
-    if (m_document != nullptr) {
+    if (m_render.document != nullptr) {
       return;
     }
 
     const auto &pdf_file =
         dynamic_cast<const pdf::PdfFile &>(*m_pdf_file.impl());
-    m_parser =
+    m_render.parser =
         std::make_unique<pdf::DocumentParser>(pdf_file.create_parser(m_logger));
-    m_document = m_parser->parse_document();
+    m_render.document = m_render.parser->parse_document();
 
-    const std::vector<pdf::Page *> pages = m_document->collect_pages();
-    m_link_resolver = std::make_unique<LinkResolver>(
-        build_link_resolver(*m_parser, *m_document, pages));
+    const std::vector<pdf::Page *> pages = m_render.document->collect_pages();
+    m_render.link_resolver = std::make_unique<LinkResolver>(
+        build_link_resolver(*m_render.parser, *m_render.document, pages));
     const std::size_t begin =
         std::min<std::size_t>(config().page_range_begin, pages.size());
     const std::size_t end = std::clamp<std::size_t>(
         config().page_range_end.value_or(pages.size()), begin, pages.size());
-    m_first_page = begin;
-    m_pages.assign(pages.begin() + static_cast<std::ptrdiff_t>(begin),
-                   pages.begin() + static_cast<std::ptrdiff_t>(end));
+    m_render.first_page = begin;
+    m_render.pages.assign(pages.begin() + static_cast<std::ptrdiff_t>(begin),
+                          pages.begin() + static_cast<std::ptrdiff_t>(end));
 
-    m_views.emplace_back(std::make_shared<HtmlView>(
+    m_render.views.emplace_back(std::make_shared<HtmlView>(
         *this, "document", 0, config().document_output_file_name,
         HtmlViewKind::document,
-        m_pages.empty() ? std::nullopt
-                        : std::optional(shown_size(*m_pages.front()))));
-    for (std::size_t i = 0; i < m_pages.size(); ++i) {
-      const std::size_t page = m_first_page + i;
-      m_views.emplace_back(std::make_shared<HtmlView>(
+        m_render.pages.empty()
+            ? std::nullopt
+            : std::optional(shown_size(*m_render.pages.front()))));
+    for (std::size_t i = 0; i < m_render.pages.size(); ++i) {
+      const std::size_t page = m_render.first_page + i;
+      m_render.views.emplace_back(std::make_shared<HtmlView>(
           *this, "page" + std::to_string(page + 1), page + 1,
           fill_path_variables(config().page_output_file_name, page),
-          HtmlViewKind::page, shown_size(*m_pages[i])));
+          HtmlViewKind::page, shown_size(*m_render.pages[i])));
     }
   }
 
   [[nodiscard]] const HtmlViews &list_views() const override {
     warmup();
-    return m_views;
+    return m_render.views;
   }
 
   [[nodiscard]] bool is_view(const std::string &path) const {
     warmup();
-    return std::ranges::any_of(
-        m_views, [&path](const auto &view) { return view.path() == path; });
+    return std::ranges::any_of(m_render.views, [&path](const auto &view) {
+      return view.path() == path;
+    });
   }
 
   /// The resource at @p path, copied: a render on another thread may add to
@@ -1454,8 +1456,8 @@ public:
     if (path == config().document_output_file_name) {
       return remember_linked(write_document(out));
     }
-    for (std::size_t i = 0; i < m_pages.size(); ++i) {
-      if (path == m_views[i + 1].path()) {
+    for (std::size_t i = 0; i < m_render.pages.size(); ++i) {
+      if (path == m_render.views[i + 1].path()) {
         return remember_linked(write_page(i, out));
       }
     }
@@ -1479,7 +1481,8 @@ public:
 
   /// Whether the 0-based page index falls inside the rendered page range.
   [[nodiscard]] bool page_rendered(const std::size_t index) const {
-    return index >= m_first_page && index < m_first_page + m_pages.size();
+    return index >= m_render.first_page &&
+           index < m_render.first_page + m_render.pages.size();
   }
 
   /// The combined document: every rendered page, internal links as `#pN`
@@ -1489,9 +1492,9 @@ public:
       // before the first page, so its faces read the files too
       const std::vector<const pdf::Font *> &fonts = document_fonts();
       HtmlResources resources =
-          write_pages_dual_layer(out, std::span(m_pages).first(1),
-                                 m_first_page + 1, document_page_href(),
-                                 std::span(m_pages).subspan(1))
+          write_pages_dual_layer(out, std::span(m_render.pages).first(1),
+                                 m_render.first_page + 1, document_page_href(),
+                                 std::span(m_render.pages).subspan(1))
               .resources;
       for (const pdf::Font *font : fonts) {
         if (const std::optional<std::string> file = shared_font_file(font);
@@ -1504,7 +1507,8 @@ public:
       }
       return resources;
     }
-    return write_pages(out, m_pages, m_first_page + 1, document_page_href());
+    return write_pages(out, m_render.pages, m_render.first_page + 1,
+                       document_page_href());
   }
 
   [[nodiscard]] PageHref document_page_href() const {
@@ -1521,7 +1525,7 @@ public:
   [[nodiscard]] bool loads_pages() const {
     return config().lazy_loading && config().lazy_layout &&
            config().pdf_text_mode == PdfTextMode::dual_layer &&
-           m_pages.size() > 1;
+           m_render.pages.size() > 1;
   }
 
   /// Page @p number rendered alone, as the script that puts it into the page.
@@ -1529,13 +1533,13 @@ public:
     std::lock_guard lock(m_mutex);
     std::ostringstream html;
     HtmlWriter out(html, false, "");
-    const std::size_t index = number - 1 - m_first_page;
+    const std::size_t index = number - 1 - m_render.first_page;
     DualLayerPages page = write_pages_dual_layer(
-        out, std::span(m_pages).subspan(index, 1), number, document_page_href(),
-        {}, DualRender::fragment);
+        out, std::span(m_render.pages).subspan(index, 1), number,
+        document_page_href(), {}, DualRender::fragment);
     // a search index asked for later need not render it again
-    m_page_texts.resize(m_pages.size());
-    m_page_texts[index] = std::move(page.texts.front());
+    m_render.page_texts.resize(m_render.pages.size());
+    m_render.page_texts[index] = std::move(page.texts.front());
     os << "odr.chunks.fill(" << script_string("p" + std::to_string(number))
        << "," << script_string(html.str()) << ");\n";
   }
@@ -1545,21 +1549,21 @@ public:
   /// nothing; the service keeps the text.
   void write_index_script(const std::size_t group, std::ostream &os) const {
     std::lock_guard lock(m_mutex);
-    m_page_texts.resize(m_pages.size());
+    m_render.page_texts.resize(m_render.pages.size());
     const std::size_t first =
         std::max<std::size_t>(group * chunks_per_index, 1);
-    const std::size_t end =
-        std::min<std::size_t>(m_pages.size(), (group + 1) * chunks_per_index);
+    const std::size_t end = std::min<std::size_t>(
+        m_render.pages.size(), (group + 1) * chunks_per_index);
     os << "odr.chunks.text({";
     for (std::size_t index = first; index < end; ++index) {
-      const std::size_t number = m_first_page + index + 1;
-      std::optional<std::string> &text = m_page_texts[index];
+      const std::size_t number = m_render.first_page + index + 1;
+      std::optional<std::string> &text = m_render.page_texts[index];
       if (!text.has_value()) {
         NullStream null;
         HtmlWriter out(null, false, "");
         text = std::move(write_pages_dual_layer(
-                             out, std::span(m_pages).subspan(index, 1), number,
-                             document_page_href(), {}, DualRender::text)
+                             out, std::span(m_render.pages).subspan(index, 1),
+                             number, document_page_href(), {}, DualRender::text)
                              .texts.front());
       }
       os << (index > first ? "," : "")
@@ -1577,7 +1581,7 @@ public:
   /// Whether a font re-encodes, which the service asks once for each font:
   /// the test re-encodes it, and every page rendered apart would ask again.
   [[nodiscard]] bool shared_font_is_usable(const pdf::Font *font) const {
-    const auto [it, inserted] = m_font_usable.try_emplace(font, false);
+    const auto [it, inserted] = m_render.font_usable.try_emplace(font, false);
     if (inserted) {
       it->second = font_is_usable(*font, m_logger);
     }
@@ -1590,7 +1594,7 @@ public:
     if (font == nullptr || font->embedded_font == nullptr) {
       return font;
     }
-    const auto [it, inserted] = m_face_fonts.try_emplace(
+    const auto [it, inserted] = m_render.face_fonts.try_emplace(
         FaceKey{font->embedded_font.get(), space_glyph(*font), ascent_em(font)},
         font);
     return it->second;
@@ -1598,8 +1602,8 @@ public:
 
   /// The number a font has in every page rendered apart.
   [[nodiscard]] std::uint32_t shared_font_id(const pdf::Font *font) const {
-    const auto [it, inserted] = m_font_ids.try_emplace(
-        font, static_cast<std::uint32_t>(m_font_ids.size() + 1));
+    const auto [it, inserted] = m_render.font_ids.try_emplace(
+        font, static_cast<std::uint32_t>(m_render.font_ids.size() + 1));
     return it->second;
   }
 
@@ -1607,7 +1611,7 @@ public:
   /// page states in its resources, which a page then carries itself.
   [[nodiscard]] std::optional<std::string>
   shared_font_file(const pdf::Font *font) const {
-    if (!m_font_files.contains(font)) {
+    if (!m_render.font_files.contains(font)) {
       return std::nullopt;
     }
     return "pdf-fonts/" + std::to_string(shared_font_id(font)) + ".ttf";
@@ -1616,10 +1620,10 @@ public:
   /// The usable fonts the rendered pages state in their resources and in the
   /// resources of their forms, each with a file. Found once.
   [[nodiscard]] const std::vector<const pdf::Font *> &document_fonts() const {
-    if (m_document_fonts.has_value()) {
-      return *m_document_fonts;
+    if (m_render.document_fonts.has_value()) {
+      return *m_render.document_fonts;
     }
-    std::vector<const pdf::Font *> &result = m_document_fonts.emplace();
+    std::vector<const pdf::Font *> &result = m_render.document_fonts.emplace();
     std::unordered_set<const pdf::Resources *> seen;
     const auto visit = [&](const auto &self,
                            const pdf::Resources *resources) -> void {
@@ -1628,9 +1632,9 @@ public:
       }
       for (const auto &[name, resource_font] : resources->font) {
         const pdf::Font *font = face_font(resource_font);
-        if (font != nullptr && !m_font_files.contains(font) &&
+        if (font != nullptr && !m_render.font_files.contains(font) &&
             shared_font_is_usable(font)) {
-          m_font_files.insert(font);
+          m_render.font_files.insert(font);
           static_cast<void>(shared_font_id(font));
           result.push_back(font);
         }
@@ -1641,7 +1645,7 @@ public:
         }
       }
     };
-    for (const pdf::Page *page : m_pages) {
+    for (const pdf::Page *page : m_render.pages) {
       visit(visit, page->resources);
     }
     return result;
@@ -1652,7 +1656,8 @@ public:
   /// against the current document, not the output root.
   HtmlResources write_page(const std::size_t page_index,
                            HtmlWriter &out) const {
-    const RelPath from_dir = RelPath(m_views[page_index + 1].path()).parent();
+    const RelPath from_dir =
+        RelPath(m_render.views[page_index + 1].path()).parent();
     const PageHref page_href = [this, &from_dir](const std::size_t index) {
       return page_rendered(index)
                  ? RelPath(fill_path_variables(config().page_output_file_name,
@@ -1661,8 +1666,9 @@ public:
                        .string()
                  : std::string();
     };
-    const std::array<pdf::Page *, 1> pages{m_pages[page_index]};
-    return write_pages(out, pages, m_first_page + page_index + 1, page_href);
+    const std::array<pdf::Page *, 1> pages{m_render.pages[page_index]};
+    return write_pages(out, pages, m_render.first_page + page_index + 1,
+                       page_href);
   }
 
   HtmlResources write_pages(HtmlWriter &out,
@@ -1786,8 +1792,8 @@ public:
                          render == DualRender::text);
     const WritingState state(out, config(), resources, logger());
 
-    pdf::DocumentParser &parser = *m_parser;
-    LinkResolver &link_resolver = *m_link_resolver;
+    pdf::DocumentParser &parser = *m_render.parser;
+    LinkResolver &link_resolver = *m_render.link_resolver;
 
     // every page that loads states the `.fvN` rule of its fonts again, which
     // would beat the colour a page before it states, so its own rules rank
@@ -2420,7 +2426,7 @@ public:
 
     write_pdf_body_begin(out, config(),
                          pages_out.size() + later.size() <
-                             m_document->collect_pages().size());
+                             m_render.document->collect_pages().size());
     out.write_element_begin("div", HtmlElementOptions().set_class("d"));
     std::size_t page_number = first_page_number;
     for (const DualPageOut &page : pages_out) {
@@ -2526,8 +2532,8 @@ public:
     ImageRegistry images(config(), resources);
     const WritingState state(out, config(), resources, logger());
 
-    pdf::DocumentParser &parser = *m_parser;
-    LinkResolver &link_resolver = *m_link_resolver;
+    pdf::DocumentParser &parser = *m_render.parser;
+    LinkResolver &link_resolver = *m_render.link_resolver;
 
     // A real-Unicode scalar gets a cmap entry only inside the BMP and outside
     // the PUA, so the glyph-deterministic PUA code points are never shadowed.
@@ -2945,7 +2951,8 @@ public:
     };
 
     write_pdf_body_begin(out, config(),
-                         pages_out.size() < m_document->collect_pages().size());
+                         pages_out.size() <
+                             m_render.document->collect_pages().size());
     out.write_element_begin("div", HtmlElementOptions().set_class("d"));
     std::size_t page_number = first_page_number;
     for (const SinglePageOut &page : pages_out) {
@@ -3614,27 +3621,31 @@ protected:
   /// a render holds that one, and a page script takes it to render.
   mutable std::mutex m_resources_mutex;
 
-  // Lazily initialized by `warmup()` (all guarded by `m_mutex`): one parse
-  // shared by the combined-document and per-page renders.
-  mutable std::mutex m_mutex;
-  mutable std::unique_ptr<pdf::DocumentParser> m_parser;
-  mutable std::unique_ptr<pdf::Document> m_document;
-  mutable std::unique_ptr<LinkResolver> m_link_resolver;
-  /// The rendered pages (`[page_range_begin, page_range_end)`) and the 0-based
-  /// document-global index of the first one.
-  mutable std::vector<pdf::Page *> m_pages;
-  mutable std::size_t m_first_page{0};
-  mutable HtmlViews m_views;
-  /// What pages rendered apart share: the number of each font, and the fonts
-  /// that have a file of their own.
-  mutable std::unordered_map<const pdf::Font *, std::uint32_t> m_font_ids;
-  mutable std::unordered_set<const pdf::Font *> m_font_files;
-  mutable std::unordered_map<const pdf::Font *, bool> m_font_usable;
-  mutable std::optional<std::vector<const pdf::Font *>> m_document_fonts;
   using FaceKey = std::tuple<const abstract::Font *, std::uint16_t, double>;
-  mutable std::map<FaceKey, const pdf::Font *> m_face_fonts;
-  /// The text of each page a search index has asked for.
-  mutable std::vector<std::optional<std::string>> m_page_texts;
+  /// One parse, which every view renders from, and what renders share: the
+  /// parser's object cache, the fonts and the page texts read so far.
+  struct Render final {
+    std::unique_ptr<pdf::DocumentParser> parser;
+    std::unique_ptr<pdf::Document> document;
+    std::unique_ptr<LinkResolver> link_resolver;
+    /// The rendered pages (`[page_range_begin, page_range_end)`) and the
+    /// 0-based document-global index of the first one.
+    std::vector<pdf::Page *> pages;
+    std::size_t first_page{0};
+    HtmlViews views;
+    /// What pages rendered apart share: the number of each font, and the
+    /// fonts that have a file of their own.
+    std::unordered_map<const pdf::Font *, std::uint32_t> font_ids;
+    std::unordered_set<const pdf::Font *> font_files;
+    std::unordered_map<const pdf::Font *, bool> font_usable;
+    std::optional<std::vector<const pdf::Font *>> document_fonts;
+    std::map<FaceKey, const pdf::Font *> face_fonts;
+    /// The text of each page a search index has asked for.
+    std::vector<std::optional<std::string>> page_texts;
+  };
+  /// Guards `m_render`, which `warmup` builds.
+  mutable std::mutex m_mutex;
+  mutable Render m_render;
 };
 
 void PageScriptResource::write_resource(std::ostream &os) const {

@@ -29,9 +29,10 @@ not fit its document only when it threw `UnsupportedOperation`.
 
 ## The internal side
 
-`internal::abstract::Document` gives a nullable adapter per type
-(`SpreadsheetAdapter`, `PresentationAdapter`, `DrawingAdapter`), as
-`ElementAdapter` gives one per element kind.
+`internal::abstract::Document` gives a nullable view per type
+(`SpreadsheetView`, `PresentationView`, `DrawingView`), as
+`ElementView` gives one per element kind, and an editor beside each
+where the engine edits.
 
 - An adapter is null for another type, and for an engine that models none of
   it (`.xls`, `.csv`, `.numbers`, `.ppt`, `.key`). The public handle

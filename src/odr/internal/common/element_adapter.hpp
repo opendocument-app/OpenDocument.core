@@ -9,11 +9,13 @@
 
 namespace odr::internal {
 
-/// Answers the `*_adapter(id)` hooks for the @p Adapters it is given, and
-/// inherits them: a hook whose adapter is in the pack returns `this` for its
-/// element type, the rest keep the abstract nullptr.
-template <typename... Adapters>
-class ElementAdapter : public abstract::ElementAdapter, public Adapters... {
+/// Answers the `*_view(id)` and `*_editor(id)` hooks for the views and
+/// editors in @p Interfaces, and inherits them: a hook whose interface is in
+/// the pack returns `this` for its element type, the rest keep nullptr.
+template <typename... Interfaces>
+class ElementAdapter : public abstract::ElementView,
+                       public abstract::ElementEditor,
+                       public Interfaces... {
 public:
   [[nodiscard]] bool element_is_unique(
       [[maybe_unused]] const ElementIdentifier element_id) const override {
@@ -28,106 +30,128 @@ public:
     return false;
   }
 
-  [[nodiscard]] const abstract::TextRootAdapter *
-  text_root_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::TextRootAdapter, ElementType::root>(element_id);
+  [[nodiscard]] const abstract::TextRootView *
+  text_root_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::TextRootView, ElementType::root>(element_id);
   }
-  [[nodiscard]] const abstract::SlideAdapter *
-  slide_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::SlideAdapter, ElementType::slide>(element_id);
+  [[nodiscard]] const abstract::SlideView *
+  slide_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::SlideView, ElementType::slide>(element_id);
   }
-  [[nodiscard]] const abstract::PageAdapter *
-  page_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::PageAdapter, ElementType::page>(element_id);
+  [[nodiscard]] const abstract::PageView *
+  page_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::PageView, ElementType::page>(element_id);
   }
-  [[nodiscard]] const abstract::SheetAdapter *
-  sheet_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::SheetAdapter, ElementType::sheet>(element_id);
+  [[nodiscard]] const abstract::SheetView *
+  sheet_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::SheetView, ElementType::sheet>(element_id);
   }
-  [[nodiscard]] const abstract::SheetCellAdapter *
-  sheet_cell_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::SheetCellAdapter, ElementType::sheet_cell>(
+  [[nodiscard]] const abstract::SheetCellView *
+  sheet_cell_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::SheetCellView, ElementType::sheet_cell>(element_id);
+  }
+  [[nodiscard]] const abstract::MasterPageView *
+  master_page_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::MasterPageView, ElementType::master_page>(
         element_id);
   }
-  [[nodiscard]] const abstract::MasterPageAdapter *
-  master_page_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::MasterPageAdapter, ElementType::master_page>(
+  [[nodiscard]] const abstract::LineBreakView *
+  line_break_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::LineBreakView, ElementType::line_break>(element_id);
+  }
+  [[nodiscard]] const abstract::ParagraphView *
+  paragraph_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::ParagraphView, ElementType::paragraph>(element_id);
+  }
+  [[nodiscard]] const abstract::SpanView *
+  span_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::SpanView, ElementType::span>(element_id);
+  }
+  [[nodiscard]] const abstract::TextView *
+  text_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::TextView, ElementType::text>(element_id);
+  }
+  [[nodiscard]] const abstract::LinkView *
+  link_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::LinkView, ElementType::link>(element_id);
+  }
+  [[nodiscard]] const abstract::BookmarkView *
+  bookmark_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::BookmarkView, ElementType::bookmark>(element_id);
+  }
+  [[nodiscard]] const abstract::AnnotationView *
+  annotation_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::AnnotationView, ElementType::annotation>(element_id);
+  }
+  [[nodiscard]] const abstract::ListView *
+  list_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::ListView, ElementType::list>(element_id);
+  }
+  [[nodiscard]] const abstract::ListItemView *
+  list_item_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::ListItemView, ElementType::list_item>(element_id);
+  }
+  [[nodiscard]] const abstract::TableView *
+  table_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::TableView, ElementType::table>(element_id);
+  }
+  [[nodiscard]] const abstract::TableColumnView *
+  table_column_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::TableColumnView, ElementType::table_column>(
         element_id);
   }
-  [[nodiscard]] const abstract::LineBreakAdapter *
-  line_break_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::LineBreakAdapter, ElementType::line_break>(
+  [[nodiscard]] const abstract::TableRowView *
+  table_row_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::TableRowView, ElementType::table_row>(element_id);
+  }
+  [[nodiscard]] const abstract::TableCellView *
+  table_cell_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::TableCellView, ElementType::table_cell>(element_id);
+  }
+  [[nodiscard]] const abstract::FrameView *
+  frame_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::FrameView, ElementType::frame>(element_id);
+  }
+  [[nodiscard]] const abstract::ImageView *
+  image_view(const ElementIdentifier element_id) const override {
+    return view_<abstract::ImageView, ElementType::image>(element_id);
+  }
+
+  [[nodiscard]] abstract::SheetEditor *
+  sheet_editor(const ElementIdentifier element_id) override {
+    return editor_<abstract::SheetEditor, ElementType::sheet>(element_id);
+  }
+  [[nodiscard]] abstract::ParagraphEditor *
+  paragraph_editor(const ElementIdentifier element_id) override {
+    return editor_<abstract::ParagraphEditor, ElementType::paragraph>(
         element_id);
   }
-  [[nodiscard]] const abstract::ParagraphAdapter *
-  paragraph_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::ParagraphAdapter, ElementType::paragraph>(
-        element_id);
+  [[nodiscard]] abstract::TextEditor *
+  text_editor(const ElementIdentifier element_id) override {
+    return editor_<abstract::TextEditor, ElementType::text>(element_id);
   }
-  [[nodiscard]] const abstract::SpanAdapter *
-  span_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::SpanAdapter, ElementType::span>(element_id);
+  [[nodiscard]] abstract::TableEditor *
+  table_editor(const ElementIdentifier element_id) override {
+    return editor_<abstract::TableEditor, ElementType::table>(element_id);
   }
-  [[nodiscard]] const abstract::TextAdapter *
-  text_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::TextAdapter, ElementType::text>(element_id);
-  }
-  [[nodiscard]] const abstract::LinkAdapter *
-  link_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::LinkAdapter, ElementType::link>(element_id);
-  }
-  [[nodiscard]] const abstract::BookmarkAdapter *
-  bookmark_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::BookmarkAdapter, ElementType::bookmark>(
-        element_id);
-  }
-  [[nodiscard]] const abstract::AnnotationAdapter *
-  annotation_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::AnnotationAdapter, ElementType::annotation>(
-        element_id);
-  }
-  [[nodiscard]] const abstract::ListAdapter *
-  list_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::ListAdapter, ElementType::list>(element_id);
-  }
-  [[nodiscard]] const abstract::ListItemAdapter *
-  list_item_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::ListItemAdapter, ElementType::list_item>(
-        element_id);
-  }
-  [[nodiscard]] const abstract::TableAdapter *
-  table_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::TableAdapter, ElementType::table>(element_id);
-  }
-  [[nodiscard]] const abstract::TableColumnAdapter *
-  table_column_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::TableColumnAdapter, ElementType::table_column>(
-        element_id);
-  }
-  [[nodiscard]] const abstract::TableRowAdapter *
-  table_row_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::TableRowAdapter, ElementType::table_row>(
-        element_id);
-  }
-  [[nodiscard]] const abstract::TableCellAdapter *
-  table_cell_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::TableCellAdapter, ElementType::table_cell>(
-        element_id);
-  }
-  [[nodiscard]] const abstract::FrameAdapter *
-  frame_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::FrameAdapter, ElementType::frame>(element_id);
-  }
-  [[nodiscard]] const abstract::ImageAdapter *
-  image_adapter(const ElementIdentifier element_id) const override {
-    return adapter_<abstract::ImageAdapter, ElementType::image>(element_id);
+  [[nodiscard]] abstract::FrameEditor *
+  frame_editor(const ElementIdentifier element_id) override {
+    return editor_<abstract::FrameEditor, ElementType::frame>(element_id);
   }
 
 private:
-  template <typename Adapter, ElementType type>
-  [[nodiscard]] const Adapter *
-  adapter_(const ElementIdentifier element_id) const {
-    if constexpr ((std::is_same_v<Adapter, Adapters> || ...)) {
+  template <typename Editor, ElementType type>
+  [[nodiscard]] Editor *editor_(const ElementIdentifier element_id) {
+    if constexpr ((std::is_same_v<Editor, Interfaces> || ...)) {
+      return element_type(element_id) == type ? this : nullptr;
+    } else {
+      return nullptr;
+    }
+  }
+
+  template <typename View, ElementType type>
+  [[nodiscard]] const View *view_(const ElementIdentifier element_id) const {
+    if constexpr ((std::is_same_v<View, Interfaces> || ...)) {
       return element_type(element_id) == type ? this : nullptr;
     } else {
       return nullptr;
@@ -136,8 +160,8 @@ private:
 };
 
 /// Navigates the tree of a registry whose `element_at(id)` yields the links.
-template <typename Registry, typename... Adapters>
-class RegistryElementAdapter : public ElementAdapter<Adapters...> {
+template <typename Registry, typename... Interfaces>
+class RegistryElementAdapter : public ElementAdapter<Interfaces...> {
 public:
   explicit RegistryElementAdapter(Registry &registry) : m_registry(&registry) {}
 

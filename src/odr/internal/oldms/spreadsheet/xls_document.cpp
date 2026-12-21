@@ -37,8 +37,8 @@ const StyleRegistry &Document::style_registry() const {
 namespace {
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::SheetAdapter, abstract::SheetCellAdapter,
-    abstract::ParagraphAdapter, abstract::TextAdapter>;
+    ElementRegistry, abstract::SheetView, abstract::SheetCellView,
+    abstract::ParagraphView, abstract::TextView>;
 
 class ElementAdapter final : public AdapterBase {
 public:
@@ -77,12 +77,6 @@ public:
       [[maybe_unused]] const ElementIdentifier element_id) const override {
     (void)element_id;
     return null_element_id;
-  }
-  void sheet_set_cell([[maybe_unused]] const ElementIdentifier element_id,
-                      [[maybe_unused]] const std::uint32_t column,
-                      [[maybe_unused]] const std::uint32_t row,
-                      [[maybe_unused]] const CellValue &value) const override {
-    throw UnsupportedOperation();
   }
   [[nodiscard]] TableStyle sheet_style(
       [[maybe_unused]] const ElementIdentifier element_id) const override {

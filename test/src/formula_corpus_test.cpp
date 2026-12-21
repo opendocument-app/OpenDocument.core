@@ -78,9 +78,9 @@ void evaluate_file(const TestFile &file, Tally &tally) {
       document_file->document();
   const std::optional<formula::Syntax> syntax =
       formula::syntax_of(document->file_type());
-  const abstract::ElementAdapter *adapter = document->element_adapter();
+  const abstract::ElementView *adapter = document->element_view();
   if (!syntax.has_value() || adapter == nullptr ||
-      document->spreadsheet_adapter() == nullptr) {
+      document->spreadsheet_view() == nullptr) {
     return;
   }
   const SheetCellSource source(*document);
@@ -92,7 +92,7 @@ void evaluate_file(const TestFile &file, Tally &tally) {
     if (adapter->element_type(sheet) != ElementType::sheet) {
       continue;
     }
-    adapter->sheet_adapter(sheet)->sheet_visit_formulas(
+    adapter->sheet_view(sheet)->sheet_visit_formulas(
         sheet, [&](const std::uint32_t column, const std::uint32_t row,
                    const TableDimensions &span, const bool array,
                    const std::string &text) {

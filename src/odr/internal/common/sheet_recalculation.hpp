@@ -22,10 +22,10 @@ struct SheetRecalculation final {
 
 /// Recalculates stale formulas and writes their results. See decision 11 in
 /// `docs/design/spreadsheet-editing.md` for invalidation rules.
-SheetRecalculation recalculate(const abstract::Document &document);
+SheetRecalculation recalculate(abstract::Document &document);
 
 /// Recalculates where an edit since the last recalculation left a formula
 /// stale. A document a recalculation cannot read keeps what its edits left.
-void recalculate_edits(const abstract::Document &document);
+void recalculate_edits(abstract::Document &document);
 
 } // namespace odr::internal

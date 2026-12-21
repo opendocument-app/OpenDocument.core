@@ -1329,8 +1329,8 @@ void html::write_sheet_body_attributes(const Document &document,
       syntax.has_value()) {
     clb("data-odr-formula-syntax",
         *syntax == formula::Syntax::opendocument ? "opendocument" : "ooxml");
-    const abstract::SpreadsheetAdapter *spreadsheet =
-        document.impl()->spreadsheet_adapter();
+    const abstract::SpreadsheetView *spreadsheet =
+        document.impl()->spreadsheet_view();
     clb("data-odr-formula-settings",
         xml::escape_attribute(formula_settings_json(
             spreadsheet != nullptr ? spreadsheet->spreadsheet_formula_settings()

@@ -35,8 +35,8 @@ const StyleRegistry &Document::style_registry() const {
 namespace {
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::TextRootAdapter, abstract::LineBreakAdapter,
-    abstract::ParagraphAdapter, abstract::SpanAdapter, abstract::TextAdapter>;
+    ElementRegistry, abstract::TextRootView, abstract::LineBreakView,
+    abstract::ParagraphView, abstract::SpanView, abstract::TextView>;
 
 class ElementAdapter final : public AdapterBase {
 public:

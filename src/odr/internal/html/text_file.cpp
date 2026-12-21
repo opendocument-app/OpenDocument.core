@@ -11,13 +11,13 @@
 #include <odr/internal/html/frontend.hpp>
 #include <odr/internal/html/html_service.hpp>
 #include <odr/internal/html/html_writer.hpp>
+#include <odr/internal/util/lazy.hpp>
 #include <odr/internal/util/stream_util.hpp>
 
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <memory>
-#include <mutex>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -420,11 +420,8 @@ protected:
     if (!m_text_file.is_savable()) {
       return nullptr;
     }
-    std::lock_guard lock(m_edit_mutex);
-    if (m_edit_session == nullptr) {
-      m_edit_session = std::make_shared<TextEditSession>(m_text_file);
-    }
-    return m_edit_session;
+    return m_edit_session.get(
+        [this] { return std::make_shared<TextEditSession>(m_text_file); });
   }
 
   [[nodiscard]] Lines read_lines() const {
@@ -446,16 +443,13 @@ protected:
   /// up to it again. Only a page that loads its chunks reads it, because an
   /// edit of the file changes the text under the service.
   [[nodiscard]] const Lines &lines() const {
-    std::call_once(m_lines_once, [this] { m_lines = read_lines(); });
-    return m_lines;
+    return m_lines.get([this] { return read_lines(); });
   }
 
-  mutable std::once_flag m_lines_once;
-  mutable Lines m_lines;
+  util::Lazy<Lines> m_lines;
 
   TextFile m_text_file;
-  mutable std::mutex m_edit_mutex;
-  mutable std::shared_ptr<abstract::HtmlEditSession> m_edit_session;
+  util::Lazy<std::shared_ptr<abstract::HtmlEditSession>> m_edit_session;
   /// The css and js this view links; empty of locations when the config embeds
   /// them.
   HtmlResources m_resources;

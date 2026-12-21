@@ -25,6 +25,7 @@
 #include <odr/internal/html/sheet.hpp>
 #include <odr/internal/html/style_registry.hpp>
 #include <odr/internal/util/document_util.hpp>
+#include <odr/internal/util/lazy.hpp>
 #include <odr/internal/util/number_util.hpp>
 #include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
@@ -32,10 +33,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -503,8 +504,8 @@ render(const Document &document, const HtmlConfig &config, const Logger &logger,
         styles.close();
         write_head(document, head_state, name, content_pixels);
       });
-  const abstract::SpreadsheetAdapter *spreadsheet =
-      document.impl()->spreadsheet_adapter();
+  const abstract::SpreadsheetView *spreadsheet =
+      document.impl()->spreadsheet_view();
   const std::vector<formula::Name> names =
       config.editable && spreadsheet != nullptr
           ? spreadsheet->spreadsheet_formula_names()
@@ -540,7 +541,7 @@ std::string identifiers(const std::span<const ElementIdentifier> list) {
 /// The `<template>` of an inserted sheet, rendered from a new workbook. It also
 /// states the sheets that cannot be removed.
 void write_sheet_template(const Document &document,
-                          const abstract::SpreadsheetAdapter &sheets,
+                          const abstract::SpreadsheetView &sheets,
                           const WritingState &state) {
   const std::vector<ElementIdentifier> kept_sheets =
       sheets.spreadsheet_kept_sheets();
@@ -571,16 +572,16 @@ void write_sheet_template(const Document &document,
 /// an insert copies, so the page draws what replay makes.
 void write_edit_templates(const Document &document, const WritingState &state) {
   const abstract::Document &impl = *document.impl();
-  if (const abstract::SpreadsheetAdapter *sheets = impl.spreadsheet_adapter();
+  if (const abstract::SpreadsheetView *sheets = impl.spreadsheet_view();
       sheets != nullptr) {
     write_sheet_template(document, *sheets, state);
     return;
   }
   ElementIdentifier box_id = null_element_id;
-  if (const abstract::PresentationAdapter *slides = impl.presentation_adapter();
+  if (const abstract::PresentationView *slides = impl.presentation_view();
       slides != nullptr) {
     box_id = slides->presentation_text_box_layout();
-  } else if (const abstract::DrawingAdapter *pages = impl.drawing_adapter();
+  } else if (const abstract::DrawingView *pages = impl.drawing_view();
              pages != nullptr) {
     box_id = pages->drawing_text_box_layout();
   }
@@ -660,12 +661,7 @@ public:
   /// Measured on demand: a walk over the cells, and most hosts never ask.
   [[nodiscard]] const std::optional<HtmlSheetCut> &
   sheet_cut(const HtmlConfig &config) const {
-    std::lock_guard lock(m_cut_mutex);
-    if (!m_cut_measured) {
-      m_cut = measure_sheet_cut(config);
-      m_cut_measured = true;
-    }
-    return m_cut;
+    return m_cut.get([&] { return measure_sheet_cut(config); });
   }
 
 protected:
@@ -678,9 +674,7 @@ protected:
   Document m_document;
 
 private:
-  mutable std::mutex m_cut_mutex;
-  mutable std::optional<HtmlSheetCut> m_cut;
-  mutable bool m_cut_measured = false;
+  util::Lazy<std::optional<HtmlSheetCut>> m_cut;
 };
 
 class HtmlFragmentView final : public abstract::HtmlView {
@@ -780,18 +774,15 @@ public:
 
   const HtmlViews &list_views() const override { return m_views; }
 
-  void warmup() const override {
-    std::lock_guard lock(m_mutex);
+  void warmup() const override { std::ignore = resources(); }
 
-    if (m_warm) {
-      return;
-    }
-
-    NullStream null;
-    HtmlWriter out(null, config());
-    m_resources = write_document(out);
-
-    m_warm = true;
+  /// What a render of the whole document links.
+  [[nodiscard]] const HtmlResources &resources() const {
+    return m_resources.get([this] {
+      NullStream null;
+      HtmlWriter out(null, config());
+      return write_document(out);
+    });
   }
 
   bool exists(const std::string &path) const override {
@@ -801,9 +792,7 @@ public:
       return true;
     }
 
-    warmup();
-
-    return resource_at(m_resources, path) != nullptr;
+    return resource_at(resources(), path) != nullptr;
   }
 
   std::string mimetype(const std::string &path) const override {
@@ -813,9 +802,7 @@ public:
       return "text/html";
     }
 
-    warmup();
-
-    if (const odr::HtmlResource *resource = resource_at(m_resources, path);
+    if (const odr::HtmlResource *resource = resource_at(resources(), path);
         resource != nullptr) {
       return resource->mime_type();
     }
@@ -832,9 +819,7 @@ public:
       }
     }
 
-    warmup();
-
-    if (const odr::HtmlResource *resource = resource_at(m_resources, path);
+    if (const odr::HtmlResource *resource = resource_at(resources(), path);
         resource != nullptr) {
       resource->write_resource(out);
       return;
@@ -881,11 +866,8 @@ public:
     if (!m_document.is_editable()) {
       return nullptr;
     }
-    std::lock_guard lock(m_mutex);
-    if (m_edit_session == nullptr) {
-      m_edit_session = std::make_shared<DocumentEditSession>(m_document);
-    }
-    return m_edit_session;
+    return m_edit_session.get(
+        [this] { return std::make_shared<DocumentEditSession>(m_document); });
   }
 
 protected:
@@ -894,10 +876,8 @@ protected:
 
   HtmlViews m_views;
 
-  mutable std::mutex m_mutex;
-  mutable std::shared_ptr<abstract::HtmlEditSession> m_edit_session;
-  mutable bool m_warm = false;
-  mutable HtmlResources m_resources;
+  util::Lazy<std::shared_ptr<abstract::HtmlEditSession>> m_edit_session;
+  util::Lazy<HtmlResources> m_resources;
 };
 
 /// Only a paragraph carries a break: one inside a table or a frame could not

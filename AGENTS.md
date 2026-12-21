@@ -25,8 +25,9 @@ bytes ─▶ magic / open_strategy ─▶ DecodedFile ─▶ Document ─▶ Ele
    no signature (markdown).
 2. Decode. A document file yields an `abstract::Document`.
 3. Element tree. A `Document` exposes a root `ElementIdentifier` and an
-   `abstract::ElementAdapter`. The public handles in `src/odr/document_element.hpp`
-   (`Element`, `Paragraph`, `Text`, `Frame`, ...) delegate to the adapter.
+   `abstract::ElementView`. The public handles in `src/odr/document_element.hpp`
+   (`Element`, `Paragraph`, `Text`, `Frame`, ...) read through it and edit
+   through the document's `abstract::ElementEditor`.
 4. Render. `internal/html/` walks the public element API and writes HTML.
    Entry: `odr::html::translate(...)` returns an `HtmlService`.
 
@@ -46,13 +47,18 @@ A compact example is `rtf/rtf_element_registry.*` plus `rtf/rtf_document.cpp`.
   plus one. `csv` packs a kind, a row and a column into it. An engine that wants
   a narrower id passes it as the registry's `Id` (`odf::StoredId`) and widens
   at the boundary.
-- `internal::RegistryElementAdapter<Registry, Adapters...>` implements the tree
-  navigation. Its base `internal::ElementAdapter<Adapters...>` answers every
-  `*_adapter(id)` hook from the adapters in the pack. An engine lists the
-  adapters and writes no hook. `element_is_unique` and
+- `internal::RegistryElementAdapter<Registry, Interfaces...>` implements the
+  tree navigation. Its base `internal::ElementAdapter<Interfaces...>` answers
+  every `*_view(id)` and `*_editor(id)` hook from the views and editors in the
+  pack. An engine lists them and writes no hook. `element_is_unique` and
   `element_is_self_locatable` default to true, `element_is_editable` to false.
   Override only where that is wrong. An engine with no registry (`csv`) derives
   from `internal::ElementAdapter` and writes its own navigation.
+- Reading and editing are separate interfaces. Every `*View` method is
+  `const`, every `*Editor` method (`ElementEditor`, `SheetEditor`,
+  `SpreadsheetEditor`, ...) is not. An engine that edits a type puts its editor
+  in the same pack, and `create_adapters` hands the same object out as
+  `element_editor` and friends. A read-only engine lists no editor.
 
 Removing XML elements retires their ids until a restore brings them back
 (`xml/AGENTS.md`). After the first removal, registry lookups check ancestors
@@ -74,7 +80,7 @@ Two model rules that every engine follows:
 | Path | What |
 |------|------|
 | `src/odr/*.hpp` | Public API. `odr.hpp` is the entry; one header per area (`file`, `document`, `document_element`, `html`, `text`, `pdf`, `style`, ...). |
-| `src/odr/internal/abstract/` | Core interfaces: `File`, `DecodedFile`, `Document`, `ElementAdapter`, `Filesystem`, `Archive`, `HtmlService`. |
+| `src/odr/internal/abstract/` | Core interfaces: `File`, `DecodedFile`, `Document`, `ElementView` and the editors, `Filesystem`, `Archive`, `HtmlService`. |
 | `src/odr/internal/common/` | Shared implementations: `Path`, base `Document`, `ElementRegistry`, `ElementAdapter`, filesystem, style, table cursor, `TextCursor`, `SheetDependencies`, `SheetEdits`, temp files. |
 | `src/odr/internal/util/` | Helpers: byte stream, string, stream, document, number. |
 | `src/odr/internal/encoding/` | Legacy text encodings: detection and transcoding to UTF-8. |
@@ -183,6 +189,12 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
   for index-like values (`std::size_t`) or where an API forces them.
 - Use `std::array`, never a C array.
 - Mark locals, parameters and members `const` where they do not mutate.
+- `const` is deep on an object that owns state (an engine `Document`, its
+  adapter): a `const` method changes nothing a caller can observe, even
+  through a `pugi::xml_node`. A handle that points at state it does not own
+  (`Element`, `odr::Document`, `pugi::xml_node`, `xml::TreeEditor`) is
+  pointer-like: its `const` says nothing about what it points at. `mutable`
+  is only for a lock or a memoized value (`util::Lazy`).
 - For `std::optional` and similar value-or-error types, test presence with
   `.has_value()`. Access the value with `.value()`, or use `*` and `->` where
   they read more naturally.

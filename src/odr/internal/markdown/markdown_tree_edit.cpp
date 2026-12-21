@@ -12,6 +12,30 @@
 
 namespace odr::internal::markdown {
 
+namespace {
+
+bool is_item(const ElementRegistry &registry,
+             const ElementIdentifier element_id) {
+  return element_id != null_element_id &&
+         registry.element_at(element_id).type == ElementType::list_item;
+}
+
+std::uint32_t depth(const ElementRegistry &registry,
+                    const ElementIdentifier item_id) {
+  std::uint32_t result = 0;
+  for (ElementIdentifier at_id =
+           registry.element_at(registry.element_at(item_id).parent_id)
+               .parent_id;
+       is_item(registry, at_id);
+       at_id = registry.element_at(registry.element_at(at_id).parent_id)
+                   .parent_id) {
+    ++result;
+  }
+  return result;
+}
+
+} // namespace
+
 ElementIdentifier TreeEditor::split(const ElementIdentifier element_id,
                                     const ElementIdentifier after_id) const {
   check_split_(element_id, after_id);
@@ -177,18 +201,6 @@ void TreeEditor::renumber(const ElementIdentifier element_id) const {
   }
 }
 
-std::optional<ParagraphList>
-TreeEditor::paragraph_list(const ElementIdentifier paragraph_id) const {
-  const ElementIdentifier item_id =
-      m_registry->element_at(paragraph_id).parent_id;
-  if (!is_item_(item_id)) {
-    return std::nullopt;
-  }
-  const ElementIdentifier list_id = m_registry->element_at(item_id).parent_id;
-  return ParagraphList(m_registry->list_element_at(list_id).type,
-                       depth_(item_id));
-}
-
 bool TreeEditor::is_in_lists_of_(const ElementIdentifier item_id,
                                  const ListType type,
                                  const std::uint32_t level) const {
@@ -219,7 +231,8 @@ void TreeEditor::set_list(const ElementIdentifier paragraph_id,
       throw UnsupportedOperation();
     }
   }
-  const std::optional<ParagraphList> current = paragraph_list(paragraph_id);
+  const std::optional<ParagraphList> current =
+      markdown::paragraph_list(*m_registry, paragraph_id);
   if (list.has_value() && current.has_value() &&
       current->type() == list->type() && current->level() == list->level()) {
     return;
@@ -259,21 +272,6 @@ void TreeEditor::set_list(const ElementIdentifier paragraph_id,
       renumber(id);
     }
   }
-}
-
-std::optional<std::uint32_t>
-TreeEditor::list_start(const ElementIdentifier paragraph_id) const {
-  const ElementIdentifier item_id =
-      m_registry->element_at(paragraph_id).parent_id;
-  if (!is_item_(item_id) ||
-      m_registry->element_at(item_id).first_child_id != paragraph_id ||
-      m_registry->element_at(item_id).previous_sibling_id != null_element_id) {
-    return std::nullopt;
-  }
-  const ElementRegistry::List &list =
-      m_registry->list_element_at(m_registry->element_at(item_id).parent_id);
-  return list.type == ListType::ordered ? std::optional(list.start)
-                                        : std::nullopt;
 }
 
 void TreeEditor::set_list_start(
@@ -476,8 +474,7 @@ void TreeEditor::renumber_list_(const ElementIdentifier list_id) const {
 }
 
 bool TreeEditor::is_item_(const ElementIdentifier element_id) const {
-  return element_id != null_element_id &&
-         m_registry->element_at(element_id).type == ElementType::list_item;
+  return is_item(*m_registry, element_id);
 }
 
 bool TreeEditor::is_list_of_(const ElementIdentifier element_id,
@@ -488,16 +485,7 @@ bool TreeEditor::is_list_of_(const ElementIdentifier element_id,
 }
 
 std::uint32_t TreeEditor::depth_(const ElementIdentifier item_id) const {
-  std::uint32_t depth = 0;
-  for (ElementIdentifier at_id =
-           m_registry->element_at(m_registry->element_at(item_id).parent_id)
-               .parent_id;
-       is_item_(at_id);
-       at_id = m_registry->element_at(m_registry->element_at(at_id).parent_id)
-                   .parent_id) {
-    ++depth;
-  }
-  return depth;
+  return depth(*m_registry, item_id);
 }
 
 ElementIdentifier
@@ -710,3 +698,34 @@ void TreeEditor::move_into_(const ElementIdentifier element_id,
 }
 
 } // namespace odr::internal::markdown
+
+namespace odr::internal {
+
+std::optional<ParagraphList>
+markdown::paragraph_list(const ElementRegistry &registry,
+                         const ElementIdentifier paragraph_id) {
+  const ElementIdentifier item_id = registry.element_at(paragraph_id).parent_id;
+  if (!is_item(registry, item_id)) {
+    return std::nullopt;
+  }
+  const ElementIdentifier list_id = registry.element_at(item_id).parent_id;
+  return ParagraphList(registry.list_element_at(list_id).type,
+                       depth(registry, item_id));
+}
+
+std::optional<std::uint32_t>
+markdown::list_start(const ElementRegistry &registry,
+                     const ElementIdentifier paragraph_id) {
+  const ElementIdentifier item_id = registry.element_at(paragraph_id).parent_id;
+  if (!is_item(registry, item_id) ||
+      registry.element_at(item_id).first_child_id != paragraph_id ||
+      registry.element_at(item_id).previous_sibling_id != null_element_id) {
+    return std::nullopt;
+  }
+  const ElementRegistry::List &list =
+      registry.list_element_at(registry.element_at(item_id).parent_id);
+  return list.type == ListType::ordered ? std::optional(list.start)
+                                        : std::nullopt;
+}
+
+} // namespace odr::internal

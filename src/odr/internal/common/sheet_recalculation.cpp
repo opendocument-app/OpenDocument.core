@@ -96,56 +96,26 @@ formula::Settings recalculating(formula::Settings settings) {
   return settings;
 }
 
-/// The cells as a recalculation reads them: a stale formula cell computed on
-/// demand, every other one as the file caches it.
-class StaleCells final : public formula::CellSource {
+/// Computes the stale formula cells on demand and reads every other one as
+/// the file caches it.
+class Recalculator final {
 public:
-  StaleCells(const SheetCellSource *base,
-             const std::unordered_map<SheetPosition, Formula> *formulas,
-             std::unordered_set<SheetPosition> stale)
+  Recalculator(const SheetCellSource *base,
+               const std::unordered_map<SheetPosition, Formula> *formulas,
+               std::unordered_set<SheetPosition> stale)
       : m_base{base}, m_settings{recalculating(base->settings())},
         m_formulas{formulas}, m_stale{std::move(stale)},
         m_stale_ordered(m_stale.begin(), m_stale.end()) {
     std::ranges::sort(m_stale_ordered);
   }
-
-  [[nodiscard]] std::optional<std::uint32_t>
-  sheet(const std::string_view name) const noexcept override {
-    return m_base->sheet(name);
-  }
-  [[nodiscard]] bool
-  is_missing_sheet(const std::string_view name) const noexcept override {
-    return m_base->is_missing_sheet(name);
-  }
-  /// A stale cell is computed where its position is read, so an area holding
-  /// one is read position by position.
-  [[nodiscard]] formula::Result<void> for_each_cell(
-      const formula::Area &area,
-      const std::function<formula::Result<void>(
-          const SheetPosition &, const std::optional<formula::Value> &)> &visit)
-      const noexcept override {
-    if (holds_stale(area)) {
-      return CellSource::for_each_cell(area, visit);
-    }
-    return m_base->for_each_cell(area, visit);
-  }
-  [[nodiscard]] TableDimensions
-  extent(const std::uint32_t sheet) const noexcept override {
-    return m_base->extent(sheet);
-  }
-  [[nodiscard]] std::optional<formula::Node>
-  name(const std::string_view name,
-       const std::uint32_t sheet) const noexcept override {
-    return m_base->name(name, sheet);
-  }
-  [[nodiscard]] std::optional<std::uint32_t>
-  external_sheet(const std::string_view document,
-                 const std::string_view sheet) const noexcept override {
-    return m_base->external_sheet(document, sheet);
-  }
+  Recalculator(const Recalculator &) = delete;
+  Recalculator(Recalculator &&) = delete;
+  Recalculator &operator=(const Recalculator &) = delete;
+  Recalculator &operator=(Recalculator &&) = delete;
+  ~Recalculator() = default;
 
   [[nodiscard]] std::optional<formula::Value>
-  cell(const SheetPosition &position) const noexcept override {
+  cell(const SheetPosition &position) noexcept {
     const auto formula = m_formulas->find(position);
     if (!m_stale.contains(position) || formula == m_formulas->end()) {
       return m_base->cell(position);
@@ -190,8 +160,8 @@ public:
     const std::optional<formula::Value> result =
         entry.array.has_value()
             ? fill(*entry.array, formula::evaluate_array(*entry.node, position,
-                                                         *this, m_settings))
-            : formula::evaluate(*entry.node, position, *this, m_settings);
+                                                         m_cells, m_settings))
+            : formula::evaluate(*entry.node, position, m_cells, m_settings);
     m_stack.pop_back();
     // a result the depth limit cut short is computed again
     if (!m_frontier.has_value()) {
@@ -206,7 +176,7 @@ public:
 
   /// Computes deep chains in bounded chunks, retaining their ancestors for
   /// cycle detection across the depth limit.
-  std::optional<formula::Value> compute(const SheetPosition &position) const {
+  std::optional<formula::Value> compute(const SheetPosition &position) {
     std::vector<std::pair<SheetPosition, std::size_t>> pending{{position, 0}};
     while (true) {
       const std::optional<formula::Value> result = cell(pending.back().first);
@@ -230,7 +200,7 @@ public:
   /// each of their cells in reading order, from what it holds, until none
   /// changes by the difference. Each result is computed again after it. False
   /// where the document computes no cycle, or meets none.
-  bool iterate() const {
+  bool iterate() {
     if (!m_settings.iteration.has_value() || m_circular.empty()) {
       return false;
     }
@@ -334,7 +304,7 @@ private:
 
   /// One group of @p cycle cells, swept as @p iteration states.
   void iterate(const std::vector<SheetPosition> &cycle,
-               const formula::Iteration &iteration) const {
+               const formula::Iteration &iteration) {
     bool converged = false;
     bool answered = true;
     for (std::uint32_t step = 0;
@@ -346,7 +316,7 @@ private:
         const Formula &entry = m_formulas->at(position);
         std::optional<formula::Value> value =
             entry.node.has_value() && !entry.spanned && !entry.array.has_value()
-                ? formula::evaluate(*entry.node, position, *this, m_settings)
+                ? formula::evaluate(*entry.node, position, m_cells, m_settings)
                 : std::nullopt;
         std::optional<formula::Value> &previous = m_iterated[position];
         if (!value.has_value() || !previous.has_value()) {
@@ -382,7 +352,7 @@ private:
   }
 
   /// Drops every result computed so far, so each is computed again.
-  void forget() const {
+  void forget() {
     m_results.clear();
     m_stack.clear();
     m_ancestors.clear();
@@ -393,7 +363,7 @@ private:
   /// Notes what @p result puts in each cell of @p span past its first, and
   /// gives what it puts in the first.
   std::optional<formula::Value>
-  fill(const Span &span, const std::optional<formula::Matrix> &result) const {
+  fill(const Span &span, const std::optional<formula::Matrix> &result) {
     if (m_frontier.has_value()) {
       return std::nullopt; // cut short, so computed again
     }
@@ -433,16 +403,64 @@ private:
   std::unordered_set<SheetPosition> m_stale;
   /// The stale positions in reading order.
   std::vector<SheetPosition> m_stale_ordered;
-  mutable std::unordered_map<SheetPosition, std::optional<formula::Value>>
-      m_results;
-  mutable std::vector<SheetPosition> m_stack;
-  mutable std::vector<SheetPosition> m_ancestors;
-  mutable std::vector<SheetPosition> m_frontier_path;
-  mutable std::unordered_set<SheetPosition> m_circular;
+  std::unordered_map<SheetPosition, std::optional<formula::Value>> m_results;
+  std::vector<SheetPosition> m_stack;
+  std::vector<SheetPosition> m_ancestors;
+  std::vector<SheetPosition> m_frontier_path;
+  std::unordered_set<SheetPosition> m_circular;
   /// The values a cycle's cells took, which the document's settings computed.
-  mutable std::unordered_map<SheetPosition, std::optional<formula::Value>>
-      m_iterated;
-  mutable std::optional<SheetPosition> m_frontier;
+  std::unordered_map<SheetPosition, std::optional<formula::Value>> m_iterated;
+  std::optional<SheetPosition> m_frontier;
+
+  /// What a formula reads: the cells, a stale one computed where it is read.
+  class Cells final : public formula::CellSource {
+  public:
+    explicit Cells(Recalculator *recalculator) : m_recalculator{recalculator} {}
+
+    [[nodiscard]] std::optional<std::uint32_t>
+    sheet(const std::string_view name) const noexcept override {
+      return m_recalculator->m_base->sheet(name);
+    }
+    [[nodiscard]] bool
+    is_missing_sheet(const std::string_view name) const noexcept override {
+      return m_recalculator->m_base->is_missing_sheet(name);
+    }
+    /// A stale cell is computed where its position is read, so an area holding
+    /// one is read position by position.
+    [[nodiscard]] formula::Result<void> for_each_cell(
+        const formula::Area &area,
+        const std::function<formula::Result<void>(
+            const SheetPosition &, const std::optional<formula::Value> &)>
+            &visit) const noexcept override {
+      if (m_recalculator->holds_stale(area)) {
+        return CellSource::for_each_cell(area, visit);
+      }
+      return m_recalculator->m_base->for_each_cell(area, visit);
+    }
+    [[nodiscard]] TableDimensions
+    extent(const std::uint32_t sheet) const noexcept override {
+      return m_recalculator->m_base->extent(sheet);
+    }
+    [[nodiscard]] std::optional<formula::Node>
+    name(const std::string_view name,
+         const std::uint32_t sheet) const noexcept override {
+      return m_recalculator->m_base->name(name, sheet);
+    }
+    [[nodiscard]] std::optional<std::uint32_t>
+    external_sheet(const std::string_view document,
+                   const std::string_view sheet) const noexcept override {
+      return m_recalculator->m_base->external_sheet(document, sheet);
+    }
+
+    [[nodiscard]] std::optional<formula::Value>
+    cell(const SheetPosition &position) const noexcept override {
+      return m_recalculator->cell(position);
+    }
+
+  private:
+    Recalculator *m_recalculator{nullptr};
+  };
+  Cells m_cells{this};
 };
 
 /// @p value as a cell states it. A number is the serial the formula computes
@@ -470,9 +488,8 @@ CellValue cell_value_of(const formula::Value &value) {
 
 namespace odr {
 
-void internal::recalculate_edits(const abstract::Document &document) {
-  const abstract::SpreadsheetAdapter *spreadsheet =
-      document.spreadsheet_adapter();
+void internal::recalculate_edits(abstract::Document &document) {
+  abstract::SpreadsheetEditor *spreadsheet = document.spreadsheet_editor();
   if (spreadsheet == nullptr) {
     return;
   }
@@ -489,14 +506,15 @@ void internal::recalculate_edits(const abstract::Document &document) {
 }
 
 internal::SheetRecalculation
-internal::recalculate(const abstract::Document &document) {
+internal::recalculate(abstract::Document &document) {
   SheetRecalculation result;
   const std::optional<formula::Syntax> syntax =
       formula::syntax_of(document.file_type());
-  const abstract::ElementAdapter *adapter = document.element_adapter();
-  const abstract::SpreadsheetAdapter *spreadsheet =
-      document.spreadsheet_adapter();
-  if (!syntax.has_value() || adapter == nullptr || spreadsheet == nullptr) {
+  const abstract::ElementView *view = document.element_view();
+  abstract::ElementEditor *editor = document.element_editor();
+  abstract::SpreadsheetEditor *spreadsheet = document.spreadsheet_editor();
+  if (!syntax.has_value() || view == nullptr || editor == nullptr ||
+      spreadsheet == nullptr) {
     return result;
   }
   const SheetCellSource source(document);
@@ -510,7 +528,7 @@ internal::recalculate(const abstract::Document &document) {
   for (std::uint32_t index = 0; index < source.sheets().size(); ++index) {
     const ElementIdentifier sheet_id = source.sheets()[index].identifier();
     sheet_index.emplace(sheet_id, index);
-    adapter->sheet_adapter(sheet_id)->sheet_visit_formulas(
+    view->sheet_view(sheet_id)->sheet_visit_formulas(
         sheet_id, [&](const std::uint32_t column, const std::uint32_t row,
                       const TableDimensions &span, const bool array,
                       const std::string &text) {
@@ -600,7 +618,7 @@ internal::recalculate(const abstract::Document &document) {
 
   // every result is computed before any is written: the source reads the
   // results the file caches
-  const StaleCells cells(&source, &formulas, std::move(stale_set));
+  Recalculator cells(&source, &formulas, std::move(stale_set));
   struct Computed final {
     SheetPosition position{};
     std::optional<formula::Value> before{};
@@ -635,8 +653,11 @@ internal::recalculate(const abstract::Document &document) {
   for (const auto &[position, before, value] : computed) {
     const Formula &formula = formulas.at(position);
     const ElementIdentifier sheet_id = formula.sheet_id;
-    const abstract::SheetAdapter *sheet = adapter->sheet_adapter(sheet_id);
+    abstract::SheetEditor *sheet = editor->sheet_editor(sheet_id);
     const auto set = [&](const CellValue &cell_value) {
+      if (sheet == nullptr) {
+        throw UnsupportedOperation();
+      }
       if (formula.output) {
         sheet->sheet_set_array_result(sheet_id, position.cell.column,
                                       position.cell.row, cell_value);
