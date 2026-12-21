@@ -2412,6 +2412,26 @@ TEST(DocumentEdit, docx_list_structure_refuses_edits_without_mutation) {
   EXPECT_EQ(text_of(reopened(document).root_element()), "editedtwo");
 }
 
+TEST(DocumentEdit, every_way_to_an_element_keeps_it_editable) {
+  const Document document = docx_of(R"(<w:p><w:r><w:t>one</w:t></w:r></w:p>)"
+                                    R"(<w:p><w:r><w:t>two</w:t></w:r></w:p>)");
+  const auto first_text = [](Element element) {
+    while (element && element.type() != ElementType::text) {
+      element = element.first_child();
+    }
+    return element;
+  };
+  const Element second = nth_paragraph(document, 1);
+  first_text(second.previous_sibling()).as_text().set_content("a");
+  for (const Element child : second.children()) {
+    first_text(child).as_text().set_content("b");
+  }
+  first_text(second.parent().first_child().next_sibling())
+      .as_text()
+      .set_content("c");
+  EXPECT_EQ(text_of(reopened(document).root_element()), "ac");
+}
+
 TEST(DocumentEdit, docx_appends_only_to_inline_containers) {
   const Document document = docx_of(
       R"(<w:tbl><w:tr><w:tc><w:p><w:r><w:t>one</w:t></w:r></w:p></w:tc></w:tr></w:tbl>)");

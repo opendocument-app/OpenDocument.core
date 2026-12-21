@@ -16,7 +16,7 @@
 
 namespace odr::internal::abstract {
 class Document;
-class ParagraphAdapter;
+class ParagraphView;
 struct NewAnnotation;
 } // namespace odr::internal::abstract
 
@@ -290,7 +290,7 @@ private:
   [[nodiscard]] LineBreak insert_line_break_(const Text &anchor,
                                              Placement where) const;
 
-  [[nodiscard]] const internal::abstract::ParagraphAdapter *
+  [[nodiscard]] const internal::abstract::ParagraphView *
   paragraphs_(const Paragraph &paragraph, ElementIdentifier &identifier) const;
 
   friend DocumentFile;

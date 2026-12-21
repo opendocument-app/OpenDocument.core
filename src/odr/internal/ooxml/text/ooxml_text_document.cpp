@@ -608,13 +608,13 @@ std::string Document::restart_numbering(const std::string &num_id,
 namespace {
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::TextRootAdapter, abstract::LineBreakAdapter,
-    abstract::ParagraphAdapter, abstract::SpanAdapter, abstract::TextAdapter,
-    abstract::LinkAdapter, abstract::BookmarkAdapter,
-    abstract::AnnotationAdapter, abstract::ListAdapter,
-    abstract::ListItemAdapter, abstract::TableAdapter,
-    abstract::TableColumnAdapter, abstract::TableRowAdapter,
-    abstract::TableCellAdapter, abstract::FrameAdapter, abstract::ImageAdapter>;
+    ElementRegistry, abstract::TextRootView, abstract::LineBreakView,
+    abstract::ParagraphView, abstract::SpanView, abstract::TextView,
+    abstract::LinkView, abstract::BookmarkView, abstract::AnnotationView,
+    abstract::ListView, abstract::ListItemView, abstract::TableView,
+    abstract::TableColumnView, abstract::TableRowView, abstract::TableCellView,
+    abstract::FrameView, abstract::ImageView, abstract::ParagraphEditor,
+    abstract::TextEditor, abstract::TableEditor, abstract::FrameEditor>;
 
 using TreeEditor = xml::TreeEditor<ElementRegistry>;
 
@@ -834,7 +834,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   paragraph_split(const ElementIdentifier element_id,
-                  const ElementIdentifier after_id) const override {
+                  const ElementIdentifier after_id) override {
     const TreeEditor editor(*m_registry);
     const ElementIdentifier next_id = editor.split(element_id, after_id);
     // [ECMA-376] 17.6.18: the last paragraph of a section holds it
@@ -848,7 +848,7 @@ public:
     return next_id;
   }
 
-  void paragraph_merge_next(const ElementIdentifier element_id) const override {
+  void paragraph_merge_next(const ElementIdentifier element_id) override {
     const TreeEditor editor(*m_registry);
     const ElementIdentifier next_id = editor.next_across_lists(element_id);
     if (next_id == null_element_id ||
@@ -863,14 +863,14 @@ public:
 
   void paragraph_unmerge(const ElementIdentifier element_id,
                          const ElementIdentifier after_id,
-                         const ElementIdentifier next_id) const override {
+                         const ElementIdentifier next_id) override {
     TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
     return_section_(get_node(element_id), get_node(next_id));
     renumber_lists_();
   }
 
   [[nodiscard]] ElementIdentifier
-  paragraph_insert_after(const ElementIdentifier element_id) const override {
+  paragraph_insert_after(const ElementIdentifier element_id) override {
     const ElementIdentifier new_id =
         TreeEditor(*m_registry).insert_sibling_after(element_id);
     get_node(new_id).child("w:pPr").remove_child("w:sectPr");
@@ -883,7 +883,7 @@ public:
   [[nodiscard]] ElementIdentifier
   paragraph_insert_table_before(const ElementIdentifier element_id,
                                 const std::uint32_t rows,
-                                const std::uint32_t columns) const override {
+                                const std::uint32_t columns) override {
     // twentieths of a point
     const auto twips = [](const double cm) {
       return std::to_string(std::lround(cm / 2.54 * 1440));
@@ -944,9 +944,8 @@ public:
         .with_style(std::move(num_id));
   }
 
-  void
-  paragraph_set_list(const ElementIdentifier element_id,
-                     const std::optional<ParagraphList> &list) const override {
+  void paragraph_set_list(const ElementIdentifier element_id,
+                          const std::optional<ParagraphList> &list) override {
     if (element_type(element_id) != ElementType::paragraph) {
       throw std::invalid_argument("only a paragraph is a list item");
     }
@@ -995,9 +994,9 @@ public:
                : std::nullopt;
   }
 
-  void paragraph_set_list_start(
-      const ElementIdentifier element_id,
-      const std::optional<std::uint32_t> start) const override {
+  void
+  paragraph_set_list_start(const ElementIdentifier element_id,
+                           const std::optional<std::uint32_t> start) override {
     const pugi::xml_node node = get_node(element_id);
     const std::string num_id = list_num_id(node);
     if (list_level(node) > 0 || kind_of_(num_id, 0) != ListType::ordered) {
@@ -1031,7 +1030,7 @@ public:
   }
 
   void paragraph_set_list_label(const ElementIdentifier element_id,
-                                const ListLabel &label) const override {
+                                const ListLabel &label) override {
     const pugi::xml_node node = get_node(element_id);
     m_document->set_numbering_label(list_num_id(node), list_level(node), label);
     renumber_lists_();
@@ -1046,7 +1045,7 @@ public:
     return get_intermediate_style(element_id).text_style;
   }
   void paragraph_set_style(const ElementIdentifier element_id,
-                           const ParagraphStyle &style) const override {
+                           const ParagraphStyle &style) override {
     if (!style.text_align.has_value()) {
       throw std::invalid_argument("paragraph alignment is missing");
     }
@@ -1084,7 +1083,7 @@ public:
     return result;
   }
   void text_set_content(const ElementIdentifier element_id,
-                        const std::string &text) const override {
+                        const std::string &text) override {
     ElementRegistry::Element &element = m_registry->element_at(element_id);
     ElementRegistry::Text &text_element =
         m_registry->text_element_at(element_id);
@@ -1102,7 +1101,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   text_insert(const ElementIdentifier element_id, const Placement where,
-              const std::string &text) const override {
+              const std::string &text) override {
     const ElementRegistry::Text &anchor =
         m_registry->text_element_at(element_id);
     const pugi::xml_node first = get_node(element_id);
@@ -1125,13 +1124,13 @@ public:
   /// [ECMA-376] 17.3.3.1: a `w:br` in the run's `w:r`.
   [[nodiscard]] ElementIdentifier
   text_insert_line_break(const ElementIdentifier element_id,
-                         const Placement where) const override {
+                         const Placement where) override {
     return TreeEditor(*m_registry)
         .insert_beside(element_id, where, "w:br", ElementType::line_break);
   }
 
   [[nodiscard]] ElementIdentifier
-  element_append_line_break(const ElementIdentifier element_id) const override {
+  element_append_line_break(const ElementIdentifier element_id) override {
     const ElementIdentifier run_id = append_run_(element_id);
     const auto &[new_id, unused] = m_registry->create_element(
         ElementType::line_break, get_node(run_id).append_child("w:br"));
@@ -1141,7 +1140,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   text_insert_image(const ElementIdentifier element_id, const Placement where,
-                    const abstract::NewImage &image) const override {
+                    const abstract::NewImage &image) override {
     require_main_part_(element_id);
     const pugi::xml_node anchor = get_node(element_id);
     pugi::xml_node run = anchor.parent();
@@ -1161,7 +1160,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   element_append_image(const ElementIdentifier element_id,
-                       const abstract::NewImage &image) const override {
+                       const abstract::NewImage &image) override {
     require_main_part_(element_id);
     const ElementIdentifier run_id = append_run_(element_id);
     const ElementIdentifier frame_id =
@@ -1170,9 +1169,10 @@ public:
     return frame_id;
   }
 
-  [[nodiscard]] ElementIdentifier text_insert_annotation(
-      const ElementIdentifier element_id, const Placement where,
-      const abstract::NewAnnotation &annotation) const override {
+  [[nodiscard]] ElementIdentifier
+  text_insert_annotation(const ElementIdentifier element_id,
+                         const Placement where,
+                         const abstract::NewAnnotation &annotation) override {
     require_main_part_(element_id);
     const pugi::xml_node anchor = get_node(element_id);
     pugi::xml_node run = anchor.parent();
@@ -1194,7 +1194,7 @@ public:
 
   [[nodiscard]] ElementIdentifier element_append_annotation(
       const ElementIdentifier element_id,
-      const abstract::NewAnnotation &annotation) const override {
+      const abstract::NewAnnotation &annotation) override {
     require_main_part_(element_id);
     const ElementIdentifier run_id = append_run_(element_id);
     const ElementIdentifier annotation_id = write_comment_reference_(
@@ -1216,7 +1216,7 @@ public:
   /// it.
   [[nodiscard]] ElementIdentifier
   write_comment_reference_(pugi::xml_node reference,
-                           const abstract::NewAnnotation &annotation) const {
+                           const abstract::NewAnnotation &annotation) {
     reference.append_attribute("w:id").set_value(
         m_document->add_comment(annotation).c_str());
     return parse_tree(*m_registry, m_document->numbering_registry(), reference);
@@ -1224,7 +1224,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   element_append_text(const ElementIdentifier element_id,
-                      const std::string &text) const override {
+                      const std::string &text) override {
     const ElementIdentifier run_id = append_run_(element_id);
     const NodeSpan span = write_text_nodes(get_node(run_id), {}, text, "w");
     const auto &[new_id, unused_element, unused_text] =
@@ -1233,12 +1233,12 @@ public:
     return new_id;
   }
 
-  void element_remove(const ElementIdentifier element_id) const override {
+  void element_remove(const ElementIdentifier element_id) override {
     TreeEditor(*m_registry).remove(element_id);
   }
 
   ElementIdentifier
-  element_restore(const ElementIdentifier element_id) const override {
+  element_restore(const ElementIdentifier element_id) override {
     return TreeEditor(*m_registry).restore(element_id);
   }
 
@@ -1249,7 +1249,7 @@ public:
   /// Cuts the `w:r` around the run, each part keeping the `w:rPr`, and
   /// writes into the part that holds the run.
   void text_set_style(const ElementIdentifier element_id,
-                      const TextStyle &style) const override {
+                      const TextStyle &style) override {
     const ElementIdentifier parent_id = element_parent(element_id);
     if (parent_id == null_element_id ||
         element_type(parent_id) != ElementType::span) {
@@ -1390,7 +1390,7 @@ public:
   /// where a merge down continues past the new rows' place they continue it.
   void table_insert_rows(const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     std::vector<pugi::xml_node> rows = table_rows_(element_id);
     const std::uint32_t template_row =
         row < rows.size() ? row : rows.size() - 1;
@@ -1426,7 +1426,7 @@ public:
   /// continues past them.
   void table_delete_rows(const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     std::vector<pugi::xml_node> rows = table_rows_(element_id);
     if (row + count < rows.size()) {
       for (const pugi::xml_node cell : rows[row + count].children("w:tc")) {
@@ -1454,7 +1454,7 @@ public:
   /// cell spanning across their place spans them too.
   void table_insert_columns(const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     std::vector<pugi::xml_node> rows = table_rows_(element_id);
     pugi::xml_node grid = get_node(element_id).child("w:tblGrid");
     std::vector<pugi::xml_node> columns;
@@ -1521,7 +1521,7 @@ public:
   /// spans past them.
   void table_delete_columns(const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     std::vector<pugi::xml_node> rows = table_rows_(element_id);
     const std::uint32_t end = column + count;
     for (const pugi::xml_node row : rows) {
@@ -1665,7 +1665,7 @@ public:
   /// An anchored drawing is placed from the column and the paragraph, as the
   /// renderer reads it; an inline one sits in the text.
   void frame_move_to(const ElementIdentifier element_id, const Measure &x,
-                     const Measure &y) const override {
+                     const Measure &y) override {
     pugi::xml_node anchor = get_node(element_id).child("wp:anchor");
     if (!anchor || read_on_off_attribute(anchor.attribute("simplePos"))) {
       throw UnsupportedOperation();
@@ -1689,7 +1689,7 @@ public:
   /// The extent, and the transform of a picture or a shape inside, which
   /// Word sizes the drawing by.
   void frame_resize(const ElementIdentifier element_id, const Measure &width,
-                    const Measure &height) const override {
+                    const Measure &height) override {
     const pugi::xml_node inner = get_frame_inner_node(element_id);
     pugi::xml_node extent = inner.child("wp:extent");
     if (!extent) {
@@ -2028,8 +2028,7 @@ private:
   /// Fills @p drawing as an inline picture of @p image ([ECMA-376]
   /// 20.4.2.8, 20.2.2.5), and parses it.
   [[nodiscard]] ElementIdentifier
-  write_drawing_(pugi::xml_node drawing,
-                 const abstract::NewImage &image) const {
+  write_drawing_(pugi::xml_node drawing, const abstract::NewImage &image) {
     std::uint64_t last_id = 0;
     for (const pugi::xpath_node &properties :
          get_node(m_document->root_element()).select_nodes(".//wp:docPr")) {
@@ -2092,7 +2091,7 @@ private:
   /// [ECMA-376] 17.3.3.31: it inherits the paragraph-mark properties except
   /// revision marks (17.3.1.29).
   [[nodiscard]] ElementIdentifier
-  append_run_(const ElementIdentifier element_id) const {
+  append_run_(const ElementIdentifier element_id) {
     const ElementType type = element_type(element_id);
     if (type == ElementType::span) {
       return element_id;
@@ -2231,7 +2230,7 @@ private:
   /// Relinks the columns after an edit, preserving the surviving ids.
   void relink_columns_(const ElementIdentifier element_id,
                        const std::uint32_t at, const std::uint32_t count,
-                       const bool insert) const {
+                       const bool insert) {
     std::vector<pugi::xml_node> columns;
     for (const pugi::xml_node node :
          get_node(element_id).child("w:tblGrid").children("w:gridCol")) {
@@ -2334,7 +2333,9 @@ private:
 };
 
 EngineAdapters create_adapters(Document &document, ElementRegistry &registry) {
-  return {.element = std::make_unique<ElementAdapter>(document, registry)};
+  auto adapter = std::make_unique<ElementAdapter>(document, registry);
+  ElementAdapter *raw = adapter.get();
+  return {.element = std::move(adapter), .element_editor = raw};
 }
 
 } // namespace

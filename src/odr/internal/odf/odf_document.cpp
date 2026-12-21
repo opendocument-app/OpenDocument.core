@@ -65,7 +65,7 @@ bool gradient_angles_in_tenths(std::string_view office_version,
                                std::string_view generator);
 
 /// The page of the master @p master_id in centimetres, else the built-in page.
-std::pair<double, double> page_size(const abstract::ElementAdapter &adapter,
+std::pair<double, double> page_size(const abstract::ElementView &adapter,
                                     const ElementIdentifier master_id) {
   const auto centimetres = [](const std::optional<Measure> &length,
                               const double fallback) {
@@ -75,8 +75,7 @@ std::pair<double, double> page_size(const abstract::ElementAdapter &adapter,
     }
     return length->magnitude_in(KnownUnit::centimetre);
   };
-  const abstract::MasterPageAdapter *master =
-      adapter.master_page_adapter(master_id);
+  const abstract::MasterPageView *master = adapter.master_page_view(master_id);
   const PageLayout page = master == nullptr
                               ? PageLayout()
                               : master->master_page_page_layout(master_id);
@@ -146,7 +145,7 @@ void Document::load_layouts_(const pugi::xml_node body) {
   pugi::xml_node pages = root.append_child(body.name());
 
   if (kind == "office:presentation") {
-    const auto [width, height] = page_size(*element_adapter(), master_id);
+    const auto [width, height] = page_size(*element_view(), master_id);
     for (const SlideLayoutSource &source : list_slide_layouts(styles)) {
       const pugi::xml_node layout =
           source.node ? source.node
@@ -1061,15 +1060,15 @@ NodeSpan write_text_nodes(pugi::xml_node parent, const pugi::xml_node before,
 }
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::TextRootAdapter, abstract::SlideAdapter,
-    abstract::PageAdapter, abstract::SheetAdapter, abstract::SheetCellAdapter,
-    abstract::MasterPageAdapter, abstract::LineBreakAdapter,
-    abstract::ParagraphAdapter, abstract::SpanAdapter, abstract::TextAdapter,
-    abstract::LinkAdapter, abstract::BookmarkAdapter,
-    abstract::AnnotationAdapter, abstract::ListAdapter,
-    abstract::ListItemAdapter, abstract::TableAdapter,
-    abstract::TableColumnAdapter, abstract::TableRowAdapter,
-    abstract::TableCellAdapter, abstract::FrameAdapter, abstract::ImageAdapter>;
+    ElementRegistry, abstract::TextRootView, abstract::SlideView,
+    abstract::PageView, abstract::SheetView, abstract::SheetCellView,
+    abstract::MasterPageView, abstract::LineBreakView, abstract::ParagraphView,
+    abstract::SpanView, abstract::TextView, abstract::LinkView,
+    abstract::BookmarkView, abstract::AnnotationView, abstract::ListView,
+    abstract::ListItemView, abstract::TableView, abstract::TableColumnView,
+    abstract::TableRowView, abstract::TableCellView, abstract::FrameView,
+    abstract::ImageView, abstract::SheetEditor, abstract::ParagraphEditor,
+    abstract::TextEditor, abstract::TableEditor, abstract::FrameEditor>;
 
 /// `style:repeat` ([OpenDocument] 20.341); `repeat` where it is missing.
 BitmapRepeat read_bitmap_repeat(const pugi::xml_attribute attribute) {
@@ -1099,16 +1098,17 @@ PageLayout with_default_paper(PageLayout layout) {
 }
 
 class ElementAdapter final : public AdapterBase,
-                             public abstract::SpreadsheetAdapter,
-                             public abstract::PresentationAdapter,
-                             public abstract::DrawingAdapter {
+                             public abstract::SpreadsheetView,
+                             public abstract::PresentationView,
+                             public abstract::DrawingView,
+                             public abstract::SpreadsheetEditor,
+                             public abstract::PresentationEditor,
+                             public abstract::DrawingEditor {
 public:
   ElementAdapter(Document &document, ElementRegistry &registry)
       : AdapterBase(registry), m_document(&document), m_edits(&document) {}
 
-  [[nodiscard]] SheetEdits &spreadsheet_edits() const override {
-    return m_edits;
-  }
+  [[nodiscard]] SheetEdits &spreadsheet_edits() override { return m_edits; }
   [[nodiscard]] formula::Settings
   spreadsheet_formula_settings() const override {
     return m_document->formula_settings();
@@ -1399,7 +1399,7 @@ public:
   /// cell shows it, so both are written or the file contradicts itself.
   void sheet_set_cell(const ElementIdentifier element_id,
                       const std::uint32_t column, const std::uint32_t row,
-                      const CellValue &value) const override {
+                      const CellValue &value) override {
     if (!writable(value)) {
       throw UnsupportedOperation();
     }
@@ -1500,7 +1500,7 @@ public:
   /// the data style for the type and `calcext:value-type` for errors.
   void sheet_set_result(const ElementIdentifier element_id,
                         const std::uint32_t column, const std::uint32_t row,
-                        const CellValue &result) const override {
+                        const CellValue &result) override {
     const ElementRegistry::Sheet::Cell *cell =
         m_registry->sheet_element_at(element_id).cell(column, row);
     if (cell == nullptr || cell->element_id == null_element_id ||
@@ -1514,7 +1514,7 @@ public:
   void sheet_set_array_result(const ElementIdentifier element_id,
                               const std::uint32_t column,
                               const std::uint32_t row,
-                              const CellValue &result) const override {
+                              const CellValue &result) override {
     const ElementRegistry::Sheet::Cell *cell =
         m_registry->sheet_element_at(element_id).cell(column, row);
     if (cell == nullptr || cell->element_id == null_element_id ||
@@ -1531,7 +1531,7 @@ public:
   void write_result(const ElementIdentifier element_id,
                     const ElementRegistry::Sheet::Cell &cell,
                     const std::uint32_t column, const std::uint32_t row,
-                    const CellValue &result) const {
+                    const CellValue &result) {
     if (result.type() == ValueType::unknown) {
       drop_cell_result(cell);
       return;
@@ -1629,7 +1629,7 @@ public:
   void sheet_set_cell_style(const ElementIdentifier element_id,
                             const std::uint32_t column, const std::uint32_t row,
                             const TableCellStyle &cell_style,
-                            const TextStyle &text_style) const override {
+                            const TextStyle &text_style) override {
     const ElementRegistry::Sheet::Cell *cell =
         m_registry->sheet_element_at(element_id).cell(column, row);
 
@@ -1665,7 +1665,7 @@ public:
   void sheet_set_row_style(const ElementIdentifier element_id,
                            const std::uint32_t row,
                            const TableCellStyle &cell_style,
-                           const TextStyle &text_style) const override {
+                           const TextStyle &text_style) override {
     const ElementRegistry::Sheet &sheet =
         m_registry->sheet_element_at(element_id);
     const pugi::xml_node row_node = claim_row(element_id, row);
@@ -1709,7 +1709,7 @@ public:
   void sheet_set_column_style(const ElementIdentifier element_id,
                               const std::uint32_t column,
                               const TableCellStyle &cell_style,
-                              const TextStyle &text_style) const override {
+                              const TextStyle &text_style) override {
     ElementRegistry::Sheet &sheet = m_registry->sheet_element_at(element_id);
     const pugi::xml_node sheet_node = get_node(element_id);
     grow_columns(sheet_node, sheet, column);
@@ -1765,7 +1765,7 @@ public:
   /// extent stays.
   void sheet_insert_rows(const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     const pugi::xml_node sheet_node = get_node(element_id);
     const std::vector<Run> runs = row_runs(sheet_node);
     if (merge_reaches_over(runs, row)) {
@@ -1811,7 +1811,7 @@ public:
   /// reference to them move up.
   void sheet_delete_rows(const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     const pugi::xml_node sheet_node = get_node(element_id);
     const std::vector<Run> runs = row_runs(sheet_node);
     const std::uint32_t end = static_cast<std::uint32_t>(
@@ -1855,7 +1855,7 @@ public:
   /// that states nothing gives up as many, so the extent stays.
   void sheet_insert_columns(const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     const pugi::xml_node sheet_node = get_node(element_id);
     const std::vector<Run> rows = row_runs(sheet_node);
     std::uint32_t stated_end = 0;
@@ -1894,7 +1894,7 @@ public:
   /// theirs.
   void sheet_delete_columns(const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     const pugi::xml_node sheet_node = get_node(element_id);
     const std::vector<Run> rows = row_runs(sheet_node);
     const std::uint32_t end = static_cast<std::uint32_t>(
@@ -2167,8 +2167,7 @@ public:
 
   /// Points @p attribute of @p node at @p base with the delta applied.
   void restyle(pugi::xml_node node, const char *attribute, const char *base,
-               const TableCellStyle &cell_style,
-               const TextStyle &text_style) const {
+               const TableCellStyle &cell_style, const TextStyle &text_style) {
     const std::string name = m_document->style_registry().create_cell_style(
         automatic_styles_of(node), base, cell_style, text_style);
     pugi::xml_attribute target = node.attribute(attribute);
@@ -2184,7 +2183,7 @@ public:
                          pugi::xml_node cell, const std::uint32_t begin,
                          const std::uint32_t repeated,
                          const TableCellStyle &cell_style,
-                         const TextStyle &text_style) const {
+                         const TextStyle &text_style) {
     std::vector<std::pair<std::uint32_t, std::string>> parts;
     for (std::uint32_t column = begin; column < begin + repeated;) {
       const ElementRegistry::Sheet::Column *entry = sheet.column(column);
@@ -2255,8 +2254,7 @@ public:
   /// (`SheetDependencies::unresolved`) keeps its result: nothing links it to
   /// the write.
   void drop_stale_results(const ElementIdentifier sheet_id,
-                          const std::uint32_t column,
-                          const std::uint32_t row) const {
+                          const std::uint32_t column, const std::uint32_t row) {
     const std::vector<ElementIdentifier> sheets = sheets_();
     if (const auto written = std::ranges::find(sheets, sheet_id);
         written != sheets.end()) {
@@ -2268,7 +2266,7 @@ public:
 
   /// Rebuilds dependencies after a structural edit and invalidates @p touched
   /// formulas and their dependents.
-  void drop_moved_results(std::vector<SheetPosition> touched) const {
+  void drop_moved_results(std::vector<SheetPosition> touched) {
     m_edits.note_moved();
     const std::vector<SheetPosition> dependents =
         m_edits.dependencies().dependents(touched);
@@ -2276,7 +2274,7 @@ public:
     drop_results(touched);
   }
 
-  void drop_results(const std::vector<SheetPosition> &positions) const {
+  void drop_results(const std::vector<SheetPosition> &positions) {
     const std::vector<ElementIdentifier> sheets = sheets_();
     for (const SheetPosition &position : positions) {
       if (position.sheet >= sheets.size()) {
@@ -2293,7 +2291,7 @@ public:
 
   /// Takes what the cell states about a result away, and nothing else: the
   /// formula, the cell's style and a drawing anchored in it stay.
-  void drop_cell_result(const ElementRegistry::Sheet::Cell &cell) const {
+  void drop_cell_result(const ElementRegistry::Sheet::Cell &cell) {
     pugi::xml_node node = cell.node;
     remove_value_attributes(node);
     if (cell.element_id == null_element_id) {
@@ -2549,7 +2547,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   paragraph_split(const ElementIdentifier element_id,
-                  const ElementIdentifier after_id) const override {
+                  const ElementIdentifier after_id) override {
     const TreeEditor editor(*m_registry);
     const ElementIdentifier next_id = editor.split(element_id, after_id);
     // the new paragraph opens an item of its own; a header has no marker
@@ -2565,7 +2563,7 @@ public:
     return next_id;
   }
 
-  void paragraph_merge_next(const ElementIdentifier element_id) const override {
+  void paragraph_merge_next(const ElementIdentifier element_id) override {
     const TreeEditor editor(*m_registry);
     const ElementIdentifier next_id = editor.next_across_lists(element_id);
     if (next_id == null_element_id ||
@@ -2578,13 +2576,13 @@ public:
 
   void paragraph_unmerge(const ElementIdentifier element_id,
                          const ElementIdentifier after_id,
-                         const ElementIdentifier next_id) const override {
+                         const ElementIdentifier next_id) override {
     TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
     m_document->renumber_lists();
   }
 
   [[nodiscard]] ElementIdentifier
-  paragraph_insert_after(const ElementIdentifier element_id) const override {
+  paragraph_insert_after(const ElementIdentifier element_id) override {
     return TreeEditor(*m_registry).insert_sibling_after(element_id);
   }
 
@@ -2593,7 +2591,7 @@ public:
   [[nodiscard]] ElementIdentifier
   paragraph_insert_table_before(const ElementIdentifier element_id,
                                 const std::uint32_t rows,
-                                const std::uint32_t columns) const override {
+                                const std::uint32_t columns) override {
     pugi::xml_node paragraph = get_node(element_id);
     const pugi::xml_node styles = automatic_styles_of(paragraph);
     StyleRegistry &registry = m_document->style_registry();
@@ -2652,9 +2650,8 @@ public:
     return odf::paragraph_list(*m_registry, element_id);
   }
 
-  void
-  paragraph_set_list(const ElementIdentifier element_id,
-                     const std::optional<ParagraphList> &list) const override {
+  void paragraph_set_list(const ElementIdentifier element_id,
+                          const std::optional<ParagraphList> &list) override {
     set_paragraph_list(*m_registry, m_document->style_registry(), element_id,
                        list);
     m_document->renumber_lists();
@@ -2665,16 +2662,16 @@ public:
     return odf::paragraph_list_start(*m_registry, element_id);
   }
 
-  void paragraph_set_list_start(
-      const ElementIdentifier element_id,
-      const std::optional<std::uint32_t> start) const override {
+  void
+  paragraph_set_list_start(const ElementIdentifier element_id,
+                           const std::optional<std::uint32_t> start) override {
     set_paragraph_list_start(*m_registry, m_document->style_registry(),
                              element_id, start);
     m_document->renumber_lists();
   }
 
   void paragraph_set_list_label(const ElementIdentifier element_id,
-                                const ListLabel &label) const override {
+                                const ListLabel &label) override {
     set_paragraph_list_label(*m_registry, m_document->style_registry(),
                              element_id, label);
     m_document->renumber_lists();
@@ -2701,7 +2698,7 @@ public:
                                                                    true);
   }
   void paragraph_set_style(const ElementIdentifier element_id,
-                           const ParagraphStyle &style) const override {
+                           const ParagraphStyle &style) override {
     pugi::xml_node node = get_node(element_id);
     const std::string name =
         m_document->style_registry().create_paragraph_style(
@@ -2734,7 +2731,7 @@ public:
     return result;
   }
   void text_set_content(const ElementIdentifier element_id,
-                        const std::string &text) const override {
+                        const std::string &text) override {
     ElementRegistry::Element &element = m_registry->element_at(element_id);
     ElementRegistry::Text &text_element =
         m_registry->text_element_at(element_id);
@@ -2751,7 +2748,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   text_insert(const ElementIdentifier element_id, const Placement where,
-              const std::string &text) const override {
+              const std::string &text) override {
     const ElementRegistry::Text &anchor =
         m_registry->text_element_at(element_id);
     pugi::xml_node parent = get_node(element_id).parent();
@@ -2773,14 +2770,14 @@ public:
 
   [[nodiscard]] ElementIdentifier
   text_insert_line_break(const ElementIdentifier element_id,
-                         const Placement where) const override {
+                         const Placement where) override {
     return TreeEditor(*m_registry)
         .insert_beside(element_id, where, "text:line-break",
                        ElementType::line_break);
   }
 
   [[nodiscard]] ElementIdentifier
-  element_append_line_break(const ElementIdentifier element_id) const override {
+  element_append_line_break(const ElementIdentifier element_id) override {
     const auto &[new_id, unused] = m_registry->create_element(
         ElementType::line_break,
         get_node(element_id).append_child("text:line-break"));
@@ -2790,7 +2787,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   text_insert_image(const ElementIdentifier element_id, const Placement where,
-                    const abstract::NewImage &image) const override {
+                    const abstract::NewImage &image) override {
     pugi::xml_node parent = get_node(element_id).parent();
     const pugi::xml_node frame =
         where == Placement::after
@@ -2808,16 +2805,17 @@ public:
 
   [[nodiscard]] ElementIdentifier
   element_append_image(const ElementIdentifier element_id,
-                       const abstract::NewImage &image) const override {
+                       const abstract::NewImage &image) override {
     const ElementIdentifier frame_id = write_character_picture_(
         get_node(element_id).append_child("draw:frame"), image);
     m_registry->append_child(element_id, frame_id);
     return frame_id;
   }
 
-  [[nodiscard]] ElementIdentifier text_insert_annotation(
-      const ElementIdentifier element_id, const Placement where,
-      const abstract::NewAnnotation &annotation) const override {
+  [[nodiscard]] ElementIdentifier
+  text_insert_annotation(const ElementIdentifier element_id,
+                         const Placement where,
+                         const abstract::NewAnnotation &annotation) override {
     pugi::xml_node parent = get_node(element_id).parent();
     const pugi::xml_node node =
         where == Placement::after
@@ -2837,7 +2835,7 @@ public:
 
   [[nodiscard]] ElementIdentifier element_append_annotation(
       const ElementIdentifier element_id,
-      const abstract::NewAnnotation &annotation) const override {
+      const abstract::NewAnnotation &annotation) override {
     const ElementIdentifier annotation_id = write_annotation_(
         get_node(element_id).append_child("office:annotation"), annotation);
     m_registry->append_child(element_id, annotation_id);
@@ -2848,7 +2846,7 @@ public:
   /// the text it sits in is no place for one.
   [[nodiscard]] ElementIdentifier
   write_annotation_(pugi::xml_node node,
-                    const abstract::NewAnnotation &annotation) const {
+                    const abstract::NewAnnotation &annotation) {
     if (!annotation.author.empty()) {
       node.append_child("dc:creator").text().set(annotation.author.c_str());
     }
@@ -2878,7 +2876,7 @@ public:
   /// Fills @p frame as a picture anchored as a character, and parses it.
   [[nodiscard]] ElementIdentifier
   write_character_picture_(pugi::xml_node frame,
-                           const abstract::NewImage &image) const {
+                           const abstract::NewImage &image) {
     frame.append_attribute("text:anchor-type").set_value("as-char");
     m_document->write_picture(frame, image);
     return parse_tree(*m_registry, frame);
@@ -2901,7 +2899,7 @@ public:
   /// A built-in layout the file lacks is written into `office:styles`.
   [[nodiscard]] ElementIdentifier
   presentation_insert_slide(const std::uint32_t index,
-                            const std::uint32_t layout_index) const override {
+                            const std::uint32_t layout_index) override {
     const ElementIdentifier element_id = m_document->root_element();
     pugi::xml_node presentation = get_node(element_id);
     pugi::xml_node styles = m_document->styles_root().child("office:styles");
@@ -2966,19 +2964,19 @@ public:
   [[nodiscard]] ElementIdentifier
   presentation_insert_text_box(const ElementIdentifier slide, const Measure &x,
                                const Measure &y, const Measure &width,
-                               const Measure &height) const override {
+                               const Measure &height) override {
     return insert_text_box_(slide, x, y, width, height);
   }
   [[nodiscard]] ElementIdentifier
   drawing_insert_text_box(const ElementIdentifier page, const Measure &x,
                           const Measure &y, const Measure &width,
-                          const Measure &height) const override {
+                          const Measure &height) override {
     return insert_text_box_(page, x, y, width, height);
   }
   [[nodiscard]] ElementIdentifier
   presentation_insert_image(const ElementIdentifier slide, const Measure &x,
                             const Measure &y,
-                            const abstract::NewImage &image) const override {
+                            const abstract::NewImage &image) override {
     return insert_page_frame_(slide, [&](pugi::xml_node frame) {
       frame.append_attribute("draw:layer").set_value("layout");
       frame.append_attribute("svg:x").set_value(length_string(x).c_str());
@@ -2989,7 +2987,7 @@ public:
   [[nodiscard]] ElementIdentifier
   drawing_insert_image(const ElementIdentifier page, const Measure &x,
                        const Measure &y,
-                       const abstract::NewImage &image) const override {
+                       const abstract::NewImage &image) override {
     return presentation_insert_image(page, x, y, image);
   }
 
@@ -2997,7 +2995,7 @@ public:
   [[nodiscard]] ElementIdentifier
   insert_text_box_(const ElementIdentifier element_id, const Measure &x,
                    const Measure &y, const Measure &width,
-                   const Measure &height) const {
+                   const Measure &height) {
     return insert_page_frame_(element_id, [&](pugi::xml_node frame) {
       write_text_box(frame,
                      m_document->style_registry().create_text_box_style(
@@ -3010,7 +3008,7 @@ public:
   /// LibreOffice keeps last.
   [[nodiscard]] ElementIdentifier
   insert_page_frame_(const ElementIdentifier element_id,
-                     const std::function<void(pugi::xml_node)> &fill) const {
+                     const std::function<void(pugi::xml_node)> &fill) {
     if (const ElementType type = element_type(element_id);
         type != ElementType::slide && type != ElementType::page) {
       throw UnsupportedOperation();
@@ -3048,7 +3046,7 @@ public:
   /// (ODF 1.3 part 3, 9.1.2), before the sheet at @p index or after the last.
   [[nodiscard]] ElementIdentifier
   spreadsheet_insert_sheet(const std::uint32_t index,
-                           const std::string &name) const override {
+                           const std::string &name) override {
     const ElementIdentifier element_id = m_document->root_element();
     pugi::xml_node spreadsheet = get_node(element_id);
     const std::vector<ElementIdentifier> sheets = sheets_();
@@ -3081,7 +3079,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   element_append_text(const ElementIdentifier element_id,
-                      const std::string &text) const override {
+                      const std::string &text) override {
     pugi::xml_node node = get_node(element_id);
     const NodeSpan span = write_text_nodes(node, {}, text);
     const auto &[new_id, unused_element, unused_text] =
@@ -3093,7 +3091,7 @@ public:
   /// Nothing else changes with it, so a restore brings back all it took: a
   /// reference to a removed sheet reads `#REF!` meanwhile, and a custom show
   /// keeps naming a removed slide, which LibreOffice passes over.
-  void element_remove(const ElementIdentifier element_id) const override {
+  void element_remove(const ElementIdentifier element_id) override {
     const bool sheet = element_type(element_id) == ElementType::sheet;
     TreeEditor(*m_registry).remove(element_id);
     if (sheet) {
@@ -3102,7 +3100,7 @@ public:
   }
 
   ElementIdentifier
-  element_restore(const ElementIdentifier element_id) const override {
+  element_restore(const ElementIdentifier element_id) override {
     const ElementIdentifier restored_id =
         TreeEditor(*m_registry).restore(element_id);
     if (element_type(restored_id) == ElementType::sheet) {
@@ -3122,18 +3120,17 @@ public:
   }
 
   void spreadsheet_move_sheet(const ElementIdentifier sheet,
-                              const std::uint32_t index) const override {
+                              const std::uint32_t index) override {
     move_(sheet, index);
   }
   void presentation_move_slide(const ElementIdentifier slide,
-                               const std::uint32_t index) const override {
+                               const std::uint32_t index) override {
     move_(slide, index);
   }
 
   /// The node and the element move together, before the one now at
   /// @p index, else after the last.
-  void move_(const ElementIdentifier element_id,
-             const std::uint32_t index) const {
+  void move_(const ElementIdentifier element_id, const std::uint32_t index) {
     const ElementType type = element_type(element_id);
     const ElementIdentifier parent_id = element_parent(element_id);
     std::vector<ElementIdentifier> others;
@@ -3167,7 +3164,7 @@ public:
   /// Cuts the span around the run and copies its style, or wraps a bare run
   /// in a new span carrying the delta alone.
   void text_set_style(const ElementIdentifier element_id,
-                      const TextStyle &style) const override {
+                      const TextStyle &style) override {
     const ElementIdentifier parent_id = element_parent(element_id);
     ElementIdentifier span_id = null_element_id;
     const char *base_name = nullptr;
@@ -3288,7 +3285,7 @@ public:
 
   void table_insert_rows(const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     TableGrid grid = table_grid_(element_id);
     const std::uint32_t rows = grid.rows.size();
     const std::uint32_t template_row = row < rows ? row : rows - 1;
@@ -3335,7 +3332,7 @@ public:
 
   void table_delete_rows(const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     TableGrid grid = table_grid_(element_id);
     const std::vector<std::pair<pugi::xml_node, std::uint32_t>> shrunk =
         shrunk_spans_(grid, row, count, true);
@@ -3350,7 +3347,7 @@ public:
 
   void table_insert_columns(const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     TableGrid grid = table_grid_(element_id);
     const std::uint32_t template_column =
         column < grid.columns ? column : grid.columns - 1;
@@ -3400,7 +3397,7 @@ public:
 
   void table_delete_columns(const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     TableGrid grid = table_grid_(element_id);
     const std::vector<std::pair<pugi::xml_node, std::uint32_t>> shrunk =
         shrunk_spans_(grid, column, count, false);
@@ -3594,7 +3591,7 @@ public:
   /// Relinks the columns after an edit, preserving the surviving ids.
   void relink_columns_(const ElementIdentifier element_id,
                        const std::uint32_t at, const std::uint32_t count,
-                       const bool insert) const {
+                       const bool insert) {
     std::vector<pugi::xml_node> columns;
     for_each_table_column(get_node(element_id), [&](const pugi::xml_node node) {
       const std::uint32_t repeated =
@@ -3719,7 +3716,7 @@ public:
   /// A line or a connector states its ends, not a box; a rotated frame
   /// places itself with `draw:transform`.
   void frame_move_to(const ElementIdentifier element_id, const Measure &x,
-                     const Measure &y) const override {
+                     const Measure &y) override {
     pugi::xml_node node = get_node(element_id);
     if (!node.attribute("svg:width") || node.attribute("draw:transform") ||
         frame_anchor_type(element_id) == AnchorType::as_char) {
@@ -3729,7 +3726,7 @@ public:
     xml::set_attribute(node, "svg:y", length_string(y).c_str());
   }
   void frame_resize(const ElementIdentifier element_id, const Measure &width,
-                    const Measure &height) const override {
+                    const Measure &height) override {
     pugi::xml_node node = get_node(element_id);
     if (!node.attribute("svg:width")) {
       throw UnsupportedOperation();
@@ -4016,7 +4013,7 @@ private:
   }
 
   Document *m_document{nullptr};
-  mutable SheetEdits m_edits;
+  SheetEdits m_edits;
   mutable std::mutex m_charts_mutex;
   mutable std::unordered_map<ElementIdentifier, std::optional<std::string>>
       m_charts;
@@ -4112,7 +4109,7 @@ private:
   /// has none of. Reindexes: every pointer read before is stale.
   [[nodiscard]] ElementIdentifier claim_cell(const ElementIdentifier sheet_id,
                                              const std::uint32_t column,
-                                             const std::uint32_t row) const {
+                                             const std::uint32_t row) {
     const ElementRegistry::Sheet &sheet =
         m_registry->sheet_element_at(sheet_id);
 
@@ -4192,7 +4189,7 @@ private:
   /// Reindexes: every pointer read before is stale.
   [[nodiscard]] ElementIdentifier grow_to_cell(const ElementIdentifier sheet_id,
                                                const std::uint32_t column,
-                                               const std::uint32_t row) const {
+                                               const std::uint32_t row) {
     ElementRegistry::Sheet &sheet = m_registry->sheet_element_at(sheet_id);
     pugi::xml_node sheet_node = get_node(sheet_id);
 
@@ -4240,7 +4237,7 @@ private:
   /// A new `text:span` around the nodes of @p element_id, taking its place in
   /// the tree.
   [[nodiscard]] ElementIdentifier
-  wrap_in_span(const ElementIdentifier element_id) const {
+  wrap_in_span(const ElementIdentifier element_id) {
     const NodeSpan nodes = TreeEditor(*m_registry).node_span(element_id);
     pugi::xml_node span_node =
         nodes.first.parent().insert_child_before("text:span", nodes.first);
@@ -4288,7 +4285,7 @@ private:
 
   /// Whether a write can go through the cell: paragraphs of plain runs. A link
   /// or a drawing is content the write would take away unseen.
-  [[nodiscard]] bool holds_plain_lines(const ElementIdentifier cell_id) const {
+  [[nodiscard]] bool holds_plain_lines(const ElementIdentifier cell_id) {
     for (ElementIdentifier child_id = element_first_child(cell_id);
          child_id != null_element_id;
          child_id = element_next_sibling(child_id)) {
@@ -4303,7 +4300,7 @@ private:
   /// One `text:p` per line, as LibreOffice writes a cell. The first line goes
   /// through the cell's own run and keeps its style.
   void write_lines(const ElementIdentifier cell_id,
-                   const std::string_view text) const {
+                   const std::string_view text) {
     const std::size_t first_end = text.find('\n');
     text_set_content(text_run_of(cell_id),
                      std::string(text.substr(0, first_end)));
@@ -4329,8 +4326,7 @@ private:
 
   /// Reuses a sole text run to preserve its style; otherwise creates one,
   /// adding a paragraph if needed. Requires @ref holds_plain_lines.
-  [[nodiscard]] ElementIdentifier
-  text_run_of(const ElementIdentifier cell_id) const {
+  [[nodiscard]] ElementIdentifier text_run_of(const ElementIdentifier cell_id) {
     ElementIdentifier paragraph_id = element_first_child(cell_id);
     if (paragraph_id == null_element_id) {
       pugi::xml_node cell_node = get_node(cell_id);
@@ -4648,11 +4644,15 @@ private:
 
 EngineAdapters create_adapters(Document &document, ElementRegistry &registry) {
   auto adapter = std::make_unique<ElementAdapter>(document, registry);
-  const ElementAdapter *raw = adapter.get();
+  ElementAdapter *raw = adapter.get();
   return {.element = std::move(adapter),
-          .spreadsheet = raw,
-          .presentation = raw,
-          .drawing = raw};
+          .spreadsheet_view = raw,
+          .presentation_view = raw,
+          .drawing_view = raw,
+          .element_editor = raw,
+          .spreadsheet_editor = raw,
+          .presentation_editor = raw,
+          .drawing_editor = raw};
 }
 
 } // namespace

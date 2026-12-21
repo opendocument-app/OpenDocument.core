@@ -27,7 +27,7 @@ namespace odr::internal {
 /// cell gives the result the file caches, and no answer where it caches none.
 class SheetCellSource final : public formula::CellSource {
 public:
-  /// @throws UnsupportedOperation for a document with no spreadsheet adapter.
+  /// @throws UnsupportedOperation for a document with no spreadsheet view.
   explicit SheetCellSource(const abstract::Document &document);
 
   [[nodiscard]] std::optional<std::uint32_t>
@@ -76,7 +76,7 @@ private:
   [[nodiscard]] const std::optional<std::vector<RowBand>> &
   bands(std::uint32_t sheet) const;
 
-  const abstract::ElementAdapter *m_adapter{nullptr};
+  const abstract::ElementView *m_view{nullptr};
   std::vector<Sheet> m_sheets;
   /// The sheets by their name in lower case.
   std::unordered_map<std::string, std::uint32_t> m_by_name;
@@ -95,7 +95,7 @@ private:
   mutable std::unordered_map<std::uint32_t, TableDimensions> m_extents;
   mutable std::unordered_map<std::uint32_t, std::optional<std::vector<RowBand>>>
       m_bands;
-  /// The sheets whose cells the adapter failed to visit or measure, which
+  /// The sheets whose cells the view failed to visit or measure, which
   /// a broken file can give.
   mutable std::unordered_set<std::uint32_t> m_unreadable;
 };

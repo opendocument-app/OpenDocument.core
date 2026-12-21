@@ -54,12 +54,11 @@ const ElementRegistry &Document::element_registry() const {
 namespace {
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::TextRootAdapter, abstract::SlideAdapter,
-    abstract::SheetAdapter, abstract::SheetCellAdapter, abstract::TableAdapter,
-    abstract::TableColumnAdapter, abstract::TableRowAdapter,
-    abstract::TableCellAdapter, abstract::FrameAdapter,
-    abstract::LineBreakAdapter, abstract::ParagraphAdapter,
-    abstract::TextAdapter>;
+    ElementRegistry, abstract::TextRootView, abstract::SlideView,
+    abstract::SheetView, abstract::SheetCellView, abstract::TableView,
+    abstract::TableColumnView, abstract::TableRowView, abstract::TableCellView,
+    abstract::FrameView, abstract::LineBreakView, abstract::ParagraphView,
+    abstract::TextView>;
 
 class ElementAdapter final : public AdapterBase {
 public:
@@ -141,12 +140,6 @@ public:
       [[maybe_unused]] const ElementIdentifier element_id) const override {
     // a chart or a text box on the sheet; none read yet
     return null_element_id;
-  }
-  void sheet_set_cell([[maybe_unused]] const ElementIdentifier element_id,
-                      [[maybe_unused]] const std::uint32_t column,
-                      [[maybe_unused]] const std::uint32_t row,
-                      [[maybe_unused]] const CellValue &value) const override {
-    throw UnsupportedOperation();
   }
   [[nodiscard]] TableStyle sheet_style(
       [[maybe_unused]] const ElementIdentifier element_id) const override {

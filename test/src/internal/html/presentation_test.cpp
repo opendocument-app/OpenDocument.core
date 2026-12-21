@@ -362,6 +362,21 @@ TEST(HtmlPresentation, an_odp_slide_tells_its_builds) {
   expect_builds(second_animations(document));
 }
 
+TEST(HtmlPresentation, a_build_target_takes_edits) {
+  for (const DecodedFile &file : {pptx({}, {"", pptx_timing, pptx_shape}),
+                                  odp("", odp_timing, odp_shape)}) {
+    const Document document = file.as_document_file().document();
+    const std::vector<SlideAnimation> animations = second_animations(document);
+    ASSERT_FALSE(animations.empty());
+    Element target = animations.front().target();
+    while (target && target.type() != ElementType::frame) {
+      target = target.parent();
+    }
+    ASSERT_TRUE(target);
+    EXPECT_NO_THROW(target.as_frame().move_to(Measure("3cm"), Measure("4cm")));
+  }
+}
+
 TEST(HtmlPresentation, the_view_tells_the_page_each_build) {
   const std::string html = render(pptx({}, {"", pptx_timing, pptx_shape}));
   EXPECT_NE(html.find(R"(data-odr-steps="1")"), std::string::npos);

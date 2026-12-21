@@ -12,7 +12,7 @@ coordinate, packed into `ElementIdentifier` as kind, row and column
 `null_element_id` is zero, so no kind may be zero.
 
 A sheet's cells are not reachable by walking: `element_first_child` of a
-sheet is null, and cells come from `SheetAdapter::sheet_cell(column, row)`.
+sheet is null, and cells come from `SheetView::sheet_cell(column, row)`.
 
 The adapter reaches the data only through `CsvDocument::cell` and
 `dimensions`. Keep it so; that is the seam a streaming implementation needs.

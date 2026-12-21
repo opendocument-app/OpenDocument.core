@@ -30,28 +30,29 @@ enum class ListNumberFormat;
 
 namespace odr::internal::abstract {
 
-class ElementAdapter;
-class TextRootAdapter;
-class SlideAdapter;
-class PageAdapter;
-class SheetAdapter;
-class SheetCellAdapter;
-class MasterPageAdapter;
-class LineBreakAdapter;
-class ParagraphAdapter;
-class SpanAdapter;
-class TextAdapter;
-class LinkAdapter;
-class BookmarkAdapter;
-class AnnotationAdapter;
-class ListAdapter;
-class ListItemAdapter;
-class TableAdapter;
-class TableColumnAdapter;
-class TableRowAdapter;
-class TableCellAdapter;
-class FrameAdapter;
-class ImageAdapter;
+class ElementView;
+class TextRootView;
+class SlideView;
+class PageView;
+class SheetView;
+class SheetCellView;
+class MasterPageView;
+class LineBreakView;
+class ParagraphView;
+class SpanView;
+class TextView;
+class LinkView;
+class BookmarkView;
+class AnnotationView;
+class ListView;
+class ListItemView;
+class TableView;
+class TableColumnView;
+class TableRowView;
+class TableCellView;
+class FrameView;
+class ImageView;
+class ElementEditor;
 } // namespace odr::internal::abstract
 
 namespace odr {
@@ -332,7 +333,12 @@ private:
 class Element {
 public:
   Element();
-  Element(const internal::abstract::ElementAdapter *adapter,
+  /// A handle that only reads: every edit through it is unsupported.
+  Element(const internal::abstract::ElementView *view,
+          ElementIdentifier identifier);
+  /// @p editor edits the document, null where it is not editable.
+  Element(const internal::abstract::ElementView *view,
+          internal::abstract::ElementEditor *editor,
           ElementIdentifier identifier);
 
   explicit operator bool() const;
@@ -377,18 +383,22 @@ public:
   [[nodiscard]] Image as_image() const;
 
 protected:
-  const internal::abstract::ElementAdapter *m_adapter{nullptr};
+  const internal::abstract::ElementView *m_view{nullptr};
+  internal::abstract::ElementEditor *m_editor{nullptr};
   ElementIdentifier m_identifier{null_element_id};
 
-  /// Identifiers are only unique within one document, so the adapter has to
-  /// take part. Elements that don't exist carry no adapter to compare and are
+  /// The editor of the document.
+  /// @throws UnsupportedOperation where the handle only reads.
+  [[nodiscard]] internal::abstract::ElementEditor &editor_() const;
+
+  /// Identifiers are only unique within one document, so the view has to
+  /// take part. Elements that don't exist carry no view to compare and are
   /// all equal to each other.
   friend bool operator==(const Element &lhs, const Element &rhs) {
     if (!lhs.exists_() || !rhs.exists_()) {
       return lhs.exists_() == rhs.exists_();
     }
-    return lhs.m_adapter == rhs.m_adapter &&
-           lhs.m_identifier == rhs.m_identifier;
+    return lhs.m_view == rhs.m_view && lhs.m_identifier == rhs.m_identifier;
   }
 
   [[nodiscard]] bool exists_() const;
@@ -404,7 +414,8 @@ public:
   using iterator_category = std::forward_iterator_tag;
 
   ElementIterator();
-  ElementIterator(const internal::abstract::ElementAdapter *adapter,
+  ElementIterator(const internal::abstract::ElementView *view,
+                  internal::abstract::ElementEditor *editor,
                   ElementIdentifier identifier);
 
   Element operator*() const;
@@ -413,10 +424,11 @@ public:
   ElementIterator operator++(int);
 
 private:
-  const internal::abstract::ElementAdapter *m_adapter{nullptr};
+  const internal::abstract::ElementView *m_view{nullptr};
+  internal::abstract::ElementEditor *m_editor{nullptr};
   ElementIdentifier m_identifier{null_element_id};
 
-  /// Same rule as @ref Element. Compare the adapter too, and treat every
+  /// Same rule as @ref Element. Compare the view too, and treat every
   /// exhausted iterator as the end iterator regardless of which range it came
   /// from.
   friend bool operator==(const ElementIterator &lhs,
@@ -424,8 +436,7 @@ private:
     if (!lhs.exists_() || !rhs.exists_()) {
       return lhs.exists_() == rhs.exists_();
     }
-    return lhs.m_adapter == rhs.m_adapter &&
-           lhs.m_identifier == rhs.m_identifier;
+    return lhs.m_view == rhs.m_view && lhs.m_identifier == rhs.m_identifier;
   }
 
   [[nodiscard]] bool exists_() const;
@@ -450,22 +461,23 @@ private:
 template <typename T> class ElementBase : public Element {
 public:
   ElementBase() = default;
-  ElementBase(const internal::abstract::ElementAdapter *adapter,
-              ElementIdentifier identifier, const T *adapter2)
-      : Element(adapter, identifier), m_adapter2{adapter2} {}
+  ElementBase(const internal::abstract::ElementView *view,
+              internal::abstract::ElementEditor *editor,
+              ElementIdentifier identifier, const T *typed_view)
+      : Element(view, editor, identifier), m_typed_view{typed_view} {}
 
   explicit operator bool() const { return exists_(); }
 
 protected:
-  const T *m_adapter2{nullptr};
+  const T *m_typed_view{nullptr};
 
   [[nodiscard]] bool exists_() const {
-    return Element::exists_() && m_adapter2 != nullptr;
+    return Element::exists_() && m_typed_view != nullptr;
   }
 };
 
 /// Represents a root element in a document.
-class TextRoot final : public ElementBase<internal::abstract::TextRootAdapter> {
+class TextRoot final : public ElementBase<internal::abstract::TextRootView> {
 public:
   using ElementBase::ElementBase;
 
@@ -513,7 +525,7 @@ private:
 };
 
 /// Represents a slide element in a document.
-class Slide final : public ElementBase<internal::abstract::SlideAdapter> {
+class Slide final : public ElementBase<internal::abstract::SlideView> {
 public:
   using ElementBase::ElementBase;
 
@@ -537,7 +549,7 @@ public:
 };
 
 /// Represents a sheet element in a document.
-class Sheet final : public ElementBase<internal::abstract::SheetAdapter> {
+class Sheet final : public ElementBase<internal::abstract::SheetView> {
 public:
   using ElementBase::ElementBase;
 
@@ -615,8 +627,7 @@ public:
 };
 
 /// Represents a sheet cell element in a document.
-class SheetCell final
-    : public ElementBase<internal::abstract::SheetCellAdapter> {
+class SheetCell final : public ElementBase<internal::abstract::SheetCellView> {
 public:
   using ElementBase::ElementBase;
 
@@ -635,7 +646,7 @@ public:
 };
 
 /// Represents a page element in a document.
-class Page final : public ElementBase<internal::abstract::PageAdapter> {
+class Page final : public ElementBase<internal::abstract::PageView> {
 public:
   using ElementBase::ElementBase;
 
@@ -652,7 +663,7 @@ public:
 
 /// Represents a master page element in a document.
 class MasterPage final
-    : public ElementBase<internal::abstract::MasterPageAdapter> {
+    : public ElementBase<internal::abstract::MasterPageView> {
 public:
   using ElementBase::ElementBase;
 
@@ -670,8 +681,7 @@ public:
 };
 
 /// Represents a line break element in a document.
-class LineBreak final
-    : public ElementBase<internal::abstract::LineBreakAdapter> {
+class LineBreak final : public ElementBase<internal::abstract::LineBreakView> {
 public:
   using ElementBase::ElementBase;
 
@@ -679,8 +689,7 @@ public:
 };
 
 /// Represents a paragraph element in a document.
-class Paragraph final
-    : public ElementBase<internal::abstract::ParagraphAdapter> {
+class Paragraph final : public ElementBase<internal::abstract::ParagraphView> {
 public:
   using ElementBase::ElementBase;
 
@@ -730,7 +739,7 @@ public:
 };
 
 /// Represents a span element in a document.
-class Span final : public ElementBase<internal::abstract::SpanAdapter> {
+class Span final : public ElementBase<internal::abstract::SpanView> {
 public:
   using ElementBase::ElementBase;
 
@@ -738,7 +747,7 @@ public:
 };
 
 /// Represents a text element in a document.
-class Text final : public ElementBase<internal::abstract::TextAdapter> {
+class Text final : public ElementBase<internal::abstract::TextView> {
 public:
   using ElementBase::ElementBase;
 
@@ -754,7 +763,7 @@ public:
 };
 
 /// Represents a link element in a document.
-class Link final : public ElementBase<internal::abstract::LinkAdapter> {
+class Link final : public ElementBase<internal::abstract::LinkView> {
 public:
   using ElementBase::ElementBase;
 
@@ -762,7 +771,7 @@ public:
 };
 
 /// Represents a bookmark element in a document.
-class Bookmark final : public ElementBase<internal::abstract::BookmarkAdapter> {
+class Bookmark final : public ElementBase<internal::abstract::BookmarkView> {
 public:
   using ElementBase::ElementBase;
 
@@ -771,7 +780,7 @@ public:
 
 /// A comment on the text.
 class Annotation final
-    : public ElementBase<internal::abstract::AnnotationAdapter> {
+    : public ElementBase<internal::abstract::AnnotationView> {
 public:
   using ElementBase::ElementBase;
 
@@ -782,7 +791,7 @@ public:
 };
 
 /// Represents a list element in a document.
-class List final : public ElementBase<internal::abstract::ListAdapter> {
+class List final : public ElementBase<internal::abstract::ListView> {
 public:
   using ElementBase::ElementBase;
 
@@ -793,7 +802,7 @@ public:
 };
 
 /// Represents a list item element in a document.
-class ListItem final : public ElementBase<internal::abstract::ListItemAdapter> {
+class ListItem final : public ElementBase<internal::abstract::ListItemView> {
 public:
   using ElementBase::ElementBase;
 
@@ -811,7 +820,7 @@ public:
 };
 
 /// Represents a table element in a document.
-class Table final : public ElementBase<internal::abstract::TableAdapter> {
+class Table final : public ElementBase<internal::abstract::TableView> {
 public:
   using ElementBase::ElementBase;
 
@@ -852,7 +861,7 @@ public:
 
 /// Represents a table column element in a document.
 class TableColumn final
-    : public ElementBase<internal::abstract::TableColumnAdapter> {
+    : public ElementBase<internal::abstract::TableColumnView> {
 public:
   using ElementBase::ElementBase;
 
@@ -860,7 +869,7 @@ public:
 };
 
 /// Represents a table row element in a document.
-class TableRow final : public ElementBase<internal::abstract::TableRowAdapter> {
+class TableRow final : public ElementBase<internal::abstract::TableRowView> {
 public:
   using ElementBase::ElementBase;
 
@@ -868,8 +877,7 @@ public:
 };
 
 /// Represents a table cell element in a document.
-class TableCell final
-    : public ElementBase<internal::abstract::TableCellAdapter> {
+class TableCell final : public ElementBase<internal::abstract::TableCellView> {
 public:
   using ElementBase::ElementBase;
 
@@ -915,7 +923,7 @@ struct DrawingTransform final {
 };
 
 /// Represents a frame element in a document.
-class Frame final : public ElementBase<internal::abstract::FrameAdapter> {
+class Frame final : public ElementBase<internal::abstract::FrameView> {
 public:
   using ElementBase::ElementBase;
 
@@ -953,7 +961,7 @@ public:
 };
 
 /// Represents an image element in a document.
-class Image final : public ElementBase<internal::abstract::ImageAdapter> {
+class Image final : public ElementBase<internal::abstract::ImageView> {
 public:
   using ElementBase::ElementBase;
 

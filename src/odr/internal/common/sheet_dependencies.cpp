@@ -22,7 +22,7 @@ SheetDependencies SheetDependencies::of(const abstract::Document &document) {
 
   const std::optional<formula::Syntax> syntax =
       formula::syntax_of(document.file_type());
-  const abstract::ElementAdapter *adapter = document.element_adapter();
+  const abstract::ElementView *adapter = document.element_view();
   if (!syntax.has_value() || adapter == nullptr) {
     return result;
   }
@@ -37,14 +37,14 @@ SheetDependencies SheetDependencies::of(const abstract::Document &document) {
     }
     // a formula names a sheet without case, as the applications writing one do
     by_name.emplace(
-        util::string::to_lower(adapter->sheet_adapter(id)->sheet_name(id)),
+        util::string::to_lower(adapter->sheet_view(id)->sheet_name(id)),
         static_cast<std::uint32_t>(sheets.size()));
     sheets.push_back(id);
   }
 
   for (std::uint32_t index = 0; index < sheets.size(); ++index) {
     const ElementIdentifier sheet_id = sheets[index];
-    adapter->sheet_adapter(sheet_id)->sheet_visit_formulas(
+    adapter->sheet_view(sheet_id)->sheet_visit_formulas(
         sheet_id,
         [&](const std::uint32_t column, const std::uint32_t row,
             const TableDimensions &, bool, const std::string &formula) {

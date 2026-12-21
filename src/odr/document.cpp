@@ -161,21 +161,22 @@ void Document::edit(const std::string_view operations,
 }
 
 Element Document::root_element() const {
-  return {m_impl->element_adapter(), m_impl->root_element()};
+  return {m_impl->element_view(), m_impl->element_editor(),
+          m_impl->root_element()};
 }
 
 Element Document::element_by_id(const ElementIdentifier identifier) const {
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
-  if (adapter == nullptr || identifier == null_element_id) {
+  const internal::abstract::ElementView *view = m_impl->element_view();
+  if (view == nullptr || identifier == null_element_id) {
     return {};
   }
   try {
     // throwing is how a registry answers an id it does not hold
-    static_cast<void>(adapter->element_type(identifier));
+    static_cast<void>(view->element_type(identifier));
   } catch (const std::out_of_range &) {
     return {};
   }
-  return {adapter, identifier};
+  return {view, impl()->element_editor(), identifier};
 }
 
 ElementIdentifier Document::check_(const Element &element) const {
@@ -221,13 +222,13 @@ void check_move(const Element &root, const Element &element,
   }
 }
 
-/// @throws UnsupportedOperation where the engine models no such document.
-template <typename Adapter>
-const Adapter &required(const Adapter *const adapter) {
-  if (adapter == nullptr) {
+/// @throws UnsupportedOperation where the engine models or edits no such
+/// document.
+template <typename T> T &required(T *const view_or_editor) {
+  if (view_or_editor == nullptr) {
     throw UnsupportedOperation();
   }
-  return *adapter;
+  return *view_or_editor;
 }
 
 /// The frame @p element is all of, through the groups between them, or
@@ -260,18 +261,20 @@ void Document::remove(const Element &element) const {
       count_children(root_element(), ElementType::sheet) == 1) {
     throw std::invalid_argument("a workbook keeps one sheet");
   }
-  m_impl->element_adapter()->element_remove(whole_of(element).identifier());
+  required(m_impl->element_editor())
+      .element_remove(whole_of(element).identifier());
 }
 
 Element Document::restore(const ElementIdentifier identifier) const {
-  return element_by_id(m_impl->element_adapter()->element_restore(identifier));
+  return element_by_id(
+      required(m_impl->element_editor()).element_restore(identifier));
 }
 
 void Spreadsheet::move_sheet(const Sheet &sheet,
                              const std::uint32_t index) const {
   const ElementIdentifier identifier = check_(sheet);
   check_move(root_element(), sheet, ElementType::sheet, index);
-  required(impl()->spreadsheet_adapter())
+  required(impl()->spreadsheet_editor())
       .spreadsheet_move_sheet(identifier, index);
 }
 
@@ -279,7 +282,7 @@ void Presentation::move_slide(const Slide &slide,
                               const std::uint32_t index) const {
   const ElementIdentifier identifier = check_(slide);
   check_move(root_element(), slide, ElementType::slide, index);
-  required(impl()->presentation_adapter())
+  required(impl()->presentation_editor())
       .presentation_move_slide(identifier, index);
 }
 
@@ -295,25 +298,28 @@ Text Document::insert_text_after(const Text &anchor,
 
 Text Document::insert_text_(const Text &anchor, const Placement where,
                             const std::string &text) const {
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier anchor_id = check_(anchor);
-  const internal::abstract::TextAdapter *runs =
-      adapter->text_adapter(anchor_id);
+  const internal::abstract::TextView *runs = view->text_view(anchor_id);
   if (runs == nullptr) {
     throw std::invalid_argument("element " + std::to_string(anchor_id) +
                                 " is not a text element");
   }
   const ElementIdentifier identifier =
-      runs->text_insert(anchor_id, where, text);
-  return {adapter, identifier, adapter->text_adapter(identifier)};
+      required(required(impl()->element_editor()).text_editor(anchor_id))
+          .text_insert(anchor_id, where, text);
+  return {view, impl()->element_editor(), identifier,
+          view->text_view(identifier)};
 }
 
 Text Document::append_text(const Element &parent,
                            const std::string &text) const {
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier identifier =
-      adapter->element_append_text(check_(parent), text);
-  return {adapter, identifier, adapter->text_adapter(identifier)};
+      required(impl()->element_editor())
+          .element_append_text(check_(parent), text);
+  return {view, impl()->element_editor(), identifier,
+          view->text_view(identifier)};
 }
 
 LineBreak Document::insert_line_break_before(const Text &anchor) const {
@@ -326,26 +332,29 @@ LineBreak Document::insert_line_break_after(const Text &anchor) const {
 
 LineBreak Document::insert_line_break_(const Text &anchor,
                                        const Placement where) const {
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier anchor_id = check_(anchor);
-  const internal::abstract::TextAdapter *runs =
-      adapter->text_adapter(anchor_id);
+  const internal::abstract::TextView *runs = view->text_view(anchor_id);
   if (runs == nullptr) {
     throw std::invalid_argument("element " + std::to_string(anchor_id) +
                                 " is not a text element");
   }
   const ElementIdentifier identifier =
-      runs->text_insert_line_break(anchor_id, where);
-  return {adapter, identifier, adapter->line_break_adapter(identifier)};
+      required(required(impl()->element_editor()).text_editor(anchor_id))
+          .text_insert_line_break(anchor_id, where);
+  return {view, impl()->element_editor(), identifier,
+          view->line_break_view(identifier)};
 }
 
 LineBreak Document::append_line_break(const Paragraph &paragraph) const {
   ElementIdentifier paragraph_id{};
   std::ignore = paragraphs_(paragraph, paragraph_id);
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier identifier =
-      adapter->element_append_line_break(paragraph_id);
-  return {adapter, identifier, adapter->line_break_adapter(identifier)};
+      required(impl()->element_editor())
+          .element_append_line_break(paragraph_id);
+  return {view, impl()->element_editor(), identifier,
+          view->line_break_view(identifier)};
 }
 
 namespace {
@@ -395,17 +404,18 @@ Frame Document::insert_image_(const Text &anchor, const Placement where,
                               const Measure &height) const {
   const internal::abstract::NewImage image =
       new_image(data, media_type, width, height);
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier anchor_id = check_(anchor);
-  const internal::abstract::TextAdapter *runs =
-      adapter->text_adapter(anchor_id);
+  const internal::abstract::TextView *runs = view->text_view(anchor_id);
   if (runs == nullptr) {
     throw std::invalid_argument("element " + std::to_string(anchor_id) +
                                 " is not a text element");
   }
   const ElementIdentifier identifier =
-      runs->text_insert_image(anchor_id, where, image);
-  return {adapter, identifier, adapter->frame_adapter(identifier)};
+      required(required(impl()->element_editor()).text_editor(anchor_id))
+          .text_insert_image(anchor_id, where, image);
+  return {view, impl()->element_editor(), identifier,
+          view->frame_view(identifier)};
 }
 
 namespace {
@@ -468,17 +478,18 @@ Annotation Document::insert_annotation_after(const Text &anchor,
 Annotation Document::insert_annotation_(
     const Text &anchor, const Placement where,
     const internal::abstract::NewAnnotation &annotation) const {
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier anchor_id = check_(anchor);
-  const internal::abstract::TextAdapter *runs =
-      adapter->text_adapter(anchor_id);
+  const internal::abstract::TextView *runs = view->text_view(anchor_id);
   if (runs == nullptr) {
     throw std::invalid_argument("element " + std::to_string(anchor_id) +
                                 " is not a text element");
   }
   const ElementIdentifier identifier =
-      runs->text_insert_annotation(anchor_id, where, annotation);
-  return {adapter, identifier, adapter->annotation_adapter(identifier)};
+      required(required(impl()->element_editor()).text_editor(anchor_id))
+          .text_insert_annotation(anchor_id, where, annotation);
+  return {view, impl()->element_editor(), identifier,
+          view->annotation_view(identifier)};
 }
 
 Annotation Document::append_annotation(const Paragraph &paragraph,
@@ -489,10 +500,12 @@ Annotation Document::append_annotation(const Paragraph &paragraph,
       new_annotation(author, date, text);
   ElementIdentifier paragraph_id{};
   std::ignore = paragraphs_(paragraph, paragraph_id);
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier identifier =
-      adapter->element_append_annotation(paragraph_id, annotation);
-  return {adapter, identifier, adapter->annotation_adapter(identifier)};
+      required(impl()->element_editor())
+          .element_append_annotation(paragraph_id, annotation);
+  return {view, impl()->element_editor(), identifier,
+          view->annotation_view(identifier)};
 }
 
 Frame Document::append_image(const Paragraph &paragraph,
@@ -504,10 +517,12 @@ Frame Document::append_image(const Paragraph &paragraph,
       new_image(data, media_type, width, height);
   ElementIdentifier paragraph_id{};
   std::ignore = paragraphs_(paragraph, paragraph_id);
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier identifier =
-      adapter->element_append_image(paragraph_id, image);
-  return {adapter, identifier, adapter->frame_adapter(identifier)};
+      required(impl()->element_editor())
+          .element_append_image(paragraph_id, image);
+  return {view, impl()->element_editor(), identifier,
+          view->frame_view(identifier)};
 }
 
 Frame Presentation::insert_image(const Element &page, const Measure &x,
@@ -533,26 +548,27 @@ Frame Document::insert_image_(const Element &page, const Measure &x,
   internal::util::document::check_fixed_lengths({x, y});
   const ElementIdentifier page_id = check_(page);
   ElementIdentifier identifier = null_element_id;
-  if (const internal::abstract::PresentationAdapter *slides =
-          m_impl->presentation_adapter();
+  if (internal::abstract::PresentationEditor *slides =
+          m_impl->presentation_editor();
       slides != nullptr) {
     identifier = slides->presentation_insert_image(page_id, x, y, image);
   } else {
-    identifier = required(m_impl->drawing_adapter())
+    identifier = required(m_impl->drawing_editor())
                      .drawing_insert_image(page_id, x, y, image);
   }
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
-  return {adapter, identifier, adapter->frame_adapter(identifier)};
+  const internal::abstract::ElementView *view = m_impl->element_view();
+  return {view, impl()->element_editor(), identifier,
+          view->frame_view(identifier)};
 }
 
-/// The adapter @p paragraph answers to, refusing an element that is not a
+/// The view @p paragraph answers to, refusing an element that is not a
 /// paragraph of this document.
-const internal::abstract::ParagraphAdapter *
+const internal::abstract::ParagraphView *
 Document::paragraphs_(const Paragraph &paragraph,
                       ElementIdentifier &identifier) const {
   identifier = check_(paragraph);
-  const internal::abstract::ParagraphAdapter *paragraphs =
-      m_impl->element_adapter()->paragraph_adapter(identifier);
+  const internal::abstract::ParagraphView *paragraphs =
+      m_impl->element_view()->paragraph_view(identifier);
   if (paragraphs == nullptr) {
     throw std::invalid_argument("element " + std::to_string(identifier) +
                                 " is not a paragraph");
@@ -563,45 +579,51 @@ Document::paragraphs_(const Paragraph &paragraph,
 Paragraph Document::split_paragraph(const Paragraph &paragraph,
                                     const Element &after) const {
   ElementIdentifier paragraph_id{};
-  const internal::abstract::ParagraphAdapter *paragraphs =
-      paragraphs_(paragraph, paragraph_id);
+  std::ignore = paragraphs_(paragraph, paragraph_id);
   // an element that does not exist splits before every child: Enter at the
   // start of the paragraph
   const ElementIdentifier after_id = after ? check_(after) : null_element_id;
 
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier identifier =
-      paragraphs->paragraph_split(paragraph_id, after_id);
-  return {adapter, identifier, adapter->paragraph_adapter(identifier)};
+      required(
+          required(impl()->element_editor()).paragraph_editor(paragraph_id))
+          .paragraph_split(paragraph_id, after_id);
+  return {view, impl()->element_editor(), identifier,
+          view->paragraph_view(identifier)};
 }
 
 void Document::merge_paragraph_with_next(const Paragraph &paragraph) const {
   ElementIdentifier paragraph_id{};
-  paragraphs_(paragraph, paragraph_id)->paragraph_merge_next(paragraph_id);
+  std::ignore = paragraphs_(paragraph, paragraph_id);
+  required(required(impl()->element_editor()).paragraph_editor(paragraph_id))
+      .paragraph_merge_next(paragraph_id);
 }
 
 Paragraph Document::unmerge_paragraph(const Paragraph &paragraph,
                                       const Element &after,
                                       const ElementIdentifier next) const {
   ElementIdentifier paragraph_id{};
-  const internal::abstract::ParagraphAdapter *paragraphs =
-      paragraphs_(paragraph, paragraph_id);
+  std::ignore = paragraphs_(paragraph, paragraph_id);
   const ElementIdentifier after_id = after ? check_(after) : null_element_id;
-  paragraphs->paragraph_unmerge(paragraph_id, after_id, next);
+  required(required(impl()->element_editor()).paragraph_editor(paragraph_id))
+      .paragraph_unmerge(paragraph_id, after_id, next);
 
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
-  return {adapter, next, adapter->paragraph_adapter(next)};
+  const internal::abstract::ElementView *view = m_impl->element_view();
+  return {view, impl()->element_editor(), next, view->paragraph_view(next)};
 }
 
 Paragraph Document::insert_paragraph_after(const Paragraph &paragraph) const {
   ElementIdentifier paragraph_id{};
-  const internal::abstract::ParagraphAdapter *paragraphs =
-      paragraphs_(paragraph, paragraph_id);
+  std::ignore = paragraphs_(paragraph, paragraph_id);
 
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
+  const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier identifier =
-      paragraphs->paragraph_insert_after(paragraph_id);
-  return {adapter, identifier, adapter->paragraph_adapter(identifier)};
+      required(
+          required(impl()->element_editor()).paragraph_editor(paragraph_id))
+          .paragraph_insert_after(paragraph_id);
+  return {view, impl()->element_editor(), identifier,
+          view->paragraph_view(identifier)};
 }
 
 Table Document::insert_table_before(const Paragraph &paragraph,
@@ -613,15 +635,17 @@ Table Document::insert_table_before(const Paragraph &paragraph,
                                 "columns");
   }
   ElementIdentifier paragraph_id{};
-  const internal::abstract::ParagraphAdapter *paragraphs =
-      paragraphs_(paragraph, paragraph_id);
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
-  if (adapter->element_parent(paragraph_id) != m_impl->root_element()) {
+  std::ignore = paragraphs_(paragraph, paragraph_id);
+  const internal::abstract::ElementView *view = m_impl->element_view();
+  if (view->element_parent(paragraph_id) != m_impl->root_element()) {
     throw UnsupportedOperation();
   }
   const ElementIdentifier identifier =
-      paragraphs->paragraph_insert_table_before(paragraph_id, rows, columns);
-  return {adapter, identifier, adapter->table_adapter(identifier)};
+      required(
+          required(impl()->element_editor()).paragraph_editor(paragraph_id))
+          .paragraph_insert_table_before(paragraph_id, rows, columns);
+  return {view, impl()->element_editor(), identifier,
+          view->table_view(identifier)};
 }
 
 namespace {
@@ -680,24 +704,25 @@ Sheet Spreadsheet::insert_sheet(const std::uint32_t index,
   }
 
   const ElementIdentifier identifier =
-      required(impl()->spreadsheet_adapter())
+      required(impl()->spreadsheet_editor())
           .spreadsheet_insert_sheet(index, chosen);
-  const internal::abstract::ElementAdapter *adapter = impl()->element_adapter();
-  return {adapter, identifier, adapter->sheet_adapter(identifier)};
+  const internal::abstract::ElementView *view = impl()->element_view();
+  return {view, impl()->element_editor(), identifier,
+          view->sheet_view(identifier)};
 }
 
 std::vector<Slide> Presentation::slide_layouts() const {
-  const internal::abstract::PresentationAdapter *slides =
-      impl()->presentation_adapter();
+  const internal::abstract::PresentationView *slides =
+      impl()->presentation_view();
   if (slides == nullptr) {
     return {};
   }
-  const internal::abstract::ElementAdapter *adapter = impl()->element_adapter();
+  const internal::abstract::ElementView *view = impl()->element_view();
   std::vector<Slide> result;
   for (const ElementIdentifier identifier :
        slides->presentation_slide_layouts()) {
-    result.emplace_back(adapter, identifier,
-                        adapter->slide_adapter(identifier));
+    result.emplace_back(view, impl()->element_editor(), identifier,
+                        view->slide_view(identifier));
   }
   return result;
 }
@@ -715,8 +740,8 @@ Slide Presentation::insert_slide(const std::uint32_t index,
     throw std::out_of_range("slide index " + std::to_string(index) +
                             " past the " + std::to_string(slides) + " slides");
   }
-  const internal::abstract::PresentationAdapter &presentation =
-      required(impl()->presentation_adapter());
+  const internal::abstract::PresentationView &presentation =
+      required(impl()->presentation_view());
   if (const std::size_t layouts =
           presentation.presentation_slide_layouts().size();
       layout >= layouts) {
@@ -727,9 +752,11 @@ Slide Presentation::insert_slide(const std::uint32_t index,
                             std::to_string(layouts) + " layouts");
   }
   const ElementIdentifier identifier =
-      presentation.presentation_insert_slide(index, layout);
-  const internal::abstract::ElementAdapter *adapter = impl()->element_adapter();
-  return {adapter, identifier, adapter->slide_adapter(identifier)};
+      required(impl()->presentation_editor())
+          .presentation_insert_slide(index, layout);
+  const internal::abstract::ElementView *view = impl()->element_view();
+  return {view, impl()->element_editor(), identifier,
+          view->slide_view(identifier)};
 }
 
 Frame Presentation::insert_text_box(const Element &page, const Measure &x,
@@ -754,17 +781,18 @@ Frame Document::insert_text_box_(const Element &page, const Measure &x,
 
   const ElementIdentifier page_id = check_(page);
   ElementIdentifier identifier = null_element_id;
-  if (const internal::abstract::PresentationAdapter *slides =
-          m_impl->presentation_adapter();
+  if (internal::abstract::PresentationEditor *slides =
+          m_impl->presentation_editor();
       slides != nullptr) {
     identifier =
         slides->presentation_insert_text_box(page_id, x, y, width, height);
   } else {
-    identifier = required(m_impl->drawing_adapter())
+    identifier = required(m_impl->drawing_editor())
                      .drawing_insert_text_box(page_id, x, y, width, height);
   }
-  const internal::abstract::ElementAdapter *adapter = m_impl->element_adapter();
-  return {adapter, identifier, adapter->frame_adapter(identifier)};
+  const internal::abstract::ElementView *view = m_impl->element_view();
+  return {view, impl()->element_editor(), identifier,
+          view->frame_view(identifier)};
 }
 
 std::vector<SheetPosition>
@@ -774,8 +802,7 @@ Spreadsheet::dependents(const SheetPosition &position) const {
 
 std::vector<SheetPosition>
 Spreadsheet::dependents(const std::span<const SheetPosition> positions) const {
-  const internal::abstract::SpreadsheetAdapter *sheets =
-      impl()->spreadsheet_adapter();
+  internal::abstract::SpreadsheetEditor *sheets = impl()->spreadsheet_editor();
   if (sheets == nullptr) {
     return {};
   }
@@ -784,8 +811,7 @@ Spreadsheet::dependents(const std::span<const SheetPosition> positions) const {
 }
 
 std::vector<SheetPosition> Spreadsheet::unresolved_formulas() const {
-  const internal::abstract::SpreadsheetAdapter *sheets =
-      impl()->spreadsheet_adapter();
+  internal::abstract::SpreadsheetEditor *sheets = impl()->spreadsheet_editor();
   if (sheets == nullptr) {
     return {};
   }

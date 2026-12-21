@@ -857,13 +857,18 @@ void Document::save(std::ostream &out, const char *password) const {
 }
 
 void Document::write_package_(std::ostream &out) const {
+  std::unordered_map<AbsPath, pugi::xml_document> copies =
+      without_removed_sheets_();
+
   // ECMA-376 18.2.2: refresh formulas the evaluator cannot compute.
-  pugi::xml_node calc_node = calc_pr(workbook());
+  const AbsPath workbook_path("/xl/workbook.xml");
+  if (auto [it, made] = copies.try_emplace(workbook_path); made) {
+    it->second.reset(m_xml_documents_and_relations.at(workbook_path).first);
+  }
+  pugi::xml_node calc_node =
+      calc_pr(copies.at(workbook_path).document_element());
   calc_node.remove_attribute("fullCalcOnLoad");
   calc_node.append_attribute("fullCalcOnLoad").set_value("1");
-
-  const std::unordered_map<AbsPath, pugi::xml_document> copies =
-      without_removed_sheets_();
 
   // TODO this would decrypt/inflate and encrypt/deflate again
   zip::ZipArchive archive;
@@ -971,20 +976,19 @@ bool draws(const TableCellStyle &style) {
 }
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::SheetAdapter, abstract::SheetCellAdapter,
-    abstract::LineBreakAdapter, abstract::ParagraphAdapter,
-    abstract::SpanAdapter, abstract::TextAdapter, abstract::LinkAdapter,
-    abstract::FrameAdapter, abstract::ImageAdapter>;
+    ElementRegistry, abstract::SheetView, abstract::SheetCellView,
+    abstract::LineBreakView, abstract::ParagraphView, abstract::SpanView,
+    abstract::TextView, abstract::LinkView, abstract::FrameView,
+    abstract::ImageView, abstract::SheetEditor>;
 
 class ElementAdapter final : public AdapterBase,
-                             public abstract::SpreadsheetAdapter {
+                             public abstract::SpreadsheetView,
+                             public abstract::SpreadsheetEditor {
 public:
   ElementAdapter(Document &document, ElementRegistry &registry)
       : AdapterBase(registry), m_document(&document), m_edits(&document) {}
 
-  [[nodiscard]] SheetEdits &spreadsheet_edits() const override {
-    return m_edits;
-  }
+  [[nodiscard]] SheetEdits &spreadsheet_edits() override { return m_edits; }
   [[nodiscard]] formula::Settings
   spreadsheet_formula_settings() const override {
     return m_document->formula_settings();
@@ -1000,7 +1004,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   spreadsheet_insert_sheet(const std::uint32_t index,
-                           const std::string &name) const override {
+                           const std::string &name) override {
     const ElementIdentifier sheet = m_document->insert_sheet(index, name);
     // a formula naming the sheet resolves now, and a sheet range may span it
     m_edits.note_moved();
@@ -1052,7 +1056,7 @@ public:
   /// gone; `save` writes them so, as the rewrite of a delete of every row,
   /// then of every column. A sheet holding a table or a pivot table, or one
   /// a pivot cache reads, is refused: what names them is not rewritten.
-  void element_remove(const ElementIdentifier element_id) const override {
+  void element_remove(const ElementIdentifier element_id) override {
     if (element_type(element_id) != ElementType::sheet) {
       throw UnsupportedOperation();
     }
@@ -1072,14 +1076,14 @@ public:
   }
 
   ElementIdentifier
-  element_restore(const ElementIdentifier element_id) const override {
+  element_restore(const ElementIdentifier element_id) override {
     m_document->restore_sheet(element_id);
     m_edits.note_moved();
     return element_id;
   }
 
   void spreadsheet_move_sheet(const ElementIdentifier sheet,
-                              const std::uint32_t index) const override {
+                              const std::uint32_t index) override {
     m_document->move_sheet(sheet, index);
     m_edits.note_moved();
   }
@@ -1176,7 +1180,7 @@ public:
   /// shared entry would rewrite every other cell indexing it.
   void sheet_set_cell(const ElementIdentifier element_id,
                       const std::uint32_t column, const std::uint32_t row,
-                      const CellValue &value) const override {
+                      const CellValue &value) override {
     if (value.type() == ValueType::error ||
         ((value.type() == ValueType::date || value.type() == ValueType::time) &&
          !value.has_number())) {
@@ -1327,7 +1331,7 @@ public:
   /// for a text, `b` for a boolean, `e` for an error.
   void sheet_set_result(const ElementIdentifier element_id,
                         const std::uint32_t column, const std::uint32_t row,
-                        const CellValue &result) const override {
+                        const CellValue &result) override {
     const ElementRegistry::Sheet::Cell *cell =
         m_registry->sheet_element_at(element_id).cell(column, row);
     if (cell == nullptr || !cell->node.child("f")) {
@@ -1339,7 +1343,7 @@ public:
   void sheet_set_array_result(const ElementIdentifier element_id,
                               const std::uint32_t column,
                               const std::uint32_t row,
-                              const CellValue &result) const override {
+                              const CellValue &result) override {
     const ElementRegistry::Sheet::Cell *cell =
         m_registry->sheet_element_at(element_id).cell(column, row);
     if (cell == nullptr || cell->element_id == null_element_id ||
@@ -1351,8 +1355,7 @@ public:
 
   /// ECMA-376 18.3.1.96 `v`: what a formula computes for the cell. A stale
   /// result stays, as every save sets `fullCalcOnLoad`.
-  void write_result(const ElementIdentifier cell_id,
-                    const CellValue &result) const {
+  void write_result(const ElementIdentifier cell_id, const CellValue &result) {
     if (result.type() == ValueType::unknown) {
       return;
     }
@@ -1434,7 +1437,7 @@ public:
   void sheet_set_cell_style(const ElementIdentifier element_id,
                             const std::uint32_t column, const std::uint32_t row,
                             const TableCellStyle &cell_style,
-                            const TextStyle &text_style) const override {
+                            const TextStyle &text_style) override {
     const ElementRegistry::Sheet &sheet =
         m_registry->sheet_element_at(element_id);
     const ElementRegistry::Sheet::Cell *cell = sheet.cell(column, row);
@@ -1462,7 +1465,7 @@ public:
   void sheet_set_row_style(const ElementIdentifier element_id,
                            const std::uint32_t row,
                            const TableCellStyle &cell_style,
-                           const TextStyle &text_style) const override {
+                           const TextStyle &text_style) override {
     ElementRegistry::Sheet &sheet = m_registry->sheet_element_at(element_id);
     const pugi::xml_node sheet_node = get_node(element_id);
 
@@ -1513,7 +1516,7 @@ public:
   void sheet_set_column_style(const ElementIdentifier element_id,
                               const std::uint32_t column,
                               const TableCellStyle &cell_style,
-                              const TextStyle &text_style) const override {
+                              const TextStyle &text_style) override {
     ElementRegistry::Sheet &sheet = m_registry->sheet_element_at(element_id);
     const pugi::xml_node sheet_node = get_node(element_id);
     const pugi::xml_node column_node = claim_column(sheet_node, sheet, column);
@@ -1541,24 +1544,24 @@ public:
 
   void sheet_insert_rows(const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     edit_sheet(element_id, {.index = row, .count = count});
   }
   void sheet_delete_rows(const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     edit_sheet(element_id, {.index = row, .count = count, .insert = false});
   }
   void sheet_insert_columns(const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     edit_sheet(
         element_id,
         {.axis = formula::Axis::column, .index = column, .count = count});
   }
   void sheet_delete_columns(const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     edit_sheet(element_id, {.axis = formula::Axis::column,
                             .index = column,
                             .count = count,
@@ -1642,8 +1645,7 @@ public:
 
   /// Moves rows, cells and dependent references and parts (ECMA-376
   /// 18.3.1.73, 18.3.1.4).
-  void edit_sheet(const ElementIdentifier element_id,
-                  formula::SheetEdit edit) const {
+  void edit_sheet(const ElementIdentifier element_id, formula::SheetEdit edit) {
     const bool rows_edited = edit.axis == formula::Axis::row;
     ElementRegistry::Sheet &sheet = m_registry->sheet_element_at(element_id);
     edit.sheet = sheet.name;
@@ -1974,10 +1976,10 @@ public:
   }
 
   /// Points the `s` of @p cell at @p base with the delta applied.
-  void
-  restyle_cell(pugi::xml_node cell, const std::uint32_t base,
-               const TableCellStyle &cell_style, const TextStyle &text_style,
-               const std::optional<std::uint32_t> number_format_id = {}) const {
+  void restyle_cell(pugi::xml_node cell, const std::uint32_t base,
+                    const TableCellStyle &cell_style,
+                    const TextStyle &text_style,
+                    const std::optional<std::uint32_t> number_format_id = {}) {
     const std::uint32_t format =
         m_document->style_registry().create_cell_format(
             base, cell_style, text_style, number_format_id);
@@ -2338,7 +2340,7 @@ public:
 
 private:
   Document *m_document{nullptr};
-  mutable SheetEdits m_edits;
+  SheetEdits m_edits;
 
   [[nodiscard]] pugi::xml_node
   get_node(const ElementIdentifier element_id) const {
@@ -2419,7 +2421,7 @@ private:
   /// file states neither.
   [[nodiscard]] ElementIdentifier insert_cell(const ElementIdentifier sheet_id,
                                               const std::uint32_t column,
-                                              const std::uint32_t row) const {
+                                              const std::uint32_t row) {
     const pugi::xml_node sheet_node = get_node(sheet_id);
     const TablePosition position(column, row);
     if (is_covered_by_merge(sheet_node, position)) {
@@ -2515,8 +2517,11 @@ private:
 
 EngineAdapters create_adapters(Document &document, ElementRegistry &registry) {
   auto adapter = std::make_unique<ElementAdapter>(document, registry);
-  const ElementAdapter *raw = adapter.get();
-  return {.element = std::move(adapter), .spreadsheet = raw};
+  ElementAdapter *raw = adapter.get();
+  return {.element = std::move(adapter),
+          .spreadsheet_view = raw,
+          .element_editor = raw,
+          .spreadsheet_editor = raw};
 }
 
 } // namespace

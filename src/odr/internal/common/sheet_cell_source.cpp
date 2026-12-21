@@ -74,10 +74,9 @@ bool is_at(const SheetCell &cell, const TablePosition &position) {
   return !cell || cell.position() == position;
 }
 
-const abstract::SpreadsheetAdapter &
+const abstract::SpreadsheetView &
 spreadsheet_of(const abstract::Document &document) {
-  const abstract::SpreadsheetAdapter *spreadsheet =
-      document.spreadsheet_adapter();
+  const abstract::SpreadsheetView *spreadsheet = document.spreadsheet_view();
   if (spreadsheet == nullptr) {
     throw UnsupportedOperation();
   }
@@ -87,9 +86,9 @@ spreadsheet_of(const abstract::Document &document) {
 } // namespace
 
 SheetCellSource::SheetCellSource(const abstract::Document &document)
-    : m_adapter{document.element_adapter()},
+    : m_view{document.element_view()},
       m_syntax{formula::syntax_of(document.file_type())} {
-  const abstract::SpreadsheetAdapter &spreadsheet = spreadsheet_of(document);
+  const abstract::SpreadsheetView &spreadsheet = spreadsheet_of(document);
   m_settings = spreadsheet.spreadsheet_formula_settings();
   for (formula::Name &name : spreadsheet.spreadsheet_formula_names()) {
     m_names[util::string::to_lower(name.name)].push_back(std::move(name));
@@ -106,11 +105,10 @@ SheetCellSource::SheetCellSource(const abstract::Document &document)
     }
     copy.cells.clear();
   }
-  if (m_adapter == nullptr) {
+  if (m_view == nullptr) {
     return;
   }
-  for (Element child =
-           Element(m_adapter, document.root_element()).first_child();
+  for (Element child = Element(m_view, document.root_element()).first_child();
        child; child = child.next_sibling()) {
     if (child.type() != ElementType::sheet) {
       continue;
@@ -254,13 +252,13 @@ SheetCellSource::bands(const std::uint32_t sheet) const {
   const ElementIdentifier sheet_id = m_sheets[sheet].identifier();
   std::map<std::pair<std::uint32_t, std::uint32_t>, std::vector<CellRun>>
       by_rows;
-  if (m_adapter->sheet_adapter(sheet_id)->sheet_visit_cells(
+  if (m_view->sheet_view(sheet_id)->sheet_visit_cells(
           sheet_id, [&](const std::uint32_t column, const std::uint32_t row,
                         const TableDimensions &repeated,
                         const ElementIdentifier cell_id) {
             by_rows[{row, row + repeated.rows}].push_back(CellRun{
                 column, column + repeated.columns,
-                value_of(Element(m_adapter, cell_id).as_sheet_cell().value(),
+                value_of(Element(m_view, cell_id).as_sheet_cell().value(),
                          m_settings)});
           })) {
     result.emplace();
@@ -311,7 +309,7 @@ formula::Result<void> SheetCellSource::for_each_cell(
     }
     return {};
   } catch (...) {
-    // the adapter could not visit the cells of a broken file
+    // the view could not visit the cells of a broken file
     m_unreadable.insert(area.sheet);
     return formula::no_answer();
   }

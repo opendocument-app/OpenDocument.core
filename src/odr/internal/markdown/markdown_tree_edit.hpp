@@ -10,6 +10,14 @@ namespace odr::internal::markdown {
 
 class ElementRegistry;
 
+/// The list the paragraph @p paragraph_id is an item of, none where it is in
+/// none. Markdown has no list styles, so none is stated.
+[[nodiscard]] std::optional<ParagraphList>
+paragraph_list(const ElementRegistry &registry, ElementIdentifier paragraph_id);
+/// The start of the list @p paragraph_id opens; none where it opens none.
+[[nodiscard]] std::optional<std::uint32_t>
+list_start(const ElementRegistry &registry, ElementIdentifier paragraph_id);
+
 /// Splices the element tree of a markdown document. The registry is the whole
 /// document, so unlike `xml::TreeEditor` nothing else moves along. Every
 /// change marks the top-level blocks it reaches for writing anew.
@@ -55,18 +63,11 @@ public:
   /// again, and gives each its marker.
   void renumber(ElementIdentifier element_id) const;
 
-  /// The list the paragraph @p paragraph_id is an item of, none where it is
-  /// in none. Markdown has no list styles, so none is stated.
-  [[nodiscard]] std::optional<ParagraphList>
-  paragraph_list(ElementIdentifier paragraph_id) const;
   /// Puts @p paragraph_id into @p list, or takes it out of its list where
   /// that is none, as `Paragraph::set_list` says: the list a level joins has
   /// the kind of the list it is in.
   void set_list(ElementIdentifier paragraph_id,
                 const std::optional<ParagraphList> &list) const;
-  /// The start of the list @p paragraph_id opens; none where it opens none.
-  [[nodiscard]] std::optional<std::uint32_t>
-  list_start(ElementIdentifier paragraph_id) const;
   /// `Paragraph::set_list_start`: a start cuts the list where the item is not
   /// its first.
   void set_list_start(ElementIdentifier paragraph_id,

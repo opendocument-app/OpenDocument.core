@@ -12,6 +12,7 @@
 #include <odr/internal/html/frontend.hpp>
 #include <odr/internal/html/html_service.hpp>
 #include <odr/internal/html/html_writer.hpp>
+#include <odr/internal/util/lazy.hpp>
 #include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
@@ -19,7 +20,7 @@
 #include <array>
 
 #include <fmt/format.h>
-#include <mutex>
+#include <tuple>
 
 namespace odr::internal::html {
 namespace {
@@ -85,18 +86,15 @@ public:
 
   /// Walking the archive is what turns up the entries, so the resources a host
   /// may ask for are only known once the listing has been written.
-  void warmup() const override {
-    std::lock_guard lock(m_mutex);
+  void warmup() const override { std::ignore = resources(); }
 
-    if (m_warm) {
-      return;
-    }
-
-    NullStream null;
-    HtmlWriter out(null, config());
-    m_resources = write_filesystem(out);
-
-    m_warm = true;
+  /// What a render of the listing links.
+  [[nodiscard]] const HtmlResources &resources() const {
+    return m_resources.get([this] {
+      NullStream null;
+      HtmlWriter out(null, config());
+      return write_filesystem(out);
+    });
   }
 
   [[nodiscard]] const HtmlViews &list_views() const override { return m_views; }
@@ -106,18 +104,14 @@ public:
       return true;
     }
 
-    warmup();
-
-    return resource_at(m_resources, path) != nullptr;
+    return resource_at(resources(), path) != nullptr;
   }
 
   [[nodiscard]] std::string mimetype(const std::string &path) const override {
     if (path == listing_path) {
       return "text/html";
     }
-    warmup();
-
-    if (const odr::HtmlResource *resource = resource_at(m_resources, path);
+    if (const odr::HtmlResource *resource = resource_at(resources(), path);
         resource != nullptr) {
       return resource->mime_type();
     }
@@ -131,9 +125,7 @@ public:
       write_filesystem(writer);
       return;
     }
-    warmup();
-
-    if (const odr::HtmlResource *resource = resource_at(m_resources, path);
+    if (const odr::HtmlResource *resource = resource_at(resources(), path);
         resource != nullptr) {
       resource->write_resource(out);
       return;
@@ -297,9 +289,7 @@ protected:
 
   HtmlViews m_views;
 
-  mutable std::mutex m_mutex;
-  mutable bool m_warm = false;
-  mutable HtmlResources m_resources;
+  util::Lazy<HtmlResources> m_resources;
 };
 
 } // namespace

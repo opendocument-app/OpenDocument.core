@@ -1571,15 +1571,17 @@ void write_run_properties(pugi::xml_node properties, const TextStyle &style) {
 using xml::NodeSpan;
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::SlideAdapter, abstract::LineBreakAdapter,
-    abstract::ParagraphAdapter, abstract::SpanAdapter, abstract::TextAdapter,
-    abstract::LinkAdapter, abstract::BookmarkAdapter, abstract::TableAdapter,
-    abstract::TableColumnAdapter, abstract::TableRowAdapter,
-    abstract::TableCellAdapter, abstract::FrameAdapter, abstract::ImageAdapter,
-    abstract::ListAdapter, abstract::ListItemAdapter>;
+    ElementRegistry, abstract::SlideView, abstract::LineBreakView,
+    abstract::ParagraphView, abstract::SpanView, abstract::TextView,
+    abstract::LinkView, abstract::BookmarkView, abstract::TableView,
+    abstract::TableColumnView, abstract::TableRowView, abstract::TableCellView,
+    abstract::FrameView, abstract::ImageView, abstract::ListView,
+    abstract::ListItemView, abstract::ParagraphEditor, abstract::TextEditor,
+    abstract::FrameEditor>;
 
 class ElementAdapter final : public AdapterBase,
-                             public abstract::PresentationAdapter {
+                             public abstract::PresentationView,
+                             public abstract::PresentationEditor {
 public:
   ElementAdapter(Document &document, ElementRegistry &registry)
       : AdapterBase(registry), m_document(&document) {}
@@ -1660,9 +1662,8 @@ public:
   /// Writes `lvl` and a bullet where the list styles do not give the level
   /// one of the kind, and a hang where the paragraph has none; out of a list,
   /// `a:buNone` where they would give one.
-  void
-  paragraph_set_list(const ElementIdentifier element_id,
-                     const std::optional<ParagraphList> &list) const override {
+  void paragraph_set_list(const ElementIdentifier element_id,
+                          const std::optional<ParagraphList> &list) override {
     if (list.has_value() && list->level() > deepest_level(element_id)) {
       throw UnsupportedOperation();
     }
@@ -1727,7 +1728,7 @@ public:
   /// Marks every item of the text body at the paragraph's level and of its
   /// kind with @p label.
   void paragraph_set_list_label(const ElementIdentifier element_id,
-                                const ListLabel &label) const override {
+                                const ListLabel &label) override {
     const Bullet current = get_bullet(element_id);
     const std::uint32_t level = paragraph_level(get_node(element_id));
     if (current.format == ListNumberFormat::none ||
@@ -1831,18 +1832,18 @@ public:
   }
   [[nodiscard]] ElementIdentifier
   presentation_insert_slide(const std::uint32_t index,
-                            const std::uint32_t layout) const override {
+                            const std::uint32_t layout) override {
     return m_document->insert_slide(index, layout);
   }
   void presentation_move_slide(const ElementIdentifier slide,
-                               const std::uint32_t index) const override {
+                               const std::uint32_t index) override {
     m_document->move_slide(slide, index);
   }
 
   [[nodiscard]] ElementIdentifier
   presentation_insert_text_box(const ElementIdentifier slide, const Measure &x,
                                const Measure &y, const Measure &width,
-                               const Measure &height) const override {
+                               const Measure &height) override {
     if (element_type(slide) != ElementType::slide) {
       throw UnsupportedOperation();
     }
@@ -1851,7 +1852,7 @@ public:
   [[nodiscard]] ElementIdentifier
   presentation_insert_image(const ElementIdentifier slide, const Measure &x,
                             const Measure &y,
-                            const abstract::NewImage &image) const override {
+                            const abstract::NewImage &image) override {
     if (element_type(slide) != ElementType::slide) {
       throw UnsupportedOperation();
     }
@@ -1918,7 +1919,7 @@ public:
   /// [ECMA-376] 20.1.10.59 `ST_TextAlignType` names no `start` and no `end`,
   /// so those refuse.
   void paragraph_set_style(const ElementIdentifier element_id,
-                           const ParagraphStyle &style) const override {
+                           const ParagraphStyle &style) override {
     if (!style.text_align.has_value()) {
       throw std::invalid_argument("paragraph alignment is missing");
     }
@@ -1970,7 +1971,7 @@ public:
     return result;
   }
   void text_set_content(const ElementIdentifier element_id,
-                        const std::string &text) const override {
+                        const std::string &text) override {
     ElementRegistry::Element &element = m_registry->element_at(element_id);
     ElementRegistry::Text &text_element =
         m_registry->text_element_at(element_id);
@@ -1988,7 +1989,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   text_insert(const ElementIdentifier element_id, const Placement where,
-              const std::string &text) const override {
+              const std::string &text) override {
     const ElementIdentifier parent_id = element_parent(element_id);
     if (parent_id == null_element_id ||
         element_type(parent_id) != ElementType::span) {
@@ -2010,7 +2011,7 @@ public:
   /// `a:rPr`.
   [[nodiscard]] ElementIdentifier
   text_insert_line_break(const ElementIdentifier element_id,
-                         const Placement where) const override {
+                         const Placement where) override {
     const ElementIdentifier parent_id = element_parent(element_id);
     if (parent_id == null_element_id ||
         element_type(parent_id) != ElementType::span) {
@@ -2027,7 +2028,7 @@ public:
   }
 
   [[nodiscard]] ElementIdentifier
-  element_append_line_break(const ElementIdentifier element_id) const override {
+  element_append_line_break(const ElementIdentifier element_id) override {
     const auto &[new_id, unused] = m_registry->create_element(
         ElementType::line_break, append_before_end_(element_id, "a:br"));
     m_registry->append_child(element_id, new_id);
@@ -2037,7 +2038,7 @@ public:
   /// Creates a missing `a:r` before `a:endParaRPr`.
   [[nodiscard]] ElementIdentifier
   element_append_text(const ElementIdentifier element_id,
-                      const std::string &text) const override {
+                      const std::string &text) override {
     const ElementType type = element_type(element_id);
     if (type != ElementType::paragraph && type != ElementType::span) {
       throw UnsupportedOperation();
@@ -2063,7 +2064,7 @@ public:
     return new_id;
   }
 
-  void element_remove(const ElementIdentifier element_id) const override {
+  void element_remove(const ElementIdentifier element_id) override {
     if (element_type(element_id) == ElementType::slide) {
       m_document->remove_slide(element_id);
       return;
@@ -2081,7 +2082,7 @@ public:
   }
 
   ElementIdentifier
-  element_restore(const ElementIdentifier element_id) const override {
+  element_restore(const ElementIdentifier element_id) override {
     if (m_document->restore_slide(element_id)) {
       return element_id;
     }
@@ -2091,7 +2092,7 @@ public:
   /// Cuts the `a:r` around the run, each part keeping the `a:rPr`, and
   /// writes into the part that holds the run.
   void text_set_style(const ElementIdentifier element_id,
-                      const TextStyle &style) const override {
+                      const TextStyle &style) override {
     const ElementIdentifier parent_id = element_parent(element_id);
     if (parent_id == null_element_id ||
         element_type(parent_id) != ElementType::span) {
@@ -2110,7 +2111,7 @@ public:
 
   [[nodiscard]] ElementIdentifier
   paragraph_split(const ElementIdentifier element_id,
-                  const ElementIdentifier after_id) const override {
+                  const ElementIdentifier after_id) override {
     const TreeEditor editor(*m_registry);
     const ElementIdentifier next_id = editor.split(element_id, after_id);
     // the copy kept the `a:pPr`, and with it the bullet
@@ -2121,7 +2122,7 @@ public:
     return next_id;
   }
 
-  void paragraph_merge_next(const ElementIdentifier element_id) const override {
+  void paragraph_merge_next(const ElementIdentifier element_id) override {
     const TreeEditor editor(*m_registry);
     const ElementIdentifier next_id = editor.next_across_lists(element_id);
     if (next_id == null_element_id ||
@@ -2133,12 +2134,12 @@ public:
 
   void paragraph_unmerge(const ElementIdentifier element_id,
                          const ElementIdentifier after_id,
-                         const ElementIdentifier next_id) const override {
+                         const ElementIdentifier next_id) override {
     TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
   }
 
   [[nodiscard]] ElementIdentifier
-  paragraph_insert_after(const ElementIdentifier element_id) const override {
+  paragraph_insert_after(const ElementIdentifier element_id) override {
     return TreeEditor(*m_registry).insert_sibling_after(element_id);
   }
 
@@ -2251,13 +2252,13 @@ public:
         get_frame_xfrm(element_id).child("a:ext").attribute("cy"));
   }
   void frame_move_to(const ElementIdentifier element_id, const Measure &x,
-                     const Measure &y) const override {
+                     const Measure &y) override {
     pugi::xml_node offset = own_frame_xfrm(element_id).child("a:off");
     xml::set_attribute(offset, "x", std::to_string(emus(x)).c_str());
     xml::set_attribute(offset, "y", std::to_string(emus(y)).c_str());
   }
   void frame_resize(const ElementIdentifier element_id, const Measure &width,
-                    const Measure &height) const override {
+                    const Measure &height) override {
     pugi::xml_node extent = own_frame_xfrm(element_id).child("a:ext");
     xml::set_attribute(extent, "cx", std::to_string(emus(width)).c_str());
     xml::set_attribute(extent, "cy", std::to_string(emus(height)).c_str());
@@ -2375,7 +2376,7 @@ private:
   /// and carrying its text properties, as PowerPoint does for typed text.
   [[nodiscard]] pugi::xml_node
   append_before_end_(const ElementIdentifier element_id,
-                     const char *const tag) const {
+                     const char *const tag) {
     pugi::xml_node paragraph = get_node(element_id);
     const pugi::xml_node end = paragraph.child("a:endParaRPr");
     if (!end) {
@@ -2425,7 +2426,7 @@ private:
   /// The frame's own transform, copied from its layout's where it states
   /// none, with an offset and an extent.
   [[nodiscard]] pugi::xml_node
-  own_frame_xfrm(const ElementIdentifier element_id) const {
+  own_frame_xfrm(const ElementIdentifier element_id) {
     pugi::xml_node node = get_node(element_id);
     if (pugi::xml_node xfrm = node.child("p:xfrm")) {
       return xfrm;
@@ -2772,8 +2773,11 @@ void link_lists(Document &document, ElementRegistry &registry,
 
 EngineAdapters create_adapters(Document &document, ElementRegistry &registry) {
   auto adapter = std::make_unique<ElementAdapter>(document, registry);
-  const ElementAdapter *raw = adapter.get();
-  return {.element = std::move(adapter), .presentation = raw};
+  ElementAdapter *raw = adapter.get();
+  return {.element = std::move(adapter),
+          .presentation_view = raw,
+          .element_editor = raw,
+          .presentation_editor = raw};
 }
 
 } // namespace

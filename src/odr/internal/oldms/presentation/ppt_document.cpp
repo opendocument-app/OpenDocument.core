@@ -40,9 +40,9 @@ const StyleRegistry &Document::style_registry() const {
 namespace {
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::SlideAdapter, abstract::FrameAdapter,
-    abstract::LineBreakAdapter, abstract::ParagraphAdapter,
-    abstract::SpanAdapter, abstract::TextAdapter, abstract::ImageAdapter>;
+    ElementRegistry, abstract::SlideView, abstract::FrameView,
+    abstract::LineBreakView, abstract::ParagraphView, abstract::SpanView,
+    abstract::TextView, abstract::ImageView>;
 
 class ElementAdapter final : public AdapterBase {
 public:

@@ -121,8 +121,8 @@ AbsPath Document::free_path_(const AbsPath &directory, const std::string &stem,
 
 ElementIdentifier Document::root_element() const { return m_root_element; }
 
-const abstract::ElementAdapter *Document::element_adapter() const {
-  return m_element_adapter.get();
+const abstract::ElementView *Document::element_view() const {
+  return m_element_view.get();
 }
 
 std::shared_ptr<abstract::CreatedNames>
@@ -131,28 +131,51 @@ Document::created_names() const noexcept {
 }
 
 void Document::set_adapters_(EngineAdapters adapters) {
-  m_element_adapter = std::move(adapters.element);
-  m_spreadsheet_adapter = m_document_type == DocumentType::spreadsheet
-                              ? adapters.spreadsheet
+  m_element_view = std::move(adapters.element);
+  m_spreadsheet_view = m_document_type == DocumentType::spreadsheet
+                           ? adapters.spreadsheet_view
+                           : nullptr;
+  m_presentation_view = m_document_type == DocumentType::presentation
+                            ? adapters.presentation_view
+                            : nullptr;
+  m_drawing_view = m_document_type == DocumentType::drawing
+                       ? adapters.drawing_view
+                       : nullptr;
+  m_element_editor = adapters.element_editor;
+  m_spreadsheet_editor = m_document_type == DocumentType::spreadsheet
+                             ? adapters.spreadsheet_editor
+                             : nullptr;
+  m_presentation_editor = m_document_type == DocumentType::presentation
+                              ? adapters.presentation_editor
                               : nullptr;
-  m_presentation_adapter = m_document_type == DocumentType::presentation
-                               ? adapters.presentation
-                               : nullptr;
-  m_drawing_adapter =
-      m_document_type == DocumentType::drawing ? adapters.drawing : nullptr;
+  m_drawing_editor = m_document_type == DocumentType::drawing
+                         ? adapters.drawing_editor
+                         : nullptr;
 }
 
-const abstract::SpreadsheetAdapter *Document::spreadsheet_adapter() const {
-  return m_spreadsheet_adapter;
+const abstract::SpreadsheetView *Document::spreadsheet_view() const {
+  return m_spreadsheet_view;
 }
 
-const abstract::PresentationAdapter *Document::presentation_adapter() const {
-  return m_presentation_adapter;
+const abstract::PresentationView *Document::presentation_view() const {
+  return m_presentation_view;
 }
 
-const abstract::DrawingAdapter *Document::drawing_adapter() const {
-  return m_drawing_adapter;
+const abstract::DrawingView *Document::drawing_view() const {
+  return m_drawing_view;
 }
+
+abstract::ElementEditor *Document::element_editor() { return m_element_editor; }
+
+abstract::SpreadsheetEditor *Document::spreadsheet_editor() {
+  return m_spreadsheet_editor;
+}
+
+abstract::PresentationEditor *Document::presentation_editor() {
+  return m_presentation_editor;
+}
+
+abstract::DrawingEditor *Document::drawing_editor() { return m_drawing_editor; }
 
 bool Document::is_decrypted() const noexcept {
   return m_encryption_state == EncryptionState::decrypted;

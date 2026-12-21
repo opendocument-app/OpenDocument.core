@@ -72,8 +72,8 @@ std::uint32_t column_of(const ElementIdentifier element_id) {
 }
 
 using AdapterBase =
-    internal::ElementAdapter<abstract::SheetAdapter, abstract::SheetCellAdapter,
-                             abstract::TextAdapter>;
+    internal::ElementAdapter<abstract::SheetView, abstract::SheetCellView,
+                             abstract::TextView, abstract::SheetEditor>;
 
 class ElementAdapter final : public AdapterBase {
 public:
@@ -141,7 +141,7 @@ public:
     return null_element_id;
   }
 
-  // SheetAdapter
+  // SheetView
 
   [[nodiscard]] std::string sheet_name(
       [[maybe_unused]] const ElementIdentifier element_id) const override {
@@ -177,7 +177,7 @@ public:
   }
   void sheet_set_cell([[maybe_unused]] const ElementIdentifier element_id,
                       const std::uint32_t column, const std::uint32_t row,
-                      const CellValue &value) const override {
+                      const CellValue &value) override {
     if (value.has_formula()) {
       throw UnsupportedOperation(); // a csv field holds no formula
     }
@@ -185,22 +185,22 @@ public:
   }
   void sheet_insert_rows([[maybe_unused]] const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     m_document->insert_rows(row, count);
   }
   void sheet_delete_rows([[maybe_unused]] const ElementIdentifier element_id,
                          const std::uint32_t row,
-                         const std::uint32_t count) const override {
+                         const std::uint32_t count) override {
     m_document->delete_rows(row, count);
   }
   void sheet_insert_columns([[maybe_unused]] const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     m_document->insert_columns(column, count);
   }
   void sheet_delete_columns([[maybe_unused]] const ElementIdentifier element_id,
                             const std::uint32_t column,
-                            const std::uint32_t count) const override {
+                            const std::uint32_t count) override {
     m_document->delete_columns(column, count);
   }
   [[nodiscard]] TableStyle sheet_style(
@@ -224,7 +224,7 @@ public:
     return {};
   }
 
-  // SheetCellAdapter
+  // SheetCellView
 
   [[nodiscard]] TablePosition
   sheet_cell_position(const ElementIdentifier element_id) const override {
@@ -256,7 +256,7 @@ public:
     return result;
   }
 
-  // TextAdapter
+  // TextView
 
   [[nodiscard]] std::string
   text_content(const ElementIdentifier element_id) const override {
@@ -366,7 +366,9 @@ CsvDocument::CsvDocument(const abstract::File &file,
   }
 
   m_root_element = make_id(Kind::root);
-  set_adapters_({.element = std::make_unique<ElementAdapter>(*this)});
+  auto adapter = std::make_unique<ElementAdapter>(*this);
+  ElementAdapter *raw = adapter.get();
+  set_adapters_({.element = std::move(adapter), .element_editor = raw});
 }
 
 std::string_view CsvDocument::cell(const std::uint32_t column,

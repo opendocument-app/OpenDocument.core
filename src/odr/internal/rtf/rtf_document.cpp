@@ -33,9 +33,8 @@ const ElementRegistry &Document::element_registry() const {
 namespace {
 
 using AdapterBase = internal::RegistryElementAdapter<
-    const ElementRegistry, abstract::TextRootAdapter,
-    abstract::LineBreakAdapter, abstract::ParagraphAdapter,
-    abstract::TextAdapter>;
+    const ElementRegistry, abstract::TextRootView, abstract::LineBreakView,
+    abstract::ParagraphView, abstract::TextView>;
 
 class ElementAdapter final : public AdapterBase {
 public:

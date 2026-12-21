@@ -21,13 +21,18 @@ class ReadableFilesystem;
 
 namespace odr::internal {
 
-/// What an engine's adapters implement. @ref Document keeps the type-specific
-/// ones that match its document type.
+/// The engine's adapter, `element`, and the views and editors it implements.
+/// @ref Document keeps the type-specific ones that match its document type. A
+/// read-only engine leaves every editor null.
 struct EngineAdapters final {
-  std::unique_ptr<abstract::ElementAdapter> element;
-  const abstract::SpreadsheetAdapter *spreadsheet{nullptr};
-  const abstract::PresentationAdapter *presentation{nullptr};
-  const abstract::DrawingAdapter *drawing{nullptr};
+  std::unique_ptr<abstract::ElementView> element;
+  const abstract::SpreadsheetView *spreadsheet_view{nullptr};
+  const abstract::PresentationView *presentation_view{nullptr};
+  const abstract::DrawingView *drawing_view{nullptr};
+  abstract::ElementEditor *element_editor{nullptr};
+  abstract::SpreadsheetEditor *spreadsheet_editor{nullptr};
+  abstract::PresentationEditor *presentation_editor{nullptr};
+  abstract::DrawingEditor *drawing_editor{nullptr};
 };
 
 class Document : public abstract::Document {
@@ -56,17 +61,20 @@ public:
 
   [[nodiscard]] ElementIdentifier root_element() const override;
 
-  [[nodiscard]] const abstract::ElementAdapter *
-  element_adapter() const override;
+  [[nodiscard]] const abstract::ElementView *element_view() const override;
 
   [[nodiscard]] std::shared_ptr<abstract::CreatedNames>
   created_names() const noexcept final;
 
-  [[nodiscard]] const abstract::SpreadsheetAdapter *
-  spreadsheet_adapter() const final;
-  [[nodiscard]] const abstract::PresentationAdapter *
-  presentation_adapter() const final;
-  [[nodiscard]] const abstract::DrawingAdapter *drawing_adapter() const final;
+  [[nodiscard]] const abstract::SpreadsheetView *spreadsheet_view() const final;
+  [[nodiscard]] const abstract::PresentationView *
+  presentation_view() const final;
+  [[nodiscard]] const abstract::DrawingView *drawing_view() const final;
+
+  [[nodiscard]] abstract::ElementEditor *element_editor() final;
+  [[nodiscard]] abstract::SpreadsheetEditor *spreadsheet_editor() final;
+  [[nodiscard]] abstract::PresentationEditor *presentation_editor() final;
+  [[nodiscard]] abstract::DrawingEditor *drawing_editor() final;
 
   /// Decoded from a package that was password-encrypted, and the password not
   /// removed. A savable engine refuses to save one without a password.
@@ -104,10 +112,14 @@ private:
 
   std::shared_ptr<abstract::CreatedNames> m_created_names{
       std::make_shared<abstract::CreatedNames>()};
-  std::unique_ptr<abstract::ElementAdapter> m_element_adapter;
-  const abstract::SpreadsheetAdapter *m_spreadsheet_adapter{nullptr};
-  const abstract::PresentationAdapter *m_presentation_adapter{nullptr};
-  const abstract::DrawingAdapter *m_drawing_adapter{nullptr};
+  std::unique_ptr<abstract::ElementView> m_element_view;
+  const abstract::SpreadsheetView *m_spreadsheet_view{nullptr};
+  const abstract::PresentationView *m_presentation_view{nullptr};
+  const abstract::DrawingView *m_drawing_view{nullptr};
+  abstract::ElementEditor *m_element_editor{nullptr};
+  abstract::SpreadsheetEditor *m_spreadsheet_editor{nullptr};
+  abstract::PresentationEditor *m_presentation_editor{nullptr};
+  abstract::DrawingEditor *m_drawing_editor{nullptr};
 };
 
 } // namespace odr::internal

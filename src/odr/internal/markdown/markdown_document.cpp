@@ -52,11 +52,11 @@ const StyleRegistry &Document::style_registry() const {
 namespace {
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::TextRootAdapter, abstract::LineBreakAdapter,
-    abstract::ParagraphAdapter, abstract::SpanAdapter, abstract::TextAdapter,
-    abstract::LinkAdapter, abstract::ListAdapter, abstract::ListItemAdapter,
-    abstract::TableAdapter, abstract::TableColumnAdapter,
-    abstract::TableRowAdapter, abstract::TableCellAdapter>;
+    ElementRegistry, abstract::TextRootView, abstract::LineBreakView,
+    abstract::ParagraphView, abstract::SpanView, abstract::TextView,
+    abstract::LinkView, abstract::ListView, abstract::ListItemView,
+    abstract::TableView, abstract::TableColumnView, abstract::TableRowView,
+    abstract::TableCellView, abstract::ParagraphEditor, abstract::TextEditor>;
 
 class ElementAdapter final : public AdapterBase {
 public:
@@ -70,24 +70,23 @@ public:
     return block_id == null_element_id || !m_registry->is_lossy(block_id);
   }
 
-  void element_remove(const ElementIdentifier element_id) const override {
+  void element_remove(const ElementIdentifier element_id) override {
     editor_().remove(element_id);
   }
   ElementIdentifier
-  element_restore(const ElementIdentifier element_id) const override {
+  element_restore(const ElementIdentifier element_id) override {
     return editor_().restore(element_id);
   }
 
-  ElementIdentifier
-  element_append_text(const ElementIdentifier element_id,
-                      const std::string &text) const override {
+  ElementIdentifier element_append_text(const ElementIdentifier element_id,
+                                        const std::string &text) override {
     const ElementIdentifier text_id = new_text_(text);
     m_registry->append_child(element_id, text_id);
     m_registry->mark_edited(element_id);
     return text_id;
   }
   ElementIdentifier
-  element_append_line_break(const ElementIdentifier element_id) const override {
+  element_append_line_break(const ElementIdentifier element_id) override {
     const ElementIdentifier break_id =
         std::get<0>(m_registry->create_element(ElementType::line_break));
     m_registry->append_child(element_id, break_id);
@@ -96,9 +95,8 @@ public:
   }
 
   /// The new paragraph opens an item of its own, as in odf.
-  ElementIdentifier
-  paragraph_split(const ElementIdentifier element_id,
-                  const ElementIdentifier after_id) const override {
+  ElementIdentifier paragraph_split(const ElementIdentifier element_id,
+                                    const ElementIdentifier after_id) override {
     const TreeEditor editor = editor_();
     const ElementIdentifier next_id = editor.split(element_id, after_id);
     if (const ElementIdentifier item_id = element_parent(element_id);
@@ -108,7 +106,7 @@ public:
     }
     return next_id;
   }
-  void paragraph_merge_next(const ElementIdentifier element_id) const override {
+  void paragraph_merge_next(const ElementIdentifier element_id) override {
     const TreeEditor editor = editor_();
     const ElementIdentifier next_id = editor.next_across_lists(element_id);
     if (next_id == null_element_id ||
@@ -119,27 +117,26 @@ public:
   }
   void paragraph_unmerge(const ElementIdentifier element_id,
                          const ElementIdentifier after_id,
-                         const ElementIdentifier next_id) const override {
+                         const ElementIdentifier next_id) override {
     editor_().unmerge(element_id, after_id, next_id);
   }
   ElementIdentifier
-  paragraph_insert_after(const ElementIdentifier element_id) const override {
+  paragraph_insert_after(const ElementIdentifier element_id) override {
     return editor_().insert_sibling_after(element_id);
   }
 
   void text_set_content(const ElementIdentifier element_id,
-                        const std::string &text) const override {
+                        const std::string &text) override {
     m_registry->text_element_at(element_id).text = text;
     m_registry->mark_edited(element_id);
   }
   ElementIdentifier text_insert(const ElementIdentifier element_id,
                                 const Placement where,
-                                const std::string &text) const override {
+                                const std::string &text) override {
     return insert_beside_(element_id, where, new_text_(text));
   }
-  ElementIdentifier
-  text_insert_line_break(const ElementIdentifier element_id,
-                         const Placement where) const override {
+  ElementIdentifier text_insert_line_break(const ElementIdentifier element_id,
+                                           const Placement where) override {
     return insert_beside_(
         element_id, where,
         std::get<0>(m_registry->create_element(ElementType::line_break)));
@@ -148,7 +145,7 @@ public:
   /// Bold, italic and strikethrough, each a span, as markdown has them; the
   /// run leaves the spans it was in and gets a span for each it keeps.
   void text_set_style(const ElementIdentifier element_id,
-                      const TextStyle &style) const override {
+                      const TextStyle &style) override {
     if (style.font_name || style.font_size || style.font_underline ||
         style.font_shadow || style.font_color || style.background_color ||
         style.font_position || in_code_block_(element_id)) {
@@ -327,20 +324,19 @@ public:
 
   [[nodiscard]] std::optional<ParagraphList>
   paragraph_list(const ElementIdentifier element_id) const override {
-    return editor_().paragraph_list(element_id);
+    return markdown::paragraph_list(*m_registry, element_id);
   }
-  void
-  paragraph_set_list(const ElementIdentifier element_id,
-                     const std::optional<ParagraphList> &list) const override {
+  void paragraph_set_list(const ElementIdentifier element_id,
+                          const std::optional<ParagraphList> &list) override {
     editor_().set_list(element_id, list);
   }
   [[nodiscard]] std::optional<std::uint32_t>
   paragraph_list_start(const ElementIdentifier element_id) const override {
-    return editor_().list_start(element_id);
+    return markdown::list_start(*m_registry, element_id);
   }
-  void paragraph_set_list_start(
-      const ElementIdentifier element_id,
-      const std::optional<std::uint32_t> start) const override {
+  void
+  paragraph_set_list_start(const ElementIdentifier element_id,
+                           const std::optional<std::uint32_t> start) override {
     editor_().set_list_start(element_id, start);
   }
 
@@ -403,7 +399,7 @@ public:
 private:
   const StyleRegistry *m_style_registry{nullptr};
 
-  [[nodiscard]] TreeEditor editor_() const { return TreeEditor(*m_registry); }
+  [[nodiscard]] TreeEditor editor_() { return TreeEditor(*m_registry); }
 
   /// How markdown marks a list of @p type and @p mark at @p level.
   [[nodiscard]] static ListLevel level_of_(const ListType type, const char mark,
@@ -455,8 +451,9 @@ private:
 
 EngineAdapters create_adapters(ElementRegistry &registry,
                                const StyleRegistry &style_registry) {
-  return {.element =
-              std::make_unique<ElementAdapter>(registry, style_registry)};
+  auto adapter = std::make_unique<ElementAdapter>(registry, style_registry);
+  ElementAdapter *raw = adapter.get();
+  return {.element = std::move(adapter), .element_editor = raw};
 }
 
 } // namespace

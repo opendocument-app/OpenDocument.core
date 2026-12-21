@@ -317,7 +317,14 @@ private:
   const StyleRegistry *m_style_registry{nullptr};
   std::string_view m_source;
   /// Whether the text written is a link's.
-  mutable bool m_in_link{false};
+  bool m_in_link{false};
+
+  /// This writer, for the text of a link.
+  [[nodiscard]] Writer in_link() const {
+    Writer result = *this;
+    result.m_in_link = true;
+    return result;
+  }
 
   [[nodiscard]] ElementIdentifier
   first_child(const ElementIdentifier id) const {
@@ -645,9 +652,7 @@ private:
     if (plain && text.starts_with("www.") && "http://" + text == href) {
       return text;
     }
-    m_in_link = true;
-    const std::string inner = inline_text(id, false, false);
-    m_in_link = false;
+    const std::string inner = in_link().inline_text(id, false, false);
     return "[" + inner + "](" + destination(href) + ")";
   }
 
