@@ -48,8 +48,22 @@ jobs:
 
       - name: spotless
         working-directory: android
-        # Revalidate cached missing artifacts after repository throttling.
-        run: ./gradlew spotlessCheck -Podr.abis= --refresh-dependencies
+        # The plugin portal now and then answers that a published plugin is
+        # not found. Only that is retried; a format violation fails at once.
+        # --refresh-dependencies keeps a cached miss from sticking.
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew spotlessCheck -Podr.abis= --refresh-dependencies 2>&1 | tee gradle.log; then
+              exit 0
+            fi
+            if ! grep -qE 'was not found in any of the following sources|Could not resolve' gradle.log; then
+              exit 1
+            fi
+            echo "dependency resolution failed, attempt $attempt"
+            sleep $((attempt * 30))
+          done
+          exit 1
 
   # The one check branch rules require from this workflow, so the rule never
   # names a matrix entry. `always()` because a skipped required check passes.
