@@ -293,7 +293,7 @@ constexpr std::array html_mimetypes{"text/html"sv, "application/xhtml+xml"sv};
 
 // All public format lookups use this table. Tests check rows and capabilities.
 // OOXML decrypts from office_open_xml_encrypted into its document type; ODF
-// keeps its type.
+// and iWork keep their type.
 constexpr std::array table{
     Row{FileType::unknown,
         "unknown"sv,
@@ -844,6 +844,7 @@ constexpr std::array table{
         DocumentType::text,
         {.detect_by_content = true,
          .open = true,
+         .decrypt = true,
          .translate_html = true,
          .translate_text = true,
          .color_scheme = true}},
@@ -855,6 +856,7 @@ constexpr std::array table{
         DocumentType::spreadsheet,
         {.detect_by_content = true,
          .open = true,
+         .decrypt = true,
          .translate_html = true,
          .translate_text = true,
          .color_scheme = true}},
@@ -866,6 +868,7 @@ constexpr std::array table{
         DocumentType::presentation,
         {.detect_by_content = true,
          .open = true,
+         .decrypt = true,
          .translate_html = true,
          .translate_text = true,
          .color_scheme = true}},

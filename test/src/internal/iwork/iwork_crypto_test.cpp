@@ -64,6 +64,7 @@ TEST(IworkCrypto, decrypts_pages_numbers_and_keynote) {
     EXPECT_EQ(file.file_type(), type) << path;
     EXPECT_TRUE(file.password_encrypted()) << path;
     EXPECT_EQ(file.encryption_state(), EncryptionState::encrypted) << path;
+    EXPECT_TRUE(file.capabilities().decrypt) << path;
     EXPECT_THROW(std::ignore = file.document(), FileEncryptedError) << path;
     EXPECT_THROW(std::ignore = file.decrypt("wrong"), WrongPasswordError)
         << path;
