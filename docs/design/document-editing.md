@@ -171,7 +171,7 @@ LibreOffice counts on whatever `startAt` says.
 
 `format({list})`, `format({level})`, `format({listStart})`,
 `format({listLabel})` and `toggle("orderedList" | "unorderedList")`; Tab and
-Shift+Tab change the level; Enter in an empty item and Backspace at an
+Shift+Tab change the level, and outside a list and a table Tab types a tab; Enter in an empty item and Backspace at an
 item's start leave the list; `- `, `* `, `1. `, `1) ` at a paragraph's start
 make a list (a `shortcuts` key class).
 

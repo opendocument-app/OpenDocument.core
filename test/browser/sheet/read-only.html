@@ -1,0 +1,158 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet read-only checks</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+  </head>
+  <!-- A read-only render: no `data-odr-editable` and no `sheet-editing.js`. -->
+  <body class="odr-body odr-gridlines-soft" data-odr-keyboard="navigation shortcuts">
+    <div class="odr-sheet" data-odr-sheet="0">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+            <th class="odr-sheet-column-header">C</th>
+          </tr>
+        </thead>
+      </table>
+      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <tbody>
+          <tr>
+            <th class="odr-sheet-row-header">1</th>
+            <td style="max-width:0;white-space:nowrap">a1</td>
+            <td style="max-width:0;white-space:nowrap">b1</td>
+            <td style="max-width:0;white-space:nowrap">say "hi"</td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">2</th>
+            <td style="max-width:0;white-space:nowrap">a2</td>
+            <td colspan="2" style="max-width:0;white-space:nowrap">merged</td>
+          </tr>
+          <tr>
+            <th class="odr-sheet-row-header">3</th>
+            <td style="max-width:0;white-space:nowrap">a3</td>
+            <td style="max-width:0;white-space:nowrap"></td>
+            <td style="max-width:0;white-space:nowrap">c3</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var sheet = odr.sheet;
+      function cell(column, row) {
+        return sheet.cellAt(column, row);
+      }
+      function pointer(type, target, buttons) {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            pointerType: "mouse",
+            button: 0,
+            buttons: buttons,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      }
+      function drag(from, to) {
+        pointer("pointerdown", from, 1);
+        pointer("pointermove", from, 1);
+        pointer("pointermove", to, 1);
+        pointer("pointerup", to, 0);
+      }
+      function press(key, modifiers) {
+        modifiers = modifiers || {};
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: key,
+            shiftKey: !!modifiers.shift,
+            ctrlKey: !!modifiers.ctrl,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      }
+      function copied() {
+        var event = new ClipboardEvent("copy", {
+          clipboardData: new DataTransfer(),
+          bubbles: true,
+          cancelable: true,
+        });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented ? event.clipboardData.getData("text/plain") : null;
+      }
+      function range() {
+        var at = sheet.selection();
+        return at === null ? null : [at.columns, at.rows].join(" ");
+      }
+      function pinned() {
+        var at = sheet.pinned();
+        return at === null ? null : at.column + "," + at.row;
+      }
+
+      check("the page is read-only", odr.editing.isEnabled() === false);
+
+      drag(cell(0, 0), cell(1, 1));
+      check("a drag across cells spans a range", pinned() === "0,0" && range() === "0,1 0,1", range());
+      check("and washes it", document.querySelectorAll(".odr-sheet-selected").length === 4);
+      check("the drag left no class behind", !document.querySelector(".odr-sheet-dragging"));
+      click(cell(0, 0));
+      check("the click that ends a drag keeps the range", range() === "0,1 0,1", range());
+      check("copy writes the range tab-separated, a merge once", copied() === "a1\tb1\na2\tmerged", copied());
+
+      press("ArrowRight", { shift: true });
+      check("shift with an arrow widens it", range() === "0,2 0,1", range());
+      check(
+        "a quote is quoted, and a position a merge covers is empty",
+        copied() === 'a1\tb1\t"say ""hi"""\na2\tmerged\t',
+        copied()
+      );
+
+      click(cell(0, 0));
+      check("a click on the pin collapses the range", pinned() === "0,0" && range() === "0,0 0,0", range());
+      check("copy of one cell is its text", copied() === "a1", copied());
+
+      press("ArrowDown");
+      check("an arrow moves the pin", pinned() === "0,1", pinned());
+      press("ArrowDown");
+      press("Tab");
+      check("tab moves right", pinned() === "1,2", pinned());
+      press("Tab", { shift: true });
+      check("shift with tab moves left", pinned() === "0,2", pinned());
+      press("End", { ctrl: true });
+      check("ctrl with end goes to the last cell", pinned() === "2,2", pinned());
+      press("Home", { ctrl: true });
+      check("ctrl with home to the first", pinned() === "0,0", pinned());
+      press("ArrowUp");
+      check("an arrow past the edge stays", pinned() === "0,0", pinned());
+
+      var text = document.createRange();
+      text.selectNodeContents(cell(1, 0));
+      window.getSelection().addRange(text);
+      check("selected text is the browser's to copy", copied() === null);
+      window.getSelection().removeAllRanges();
+
+      press("Escape");
+      check("escape clears the pin", sheet.pinned() === null);
+      press("ArrowDown");
+      check("and with no pin an arrow is the page's", sheet.pinned() === null);
+    </script>
+  </body>
+</html>

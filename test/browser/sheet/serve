@@ -25,6 +25,7 @@ serve(
         "sorting.html",
         "editing.html",
         "keyboard.html",
+        "read-only.html",
         "formatting.html",
         "cut.html",
         "csv.html",

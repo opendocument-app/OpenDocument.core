@@ -2268,13 +2268,6 @@
     event.preventDefault();
   }
 
-  var arrows = {
-    ArrowUp: [0, -1],
-    ArrowDown: [0, 1],
-    ArrowLeft: [-1, 0],
-    ArrowRight: [1, 0],
-  };
-
   /// Whether a key at @p target types into a field the page or the host owns.
   function typingIn(target) {
     return (
@@ -2284,98 +2277,9 @@
     );
   }
 
-  /// Whether the cell at a position shows anything; the grid past the
-  /// content shows nothing.
-  function isFilled(column, row) {
-    var cell = sheetApi.cellAt(column, row);
-    return cell !== null && cell.textContent.trim() !== "";
-  }
-
-  /// Where Ctrl with an arrow lands from @p at, as in a desktop application:
-  /// from a filled cell to the last filled one before a gap, else to the
-  /// next filled one, else to the edge the page reaches. Past the content
-  /// nothing is filled, so the walk stops there and goes to the edge.
-  function jumpTarget(at, step) {
-    var extent = sheetApi.extent();
-    var reach = sheetApi.reach();
-    function inside(column, row) {
-      return (
-        column >= 0 && row >= 0 && column <= reach.column && row <= reach.row
-      );
-    }
-    var column = at.column + step[0];
-    var row = at.row + step[1];
-    if (!inside(column, row)) {
-      return { column: at.column, row: at.row };
-    }
-    if (isFilled(at.column, at.row) && isFilled(column, row)) {
-      while (
-        inside(column + step[0], row + step[1]) &&
-        isFilled(column + step[0], row + step[1])
-      ) {
-        column += step[0];
-        row += step[1];
-      }
-      return { column: column, row: row };
-    }
-    while (!isFilled(column, row)) {
-      var past =
-        (step[0] > 0 && column >= extent.columns) ||
-        (step[1] > 0 && row >= extent.rows);
-      if (past || !inside(column + step[0], row + step[1])) {
-        return {
-          column: step[0] > 0 ? reach.column : column,
-          row: step[1] > 0 ? reach.row : row,
-        };
-      }
-      column += step[0];
-      row += step[1];
-    }
-    return { column: column, row: row };
-  }
-
-  /// Ctrl or Cmd with an arrow, Home or End moves the pin, Shift widening
-  /// the selection; true where the key was one of them.
-  function jumpKey(event) {
-    var at = sheetApi.pinned();
-    if (at === null || at.column === null || at.row === null) {
-      return false;
-    }
-    var to;
-    if (arrows[event.key] !== undefined) {
-      var from = event.shiftKey ? sheetApi.selection().focus || at : at;
-      to = jumpTarget(from, arrows[event.key]);
-    } else if (event.key === "Home") {
-      to = { column: 0, row: 0 };
-    } else if (event.key === "End") {
-      var extent = sheetApi.extent();
-      to = { column: extent.columns - 1, row: extent.rows - 1 };
-    } else {
-      return false;
-    }
-    if (event.shiftKey) {
-      sheetApi.select(to);
-    } else {
-      sheetApi.goToCell(to.column, to.row);
-    }
-    return true;
-  }
-
   /// What a pinned cell does with a key when no editor is open. Captured, so
   /// these never reach the pin and the sort beneath. The chord is `editing.js`'s.
   function pinnedKey(event) {
-    if (
-      (event.ctrlKey || event.metaKey) &&
-      !event.altKey &&
-      odr.editing.isEnabled() &&
-      overlay === null &&
-      !typingIn(event.target) &&
-      jumpKey(event)
-    ) {
-      event.stopPropagation();
-      event.preventDefault();
-      return;
-    }
     if (
       !odr.editing.isEnabled() ||
       overlay !== null ||
@@ -2392,18 +2296,7 @@
       return;
     }
 
-    var step =
-      arrows[event.key] ||
-      (event.key === "Tab" ? [event.shiftKey ? -1 : 1, 0] : null);
-    if (step !== null) {
-      // shift with an arrow moves the focus, anything else the pin
-      var widens = event.shiftKey && arrows[event.key] !== undefined;
-      var from = widens ? sheetApi.selection().focus : at;
-      var to = { column: from.column + step[0], row: from.row + step[1] };
-      if (!(widens ? sheetApi.select(to) : sheetApi.pin(to))) {
-        refuseCut(to.column, to.row);
-      }
-    } else if (event.key === "Enter" || event.key === "F2") {
+    if (event.key === "Enter" || event.key === "F2") {
       edit(at.column, at.row, null);
     } else if (event.key === "Delete" || event.key === "Backspace") {
       if (!refuseAt(at.column, at.row)) {
@@ -2421,6 +2314,13 @@
   if (odr.takesKeys("navigation")) {
     document.addEventListener("keydown", pinnedKey, true);
   }
+
+  // `spreadsheet.js` moves the pin; a move past the cut is refused here
+  table.addEventListener("odr-sheet-move-refused", function (event) {
+    if (odr.editing.isEnabled()) {
+      refuseCut(event.detail.column, event.detail.row);
+    }
+  });
 
   window.addEventListener("resize", function () {
     if (overlay !== null) {
