@@ -275,7 +275,7 @@ std::variant<Integer, Real> ObjectParser::read_integer_or_real() {
         power.find_first_not_of("0123456789") != std::string_view::npos) {
       throw std::runtime_error("invalid PDF number");
     }
-  } else if (mantissa.find('.') == std::string_view::npos) {
+  } else if (!mantissa.contains('.')) {
     const std::string_view digits =
         token.starts_with('+') ? std::string_view(token).substr(1) : token;
     Integer value{};

@@ -39,7 +39,7 @@ std::string source_extension(const DecodedFile &media_file) {
   if (!extension.empty()) {
     extension.erase(0, 1); // the dot
     extension = util::string::to_lower(extension);
-    if (std::ranges::find(extensions, extension) != extensions.end()) {
+    if (std::ranges::contains(extensions, extension)) {
       return extension;
     }
   }

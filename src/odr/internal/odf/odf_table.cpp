@@ -36,8 +36,7 @@ void walk(const pugi::xml_node parent, const std::string_view name,
     const std::string_view child_name = child.name();
     if (child_name == name) {
       visit(child);
-    } else if (std::ranges::find(group_names, child_name) !=
-                   std::end(group_names) &&
+    } else if (std::ranges::contains(group_names, child_name) &&
                is_displayed(child)) {
       walk(child, name, group_names, visit);
     }

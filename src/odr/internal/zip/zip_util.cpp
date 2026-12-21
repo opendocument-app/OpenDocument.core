@@ -188,7 +188,7 @@ RelPath Archive::Entry::path() const {
     throw FileReadError();
   }
   filename.pop_back();
-  if (filename.find('\0') != std::string::npos) {
+  if (filename.contains('\0')) {
     throw FileReadError();
   }
   // APPNOTE.TXT 4.4.17.1 forbids a leading slash; tolerate it on read.

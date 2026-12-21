@@ -56,8 +56,7 @@ void write_attributes(std::ostream &out, const pugi::xml_node &node) {
     out << "=";
 
     const std::string value = attribute.value();
-    const bool single_quoted = value.find('"') != std::string::npos &&
-                               value.find('\'') == std::string::npos;
+    const bool single_quoted = value.contains('"') && !value.contains('\'');
     const char quote = single_quoted ? '\'' : '"';
     std::string content = escape_source(value);
     if (!single_quoted) {

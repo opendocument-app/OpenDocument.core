@@ -1088,8 +1088,7 @@ void write_text_properties(pugi::xml_node properties, const TextStyle &style) {
     const bool plain = std::ranges::all_of(*style.font_name, [](const char c) {
       return util::string::is_ascii_letter_or_digit(c) || c == '-';
     });
-    const char quote =
-        style.font_name->find('\'') == std::string::npos ? '\'' : '"';
+    const char quote = !style.font_name->contains('\'') ? '\'' : '"';
     set("fo:font-family",
         plain ? *style.font_name : quote + *style.font_name + quote);
   }

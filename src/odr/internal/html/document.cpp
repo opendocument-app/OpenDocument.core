@@ -548,8 +548,7 @@ void write_sheet_template(const Document &document,
   std::string kept;
   std::uint32_t index = 0;
   for (const Element sheet : document.root_element().children()) {
-    if (std::ranges::find(kept_sheets, sheet.identifier()) !=
-        kept_sheets.end()) {
+    if (std::ranges::contains(kept_sheets, sheet.identifier())) {
       kept += (kept.empty() ? "" : " ") + std::to_string(index);
     }
     ++index;
@@ -1123,7 +1122,7 @@ private:
         HtmlElementOptions().set_attributes(HtmlAttributesVector{
             {"data-odr-marginal", std::to_string(element.identifier())}}));
     m_out->write_element_end("span");
-    if (std::ranges::find(m_marginals, element) == m_marginals.end()) {
+    if (!std::ranges::contains(m_marginals, element)) {
       m_marginals.push_back(element);
     }
     m_out->write_element_end("div");

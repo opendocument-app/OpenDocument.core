@@ -435,7 +435,7 @@ std::string local_font_sources(const std::string_view css_family,
       name.remove_prefix(1);
       name.remove_suffix(1);
     }
-    const bool generic = std::ranges::find(generics, name) != generics.end();
+    const bool generic = std::ranges::contains(generics, name);
     if (!name.empty() && !generic) {
       for (const std::string_view suffix : suffixes) {
         add(name, suffix);

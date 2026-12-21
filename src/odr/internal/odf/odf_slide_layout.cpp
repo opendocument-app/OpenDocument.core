@@ -58,11 +58,9 @@ bool for_handout_or_notes(const pugi::xml_node layout) {
   constexpr std::array<std::string_view, 3> kinds{"handout", "notes", "page"};
   return std::ranges::any_of(
       layout.children("presentation:placeholder"), [&](const auto placeholder) {
-        return std::ranges::find(
-                   kinds,
-                   std::string_view(
-                       placeholder.attribute("presentation:object").value())) !=
-               kinds.end();
+        return std::ranges::contains(
+            kinds, std::string_view(
+                       placeholder.attribute("presentation:object").value()));
       });
 }
 

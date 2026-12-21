@@ -45,7 +45,7 @@ number::to_string_significant(const double value,
 
   std::string result = fmt::format("{:.{}f}", value, decimals);
 
-  if (result.find('.') != std::string::npos) {
+  if (result.contains('.')) {
     result.erase(result.find_last_not_of('0') + 1);
     if (!result.empty() && result.back() == '.') {
       result.pop_back();

@@ -1281,7 +1281,7 @@ Resources *parse_resources(State &state, const Object &object) {
       return nullptr;
     };
     for (const auto &[key, value] : color_space_table) {
-      if (resources->color_space.find(key) == resources->color_space.end()) {
+      if (!resources->color_space.contains(key)) {
         resources->color_space[key] = parse_color_space(value, context);
       }
     }

@@ -1026,8 +1026,7 @@ std::optional<Node> a1_reference(const std::string_view text,
     return std::nullopt;
   }
   // a `.` without a `!` is LibreOffice's sheet separator, and in Excel a name
-  const bool calc = libreoffice && text.find('.') != std::string_view::npos &&
-                    text.find('!') == std::string_view::npos;
+  const bool calc = libreoffice && text.contains('.') && !text.contains('!');
   std::optional<Node> node;
   if (!calc) {
     node = parse(text, Syntax::ooxml);
@@ -1045,7 +1044,7 @@ std::optional<Node> a1_reference(const std::string_view text,
       bracketed.find('.', colon) == std::string::npos) {
     bracketed.insert(colon + 1, ".");
   }
-  if (bracketed[1] != '.' && bracketed.find('.') == std::string::npos) {
+  if (bracketed[1] != '.' && !bracketed.contains('.')) {
     bracketed.insert(1, ".");
   }
   node = parse(bracketed, Syntax::opendocument);

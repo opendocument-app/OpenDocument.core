@@ -35,7 +35,7 @@ constexpr std::int64_t index_limit = std::numeric_limits<std::uint32_t>::max();
 /// OOXML keeps a sheet span as its original spelling, including quotes.
 std::optional<std::pair<std::string, std::string>>
 sheet_span(const std::optional<std::string> &sheet) {
-  if (!sheet.has_value() || sheet->find(':') == std::string::npos) {
+  if (!sheet.has_value() || !sheet->contains(':')) {
     return std::nullopt;
   }
   std::string names;

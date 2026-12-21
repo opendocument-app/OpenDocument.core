@@ -1213,13 +1213,11 @@ number_format::symbols_of(const std::string_view locale) {
   } else if (language == "pt" && region == "PT") {
     result.decimal = ",";
     result.group = "\u00a0";
-  } else if (std::ranges::find(point_group, language) !=
-                 std::end(point_group) &&
+  } else if (std::ranges::contains(point_group, language) &&
              !(language == "es" && (region == "MX" || region == "US"))) {
     result.decimal = ",";
     result.group = ".";
-  } else if (std::ranges::find(space_group, language) !=
-             std::end(space_group)) {
+  } else if (std::ranges::contains(space_group, language)) {
     result.decimal = ",";
     result.group = language == "fr" ? "\u202f" : "\u00a0";
   }

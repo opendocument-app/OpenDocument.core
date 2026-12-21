@@ -143,7 +143,7 @@ formula::ArrayRule
 formula::find_array_rule(const std::string_view name) noexcept {
   const std::string canonical = canonical_name(name);
   const auto in = [&](const std::initializer_list<std::string_view> names) {
-    return std::ranges::find(names, canonical) != names.end();
+    return std::ranges::contains(names, canonical);
   };
   if (in({"OFFSET", "INDIRECT", "CELL"})) {
     return nullptr;
@@ -215,8 +215,7 @@ bool formula::is_pattern(const Call &call,
     if (wildcards && (c == '*' || c == '?' || c == '~')) {
       return true;
     }
-    if (expressions &&
-        std::string_view(".^$*+?()[]{}|\\").find(c) != std::string_view::npos) {
+    if (expressions && std::string_view(".^$*+?()[]{}|\\").contains(c)) {
       return true;
     }
   }

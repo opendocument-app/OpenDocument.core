@@ -51,7 +51,7 @@ std::optional<TableDimensions> array_span_of(const pugi::xml_node formula) {
     return std::nullopt;
   }
   const std::string ref = formula.attribute("ref").value();
-  if (ref.find(':') == std::string::npos) {
+  if (!ref.contains(':')) {
     return TableDimensions(1, 1);
   }
   const TableRange range(ref);
@@ -74,8 +74,7 @@ pugi::xml_node calc_pr(pugi::xml_node workbook) {
       "smartTagPr",     "smartTagTypes",       "webPublishing",
       "fileRecoveryPr", "webPublishObjects",   "extLst"};
   for (const pugi::xml_node child : workbook.children()) {
-    if (std::ranges::find(after, std::string_view(child.name())) !=
-        std::end(after)) {
+    if (std::ranges::contains(after, std::string_view(child.name()))) {
       return workbook.insert_child_before("calcPr", child);
     }
   }
@@ -279,8 +278,7 @@ pugi::xml_node Document::workbook() const {
 }
 
 pugi::xml_node Document::part(const AbsPath &path) {
-  if (!m_files->is_file(path) ||
-      std::ranges::find(m_dropped_parts, path) != m_dropped_parts.end()) {
+  if (!m_files->is_file(path) || std::ranges::contains(m_dropped_parts, path)) {
     return {};
   }
   auto parsed = m_xml_documents_and_relations.find(path);
@@ -288,7 +286,7 @@ pugi::xml_node Document::part(const AbsPath &path) {
                                   ? parsed->second.first.document_element()
                                   : parse_xml_(path).first.document_element();
   // after the parse, so a part that does not parse is never written
-  if (std::ranges::find(m_written_parts, path) == m_written_parts.end()) {
+  if (!std::ranges::contains(m_written_parts, path)) {
     m_written_parts.push_back(path);
   }
   return root;
@@ -393,9 +391,8 @@ ElementIdentifier Document::insert_sheet(const std::uint32_t index,
     // a removed sheet comes back under the id it had
     if (!relationships.find_child_by_attribute("Relationship", "Id",
                                                id.c_str()) &&
-        std::ranges::find(m_removed_sheets, id,
-                          &RemovedSheet::relationship_id) ==
-            m_removed_sheets.end()) {
+        !std::ranges::contains(m_removed_sheets, id,
+                               &RemovedSheet::relationship_id)) {
       break;
     }
   }
@@ -522,8 +519,7 @@ void Document::remove_sheet(const ElementIdentifier sheet,
       m_xml_documents_and_relations.at(workbook_path).second;
   removed.target = workbook_relations.at(removed.relationship_id);
   removed.path = resolve_part_path(workbook_path, removed.target);
-  removed.written =
-      std::ranges::find(m_written_parts, removed.path) != m_written_parts.end();
+  removed.written = std::ranges::contains(m_written_parts, removed.path);
 
   // aside in the parking of each part, which no save writes
   removed.parked = xml::parking_of(entry).append_child("odr:sheet");
@@ -895,9 +891,8 @@ void Document::write_package_(std::ostream &out) const {
   for (auto walker = m_files->file_walker(AbsPath("/")); !walker->end();
        walker->next()) {
     const AbsPath &path = walker->path();
-    if (std::ranges::find(m_written_parts, path) != m_written_parts.end() ||
-        std::ranges::find(m_dropped_parts, path) != m_dropped_parts.end() ||
-        copies.contains(path)) {
+    if (std::ranges::contains(m_written_parts, path) ||
+        std::ranges::contains(m_dropped_parts, path) || copies.contains(path)) {
       continue;
     }
     const RelPath relative = path.rebase(AbsPath("/"));
@@ -1062,7 +1057,7 @@ public:
     }
     // decided before anything is written
     const std::vector<ElementIdentifier> kept = spreadsheet_kept_sheets();
-    if (std::ranges::find(kept, element_id) != kept.end()) {
+    if (std::ranges::contains(kept, element_id)) {
       throw UnsupportedOperation();
     }
     // what the save rewrites must parse
@@ -2389,9 +2384,8 @@ private:
       return; // it is optional, and a reader without it takes the cells
     }
     const std::string value = ref.value();
-    const TablePosition stated = value.find(':') == std::string::npos
-                                     ? TablePosition(value)
-                                     : TableRange(value).from();
+    const TablePosition stated =
+        !value.contains(':') ? TablePosition(value) : TableRange(value).from();
     const TableRange grown(
         TablePosition(std::min(stated.column, position.column),
                       std::min(stated.row, position.row)),
@@ -2406,7 +2400,7 @@ private:
     for (const pugi::xml_node merge_node :
          sheet_node.child("mergeCells").children("mergeCell")) {
       const std::string ref = merge_node.attribute("ref").value();
-      if (ref.find(':') == std::string::npos) {
+      if (!ref.contains(':')) {
         continue;
       }
       const TableRange range(ref);

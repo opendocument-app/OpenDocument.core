@@ -96,8 +96,7 @@ std::string serialize_hmtx(const CffFont &font) {
 bool bad_name_byte(const char c) {
   constexpr std::string_view delimiters = "[](){}<>/%";
   const auto byte = static_cast<std::uint8_t>(c);
-  return byte <= 32 || byte >= 127 ||
-         delimiters.find(c) != std::string_view::npos;
+  return byte <= 32 || byte >= 127 || delimiters.contains(c);
 }
 
 /// Replace the bytes OTS rejects in the Name INDEX entry — it discards the

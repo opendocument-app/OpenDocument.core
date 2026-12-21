@@ -194,15 +194,13 @@ void move_subtree(const pugi::xml_node node, std::string sheet,
     const std::string_view name = attribute.name();
     if (name == "table:expression") {
       move_formula(attribute, sheet, edit);
-    } else if (std::ranges::find(condition_attributes, name) !=
-               condition_attributes.end()) {
+    } else if (std::ranges::contains(condition_attributes, name)) {
       if (const std::optional<std::string> moved =
               move_bracketed(attribute.value(), own, shift, edit);
           moved.has_value()) {
         attribute.set_value(moved->c_str());
       }
-    } else if (std::ranges::find(address_attributes, name) !=
-               address_attributes.end()) {
+    } else if (std::ranges::contains(address_attributes, name)) {
       if (const std::optional<std::string> moved = formula::move_addresses(
               attribute.value(), edit, sheet, formula::Syntax::opendocument);
           moved.has_value()) {

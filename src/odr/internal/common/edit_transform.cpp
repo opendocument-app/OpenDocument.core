@@ -665,7 +665,7 @@ internal::transform_position(const nlohmann::json &position,
   for (const nlohmann::json &op : ops) {
     if (!plain) {
       const std::vector<nlohmann::json> taken = taken_by(op);
-      if (std::ranges::find(taken, *element) != std::end(taken)) {
+      if (std::ranges::contains(taken, *element)) {
         return std::nullopt;
       }
     }

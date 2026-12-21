@@ -461,7 +461,7 @@ std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
       for (const pugi::xml_node uri :
            face.child("svg:font-face-src").children("svg:font-face-uri")) {
         const std::string href = uri.attribute("xlink:href").value();
-        if (href.empty() || href.find(':') != std::string::npos) {
+        if (href.empty() || href.contains(':')) {
           continue;
         }
         const AbsPath path = Path(href).make_absolute();
@@ -778,7 +778,7 @@ bool gradient_angles_in_tenths(const std::string_view office_version,
       return true;
     }
   }
-  if (generator.find("LibreOffice_project/") == std::string_view::npos) {
+  if (!generator.contains("LibreOffice_project/")) {
     return false;
   }
   const std::size_t slash = generator.find('/');
@@ -811,8 +811,7 @@ std::optional<bool> boolean_word_of(std::string_view generator) {
       return false;
     }
     const std::string_view version = generator.substr(0, generator.find('$'));
-    if (major == 27 && minor == 2 &&
-        version.find("alpha") != std::string_view::npos) {
+    if (major == 27 && minor == 2 && version.contains("alpha")) {
       return std::nullopt;
     }
     return true;
@@ -4151,8 +4150,7 @@ private:
   insert_ordered(pugi::xml_node table, const char *name,
                  const std::span<const std::string_view> after) {
     for (const pugi::xml_node child : table.children()) {
-      if (std::ranges::find(after, std::string_view(child.name())) !=
-          std::end(after)) {
+      if (std::ranges::contains(after, std::string_view(child.name()))) {
         return table.insert_child_before(name, child);
       }
     }

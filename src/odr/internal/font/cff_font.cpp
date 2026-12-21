@@ -325,7 +325,7 @@ void CffFont::parse_top_dict(const Range top_dict) {
   const Dict dict =
       parse_dict(checked_slice(d, top_dict.offset, top_dict.length));
 
-  m_cid_keyed = dict.find(op_ros) != dict.end();
+  m_cid_keyed = dict.contains(op_ros);
 
   if (const auto it = dict.find(op_font_matrix);
       it != dict.end() && it->second.size() == 6 && it->second[0] != 0.0) {
