@@ -201,7 +201,7 @@ parse_sheet_element(ElementRegistry &registry, const ParseContext &context,
   for (const pugi::xml_node merge_node :
        node.child("mergeCells").children("mergeCell")) {
     const std::string ref = merge_node.attribute("ref").value();
-    if (ref.find(':') == std::string::npos) {
+    if (!ref.contains(':')) {
       continue;
     }
     const TableRange range(ref);
@@ -252,10 +252,9 @@ parse_sheet_element(ElementRegistry &registry, const ParseContext &context,
       dimension_ref.empty()) {
     sheet.dimensions = used;
   } else {
-    const TablePosition position_to =
-        dimension_ref.find(':') == std::string::npos
-            ? TablePosition(dimension_ref)
-            : TableRange(dimension_ref).to();
+    const TablePosition position_to = !dimension_ref.contains(':')
+                                          ? TablePosition(dimension_ref)
+                                          : TableRange(dimension_ref).to();
     sheet.dimensions =
         TableDimensions(position_to.row + 1, position_to.column + 1);
   }

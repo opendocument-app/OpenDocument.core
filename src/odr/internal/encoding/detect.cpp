@@ -142,7 +142,7 @@ TextEncoding encoding_by_zeros(const std::string_view probe) {
            (width == 4 ? beyond * 10 <= units : first_block * 10 >= units);
   };
 
-  if (probe.find('\0') == std::string_view::npos) {
+  if (!probe.contains('\0')) {
     return TextEncoding::unknown;
   }
   if (reads_as(4, true)) {
@@ -177,11 +177,11 @@ bool is_binary(const std::string_view probe, const bool separators) {
 /// ISO-2022 is 7-bit and switches character sets with escape sequences.
 TextEncoding encoding_by_escapes(const std::string_view probe) {
   for (const std::string_view escape : {"\x1b$B"sv, "\x1b$@"sv, "\x1b(J"sv}) {
-    if (probe.find(escape) != std::string_view::npos) {
+    if (probe.contains(escape)) {
       return TextEncoding::iso_2022_jp;
     }
   }
-  if (probe.find("\x1b$)C"sv) != std::string_view::npos) {
+  if (probe.contains("\x1b$)C"sv)) {
     return TextEncoding::iso_2022_kr;
   }
   return TextEncoding::unknown;
@@ -609,8 +609,7 @@ bool encoding::is_text(const std::string_view probe,
   if (encoding == TextEncoding::unknown) {
     return false;
   }
-  return encoding_holds_nul(encoding) ||
-         probe.find('\0') == std::string_view::npos;
+  return encoding_holds_nul(encoding) || !probe.contains('\0');
 }
 
 } // namespace odr::internal

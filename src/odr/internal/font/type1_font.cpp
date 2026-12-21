@@ -117,8 +117,8 @@ bool Type1Font::is_type1(const std::string_view data) {
   if (data.size() >= 2 && static_cast<std::uint8_t>(data[0]) == 0x80) {
     return true; // PFB segment marker
   }
-  return data.substr(0, 256).find("%!PS-AdobeFont") != std::string_view::npos ||
-         data.substr(0, 256).find("%!FontType1") != std::string_view::npos;
+  return data.substr(0, 256).contains("%!PS-AdobeFont") ||
+         data.substr(0, 256).contains("%!FontType1");
 }
 
 Type1Font::Type1Font(std::string_view data) {
@@ -197,8 +197,7 @@ void Type1Font::parse_clear(const std::string_view clear) {
   const std::size_t enc = clear.find("/Encoding");
   if (enc != std::string_view::npos) {
     const std::string_view after = clear.substr(enc);
-    if (after.substr(0, 64).find("StandardEncoding") !=
-        std::string_view::npos) {
+    if (after.substr(0, 64).contains("StandardEncoding")) {
       m_standard_encoding = true;
     } else {
       m_standard_encoding = false;

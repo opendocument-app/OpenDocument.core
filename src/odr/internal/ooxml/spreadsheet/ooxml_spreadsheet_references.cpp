@@ -602,7 +602,7 @@ void ooxml::spreadsheet::move_breaks(const pugi::xml_node worksheet,
     const std::uint32_t id = brk.attribute("id").as_uint();
     const auto span = edit.span(id, id);
     const std::uint32_t moved = span.has_value() ? span->first : edit.index;
-    if (std::ranges::find(seen, moved) != seen.end()) {
+    if (std::ranges::contains(seen, moved)) {
       breaks.remove_child(brk);
     } else {
       seen.push_back(moved);

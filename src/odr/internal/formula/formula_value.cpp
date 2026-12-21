@@ -130,7 +130,7 @@ formula::number_of_text(const std::string_view text) {
           percent ? trimmed.substr(0, trimmed.size() - 1) : trimmed);
       number.has_value()) {
     // a point is the decimal sign of some locales only
-    if (trimmed.find('.') != std::string_view::npos) {
+    if (trimmed.contains('.')) {
       return std::nullopt;
     }
     return percent ? *number / 100 : *number;
@@ -156,7 +156,7 @@ std::optional<std::string> formula::text_of_number(const double number) {
   }
   std::string text = fmt::format("{:.15g}", number);
   // a number that rounds up to 1e15 is spelled with an exponent
-  if (text.find('e') != std::string::npos) {
+  if (text.contains('e')) {
     return std::nullopt;
   }
   return text;

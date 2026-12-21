@@ -789,8 +789,7 @@ std::string write_block(const ElementRegistry &registry,
 std::string write(const ElementRegistry &registry,
                   const StyleRegistry &style_registry,
                   const ElementIdentifier root, const std::string_view source) {
-  const std::string_view eol =
-      source.find("\r\n") != std::string_view::npos ? "\r\n" : "\n";
+  const std::string_view eol = source.contains("\r\n") ? "\r\n" : "\n";
 
   // the blocks the source has, in its order, each with what follows it
   struct Original final {

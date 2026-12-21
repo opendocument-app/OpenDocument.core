@@ -25,11 +25,10 @@ namespace {
 enum class UnicodeCodec { utf16be, utf32be };
 
 std::optional<UnicodeCodec> classify(const std::string_view name) {
-  if (name.find("UTF32") != std::string_view::npos) {
+  if (name.contains("UTF32")) {
     return UnicodeCodec::utf32be;
   }
-  if (name.find("UTF16") != std::string_view::npos ||
-      name.find("UCS2") != std::string_view::npos) {
+  if (name.contains("UTF16") || name.contains("UCS2")) {
     return UnicodeCodec::utf16be;
   }
   return std::nullopt;

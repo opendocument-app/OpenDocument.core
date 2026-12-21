@@ -2107,8 +2107,7 @@ private:
           "w:ins", "w:del", "w:moveFrom", "w:moveTo", "w:rPrChange"};
       pugi::xml_node properties = run.append_child("w:rPr");
       for (const pugi::xml_node child : mark.children()) {
-        if (std::ranges::find(revisions, std::string_view(child.name())) ==
-            std::end(revisions)) {
+        if (!std::ranges::contains(revisions, std::string_view(child.name()))) {
           properties.append_copy(child);
         }
       }

@@ -39,7 +39,7 @@ std::string normalize_name(std::string_view base_font) {
 }
 
 bool contains(const std::string &haystack, const std::string_view needle) {
-  return haystack.find(needle) != std::string::npos;
+  return haystack.contains(needle);
 }
 
 enum class Family { sans, serif, mono, symbol, zapf };

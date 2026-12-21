@@ -685,8 +685,8 @@ Sheet Spreadsheet::insert_sheet(const std::uint32_t index,
                             " sheets");
   }
   const auto is_taken = [&](const std::string &candidate) {
-    return std::ranges::find(taken, internal::util::string::to_lower(
-                                        candidate)) != std::end(taken);
+    return std::ranges::contains(taken,
+                                 internal::util::string::to_lower(candidate));
   };
 
   std::string chosen = name;

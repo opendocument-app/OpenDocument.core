@@ -656,7 +656,7 @@ void Document::write_package_(std::ostream &out) const {
 
   const WithoutRemoved without = without_removed_slides_();
   const auto left_out = [&](const AbsPath &path) {
-    return std::ranges::find(without.left_out, path) != without.left_out.end();
+    return std::ranges::contains(without.left_out, path);
   };
   // a part a removed slide changed is written from its copy
   const auto written = [&](const AbsPath &path,
@@ -1162,7 +1162,7 @@ void Document::cut_slide_references_(const AbsPath &slide,
     if (source == slide || (notes.has_value() && source == *notes) ||
         source == AbsPath("/ppt/presentation.xml") ||
         !source.basename().ends_with(".xml") ||
-        std::ranges::find(parts.left_out, source) != parts.left_out.end()) {
+        std::ranges::contains(parts.left_out, source)) {
       continue;
     }
     pugi::xml_document relations_xml;

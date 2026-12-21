@@ -632,9 +632,7 @@ private:
     if (peek() == '!') {
       const std::string spelling(start.substr(0, start.size() - rest().size()));
       advance(1);
-      return first.has_value() && first->find(':') == std::string::npos
-                 ? *first
-                 : spelling;
+      return first.has_value() && !first->contains(':') ? *first : spelling;
     }
     if (peek() == ':') {
       advance(1);

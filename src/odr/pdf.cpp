@@ -654,7 +654,7 @@ std::vector<PdfFont> PdfPage::fonts() const {
       continue;
     }
     PdfFont handle(m_file, font);
-    if (std::ranges::find(result, handle) == result.end()) {
+    if (!std::ranges::contains(result, handle)) {
       result.push_back(std::move(handle));
     }
   }
@@ -673,7 +673,7 @@ std::vector<PdfImage> PdfPage::images() const {
       continue;
     }
     PdfImage handle(m_file, x_object);
-    if (std::ranges::find(result, handle) == result.end()) {
+    if (!std::ranges::contains(result, handle)) {
       result.push_back(std::move(handle));
     }
   }

@@ -178,7 +178,7 @@ bool is_kept_table(const std::string_view tag) {
       "cvt ", "fpgm", "prep", "gasp",
       // color
       "COLR", "CPAL", "CBDT", "CBLC", "sbix", "SVG "};
-  return std::ranges::find(kept, tag) != kept.end();
+  return std::ranges::contains(kept, tag);
 }
 
 } // namespace

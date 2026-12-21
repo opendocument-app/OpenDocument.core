@@ -270,7 +270,7 @@ ooxml::read_pct_attribute(const pugi::xml_attribute attribute) {
   std::string val = attribute.value();
   util::string::trim_inplace(val);
 
-  if (val.find('%') != std::string::npos) {
+  if (val.contains('%')) {
     util::string::replace_all(val, "%", "");
     return Measure(std::stod(val), DynamicUnit("%"));
   }

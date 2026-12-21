@@ -594,8 +594,7 @@ private:
   [[nodiscard]] static bool is_shell_(const pugi::xml_node node) {
     static constexpr std::array<std::string_view, 5> names{
         "w:pPr", "w:rPr", "a:pPr", "a:rPr", "a:endParaRPr"};
-    return std::ranges::find(names, std::string_view(node.name())) !=
-           names.end();
+    return std::ranges::contains(names, std::string_view(node.name()));
   }
 
   /// The elements of @p element_id's node the registry does not know ahead of
