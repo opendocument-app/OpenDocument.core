@@ -22,7 +22,7 @@ The package also works straight off a CDN:
 ```
 
 For a self-hosted copy, every release carries
-`odr-core-browser-<version>.zip`: the same files flat, plus an `example.html`
+`odr-core-browser-v<version>.zip`: the same files flat, plus an `example.html`
 that runs against them. Unzip it where your pages are served from and import
 `./index.js`.
 
@@ -77,15 +77,13 @@ download(new Blob([saved]));
 page.editing.committed();
 ```
 
-`odr.editing` is on every document view, editable or not. `isEditable()`
-tells a host whether to show an edit button, `onEditRefused` says why an edit
-was refused, and `onCellsStale` names the formula cells whose input changed.
-`doc.recalculate()` updates supported formulas; save also recalculates them.
-The config keys `keyboardNavigation` and
-`keyboardShortcuts` decide whether the page takes the arrow keys and the undo
-chord. `editingScope` narrows a document view to edits inside one paragraph,
-and the page refuses the rest with code 1010, `outOfScope`.
-`example/index.html` wires the whole surface.
+[Edit in the browser](https://docs.opendocument.app/guides/browser-editing/)
+walks through the loop and the page's callbacks. Specific to this package:
+`doc.recalculate()` updates supported formulas (save also recalculates them),
+the config keys `keyboardNavigation` and `keyboardShortcuts` decide whether
+the page takes the arrow keys and the undo chord, and `editingScope` narrows a
+document view to edits inside one paragraph. `example/index.html` wires the
+whole surface.
 
 `doc.isEditable()` and `doc.isSavable()` answer for this document, where
 `doc.capabilities()` answers for the format. ODF, docx, pptx, xlsx, csv,
@@ -213,8 +211,7 @@ cmake --build build-wasm --target odr_wasm
 
 The package lands in `build-wasm/wasm/dist` and is importable as it is.
 `wasm/example/index.html` opens it with no bundler: serve the repository over
-HTTP and visit it. Its `edit` and `save` buttons are the reference for wiring
-a host to `odr.editing`.
+HTTP and visit it.
 
 Tests run under node, from ctest with `-DODR_TEST=ON`. They also test the
 page module, so build it first:

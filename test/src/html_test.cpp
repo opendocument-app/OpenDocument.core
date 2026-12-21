@@ -1886,7 +1886,8 @@ TEST(html, an_editable_cut_sheet_states_its_whole_extent) {
   EXPECT_EQ(page(csv_file(3, 4)).find(R"(data-odr-cut=")"), std::string::npos);
 }
 
-// `sheet-grid.md` decision 1: what the page draws the empty grid from.
+// `spreadsheet-editing.md` decision 13: what the page draws the empty grid
+// from.
 TEST(html, a_sheet_states_what_its_grid_is_drawn_from) {
   HtmlConfig config;
   const auto page = [&config](const DecodedFile &file) {

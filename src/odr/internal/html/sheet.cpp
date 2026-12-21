@@ -1019,7 +1019,7 @@ private:
 namespace {
 
 /// How far a sheet of @p type goes, and the size of an empty column and row
-/// there, in css pixels (`sheet-grid.md` decision 1).
+/// there, in css pixels (`spreadsheet-editing.md` decision 13).
 struct SheetGrid final {
   std::uint32_t columns{0};
   std::uint32_t rows{0};

@@ -1,42 +1,21 @@
 # text editing checks
 
-What the embedded text editor does and refuses is visible only in a browser,
-so these checks run by hand and not in `odr_test`.
-
-```bash
-test/browser/text/serve          # serves on :8734
-open http://localhost:8734/tests.html
-open http://localhost:8734/early.html
-open http://localhost:8734/empty.html
-open http://localhost:8734/slides.html
-open http://localhost:8734/lists.html
-open http://localhost:8734/objects.html
-open http://localhost:8734/hidden.html
-open http://localhost:8734/dark.html
-ODR_PAGE_WASM=<build>/wasm/page/odr-page.js test/browser/text/serve
-open http://localhost:8734/concurrent.html   # ?seed=N repeats a run
-open http://localhost:8734/presence.html
-```
+What the embedded text editor does and refuses. Run with
+`test/browser/text/serve`; `concurrent.html`, `presence.html` and the other
+presence pages need `ODR_PAGE_WASM` (see [`../README.md`](../README.md)).
+`concurrent.html?seed=N` repeats a run.
 
 `concurrent.html` connects two copies of `peer.html` to a session it fakes
 with the transform of the wasm module, the code core's session runs. Messages
 wait until the checks deliver them, so edits cross; 400 random ones must leave
 both pages showing what the session holds. Their presence goes straight to
-the other page, often ahead of the transactions it was taken after. The
-module compiles in real time, so drive it over the DevTools protocol, not
-`--virtual-time-budget`.
+the other page, often ahead of the transactions it was taken after.
 
 `presence.html` plays the host of one connected page: what it sends of its
 selection and when, and where it shows the others' as edits move them.
 
 `dark.html` checks that what is drawn over the text, others' carets and the
 block read aloud, keeps its colour under `document-dark.css`.
-
-`serve` serves `document.css`, `editing.js`, `document.js`, `blocks.js` and
-`search.js` out of `src/odr/internal/html/frontend/`, and `checks.js` out of
-`test/browser/`, so the checks run the file the library embeds. `editing.js`
-goes first, as the library writes it. `error-codes.js` is built from `src/odr/error_code.{hpp,cpp}`
-by `test/browser/serve.py`.
 
 `empty.html` is a new document: one addressed paragraph and no run. The
 editor decides on load whether a page is its own, so that shape needs a page
@@ -69,8 +48,7 @@ names them; typing into an empty placeholder starts with `insertRun`.
 a run under a link, a run under a style-only wrapper, a paragraph with a
 picture and no run, one a picture leads and one it ends, a line break inside a
 paragraph, fields, and the `<wbr>` / `<br>` line box the renderer ends every
-paragraph with. The checks drive `beforeinput`, which a browser fires before it
-changes anything. The editor cancels the event and splices the
+paragraph with. The checks drive `beforeinput`. The editor cancels the event and splices the
 page itself, so the markup stays what the renderer wrote and every change has
 an operation.
 

@@ -73,17 +73,19 @@ Two model rules that every engine follows:
 
 | Path | What |
 |------|------|
-| `src/odr/*.hpp` | Public API: `file`, `document`, `document_element`, `html`, `style`, `quantity`, `odr`. |
+| `src/odr/*.hpp` | Public API. `odr.hpp` is the entry; one header per area (`file`, `document`, `document_element`, `html`, `text`, `pdf`, `style`, ...). |
 | `src/odr/internal/abstract/` | Core interfaces: `File`, `DecodedFile`, `Document`, `ElementAdapter`, `Filesystem`, `Archive`, `HtmlService`. |
 | `src/odr/internal/common/` | Shared implementations: `Path`, base `Document`, `ElementRegistry`, `ElementAdapter`, filesystem, style, table cursor, `TextCursor`, `SheetDependencies`, `SheetEdits`, temp files. |
 | `src/odr/internal/util/` | Helpers: byte stream, string, stream, document, number. |
+| `src/odr/internal/encoding/` | Legacy text encodings: detection and transcoding to UTF-8. |
+| `src/odr/internal/font/` | Font files (ttf, otf) and the font programs of pdfs (sfnt, CFF, Type 1), rewritten into fonts a browser accepts. |
 | `src/odr/internal/magic.*`, `open_strategy.*` | Detection and open dispatch. |
 | `src/odr/internal/file_type_table.*` | The one table per `FileType`: extensions, MIME types, category, document type, capabilities. Every lookup in `odr.hpp` forwards into it. Extend the table, not the lookups. |
 | `src/odr/internal/formula/` | Spreadsheet formulas. One AST, parsed from OpenFormula and OOXML, shared by odf and ooxml. |
 | `src/odr/internal/number_format/` | Number formats. One model, parsed from a format code (MS-XLS 2.4.126), and the formatter. |
 | `src/odr/internal/html/` | The generic HTML renderer. `document.cpp` writes the views of a document, `document_element.cpp` its elements, and `sheet.cpp` a sheet, which `document.cpp` asks for its head, body and scripts. |
-| `src/odr/internal/html/frontend/` | The stylesheets and scripts the renderer embeds. `cmake/frontend_assets.cmake` embeds them. `frontend.cpp` decides which view writes which. |
-| `src/odr/internal/cfb/`, `zip/` | Containers. |
+| `src/odr/internal/html/frontend/` | The stylesheets and scripts the renderer embeds. `cmake/frontend_assets.cmake` embeds them. `html/frontend.cpp` decides which view writes which. |
+| `src/odr/internal/cfb/`, `zip/`, `deflate/`, `crypto/` | Containers, deflate, and the Botan wrappers for encrypted files. Each has a `README.md`. |
 | `src/odr/internal/libarchive/` | Read-only archives through libarchive: RAR, tar, gzip. See [`libarchive/README.md`](src/odr/internal/libarchive/README.md). |
 | `src/odr/internal/odf/` | OpenDocument. See [`odf/AGENTS.md`](src/odr/internal/odf/AGENTS.md). |
 | `src/odr/internal/ooxml/` | Office Open XML. See [`ooxml/AGENTS.md`](src/odr/internal/ooxml/AGENTS.md) and the per-format docs. |
@@ -97,12 +99,12 @@ Two model rules that every engine follows:
 | `src/odr/internal/svg/` | SVG. See [`svg/AGENTS.md`](src/odr/internal/svg/AGENTS.md). |
 | `src/odr/internal/svm/` | StarView metafile, translated to svg. See [`svm/AGENTS.md`](src/odr/internal/svm/AGENTS.md). |
 | `src/odr/internal/{csv,json,text}/` | Smaller formats. See [`csv/AGENTS.md`](src/odr/internal/csv/AGENTS.md). |
-| `cli/src/` | CLI tools: `translate`, `back_translate`, `meta`, `server`. |
+| `cli/src/` | CLI tools: `translate`, `translate_text`, `back_translate`, `meta`, `server`. |
 | `python/`, `jni/`, `android/`, `apple/`, `wasm/` | Bindings. Each has an `AGENTS.md`. |
 | `tools/pdf/` | Generators for the committed PDF encoding data. Not built. See [`tools/pdf/README.md`](tools/pdf/README.md). |
 | `test/src/` | GoogleTest suites. |
-| `test/browser/` | Checks for the embedded scripts, run in a browser, not by `odr_test`. Each directory has a `README.md`. |
-| `offline/documentation/` | Vendored specs. See [Specs](#specs). |
+| `test/browser/` | Checks for the embedded scripts, run in a browser, not by `odr_test`. See [`test/browser/README.md`](test/browser/README.md). |
+| `offline/documentation/` | Specs, kept out of git. See [Specs](#specs). |
 | `docs/design/` | Design decisions. |
 | `docs/site/` | The documentation site, docs.opendocument.app: pages, and the API reference built from the doc comments. See [`docs/site/README.md`](docs/site/README.md). |
 
@@ -133,11 +135,11 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
   gigabytes and `odr_test` builds without it. The `update_test_data` target
   moves existing checkouts onto the pins. Two repositories are private.
   Data stays in the source tree for shared builds and reference-output updates.
+  It is not a submodule: SwiftPM would fetch it in every consumer checkout.
 - Reference output is what x86-64 writes, which CI compares with. An arm64 Mac
   writes the same, except for JPEG 2000 images of pdfs: OpenJPEG rounds a few
   samples by one. Leave those files out of an update, or build OpenJPEG with
   `-ffp-contract=off`.
-  It is not a submodule: SwiftPM would fetch it in every consumer checkout.
 - pugixml is built with `PUGIXML_COMPACT`. The odf, ooxml, svg and xml engines
   keep the parsed DOM as their backing store, so the node size is the document
   size. The define changes the ABI, and a mismatch between translation units
@@ -270,9 +272,9 @@ Both run by hand, and `--dry-run` mutates nothing.
 
 ## Specs
 
-Vendored specifications live under `offline/documentation/<NAME>/<NAME>-<date>/`
-as `original.pdf` plus a markdown conversion (`docling-from-docx.md` where it
-exists). See [`offline/documentation/README.md`](offline/documentation/README.md)
-for the list: MS-CFB, MS-DOC, MS-DOCX, MS-ODRAW, MS-OFFCRYPTO, MS-PPT, MS-PPTX,
-MS-XLS, MS-XLSX, MSFT-RTF and PDF. Cite section numbers when you implement
-binary parsing.
+Specifications live under `offline/documentation/<NAME>/<NAME>-<date>/`, which
+git ignores, so a fresh clone has none. Each is `original.pdf` plus a markdown
+conversion (`docling-from-docx.md` where it exists), and
+`offline/documentation/README.md` lists them: MS-CFB, MS-DOC, MS-DOCX,
+MS-ODRAW, MS-OFFCRYPTO, MS-PPT, MS-PPTX, MS-XLS, MS-XLSX, MSFT-RTF and PDF.
+Cite section numbers when you implement binary parsing.

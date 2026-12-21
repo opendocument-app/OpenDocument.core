@@ -1,28 +1,9 @@
 # `viewport.js` checks
 
-What the embedded zoom script does is visible only in a browser, so these
-checks run by hand and not in `odr_test`.
+Zoom, page layout, chunks, search and printing. Run with
+`test/browser/viewport/serve` (see [`../README.md`](../README.md)).
 
-```bash
-test/browser/viewport/serve      # serves on :8731
-open http://localhost:8731/tests.html
-open http://localhost:8731/chunks.html
-open http://localhost:8731/load-all.html
-open http://localhost:8731/search.html
-open http://localhost:8731/search-early.html
-open http://localhost:8731/white-space.html
-open http://localhost:8731/search-many.html
-open http://localhost:8731/pages.html
-open http://localhost:8731/pages-continuous.html
-open http://localhost:8731/links.html
-open http://localhost:8731/presentation.html
-open http://localhost:8731/color-scheme.html
-open http://localhost:8731/text-clips.html
-```
-
-`serve` serves `viewport.js` out of `src/odr/internal/html/frontend/`, so the
-checks run the file the library embeds. `page.html` stands in for a rendered
-view. It writes the `:root{--odr-fit;--odr-zoom}` and `body{zoom}` that
+`page.html` stands in for a rendered view. It writes the `:root{--odr-fit;--odr-zoom}` and `body{zoom}` that
 `write_zoom_style` writes.
 
 `pages.html` is a view under `HtmlPageLayout::single`: four pages, the rule
@@ -50,12 +31,11 @@ Who fits the width is the one thing a frame cannot check, because `--odr-fit`
 `auto` and `view` both measure in one. `tests.html` links the two top-level
 pages that can, and each prints its own verdict.
 
-Keep the tab on screen. The browser throttles `requestAnimationFrame` in a
-window that is not. The harness dispatches the scroll and resize events
-itself, but not the settling frames after them.
+The harness dispatches the scroll and resize events itself, but not the
+settling frames after them, so keep the tab on screen.
 
-Two webkit rules stay uncovered, both about type under an applied `zoom`
-(#761): webkit holds the text at its unscaled size unless the zoom is stated
+Two webkit rules stay uncovered, both about type under an applied `zoom`:
+webkit holds the text at its unscaled size unless the zoom is stated
 back as `text-size-adjust`, by a factor its cluster heuristics decide, and it
 draws no text below 9px. The oracle is a document served to a real webkit.
 
@@ -85,6 +65,12 @@ loads, failures and retries, and the host bridge without turning pages.
 `alone.html` checks that a page that shows alone stands in the middle of the
 window, through page turns, zooms, another window height and a second page.
 
+`presentation.html` checks `odr.presentation`: a slide copied into an
+overlay and fitted to the window, black around it under the dark stylesheet,
+keys stepping past a hidden slide, and Escape stopping the show
+(`docs/design/presentation-mode.md`).
+`presentation.html?old` runs the same without what Chrome before 84 lacks.
+
 ## A text clip whose font arrives late
 
 Chromium 91 (the WebView of an Android 12 emulator image) keeps what a
@@ -96,7 +82,7 @@ serve it, and open it in Chrome on that emulator several times: without
 
 ## PDF printing in WKWebView
 
-Issue #1280 needs iOS's `WKWebView.viewPrintFormatter()`, which the browser
+This needs iOS's `WKWebView.viewPrintFormatter()`, which the browser
 pages above do not exercise. Translate a PDF with three A4 pages, serve its
 HTML, and load `document.html` in a WKWebView. After navigation and
 `await odr.chunks.loadAll()` finish, attach `webView.viewPrintFormatter()` to
@@ -114,14 +100,3 @@ down and scales its contents by the same ratio, including images, selection
 text and links. The reduction is less than one CSS pixel; screen dimensions
 and the requested paper size stay intact. Integer-height paper such as US
 Letter needs no scaling. Shrinking only the box would clip its bottom edge.
-
-Screen page heights keep six significant digits, matching the page widths
-and the earlier renderer. More digits can change Firefox's subpixel rounding
-and rasterize the SVG differently. The content wrapper fills that screen box;
-only print uses the full-precision height before scaling.
-
-`presentation.html` checks `odr.presentation`: a slide copied into an
-overlay and fitted to the window, black around it under the dark stylesheet,
-keys stepping past a hidden slide, and Escape stopping the show
-(`docs/design/presentation-mode.md`).
-`presentation.html?old` runs the same without what Chrome before 84 lacks.

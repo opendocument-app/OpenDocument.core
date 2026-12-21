@@ -16,8 +16,8 @@
 using namespace odr;
 using namespace odr::test;
 
-// `sheet-grid.md` decision 3: an edit in the grid past the content is the
-// `setCell` an edit inside it is, so every engine that writes a sheet must
+// `spreadsheet-editing.md` decision 14: an edit in the grid past the content is
+// the `setCell` an edit inside it is, so every engine that writes a sheet must
 // take a position past what the file states.
 
 namespace {

@@ -1,20 +1,12 @@
 # host bridge checks
 
 `host-bridge.js` sends the `odr.on*` callbacks to the function that
-`HtmlConfig::host_message_handler` names. The checks run by hand, like the
-rest of `test/browser/`.
+`HtmlConfig::host_message_handler` names. Run with `test/browser/bridge/serve`
+(see [`../README.md`](../README.md)).
 
-```bash
-test/browser/bridge/serve        # serves on :8736
-open http://localhost:8736/webkit.html
-open http://localhost:8736/android.html
-open http://localhost:8736/absent.html
-open http://localhost:8736/frame.html
-```
-
-Each page puts a stub of the host's handler on `window` and writes the
-`odr.hostMessageHandler` string that `write_host_bridge_script` writes inline.
-Then it loads `host-bridge.js` last, as the library does.
+Each page puts a stub of the host's handler on `window`, writes the
+`odr.hostMessageHandler` string that `write_host_bridge_script` writes inline,
+and loads `host-bridge.js` last, as the library does.
 
 - `webkit.html`: every callback reaches
   `webkit.messageHandlers.reader.postMessage` as one JSON `{type, detail}`

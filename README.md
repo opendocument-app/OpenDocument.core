@@ -48,12 +48,13 @@ An editable page records the user's edits as an op log, and
 | zip, cfb | yes | no | Archive listing. |
 | rar, tar, gz | yes | no | Archive listing through libarchive. RAR 4 and 5: encrypted entries are listed but not read. A gz of a tar lists the tar, of anything else the one file. |
 | png, gif, jpeg, bmp, webp, tiff, heif, avif, jxl, ico, svg, svm | yes | no | Images. |
+| jp2, psd, wmf, emf | detected | no | Opened as images, but not rendered: no browser shows them. |
 | ttf, otf | yes | no | Font specimen page. |
 | mp3, m4a, ogg, wav, flac, mp4, mov, 3gp, mkv, avi | passthrough | no | Detected by content; the browser plays the original bytes in an html media page. |
 
-Detected but not decoded: wpd, xlsb and html. A caller can name them, but
-opening one throws. Saving with a password is supported for odt, odp, ods, odg,
-docx, pptx and xlsx.
+Recognised but not decoded: wpd (by content), xlsb and html (by name). A
+caller can name them, but opening one throws. Saving with a password is
+supported for odt, odp, ods, odg, docx, pptx and xlsx.
 
 `odr::text::translate` (`<odr/text.hpp>`) writes the text of a document, a
 pdf or a text file in reading order, for speech or search, without the HTML.

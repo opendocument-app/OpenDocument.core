@@ -1,97 +1,70 @@
 # RTF plan
 
-The open work, in order. What the module does today is in
-[`AGENTS.md`](AGENTS.md).
+The open work, in order. None of it is started. The rules of the module are
+in [`AGENTS.md`](AGENTS.md).
 
-The public enum is mirrored by every binding already, so no stage below needs
-binding work. Everything arrives through the abstract document model. The
-table row in `file_type_table.cpp` declares `open`, `translate_html` and
-`color_scheme`. `odr_test` fails if the declared capabilities exceed what the
-engine does, so the row moves with the stages. There is no writer, in any
-stage.
+Each stage arrives through the abstract document model, so no stage needs
+binding work. The capabilities in the `file_type_table.cpp` row move with the
+stages. There is no writer, in any stage.
 
 ## Stage 2: character formatting
 
-- `{\fonttbl{\fN\fcharsetN Name;}…}` and `{\colortbl;\redN\greenN\blueN;…}`
-  are destinations. Parse both into a `StyleRegistry` next to the element
-  registry, as `oldms/text/doc_style.*` does. Entry 0 of the colour table is
-  the empty "auto" colour.
-- `\b \i \ul \ulnone \strike \scaps \caps \sub \super \nosupersub`, `\fN`,
-  `\fsN` (half-points), `\cfN`, `\cbN`, `\highlightN` and `\plain` (reset)
-  become a `TextStyle`. Resolve them to spans as `.doc` does: equal property
-  sets share one resolved style, adjacent equal-style runs merge.
-- `TextStyle::font_name` owns its string; copy the selected font name into
-  each resolved style.
-- The encoding chain per run: `\ansi`, `\mac`, `\pc`, `\pca` set the document
-  default, `\ansicpgN` overrides it, the font's `\fcharsetN` or `\cpgN` sets it
-  per font, and `\fN` selects the font. `\fcharset128`, `129`, `134` and `136`
-  (Shift-JIS, EUC-KR, GB2312, Big5) are named but not decodable in
-  `internal/encoding`, so their `\'hh` runs degrade. A writer that emits CJK
-  usually emits `\uN` too, and `\uN` decodes regardless.
+- Parse `{\fonttbl}` and `{\colortbl}` into a style registry, as
+  `oldms/text` does. Entry 0 of the colour table is the empty "auto" colour.
+- `\b \i \ul \strike \scaps \caps \sub \super`, `\fN`, `\fsN` (half-points),
+  `\cfN`, `\cbN`, `\highlightN` and `\plain` (reset) become a `TextStyle`.
+  Equal property sets share one resolved style, and adjacent equal-style runs
+  merge.
+- The encoding chain per run: `\ansi`/`\mac`/`\pc`/`\pca` set the document
+  default, `\ansicpgN` overrides it, a font's `\fcharsetN` or `\cpgN` sets it
+  per font, and `\fN` selects the font. The CJK charsets (128, 129, 134, 136)
+  stay undecodable until `internal/encoding` has a multibyte tier; writers
+  that emit CJK usually emit `\uN` too, which decodes regardless.
 
 ## Stage 3: paragraph, section, page
 
 - `\pard` (reset), `\ql \qc \qr \qj`, `\liN \riN \fiN`, `\sbN \saN \slN`
-  become a `ParagraphStyle`. Twips throughout. `Measure` carries the unit.
-- `\paperwN \paperhN \marglN \margrN \margtN \margbN \lndscpsxn` become the
-  `PageLayout` that `text_root_page_layout` returns empty today.
-- `\sect` and `\sectd`: there is one page layout, so a section break is a page
-  break and the first section's geometry wins.
-- `{\listtext …}` and `{\pntext …}` carry the rendered bullet or number. Emit
-  them as literal text. Real `ListItem` elements need `{\*\listtable}`,
-  `{\*\listoverridetable}` and `\lsN\ilvlN` resolution, which is deferred.
+  become a `ParagraphStyle`, in twips.
+- `\paperwN \paperhN \marg*N \lndscpsxn` become the `PageLayout`.
+- There is one page layout, so a section break is a page break and the first
+  section's geometry wins.
+- `{\listtext}` and `{\pntext}` carry the rendered bullet or number; emit
+  them as literal text. Real list items need `{\*\listtable}` and
+  `\lsN\ilvlN` resolution, which is deferred.
 
 ## Stage 4: tables
 
-*Table Definitions*: there is no table group. A row is a run of paragraphs
-that carry `\intbl`, cells end with `\cell`, the row with `\row`, and the
-geometry is a `<tbldef>`: `\trowd` followed by one `\cellxN` per cell, where N
-is the cell's cumulative right edge in twips.
+*Table Definitions*: there is no table group. A row is a run of `\intbl`
+paragraphs, cells end with `\cell`, the row with `\row`, and the geometry is
+a `<tbldef>`: `\trowd` plus one `\cellxN` per cell, N being the cell's
+cumulative right edge.
 
-- Buffer the row. Word 97 wrote `<tbldef>` before the cells, Word 2002 to
-  2007 write it after and repeat it before, and the grammar admits all three.
-  Apply the last `<tbldef>` seen when `\row` fires. A repeated identical
-  `\trowd` is idempotent, not a second row.
-- Column widths are differences of successive `\cellxN`. `\trleftN` is the
-  row's left edge.
-- `\clmgf` / `\clmrg` (horizontal) and `\clvmgf` / `\clvmrg` (vertical) map
-  onto `table_cell_span` plus `table_cell_is_covered`. The `f` variant starts a
-  merged region, the bare one continues it, so the span is known only when the
-  row ends.
-- Consecutive rows with the same `<tbldef>` are one table. `\itapN` gives the
-  nesting depth, with `\nestcell`, `\nestrow` and `{\*\nesttableprops}` for the
-  inner levels. Do depth 0 first and treat deeper rows as their own table.
-- Borders and shading (`\clbrdr*`, `\trbrdr*`, `\clcbpat`) go into
-  `TableStyle` and `TableCellStyle` last.
+- Buffer the row. Word 97 writes `<tbldef>` before the cells, Word 2002 to
+  2007 after and repeated before. Apply the last one seen at `\row`. A
+  repeated identical `\trowd` is not a second row.
+- `\clmgf`/`\clmrg` and `\clvmgf`/`\clvmrg` become span plus covered cells.
+  The span is known only when the row (or the vertical run) ends.
+- Consecutive rows with the same `<tbldef>` are one table. Do depth 0 first
+  and treat nested rows (`\itapN`, `\nestrow`) as their own table.
+- Borders and shading last.
 
 ## Stage 5: images
 
-- `{\pict …}` carries hex data by default or `\binN` plus raw bytes. Decode to
-  a `std::string`, wrap it in `common::MemoryFile`, hand it out through
-  `ImageAdapter::image_file` with `image_is_internal() == true`.
-- `\pngblip` and `\jpegblip` render. `\emfblip`, `\wmetafileN`, `\macpict`,
-  `\pmmetafileN`, `\dibitmapN` and `\wbitmapN` have no decoder, so drop the
-  frame rather than emit a broken `<img>`.
-- `\nonshppict` stays in the discard table. `{\*\shppict{\pict …}}{\nonshppict{\pict …}}`
-  is the same image twice.
-- `\picwgoalN` / `\pichgoalN` are the display size in twips. `\picwN` /
-  `\pichN` are the intrinsic size and the fallback. `\picscalexN` /
-  `\picscaleyN` are percentages on top.
-- Shapes (`{\shp…}`) and embedded OLE (`{\object\objemb}`) stay out of scope.
-  The destination rule skips them.
-- A render test needs a real fixture in `test/data/input` plus the
-  reference-output regen, because a picture cannot be written inline.
+- `{\pict}` carries hex by default or `\binN` bytes. The image is internal.
+- `\pngblip` and `\jpegblip` render. The metafile and bitmap formats have no
+  decoder, so drop the frame rather than emit a broken `<img>`.
+- `\nonshppict` stays discarded.
+- `\picwgoalN`/`\pichgoalN` are the display size, `\picwN`/`\pichN` the
+  fallback, `\picscalexN`/`\picscaleyN` percentages on top.
+- Shapes and embedded OLE stay out of scope.
+- A render test needs a real fixture, because a picture cannot be written
+  inline.
 
 ## Deferred
 
-- Headers, footers, footnotes, endnotes and comments. Each is its own
-  destination, and the element model has nowhere to put them. `.doc` drops
-  them for the same reason.
-- Real list items (stage 3).
-- The style sheet (`{\stylesheet}`) and `\sN` / `\csN` inheritance. Direct
-  formatting first. Worth more here than in `.doc`, because rtf writers use
-  styles for heading fonts.
-- Math (`{\mmath …}`), drawing objects, bidi (`\rtlch` / `\ltrch` and the
-  `\af*` chain), revision marks, East Asian composite fonts.
-- Multibyte `\'hh` runs, blocked on the multibyte tier of `internal/encoding`.
-- `\cellxN` outside a table. The spec invites rejection. Ignore it.
+- Headers, footers, footnotes, endnotes and comments: the element model has
+  nowhere to put them, as for `.doc`.
+- The style sheet and `\sN`/`\csN` inheritance. Worth more here than in
+  `.doc`, because rtf writers use styles for heading fonts.
+- Math, drawing objects, bidi, revision marks, East Asian composite fonts.
+- `\cellxN` outside a table: ignore it.

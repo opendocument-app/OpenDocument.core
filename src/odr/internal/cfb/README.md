@@ -1,7 +1,8 @@
 # CFB implementation
 
 CFB is the Microsoft Compound File Binary File Format. The reader is own code
-in `cfb_impl.*`.
+in `cfb_impl.*`. `cfb_writer.*` writes a new version 3 file; OOXML uses it
+for the container of a document saved with a password.
 
 ## Features
 
@@ -9,15 +10,11 @@ in `cfb_impl.*`.
 - [x] from file
 - [x] list entries
 - [x] read as stream
-- [x] write a new file (`cfb_writer.*`)
+- [x] write a new file
 - [ ] save an opened one (`CfbArchive::save` throws `UnsupportedOperation`)
 
 ## References
 
 - [[MS-CFB]: Compound File Binary File Format](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cfb)
 - [microsoft/compoundfilereader](https://github.com/microsoft/compoundfilereader)
-
-### Related work
-
-- https://developer.gnome.org/gsf/
-- https://github.com/ironfede/openmcdf (c#)
+- Related: [libgsf](https://developer.gnome.org/gsf/), [openmcdf](https://github.com/ironfede/openmcdf) (C#)

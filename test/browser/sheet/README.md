@@ -1,45 +1,13 @@
 # sheet checks
 
-What the embedded sheet scripts do with a cell too narrow for its text, and
-with a position no `td` stands at, is visible only in a browser, so these
-checks run by hand and not in `odr_test`.
-
-```bash
-test/browser/sheet/serve         # serves on :8732
-open http://localhost:8732/tests.html
-open http://localhost:8732/grid.html
-open http://localhost:8732/grid-cut.html
-open http://localhost:8732/grid-keys.html
-open http://localhost:8732/sheets.html
-open http://localhost:8732/sheet-gestures.html
-open http://localhost:8732/chunks.html
-open http://localhost:8732/nochunks.html
-open http://localhost:8732/positions.html
-open http://localhost:8732/sorting.html
-open http://localhost:8732/editing.html
-open http://localhost:8732/keyboard.html
-open http://localhost:8732/formatting.html
-open http://localhost:8732/cut.html
-open http://localhost:8732/csv.html
-open http://localhost:8732/lines.html
-open http://localhost:8732/locale.html
-open http://localhost:8732/dates.html
-open http://localhost:8732/rows.html
-open http://localhost:8732/columns.html
-open http://localhost:8732/formulas.html
-open http://localhost:8732/formula-old-chrome.html
-open http://localhost:8732/formula-chain.html
-open http://localhost:8732/formula-structure.html
-open http://localhost:8732/formula-sheets.html
-open http://localhost:8732/formula-input.html
-open http://localhost:8732/formula-scope.html
-open http://localhost:8732/formula-words.html
-open http://localhost:8732/formula-iteration.html
-open http://localhost:8732/formula-arrays.html
-```
+The sheet scripts (`spreadsheet.js`, `sheet-editing.js`, `editing.js`): a
+cell too narrow for its text, a position no `td` stands at, the grid, editing
+and formulas. Run with `test/browser/sheet/serve`. The formula pages,
+`stream.html` and `presence.html` need `ODR_PAGE_WASM` (see
+[`../README.md`](../README.md)).
 
 `grid.html` is a sheet of three columns by three rows with a maximum of six
-by eight, so the grid past the content (`docs/design/sheet-grid.md`) stops
+by eight, so the grid past the content (`docs/design/spreadsheet-editing.md`) stops
 inside one screen. It checks the labels, the growth, `odr.goToCell`, a click
 and an arrow onto an empty cell, an edit there below and beside the content
 with its undo and redo, an edit left with Escape, a row inserted past the
@@ -55,7 +23,7 @@ and a style chord on an empty cell of the grid, with the undo and redo of
 what they make.
 
 `sheets.html` is a workbook's page with two sheets under the single-page
-layout (`docs/design/sheet-scripts.md`): each bound with its own grid, a
+layout (`docs/design/spreadsheet-editing.md`): each bound with its own grid, a
 column wash naming its sheet, `setPage` choosing the sheet `odr.sheet`
 answers for, writes on both in one log in the order taken, one undo history
 across them, a row insert undone while the other sheet is shown, one pin on
@@ -65,17 +33,10 @@ the page, and an edit past the content touching only its own sheet.
 sheets inserted, moved and removed, what the log names them by, the undo of
 each, and what is refused.
 
-`serve` serves `document.css`, `spreadsheet.css`, `editing.js`,
-`spreadsheet.js`, `sheet-editing.js` and `viewport.js` out of
-`src/odr/internal/html/frontend/`, so the checks run the file the library
-embeds. `error-codes.js` is built from `src/odr/error_code.{hpp,cpp}` by
-`test/browser/serve.py`. Each page prints its own report with a count. A page
-holds one `.odr-sheet`, except `sheets.html`, which holds two.
-
-`editing.js` goes first, as the library writes it. It owns `odr.editing` and
-`odr.takesKeys`, and the other two scripts read them. The page states the
-frame on `<body>` with `data-odr-editable` and `data-odr-keyboard`, where
-`translate` writes it.
+A page holds one `.odr-sheet`, except `sheets.html`, which holds two.
+`editing.js` owns `odr.editing` and `odr.takesKeys`, and the other two scripts
+read them. The page states the frame on `<body>` with `data-odr-editable` and
+`data-odr-keyboard`, where `translate` writes it.
 
 - `tests.html`: raising a cell whose text is cut off. The markup is what
   `translate_sheet` writes, cut down to the shapes the script must tell apart:
@@ -164,9 +125,6 @@ frame on `<body>` with `data-odr-editable` and `data-odr-keyboard`, where
   its booleans in, and the pair of the one word it shows: `WAHR` for a page
   that shows `FALSCH`, also in a French document.
 
-  The formula pages load `odr-page.js`, which the wasm build writes:
-  `ODR_PAGE_WASM=build-wasm/wasm/page/odr-page.js
-  test/browser/sheet/serve`. Without it the first check fails.
 - `sorting.html`: the same questions after the sort control moved every row.
   Nothing is merged, because a merged sheet gets no sort control. A row is
   found by its label, not by its position.

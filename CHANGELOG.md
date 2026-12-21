@@ -822,7 +822,7 @@ files. A release with no entries is refused.
   `odr.editing.peers()` lists them, `odr.editing.follow(client)` keeps one
   in view. A pushed transaction that names its `client` moves that
   participant's caret with what it typed. The page module gains
-  `transformPosition`. See `docs/design/presence.md`.
+  `transformPosition`. See `docs/design/collaborative-editing.md`.
 
 - `Document::edit` and `TextFile::edit` take edit envelope version 3 and refuse every other
   version. Every op states what it replaces (`from`, or the text it deletes),
