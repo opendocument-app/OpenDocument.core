@@ -542,6 +542,91 @@
       tall && near(tall.strokes[0][2] - tall.strokes[0][0], 144),
       tall
     );
+
+    // --- a placed stamp moves and takes another size -----------------------
+    {
+    api.clear();
+    api.setStamp({ strokes: [[0, 0, 100, 0], [0, 50, 100, 50]] });
+    api.setTool("stamp");
+    const tapAt = (x, y) => {
+      document.dispatchEvent(new PointerEvent("pointerdown", stampAt(x, y)));
+      document.dispatchEvent(new PointerEvent("pointerup", stampAt(x, y)));
+    };
+    const box = () => {
+      const all = api.list().at(-1).strokes.flat();
+      const xs = all.filter((v, i) => i % 2 === 0);
+      const ys = all.filter((v, i) => i % 2 === 1);
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    };
+    const isBox = (...expected) => box().every((v, i) => near(v, expected[i]));
+    const held = () => document.querySelector(".an-handles");
+    const pull = (part, from, to, end) => {
+      part.dispatchEvent(new PointerEvent("pointerdown", stampAt(...from)));
+      document.dispatchEvent(new PointerEvent("pointermove", stampAt(...to)));
+      document.dispatchEvent(
+        new PointerEvent(end || "pointerup", stampAt(...to))
+      );
+    };
+    tapAt(300, 300);
+    check("a placed stamp shows its handles", held() !== null);
+    const frame = held().getBoundingClientRect();
+    check(
+      "around it",
+      near((frame.left - page1.getBoundingClientRect().left) * 0.75, 228) &&
+        near(frame.width * 0.75, 144) &&
+        near(frame.height * 0.75, 72),
+      frame
+    );
+    pull(held(), [300, 300], [330, 280]);
+    check("a drag moves it", isBox(258, 244, 402, 316), box());
+    pull(held().querySelector("[data-odr-corner=se]"), [402, 316], [474, 352]);
+    check(
+      "a corner sizes it in proportion, from the corner opposite",
+      isBox(258, 244, 474, 352),
+      box()
+    );
+    pull(held().querySelector("[data-odr-corner=nw]"), [258, 244], [330, 280]);
+    check("and any corner does", isBox(330, 280, 474, 352), box());
+    pull(held().querySelector("[data-odr-corner=se]"), [474, 352], [0, 0]);
+    check(
+      "it keeps a size to take hold of",
+      near(Math.hypot(box()[2] - box()[0], box()[3] - box()[1]), 12),
+      box()
+    );
+    api.undo();
+    pull(held(), [400, 300], [-900, 5000]);
+    check("the page holds a moved stamp whole", isBox(0, 720, 144, 792), box());
+    pull(held().querySelector("[data-odr-corner=ne]"), [144, 720], [2000, -400]);
+    check("and a sized one", isBox(0, 486, 612, 792), box());
+    api.undo();
+    api.undo();
+    api.undo();
+    api.undo();
+    check("each drag is one undo", isBox(258, 244, 402, 316), box());
+    pull(held(), [300, 300], [350, 350], "pointercancel");
+    check(
+      "a cancelled drag leaves it",
+      isBox(258, 244, 402, 316) &&
+        near(parseFloat(held().style.left), 258),
+      box()
+    );
+    held().dispatchEvent(new PointerEvent("pointerdown", stampAt(300, 300)));
+    document.dispatchEvent(new PointerEvent("pointerup", stampAt(300, 300)));
+    api.redo();
+    check("a press that moves nothing keeps the redo", isBox(258, 244, 474, 352));
+    tapAt(50, 700);
+    check("a tap elsewhere puts the handles away", held() === null);
+    tapAt(300, 300);
+    check("a tap on it brings them back", held() !== null);
+    api.setTool("ink");
+    check("another tool puts them away", held() === null);
+    api.setTool(null);
+    tapAt(300, 300);
+    api.remove(api.list()[0].id);
+    check("a removed stamp takes them along", held() === null);
+    api.clear();
+    }
+
     api.setTool("stamp");
     api.setStamp(null);
     check("taking the stamp away disarms it", api.getTool() === null);

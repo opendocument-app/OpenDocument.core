@@ -265,6 +265,21 @@
       stamp.strokes
     );
 
+    // 40 to the right as shown is 40 up as rendered
+    const handles = p1.querySelector(".an-handles");
+    handles.dispatchEvent(
+      new PointerEvent("pointerdown", at(p1, 200, 100))
+    );
+    document.dispatchEvent(new PointerEvent("pointerup", at(p1, 240, 100)));
+    const moved = payload().annotations[1].strokes[0];
+    check(
+      "and moves the way it is dragged",
+      near(moved[0], stamp.strokes[0][0]) &&
+        near(moved[1], stamp.strokes[0][1] + 40),
+      [stamp.strokes[0], moved]
+    );
+    api.undo();
+
     api.removePage(0);
     check(
       "a removed page takes its marks out of the payload",
