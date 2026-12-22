@@ -21,6 +21,8 @@ body{margin:0;background:var(--odr-sheet-canvas)}
    ruler sticks to the top of the whole sheet, not of one table. */
 .odr-sheet-head,.odr-sheet-rows{background:#fff;border-collapse:collapse;table-layout:fixed;width:var(--odr-sheet-width)}
 .odr-sheet-head{position:sticky;top:0;z-index:2}
+/* Over the cells and under the rulers, from the corner of A1. */
+.odr-sheet-shapes{position:relative;z-index:1;height:0;margin-left:var(--odr-sheet-gutter);font-family:var(--odr-sheet-font);font-size:10pt}
 /* The border between two chunks is drawn once, as inside a table. */
 .odr-sheet-rows+.odr-sheet-rows{margin-top:-1px}
 /* A chunk that has not loaded its rows yet holds the height they will take,
@@ -111,6 +113,7 @@ body{margin:0;background:var(--odr-sheet-canvas)}
 .odr-sheet-head{display:none}
 .odr-sheet-grid-below,.odr-sheet-grid-right,.odr-sheet-grid-ruler,.odr-sheet-grid-pin{display:none!important}
 .odr-sheet col.odr-sheet-gutter{visibility:collapse;width:0}
+.odr-sheet-shapes{margin-left:0}
 .odr-sheet-head,.odr-sheet-rows{width:calc(var(--odr-sheet-width) - var(--odr-sheet-gutter))}
 .odr-sheet-row-header{visibility:collapse;padding:0;box-shadow:none}
 .odr-sheet{zoom:var(--odr-print-fit,1);max-width:100%}
