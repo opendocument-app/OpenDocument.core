@@ -9,8 +9,10 @@
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/common/list_numbering.hpp>
 #include <odr/internal/common/path.hpp>
+#include <odr/internal/common/pen_stroke.hpp>
 #include <odr/internal/common/style.hpp>
 #include <odr/internal/ooxml/ooxml_crypto.hpp>
+#include <odr/internal/ooxml/ooxml_geometry.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/presentation/ooxml_presentation_parser.hpp>
 #include <odr/internal/ooxml/presentation/ooxml_presentation_style.hpp>
@@ -168,6 +170,20 @@ pugi::xml_node begin_slide(pugi::xml_document &slide,
   return tree;
 }
 
+/// Appends to @p shape_properties an `a:xfrm` at @p x and @p y and @p width by
+/// @p height EMUs.
+void write_transform(pugi::xml_node shape_properties, const std::int64_t x,
+                     const std::int64_t y, const std::int64_t width,
+                     const std::int64_t height) {
+  pugi::xml_node transform = shape_properties.append_child("a:xfrm");
+  pugi::xml_node offset = transform.append_child("a:off");
+  offset.append_attribute("x").set_value(x);
+  offset.append_attribute("y").set_value(y);
+  pugi::xml_node extent = transform.append_child("a:ext");
+  extent.append_attribute("cx").set_value(width);
+  extent.append_attribute("cy").set_value(height);
+}
+
 /// Appends to @p shape a rectangular `p:spPr` at @p x and @p y and @p width
 /// by @p height EMUs.
 pugi::xml_node write_shape_properties(pugi::xml_node shape,
@@ -176,17 +192,42 @@ pugi::xml_node write_shape_properties(pugi::xml_node shape,
                                       const std::int64_t width,
                                       const std::int64_t height) {
   pugi::xml_node shape_properties = shape.append_child("p:spPr");
-  pugi::xml_node transform = shape_properties.append_child("a:xfrm");
-  pugi::xml_node offset = transform.append_child("a:off");
-  offset.append_attribute("x").set_value(x);
-  offset.append_attribute("y").set_value(y);
-  pugi::xml_node extent = transform.append_child("a:ext");
-  extent.append_attribute("cx").set_value(width);
-  extent.append_attribute("cy").set_value(height);
+  write_transform(shape_properties, x, y, width, height);
   pugi::xml_node geometry = shape_properties.append_child("a:prstGeom");
   geometry.append_attribute("prst").set_value("rect");
   geometry.append_child("a:avLst");
   return shape_properties;
+}
+
+/// Reads into @p result how the outline of @p shape is drawn: its `a:ln`, else
+/// what its `p:style` names of the theme, whose widths are not modelled.
+/// Without a colour neither line nor fill is drawn.
+void read_outline_style(const pugi::xml_node shape,
+                        const ColorScheme *color_scheme, GraphicStyle &result) {
+  const Color none(0, 0, 0, 0);
+  const pugi::xml_node style = shape.child("p:style");
+  const auto themed = [&](const char *name) {
+    const pugi::xml_node reference = style.child(name);
+    return reference.attribute("idx").as_uint(0) == 0
+               ? none
+               : read_drawing_color(reference, color_scheme).value_or(none);
+  };
+  const pugi::xml_node line = shape.child("p:spPr").child("a:ln");
+  result.stroke_color =
+      line.child("a:noFill")
+          ? none
+          : read_drawing_color(line.child("a:solidFill"), color_scheme)
+                .value_or(themed("a:lnRef"));
+  result.stroke_width = read_emus_attribute(line.attribute("w"));
+  if (const std::string_view cap = line.attribute("cap").value();
+      cap == "rnd") {
+    result.stroke_cap = LineCap::round;
+  } else if (cap == "sq") {
+    result.stroke_cap = LineCap::square;
+  }
+  if (!result.fill_color.has_value()) {
+    result.fill_color = themed("a:fillRef");
+  }
 }
 
 /// Appends to @p non_visual the `p:cNvPr` of shape @p id named @p name.
@@ -1451,6 +1492,30 @@ ElementIdentifier Document::insert_image(const ElementIdentifier slide_id,
   return frame_id;
 }
 
+ElementIdentifier Document::insert_stroke(const ElementIdentifier slide_id,
+                                          const abstract::NewStroke &stroke) {
+  auto [tree, shape_id] = shape_tree_(slide_id);
+  const pugi::xml_node extensions = tree.child("p:extLst");
+  pugi::xml_node shape = extensions
+                             ? tree.insert_child_before("p:sp", extensions)
+                             : tree.append_child("p:sp");
+  pugi::xml_node non_visual = shape.append_child("p:nvSpPr");
+  write_shape_name(non_visual, shape_id, "Freeform");
+  non_visual.append_child("p:cNvSpPr");
+  non_visual.append_child("p:nvPr");
+
+  const StrokeOutline outline = stroke_outline(stroke.points, emus_per_point);
+  pugi::xml_node properties = shape.append_child("p:spPr");
+  write_transform(properties, outline.x, outline.y, outline.width,
+                  outline.height);
+  write_stroke(properties, outline, stroke);
+
+  const ElementIdentifier frame_id =
+      parse_tree(m_element_registry, ParseContext(m_slides_xml), shape);
+  m_element_registry.append_child(slide_id, frame_id);
+  return frame_id;
+}
+
 std::pair<pugi::xml_node, std::uint32_t>
 Document::shape_tree_(const ElementIdentifier slide_id) const {
   const pugi::xml_node tree =
@@ -1858,6 +1923,11 @@ public:
     }
     return m_document->insert_image(slide, x, y, image);
   }
+  ElementIdentifier
+  presentation_insert_stroke(const ElementIdentifier slide,
+                             const abstract::NewStroke &stroke) override {
+    return m_document->insert_stroke(slide, stroke);
+  }
 
   [[nodiscard]] PageLayout
   slide_page_layout(const ElementIdentifier element_id) const override {
@@ -2240,6 +2310,25 @@ public:
     return get_partial_style(element_id).table_cell_style;
   }
 
+  /// `custom` where the outline reads; any other shape is its box.
+  [[nodiscard]] ShapeType
+  frame_shape_type(const ElementIdentifier element_id) const override {
+    return frame_path(element_id).has_value() ? ShapeType::custom
+                                              : ShapeType::none;
+  }
+  [[nodiscard]] std::optional<DrawingPath>
+  frame_path(const ElementIdentifier element_id) const override {
+    const pugi::xml_node shape = get_node(element_id);
+    const pugi::xml_node geometry = shape.child("p:spPr").child("a:custGeom");
+    // a picture's outline only crops it
+    if (!geometry || std::string_view(shape.name()) != "p:sp" ||
+        frame_text_path(element_id).has_value()) {
+      return {};
+    }
+    const pugi::xml_node extent = get_frame_xfrm(element_id).child("a:ext");
+    return read_custom_geometry(geometry, extent.attribute("cx").as_double(0),
+                                extent.attribute("cy").as_double(0));
+  }
   [[nodiscard]] AnchorType frame_anchor_type(
       [[maybe_unused]] const ElementIdentifier element_id) const override {
     return AnchorType::at_page;
@@ -2317,6 +2406,9 @@ public:
                                       get_color_scheme(element_id));
                fill_color.has_value()) {
       result.fill_color = fill_color;
+    }
+    if (frame_path(element_id).has_value()) {
+      read_outline_style(node, get_color_scheme(element_id), result);
     }
     const PlaceholderSources sources = get_placeholder_sources(element_id);
     for (const pugi::xml_node shape :

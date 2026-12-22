@@ -6,12 +6,13 @@
 
   var odr = (window.odr = window.odr || {});
 
-  // A view with no addressed paragraph or run is not this editor's: a sheet's
-  // editing is an overlay, and its cells state no id. A new document has one
-  // empty paragraph and no run.
+  // A view with no addressed page, paragraph or run is not this editor's: a
+  // sheet's editing is an overlay, and its cells state no id. A new document
+  // has one empty paragraph and no run, and a new drawing only its page.
   if (
     document.querySelector(
-      "x-p[data-odr-id], x-s[data-odr-id], template.odr-text-box-template"
+      ".odr-pages > [data-odr-page], x-p[data-odr-id], x-s[data-odr-id], " +
+        "template.odr-text-box-template"
     ) === null
   ) {
     return;
@@ -1213,6 +1214,7 @@
       case "insertRun":
       case "insertLineBreak":
       case "insertImage":
+      case "insertStroke":
       case "insertAnnotation":
       case "insertTable":
       case "insertParagraph":
@@ -1337,6 +1339,8 @@
       case "deleteRows":
       case "deleteColumns":
         return remoteTableStep(op);
+      case "insertStroke":
+        return insertStroke(pageById(op.page), op, op.id);
       case "insertImage":
         if (op.page !== undefined) {
           return placeImage(pageById(op.page), op, op.id);
@@ -2032,6 +2036,32 @@
     return {
       element: frame,
       ops: [op],
+      apply: function () {
+        page.appendChild(frame);
+      },
+      revert: function () {
+        page.removeChild(frame);
+      },
+    };
+  }
+
+  /// @p stroke, as `strokeFrame` takes it, on the page @p page.
+  function insertStroke(page, stroke, given) {
+    var id = given === undefined ? mint() : given;
+    var frame = odr.editing.strokeFrame(stroke);
+    frame.setAttribute("data-odr-id", String(id));
+    return {
+      element: frame,
+      ops: [
+        {
+          op: "insertStroke",
+          id: id,
+          page: pageIdOf(page),
+          points: stroke.points,
+          color: stroke.color,
+          width: stroke.width,
+        },
+      ],
       apply: function () {
         page.appendChild(frame);
       },
@@ -6806,6 +6836,38 @@
       });
     },
     shiftIndent: shiftIndent,
+    strokes: {
+      offered: function () {
+        return (
+          odr.editing.scope() !== "paragraph" &&
+          offers("data-odr-inserts", "stroke") &&
+          pages().length > 0
+        );
+      },
+      ready: function (detail) {
+        if (!structureAllowed(detail, "stroke")) {
+          return false;
+        }
+        if (pages().length === 0) {
+          odr.editing.refuse("unsupportedEdit", detail);
+          return false;
+        }
+        finishComposition();
+        return true;
+      },
+      layerAt: function (target) {
+        var page = target.closest("[data-odr-page]");
+        return pages().indexOf(page) === -1 ? null : page;
+      },
+      insert: function (page, stroke) {
+        gesture += 1;
+        perform(insertStroke(page, stroke));
+      },
+      erase: function (frames) {
+        gesture += 1;
+        frames.map(removeElement).forEach(perform);
+      },
+    },
     supports: function (gesture) {
       if (gesture === "shiftIndent") {
         return (

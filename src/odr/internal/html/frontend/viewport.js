@@ -1871,6 +1871,7 @@
     "shiftIndent",
     "insertTextBox",
     "insertImage",
+    "setTool",
     "insertComment",
     "insertTable",
     "removeTable",

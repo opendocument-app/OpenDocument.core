@@ -1510,12 +1510,18 @@ final class DocumentCreateTests: XCTestCase {
       XCTAssertThrowsError(
         try document.insertImage(
           on: slide, x: one, y: one, width: one, height: one, data: gif, mediaType: "image/svg"))
+      let red = Color(red: 255, green: 0, blue: 0, alpha: 255)
+      let stroke = try document.insertStroke(
+        on: slide, points: [72, 72, 144, 90], color: red, width: Measure(magnitude: 2, unit: "pt"))
+      XCTAssertEqual(stroke.style.cap, .round)
+      XCTAssertThrowsError(
+        try document.insertStroke(on: slide, points: [72], color: red, width: one))
 
       let root = try XCTUnwrap(try reopen(document, as: "slides.\(suffix)").rootElement())
       XCTAssertEqual(root.children.count, 2)
       XCTAssertEqual(
         root.children[1].descendants(ofType: Text.self).map { $0.content }, ["Agenda", "note"])
-      XCTAssertEqual(root.children[1].children.count, 4)
+      XCTAssertEqual(root.children[1].children.count, 5)
     }
   }
 

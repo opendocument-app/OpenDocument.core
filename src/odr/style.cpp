@@ -105,6 +105,7 @@ void TableCellStyle::override(const TableCellStyle &other) {
 void GraphicStyle::override(const GraphicStyle &other) {
   override_if_set(stroke_width, other.stroke_width);
   override_if_set(stroke_color, other.stroke_color);
+  override_if_set(stroke_cap, other.stroke_cap);
   override_if_set(fill_color, other.fill_color);
   if (other.fill_color.has_value() || other.fill_gradient.has_value() ||
       other.fill_hatch.has_value() || other.fill_bitmap.has_value()) {

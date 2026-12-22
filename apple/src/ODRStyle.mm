@@ -35,6 +35,9 @@ ODR_SAME_ENUM(ODRHorizontalAlignLeft, odr::HorizontalAlign::left);
 ODR_SAME_ENUM(ODRHorizontalAlignCenter, odr::HorizontalAlign::center);
 ODR_SAME_ENUM(ODRHorizontalAlignRight, odr::HorizontalAlign::right);
 ODR_SAME_ENUM(ODRHorizontalAlignGeneral, odr::HorizontalAlign::general);
+ODR_SAME_ENUM(ODRLineCapButt, odr::LineCap::butt);
+ODR_SAME_ENUM(ODRLineCapRound, odr::LineCap::round);
+ODR_SAME_ENUM(ODRLineCapSquare, odr::LineCap::square);
 ODR_SAME_ENUM(ODRVerticalAlignTop, odr::VerticalAlign::top);
 ODR_SAME_ENUM(ODRVerticalAlignMiddle, odr::VerticalAlign::middle);
 ODR_SAME_ENUM(ODRVerticalAlignBottom, odr::VerticalAlign::bottom);
@@ -487,6 +490,7 @@ odr::Color unbox_color(NSValue *const value) {
   ODRGraphicStyle *const result = [[ODRGraphicStyle alloc] init];
   result->_strokeWidth = box(handle.stroke_width);
   result->_strokeColor = box(handle.stroke_color);
+  result->_strokeCap = box_enum(handle.stroke_cap);
   result->_fillColor = box(handle.fill_color);
   result->_verticalAlign = box_enum(handle.vertical_align);
   result->_textWrap = box_enum(handle.text_wrap);

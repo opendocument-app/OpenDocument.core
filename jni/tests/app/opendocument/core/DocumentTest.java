@@ -361,6 +361,14 @@ class DocumentTest {
       assertThrows(
           OdrException.class,
           () -> document.insertImage(slide, one, one, one, one, gif, "image/svg"));
+      Color red = new Color(255, 0, 0);
+      Frame stroke =
+          document.insertStroke(
+              slide, new double[] {72, 72, 144, 90}, red, new Measure(2, "pt"));
+      assertEquals(LineCap.ROUND, stroke.style().strokeCap);
+      assertThrows(
+          OdrException.class,
+          () -> document.insertStroke(slide, new double[] {72}, red, one));
 
       Path path =
           tempDir.resolve(
@@ -370,7 +378,7 @@ class DocumentTest {
       List<Element> slides = saved.rootElement().children();
       assertEquals(2, slides.size());
       assertEquals(List.of("Agenda", "note"), walkText(slides.get(1)));
-      assertEquals(4, slides.get(1).children().size());
+      assertEquals(5, slides.get(1).children().size());
     }
   }
 

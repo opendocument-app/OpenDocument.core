@@ -616,12 +616,18 @@ def test_a_slide_from_a_layout_and_a_text_box(file_type, suffix, tmp_path):
     document.insert_image(slide, one, one, one, one, b"GIF89a", "image/gif")
     with pytest.raises(ValueError):
         document.insert_image(slide, one, one, one, one, b"<svg/>", "image/svg")
+    stroke = document.insert_stroke(
+        slide, [72, 72, 144, 90], pyodr.Color(255, 0, 0), pyodr.Measure("2pt")
+    )
+    assert stroke.as_frame().style().stroke_cap == pyodr.LineCap.round
+    with pytest.raises(ValueError):
+        document.insert_stroke(slide, [72], pyodr.Color(255, 0, 0), one)
 
     reloaded = reopen(document, tmp_path, "slides." + suffix)
     slides = children_of(reloaded.root_element())
     assert len(slides) == 2
     assert walk_text(slides[1]) == ["Agenda", "note"]
-    assert len(children_of(slides[1])) == 4
+    assert len(children_of(slides[1])) == 5
 
 
 @pytest.mark.parametrize(

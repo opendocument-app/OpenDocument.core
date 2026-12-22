@@ -4,6 +4,7 @@ package app.opendocument.core;
 public final class GraphicStyle {
   public final Measure strokeWidth;
   public final Color strokeColor;
+  public final LineCap strokeCap;
   public final Color fillColor;
   public final VerticalAlign verticalAlign;
   public final TextWrap textWrap;
@@ -18,6 +19,7 @@ public final class GraphicStyle {
   GraphicStyle(
       Measure strokeWidth,
       Color strokeColor,
+      int strokeCap,
       Color fillColor,
       int verticalAlign,
       int textWrap,
@@ -28,6 +30,7 @@ public final class GraphicStyle {
       Shadow shadow) {
     this.strokeWidth = strokeWidth;
     this.strokeColor = strokeColor;
+    this.strokeCap = LineCap.fromNative(strokeCap);
     this.fillColor = fillColor;
     this.verticalAlign = VerticalAlign.fromNative(verticalAlign);
     this.textWrap = TextWrap.fromNative(textWrap);

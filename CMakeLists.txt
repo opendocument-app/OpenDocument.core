@@ -250,6 +250,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/common/list_numbering.cpp"
         "src/odr/internal/common/media_file.cpp"
         "src/odr/internal/common/path.cpp"
+        "src/odr/internal/common/pen_stroke.cpp"
         "src/odr/internal/common/random.cpp"
         "src/odr/internal/common/sheet_cell_source.cpp"
         "src/odr/internal/common/sheet_dependencies.cpp"
@@ -390,6 +391,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/ooxml/ooxml_crypto.cpp"
         "src/odr/internal/ooxml/ooxml_file.cpp"
         "src/odr/internal/ooxml/ooxml_meta.cpp"
+        "src/odr/internal/ooxml/ooxml_geometry.cpp"
         "src/odr/internal/ooxml/ooxml_util.cpp"
 
         "src/odr/internal/pdf/pdf_afm.cpp"

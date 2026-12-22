@@ -646,6 +646,327 @@
     });
   }
 
+  // --------------------------------------------------------------- drawing
+
+  // The pen and the eraser, for the editor whose `strokes` says where lines go
+  // (`docs/design/object-editing.md` decision 6):
+  // - `offered()`: whether this page has a use for the tools
+  // - `ready(detail)`: whether one can be armed now, refusing where not
+  // - `layerAt(target)`: the element a press on @p target draws in, or null
+  // - `insert(layer, stroke)` and `erase(frames)`: one undo step each
+
+  // "pen", "eraser" or null, and what the pen draws with
+  var tool = null;
+  var pen = { color: "#1a73e8", width: "2pt" };
+  /// How far from the pointer the eraser reaches, in pixels on the screen.
+  var ERASER_REACH = 8;
+  // the pointer drawing or erasing: `{pointer, layer, points, frame, path}` or
+  // `{pointer, layer, at, lines, taken}`
+  var drawing = null;
+
+  function strokes() {
+    for (var i = editors.length - 1; i >= 0; --i) {
+      if (editors[i].strokes !== undefined) {
+        return editors[i].strokes;
+      }
+    }
+    return null;
+  }
+
+  var SVG = "http://www.w3.org/2000/svg";
+
+  /// The frame the renderer draws around @p stroke, `{points, color, width}`:
+  /// `points` is `[x0, y0, x1, y1, ...]` in points from its layer's corner.
+  function strokeFrame(stroke) {
+    var xs = stroke.points.filter(function (value, i) {
+      return i % 2 === 0;
+    });
+    var ys = stroke.points.filter(function (value, i) {
+      return i % 2 === 1;
+    });
+    var least = function (values) {
+      return values.reduce(function (a, b) {
+        return Math.min(a, b);
+      });
+    };
+    var most = function (values) {
+      return values.reduce(function (a, b) {
+        return Math.max(a, b);
+      });
+    };
+    var left = least(xs);
+    var top = least(ys);
+    // a smaller box is laid out as empty, and draws nothing
+    var width = Math.max(most(xs) - left, 0.1);
+    var height = Math.max(most(ys) - top, 0.1);
+    var frame = document.createElement("div");
+    frame.className = "odr-stroke";
+    frame.setAttribute(
+      "style",
+      "position:absolute;left:" + left + "pt;top:" + top + "pt;width:" +
+        width + "pt;height:" + height + "pt;stroke:" + stroke.color +
+        ";stroke-width:" + stroke.width +
+        ";stroke-linecap:round;stroke-linejoin:round;"
+    );
+    var svg = frame.appendChild(document.createElementNS(SVG, "svg"));
+    svg.setAttribute("overflow", "visible");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute(
+      "viewBox",
+      left + " " + top + " " + width + " " + height
+    );
+    svg.setAttribute(
+      "style",
+      "position:absolute;top:0;left:0;width:100%;height:100%;"
+    );
+    var path = svg.appendChild(document.createElementNS(SVG, "path"));
+    path.setAttribute("d", strokePath(stroke.points));
+    path.setAttribute("fill", "none");
+    path.setAttribute("vector-effect", "non-scaling-stroke");
+    return frame;
+  }
+
+  /// The svg path through @p points; one alone is repeated, and draws a dot.
+  function strokePath(points) {
+    var data = "M" + points[0] + " " + points[1];
+    for (var i = 2; i < points.length; i += 2) {
+      data += "L" + points[i] + " " + points[i + 1];
+    }
+    return points.length > 2 ? data : data + "L" + points[0] + " " + points[1];
+  }
+
+  function setTool(next) {
+    if ([null, "pen", "eraser"].indexOf(next) === -1) {
+      throw new Error("odr.editing: no tool " + next);
+    }
+    if (next !== null) {
+      if (strokes() === null) {
+        odr.editing.refuse("unsupportedEdit", { tool: next });
+        return false;
+      }
+      if (!strokes().ready({ tool: next })) {
+        return false;
+      }
+      window.getSelection().removeAllRanges();
+    }
+    dropDrawing();
+    tool = next;
+    document.documentElement.classList.toggle("odr-drawing", tool !== null);
+    return true;
+  }
+
+  /// Ends the line or the pass under way as if it had not begun.
+  function dropDrawing() {
+    if (drawing === null) {
+      return;
+    }
+    if (drawing.points === undefined) {
+      drawing.taken.forEach(function (frame) {
+        frame.style.visibility = "";
+      });
+    } else {
+      drawing.frame.remove();
+    }
+    drawing = null;
+  }
+
+  /// Where @p event is on @p layer, in points from its corner.
+  function layerPoint(layer, event) {
+    var rect = layer.getBoundingClientRect();
+    var zoom = rect.width / layer.offsetWidth || 1;
+    return [
+      (event.clientX - rect.left) / zoom - layer.clientLeft,
+      (event.clientY - rect.top) / zoom - layer.clientTop,
+    ].map(function (value) {
+      return Math.round(value * 75) / 100;
+    });
+  }
+
+  /// The strokes in @p layer, each `{frame, points}`, its points on the screen
+  /// no further apart than the eraser reaches.
+  function linesIn(layer) {
+    return Array.prototype.map.call(
+      layer.querySelectorAll(".odr-stroke[data-odr-id]"),
+      function (frame) {
+        var path = frame.querySelector("path");
+        var matrix = path.getScreenCTM();
+        var length = path.getTotalLength();
+        var scale = Math.max(
+          Math.hypot(matrix.a, matrix.b),
+          Math.hypot(matrix.c, matrix.d)
+        );
+        var steps = Math.min(
+          Math.ceil((length * scale) / ERASER_REACH),
+          10000
+        );
+        var points = [];
+        for (var i = 0; i <= steps; ++i) {
+          points.push(
+            path
+              .getPointAtLength(steps === 0 ? 0 : (length * i) / steps)
+              .matrixTransform(matrix)
+          );
+        }
+        return { frame: frame, points: points };
+      }
+    );
+  }
+
+  /// Hides every stroke between the eraser's last place and @p event; the
+  /// release takes them.
+  function eraseTo(event) {
+    var from = drawing.at;
+    var to = { x: event.clientX, y: event.clientY };
+    var dx = to.x - from.x;
+    var dy = to.y - from.y;
+    var square = dx * dx + dy * dy;
+    drawing.at = to;
+    drawing.lines = drawing.lines.filter(function (line) {
+      var touched = line.points.some(function (point) {
+        var along =
+          square === 0
+            ? 0
+            : ((point.x - from.x) * dx + (point.y - from.y) * dy) / square;
+        along = Math.min(Math.max(along, 0), 1);
+        return (
+          Math.hypot(
+            point.x - from.x - along * dx,
+            point.y - from.y - along * dy
+          ) <= ERASER_REACH
+        );
+      });
+      if (touched) {
+        line.frame.style.visibility = "hidden";
+        drawing.taken.push(line.frame);
+      }
+      return !touched;
+    });
+  }
+
+  function drawTo(event) {
+    var samples =
+      typeof event.getCoalescedEvents === "function"
+        ? event.getCoalescedEvents()
+        : [];
+    (samples.length === 0 ? [event] : samples).forEach(function (sample) {
+      var point = layerPoint(drawing.layer, sample);
+      var last = drawing.points.slice(-2);
+      // a pointer jitters while nearly still
+      if (Math.abs(point[0] - last[0]) + Math.abs(point[1] - last[1]) >= 0.5) {
+        drawing.points.push(point[0], point[1]);
+      }
+    });
+    drawing.path.setAttribute("d", strokePath(drawing.points));
+  }
+
+  function moveTo(event) {
+    if (drawing.points === undefined) {
+      eraseTo(event);
+    } else {
+      drawTo(event);
+    }
+  }
+
+  /// The layer a press at @p event draws in, null where the page keeps it.
+  function pressedLayer(event) {
+    return tool !== null && event.target instanceof Element
+      ? strokes().layerAt(event.target)
+      : null;
+  }
+
+  // ahead of the listeners that place a caret, pin a cell or drag a frame
+  document.addEventListener(
+    "pointerdown",
+    function (event) {
+      var layer = pressedLayer(event);
+      if (layer === null) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.button !== 0 || drawing !== null) {
+        return;
+      }
+      try {
+        layer.setPointerCapture(event.pointerId);
+      } catch (error) {
+        // a pointer the browser did not report, as a script dispatches one
+      }
+      if (tool === "eraser") {
+        drawing = {
+          pointer: event.pointerId,
+          layer: layer,
+          at: { x: event.clientX, y: event.clientY },
+          lines: linesIn(layer),
+          taken: [],
+        };
+        eraseTo(event);
+        return;
+      }
+      var points = layerPoint(layer, event);
+      var frame = strokeFrame({
+        points: points,
+        color: pen.color,
+        width: pen.width,
+      });
+      layer.appendChild(frame);
+      drawing = {
+        pointer: event.pointerId,
+        layer: layer,
+        points: points,
+        frame: frame,
+        path: frame.querySelector("path"),
+      };
+    },
+    true
+  );
+  // the press would else place a caret, open a cell or follow a link
+  ["mousedown", "click", "dblclick"].forEach(function (type) {
+    document.addEventListener(
+      type,
+      function (event) {
+        if (pressedLayer(event) !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      },
+      true
+    );
+  });
+  document.addEventListener("pointermove", function (event) {
+    if (drawing !== null && event.pointerId === drawing.pointer) {
+      moveTo(event);
+    }
+  });
+  document.addEventListener("pointerup", function (event) {
+    if (drawing === null || event.pointerId !== drawing.pointer) {
+      return;
+    }
+    moveTo(event);
+    var ended = drawing;
+    dropDrawing();
+    if (ended.points !== undefined) {
+      strokes().insert(ended.layer, {
+        points: ended.points,
+        color: pen.color,
+        width: pen.width,
+      });
+      return;
+    }
+    // another participant may have taken one meanwhile
+    var taken = ended.taken.filter(function (frame) {
+      return frame.isConnected;
+    });
+    if (taken.length > 0) {
+      strokes().erase(taken);
+    }
+  });
+  document.addEventListener("pointercancel", function (event) {
+    if (drawing !== null && event.pointerId === drawing.pointer) {
+      dropDrawing();
+    }
+  });
+
   odr.editing = {
     sentLog: sentLog,
     inverseOf: inverseOf,
@@ -695,6 +1016,7 @@
     disable: function () {
       if (editing) {
         editing = false;
+        setTool(null);
         tell("disable");
         body.classList.remove("odr-editing");
         modeChange(null);
@@ -775,6 +1097,9 @@
     supports: function (gesture) {
       if (!editable) {
         return false;
+      }
+      if (gesture === "setTool") {
+        return strokes() !== null && strokes().offered();
       }
       for (var i = editors.length - 1; i >= 0; --i) {
         if (typeof editors[i][gesture] === "function") {
@@ -859,6 +1184,33 @@
     insertImage: function (request) {
       return delegate("insertImage", request || {});
     },
+
+    /// Arms "pen", which draws on the pages, or "eraser", which takes each
+    /// drawn line it touches whole, the file's too; null for neither. A line,
+    /// and what one pass erases, is one undo step. False where refused, as for
+    /// a document without pages.
+    setTool: function (next) {
+      return setTool(next === undefined ? null : next);
+    },
+    getTool: function () {
+      return tool;
+    },
+    /// What the pen draws with: `color` as `#rrggbb` (`#1a73e8`) and `width`,
+    /// a CSS length in a fixed unit (`2pt`); one left out stays. False, and
+    /// nothing changed, where it is neither.
+    setPen: function (style) {
+      var next = Object.assign({}, pen, style);
+      if (
+        !/^#[0-9a-f]{6}$/i.test(next.color) ||
+        !/^(\d+\.?\d*|\.\d+)(cm|mm|in|pt|pc|px)$/.test(next.width) ||
+        !(parseFloat(next.width) > 0)
+      ) {
+        return false;
+      }
+      pen = { color: next.color, width: next.width };
+      return true;
+    },
+    strokeFrame: strokeFrame,
 
     /// Inserts a comment holding `text`, one line without tabs, by `author`,
     /// dated now, at the caret of a text page, or after what is selected.

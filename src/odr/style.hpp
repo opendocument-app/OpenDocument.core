@@ -311,12 +311,20 @@ struct Shadow final {
   Measure blur{0, DynamicUnit()};
 };
 
+/// How a line ends.
+enum class LineCap {
+  butt,
+  round,
+  square,
+};
+
 /// Represents a style for graphics.
 struct GraphicStyle final {
   std::optional<Measure> stroke_width;
   /// An alpha of 0 is no stroke, as it is no fill for @ref fill_color. Whether
   /// there is one and its color cascade independently.
   std::optional<Color> stroke_color;
+  std::optional<LineCap> stroke_cap;
   /// Also behind a solid hatch. The alpha, 0 or 255, says whether it paints.
   std::optional<Color> fill_color;
   std::optional<VerticalAlign> vertical_align;

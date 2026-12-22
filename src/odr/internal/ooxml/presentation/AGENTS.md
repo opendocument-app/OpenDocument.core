@@ -90,7 +90,8 @@ repairs sections that are out of slide order.
   is not read.
 - Colour transforms (`a:lumMod`, `a:lumOff`, `a:tint`, `a:shade`,
   `a:alpha`) are dropped; a tinted slot renders at full strength.
-- `a:custGeom`, `a:gradFill`, other graphic styles.
+- `a:custGeom` with guides, `arcTo` or a path's own fill, `a:prstGeom`,
+  `a:gradFill`, line dashes and ends, `p:style`.
 - Pictures: crop (`a:srcRect`), tiling, pictures on a layout or master.
 - Table cell styles (`a:tcPr`) and table structure edits
   ([`object-editing.md`](../../../../../docs/design/object-editing.md)).

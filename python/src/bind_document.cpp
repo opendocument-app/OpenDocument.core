@@ -615,7 +615,18 @@ void odr_python::bind_document(py::module_ &m) {
            py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"),
            py::arg("data"), py::arg("media_type"), keep_self_alive,
            "A picture frame on a slide: the bytes of a PNG, JPEG or GIF "
-           "image. Lengths need a fixed unit.");
+           "image. Lengths need a fixed unit.")
+      .def(
+          "insert_stroke",
+          [](const odr::Presentation &self, const odr::Element &page,
+             const std::vector<double> &points, const odr::Color &color,
+             const odr::Measure &width) {
+            return self.insert_stroke(page, points, color, width);
+          },
+          py::arg("page"), py::arg("points"), py::arg("color"),
+          py::arg("width"), keep_self_alive,
+          "A freehand stroke on a slide: x0, y0, x1, y1, ... in points from "
+          "its top left, y down.");
 
   py::class_<odr::Drawing, odr::Document>(m, "Drawing")
       .def("insert_text_box", &odr::Drawing::insert_text_box, py::arg("page"),
@@ -627,5 +638,16 @@ void odr_python::bind_document(py::module_ &m) {
            py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"),
            py::arg("data"), py::arg("media_type"), keep_self_alive,
            "A picture frame on a drawing page, as "
-           "`Presentation.insert_image`.");
+           "`Presentation.insert_image`.")
+      .def(
+          "insert_stroke",
+          [](const odr::Drawing &self, const odr::Element &page,
+             const std::vector<double> &points, const odr::Color &color,
+             const odr::Measure &width) {
+            return self.insert_stroke(page, points, color, width);
+          },
+          py::arg("page"), py::arg("points"), py::arg("color"),
+          py::arg("width"), keep_self_alive,
+          "A freehand stroke on a drawing page, as "
+          "`Presentation.insert_stroke`.");
 }

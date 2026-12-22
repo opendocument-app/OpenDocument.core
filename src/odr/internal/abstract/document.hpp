@@ -179,6 +179,15 @@ struct NewImage final {
   Measure height;
 };
 
+/// A freehand stroke an edit draws, its ends round: @p points in points,
+/// `x0, y0, x1, y1, ...`, y down. The public API checked them, the opaque
+/// color and the width.
+struct NewStroke final {
+  std::vector<double> points;
+  Color color;
+  Measure width;
+};
+
 /// A comment as an edit writes one: one paragraph of plain text.
 struct NewAnnotation final {
   std::string author;
@@ -851,6 +860,12 @@ public:
                             [[maybe_unused]] const NewImage &image) {
     throw UnsupportedOperation();
   }
+  /// @p stroke on the slide @p slide, above what is there.
+  virtual ElementIdentifier
+  presentation_insert_stroke([[maybe_unused]] ElementIdentifier slide,
+                             [[maybe_unused]] const NewStroke &stroke) {
+    throw UnsupportedOperation();
+  }
 };
 
 /// Edits a drawing's pages.
@@ -872,6 +887,12 @@ public:
                        [[maybe_unused]] const Measure &x,
                        [[maybe_unused]] const Measure &y,
                        [[maybe_unused]] const NewImage &image) {
+    throw UnsupportedOperation();
+  }
+  /// @p stroke on the page @p page, above what is there.
+  virtual ElementIdentifier
+  drawing_insert_stroke([[maybe_unused]] ElementIdentifier page,
+                        [[maybe_unused]] const NewStroke &stroke) {
     throw UnsupportedOperation();
   }
 };

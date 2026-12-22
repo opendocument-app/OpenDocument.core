@@ -2,6 +2,8 @@
 
 #include <odr/document_element.hpp>
 
+#include <odr/internal/abstract/document.hpp>
+#include <odr/internal/common/pen_stroke.hpp>
 #include <odr/internal/odf/odf_enhanced_geometry.hpp>
 #include <odr/internal/odf/odf_value_cursor.hpp>
 #include <odr/internal/util/math_util.hpp>
@@ -18,6 +20,8 @@
 #include <set>
 #include <string>
 #include <vector>
+
+#include <fmt/format.h>
 
 namespace odr::internal::odf {
 
@@ -716,6 +720,32 @@ std::optional<DrawingPath> odf::read_path(const pugi::xml_node node) {
   }
 
   return {};
+}
+
+void odf::write_stroke(pugi::xml_node path, const std::string &style,
+                       const abstract::NewStroke &stroke) {
+  // a hundredth of a millimetre, the grid LibreOffice draws on
+  constexpr double units_per_point = 2540.0 / 72;
+  const StrokeOutline outline = stroke_outline(stroke.points, units_per_point);
+  const auto length = [](const std::int64_t units) {
+    return Measure(static_cast<double>(units) / 100,
+                   DynamicUnit(KnownUnit::millimetre))
+        .to_string();
+  };
+  std::string data;
+  for (const auto &[x, y] : outline.points) {
+    data += fmt::format("{}{} {}", data.empty() ? 'M' : 'L', x, y);
+  }
+  const auto set = [&path](const char *name, const std::string &value) {
+    path.append_attribute(name).set_value(value.c_str());
+  };
+  set("draw:style-name", style);
+  set("svg:x", length(outline.x));
+  set("svg:y", length(outline.y));
+  set("svg:width", length(outline.width));
+  set("svg:height", length(outline.height));
+  set("svg:viewBox", fmt::format("0 0 {} {}", outline.width, outline.height));
+  set("svg:d", data);
 }
 
 } // namespace odr::internal

@@ -13,6 +13,10 @@ struct DrawingTransform;
 struct DrawingPath;
 } // namespace odr
 
+namespace odr::internal::abstract {
+struct NewStroke;
+} // namespace odr::internal::abstract
+
 namespace odr::internal::odf {
 
 /// `draw:transform` (19.228) off @p node, its operation list composed into one
@@ -41,5 +45,9 @@ read_hundredth_millimetres(pugi::xml_attribute attribute);
 /// An svg `d` (19.180), read and written back out, boxed by every point and
 /// control point in it. Nothing where it does not parse.
 [[nodiscard]] std::optional<DrawingPath> parse_path_data(std::string_view data);
+
+/// Fills @p path, a `draw:path`, as @p stroke styled by @p style.
+void write_stroke(pugi::xml_node path, const std::string &style,
+                  const abstract::NewStroke &stroke);
 
 } // namespace odr::internal::odf
