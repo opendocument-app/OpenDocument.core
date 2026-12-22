@@ -1127,7 +1127,8 @@ std::string wrap_effects(std::string fragment, const double alpha,
 
 /// Names a saved mark for `pdf-annotation.js`: its object, and what it is, in
 /// page-box points, as the script holds a pending one.
-std::string mark_attributes(const pdf::Annotation &annotation,
+std::string mark_attributes(const pdf::AnnotationMark &annotation_mark,
+                            const pdf::ObjectReference &reference,
                             const util::math::Transform2D &to_box) {
   const auto points = [&to_box](const std::span<const double> values) {
     std::vector<double> result;
@@ -1140,7 +1141,7 @@ std::string mark_attributes(const pdf::Annotation &annotation,
     return result;
   };
   nlohmann::json mark;
-  if (const auto *ink = std::get_if<pdf::Ink>(&*annotation.mark)) {
+  if (const auto *ink = std::get_if<pdf::Ink>(&annotation_mark)) {
     mark = {
         {"type", "ink"}, {"width", ink->width}, {"color", ink->common.color}};
     if (ink->stamp) {
@@ -1152,14 +1153,13 @@ std::string mark_attributes(const pdf::Annotation &annotation,
   } else {
     mark["type"] = "markup";
     for (const pdf::Quad &quad :
-         std::get<pdf::TextMarkup>(*annotation.mark).quads) {
+         std::get<pdf::TextMarkup>(annotation_mark).quads) {
       const std::vector<double> p = points(quad);
       const auto [left, right] = std::minmax({p[0], p[2], p[4], p[6]});
       const auto [top, bottom] = std::minmax({p[1], p[3], p[5], p[7]});
       mark["boxes"].push_back({left, top, right, bottom});
     }
   }
-  const pdf::ObjectReference &reference = annotation.object_reference;
   return " data-odr-saved=\"" + std::to_string(reference.id) + ' ' +
          std::to_string(reference.generation) + "\" data-odr-mark=\"" +
          xml::escape_attribute(mark.dump()) + '"';
@@ -1222,11 +1222,14 @@ std::string render_graphic_fragment(
           render_graphic_fragment(child, to_box, width, height, clips,
                                   gradients, patterns, masks, images, logger);
     }
-    if (group->annotation != nullptr) {
+    if (const pdf::Annotation *annotation = group->annotation;
+        annotation != nullptr && annotation->mark.has_value()) {
       return inner.empty()
                  ? inner
-                 : "<g" + mark_attributes(*group->annotation, to_box) + '>' +
-                       inner + "</g>";
+                 : "<g" +
+                       mark_attributes(*annotation->mark,
+                                       annotation->object_reference, to_box) +
+                       '>' + inner + "</g>";
     }
     return wrap_effects(std::move(inner), group->alpha, group->soft_mask,
                         group->blend_mode, to_box, width, height, clips,
