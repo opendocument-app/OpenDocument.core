@@ -697,6 +697,96 @@
     check("a removal is reported", heard.join() === "1,0", heard);
     api.setTool(null);
 
+    // --- the eraser: takes a touched mark whole, one gesture one undo -------
+    api.clear();
+    const events = [];
+    window.odr.onAnnotationChange = (event) => events.push(event);
+    const gesture = (from, ...rest) => {
+      document.dispatchEvent(new PointerEvent("pointerdown", at(...from)));
+      rest.forEach((p) =>
+        document.dispatchEvent(new PointerEvent("pointermove", at(...p)))
+      );
+      document.dispatchEvent(
+        new PointerEvent("pointerup", at(...(rest.at(-1) || from)))
+      );
+    };
+    api.setTool("ink");
+    api.setWidth(2);
+    gesture([100, 600], [200, 600]);
+    gesture([100, 640], [200, 640]);
+    gesture([100, 700], [200, 700]);
+    const drawnMarks = api.getAnnotations();
+    events.length = 0;
+    api.setTool("eraser");
+    check("the eraser arms the page", page1.classList.contains("an-draw"));
+    gesture([150, 670]);
+    check(
+      "a tap beside every mark takes none and says nothing",
+      api.list().length === 3 && events.length === 0,
+      events
+    );
+    // each step jumps a stroke: what is between two samples counts
+    gesture([150, 585], [150, 620], [150, 660]);
+    check(
+      "a drag takes each mark it crosses, whole",
+      api.list().length === 1 && near(api.list()[0].strokes[0][1], 700),
+      api.list()
+    );
+    check("and off the page", page1.querySelectorAll("svg.an path").length === 1);
+    check(
+      "and is one change",
+      events.length === 1 && events[0].count === 1 && events[0].canUndo === true,
+      events
+    );
+    api.undo();
+    check("one undo brings them back, in order", api.getAnnotations() === drawnMarks);
+    api.redo();
+    check("and redo takes them again", api.list().length === 1);
+    gesture([150, 700]);
+    check(
+      "with the last mark gone there is still a change to undo",
+      events.at(-1).count === 0 && events.at(-1).canUndo === true,
+      events.at(-1)
+    );
+    api.undo();
+    api.remove(api.list()[0].id);
+    api.undo();
+    check("undo brings back a removed mark too", api.list().length === 1);
+
+    document.dispatchEvent(new PointerEvent("pointerdown", at(150, 700)));
+    api.undo();
+    check("undo waits for the gesture to end", api.list().length === 0);
+    document.dispatchEvent(new PointerEvent("pointerup", at(150, 700)));
+    api.undo();
+    check("and then takes all of it back", api.list().length === 1);
+
+    api.clear();
+    check(
+      "clear leaves nothing to undo",
+      events.at(-1).canUndo === false && events.at(-1).canRedo === false,
+      events.at(-1)
+    );
+    api.setTool("highlight");
+    selectRun(0);
+    api.mark();
+    const [left, top, right, bottom] = api.list()[0].boxes[0];
+    window.getSelection().removeAllRanges();
+    api.setTool("eraser");
+    gesture([(left + right) / 2, bottom + 20]);
+    check("the eraser misses a highlight it is below", api.list().length === 1);
+    gesture([(left + right) / 2, (top + bottom) / 2]);
+    check("and takes one it is on", api.list().length === 0);
+    selectRun(0);
+    api.press(null);
+    check(
+      "a press on the eraser marks no selection",
+      api.press("eraser") === "eraser" && api.list().length === 0
+    );
+    api.setTool(null);
+    window.getSelection().removeAllRanges();
+    api.clear();
+    window.odr.onAnnotationChange = (event) => heard.push(event.count);
+
     // --- a tool button: mark a standing selection, or arm and disarm ------
     heard.length = 0;
     selectRun(0);
