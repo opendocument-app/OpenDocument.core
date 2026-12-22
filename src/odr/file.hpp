@@ -597,9 +597,11 @@ public:
   [[nodiscard]] PdfPermissions permissions() const;
 
   /// Appends highlight, underline, strike-out, squiggly or ink annotations in
-  /// PDF user space to a copy of the source, using the browser annotator
-  /// schema. Its version 2 also states the pages to keep, in order: `pages`,
-  /// each `{"page": index}` or `{"blank": true}`, with `rotate` degrees.
+  /// PDF user space to a copy of the source, and takes erased ones off their
+  /// page, using the browser annotator schema. The update is incremental, so
+  /// the bytes of an erased annotation stay in the file. Its version 2 also
+  /// states the pages to keep, in order: `pages`, each `{"page": index}` or
+  /// `{"blank": true}`, with `rotate` degrees.
   /// @throws std::invalid_argument if @p annotations is malformed.
   /// @throws std::runtime_error if @ref is_annotatable is false.
   void annotate(std::string_view annotations, std::ostream &out,

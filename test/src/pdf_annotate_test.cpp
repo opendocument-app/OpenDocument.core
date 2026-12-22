@@ -1,5 +1,6 @@
 #include <odr/exceptions.hpp>
 #include <odr/file.hpp>
+#include <odr/html.hpp>
 #include <odr/odr.hpp>
 
 #include <odr/internal/pdf/pdf_document.hpp>
@@ -265,4 +266,53 @@ TEST(PdfAnnotate, rejects_fractional_indices_and_non_array_payloads) {
     EXPECT_THROW(annotate(payload), std::invalid_argument);
   }
   EXPECT_NO_THROW(annotate(R"({"version":1})"));
+}
+
+// What the view names is what an erase takes: the saved mark's object, read
+// back out of the html.
+TEST(PdfAnnotate, erases_a_saved_mark_the_view_names) {
+  const auto reopen = [](const std::string &pdf) {
+    return open(File::from_memory(pdf), DecodeOptions{}, Logger::null())
+        .as_pdf_file();
+  };
+  const auto html_of = [](const PdfFile &file) {
+    HtmlConfig config;
+    config.embed_images = true;
+    const HtmlService service = html::translate(file, config);
+    std::ostringstream out;
+    service.list_views().at(0).write_html(out);
+    return std::move(out).str();
+  };
+
+  const PdfFile stamped = reopen(annotate(R"json({
+    "version": 1,
+    "annotations": [
+      {"page": 0, "type": "ink", "strokes": [[100, 500, 200, 500]],
+       "stamp": true, "width": 2, "color": [0, 0, 1]}
+    ]
+  })json"));
+
+  const std::string before = html_of(stamped);
+  const std::string attribute = "<g data-odr-saved=\"";
+  const std::size_t at = before.find(attribute);
+  ASSERT_NE(at, std::string::npos);
+  EXPECT_NE(before.find("&quot;stamp&quot;:true", at), std::string::npos);
+  std::istringstream reference(before.substr(at + attribute.size(), 20));
+  std::uint32_t id = 0;
+  std::uint32_t generation = 0;
+  reference >> id >> generation;
+
+  const auto erase = [&](const std::size_t page, const std::uint32_t object) {
+    const nlohmann::json payload{{"version", 1},
+                                 {"annotations",
+                                  {{{"page", page},
+                                    {"type", "erase"},
+                                    {"reference", {object, generation}}}}}};
+    std::ostringstream out;
+    stamped.annotate(payload.dump(), out);
+    return std::move(out).str();
+  };
+  EXPECT_EQ(html_of(reopen(erase(0, id))).find(attribute), std::string::npos);
+  EXPECT_THROW(erase(1, id), std::invalid_argument) << "another page's";
+  EXPECT_THROW(erase(0, 1), std::invalid_argument) << "no annotation";
 }

@@ -3,11 +3,15 @@
 #include <odr/internal/pdf/pdf_object.hpp>
 
 #include <array>
+#include <optional>
+#include <span>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace odr::internal::pdf {
 
+class DocumentParser;
 class IncrementalWriter;
 struct Page;
 
@@ -42,9 +46,17 @@ struct TextMarkup {
 
 struct Ink {
   std::vector<InkStroke> strokes;
-  double width{1}; ///< `/BS /W`, in points
+  double width{1};   ///< `/BS /W`, in points
+  bool stamp{false}; ///< `/Subj (Stamp)`, which the view lets the user move
   AnnotationCommon common;
 };
+
+using AnnotationMark = std::variant<TextMarkup, Ink>;
+
+/// The mark an annotation is, its geometry and colour only. None for any other
+/// subtype, malformed geometry, or a `/F` (12.5.3) that locks it.
+[[nodiscard]] std::optional<AnnotationMark>
+read_mark(DocumentParser &parser, const Dictionary &dictionary);
 
 /// Write the annotation together with the appearance stream it paints through,
 /// so no viewer has to synthesize one.
@@ -53,11 +65,12 @@ ObjectReference write_text_markup(IncrementalWriter &writer,
                                   const TextMarkup &markup);
 ObjectReference write_ink(IncrementalWriter &writer, const Ink &ink);
 
-/// Append `annotations` to `page`'s `/Annots`, rewriting whichever object holds
-/// it — the page dictionary, or the array itself where `/Annots` is indirect.
-/// Reads the page as this update writes it, else as the source file has it;
-/// call it once per page with everything that page gains.
-void append_page_annotations(IncrementalWriter &writer, const Page &page,
-                             const std::vector<ObjectReference> &annotations);
+/// Take `erased` out of `page`'s `/Annots`, with their popups and replies, and
+/// append `added`. Rewrites whichever object holds it — the page dictionary, or
+/// the array itself where `/Annots` is indirect. Reads the page as this update
+/// writes it, else as the source file has it; call it once per page.
+void update_page_annotations(IncrementalWriter &writer, const Page &page,
+                             std::span<const ObjectReference> added,
+                             std::span<const ObjectReference> erased = {});
 
 } // namespace odr::internal::pdf

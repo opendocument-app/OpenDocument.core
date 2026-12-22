@@ -49,6 +49,8 @@
 #include <utility>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 namespace odr::internal::html {
 
 namespace {
@@ -1123,6 +1125,46 @@ std::string wrap_effects(std::string fragment, const double alpha,
   return std::move(g).str();
 }
 
+/// Names a saved mark for `pdf-annotation.js`: its object, and what it is, in
+/// page-box points, as the script holds a pending one.
+std::string mark_attributes(const pdf::Annotation &annotation,
+                            const util::math::Transform2D &to_box) {
+  const auto points = [&to_box](const std::span<const double> values) {
+    std::vector<double> result;
+    result.reserve(values.size());
+    for (std::size_t i = 0; i + 1 < values.size(); i += 2) {
+      const auto [x, y] = to_box.apply(values[i], values[i + 1]);
+      result.push_back(round2(x));
+      result.push_back(round2(y));
+    }
+    return result;
+  };
+  nlohmann::json mark;
+  if (const auto *ink = std::get_if<pdf::Ink>(&*annotation.mark)) {
+    mark = {
+        {"type", "ink"}, {"width", ink->width}, {"color", ink->common.color}};
+    if (ink->stamp) {
+      mark["stamp"] = true;
+    }
+    for (const pdf::InkStroke &stroke : ink->strokes) {
+      mark["strokes"].push_back(points(stroke));
+    }
+  } else {
+    mark["type"] = "markup";
+    for (const pdf::Quad &quad :
+         std::get<pdf::TextMarkup>(*annotation.mark).quads) {
+      const std::vector<double> p = points(quad);
+      const auto [left, right] = std::minmax({p[0], p[2], p[4], p[6]});
+      const auto [top, bottom] = std::minmax({p[1], p[3], p[5], p[7]});
+      mark["boxes"].push_back({left, top, right, bottom});
+    }
+  }
+  const pdf::ObjectReference &reference = annotation.object_reference;
+  return " data-odr-saved=\"" + std::to_string(reference.id) + ' ' +
+         std::to_string(reference.generation) + "\" data-odr-mark=\"" +
+         xml::escape_attribute(mark.dump()) + '"';
+}
+
 std::string render_graphic_fragment(
     const pdf::PageElement &element, const util::math::Transform2D &to_box,
     const double width, const double height, ClipRegistry &clips,
@@ -1179,6 +1221,12 @@ std::string render_graphic_fragment(
       inner +=
           render_graphic_fragment(child, to_box, width, height, clips,
                                   gradients, patterns, masks, images, logger);
+    }
+    if (group->annotation != nullptr) {
+      return inner.empty()
+                 ? inner
+                 : "<g" + mark_attributes(*group->annotation, to_box) + '>' +
+                       inner + "</g>";
     }
     return wrap_effects(std::move(inner), group->alpha, group->soft_mask,
                         group->blend_mode, to_box, width, height, clips,
@@ -1246,6 +1294,18 @@ std::vector<pdf::PageElement> page_elements(const pdf::Page &page,
   for (const pdf::Annotation *annotation : page.annotations) {
     std::vector<pdf::PageElement> appearance =
         lift_group_text(pdf::extract_annotation(*annotation, logger));
+    // text goes to the HTML layers, where erasing would not reach it
+    if (annotation->mark.has_value() && !appearance.empty() &&
+        std::ranges::none_of(appearance, [](const pdf::PageElement &element) {
+          return std::holds_alternative<pdf::TextElement>(element);
+        })) {
+      auto children = std::make_shared<pdf::GroupChildren>();
+      children->elements = std::move(appearance);
+      pdf::GroupElement group;
+      group.children = std::move(children);
+      group.annotation = annotation;
+      appearance = {pdf::PageElement{std::move(group)}};
+    }
     elements.insert(elements.end(), std::make_move_iterator(appearance.begin()),
                     std::make_move_iterator(appearance.end()));
   }

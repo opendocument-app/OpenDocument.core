@@ -905,6 +905,86 @@
     api.clear();
     window.odr.onAnnotationChange = (event) => heard.push(event.count);
 
+    // --- the file's own marks: erased and, a stamp, moved -------------------
+    {
+      api.clear();
+      const saved = document.createElement("div");
+      const mark = (reference, value) =>
+        `<g data-odr-saved="${reference}" data-odr-mark='${JSON.stringify(value)}'><path/></g>`;
+      saved.innerHTML =
+        "<svg>" +
+        mark("12 0", { type: "ink", width: 2, color: [1, 0, 0], strokes: [[100, 500, 200, 500]] }) +
+        mark("14 0", { type: "markup", boxes: [[100, 520, 200, 540]] }) +
+        mark("16 1", { type: "ink", stamp: true, width: 1.5, color: [0, 0, 1], strokes: [[300, 500, 400, 550]] }) +
+        "</svg>";
+      page1.appendChild(saved);
+      const shown = () =>
+        Array.from(saved.querySelectorAll("g")).map((g) => g.style.display !== "none");
+      api.setTool("eraser");
+      gesture([150, 490], [150, 530]);
+      check(
+        "the eraser takes the file's marks",
+        shown().join() === "false,false,true" && api.list().length === 0,
+        shown()
+      );
+      check(
+        "and the payload names their objects",
+        JSON.stringify(payload().annotations) ===
+          '[{"page":0,"type":"erase","reference":[12,0]},{"page":0,"type":"erase","reference":[14,0]}]',
+        payload().annotations
+      );
+      gesture([150, 530]);
+      check("a mark is erased once", payload().annotations.length === 2);
+      api.undo();
+      check(
+        "one undo shows them again",
+        shown().join() === "true,true,true" && payload().annotations.length === 0,
+        shown()
+      );
+
+      api.setTool(null);
+      gesture([150, 500]);
+      check("only a stamp takes handles", document.querySelector(".an-handles") === null);
+      gesture([350, 525]);
+      const grips = document.querySelector(".an-handles");
+      check("a stamp of the file takes them", grips !== null);
+      grips.dispatchEvent(new PointerEvent("pointerdown", at(350, 525)));
+      document.dispatchEvent(new PointerEvent("pointermove", at(360, 535)));
+      check(
+        "it follows the drag in place of the file's drawing",
+        shown().join() === "true,true,false" &&
+          page1.querySelectorAll("svg.an path").length === 1
+      );
+      document.dispatchEvent(new PointerEvent("pointerup", at(370, 545)));
+      const [gone, moved] = payload().annotations;
+      check(
+        "a moved one is erased and written anew",
+        gone.type === "erase" && gone.reference.join() === "16,1" &&
+          moved.type === "ink" && moved.stamp === true && moved.width === 1.5 &&
+          near(moved.strokes[0][0], 320) && near(moved.strokes[0][1], 792 - 520),
+        payload().annotations
+      );
+      check("and keeps its handles", document.querySelector(".an-handles") !== null);
+      api.undo();
+      check(
+        "as one change",
+        shown().join() === "true,true,true" && payload().annotations.length === 0
+      );
+      gesture([350, 525]);
+      document
+        .querySelector(".an-handles")
+        .dispatchEvent(new PointerEvent("pointerdown", at(350, 525)));
+      document.dispatchEvent(new PointerEvent("pointermove", at(360, 535)));
+      document.dispatchEvent(new PointerEvent("pointercancel", at(360, 535)));
+      check(
+        "a cancelled drag shows the file's drawing again",
+        shown().join() === "true,true,true" &&
+          page1.querySelectorAll("svg.an path").length === 0
+      );
+      saved.remove();
+      api.clear();
+    }
+
     // --- a tool button: mark a standing selection, or arm and disarm ------
     heard.length = 0;
     selectRun(0);
