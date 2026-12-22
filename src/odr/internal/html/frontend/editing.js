@@ -788,7 +788,9 @@
   /// no further apart than the eraser reaches.
   function linesIn(layer) {
     return Array.prototype.map.call(
-      layer.querySelectorAll(".odr-stroke[data-odr-id]"),
+      layer.querySelectorAll(
+        ".odr-stroke[data-odr-id], .odr-stroke[data-odr-source-id]"
+      ),
       function (frame) {
         var path = frame.querySelector("path, line");
         var matrix = path.getScreenCTM();

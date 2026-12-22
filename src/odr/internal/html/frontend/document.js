@@ -5806,16 +5806,21 @@
     return document.querySelector("[data-odr-pagination]");
   }
 
-  /// The paragraph of @p text a line drawn from @p event on hangs on: the
-  /// nearest one, not of a comment or a text box.
+  /// The paragraph shown in @p text a line drawn from @p event on hangs on:
+  /// the nearest one, not of a comment or a text box, nor one that goes on from
+  /// the page before: a line is placed from where its paragraph starts.
   function nearestParagraph(text, event) {
+    var view = viewAdapter();
     var nearest = null;
     var least = Infinity;
-    text.querySelectorAll("x-p[data-odr-id]").forEach(function (paragraph) {
+    text.querySelectorAll(
+      view ? "x-p[data-odr-source-id]" : "x-p[data-odr-id]"
+    ).forEach(function (paragraph) {
       var box = paragraph.getBoundingClientRect();
       if (
         box.height === 0 ||
-        paragraph.closest("aside,.odr-text-frame") !== null
+        paragraph.closest("aside,.odr-text-frame") !== null ||
+        (view && view.mapping(paragraph).start > 0)
       ) {
         return;
       }
@@ -6905,24 +6910,27 @@
       layerAt: function (event) {
         var text = textRoot();
         if (text !== null) {
-          return !text.contains(event.target)
+          var shown = viewAdapter()
+            ? event.target.closest(".odr-pagination-page")
+            : text;
+          return shown === null || !text.contains(event.target)
             ? null
             : odr.editing.getTool() === "eraser"
-              ? text
-              : nearestParagraph(text, event);
+              ? shown
+              : nearestParagraph(shown, event);
         }
         var page = event.target.closest("[data-odr-page]");
         return pages().indexOf(page) === -1 ? null : page;
       },
       insert: function (layer, stroke) {
         gesture += 1;
-        perform(insertStroke(layer, stroke));
+        perform(insertStroke(modelOf(layer), stroke));
       },
       erase: function (frames) {
         gesture += 1;
         // one after the other, or an undo would put one ahead of a neighbour
-        // still gone
-        frames.forEach(function (frame) {
+        // still gone; the view may show others after the first
+        frames.map(modelOf).forEach(function (frame) {
           perform(removeElement(frame));
         });
       },
