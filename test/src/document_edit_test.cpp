@@ -1767,6 +1767,43 @@ TEST(DocumentEdit, a_stroke_on_a_sheet_survives_a_save) {
   }
 }
 
+TEST(DocumentEdit, a_stroke_in_a_text_survives_a_save) {
+  for (const FileType type :
+       {FileType::opendocument_text, FileType::office_open_xml_document}) {
+    const Document document = create_document(type);
+    const Paragraph paragraph =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    ParagraphStyle style;
+    style.margin.left = Measure("2cm");
+    paragraph.set_style(style);
+    std::ignore = document.append_text(paragraph, "text");
+    document.edit(ops(R"({"op":"insertStroke","id":"0:1","paragraph":)" +
+                      id_of(paragraph) +
+                      R"(,"points":[72,-36,144,0],"color":"#123456",)"
+                      R"("width":"2pt"},{"op":"insertStroke","id":"0:2",)"
+                      R"("paragraph":)" +
+                      id_of(paragraph) +
+                      R"(,"points":[1,1],"color":"#123456","width":"2pt"},)"
+                      R"({"op":"removeElement","id":"0:2"})"));
+
+    const Document saved = reopened(document);
+    EXPECT_EQ(text_of(saved.root_element()), "text");
+    const Frame line = nth_of_type(saved, ElementType::frame, 0).as_frame();
+    ASSERT_TRUE(line);
+    EXPECT_EQ(line.anchor_type(), AnchorType::at_paragraph);
+    EXPECT_EQ(line.shape_type(), ShapeType::custom);
+    // from the text, not from the column it is indented in
+    EXPECT_NEAR(line.x()->magnitude_in(KnownUnit::inch), 1, 1e-3);
+    EXPECT_NEAR(line.y()->magnitude_in(KnownUnit::inch), -0.5, 1e-3);
+    EXPECT_NEAR(line.width()->magnitude_in(KnownUnit::inch), 1, 1e-3);
+    EXPECT_EQ(line.style().stroke_color->rgb(), 0x123456U);
+    EXPECT_EQ(line.style().stroke_cap, LineCap::round);
+
+    saved.remove(line);
+    EXPECT_FALSE(nth_of_type(reopened(saved), ElementType::frame, 0));
+  }
+}
+
 TEST(DocumentEdit, xlsx_a_removed_sheet_takes_its_drawing_along_and_back) {
   const Document document = create_document(FileType::office_open_xml_workbook);
   document.edit(

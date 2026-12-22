@@ -661,6 +661,16 @@ def test_move_and_remove_sheets(file_type, suffix, tmp_path):
         document.remove(children_of(document.root_element())[0])
 
 
+def test_a_stroke_in_a_text(tmp_path):
+    document = pyodr.create_document(pyodr.FileType.office_open_xml_document)
+    paragraph = children_of(document.root_element())[0].as_paragraph()
+    stroke = document.insert_stroke(
+        paragraph, [72, 72, 144, 90], pyodr.Color(255, 0, 0), pyodr.Measure("2pt")
+    )
+    assert stroke.style().stroke_cap == pyodr.LineCap.round
+    assert stroke.anchor_type() == pyodr.AnchorType.at_paragraph
+
+
 @pytest.mark.parametrize(
     "file_type,suffix",
     [

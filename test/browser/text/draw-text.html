@@ -1,0 +1,137 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: the pen and the eraser in flowing text</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-editing-scope="document"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <!-- A text document as `translate` writes an editable one: an indented
+         paragraph, a gap, a list item with its marker, a paragraph another
+         program drew a line on, and a comment. -->
+    <div data-odr-pagination="false" id="text">
+      <div class="odr-pagination-original"><div class="odr-text-flow">
+        <x-p style="display:block;margin-left:30pt;" data-odr-id="2"><x-s data-odr-id="3">Hello world</x-s><wbr></x-p>
+        <x-p style="display:block;margin-top:60pt;" data-odr-id="4"><x-s class="odr-list-marker">1.&#9;</x-s><x-s data-odr-id="5">Item</x-s><wbr></x-p>
+        <x-p style="display:block;margin-top:60pt;" data-odr-id="6"><div class="odr-stroke" data-odr-id="7" style="position:absolute;left:300pt;top:0;width:100pt;height:10pt;stroke:#ff0000;stroke-width:1pt;"><svg xmlns="http://www.w3.org/2000/svg" overflow="visible" preserveAspectRatio="none" viewBox="0 0 1000 1000" style="position:absolute;top:0;left:0;width:100%;height:100%;"><path d="M0 0L1000 1000" fill="none" vector-effect="non-scaling-stroke"/></svg></div><br></x-p>
+        <x-p style="display:block;" data-odr-id="8"><x-s data-odr-id="9">Last</x-s><x-annotation contenteditable="false" data-odr-id="10"><aside><x-p data-odr-id="11"><x-s data-odr-id="12">note</x-s></x-p></aside></x-annotation><wbr></x-p>
+      </div></div>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var text = document.getElementById("text");
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function last() {
+        return ops()[ops().length - 1];
+      }
+      function strokes() {
+        return text.querySelectorAll(".odr-stroke").length;
+      }
+      function paragraph(id) {
+        return text.querySelector('x-p[data-odr-id="' + id + '"]');
+      }
+      /// Fires @p type at @p x and @p y points from the corner of paragraph
+      /// @p id.
+      function pointer(type, id, x, y) {
+        var rect = paragraph(id).getBoundingClientRect();
+        var at = { clientX: rect.left + (x * 4) / 3, clientY: rect.top + (y * 4) / 3 };
+        var target = document.elementFromPoint(at.clientX, at.clientY) || text;
+        return target.dispatchEvent(
+          new PointerEvent(
+            type,
+            Object.assign({ pointerId: 1, button: 0, bubbles: true, cancelable: true }, at)
+          )
+        );
+      }
+      function drag(id, points) {
+        pointer("pointerdown", id, points[0], points[1]);
+        for (var i = 2; i < points.length; i += 2) {
+          pointer("pointermove", id, points[i], points[i + 1]);
+        }
+        pointer("pointerup", id, points[points.length - 2], points[points.length - 1]);
+      }
+      function near(actual, expected) {
+        return actual.length === expected.length && actual.every(function (value, i) {
+          return Math.abs(value - expected[i]) < 0.6;
+        });
+      }
+
+      odr.editing.enable();
+      check("a text takes the tools",
+        odr.editing.supports("setTool") && odr.editing.setTool("pen") === true);
+
+      drag(2, [10, 5, 60, 8, 90, 30]);
+      check("a line hangs on the paragraph it starts on",
+        ops().length === 1 && last().op === "insertStroke" && last().paragraph === 2 &&
+          last().page === undefined && near(last().points, [10, 5, 60, 8, 90, 30]), ops());
+      check("ahead of its text, which stays as it was",
+        paragraph(2).firstChild.className === "odr-stroke" &&
+          paragraph(2).textContent === "Hello world");
+      var box = paragraph(2).querySelector("path").getBoundingClientRect();
+      var at = paragraph(2).getBoundingClientRect();
+      check("and is drawn where the pointer went",
+        Math.abs(box.left - at.left - 13) < 3 && Math.abs(box.top - at.top - 7) < 3, [box, at]);
+
+      drag(4, [20, -8, 80, -8]);
+      check("one from a gap on the nearest",
+        last().paragraph === 4 && near(last().points, [20, -8, 80, -8]), last());
+      check("after the marker of a list item",
+        paragraph(4).children[0].className === "odr-list-marker" &&
+          paragraph(4).children[1].className === "odr-stroke");
+      drag(6, [20, 5]);
+      check("an empty paragraph takes one and keeps its line",
+        last().paragraph === 6 && paragraph(6).lastChild.nodeName === "BR" &&
+          paragraph(6).getBoundingClientRect().height > 10);
+      check("no line is on a comment", ops().every(function (op) {
+        return op.paragraph !== 11;
+      }));
+
+      odr.editing.setTool("eraser");
+      drag(2, [30, -5, 30, 90]);
+      check("a pass takes lines of several paragraphs",
+        strokes() === 2 && paragraph(2).querySelector(".odr-stroke") === null &&
+          paragraph(4).querySelector(".odr-stroke") === null, ops());
+      check("in one step", odr.editing.undo() === true && strokes() === 4);
+      check("which puts them back ahead of the text",
+        paragraph(2).firstChild.className === "odr-stroke");
+      drag(6, [350, -5, 350, 15]);
+      check("the file's own line goes as a removal",
+        strokes() === 3 && last().op === "removeElement" && last().id === 7, last());
+      odr.editing.setTool(null);
+
+      var selection = window.getSelection();
+      selection.collapse(paragraph(2).querySelector("x-s").firstChild, 5);
+      paragraph(2).dispatchEvent(new InputEvent("beforeinput", {
+        inputType: "insertParagraph", bubbles: true, cancelable: true,
+      }));
+      check("a split leaves the line on the first half",
+        paragraph(2).textContent === "Hello" &&
+          paragraph(2).querySelectorAll(".odr-stroke").length === 1 &&
+          strokes() === 3, ops());
+
+      while (odr.editing.undo()) {}
+      check("undo leaves the file's own line", strokes() === 1 && ops().length === 0, ops());
+      odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+      odr.editing.receive({
+        type: "transaction",
+        revision: 2,
+        ops: [{ op: "insertStroke", id: "77:1", paragraph: 8, points: [1, 2, 30, 4], color: "#0000ff", width: "2pt" }],
+      });
+      check("another participant's line hangs on its paragraph",
+        paragraph(8).firstChild.getAttribute("data-odr-id") === "77:1");
+    </script>
+  </body>
+</html>

@@ -477,6 +477,17 @@ void odr_python::bind_document(py::module_ &m) {
            py::arg("height"), keep_self_alive,
            "A picture frame as the last child of a paragraph, as "
            "`insert_image_before`.")
+      .def(
+          "insert_stroke",
+          [](const odr::Document &self, const odr::Paragraph &paragraph,
+             const std::vector<double> &points, const odr::Color &color,
+             const odr::Measure &width) {
+            return self.insert_stroke(paragraph, points, color, width);
+          },
+          py::arg("paragraph"), py::arg("points"), py::arg("color"),
+          py::arg("width"), keep_self_alive,
+          "A freehand stroke over the text, anchored to a paragraph: x0, y0, "
+          "x1, y1, ... in points from the top left of its text area, y down.")
       .def("insert_annotation_before", &odr::Document::insert_annotation_before,
            py::arg("anchor"), py::arg("author"), py::arg("date"),
            py::arg("text"), keep_self_alive,

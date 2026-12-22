@@ -2585,6 +2585,28 @@ public:
     return TreeEditor(*m_registry).insert_sibling_after(element_id);
   }
 
+  [[nodiscard]] ElementIdentifier
+  paragraph_insert_stroke(const ElementIdentifier element_id,
+                          const abstract::NewStroke &stroke) override {
+    if (m_document->document_type() != DocumentType::text) {
+      throw UnsupportedOperation();
+    }
+    abstract::NewStroke placed = stroke;
+    for (std::size_t i = 0; i < placed.points.size(); i += 2) {
+      placed.points[i] += paragraph_hang_(element_id, KnownUnit::point);
+    }
+    pugi::xml_node path = get_node(element_id).prepend_child("draw:path");
+    path.append_attribute("text:anchor-type").set_value("paragraph");
+    write_stroke(
+        path,
+        m_document->style_registry().create_stroke_style(
+            automatic_styles_of(path), stroke.color, stroke.width, true),
+        placed);
+    const ElementIdentifier frame = parse_tree(*m_registry, path);
+    m_registry->prepend_child(element_id, frame);
+    return frame;
+  }
+
   /// A `table:table` styled to the text width, its columns of one width and
   /// its cells with plain borders, each holding an empty `text:p`.
   [[nodiscard]] ElementIdentifier
@@ -2596,18 +2618,22 @@ public:
     StyleRegistry &registry = m_document->style_registry();
     const double width = util::document::text_width_cm(
         text_root_page_layout(m_document->root_element()));
+    using Attributes = std::vector<std::pair<const char *, std::string>>;
     const std::string table_style = registry.create_fixed_style(
         styles, "odrTable", "table", "style:table-properties",
-        {{"style:width", length_string(Measure(width, DynamicUnit("cm")))},
-         {"table:align", "margins"}});
+        Attributes{
+            {"style:width", length_string(Measure(width, DynamicUnit("cm")))},
+            {"table:align", "margins"}});
     const std::string column_style = registry.create_fixed_style(
         styles, "odrTableColumn", "table-column",
         "style:table-column-properties",
-        {{"style:column-width",
-          length_string(Measure(width / columns, DynamicUnit("cm")))}});
+        Attributes{
+            {"style:column-width",
+             length_string(Measure(width / columns, DynamicUnit("cm")))}});
     const std::string cell_style = registry.create_fixed_style(
         styles, "odrTableCell", "table-cell", "style:table-cell-properties",
-        {{"fo:padding", "0.097cm"}, {"fo:border", "0.5pt solid #000000"}});
+        Attributes{{"fo:padding", "0.097cm"},
+                   {"fo:border", "0.5pt solid #000000"}});
 
     std::string name;
     for (std::uint32_t number = 1;
@@ -3707,7 +3733,11 @@ public:
     if (const std::optional<Measure> measure =
             read_measure(node.attribute("svg:x"));
         measure.has_value()) {
-      return measure;
+      const double hang = content_hang_cm_(element_id);
+      return hang == 0
+                 ? measure
+                 : Measure(measure->magnitude_in(KnownUnit::centimetre) - hang,
+                           DynamicUnit("cm"));
     }
     if (const std::optional<DrawingPath> box = connector_box(node);
         box.has_value()) {
@@ -3766,7 +3796,14 @@ public:
         frame_anchor_type(element_id) == AnchorType::as_char) {
       throw UnsupportedOperation();
     }
-    xml::set_attribute(node, "svg:x", length_string(x).c_str());
+    const double hang = content_hang_cm_(element_id);
+    xml::set_attribute(
+        node, "svg:x",
+        length_string(
+            hang == 0 ? x
+                      : Measure(x.magnitude_in(KnownUnit::centimetre) + hang,
+                                DynamicUnit("cm")))
+            .c_str());
     xml::set_attribute(node, "svg:y", length_string(y).c_str());
   }
   void frame_resize(const ElementIdentifier element_id, const Measure &width,
@@ -4025,6 +4062,33 @@ private:
     } catch (...) { // NOLINT(bugprone-empty-catch): an unusable path is none
     }
     return std::nullopt;
+  }
+
+  /// How far the first line of the paragraph @p element_id hangs out of it.
+  [[nodiscard]] double paragraph_hang_(const ElementIdentifier element_id,
+                                       const KnownUnit unit) const {
+    const std::optional<Measure> indent =
+        paragraph_style(element_id).text_indent;
+    return indent.has_value() && indent->unit().dimension() == Dimension::length
+               ? std::max(-indent->magnitude_in(unit), 0.0)
+               : 0;
+  }
+
+  /// @ref paragraph_hang_ where @p element_id counts from it: LibreOffice
+  /// starts `paragraph-content` at the first line, the renderer at the others.
+  [[nodiscard]] double
+  content_hang_cm_(const ElementIdentifier element_id) const {
+    const ElementIdentifier parent_id = element_parent(element_id);
+    if (frame_anchor_type(element_id) != AnchorType::at_paragraph ||
+        element_type(parent_id) != ElementType::paragraph ||
+        std::strcmp(m_document->style_registry()
+                        .graphic_attribute(get_style_name(element_id),
+                                           "style:horizontal-rel")
+                        .value(),
+                    "paragraph-content") != 0) {
+      return 0;
+    }
+    return paragraph_hang_(parent_id, KnownUnit::centimetre);
   }
 
   [[nodiscard]] std::optional<TextWrap>

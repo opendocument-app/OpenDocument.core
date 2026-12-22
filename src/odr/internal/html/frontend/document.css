@@ -22,7 +22,7 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 .odr-stroke{pointer-events:none}
 .odr-stroke path,.odr-stroke line{pointer-events:stroke}
 /* a pen or the eraser is armed: a touch draws, and neither pans nor selects */
-.odr-drawing [data-odr-page]{cursor:crosshair;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.odr-drawing :is([data-odr-page],[data-odr-pagination]){cursor:crosshair;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* A box the editor types into shows its bounds while editing, so a reader
    sees where to tap; inside the box, which a page may clip, and not printed.
    The box the caret is in is drawn solid, and an empty one the caret is not

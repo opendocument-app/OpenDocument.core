@@ -89,6 +89,38 @@ ooxml::read_custom_geometry(const pugi::xml_node geometry,
   return result;
 }
 
+bool ooxml::is_rgb_freeform(const pugi::xml_node shape_properties) {
+  return shape_properties.child("a:custGeom") &&
+         (read_drawing_rgb_color(shape_properties.child("a:solidFill"))
+              .has_value() ||
+          read_drawing_rgb_color(
+              shape_properties.child("a:ln").child("a:solidFill"))
+              .has_value());
+}
+
+GraphicStyle
+ooxml::read_rgb_freeform_style(const pugi::xml_node shape_properties) {
+  const Color none(0, 0, 0, 0);
+  const pugi::xml_node line = shape_properties.child("a:ln");
+  GraphicStyle result;
+  result.fill_color =
+      read_drawing_rgb_color(shape_properties.child("a:solidFill"))
+          .value_or(none);
+  result.stroke_color =
+      read_drawing_rgb_color(line.child("a:solidFill")).value_or(none);
+  result.stroke_width = read_emus_attribute(line.attribute("w"));
+  result.stroke_cap = read_line_cap_attribute(line.attribute("cap"));
+  return result;
+}
+
+std::optional<DrawingPath>
+ooxml::read_freeform_path(const pugi::xml_node shape_properties) {
+  const pugi::xml_node extent = shape_properties.child("a:xfrm").child("a:ext");
+  return read_custom_geometry(shape_properties.child("a:custGeom"),
+                              extent.attribute("cx").as_double(0),
+                              extent.attribute("cy").as_double(0));
+}
+
 void ooxml::write_transform(pugi::xml_node shape_properties,
                             const std::int64_t x, const std::int64_t y,
                             const std::int64_t width,

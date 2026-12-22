@@ -2431,16 +2431,7 @@ public:
     if (!properties) {
       return {};
     }
-    const Color none(0, 0, 0, 0);
-    const pugi::xml_node line = properties.child("a:ln");
-    GraphicStyle result;
-    result.fill_color =
-        read_drawing_rgb_color(properties.child("a:solidFill")).value_or(none);
-    result.stroke_color =
-        read_drawing_rgb_color(line.child("a:solidFill")).value_or(none);
-    result.stroke_width = read_emus_attribute(line.attribute("w"));
-    result.stroke_cap = read_line_cap_attribute(line.attribute("cap"));
-    return result;
+    return read_rgb_freeform_style(properties);
   }
   [[nodiscard]] ShapeType
   frame_shape_type(const ElementIdentifier element_id) const override {
@@ -2449,10 +2440,7 @@ public:
   }
   [[nodiscard]] std::optional<DrawingPath>
   frame_path(const ElementIdentifier element_id) const override {
-    const pugi::xml_node properties =
-        get_freeform(element_id).child("xdr:spPr");
-    return read_custom_geometry(properties.child("a:custGeom"),
-                                properties.child("a:xfrm"));
+    return read_freeform_path(get_freeform(element_id).child("xdr:spPr"));
   }
 
   [[nodiscard]] bool
@@ -2508,15 +2496,7 @@ private:
   [[nodiscard]] pugi::xml_node
   get_freeform(const ElementIdentifier element_id) const {
     const pugi::xml_node shape = get_node(element_id).child("xdr:sp");
-    const pugi::xml_node properties = shape.child("xdr:spPr");
-    return properties.child("a:custGeom") &&
-                   (read_drawing_rgb_color(properties.child("a:solidFill"))
-                        .has_value() ||
-                    read_drawing_rgb_color(
-                        properties.child("a:ln").child("a:solidFill"))
-                        .has_value())
-               ? shape
-               : pugi::xml_node();
+    return is_rgb_freeform(shape.child("xdr:spPr")) ? shape : pugi::xml_node();
   }
 
   /// The `a:xfrm` of what the anchor @p element_id holds.

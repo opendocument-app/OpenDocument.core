@@ -7,13 +7,14 @@
 
 #include <any>
 #include <cstdint>
-#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 #include <pugixml.hpp>
 
@@ -162,16 +163,18 @@ public:
   /// fill, growing with its text. Made once per @p automatic_styles.
   std::string create_text_box_style(pugi::xml_node automatic_styles);
   /// A graphic style under @p automatic_styles for a pen stroke: @p width wide
-  /// in @p color with round ends, no fill. Made once per @p automatic_styles.
+  /// in @p color with round ends, no fill, and in a text over it, placed from
+  /// the text area of its paragraph. Made once per @p automatic_styles.
   std::string create_stroke_style(pugi::xml_node automatic_styles,
-                                  const Color &color, const Measure &width);
+                                  const Color &color, const Measure &width,
+                                  bool in_text = false);
   /// A style of @p family under @p automatic_styles named `<stem><n>`, whose
   /// @p properties element carries @p attributes. Made once per
   /// @p automatic_styles, family and attributes.
   std::string create_fixed_style(
       pugi::xml_node automatic_styles, const char *stem, const char *family,
       const char *properties,
-      std::initializer_list<std::pair<const char *, std::string>> attributes);
+      std::span<const std::pair<const char *, std::string>> attributes);
   /// A new list style under @p automatic_styles of @p type: bullets `•`,
   /// `◦`, `▪` or numbers `1.`, `a.`, `i.` by level. One per list, so that a
   /// change to one list's labels leaves the others.

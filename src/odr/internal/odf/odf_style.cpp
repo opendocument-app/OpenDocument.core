@@ -1384,29 +1384,41 @@ std::string
 StyleRegistry::create_text_box_style(const pugi::xml_node automatic_styles) {
   return create_fixed_style(automatic_styles, "odrTextBox", "graphic",
                             "style:graphic-properties",
-                            {{"draw:stroke", "none"},
-                             {"draw:fill", "none"},
-                             {"draw:auto-grow-height", "true"}});
+                            std::vector<std::pair<const char *, std::string>>{
+                                {"draw:stroke", "none"},
+                                {"draw:fill", "none"},
+                                {"draw:auto-grow-height", "true"}});
 }
 
 std::string
 StyleRegistry::create_stroke_style(const pugi::xml_node automatic_styles,
-                                   const Color &color, const Measure &width) {
+                                   const Color &color, const Measure &width,
+                                   const bool in_text) {
+  std::vector<std::pair<const char *, std::string>> attributes = {
+      {"draw:stroke", "solid"},
+      {"svg:stroke-width", length_string(width)},
+      {"svg:stroke-color", color_value(color)},
+      {"svg:stroke-linecap", "round"},
+      {"draw:stroke-linejoin", "round"},
+      {"draw:fill", "none"}};
+  if (in_text) {
+    attributes.insert(attributes.end(),
+                      {{"style:run-through", "foreground"},
+                       {"style:wrap", "run-through"},
+                       {"style:horizontal-pos", "from-left"},
+                       {"style:horizontal-rel", "paragraph-content"},
+                       {"style:vertical-pos", "from-top"},
+                       {"style:vertical-rel", "paragraph-content"},
+                       {"style:flow-with-text", "false"}});
+  }
   return create_fixed_style(automatic_styles, "odrStroke", "graphic",
-                            "style:graphic-properties",
-                            {{"draw:stroke", "solid"},
-                             {"svg:stroke-width", length_string(width)},
-                             {"svg:stroke-color", color_value(color)},
-                             {"svg:stroke-linecap", "round"},
-                             {"draw:stroke-linejoin", "round"},
-                             {"draw:fill", "none"}});
+                            "style:graphic-properties", attributes);
 }
 
 std::string StyleRegistry::create_fixed_style(
     pugi::xml_node automatic_styles, const char *stem, const char *family,
     const char *properties,
-    const std::initializer_list<std::pair<const char *, std::string>>
-        attributes) {
+    const std::span<const std::pair<const char *, std::string>> attributes) {
   std::string key = family;
   for (const auto &[attribute, value] : attributes) {
     key += std::string("|") + attribute + "=" + value;

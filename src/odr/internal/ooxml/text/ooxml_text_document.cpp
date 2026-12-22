@@ -6,7 +6,9 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/element_adapter.hpp>
 #include <odr/internal/common/file.hpp>
+#include <odr/internal/common/pen_stroke.hpp>
 #include <odr/internal/ooxml/ooxml_crypto.hpp>
+#include <odr/internal/ooxml/ooxml_geometry.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
 #include <odr/internal/util/document_util.hpp>
@@ -877,6 +879,85 @@ public:
     return new_id;
   }
 
+  /// A `wps:wsp` in a `wp:anchor` over the text ([ECMA-376] 20.4.2.3,
+  /// [MS-ODRAWXML] 2.8), wrapped as Word wraps what it added after 2007.
+  [[nodiscard]] ElementIdentifier
+  paragraph_insert_stroke(const ElementIdentifier element_id,
+                          const abstract::NewStroke &stroke) override {
+    require_main_part_(element_id);
+    const std::uint64_t id = next_drawing_id_();
+    const std::int64_t indent = column_indent_(element_id);
+
+    pugi::xml_node paragraph = get_node(element_id);
+    const pugi::xml_node properties = paragraph.child("w:pPr");
+    pugi::xml_node run = properties
+                             ? paragraph.insert_child_after("w:r", properties)
+                             : paragraph.prepend_child("w:r");
+    pugi::xml_node content = run.append_child("mc:AlternateContent");
+    for (const auto &[name, uri] :
+         {std::pair{"xmlns:mc", "http://schemas.openxmlformats.org/"
+                                "markup-compatibility/2006"},
+          std::pair{"xmlns:wps", "http://schemas.microsoft.com/office/word/"
+                                 "2010/wordprocessingShape"},
+          std::pair{"xmlns:wp", "http://schemas.openxmlformats.org/drawingml/"
+                                "2006/wordprocessingDrawing"},
+          std::pair{"xmlns:a", "http://schemas.openxmlformats.org/drawingml/"
+                               "2006/main"}}) {
+      content.append_attribute(name).set_value(uri);
+    }
+    pugi::xml_node choice = content.append_child("mc:Choice");
+    choice.append_attribute("Requires").set_value("wps");
+    pugi::xml_node anchor =
+        choice.append_child("w:drawing").append_child("wp:anchor");
+    for (const char *name : {"distT", "distB", "distL", "distR", "simplePos",
+                             "behindDoc", "locked"}) {
+      anchor.append_attribute(name).set_value("0");
+    }
+    anchor.append_attribute("layoutInCell").set_value("1");
+    anchor.append_attribute("allowOverlap").set_value("1");
+    // the later one lies above
+    anchor.append_attribute("relativeHeight").set_value(251658240 + id);
+
+    const StrokeOutline outline = stroke_outline(stroke.points, emus_per_point);
+    pugi::xml_node origin = anchor.append_child("wp:simplePos");
+    origin.append_attribute("x").set_value("0");
+    origin.append_attribute("y").set_value("0");
+    for (const auto &[name, from, offset] :
+         {std::tuple{"wp:positionH", "column", outline.x + indent},
+          // from the paragraph it would count the space above it too
+          std::tuple{"wp:positionV", "line", outline.y}}) {
+      pugi::xml_node position = anchor.append_child(name);
+      position.append_attribute("relativeFrom").set_value(from);
+      position.append_child("wp:posOffset").text().set(offset);
+    }
+    pugi::xml_node extent = anchor.append_child("wp:extent");
+    extent.append_attribute("cx").set_value(outline.width);
+    extent.append_attribute("cy").set_value(outline.height);
+    anchor.append_child("wp:wrapNone");
+    pugi::xml_node names = anchor.append_child("wp:docPr");
+    names.append_attribute("id").set_value(id);
+    names.append_attribute("name").set_value(
+        ("Freeform " + std::to_string(id)).c_str());
+    pugi::xml_node data =
+        anchor.append_child("a:graphic").append_child("a:graphicData");
+    data.append_attribute("uri").set_value(
+        content.attribute("xmlns:wps").value());
+    pugi::xml_node shape = data.append_child("wps:wsp");
+    shape.append_child("wps:cNvSpPr");
+    pugi::xml_node shape_properties = shape.append_child("wps:spPr");
+    write_transform(shape_properties, 0, 0, outline.width, outline.height);
+    write_stroke(shape_properties, outline, stroke);
+    shape.append_child("wps:bodyPr");
+
+    const auto &[run_id, unused] =
+        m_registry->create_element(ElementType::span, run);
+    m_registry->prepend_child(element_id, run_id);
+    const ElementIdentifier frame =
+        parse_tree(*m_registry, m_document->numbering_registry(), content);
+    m_registry->append_child(run_id, frame);
+    return frame;
+  }
+
   /// A `w:tbl` as wide as the text, single borders all round and inside,
   /// its grid of one width, each cell holding an empty `w:p` ([ECMA-376]
   /// 17.4.38).
@@ -1650,13 +1731,25 @@ public:
   frame_anchor_type(const ElementIdentifier element_id) const override {
     // [ECMA-376] 20.4.2.8. Whatever a `wp:anchor` says it is relative to, css
     // flows text around a box only while that box is in the flow.
-    return get_node(element_id).child("wp:anchor") ? AnchorType::at_paragraph
-                                                   : AnchorType::as_char;
+    return drawing_of(get_node(element_id)).child("wp:anchor")
+               ? AnchorType::at_paragraph
+               : AnchorType::as_char;
   }
   [[nodiscard]] std::optional<Measure>
   frame_x(const ElementIdentifier element_id) const override {
-    return read_frame_offset(
-        get_frame_inner_node(element_id).child("wp:positionH"));
+    const pugi::xml_node position =
+        get_frame_inner_node(element_id).child("wp:positionH");
+    const std::optional<Measure> offset = read_frame_offset(position);
+    if (!offset.has_value() ||
+        std::strcmp("column", position.attribute("relativeFrom").value()) !=
+            0) {
+      return offset;
+    }
+    const std::int64_t indent = column_indent_(element_id);
+    return indent == 0
+               ? offset
+               : Measure(static_cast<double>(emus(*offset) - indent) / 914400,
+                         DynamicUnit("in"));
   }
   [[nodiscard]] std::optional<Measure>
   frame_y(const ElementIdentifier element_id) const override {
@@ -1673,17 +1766,18 @@ public:
     const pugi::xml_node inner_node = get_frame_inner_node(element_id);
     return read_emus_attribute(inner_node.child("wp:extent").attribute("cy"));
   }
-  /// An anchored drawing is placed from the column and the paragraph, as the
-  /// renderer reads it; an inline one sits in the text.
+  /// An anchored drawing is placed from the column and the paragraph, as
+  /// `frame_x` reads it; an inline one sits in the text.
   void frame_move_to(const ElementIdentifier element_id, const Measure &x,
                      const Measure &y) override {
-    pugi::xml_node anchor = get_node(element_id).child("wp:anchor");
+    pugi::xml_node anchor = drawing_of(get_node(element_id)).child("wp:anchor");
     if (!anchor || read_on_off_attribute(anchor.attribute("simplePos"))) {
       throw UnsupportedOperation();
     }
-    for (const auto &[name, from, length] :
-         {std::tuple{"wp:positionH", "column", &x},
-          std::tuple{"wp:positionV", "paragraph", &y}}) {
+    for (const auto &[name, from, offset] :
+         {std::tuple{"wp:positionH", "column",
+                     emus(x) + column_indent_(element_id)},
+          std::tuple{"wp:positionV", "paragraph", emus(y)}}) {
       pugi::xml_node position = anchor.child(name);
       if (!position) {
         throw UnsupportedOperation();
@@ -1694,7 +1788,7 @@ public:
       }
       position.append_child("wp:posOffset")
           .text()
-          .set(std::to_string(emus(*length)).c_str());
+          .set(std::to_string(offset).c_str());
     }
   }
   /// The extent, and the transform of a picture or a shape inside, which
@@ -1732,7 +1826,25 @@ public:
   }
   [[nodiscard]] GraphicStyle
   frame_style(const ElementIdentifier element_id) const override {
-    return read_frame_style(get_frame_inner_node(element_id));
+    const pugi::xml_node freeform = freeform_of(get_node(element_id));
+    GraphicStyle result =
+        freeform ? read_rgb_freeform_style(freeform.child("wps:spPr"))
+                 : GraphicStyle();
+    const GraphicStyle placed =
+        read_frame_style(get_frame_inner_node(element_id));
+    result.horizontal_position = placed.horizontal_position;
+    result.text_wrap = placed.text_wrap;
+    return result;
+  }
+  [[nodiscard]] ShapeType
+  frame_shape_type(const ElementIdentifier element_id) const override {
+    return frame_path(element_id).has_value() ? ShapeType::custom
+                                              : ShapeType::none;
+  }
+  [[nodiscard]] std::optional<DrawingPath>
+  frame_path(const ElementIdentifier element_id) const override {
+    return read_freeform_path(
+        freeform_of(get_node(element_id)).child("wps:spPr"));
   }
 
   [[nodiscard]] bool
@@ -2036,10 +2148,48 @@ private:
     return m_registry->element_at(element_id).node;
   }
 
-  /// Fills @p drawing as an inline picture of @p image ([ECMA-376]
-  /// 20.4.2.8, 20.2.2.5), and parses it.
-  [[nodiscard]] ElementIdentifier
-  write_drawing_(pugi::xml_node drawing, const abstract::NewImage &image) {
+  /// How far, in EMUs, the paragraph of the frame @p element_id is indented:
+  /// `relativeFrom="column"` counts from the column, the renderer from the
+  /// paragraph.
+  [[nodiscard]] std::int64_t
+  column_indent_(ElementIdentifier element_id) const {
+    while (element_id != null_element_id &&
+           element_type(element_id) != ElementType::paragraph) {
+      element_id = element_parent(element_id);
+    }
+    if (element_id == null_element_id) {
+      return 0;
+    }
+    const pugi::xml_node node = get_node(element_id);
+    if (is_list_paragraph(node) && !node.child("w:pPr").child("w:ind")) {
+      return list_indent_(node);
+    }
+    const std::optional<Measure> indent =
+        paragraph_style(element_id).margin.left;
+    return indent.has_value() ? emus(*indent) : 0;
+  }
+
+  /// Where, in EMUs, the label of the list item @p paragraph starts.
+  [[nodiscard]] std::int64_t
+  list_indent_(const pugi::xml_node paragraph) const {
+    const pugi::xml_node level =
+        m_document->numbering_registry()
+            .abstract_numbering(list_num_id(paragraph))
+            .find_child_by_attribute(
+                "w:lvl", "w:ilvl",
+                std::to_string(list_level(paragraph)).c_str());
+    const pugi::xml_node indent = level.child("w:pPr").child("w:ind");
+    const auto length = [&](const char *name) {
+      const std::optional<Measure> value =
+          read_twips_attribute(indent.attribute(name));
+      return value.has_value() ? emus(*value) : 0;
+    };
+    return length(indent.attribute("w:start") ? "w:start" : "w:left") -
+           length("w:hanging");
+  }
+
+  /// A `wp:docPr` id no drawing of the document has.
+  [[nodiscard]] std::uint64_t next_drawing_id_() const {
     std::uint64_t last_id = 0;
     for (const pugi::xpath_node &properties :
          get_node(m_document->root_element()).select_nodes(".//wp:docPr")) {
@@ -2047,7 +2197,14 @@ private:
           std::max(last_id, static_cast<std::uint64_t>(
                                 properties.node().attribute("id").as_ullong()));
     }
-    const std::string id = std::to_string(last_id + 1);
+    return last_id + 1;
+  }
+
+  /// Fills @p drawing as an inline picture of @p image ([ECMA-376]
+  /// 20.4.2.8, 20.2.2.5), and parses it.
+  [[nodiscard]] ElementIdentifier
+  write_drawing_(pugi::xml_node drawing, const abstract::NewImage &image) {
+    const std::string id = std::to_string(next_drawing_id_());
     const std::string name = "Picture " + id;
     const std::string cx = std::to_string(emus(image.width));
     const std::string cy = std::to_string(emus(image.height));
@@ -2131,7 +2288,7 @@ private:
 
   [[nodiscard]] pugi::xml_node
   get_frame_inner_node(const ElementIdentifier element_id) const {
-    const pugi::xml_node node = get_node(element_id);
+    const pugi::xml_node node = drawing_of(get_node(element_id));
     if (const pugi::xml_node anchor = node.child("wp:anchor")) {
       return anchor;
     }

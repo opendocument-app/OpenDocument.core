@@ -1340,7 +1340,11 @@
       case "deleteColumns":
         return remoteTableStep(op);
       case "insertStroke":
-        return insertStroke(pageById(op.page), op, op.id);
+        return insertStroke(
+          op.page === undefined ? byId(op.paragraph) : pageById(op.page),
+          op,
+          op.id
+        );
       case "insertImage":
         if (op.page !== undefined) {
           return placeImage(pageById(op.page), op, op.id);
@@ -2045,28 +2049,41 @@
     };
   }
 
-  /// @p stroke, as `strokeFrame` takes it, on the page @p page.
-  function insertStroke(page, stroke, given) {
+  /// @p stroke, as `strokeFrame` takes it, on @p layer: a page, or a paragraph,
+  /// which it then leads as in the file.
+  function insertStroke(layer, stroke, given) {
+    var onPage = layer.hasAttribute("data-odr-page");
     var id = given === undefined ? mint() : given;
+    var op = {
+      op: "insertStroke",
+      id: id,
+      points: stroke.points,
+      color: stroke.color,
+      width: stroke.width,
+    };
+    if (onPage) {
+      op.page = pageIdOf(layer);
+    } else {
+      op.paragraph = idOf(layer);
+    }
     var frame = odr.editing.strokeFrame(stroke);
     frame.setAttribute("data-odr-id", String(id));
     return {
       element: frame,
-      ops: [
-        {
-          op: "insertStroke",
-          id: id,
-          page: pageIdOf(page),
-          points: stroke.points,
-          color: stroke.color,
-          width: stroke.width,
-        },
-      ],
+      ops: [op],
       apply: function () {
-        page.appendChild(frame);
+        var first = layer.firstElementChild;
+        layer.insertBefore(
+          frame,
+          onPage
+            ? null
+            : first !== null && first.matches(MARKER)
+              ? first.nextSibling
+              : layer.firstChild
+        );
       },
       revert: function () {
-        page.removeChild(frame);
+        frame.remove();
       },
     };
   }
@@ -5784,6 +5801,36 @@
     );
   }
 
+  /// What holds the text of a text document, or null.
+  function textRoot() {
+    return document.querySelector("[data-odr-pagination]");
+  }
+
+  /// The paragraph of @p text a line drawn from @p event on hangs on: the
+  /// nearest one, not of a comment or a text box.
+  function nearestParagraph(text, event) {
+    var nearest = null;
+    var least = Infinity;
+    text.querySelectorAll("x-p[data-odr-id]").forEach(function (paragraph) {
+      var box = paragraph.getBoundingClientRect();
+      if (
+        box.height === 0 ||
+        paragraph.closest("aside,.odr-text-frame") !== null
+      ) {
+        return;
+      }
+      var away = Math.hypot(
+        Math.max(box.left - event.clientX, 0, event.clientX - box.right),
+        Math.max(box.top - event.clientY, 0, event.clientY - box.bottom)
+      );
+      if (away < least) {
+        nearest = paragraph;
+        least = away;
+      }
+    });
+    return nearest;
+  }
+
   function slideTemplates() {
     return Array.prototype.slice.call(
       document.querySelectorAll("template.odr-slide-template")
@@ -6841,27 +6888,35 @@
         return (
           odr.editing.scope() !== "paragraph" &&
           offers("data-odr-inserts", "stroke") &&
-          pages().length > 0
+          (pages().length > 0 || textRoot() !== null)
         );
       },
       ready: function (detail) {
         if (!structureAllowed(detail, "stroke")) {
           return false;
         }
-        if (pages().length === 0) {
+        if (pages().length === 0 && textRoot() === null) {
           odr.editing.refuse("unsupportedEdit", detail);
           return false;
         }
         finishComposition();
         return true;
       },
-      layerAt: function (target) {
-        var page = target.closest("[data-odr-page]");
+      layerAt: function (event) {
+        var text = textRoot();
+        if (text !== null) {
+          return !text.contains(event.target)
+            ? null
+            : odr.editing.getTool() === "eraser"
+              ? text
+              : nearestParagraph(text, event);
+        }
+        var page = event.target.closest("[data-odr-page]");
         return pages().indexOf(page) === -1 ? null : page;
       },
-      insert: function (page, stroke) {
+      insert: function (layer, stroke) {
         gesture += 1;
-        perform(insertStroke(page, stroke));
+        perform(insertStroke(layer, stroke));
       },
       erase: function (frames) {
         gesture += 1;

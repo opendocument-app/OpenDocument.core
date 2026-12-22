@@ -1565,6 +1565,17 @@ final class DocumentCreateTests: XCTestCase {
     XCTAssertThrowsError(try table.insertColumns(at: 3, count: 1))
   }
 
+  func testInsertStrokeInAText() throws {
+    let document = try Document.create(fileType: .openDocumentText)
+    let root = try XCTUnwrap(document.rootElement())
+    let paragraph = try XCTUnwrap(root.firstDescendant(ofType: Paragraph.self))
+    let stroke = try document.insertStroke(
+      in: paragraph, points: [72, 72, 144, 90],
+      color: Color(red: 255, green: 0, blue: 0, alpha: 255),
+      width: Measure(magnitude: 2, unit: "pt"))
+    XCTAssertEqual(stroke.style.cap, .round)
+  }
+
   func testMoveAndRemoveSheets() throws {
     for type in [FileType.openDocumentSpreadsheet, .officeOpenXmlWorkbook] {
       let document = try Document.create(fileType: type).asSpreadsheet()

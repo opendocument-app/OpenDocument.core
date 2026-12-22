@@ -343,6 +343,21 @@ std::vector<double> doubles_of(NSArray<NSNumber *> *values) {
   });
 }
 
+- (nullable ODRFrame *)insertStrokeInParagraph:(ODRParagraph *)paragraph
+                                        points:(NSArray<NSNumber *> *)points
+                                         color:(ODRColor)color
+                                         width:(ODRMeasure *)width
+                                         error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self
+        wrapFrame:_handle->insert_stroke(paragraph.handle.as_paragraph(),
+                                         doubles_of(points),
+                                         odr::Color(color.red, color.green,
+                                                    color.blue, color.alpha),
+                                         width.handle.value())];
+  });
+}
+
 - (nullable ODRAnnotation *)insertAnnotationBefore:(ODRText *)anchor
                                             author:(NSString *)author
                                               date:(NSString *)date

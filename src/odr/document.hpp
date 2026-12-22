@@ -180,6 +180,18 @@ public:
                                    const Measure &width,
                                    const Measure &height) const;
 
+  /// A freehand stroke anchored to @p paragraph of a text document, above the
+  /// text and moving with it. @p points `x0, y0, x1, y1, ...` are in points
+  /// from the top left of the paragraph's text area, y down, and may leave it;
+  /// @p color is opaque and @p width wide. One pair is a dot.
+  /// @throws std::invalid_argument for no or half a pair, a coordinate that is
+  /// not finite or beyond 100000, a color that is not opaque, or a width that
+  /// is not positive or has no fixed size.
+  [[nodiscard]] Frame insert_stroke(const Paragraph &paragraph,
+                                    std::span<const double> points,
+                                    const Color &color,
+                                    const Measure &width) const;
+
   /// A comment by @p author at @p date (ISO 8601) in the text beside
   /// @p anchor, holding one paragraph of @p text. It marks a point, not a
   /// range. Its paragraph edits like any other; `remove` takes it out.

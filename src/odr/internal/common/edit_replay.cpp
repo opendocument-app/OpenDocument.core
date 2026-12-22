@@ -962,6 +962,10 @@ private:
         return m_document->as_spreadsheet().insert_stroke(sheet_of(op), points,
                                                           color, width);
       }
+      if (op.contains("paragraph")) {
+        return m_document->insert_stroke(
+            element_of(op, "paragraph").as_paragraph(), points, color, width);
+      }
       const Element page = element_of(op, "page");
       return m_document->document_type() == DocumentType::presentation
                  ? m_document->as_presentation().insert_stroke(page, points,

@@ -7,6 +7,7 @@
 
 namespace odr {
 struct DrawingPath;
+struct GraphicStyle;
 } // namespace odr
 
 namespace odr::internal::abstract {
@@ -27,6 +28,15 @@ inline constexpr double emus_per_point = 12700;
 /// Nothing where it names a guide or draws an arc.
 [[nodiscard]] std::optional<DrawingPath>
 read_custom_geometry(pugi::xml_node geometry, pugi::xml_node transform);
+
+/// Whether @p shape_properties hold an `a:custGeom` filled or outlined in an
+/// RGB color; a theme color needs the theme.
+[[nodiscard]] bool is_rgb_freeform(pugi::xml_node shape_properties);
+/// The fill, outline and path of such a shape.
+[[nodiscard]] GraphicStyle
+read_rgb_freeform_style(pugi::xml_node shape_properties);
+[[nodiscard]] std::optional<DrawingPath>
+read_freeform_path(pugi::xml_node shape_properties);
 
 /// Appends to @p shape_properties an `a:xfrm` at @p x and @p y and @p width by
 /// @p height EMUs.

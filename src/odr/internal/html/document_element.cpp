@@ -181,6 +181,16 @@ void html::translate_element(const Element &element,
   }
 }
 
+namespace {
+
+/// A line drawn over the text takes no room in it.
+bool is_line_over_text(const Frame &frame) {
+  return frame.anchor_type() == AnchorType::at_paragraph &&
+         html::is_drawn_line(frame);
+}
+
+} // namespace
+
 bool html::has_content(const ElementRange &children) {
   for (const Element child : children) {
     switch (child.type()) {
@@ -196,6 +206,11 @@ bool html::has_content(const ElementRange &children) {
       break;
     case ElementType::text:
       if (!child.as_text().content().empty()) {
+        return true;
+      }
+      break;
+    case ElementType::frame:
+      if (!is_line_over_text(child.as_frame())) {
         return true;
       }
       break;
@@ -227,6 +242,9 @@ bool html::ends_with_line_break(const ElementRange &children) {
       if (!child.as_text().content().empty()) {
         result = false;
       }
+      break;
+    case ElementType::frame:
+      result = result && is_line_over_text(child.as_frame());
       break;
     default:
       result = false;

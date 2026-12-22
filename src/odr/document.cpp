@@ -379,6 +379,29 @@ internal::abstract::NewImage new_image(const std::string &data,
       .data = data, .media_type = media_type, .width = width, .height = height};
 }
 
+/// @throws std::invalid_argument for a stroke the editor does not write.
+internal::abstract::NewStroke new_stroke(const std::span<const double> points,
+                                         const Color &color,
+                                         const Measure &width) {
+  if (points.empty() || points.size() % 2 != 0) {
+    throw std::invalid_argument("a stroke needs pairs of coordinates");
+  }
+  if (!std::ranges::all_of(points, [](const double value) {
+        return std::abs(value) <= 100000;
+      })) {
+    throw std::invalid_argument("a stroke leaves every page");
+  }
+  if (color.alpha != 255) {
+    throw std::invalid_argument("a stroke needs an opaque color");
+  }
+  internal::util::document::check_fixed_lengths({width});
+  if (width.magnitude() <= 0) {
+    throw std::invalid_argument("a stroke needs a positive width");
+  }
+  return {
+      .points = {points.begin(), points.end()}, .color = color, .width = width};
+}
+
 } // namespace
 
 Frame Document::insert_image_before(const Text &anchor, const std::string &data,
@@ -581,27 +604,25 @@ Frame Spreadsheet::insert_stroke(const Sheet &sheet,
   return insert_stroke_(sheet, points, color, width);
 }
 
+Frame Document::insert_stroke(const Paragraph &paragraph,
+                              const std::span<const double> points,
+                              const Color &color, const Measure &width) const {
+  const internal::abstract::NewStroke stroke = new_stroke(points, color, width);
+  ElementIdentifier paragraph_id{};
+  std::ignore = paragraphs_(paragraph, paragraph_id);
+  const internal::abstract::ElementView *view = m_impl->element_view();
+  const ElementIdentifier identifier =
+      required(
+          required(impl()->element_editor()).paragraph_editor(paragraph_id))
+          .paragraph_insert_stroke(paragraph_id, stroke);
+  return {view, impl()->element_editor(), identifier,
+          view->frame_view(identifier)};
+}
+
 Frame Document::insert_stroke_(const Element &page,
                                const std::span<const double> points,
                                const Color &color, const Measure &width) const {
-  if (points.empty() || points.size() % 2 != 0) {
-    throw std::invalid_argument("a stroke needs pairs of coordinates");
-  }
-  if (!std::ranges::all_of(points, [](const double value) {
-        return std::abs(value) <= 100000;
-      })) {
-    throw std::invalid_argument("a stroke leaves every page");
-  }
-  if (color.alpha != 255) {
-    throw std::invalid_argument("a stroke needs an opaque color");
-  }
-  internal::util::document::check_fixed_lengths({width});
-  if (width.magnitude() <= 0) {
-    throw std::invalid_argument("a stroke needs a positive width");
-  }
-  const internal::abstract::NewStroke stroke{
-      .points = {points.begin(), points.end()}, .color = color, .width = width};
-
+  const internal::abstract::NewStroke stroke = new_stroke(points, color, width);
   const ElementIdentifier page_id = check_(page);
   ElementIdentifier identifier = null_element_id;
   if (internal::abstract::PresentationEditor *slides =
