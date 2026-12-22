@@ -60,6 +60,9 @@ void translate_list(const Element &element, const WritingState &state);
 void translate_list_item(const Element &element, const WritingState &state);
 void translate_table(const Element &element, const WritingState &state);
 void translate_image(const Element &element, const WritingState &state);
+/// Whether @p frame is a line drawn over the page, a straight one or an outline
+/// that never closes, with no text: what the eraser of `editing.js` takes.
+[[nodiscard]] bool is_drawn_line(const Frame &frame);
 /// Writes the box, and the svg outline of whatever shape it draws.
 void translate_frame(const Element &element, const WritingState &state);
 

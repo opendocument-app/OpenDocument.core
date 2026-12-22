@@ -22,6 +22,8 @@ body{margin:0;background:var(--odr-sheet-canvas)}
 .odr-sheet-head,.odr-sheet-rows{background:#fff;border-collapse:collapse;table-layout:fixed;width:var(--odr-sheet-width)}
 .odr-sheet-head{position:sticky;top:0;z-index:2}
 /* Over the cells and under the rulers, from the corner of A1. */
+/* a pen or the eraser is armed: a touch draws, and neither pans nor selects */
+.odr-drawing .odr-sheet{cursor:crosshair;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .odr-sheet-shapes{position:relative;z-index:1;height:0;margin-left:var(--odr-sheet-gutter);font-family:var(--odr-sheet-font);font-size:10pt}
 /* The svg of a line is a box at A1, wherever the line runs. */
 .odr-sheet-shapes>svg{pointer-events:none}

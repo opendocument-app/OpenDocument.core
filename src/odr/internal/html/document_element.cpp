@@ -1517,7 +1517,7 @@ void write_path(const DrawingPath &path, const bool open,
   state.out().write_element_end("svg");
 }
 
-/// A line drawn over the page: an outline that never closes, with no text.
+/// A line @ref html::is_drawn_line names; a press goes past its box.
 void translate_drawn_line(const Frame &frame, const DrawingPath &path,
                           const GraphicStyle &style,
                           const WritingState &state) {
@@ -1534,13 +1534,15 @@ void translate_drawn_line(const Frame &frame, const DrawingPath &path,
   state.out().write_element_end("div");
 }
 
+bool is_open(const DrawingPath &path) {
+  return path.data.find_first_of("Zz") == std::string::npos;
+}
+
 void translate_custom_shape(const Frame &frame, const GraphicStyle &style,
                             const WritingState &state) {
   const std::optional<DrawingPath> path = frame.path();
-  // An outline that never closes is a line, which svg would else fill as if it
-  // did.
-  const bool open =
-      path.has_value() && path->data.find_first_of("Zz") == std::string::npos;
+  // svg would else fill the outline as if it closed
+  const bool open = path.has_value() && is_open(*path);
   if (open && only_empty_paragraphs(frame.children())) {
     translate_drawn_line(frame, *path, style, state);
     return;
@@ -1577,6 +1579,21 @@ void translate_custom_shape(const Frame &frame, const GraphicStyle &style,
 
 } // namespace
 } // namespace html
+
+bool html::is_drawn_line(const Frame &frame) {
+  if (!only_empty_paragraphs(frame.children())) {
+    return false;
+  }
+  if (frame.shape_type() == ShapeType::line) {
+    return true;
+  }
+  if (frame.shape_type() != ShapeType::custom ||
+      frame.text_path().has_value()) {
+    return false;
+  }
+  const std::optional<DrawingPath> path = frame.path();
+  return path.has_value() && is_open(*path);
+}
 
 void html::translate_frame(const Element &element, const WritingState &state) {
   const Frame frame = element.as_frame();

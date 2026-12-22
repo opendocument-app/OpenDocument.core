@@ -1053,16 +1053,21 @@ std::string pair_of(const std::uint32_t first, const std::uint32_t second) {
   return std::to_string(first) + "," + std::to_string(second);
 }
 
-/// The drawings of @p sheet, in a layer of no height at the corner of A1.
+/// The drawings of @p sheet, in a layer of no height at the corner of A1, which
+/// the pen draws in. Only the lines the eraser takes have an address.
 void write_shapes(const Sheet &sheet, const html::WritingState &state) {
   const ElementRange shapes = sheet.shapes();
-  if (shapes.begin() == shapes.end()) {
+  if (shapes.begin() == shapes.end() && !state.config().editable) {
     return;
   }
+  html::WritingState line_state = state;
+  line_state.set_editable_markup(true);
   state.out().write_element_begin(
       "div", html::HtmlElementOptions().set_class("odr-sheet-shapes"));
   for (const Element shape : shapes) {
-    html::translate_element(shape, state);
+    const Frame frame = shape.as_frame();
+    html::translate_element(
+        shape, frame && html::is_drawn_line(frame) ? line_state : state);
   }
   state.out().write_element_end("div");
 }
@@ -1315,6 +1320,7 @@ void html::write_sheet_body_attributes(const Document &document,
   }
   if (document.file_type() == FileType::comma_separated_values) {
     clb("data-odr-sheet-styles", "false");
+    clb("data-odr-inserts", "");
   }
   // the decimal separator a typed number is read with
   if (const std::optional<std::string> locale = document.locale();

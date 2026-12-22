@@ -59,8 +59,11 @@ saved `comments.xml` but kept in memory for undo.
 ### 6. A pen stroke is one shape and one op
 
 `insertStroke {id, page, points, color, width}` draws on a slide or a drawing
-page: `points` is `[x0, y0, x1, y1, ...]` in points from the page's corner.
-It becomes an odf `draw:path` or a pptx `a:custGeom` freeform with round caps.
+page, and with `sheet` for `page` on a sheet: `points` is `[x0, y0, x1, y1,
+...]` in points from the corner of the page or of A1. It becomes an odf
+`draw:path` or a pptx or xlsx `a:custGeom` freeform with round caps. On a sheet
+it is anchored to the sheet (`table:shapes`, `xdr:absoluteAnchor`), so it stays
+where it is as rows and columns come and go, on the page as in the file.
 The page sends it when the pointer lifts; a tap writes the shortest line, which
 draws a dot. The eraser takes each stroke it touches whole with
 `removeElement`, so it also takes an open line another program drew, and never
@@ -69,7 +72,7 @@ a closed shape, a picture or text. One pass is one undo step.
 ## The page
 
 Gestures: `insertImage` on every page; `setTool` ("pen", "eraser") and
-`setPen` on slides and drawing pages; `insertTable`, `insertTableRow`,
+`setPen` on slides, drawing pages and sheets; `insertTable`, `insertTableRow`,
 `removeTableRow`, `insertTableColumn`, `removeTableColumn`, `removeTable` and
 `insertComment` on a text page, each at the caret. `data-odr-inserts` says
 which the file can take.
@@ -81,7 +84,10 @@ which the file can take.
   resolved state; pptx comments.
 - Pictures: replacing a picture's part, cropping, dropping the part a
   removed picture leaves behind.
-- Drawing on sheets and in odt and docx.
+- Drawing in odt and docx.
+- Lines anchored to a cell, as LibreOffice draws them: the eraser reaches only
+  those anchored to the sheet.
+- xlsx shapes other than pictures and freeforms, their text and theme colours.
 - Frames: rotation, z-order, wrap and anchor; text boxes in odt and docx;
   pptx groups.
 - Tables: tables on slides (pptx `a:tbl`), merging and splitting cells,

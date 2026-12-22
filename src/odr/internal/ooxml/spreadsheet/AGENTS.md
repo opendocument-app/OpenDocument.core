@@ -60,7 +60,8 @@ the reader recomputes what the evaluator cannot.
 ## Features
 
 - [x] sheets: columns, rows, cells, dimensions, shared and inline strings,
-  merged cells, shapes and images (`xdr:twoCellAnchor`)
+  merged cells, images and freeforms (`xdr:twoCellAnchor`,
+  `xdr:absoluteAnchor`)
 - [x] values: number, string, boolean, error, date; formulas as text, shared
   formulas; recalculation of supported formulas (others keep the cached
   result); number formats including dates and times
@@ -81,4 +82,5 @@ the reader recomputes what the evaluator cannot.
   superscript and subscript; diagonal borders.
 - Hyperlinks (`link_href` is empty) and comments are not modelled.
   Comments move with row and column edits.
-- `xdr:oneCellAnchor` and `xdr:absoluteAnchor` drawings.
+- `xdr:oneCellAnchor` drawings; preset shapes, the text and the theme colours
+  of a freeform.

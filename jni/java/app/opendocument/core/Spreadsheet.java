@@ -28,7 +28,22 @@ public final class Spreadsheet extends Document {
     }
   }
 
+  /**
+   * A freehand stroke on a sheet: {@code x0, y0, x1, y1, ...} in points from the top left of A1, y down,
+   * in an opaque color. The width needs a fixed unit.
+   */
+  public Frame insertStroke(Sheet sheet, double[] points, Color color, Measure width) {
+    try {
+      return new Frame(insertStrokeNative(handle(), sheet.handle(), points, color, width), this);
+    } finally {
+      sheet.keepAlive();
+    }
+  }
+
   private native long insertSheetNative(long handle, int index, String name);
 
   private native void moveSheetNative(long handle, long sheetHandle, int index);
+
+  private native long insertStrokeNative(
+      long handle, long sheetHandle, double[] points, Color color, Measure width);
 }

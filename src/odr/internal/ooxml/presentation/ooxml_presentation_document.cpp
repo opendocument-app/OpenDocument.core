@@ -170,20 +170,6 @@ pugi::xml_node begin_slide(pugi::xml_document &slide,
   return tree;
 }
 
-/// Appends to @p shape_properties an `a:xfrm` at @p x and @p y and @p width by
-/// @p height EMUs.
-void write_transform(pugi::xml_node shape_properties, const std::int64_t x,
-                     const std::int64_t y, const std::int64_t width,
-                     const std::int64_t height) {
-  pugi::xml_node transform = shape_properties.append_child("a:xfrm");
-  pugi::xml_node offset = transform.append_child("a:off");
-  offset.append_attribute("x").set_value(x);
-  offset.append_attribute("y").set_value(y);
-  pugi::xml_node extent = transform.append_child("a:ext");
-  extent.append_attribute("cx").set_value(width);
-  extent.append_attribute("cy").set_value(height);
-}
-
 /// Appends to @p shape a rectangular `p:spPr` at @p x and @p y and @p width
 /// by @p height EMUs.
 pugi::xml_node write_shape_properties(pugi::xml_node shape,
@@ -219,12 +205,7 @@ void read_outline_style(const pugi::xml_node shape,
           : read_drawing_color(line.child("a:solidFill"), color_scheme)
                 .value_or(themed("a:lnRef"));
   result.stroke_width = read_emus_attribute(line.attribute("w"));
-  if (const std::string_view cap = line.attribute("cap").value();
-      cap == "rnd") {
-    result.stroke_cap = LineCap::round;
-  } else if (cap == "sq") {
-    result.stroke_cap = LineCap::square;
-  }
+  result.stroke_cap = read_line_cap_attribute(line.attribute("cap"));
   if (!result.fill_color.has_value()) {
     result.fill_color = themed("a:fillRef");
   }

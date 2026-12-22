@@ -498,6 +498,18 @@ Java_app_opendocument_core_Spreadsheet_moveSheetNative(JNIEnv *env, jobject,
   });
 }
 
+extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Spreadsheet_insertStrokeNative(
+    JNIEnv *env, jobject, jlong handle, jlong sheet_handle, jdoubleArray points,
+    jobject color, jobject width) {
+  return guarded(env, [&] {
+    return wrap_element(
+        from_handle<odr::Document>(handle)->as_spreadsheet().insert_stroke(
+            element(sheet_handle).as_sheet(), doubles_of(env, points),
+            stroke_color(env, color), text_box_measure(env, width)));
+  });
+}
+
 // app.opendocument.core.Presentation
 
 extern "C" JNIEXPORT jlongArray JNICALL

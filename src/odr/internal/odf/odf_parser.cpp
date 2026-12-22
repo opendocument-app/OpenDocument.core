@@ -304,7 +304,7 @@ parse_sheet(ElementRegistry &registry, const pugi::xml_node node) {
        node.child("table:shapes").children()) {
     if (auto [shape_id, _] = parse_any_element_tree(registry, shape_node);
         shape_id != null_element_id) {
-      registry.append_shape(element_id, shape_id);
+      registry.append_child(element_id, shape_id);
     }
   }
 

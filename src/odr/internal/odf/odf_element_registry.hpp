@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <span>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <pugixml.hpp>
@@ -212,7 +213,9 @@ public:
   [[nodiscard]] const ListMarker &list_marker(ElementIdentifier id) const;
 
   void append_column(ElementIdentifier table_id, ElementIdentifier column_id);
-  void append_shape(ElementIdentifier sheet_id, ElementIdentifier shape_id);
+  /// A sheet's children are its shapes; its cells hang in no chain.
+  [[nodiscard]] std::pair<StoredId &, StoredId &>
+  child_chain(ElementIdentifier id);
   void append_sheet_cell(ElementIdentifier sheet_id, ElementIdentifier cell_id);
 
   /// Where `xml::TreeEditor` left the marker of each element it removed.

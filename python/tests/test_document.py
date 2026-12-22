@@ -651,6 +651,11 @@ def test_move_and_remove_sheets(file_type, suffix, tmp_path):
     names = [child.as_sheet().name() for child in children_of(reloaded.root_element())]
     assert names == ["C", "B"]
 
+    stroke = document.insert_stroke(
+        last, [72, 72, 144, 90], pyodr.Color(255, 0, 0), pyodr.Measure("2pt")
+    )
+    assert stroke.as_frame().style().stroke_cap == pyodr.LineCap.round
+
     document.remove(last)
     with pytest.raises(ValueError):
         document.remove(children_of(document.root_element())[0])

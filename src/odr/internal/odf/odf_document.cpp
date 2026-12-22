@@ -3007,6 +3007,33 @@ public:
     return presentation_insert_stroke(page, stroke);
   }
 
+  /// Anchored to the sheet, in its `table:shapes` (ODF 1.3 part 3, 9.2.8).
+  [[nodiscard]] ElementIdentifier
+  spreadsheet_insert_stroke(const ElementIdentifier sheet,
+                            const abstract::NewStroke &stroke) override {
+    pugi::xml_node table = get_node(sheet);
+    pugi::xml_node shapes = table.child("table:shapes");
+    if (!shapes) {
+      static constexpr std::array<std::string_view, 6> before = {
+          "table:title",       "table:desc",     "table:table-source",
+          "office:dde-source", "table:scenario", "office:forms"};
+      pugi::xml_node next = table.first_child();
+      while (std::ranges::contains(before, std::string_view(next.name()))) {
+        next = next.next_sibling();
+      }
+      shapes = next ? table.insert_child_before("table:shapes", next)
+                    : table.append_child("table:shapes");
+    }
+    pugi::xml_node path = shapes.append_child("draw:path");
+    write_stroke(path,
+                 m_document->style_registry().create_stroke_style(
+                     automatic_styles_of(path), stroke.color, stroke.width),
+                 stroke);
+    const ElementIdentifier frame = parse_tree(*m_registry, path);
+    m_registry->append_child(sheet, frame);
+    return frame;
+  }
+
   /// A `draw:frame` holding a `draw:text-box` with one empty paragraph.
   [[nodiscard]] ElementIdentifier
   insert_text_box_(const ElementIdentifier element_id, const Measure &x,

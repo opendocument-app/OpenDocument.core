@@ -1577,6 +1577,10 @@ final class DocumentCreateTests: XCTestCase {
       XCTAssertThrowsError(try document.moveSheet(last, to: 2))
 
       XCTAssertEqual(root.children.compactMap { ($0 as? Sheet)?.name }, ["C", "B"])
+      let stroke = try document.insertStroke(
+        on: last, points: [72, 72, 144, 90], color: Color(red: 255, green: 0, blue: 0, alpha: 255),
+        width: Measure(magnitude: 2, unit: "pt"))
+      XCTAssertEqual(stroke.style.cap, .round)
       try document.remove(last)
       XCTAssertThrowsError(try document.remove(root.children[0]))
     }

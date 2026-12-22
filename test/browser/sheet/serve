@@ -30,6 +30,7 @@ serve(
         "cut.html",
         "csv.html",
         "lines.html",
+        "draw.html",
         "stream.html",
         "presence.html",
         "locale.html",

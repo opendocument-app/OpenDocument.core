@@ -83,10 +83,12 @@ void ElementRegistry::append_column(const ElementIdentifier table_id,
   link_child(table_id, column_id, table.first_column_id, table.last_column_id);
 }
 
-void ElementRegistry::append_shape(const ElementIdentifier sheet_id,
-                                   const ElementIdentifier shape_id) {
-  Sheet &sheet = sheet_element_at(sheet_id);
-  link_child(sheet_id, shape_id, sheet.first_shape_id, sheet.last_shape_id);
+std::pair<StoredId &, StoredId &>
+ElementRegistry::child_chain(const ElementIdentifier id) {
+  if (Sheet *sheet = m_sheets.find(resolve_id(id)); sheet != nullptr) {
+    return {sheet->first_shape_id, sheet->last_shape_id};
+  }
+  return internal::ElementRegistry<RegistryElement, StoredId>::child_chain(id);
 }
 
 void ElementRegistry::append_sheet_cell(const ElementIdentifier sheet_id,

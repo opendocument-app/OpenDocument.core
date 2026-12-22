@@ -60,6 +60,8 @@ std::optional<Measure> read_half_point_attribute(pugi::xml_attribute);
 std::optional<Measure> read_eighth_point_attribute(pugi::xml_attribute);
 std::optional<Measure> read_hundredth_point_attribute(pugi::xml_attribute);
 std::optional<Measure> read_emus_attribute(pugi::xml_attribute);
+/// [ECMA-376] 20.1.10.31 `ST_LineCap`; a flat one is unset.
+std::optional<LineCap> read_line_cap_attribute(pugi::xml_attribute);
 /// EMUs written as a node's text, the way `wp:posOffset` states an offset.
 std::optional<Measure> read_emus_text(pugi::xml_node);
 /// @p length in EMUs; it is a length of fixed size.

@@ -579,7 +579,18 @@ void odr_python::bind_document(py::module_ &m) {
       .def("move_sheet", &odr::Spreadsheet::move_sheet, py::arg("sheet"),
            py::arg("index"),
            "Put a sheet at an index among the sheets, counted after the "
-           "move.");
+           "move.")
+      .def(
+          "insert_stroke",
+          [](const odr::Spreadsheet &self, const odr::Sheet &sheet,
+             const std::vector<double> &points, const odr::Color &color,
+             const odr::Measure &width) {
+            return self.insert_stroke(sheet, points, color, width);
+          },
+          py::arg("sheet"), py::arg("points"), py::arg("color"),
+          py::arg("width"), keep_self_alive,
+          "A freehand stroke on a sheet, its points from the top left of A1, "
+          "as `Presentation.insert_stroke`.");
 
   py::class_<odr::Presentation, odr::Document>(m, "Presentation")
       .def(
