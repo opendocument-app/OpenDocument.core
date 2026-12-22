@@ -1920,26 +1920,33 @@ public:
   /// so those refuse.
   void paragraph_set_style(const ElementIdentifier element_id,
                            const ParagraphStyle &style) override {
-    if (!style.text_align.has_value()) {
-      throw std::invalid_argument("paragraph alignment is missing");
-    }
     const char *algn = nullptr;
-    switch (*style.text_align) {
-    case TextAlign::left:
-      algn = "l";
-      break;
-    case TextAlign::right:
-      algn = "r";
-      break;
-    case TextAlign::center:
-      algn = "ctr";
-      break;
-    case TextAlign::justify:
-      algn = "just";
-      break;
-    case TextAlign::start:
-    case TextAlign::end:
-      throw UnsupportedOperation();
+    if (style.text_align.has_value()) {
+      switch (*style.text_align) {
+      case TextAlign::left:
+        algn = "l";
+        break;
+      case TextAlign::right:
+        algn = "r";
+        break;
+      case TextAlign::center:
+        algn = "ctr";
+        break;
+      case TextAlign::justify:
+        algn = "just";
+        break;
+      case TextAlign::start:
+      case TextAlign::end:
+        throw UnsupportedOperation();
+      }
+    }
+    // [ECMA-376] 20.1.10.72 `ST_TextMargin`, 0 to 51206400
+    const double emus =
+        style.margin.left.has_value()
+            ? style.margin.left->magnitude_in(KnownUnit::inch) * 914400
+            : 0;
+    if (!(emus >= 0 && emus <= 51206400)) {
+      throw std::invalid_argument("paragraph indent is out of range");
     }
     pugi::xml_node node = get_node(element_id);
     pugi::xml_node properties = node.child("a:pPr");
@@ -1947,7 +1954,13 @@ public:
       // the schema wants it ahead of the runs
       properties = node.prepend_child("a:pPr");
     }
-    xml::set_attribute(properties, "algn", algn);
+    if (algn != nullptr) {
+      xml::set_attribute(properties, "algn", algn);
+    }
+    if (style.margin.left.has_value()) {
+      xml::set_attribute(properties, "marL",
+                         std::to_string(std::lround(emus)).c_str());
+    }
   }
 
   [[nodiscard]] TextStyle

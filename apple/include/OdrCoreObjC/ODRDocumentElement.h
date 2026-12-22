@@ -342,8 +342,8 @@ NS_SWIFT_NAME(Paragraph)
 /// paragraph.
 @property(nonatomic, readonly, copy) NSString *marker;
 /// States the non-nil properties of `style` on the paragraph and leaves the
-/// rest. Only `textAlign` is written; any other refuses with
-/// `ODRErrorUnsupportedOperation`.
+/// rest. Only `textAlign` and `margin.left`, a length in a fixed unit, are
+/// written; any other refuses with `ODRErrorUnsupportedOperation`.
 - (BOOL)setStyle:(ODRParagraphStyle *)style error:(NSError **)error;
 /// The list the paragraph is an item of; nil where it is in none.
 @property(nonatomic, readonly, nullable) ODRParagraphList *list;

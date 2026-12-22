@@ -979,7 +979,8 @@ class ParagraphEditor {
 public:
   virtual ~ParagraphEditor() = default;
 
-  /// Writes `text_align` of @p style, which is set, on the paragraph.
+  /// Writes `text_align` and `margin.left` of @p style, of which one is set, on
+  /// the paragraph.
   virtual void
   paragraph_set_style([[maybe_unused]] const ElementIdentifier element_id,
                       [[maybe_unused]] const ParagraphStyle &style) {

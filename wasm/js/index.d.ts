@@ -46,6 +46,8 @@ export interface TextStyle {
 /** What `Document.setParagraphStyle` states on a paragraph. */
 export interface ParagraphStyle {
   align?: 'left' | 'center' | 'right' | 'justify';
+  /** The left margin, a CSS length in a fixed unit. */
+  indent?: string;
 }
 
 /** Where `Document.setParagraphList` puts a paragraph: `level` from 0, and

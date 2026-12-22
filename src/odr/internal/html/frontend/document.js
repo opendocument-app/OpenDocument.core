@@ -1678,8 +1678,8 @@
   /// Folds what a save need not carry: several edits to one run are one
   /// `setText` from the text it started at to the one it ends at, a run
   /// created and typed into is one insert, and two marks on one run, or two
-  /// alignments of one paragraph, are one where the later keys win. The
-  /// result is still invertible.
+  /// styles of one paragraph, are one where the later keys win. The result is
+  /// still invertible.
   function coalesce(ops) {
     var result = [];
     for (var i = 0; i < ops.length; ++i) {
@@ -2705,13 +2705,24 @@
   /// it; undo puts the attribute back as it was.
   function setParagraphStyle(paragraph, style) {
     var before = paragraph.getAttribute("style");
-    var from = { align: alignOf(paragraph) || "left" };
+    var from = {};
+    if (style.align !== undefined) {
+      from.align = alignOf(paragraph) || "left";
+    }
+    if (style.indent !== undefined) {
+      from.indent = centimetres(indentOf(paragraph));
+    }
     return {
       ops: [
         { op: "setParagraphStyle", id: idOf(paragraph), from: from, style: style },
       ],
       apply: function () {
-        paragraph.style.textAlign = style.align;
+        if (style.align !== undefined) {
+          paragraph.style.textAlign = style.align;
+        }
+        if (style.indent !== undefined) {
+          paragraph.style.marginLeft = style.indent;
+        }
       },
       revert: function () {
         restoreStyle(paragraph, before);
@@ -2873,6 +2884,11 @@
       return rtl ? "left" : "right";
     }
     return alignments.indexOf(align) === -1 ? null : align;
+  }
+
+  /// The left margin @p paragraph shows, in pixels.
+  function indentOf(paragraph) {
+    return pixels(window.getComputedStyle(paragraph).marginLeft, 0);
   }
 
   /// Writes @p style into @p run's `style` attribute as `translate_text_style`
@@ -3040,6 +3056,14 @@
           if (alignments.indexOf(style.align) === -1) {
             return false;
           }
+        } else if (key === "indent") {
+          if (
+            !FIXED_LENGTH.test(style.indent) ||
+            !(pixels(style.indent, -1) >= 0) ||
+            pixels(style.indent, -1) > MAX_INDENT
+          ) {
+            return false;
+          }
         } else if (key === "list") {
           if ([null, "ordered", "unordered"].indexOf(style.list) === -1) {
             return false;
@@ -3077,7 +3101,7 @@
   }
 
   // the keys of `format` that a paragraph takes rather than its runs
-  var paragraphKeys = ["align", "list", "level", "listStart", "listLabel"];
+  var paragraphKeys = ["align", "indent", "list", "level", "listStart", "listLabel"];
 
   /// The run keys of @p style, or null where it has none.
   function textKeysOf(style) {
@@ -3394,9 +3418,17 @@
     var listed = style.list !== undefined || style.level !== undefined;
     var restarting = style.listStart !== undefined;
     var relabelling = style.listLabel !== undefined;
-    if (style.align !== undefined || listed || restarting || relabelling) {
+    var indents = style.indent !== undefined;
+    if (
+      style.align !== undefined ||
+      indents ||
+      listed ||
+      restarting ||
+      relabelling
+    ) {
       paragraphs = paragraphsAt(at);
-      if (paragraphs === null) {
+      // a list's level indents its items
+      if (paragraphs === null || (indents && (listed || paragraphs.some(listOf)))) {
         refuse(null, "range", at);
         return false;
       }
@@ -3429,8 +3461,15 @@
       return false;
     }
     var align = function () {
-      for (var i = 0; i < paragraphs.length && style.align !== undefined; ++i) {
-        perform(setParagraphStyle(paragraphs[i], { align: style.align }));
+      var own = {};
+      if (style.align !== undefined) {
+        own.align = style.align;
+      }
+      if (indents) {
+        own.indent = style.indent;
+      }
+      for (var i = 0; i < paragraphs.length && Object.keys(own).length > 0; ++i) {
+        perform(setParagraphStyle(paragraphs[i], own));
       }
       targets.forEach(function (target) {
         var list = listFor(target, style);
@@ -3508,6 +3547,15 @@
         summary.align = align;
       }
       var lists = paragraphs.map(listOf);
+      var indents = paragraphs.map(indentOf).map(centimetres);
+      if (
+        !lists.some(Boolean) &&
+        indents.every(function (indent) {
+          return indent === indents[0];
+        })
+      ) {
+        summary.indent = indents[0];
+      }
       var same = function (key) {
         return lists.every(function (list) {
           return (list && list[key]) === (lists[0] && lists[0][key]);
@@ -3539,6 +3587,55 @@
       }
     }
     return pendingApplies(at) ? merged(summary, pending) : summary;
+  }
+
+  // half an inch, as Word's buttons
+  var INDENT_STEP = 48;
+  // 22in, the most Word takes
+  var MAX_INDENT = 2112;
+
+  /// Moves the paragraphs the selection reaches a step in, or out where
+  /// @p out: a list by a level, any other by `INDENT_STEP`.
+  function shiftIndent(out) {
+    finishComposition();
+    return withView(function () {
+      recordWritten();
+      var at = rangeOf({});
+      if (!odr.editing.isEnabled()) {
+        refuse(null, "readOnly", at);
+        return false;
+      }
+      var paragraphs = at === null ? null : paragraphsAt(at);
+      if (paragraphs === null) {
+        refuse(null, "range", at);
+        return false;
+      }
+      if (outOfScope(at)) {
+        refuse(null, "outOfScope", at);
+        return false;
+      }
+      var listed = listOf(paragraphs[0]) !== null;
+      if (!offers("data-odr-formats", listed ? "level" : "indent")) {
+        refuse(null, "unsupportedEdit", at);
+        return false;
+      }
+      if (listed) {
+        return shiftLevels(paragraphs, out ? -1 : 1, at);
+      }
+      gesture += 1;
+      paragraphs.forEach(function (paragraph) {
+        var indent = indentOf(paragraph);
+        var next = out
+          ? Math.max(indent - INDENT_STEP, 0)
+          : Math.min(indent + INDENT_STEP, MAX_INDENT);
+        // one past the bound already stays
+        if (listOf(paragraph) === null && (out ? next < indent : next > indent)) {
+          perform(setParagraphStyle(paragraph, { indent: centimetres(next) }));
+        }
+      });
+      reportSelection(true);
+      return true;
+    });
   }
 
   /// Flips @p property at @p at; a mixed selection turns on, as Word does.
@@ -6693,7 +6790,14 @@
         return offers("data-odr-formats", key);
       });
     },
+    shiftIndent: shiftIndent,
     supports: function (gesture) {
+      if (gesture === "shiftIndent") {
+        return (
+          offers("data-odr-formats", "indent") ||
+          offers("data-odr-formats", "level")
+        );
+      }
       var needs = {
         insertTextBox: "template.odr-text-box-template",
         insertSlide: "template.odr-slide-template",

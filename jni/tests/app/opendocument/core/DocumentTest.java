@@ -505,13 +505,16 @@ class DocumentTest {
 
     ParagraphStyle style = new ParagraphStyle();
     style.textAlign = TextAlign.CENTER;
+    style.margin = new DirectionalMeasure(null, null, new Measure(0.5, "in"), null);
     firstParagraph(document.rootElement()).setStyle(style);
 
     Path path = tempDir.resolve("aligned.odt");
     Files.write(path, document.saveToMemory());
     Document reloaded = Odr.open(path.toString()).asDocumentFile().document();
 
-    assertEquals(TextAlign.CENTER, firstParagraph(reloaded.rootElement()).style().textAlign);
+    ParagraphStyle aligned = firstParagraph(reloaded.rootElement()).style();
+    assertEquals(TextAlign.CENTER, aligned.textAlign);
+    assertEquals("0.5in", aligned.margin.left.toString());
   }
 
   @Test

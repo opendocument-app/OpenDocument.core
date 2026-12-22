@@ -797,6 +797,19 @@
         outline(flow)
       );
 
+      reset();
+      select(run(14).firstChild, 0);
+      check(
+        "a step in moves an item a level",
+        odr.editing.shiftIndent() === true && ops().length === 1 &&
+          ops()[0].op === "setParagraphList" && ops()[0].list.level === 1,
+        ops()
+      );
+      check(
+        "a length does not indent it",
+        odr.editing.format({ indent: "1in" }) === false && ops().length === 1
+      );
+
       // a list a new item does not join
       function listed(change) {
         reset();

@@ -106,14 +106,18 @@ browser's `formatBold` and friends are chords, refused where the host keeps
 that class. A collapsed caret marks the word; at a word boundary the mark is
 pending for the next typed text.
 
-### 10. Alignment is a paragraph property
+### 10. Alignment and indent are paragraph properties
 
 `setParagraphStyle` carries `align` (`left`, `center`, `right`,
-`justify`), one op per paragraph the selection reaches. ODF writes a fresh
-automatic paragraph style (decision 7); docx and pptx write into the
-paragraph's own properties. `start` and `end` are taken by ODF and docx and
+`justify`) and `indent` (the left margin, a length), one op per paragraph
+the selection reaches. ODF writes a fresh automatic paragraph style
+(decision 7); docx and pptx write into the paragraph's own properties. `start` and `end` are taken by ODF and docx and
 refused by pptx, whose `ST_TextAlignType` has neither. Under scope
 `paragraph` the host may align, because an alignment moves no range.
+
+`shiftIndent` steps the indent by half an inch, and an item of a list by a
+level, since the level is what indents it. `format` refuses `indent` in a
+list. A first line's own indent stays.
 
 ## Lists
 
@@ -205,4 +209,5 @@ until a renderer connects.
   on.
 - Projected editing: real Safari/WebKit composition and physical mobile
   keyboards are not validated.
-- Hyperlink insert and edit, paragraph styles (headings), indent and spacing.
+- Hyperlink insert and edit, paragraph styles (headings), first-line indent
+  and spacing.

@@ -800,11 +800,18 @@
     /// `underline`, `strikethrough` (booleans), `size` (e.g. `14pt`), `color`,
     /// `highlight`, `font` (a family name) and `position` (`normal`, `super`
     /// or `sub`). Paragraphs/cells accept `align`: left, center, right,
-    /// justify, or null for cell-type alignment. Cells accept `fill`.
+    /// justify, or null for cell-type alignment. Cells accept `fill`;
+    /// paragraphs outside a list `indent`, the left margin, up to `22in`.
     /// Colors use `#rrggbb`; null clears highlight/fill and sets text colour
     /// back to automatic.
     format: function (style) {
       return delegate("format", style);
+    },
+
+    /// Moves the selected paragraphs half an inch in, or `out`; items of a
+    /// list a level. False where refused.
+    shiftIndent: function (out) {
+      return delegate("shiftIndent", out === true);
     },
 
     /// Flips `bold`, `italic`, `underline`, `strikethrough`, `superscript` or
