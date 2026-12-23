@@ -226,7 +226,11 @@
     style.width = q === 0 ? "" : width;
     style.height = q === 0 ? "" : height;
     style.transformOrigin = q === 0 ? "" : "0 0";
-    style.transform = [
+    style.transform = turnTransform(q, width, height);
+  }
+
+  function turnTransform(q, width, height) {
+    return [
       "",
       "translateX(" + height + ") rotate(90deg)",
       "translate(" + width + ", " + height + ") rotate(180deg)",
@@ -1206,16 +1210,26 @@
       handle.setAttribute("data-odr-corner", corner);
       grips.appendChild(handle);
     });
-    placeHandles(mark.strokes);
+    placeHandles(page, mark.strokes);
     frameOf(page).appendChild(grips);
   }
 
-  function placeHandles(strokes) {
+  function placeHandles(page, strokes) {
     var box = extentOf(strokes);
     grips.style.left = box[0] + "pt";
     grips.style.top = box[1] + "pt";
     grips.style.width = box[2] - box[0] + "pt";
     grips.style.height = box[3] - box[1] + "pt";
+    // as the overlay of a page that has not loaded
+    if (frameOf(page) === page) {
+      var size = frameSize(page);
+      grips.style.transformOrigin = -box[0] + "pt " + -box[1] + "pt";
+      grips.style.transform = turnTransform(
+        turnOf(page),
+        size[0] + "px",
+        size[1] + "px",
+      );
+    }
   }
 
   /// Selects the topmost stamp a tap is on, or none.
@@ -1274,8 +1288,9 @@
       event.clientX * scale,
       event.clientY * scale,
     );
-    var frame = frameOf(adjusting.page);
-    var size = [frame.offsetWidth * 0.75, frame.offsetHeight * 0.75];
+    var size = frameSize(adjusting.page).map(function (length) {
+      return length * 0.75;
+    });
     var box = extentOf(adjusting.mark.strokes);
     var by = [p[0] - adjusting.from[0], p[1] - adjusting.from[1]];
     if (adjusting.strokes === null && by[0] === 0 && by[1] === 0) {
@@ -1325,7 +1340,7 @@
     strokeData = inkPath(adjusting.strokes);
     scheduleFlush();
     if (grips) {
-      placeHandles(adjusting.strokes);
+      placeHandles(adjusting.page, adjusting.strokes);
     }
   }
 

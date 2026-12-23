@@ -44,9 +44,9 @@
       ["p1", "p2", "p3"].forEach(function (id) {
         byId(id).setPointerCapture = function () {};
       });
-      function pointer(type, page, x, y, scale) {
+      function pointer(type, page, x, y, scale, target) {
         var rect = page.getBoundingClientRect();
-        document.dispatchEvent(
+        (target || document).dispatchEvent(
           new PointerEvent(type, {
             bubbles: true,
             cancelable: true,
@@ -118,7 +118,34 @@
           [shape.left - rect.left, shape.top - rect.top]
         );
         api.undo();
+
+        api.setStamp({ strokes: [[0, 0, 100, 50]] });
+        api.setTool("stamp");
+        pointer("pointerdown", byId("p3"), 200, 200);
+        pointer("pointerup", byId("p3"), 200, 200);
+        var ink = byId("p3").querySelector("svg.an > [data-odr-annotation]").getBoundingClientRect();
+        var grips = byId("p3").querySelector(".an-handles");
+        var held = grips.getBoundingClientRect();
+        check(
+          "a stamp on it shows its handles around it",
+          ["left", "top", "right", "bottom"].every(function (side) {
+            return Math.abs(held[side] - ink[side]) < 4;
+          }),
+          [held, ink]
+        );
+        pointer("pointerdown", grips, held.width * 0.375, held.height * 0.375, 1, grips);
+        pointer("pointermove", byId("p3"), 5000, 5000);
+        pointer("pointerup", byId("p3"), 5000, 5000);
+        ink = byId("p3").querySelector("svg.an > [data-odr-annotation]").getBoundingClientRect();
+        check(
+          "and it can be dragged to the corner of the page and no further",
+          Math.abs(ink.right - rect.right) < 4 && Math.abs(ink.bottom - rect.bottom) < 4,
+          [ink, rect]
+        );
+        api.undo();
+        api.undo();
       });
+      api.setStamp(null);
       api.undo();
       api.undo();
       odr.setPage(0);
