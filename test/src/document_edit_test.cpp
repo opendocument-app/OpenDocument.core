@@ -1747,9 +1747,11 @@ TEST(DocumentEdit, a_stroke_that_cannot_be_drawn_refuses) {
 }
 
 TEST(DocumentEdit, pptx_a_freeform_reads_its_own_scale_and_theme_colours) {
-  const auto shape = [](const std::string &path) {
+  const auto shape = [](const std::string &path, const std::string &flip = "") {
     return R"(<p:sp><p:nvSpPr><p:cNvPr id="9" name="f"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>)"
-           R"(<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="200" cy="100"/></a:xfrm>)"
+           "<p:spPr><a:xfrm" +
+           flip +
+           R"(><a:off x="0" y="0"/><a:ext cx="200" cy="100"/></a:xfrm>)"
            R"(<a:custGeom><a:pathLst><a:path w="20" h="20">)" +
            path +
            R"(</a:path></a:pathLst></a:custGeom><a:ln><a:noFill/></a:ln></p:spPr></p:sp>)";
@@ -1759,6 +1761,8 @@ TEST(DocumentEdit, pptx_a_freeform_reads_its_own_scale_and_theme_colours) {
       std::string(pptx_paragraphs) + "</p:txBody></p:sp>" +
       shape(start + R"(<a:lnTo><a:pt x="20" y="10"/></a:lnTo><a:close/>)") +
       shape(start + R"(<a:lnTo><a:pt x="hc" y="10"/></a:lnTo>)") +
+      shape(start + R"(<a:lnTo><a:pt x="20" y="10"/></a:lnTo>)",
+            R"( flipH="1" flipV="1")") +
       "<p:sp><p:txBody>");
 
   const Frame drawn = nth_of_type(document, ElementType::frame, 1).as_frame();
@@ -1769,6 +1773,8 @@ TEST(DocumentEdit, pptx_a_freeform_reads_its_own_scale_and_theme_colours) {
   // a guide is not evaluated, which leaves the shape its box
   const Frame guided = nth_of_type(document, ElementType::frame, 2).as_frame();
   EXPECT_EQ(guided.shape_type(), ShapeType::none);
+  const Frame flipped = nth_of_type(document, ElementType::frame, 3).as_frame();
+  EXPECT_EQ(flipped.path()->data, "M200 100 L0 50 ");
 }
 
 TEST(DocumentEdit, docx_an_align_op_writes_jc_in_schema_order) {

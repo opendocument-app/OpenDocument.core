@@ -390,8 +390,8 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/ooxml/ooxml_blank.cpp"
         "src/odr/internal/ooxml/ooxml_crypto.cpp"
         "src/odr/internal/ooxml/ooxml_file.cpp"
-        "src/odr/internal/ooxml/ooxml_meta.cpp"
         "src/odr/internal/ooxml/ooxml_geometry.cpp"
+        "src/odr/internal/ooxml/ooxml_meta.cpp"
         "src/odr/internal/ooxml/ooxml_util.cpp"
 
         "src/odr/internal/pdf/pdf_afm.cpp"

@@ -6,7 +6,6 @@
   was in the file.
 - `Presentation::insert_stroke` and `Drawing::insert_stroke` add a freehand
   line, also in the bindings.
-
 - A drawing without text can be edited, so a blank one takes a picture.
 
 ### Rendering

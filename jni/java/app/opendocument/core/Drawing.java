@@ -39,8 +39,8 @@ public final class Drawing extends Document {
   }
 
   /**
-   * A freehand stroke on a drawing page: {@code x0, y0, x1, y1, ...} in points from its top left, y down,
-   * in an opaque color. The width needs a fixed unit.
+   * A freehand stroke on a drawing page: {@code x0, y0, x1, y1, ...} in points from its top left, y
+   * down, in an opaque color. The width needs a fixed unit.
    */
   public Frame insertStroke(Element page, double[] points, Color color, Measure width) {
     try {

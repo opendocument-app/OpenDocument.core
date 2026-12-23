@@ -2325,9 +2325,7 @@ public:
         frame_text_path(element_id).has_value()) {
       return {};
     }
-    const pugi::xml_node extent = get_frame_xfrm(element_id).child("a:ext");
-    return read_custom_geometry(geometry, extent.attribute("cx").as_double(0),
-                                extent.attribute("cy").as_double(0));
+    return read_custom_geometry(geometry, get_frame_xfrm(element_id));
   }
   [[nodiscard]] AnchorType frame_anchor_type(
       [[maybe_unused]] const ElementIdentifier element_id) const override {

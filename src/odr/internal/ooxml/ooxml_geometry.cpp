@@ -30,8 +30,13 @@ std::optional<double> read_coordinate(const pugi::xml_attribute attribute) {
 } // namespace
 
 std::optional<DrawingPath>
-ooxml::read_custom_geometry(const pugi::xml_node geometry, const double width,
-                            const double height) {
+ooxml::read_custom_geometry(const pugi::xml_node geometry,
+                            const pugi::xml_node transform) {
+  const pugi::xml_node extent = transform.child("a:ext");
+  const double width = extent.attribute("cx").as_double(0);
+  const double height = extent.attribute("cy").as_double(0);
+  const bool flip_x = transform.attribute("flipH").as_bool();
+  const bool flip_y = transform.attribute("flipV").as_bool();
   DrawingPath result{
       .data = "", .x = 0, .y = 0, .width = width, .height = height};
   if (width <= 0 || height <= 0) {
@@ -67,9 +72,14 @@ ooxml::read_custom_geometry(const pugi::xml_node geometry, const double width,
         if (!x.has_value() || !y.has_value()) {
           return {};
         }
-        result.data +=
-            util::number::to_string_significant(*x * scale_x, 9) + " " +
-            util::number::to_string_significant(*y * scale_y, 9) + " ";
+        const double left = *x * scale_x;
+        const double top = *y * scale_y;
+        result.data += util::number::to_string_significant(
+                           flip_x ? width - left : left, 9) +
+                       " " +
+                       util::number::to_string_significant(
+                           flip_y ? height - top : top, 9) +
+                       " ";
       }
     }
   }

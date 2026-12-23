@@ -21,11 +21,11 @@ namespace odr::internal::ooxml {
 /// EMUs per point.
 inline constexpr double emus_per_point = 12700;
 
-/// The outline of @p geometry, an `a:custGeom` ([ECMA-376] 20.1.9.8), in a
-/// box of @p width by @p height EMUs. Nothing where it names a guide or draws
-/// an arc.
+/// The outline of @p geometry, an `a:custGeom` ([ECMA-376] 20.1.9.8), in the
+/// box of @p transform, its `a:xfrm`, in EMUs and flipped as that says.
+/// Nothing where it names a guide or draws an arc.
 [[nodiscard]] std::optional<DrawingPath>
-read_custom_geometry(pugi::xml_node geometry, double width, double height);
+read_custom_geometry(pugi::xml_node geometry, pugi::xml_node transform);
 
 /// Appends the `a:custGeom`, fill and `a:ln` of @p stroke, drawn as
 /// @p outline in EMUs, to @p shape_properties, which hold its `a:xfrm`.
