@@ -1009,8 +1009,9 @@
       return;
     }
     add(annotation);
-    arm(null);
+    // first, since a host may arm another tool as it hears of this one going
     select(annotation.id);
+    arm(null);
     changed();
   }
 

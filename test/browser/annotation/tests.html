@@ -625,6 +625,19 @@
     api.remove(api.list()[0].id);
     check("a removed stamp takes them along", held() === null);
     api.clear();
+    window.odr.onAnnotationToolChange = (event) => {
+      if (event.tool === null) {
+        api.setTool("ink");
+      }
+    };
+    api.setTool("stamp");
+    tapAt(300, 300);
+    check(
+      "a tool the host arms after a stamp leaves it no handles",
+      api.getTool() === "ink" && api.list().length === 1 && held() === null
+    );
+    window.odr.onAnnotationToolChange = (event) => tools.push(event.tool);
+    api.clear();
     }
 
     api.setTool("stamp");
