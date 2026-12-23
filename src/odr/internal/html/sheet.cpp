@@ -578,6 +578,23 @@ struct RowCursor final {
   }
 };
 
+/// Lets the text of a cell merged over @p count rows from @p row_index on take
+/// the height of all of them, and no more, which would push the rows apart.
+std::string merged_height_css(const Sheet &sheet, const std::uint32_t row_index,
+                              const std::uint32_t count) {
+  double pixels = 0;
+  for (std::uint32_t row = row_index; row < row_index + count; ++row) {
+    const std::optional<double> height =
+        css_pixels(sheet.row_style(row).height);
+    if (!height.has_value()) {
+      return "--odr-text-height:auto;";
+    }
+    pixels += *height;
+  }
+  return "--odr-text-height:auto;--odr-text-max-height:" +
+         util::number::to_string_significant(pixels, 7) + "px;";
+}
+
 /// Row @p row_index of @p rows, and @p at moved past it.
 void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
                const std::uint32_t row_index) {
@@ -628,9 +645,13 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
     const TableCellStyle cell_style = sheet.cell_style(column_index, row_index);
     const TableDimensions cell_span = cell.span();
     const ValueType cell_value_type = cell.value_type();
+    const bool numeric = cell_value_type == ValueType::date ||
+                         cell_value_type == ValueType::time ||
+                         cell_value_type == ValueType::float_number;
 
-    // `fo:wrap-option` is `no-wrap` by default, and `wrapText` is off.
-    const bool wraps = cell_style.wrap_text.value_or(false);
+    // `fo:wrap-option` is `no-wrap` by default, and `wrapText` is off. A
+    // number never wraps: its first line would read as another number.
+    const bool wraps = cell_style.wrap_text.value_or(false) && !numeric;
     const std::uint32_t next_column = column_index + cell_span.columns;
     std::optional<SheetCell> next;
     if (next_column < end_column) {
@@ -646,7 +667,10 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
     if (wraps && cuts_its_text) {
       // Its block is held at the row's height, so a broken line runs past
       // the bottom and would paint over the row below.
-      cell_css += "overflow:hidden;";
+      cell_css += "overflow:hidden;overflow-wrap:break-word;";
+      if (cell_span.rows > 1) {
+        cell_css += merged_height_css(sheet, row_index, cell_span.rows);
+      }
     }
     // Only nonblank cells spill, so each blank span is scanned once.
     if (!wraps && cuts_its_text &&
@@ -684,9 +708,6 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
     const std::optional<FoldedCell> folded =
         fold_cell(cell, state, wraps, table_row_style.height);
 
-    const bool numeric = cell_value_type == ValueType::date ||
-                         cell_value_type == ValueType::time ||
-                         cell_value_type == ValueType::float_number;
     const bool valued = numeric || cell_value_type == ValueType::boolean;
     const CellValue cell_value =
         state.config().editable || valued ? cell.value() : CellValue();

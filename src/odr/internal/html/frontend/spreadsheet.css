@@ -38,8 +38,9 @@ body{margin:0;background:var(--odr-sheet-canvas)}
    into it included. */
 .odr-sheet-rows>tbody>tr>td{vertical-align:bottom;height:inherit;padding:1px 6px;font-family:var(--odr-sheet-font);font-size:10pt}
 /* Exactly the cell's height, which is what holds a row to the height the file
-   states. `translate_sheet` says per cell what a line too long for it does. */
-.odr-sheet-rows>tbody>tr>td>x-p{height:inherit}
+   states. `translate_sheet` says per cell what a line too long for it does, and
+   how high the text of a merged cell may be. */
+.odr-sheet-rows>tbody>tr>td>x-p{height:var(--odr-text-height,inherit);max-height:var(--odr-text-max-height,none)}
 /* Sticky cells in a collapsed border model do not repaint their borders in
    Chrome or WebKit, so the ruler uses inset shadows. */
 .odr-sheet th{position:sticky;background:var(--odr-sheet-ruler);color:var(--odr-sheet-ruler-text);font:500 12px/1.6 var(--odr-sheet-font);text-align:center;vertical-align:middle;padding:0 4px;white-space:nowrap;user-select:none}

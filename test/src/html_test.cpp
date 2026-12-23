@@ -2739,9 +2739,34 @@ TEST(html, a_cell_the_file_says_to_wrap_wraps) {
       render_sheet(fods_file(fods_row(fods_cell("one", true))), HtmlConfig());
 
   EXPECT_NE(
-      page.find(".c1.c1.c1{vertical-align:top;max-width:0;overflow:hidden}"),
+      page.find(".c1.c1.c1{vertical-align:top;max-width:0;overflow:hidden;"
+                "overflow-wrap:break-word}"),
       std::string::npos);
   EXPECT_NE(page.find(R"(<td class="c1"><x-p )"), std::string::npos);
+}
+
+TEST(html, a_number_in_a_cell_that_wraps_stays_on_one_line) {
+  const std::string page = render_sheet(
+      fods_file(fods_row(R"(<table:table-cell table:style-name="ce2")"
+                         R"( office:value-type="float" office:value="1234567">)"
+                         R"(<text:p>1 234 567</text:p></table:table-cell>)")),
+      HtmlConfig());
+
+  EXPECT_NE(page.find("max-width:0;white-space:nowrap"), std::string::npos);
+  EXPECT_EQ(page.find("overflow-wrap:break-word"), std::string::npos);
+}
+
+TEST(html, wrapped_text_takes_the_height_of_a_merged_cell) {
+  const std::string page = render_sheet(
+      fods_file(fods_row(R"(<table:table-cell table:style-name="ce2")"
+                         R"( table:number-rows-spanned="2")"
+                         R"( table:number-columns-spanned="1")"
+                         R"( office:value-type="string"><text:p>one</text:p>)"
+                         R"(</table:table-cell>)") +
+                fods_row("<table:covered-table-cell/>")),
+      HtmlConfig());
+
+  EXPECT_NE(page.find("--odr-text-height:auto"), std::string::npos);
 }
 
 // #822: what a spreadsheet does with a line too long for its cell — over the
