@@ -7,7 +7,6 @@ import {
   movedPosition,
   movedSpan,
   runsOf,
-  spread,
 } from "../src/sheet-editor/ranges.ts";
 
 test("a row moves with what is inserted ahead of it", () => {
@@ -54,19 +53,6 @@ test("an edit cuts an array's range only part way through it", () => {
   assert.equal(cutsArray(entry, "row", 4, 3, false), true);
   assert.equal(cutsArray(entry, "row", 0, 2, false), false);
   assert.equal(cutsArray({ ...entry, array: null }, "row", 3, 1, true), false);
-});
-
-test("a single row of an array's result repeats, past it is #N/A", () => {
-  const row = {
-    columns: 2,
-    rows: 1,
-    cells: [
-      { type: "number" as const, number: 1 },
-      { type: "number" as const, number: 2 },
-    ],
-  };
-  assert.deepEqual(spread(row, 1, 4), { type: "number", number: 2 });
-  assert.deepEqual(spread(row, 2, 0), { type: "error", text: "#N/A" });
 });
 
 test("rows become runs, the last first", () => {

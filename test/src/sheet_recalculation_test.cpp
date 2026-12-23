@@ -283,6 +283,22 @@ TEST(SheetRecalculation, an_xlsx_result_replaces_the_stale_one) {
   EXPECT_EQ(value_at(saved, 2, 0).text(), "x3");
 }
 
+TEST(SheetRecalculation, an_xlsx_error_without_a_text_reads_as_empty) {
+  const Document document = decode(test::ooxml::workbook(
+      R"(<row r="1"><c r="A1"><v>1</v></c><c r="B1" t="e"/>)"
+      R"(<c r="C1"><f>SUM(A1:B1)+D1</f><v>9</v></c>)"
+      R"(<c r="D1" t="e"><f>A1*2</f></c><c r="E1"><f>ISBLANK(B1)</f></c>)"
+      R"(</row>)"));
+
+  first_sheet(document).set_cell(0, 0, CellValue(6));
+  const Recalculation result = document.as_spreadsheet().recalculate();
+
+  EXPECT_TRUE(result.unevaluated().empty());
+  EXPECT_EQ(value_at(document, 2, 0).number(), 18);
+  EXPECT_EQ(value_at(document, 3, 0).number(), 12);
+  EXPECT_EQ(value_at(document, 4, 0).number(), 1);
+}
+
 TEST(SheetRecalculation, an_array_formula_reads_every_cell_of_its_ranges) {
   const Document document = decode(test::ooxml::workbook(
       R"(<row r="1"><c r="A1"><v>1</v></c><c r="B1"><v>3</v></c>)"

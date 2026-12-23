@@ -244,6 +244,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/formula/formula_localize.cpp"
         "src/odr/internal/formula/formula_text.cpp"
         "src/odr/internal/formula/formula_parser.cpp"
+        "src/odr/internal/formula/formula_recalculator.cpp"
         "src/odr/internal/formula/formula_value.cpp"
         "src/odr/internal/formula/formula_writer.cpp"
         "src/odr/internal/number_format/calendar_names.cpp"

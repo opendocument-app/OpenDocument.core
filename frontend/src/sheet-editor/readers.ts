@@ -3,7 +3,6 @@
 
 import type { CellPosition } from "../../page-api";
 import type { Op } from "../odr.ts";
-import type { FormulaEntry } from "./compute.ts";
 import { STRUCTURE_OPS } from "./ops.ts";
 import {
   bound,
@@ -24,8 +23,9 @@ export interface Reader<Cell = HTMLTableCellElement> extends FormulaPlace {
 }
 
 /// A reader as the log leaves it; `marked` where its result may differ.
-export interface MovedReader<Cell = HTMLTableCellElement>
-  extends Reader<Cell>, FormulaEntry {}
+export interface MovedReader<Cell = HTMLTableCellElement> extends Reader<Cell> {
+  marked: boolean;
+}
 
 /// The cell a `setCell` op of a formula wrote, and what the formula reads
 /// there, so the log can replay it.
@@ -125,7 +125,7 @@ export function movedReaders<Cell>(
 }
 
 /// Marks every one of @p entries that reads a marked one, through others too.
-export function markDependents(entries: FormulaEntry[]) {
+export function markDependents(entries: MovedReader<unknown>[]) {
   let frontier = entries.filter((entry) => entry.marked);
   while (frontier.length > 0) {
     const positions: CellPosition[] = [];

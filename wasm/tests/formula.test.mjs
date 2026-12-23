@@ -9,28 +9,21 @@ const path = process.env.ODR_PAGE_WASM ?? "";
 const num = (number) => ({ type: "number", number });
 const str = (text) => ({ type: "string", text });
 
-/// A sheet `Sheet1` of plain values, keyed `column,row`, and the formulas in
-/// it, which the source computes as it reads them.
+/// A sheet `Sheet1` of plain values and formulas, keyed `column,row`. Gives
+/// what a formula computes in a cell of it.
 function sheetOf(module, cells, settings = {}, syntax = "ooxml") {
+  const formulas = Object.entries(cells)
+    .filter(([, cell]) => cell.formula !== undefined)
+    .map(([key, cell]) => {
+      const [column, row] = key.split(",").map(Number);
+      return { column, row, formula: cell.formula, array: null };
+    });
   const source = {
     sheet: (name) => (name.toLowerCase() === "sheet1" ? 0 : null),
     cell: (sheet, column, row) => {
       const cell = cells[`${column},${row}`];
-      if (cell === undefined) {
-        return { type: "empty" };
-      }
-      if (cell.formula !== undefined) {
-        return module.evaluate(
-          cell.formula,
-          syntax,
-          sheet,
-          column,
-          row,
-          settings,
-          source,
-        );
-      }
-      return cell;
+      // a formula holds nothing ahead of the first step of a cycle
+      return cell?.type === undefined ? { type: "empty" } : cell;
     },
     extent: () => ({ columns: 4, rows: 4 }),
     name: (name) =>
@@ -38,8 +31,17 @@ function sheetOf(module, cells, settings = {}, syntax = "ooxml") {
         name.toLowerCase()
       ] ?? null,
   };
-  return (formula, column = 3, row = 3) =>
-    module.evaluate(formula, syntax, 0, column, row, settings, source);
+  return (formula, column = 3, row = 3, array = null) => {
+    const [values] = module.recalculate(
+      [{ column, row, formula, array }, ...formulas],
+      1,
+      syntax,
+      0,
+      settings,
+      source,
+    );
+    return array === null ? values[0] : values;
+  };
 }
 
 describe(
@@ -95,35 +97,34 @@ describe(
       assert.deepEqual(at("ISNA(B3)"), { type: "boolean", boolean: true });
     });
 
-    it("evaluates again inside a callback, as the page nests a chain", () => {
-      // B1 is a formula that reads A1, so reading it evaluates inside the
-      // evaluation that reads it
-      const chain = {
-        "0,0": { type: "number", number: 4 },
-        "1,0": { formula: "A1*2" },
-      };
-      const at = sheetOf(module, chain);
-      assert.deepEqual(at("B1+1"), { type: "number", number: 9 });
-      assert.deepEqual(at("B1+B1"), { type: "number", number: 16 });
-      const source = {
-        sheet: () => 0,
-        cell: (sheet, column, row) =>
-          column === 1
-            ? module.evaluate("A1*2", "ooxml", 0, 1, 0, {}, source)
-            : { type: "number", number: row + 1 },
-        extent: () => ({ columns: 2, rows: 2 }),
-      };
-      assert.deepEqual(
-        module.evaluateArray("A1:A2+B1", "ooxml", 0, 2, 0, {}, source),
-        {
-          columns: 1,
-          rows: 2,
-          cells: [
-            { type: "number", number: 3 },
-            { type: "number", number: 4 },
-          ],
-        },
-      );
+    it("computes a chain past what one evaluation nests", () => {
+      const chain = { "0,0": num(1) };
+      for (let row = 1; row < 200; ++row) {
+        chain[`0,${row}`] = { formula: `A${row}+1` };
+      }
+      assert.deepEqual(sheetOf(module, chain)("A200"), num(200));
+    });
+
+    it("fills the range of an array formula", () => {
+      const at = sheetOf(module, cells);
+      const range = { columns: 2, rows: 2 };
+      // the one column repeats
+      assert.deepEqual(at("A1:A2+C1", 3, 0, range), [
+        num(4),
+        num(4),
+        num(5),
+        num(5),
+      ]);
+      assert.deepEqual(at("SUM(", 3, 0, range), [null, null, null, null]);
+    });
+
+    it("iterates a cycle where the settings say so", () => {
+      const cycle = { "0,0": { formula: "B1/2+1" }, "1,0": { formula: "A1" } };
+      assert.equal(sheetOf(module, cycle)("A1"), null);
+      const iterated = sheetOf(module, cycle, {
+        iteration: { steps: 100, difference: 0.001 },
+      })("A1");
+      assert.ok(Math.abs(iterated.number - 2) < 0.01, iterated.number);
     });
 
     it("gives no answer where the evaluator has none", () => {
@@ -131,7 +132,7 @@ describe(
       assert.equal(at("NOW()"), null);
       assert.equal(at("NOSUCHFUNCTION(1)"), null);
       assert.equal(at("SUM("), null);
-      assert.equal(module.evaluate("1", "csv", 0, 0, 0, {}, {}), null);
+      assert.equal(module.recalculate([], 0, "csv", 0, {}, {}), null);
     });
 
     it("formats a number with a format code", () => {

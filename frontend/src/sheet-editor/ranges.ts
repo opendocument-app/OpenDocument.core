@@ -2,13 +2,7 @@
 // columns.
 
 import type { CellPosition } from "../../page-api";
-import type {
-  FormulaMatrix,
-  FormulaResult,
-  Op,
-  RowRun,
-  SheetExtent,
-} from "../odr.ts";
+import type { Op, RowRun, SheetExtent } from "../odr.ts";
 import { STRUCTURE_OPS } from "./ops.ts";
 import type { Axis } from "./ops.ts";
 
@@ -57,21 +51,6 @@ export function positionsOf(entry: FormulaPlace): CellPosition[] {
     }
   }
   return result;
-}
-
-/// What an array formula's @p result puts at (@p column, @p row) of its
-/// range: a single row or column repeats, and past the result is `#N/A`.
-export function spread(
-  result: FormulaMatrix,
-  column: number,
-  row: number,
-): FormulaResult {
-  const c = result.columns === 1 ? 0 : column;
-  const r = result.rows === 1 ? 0 : row;
-  if (c >= result.columns || r >= result.rows) {
-    return { type: "error", text: "#N/A" };
-  }
-  return result.cells[r * result.columns + c];
 }
 
 export function readsAny(

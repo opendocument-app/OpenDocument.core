@@ -57,6 +57,10 @@ std::optional<formula::Value> value_of(const CellValue &value,
     }
     return Value{value.number() != 0};
   case ValueType::error:
+    // as LibreOffice reads an xlsx `t="e"` without a `v`
+    if (!value.has_formula() && (!value.has_text() || value.text().empty())) {
+      return Value{formula::Empty{}};
+    }
     if (const std::optional<formula::ErrorType> error =
             value.has_text() ? formula::error_of_text(value.text())
                              : std::nullopt;
