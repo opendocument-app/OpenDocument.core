@@ -57,8 +57,7 @@ public:
   /// outlive this.
   Recalculator(const CellSource *base, Settings settings,
                const std::unordered_map<SheetPosition, FormulaCell> *formulas,
-               std::unordered_set<SheetPosition> stale,
-               std::size_t depth_limit = 64);
+               std::vector<SheetPosition> stale, std::size_t depth_limit = 64);
   Recalculator(const Recalculator &) = delete;
   Recalculator(Recalculator &&) = delete;
   Recalculator &operator=(const Recalculator &) = delete;
@@ -133,10 +132,9 @@ private:
   const CellSource *m_base{nullptr};
   Settings m_settings;
   const std::unordered_map<SheetPosition, FormulaCell> *m_formulas{nullptr};
-  std::unordered_set<SheetPosition> m_stale;
-  std::size_t m_depth_limit{0};
   /// The stale positions in reading order.
-  std::vector<SheetPosition> m_stale_ordered;
+  std::vector<SheetPosition> m_stale;
+  std::size_t m_depth_limit{0};
   std::unordered_map<SheetPosition, std::optional<Value>> m_results;
   std::vector<SheetPosition> m_stack;
   std::vector<SheetPosition> m_ancestors;

@@ -21,22 +21,28 @@ double difference(const Value &before, const Value &after) {
   return before == after ? 0 : std::numeric_limits<double>::infinity();
 }
 
+/// In reading order. A heap, as `std::sort` adds 4 KB to the page module.
+void sort_positions(std::vector<SheetPosition> &positions) {
+  std::ranges::make_heap(positions);
+  std::ranges::sort_heap(positions);
+}
+
 } // namespace
 
 Recalculator::Recalculator(
     const CellSource *base, Settings settings,
     const std::unordered_map<SheetPosition, FormulaCell> *formulas,
-    std::unordered_set<SheetPosition> stale, const std::size_t depth_limit)
+    std::vector<SheetPosition> stale, const std::size_t depth_limit)
     : m_base{base}, m_settings{std::move(settings)}, m_formulas{formulas},
-      m_stale{std::move(stale)}, m_depth_limit{depth_limit},
-      m_stale_ordered(m_stale.begin(), m_stale.end()) {
-  std::ranges::sort(m_stale_ordered);
+      m_stale{std::move(stale)}, m_depth_limit{depth_limit} {
+  sort_positions(m_stale);
 }
 
 std::optional<Value>
 Recalculator::cell(const SheetPosition &position) noexcept {
   const auto formula = m_formulas->find(position);
-  if (!m_stale.contains(position) || formula == m_formulas->end()) {
+  if (formula == m_formulas->end() ||
+      !std::ranges::binary_search(m_stale, position)) {
     return m_base->cell(position);
   }
   if (const auto iterated = m_iterated.find(position);
@@ -118,7 +124,7 @@ bool Recalculator::iterate() {
     return false;
   }
   std::vector<SheetPosition> cells(m_circular.begin(), m_circular.end());
-  std::ranges::sort(cells);
+  sort_positions(cells);
   for (const SheetPosition &position : cells) {
     const std::optional<Value> held = m_base->cell(position);
     m_iterated[position] =
@@ -203,7 +209,7 @@ Recalculator::cycles(const std::vector<SheetPosition> &cells) const {
         }
       }
     }
-    std::ranges::sort(group);
+    sort_positions(group);
     result.push_back(std::move(group));
   }
   std::ranges::reverse(result);
@@ -280,9 +286,8 @@ bool Recalculator::holds_stale(const Area &area) const {
   const TablePosition &from = area.range.from();
   const TablePosition &to = area.range.to();
   for (auto it = std::ranges::lower_bound(
-           m_stale_ordered, SheetPosition(area.sheet, 0, from.row));
-       it != m_stale_ordered.end() && it->sheet == area.sheet &&
-       it->cell.row <= to.row;
+           m_stale, SheetPosition(area.sheet, 0, from.row));
+       it != m_stale.end() && it->sheet == area.sheet && it->cell.row <= to.row;
        ++it) {
     if (it->cell.column >= from.column && it->cell.column <= to.column) {
       return true;

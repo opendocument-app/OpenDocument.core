@@ -216,7 +216,7 @@ internal::recalculate(abstract::Document &document) {
   // every result is computed before any is written: the source reads the
   // results the file caches
   formula::Recalculator cells(&source, recalculating(source.settings()),
-                              &formulas, std::move(stale_set));
+                              &formulas, {stale_set.begin(), stale_set.end()});
   struct Computed final {
     SheetPosition position{};
     std::optional<formula::Value> before{};

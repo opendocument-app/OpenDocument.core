@@ -8,8 +8,8 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace odr::test::formula {
 
@@ -24,7 +24,7 @@ public:
   void formula(const std::uint32_t row, const std::string &text) {
     const SheetPosition position(0, 1, row);
     m_formulas[position].node = parse(text, Syntax::ooxml);
-    m_stale.insert(position);
+    m_stale.push_back(position);
   }
 
   [[nodiscard]] Recalculator recalculator() const {
@@ -35,7 +35,7 @@ private:
   Cells m_base;
   Settings m_settings;
   std::unordered_map<SheetPosition, FormulaCell> m_formulas;
-  std::unordered_set<SheetPosition> m_stale;
+  std::vector<SheetPosition> m_stale;
 };
 
 SheetPosition in_b(const std::uint32_t row) { return {0, 1, row}; }

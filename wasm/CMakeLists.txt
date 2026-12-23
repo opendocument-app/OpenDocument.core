@@ -107,6 +107,8 @@ if (TARGET odr_formula_oz)
             -sENVIRONMENT=web,node
             -sALLOW_MEMORY_GROWTH=1
             -sFILESYSTEM=0
+            # smaller than the default allocator
+            -sMALLOC=emmalloc
             # a chain of formula cells nests evaluations, `depth_limit` deep
             -sSTACK_SIZE=1048576
             -sDYNAMIC_EXECUTION=0

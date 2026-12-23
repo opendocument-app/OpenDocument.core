@@ -302,13 +302,6 @@ export type FormulaResult =
   | { type: "string" | "error"; text: string }
   | { type: "boolean"; boolean: boolean };
 
-/// What an array formula computes, row by row.
-export interface FormulaMatrix {
-  columns: number;
-  rows: number;
-  cells: FormulaResult[];
-}
-
 /// An absent key keeps the default of `formula::Settings`.
 export interface FormulaSettings {
   dialect?: "libreoffice" | "excel";
@@ -342,25 +335,26 @@ export interface FormulaSource {
 }
 
 /// A formula cell the module computes, over `array` where it is an array
-/// formula; one that is not `wanted` only where another reads it.
+/// formula.
 export interface FormulaCell {
   column: number;
   row: number;
   formula: string | null;
   array: { columns: number; rows: number } | null;
-  wanted: boolean;
 }
 
 /// The page's wasm module, `wasm/page/odr_page.cpp`.
 export interface PageModule {
-  /// The results of @p cells, one each, null for one that is not `wanted`.
+  /// What the first @p wanted of @p cells put in their cells, row by row;
+  /// another one computes only where a formula reads it.
   recalculate(
     cells: FormulaCell[],
+    wanted: number,
     syntax: string,
     sheet: number,
     settings: FormulaSettings,
     source: FormulaSource,
-  ): (FormulaResult | FormulaMatrix | null)[];
+  ): (FormulaResult | null)[][];
   format(
     number: number,
     code: string,

@@ -3,13 +3,13 @@
 
 import type { CellPosition } from "../../page-api";
 import { odr } from "../odr.ts";
-import type { CellValue, FormulaMatrix, FormulaResult } from "../odr.ts";
+import type { CellValue } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import { evaluate } from "./evaluation.ts";
 import { evaluatorOf } from "./evaluator.ts";
 import type { SheetEvaluator } from "./evaluator.ts";
 import type { SheetLog } from "./log.ts";
-import { arrayOf, positionsOf, spread } from "./ranges.ts";
+import { arrayOf, positionsOf } from "./ranges.ts";
 import { boxesOf, markDependents, movedReaders } from "./readers.ts";
 import type { MovedReader, Reader } from "./readers.ts";
 
@@ -222,22 +222,13 @@ export class Formulas {
     const shown = new Set<HTMLTableCellElement>();
     const cells: CellPosition[] = [];
     marked.forEach((entry) => {
-      const result = answers.get(entry);
-      positionsOf(entry).forEach((at) => {
+      const results = answers.get(entry);
+      positionsOf(entry).forEach((at, i) => {
         const cell = this.sheet.api.cellAt(at.column, at.row);
         if (cell === null) {
           return;
         }
-        const element =
-          result === undefined || result === null
-            ? null
-            : entry.array === null
-              ? (result as FormulaResult)
-              : spread(
-                  result as FormulaMatrix,
-                  at.column - entry.at.column,
-                  at.row - entry.at.row,
-                );
+        const element = results?.[i] ?? null;
         const value =
           element === null ? null : evaluator!.toShown(cell, element);
         if (value !== null) {

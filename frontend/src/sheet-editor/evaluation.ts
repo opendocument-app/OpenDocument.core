@@ -3,7 +3,6 @@
 
 import type {
   CellValue,
-  FormulaMatrix,
   FormulaName,
   FormulaResult,
   FormulaSource,
@@ -32,8 +31,9 @@ function expressionOf(names: FormulaName[], name: string, at: number) {
   return global;
 }
 
-/// Computes the marked formula cells of @p entries. Returns each marked
-/// entry's result, null where the evaluator has none: also in a cycle.
+/// Computes the marked formula cells of @p entries. Returns what each marked
+/// entry puts at its positions, null where the evaluator has no answer: also
+/// in a cycle.
 /// @p computed is what the cells showed before a result went into them.
 export function evaluate(
   sheet: EditedSheet,
@@ -42,11 +42,12 @@ export function evaluate(
   entries: MovedReader[],
   names: FormulaName[],
 ) {
+  const marked = entries.filter((entry) => entry.marked);
   // a formula without a result, which the file left to a reader, computes
   // where another reads it
-  const stale = entries.filter(
+  const unanswered = entries.filter(
     (entry) =>
-      entry.marked ||
+      !entry.marked &&
       sheet.shownValue(entry.cell, entry.at.column, entry.at.row).type ===
         "empty",
   );
@@ -58,25 +59,19 @@ export function evaluate(
       25569,
   });
   const answers = evaluator.module!.recalculate(
-    stale.map((entry) => ({
+    marked.concat(unanswered).map((entry) => ({
       column: entry.at.column,
       row: entry.at.row,
       formula: entry.formula,
       array: entry.array,
-      wanted: entry.marked,
     })),
+    marked.length,
     evaluator.syntax,
     sheet.id,
     settings,
-    new PageCells(sheet, evaluator, computed, stale, names),
+    new PageCells(sheet, evaluator, computed, marked, names),
   );
-  const results = new Map<MovedReader, FormulaResult | FormulaMatrix | null>();
-  stale.forEach((entry, i) => {
-    if (entry.marked) {
-      results.set(entry, answers[i]);
-    }
-  });
-  return results;
+  return new Map(marked.map((entry, i) => [entry, answers[i]]));
 }
 
 class PageCells implements FormulaSource {
@@ -91,16 +86,14 @@ class PageCells implements FormulaSource {
     edited: EditedSheet,
     evaluator: SheetEvaluator,
     computed: Map<HTMLTableCellElement, CellValue>,
-    stale: MovedReader[],
+    marked: MovedReader[],
     names: FormulaName[],
   ) {
     this.edited = edited;
     this.evaluator = evaluator;
     this.computed = computed;
     this.names = names;
-    this.marked = new Set(
-      stale.filter((entry) => entry.marked).map((entry) => entry.cell),
-    );
+    this.marked = new Set(marked.map((entry) => entry.cell));
   }
 
   name(name: string, sheet: number) {

@@ -24,7 +24,6 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -52,6 +51,10 @@ template <typename T> void read(const val &object, const char *key, T &target) {
   if (const val value = object[key]; !is_absent(value)) {
     target = value.as<T>();
   }
+}
+
+std::uint32_t count_of(const val &object, const char *key) {
+  return object[key].as<std::uint32_t>();
 }
 
 /// A plain object with the keys of `formula::Settings`; an absent key keeps
@@ -207,51 +210,45 @@ private:
 /// How deep one evaluation nests in another, on the stack `STACK_SIZE` sets.
 constexpr std::size_t depth_limit = 16;
 
-/// The results of `cells`, one each: null where the evaluator has none, a
-/// value, or `{columns, rows, cells}` for an array formula, its cells row by
-/// row. A cell is `{column, row, formula, array, wanted}`: `array` is
-/// `{columns, rows}` or null, and one that is not `wanted` gets null and is
-/// computed only where another reads it. `source` gives every other cell, and
-/// what one of `cells` holds ahead of the first step of a cycle.
-val recalculate(const val &cells, const std::string &syntax,
-                const std::uint32_t sheet, const val &settings,
-                const val &source) {
+/// The results of the first @p wanted of @p cells: for each a list of what its
+/// cell holds, or the cells of its range row by row, null where the evaluator
+/// has no answer. A cell is `{column, row, formula, array}`, `array` being
+/// `{columns, rows}` or null; one past the wanted ones computes only where
+/// another reads it. `source` gives every other cell, and what one of @p cells
+/// holds ahead of the first step of a cycle.
+val recalculate(const val &cells, const std::uint32_t wanted,
+                const std::string &syntax, const std::uint32_t sheet,
+                const val &settings, const val &source) {
   const std::optional<formula::Syntax> file_syntax = syntax_of(syntax);
   if (!file_syntax.has_value()) {
     return val::null();
   }
-  const auto count = cells["length"].as<std::uint32_t>();
 
+  const std::uint32_t count = count_of(cells, "length");
+  std::vector<formula::FormulaSpan> spans;
+  std::vector<SheetPosition> stale;
   std::unordered_map<SheetPosition, formula::FormulaCell> formulas;
-  std::unordered_set<SheetPosition> stale;
-  std::vector<std::optional<SheetPosition>> wanted;
-  wanted.reserve(count);
   for (std::uint32_t i = 0; i < count; ++i) {
     const val cell = cells[i];
-    const SheetPosition position(sheet, cell["column"].as<std::uint32_t>(),
-                                 cell["row"].as<std::uint32_t>());
-    wanted.push_back(cell["wanted"].as<bool>() ? std::optional(position)
-                                               : std::nullopt);
+    const SheetPosition position(sheet, count_of(cell, "column"),
+                                 count_of(cell, "row"));
     formula::FormulaCell entry;
     if (const val expression = cell["formula"]; !is_absent(expression)) {
       entry.node = formula::parse(expression.as<std::string>(), *file_syntax);
     }
+    formula::FormulaSpan span{position, TableDimensions(1, 1), true};
     if (const val array = cell["array"]; !is_absent(array)) {
-      entry.array = formula::FormulaSpan{
-          position,
-          TableDimensions(array["rows"].as<std::uint32_t>(),
-                          array["columns"].as<std::uint32_t>()),
-          true};
-      formula::for_each_position(*entry.array, [&](const SheetPosition &at) {
-        stale.insert(at);
-        if (at != position) {
-          formulas.insert_or_assign(
-              at, formula::FormulaCell{std::nullopt, false, true, entry.array});
-        }
-      });
+      span.size =
+          TableDimensions(count_of(array, "rows"), count_of(array, "columns"));
+      entry.array = span;
     }
-    stale.insert(position);
-    formulas.insert_or_assign(position, std::move(entry));
+    formula::for_each_position(span, [&](const SheetPosition &at) {
+      stale.push_back(at);
+      formulas[at] =
+          formula::FormulaCell{std::nullopt, false, true, entry.array};
+    });
+    spans.push_back(span);
+    formulas[position] = std::move(entry);
   }
 
   const JsCellSource base(source, *file_syntax);
@@ -259,43 +256,23 @@ val recalculate(const val &cells, const std::string &syntax,
   computing.random = page_random;
   formula::Recalculator recalculator(&base, std::move(computing), &formulas,
                                      std::move(stale), depth_limit);
-  const auto compute_all = [&] {
-    for (const std::optional<SheetPosition> &position : wanted) {
-      if (position.has_value()) {
-        static_cast<void>(recalculator.compute(*position));
-      }
+  bool iterated = false;
+  do {
+    for (std::uint32_t i = 0; i < wanted; ++i) {
+      static_cast<void>(recalculator.compute(spans[i].first));
     }
-  };
-  compute_all();
-  if (recalculator.iterate()) {
-    compute_all();
-  }
+    iterated = !iterated && recalculator.iterate();
+  } while (iterated);
 
   val out = val::array();
-  const auto result_at = [&](const SheetPosition &position) {
-    const std::optional<formula::Value> value = recalculator.cell(position);
-    return value.has_value() ? to_js(*value) : val::null();
-  };
-  for (const std::optional<SheetPosition> &position : wanted) {
-    if (!position.has_value()) {
-      out.call<void>("push", val::null());
-      continue;
-    }
-    const std::optional<formula::FormulaSpan> &array =
-        formulas.at(*position).array;
-    if (!array.has_value() || !recalculator.cell(*position).has_value()) {
-      out.call<void>("push", result_at(*position));
-      continue;
-    }
+  for (std::uint32_t i = 0; i < wanted; ++i) {
     val values = val::array();
-    formula::for_each_position(*array, [&](const SheetPosition &at) {
-      values.call<void>("push", result_at(at));
+    formula::for_each_position(spans[i], [&](const SheetPosition &at) {
+      const std::optional<formula::Value> value = recalculator.cell(at);
+      values.call<void>("push",
+                        value.has_value() ? to_js(*value) : val::null());
     });
-    val matrix = val::object();
-    matrix.set("columns", array->size.columns);
-    matrix.set("rows", array->size.rows);
-    matrix.set("cells", values);
-    out.call<void>("push", matrix);
+    out.set(i, values);
   }
   return out;
 }

@@ -16,7 +16,7 @@ function sheetOf(module, cells, settings = {}, syntax = "ooxml") {
     .filter(([, cell]) => cell.formula !== undefined)
     .map(([key, cell]) => {
       const [column, row] = key.split(",").map(Number);
-      return { column, row, formula: cell.formula, array: null, wanted: false };
+      return { column, row, formula: cell.formula, array: null };
     });
   const source = {
     sheet: (name) => (name.toLowerCase() === "sheet1" ? 0 : null),
@@ -31,14 +31,17 @@ function sheetOf(module, cells, settings = {}, syntax = "ooxml") {
         name.toLowerCase()
       ] ?? null,
   };
-  return (formula, column = 3, row = 3, array = null) =>
-    module.recalculate(
-      [{ column, row, formula, array, wanted: true }, ...formulas],
+  return (formula, column = 3, row = 3, array = null) => {
+    const [values] = module.recalculate(
+      [{ column, row, formula, array }, ...formulas],
+      1,
       syntax,
       0,
       settings,
       source,
-    )[0];
+    );
+    return array === null ? values[0] : values;
+  };
 }
 
 describe(
@@ -104,12 +107,15 @@ describe(
 
     it("fills the range of an array formula", () => {
       const at = sheetOf(module, cells);
-      assert.deepEqual(at("A1:A2+C1", 3, 0, { columns: 1, rows: 2 }), {
-        columns: 1,
-        rows: 2,
-        cells: [num(4), num(5)],
-      });
-      assert.equal(at("SUM(", 3, 0, { columns: 1, rows: 2 }), null);
+      const range = { columns: 2, rows: 2 };
+      // the one column repeats
+      assert.deepEqual(at("A1:A2+C1", 3, 0, range), [
+        num(4),
+        num(4),
+        num(5),
+        num(5),
+      ]);
+      assert.deepEqual(at("SUM(", 3, 0, range), [null, null, null, null]);
     });
 
     it("iterates a cycle where the settings say so", () => {
@@ -126,7 +132,7 @@ describe(
       assert.equal(at("NOW()"), null);
       assert.equal(at("NOSUCHFUNCTION(1)"), null);
       assert.equal(at("SUM("), null);
-      assert.equal(module.recalculate([], "csv", 0, {}, {}), null);
+      assert.equal(module.recalculate([], 0, "csv", 0, {}, {}), null);
     });
 
     it("formats a number with a format code", () => {
