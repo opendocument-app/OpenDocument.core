@@ -457,6 +457,17 @@ TEST(MarkdownEdit, a_level_counts_from_the_item_the_list_ends_with) {
   }
 }
 
+TEST(MarkdownEdit, an_item_left_with_an_empty_quote_saves) {
+  const Document doc = document("- a\n  - > b\n- c\n");
+  EditReplay replay(doc);
+  const nlohmann::json result = replay.apply(
+      envelope({{{"op", "removeElement"}, {"id", paragraphs(doc)[1]}}}));
+  EXPECT_EQ(paragraphs(document(saved(doc))).size(), 2);
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), "- a\n  - > b\n- c\n");
+}
+
 TEST(MarkdownEdit, a_list_starts_again_where_it_is_cut) {
   const Document doc = document("1. a\n2. b\n");
   EditReplay replay(doc);
