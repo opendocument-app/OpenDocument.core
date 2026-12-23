@@ -1,2 +1,2 @@
 // The sheet editor.
-import "./start";
+import "./start.ts";

@@ -20,20 +20,26 @@ frames and comments are in [object editing](object-editing.md).
 
 | Part | Holds |
 |---|---|
-| `model` | runs, paragraphs, pages and their ids |
-| `caret` | the caret and the selection as places in runs |
-| `lists` | labels, numbers, and what is in a list |
-| `steps` | the builders of `{ops, apply, revert}` |
-| `tables` | the same for tables, rows and columns |
-| `session` | the log, undo, and the edits of others |
-| `format` | the style of the selection, frame boxes |
-| `input` | typing, deleting, pasting, composition |
-| `start` | slides and objects; attaches to `odr.editing` |
+| `model`, `caret` | runs, paragraphs, pages and their ids; the caret and the selection as places in runs |
+| `steps` | what a step is, `{ops, apply, revert}`, and the steps on runs and their text |
+| `paragraphs`, `styles`, `tables`, `pictures`, `comments`, `slides`, `strokes`, `frames` | the steps on each; from `pictures` on also the gestures |
+| `lists`, `numbering` | what is in a list, its labels and numbers |
+| `list-changes`, `list-gestures` | the steps on lists; making one and moving in one |
+| `removed` | what the page took away, which a restore puts back |
+| `edits`, `deleting` | a range replaced, a split, an object at the caret; what a delete key takes |
+| `input`, `composition`, `keys` | typing and pasting; what the browser writes itself; Escape and Tab |
+| `format`, `marks` | the style of the selection; marks on a range, and the one that waits at the caret |
+| `table-gestures`, `gestures` | inserting and removing tables, rows and columns; what such gestures share |
+| `history`, `inverse`, `coalesce` | the log and undo; what takes an op back; what a save carries |
+| `remote`, `presence` | the edits of others; the selections of others and the page's own |
+| `values`, `frame-geometry` | CSS lengths and colours; the box of a dragged frame |
+| `start` | adds the listeners and attaches to `odr.editing` |
 
-They import from one another, a cycle among them included: nothing of another
+They import from one another, cycles among them included: nothing of another
 part is called while the modules load. What more than one part writes is in
-`state`. `start` does nothing on a page that holds nothing to edit; else it
-adds the listeners of `format` and `input` and attaches the editor.
+`state`. `numbering`, `inverse`, `coalesce`, `values` and `frame-geometry`
+touch no page, and `frontend/test` runs them on Node. `start` does nothing on
+a page that holds nothing to edit.
 
 ## Text
 

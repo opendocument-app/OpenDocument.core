@@ -1,0 +1,42 @@
+// CSS values as the wire spells them.
+
+/// `#rrggbb` for a computed `rgb(…)`, null for a transparent one.
+export function hexOf(computed: string) {
+  const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(
+    computed,
+  );
+  if (match === null || (match[4] !== undefined && Number(match[4]) === 0)) {
+    return null;
+  }
+  let hex = "#";
+  for (let i = 1; i <= 3; ++i) {
+    hex += `0${Number(match[i]).toString(16)}`.slice(-2);
+  }
+  return hex;
+}
+
+// CSS pixels per unit of the lengths the renderer writes
+const pixelsPer: Record<string, number> = {
+  px: 1,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6,
+  pt: 96 / 72,
+  pc: 16,
+};
+
+/// The CSS @p length in pixels, @p fallback where it is no fixed one.
+export function pixels(length: string, fallback: number) {
+  const match = /^(-?[0-9.]+)([a-z]+)$/.exec(length);
+  return match !== null && pixelsPer[match[2]] !== undefined
+    ? parseFloat(match[1]) * pixelsPer[match[2]]
+    : fallback;
+}
+
+/// @p px CSS pixels in centimetres, as `setFrameBox` takes them.
+export function centimetres(px: number) {
+  return `${String(Math.round((px * 2540) / 96) / 1000)}cm`;
+}
+
+export const FIXED_LENGTH = /^-?(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/;

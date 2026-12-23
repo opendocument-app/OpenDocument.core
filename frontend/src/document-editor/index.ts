@@ -1,2 +1,2 @@
 // The text editor.
-import "./start";
+import "./start.ts";

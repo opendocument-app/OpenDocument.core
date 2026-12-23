@@ -1,3 +1,3 @@
 // The editing mode, and what is drawn over the text.
-import "./editing";
-import "./highlight";
+import "./editing.ts";
+import "./highlight.ts";

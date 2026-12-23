@@ -18,12 +18,16 @@ share on it beside the API.
 esbuild drops the types without checking them. `npm run check` checks them,
 after `npm ci` here, and so does CI.
 
+`test/` holds the unit tests of what needs no page: `npm test`, on Node 22.18 or
+later, which runs TypeScript as it is. That is why an import states the `.ts`.
+
 A bundle is one feature, and `src/odr/internal/html/frontend.cpp` decides which
 view gets which. Bundles share nothing but `window.odr`: what two of them import
 is in both.
 
 `cmake/bundles.cmake` lists the scripts and the stylesheets and runs esbuild, a
 single program that needs no Node. It bundles, minifies, and rewrites syntax
-that an old WebView does not know. It adds no missing browser API.
+that an old WebView does not know. It adds no missing browser API, and refuses
+destructuring, which it cannot rewrite; `npm run check` does not notice that.
 
 The checks that run the scripts are in [`test/browser`](../test/browser/README.md).

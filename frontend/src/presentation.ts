@@ -3,7 +3,7 @@
 // zoom, edits and selection stay as they are.
 
 import type { PresentationState } from "../page-api";
-import { odr } from "./odr";
+import { odr } from "./odr.ts";
 
 type Direction = "left" | "right" | "up" | "down";
 

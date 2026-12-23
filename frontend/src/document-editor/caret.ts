@@ -1,27 +1,27 @@
 // Where the caret and the selection are: a place is a run and an offset into
 // its text, or a paragraph that holds none.
 
+import type { Boundary } from "../odr.ts";
 import {
-  root,
-  viewAdapter,
-  selectSource,
-  runOf,
-  FIELD,
-  MARKER,
-  LINE,
-  fieldOf,
-  paragraphOf,
-  runsOf,
+  addressed,
   breaksOf,
+  FIELD,
+  fieldOf,
   isListBox,
+  LINE,
+  MARKER,
   paragraphAfter,
-} from "./model";
-import type { Boundary } from "../odr";
-import { frameOf } from "./start";
-import { state } from "./state";
+  paragraphOf,
+  root,
+  runOf,
+  runsOf,
+  selectSource,
+  viewAdapter,
+} from "./model.ts";
+import { state } from "./state.ts";
 
 /// A run and the paragraph it is in; without a run, the paragraph's edge.
-export interface Edge {
+interface Edge {
   run: HTMLElement | null;
   paragraph: HTMLElement;
 }
@@ -37,7 +37,7 @@ export interface RunPlace extends RunEdge {
 }
 
 /// A place in a paragraph and in none of its runs.
-export interface ParagraphPlace extends Edge {
+interface ParagraphPlace extends Edge {
   run: null;
   offset: number;
   /// What an edit put in, right after which the caret goes.
@@ -57,7 +57,7 @@ export interface Span {
 }
 
 /// What states the ranges an event is about, none where it has no such.
-export type RangeSource = Partial<Pick<InputEvent, "getTargetRanges">>;
+type RangeSource = Partial<Pick<InputEvent, "getTargetRanges">>;
 
 export function isCollapsed(at: Span) {
   return samePlace(at.start, at.end);
@@ -597,6 +597,27 @@ export function boundary(from: Edge, to: Edge): Span {
   };
 }
 
+/// The picture or drawing @p range covers whole, with no text beside it;
+/// null for any other range.
+function frameOf(range: Range) {
+  const fragment = range.cloneContents();
+  if (fragment.textContent !== "") {
+    return null;
+  }
+  // the edges of the runs and paragraphs around it are cloned too
+  const whole = Array.from(fragment.querySelectorAll("[data-odr-id]")).filter(
+    (element) => element.tagName !== "X-S" && element.tagName !== "X-P",
+  );
+  if (
+    whole.length === 0 ||
+    !whole.every((element) => whole[0].contains(element))
+  ) {
+    return null;
+  }
+  const frame = addressed(whole[0].getAttribute("data-odr-id"));
+  return frame !== null && removableWhole(frame) ? frame : null;
+}
+
 /// The object @p range holds and nothing else: a picture, a frame on a
 /// slide or a table, which takes along the frame it is all of, as
 /// `Document::remove` does; null for any other range.
@@ -674,4 +695,19 @@ export function selectedIn(selector: string) {
   const found =
     element === null ? null : element.closest<HTMLElement>(selector);
   return found !== null && root.contains(found) ? found : null;
+}
+
+/// The paragraphs @p at reaches, in document order; null where one between
+/// its ends cannot be named.
+export function paragraphsAt(at: Span): HTMLElement[] | null {
+  const first = at.start.paragraph;
+  const last = at.end.paragraph;
+  if (first === null || last === null) {
+    return null;
+  }
+  if (first === last) {
+    return [first];
+  }
+  const between = paragraphsBetween(first, last);
+  return between === null ? null : [first].concat(between, [last]);
 }

@@ -3,8 +3,8 @@
 // `HtmlConfig::host_origin`: the same to the page around this frame, which
 // also calls the API of this page (`editing.md` decision 2).
 
-import { odr } from "./odr";
-import type { Page } from "./odr";
+import { odr } from "./odr.ts";
+import type { Page } from "./odr.ts";
 
 type Methods = Record<string, (...args: unknown[]) => unknown>;
 

@@ -2,8 +2,7 @@
 // theme shows for it.
 
 import type { FormatStyle } from "../../page-api";
-import { odr } from "../odr";
-import type { RowRun } from "../odr";
+import { odr } from "../odr.ts";
 
 export type SheetToggle = "bold" | "italic" | "underline" | "strikethrough";
 
@@ -34,6 +33,7 @@ export function setAttribute(
     cell.setAttribute(name, value);
   }
 }
+
 export const TOGGLES: string[] = [
   "bold",
   "italic",
@@ -352,23 +352,4 @@ export function valid(style: FormatStyle) {
     }
     return false;
   });
-}
-
-/// @p rows as runs of neighbours, the last one first, so that deleting one
-/// moves none of the others.
-export function runsOf(rows: number[]) {
-  const runs: RowRun[] = [];
-  rows
-    .slice()
-    .sort((one, other) => other - one)
-    .forEach((row) => {
-      const run = runs[runs.length - 1];
-      if (run !== undefined && run.index === row + 1) {
-        run.index = row;
-        run.count += 1;
-      } else {
-        runs.push({ index: row, count: 1 });
-      }
-    });
-  return runs;
 }

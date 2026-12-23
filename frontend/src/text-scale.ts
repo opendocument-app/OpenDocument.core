@@ -1,7 +1,7 @@
 // The text of a text document larger or smaller, its lines wrapped anew; see
 // `docs/design/pagination.md`.
 
-import { odr } from "./odr";
+import { odr } from "./odr.ts";
 
 let root: HTMLElement;
 let source: HTMLElement;

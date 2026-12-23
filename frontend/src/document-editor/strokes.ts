@@ -1,0 +1,167 @@
+// The lines of the pen: where they go, and putting one in.
+
+import { odr } from "../odr.ts";
+import type { Op, Stroke, Strokes } from "../odr.ts";
+import type { ElementId } from "../../page-api";
+import { finishComposition } from "./composition.ts";
+import { structureAllowed } from "./gestures.ts";
+import { perform, unordered } from "./history.ts";
+import {
+  idOf,
+  MARKER,
+  mint,
+  modelOf,
+  offers,
+  pageIdOf,
+  pages,
+  takesNoRoom,
+  viewAdapter,
+  withView,
+} from "./model.ts";
+import { removeElement } from "./removed.ts";
+import { state } from "./state.ts";
+import type { ElementStep } from "./steps.ts";
+
+/// @p stroke, as `strokeFrame` takes it, on @p layer: a page, or a paragraph,
+/// ahead of whose text it then stands as in the file.
+export function insertStroke(
+  layer: HTMLElement,
+  stroke: Stroke,
+  given?: ElementId,
+): ElementStep {
+  const onPage = layer.hasAttribute("data-odr-page");
+  const id = given === undefined ? mint() : given;
+  const op: Op = {
+    op: "insertStroke",
+    id,
+    points: stroke.points,
+    color: stroke.color,
+    width: stroke.width,
+  };
+  if (onPage) {
+    op.page = pageIdOf(layer);
+  } else {
+    op.paragraph = idOf(layer);
+  }
+  const frame = odr.editing.strokeFrame(stroke);
+  frame.setAttribute("data-odr-id", String(id));
+  return {
+    element: frame,
+    ops: [op],
+    apply() {
+      const own = given === undefined ? null : unordered(layer);
+      let next: Node | null = onPage ? own : layer.firstChild;
+      // past the lines drawn before, to lie over them
+      while (
+        !onPage &&
+        next !== own &&
+        next !== null &&
+        next.nodeType === 1 &&
+        ((next as Element).matches(MARKER) || takesNoRoom(next))
+      ) {
+        next = next.nextSibling;
+      }
+      layer.insertBefore(frame, next);
+    },
+    revert() {
+      frame.remove();
+    },
+  };
+}
+
+/// What holds the text of a text document, or null.
+function textRoot() {
+  return document.querySelector("[data-odr-pagination]");
+}
+
+/// The paragraph shown in @p text a line drawn from @p event on hangs on:
+/// the nearest one, not of a comment or a text box, nor one that goes on from
+/// the page before: a line is placed from where its paragraph starts.
+function nearestParagraph(
+  text: Element,
+  event: MouseEvent,
+): HTMLElement | null {
+  const view = viewAdapter();
+  let nearest: HTMLElement | null = null;
+  let least = Infinity;
+  text
+    .querySelectorAll<HTMLElement>(
+      view ? "x-p[data-odr-source-id]" : "x-p[data-odr-id]",
+    )
+    .forEach((paragraph) => {
+      const box = paragraph.getBoundingClientRect();
+      if (
+        box.height === 0 ||
+        paragraph.closest("aside,.odr-text-frame") !== null ||
+        (view && view.mapping(paragraph)!.start > 0)
+      ) {
+        return;
+      }
+      const away = Math.hypot(
+        Math.max(box.left - event.clientX, 0, event.clientX - box.right),
+        Math.max(box.top - event.clientY, 0, event.clientY - box.bottom),
+      );
+      if (away < least) {
+        nearest = paragraph;
+        least = away;
+      }
+    });
+  return nearest;
+}
+
+export const strokes: Strokes = {
+  offered() {
+    return (
+      odr.editing.scope() !== "paragraph" &&
+      offers("data-odr-inserts", "stroke") &&
+      (pages().length > 0 || textRoot() !== null)
+    );
+  },
+  ready(detail) {
+    if (!structureAllowed(detail, "stroke")) {
+      return false;
+    }
+    if (pages().length === 0 && textRoot() === null) {
+      odr.editing.refuse("unsupportedEdit", detail);
+      return false;
+    }
+    finishComposition();
+    return true;
+  },
+  layerAt(event) {
+    const text = textRoot();
+    if (text !== null) {
+      const shown = viewAdapter()
+        ? (event.target as Element).closest(".odr-pagination-page")
+        : text;
+      return shown === null || !text.contains(event.target as Element)
+        ? null
+        : odr.editing.getTool() === "eraser"
+          ? (shown as HTMLElement)
+          : nearestParagraph(shown, event);
+    }
+    const page = (event.target as Element).closest<HTMLElement>(
+      "[data-odr-page]",
+    );
+    return pages().indexOf(page!) === -1 ? null : page;
+  },
+  insert(layer, stroke) {
+    const model = modelOf(layer);
+    // another participant may have taken it meanwhile
+    if (model === null || !model.isConnected) {
+      return;
+    }
+    state.gesture += 1;
+    perform(insertStroke(model, stroke));
+  },
+  erase(frames) {
+    state.gesture += 1;
+    // one after the other, or an undo would put one ahead of a neighbour
+    // still gone; the view may show others after the first
+    withView(() => {
+      frames.map(modelOf).forEach((frame) => {
+        perform(removeElement(frame!));
+      });
+    });
+  },
+};

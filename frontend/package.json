@@ -5,11 +5,13 @@
   "description": "What checks and formats the page scripts. Building them needs none of it.",
   "type": "module",
   "scripts": {
-    "check": "tsc",
+    "check": "tsc && tsc -p test",
+    "test": "node --test \"test/*.test.ts\"",
     "format": "cd .. && prettier --write \"**/*.{js,cjs,mjs,ts,css}\"",
     "format:check": "cd .. && prettier --check \"**/*.{js,cjs,mjs,ts,css}\""
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "prettier": "3.10.3",
     "typescript": "^6.0.3"
   }

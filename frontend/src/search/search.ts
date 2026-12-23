@@ -1,10 +1,10 @@
-import { odr } from "../odr";
-import type { BlockPiece, PendingChunk, WalkerOptions } from "../odr";
+// `odr.search`: finding a keyword, and stepping through its hits.
 
-interface MarkedHit {
-  marks: HTMLElement[];
-  chunk?: undefined;
-}
+import { odr } from "../odr.ts";
+import type { PendingChunk } from "../odr.ts";
+import { count, fold, foldText } from "./fold.ts";
+import { markIn } from "./marks.ts";
+import type { MarkedHit } from "./marks.ts";
 
 interface CountedHit {
   marks?: undefined;
@@ -17,27 +17,6 @@ type Hit = MarkedHit | CountedHit;
 /// What tells where a hit is.
 type HitPlace =
   Pick<MarkedHit, "marks" | "chunk"> | Pick<CountedHit, "marks" | "chunk">;
-
-interface Folded {
-  text: string;
-  map: number[] | null;
-}
-
-interface FoldedPiece extends BlockPiece {
-  map: number[] | null;
-}
-
-interface FoldedBlock {
-  text: string;
-  pieces: FoldedPiece[];
-}
-
-/// The part `[from, to)` of a text node a hit covers.
-interface Slice {
-  node: Text;
-  from: number;
-  to: number;
-}
 
 // The hits in document order: `{marks}` for a hit in the DOM, and
 // `{chunk, count}` for the hits of a chunk that has not loaded, which the
@@ -54,196 +33,8 @@ let complete = true;
 let generation = 0;
 let done: ((found: number | null) => void)[] = [];
 
-const foldedCharacters: Record<string, string> = {};
-
-// Case- and diacritic-folded: one character at a time, so the fold of a
-// text is the folds of its characters. Every space folds to one: the page
-// holds a tab as is, and a keyword is typed without one.
-function foldCharacter(character: string) {
-  let folded = foldedCharacters[character];
-  if (folded === undefined) {
-    folded = foldedCharacters[character] = character
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[\t\n\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ")
-      .toLowerCase();
-  }
-  return folded;
-}
-
-// A character as `fold` takes it: a surrogate pair is one.
-const characters = /[\ud800-\udbff][\udc00-\udfff]|[^\x00-\x7f]/g;
-
-// `fold` with no map, for the text of a chunk: an ASCII character folds by
-// `toLowerCase` of the whole text, which is far faster. A `\n` is where the
-// text of a block ends, so it stays.
-function foldText(text: string) {
-  return text
-    .replace(characters, foldCharacter)
-    .replace(/\t/g, " ")
-    .toLowerCase();
-}
-
 // `viewport.js` keeps the index text folded, because only a search reads it.
 odr.foldSearchText = foldText;
-
-const ascii = /^[\x00-\x7f]*$/;
-
-// The folded `text` plus a folded-index to source-index map (with an end
-// sentinel), so a match maps back onto the source string. Folding per
-// character is what keeps that map right when a character folds to none or
-// to several. ASCII folds one to one, so its map is null, the identity.
-function fold(text: string): Folded {
-  if (ascii.test(text)) {
-    return { text: text.replace(/[\t\n]/g, " ").toLowerCase(), map: null };
-  }
-  let folded = "";
-  const map: number[] = [];
-  for (let i = 0; i < text.length; ++i) {
-    const unit = text.charCodeAt(i);
-    const pair =
-      unit >= 0xd800 &&
-      unit <= 0xdbff &&
-      i + 1 < text.length &&
-      text.charCodeAt(i + 1) >= 0xdc00 &&
-      text.charCodeAt(i + 1) <= 0xdfff;
-    const character = foldCharacter(pair ? text.substr(i, 2) : text[i]);
-    for (let j = 0; j < character.length; ++j) {
-      map.push(i);
-    }
-    folded += character;
-    if (pair) {
-      ++i;
-    }
-  }
-  map.push(text.length);
-  return { text: folded, map };
-}
-
-// A search's own marks are not text it searches: a chunk that loads while
-// a keyword is highlighted is marked beside the marks of the others. A line
-// break stands between two words.
-const options: WalkerOptions = {
-  reject(element) {
-    return element.nodeName === "MARK";
-  },
-  atom(element) {
-    return element.nodeName === "BR" ? " " : null;
-  },
-};
-
-// One folded string per block (`odr.blocks`), each piece of it mapped back
-// onto the text node it came from.
-function blocks(root: Node) {
-  return odr.blocks.collect(root, options).map((block) => {
-    const folded: FoldedBlock = { text: "", pieces: [] };
-    block.pieces.forEach((piece) => {
-      const text = fold(odr.blocks.textOf(piece.node, options));
-      folded.pieces.push({
-        node: piece.node,
-        begin: folded.text.length,
-        end: folded.text.length + text.text.length,
-        map: text.map,
-      });
-      folded.text += text.text;
-    });
-    return folded;
-  });
-}
-
-// Wraps `[from, to)` of a text node. Applied back to front within a node, so
-// the split never moves an offset still to be used.
-function wrap(node: Text, from: number, to: number) {
-  const match = node.splitText(from);
-  match.splitText(to - from);
-  const mark = document.createElement("mark");
-  mark.className = "highlight";
-  match.parentNode!.replaceChild(mark, match);
-  mark.appendChild(match);
-  return mark;
-}
-
-const inner = /[\u1160-\u11ff\u3099\u309a]/;
-
-// Where `needle` is in `text` from `from` on, -1 for nowhere. A match that
-// ends within a syllable or a voiced kana, which fold to several, is none.
-function find(text: string, needle: string, from: number) {
-  let at = text.indexOf(needle, from);
-  while (at !== -1 && inner.test(text.charAt(at + needle.length))) {
-    at = text.indexOf(needle, at + 1);
-  }
-  return at;
-}
-
-// Every occurrence in `block`, each as the slices of the text nodes it
-// covers. Collected before anything is wrapped, because wrapping splits the
-// nodes the offsets are measured in.
-function findIn(block: FoldedBlock, needle: string) {
-  const found: Slice[][] = [];
-  let at = find(block.text, needle, 0);
-  while (at !== -1) {
-    const end = at + needle.length;
-    const slices: Slice[] = [];
-    for (let i = 0; i < block.pieces.length; ++i) {
-      const piece = block.pieces[i];
-      if (
-        piece.end <= at ||
-        piece.begin >= end ||
-        piece.node.nodeType !== Node.TEXT_NODE
-      ) {
-        continue;
-      }
-      const from = Math.max(at, piece.begin) - piece.begin;
-      const to = Math.min(end, piece.end) - piece.begin;
-      slices.push({
-        node: piece.node as Text,
-        from: piece.map === null ? from : piece.map[from],
-        to: piece.map === null ? to : piece.map[to],
-      });
-    }
-    if (slices.length > 0) {
-      found.push(slices);
-    }
-    at = find(block.text, needle, end);
-  }
-  return found;
-}
-
-// How often `needle` is in `text`, counted as `findIn` counts.
-function count(text: string, needle: string) {
-  let found = 0;
-  for (
-    let at = find(text, needle, 0);
-    at !== -1;
-    at = find(text, needle, at + needle.length)
-  ) {
-    ++found;
-  }
-  return found;
-}
-
-// Marks every occurrence under `root` and returns the hits in reading order.
-function markIn(root: Node) {
-  const result: MarkedHit[] = [];
-  blocks(root).forEach((block) => {
-    const found = findIn(block, keyword);
-    // Wrapped back to front: an offset still to be used sits before the split
-    // that would move it. The marks are collected back into reading order.
-    const wrapped: MarkedHit[] = [];
-    for (let i = found.length - 1; i >= 0; --i) {
-      const marks: HTMLElement[] = [];
-      for (let j = found[i].length - 1; j >= 0; --j) {
-        const slice = found[i][j];
-        marks.push(wrap(slice.node, slice.from, slice.to));
-      }
-      wrapped.push({ marks: marks.reverse() });
-    }
-    for (let i = wrapped.length - 1; i >= 0; --i) {
-      result.push(wrapped[i]);
-    }
-  });
-  return result;
-}
 
 function nodeOf(hit: HitPlace) {
   return hit.marks !== undefined ? hit.marks[0] : hit.chunk;
@@ -337,7 +128,7 @@ document.addEventListener("odr-chunk-filled", (event) => {
     return;
   }
   const chunk = event.target as HTMLElement;
-  const found = markIn(chunk);
+  const found = markIn(chunk, keyword);
   let at = -1;
   for (let i = 0; i < hits.length; ++i) {
     if (hits[i].chunk === chunk) {
@@ -486,7 +277,7 @@ odr.search = function (text) {
     notify();
     return 0;
   }
-  hits = markIn(document.body);
+  hits = markIn(document.body, keyword);
   total = hits.length;
   if (total > 0) {
     select(0);

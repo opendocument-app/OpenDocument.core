@@ -1,10 +1,16 @@
-// The cells a formula reads: ranges, how they move with rows and columns, and
-// the order to compute in.
+// The cells a formula reads and fills, and how they move with rows and
+// columns.
 
 import type { CellPosition } from "../../page-api";
-import type { FormulaMatrix, FormulaResult, Op, SheetExtent } from "../odr";
-
-export type Axis = "row" | "column";
+import type {
+  FormulaMatrix,
+  FormulaResult,
+  Op,
+  RowRun,
+  SheetExtent,
+} from "../odr.ts";
+import { STRUCTURE_OPS } from "./ops.ts";
+import type { Axis } from "./ops.ts";
 
 /// The first and last column, then the first and last row.
 export type CellBox = [
@@ -18,45 +24,6 @@ export type CellBox = [
 export interface FormulaPlace {
   at: CellPosition;
   array: SheetExtent | null;
-}
-
-/// A formula cell and what it reads in this sheet.
-export interface Reader extends FormulaPlace {
-  cell: HTMLTableCellElement;
-  formula: string | null;
-  /// The row and column ops `formula` has yet to be moved by.
-  moves: Op[];
-  reads: CellBox[];
-}
-
-/// A reader as the log leaves it; `marked` where its result may differ.
-export interface MovedReader extends Reader {
-  marked: boolean;
-}
-
-export const STYLE_OPS = ["setCellStyle", "setRowStyle", "setColumnStyle"];
-/// The axis a row or column op moves along.
-export const STRUCTURE_OPS: Record<string, Axis | undefined> = {
-  insertRows: "row",
-  deleteRows: "row",
-  insertColumns: "column",
-  deleteColumns: "column",
-};
-
-/// Whether two style ops reach a cell in common. An absent axis is a whole
-/// row or column.
-export function overlaps(one: Op, other: Op) {
-  return (
-    (one.column === undefined ||
-      other.column === undefined ||
-      one.column === other.column) &&
-    (one.row === undefined || other.row === undefined || one.row === other.row)
-  );
-}
-
-/// The name of the sheet in @p other, as the file spells it.
-export function statedName(other: Element) {
-  return other.getAttribute("data-odr-sheet-name") || "";
 }
 
 export function bound(text: string) {
@@ -108,7 +75,7 @@ export function spread(
 }
 
 export function readsAny(
-  entry: Pick<Reader, "reads">,
+  entry: { reads: CellBox[] },
   positions: CellPosition[],
 ) {
   for (let i = 0; i < entry.reads.length; ++i) {
@@ -158,155 +125,61 @@ export function movedSpan(
   return [from === null ? edge : from, to === null ? edge - 1 : to];
 }
 
-/// The deepest a formula cell the page has no result for computes inside
-/// another. Each level nests an evaluation in the wasm stack.
-export const NESTING = 16;
-
-/// For each of the @p marked entries, the ones it reads, itself too.
-function readsOf(marked: MovedReader[]) {
-  const byPosition = new Map<string, number>();
-  marked.forEach((entry, i) => {
-    positionsOf(entry).forEach((at) => {
-      byPosition.set(`${at.column},${at.row}`, i);
-    });
-  });
-  return marked.map((entry) => {
-    const seen = new Set<number>();
-    entry.reads.forEach((box) => {
-      const area = (box[1] - box[0] + 1) * (box[3] - box[2] + 1);
-      if (area <= marked.length) {
-        for (let row = box[2]; row <= box[3]; ++row) {
-          for (let column = box[0]; column <= box[1]; ++column) {
-            const j = byPosition.get(`${column},${row}`);
-            if (j !== undefined) {
-              seen.add(j);
-            }
-          }
-        }
-        return;
-      }
-      marked.forEach((other, j) => {
-        if (readsAny({ reads: [box] }, positionsOf(other))) {
-          seen.add(j);
-        }
-      });
-    });
-    return seen;
-  });
-}
-
-/// The @p marked entries, each after the marked ones it reads, so no
-/// evaluation nests in another. The ones this cannot order come last: a
-/// cycle, and a read of all of the sheet that looks like one.
-export function inOrder(marked: MovedReader[]) {
-  const dependents = marked.map((): number[] => []);
-  const waits = marked.map(() => 0);
-  readsOf(marked).forEach((seen, i) => {
-    // a cell has no result while it computes, so reading itself gives
-    // no answer, and a read of all its sheet still computes
-    seen.forEach((j) => {
-      if (j !== i) {
-        dependents[j].push(i);
-        ++waits[i];
-      }
-    });
-  });
-  const result: MovedReader[] = [];
-  const ready: number[] = [];
-  waits.forEach((count, i) => {
-    if (count === 0) {
-      ready.push(i);
-    }
-  });
-  while (ready.length > 0) {
-    const next = ready.pop()!;
-    result.push(marked[next]);
-    dependents[next].forEach((i) => {
-      if (--waits[i] === 0) {
-        ready.push(i);
-      }
-    });
+/// Whether @p count rows or columns at @p index cut through the range of the
+/// array formula of @p entry, which the library refuses as it refuses a cut
+/// merge.
+export function cutsArray(
+  entry: FormulaPlace,
+  axis: Axis,
+  index: number,
+  count: number,
+  insert: boolean,
+) {
+  if (entry.array === null) {
+    return false;
   }
-  marked.forEach((entry, i) => {
-    if (waits[i] > 0) {
-      result.push(entry);
-    }
-  });
-  return result;
+  const first = entry.at[axis];
+  const last =
+    first + (axis === "row" ? entry.array.rows : entry.array.columns) - 1;
+  if (insert) {
+    return first < index && index <= last;
+  }
+  const end = index + count - 1;
+  return !(end < first || index > last || (index <= first && end >= last));
 }
 
-/// The groups of the @p marked entries that read each other, each after
-/// the groups it reads (Kosaraju), as a recalculation iterates them.
-export function cyclesOf(marked: MovedReader[]) {
-  const reads = readsOf(marked);
-  const readers = marked.map((): number[] => []);
-  reads.forEach((seen, i) => {
-    seen.forEach((j) => {
-      readers[j].push(i);
-    });
-  });
-  const finished: number[] = [];
-  const seen = marked.map(() => false);
-  marked.forEach((entry, start) => {
-    if (seen[start]) {
-      return;
+/// Where @p ops move the position @p at of the sheet @p sheet, null where it
+/// goes.
+export function movedPosition(
+  ops: Op[],
+  sheet: number,
+  at: CellPosition,
+): CellPosition | null {
+  const to: Record<Axis, number | null> = { column: at.column, row: at.row };
+  ops.forEach((op) => {
+    const axis = STRUCTURE_OPS[op.op];
+    if (axis !== undefined && op.sheet === sheet && to[axis] !== null) {
+      to[axis] = movedIndex(op, to[axis]!);
     }
-    seen[start] = true;
-    const stack: [entry: number, rest: number[]][] = [
-      [start, Array.from(reads[start])],
-    ];
-    while (stack.length > 0) {
-      const top = stack[stack.length - 1];
-      if (top[1].length > 0) {
-        const j = top[1].pop()!;
-        if (!seen[j]) {
-          seen[j] = true;
-          stack.push([j, Array.from(reads[j])]);
-        }
+  });
+  return to.column === null || to.row === null ? null : (to as CellPosition);
+}
+
+/// @p rows as runs of neighbours, the last one first, so that deleting one
+/// moves none of the others.
+export function runsOf(rows: number[]) {
+  const runs: RowRun[] = [];
+  rows
+    .slice()
+    .sort((one, other) => other - one)
+    .forEach((row) => {
+      const run = runs[runs.length - 1];
+      if (run !== undefined && run.index === row + 1) {
+        run.index = row;
+        run.count += 1;
       } else {
-        finished.push(top[0]);
-        stack.pop();
+        runs.push({ index: row, count: 1 });
       }
-    }
-  });
-  // over who reads each, latest finished first, gives the groups that
-  // nothing reads first, so the list turns over at the end
-  const placed = marked.map(() => false);
-  const result: MovedReader[][] = [];
-  finished.reverse().forEach((start) => {
-    if (placed[start]) {
-      return;
-    }
-    placed[start] = true;
-    const group: number[] = [];
-    const pending = [start];
-    while (pending.length > 0) {
-      const i = pending.pop()!;
-      group.push(i);
-      readers[i].forEach((j) => {
-        if (!placed[j]) {
-          placed[j] = true;
-          pending.push(j);
-        }
-      });
-    }
-    if (group.length > 1 || reads[start].has(start)) {
-      group.sort((a, b) => {
-        const one = marked[a].at;
-        const other = marked[b].at;
-        return one.row - other.row || one.column - other.column;
-      });
-      result.push(group.map((i) => marked[i]));
-    }
-  });
-  return result.reverse();
-}
-
-/// How far apart two steps of a cycle leave a cell: infinite where they
-/// change what it is.
-export function difference(before: FormulaResult, after: FormulaResult) {
-  if (before.type === "number" && after.type === "number") {
-    return Math.abs(after.number - before.number);
-  }
-  return JSON.stringify(before) === JSON.stringify(after) ? 0 : Infinity;
+    });
+  return runs;
 }

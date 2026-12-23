@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  continuations,
+  inverseOf,
+  invertOp,
+  merges,
+  redoOf,
+} from "../src/document-editor/inverse.ts";
+import type { Step } from "../src/document-editor/steps.ts";
+import type { Op } from "../src/odr.ts";
+
+function step(...ops: Op[]): Step {
+  return { ops, apply() {}, revert() {} };
+}
+
+test("the inverse of an inverse is the op", () => {
+  const ops: Op[] = [
+    { op: "setText", id: 1, from: "a", text: "b" },
+    { op: "deleteText", id: 1, offset: 2, text: "c" },
+    { op: "moveSlide", page: 4, from: 0, index: 2 },
+    { op: "setFrameBox", id: 1, from: { x: "1cm" }, box: { x: "2cm" } },
+    { op: "setListStart", id: 1, from: null, start: 3 },
+    { op: "splitParagraph", paragraph: 1, after: 2, id: "7:1" },
+    { op: "splitParagraph", paragraph: 1, id: "7:1" },
+  ];
+  ops.forEach((op) => {
+    assert.deepEqual(invertOp(invertOp(op)!), op);
+  });
+});
+
+test("a merge splits after the run its paragraph ended with", () => {
+  const merge: Op = { op: "mergeParagraph", paragraph: 1, next: 5 };
+  merges.set(merge, 3);
+  assert.deepEqual(invertOp(merge), {
+    op: "splitParagraph",
+    paragraph: 1,
+    after: 3,
+    id: 5,
+  });
+});
+
+test("steps are taken back last first, and not where one op has no inverse", () => {
+  const steps = [
+    step({ op: "insertRun", after: 1, id: "7:1", text: "" }),
+    step(
+      { op: "insertText", id: "7:1", offset: 0, text: "a" },
+      { op: "removeElement", id: 1 },
+    ),
+  ];
+  assert.deepEqual(inverseOf(steps), [
+    { op: "restoreElement", id: 1 },
+    { op: "deleteText", id: "7:1", offset: 0, text: "a" },
+    { op: "removeElement", id: "7:1" },
+  ]);
+  const joins: Op = { op: "setListStart", id: 1, from: 1, start: null };
+  continuations.add(joins);
+  assert.equal(inverseOf([...steps, step(joins)]), null);
+});
+
+test("a redo brings back what a step made, but no rows a delete took", () => {
+  assert.deepEqual(
+    redoOf([step({ op: "insertParagraph", after: 1, id: "7:1" })]),
+    [{ op: "restoreElement", id: "7:1" }],
+  );
+  assert.equal(
+    redoOf([step({ op: "insertRows", id: 1, row: 0, count: 1 })]),
+    null,
+  );
+});
