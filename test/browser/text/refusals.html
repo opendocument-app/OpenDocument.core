@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: what a session refuses</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- Transactions the session refuses after another participant's edit
+         landed. Needs `ODR_PAGE_WASM` for `serve`. -->
+    <div class="odr-text-flow">
+      <x-p style="display:block" data-odr-id="10"><x-s data-odr-id="11">hello</x-s><wbr></x-p>
+      <x-p style="display:block" data-odr-id="20"><x-s data-odr-id="21">world</x-s><wbr></x-p>
+      <x-p style="display:block" data-odr-id="30"><x-s data-odr-id="31">third</x-s><wbr></x-p>
+      <x-p style="display:block" data-odr-id="40"><x-s data-odr-id="41">fourth</x-s><wbr></x-p>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="highlight.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function byId(id) {
+        return document.querySelector('[data-odr-id="' + id + '"]');
+      }
+      function input(type, data) {
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", { inputType: type, data: data === undefined ? null : data, bubbles: true, cancelable: true })
+        );
+      }
+      function wait(ms) {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, ms);
+        });
+      }
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function texts() {
+        return Array.from(document.querySelectorAll("x-p"), function (each) {
+          return each.textContent;
+        }).join("|");
+      }
+      function select(from, fromOffset, to, toOffset) {
+        window.getSelection().setBaseAndExtent(byId(from).firstChild, fromOffset, byId(to).firstChild, toOffset);
+      }
+      var sent = [];
+      var revision = 0;
+      function peerCaret() {
+        return odr.editing.peers()[0].selection.ranges[0].focus.offset;
+      }
+      odr.editing.enable();
+      odr.editing.connect({
+        client: 1,
+        revision: 0,
+        submit: function (message) {
+          if (message.type === "transaction") {
+            sent.push(message);
+          }
+        },
+      });
+      odr.editing
+        .module()
+        .then(function () {
+          return wait(0);
+        })
+        .then(function () {
+          note("a deletion across paragraphs");
+          select(11, 2, 31, 2);
+          input("deleteContentBackward");
+          check("goes", texts() === "heird|fourth", texts());
+          return wait(0);
+        })
+        .then(function () {
+          check(
+            "another's edit after it is taken",
+            odr.editing.receive({
+              type: "transaction",
+              client: 2,
+              revision: ++revision,
+              ops: [{ op: "insertText", id: 41, offset: 0, text: "Z" }],
+            })
+          );
+          check("a refusal brings it back", odr.editing.receive({ type: "refuse", id: sent[0].id }) === true && texts() === "hello|world|third|Zfourth", texts());
+          check("and the page stays connected", odr.editing.isConnected());
+
+          note("a peer's caret");
+          odr.editing.receive({
+            type: "presence",
+            client: 7,
+            seq: 1,
+            base: revision,
+            selection: { ranges: [{ anchor: { element: 21, offset: 3 }, focus: { element: 21, offset: 3 } }] },
+          });
+          select(21, 0, 21, 0);
+          input("insertText", "ab");
+          check("moves with what is typed before it", peerCaret() === 5, odr.editing.peers());
+          return wait(0);
+        })
+        .then(function () {
+          odr.editing.receive({ type: "refuse", id: sent[sent.length - 1].id });
+          check("and back as that is refused", texts() === "hello|world|third|Zfourth" && peerCaret() === 3, [texts(), odr.editing.peers()]);
+        });
+    </script>
+  </body>
+</html>

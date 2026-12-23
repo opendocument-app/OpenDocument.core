@@ -694,7 +694,33 @@
           refusals
         );
         odr.editing.disconnect();
-      })().then(wholeObjects);
+      })()
+        .then(wholeObjects)
+        .then(async function () {
+      reset();
+      function select(node) {
+        window.getSelection().collapse(node, 0);
+      }
+      function paragraph(id, text) {
+        return '<x-p style="display:block;" data-odr-id="' + id + '"><x-s data-odr-id="' + (id + 1) + '">' + text + "</x-s><wbr></x-p>";
+      }
+      note("frames an op cannot place or measure");
+      var slide = document.querySelector("[data-odr-page]");
+      slide.insertAdjacentHTML("beforeend",
+        '<div class="odr-text-frame" id="turned" style="position:absolute;left:0;top:0;width:4cm;height:2cm;transform:translate(10cm,2cm) matrix(0,1,-1,0,0,0);transform-origin:0 0;" data-odr-id="40">' + paragraph(41, "t") + "</div>" +
+        '<div class="odr-text-frame" style="position:absolute;left:1cm;top:1cm;width:4cm;" data-odr-id="43">' + paragraph(44, "open") + "</div>");
+      select(byId(42).firstChild);
+      key("Escape");
+      await tick();
+      check("one an odf transform turns offers no move", byId(40).querySelectorAll(".odr-frame-handle").length === 1);
+      select(byId(45).firstChild);
+      key("Escape");
+      await tick();
+      drag(handle("e"), 38, 0);
+      check("one without a height states the one it shows", ops().length === 1 && /^[0-9.]+cm$/.test(ops()[0].from.height), ops());
+      odr.editing.undo();
+      check("and its undo leaves it open", byId(43).style.height === "", byId(43).style.height);
+        });
 
       function wholeObjects() {
       note("selections and whole objects");
@@ -724,6 +750,9 @@
       function select(from, fromOffset, to, toOffset) {
         window.getSelection().setBaseAndExtent(from, fromOffset, to, toOffset);
       }
+      function texts() {
+        return Array.from(flow.querySelectorAll("x-p"), function (each) { return each.textContent; }).join("|");
+      }
       function names() {
         return ops().map(function (op) { return op.op; }).join();
       }
@@ -742,8 +771,64 @@
       show(paragraph(20, run(21, "a")) + paragraph(22) + paragraph(23, run(24, "b")) + paragraph(25) + paragraph(26, run(27, "c")));
       select(byId(22), 0, byId(25), 0);
       input("deleteContentBackward");
-      check("a selection between two empty paragraphs is no caret",
-        ops().length === 0 && refusals.join() === "range", [ops(), refusals]);
+      check("a selection between two empty paragraphs is no caret: what it covers goes",
+        texts() === "a||c" && refusals.length === 0, [texts(), ops(), refusals]);
+      while (odr.editing.undo());
+      check("and comes back", texts() === "a||b||c", texts());
+
+      note("an empty paragraph at an end of the selection");
+      select(byId(22), 0, byId(24).firstChild, 1);
+      input("insertText", "x");
+      check("typing over it from an empty one", texts() === "a|x||c", texts());
+      odr.editing.undo();
+      select(byId(21).firstChild, 0, byId(25), 0);
+      input("insertText", "x");
+      check("and up to one", texts() === "x|c", texts());
+      odr.editing.undo();
+      check("is one undo", texts() === "a||b||c" && ops().length === 0, texts());
+      select(byId(22), 0, byId(25), 0);
+      check("a format marks the text between", odr.editing.format({ bold: true }) === true &&
+        names() === "setTextStyle" && ops()[0].id === 24, ops());
+      var range = window.getSelection().getRangeAt(0);
+      check("and keeps the selection", byId(22).contains(range.startContainer) && byId(25).contains(range.endContainer));
+
+      note("one gesture");
+      var heard = 0;
+      odr.onEditChange = function () {
+        ++heard;
+      };
+      select(byId(21).firstChild, 0, byId(27).firstChild, 1);
+      odr.editing.format({ italic: true });
+      check("tells the host once", heard === 1 && names() === "setTextStyle,setTextStyle,setTextStyle", [heard, names()]);
+      odr.onEditChange = null;
+
+      show(paragraph(20, run(21, "one two")));
+      select(byId(21).firstChild, 0, byId(21).firstChild, 0);
+      odr.editing.format({ list: "ordered", bold: true });
+      input("insertText", "Q");
+      check("a list and a mark at once leave the caret in place", texts().indexOf("Qone two") !== -1, texts());
+
+      show(paragraph(20, '<x-s data-odr-id="21">a</x-s><x-s contenteditable="false">7</x-s>' + run(23, "bc")));
+      select(byId(23).firstChild, 0, byId(23).firstChild, 1);
+      var clipboard = new DataTransfer();
+      clipboard.setData("text/plain", "\nx");
+      document.body.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertFromPaste", dataTransfer: clipboard, bubbles: true, cancelable: true }));
+      check("a refused paste deletes nothing", texts() === "a7bc" && ops().length === 0 && refusals.join() === "range", [texts(), refusals]);
+
+      show('<table data-odr-id="30"><tr><td>' + paragraph(31, run(32, "a")) + "</td><td></td><td>" + paragraph(33, run(34, "b")) + "</td></tr></table>");
+      select(byId(32).firstChild, 0, byId(32).firstChild, 0);
+      key("Tab");
+      check("Tab passes a cell without a paragraph", byId(33).contains(window.getSelection().anchorNode));
+
+      note("a key beside a picture the browser states no range for");
+      show(paragraph(20, '<x-s data-odr-id="21">ab</x-s>' + picture(22) + run(23, "cd")));
+      select(byId(23).firstChild, 0, byId(23).firstChild, 0);
+      input("deleteContentBackward");
+      check("Backspace takes the picture alone", removed(22) && texts() === "abcd", ops());
+      show(paragraph(20, '<x-s data-odr-id="21">ab</x-s>' + picture(22) + run(23, "cd")));
+      select(byId(21).firstChild, 2, byId(21).firstChild, 2);
+      input("deleteContentForward");
+      check("so does Delete", removed(22) && texts() === "abcd", ops());
 
       show(paragraph(20, run(21, "a")) + paragraph(22, picture(23) + "<wbr>") + paragraph(24, run(25, "b")));
       byId(23).firstChild.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));

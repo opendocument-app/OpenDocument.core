@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text fixture: a composition</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- `check-composition.cjs` drives it. -->
+    <div class="odr-text-flow" id="flow"><x-p style="display:block" data-odr-id="20"><br></x-p></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document.js"></script>
+    <script>
+      function byId(id) {
+        return document.querySelector('[data-odr-id="' + id + '"]');
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,215 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: what comes back</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- What an undo, a redo and a refusal bring back around the wrappers, lists
+         and fields no op names. Needs `ODR_PAGE_WASM` for `serve`. -->
+    <div class="odr-text-flow" id="flow">
+      <x-p style="display:block" data-odr-id="1"><x-s data-odr-id="2">alpha</x-s><x-s style="font-weight:bold"><x-s data-odr-id="3">bold</x-s></x-s><x-s data-odr-id="4"> tail</x-s><wbr></x-p>
+      <x-p style="display:block" data-odr-id="5"><x-s data-odr-id="6">see </x-s><a href="#"><x-s data-odr-id="7">link</x-s></a><x-s data-odr-id="8"> end</x-s><wbr></x-p>
+      <div class="odr-list" role="list" data-odr-list="{&quot;style&quot;:&quot;L1&quot;,&quot;levels&quot;:[{&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;\u0001\u0001.&quot;,&quot;start&quot;:1},{&quot;format&quot;:&quot;letter_lower&quot;,&quot;label&quot;:&quot;\u0001\u0002)&quot;,&quot;start&quot;:1},{&quot;format&quot;:&quot;letter_lower&quot;,&quot;label&quot;:&quot;\u0001\u0003)&quot;,&quot;start&quot;:1}]}"><div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L1#1&quot;,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;\u0001\u0001.&quot;,&quot;level&quot;:0,&quot;restart&quot;:true,&quot;start&quot;:1}"><x-p style="display:block" data-odr-id="10"><x-s class="odr-list-marker">1.</x-s><x-s data-odr-id="11">one</x-s><wbr></x-p></div></div>
+      <x-p style="display:block" data-odr-id="12"><br></x-p>
+      <x-p style="display:block" data-odr-id="13"><x-s data-odr-id="14">mid</x-s><wbr></x-p>
+      <x-p style="display:block" data-odr-id="15"><x-s data-odr-id="16">Page </x-s><x-s contenteditable="false">7</x-s><x-s data-odr-id="17"> of</x-s><wbr></x-p>
+      <x-p style="display:block" data-odr-id="18"><x-s data-odr-id="19">last</x-s><wbr></x-p>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="highlight.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var flow = document.getElementById("flow");
+      var source = flow.innerHTML;
+      var sent = [];
+      var revision = 0;
+      odr.onEditRefused = function () {};
+
+      function byId(id) {
+        return document.querySelector('[data-odr-id="' + id + '"]');
+      }
+      function select(from, fromOffset, to, toOffset) {
+        window.getSelection().setBaseAndExtent(byId(from).firstChild, fromOffset, byId(to).firstChild, toOffset);
+      }
+      function input(type, data) {
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", { inputType: type, data: data === undefined ? null : data, bubbles: true, cancelable: true })
+        );
+      }
+      function paste(text) {
+        var data = new DataTransfer();
+        data.setData("text/plain", text);
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", { inputType: "insertFromPaste", dataTransfer: data, bubbles: true, cancelable: true })
+        );
+      }
+      function wait() {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      /// The runs of each paragraph in order, by id and text.
+      function state() {
+        return Array.from(flow.querySelectorAll("x-p"), function (paragraph) {
+          return (
+            (paragraph.closest(".odr-list-item") ? "* " : "") +
+            Array.from(paragraph.querySelectorAll("x-s[data-odr-id],br[data-odr-id]"), function (run) {
+              return run.getAttribute("data-odr-id") + (run.parentNode === paragraph ? "" : "'") + "=" + run.textContent;
+            }).join()
+          );
+        }).join("|");
+      }
+      function reset() {
+        odr.editing.disconnect();
+        flow.innerHTML = source;
+        odr.editing.committed();
+        odr.editing.enable();
+      }
+      function connect() {
+        reset();
+        sent = [];
+        revision = 0;
+        odr.editing.connect({
+          client: 1,
+          revision: 0,
+          submit: function (message) {
+            if (message.type === "transaction") {
+              sent.push(message);
+            }
+          },
+        });
+      }
+      function receive(ops) {
+        return odr.editing.receive({ type: "transaction", client: 2, revision: ++revision, ops: ops });
+      }
+      function backspace() {
+        input("deleteContentBackward");
+      }
+
+      reset();
+      var start = state();
+
+      note("undo and redo");
+      [
+        ["what is typed after Enter", function () { select(19, 4, 19, 4); input("insertParagraph"); input("insertText", "x"); }],
+        ["a pasted last line", function () { select(19, 2, 19, 2); paste("a\nb"); }],
+        ["a pasted empty line", function () { select(19, 2, 19, 2); paste("a\n\nb"); }],
+        ["what follows a list ended with Enter", function () { select(11, 3, 11, 3); input("insertParagraph"); input("insertParagraph"); input("insertText", "x"); }],
+      ].forEach(function (each) {
+        reset();
+        each[1]();
+        var made = state();
+        var seen = [];
+        var error = "";
+        try {
+          for (var round = 0; round < 2; ++round) {
+            while (odr.editing.undo());
+            seen.push(state() === start);
+            while (odr.editing.redo());
+            seen.push(state() === made);
+          }
+        } catch (thrown) {
+          error = String(thrown);
+        }
+        check(each[0] + " comes and goes", made !== start && seen.join() === "true,true,true,true", [seen, error]);
+      });
+
+      note("a paste before a field");
+      ["x\n\ny", "\n\ny"].forEach(function (text) {
+        reset();
+        select(16, 5, 16, 5);
+        paste(text);
+        check("that would move the field changes nothing", state() === start && ops().length === 0, [state(), ops()]);
+      });
+      select(16, 5, 16, 5);
+      paste("x\ny");
+      check("and one that does not goes in", state().indexOf("16=Page x|") !== -1, state());
+
+      var cuts = [
+        ["runs in a wrapper", 2, 2, 6, 1],
+        ["a link", 6, 1, 14, 1],
+        ["from a list to the text after it", 11, 1, 14, 1],
+        ["from the text into a list", 8, 1, 11, 1],
+      ];
+      odr.editing
+        .module()
+        .then(function () {
+          note("a deletion refused after another's edit");
+          return cuts.reduce(function (before, cut) {
+            return before
+              .then(function () {
+                connect();
+                select(cut[1], cut[2], cut[3], cut[4]);
+                backspace();
+                return wait();
+              })
+              .then(function () {
+                var gone = state() !== start;
+                receive([{ op: "setParagraphStyle", id: 18, from: { align: "left" }, style: { align: "center" } }]);
+                odr.editing.receive({ type: "refuse", id: sent[0].id });
+                check(cut[0] + ": all back in place", gone && state() === start && odr.editing.isConnected(), state());
+              });
+          }, wait());
+        })
+        .then(function () {
+          note("another's deletion, undone by them");
+          return cuts.reduce(function (before, cut) {
+            var messages = [];
+            return before
+              .then(function () {
+                connect();
+                select(cut[1], cut[2], cut[3], cut[4]);
+                backspace();
+                return wait();
+              })
+              .then(function () {
+                odr.editing.receive({ type: "ack", id: sent[0].id, revision: ++revision });
+                odr.editing.undo();
+                return wait();
+              })
+              .then(function () {
+                messages = JSON.parse(JSON.stringify(sent));
+                connect();
+                var taken = messages.length === 2 && receive(messages[0].ops) && state() !== start && receive(messages[1].ops);
+                check(cut[0] + ": all back in place", taken && state() === start, state());
+              });
+          }, wait());
+        })
+        .then(function () {
+          note("a run taken from a paragraph another then joins");
+          connect();
+          receive([{ op: "removeElement", id: 4 }]);
+          receive([{ op: "mergeParagraph", paragraph: 1, next: 5 }]);
+          receive([{ op: "restoreElement", id: 4 }]);
+          check("comes back before what was joined", state().indexOf("2=alpha,3'=bold,4= tail,6=see ,7'=link") === 0, state());
+
+          note("the undo of an insertion, refused after another's edit");
+          connect();
+          select(19, 2, 19, 2);
+          input("insertLineBreak");
+          return wait();
+        })
+        .then(function () {
+          odr.editing.receive({ type: "ack", id: sent[0].id, revision: ++revision });
+          var made = state();
+          odr.editing.undo();
+          return wait().then(function () {
+            receive([{ op: "insertText", id: 14, offset: 0, text: "Z" }]);
+            odr.editing.receive({ type: "refuse", id: sent[1].id });
+            check("brings the insertion back", odr.editing.isConnected() && state() === made.replace("14=", "14=Z"), [state(), made]);
+          });
+        });
+    </script>
+  </body>
+</html>

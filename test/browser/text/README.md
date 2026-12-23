@@ -87,5 +87,11 @@ Rules the checks follow:
   `beforeinput`, so `execCommand("insertParagraph")` bypasses the editor. A
   real Enter goes through the gate.
 
+`refusals.html` is a connected page whose edits the session refuses after
+another's landed. `comes-back.html` checks that an undo, a redo and a refusal
+put everything back where it was. `slide-stream.html` takes another participant's slides and
+text boxes. `paginated-lists.html` counts lists whose elements a view projects.
+`check-composition.cjs` composes at a caret with a mark set.
+
 `fonts.html` checks missing-font discovery for quoted family names and names
 that also exist on JavaScript's object prototype.

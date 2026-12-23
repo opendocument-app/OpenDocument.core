@@ -30,5 +30,10 @@ serve(
         "slide-presence.html",
         "presence-edges.html",
         "markdown.html",
+        "composition.html",
+        "refusals.html",
+        "comes-back.html",
+        "slide-stream.html",
+        "paginated-lists.html",
     ),
 )
