@@ -640,9 +640,8 @@ TEST(OdfShadow, the_dark_sheet_clears_every_shadow) {
   const std::string page = render(path, config);
 
   std::size_t marked = 0;
-  for (std::size_t at = page.find(R"(class="odr-shadow")");
-       at != std::string::npos;
-       at = page.find(R"(class="odr-shadow")", at + 1)) {
+  for (std::size_t at = page.find(R"(odr-shadow")"); at != std::string::npos;
+       at = page.find(R"(odr-shadow")", at + 1)) {
     ++marked;
   }
   // a box with and without a fill, a line, a shape

@@ -1158,6 +1158,27 @@ bool holds_text(const Element &element) {
   return false;
 }
 
+/// Whether @p children hold nothing but empty paragraphs, as most lines do.
+bool only_empty_paragraphs(const ElementRange &children) {
+  return std::ranges::all_of(children, [](const Element &child) {
+    // the text body of a pptx shape is a group
+    return child.type() == ElementType::group
+               ? only_empty_paragraphs(child.children())
+               : child.type() == ElementType::paragraph &&
+                     !html::has_content(child.children());
+  });
+}
+
+/// The classes of a line's box: `odr-stroke`, which the eraser of
+/// `document.js` takes and a press goes past, where @p bare of text.
+std::optional<HtmlWritable> line_class(const GraphicStyle &style,
+                                       const bool bare) {
+  if (!bare) {
+    return shadow_class(style);
+  }
+  return style.shadow.has_value() ? "odr-stroke odr-shadow" : "odr-stroke";
+}
+
 /// The classes of a drawing's box: @p classes, and `odr-text-frame` where the
 /// editor can type into it, which the editing mode outlines.
 std::optional<HtmlWritable> frame_class(const Frame &frame, std::string classes,
@@ -1404,10 +1425,11 @@ void translate_simple_shape(const Frame &frame, const GraphicStyle &style,
 void translate_line(const Frame &frame, const GraphicStyle &style,
                     const WritingState &state) {
   const DrawingLine line = frame.line().value_or(DrawingLine());
+  const bool bare = only_empty_paragraphs(frame.children());
 
   state.out().write_element_begin(
       "svg", HtmlElementOptions()
-                 .set_class(shadow_class(style))
+                 .set_class(line_class(style, bare))
                  .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
                    clb("xmlns", "http://www.w3.org/2000/svg");
                    clb("version", "1.1");
@@ -1432,9 +1454,7 @@ void translate_line(const Frame &frame, const GraphicStyle &style,
 
   // A line's own text sits at its middle; most carry an empty paragraph and
   // want no box at all.
-  if (std::ranges::any_of(frame.children(), [](const Element &child) {
-        return has_content(child.children());
-      })) {
+  if (!bare) {
     const std::string middle =
         "position:absolute;left:calc((" + css_length(line.x1) + " + " +
         css_length(line.x2) + ")/2);top:calc((" + css_length(line.y1) + " + " +
@@ -1497,16 +1517,14 @@ void write_path(const DrawingPath &path, const bool open,
   state.out().write_element_end("svg");
 }
 
-/// A line drawn over the page, an outline that never closes with no text: the
-/// eraser of `document.js` takes these, and a press goes past their box.
+/// A line drawn over the page: an outline that never closes, with no text.
 void translate_drawn_line(const Frame &frame, const DrawingPath &path,
                           const GraphicStyle &style,
                           const WritingState &state) {
   state.out().write_element_begin(
       "div",
       HtmlElementOptions()
-          .set_class(style.shadow.has_value() ? "odr-stroke odr-shadow"
-                                              : "odr-stroke")
+          .set_class(line_class(style, true))
           .set_attributes(frame_attributes(frame, state))
           .set_style(translate_shape_properties(frame) + shape_style(style)));
   write_path(path, true,
@@ -1523,10 +1541,7 @@ void translate_custom_shape(const Frame &frame, const GraphicStyle &style,
   // did.
   const bool open =
       path.has_value() && path->data.find_first_of("Zz") == std::string::npos;
-  if (open && std::ranges::all_of(frame.children(), [](const Element &child) {
-        return child.type() == ElementType::paragraph &&
-               !has_content(child.children());
-      })) {
+  if (open && only_empty_paragraphs(frame.children())) {
     translate_drawn_line(frame, *path, style, state);
     return;
   }

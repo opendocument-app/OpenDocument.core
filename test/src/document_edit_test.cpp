@@ -1777,6 +1777,64 @@ TEST(DocumentEdit, pptx_a_freeform_reads_its_own_scale_and_theme_colours) {
   EXPECT_EQ(flipped.path()->data, "M200 100 L0 50 ");
 }
 
+TEST(DocumentEdit, the_eraser_is_offered_the_lines_a_file_brings) {
+  const auto count = [](const Document &document) {
+    HtmlConfig config;
+    config.editable = true;
+    std::ostringstream out;
+    html::translate(document, config, Logger::null())
+        .list_views()
+        .back()
+        .write_html(out);
+    const std::string page = out.str();
+    std::size_t result = 0;
+    for (std::size_t at = page.find(R"(class="odr-stroke")");
+         at != std::string::npos;
+         at = page.find(R"(class="odr-stroke")", at + 1)) {
+      ++result;
+    }
+    return result;
+  };
+
+  // PowerPoint gives every shape a text body
+  const auto freeform = [](const std::string &text) {
+    return R"(<p:sp><p:nvSpPr><p:cNvPr id="9" name="f"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>)"
+           R"(<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="200" cy="100"/></a:xfrm>)"
+           R"(<a:custGeom><a:pathLst><a:path w="20" h="20">)"
+           R"(<a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="20" y="10"/></a:lnTo>)"
+           R"(</a:path></a:pathLst></a:custGeom></p:spPr><p:txBody><a:bodyPr/><a:p>)" +
+           text + "</a:p></p:txBody></p:sp>";
+  };
+  EXPECT_EQ(count(pptx_of(std::string(pptx_paragraphs) + "</p:txBody></p:sp>" +
+                          freeform(R"(<a:endParaRPr lang="en"/>)") +
+                          freeform("<a:r><a:t>text</a:t></a:r>") +
+                          "<p:sp><p:txBody>")),
+            1U);
+
+  // LibreOffice writes a stroke of two points as a `draw:line`
+  const auto line = [](const std::string &text) {
+    return R"(<draw:line svg:x1="1cm" svg:y1="1cm" svg:x2="3cm" svg:y2="1cm"><text:p>)" +
+           text + "</text:p></draw:line>";
+  };
+  EXPECT_EQ(
+      count(
+          odr::open(
+              File::from_memory(
+                  R"(<?xml version="1.0"?><office:document )"
+                  R"(xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" )"
+                  R"(xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" )"
+                  R"(xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" )"
+                  R"(xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" )"
+                  R"(office:mimetype="application/vnd.oasis.opendocument.graphics">)"
+                  R"(<office:body><office:drawing><draw:page>)" +
+                  line("") + line("text") +
+                  "</draw:page></office:drawing></office:body>"
+                  "</office:document>"))
+              .as_document_file()
+              .document()),
+      1U);
+}
+
 TEST(DocumentEdit, docx_an_align_op_writes_jc_in_schema_order) {
   const Document document =
       docx_of(R"(<w:p><w:pPr><w:pStyle w:val="Bold"/><w:ind w:left="720"/>)"

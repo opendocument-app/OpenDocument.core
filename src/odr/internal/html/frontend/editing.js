@@ -660,7 +660,8 @@
   var pen = { color: "#1a73e8", width: "2pt" };
   /// How far from the pointer the eraser reaches, in pixels on the screen.
   var ERASER_REACH = 8;
-  // the pointer drawing or erasing: `{pointer, layer, points, frame, path}` or
+  // the pointer drawing or erasing:
+  // `{pointer, layer, points, color, width, frame, path}` or
   // `{pointer, layer, at, lines, taken}`
   var drawing = null;
 
@@ -788,7 +789,7 @@
     return Array.prototype.map.call(
       layer.querySelectorAll(".odr-stroke[data-odr-id]"),
       function (frame) {
-        var path = frame.querySelector("path");
+        var path = frame.querySelector("path, line");
         var matrix = path.getScreenCTM();
         var length = path.getTotalLength();
         var scale = Math.max(
@@ -914,6 +915,8 @@
         pointer: event.pointerId,
         layer: layer,
         points: points,
+        color: pen.color,
+        width: pen.width,
         frame: frame,
         path: frame.querySelector("path"),
       };
@@ -948,8 +951,8 @@
     if (ended.points !== undefined) {
       strokes().insert(ended.layer, {
         points: ended.points,
-        color: pen.color,
-        width: pen.width,
+        color: ended.color,
+        width: ended.width,
       });
       return;
     }
@@ -1202,7 +1205,7 @@
       var next = Object.assign({}, pen, style);
       if (
         !/^#[0-9a-f]{6}$/i.test(next.color) ||
-        !/^(\d+\.?\d*|\.\d+)(cm|mm|in|pt|pc|px)$/.test(next.width) ||
+        !/^(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/.test(next.width) ||
         !(parseFloat(next.width) > 0)
       ) {
         return false;

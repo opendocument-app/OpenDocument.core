@@ -6865,7 +6865,11 @@
       },
       erase: function (frames) {
         gesture += 1;
-        frames.map(removeElement).forEach(perform);
+        // one after the other, or an undo would put one ahead of a neighbour
+        // still gone
+        frames.forEach(function (frame) {
+          perform(removeElement(frame));
+        });
       },
     },
     supports: function (gesture) {

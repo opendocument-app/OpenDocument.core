@@ -20,7 +20,7 @@ x-s{display:inline;white-space-collapse:preserve;tab-size:.5in}
 @supports not (white-space-collapse:preserve){x-s{white-space:pre-wrap}}
 /* a line drawn over the page: a press beside it reaches what it lies on */
 .odr-stroke{pointer-events:none}
-.odr-stroke path{pointer-events:stroke}
+.odr-stroke path,.odr-stroke line{pointer-events:stroke}
 /* a pen or the eraser is armed: a touch draws, and neither pans nor selects */
 .odr-drawing [data-odr-page]{cursor:crosshair;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* A box the editor types into shows its bounds while editing, so a reader

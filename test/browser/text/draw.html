@@ -131,6 +131,46 @@
           return one.op === "removeElement" && one.id === 7;
         }), ops());
 
+      odr.editing.undo();
+      odr.editing.setTool("pen");
+      drag([20, 200, 60, 200]);
+      drag([20, 215, 60, 215]);
+      drag([20, 230, 60, 230]);
+      drag([200, 230, 240, 230]);
+      var order = Array.prototype.slice.call(page.children);
+      odr.editing.setTool("eraser");
+      drag([40, 240, 40, 222, 40, 208]);
+      check("a pass upwards takes two lines", page.children.length === order.length - 2);
+      odr.editing.undo();
+      check("and undo puts each back at its depth",
+        order.every(function (child, i) {
+          return page.children[i] === child;
+        }));
+      drag([40, 240, 40, 222, 40, 208, 40, 190]);
+      odr.editing.undo();
+      odr.editing.redo();
+      odr.editing.undo();
+      check("and once more",
+        order.every(function (child, i) {
+          return page.children[i] === child;
+        }));
+
+      page.insertAdjacentHTML("beforeend",
+        '<svg class="odr-stroke" data-odr-id="8" overflow="visible" style="z-index:-1;position:absolute;top:0;left:0;stroke:#ff0000;">' +
+          '<line x1="300pt" y1="200pt" x2="340pt" y2="200pt"/></svg>');
+      drag([320, 190, 320, 210]);
+      check("a straight line of the file goes too",
+        ops().slice(-1)[0].op === "removeElement" && ops().slice(-1)[0].id === 8, ops().slice(-1));
+
+      odr.editing.setTool("pen");
+      pointer("pointerdown", 20, 180);
+      odr.editing.setPen({ color: "#112233" });
+      pointer("pointerup", 60, 180);
+      check("a line keeps the pen it began with", ops().slice(-1)[0].color === "#00aa00", ops().slice(-1));
+      odr.editing.setPen({ color: "#00aa00" });
+      check("a width no style takes is refused", odr.editing.setPen({ width: "2.pt" }) === false);
+      odr.editing.setPen({ width: "3pt" });
+
       check("no other tool", (function () {
         try {
           odr.editing.setTool("brush");
