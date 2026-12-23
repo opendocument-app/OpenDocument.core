@@ -28,8 +28,9 @@ jobs:
 
       - run: git diff --exit-code --name-only
 
-  # The scripts and stylesheets, which clang-format does not see either.
-  prettier:
+  # The scripts and stylesheets, which clang-format does not see either, and
+  # their types, which the build drops unread.
+  frontend:
     runs-on: ubuntu-26.04
     steps:
       - name: checkout
@@ -45,6 +46,10 @@ jobs:
         run: |
           npm ci
           npm run format:check
+
+      - name: types
+        working-directory: frontend
+        run: npm run check
 
   # The kotlin of `android/`, which clang-format above does not see. spotless
   # does not go through the android build, so this needs java and the sdk on the
@@ -88,7 +93,7 @@ jobs:
   ok:
     name: format
     if: always()
-    needs: [build, prettier, spotless]
+    needs: [build, frontend, spotless]
     runs-on: ubuntu-slim
     steps:
       # A job no runner picked up is neither `failure` nor `cancelled`.

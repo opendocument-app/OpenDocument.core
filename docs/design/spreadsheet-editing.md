@@ -210,8 +210,8 @@ the evaluator computes.
 
 A whole-document view holds every sheet in one page.
 
-- `spreadsheet.js` and `sheet-editor/sheet.js` run their per-sheet code for every
-  `.odr-sheet`, the latter bound by `start.js`, which keeps what the
+- `spreadsheet/table.ts` and `sheet-editor/sheet.ts` run their per-sheet code
+  for every `.odr-sheet`, the latter bound by `start.ts`, which keeps what the
   sheets share; each sheet keeps its own pin, selection, row index, grid,
   overlay and formula state.
 - `odr.sheet` is the sheet the reader is in (pinned last, or shown under the

@@ -24,9 +24,8 @@ node test/browser/run.cjs [dir...]  # runs them headless, as CI does
 | [`document-view`](document-view/README.md) | 8756 | `document-view.js` with a projection |
 
 `page-api.cjs` needs no browser: it holds `page-api.d.ts`, which declares the API
-of a page for its host, against the calls and callbacks of `host-bridge.js`, and
-finds names in the scripts that nothing declares. The documentation build runs
-it.
+of a page for its host, against the calls and callbacks of `host-bridge.ts`. The
+documentation build runs it.
 
 ## How the pages run
 

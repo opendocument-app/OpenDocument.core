@@ -90,7 +90,7 @@ Two model rules that every engine follows:
 | `src/odr/internal/formula/` | Spreadsheet formulas. One AST, parsed from OpenFormula and OOXML, shared by odf and ooxml. |
 | `src/odr/internal/number_format/` | Number formats. One model, parsed from a format code (MS-XLS 2.4.126), and the formatter. |
 | `src/odr/internal/html/` | The generic HTML renderer. `document.cpp` writes the views of a document, `document_element.cpp` its elements, and `sheet.cpp` a sheet, which `document.cpp` asks for its head, body and scripts. |
-| `frontend/` | The stylesheets and scripts the renderer embeds. See [`frontend/README.md`](frontend/README.md). `html/frontend.cpp` decides which view writes which. `page-api.d.ts` declares what a page offers its host on `window.odr`, and the reference is built from it: a new call or callback goes into it and into `host-bridge.js`. |
+| `frontend/` | The stylesheets and scripts the renderer embeds. See [`frontend/README.md`](frontend/README.md). `html/frontend.cpp` decides which view writes which. `page-api.d.ts` declares what a page offers its host on `window.odr`, and the reference is built from it: a new call or callback goes into it and into `host-bridge.ts`. |
 | `src/odr/internal/cfb/`, `zip/`, `deflate/`, `crypto/` | Containers, deflate, and the Botan wrappers for encrypted files. Each has a `README.md`. |
 | `src/odr/internal/libarchive/` | Read-only archives through libarchive: RAR, tar, gzip. See [`libarchive/README.md`](src/odr/internal/libarchive/README.md). |
 | `src/odr/internal/odf/` | OpenDocument. See [`odf/AGENTS.md`](src/odr/internal/odf/AGENTS.md). |
@@ -160,9 +160,10 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
 ## Conventions
 
 - Formatting: clang-format per `.clang-format`, clang-tidy per `.clang-tidy`.
-  Scripts and stylesheets: prettier, after `npm ci` in `frontend/`. Run
-  `scripts/format`; the hook installed by `scripts/setup` formats only the
-  staged content and never stages other changes. CI enforces both.
+  Scripts and stylesheets: prettier, and `npm run check` for the types, after
+  `npm ci` in `frontend/`. Run `scripts/format`; the hook installed by
+  `scripts/setup` formats only the staged content and never stages other
+  changes. CI enforces both.
 - C++23 with three ceilings. Check a new facility against all three by building
   an object file, because `-fsyntax-only` misses codegen bugs.
   - The standard library is capped by emsdk 3.1.73 (libc++ 18.1). Available:

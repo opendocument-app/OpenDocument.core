@@ -5,6 +5,7 @@
   "description": "What checks and formats the page scripts. Building them needs none of it.",
   "type": "module",
   "scripts": {
+    "check": "tsc",
     "format": "cd .. && prettier --write \"**/*.{js,cjs,mjs,ts,css}\"",
     "format:check": "cd .. && prettier --check \"**/*.{js,cjs,mjs,ts,css}\""
   },

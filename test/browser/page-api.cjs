@@ -1,5 +1,4 @@
-// Checks `page-api.d.ts` against `host-bridge.js`, and the scripts for names
-// nothing declares, without a browser:
+// Checks `page-api.d.ts` against `host-bridge.ts`, without a browser:
 //   node test/browser/page-api.cjs
 // TYPESCRIPT_MODULE points at `typescript` when Node cannot find it.
 "use strict";
@@ -10,7 +9,7 @@ const ts = require(process.env.TYPESCRIPT_MODULE || "typescript");
 
 const FRONTEND = path.join(__dirname, "../../frontend");
 const DECLARATION = path.join(FRONTEND, "page-api.d.ts");
-const BRIDGE = path.join(FRONTEND, "src/host-bridge.js");
+const BRIDGE = path.join(FRONTEND, "src/host-bridge.ts");
 
 /// Declared, but no call of the bridge, and why.
 const NOT_CALLED = {
@@ -31,7 +30,7 @@ function readBridge() {
     fs.readFileSync(BRIDGE, "utf8"),
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.JS,
+    ts.ScriptKind.TS,
   );
   const calls = [];
   const callbacks = [];
@@ -96,10 +95,6 @@ function readDeclaration(source) {
   return { functions, callbacks };
 }
 
-/// The errors that need no annotations to be one: a name nothing declares, one
-/// declared twice, a call with too many arguments.
-const CERTAIN = [2300, 2304, 2451, 2552, 2554];
-
 function describe(diagnostic) {
   const text = ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n");
   if (diagnostic.file === undefined) {
@@ -107,30 +102,6 @@ function describe(diagnostic) {
   }
   const at = diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start);
   return `${path.basename(diagnostic.file.fileName)}:${at.line + 1}: ${text}`;
-}
-
-function checkScripts() {
-  const scripts = fs
-    .readdirSync(path.join(FRONTEND, "src"), { recursive: true })
-    .filter((name) => name.endsWith(".js"))
-    .map((name) => path.join(FRONTEND, "src", name));
-  const program = ts.createProgram(scripts, {
-    allowJs: true,
-    checkJs: true,
-    noEmit: true,
-    strict: false,
-    target: ts.ScriptTarget.ES2022,
-    lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
-    types: [],
-  });
-  return (
-    ts
-      .getPreEmitDiagnostics(program)
-      .filter(({ code }) => code < 2000 || CERTAIN.includes(code))
-      .map(describe)
-      // the page module declares it
-      .filter((problem) => !problem.includes("'createOdrPage'"))
-  );
 }
 
 function main() {
@@ -141,15 +112,12 @@ function main() {
     noEmit: true,
     types: [],
   });
-  const problems = ts
-    .getPreEmitDiagnostics(program)
-    .map(describe)
-    .concat(checkScripts());
+  const problems = ts.getPreEmitDiagnostics(program).map(describe);
 
   const bridge = readBridge();
   const declared = readDeclaration(program.getSourceFile(DECLARATION));
   if (bridge.calls.length === 0 || bridge.callbacks.length === 0) {
-    problems.push("host-bridge.js: no list of calls, or no callbacks, found");
+    problems.push("host-bridge.ts: no list of calls, or no callbacks, found");
   }
   function missing(names, among, says) {
     names

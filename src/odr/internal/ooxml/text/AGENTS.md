@@ -14,7 +14,7 @@ goes on through it. A list edit writes `w:numPr` and rebuilds the lists with
 the parser's `link_list`, so an edited list has the parsed shape. A new item
 joins a neighbour's numbering only where that shows a marker of its kind and
 numbers more than headings (`w:outlineLvl`); `definitionFor` in
-`document-editor/lists.js` uses the same rule. A label edit changes the `w:lvl` of the
+`document-editor/lists.ts` uses the same rule. A label edit changes the `w:lvl` of the
 `w:abstractNum` and of every `w:lvlOverride` of it, since an override's
 `w:lvl` wins. Levels outside 0–8 are ignored ([MS-OE376] 2.1.283); an absent
 `w:start` is zero ([ECMA-376] 17.9.26).
