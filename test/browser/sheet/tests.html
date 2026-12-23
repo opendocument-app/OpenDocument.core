@@ -56,6 +56,19 @@
             <td id="spaced">a  b </td>
             <td id="single">a b</td>
           </tr>
+          <tr style="height:20px">
+            <th class="odr-sheet-row-header" style="height:20px;max-height:20px">
+              5
+            </th>
+            <td id="merged" rowspan="2" style="max-width:0;overflow:hidden;--odr-text-height:auto;--odr-text-max-height:40px"><x-p style="display:block"></x-p></td>
+            <td></td>
+          </tr>
+          <tr style="height:20px">
+            <th class="odr-sheet-row-header" style="height:20px;max-height:20px">
+              6
+            </th>
+            <td></td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -131,6 +144,16 @@
       click(cutBlock);
       click(report);
       check("a click outside the sheet lowers it", !raised(cutBlock));
+
+      var mergedText = document.getElementById("merged").firstChild;
+      mergedText.textContent = "words of a merged cell ".repeat(60);
+      check("a merged cell's text takes no more than its rows",
+        mergedText.getBoundingClientRect().height === 40);
+      click(mergedText);
+      check("and its box holds all of it once raised",
+        mergedText.getBoundingClientRect().height > 40 &&
+          mergedText.scrollHeight <= mergedText.clientHeight);
+      click(report);
 
       // a cell holds its text as the file does, and the editor reads it back
       function textWidth(id) {

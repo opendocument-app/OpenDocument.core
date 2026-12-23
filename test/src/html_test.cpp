@@ -2756,6 +2756,27 @@ TEST(html, a_number_in_a_cell_that_wraps_stays_on_one_line) {
   EXPECT_EQ(page.find("overflow-wrap:break-word"), std::string::npos);
 }
 
+TEST(html, a_column_fits_a_number_in_a_cell_that_wraps) {
+  const auto page = [](const std::string &style) {
+    return render_sheet(
+        fods_file(fods_row(R"(<table:table-cell table:style-name=")" + style +
+                           R"(" office:value-type="float")"
+                           R"( office:value="1234567890">)"
+                           R"(<text:p>1 234 567 890</text:p>)"
+                           R"(</table:table-cell>)")),
+        HtmlConfig());
+  };
+  const auto width = [](const std::string &html) {
+    const std::size_t begin = html.find("{width:");
+    return begin == std::string::npos
+               ? std::string()
+               : html.substr(begin, html.find('}', begin) - begin);
+  };
+
+  EXPECT_NE(width(page("ce1")), "");
+  EXPECT_EQ(width(page("ce2")), width(page("ce1")));
+}
+
 TEST(html, wrapped_text_takes_the_height_of_a_merged_cell) {
   const std::string page = render_sheet(
       fods_file(fods_row(R"(<table:table-cell table:style-name="ce2")"
