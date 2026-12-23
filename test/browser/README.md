@@ -2,11 +2,12 @@
 
 Checks for the scripts the renderer embeds
 (`src/odr/internal/html/frontend/`). What they do is visible only in a
-browser, so these run by hand and not in `odr_test`. Each directory has a
+browser, so these run on their own and not in `odr_test`. Each directory has a
 `README.md` that says what its pages cover.
 
 ```bash
-test/browser/<dir>/serve    # prints the URL of every page it serves
+test/browser/<dir>/serve            # prints the URL of every page it serves
+node test/browser/run.cjs [dir...]  # runs them headless, as CI does
 ```
 
 | Directory | Port | Checks |
@@ -40,7 +41,7 @@ test/browser/<dir>/serve    # prints the URL of every page it serves
   `requestAnimationFrame`. Headless Chrome works. A page that loads the wasm
   module compiles it in real time, so drive it over the DevTools protocol, not
   `--virtual-time-budget`.
-- The script-driven checks (`*.cjs`) use Playwright. `PLAYWRIGHT_MODULE`
-  points at `playwright` or `playwright-core` when Node cannot find it,
-  `BROWSER=firefox` switches the engine (Chromium is the default), and
-  `BROWSER_EXECUTABLE` picks a browser binary.
+- `run.cjs` and the script-driven checks (`check*.cjs`) use Playwright.
+  `PLAYWRIGHT_MODULE` points at `playwright` or `playwright-core` when Node
+  cannot find it, `BROWSER=firefox` switches the engine (Chromium is the
+  default), and `BROWSER_EXECUTABLE` picks a browser binary.
