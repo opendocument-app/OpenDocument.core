@@ -12,3 +12,8 @@ find src cli test/src python/src jni/src apple/src apple/include wasm/src wasm/p
     echo "Formatting $file"
     "$CLANG_FORMAT" --style=file -i "$file"
   done
+
+# after `npm ci` in `frontend/`
+if [[ -x frontend/node_modules/.bin/prettier ]]; then
+  npm --prefix frontend run format
+fi

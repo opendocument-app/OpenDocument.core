@@ -160,7 +160,8 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
 ## Conventions
 
 - Formatting: clang-format per `.clang-format`, clang-tidy per `.clang-tidy`.
-  Run `scripts/format`; the hook installed by `scripts/setup` formats only the
+  Scripts and stylesheets: prettier, after `npm ci` in `frontend/`. Run
+  `scripts/format`; the hook installed by `scripts/setup` formats only the
   staged content and never stages other changes. CI enforces both.
 - C++23 with three ceilings. Check a new facility against all three by building
   an object file, because `-fsyntax-only` misses codegen bugs.

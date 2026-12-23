@@ -118,6 +118,9 @@ test/browser/pagination/demo-document.*
 !jni/testfixtures/resources/**/*
 !wasm/testfixtures/*
 
+## Node
+node_modules/
+
 ## Python
 # Byte-compiled / optimized / DLL files
 __pycache__/

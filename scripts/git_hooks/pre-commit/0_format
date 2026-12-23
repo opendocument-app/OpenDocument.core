@@ -2,24 +2,30 @@
 set -euo pipefail
 
 if [[ ${1:-} == --about ]]; then
-  echo "Formats staged C++ and Objective-C++ files without staging other changes."
+  echo "Formats staged C++, Objective-C++, JavaScript, TypeScript and CSS files without staging other changes."
   exit 0
 fi
 
 cd "$(git rev-parse --show-toplevel)"
 CLANG_FORMAT=${CLANG_FORMAT:-clang-format}
+# there after `npm ci` in `frontend/`; CI checks it either way
+PRETTIER=frontend/node_modules/.bin/prettier
 shopt -s nocasematch
 
 git diff --cached --name-only --diff-filter=ACMRT -z |
   while IFS= read -r -d '' file; do
     case "$file" in
-      *.cpp|*.cc|*.h|*.hpp|*.mm) ;;
+      *.cpp|*.cc|*.h|*.hpp|*.mm)
+        formatter=("$CLANG_FORMAT" --style=file --assume-filename="$file") ;;
+      *.js|*.cjs|*.mjs|*.ts|*.css)
+        [[ -x $PRETTIER ]] || continue
+        formatter=("$PRETTIER" --stdin-filepath "$file") ;;
       *) continue ;;
     esac
     read -r mode staged _ < <(git --literal-pathspecs ls-files --stage -- "$file")
     [[ $mode == 120000 ]] && continue
     formatted=$(git cat-file blob "$staged" |
-      "$CLANG_FORMAT" --style=file --assume-filename="$file" |
+      "${formatter[@]}" |
       git hash-object -w --stdin)
     [[ $formatted == "$staged" ]] && continue
     # unstaged edits stay as they are; a file without any follows the index
