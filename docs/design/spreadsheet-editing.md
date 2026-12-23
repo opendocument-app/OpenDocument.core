@@ -210,10 +210,10 @@ the evaluator computes.
 
 A whole-document view holds every sheet in one page.
 
-- `spreadsheet/table.ts` and `sheet-editor/sheet.ts` run their per-sheet code
-  for every `.odr-sheet`, the latter bound by `start.ts`, which keeps what the
-  sheets share; each sheet keeps its own pin, selection, row index, grid,
-  overlay and formula state.
+- Every `.odr-sheet` has a `SheetTable` (`spreadsheet/sheet.ts`) and a
+  `SheetEditor` (`sheet-editor/sheet.ts`) of its own, with its pin, selection,
+  row index, grid, overlay and formula state. What the editors share, the
+  history first, is in `sheet-editor/shared.ts`.
 - `odr.sheet` is the sheet the reader is in (pinned last, or shown under the
   single-page layout); `odr.sheets` lists all. One pin on the page. A sheet's
   editor works on its own sheet's interface (`odr.sheetFor(table)`), so a

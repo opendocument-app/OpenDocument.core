@@ -1,7 +1,7 @@
 # PDF page editing design
 
 A pdf view removes, moves, turns and adds pages, as a presentation does its
-slides. The page side is in `frontend/src/pdf-annotation.ts` beside the marks,
+slides. The page side is in `frontend/src/pdf-annotation/` beside the marks,
 and the save is the one `PdfFile::annotate` writes.
 
 ## Decisions

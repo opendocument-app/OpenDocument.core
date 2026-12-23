@@ -162,6 +162,7 @@ function readMoment(text: string): Moment | null {
   if (time !== null) {
     return { type: "time", number: time };
   }
+
   // a date can hold spaces, `2. 1. 2025`, and so can a time, `6:00 PM`
   for (let split = text.search(/\s/); split > 0;) {
     date = readDate(text.slice(0, split));

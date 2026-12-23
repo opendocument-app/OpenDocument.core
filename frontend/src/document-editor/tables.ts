@@ -1,13 +1,13 @@
 // The steps that put in a table and change its rows and columns.
 
-import { mint, idOf } from "./model.ts";
-import { byId } from "./steps.ts";
-import type { ElementStep, NodePlace, Step } from "./steps.ts";
 import type { Op } from "../odr.ts";
 import type { ElementId } from "../../page-api";
+import { idOf, mint } from "./model.ts";
+import { byId } from "./removed.ts";
+import type { ElementStep, NodePlace, Step } from "./steps.ts";
 
 /// What covers a slot of the grid: a cell, with where it starts.
-export interface TableSlot {
+interface TableSlot {
   cell: HTMLTableCellElement;
   row: number;
   column: number;

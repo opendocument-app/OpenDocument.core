@@ -1,7 +1,6 @@
-// The text editor. `index.js` lists its parts, in the order they
-// run, and `start.js` attaches it to `odr.editing`. It owns the edit: it
-// cancels what the browser was about to do and splices the source itself, so
-// the markup stays what the renderer wrote. See
+// The text editor, which `start.ts` attaches to `odr.editing`. It owns the
+// edit: it cancels what the browser was about to do and splices the source
+// itself, so the markup stays what the renderer wrote. See
 // `docs/design/document-editing.md`.
 //
 // This part is the document in the page: its runs, paragraphs and pages, and
@@ -10,14 +9,15 @@
 import { odr } from "../odr.ts";
 import type { Boundary, SourceSelection } from "../odr.ts";
 import type { EditRefusedReason, ElementId } from "../../page-api";
-import { done } from "./session.ts";
-import { markFrames } from "./format.ts";
 import { placeOf, pointIn } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
+import { markFrames } from "./frames.ts";
+import { done } from "./history.ts";
 import { state } from "./state.ts";
+import { pixels } from "./values.ts";
 
 /// A selection between places of the document's own elements.
-export interface PlaceSelection {
+interface PlaceSelection {
   anchor: Place;
   focus: Place;
 }
@@ -347,21 +347,6 @@ export function putBack(parent: Node, element: Node, at: Node | null) {
   }
 }
 
-/// `#rrggbb` for a computed `rgb(…)`, null for a transparent one.
-export function hexOf(computed: string) {
-  const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(
-    computed,
-  );
-  if (match === null || (match[4] !== undefined && Number(match[4]) === 0)) {
-    return null;
-  }
-  let hex = "#";
-  for (let i = 1; i <= 3; ++i) {
-    hex += `0${Number(match[i]).toString(16)}`.slice(-2);
-  }
-  return hex;
-}
-
 /// The left margin @p paragraph shows, in pixels.
 export function indentOf(paragraph: Element) {
   return pixels(window.getComputedStyle(paragraph).marginLeft, 0);
@@ -373,30 +358,6 @@ export function indentOf(paragraph: Element) {
 export function offers(attribute: string, name: string) {
   const listed = document.body.getAttribute(attribute);
   return listed === null || listed.split(" ").indexOf(name) !== -1;
-}
-
-// CSS pixels per unit of the lengths the renderer writes
-const pixelsPer: Record<string, number> = {
-  px: 1,
-  in: 96,
-  cm: 96 / 2.54,
-  mm: 96 / 25.4,
-  q: 96 / 101.6,
-  pt: 96 / 72,
-  pc: 16,
-};
-
-/// The CSS @p length in pixels, @p fallback where it is no fixed one.
-export function pixels(length: string, fallback: number) {
-  const match = /^(-?[0-9.]+)([a-z]+)$/.exec(length);
-  return match !== null && pixelsPer[match[2]] !== undefined
-    ? parseFloat(match[1]) * pixelsPer[match[2]]
-    : fallback;
-}
-
-/// @p px CSS pixels in centimetres, as `setFrameBox` takes them.
-export function centimetres(px: number) {
-  return `${String(Math.round((px * 2540) / 96) / 1000)}cm`;
 }
 
 /// In scope `paragraph` an edit starts and ends in one paragraph.
@@ -422,8 +383,6 @@ export function refuse(
   });
 }
 
-export const FIXED_LENGTH = /^-?(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/;
-
 export function pages() {
   return Array.from(
     document.querySelectorAll<HTMLElement>(".odr-pages > [data-odr-page]"),
@@ -441,4 +400,22 @@ export function selectedPage() {
   return element === null
     ? null
     : element.closest<HTMLElement>("[data-odr-page]");
+}
+
+/// What shows @p element of the model, itself outside a view's pages.
+export function shownOf(element: Element): HTMLElement | null {
+  const view = viewAdapter();
+  return (view ? view.shown(element) : element) as HTMLElement | null;
+}
+
+/// The element of the model @p element shows; null for none, as in the
+/// header of a page.
+export function modelOf(element: HTMLElement): HTMLElement | null {
+  const view = viewAdapter();
+  if (!view) {
+    return element;
+  }
+  const shown = element.closest("[data-odr-source-id]");
+  const record = shown === null ? undefined : view.mapping(shown);
+  return record === undefined ? null : (record.source as HTMLElement);
 }

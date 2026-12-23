@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  difference,
+  cutsArray,
   movedIndex,
+  movedPosition,
   movedSpan,
-  overlaps,
+  runsOf,
+  spread,
 } from "../src/sheet-editor/ranges.ts";
 
 test("a row moves with what is inserted ahead of it", () => {
@@ -29,32 +31,48 @@ test("a span keeps what a delete leaves of it", () => {
   assert.deepEqual(movedSpan(op, 4, Infinity), [2, Infinity]);
 });
 
-test("a style of a row reaches every column of it", () => {
-  assert.ok(
-    overlaps(
-      { op: "setRowStyle", row: 1 },
-      { op: "setCellStyle", row: 1, column: 4 },
-    ),
-  );
-  assert.ok(
-    !overlaps(
-      { op: "setRowStyle", row: 1 },
-      { op: "setCellStyle", row: 2, column: 4 },
-    ),
-  );
+test("a position follows the ops of its own sheet alone", () => {
+  const ops = [
+    { op: "insertRows", sheet: 0, row: 0, count: 2 },
+    { op: "deleteColumns", sheet: 1, column: 0, count: 9 },
+    { op: "setCell", sheet: 0, column: 0, row: 0 },
+    { op: "deleteColumns", sheet: 0, column: 0, count: 1 },
+  ];
+  assert.deepEqual(movedPosition(ops, 0, { column: 3, row: 1 }), {
+    column: 2,
+    row: 3,
+  });
+  assert.equal(movedPosition(ops, 0, { column: 0, row: 1 }), null);
 });
 
-test("two results are as far apart as their numbers, else infinitely", () => {
-  assert.equal(
-    difference({ type: "number", number: 1 }, { type: "number", number: 3 }),
-    2,
-  );
-  assert.equal(
-    difference({ type: "string", text: "a" }, { type: "string", text: "a" }),
-    0,
-  );
-  assert.equal(
-    difference({ type: "string", text: "a" }, { type: "number", number: 1 }),
-    Infinity,
-  );
+test("an edit cuts an array's range only part way through it", () => {
+  const entry = { at: { column: 0, row: 2 }, array: { columns: 1, rows: 3 } };
+  assert.equal(cutsArray(entry, "row", 2, 1, true), false);
+  assert.equal(cutsArray(entry, "row", 3, 1, true), true);
+  assert.equal(cutsArray(entry, "row", 5, 1, true), false);
+  assert.equal(cutsArray(entry, "row", 2, 3, false), false);
+  assert.equal(cutsArray(entry, "row", 4, 3, false), true);
+  assert.equal(cutsArray(entry, "row", 0, 2, false), false);
+  assert.equal(cutsArray({ ...entry, array: null }, "row", 3, 1, true), false);
+});
+
+test("a single row of an array's result repeats, past it is #N/A", () => {
+  const row = {
+    columns: 2,
+    rows: 1,
+    cells: [
+      { type: "number" as const, number: 1 },
+      { type: "number" as const, number: 2 },
+    ],
+  };
+  assert.deepEqual(spread(row, 1, 4), { type: "number", number: 2 });
+  assert.deepEqual(spread(row, 2, 0), { type: "error", text: "#N/A" });
+});
+
+test("rows become runs, the last first", () => {
+  assert.deepEqual(runsOf([5, 1, 2, 0, 7]), [
+    { index: 7, count: 1 },
+    { index: 5, count: 1 },
+    { index: 0, count: 3 },
+  ]);
 });

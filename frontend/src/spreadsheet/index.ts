@@ -2,7 +2,7 @@
 // answers for the one the reader is in (`spreadsheet-editing.md`).
 import { odr } from "../odr.ts";
 import type { Sheet } from "../odr.ts";
-import { bindSheet } from "./table.ts";
+import { SheetTable } from "./sheet.ts";
 
 function start() {
   const tables = document.querySelectorAll(".odr-sheet");
@@ -34,7 +34,7 @@ function start() {
       document.querySelectorAll<HTMLElement>(".odr-sheet"),
       (table) => {
         if (!bound.has(table)) {
-          bound.set(table, bindSheet(table, activate));
+          bound.set(table, new SheetTable(table, activate).api);
         }
         return bound.get(table)!;
       },

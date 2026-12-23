@@ -1,8 +1,8 @@
 import type { RunPlace } from "./caret.ts";
-import type { TextStyle } from "./steps.ts";
+import type { TextStyle } from "./styles.ts";
 
 /// The mark for composed text, which starts at `start`.
-export interface ComposedMark {
+interface ComposedMark {
   mark: TextStyle;
   start: RunPlace;
 }

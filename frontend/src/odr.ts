@@ -247,7 +247,7 @@ export interface Stroke extends PenStyle {
   points: number[];
 }
 
-/// Where the lines of the pen go. See `editing.ts`.
+/// Where the lines of the pen go. See `editing/pen.ts`.
 export interface Strokes {
   offered(): boolean;
   ready(detail: Refusal): boolean;
