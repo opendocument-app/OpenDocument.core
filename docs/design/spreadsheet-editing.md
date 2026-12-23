@@ -142,7 +142,9 @@ exceptions.
 The host takes the log from `odr.editing.getOperations()`, never
 re-translates for a save, and calls `odr.editing.committed()` after a
 successful save. Every op carries its sheet, so logs of separate sheet views
-concatenate.
+concatenate. An open editor counts: `getOperations()` states its edit without
+closing it or touching the page, and `committed()` writes that edit into the
+cell. Escape in between drops it.
 
 ### 7. Host events are flat `odr.on*` callbacks, and the host owns the wording
 
@@ -168,6 +170,10 @@ is named by its `<th>` label, and a `rowspan` leaves positions unwritten. The
 script that reorders rows has to own the map. The read-only view does not
 carry the editor, so they stay separate scripts. Coordinates are always the
 ones an op names, never a DOM index.
+
+A selection holds the rows shown between its ends, so under a sort its rows may
+not be neighbours in the file. A delete of them is one op per run of
+neighbours, the last run first.
 
 ### 9. A style write never edits a shared style
 

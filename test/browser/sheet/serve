@@ -47,5 +47,9 @@ serve(
         "formula-words.html",
         "formula-iteration.html",
         "formula-arrays.html",
+        "open-editor.html",
+        "sort-editing.html",
+        "stream-editor.html",
+        "composition.html",
     ),
 )

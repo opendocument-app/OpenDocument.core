@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet checks: an open editor</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="build-sheet.js"></script>
+  </head>
+  <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts" data-odr-formula-syntax="opendocument">
+    <script>
+      buildSheet(0, [["a1", "b1", "c1"], ["a2", "b2", "c2"], ["a3", "b3", "c3"]]);
+    </script>
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var pinned = function () {
+        var at = odr.sheet.pinned();
+        return at === null ? null : at.column + "," + at.row;
+      };
+      odr.editing.enable();
+
+      note("a save");
+      odr.editing.editAt(0, 0);
+      check("nothing typed is no edit", sheetOps().length === 0);
+      sheetEditor().value = "typed";
+      var ops = sheetOps();
+      check("takes what is typed", ops.length === 1 && ops[0].value.text === "typed" && ops[0].from.text === "a1", ops);
+      check("and leaves the editor and the cell alone", sheetEditor() !== null && odr.sheet.cellAt(0, 0).textContent === "a1");
+      pressKey("Escape");
+      check("which Escape still drops", sheetOps().length === 0 && odr.sheet.cellAt(0, 0).textContent === "a1");
+
+      odr.editing.editAt(0, 0);
+      sheetEditor().value = "saved";
+      sheetOps();
+      sheetEditor().value = "saved, then more";
+      odr.editing.committed();
+      check("once written, shows in the cell", odr.sheet.cellAt(0, 0).textContent === "saved");
+      check("while the editor holds what came after", sheetEditor().value === "saved, then more");
+      ops = sheetOps();
+      check("which is the next edit", ops.length === 1 && ops[0].from.text === "saved" && ops[0].value.text === "saved, then more", ops);
+      pressKey("Escape");
+      check("and can be dropped", sheetOps().length === 0 && odr.sheet.cellAt(0, 0).textContent === "saved");
+
+      note("leaving the mode");
+      odr.editing.editAt(1, 0);
+      sheetEditor().value = "kept";
+      odr.editing.disable();
+      check("commits what is typed", sheetEditor() === null && odr.sheet.cellAt(1, 0).textContent === "kept" && sheetOps().length === 1);
+      odr.editing.enable();
+
+      note("the pin");
+      odr.editing.editAt(2, 1);
+      sheetEditor().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      check("a click in the editor keeps it", pinned() === "2,1", pinned());
+      pressKey("Escape");
+
+      note("a range");
+      odr.sheet.pin({ column: 0, row: 1 });
+      odr.sheet.select({ column: 1, row: 2 });
+      var before = sheetOps().length;
+      pressKey("Delete");
+      check("Delete clears all of it", shownRows() === "1 saved kept c1|2   c2|3   c3", shownRows());
+      check("as an op per cell", sheetOps().length === before + 4);
+      odr.editing.undo();
+      check("and one undo", shownRows() === "1 saved kept c1|2 a2 b2 c2|3 a3 b3 c3", shownRows());
+
+      odr.sheet.cellAt(1, 2).setAttribute("data-odr-lock", "rich");
+      odr.sheet.pin({ column: 0, row: 1 });
+      odr.sheet.select({ column: 1, row: 2 });
+      pressKey("Delete");
+      check("a lock in it refuses all of it", odr.sheet.cellAt(0, 1).textContent === "a2");
+      odr.sheet.cellAt(1, 2).removeAttribute("data-odr-lock");
+
+      note("every row");
+      odr.sheet.pin({ column: 0, row: 0 });
+      odr.sheet.select({ column: 0, row: 2 });
+      check("can go", odr.editing.deleteRows() === true && shownRows() === "", shownRows());
+      odr.editing.undo();
+      check("and come back", shownRows() === "1 saved kept c1|2 a2 b2 c2|3 a3 b3 c3", shownRows());
+      var grid = document.querySelector(".odr-sheet-grid-below");
+      var rows = document.querySelector(".odr-sheet-rows");
+      check("above the empty grid", (rows.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+
+      note("a selection that reaches past the content");
+      odr.sheet.pin({ column: 0, row: 5 });
+      odr.sheet.select({ column: 0, row: 1 });
+      odr.editing.deleteRows();
+      check("deletes the rows there are", odr.sheet.extent().rows === 1 && sheetOps().pop().count === 2, [odr.sheet.extent(), sheetOps()]);
+      odr.editing.undo();
+      check("and brings them back", odr.sheet.extent().rows === 3 && shownRows() === "1 saved kept c1|2 a2 b2 c2|3 a3 b3 c3", shownRows());
+
+      note("Delete on a header");
+      document.querySelectorAll(".odr-sheet-column-header")[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      pressKey("Delete");
+      check("clears its column", shownRows() === "1 saved  c1|2 a2  c2|3 a3  c3", shownRows());
+      odr.editing.undo();
+
+      note("a save of a formula not finished");
+      refusals = [];
+      odr.editing.editAt(0, 1);
+      sheetEditor().value = "=SUM(";
+      odr.editing.getOperations();
+      check("tells of nothing", refusals.length === 0 && sheetEditor() !== null, refusals);
+      pressKey("Escape");
+
+      note("out of view");
+      document.querySelector(".odr-sheet").style.marginBottom = "4000px";
+      odr.goToCell(0, 60);
+      window.scrollTo(0, 0);
+      odr.sheet.pin({ column: 0, row: 60 });
+      pressKey("ArrowDown");
+      check("an arrow scrolls to the pin", pinned() === "0,61" && window.scrollY > 0, { pin: pinned(), y: window.scrollY });
+      odr.sheet.pin({ column: 0, row: 60 });
+      odr.goToCell(0, 60);
+      for (var up = 0; up < 58; ++up) {
+        pressKey("ArrowUp");
+      }
+      check(
+        "and not under the header",
+        odr.sheet.pinned().row === 2 &&
+          odr.sheet.cellAt(0, 2).getBoundingClientRect().top >=
+            document.querySelector(".odr-sheet-column-header").getBoundingClientRect().bottom - 1,
+        [odr.sheet.cellAt(0, 2).getBoundingClientRect().top, document.querySelector(".odr-sheet-column-header").getBoundingClientRect().bottom]
+      );
+    </script>
+  </body>
+</html>

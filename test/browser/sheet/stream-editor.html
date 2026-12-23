@@ -1,0 +1,177 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet checks: undo and an open editor in a session</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="build-sheet.js"></script>
+  </head>
+  <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts" data-odr-formula-syntax="opendocument">
+    <script>
+      // C1 sums column A, B2 holds a boolean
+      buildSheet(0, [
+        [1, "x", { text: 6, attributes: { "data-odr-formula": "of:=SUM([.A1:.A3])", "data-odr-reads": "0,0,0,0,2" } }],
+        [2, { text: "TRUE", attributes: { "data-odr-type": "boolean", "data-odr-value": "1" } }, "c2"],
+        [3, "z", "c3"],
+        ["", "", ""],
+      ]);
+    </script>
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason);
+      };
+      var sent = [];
+      var revision = 1;
+      function settled() {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }
+      function receive(ops) {
+        return odr.editing.receive({ type: "transaction", revision: ++revision, ops: ops });
+      }
+      function text(value) {
+        return { type: "string", text: value };
+      }
+      function type(column, row, value) {
+        odr.editing.editAt(column, row);
+        sheetEditor().value = value;
+        pressKey("Enter");
+      }
+      odr.editing.enable();
+      odr.editing
+        .loadFormulas()
+        .then(function () {
+          note("a computed cell a delete took away");
+          type(0, 0, "10");
+          check("computes", odr.sheet.cellAt(2, 0).textContent === "15");
+          odr.sheet.pin({ column: 0, row: 0 });
+          odr.editing.deleteRows();
+          check("leaves the other cells alone", shownRows() === "1 2 TRUE c2|2 3 z c3|3   ", shownRows());
+          odr.editing.undo();
+          check("comes back computed", shownRows() === "1 10 x 15|2 2 TRUE c2|3 3 z c3|4   ", shownRows());
+          odr.editing.undo();
+          check("and as it was", shownRows() === "1 1 x 6|2 2 TRUE c2|3 3 z c3|4   ", shownRows());
+
+          odr.editing.connect({
+            client: 5,
+            revision: revision,
+            submit: function (message) {
+              if (message.type !== "presence") {
+                sent.push(message);
+              }
+            },
+          });
+          return odr.editing.module();
+        })
+        .then(settled)
+        .then(function () {
+          note("the open editor");
+          odr.editing.editAt(1, 2);
+          sheetEditor().value = "typing";
+          sheetEditor().setSelectionRange(2, 2);
+          check("another's row above it is taken", receive([{ op: "insertRows", sheet: 0, row: 0, count: 1 }]));
+          check(
+            "and the editor goes on over its cell",
+            sheetEditor() !== null && sheetEditor().value === "typing" && sheetEditor().selectionStart === 2 && odr.sheet.pinned().row === 3,
+            [sheetEditor() && sheetEditor().value, sheetEditor() && sheetEditor().selectionStart, odr.sheet.pinned()]
+          );
+          check("another's write elsewhere too", receive([{ op: "setCell", sheet: 0, column: 0, row: 1, from: { type: "number", number: 1, text: "1" }, value: { type: "number", number: 4, text: "4" } }]) && sheetEditor().value === "typing");
+          check("and into the cell itself", receive([{ op: "setCell", sheet: 0, column: 1, row: 3, from: text("z"), value: text("theirs") }]) && sheetEditor().value === "typing");
+          pressKey("Enter");
+          check("the commit is the later write", odr.sheet.cellAt(1, 3).textContent === "typing");
+          return settled();
+        })
+        .then(function () {
+          var last = sent[sent.length - 1];
+          check("over the other's", last.ops[0].from.text === "theirs" && last.ops[0].row === 3, last);
+          odr.editing.receive({ type: "ack", id: last.id, revision: ++revision });
+
+          odr.editing.editAt(1, 3);
+          receive([{ op: "setCell", sheet: 0, column: 1, row: 3, from: text("typing"), value: text("newer") }]);
+          pressKey("Enter");
+          check("an editor nothing was typed in puts nothing back", odr.sheet.cellAt(1, 3).textContent === "newer");
+
+          odr.editing.editAt(1, 3);
+          sheetEditor().value = "lost";
+          receive([{ op: "deleteRows", sheet: 0, row: 3, count: 1 }]);
+          check("one whose cell goes, goes", sheetEditor() === null && shownRows() === "1   |2 4 x 6|3 2 TRUE c2|4   ", shownRows());
+
+          odr.goToCell(1, 6);
+          pressKey("n");
+          receive([{ op: "setCell", sheet: 0, column: 1, row: 6, from: { type: "empty" }, value: text("far") }]);
+          check("one in the empty grid stays", sheetEditor() !== null && sheetEditor().value === "n");
+          pressKey("Escape");
+          check("and takes none of the other's away", odr.sheet.cellAt(1, 6) !== null && odr.sheet.cellAt(1, 6).textContent === "far");
+
+          note("an undo the session cannot be told");
+          type(1, 2, "over");
+          return settled();
+        })
+        .then(function () {
+          odr.editing.receive({ type: "ack", id: sent[sent.length - 1].id, revision: ++revision });
+          refusals = [];
+          var count = sent.length;
+          check(
+            "of a boolean is refused",
+            odr.editing.undo() === false && refusals.join() === "unsupportedEdit" && odr.sheet.cellAt(1, 2).textContent === "over",
+            refusals
+          );
+          return settled().then(function () {
+            check("and nothing goes out", sent.length === count);
+            receive([{ op: "setCellStyle", sheet: 0, column: 1, row: 1, from: { bold: false }, style: { bold: true } }]);
+            odr.sheet.pin({ column: 2, row: 1 });
+            odr.editing.format({ italic: true });
+            return settled();
+          });
+        })
+        .then(function () {
+          odr.editing.receive({ type: "ack", id: sent[sent.length - 1].id, revision: ++revision });
+          check("one style is undone", odr.editing.undo() === true);
+          return settled();
+        })
+        .then(function () {
+          odr.editing.receive({ type: "ack", id: sent[sent.length - 1].id, revision: ++revision });
+          document.querySelectorAll(".odr-sheet-column-header")[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+          odr.editing.format({ bold: true });
+          return settled();
+        })
+        .then(function () {
+          check("a column's op", sent[sent.length - 1].ops[0].op === "setColumnStyle", sent[sent.length - 1]);
+          check("over styles that differ is not", odr.editing.undo() === false);
+          odr.editing.receive({ type: "ack", id: sent[sent.length - 1].id, revision: ++revision });
+
+          note("a refusal while an editor is open");
+          type(1, 3, "refused");
+          return settled();
+        })
+        .then(function () {
+          odr.editing.editAt(2, 2);
+          sheetEditor().value = "half";
+          check("is taken back", odr.editing.receive({ type: "refuse", id: sent[sent.length - 1].id }) === true && odr.sheet.cellAt(1, 3).textContent !== "refused");
+          check("and leaves the editor", sheetEditor() !== null && sheetEditor().value === "half");
+          pressKey("Escape");
+          odr.sheet.pin({ column: 0, row: 0 });
+          odr.editing.insertRows("above");
+          return settled();
+        })
+        .then(function () {
+          odr.editing.editAt(2, 2);
+          sheetEditor().value = "half";
+          odr.editing.receive({ type: "refuse", id: sent[sent.length - 1].id });
+          check("a refused row moves it back", sheetEditor() !== null && sheetEditor().value === "half");
+          pressKey("Enter");
+          check("with its cell", odr.sheet.cellAt(2, 1).textContent === "half", odr.sheet.cellAt(2, 1).textContent);
+        });
+    </script>
+  </body>
+</html>

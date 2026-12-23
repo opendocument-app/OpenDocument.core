@@ -1,0 +1,100 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet checks: edits under a sort</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="build-sheet.js"></script>
+  </head>
+  <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts" data-odr-formula-syntax="opendocument">
+    <script>
+      buildSheet(0, [["a", 0], ["b", 2], ["c", 4], ["d", 1], ["e", 3]]);
+    </script>
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function sort(column) {
+        document.querySelectorAll(".odr-sheet-sort")[column].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      }
+      function select(from, to) {
+        odr.sheet.pin({ column: 0, row: from });
+        odr.sheet.select({ column: 0, row: to });
+      }
+      function selected() {
+        return odr.sheet.selectedCells().map(function (at) {
+          return at.cell.textContent;
+        }).join("");
+      }
+      odr.editing.enable();
+      sort(1);
+      check("the rows show sorted", shownRows() === "1 a 0|4 d 1|2 b 2|5 e 3|3 c 4", shownRows());
+
+      note("a selection");
+      select(3, 4);
+      check("holds the rows shown between its ends", selected() === "dbe", selected());
+      select(4, 3);
+      check("from either end", selected() === "dbe", selected());
+      odr.sheet.pin({ column: 0, row: 3 });
+      pressKey("ArrowDown");
+      check("an arrow goes to the row shown next", odr.sheet.pinned().row === 1, odr.sheet.pinned());
+      pressKey("ArrowDown", { shiftKey: true });
+      check("and widens to the one after", selected() === "be", selected());
+      odr.editing.editAt(0, 1);
+      pressKey("Enter");
+      check("so does Enter", odr.sheet.pinned().row === 4, odr.sheet.pinned());
+      odr.sheet.pin({ column: 0, row: 0 });
+      pressKey("ArrowDown", { ctrlKey: true });
+      check("Ctrl goes to the last row shown", odr.sheet.pinned().row === 2, odr.sheet.pinned());
+
+      select(3, 1);
+      var data = new DataTransfer();
+      document.body.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: data }));
+      check("a copy takes what is selected", data.getData("text/plain") === "d\nb", data.getData("text/plain"));
+
+      note("an edit");
+      pressKey("Delete");
+      check("clears what is selected", shownRows() === "1 a 0|4  1|2  2|5 e 3|3 c 4", shownRows());
+      odr.editing.undo();
+      select(3, 1);
+      odr.editing.format({ bold: true });
+      check("formats it", sheetOps().map(function (op) { return op.row; }).join() === "3,1", sheetOps());
+      odr.editing.undo();
+
+      select(3, 4);
+      check("deletes it", odr.editing.deleteRows() === true && shownRows() === "1 a 0|2 c 4", shownRows());
+      check(
+        "as the runs of the file",
+        sheetOps().map(function (op) { return op.op + op.row + "+" + op.count; }).join() === "deleteRows3+2,deleteRows1+1",
+        sheetOps()
+      );
+      odr.editing.undo();
+      sort(1);
+      sort(1);
+      check("and brings it back", shownRows() === "1 a 0|2 b 2|3 c 4|4 d 1|5 e 3", shownRows());
+
+      note("a row that goes in");
+      sort(1);
+      select(3, 3);
+      odr.editing.insertRows("above");
+      check("above, shows above", shownRows() === "1 a 0|4  |5 d 1|2 b 2|6 e 3|3 c 4", shownRows());
+      odr.editing.undo();
+      select(3, 3);
+      odr.editing.insertRows("below");
+      check("below, shows below", shownRows() === "1 a 0|4 d 1|5  |2 b 2|6 e 3|3 c 4", shownRows());
+      check("and is after it in the file", sheetOps()[0].row === 4, sheetOps());
+      odr.editing.undo();
+      check("until it is undone", shownRows() === "1 a 0|4 d 1|2 b 2|5 e 3|3 c 4", shownRows());
+      // the rows selected stand far apart, and backwards, in the file
+      select(4, 2);
+      odr.editing.insertRows("above");
+      check("as many as are selected", sheetOps()[0].count === 2 && shownRows().split("|").length === 7, [sheetOps(), shownRows()]);
+      odr.editing.undo();
+      check("and undo takes as many", shownRows() === "1 a 0|4 d 1|2 b 2|5 e 3|3 c 4", shownRows());
+    </script>
+  </body>
+</html>
