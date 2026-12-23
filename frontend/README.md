@@ -6,7 +6,8 @@ What the renderer writes into its pages, embedded into the library.
 |---|---|
 | `src/` | The scripts. `<name>.js` is bundled from `src/<name>` or `src/<name>/index`. |
 | `styles/` | The stylesheets. |
-| `cmake/` | Finds esbuild, bundles, and writes the header the library embeds. |
+| `CMakeLists.txt` | The target `odr_frontend`, which the library is built after. |
+| `cmake/` | The scripts a build runs: they find esbuild, bundle, and write the header the library embeds. |
 | `page-api.d.ts` | What a page offers its host on `window.odr`. |
 
 A bundle is one feature, and `src/odr/internal/html/frontend.cpp` decides which

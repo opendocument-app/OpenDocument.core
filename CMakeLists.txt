@@ -20,14 +20,6 @@ option(ODR_PYTHON "Build Python bindings" OFF)
 option(ODR_JNI "Build JNI bindings" OFF)
 option(ODR_APPLE "Build Objective-C bindings as a framework" OFF)
 option(ODR_WASM "Build WebAssembly bindings" OFF)
-# Without it, configuring downloads the one `frontend/cmake/esbuild.cmake` pins.
-set(ODR_ESBUILD "$ENV{ODR_ESBUILD}" CACHE FILEPATH
-        "The esbuild that bundles the scripts and stylesheets of the pages")
-set(ODR_FRONTEND_MINIFY_DEFAULT ON)
-if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-    set(ODR_FRONTEND_MINIFY_DEFAULT OFF)
-endif ()
-option(ODR_FRONTEND_MINIFY "Minify the scripts and stylesheets of the pages" ${ODR_FRONTEND_MINIFY_DEFAULT})
 # The environment names it too, so a build that goes through conan, a wheel or
 # a script gets it without a flag of its own.
 set(ODR_PAGE_MODULE "$ENV{ODR_PAGE_MODULE}" CACHE FILEPATH
@@ -133,42 +125,11 @@ else ()
 endif ()
 
 # The renderer's own stylesheets and scripts, embedded into the library so that
-# nothing has to be shipped beside it. esbuild bundles and minifies them.
-set(ODR_FRONTEND_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/frontend")
-include("frontend/cmake/esbuild.cmake")
-include("frontend/cmake/bundles.cmake")
+# nothing has to be shipped beside it. Sets `ODR_FRONTEND_BUNDLE_PATHS`.
+add_subdirectory("frontend")
 # Generated rather than installed: it is an implementation detail of one source
 # file, and a consumer of the installed headers must not see it.
 set(ODR_FRONTEND_ASSETS_HEADER "${CMAKE_CURRENT_BINARY_DIR}/generated/odr/internal/html/frontend_assets.hpp")
-set(ODR_FRONTEND_BUNDLE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/frontend")
-odr_find_esbuild(ODR_ESBUILD_PROGRAM "${ODR_ESBUILD}" "${ODR_FRONTEND_BUNDLE_DIRECTORY}")
-
-set(ODR_FRONTEND_BUNDLE_PATHS "")
-foreach (ODR_FRONTEND_BUNDLE IN LISTS ODR_FRONTEND_BUNDLES)
-    list(APPEND ODR_FRONTEND_BUNDLE_PATHS "${ODR_FRONTEND_BUNDLE_DIRECTORY}/${ODR_FRONTEND_BUNDLE}.js")
-endforeach ()
-foreach (ODR_FRONTEND_STYLE IN LISTS ODR_FRONTEND_STYLES)
-    list(APPEND ODR_FRONTEND_BUNDLE_PATHS "${ODR_FRONTEND_BUNDLE_DIRECTORY}/${ODR_FRONTEND_STYLE}.css")
-endforeach ()
-file(GLOB_RECURSE ODR_FRONTEND_SOURCES CONFIGURE_DEPENDS
-        "${ODR_FRONTEND_DIRECTORY}/src/*.js" "${ODR_FRONTEND_DIRECTORY}/src/*.ts"
-        "${ODR_FRONTEND_DIRECTORY}/styles/*.css")
-add_custom_command(
-        OUTPUT ${ODR_FRONTEND_BUNDLE_PATHS}
-        COMMAND "${CMAKE_COMMAND}"
-        "-DOUTPUT_DIR=${ODR_FRONTEND_BUNDLE_DIRECTORY}"
-        "-DESBUILD=${ODR_ESBUILD_PROGRAM}"
-        "-DMINIFY=${ODR_FRONTEND_MINIFY}"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/frontend/cmake/bundles.cmake"
-        DEPENDS ${ODR_FRONTEND_SOURCES}
-        "${CMAKE_CURRENT_SOURCE_DIR}/frontend/cmake/esbuild.cmake"
-        "${CMAKE_CURRENT_SOURCE_DIR}/frontend/cmake/bundles.cmake"
-        COMMENT "Bundling the html frontend"
-        VERBATIM
-)
-# Built ahead of the libraries that embed them, which would else each run the
-# command, at once under make.
-add_custom_target(odr_frontend DEPENDS ${ODR_FRONTEND_BUNDLE_PATHS})
 # The page module needs emscripten, so only the wasm build makes it. Another
 # build takes the file the release of its version carries, or goes without:
 # its pages then mark a formula stale rather than compute it.
