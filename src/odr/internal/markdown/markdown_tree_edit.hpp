@@ -99,8 +99,10 @@ private:
   [[nodiscard]] bool is_in_lists_of_(ElementIdentifier item_id, ListType type,
                                      std::uint32_t level) const;
   [[nodiscard]] std::uint32_t depth_(ElementIdentifier item_id) const;
+  /// The item that holds what sits right before @p paragraph_id, or is there
+  /// itself where it is empty; null where that is in no list.
   [[nodiscard]] ElementIdentifier
-  paragraph_before_(ElementIdentifier paragraph_id) const;
+  item_before_(ElementIdentifier paragraph_id) const;
   [[nodiscard]] ElementIdentifier top_list_(ElementIdentifier element_id) const;
   ElementIdentifier new_list_(ListType type) const;
   void leave_(ElementIdentifier paragraph_id) const;

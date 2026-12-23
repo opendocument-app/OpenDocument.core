@@ -413,9 +413,13 @@ private:
     }
     const ElementRegistry::List &list = m_registry->list_element_at(after);
     const ElementIdentifier item = first_child(after);
-    return (list.type == ListType::ordered && list.start != 1) ||
-           item == null_element_id || first_child(item) == null_element_id ||
-           block(first_child(item)).front().empty();
+    if ((list.type == ListType::ordered && list.start != 1) ||
+        item == null_element_id || first_child(item) == null_element_id) {
+      return true;
+    }
+    // an empty quote writes no line
+    const Lines lines = block(first_child(item));
+    return lines.empty() || lines.front().empty();
   }
 
   [[nodiscard]] Lines list(const ElementIdentifier id) const {
