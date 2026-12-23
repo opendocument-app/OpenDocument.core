@@ -167,6 +167,34 @@ run(
       await undoAll();
     });
 
+    await check("the caret it tells of is in what the session holds", async () => {
+      await page.evaluate(() => {
+        window.told = [];
+        window.revision = 0;
+        odr.editing.connect({
+          client: 2,
+          revision: 0,
+          submit(message) {
+            if (message.type === "presence") {
+              told.push(message.selection.ranges[0].focus.offset);
+            } else {
+              setTimeout(() => odr.editing.receive({ type: "ack", id: message.id, revision: ++revision }));
+            }
+          },
+        });
+      });
+      const tells = async (offset) => {
+        await page.waitForTimeout(100);
+        assert.equal(await page.evaluate(() => told[told.length - 1]), offset);
+      };
+      await select([2, 10]);
+      await tells(START.length);
+      await compose("ab");
+      await tells(START.length);
+      await commit("ab");
+      await tells(START.length + 2);
+    });
+
     await open();
     if (await page.evaluate(() => typeof createOdrPage === "undefined")) {
       console.log("SKIP a connected page: no odr-page.js");

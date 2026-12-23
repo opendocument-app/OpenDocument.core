@@ -575,6 +575,19 @@
     return [line, 0];
   };
 
+  /// @p offset into the text as last recorded: what is being composed is in no
+  /// transaction yet.
+  TextEditor.prototype.recordedOffset = function (offset) {
+    if (this.unrecorded === null) {
+      return offset;
+    }
+    var written = odr.editing.textDifference(this.unrecorded, this.text());
+    if (offset < written.offset + written.inserted.length) {
+      return Math.min(offset, written.offset);
+    }
+    return offset - written.inserted.length + written.deleted.length;
+  };
+
   /// The local selection as offsets into the whole text, null outside it.
   TextEditor.prototype.presence = function () {
     var selection = window.getSelection();
@@ -593,7 +606,10 @@
     }
     return {
       ranges: [
-        { anchor: { offset: this.offsetOf(anchor) }, focus: { offset: this.offsetOf(focus) } },
+        {
+          anchor: { offset: this.recordedOffset(this.offsetOf(anchor)) },
+          focus: { offset: this.recordedOffset(this.offsetOf(focus)) },
+        },
       ],
     };
   };
