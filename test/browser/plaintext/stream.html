@@ -175,9 +175,33 @@
               lines() === ">Afirst second line|third! line",
             lines()
           );
+          caretAt(0, 4);
           check(
             "and a refusal takes its own back where it went",
             odr.editing.receive({ type: "refuse", id: mine.id }) &&
+              lines() === ">Afirst second line|third line",
+            lines()
+          );
+          var selection = window.getSelection();
+          check(
+            "the caret stays where the reader put it",
+            selection.anchorNode === lineNodes()[0].firstChild && selection.anchorOffset === 4,
+            selection.anchorOffset
+          );
+
+          lineNodes()[1].innerHTML = "thi<mark>rd</mark> line";
+          selection.collapse(lineNodes()[1].lastChild, 3);
+          check(
+            "a remote edit keeps a caret after a search mark",
+            odr.editing.receive({ type: "transaction", revision: 5, ops: [op("insertText", 0, "+")] }) &&
+              selection.anchorNode === lineNodes()[1].lastChild &&
+              selection.anchorOffset === 3
+          );
+          var body = document.querySelector(".odr-text-body");
+          selection.collapse(body.insertBefore(document.createTextNode(" "), body.firstChild), 1);
+          check(
+            "and applies beside a caret between chunks",
+            odr.editing.receive({ type: "transaction", revision: 6, ops: [op("deleteText", 0, "+")] }) &&
               lines() === ">Afirst second line|third line",
             lines()
           );
@@ -185,7 +209,7 @@
           note("what the page cannot show");
           check(
             "a delete of what the page does not hold ends the connection",
-            odr.editing.receive({ type: "transaction", revision: 5, ops: [op("deleteText", 0, "zz")] }) === false &&
+            odr.editing.receive({ type: "transaction", revision: 7, ops: [op("deleteText", 0, "zz")] }) === false &&
               !odr.editing.isConnected() &&
               errors.length === 1 &&
               lines() === ">Afirst second line|third line"

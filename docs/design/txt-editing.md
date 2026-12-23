@@ -40,6 +40,13 @@ known undecodable encodings (Shift-JIS) are not, because the view hands their
 bytes to the browser as they are. Saves write UTF-8, because transcoding
 exists only towards UTF-8.
 
+### 5. What the browser writes itself is read back
+
+A composition, and any other input that cannot be cancelled, goes into the
+page by the browser. The editor keeps the text from before and records the
+difference: at `compositionend`, or earlier for a save, an undo or another
+participant's edit. A composition over a selection deletes it first.
+
 ## Open work
 
 - Encoding-preserving saves need `from_utf8` and a policy for

@@ -1805,36 +1805,16 @@
   // -------------------------------------------------------------- mutations
 
   /// The `deleteText` and `insertText` that turn @p before into @p after in
-  /// run @p id: what lies between the prefix and the suffix the two share.
-  /// Offsets count UTF-16 code units, as a string does here.
+  /// run @p id.
   function textOps(id, before, after) {
-    var start = 0;
-    var limit = Math.min(before.length, after.length);
-    while (start < limit && before[start] === after[start]) {
-      ++start;
-    }
-    var end = 0;
-    while (
-      end < limit - start &&
-      before[before.length - 1 - end] === after[after.length - 1 - end]
-    ) {
-      ++end;
-    }
-    // core refuses an offset inside a surrogate pair
-    if (start > 0 && /[\uDC00-\uDFFF]/.test(before[start])) {
-      --start;
-    }
-    if (end > 0 && /[\uD800-\uDBFF]/.test(before[before.length - end - 1])) {
-      --end;
-    }
     var ops = [];
-    var deleted = before.slice(start, before.length - end);
-    var inserted = after.slice(start, after.length - end);
-    if (deleted !== "") {
-      ops.push({ op: "deleteText", id: id, offset: start, text: deleted });
+    var difference = odr.editing.textDifference(before, after);
+    var offset = difference.offset;
+    if (difference.deleted !== "") {
+      ops.push({ op: "deleteText", id: id, offset: offset, text: difference.deleted });
     }
-    if (inserted !== "") {
-      ops.push({ op: "insertText", id: id, offset: start, text: inserted });
+    if (difference.inserted !== "") {
+      ops.push({ op: "insertText", id: id, offset: offset, text: difference.inserted });
     }
     ops.forEach(function (op) {
       texts.set(op, { before: before, after: after });

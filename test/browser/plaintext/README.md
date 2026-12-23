@@ -8,6 +8,8 @@ The editor of the `.txt` view is `text.js`, attached to `odr.editing`. See
 - `tests.html`: three lines in two chunks, without `contenteditable` (the
   mode puts it on). It also deletes 513 lines across three chunks and checks
   the save log, undo and redo.
+- `check-composition.cjs` drives native composition in `fixture.html`: over a
+  selection, across a save, and on a connected page.
 - `stream.html` and `presence.html` connect the page to a host the checks
   play: its transactions, and the other participants' carets and selections,
   as offsets into the whole text.

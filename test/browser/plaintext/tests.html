@@ -300,6 +300,51 @@
         input("insertReplacementText", undefined, suggestion) === "taken"
       );
       check("and puts its text in", lineNodes()[0].textContent === "Lines 1");
+
+      note("The caret, pasted line ends and a selection between lines");
+      function caret() {
+        var selection = window.getSelection();
+        return lineNodes()[0].contains(selection.anchorNode) ? selection.anchorOffset : -1;
+      }
+      odr.editing.committed();
+      caretAt(0, 5);
+      input("insertText", "QQ");
+      odr.editing.undo();
+      check("undo leaves the caret where the text was", caret() === 5, caret());
+      odr.editing.redo();
+      check("redo leaves it after the text", caret() === 7, caret());
+      odr.editing.undo();
+      input("deleteContentBackward");
+      odr.editing.undo();
+      check("undoing a delete leaves it after what is back", caret() === 5, caret());
+
+      var clipboard = new DataTransfer();
+      clipboard.setData("text/plain", "a\r\nb\rc");
+      body.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true, cancelable: true })
+      );
+      check(
+        "a pasted CRLF is one line end",
+        ops()[0].text.indexOf("\r") === -1 && lineNodes()[1].textContent === "b",
+        ops()[0].text.slice(0, 20)
+      );
+
+      var whole = document.createRange();
+      whole.selectNodeContents(body);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(whole);
+      check("text over a selection of the whole body is taken", input("insertText", "all") === "taken");
+      check("and replaces it", lines() === "all", lines().slice(0, 40));
+
+      note("The focus");
+      input("insertText", "\n");
+      input("insertText", "two");
+      input("insertText", "2");
+      var button = document.body.appendChild(document.createElement("button"));
+      button.focus();
+      odr.editing.undo();
+      check("undo from a button leaves the focus there", document.activeElement === button);
+      button.remove();
     </script>
   </body>
 </html>
