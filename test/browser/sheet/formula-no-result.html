@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet checks: error cells without a text</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+  </head>
+  <body
+    class="odr-body odr-gridlines-soft"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+    data-odr-formula-syntax="opendocument"
+    data-odr-formula-settings='{"dialect":"libreoffice","nullDate":0}'
+  >
+    <script src="build-sheet.js"></script>
+    <script>
+      // B1 and D1 are `t="e"` without a `v`, D1 with a formula
+      buildSheet(0, [
+        [
+          1,
+          { text: "", attributes: { "data-odr-type": "error" } },
+          {
+            text: 1,
+            attributes: {
+              "data-odr-formula": "of:=SUM([.A1:.B1])+[.D1]",
+              "data-odr-reads": "0,0,1,0,0 0,3,3,0,0",
+            },
+          },
+          {
+            text: "",
+            attributes: {
+              "data-odr-type": "error",
+              "data-odr-formula": "of:=[.E1]*2",
+              "data-odr-reads": "0,4,4,0,0",
+            },
+          },
+          4,
+        ],
+      ]);
+    </script>
+
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <!-- `serve.py` serves the module `ODR_PAGE_WASM` names -->
+    <script src="odr-page.js"></script>
+    <script src="sheet-editor.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function write(column, row, typed) {
+        odr.editing.editAt(column, row);
+        var editor = document.querySelector(".odr-sheet-editor");
+        editor.value = typed;
+        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      }
+      function text(column, row) {
+        return odr.sheet.cellAt(column, row).textContent;
+      }
+
+      odr.editing.enable();
+      odr.editing.loadFormulas().then(function (computes) {
+        check("the page computes", computes === true);
+        write(0, 0, "6");
+        check("a formula reads the cell as empty, and the result of the other", text(2, 0) === "14", text(2, 0));
+        check("nothing is stale", document.querySelector(".odr-sheet-stale") === null);
+        write(4, 0, "5");
+        check("the other shows its result", text(3, 0) === "10" && text(2, 0) === "16", text(3, 0) + " " + text(2, 0));
+        write(1, 0, "1");
+        odr.editing.undo();
+        check("the cell is empty again after an undo", text(1, 0) === "" && text(2, 0) === "16", text(2, 0));
+      });
+    </script>
+  </body>
+</html>

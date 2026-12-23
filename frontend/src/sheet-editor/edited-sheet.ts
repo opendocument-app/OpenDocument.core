@@ -104,7 +104,9 @@ export class EditedSheet {
         text: value.text!,
       };
     }
-    if (type === "error") {
+    // without a text it is empty, and its formula computes as one without a
+    // result
+    if (type === "error" && value.type !== "empty") {
       return { type: "error", text: value.text! };
     }
     return value;
