@@ -13,7 +13,9 @@ const { chromium, firefox } = require(
 
 /// A page is done once its count stands still this long.
 const QUIET = 1500;
-const TIMEOUT = 60000;
+/// `pagination/position.html` alone takes most of a minute.
+const TIMEOUT = 180000;
+const SERVE_TIMEOUT = 30000;
 
 function serve(directory) {
   const child = spawn("python3", ["-u", path.join(directory, "serve")], {
@@ -23,9 +25,12 @@ function serve(directory) {
   return new Promise((resolve, reject) => {
     let errors = "";
     child.stderr.on("data", (data) => (errors += data));
+    child.on("error", reject);
     child.on("exit", () => reject(new Error(`${directory}: ${errors}`)));
-    // `corpus` serves no page of its own
-    let settled = setTimeout(() => resolve({ child, pages }), 3000);
+    let settled = setTimeout(() => {
+      child.kill();
+      reject(new Error(`${directory}: serves no page`));
+    }, SERVE_TIMEOUT);
     child.stdout.on("data", (data) => {
       pages.push(...String(data).split("\n").filter(Boolean));
       clearTimeout(settled);
@@ -55,7 +60,7 @@ async function check(browser, url) {
       await page.waitForSelector("body[data-test-result]", { state: "attached", timeout: TIMEOUT });
       return await page.evaluate(() => ({
         summary: document.body.getAttribute("data-test-result"),
-        failures: document.getElementById("results").textContent.split("\n").filter((line) => line.startsWith("FAIL")),
+        failures: document.getElementById("results").textContent.split("\n").filter((line) => line.startsWith("FAIL")).map((line) => line.slice(5)),
         passed: document.body.getAttribute("data-test-result") === "pass",
       }));
     }
@@ -63,6 +68,7 @@ async function check(browser, url) {
       return null;
     }
     const end = Date.now() + TIMEOUT;
+    let done = false;
     let last = null;
     let since = Date.now();
     while (Date.now() < end) {
@@ -74,6 +80,7 @@ async function check(browser, url) {
         last = now;
         since = Date.now();
       } else if (last !== null && Date.now() - since > QUIET) {
+        done = true;
         break;
       }
       await page.waitForTimeout(100);
@@ -81,7 +88,12 @@ async function check(browser, url) {
     const failures = await page.evaluate(() =>
       Array.from(document.querySelectorAll("#report .fail"), (line) => line.textContent)
     );
-    return { summary: last, failures, passed: last !== null && failures.length === 0 };
+    if (!done) {
+      failures.push(`not done after ${TIMEOUT / 1000} s`);
+    }
+    return { summary: last, failures, passed: failures.length === 0 };
+  } catch (error) {
+    return { summary: null, failures: [error.message], passed: false };
   } finally {
     await page.close();
   }
@@ -92,7 +104,9 @@ async function main() {
   const directories = (
     names.length > 0
       ? names
-      : fs.readdirSync(__dirname).filter((name) => fs.existsSync(path.join(__dirname, name, "serve")))
+      : fs.readdirSync(__dirname).filter((name) =>
+          // `corpus` serves no check page
+          name !== "corpus" && fs.existsSync(path.join(__dirname, name, "serve")))
   ).map((name) => path.join(__dirname, name));
   const engine = process.env.BROWSER === "firefox" ? firefox : chromium;
   const browser = await engine.launch({

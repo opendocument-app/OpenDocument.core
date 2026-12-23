@@ -41,7 +41,7 @@ node test/browser/run.cjs [dir...]  # runs them headless, as CI does
   `requestAnimationFrame`. Headless Chrome works. A page that loads the wasm
   module compiles it in real time, so drive it over the DevTools protocol, not
   `--virtual-time-budget`.
-- `run.cjs` and the script-driven checks (`check*.cjs`) use Playwright. `PLAYWRIGHT_MODULE`
-  points at `playwright` or `playwright-core` when Node cannot find it,
-  `BROWSER=firefox` switches the engine (Chromium is the default), and
-  `BROWSER_EXECUTABLE` picks a browser binary.
+- `run.cjs` and the script-driven checks (`check*.cjs`) use Playwright.
+  `PLAYWRIGHT_MODULE` points at `playwright` or `playwright-core` when Node
+  cannot find it, `BROWSER=firefox` switches the engine (Chromium is the
+  default), and `BROWSER_EXECUTABLE` picks a browser binary.
