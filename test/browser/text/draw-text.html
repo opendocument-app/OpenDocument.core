@@ -123,6 +123,53 @@
           strokes() === 3, ops());
 
       while (odr.editing.undo()) {}
+      odr.editing.setTool("pen");
+      drag(2, [10, 5, 60, 5]);
+      var under = last().id;
+      drag(2, [30, -5, 30, 15]);
+      check("a line lies over the one before it",
+        paragraph(2).children[0].getAttribute("data-odr-id") === String(under) &&
+          paragraph(2).children[1].getAttribute("data-odr-id") === String(last().id));
+      odr.editing.setTool(null);
+      while (odr.editing.undo()) {}
+
+      /// Presses a delete key that covers @p from's end to @p to's start, as
+      /// Chrome states it.
+      function deleteBetween(type, from, to) {
+        var event = new InputEvent("beforeinput", {
+          inputType: type, bubbles: true, cancelable: true,
+        });
+        event.getTargetRanges = function () {
+          return [{
+            startContainer: from, startOffset: from.childNodes.length - 1,
+            endContainer: to[0], endOffset: to[1], collapsed: false,
+          }];
+        };
+        to[0].dispatchEvent(event);
+      }
+      var blank = paragraph(6);
+      selection.collapse(blank, 1);
+      deleteBetween("deleteContentBackward", paragraph(4), [blank, 1]);
+      check("a blank paragraph under a line joins the one before",
+        last().op === "mergeParagraph" && last().next === 6 &&
+          paragraph(4).querySelectorAll(".odr-stroke").length === 1, ops());
+      while (odr.editing.undo()) {}
+      check("and comes back with its line", strokes() === 1 &&
+        paragraph(6).lastChild.nodeName === "BR");
+      deleteBetween("deleteContentForward", blank, [paragraph(8).querySelector("x-s").firstChild, 0]);
+      check("the next one joins it and keeps the line",
+        last().op === "mergeParagraph" && last().paragraph === 6 &&
+          paragraph(6).textContent.indexOf("Last") === 0 && strokes() === 1, ops());
+      while (odr.editing.undo()) {}
+      selection.collapse(blank, 1);
+      blank.dispatchEvent(new InputEvent("beforeinput", {
+        inputType: "insertParagraph", bubbles: true, cancelable: true,
+      }));
+      check("Enter in it leaves two blank lines",
+        ops().length === 1 && blank.lastChild.nodeName === "BR" &&
+          blank.nextElementSibling.lastChild.nodeName === "BR" && strokes() === 1, ops());
+
+      while (odr.editing.undo()) {}
       check("undo leaves the file's own line", strokes() === 1 && ops().length === 0, ops());
       odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
       odr.editing.receive({
@@ -132,6 +179,17 @@
       });
       check("another participant's line hangs on its paragraph",
         paragraph(8).firstChild.getAttribute("data-odr-id") === "77:1");
+
+      odr.editing.setTool("pen");
+      pointer("pointerdown", 4, 10, 5);
+      odr.editing.receive({
+        type: "transaction",
+        revision: 3,
+        ops: [{ op: "removeElement", id: 4 }],
+      });
+      pointer("pointerup", 8, 40, 5);
+      check("a line begun on a paragraph another takes goes with it", ops().length === 0, ops());
+      odr.editing.setTool(null);
     </script>
   </body>
 </html>

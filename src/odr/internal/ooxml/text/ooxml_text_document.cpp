@@ -889,10 +889,18 @@ public:
     const std::int64_t indent = column_indent_(element_id);
 
     pugi::xml_node paragraph = get_node(element_id);
-    const pugi::xml_node properties = paragraph.child("w:pPr");
-    pugi::xml_node run = properties
-                             ? paragraph.insert_child_after("w:r", properties)
-                             : paragraph.prepend_child("w:r");
+    // past the drawings that lead the paragraph, to lie over them
+    ElementIdentifier last_id = null_element_id;
+    for (ElementIdentifier id = element_first_child(element_id);
+         id != null_element_id && holds_only_drawings_(id);
+         id = element_next_sibling(id)) {
+      last_id = id;
+    }
+    const pugi::xml_node before = last_id == null_element_id
+                                      ? paragraph.child("w:pPr")
+                                      : get_node(last_id);
+    pugi::xml_node run = before ? paragraph.insert_child_after("w:r", before)
+                                : paragraph.prepend_child("w:r");
     pugi::xml_node content = run.append_child("mc:AlternateContent");
     for (const auto &[name, uri] :
          {std::pair{"xmlns:mc", "http://schemas.openxmlformats.org/"
@@ -951,7 +959,11 @@ public:
 
     const auto &[run_id, unused] =
         m_registry->create_element(ElementType::span, run);
-    m_registry->prepend_child(element_id, run_id);
+    if (last_id == null_element_id) {
+      m_registry->prepend_child(element_id, run_id);
+    } else {
+      m_registry->insert_sibling_after(last_id, run_id);
+    }
     const ElementIdentifier frame =
         parse_tree(*m_registry, m_document->numbering_registry(), content);
     m_registry->append_child(run_id, frame);
@@ -2146,6 +2158,23 @@ private:
   [[nodiscard]] pugi::xml_node
   get_node(const ElementIdentifier element_id) const {
     return m_registry->element_at(element_id).node;
+  }
+
+  /// Whether @p element_id is a run of nothing but anchored drawings, or empty
+  /// as one leaves it.
+  [[nodiscard]] bool
+  holds_only_drawings_(const ElementIdentifier element_id) const {
+    if (element_type(element_id) != ElementType::span) {
+      return false;
+    }
+    for (ElementIdentifier id = element_first_child(element_id);
+         id != null_element_id; id = element_next_sibling(id)) {
+      if (element_type(id) != ElementType::frame ||
+          frame_anchor_type(id) != AnchorType::at_paragraph) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// How far, in EMUs, the paragraph of the frame @p element_id is indented:

@@ -120,6 +120,22 @@
   /// What a paragraph shows that no edit names: its list or heading marker.
   var MARKER = "x-s.odr-list-marker,x-s.odr-heading-marker";
 
+  /// A line drawn over the text: it takes no room, and a caret passes it.
+  var LINE =
+    '.odr-stroke[style*="position:absolute"],' +
+    '.odr-stroke[style*="position: absolute"]';
+
+  /// Whether @p node holds nothing that takes room in its paragraph.
+  function takesNoRoom(node) {
+    return (
+      node.nodeType === 1 &&
+      (node.matches(LINE) ||
+        (node.nodeName === "X-S" &&
+          !node.hasAttribute("data-odr-id") &&
+          Array.prototype.every.call(node.childNodes, takesNoRoom)))
+    );
+  }
+
   /// The field @p node sits in, or null.
   function fieldOf(node) {
     if (node === null || node === undefined) {
@@ -203,7 +219,8 @@
     }
     // a picture is content the same way text is, as the renderer has it
     var holds =
-      paragraph.textContent !== "" || paragraph.firstElementChild !== null;
+      paragraph.textContent !== "" ||
+      !Array.prototype.every.call(paragraph.children, takesNoRoom);
     var blank = !holds || trailingBreakOf(paragraph) !== null;
     paragraph.appendChild(document.createElement(blank ? "br" : "wbr"));
   }
@@ -522,7 +539,7 @@
     return (
       paragraph !== null &&
       listOf(paragraph) !== null &&
-      paragraph.querySelector("[data-odr-id]:not(x-s)") === null &&
+      paragraph.querySelector("[data-odr-id]:not(x-s):not(.odr-stroke)") === null &&
       runsOf(paragraph).every(function (run) {
         return run.textContent === "";
       })
@@ -2050,7 +2067,7 @@
   }
 
   /// @p stroke, as `strokeFrame` takes it, on @p layer: a page, or a paragraph,
-  /// which it then leads as in the file.
+  /// ahead of whose text it then stands as in the file.
   function insertStroke(layer, stroke, given) {
     var onPage = layer.hasAttribute("data-odr-page");
     var id = given === undefined ? mint() : given;
@@ -2072,15 +2089,16 @@
       element: frame,
       ops: [op],
       apply: function () {
-        var first = layer.firstElementChild;
-        layer.insertBefore(
-          frame,
-          onPage
-            ? null
-            : first !== null && first.matches(MARKER)
-              ? first.nextSibling
-              : layer.firstChild
-        );
+        var next = onPage ? null : layer.firstChild;
+        // past the lines drawn before, to lie over them
+        while (
+          next !== null &&
+          next.nodeType === 1 &&
+          (next.matches(MARKER) || takesNoRoom(next))
+        ) {
+          next = next.nextSibling;
+        }
+        layer.insertBefore(frame, next);
       },
       revert: function () {
         frame.remove();
@@ -4433,13 +4451,13 @@
   }
 
   /// Whether @p range holds what a caret does not pass silently: text, a
-  /// field, something addressed such as a picture, or a line break. A marker
-  /// and the line box a paragraph ends with do not count.
+  /// field, something addressed such as a picture, or a line break. A marker,
+  /// a line over the text and the line box a paragraph ends with do not count.
   function holdsContent(range) {
-    var fragment = contentsOf(range, MARKER);
+    var fragment = contentsOf(range, MARKER + "," + LINE);
     if (
       /\S/.test(fragment.textContent) ||
-      fragment.querySelector(FIELD + ",[data-odr-id]") !== null
+      fragment.querySelector(FIELD + ",[data-odr-id]:not(x-s:empty)") !== null
     ) {
       return true;
     }
@@ -6923,8 +6941,13 @@
         return pages().indexOf(page) === -1 ? null : page;
       },
       insert: function (layer, stroke) {
+        var model = modelOf(layer);
+        // another participant may have taken it meanwhile
+        if (model === null || !model.isConnected) {
+          return;
+        }
         gesture += 1;
-        perform(insertStroke(modelOf(layer), stroke));
+        perform(insertStroke(model, stroke));
       },
       erase: function (frames) {
         gesture += 1;

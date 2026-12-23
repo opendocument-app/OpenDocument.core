@@ -2596,7 +2596,19 @@ public:
     for (std::size_t i = 0; i < placed.points.size(); i += 2) {
       placed.points[i] += hang;
     }
-    pugi::xml_node path = get_node(element_id).prepend_child("draw:path");
+    // past the drawings that lead the paragraph, to lie over them
+    ElementIdentifier last_id = null_element_id;
+    for (ElementIdentifier id = element_first_child(element_id);
+         id != null_element_id && element_type(id) == ElementType::frame &&
+         frame_anchor_type(id) == AnchorType::at_paragraph;
+         id = element_next_sibling(id)) {
+      last_id = id;
+    }
+    pugi::xml_node paragraph = get_node(element_id);
+    pugi::xml_node path =
+        last_id == null_element_id
+            ? paragraph.prepend_child("draw:path")
+            : paragraph.insert_child_after("draw:path", get_node(last_id));
     path.append_attribute("text:anchor-type").set_value("paragraph");
     write_stroke(
         path,
@@ -2604,7 +2616,11 @@ public:
             automatic_styles_of(path), stroke.color, stroke.width, true),
         placed);
     const ElementIdentifier frame = parse_tree(*m_registry, path);
-    m_registry->prepend_child(element_id, frame);
+    if (last_id == null_element_id) {
+      m_registry->prepend_child(element_id, frame);
+    } else {
+      m_registry->insert_sibling_after(last_id, frame);
+    }
     return frame;
   }
 

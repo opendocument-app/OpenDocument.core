@@ -67,10 +67,11 @@ where it is as rows and columns come and go, on the page as in the file.
 
 In a text `paragraph` stands for `page`: the page takes the paragraph nearest
 to where the line starts, and the points count from the corner of its text. The
-line becomes the paragraph's first child, so a split leaves it on the first
-half, and it moves and goes with the paragraph. On a paginated page the line
-shows with the paragraph's first part and takes no room, so page breaks stay;
-a page on which no paragraph starts takes none. The files count from elsewhere:
+line stands ahead of the paragraph's text, after the drawings already there and
+so over them; a split leaves it on the first half, and it moves and goes with
+the paragraph. On a paginated page the line shows with the paragraph's first
+part and takes no room, so page breaks stay; a page on which no paragraph starts
+takes none. The files count from elsewhere:
 - odt: `paragraph-content`, which LibreOffice starts at a hanging first line.
 - docx: `column`, so the paragraph's or its list level's indent is added, and
   `line`, as `paragraph` would count the space above it. The `wps:wsp` stands in

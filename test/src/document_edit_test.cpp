@@ -1804,6 +1804,32 @@ TEST(DocumentEdit, a_stroke_in_a_text_survives_a_save) {
   }
 }
 
+TEST(DocumentEdit, a_later_stroke_of_a_paragraph_lies_over_the_earlier) {
+  for (const FileType type :
+       {FileType::opendocument_text, FileType::office_open_xml_document}) {
+    const Document document = create_document(type);
+    const Paragraph paragraph =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    std::ignore = document.append_text(paragraph, "text");
+    for (const Color &color :
+         {Color(255, 0, 0), Color(0, 255, 0), Color(0, 0, 255)}) {
+      std::ignore = document.insert_stroke(
+          paragraph, std::vector<double>{1, 1, 9, 9}, color, Measure("2pt"));
+    }
+
+    const Document saved = reopened(document);
+    EXPECT_EQ(text_of(saved.root_element()), "text");
+    for (const auto &[nth, color] :
+         {std::pair{0, 0xff0000U}, {1, 0x00ff00U}, {2, 0x0000ffU}}) {
+      EXPECT_EQ(nth_of_type(saved, ElementType::frame, nth)
+                    .as_frame()
+                    .style()
+                    .stroke_color->rgb(),
+                color);
+    }
+  }
+}
+
 TEST(DocumentEdit, xlsx_a_removed_sheet_takes_its_drawing_along_and_back) {
   const Document document = create_document(FileType::office_open_xml_workbook);
   document.edit(
