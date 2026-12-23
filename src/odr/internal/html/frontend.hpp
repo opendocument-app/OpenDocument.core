@@ -71,7 +71,8 @@ std::string_view dark_style_media(const HtmlConfig &config);
 void write_editing_script(const WritingState &state);
 /// Source/view mapping for text renderers.
 void write_document_view_script(const WritingState &state);
-/// The text editor, attached to the mode. Written where the config edits.
+/// The text editor, attached to the mode. Written where the config edits, but
+/// not for a sheet, whose editor is @ref write_sheet_editing_script.
 void write_document_script(const WritingState &state);
 /// Progressive text pagination and its runtime options.
 void write_pagination_script(const WritingState &state);

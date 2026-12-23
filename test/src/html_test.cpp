@@ -2206,6 +2206,19 @@ TEST(html, an_editable_sheet_writes_no_contenteditable) {
   EXPECT_EQ(page.find(R"(contenteditable="true")"), std::string::npos);
 }
 
+TEST(html, an_editable_sheet_carries_no_text_editor) {
+  HtmlConfig config = editing_config();
+  config.embed_shipped_resources = false;
+  const std::string sheet =
+      render_sheet(fods_file(fods_row(fods_cell("one"))), config);
+  const std::string text = render("odr-public/odt/about.odt", config);
+
+  EXPECT_EQ(sheet.find("document-model.js"), std::string::npos);
+  EXPECT_EQ(sheet.find("document.js"), std::string::npos);
+  EXPECT_NE(sheet.find("sheet-editor.js"), std::string::npos);
+  EXPECT_NE(text.find("document-model.js"), std::string::npos);
+}
+
 // Which sheet an op names is a fact about the view, not about editing.
 TEST(html, a_sheet_states_its_index_whatever_the_config) {
   const std::string page =

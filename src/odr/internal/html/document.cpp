@@ -443,16 +443,13 @@ void write_body_end(const Document &document, const WritingState &state) {
     write_pagination_script(state);
     write_text_scale_script(state);
   }
-  if (state.config().editable) {
-    write_document_script(state);
-    // a sheet writes the module with its own scripts
-    if (state.config().collaborative_editing &&
-        document.document_type() != DocumentType::spreadsheet) {
-      write_page_script(state);
-    }
-  }
   if (document.document_type() == DocumentType::spreadsheet) {
     write_sheet_scripts(state);
+  } else if (state.config().editable) {
+    write_document_script(state);
+    if (state.config().collaborative_editing) {
+      write_page_script(state);
+    }
   }
   write_viewport_script(state);
   write_host_bridge_script(state);
