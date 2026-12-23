@@ -95,6 +95,20 @@
       check("as many as are selected", sheetOps()[0].count === 2 && shownRows().split("|").length === 7, [sheetOps(), shownRows()]);
       odr.editing.undo();
       check("and undo takes as many", shownRows() === "1 a 0|4 d 1|2 b 2|5 e 3|3 c 4", shownRows());
+
+      note("what the others are told");
+      var told = null;
+      odr.editing.connect({
+        client: 1,
+        revision: 0,
+        submit: function (message) {
+          told = message.selection.ranges[0];
+        },
+      });
+      document.querySelectorAll(".odr-sheet-column-header")[0].dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      setTimeout(function () {
+        check("a column goes from its first row to its last", told !== null && told.anchor.row === 0 && told.focus.row === 4, told);
+      }, 100);
     </script>
   </body>
 </html>

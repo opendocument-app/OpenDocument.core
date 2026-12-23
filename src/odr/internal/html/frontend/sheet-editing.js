@@ -3121,13 +3121,20 @@
       return null;
     }
     var pin = sheetApi.pinned();
+    // the first and the last row shown may be neighbours under a sort
+    var rows =
+      range.focus === null
+        ? sheetApi.selectedRows().sort(function (a, b) {
+            return a - b;
+          })
+        : [];
     var anchor =
       range.focus === null
-        ? { column: range.columns[0], row: range.rows[0] }
+        ? { column: range.columns[0], row: rows[0] }
         : { column: pin.column, row: pin.row };
     var focus =
       range.focus === null
-        ? { column: range.columns[1], row: range.rows[1] }
+        ? { column: range.columns[1], row: rows[rows.length - 1] }
         : range.focus;
     return {
       sheet: sheet,
