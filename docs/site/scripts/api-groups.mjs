@@ -21,9 +21,27 @@ const byName = [
   [/^(Odr|PlainText|TextTranslator|Capabilities|Detection|FileTypeInfo|OpenOptions|EnumTables)$|NativeResource$/, 'Files'],
 ];
 
-export const groups = Object.keys(byFile);
+const groups = Object.keys(byFile);
 
-export function groupOf(file, name) {
+// what a rendered page offers, which has no namesakes elsewhere
+const inPage = [
+  [/^(OdrAnnotation|Annotation|Markup|Ink|Stamp$|KeptPage$|BlankPage$)/, 'PDF'],
+  [/^(EditHost|EditOperation|ElementPoint|TextOffset)$|Message$|^Peer$|^SelectionRange$|Selection$/, 'Working together'],
+  [/^(OdrEditing|Edit|Format|Toggle|SelectionStyle|TextPlacement|Alignment|List|SheetOptions|Drawing|Pen|CellsStale|ElementId)|^(Insert|Remove|Move).*Request$/, 'Editing'],
+  [/^(OdrSheet|CellPosition|PinnedCell)$/, 'Sheets'],
+  [/^(OdrReadAloud|ReadAloudOptions|Utterance|CurrentUtterance)$/, 'Reading aloud'],
+  [/^(OdrPagination|Paginat|OdrPresentation|Presentation)/, 'Pages and slides'],
+  [/^/, 'The page'],
+];
+
+/** The groups of the reference of @p language, in the order of its menu. */
+export const groupsOf = (language) =>
+  language === 'page'
+    ? ['The page', 'Pages and slides', 'Sheets', 'Editing', 'Working together', 'PDF', 'Reading aloud']
+    : groups;
+
+export function groupOf(language, file, name) {
+  if (language === 'page') return inPage.find(([pattern]) => pattern.test(name))[1];
   if (name.startsWith('Pdf')) return 'PDF';
   const header = file?.replace(/\.hpp$/, '');
   return (

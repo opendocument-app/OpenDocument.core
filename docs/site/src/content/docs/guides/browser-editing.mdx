@@ -81,7 +81,7 @@ const { html } = doc.render(0);
 
 ## 2. Turn the editor on
 
-The page puts its API on `window.odr`. Editing starts switched off, so a host can
+The page puts its [API](/page/odr/) on `window.odr`. Editing starts switched off, so a host can
 offer it behind a button. An app with a WebView evaluates these lines in the
 page:
 
@@ -174,8 +174,9 @@ format can change between releases, so they are no format to store.
 
 ## More
 
-- [Editing design](/internals/editing/): every call and callback, and which
-  edits a page takes
+- [The API of a rendered page](/page/): every call and callback of
+  `window.odr`, for editing, search, zoom, pages, pdf marks and reading aloud
+- [Editing design](/internals/editing/): which edits a page takes, and why
 - [Spreadsheet editing design](/internals/spreadsheet-editing/): cells and
   formulas
 - [Collaborative editing design](/internals/collaborative-editing/): several

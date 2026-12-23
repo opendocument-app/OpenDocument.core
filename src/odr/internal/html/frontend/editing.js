@@ -1184,14 +1184,8 @@
       return [];
     },
 
-    /// Formats the selection; false if refused. Text accepts `bold`, `italic`,
-    /// `underline`, `strikethrough` (booleans), `size` (e.g. `14pt`), `color`,
-    /// `highlight`, `font` (a family name) and `position` (`normal`, `super`
-    /// or `sub`). Paragraphs/cells accept `align`: left, center, right,
-    /// justify, or null for cell-type alignment. Cells accept `fill`;
-    /// paragraphs outside a list `indent`, the left margin, up to `22in`.
-    /// Colors use `#rrggbb`; null clears highlight/fill and sets text colour
-    /// back to automatic.
+    /// Formats the selection in a `FormatStyle` of `page-api.d.ts`; false if
+    /// refused.
     format: function (style) {
       return delegate("format", style);
     },
@@ -1202,8 +1196,7 @@
       return delegate("shiftIndent", out === true);
     },
 
-    /// Flips `bold`, `italic`, `underline`, `strikethrough`, `superscript` or
-    /// `subscript` on the selection; a mixed selection turns on. On a
+    /// Flips a `ToggleProperty` on the selection; a mixed one turns on. On a
     /// collapsed caret at a word boundary the mark waits for the next typed
     /// text, and `onSelectionChange` shows it meanwhile.
     toggle: function (property) {

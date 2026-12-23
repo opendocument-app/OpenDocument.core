@@ -9,6 +9,7 @@ export const languages = [
   { id: 'java', label: 'Java and Android', highlight: 'java', guide: '/bindings/java/' },
   { id: 'swift', label: 'Swift', highlight: 'swift', guide: '/bindings/swift/' },
   { id: 'js', label: 'JavaScript', highlight: 'typescript', guide: '/bindings/javascript/' },
+  { id: 'page', label: 'Rendered page', highlight: 'typescript', guide: '/guides/browser-editing/' },
 ];
 
 /** The label of a sidebar group that holds the pages of one language. The
