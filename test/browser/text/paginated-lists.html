@@ -63,6 +63,20 @@
         range.setStart(source.querySelector('[data-odr-id="' + id + '"]').firstChild, offset);
         odr.documentView.select(range);
       }
+      var changes = 0;
+      function text(id) {
+        return source.querySelector('[data-odr-id="' + id + '"]').textContent;
+      }
+      /// The caret's offset in the run @p id of a page without pagination.
+      function caretIn(id) {
+        var selection = window.getSelection();
+        var run = source.querySelector('[data-odr-id="' + id + '"]');
+        if (!run.contains(selection.anchorNode)) return null;
+        var range = document.createRange();
+        range.setStart(run, 0);
+        range.setEnd(selection.anchorNode, selection.anchorOffset);
+        return range.toString().length;
+      }
       odr.pagination.setOptions({ enabled: true });
       wait(500)
         .then(function () {
@@ -92,6 +106,30 @@
           odr.editing.undo();
           caret(61, 0);
           check("a list continues the one before", odr.editing.format({ listStart: null }) === true && marks() === "1.a 2.b 3.c 4.x 5.y", marks());
+          odr.editing.undo();
+
+          note("pagination switched between an edit and its undo");
+          caret(11, 5);
+          input("insertText", "!");
+          odr.pagination.setOptions({ enabled: false });
+          return wait(200);
+        })
+        .then(function () {
+          changes = 0;
+          odr.onEditChange = function () {
+            ++changes;
+          };
+          check("an undo without pages", odr.editing.undo() === true && text(11) === "intro" && changes === 1, text(11) + " " + changes);
+          check("puts the caret back", caretIn(11) === 5, caretIn(11));
+          check("a redo too", odr.editing.redo() === true && text(11) === "intro!" && caretIn(11) === 6, text(11) + " " + caretIn(11));
+          input("insertText", "?");
+          odr.pagination.setOptions({ enabled: true });
+          return wait(200);
+        })
+        .then(function () {
+          check("an undo with pages", odr.editing.undo() === true && text(11) === "intro!", text(11));
+          var at = odr.documentView.capture();
+          check("puts the caret back there", at !== null && at.anchor.element === source.querySelector('[data-odr-id="11"]') && at.anchor.offset === 6, at && at.anchor.offset);
         });
     </script>
   </body>

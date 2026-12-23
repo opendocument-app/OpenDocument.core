@@ -107,6 +107,30 @@ export const plainView: SelectionView = {
   },
 };
 
+function sourcePointOf(place: Place) {
+  return { element: place.run ?? place.paragraph, offset: place.offset };
+}
+
+/// Puts the selection back to @p at. The page may have been paginated or
+/// not when it was taken, whatever it is now.
+export function restoreSelection(at: StepSelection | null | undefined) {
+  if (!at) return;
+  if (!("run" in at.anchor)) {
+    odr.documentView!.restore(at as SourceSelection);
+    return;
+  }
+  const places = at as PlaceSelection;
+  const view = viewAdapter();
+  if (view) {
+    view.restore({
+      anchor: sourcePointOf(places.anchor),
+      focus: sourcePointOf(places.focus),
+    });
+  } else {
+    plainView.restore(places);
+  }
+}
+
 export function selectSource(range: Range) {
   const view = viewAdapter();
   if (view) {
