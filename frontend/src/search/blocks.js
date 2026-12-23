@@ -3,7 +3,7 @@
 
 import { odr } from "../odr";
 
-var inlineTags = {
+const inlineTags = {
   A: true,
   ABBR: true,
   AUDIO: true,
@@ -46,7 +46,7 @@ var inlineTags = {
 // An svg element and a custom element other than `x-p` flow inline, as in
 // the browser.
 function isInline(element) {
-  var display = element.style.display;
+  const display = element.style.display;
   if (display !== "") {
     return display.indexOf("inline") === 0 || display === "contents";
   }
@@ -56,7 +56,7 @@ function isInline(element) {
   if (element.classList.contains("odr-sheet-raised-box")) {
     return false;
   }
-  var name = element.nodeName;
+  const name = element.nodeName;
   return (
     inlineTags[name] === true || (name.indexOf("-") !== -1 && name !== "X-P")
   );
@@ -65,7 +65,7 @@ function isInline(element) {
 // The box a node flows in. Text under one reads as a run; text under two
 // does not, and a keyword must not match across the break between them.
 function blockOf(node) {
-  var element = node.parentElement;
+  let element = node.parentElement;
   while (element !== null && isInline(element)) {
     element = element.parentElement;
   }
@@ -76,7 +76,7 @@ function blockOf(node) {
 // its text layer. The numbers and letters of a sheet label its rows and
 // columns; they are not its content. Nor is text the document hides.
 function hidden(element) {
-  var name = element.nodeName;
+  const name = element.nodeName;
   return (
     name === "SCRIPT" ||
     name === "STYLE" ||
@@ -93,13 +93,13 @@ function hidden(element) {
 /// does, and `atom(element)` answers the text an element without text stands
 /// for, null for none, which the walker then visits as it does a text node.
 function walker(root, options) {
-  var reject = (options && options.reject) || null;
-  var atom = (options && options.atom) || null;
+  const reject = (options && options.reject) || null;
+  const atom = (options && options.atom) || null;
   return document.createTreeWalker(
     root,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
     {
-      acceptNode: function (node) {
+      acceptNode(node) {
         if (node.nodeType === Node.TEXT_NODE) {
           return node.nodeValue.length > 0
             ? NodeFilter.FILTER_ACCEPT
@@ -126,20 +126,20 @@ function textOf(node, options) {
 /// and a slide a run per span, so a block of several pieces is the
 /// ordinary case.
 function collect(root, options) {
-  var walk = walker(root, options);
-  var result = [];
-  var block = null;
-  var open = null;
-  for (var node = walk.nextNode(); node !== null; node = walk.nextNode()) {
-    var owner = blockOf(node);
+  const walk = walker(root, options);
+  const result = [];
+  let block = null;
+  let open = null;
+  for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+    const owner = blockOf(node);
     if (open === null || owner !== block) {
       open = { text: "", pieces: [] };
       block = owner;
       result.push(open);
     }
-    var text = textOf(node, options);
+    const text = textOf(node, options);
     open.pieces.push({
-      node: node,
+      node,
       begin: open.text.length,
       end: open.text.length + text.length,
     });
@@ -149,9 +149,9 @@ function collect(root, options) {
 }
 
 odr.blocks = {
-  blockOf: blockOf,
-  hidden: hidden,
-  walker: walker,
-  textOf: textOf,
-  collect: collect,
+  blockOf,
+  hidden,
+  walker,
+  textOf,
+  collect,
 };

@@ -3,22 +3,22 @@
 
 import { odr } from "../odr";
 
-var body = document.body;
+const body = document.body;
 
 // An absent `data-odr-editable` is a render offering no editing, and answers
 // `readOnly` like a document that refuses one.
-var editable = body.getAttribute("data-odr-editable") === "true";
-var keyClasses = (body.getAttribute("data-odr-keyboard") || "").split(" ");
+const editable = body.getAttribute("data-odr-editable") === "true";
+const keyClasses = (body.getAttribute("data-odr-keyboard") || "").split(" ");
 
-var editing = false;
-var editors = [];
-var lastRefusal = null;
+let editing = false;
+const editors = [];
+let lastRefusal = null;
 
 // The codes are `odr::ErrorCode`, written into the page ahead of this
 // script. The message stays here: it is for a console, and nothing in this
 // library is localised.
-var codes = (odr.errorCodes = odr.errorCodes || {});
-var messages = {
+const codes = (odr.errorCodes = odr.errorCodes || {});
+const messages = {
   newLine: "a line break inside a paragraph is not supported",
   formula: "cell holds a formula",
   rich: "cell holds more than text",
@@ -38,20 +38,20 @@ var messages = {
 
 /// Falls back to `readOnly` for a reason no script here states.
 function refusal(reason) {
-  var known = Object.prototype.hasOwnProperty.call(messages, reason)
+  const known = Object.prototype.hasOwnProperty.call(messages, reason)
     ? reason
     : "readOnly";
   return { code: codes[known] || 0, message: messages[known] };
 }
 
 odr.onError = function (code, message) {
-  console.error("error " + code + " message " + message);
+  console.error(`error ${code} message ${message}`);
 };
 odr.onEditRefused = function (event) {
-  console.warn("edit refused " + event.code + ": " + event.message);
+  console.warn(`edit refused ${event.code}: ${event.message}`);
 };
 odr.onEditModeChange = function (event) {
-  console.log("editing " + (event.editing ? "on" : "off"));
+  console.log(`editing ${event.editing ? "on" : "off"}`);
 };
 odr.onEditChange = function () {};
 odr.onCellsStale = function () {};
@@ -72,8 +72,8 @@ odr.takesKeys = function (name) {
 /// Whether any editor answered @p name, given @p argument where there is
 /// one; the one attached last is asked first.
 function ask(name, argument) {
-  for (var i = editors.length - 1; i >= 0; --i) {
-    var editor = editors[i];
+  for (let i = editors.length - 1; i >= 0; --i) {
+    const editor = editors[i];
     if (typeof editor[name] === "function" && editor[name](argument)) {
       return true;
     }
@@ -82,7 +82,7 @@ function ask(name, argument) {
 }
 
 function tell(name, argument) {
-  for (var i = 0; i < editors.length; ++i) {
+  for (let i = 0; i < editors.length; ++i) {
     if (typeof editors[i][name] === "function") {
       editors[i][name](argument);
     }
@@ -95,14 +95,14 @@ function tell(name, argument) {
 // the one transaction it waits on, the ones queued behind it and the one
 // the running task gathers. See `docs/design/collaborative-editing.md`
 // decision 3.
-var connection = null;
+let connection = null;
 
 // the page's wasm module, a promise once something asked for it
-var module = null;
+let module = null;
 // V8 before Chrome 74 computes the module's sign extension wrong at times,
 // and crashes on a build without it
-var chrome = /\bChrome\/(\d+)\./.exec(navigator.userAgent);
-var oldEngine = chrome !== null && Number(chrome[1]) < 74;
+const chrome = /\bChrome\/(\d+)\./.exec(navigator.userAgent);
+const oldEngine = chrome !== null && Number(chrome[1]) < 74;
 
 function runsModule() {
   return !oldEngine && typeof window.createOdrPage === "function";
@@ -112,7 +112,7 @@ function send() {
   if (connection.inFlight !== null || connection.queue.length === 0) {
     return;
   }
-  var transaction = connection.queue.shift();
+  const transaction = connection.queue.shift();
   connection.inFlight = transaction;
   connection.submit({
     type: "transaction",
@@ -127,9 +127,9 @@ function send() {
 /// The ops that take @p ops back, last first; null where @p invert answers
 /// null for one.
 function inverseOf(ops, invert) {
-  var inverse = [];
-  for (var i = ops.length - 1; i >= 0; --i) {
-    var op = invert(ops[i]);
+  const inverse = [];
+  for (let i = ops.length - 1; i >= 0; --i) {
+    const op = invert(ops[i]);
     if (op === null) {
       return null;
     }
@@ -145,43 +145,41 @@ function inverseOf(ops, invert) {
 /// one has none. @p invert answers the op that takes one back, or null;
 /// @p apply runs ops on the page and answers whether it could.
 function sentLog(invert, apply) {
-  var sent = [];
+  let sent = [];
   return {
-    clear: function () {
+    clear() {
       sent = [];
     },
     /// Nothing where @p transaction is null: the page is not connected.
-    remember: function (transaction, ops, takeBack) {
+    remember(transaction, ops, takeBack) {
       if (transaction === null) {
         return;
       }
       sent.push({
-        transaction: transaction,
-        takeBack: takeBack,
+        transaction,
+        takeBack,
         inverse: inverseOf(ops, invert),
-        ops: ops,
+        ops,
       });
     },
     /// Whether an unanswered transaction puts in the element @p id.
-    inserted: function (id) {
-      return sent.some(function (entry) {
-        return entry.ops.some(function (op) {
-          return /^insert(?!Text$)/.test(op.op) && String(op.id) === id;
-        });
-      });
+    inserted(id) {
+      return sent.some((entry) =>
+        entry.ops.some(
+          (op) => /^insert(?!Text$)/.test(op.op) && String(op.id) === id,
+        ),
+      );
     },
-    acknowledged: function (transaction) {
-      sent = sent.filter(function (entry) {
-        return entry.transaction > transaction;
-      });
+    acknowledged(transaction) {
+      sent = sent.filter((entry) => entry.transaction > transaction);
     },
     /// One take-back for what @p event's transaction sent, its inverse
     /// rewritten past the ops another participant's edit ran as after it.
-    rebase: function (event) {
-      var ops = [];
-      var inverse = [];
-      var at = -1;
-      for (var i = sent.length - 1; i >= 0; --i) {
+    rebase(event) {
+      let ops = [];
+      let inverse = [];
+      let at = -1;
+      for (let i = sent.length - 1; i >= 0; --i) {
         if (sent[i].transaction === event.transaction) {
           inverse =
             inverse === null || sent[i].inverse === null
@@ -196,32 +194,34 @@ function sentLog(invert, apply) {
         return;
       }
       if (inverse !== null) {
-        var moved = event.transform(inverse, event.ops, true);
+        const moved = event.transform(inverse, event.ops, true);
         inverse = moved === null || moved.conflict ? null : moved.ops;
       }
       sent.splice(at, 0, {
         transaction: event.transaction,
         takeBack: null,
-        inverse: inverse,
-        ops: ops,
+        inverse,
+        ops,
       });
     },
     /// The ops `rollback` of @p transactions runs, null where one has none.
-    inverses: function (transactions) {
-      return sent.reduceRight(function (ops, entry) {
-        return transactions.indexOf(entry.transaction) === -1
-          ? ops
-          : ops === null || entry.inverse === null
-            ? null
-            : ops.concat(entry.inverse);
-      }, []);
+    inverses(transactions) {
+      return sent.reduceRight(
+        (ops, entry) =>
+          transactions.indexOf(entry.transaction) === -1
+            ? ops
+            : ops === null || entry.inverse === null
+              ? null
+              : ops.concat(entry.inverse),
+        [],
+      );
     },
     /// Takes back what the refused @p transactions sent, newest first. False
     /// where one has no inverse past another participant's edit.
-    rollback: function (transactions) {
-      var taken = true;
-      for (var i = sent.length - 1; i >= 0; --i) {
-        var entry = sent[i];
+    rollback(transactions) {
+      let taken = true;
+      for (let i = sent.length - 1; i >= 0; --i) {
+        const entry = sent[i];
         if (transactions.indexOf(entry.transaction) !== -1) {
           sent.splice(i, 1);
           if (entry.takeBack !== null) {
@@ -252,14 +252,14 @@ function unanswered() {
 /// session refuses that one, and the page takes it back with all after it;
 /// @p remote then runs after the ones before it.
 function rebase(remote) {
-  var pending = unanswered();
-  for (var i = 0; i < pending.length; ++i) {
-    var mine = connection.transform(pending[i].ops, remote, true);
-    var theirs = connection.transform(remote, pending[i].ops, false);
+  const pending = unanswered();
+  for (let i = 0; i < pending.length; ++i) {
+    const mine = connection.transform(pending[i].ops, remote, true);
+    const theirs = connection.transform(remote, pending[i].ops, false);
     if (mine === null || theirs === null || mine.conflict || theirs.conflict) {
-      var reason =
+      const reason =
         (mine && mine.conflict) || (theirs && theirs.conflict) || null;
-      return { ops: remote, conflict: i, reason: reason };
+      return { ops: remote, conflict: i, reason };
     }
     pending[i].ops = mine.ops;
     remote = theirs.ops;
@@ -276,8 +276,8 @@ function rebase(remote) {
 /// Takes back @p transactions, newest first; false where an editor could
 /// not, which ends the connection.
 function rollback(transactions) {
-  var taken = true;
-  for (var i = 0; i < editors.length; ++i) {
+  let taken = true;
+  for (let i = 0; i < editors.length; ++i) {
     if (
       typeof editors[i].rollback === "function" &&
       editors[i].rollback(transactions) === false
@@ -303,7 +303,7 @@ function flush() {
   send();
 }
 
-var later =
+const later =
   typeof queueMicrotask === "function"
     ? queueMicrotask
     : function (task) {
@@ -314,16 +314,16 @@ var later =
 
 // Where the other participants are, as each last said and moved since by
 // what the page applied. See `collaborative-editing.md`.
-var peers = new Map();
-var following = null;
-var presenceFrame = 0;
-var drawFrame = 0;
+const peers = new Map();
+let following = null;
+let presenceFrame = 0;
+let drawFrame = 0;
 
 // as many of the session's last transactions as a late presence update
 // may have to be moved past
-var HISTORY = 200;
+const HISTORY = 200;
 
-var COLORS = [
+const COLORS = [
   "#d93025",
   "#1a73e8",
   "#188038",
@@ -347,17 +347,17 @@ function sendPresence() {
     return;
   }
   // an editor that cannot say where its selection is says nothing
-  var tells = editors.filter(function (editor) {
-    return typeof editor.presence === "function";
-  });
+  const tells = editors.filter(
+    (editor) => typeof editor.presence === "function",
+  );
   if (tells.length === 0) {
     return;
   }
-  var selection = null;
-  for (var i = tells.length - 1; i >= 0 && selection === null; --i) {
+  let selection = null;
+  for (let i = tells.length - 1; i >= 0 && selection === null; --i) {
     selection = tells[i].presence();
   }
-  var key = JSON.stringify(selection);
+  const key = JSON.stringify(selection);
   if (key === connection.presence) {
     return;
   }
@@ -367,7 +367,7 @@ function sendPresence() {
     client: connection.client,
     seq: ++connection.presenceSeq,
     base: connection.revision,
-    selection: selection,
+    selection,
   });
 }
 
@@ -379,7 +379,7 @@ function schedulePresence() {
 
 /// The editor that shows a selection on the page, null for none.
 function resolver() {
-  for (var i = editors.length - 1; i >= 0; --i) {
+  for (let i = editors.length - 1; i >= 0; --i) {
     if (typeof editors[i].resolveSelection === "function") {
       return editors[i];
     }
@@ -391,29 +391,29 @@ function resolver() {
 /// draws where the selection shows: `{ranges, caret, boxes}`.
 function drawPeers() {
   drawFrame = 0;
-  var editor = resolver();
+  const editor = resolver();
   if (odr.highlight === undefined || editor === null) {
     return;
   }
-  var keys = {};
-  peers.forEach(function (peer) {
-    var key = "peer-" + String(peer.client).replace(/[^0-9A-Za-z_-]/g, "_");
+  const keys = {};
+  peers.forEach((peer) => {
+    const key = `peer-${String(peer.client).replace(/[^0-9A-Za-z_-]/g, "_")}`;
     keys[key] = true;
     odr.highlight.set(key, {
       color: peer.color,
       label: peer.name,
       where: JSON.stringify(peer.selection),
-      resolve: function () {
+      resolve() {
         return peer.selection === null
           ? null
           : editor.resolveSelection(peer.selection);
       },
-      reveal: function () {
+      reveal() {
         reveal(editor, peer);
       },
     });
   });
-  odr.highlight.keys().forEach(function (key) {
+  odr.highlight.keys().forEach((key) => {
     if (/^peer-/.test(key) && !keys[key]) {
       odr.highlight.remove(key);
     }
@@ -426,7 +426,7 @@ function drawPeers() {
 /// Brings @p peer's selection into view: its page turned to and its chunk
 /// laid out first, where it is in one the page has not.
 function reveal(editor, peer) {
-  var shown =
+  let shown =
     peer.selection === null ? null : editor.resolveSelection(peer.selection);
   if (!shown) {
     return;
@@ -435,8 +435,8 @@ function reveal(editor, peer) {
     odr.chunks.show(shown.target);
     shown = editor.resolveSelection(peer.selection);
   }
-  var box = (shown.boxes || [])[0];
-  var node = shown.caret
+  const box = (shown.boxes || [])[0];
+  const node = shown.caret
     ? shown.caret.startContainer
     : box && box.nodeType === 1
       ? box
@@ -465,10 +465,10 @@ function moved(selection, ops) {
     return null;
   }
   // a frame and a slide stay until an op takes them
-  var holders = [selection.frame, selection.slide].filter(function (id) {
-    return id !== undefined;
-  });
-  for (var h = 0; h < holders.length; ++h) {
+  const holders = [selection.frame, selection.slide].filter(
+    (id) => id !== undefined,
+  );
+  for (let h = 0; h < holders.length; ++h) {
     if (
       connection.movePosition(
         { element: holders[h], offset: 0 },
@@ -482,18 +482,18 @@ function moved(selection, ops) {
   if (selection.ranges === undefined) {
     return selection;
   }
-  var sheet = selection.sheet;
-  var ranges = [];
-  for (var i = 0; i < selection.ranges.length; ++i) {
-    var range = selection.ranges[i];
+  let sheet = selection.sheet;
+  const ranges = [];
+  for (let i = 0; i < selection.ranges.length; ++i) {
+    const range = selection.ranges[i];
     if (sheet !== undefined) {
       // a cell moves with its rows, columns and sheet
-      var from = connection.movePosition(
+      const from = connection.movePosition(
         Object.assign({ sheet: selection.sheet }, range.anchor),
         ops,
         false,
       );
-      var to = connection.movePosition(
+      const to = connection.movePosition(
         Object.assign({ sheet: selection.sheet }, range.focus),
         ops,
         false,
@@ -508,19 +508,19 @@ function moved(selection, ops) {
       });
       continue;
     }
-    var collapsed =
+    const collapsed =
       JSON.stringify(range.anchor) === JSON.stringify(range.focus);
     // an edge does not grow: text typed at the start lands before it
-    var anchorFirst =
+    const anchorFirst =
       range.anchor.element === range.focus.element
         ? range.anchor.offset <= range.focus.offset
         : ask("precedes", [range.anchor, range.focus]);
-    var anchor = connection.movePosition(
+    const anchor = connection.movePosition(
       range.anchor,
       ops,
       !collapsed && anchorFirst,
     );
-    var focus = connection.movePosition(
+    const focus = connection.movePosition(
       range.focus,
       ops,
       !collapsed && !anchorFirst,
@@ -528,9 +528,9 @@ function moved(selection, ops) {
     if (anchor === null || focus === null) {
       return null;
     }
-    ranges.push({ anchor: anchor, focus: focus });
+    ranges.push({ anchor, focus });
   }
-  var result = Object.assign({}, selection, { ranges: ranges });
+  const result = Object.assign({}, selection, { ranges });
   if (sheet !== undefined) {
     result.sheet = sheet;
   }
@@ -539,7 +539,7 @@ function moved(selection, ops) {
 
 /// Every peer's selection moved past @p ops, which the page just applied.
 function movePeers(ops) {
-  peers.forEach(function (peer) {
+  peers.forEach((peer) => {
     peer.selection = moved(peer.selection, ops);
   });
   if (peers.size > 0) {
@@ -550,8 +550,8 @@ function movePeers(ops) {
 /// Where @p ops leave their author's caret, null where they say nothing of
 /// it.
 function caretAfter(ops) {
-  var op = ops[ops.length - 1];
-  var offset;
+  const op = ops[ops.length - 1];
+  let offset;
   switch (op.op) {
     case "insertText":
       offset = op.offset + op.text.length;
@@ -570,10 +570,7 @@ function caretAfter(ops) {
       return null;
   }
   // a plain file's ops name no element
-  var at =
-    op.id === undefined
-      ? { offset: offset }
-      : { element: op.id, offset: offset };
+  const at = op.id === undefined ? { offset } : { element: op.id, offset };
   return { ranges: [{ anchor: at, focus: at }] };
 }
 
@@ -581,17 +578,17 @@ function caretAfter(ops) {
 /// session ordered since, then what it has not answered. Null where the
 /// page no longer knows.
 function appliedSince(base) {
-  var history = connection.history;
+  const history = connection.history;
   if (base < connection.historyFrom) {
     return null;
   }
-  var ops = [];
-  for (var i = 0; i < history.length; ++i) {
+  let ops = [];
+  for (let i = 0; i < history.length; ++i) {
     if (history[i].revision > base) {
       ops = ops.concat(history[i].ops);
     }
   }
-  unanswered().forEach(function (transaction) {
+  unanswered().forEach((transaction) => {
     ops = ops.concat(transaction.ops);
   });
   if (connection.outgoing !== null) {
@@ -601,7 +598,7 @@ function appliedSince(base) {
 }
 
 function remember(revision, ops) {
-  connection.history.push({ revision: revision, ops: ops });
+  connection.history.push({ revision, ops });
   if (connection.history.length > HISTORY) {
     connection.historyFrom = connection.history.shift().revision;
   }
@@ -611,14 +608,14 @@ function takePresence(message) {
   if (message.client === connection.client) {
     return true;
   }
-  var pending = connection.ahead.get(message.client);
+  const pending = connection.ahead.get(message.client);
   if (
     message.seq <= connection.presenceSeen.get(message.client) ||
     (pending !== undefined && message.seq <= pending.seq)
   ) {
     return true;
   }
-  var peer = peers.get(message.client);
+  let peer = peers.get(message.client);
   if (message.selection === null) {
     // an update that waited for a revision must not bring it back
     connection.presenceSeen.set(
@@ -644,7 +641,7 @@ function takePresence(message) {
     connection.ahead.set(message.client, message);
     return true;
   }
-  var since = appliedSince(message.base);
+  const since = appliedSince(message.base);
   if (peer === undefined) {
     peer = { client: message.client, movedAt: -1 };
     peers.set(message.client, peer);
@@ -664,7 +661,7 @@ function takePresence(message) {
 
 /// Takes the presence updates that waited for the revision they name.
 function takeAhead() {
-  connection.ahead.forEach(function (message, client) {
+  connection.ahead.forEach((message, client) => {
     if (message.base <= connection.revision) {
       connection.ahead.delete(client);
       takePresence(message);
@@ -676,10 +673,10 @@ document.addEventListener("selectionchange", schedulePresence);
 
 /// What every editor would hand a save, in the order they attached.
 function operations() {
-  var ops = [];
-  for (var i = 0; i < editors.length; ++i) {
-    var mine = editors[i].operations();
-    for (var j = 0; j < mine.length; ++j) {
+  const ops = [];
+  for (let i = 0; i < editors.length; ++i) {
+    const mine = editors[i].operations();
+    for (let j = 0; j < mine.length; ++j) {
       ops.push(mine[j]);
     }
   }
@@ -688,7 +685,7 @@ function operations() {
 
 /// Hands @p name to the last editor that has it, refusing where none does.
 function delegate(name, argument) {
-  for (var i = editors.length - 1; i >= 0; --i) {
+  for (let i = editors.length - 1; i >= 0; --i) {
     if (typeof editors[i][name] === "function") {
       return editors[i][name](argument) === true;
     }
@@ -698,10 +695,10 @@ function delegate(name, argument) {
 }
 
 function modeChange(reason) {
-  var refused = reason ? refusal(reason) : null;
+  const refused = reason ? refusal(reason) : null;
   fire("onEditModeChange", {
-    editing: editing,
-    editable: editable,
+    editing,
+    editable,
     reason: reason || null,
     code: refused ? refused.code : 0,
     message: refused ? refused.message : "",
@@ -719,17 +716,17 @@ function modeChange(reason) {
 // - `insert(layer, stroke)` and `erase(frames)`: one undo step each
 
 // "pen", "eraser" or null, and what the pen draws with
-var tool = null;
-var pen = { color: "#1a73e8", width: "2pt" };
+let tool = null;
+let pen = { color: "#1a73e8", width: "2pt" };
 /// How far from the pointer the eraser reaches, in pixels on the screen.
-var ERASER_REACH = 8;
+const ERASER_REACH = 8;
 // the pointer drawing or erasing:
 // `{pointer, layer, points, color, width, frame, path}` or
 // `{pointer, layer, at, lines, taken}`
-var drawing = null;
+let drawing = null;
 
 function strokes() {
-  for (var i = editors.length - 1; i >= 0; --i) {
+  for (let i = editors.length - 1; i >= 0; --i) {
     if (editors[i].strokes !== undefined) {
       return editors[i].strokes;
     }
@@ -737,59 +734,43 @@ function strokes() {
   return null;
 }
 
-var SVG = "http://www.w3.org/2000/svg";
+const SVG = "http://www.w3.org/2000/svg";
 
 /// The frame the renderer draws around @p stroke, `{points, color, width}`:
 /// `points` is `[x0, y0, x1, y1, ...]` in points from its layer's corner.
 function strokeFrame(stroke) {
-  var xs = stroke.points.filter(function (value, i) {
-    return i % 2 === 0;
-  });
-  var ys = stroke.points.filter(function (value, i) {
-    return i % 2 === 1;
-  });
-  var least = function (values) {
-    return values.reduce(function (a, b) {
-      return Math.min(a, b);
-    });
+  const xs = stroke.points.filter((value, i) => i % 2 === 0);
+  const ys = stroke.points.filter((value, i) => i % 2 === 1);
+  const least = function (values) {
+    return values.reduce((a, b) => Math.min(a, b));
   };
-  var most = function (values) {
-    return values.reduce(function (a, b) {
-      return Math.max(a, b);
-    });
+  const most = function (values) {
+    return values.reduce((a, b) => Math.max(a, b));
   };
-  var left = least(xs);
-  var top = least(ys);
+  const left = least(xs);
+  const top = least(ys);
   // a smaller box is laid out as empty, and draws nothing
-  var width = Math.max(most(xs) - left, 0.1);
-  var height = Math.max(most(ys) - top, 0.1);
-  var frame = document.createElement("div");
+  const width = Math.max(most(xs) - left, 0.1);
+  const height = Math.max(most(ys) - top, 0.1);
+  const frame = document.createElement("div");
   frame.className = "odr-stroke";
   frame.setAttribute(
     "style",
-    "position:absolute;left:" +
-      left +
-      "pt;top:" +
-      top +
-      "pt;width:" +
-      width +
-      "pt;height:" +
-      height +
-      "pt;stroke:" +
-      stroke.color +
-      ";stroke-width:" +
-      stroke.width +
-      ";stroke-linecap:round;stroke-linejoin:round;",
+    `position:absolute;left:${left}pt;top:${top}pt;width:${width}pt;height:${
+      height
+    }pt;stroke:${stroke.color};stroke-width:${
+      stroke.width
+    };stroke-linecap:round;stroke-linejoin:round;`,
   );
-  var svg = frame.appendChild(document.createElementNS(SVG, "svg"));
+  const svg = frame.appendChild(document.createElementNS(SVG, "svg"));
   svg.setAttribute("overflow", "visible");
   svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("viewBox", left + " " + top + " " + width + " " + height);
+  svg.setAttribute("viewBox", `${left} ${top} ${width} ${height}`);
   svg.setAttribute(
     "style",
     "position:absolute;top:0;left:0;width:100%;height:100%;",
   );
-  var path = svg.appendChild(document.createElementNS(SVG, "path"));
+  const path = svg.appendChild(document.createElementNS(SVG, "path"));
   path.setAttribute("d", strokePath(stroke.points));
   path.setAttribute("fill", "none");
   path.setAttribute("vector-effect", "non-scaling-stroke");
@@ -798,16 +779,16 @@ function strokeFrame(stroke) {
 
 /// The svg path through @p points; one alone is repeated, and draws a dot.
 function strokePath(points) {
-  var data = "M" + points[0] + " " + points[1];
-  for (var i = 2; i < points.length; i += 2) {
-    data += "L" + points[i] + " " + points[i + 1];
+  let data = `M${points[0]} ${points[1]}`;
+  for (let i = 2; i < points.length; i += 2) {
+    data += `L${points[i]} ${points[i + 1]}`;
   }
-  return points.length > 2 ? data : data + "L" + points[0] + " " + points[1];
+  return points.length > 2 ? data : `${data}L${points[0]} ${points[1]}`;
 }
 
 function setTool(next) {
   if ([null, "pen", "eraser"].indexOf(next) === -1) {
-    throw new Error("odr.editing: no tool " + next);
+    throw new Error(`odr.editing: no tool ${next}`);
   }
   if (next !== null) {
     if (strokes() === null) {
@@ -831,7 +812,7 @@ function dropDrawing() {
     return;
   }
   if (drawing.points === undefined) {
-    drawing.taken.forEach(function (frame) {
+    drawing.taken.forEach((frame) => {
       frame.style.visibility = "";
     });
   } else {
@@ -842,14 +823,12 @@ function dropDrawing() {
 
 /// Where @p event is on @p layer, in points from its corner.
 function layerPoint(layer, event) {
-  var rect = layer.getBoundingClientRect();
-  var zoom = rect.width / layer.offsetWidth || 1;
+  const rect = layer.getBoundingClientRect();
+  const zoom = rect.width / layer.offsetWidth || 1;
   return [
     (event.clientX - rect.left) / zoom - layer.clientLeft,
     (event.clientY - rect.top) / zoom - layer.clientTop,
-  ].map(function (value) {
-    return Math.round(value * 75) / 100;
-  });
+  ].map((value) => Math.round(value * 75) / 100);
 }
 
 /// The strokes in @p layer, each `{frame, points}`, its points on the screen
@@ -859,24 +838,24 @@ function linesIn(layer) {
     layer.querySelectorAll(
       ".odr-stroke[data-odr-id], .odr-stroke[data-odr-source-id]",
     ),
-    function (frame) {
-      var path = frame.querySelector("path, line");
-      var matrix = path.getScreenCTM();
-      var length = path.getTotalLength();
-      var scale = Math.max(
+    (frame) => {
+      const path = frame.querySelector("path, line");
+      const matrix = path.getScreenCTM();
+      const length = path.getTotalLength();
+      const scale = Math.max(
         Math.hypot(matrix.a, matrix.b),
         Math.hypot(matrix.c, matrix.d),
       );
-      var steps = Math.min(Math.ceil((length * scale) / ERASER_REACH), 10000);
-      var points = [];
-      for (var i = 0; i <= steps; ++i) {
+      const steps = Math.min(Math.ceil((length * scale) / ERASER_REACH), 10000);
+      const points = [];
+      for (let i = 0; i <= steps; ++i) {
         points.push(
           path
             .getPointAtLength(steps === 0 ? 0 : (length * i) / steps)
             .matrixTransform(matrix),
         );
       }
-      return { frame: frame, points: points };
+      return { frame, points };
     },
   );
 }
@@ -884,15 +863,15 @@ function linesIn(layer) {
 /// Hides every stroke between the eraser's last place and @p event; the
 /// release takes them.
 function eraseTo(event) {
-  var from = drawing.at;
-  var to = { x: event.clientX, y: event.clientY };
-  var dx = to.x - from.x;
-  var dy = to.y - from.y;
-  var square = dx * dx + dy * dy;
+  const from = drawing.at;
+  const to = { x: event.clientX, y: event.clientY };
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const square = dx * dx + dy * dy;
   drawing.at = to;
-  drawing.lines = drawing.lines.filter(function (line) {
-    var touched = line.points.some(function (point) {
-      var along =
+  drawing.lines = drawing.lines.filter((line) => {
+    const touched = line.points.some((point) => {
+      let along =
         square === 0
           ? 0
           : ((point.x - from.x) * dx + (point.y - from.y) * dy) / square;
@@ -913,13 +892,13 @@ function eraseTo(event) {
 }
 
 function drawTo(event) {
-  var samples =
+  const samples =
     typeof event.getCoalescedEvents === "function"
       ? event.getCoalescedEvents()
       : [];
-  (samples.length === 0 ? [event] : samples).forEach(function (sample) {
-    var point = layerPoint(drawing.layer, sample);
-    var last = drawing.points.slice(-2);
+  (samples.length === 0 ? [event] : samples).forEach((sample) => {
+    const point = layerPoint(drawing.layer, sample);
+    const last = drawing.points.slice(-2);
     // a pointer jitters while nearly still
     if (Math.abs(point[0] - last[0]) + Math.abs(point[1] - last[1]) >= 0.5) {
       drawing.points.push(point[0], point[1]);
@@ -946,8 +925,8 @@ function pressedLayer(event) {
 // ahead of the listeners that place a caret, pin a cell or drag a frame
 document.addEventListener(
   "pointerdown",
-  function (event) {
-    var layer = pressedLayer(event);
+  (event) => {
+    const layer = pressedLayer(event);
     if (layer === null) {
       return;
     }
@@ -964,7 +943,7 @@ document.addEventListener(
     if (tool === "eraser") {
       drawing = {
         pointer: event.pointerId,
-        layer: layer,
+        layer,
         at: { x: event.clientX, y: event.clientY },
         lines: linesIn(layer),
         taken: [],
@@ -972,30 +951,30 @@ document.addEventListener(
       eraseTo(event);
       return;
     }
-    var points = layerPoint(layer, event);
-    var frame = strokeFrame({
-      points: points,
+    const points = layerPoint(layer, event);
+    const frame = strokeFrame({
+      points,
       color: pen.color,
       width: pen.width,
     });
     layer.appendChild(frame);
     drawing = {
       pointer: event.pointerId,
-      layer: layer,
-      points: points,
+      layer,
+      points,
       color: pen.color,
       width: pen.width,
-      frame: frame,
+      frame,
       path: frame.querySelector("path"),
     };
   },
   true,
 );
 // the press would else place a caret, open a cell or follow a link
-["mousedown", "click", "dblclick"].forEach(function (type) {
+["mousedown", "click", "dblclick"].forEach((type) => {
   document.addEventListener(
     type,
-    function (event) {
+    (event) => {
       if (pressedLayer(event) !== null) {
         event.preventDefault();
         event.stopPropagation();
@@ -1004,17 +983,17 @@ document.addEventListener(
     true,
   );
 });
-document.addEventListener("pointermove", function (event) {
+document.addEventListener("pointermove", (event) => {
   if (drawing !== null && event.pointerId === drawing.pointer) {
     moveTo(event);
   }
 });
-document.addEventListener("pointerup", function (event) {
+document.addEventListener("pointerup", (event) => {
   if (drawing === null || event.pointerId !== drawing.pointer) {
     return;
   }
   moveTo(event);
-  var ended = drawing;
+  const ended = drawing;
   dropDrawing();
   if (ended.points !== undefined) {
     strokes().insert(ended.layer, {
@@ -1025,26 +1004,24 @@ document.addEventListener("pointerup", function (event) {
     return;
   }
   // another participant may have taken one meanwhile
-  var taken = ended.taken.filter(function (frame) {
-    return frame.isConnected;
-  });
+  const taken = ended.taken.filter((frame) => frame.isConnected);
   if (taken.length > 0) {
     strokes().erase(taken);
   }
 });
-document.addEventListener("pointercancel", function (event) {
+document.addEventListener("pointercancel", (event) => {
   if (drawing !== null && event.pointerId === drawing.pointer) {
     dropDrawing();
   }
 });
 
 odr.editing = {
-  sentLog: sentLog,
-  inverseOf: inverseOf,
+  sentLog,
+  inverseOf,
   /// The text an input event puts in. In an editable element WebKit hands a
   /// picked suggestion or autocorrection over in `dataTransfer`, with
   /// `data` null.
-  insertedText: function (event) {
+  insertedText(event) {
     if (event.data !== null) {
       return event.data;
     }
@@ -1052,21 +1029,21 @@ odr.editing = {
   },
   /// The css colour that shows @p node's text at automatic, as the next
   /// render will (`data-odr-automatic-color`).
-  automaticColor: function (node) {
-    var rule = body.getAttribute("data-odr-automatic-color");
+  automaticColor(node) {
+    const rule = body.getAttribute("data-odr-automatic-color");
     return rule === "none" || (rule === "link" && node.closest("a") !== null)
       ? "inherit"
       : "var(--odr-auto-color,initial)";
   },
   /// What turns @p before into @p after: `inserted` takes the place of
   /// `deleted` at `offset`, in UTF-16 code units.
-  textDifference: function (before, after) {
-    var start = 0;
-    var limit = Math.min(before.length, after.length);
+  textDifference(before, after) {
+    let start = 0;
+    const limit = Math.min(before.length, after.length);
     while (start < limit && before[start] === after[start]) {
       ++start;
     }
-    var end = 0;
+    let end = 0;
     while (
       end < limit - start &&
       before[before.length - 1 - end] === after[after.length - 1 - end]
@@ -1087,10 +1064,10 @@ odr.editing = {
     };
   },
   /// Adjacent code-point boundary for a fallback delete, in UTF-16 offsets.
-  characterOffset: function (text, offset, direction) {
-    var next = Math.max(0, Math.min(text.length, offset + direction));
-    var before = text.charCodeAt(next - 1);
-    var after = text.charCodeAt(next);
+  characterOffset(text, offset, direction) {
+    let next = Math.max(0, Math.min(text.length, offset + direction));
+    const before = text.charCodeAt(next - 1);
+    const after = text.charCodeAt(next);
     if (
       before >= 0xd800 &&
       before <= 0xdbff &&
@@ -1103,7 +1080,7 @@ odr.editing = {
   },
   /// False where nothing on this page can be edited, with the reason on
   /// `onEditModeChange` - so a host can grey its button before a click.
-  enable: function () {
+  enable() {
     if (!editable) {
       modeChange("readOnly");
       return false;
@@ -1116,7 +1093,7 @@ odr.editing = {
     }
     return true;
   },
-  disable: function () {
+  disable() {
     if (editing) {
       // while an editor still takes what is open
       tell("finish");
@@ -1127,22 +1104,22 @@ odr.editing = {
       modeChange(null);
     }
   },
-  isEnabled: function () {
+  isEnabled() {
     return editing;
   },
   /// Whether `enable` would succeed.
-  isEditable: function () {
+  isEditable() {
     return editable;
   },
   /// What an empty frame on a slide or drawing page shows while editing,
   /// "Add text" until `HtmlConfig` or a host says otherwise; an empty string
   /// shows nothing.
-  setFramePrompt: function (text) {
+  setFramePrompt(text) {
     body.style.setProperty("--odr-frame-prompt", JSON.stringify(String(text)));
   },
   /// `paragraph` or `document`, as `<body>` states it. Read per edit, so a
   /// host can widen it without a render.
-  scope: function () {
+  scope() {
     return body.getAttribute("data-odr-editing-scope") === "paragraph"
       ? "paragraph"
       : "document";
@@ -1150,7 +1127,7 @@ odr.editing = {
 
   /// Registers an editor; only `operations` is required. Its `supports` says
   /// which of its gestures this page has no use for.
-  attach: function (editor) {
+  attach(editor) {
     editors.push(editor);
     if (editing && typeof editor.enable === "function") {
       editor.enable();
@@ -1159,38 +1136,33 @@ odr.editing = {
 
   /// The text, highlight and fill colours the document states, as `#rrggbb`,
   /// also where the page shows others in dark mode.
-  documentColors: function () {
-    var colors = new Set();
+  documentColors() {
+    const colors = new Set();
     function read(style) {
-      [style.color, style.backgroundColor, style.fill].forEach(
-        function (value) {
-          var rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
-          if (rgb !== null) {
-            colors.add(
-              "#" +
-                rgb
-                  .slice(1)
-                  .map(function (part) {
-                    return ("0" + Number(part).toString(16)).slice(-2);
-                  })
-                  .join(""),
-            );
-          }
-        },
-      );
+      [style.color, style.backgroundColor, style.fill].forEach((value) => {
+        const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
+        if (rgb !== null) {
+          colors.add(
+            `#${rgb
+              .slice(1)
+              .map((part) => `0${Number(part).toString(16)}`.slice(-2))
+              .join("")}`,
+          );
+        }
+      });
     }
     body
       .querySelectorAll("[style]:not(.odr-sheet-editor)")
-      .forEach(function (element) {
+      .forEach((element) => {
         read(element.style);
       });
     // a sheet's cell styles, which `StyleRegistry` writes as `.c0.c0.c0`
-    document.querySelectorAll("style").forEach(function (element) {
+    document.querySelectorAll("style").forEach((element) => {
       // old WebViews give some elements no sheet
       if (element.sheet === null) {
         return;
       }
-      Array.prototype.forEach.call(element.sheet.cssRules, function (rule) {
+      Array.prototype.forEach.call(element.sheet.cssRules, (rule) => {
         if (/^(\.\w+)\1\1$/.test(rule.selectorText || "")) {
           read(rule.style);
         }
@@ -1201,14 +1173,14 @@ odr.editing = {
 
   /// Whether this page takes @p gesture, the name of a call below, such as
   /// `"format"` or `"insertTextBox"`. What is selected can still refuse it.
-  supports: function (gesture) {
+  supports(gesture) {
     if (!editable) {
       return false;
     }
     if (gesture === "setTool") {
       return strokes() !== null && strokes().offered();
     }
-    for (var i = editors.length - 1; i >= 0; --i) {
+    for (let i = editors.length - 1; i >= 0; --i) {
       if (typeof editors[i][gesture] === "function") {
         return !editors[i].supports || editors[i].supports(gesture);
       }
@@ -1217,9 +1189,9 @@ odr.editing = {
   },
 
   /// The keys `format` takes here; empty where none.
-  formats: function () {
+  formats() {
     if (editable) {
-      for (var i = editors.length - 1; i >= 0; --i) {
+      for (let i = editors.length - 1; i >= 0; --i) {
         if (typeof editors[i].formats === "function") {
           return editors[i].formats();
         }
@@ -1230,49 +1202,47 @@ odr.editing = {
 
   /// Formats the selection in a `FormatStyle` of `page-api.d.ts`; false if
   /// refused.
-  format: function (style) {
+  format(style) {
     return delegate("format", style);
   },
 
   /// Moves the selected paragraphs half an inch in, or `out`; items of a
   /// list a level. False where refused.
-  shiftIndent: function (out) {
+  shiftIndent(out) {
     return delegate("shiftIndent", out === true);
   },
 
   /// Flips a `ToggleProperty` on the selection; a mixed one turns on. On a
   /// collapsed caret at a word boundary the mark waits for the next typed
   /// text, and `onSelectionChange` shows it meanwhile.
-  toggle: function (property) {
+  toggle(property) {
     return delegate("toggle", property);
   },
 
   /// Inserts as many rows as the selection spans, `"above"` it (the
   /// default) or `"below"` it. False where refused.
-  insertRows: function (where) {
+  insertRows(where) {
     return delegate("insertRows", where);
   },
 
   /// The names of the layouts `insertSlide` counts; empty where none.
-  slideLayouts: function () {
+  slideLayouts() {
     return Array.prototype.map.call(
       document.querySelectorAll("template.odr-slide-template"),
-      function (template) {
-        return template.getAttribute("data-odr-name");
-      },
+      (template) => template.getAttribute("data-odr-name"),
     );
   },
 
   /// Inserts a slide of the `layout`-th layout (0) at `index`, else after
   /// the selected slide, else last. False where refused.
-  insertSlide: function (request) {
+  insertSlide(request) {
     return delegate("insertSlide", request || {});
   },
 
   /// Inserts a text box on the `page`-th page, else the selected one, else
   /// the current one; `x`, `y`, `width`, `height` in cm, mm, in, pt, pc or
   /// px, or none of them for the middle of the page. False where refused.
-  insertTextBox: function (request) {
+  insertTextBox(request) {
     return delegate("insertTextBox", request || {});
   },
 
@@ -1281,7 +1251,7 @@ odr.editing = {
   /// `insertTextBox` takes them. On a slide or drawing page it goes on the
   /// `page`-th page, else the selected one, at `x` and `y`, else in the
   /// middle; in text, at the caret. False where refused.
-  insertImage: function (request) {
+  insertImage(request) {
     return delegate("insertImage", request || {});
   },
 
@@ -1289,17 +1259,17 @@ odr.editing = {
   /// drawn line it touches whole, the file's too; null for neither. A line,
   /// and what one pass erases, is one undo step. False where refused, as for
   /// a document without pages.
-  setTool: function (next) {
+  setTool(next) {
     return setTool(next === undefined ? null : next);
   },
-  getTool: function () {
+  getTool() {
     return tool;
   },
   /// What the pen draws with: `color` as `#rrggbb` (`#1a73e8`) and `width`,
   /// a CSS length in a fixed unit (`2pt`); one left out stays. False, and
   /// nothing changed, where it is neither.
-  setPen: function (style) {
-    var next = Object.assign({}, pen, style);
+  setPen(style) {
+    const next = Object.assign({}, pen, style);
     if (
       !/^#[0-9a-f]{6}$/i.test(next.color) ||
       !/^(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/.test(next.width) ||
@@ -1310,66 +1280,66 @@ odr.editing = {
     pen = { color: next.color, width: next.width };
     return true;
   },
-  strokeFrame: strokeFrame,
+  strokeFrame,
 
   /// Inserts a comment holding `text`, one line without tabs, by `author`,
   /// dated now, at the caret of a text page, or after what is selected.
   /// Its text then edits in its popover; the selection or Backspace takes
   /// it away. False where refused.
-  insertComment: function (request) {
+  insertComment(request) {
     return delegate("insertComment", request || {});
   },
 
   /// Inserts a table of `rows` by `columns` (2 by 2) at the caret in the
   /// body: before the paragraph the caret opens, else splitting it there.
   /// False where refused.
-  insertTable: function (request) {
+  insertTable(request) {
     return delegate("insertTable", request || {});
   },
 
   /// Inserts `count` (1) rows above the caret's cell, below it with
   /// `after`. A merge the new rows fall into grows over them. False where
   /// refused.
-  insertTableRow: function (request) {
+  insertTableRow(request) {
     return delegate("insertTableRow", request || {});
   },
 
   /// Removes the rows the caret's cell spans; refused where a merge starts
   /// in them and reaches past, or they are all the table has. A delete
   /// cannot be taken back once the page is connected.
-  removeTableRow: function () {
+  removeTableRow() {
     return delegate("removeTableRow");
   },
 
   /// `insertTableRow` for columns, left of the caret's cell or right of it
   /// with `after`.
-  insertTableColumn: function (request) {
+  insertTableColumn(request) {
     return delegate("insertTableColumn", request || {});
   },
 
   /// `removeTableRow` for columns.
-  removeTableColumn: function () {
+  removeTableColumn() {
     return delegate("removeTableColumn");
   },
 
   /// Removes the `page`-th slide, else the selected one, else the current
   /// one. False where refused.
-  removeSlide: function (request) {
+  removeSlide(request) {
     return delegate("removeSlide", request || {});
   },
 
   /// Puts the `page`-th slide, else the selected one, else the current one,
   /// at `index` among the slides, counted after the move, or `by` places
   /// from where it is, negative towards the first. False where refused.
-  moveSlide: function (request) {
+  moveSlide(request) {
     return delegate("moveSlide", request || {});
   },
 
   /// The index of the slide that `removeSlide`, `moveSlide` and
   /// `insertSlide` take without one: the selected one while any of it is in
   /// the viewport, else the current one. Null where there is none.
-  currentSlide: function () {
-    for (var i = editors.length - 1; i >= 0; --i) {
+  currentSlide() {
+    for (let i = editors.length - 1; i >= 0; --i) {
       if (typeof editors[i].currentSlide === "function") {
         return editors[i].currentSlide();
       }
@@ -1379,69 +1349,67 @@ odr.editing = {
 
   /// Removes the table the caret is in, with the frame it is all of. False
   /// where refused.
-  removeTable: function () {
+  removeTable() {
     return delegate("removeTable", {});
   },
 
   /// The names of the workbook's sheets, in order; empty where the page does
   /// not hold them all.
-  sheetNames: function () {
+  sheetNames() {
     return document.querySelector("template.odr-sheet-template") === null
       ? []
       : Array.prototype.map.call(
           document.querySelectorAll(".odr-sheet"),
-          function (sheet) {
-            return sheet.getAttribute("data-odr-sheet-name");
-          },
+          (sheet) => sheet.getAttribute("data-odr-sheet-name"),
         );
   },
 
   /// Inserts an empty sheet at `index`, else after the one shown, named
   /// `name`, else by its number. False where refused.
-  insertSheet: function (request) {
+  insertSheet(request) {
     return delegate("insertSheet", request || {});
   },
 
   /// Removes the `sheet`-th sheet, else the one shown. False where refused.
-  removeSheet: function (request) {
+  removeSheet(request) {
     return delegate("removeSheet", request || {});
   },
 
   /// Puts the `sheet`-th sheet, else the one shown, at `index` among the
   /// sheets, counted after the move. False where refused.
-  moveSheet: function (request) {
+  moveSheet(request) {
     return delegate("moveSheet", request || {});
   },
 
   /// Removes the rows the selection spans. False where refused.
-  deleteRows: function () {
+  deleteRows() {
     return delegate("deleteRows");
   },
 
   /// Inserts as many columns as the selection spans, `"left"` of it (the
   /// default) or `"right"` of it. False where refused.
-  insertColumns: function (where) {
+  insertColumns(where) {
     return delegate("insertColumns", where);
   },
 
   /// Removes the columns the selection spans. False where refused.
-  deleteColumns: function () {
+  deleteColumns() {
     return delegate("deleteColumns");
   },
 
   /// The style the selection shows, a key per property the covered runs
   /// agree on; raised by an editor as the selection moves.
-  selectionChanged: function (style) {
+  selectionChanged(style) {
     fire("onSelectionChange", style);
   },
 
   /// Reports a refused edit, dropping a repeat of the same one within two
   /// seconds: four taps on a locked cell are one snackbar. @p detail is how
   /// the format addresses it. Painting it is the editor's.
-  refuse: function (reason, detail) {
-    var refused = refusal(reason);
-    var key = reason + ":" + JSON.stringify(detail || null);
-    var now = Date.now();
+  refuse(reason, detail) {
+    const refused = refusal(reason);
+    const key = `${reason}:${JSON.stringify(detail || null)}`;
+    const now = Date.now();
     if (
       lastRefusal !== null &&
       lastRefusal.key === key &&
@@ -1449,13 +1417,13 @@ odr.editing = {
     ) {
       return;
     }
-    lastRefusal = { key: key, at: now };
-    var event = {
-      reason: reason,
+    lastRefusal = { key, at: now };
+    const event = {
+      reason,
       code: refused.code,
       message: refused.message,
     };
-    for (var field in detail) {
+    for (const field in detail) {
       if (Object.prototype.hasOwnProperty.call(detail, field)) {
         event[field] = detail[field];
       }
@@ -1465,14 +1433,14 @@ odr.editing = {
 
   /// The cells the edits so far left computing an old input. Raised
   /// whenever the set changes, which an undo does too.
-  stale: function (detail) {
+  stale(detail) {
     fire("onCellsStale", detail);
   },
 
   /// The log a host's save button reads; an editor calls it when its log
   /// moved.
-  changed: function () {
-    var count = operations().length;
+  changed() {
+    const count = operations().length;
     fire("onEditChange", {
       dirty: count > 0,
       operations: count,
@@ -1484,26 +1452,26 @@ odr.editing = {
   /// The envelope a host hands to `Document::edit` before saving. The
   /// version is what the library takes; a check page asserts it, because
   /// nothing else here would notice the two drifting apart.
-  getOperations: function () {
-    var ops = operations();
-    editors.forEach(function (editor) {
+  getOperations() {
+    let ops = operations();
+    editors.forEach((editor) => {
       if (editor.pending !== undefined) {
         ops = ops.concat(editor.pending());
       }
     });
-    return JSON.stringify({ version: 3, ops: ops });
+    return JSON.stringify({ version: 3, ops });
   },
 
   /// False where no editor has an edit to take back.
-  undo: function () {
+  undo() {
     return ask("undo");
   },
-  redo: function () {
+  redo() {
     return ask("redo");
   },
 
   /// The host saved: every editor's log resets and undo starts over.
-  committed: function () {
+  committed() {
     tell("committed");
     odr.editing.changed();
   },
@@ -1514,13 +1482,13 @@ odr.editing = {
   /// which the host bridge carries as `transaction` and `presence`
   /// messages. `client` names this page's created ids,
   /// `revision` is the session's revision the page was rendered at.
-  connect: function (host) {
+  connect(host) {
     host = host || {};
     // an editor that streams says so; one that does not would drop every
     // edit, and edits made before connecting never reach the session
-    var streams = editors.some(function (editor) {
-      return typeof editor.connect === "function";
-    });
+    const streams = editors.some(
+      (editor) => typeof editor.connect === "function",
+    );
     if (!streams || operations().length > 0) {
       return false;
     }
@@ -1562,10 +1530,10 @@ odr.editing = {
       presenceSeen: new Map(),
       ahead: new Map(),
     };
-    var connected = connection;
-    var loading = odr.editing.module();
+    const connected = connection;
+    const loading = odr.editing.module();
     if (loading !== null) {
-      loading.then(function (instance) {
+      loading.then((instance) => {
         if (typeof instance.transform === "function") {
           connected.transform = function (ops, applied, appliedFirst) {
             return instance.transform(
@@ -1593,25 +1561,23 @@ odr.editing = {
 
   /// Called by an editor whose selection moved where the browser's does
   /// not follow, as a sheet's pin: a host hears of it as of any other.
-  selectionMoved: function () {
+  selectionMoved() {
     schedulePresence();
   },
 
   /// The other participants a host told of, `{client, name, color,
   /// selection}`, their selections where this page shows them now.
-  peers: function () {
-    return Array.from(peers.values()).map(function (peer) {
-      return {
-        client: peer.client,
-        name: peer.name,
-        color: peer.color,
-        selection: peer.selection,
-      };
-    });
+  peers() {
+    return Array.from(peers.values()).map((peer) => ({
+      client: peer.client,
+      name: peer.name,
+      color: peer.color,
+      selection: peer.selection,
+    }));
   },
 
   /// Keeps @p client's selection in view as it moves; null stops.
-  follow: function (client) {
+  follow(client) {
     following = client === null || client === undefined ? null : client;
     if (following !== null) {
       schedulePeers();
@@ -1626,7 +1592,7 @@ odr.editing = {
   /// The page's wasm module, which holds the formula evaluator and the op
   /// transform: a promise, loaded on first ask, or null where
   /// `hasModule()` is false.
-  module: function () {
+  module() {
     if (module === null && runsModule()) {
       module = window.createOdrPage();
     }
@@ -1634,7 +1600,7 @@ odr.editing = {
   },
 
   /// Goes back to recording only; what is still unanswered stays applied.
-  disconnect: function () {
+  disconnect() {
     if (connection !== null) {
       connection = null;
       peers.clear();
@@ -1644,18 +1610,18 @@ odr.editing = {
     }
   },
 
-  isConnected: function () {
+  isConnected() {
     return connection !== null;
   },
 
   /// The revision of the session the page last heard of.
-  revision: function () {
+  revision() {
     return connection === null ? null : connection.revision;
   },
 
   /// Called by an editor with the ops of a step it applied; answers the id
   /// of the transaction they travel in, null where nothing is connected.
-  submit: function (ops) {
+  submit(ops) {
     if (connection === null || ops.length === 0) {
       return null;
     }
@@ -1663,7 +1629,7 @@ odr.editing = {
       connection.outgoing = { id: connection.next++, ops: [] };
       later(flush);
     }
-    for (var i = 0; i < ops.length; ++i) {
+    for (let i = 0; i < ops.length; ++i) {
       connection.outgoing.ops.push(ops[i]);
     }
     movePeers(ops);
@@ -1674,7 +1640,7 @@ odr.editing = {
   /// transaction in flight with the session's revision, `refuse` of it, or
   /// a `transaction` another participant made. False for one the page
   /// cannot take, which ends the connection.
-  receive: function (message) {
+  receive(message) {
     if (typeof message === "string") {
       message = JSON.parse(message);
     }
@@ -1722,9 +1688,7 @@ odr.editing = {
       tell("settle");
       // transactions sent after it were made on top of it, so they go too
       flush();
-      var taken = unanswered().map(function (transaction) {
-        return transaction.id;
-      });
+      const taken = unanswered().map((transaction) => transaction.id);
       connection.inFlight = null;
       connection.queue = [];
       if (!rollback(taken)) {
@@ -1740,7 +1704,7 @@ odr.editing = {
     if (message.type === "transaction") {
       tell("settle");
       flush();
-      var remote = { ops: message.ops, conflict: -1 };
+      let remote = { ops: message.ops, conflict: -1 };
       if (unanswered().length > 0) {
         if (connection.transform === null) {
           // the session ordered it before what this page has unanswered,
@@ -1752,18 +1716,16 @@ odr.editing = {
         remote = rebase(message.ops);
       }
       if (remote.conflict !== -1) {
-        var pending = unanswered();
-        var dropped = pending.slice(remote.conflict);
+        const pending = unanswered();
+        const dropped = pending.slice(remote.conflict);
         if (dropped[0] === connection.inFlight) {
           connection.refused.push(connection.inFlight.id);
           connection.inFlight = null;
         }
-        connection.queue = connection.queue.filter(function (transaction) {
-          return dropped.indexOf(transaction) === -1;
-        });
-        var ids = dropped.map(function (transaction) {
-          return transaction.id;
-        });
+        connection.queue = connection.queue.filter(
+          (transaction) => dropped.indexOf(transaction) === -1,
+        );
+        const ids = dropped.map((transaction) => transaction.id);
         if (!rollback(ids)) {
           return false;
         }
@@ -1780,10 +1742,10 @@ odr.editing = {
       remember(message.revision, message.ops);
       connection.revision = message.revision;
       movePeers(remote.ops);
-      var author = peers.get(message.client);
+      const author = peers.get(message.client);
       if (author !== undefined && remote.ops.length > 0) {
         // its caret goes with what it typed, not with its next update
-        var caret = caretAfter(remote.ops);
+        const caret = caretAfter(remote.ops);
         if (caret !== null) {
           author.selection = caret;
         }
@@ -1816,15 +1778,15 @@ function chordKey(event) {
   if (!editing || event.altKey || !(event.ctrlKey || event.metaKey)) {
     return;
   }
-  var target = event.target;
+  const target = event.target;
   if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
     return;
   }
-  var chord = event.key.toLowerCase();
+  const chord = event.key.toLowerCase();
   if (chord !== "z" && chord !== "y") {
     return;
   }
-  var taken =
+  const taken =
     chord === "y" || event.shiftKey ? odr.editing.redo() : odr.editing.undo();
   if (taken) {
     event.stopPropagation();

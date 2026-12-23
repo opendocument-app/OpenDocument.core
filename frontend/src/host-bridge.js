@@ -12,13 +12,13 @@ function statedOrigin() {
     return null;
   }
   try {
-    var origin = new URL(odr.hostOrigin).origin;
+    const origin = new URL(odr.hostOrigin).origin;
     return origin === "null" ? null : origin;
   } catch (e) {
     return null;
   }
 }
-var origin;
+let origin;
 
 function post(message) {
   window.parent.postMessage(JSON.stringify(message), origin);
@@ -29,10 +29,10 @@ function handler() {
     return null;
   }
   // called on its parent: a WebKit `postMessage` throws without its handler
-  var path = odr.hostMessageHandler.split(".");
-  var method = path.pop();
-  var target = window;
-  for (var i = 0; i < path.length && target; ++i) {
+  const path = odr.hostMessageHandler.split(".");
+  const method = path.pop();
+  let target = window;
+  for (let i = 0; i < path.length && target; ++i) {
     target = target[path[i]];
   }
   if (!target || typeof target[method] !== "function") {
@@ -47,7 +47,7 @@ function handler() {
 
 // What the host may call: what takes and answers JSON. Not what takes a
 // function or an element, nor what the scripts of the page share.
-var calls = [
+const calls = [
   "getCapabilities",
   "getZoom",
   "isZoomFitted",
@@ -169,13 +169,13 @@ var calls = [
 
 function run(call, args) {
   if (calls.indexOf(call) < 0) {
-    throw new Error("no such call: " + call);
+    throw new Error(`no such call: ${call}`);
   }
-  var path = call.split(".");
-  var method = path.pop();
-  var owner = path.length === 0 ? odr : odr[path[0]];
+  const path = call.split(".");
+  const method = path.pop();
+  const owner = path.length === 0 ? odr : odr[path[0]];
   if (!owner || typeof owner[method] !== "function") {
-    throw new Error("not in this page: " + call);
+    throw new Error(`not in this page: ${call}`);
   }
   return owner[method].apply(owner, Array.isArray(args) ? args : []);
 }
@@ -186,37 +186,37 @@ function called(event) {
   if (event.source !== window.parent || event.origin !== origin) {
     return;
   }
-  var message = event.data;
+  const message = event.data;
   if (!message || typeof message.call !== "string") {
     return;
   }
   function answer(detail) {
     if (message.id !== undefined) {
       detail.id = message.id;
-      post({ type: "answer", detail: detail });
+      post({ type: "answer", detail });
     }
   }
-  new Promise(function (resolve) {
+  new Promise((resolve) => {
     resolve(run(message.call, message.args));
   })
-    .then(function (value) {
+    .then((value) => {
       answer({ value: value === undefined ? null : value });
     })
-    .catch(function (error) {
-      var text = String((error && error.message) || error);
+    .catch((error) => {
+      const text = String((error && error.message) || error);
       if (message.id === undefined) {
-        console.warn("odr: " + message.call + ": " + text);
+        console.warn(`odr: ${message.call}: ${text}`);
       }
       answer({ error: text });
     });
 }
 
 // a page opened outside the host keeps the callbacks it has
-var send;
+let send;
 
 function forward(type) {
   return function (detail) {
-    send({ type: type, detail: detail === undefined ? null : detail });
+    send({ type, detail: detail === undefined ? null : detail });
   };
 }
 
@@ -226,7 +226,7 @@ function start() {
   if (origin !== null) {
     window.addEventListener("message", called);
   } else if (typeof odr.hostOrigin === "string" && window.parent !== window) {
-    console.warn("odr: not an origin, so no calls: " + odr.hostOrigin);
+    console.warn(`odr: not an origin, so no calls: ${odr.hostOrigin}`);
   }
   send = handler() || (origin !== null ? post : null);
   if (send === null) {
@@ -254,12 +254,12 @@ function start() {
   odr.onReadAloud = forward("readAloud");
   odr.onPresentationChange = forward("presentationChange");
   odr.onError = function (code, message) {
-    send({ type: "error", detail: { code: code, message: message } });
+    send({ type: "error", detail: { code, message } });
   };
   odr.onZoomChange = function (zoom, followsFit) {
     send({
       type: "zoomChange",
-      detail: { zoom: zoom, followsFit: followsFit },
+      detail: { zoom, followsFit },
     });
   };
 }

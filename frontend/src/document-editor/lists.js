@@ -21,7 +21,7 @@ import { setParagraphStyle, continuations } from "./steps";
 /// The item @p paragraph opens, which an edit splits or merges with it;
 /// null where it opens none or the core keeps its marker.
 function itemOf(paragraph) {
-  var item = paragraph.parentElement;
+  const item = paragraph.parentElement;
   return item !== null &&
     item.classList.contains("odr-list-item") &&
     item.hasAttribute("data-odr-count")
@@ -29,7 +29,7 @@ function itemOf(paragraph) {
     : null;
 }
 
-var counts = new WeakMap();
+const counts = new WeakMap();
 
 function countOf(item) {
   if (!counts.has(item)) {
@@ -40,21 +40,21 @@ function countOf(item) {
 
 /// `format_list_number` of `common/list_numbering.cpp`.
 function formatNumber(format, number) {
-  var letters = function (base) {
-    var result = "";
-    for (var n = number; n > 0; n = Math.floor((n - 1) / 26)) {
+  const letters = function (base) {
+    let result = "";
+    for (let n = number; n > 0; n = Math.floor((n - 1) / 26)) {
       result = String.fromCharCode(base + ((n - 1) % 26)) + result;
     }
     return result;
   };
-  var roman = function () {
+  const roman = function () {
     if (number === 0 || number > 3999) {
       return String(number);
     }
-    var values = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
-    var symbols = "M CM D CD C XC L XL X IX V IV I".split(" ");
-    var result = "";
-    for (var i = 0, n = number; i < values.length; ++i) {
+    const values = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+    const symbols = "M CM D CD C XC L XL X IX V IV I".split(" ");
+    let result = "";
+    for (let i = 0, n = number; i < values.length; ++i) {
       for (; n >= values[i]; n -= values[i]) {
         result += symbols[i];
       }
@@ -87,17 +87,17 @@ class Counter {
     this.formats = [];
   }
   advance(level, definition) {
-    var current = this.numbers[level];
+    const current = this.numbers[level];
     this.numbers[level] = current == null ? definition.start : current + 1;
     this.formats[level] = definition.format;
     this.numbers.length = level + 1;
     if (definition.format === "bullet") {
       return definition.label;
     }
-    var label = definition.label;
-    var result = "";
-    for (var i = 0; i < label.length;) {
-      var placeholder = 0;
+    const label = definition.label;
+    let result = "";
+    for (let i = 0; i < label.length;) {
+      let placeholder = 0;
       if (i + 1 < label.length) {
         if (label[i] === "%" && label[i + 1] >= "1" && label[i + 1] <= "9") {
           placeholder = Number(label[i + 1]);
@@ -110,7 +110,7 @@ class Counter {
         continue;
       }
       if (placeholder - 1 < this.numbers.length) {
-        var number = this.numbers[placeholder - 1];
+        const number = this.numbers[placeholder - 1];
         result += formatNumber(
           this.formats[placeholder - 1] || "decimal",
           number == null ? 1 : number,
@@ -131,15 +131,17 @@ class Counter {
 /// Writes every list marker again, counted as the core counts: an item
 /// that holds a paragraph of its own advances the counter it names.
 export function renumber() {
-  var counters = {};
-  var items = modelRoot().querySelectorAll("div.odr-list-item[data-odr-count]");
-  for (var i = 0; i < items.length; ++i) {
-    var paragraph = items[i].firstElementChild;
+  const counters = {};
+  const items = modelRoot().querySelectorAll(
+    "div.odr-list-item[data-odr-count]",
+  );
+  for (let i = 0; i < items.length; ++i) {
+    const paragraph = items[i].firstElementChild;
     if (paragraph === null || paragraph.tagName !== "X-P") {
       continue;
     }
-    var count = countOf(items[i]);
-    var counter = counters[count.counter];
+    const count = countOf(items[i]);
+    let counter = counters[count.counter];
     if (counter === undefined) {
       counter = counters[count.counter] = new Counter();
     }
@@ -147,13 +149,13 @@ export function renumber() {
       counter.numbers[count.level] = null;
       counter.numbers.length = count.level + 1;
     }
-    (count.above || []).forEach(function (level, at) {
+    (count.above || []).forEach((level, at) => {
       counter.start(at, level);
     });
-    var text = counter.advance(count.level, count);
-    var marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
+    const text = counter.advance(count.level, count);
+    const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
     if (marker !== null) {
-      marker.textContent = text + "\t";
+      marker.textContent = `${text}\t`;
     }
   }
 }
@@ -162,23 +164,23 @@ export function renumber() {
 /// one @p paragraph opens, with what followed it there; answers how to
 /// take that back.
 export function splitItem(paragraph, tail) {
-  var item = itemOf(paragraph);
+  const item = itemOf(paragraph);
   if (item === null) {
     return null;
   }
-  var copy = shellCopy(item, null);
-  var count = Object.assign({}, countOf(item));
+  const copy = shellCopy(item, null);
+  const count = Object.assign({}, countOf(item));
   delete count.restart;
   copy.setAttribute("data-odr-count", JSON.stringify(count));
   item.parentNode.insertBefore(copy, item.nextSibling);
-  var moved = [];
-  for (var node = tail; node !== null;) {
-    var next = node.nextSibling;
+  const moved = [];
+  for (let node = tail; node !== null;) {
+    const next = node.nextSibling;
     moved.push(node);
     copy.appendChild(node);
     node = next;
   }
-  var marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
+  const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
   if (marker !== null) {
     tail.insertBefore(marker.cloneNode(true), tail.firstChild);
   }
@@ -187,7 +189,7 @@ export function splitItem(paragraph, tail) {
     if (marker !== null) {
       tail.removeChild(tail.firstChild);
     }
-    moved.forEach(function (node) {
+    moved.forEach((node) => {
       item.appendChild(node);
     });
     copy.parentNode.removeChild(copy);
@@ -211,8 +213,8 @@ export function isOrdered(format) {
 
 /// The outermost list @p element is in, null where it is in none.
 export function topListOf(element) {
-  var top = null;
-  for (var at = element.parentElement; isListBox(at); at = at.parentElement) {
+  let top = null;
+  for (let at = element.parentElement; isListBox(at); at = at.parentElement) {
     if (isList(at)) {
       top = at;
     }
@@ -222,8 +224,8 @@ export function topListOf(element) {
 
 /// How deep the list @p element is in sits, from 0.
 function depthOf(element) {
-  var depth = -1;
-  for (var at = element.parentElement; isListBox(at); at = at.parentElement) {
+  let depth = -1;
+  for (let at = element.parentElement; isListBox(at); at = at.parentElement) {
     if (isList(at)) {
       depth += 1;
     }
@@ -231,7 +233,7 @@ function depthOf(element) {
   return depth;
 }
 
-var definitions = new WeakMap();
+const definitions = new WeakMap();
 
 /// The style and levels of the top-level list @p list, as `data-odr-list`
 /// states them; null for anything else.
@@ -246,24 +248,24 @@ export function definitionOf(list) {
 }
 
 export function styleNameOf(list) {
-  var definition = definitionOf(list);
+  const definition = definitionOf(list);
   return definition === null ? null : definition.style;
 }
 
 /// The list @p paragraph is an item of, as `setParagraphList` spells it;
 /// null where it is in none or the core keeps its marker.
 export function listOf(paragraph) {
-  var item = itemOf(paragraph);
+  const item = itemOf(paragraph);
   if (item === null) {
     return null;
   }
-  var count = countOf(item);
-  var result = {
+  const count = countOf(item);
+  const result = {
     type: isOrdered(count.format) ? "ordered" : "unordered",
     level: depthOf(paragraph),
   };
   // a list the page made has a style the core names on its own
-  var style = styleNameOf(topListOf(paragraph));
+  const style = styleNameOf(topListOf(paragraph));
   if (style !== null && style.indexOf(":") === -1) {
     result.style = style;
   }
@@ -277,30 +279,28 @@ export function isBare(paragraph) {
     listOf(paragraph) !== null &&
     paragraph.querySelector("[data-odr-id]:not(x-s):not(.odr-stroke)") ===
       null &&
-    runsOf(paragraph).every(function (run) {
-      return run.textContent === "";
-    })
+    runsOf(paragraph).every((run) => run.textContent === "")
   );
 }
 
 // the levels of the list style the core writes where no neighbour has one,
 // as `default_list_style` and `default_numbering` do
 function defaultDefinition(type) {
-  var stated = document.body.getAttribute("data-odr-list-defaults");
-  var defaults =
+  const stated = document.body.getAttribute("data-odr-list-defaults");
+  const defaults =
     stated === null
       ? {
           numbers: ["decimal", "letter_lower", "roman_lower"],
           bullets: ["•", "◦", "▪"],
         }
       : JSON.parse(stated);
-  var levels = [];
-  for (var level = 0; level < 9; ++level) {
+  const levels = [];
+  for (let level = 0; level < 9; ++level) {
     levels.push(
       type === "ordered"
         ? {
             format: defaults.numbers[level % defaults.numbers.length],
-            label: "\u0001" + String.fromCharCode(level + 1) + ".",
+            label: `\u0001${String.fromCharCode(level + 1)}.`,
             start: 1,
           }
         : {
@@ -310,19 +310,19 @@ function defaultDefinition(type) {
           },
     );
   }
-  return { style: "default:" + type, levels: levels };
+  return { style: `default:${type}`, levels };
 }
 
 /// Whether @p definition marks @p type at @p level.
 function marks(definition, type, level) {
-  var at = definition.levels[level];
+  const at = definition.levels[level];
   return at !== undefined && isOrdered(at.format) === (type === "ordered");
 }
 
 /// Whether a new item may join a list of @p definition at @p level: one that
 /// shows a marker there and does not number headings.
 function joinable(definition, level) {
-  var at = definition.levels[level];
+  const at = definition.levels[level];
   return (
     at.format !== "none" && at.label !== "" && definition.headings !== true
   );
@@ -332,11 +332,11 @@ function joinable(definition, level) {
 /// style: the one stated, else its own list's of the kind, else a joinable
 /// neighbour's, else the default.
 export function definitionFor(paragraph, list) {
-  var candidates = [paragraph, paragraphBeside(paragraph, -1, false)];
+  const candidates = [paragraph, paragraphBeside(paragraph, -1, false)];
   candidates.push(paragraphBeside(paragraph, 1, false));
-  for (var i = 0; i < candidates.length; ++i) {
-    var near = candidates[i];
-    var definition =
+  for (let i = 0; i < candidates.length; ++i) {
+    const near = candidates[i];
+    const definition =
       near !== null && itemOf(near) !== null
         ? definitionOf(topListOf(near))
         : null;
@@ -355,11 +355,9 @@ export function definitionFor(paragraph, list) {
   if (list.style === undefined) {
     return defaultDefinition(list.type);
   }
-  var named = Array.prototype.find.call(
+  const named = Array.prototype.find.call(
     modelRoot().querySelectorAll("div.odr-list[data-odr-list]"),
-    function (each) {
-      return styleNameOf(each) === list.style;
-    },
+    (each) => styleNameOf(each) === list.style,
   );
   return named === undefined ? null : definitionOf(named);
 }
@@ -367,7 +365,7 @@ export function definitionFor(paragraph, list) {
 /// The deepest level @p paragraph may take in a list of @p style, as the
 /// core allows: one below the item before it.
 export function deepestFor(paragraph, style) {
-  var before = paragraphBeside(paragraph, -1, false);
+  const before = paragraphBeside(paragraph, -1, false);
   if (
     before === null ||
     itemOf(before) === null ||
@@ -379,15 +377,15 @@ export function deepestFor(paragraph, style) {
 }
 
 // the moves of the list change being made, each with how to take it back
-var listLog = null;
+let listLog = null;
 // the lists the page made, each counting on its own
-var newLists = 0;
+let newLists = 0;
 
 function place(node, parent, before) {
-  var from = node.parentNode;
-  var at = node.nextSibling;
+  const from = node.parentNode;
+  const at = node.nextSibling;
   parent.insertBefore(node, before);
-  listLog.push(function () {
+  listLog.push(() => {
     if (from === null) {
       node.parentNode.removeChild(node);
     } else {
@@ -397,19 +395,19 @@ function place(node, parent, before) {
 }
 
 function drop(node) {
-  var from = node.parentNode;
-  var at = node.nextSibling;
+  const from = node.parentNode;
+  const at = node.nextSibling;
   from.removeChild(node);
-  listLog.push(function () {
+  listLog.push(() => {
     putBack(from, node, at);
   });
 }
 
 function setCount(item, count) {
-  var before = item.getAttribute("data-odr-count");
+  const before = item.getAttribute("data-odr-count");
   item.setAttribute("data-odr-count", JSON.stringify(count));
   counts.delete(item);
-  listLog.push(function () {
+  listLog.push(() => {
     item.setAttribute("data-odr-count", before);
     counts.delete(item);
   });
@@ -418,7 +416,7 @@ function setCount(item, count) {
 /// Puts @p fields over the count of @p item; a `restart` of false takes
 /// the restart away.
 function updateCount(item, fields) {
-  var count = Object.assign({}, countOf(item), fields);
+  const count = Object.assign({}, countOf(item), fields);
   if (count.restart === false) {
     delete count.restart;
   }
@@ -426,10 +424,10 @@ function updateCount(item, fields) {
 }
 
 function setDefinition(list, definition) {
-  var before = list.getAttribute("data-odr-list");
+  const before = list.getAttribute("data-odr-list");
   list.setAttribute("data-odr-list", JSON.stringify(definition));
   definitions.delete(list);
-  listLog.push(function () {
+  listLog.push(() => {
     list.setAttribute("data-odr-list", before);
     definitions.delete(list);
   });
@@ -438,10 +436,10 @@ function setDefinition(list, definition) {
 /// Moves what follows @p after in @p box into a copy of it after it, and
 /// answers the copy.
 function cutAfter(box, after) {
-  var copy = shellCopy(box, null);
+  const copy = shellCopy(box, null);
   place(copy, box.parentNode, box.nextSibling);
-  for (var node = after.nextSibling; node !== null;) {
-    var next = node.nextSibling;
+  for (let node = after.nextSibling; node !== null;) {
+    const next = node.nextSibling;
     place(node, copy, null);
     node = next;
   }
@@ -452,22 +450,22 @@ function cutAfter(box, after) {
 /// items and lists it leaves are cut around it.
 function leave(paragraph) {
   while (isItem(paragraph.parentElement)) {
-    var item = paragraph.parentElement;
-    var list = item.parentElement;
-    var itemEmptied = item.firstElementChild === paragraph;
-    var listEmptied = itemEmptied && list.firstElementChild === item;
+    const item = paragraph.parentElement;
+    const list = item.parentElement;
+    const itemEmptied = item.firstElementChild === paragraph;
+    const listEmptied = itemEmptied && list.firstElementChild === item;
     if (paragraph.nextElementSibling !== null) {
-      var rest = cutAfter(item, paragraph);
+      const rest = cutAfter(item, paragraph);
       if (rest.hasAttribute("data-odr-count")) {
-        var count = Object.assign({}, countOf(item));
+        const count = Object.assign({}, countOf(item));
         delete count.restart;
         setCount(rest, count);
       }
     }
     if (item.nextElementSibling !== null) {
-      var after = cutAfter(list, item);
+      const after = cutAfter(list, item);
       // a restart stays with the numbering
-      var next = after.firstElementChild;
+      const next = after.firstElementChild;
       if (itemEmptied && restarts(item) && itemCounted(next)) {
         updateCount(next, { restart: true, start: countOf(item).start });
       }
@@ -480,14 +478,14 @@ function leave(paragraph) {
       drop(list);
     }
   }
-  var marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
+  const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
   if (marker !== null) {
     drop(marker);
   }
 }
 
 function newBox(className, role) {
-  var box = document.createElement("div");
+  const box = document.createElement("div");
   box.className = className;
   box.setAttribute("role", role);
   return box;
@@ -495,25 +493,25 @@ function newBox(className, role) {
 
 /// The counter the items of @p top count on.
 function counterOf(top, definition) {
-  var item = top.querySelector("div.odr-list-item[data-odr-count]");
+  const item = top.querySelector("div.odr-list-item[data-odr-count]");
   return item !== null ? countOf(item).counter : definition.counter;
 }
 
 /// Puts @p paragraph, in no list, into an item at @p level of the list of
 /// @p definition before it, else the one after it, else a new one.
 function join(paragraph, definition, level) {
-  var previous = paragraph.previousElementSibling;
-  var next = paragraph.nextElementSibling;
-  var item = newBox("odr-list-item", "listitem");
-  var top;
-  var restart = null;
+  const previous = paragraph.previousElementSibling;
+  const next = paragraph.nextElementSibling;
+  const item = newBox("odr-list-item", "listitem");
+  let top;
+  let restart = null;
   if (
     level === 0 &&
     styleNameOf(previous) !== definition.style &&
     styleNameOf(next) === definition.style
   ) {
     top = next;
-    var first = next.firstElementChild;
+    const first = next.firstElementChild;
     if (restarts(first)) {
       restart = countOf(first).start;
       updateCount(first, {
@@ -523,14 +521,14 @@ function join(paragraph, definition, level) {
     }
     place(item, next, first);
   } else {
-    var list = previous;
+    let list = previous;
     if (styleNameOf(previous) !== definition.style) {
       list = newBox("odr-list", "list");
       // a redo makes the same list again, which the steps after it join
-      var own = definition.made;
+      let own = definition.made;
       if (own === undefined) {
         own = Object.assign({}, definition);
-        own.counter = "new:" + ++newLists;
+        own.counter = `new:${++newLists}`;
         // a list made afresh has a style of its own, as the core writes it
         if (own.style.indexOf(":") !== -1) {
           own.style = own.counter;
@@ -547,9 +545,9 @@ function join(paragraph, definition, level) {
       restart = definition.levels[0].start;
     }
     top = list;
-    for (var depth = 0; depth < level; ++depth) {
-      var last = list.lastElementChild;
-      var sub = last.lastElementChild;
+    for (let depth = 0; depth < level; ++depth) {
+      const last = list.lastElementChild;
+      let sub = last.lastElementChild;
       if (!isList(sub)) {
         sub = newBox("odr-list", "list");
         place(sub, last, null);
@@ -558,7 +556,7 @@ function join(paragraph, definition, level) {
     }
     place(item, list, null);
   }
-  var count = Object.assign({}, definition.levels[level]);
+  const count = Object.assign({}, definition.levels[level]);
   count.counter = counterOf(top, definitionOf(top));
   count.level = level;
   if (level > 0) {
@@ -570,13 +568,13 @@ function join(paragraph, definition, level) {
   }
   setCount(item, count);
   place(paragraph, item, null);
-  var marker = document.createElement("x-s");
+  const marker = document.createElement("x-s");
   marker.className = "odr-list-marker";
   place(marker, paragraph, paragraph.firstChild);
 
   // a list after it that counts on joins, as the core joins one that
   // continues the numbering or, in a docx, has the same `w:numId`
-  var following = top.nextElementSibling;
+  const following = top.nextElementSibling;
   if (
     styleNameOf(following) === definition.style &&
     counterOf(following, definitionOf(following)) === count.counter
@@ -589,14 +587,14 @@ function join(paragraph, definition, level) {
 /// takes it away; an item with no paragraph of its own goes into the item
 /// before it.
 function joinLists(list, next) {
-  for (var item = next.firstElementChild; item !== null;) {
-    var following = item.nextElementSibling;
-    var last = list.lastElementChild;
-    var first = item.firstElementChild;
+  for (let item = next.firstElementChild; item !== null;) {
+    const following = item.nextElementSibling;
+    const last = list.lastElementChild;
+    const first = item.firstElementChild;
     if (isItem(last) && isList(first)) {
-      for (var child = first; child !== null;) {
-        var sibling = child.nextElementSibling;
-        var tail = last.lastElementChild;
+      for (let child = first; child !== null;) {
+        const sibling = child.nextElementSibling;
+        const tail = last.lastElementChild;
         if (child === first && isList(tail)) {
           joinLists(tail, child);
         } else {
@@ -617,8 +615,8 @@ function joinLists(list, next) {
 /// has it, or out of its list where that is null; null where the core would
 /// refuse. A list made for it is moved in by `indent`.
 export function setParagraphList(paragraph, list) {
-  var definition = null;
-  var wire = null;
+  let definition = null;
+  let wire = null;
   if (list !== null) {
     definition = definitionFor(paragraph, list);
     if (
@@ -634,28 +632,28 @@ export function setParagraphList(paragraph, list) {
     } else if (list.indent !== undefined) {
       wire.indent = list.indent;
     }
-    if (definition.style === "default:" + list.type) {
+    if (definition.style === `default:${list.type}`) {
       definition.indent = list.indent;
     }
   }
-  var from = listOf(paragraph);
+  const from = listOf(paragraph);
   if (from !== null && from.style === undefined) {
-    var indent = shiftOf(paragraph);
+    const indent = shiftOf(paragraph);
     if (indent !== undefined) {
       from.indent = indent;
     }
   }
-  var log = [];
+  let log = [];
   return {
     ops: [
       {
         op: "setParagraphList",
         id: idOf(paragraph),
-        from: from,
+        from,
         list: wire,
       },
     ],
-    apply: function () {
+    apply() {
       listLog = [];
       leave(paragraph);
       if (definition !== null) {
@@ -665,8 +663,8 @@ export function setParagraphList(paragraph, list) {
       listLog = null;
       renumber();
     },
-    revert: function () {
-      for (var i = log.length - 1; i >= 0; --i) {
+    revert() {
+      for (let i = log.length - 1; i >= 0; --i) {
         log[i]();
       }
       renumber();
@@ -677,7 +675,7 @@ export function setParagraphList(paragraph, list) {
 /// What the levels of the list of the item @p paragraph are moved in by;
 /// undefined where that is not known.
 function shiftOf(paragraph) {
-  var definition = definitionOf(topListOf(paragraph));
+  const definition = definitionOf(topListOf(paragraph));
   return definition === null ? undefined : definition.indent;
 }
 
@@ -685,18 +683,18 @@ function shiftOf(paragraph) {
 /// paragraph or the list it was in stood; in a text document the paragraph
 /// loses its own indents, which would win over the level's.
 export function enterList(paragraph, list) {
-  var enters = !isItem(paragraph.parentElement);
-  var loses =
+  const enters = !isItem(paragraph.parentElement);
+  const loses =
     enters &&
     offers("data-odr-formats", "indent") &&
     paragraph.closest("[data-odr-page]") === null;
-  var into = Object.assign({}, list);
+  const into = Object.assign({}, list);
   if (!enters) {
     into.indent = shiftOf(paragraph);
   } else if (loses && indentOf(paragraph) !== 0) {
     into.indent = centimetres(indentOf(paragraph));
   }
-  var step = setParagraphList(paragraph, into);
+  const step = setParagraphList(paragraph, into);
   if (loses && step !== null) {
     perform(setParagraphStyle(paragraph, { indent: null, firstLine: null }));
   }
@@ -706,12 +704,10 @@ export function enterList(paragraph, list) {
 /// The paragraphs of the list @p paragraph is in, top to bottom: what a
 /// list button on a collapsed caret switches.
 export function paragraphsOfList(paragraph) {
-  var top = topListOf(paragraph);
+  const top = topListOf(paragraph);
   return Array.prototype.filter.call(
     top.querySelectorAll("x-p[data-odr-id]"),
-    function (each) {
-      return isItem(each.parentElement) && topListOf(each) === top;
-    },
+    (each) => isItem(each.parentElement) && topListOf(each) === top,
   );
 }
 
@@ -727,33 +723,34 @@ function restarts(element) {
 /// where it counts on, as `setListStart` spells it; undefined where it is
 /// in no list.
 export function listStartOf(paragraph) {
-  var item = itemOf(paragraph);
+  const item = itemOf(paragraph);
   if (item === null) {
     return undefined;
   }
-  var count = countOf(item);
+  const count = countOf(item);
   return restarts(item) && isOrdered(count.format) ? count.start : null;
 }
 
 /// The nearest top-level list before @p top that numbers its first level,
 /// one that counts with it if there is any, null where there is none.
 function numberedBefore(top) {
-  var found = null;
-  var shared = null;
-  var family = definitionOf(top).family;
-  var own = Array.prototype.find.call(top.children, itemCounted);
-  var counter = own === undefined ? undefined : countOf(own).counter;
-  var lists = modelRoot().querySelectorAll("div.odr-list[data-odr-list]");
-  for (var i = 0; i < lists.length && lists[i] !== top; ++i) {
-    var first = definitionOf(lists[i]).levels[0];
+  let found = null;
+  let shared = null;
+  const family = definitionOf(top).family;
+  const own = Array.prototype.find.call(top.children, itemCounted);
+  const counter = own === undefined ? undefined : countOf(own).counter;
+  const lists = modelRoot().querySelectorAll("div.odr-list[data-odr-list]");
+  for (let i = 0; i < lists.length && lists[i] !== top; ++i) {
+    const first = definitionOf(lists[i]).levels[0];
     if (first !== undefined && isOrdered(first.format)) {
       found = lists[i];
       if (
         family !== undefined
           ? definitionOf(found).family === family
-          : Array.prototype.some.call(found.children, function (item) {
-              return itemCounted(item) && countOf(item).counter === counter;
-            })
+          : Array.prototype.some.call(
+              found.children,
+              (item) => itemCounted(item) && countOf(item).counter === counter,
+            )
       ) {
         shared = found;
       }
@@ -765,19 +762,23 @@ function numberedBefore(top) {
 /// Makes the items from @p item on that count with it, and their lists,
 /// count on after the list @p numbered, in its style.
 function continueAfter(item, numbered) {
-  var definition = definitionOf(numbered);
-  var last = Array.prototype.filter.call(numbered.children, itemCounted).pop();
-  var counter = countOf(last).counter;
-  var from = countOf(item).counter;
-  var items = modelRoot().querySelectorAll("div.odr-list-item[data-odr-count]");
-  var after = false;
-  for (var i = 0; i < items.length; ++i) {
+  const definition = definitionOf(numbered);
+  const last = Array.prototype.filter
+    .call(numbered.children, itemCounted)
+    .pop();
+  const counter = countOf(last).counter;
+  const from = countOf(item).counter;
+  const items = modelRoot().querySelectorAll(
+    "div.odr-list-item[data-odr-count]",
+  );
+  let after = false;
+  for (let i = 0; i < items.length; ++i) {
     after = after || items[i] === item;
-    var count = countOf(items[i]);
+    const count = countOf(items[i]);
     if (!after || count.counter !== from) {
       continue;
     }
-    var adopted = Object.assign({}, definition.levels[count.level]);
+    const adopted = Object.assign({}, definition.levels[count.level]);
     adopted.counter = counter;
     adopted.level = count.level;
     if (count.level > 0) {
@@ -788,7 +789,7 @@ function continueAfter(item, numbered) {
       adopted.start = count.start;
     }
     setCount(items[i], adopted);
-    var top = topListOf(items[i].firstElementChild || items[i]);
+    const top = topListOf(items[i].firstElementChild || items[i]);
     if (top !== null && styleNameOf(top) !== definition.style) {
       setDefinition(top, definition);
     }
@@ -798,11 +799,11 @@ function continueAfter(item, numbered) {
 /// How the level of the item @p paragraph opens marks it, as
 /// `setListLabel` spells it; undefined where it is in no list.
 export function listLabelOf(paragraph) {
-  var item = itemOf(paragraph);
+  const item = itemOf(paragraph);
   if (item === null) {
     return undefined;
   }
-  var count = countOf(item);
+  const count = countOf(item);
   return count.format === "bullet"
     ? { bullet: count.label }
     : { format: count.format };
@@ -821,10 +822,10 @@ function relabelled(level, label) {
 /// list of its style, or of its family where the core states one; null
 /// where the core would refuse.
 export function setListLabel(paragraph, label) {
-  var item = itemOf(paragraph);
-  var top = topListOf(paragraph);
-  var definition = definitionOf(top);
-  var count = item === null ? null : countOf(item);
+  const item = itemOf(paragraph);
+  const top = topListOf(paragraph);
+  const definition = definitionOf(top);
+  const count = item === null ? null : countOf(item);
   if (
     definition === null ||
     count === null ||
@@ -833,40 +834,42 @@ export function setListLabel(paragraph, label) {
   ) {
     return null;
   }
-  var level = count.level;
-  var reaches = function (list) {
-    var each = definitionOf(list);
+  const level = count.level;
+  const reaches = function (list) {
+    const each = definitionOf(list);
     return definition.family !== undefined
       ? each.family === definition.family
       : each.style === definition.style;
   };
-  var log = [];
+  let log = [];
   return {
     ops: [
       {
         op: "setListLabel",
         id: idOf(paragraph),
         from: listLabelOf(paragraph),
-        label: label,
+        label,
       },
     ],
-    apply: function () {
+    apply() {
       listLog = [];
       // a pptx level may hold both kinds; the label is for its own
-      var kind = function (at) {
+      const kind = function (at) {
         return isOrdered(at.format) === (label.bullet === undefined);
       };
-      var lists = modelRoot().querySelectorAll("div.odr-list[data-odr-list]");
-      Array.prototype.filter.call(lists, reaches).forEach(function (list) {
-        var own = Object.assign({}, definitionOf(list));
+      const lists = modelRoot().querySelectorAll("div.odr-list[data-odr-list]");
+      Array.prototype.filter.call(lists, reaches).forEach((list) => {
+        const own = Object.assign({}, definitionOf(list));
         if (kind(own.levels[level])) {
           own.levels = own.levels.slice();
           own.levels[level] = relabelled(own.levels[level], label);
           setDefinition(list, own);
         }
-        var items = list.querySelectorAll("div.odr-list-item[data-odr-count]");
-        items.forEach(function (each) {
-          var counted = countOf(each);
+        const items = list.querySelectorAll(
+          "div.odr-list-item[data-odr-count]",
+        );
+        items.forEach((each) => {
+          const counted = countOf(each);
           if (counted.level === level) {
             if (kind(counted)) {
               setCount(each, relabelled(counted, label));
@@ -876,9 +879,9 @@ export function setListLabel(paragraph, label) {
             counted.above !== undefined &&
             kind(counted.above[level])
           ) {
-            var above = counted.above.slice();
+            const above = counted.above.slice();
             above[level] = relabelled(above[level], label);
-            updateCount(each, { above: above });
+            updateCount(each, { above });
           }
         });
       });
@@ -886,8 +889,8 @@ export function setListLabel(paragraph, label) {
       listLog = null;
       renumber();
     },
-    revert: function () {
-      for (var i = log.length - 1; i >= 0; --i) {
+    revert() {
+      for (let i = log.length - 1; i >= 0; --i) {
         log[i]();
       }
       renumber();
@@ -899,7 +902,7 @@ export function setListLabel(paragraph, label) {
 /// or lets it count on where that is null; null where the core would
 /// refuse.
 export function setListStart(paragraph, start) {
-  var item = itemOf(paragraph);
+  const item = itemOf(paragraph);
   if (
     item === null ||
     depthOf(paragraph) !== 0 ||
@@ -908,14 +911,14 @@ export function setListStart(paragraph, start) {
   ) {
     return null;
   }
-  var log = [];
-  var op = {
+  let log = [];
+  const op = {
     op: "setListStart",
     id: idOf(paragraph),
     from: listStartOf(paragraph),
-    start: start,
+    start,
   };
-  var top = topListOf(paragraph);
+  const top = topListOf(paragraph);
   if (
     start === null &&
     op.from !== null &&
@@ -926,18 +929,18 @@ export function setListStart(paragraph, start) {
   }
   return {
     ops: [op],
-    apply: function () {
+    apply() {
       listLog = [];
       // a redo of the change before may have made it anew
-      var item = itemOf(paragraph);
-      var top = topListOf(paragraph);
-      var levels = definitionOf(top).levels;
+      const item = itemOf(paragraph);
+      const top = topListOf(paragraph);
+      const levels = definitionOf(top).levels;
       if (start !== null) {
-        updateCount(item, { restart: true, start: start });
+        updateCount(item, { restart: true, start });
       } else if (top.firstElementChild !== item) {
         updateCount(item, { restart: false, start: levels[0].start });
       } else {
-        var numbered = numberedBefore(top);
+        const numbered = numberedBefore(top);
         if (numbered !== null) {
           continueAfter(item, numbered);
           if (top.previousElementSibling === numbered) {
@@ -949,8 +952,8 @@ export function setListStart(paragraph, start) {
       listLog = null;
       renumber();
     },
-    revert: function () {
-      for (var i = log.length - 1; i >= 0; --i) {
+    revert() {
+      for (let i = log.length - 1; i >= 0; --i) {
         log[i]();
       }
       renumber();

@@ -70,7 +70,7 @@ import { state } from "./state";
 // ------------------------------------------------------------- formatting
 
 // the properties `setTextStyle` carries (`docs/design/document-editing.md`)
-export var properties = [
+export const properties = [
   "bold",
   "italic",
   "underline",
@@ -83,16 +83,16 @@ export var properties = [
 ];
 
 // the properties a toggle flips
-var toggles = ["bold", "italic", "underline", "strikethrough"];
+const toggles = ["bold", "italic", "underline", "strikethrough"];
 
 // the toggles that make a list, and the `list` each states
-var listTypes = { orderedList: "ordered", unorderedList: "unordered" };
+const listTypes = { orderedList: "ordered", unorderedList: "unordered" };
 
 // the toggles that raise or lower the text, and the `position` each states
-var positions = { superscript: "super", subscript: "sub" };
+const positions = { superscript: "super", subscript: "sub" };
 
 // the input types a chord raises, and the property each one toggles
-export var toggling = {
+export const toggling = {
   formatBold: "bold",
   formatItalic: "italic",
   formatUnderline: "underline",
@@ -102,7 +102,7 @@ export var toggling = {
 };
 
 // the input types an alignment chord raises, and the value each one states
-export var aligning = {
+export const aligning = {
   formatJustifyLeft: "left",
   formatJustifyCenter: "center",
   formatJustifyRight: "right",
@@ -112,18 +112,18 @@ export var aligning = {
 /// What @p runs agree on: a key per property with one value across them,
 /// and none where they differ.
 function summaryOf(runs) {
-  var result = {};
+  const result = {};
   if (runs.length === 0) {
     return result;
   }
-  var styles = [];
-  for (var i = 0; i < runs.length; ++i) {
+  const styles = [];
+  for (let i = 0; i < runs.length; ++i) {
     styles.push(styleOf(runs[i]));
   }
-  for (var p = 0; p < properties.length; ++p) {
-    var key = properties[p];
-    var agreed = true;
-    for (var j = 1; j < styles.length && agreed; ++j) {
+  for (let p = 0; p < properties.length; ++p) {
+    const key = properties[p];
+    let agreed = true;
+    for (let j = 1; j < styles.length && agreed; ++j) {
       agreed = styles[j][key] === styles[0][key];
     }
     if (agreed) {
@@ -141,16 +141,14 @@ function allRuns() {
 }
 
 function runsBetween(from, to) {
-  var all = allRuns();
-  var note = from.closest("x-annotation");
+  const all = allRuns();
+  const note = from.closest("x-annotation");
   return all
     .slice(all.indexOf(from), all.indexOf(to) + 1)
-    .filter(function (run) {
-      return run.closest("x-annotation") === note;
-    });
+    .filter((run) => run.closest("x-annotation") === note);
 }
 
-var numberFormats = [
+const numberFormats = [
   "decimal",
   "decimal_zero",
   "letter_lower",
@@ -165,7 +163,7 @@ function knownLabel(label) {
   if (label === null || typeof label !== "object") {
     return false;
   }
-  var keys = Object.keys(label);
+  const keys = Object.keys(label);
   return (
     keys.length === 1 &&
     (keys[0] === "format"
@@ -187,7 +185,7 @@ function kindAfter(paragraph, style) {
   if (style.list !== undefined) {
     return style.list;
   }
-  var label = listLabelOf(paragraph);
+  const label = listLabelOf(paragraph);
   return label === undefined ? null : kindOfLabel(label);
 }
 
@@ -197,8 +195,8 @@ function knownStyle(style) {
   if (style === null || typeof style !== "object") {
     return false;
   }
-  var any = false;
-  for (var key in style) {
+  let any = false;
+  for (const key in style) {
     if (Object.prototype.hasOwnProperty.call(style, key)) {
       if (!offers("data-odr-formats", key)) {
         return false;
@@ -269,7 +267,7 @@ function knownStyle(style) {
 }
 
 // the keys of `format` that a paragraph takes rather than its runs
-export var paragraphKeys = [
+export const paragraphKeys = [
   "align",
   "indent",
   "list",
@@ -280,8 +278,8 @@ export var paragraphKeys = [
 
 /// The run keys of @p style, or null where it has none.
 function textKeysOf(style) {
-  var result = null;
-  for (var key in style) {
+  let result = null;
+  for (const key in style) {
     if (
       Object.prototype.hasOwnProperty.call(style, key) &&
       paragraphKeys.indexOf(key) === -1
@@ -296,15 +294,15 @@ function textKeysOf(style) {
 /// The paragraphs @p at reaches, in document order; null where one between
 /// its ends cannot be named.
 export function paragraphsAt(at) {
-  var first = at.start.paragraph;
-  var last = at.end.paragraph;
+  const first = at.start.paragraph;
+  const last = at.end.paragraph;
   if (first === null || last === null) {
     return null;
   }
   if (first === last) {
     return [first];
   }
-  var between = paragraphsBetween(first, last);
+  const between = paragraphsBetween(first, last);
   return between === null ? null : [first].concat(between, [last]);
 }
 
@@ -314,13 +312,13 @@ function wordAround(at) {
   if (at.start.run !== at.end.run || at.start.offset !== at.end.offset) {
     return at;
   }
-  var place = at.start;
+  const place = at.start;
   if (place.run === null) {
     return null;
   }
-  var text = place.run.textContent;
-  var from = place.offset;
-  var to = place.offset;
+  const text = place.run.textContent;
+  let from = place.offset;
+  let to = place.offset;
   if (
     from <= 0 ||
     to >= text.length ||
@@ -345,8 +343,8 @@ function wordAround(at) {
 /// the mark lands on the covered text alone. Answers the range marked, or
 /// null where it cannot be named.
 export function markRange(at, style) {
-  var start = runFrom(at.start, 1);
-  var end = runFrom(at.end, -1);
+  const start = runFrom(at.start, 1);
+  const end = runFrom(at.end, -1);
   if (start === null || end === null) {
     return null;
   }
@@ -361,16 +359,16 @@ export function markRange(at, style) {
   }
 
   // an end that covers none of its run steps over to the next one
-  var all = runsBetween(start.run, end.run);
-  var from = 0;
-  var to = all.length - 1;
+  const all = runsBetween(start.run, end.run);
+  let from = 0;
+  let to = all.length - 1;
   if (to < 0) {
     return null;
   }
-  var first = start.run;
-  var last = end.run;
-  var startOffset = start.offset;
-  var endOffset = end.offset;
+  let first = start.run;
+  let last = end.run;
+  let startOffset = start.offset;
+  let endOffset = end.offset;
   if (startOffset >= first.textContent.length && from < to) {
     first = all[++from];
     startOffset = 0;
@@ -384,9 +382,9 @@ export function markRange(at, style) {
   }
 
   if (startOffset > 0) {
-    var whole = first.textContent;
+    const whole = first.textContent;
     perform(setRunText(first, whole.slice(0, startOffset)));
-    var head = first;
+    const head = first;
     first = perform(insertRun(head, "after", whole.slice(startOffset))).run;
     if (last === head) {
       last = first;
@@ -394,13 +392,13 @@ export function markRange(at, style) {
     }
   }
   if (endOffset < last.textContent.length) {
-    var text = last.textContent;
+    const text = last.textContent;
     perform(setRunText(last, text.slice(0, endOffset)));
     perform(insertRun(last, "after", text.slice(endOffset)));
   }
 
-  var runs = runsBetween(first, last);
-  for (var i = 0; i < runs.length; ++i) {
+  const runs = runsBetween(first, last);
+  for (let i = 0; i < runs.length; ++i) {
     perform(setRunStyle(runs[i], style));
   }
   return {
@@ -428,18 +426,18 @@ function runFrom(place, direction) {
   if (runsOf(place.paragraph).length > 0) {
     return null;
   }
-  var side =
+  const side =
     direction > 0
       ? Node.DOCUMENT_POSITION_FOLLOWING
       : Node.DOCUMENT_POSITION_PRECEDING;
-  var beyond = allRuns().filter(function (run) {
-    return (place.paragraph.compareDocumentPosition(run) & side) !== 0;
-  });
-  var run = direction > 0 ? beyond[0] : beyond.pop();
+  const beyond = allRuns().filter(
+    (run) => (place.paragraph.compareDocumentPosition(run) & side) !== 0,
+  );
+  const run = direction > 0 ? beyond[0] : beyond.pop();
   return run === undefined
     ? null
     : {
-        run: run,
+        run,
         offset: direction > 0 ? 0 : run.textContent.length,
         paragraph: paragraphOf(run),
       };
@@ -450,13 +448,13 @@ function coveredRuns(at) {
   if (at === null || isCollapsed(at)) {
     return at === null || at.start.run === null ? [] : [at.start.run];
   }
-  var start = runFrom(at.start, 1);
-  var end = runFrom(at.end, -1);
+  const start = runFrom(at.start, 1);
+  const end = runFrom(at.end, -1);
   return start === null || end === null ? [] : runsBetween(start.run, end.run);
 }
 
 // Where `state.pending` was set: it is dropped when the caret moves away.
-var pendingAt = null;
+let pendingAt = null;
 
 export function dropPending() {
   state.pending = null;
@@ -478,24 +476,22 @@ export function pendingApplies(at) {
 /// where the core would refuse one of them; only the first needs checking,
 /// as each after it follows the one before.
 export function listTargets(paragraphs, style, at) {
-  var first = listOf(paragraphs[0]);
+  const first = listOf(paragraphs[0]);
   if (typeof style.list === "string" && isCollapsed(at) && first !== null) {
     return paragraphsOfList(paragraphs[0]);
   }
   if (
     style.list === undefined &&
-    !paragraphs.every(function (each) {
-      return listOf(each) !== null;
-    })
+    !paragraphs.every((each) => listOf(each) !== null)
   ) {
     return null;
   }
   if (style.level !== undefined && style.list !== null) {
-    var want = {
+    const want = {
       type: style.list || first.type,
       level: style.level,
     };
-    var definition = definitionFor(paragraphs[0], want);
+    const definition = definitionFor(paragraphs[0], want);
     if (
       definition === null ||
       definition.levels[style.level] === undefined ||
@@ -512,21 +508,21 @@ export function listTargets(paragraphs, style, at) {
 /// `level`; undefined where it stays as it is. Without a level a paragraph
 /// keeps its own, as deep as the item before it lets it go.
 function listFor(paragraph, style) {
-  var current = listOf(paragraph);
+  const current = listOf(paragraph);
   if (style.list === null) {
     return current === null ? undefined : null;
   }
-  var type = style.list || current.type;
-  var level = style.level;
+  const type = style.list || current.type;
+  let level = style.level;
   if (level === undefined) {
     level = current === null ? 0 : current.level;
-    var definition = definitionFor(paragraph, { type: type, level: level });
+    const definition = definitionFor(paragraph, { type, level });
     level = Math.min(level, deepestFor(paragraph, definition.style));
   }
   if (current !== null && current.type === type && current.level === level) {
     return undefined;
   }
-  return { type: type, level: level };
+  return { type, level };
 }
 
 /// Puts the selection back on @p at after its paragraphs moved.
@@ -535,7 +531,7 @@ function reselect(at) {
     restore(at.start);
     return;
   }
-  var range = document.createRange();
+  const range = document.createRange();
   range.setStart.apply(range, pointIn(at.start));
   range.setEnd.apply(range, pointIn(at.end));
   selectSource(range);
@@ -546,7 +542,7 @@ function reselect(at) {
 /// Shift+Tab.
 export function shiftLevels(paragraphs, delta, at) {
   state.gesture += 1;
-  var first = listOf(paragraphs[0]);
+  const first = listOf(paragraphs[0]);
   if (
     delta > 0 &&
     deepestFor(paragraphs[0], styleNameOf(topListOf(paragraphs[0]))) <
@@ -555,17 +551,17 @@ export function shiftLevels(paragraphs, delta, at) {
     refuse(null, "range", at);
     return false;
   }
-  paragraphs.forEach(function (paragraph) {
-    var current = listOf(paragraph);
+  paragraphs.forEach((paragraph) => {
+    const current = listOf(paragraph);
     if (current === null) {
       return;
     }
-    var level = current.level + delta;
-    var list = null;
+    const level = current.level + delta;
+    let list = null;
     if (level >= 0) {
       // the list keeps its style, whatever kind that marks the level with
-      var definition = definitionOf(topListOf(paragraph));
-      var shown = definition === null ? undefined : definition.levels[level];
+      const definition = definitionOf(topListOf(paragraph));
+      const shown = definition === null ? undefined : definition.levels[level];
       list = {
         type:
           shown === undefined
@@ -573,7 +569,7 @@ export function shiftLevels(paragraphs, delta, at) {
             : isOrdered(shown.format)
               ? "ordered"
               : "unordered",
-        level: level,
+        level,
       };
       if (current.style !== undefined) {
         list.style = current.style;
@@ -610,11 +606,11 @@ export function format(style, at) {
   }
   // every paragraph has to be nameable before any run is marked, or a
   // refusal would leave half a gesture on the page
-  var paragraphs = [];
-  var listed = style.list !== undefined || style.level !== undefined;
-  var restarting = style.listStart !== undefined;
-  var relabelling = style.listLabel !== undefined;
-  var indents = style.indent !== undefined;
+  let paragraphs = [];
+  const listed = style.list !== undefined || style.level !== undefined;
+  const restarting = style.listStart !== undefined;
+  const relabelling = style.listLabel !== undefined;
+  const indents = style.indent !== undefined;
   if (
     style.align !== undefined ||
     indents ||
@@ -632,7 +628,7 @@ export function format(style, at) {
       return false;
     }
   }
-  var targets = listed ? listTargets(paragraphs, style, at) : [];
+  const targets = listed ? listTargets(paragraphs, style, at) : [];
   // a restart along with a list change is checked where the change itself
   // decides it: a bulleted or nested target, or none
   if (
@@ -647,20 +643,21 @@ export function format(style, at) {
         (style.level !== undefined && style.level !== 0))) ||
     (relabelling &&
       !listed &&
-      !paragraphs.every(function (paragraph) {
-        return setListLabel(paragraph, style.listLabel) !== null;
-      })) ||
+      !paragraphs.every(
+        (paragraph) => setListLabel(paragraph, style.listLabel) !== null,
+      )) ||
     (relabelling &&
       listed &&
-      !paragraphs.every(function (paragraph) {
-        return kindAfter(paragraph, style) === kindOfLabel(style.listLabel);
-      }))
+      !paragraphs.every(
+        (paragraph) =>
+          kindAfter(paragraph, style) === kindOfLabel(style.listLabel),
+      ))
   ) {
     refuse(null, "range", at);
     return false;
   }
-  var align = function () {
-    var own = {};
+  const align = function () {
+    const own = {};
     if (style.align !== undefined) {
       own.align = style.align;
     }
@@ -668,12 +665,12 @@ export function format(style, at) {
       own.indent = style.indent;
     }
     if (Object.keys(own).length > 0) {
-      paragraphs.forEach(function (paragraph) {
+      paragraphs.forEach((paragraph) => {
         perform(setParagraphStyle(paragraph, own));
       });
     }
-    targets.forEach(function (target) {
-      var list = listFor(target, style);
+    targets.forEach((target) => {
+      const list = listFor(target, style);
       if (list !== undefined) {
         if (list === null) {
           perform(setParagraphList(target, null));
@@ -687,16 +684,16 @@ export function format(style, at) {
       perform(setListStart(paragraphs[0], style.listStart));
     }
     // one step per level of a list style, which every list of it shows
-    for (var j = 0; j < paragraphs.length && relabelling; ++j) {
-      var shown = listLabelOf(paragraphs[j]);
+    for (let j = 0; j < paragraphs.length && relabelling; ++j) {
+      const shown = listLabelOf(paragraphs[j]);
       if (JSON.stringify(shown) !== JSON.stringify(style.listLabel)) {
         perform(setListLabel(paragraphs[j], style.listLabel));
       }
     }
   };
 
-  var text = textKeysOf(style);
-  var caretInWord = null;
+  const text = textKeysOf(style);
+  let caretInWord = null;
   if (text === null) {
     align();
     if (listed || restarting || relabelling) {
@@ -706,7 +703,7 @@ export function format(style, at) {
     return true;
   }
   if (isCollapsed(at)) {
-    var word = wordAround(at);
+    const word = wordAround(at);
     if (word === null) {
       align();
       if (listed || restarting || relabelling) {
@@ -720,7 +717,7 @@ export function format(style, at) {
     caretInWord = at.start.offset - word.start.offset;
     at = word;
   }
-  var marked = markRange(at, text);
+  const marked = markRange(at, text);
   if (marked === null) {
     refuse(null, "range", at);
     return false;
@@ -741,12 +738,12 @@ function shownAt(at) {
   if (at === null) {
     return {};
   }
-  var covering = isCollapsed(at) ? wordAround(at) || at : at;
-  var summary = summaryOf(coveredRuns(covering));
-  var paragraphs = paragraphsAt(at);
+  const covering = isCollapsed(at) ? wordAround(at) || at : at;
+  const summary = summaryOf(coveredRuns(covering));
+  const paragraphs = paragraphsAt(at);
   if (paragraphs !== null) {
-    var align = alignOf(paragraphs[0]);
-    for (var i = 1; i < paragraphs.length && align !== null; ++i) {
+    let align = alignOf(paragraphs[0]);
+    for (let i = 1; i < paragraphs.length && align !== null; ++i) {
       if (alignOf(paragraphs[i]) !== align) {
         align = null;
       }
@@ -754,20 +751,18 @@ function shownAt(at) {
     if (align !== null) {
       summary.align = align;
     }
-    var lists = paragraphs.map(listOf);
-    var indents = paragraphs.map(indentOf).map(centimetres);
+    const lists = paragraphs.map(listOf);
+    const indents = paragraphs.map(indentOf).map(centimetres);
     if (
       !lists.some(Boolean) &&
-      indents.every(function (indent) {
-        return indent === indents[0];
-      })
+      indents.every((indent) => indent === indents[0])
     ) {
       summary.indent = indents[0];
     }
-    var same = function (key) {
-      return lists.every(function (list) {
-        return (list && list[key]) === (lists[0] && lists[0][key]);
-      });
+    const same = function (key) {
+      return lists.every(
+        (list) => (list && list[key]) === (lists[0] && lists[0][key]),
+      );
     };
     if (same("type")) {
       summary.list = lists[0] === null ? null : lists[0].type;
@@ -782,15 +777,10 @@ function shownAt(at) {
     ) {
       summary.listStart = listStartOf(paragraphs[0]);
     }
-    var labels = paragraphs.map(function (paragraph) {
-      return JSON.stringify(listLabelOf(paragraph));
-    });
-    if (
-      lists[0] !== null &&
-      labels.every(function (label) {
-        return label === labels[0];
-      })
-    ) {
+    const labels = paragraphs.map((paragraph) =>
+      JSON.stringify(listLabelOf(paragraph)),
+    );
+    if (lists[0] !== null && labels.every((label) => label === labels[0])) {
       summary.listLabel = listLabelOf(paragraphs[0]);
     }
   }
@@ -798,22 +788,22 @@ function shownAt(at) {
 }
 
 // half an inch, as Word's buttons
-var INDENT_STEP = 48;
+const INDENT_STEP = 48;
 // 22in, the most Word takes
-var MAX_INDENT = 2112;
+const MAX_INDENT = 2112;
 
 /// Moves the paragraphs the selection reaches a step in, or out where
 /// @p out: a list by a level, any other by `INDENT_STEP`.
 export function shiftIndent(out) {
   finishComposition();
-  return withView(function () {
+  return withView(() => {
     recordWritten();
-    var at = rangeOf({});
+    const at = rangeOf({});
     if (!odr.editing.isEnabled()) {
       refuse(null, "readOnly", at);
       return false;
     }
-    var paragraphs = at === null ? null : paragraphsAt(at);
+    const paragraphs = at === null ? null : paragraphsAt(at);
     if (paragraphs === null) {
       refuse(null, "range", at);
       return false;
@@ -822,24 +812,24 @@ export function shiftIndent(out) {
       refuse(null, "outOfScope", at);
       return false;
     }
-    var listed = listOf(paragraphs[0]) !== null;
+    const listed = listOf(paragraphs[0]) !== null;
     if (!offers("data-odr-formats", listed ? "level" : "indent")) {
       refuse(null, "unsupportedEdit", at);
       return false;
     }
     if (listed) {
-      var shifted = shiftLevels(paragraphs, out ? -1 : 1, at);
+      const shifted = shiftLevels(paragraphs, out ? -1 : 1, at);
       reportSelection(shifted);
       return shifted;
     }
     state.gesture += 1;
-    paragraphs.forEach(function (paragraph) {
-      var indent = indentOf(paragraph);
-      var next = out
+    paragraphs.forEach((paragraph) => {
+      const indent = indentOf(paragraph);
+      const next = out
         ? Math.max(indent - INDENT_STEP, 0)
         : Math.min(indent + INDENT_STEP, MAX_INDENT);
       // one past the bound already stays
-      var moves = out ? next < indent : next > indent;
+      const moves = out ? next < indent : next > indent;
       if (moves && listOf(paragraph) === null) {
         perform(setParagraphStyle(paragraph, { indent: centimetres(next) }));
       }
@@ -851,12 +841,12 @@ export function shiftIndent(out) {
 
 /// Flips @p property at @p at; a mixed selection turns on, as Word does.
 export function toggle(property, at) {
-  var style = {};
+  const style = {};
   if (listTypes[property] !== undefined) {
-    var type = listTypes[property];
+    const type = listTypes[property];
     style.list = shownAt(at).list === type ? null : type;
   } else if (positions[property] !== undefined) {
-    var raised = shownAt(at).position === positions[property];
+    const raised = shownAt(at).position === positions[property];
     style.position = raised ? "normal" : positions[property];
   } else if (toggles.indexOf(property) !== -1) {
     style[property] = shownAt(at)[property] !== true;
@@ -870,9 +860,9 @@ export function toggle(property, at) {
 /// Marks @p typed, which `replaceRange` just put before @p caret, with the
 /// pending mark, and answers where the caret then sits.
 export function applyPending(caret, typed) {
-  var mark = state.pending;
+  const mark = state.pending;
   dropPending();
-  var marked = markRange(
+  const marked = markRange(
     {
       start: {
         run: caret.run,
@@ -894,7 +884,7 @@ export function applyPending(caret, typed) {
 }
 
 // what the selection last reported, so a move that changes nothing is quiet
-var lastReported = null;
+let lastReported = null;
 
 /// Reports what the selection shows; @p force says so even where it did
 /// not change, as when a pending mark was set over it.
@@ -902,12 +892,12 @@ export function reportSelection(force) {
   if (!odr.editing.isEnabled()) {
     return;
   }
-  var at = rangeOf({});
+  const at = rangeOf({});
   if (state.pending !== null && !pendingApplies(at)) {
     dropPending();
   }
-  var summary = shownAt(at);
-  var key = JSON.stringify(summary);
+  const summary = shownAt(at);
+  const key = JSON.stringify(summary);
   if (key === lastReported && force !== true) {
     return;
   }
@@ -936,20 +926,20 @@ function isPlaced(frame) {
 /// The element of the model @p element shows; null for none, as in the
 /// header of a page.
 export function modelOf(element) {
-  var view = viewAdapter();
+  const view = viewAdapter();
   if (!view) {
     return element;
   }
-  var shown = element.closest("[data-odr-source-id]");
-  var record = shown === null ? undefined : view.mapping(shown);
+  const shown = element.closest("[data-odr-source-id]");
+  const record = shown === null ? undefined : view.mapping(shown);
   return record === undefined ? null : record.source;
 }
 
 /// Draws handles on the frame the selection holds whole, and takes them
 /// off any other.
 export function markSelectedFrame() {
-  var whole = odr.editing.isEnabled() ? selectedWhole() : null;
-  var frame =
+  const whole = odr.editing.isEnabled() ? selectedWhole() : null;
+  const frame =
     whole !== null && whole.tagName !== "BR" && whole.tagName !== "TABLE"
       ? shownOf(whole)
       : null;
@@ -966,11 +956,11 @@ export function markSelectedFrame() {
   state.handles = document.createElement("div");
   state.handles.className = "odr-frame-handles";
   state.handles.setAttribute("contenteditable", "false");
-  var kinds = isPlaced(frame)
+  const kinds = isPlaced(frame)
     ? ["move", "nw", "n", "ne", "e", "se", "s", "sw", "w"]
     : ["se"];
-  kinds.forEach(function (kind) {
-    var handle = document.createElement("div");
+  kinds.forEach((kind) => {
+    const handle = document.createElement("div");
     handle.className = "odr-frame-handle";
     handle.setAttribute("data-odr-handle", kind);
     state.handles.appendChild(handle);
@@ -983,7 +973,7 @@ export function markSelectedFrame() {
 // on release. A press on the move layer that does not move puts the caret
 // where it was.
 function onHandleDown(event) {
-  var kind =
+  const kind =
     state.handles !== null && event.button === 0
       ? event.target.getAttribute("data-odr-handle")
       : null;
@@ -991,9 +981,9 @@ function onHandleDown(event) {
     return;
   }
   event.preventDefault();
-  var frame = state.handles.parentNode;
+  const frame = state.handles.parentNode;
   // the box as the renderer wrote it, which layout rounds to pixels
-  var start = {
+  const start = {
     x: event.clientX,
     y: event.clientY,
     left: pixels(frame.style.left, frame.offsetLeft),
@@ -1001,26 +991,26 @@ function onHandleDown(event) {
     width: pixels(frame.style.width, frame.offsetWidth),
     height: pixels(frame.style.height, frame.offsetHeight),
   };
-  var zoom = frame.getBoundingClientRect().width / start.width || 1;
-  var before = {};
-  Object.keys(boxProperties).forEach(function (key) {
+  const zoom = frame.getBoundingClientRect().width / start.width || 1;
+  const before = {};
+  Object.keys(boxProperties).forEach((key) => {
     before[key] = frame.style[boxProperties[key]];
   });
-  var box = null;
-  var target = event.target;
+  let box = null;
+  const target = event.target;
   try {
     target.setPointerCapture(event.pointerId);
   } catch (error) {
     // a pointer the browser did not report, as a script dispatches one
   }
 
-  var follow = function (moved) {
-    var dx = (moved.clientX - start.x) / zoom;
-    var dy = (moved.clientY - start.y) / zoom;
-    var left = start.left;
-    var top = start.top;
-    var width = start.width;
-    var height = start.height;
+  const follow = function (moved) {
+    const dx = (moved.clientX - start.x) / zoom;
+    const dy = (moved.clientY - start.y) / zoom;
+    let left = start.left;
+    let top = start.top;
+    let width = start.width;
+    let height = start.height;
     if (kind === "move") {
       left += dx;
       top += dy;
@@ -1050,26 +1040,26 @@ function onHandleDown(event) {
       box.width = centimetres(width);
       box.height = centimetres(height);
     }
-    Object.keys(boxProperties).forEach(function (key) {
+    Object.keys(boxProperties).forEach((key) => {
       frame.style[boxProperties[key]] =
         box[key] === undefined ? before[key] : box[key];
     });
   };
-  var release = function (ended) {
+  const release = function (ended) {
     target.removeEventListener("pointermove", follow);
     target.removeEventListener("pointerup", release);
     target.removeEventListener("pointercancel", release);
-    Object.keys(boxProperties).forEach(function (key) {
+    Object.keys(boxProperties).forEach((key) => {
       frame.style[boxProperties[key]] = before[key];
     });
-    var moved = box !== null && Object.keys(box).length > 0;
+    const moved = box !== null && Object.keys(box).length > 0;
     if (ended.type === "pointerup" && moved) {
       state.gesture += 1;
       if (odr.editing.scope() === "paragraph") {
         refuse(null, "outOfScope", null);
         return;
       }
-      withView(function () {
+      withView(() => {
         perform(setFrameBox(modelOf(frame), box));
       });
       return;
@@ -1077,7 +1067,7 @@ function onHandleDown(event) {
     if (ended.type === "pointerup" && kind === "move") {
       state.handles.parentNode.removeChild(state.handles);
       state.handles = null;
-      var at = document.caretRangeFromPoint
+      const at = document.caretRangeFromPoint
         ? document.caretRangeFromPoint(ended.clientX, ended.clientY)
         : null;
       if (at !== null) {
@@ -1100,7 +1090,7 @@ function onEscape(event) {
   ) {
     return;
   }
-  var frame = selectedIn("[data-odr-page] .odr-text-frame[data-odr-id]");
+  const frame = selectedIn("[data-odr-page] .odr-text-frame[data-odr-id]");
   if (frame !== null) {
     event.preventDefault();
     selectWhole(frame);
@@ -1112,8 +1102,8 @@ function onFrameDown(event) {
   if (!odr.editing.isEnabled() || event.button !== 0) {
     return;
   }
-  var pressed = modelOf(event.target);
-  var picture = pressed === null ? null : pictureOf(pressed, root);
+  const pressed = modelOf(event.target);
+  const picture = pressed === null ? null : pictureOf(pressed, root);
   // a comment, a table and a shape have text of their own, where a press
   // puts the caret; a shape is selected beside it
   if (
@@ -1129,18 +1119,18 @@ function onFrameDown(event) {
 /// Puts the caret into the cell after @p cell, or before it with @p back;
 /// past the last cell a row is added, as Word does.
 function moveToCell(cell, back) {
-  var table = cell.closest("table");
-  var cells = [];
-  for (var r = 0; r < table.rows.length; ++r) {
+  const table = cell.closest("table");
+  const cells = [];
+  for (let r = 0; r < table.rows.length; ++r) {
     cells.push.apply(cells, table.rows[r].cells);
   }
-  var by = back ? -1 : 1;
-  var at = cells.indexOf(cell) + by;
+  const by = back ? -1 : 1;
+  let at = cells.indexOf(cell) + by;
   // a cell may hold no paragraph a caret goes into
   while (cells[at] !== undefined && cells[at].querySelector("x-p") === null) {
     at += by;
   }
-  var next = cells[at];
+  const next = cells[at];
   if (next === undefined) {
     if (!back) {
       tableGesture(true, true, { after: true });
@@ -1148,7 +1138,7 @@ function moveToCell(cell, back) {
     return;
   }
   finishComposition();
-  withView(function () {
+  withView(() => {
     restore({
       paragraph: next.querySelector("x-p"),
       run: null,
@@ -1171,10 +1161,10 @@ function onTab(event) {
   ) {
     return;
   }
-  var at = rangeOf({});
-  var paragraphs = at === null ? null : paragraphsAt(at);
+  const at = rangeOf({});
+  const paragraphs = at === null ? null : paragraphsAt(at);
   // a control the host put on the page keeps its Tab
-  var target = event.target;
+  const target = event.target;
   if (
     paragraphs === null ||
     (target instanceof Element &&
@@ -1183,8 +1173,8 @@ function onTab(event) {
   ) {
     return;
   }
-  var list = listOf(paragraphs[0]);
-  var cell = paragraphs[0].closest("td");
+  const list = listOf(paragraphs[0]);
+  const cell = paragraphs[0].closest("td");
   event.preventDefault();
   if (list === null && cell !== null) {
     moveToCell(cell, event.shiftKey);
@@ -1198,13 +1188,13 @@ function onTab(event) {
     return;
   }
   finishComposition();
-  withView(function () {
+  withView(() => {
     recordWritten();
     if (list !== null) {
       return shiftLevels(paragraphs, event.shiftKey ? -1 : 1, at);
     }
     state.gesture += 1;
-    var caret = typeOver(at, "\t", at);
+    const caret = typeOver(at, "\t", at);
     if (caret === null) {
       refuse(null, "range", at);
       return;
@@ -1219,19 +1209,19 @@ function onTab(event) {
 // one, are marked for `document.css`. A text document's frames are left
 // alone: its pages may be a projection that watches the source's attributes.
 
-var activeFrame = null;
-var activePage = null;
+let activeFrame = null;
+let activePage = null;
 
 export function markActiveFrame() {
-  var page = odr.editing.isEnabled() ? selectedPage() : null;
+  const page = odr.editing.isEnabled() ? selectedPage() : null;
   // a slide or a text box just inserted is entered before it was marked
   if (page !== activePage) {
     markFrames(page);
     activePage = page;
   }
-  var node = page === null ? null : window.getSelection().anchorNode;
-  var element = node && (node.nodeType === 1 ? node : node.parentElement);
-  var frame = element ? element.closest(".odr-text-frame") : null;
+  const node = page === null ? null : window.getSelection().anchorNode;
+  const element = node && (node.nodeType === 1 ? node : node.parentElement);
+  const frame = element ? element.closest(".odr-text-frame") : null;
   if (frame === activeFrame) {
     return;
   }
@@ -1254,14 +1244,12 @@ function onChunkFilled(event) {
 /// Marks the empty frames of @p page, or of every page where it is
 /// undefined; a null page is none.
 export function markFrames(page) {
-  var scopes = page === undefined ? pages() : page === null ? [] : [page];
-  scopes.forEach(function (scope) {
-    scope.querySelectorAll(".odr-text-frame").forEach(function (frame) {
-      var empty = Array.prototype.every.call(
+  const scopes = page === undefined ? pages() : page === null ? [] : [page];
+  scopes.forEach((scope) => {
+    scope.querySelectorAll(".odr-text-frame").forEach((frame) => {
+      const empty = Array.prototype.every.call(
         frame.querySelectorAll("x-p"),
-        function (paragraph) {
-          return paragraph.textContent === "";
-        },
+        (paragraph) => paragraph.textContent === "",
       );
       frame.classList.toggle("odr-text-frame-empty", empty);
     });

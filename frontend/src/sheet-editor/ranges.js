@@ -1,9 +1,9 @@
 // The cells a formula reads: ranges, how they move with rows and columns, and
 // the order to compute in.
 
-export var STYLE_OPS = ["setCellStyle", "setRowStyle", "setColumnStyle"];
+export const STYLE_OPS = ["setCellStyle", "setRowStyle", "setColumnStyle"];
 /// The axis a row or column op moves along.
-export var STRUCTURE_OPS = {
+export const STRUCTURE_OPS = {
   insertRows: "row",
   deleteRows: "row",
   insertColumns: "column",
@@ -33,11 +33,11 @@ export function bound(text) {
 /// The columns and rows an array formula fills from @p cell, null for a
 /// cell that states none.
 export function arrayOf(cell) {
-  var stated = cell.getAttribute("data-odr-array");
+  const stated = cell.getAttribute("data-odr-array");
   if (stated === null) {
     return null;
   }
-  var parts = stated.split(",");
+  const parts = stated.split(",");
   return { columns: Number(parts[0]), rows: Number(parts[1]) };
 }
 
@@ -47,9 +47,9 @@ export function positionsOf(entry) {
   if (entry.array === null) {
     return [entry.at];
   }
-  var result = [];
-  for (var row = 0; row < entry.array.rows; ++row) {
-    for (var column = 0; column < entry.array.columns; ++column) {
+  const result = [];
+  for (let row = 0; row < entry.array.rows; ++row) {
+    for (let column = 0; column < entry.array.columns; ++column) {
       result.push({
         column: entry.at.column + column,
         row: entry.at.row + row,
@@ -62,8 +62,8 @@ export function positionsOf(entry) {
 /// What an array formula's @p result puts at (@p column, @p row) of its
 /// range: a single row or column repeats, and past the result is `#N/A`.
 export function spread(result, column, row) {
-  var c = result.columns === 1 ? 0 : column;
-  var r = result.rows === 1 ? 0 : row;
+  const c = result.columns === 1 ? 0 : column;
+  const r = result.rows === 1 ? 0 : row;
   if (c >= result.columns || r >= result.rows) {
     return { type: "error", text: "#N/A" };
   }
@@ -71,10 +71,10 @@ export function spread(result, column, row) {
 }
 
 export function readsAny(entry, positions) {
-  for (var i = 0; i < entry.reads.length; ++i) {
-    var box = entry.reads[i];
-    for (var j = 0; j < positions.length; ++j) {
-      var at = positions[j];
+  for (let i = 0; i < entry.reads.length; ++i) {
+    const box = entry.reads[i];
+    for (let j = 0; j < positions.length; ++j) {
+      const at = positions[j];
       if (
         at.column >= box[0] &&
         at.column <= box[1] &&
@@ -91,7 +91,7 @@ export function readsAny(entry, positions) {
 /// Where a row or column @p index goes under a row or column op along its
 /// axis, null where a delete takes it. An unbounded one stays unbounded.
 export function movedIndex(op, index) {
-  var edge = op[STRUCTURE_OPS[op.op]];
+  const edge = op[STRUCTURE_OPS[op.op]];
   if (index < edge) {
     return index;
   }
@@ -104,36 +104,36 @@ export function movedIndex(op, index) {
 /// What @p first to @p last span after the op, as the library moves a
 /// range: null where a delete takes all of them.
 export function movedSpan(op, first, last) {
-  var edge = op[STRUCTURE_OPS[op.op]];
-  var inserts = op.op.indexOf("insert") === 0;
+  const edge = op[STRUCTURE_OPS[op.op]];
+  const inserts = op.op.indexOf("insert") === 0;
   if (!inserts && first >= edge && last < edge + op.count) {
     return null;
   }
-  var from = movedIndex(op, first);
-  var to = movedIndex(op, last);
+  const from = movedIndex(op, first);
+  const to = movedIndex(op, last);
   return [from === null ? edge : from, to === null ? edge - 1 : to];
 }
 
 /// The deepest a formula cell the page has no result for computes inside
 /// another. Each level nests an evaluation in the wasm stack.
-export var NESTING = 16;
+export const NESTING = 16;
 
 /// For each of the @p marked entries, the ones it reads, itself too.
 function readsOf(marked) {
-  var byPosition = new Map();
-  marked.forEach(function (entry, i) {
-    positionsOf(entry).forEach(function (at) {
-      byPosition.set(at.column + "," + at.row, i);
+  const byPosition = new Map();
+  marked.forEach((entry, i) => {
+    positionsOf(entry).forEach((at) => {
+      byPosition.set(`${at.column},${at.row}`, i);
     });
   });
-  return marked.map(function (entry) {
-    var seen = new Set();
-    entry.reads.forEach(function (box) {
-      var area = (box[1] - box[0] + 1) * (box[3] - box[2] + 1);
+  return marked.map((entry) => {
+    const seen = new Set();
+    entry.reads.forEach((box) => {
+      const area = (box[1] - box[0] + 1) * (box[3] - box[2] + 1);
       if (area <= marked.length) {
-        for (var row = box[2]; row <= box[3]; ++row) {
-          for (var column = box[0]; column <= box[1]; ++column) {
-            var j = byPosition.get(column + "," + row);
+        for (let row = box[2]; row <= box[3]; ++row) {
+          for (let column = box[0]; column <= box[1]; ++column) {
+            const j = byPosition.get(`${column},${row}`);
             if (j !== undefined) {
               seen.add(j);
             }
@@ -141,7 +141,7 @@ function readsOf(marked) {
         }
         return;
       }
-      marked.forEach(function (other, j) {
+      marked.forEach((other, j) => {
         if (readsAny({ reads: [box] }, positionsOf(other))) {
           seen.add(j);
         }
@@ -155,39 +155,35 @@ function readsOf(marked) {
 /// evaluation nests in another. The ones this cannot order come last: a
 /// cycle, and a read of all of the sheet that looks like one.
 export function inOrder(marked) {
-  var dependents = marked.map(function () {
-    return [];
-  });
-  var waits = marked.map(function () {
-    return 0;
-  });
-  readsOf(marked).forEach(function (seen, i) {
+  const dependents = marked.map(() => []);
+  const waits = marked.map(() => 0);
+  readsOf(marked).forEach((seen, i) => {
     // a cell has no result while it computes, so reading itself gives
     // no answer, and a read of all its sheet still computes
-    seen.forEach(function (j) {
+    seen.forEach((j) => {
       if (j !== i) {
         dependents[j].push(i);
         ++waits[i];
       }
     });
   });
-  var result = [];
-  var ready = [];
-  waits.forEach(function (count, i) {
+  const result = [];
+  const ready = [];
+  waits.forEach((count, i) => {
     if (count === 0) {
       ready.push(i);
     }
   });
   while (ready.length > 0) {
-    var next = ready.pop();
+    const next = ready.pop();
     result.push(marked[next]);
-    dependents[next].forEach(function (i) {
+    dependents[next].forEach((i) => {
       if (--waits[i] === 0) {
         ready.push(i);
       }
     });
   }
-  marked.forEach(function (entry, i) {
+  marked.forEach((entry, i) => {
     if (waits[i] > 0) {
       result.push(entry);
     }
@@ -198,29 +194,25 @@ export function inOrder(marked) {
 /// The groups of the @p marked entries that read each other, each after
 /// the groups it reads (Kosaraju), as a recalculation iterates them.
 export function cyclesOf(marked) {
-  var reads = readsOf(marked);
-  var readers = marked.map(function () {
-    return [];
-  });
-  reads.forEach(function (seen, i) {
-    seen.forEach(function (j) {
+  const reads = readsOf(marked);
+  const readers = marked.map(() => []);
+  reads.forEach((seen, i) => {
+    seen.forEach((j) => {
       readers[j].push(i);
     });
   });
-  var finished = [];
-  var seen = marked.map(function () {
-    return false;
-  });
-  marked.forEach(function (entry, start) {
+  const finished = [];
+  const seen = marked.map(() => false);
+  marked.forEach((entry, start) => {
     if (seen[start]) {
       return;
     }
     seen[start] = true;
-    var stack = [[start, Array.from(reads[start])]];
+    const stack = [[start, Array.from(reads[start])]];
     while (stack.length > 0) {
-      var top = stack[stack.length - 1];
+      const top = stack[stack.length - 1];
       if (top[1].length > 0) {
-        var j = top[1].pop();
+        const j = top[1].pop();
         if (!seen[j]) {
           seen[j] = true;
           stack.push([j, Array.from(reads[j])]);
@@ -233,21 +225,19 @@ export function cyclesOf(marked) {
   });
   // over who reads each, latest finished first, gives the groups that
   // nothing reads first, so the list turns over at the end
-  var placed = marked.map(function () {
-    return false;
-  });
-  var result = [];
-  finished.reverse().forEach(function (start) {
+  const placed = marked.map(() => false);
+  const result = [];
+  finished.reverse().forEach((start) => {
     if (placed[start]) {
       return;
     }
     placed[start] = true;
-    var group = [];
-    var pending = [start];
+    const group = [];
+    const pending = [start];
     while (pending.length > 0) {
-      var i = pending.pop();
+      const i = pending.pop();
       group.push(i);
-      readers[i].forEach(function (j) {
+      readers[i].forEach((j) => {
         if (!placed[j]) {
           placed[j] = true;
           pending.push(j);
@@ -255,16 +245,12 @@ export function cyclesOf(marked) {
       });
     }
     if (group.length > 1 || reads[start].has(start)) {
-      group.sort(function (a, b) {
-        var one = marked[a].at;
-        var other = marked[b].at;
+      group.sort((a, b) => {
+        const one = marked[a].at;
+        const other = marked[b].at;
         return one.row - other.row || one.column - other.column;
       });
-      result.push(
-        group.map(function (i) {
-          return marked[i];
-        }),
-      );
+      result.push(group.map((i) => marked[i]));
     }
   });
   return result.reverse();

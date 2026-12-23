@@ -1,12 +1,12 @@
 import { odr } from "./odr";
 
-var root = document.documentElement;
-var body = document.body;
+const root = document.documentElement;
+const body = document.body;
 
-var minZoom = 0.1;
-var maxZoom = 10;
+const minZoom = 0.1;
+const maxZoom = 10;
 
-var framed = window.top !== window.self;
+const framed = window.top !== window.self;
 
 function declared(name) {
   return getComputedStyle(root).getPropertyValue(name).trim();
@@ -14,17 +14,17 @@ function declared(name) {
 
 // A number is the css stating the fit; `view` and `auto` ask us to measure
 // it. `auto` only in a frame, where the viewport meta tag is inert.
-var stated = declared("--odr-fit");
-var measures = stated === "view" || (stated === "auto" && framed);
-var fit = measures ? 1 : parseFloat(stated) || 1;
-var paginationRoot = document.querySelector("[data-odr-pagination]");
-var pageFit =
+const stated = declared("--odr-fit");
+let measures = stated === "view" || (stated === "auto" && framed);
+let fit = measures ? 1 : parseFloat(stated) || 1;
+const paginationRoot = document.querySelector("[data-odr-pagination]");
+const pageFit =
   paginationRoot && paginationRoot.getAttribute("data-odr-page-fit");
-var fitWidth = 0;
+let fitWidth = 0;
 
 function paginationFit() {
   if (!pageFit) return;
-  var paged =
+  const paged =
     paginationRoot.classList.contains("odr-pagination-active") ||
     paginationRoot.querySelector(".odr-pagination-original .odr-page-outer");
   fitWidth =
@@ -38,23 +38,23 @@ function paginationFit() {
 }
 
 // `null` while the view follows the fit.
-var pinned = parseFloat(declared("--odr-zoom"));
+let pinned = parseFloat(declared("--odr-zoom"));
 if (!isFinite(pinned)) {
   pinned = null;
 }
 
 // The width the anchor below was taken at: a scroll arriving after the
 // viewport changed is the browser's doing, not the reader's.
-var width = 0;
+let width = 0;
 // Where the reader is, kept current: by the time a resize arrives the browser
 // has relaid out and moved the scroll.
-var held = null;
+let held = null;
 // Our own scrolling, which must not be mistaken for the reader's.
-var restoring = false;
+let restoring = false;
 // While the browser may still move the page after a change of the scale.
-var shifting = false;
+let shifting = false;
 // Identifies the settling run below, so a newer one - or the reader - ends it.
-var settling = 0;
+let settling = 0;
 
 function applied() {
   return pinned !== null ? pinned : fit;
@@ -63,8 +63,8 @@ function applied() {
 // Webkit divides a stated `text-size-adjust` by the css zoom, so restating
 // the zoom as the percentage holds the type where its box is. Blink reads the
 // same percentage as a plain multiplier, hence the probe below.
-var adjustsText = false;
-var adjusted = "";
+let adjustsText = false;
+let adjusted = "";
 
 function textAdjust(value) {
   adjusted = value;
@@ -80,36 +80,36 @@ function textAdjust(value) {
 // are inherited, so in the page they would restyle and lay out all of it,
 // twice.
 function textAdjustHolds() {
-  var frame = document.createElement("iframe");
+  const frame = document.createElement("iframe");
   frame.style.cssText =
     "position:absolute;top:0;left:0;width:400px;height:0;border:0;" +
     "visibility:hidden";
   body.appendChild(frame);
-  var probe = frame.contentDocument;
+  const probe = frame.contentDocument;
   if (probe === null || probe.body === null) {
     body.removeChild(frame);
     return false;
   }
   probe.body.style.margin = "0";
-  var ruler = probe.createElement("div");
+  const ruler = probe.createElement("div");
   ruler.style.cssText =
     "position:absolute;top:0;left:0;width:400px;height:0;overflow:hidden";
-  var run = probe.createElement("span");
+  const run = probe.createElement("span");
   run.style.cssText = "font:100px/1 monospace;white-space:pre";
   run.textContent = "MMMMMMMMMM";
   ruler.appendChild(run);
   probe.body.appendChild(ruler);
 
   function ratio() {
-    var length = ruler.getBoundingClientRect().width;
+    const length = ruler.getBoundingClientRect().width;
     return length ? run.getBoundingClientRect().width / length : 0;
   }
 
-  var unzoomed = ratio();
+  const unzoomed = ratio();
   probe.body.style.zoom = "0.5";
   probe.documentElement.style.setProperty("-webkit-text-size-adjust", "50%");
   probe.documentElement.style.setProperty("text-size-adjust", "50%");
-  var zoomed = ratio();
+  const zoomed = ratio();
   body.removeChild(frame);
 
   return unzoomed > 0 && Math.abs(zoomed - unzoomed) < unzoomed / 50;
@@ -119,21 +119,21 @@ function zoomBody(zoom) {
   body.style.zoom = zoom;
   root.style.setProperty("--odr-zoom", zoom);
   if (adjustsText) {
-    textAdjust(zoom * 100 + "%");
+    textAdjust(`${zoom * 100}%`);
   }
 }
 
 // The natural width of what the body holds, measured unscaled.
 function contentWidth() {
-  var zoom = body.style.zoom;
-  var adjust = adjusted;
+  const zoom = body.style.zoom;
+  const adjust = adjusted;
   // `1`, not empty: a stylesheet may carry a zoom of its own to fall back to.
   body.style.zoom = "1";
   // the percentage compensates a zoom this measurement removes
   if (adjust) {
     textAdjust("100%");
   }
-  var natural = body.scrollWidth;
+  const natural = body.scrollWidth;
   body.style.zoom = zoom;
   if (adjust) {
     textAdjust(adjust);
@@ -142,11 +142,11 @@ function contentWidth() {
 }
 
 function measureFit() {
-  var available = fitWidth || root.clientWidth;
+  const available = fitWidth || root.clientWidth;
   if (!available) {
     return fit;
   }
-  var content = contentWidth();
+  const content = contentWidth();
   if (!content) {
     return fit;
   }
@@ -156,21 +156,21 @@ function measureFit() {
 
 // Whether `getBoundingClientRect` carries the zoom applied to the body;
 // webkit does not. Only decidable while a zoom is applied.
-var rectsZoomed = null;
+let rectsZoomed = null;
 
 // Rect coordinates times this are viewport coordinates.
 function rectFactor() {
-  var zoom = parseFloat(getComputedStyle(body).zoom);
+  const zoom = parseFloat(getComputedStyle(body).zoom);
   if (!isFinite(zoom) || zoom <= 0 || zoom === 1) {
     return 1;
   }
   if (rectsZoomed === null) {
-    var probe = document.createElement("div");
+    const probe = document.createElement("div");
     probe.style.cssText =
       "position:absolute;top:0;left:0;width:100px;height:100px;" +
       "box-sizing:content-box;margin:0;padding:0;border:0";
     body.appendChild(probe);
-    var measured = probe.getBoundingClientRect().width;
+    const measured = probe.getBoundingClientRect().width;
     body.removeChild(probe);
     if (!measured) {
       return 1;
@@ -182,21 +182,21 @@ function rectFactor() {
 
 // @p element's box in viewport coordinates, shaped like a `DOMRect`.
 function boxOf(element) {
-  var box = element.getBoundingClientRect();
-  var factor = rectFactor();
-  var left = box.left * factor;
-  var top = box.top * factor;
-  var width = box.width * factor;
-  var height = box.height * factor;
+  const box = element.getBoundingClientRect();
+  const factor = rectFactor();
+  const left = box.left * factor;
+  const top = box.top * factor;
+  const width = box.width * factor;
+  const height = box.height * factor;
   return {
     x: left,
     y: top,
-    left: left,
-    top: top,
+    left,
+    top,
     right: left + width,
     bottom: top + height,
-    width: width,
-    height: height,
+    width,
+    height,
   };
 }
 
@@ -204,17 +204,17 @@ function boxOf(element) {
 // fraction of the scroll height cannot stand in, the height scales too. Only
 // a given point pins x; the page column centres itself.
 function anchor(point) {
-  var x = point ? point.x : Math.floor(root.clientWidth / 2);
-  var y = point ? point.y : 1;
-  var element = document.elementFromPoint(x, y);
+  const x = point ? point.x : Math.floor(root.clientWidth / 2);
+  const y = point ? point.y : 1;
+  const element = document.elementFromPoint(x, y);
   if (!element) {
     return null;
   }
-  var box = boxOf(element);
+  const box = boxOf(element);
   return {
-    element: element,
+    element,
     x: point ? x : null,
-    y: y,
+    y,
     top: !point && window.scrollY <= 0,
     intoX: box.width ? (x - box.left) / box.width : 0,
     intoY: box.height ? (y - box.top) / box.height : 0,
@@ -226,9 +226,9 @@ function point(value) {
   if (!value) {
     return null;
   }
-  var x = value.x !== undefined ? value.x : value.clientX;
-  var y = value.y !== undefined ? value.y : value.clientY;
-  return isFinite(x) && isFinite(y) ? { x: x, y: y } : null;
+  const x = value.x !== undefined ? value.x : value.clientX;
+  const y = value.y !== undefined ? value.y : value.clientY;
+  return isFinite(x) && isFinite(y) ? { x, y } : null;
 }
 
 function remember() {
@@ -248,9 +248,9 @@ function restore(target) {
   if (!target || !target.element.isConnected) {
     return;
   }
-  var box = boxOf(target.element);
-  var deltaY = box.top + target.intoY * box.height - target.y;
-  var deltaX =
+  const box = boxOf(target.element);
+  const deltaY = box.top + target.intoY * box.height - target.y;
+  const deltaX =
     target.x === null ? 0 : box.left + target.intoX * box.width - target.x;
   if (deltaX || deltaY) {
     window.scrollBy(deltaX, deltaY);
@@ -271,8 +271,8 @@ function settle(target) {
   shifting = true;
   restore(target);
 
-  var token = ++settling;
-  var frames = 30;
+  const token = ++settling;
+  let frames = 30;
   (function again() {
     if (token !== settling) {
       // A newer run - or the reader - owns the state below now.
@@ -307,7 +307,7 @@ function resized() {
     return;
   }
 
-  var target = held;
+  const target = held;
   width = root.clientWidth;
 
   if (pinned !== null || !measures) {
@@ -346,7 +346,7 @@ odr.getViewportRect = function (element) {
 // @p focus, a pinch's midpoint, is the point that stays put across the
 // change; the top of the viewport where none is given.
 odr.setZoom = function (value, focus) {
-  var next = Number(value);
+  const next = Number(value);
   if (value === null || !isFinite(next)) {
     return applied();
   }
@@ -362,7 +362,7 @@ odr.adjustZoom = function (factor, focus) {
 
 odr.resetZoom = function (focus) {
   pinned = null;
-  var target = anchor(point(focus));
+  const target = anchor(point(focus));
   if (measures) {
     fit = measureFit();
   }
@@ -373,11 +373,11 @@ odr.resetZoom = function (focus) {
 // Overrides `prefers-color-scheme` for a `system` render; `null` restores it.
 // An Android webview reports the app's theme, not the reader's choice.
 odr.setColorScheme = function (scheme) {
-  var dark = "prefers-color-scheme: dark";
-  var styles = document.querySelectorAll("style[media], link[media]");
-  for (var i = 0; i < styles.length; ++i) {
-    var style = styles[i];
-    var media = style.getAttribute("data-odr-media") || style.media;
+  const dark = "prefers-color-scheme: dark";
+  const styles = document.querySelectorAll("style[media], link[media]");
+  for (let i = 0; i < styles.length; ++i) {
+    const style = styles[i];
+    const media = style.getAttribute("data-odr-media") || style.media;
     if (media.indexOf(dark) < 0) {
       continue;
     }
@@ -389,13 +389,13 @@ odr.setColorScheme = function (scheme) {
 
 // The pages of a paged view (`single-page-layout.md`). The current one is
 // kept as the element, so an insert or a removal before it keeps it.
-var single = body.getAttribute("data-odr-page-layout") === "single";
-var pageList = document.getElementsByClassName("odr-page");
-var currentPage = null;
+const single = body.getAttribute("data-odr-page-layout") === "single";
+const pageList = document.getElementsByClassName("odr-page");
+let currentPage = null;
 // Where the current page was, to pick its neighbour once it is removed.
-var currentIndex = 0;
-var reported = null;
-var hashTimer = 0;
+let currentIndex = 0;
+let reported = null;
+let hashTimer = 0;
 
 function pageIndex(page) {
   return Array.prototype.indexOf.call(pageList, page);
@@ -403,23 +403,23 @@ function pageIndex(page) {
 
 // The 0-based page `#page=N` names, or null for none.
 function hashedIndex(hash) {
-  var match = /^#(?:.*&)?page=(\d+)(?:&|$)/.exec(hash);
+  const match = /^#(?:.*&)?page=(\d+)(?:&|$)/.exec(hash);
   return match === null ? null : parseInt(match[1], 10) - 1;
 }
 
 // The 0-based page `#page=N` names, or null for none or one past the last.
 function hashedPage(hash) {
-  var index = hashedIndex(hash);
+  const index = hashedIndex(hash);
   return index !== null && index >= 0 && index < pageList.length ? index : null;
 }
 
 // Whether text pagination may still add pages: under `single` a page past
 // them is asked for, and turned to once it is there.
 function paginating() {
-  var state = odr.pagination && odr.pagination.getState();
+  const state = odr.pagination && odr.pagination.getState();
   return !!state && state.enabled && !state.complete;
 }
-var wantedPage = null;
+let wantedPage = null;
 function want(index) {
   wantedPage = index;
   document.dispatchEvent(
@@ -431,30 +431,30 @@ function want(index) {
 
 // The page of a paginated text the caret is on.
 function caretPage() {
-  var selection = window.getSelection();
-  var node = selection && selection.focusNode;
-  var element = node && (node.nodeType === 1 ? node : node.parentElement);
-  var page = element && element.closest(".odr-page");
+  const selection = window.getSelection();
+  const node = selection && selection.focusNode;
+  const element = node && (node.nodeType === 1 ? node : node.parentElement);
+  const page = element && element.closest(".odr-page");
   return page && paginationRoot !== null && paginationRoot.contains(page)
     ? page
     : null;
 }
 
 // An image view, whose picture stands in the middle as a page alone does.
-var picture = body.classList.contains("odr-picture");
+const picture = body.classList.contains("odr-picture");
 
 // The height a page that shows alone is centred in. Not `100vh`, which leaves
 // out what a webview gains by showing a wide page smaller, and not
 // `innerHeight`, which changes as the reader pinches.
 function stateHeight() {
-  var probe = document.createElement("div");
+  const probe = document.createElement("div");
   probe.style.cssText =
     "position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden";
   root.appendChild(probe);
-  var height = Math.floor(probe.getBoundingClientRect().height);
+  const height = Math.floor(probe.getBoundingClientRect().height);
   root.removeChild(probe);
   if (height > 0) {
-    root.style.setProperty("--odr-view-height", height + "px");
+    root.style.setProperty("--odr-view-height", `${height}px`);
   }
 }
 
@@ -462,7 +462,7 @@ function stateHeight() {
 // later.
 function restateHeight() {
   if (picture || body.hasAttribute("data-odr-page-alone")) {
-    requestAnimationFrame(function () {
+    requestAnimationFrame(() => {
       requestAnimationFrame(stateHeight);
     });
   }
@@ -471,11 +471,11 @@ function restateHeight() {
 // What a page that shows alone leaves free above it, which is no place in
 // the document. One taller than the screen has the margin of any page.
 function aloneAbove() {
-  var page = single ? currentPage : pageList[0];
+  const page = single ? currentPage : pageList[0];
   if (!page || !body.hasAttribute("data-odr-page-alone")) {
     return 0;
   }
-  var box = boxOf(page);
+  const box = boxOf(page);
   return box.height < window.innerHeight ? Math.max(0, box.top) : 0;
 }
 
@@ -513,11 +513,11 @@ if (picture || pageList.length > 0 || paginationRoot !== null) {
 }
 
 // Before the fit is measured, which measures the shown page alone.
-var opening = pageList.length > 0 ? hashedPage(window.location.hash) : null;
+const opening = pageList.length > 0 ? hashedPage(window.location.hash) : null;
 if (pageList.length > 0) {
   mark(pageList[opening === null ? 0 : opening]);
 } else if (single && paginating()) {
-  var asked = hashedIndex(window.location.hash);
+  const asked = hashedIndex(window.location.hash);
   if (asked !== null && asked > 0) {
     want(asked);
   }
@@ -551,7 +551,7 @@ window.addEventListener("touchstart", interrupted, { passive: true });
 // a finger down since before a relayout, once the place is there again
 window.addEventListener(
   "touchmove",
-  function () {
+  () => {
     if (seeking !== null && seeking.reached) {
       interrupted();
     }
@@ -582,27 +582,27 @@ function setNear(chunk, isNear) {
 // A chunk that names its source has its content in a script of its own,
 // which puts it in through `odr.chunks.fill` (`lazy-loading.md` decision 2).
 // A script loads over HTTP and from a file alike.
-var loads = new WeakMap();
+const loads = new WeakMap();
 
 function load(chunk) {
-  var pending = loads.get(chunk);
+  let pending = loads.get(chunk);
   if (pending !== undefined) {
     return pending;
   }
-  var source = chunk.getAttribute("data-odr-chunk-src");
+  const source = chunk.getAttribute("data-odr-chunk-src");
   if (source === null) {
     return Promise.resolve();
   }
   chunk.setAttribute("data-odr-chunk-loading", "");
-  pending = new Promise(function (resolve, reject) {
-    var script = document.createElement("script");
+  pending = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
     script.src = source;
     function finished(error) {
       loads.delete(chunk);
       chunk.removeAttribute("data-odr-chunk-loading");
       script.remove();
       if (error) {
-        reject(new Error("Could not load chunk: " + source));
+        reject(new Error(`Could not load chunk: ${source}`));
       } else {
         resolve();
       }
@@ -617,7 +617,7 @@ function load(chunk) {
   });
   loads.set(chunk, pending);
   // Viewport loads have no caller waiting; loadAll still sees the rejection.
-  pending.catch(function () {});
+  pending.catch(() => {});
   return pending;
 }
 
@@ -625,19 +625,19 @@ function load(chunk) {
 // scripts of the search index state (`lazy-loading.md` decision 4), folded
 // where `search.js` is there to fold it. A script that failed has no text,
 // and is not asked for again.
-var texts = {};
-var indexes = {};
+const texts = {};
+const indexes = {};
 
 function loadIndex(source, then) {
-  var state = indexes[source];
+  let state = indexes[source];
   if (state === undefined) {
     state = indexes[source] = { done: false, waiting: [] };
-    var script = document.createElement("script");
+    const script = document.createElement("script");
     script.src = source;
     script.onload = script.onerror = function () {
       script.remove();
       state.done = true;
-      state.waiting.forEach(function (waiting) {
+      state.waiting.forEach((waiting) => {
         waiting();
       });
       state.waiting = [];
@@ -651,10 +651,10 @@ function loadIndex(source, then) {
   }
 }
 
-var chunks = document.getElementsByClassName("odr-chunk");
+const chunks = document.getElementsByClassName("odr-chunk");
 
 function observed(entries) {
-  entries.forEach(function (entry) {
+  entries.forEach((entry) => {
     setNear(entry.target, entry.isIntersecting);
   });
 }
@@ -662,7 +662,7 @@ function observed(entries) {
 // The document as the root, because a frame from another origin ignores the
 // margin of the implicit one; a browser that takes no document as a root
 // takes the implicit one.
-var near = null;
+let near = null;
 if (typeof IntersectionObserver === "function") {
   try {
     near = new IntersectionObserver(observed, {
@@ -673,7 +673,7 @@ if (typeof IntersectionObserver === "function") {
     near = new IntersectionObserver(observed, { rootMargin: "100% 0px" });
   }
 }
-for (var i = 0; i < chunks.length; ++i) {
+for (let i = 0; i < chunks.length; ++i) {
   if (near !== null) {
     near.observe(chunks[i]);
   } else {
@@ -684,7 +684,7 @@ for (var i = 0; i < chunks.length; ++i) {
 // Lays out the chunk that holds @p element. Observed anew, so the observer
 // takes it back once it is far, though it saw no change.
 function showChunk(element) {
-  var chunk = element.closest(".odr-chunk");
+  const chunk = element.closest(".odr-chunk");
   if (chunk !== null) {
     setNear(chunk, true);
     if (near !== null) {
@@ -696,7 +696,7 @@ function showChunk(element) {
 
 // The same, and under `single`, turns to its page.
 function showElement(element) {
-  var page = single ? element.closest(".odr-page") : null;
+  const page = single ? element.closest(".odr-page") : null;
   if (page !== null && page !== currentPage) {
     turnTo(page, false);
   }
@@ -706,9 +706,9 @@ function showElement(element) {
 // Chromium 91 keeps what a text clip drew before its font arrived, which is
 // nothing. Only a change inside the clip makes it draw again.
 function redrawTextClips() {
-  var clips = document.querySelectorAll("clipPath");
-  for (var i = 0; i < clips.length; ++i) {
-    var last = clips[i].lastElementChild;
+  const clips = document.querySelectorAll("clipPath");
+  for (let i = 0; i < clips.length; ++i) {
+    const last = clips[i].lastElementChild;
     if (last !== null && last.localName === "text") {
       clips[i].appendChild(last);
     }
@@ -723,18 +723,18 @@ if (document.fonts && document.fonts.addEventListener) {
 odr.chunks = {
   // Loads every chunk without changing the selected page or viewport.
   // Resolves once all scripts have filled their chunks; rejects on failure.
-  loadAll: function () {
-    var pending = Array.prototype.map.call(chunks, load);
+  loadAll() {
+    const pending = Array.prototype.map.call(chunks, load);
     function notify(detail) {
       if (typeof odr.onChunksLoaded === "function") {
         odr.onChunksLoaded(detail);
       }
     }
     return Promise.all(pending).then(
-      function () {
+      () => {
         notify({ success: true });
       },
-      function (error) {
+      (error) => {
         notify({ success: false, message: error.message });
         throw error;
       },
@@ -743,19 +743,19 @@ odr.chunks = {
   // Lays out the chunk that holds @p element, so it can be measured and
   // scrolled to, which no place held before undoes. Under `single`, its page
   // becomes the one shown.
-  show: function (element) {
+  show(element) {
     interrupted();
     showElement(element);
   },
   // Loads the chunk @p element is, or is in, without showing it. Resolves
   // once its script has filled it, at once where there is nothing to load.
-  load: function (element) {
-    var chunk = element.closest(".odr-chunk");
+  load(element) {
+    const chunk = element.closest(".odr-chunk");
     return chunk === null ? Promise.resolve() : load(chunk);
   },
   // Puts the content of chunk @p index in, which its script states.
-  fill: function (index, html) {
-    var chunk = document.querySelector('[data-odr-chunk="' + index + '"]');
+  fill(index, html) {
+    const chunk = document.querySelector(`[data-odr-chunk="${index}"]`);
     if (chunk === null) {
       return;
     }
@@ -767,14 +767,14 @@ odr.chunks = {
   },
   // Keeps the text of the chunks that a script of the search index states
   // and that have not loaded since.
-  text: function (byKey) {
-    var fold =
+  text(byKey) {
+    const fold =
       typeof odr.foldSearchText === "function" ? odr.foldSearchText : null;
-    for (var key in byKey) {
+    for (const key in byKey) {
       if (!Object.prototype.hasOwnProperty.call(byKey, key)) {
         continue;
       }
-      var chunk = document.querySelector('[data-odr-chunk="' + key + '"]');
+      const chunk = document.querySelector(`[data-odr-chunk="${key}"]`);
       if (chunk !== null && chunk.hasAttribute("data-odr-chunk-src")) {
         texts[key] = {
           text: fold === null ? byKey[key] : fold(byKey[key]),
@@ -787,11 +787,11 @@ odr.chunks = {
   // or null and whether that is folded, once the index scripts have loaded.
   // The first chunk of a group names the script of the group, which is
   // loaded only while a chunk of the group has not.
-  pending: function (then) {
-    var waiting = [];
-    var sources = [];
-    var group = null;
-    for (var i = 0; i < chunks.length; ++i) {
+  pending(then) {
+    const waiting = [];
+    const sources = [];
+    let group = null;
+    for (let i = 0; i < chunks.length; ++i) {
       group = chunks[i].getAttribute("data-odr-chunk-text") || group;
       if (chunks[i].hasAttribute("data-odr-chunk-src")) {
         waiting.push(chunks[i]);
@@ -800,31 +800,29 @@ odr.chunks = {
         }
       }
     }
-    var left = sources.length + 1;
+    let left = sources.length + 1;
     function loaded() {
       if (--left > 0) {
         return;
       }
       then(
         waiting
-          .filter(function (chunk) {
-            return chunk.hasAttribute("data-odr-chunk-src");
-          })
-          .map(function (chunk) {
-            var text = texts[chunk.getAttribute("data-odr-chunk")];
+          .filter((chunk) => chunk.hasAttribute("data-odr-chunk-src"))
+          .map((chunk) => {
+            const text = texts[chunk.getAttribute("data-odr-chunk")];
             return text === undefined
-              ? { chunk: chunk, text: null, folded: false }
-              : { chunk: chunk, text: text.text, folded: text.folded };
+              ? { chunk, text: null, folded: false }
+              : { chunk, text: text.text, folded: text.folded };
           }),
       );
     }
-    sources.forEach(function (source) {
+    sources.forEach((source) => {
       loadIndex(source, loaded);
     });
     loaded();
   },
   // Watches a chunk that a script added, as the view writes them.
-  observe: function (chunk) {
+  observe(chunk) {
     if (near !== null) {
       near.observe(chunk);
     } else {
@@ -835,7 +833,7 @@ odr.chunks = {
 // Lays out every chunk, and off screen the pages `single` hides, until the
 // returned element is removed: a font loads once a layout asks for it.
 function layOutAll() {
-  var style = document.createElement("style");
+  const style = document.createElement("style");
   style.textContent =
     "@media screen{.odr-chunk{content-visibility:visible!important}" +
     "[data-odr-page-current] .odr-page:not(.odr-page-current){" +
@@ -847,7 +845,7 @@ function layOutAll() {
 
 function imageLoaded(image) {
   image.loading = "eager";
-  return new Promise(function (resolve) {
+  return new Promise((resolve) => {
     if (image.complete) {
       resolve();
       return;
@@ -857,10 +855,10 @@ function imageLoaded(image) {
   });
 }
 
-var defaultTimeout = 30000;
+const defaultTimeout = 30000;
 
 function timeLimit(options) {
-  var limit = options && options.timeout;
+  const limit = options && options.timeout;
   // a longer delay than a timer takes would end at once
   return typeof limit === "number" && limit >= 0
     ? Math.min(limit, 0x7fffffff)
@@ -873,47 +871,41 @@ function timeLimit(options) {
 // `{complete}`, false where a chunk did not load or the time ran out. An
 // image or a font that fails to load does not count.
 odr.preparePrint = function (options) {
-  var all = Array.prototype.slice.call(chunks);
-  var layout = null;
-  var over = false;
-  var timer = 0;
-  var loaded = Promise.all(
-    all.map(function (chunk) {
-      return load(chunk).then(
-        function () {
-          return true;
-        },
-        function () {
-          return false;
-        },
-      );
-    }),
-  ).then(function (results) {
+  const all = Array.prototype.slice.call(chunks);
+  let layout = null;
+  let over = false;
+  let timer = 0;
+  const loaded = Promise.all(
+    all.map((chunk) =>
+      load(chunk).then(
+        () => true,
+        () => false,
+      ),
+    ),
+  ).then((results) => {
     if (over) {
       return false;
     }
     layout = layOutAll();
-    var waits = Array.prototype.map.call(
+    const waits = Array.prototype.map.call(
       document.querySelectorAll("img"),
       imageLoaded,
     );
     if (document.fonts && document.fonts.ready) {
       waits.push(document.fonts.ready);
     }
-    return Promise.all(waits).then(function () {
-      return results.indexOf(false) < 0;
-    });
+    return Promise.all(waits).then(() => results.indexOf(false) < 0);
   });
-  var late = new Promise(function (resolve) {
+  const late = new Promise((resolve) => {
     timer = setTimeout(resolve, timeLimit(options), false);
   });
-  return Promise.race([loaded, late]).then(function (complete) {
+  return Promise.race([loaded, late]).then((complete) => {
     clearTimeout(timer);
     over = true;
     if (layout !== null) {
       layout.remove();
     }
-    var detail = { complete: complete };
+    const detail = { complete };
     if (typeof odr.onPrintReady === "function") {
       odr.onPrintReady(detail);
     }
@@ -925,11 +917,11 @@ odr.preparePrint = function (options) {
 // page may replace its history entry, and a scroll passes many pages.
 function writeHash() {
   clearTimeout(hashTimer);
-  hashTimer = setTimeout(function () {
+  hashTimer = setTimeout(() => {
     if (currentPage === null) {
       return;
     }
-    var hash = "#page=" + (pageIndex(currentPage) + 1);
+    const hash = `#page=${pageIndex(currentPage) + 1}`;
     if (window.location.hash === hash) {
       return;
     }
@@ -942,21 +934,21 @@ function writeHash() {
 }
 
 function pageChanged() {
-  var page = currentPage === null ? null : pageIndex(currentPage);
-  var count = pageList.length;
+  const page = currentPage === null ? null : pageIndex(currentPage);
+  const count = pageList.length;
   if (reported !== null && reported.page === page && reported.count === count) {
     return;
   }
-  reported = { page: page, count: count };
+  reported = { page, count };
   writeHash();
   // for the page's own scripts: the sheet scripts follow the sheet shown
   document.dispatchEvent(
     new CustomEvent("odr-page-change", {
-      detail: { page: page, count: count },
+      detail: { page, count },
     }),
   );
   if (typeof odr.onPageChange === "function") {
-    odr.onPageChange({ page: page, count: count });
+    odr.onPageChange({ page, count });
   }
 }
 
@@ -966,12 +958,12 @@ function turnTo(page, scroll) {
   mark(page);
   // a settling run would scroll back to where the reader was, and what it
   // guards against would move @p page
-  var late = shifting;
+  let late = shifting;
   taken();
   showChunk(page);
   if (single) {
     [pageList[currentIndex - 1], pageList[currentIndex + 1]].forEach(
-      function (neighbour) {
+      (neighbour) => {
         if (neighbour !== undefined) {
           load(neighbour);
         }
@@ -979,7 +971,7 @@ function turnTo(page, scroll) {
     );
     // a page of another size fits anew
     if (measures && pinned === null) {
-      var next = measureFit();
+      const next = measureFit();
       if (next !== fit) {
         fit = next;
         zoomBody(applied());
@@ -1009,11 +1001,11 @@ function turnTo(page, scroll) {
 // The first page whose foot is below the top of the viewport, by more than
 // the pixel a webview leaves of the page before after scrolling to one.
 function topPage() {
-  var low = 0;
-  var high = pageList.length - 1;
-  var found = null;
+  let low = 0;
+  let high = pageList.length - 1;
+  let found = null;
   while (low <= high) {
-    var middle = (low + high) >> 1;
+    const middle = (low + high) >> 1;
     if (pageList[middle].getBoundingClientRect().bottom > 2) {
       found = pageList[middle];
       high = middle - 1;
@@ -1034,14 +1026,14 @@ function readPage() {
 
 // A timer, not a frame: a page in the background gets few frames, and its
 // host still wants to know.
-var tracking = 0;
+let tracking = 0;
 function track() {
   if (tracking !== 0) {
     return;
   }
-  tracking = setTimeout(function () {
+  tracking = setTimeout(() => {
     tracking = 0;
-    var page = readPage();
+    const page = readPage();
     if (page !== null && page !== currentPage) {
       mark(page);
       pageChanged();
@@ -1052,7 +1044,7 @@ function track() {
 // An insert, a removal, a move or their undo: a removed current page
 // hands over to the one now in its place, else the one before.
 function refreshPages() {
-  var previous = applied();
+  const previous = applied();
   markAlone();
   paginationFit();
   if (measures && pinned === null) fit = measureFit();
@@ -1061,7 +1053,7 @@ function refreshPages() {
     apply(anchor());
   }
   if (wantedPage !== null && (pageList[wantedPage] || !paginating())) {
-    var index = Math.min(wantedPage, pageList.length - 1);
+    const index = Math.min(wantedPage, pageList.length - 1);
     want(null);
     if (index >= 0 && seeking === null) {
       turnTo(pageList[index], true);
@@ -1098,14 +1090,14 @@ if (paginationRoot !== null || pageList.length > 0) {
   if (!single) {
     window.addEventListener("scroll", track, { passive: true });
   }
-  window.addEventListener("hashchange", function () {
-    var index = hashedIndex(window.location.hash);
+  window.addEventListener("hashchange", () => {
+    const index = hashedIndex(window.location.hash);
     if (index !== null && index !== pageIndex(currentPage)) {
       odr.setPage(index);
     }
   });
 
-  document.addEventListener("odr-pagination-change", function () {
+  document.addEventListener("odr-pagination-change", () => {
     refreshPages();
     if (seeking !== null) {
       seek();
@@ -1116,18 +1108,18 @@ if (paginationRoot !== null || pageList.length > 0) {
   if (single && paginationRoot !== null) {
     // Typing past the foot of the page or an undo elsewhere; not a relayout
     // that puts the caret back on its page while the reader is on another.
-    var caretAt = null;
-    document.addEventListener("selectionchange", function () {
-      var page = caretPage();
+    let caretAt = null;
+    document.addEventListener("selectionchange", () => {
+      const page = caretPage();
       if (page === null) {
         return;
       }
-      var selection = window.getSelection();
-      var at = odr.documentView.sourcePoint(
+      const selection = window.getSelection();
+      const at = odr.documentView.sourcePoint(
         selection.focusNode,
         selection.focusOffset,
       );
-      var same =
+      const same =
         at !== null &&
         caretAt !== null &&
         at.element === caretAt.element &&
@@ -1147,10 +1139,10 @@ if (paginationRoot !== null || pageList.length > 0) {
     });
   }
 
-  var keys = (body.getAttribute("data-odr-keyboard") || "").split(" ");
+  const keys = (body.getAttribute("data-odr-keyboard") || "").split(" ");
   if (single && keys.indexOf("navigation") !== -1) {
-    document.addEventListener("keydown", function (event) {
-      var target = event.target;
+    document.addEventListener("keydown", (event) => {
+      const target = event.target;
       if (
         event.defaultPrevented ||
         event.altKey ||
@@ -1164,8 +1156,8 @@ if (paginationRoot !== null || pageList.length > 0) {
       ) {
         return;
       }
-      var index = pageIndex(currentPage);
-      var next;
+      const index = pageIndex(currentPage);
+      let next;
       switch (event.key) {
         case "ArrowRight":
         case "PageDown":
@@ -1198,7 +1190,7 @@ odr.getPageCount = function () {
 // The shown page under `single`, the one at the top of the viewport under
 // `continuous`; null without pages.
 odr.getPage = function () {
-  var page = single ? currentPage : readPage();
+  const page = single ? currentPage : readPage();
   return page === null ? null : pageIndex(page);
 };
 
@@ -1209,7 +1201,7 @@ odr.setPage = function (index) {
   if (typeof index !== "number" || index !== Math.floor(index) || index < 0) {
     return false;
   }
-  var page = pageList[index];
+  const page = pageList[index];
   if (page === undefined) {
     if (!paginating()) {
       return false;
@@ -1233,7 +1225,7 @@ odr.setPage = function (index) {
 // The reading position (`reading-position.md`).
 
 // The one to go to while `setPosition` is at it.
-var seeking = null;
+let seeking = null;
 
 // A pixel more than `topPage` allows for would skip a line of small text.
 function reaches(box) {
@@ -1271,11 +1263,11 @@ function sizeOf(leaf) {
 // Calls @p visit with the text nodes, atoms and unloaded chunks under
 // @p element in order, until it answers true.
 function eachLeaf(element, visit) {
-  var walk = document.createTreeWalker(
+  const walk = document.createTreeWalker(
     element,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
     {
-      acceptNode: function (node) {
+      acceptNode(node) {
         if (
           skips(node) ||
           (node.parentNode !== element && isAtom(node.parentNode))
@@ -1298,8 +1290,8 @@ function eachLeaf(element, visit) {
 }
 
 function textLength(element) {
-  var length = 0;
-  eachLeaf(element, function (leaf) {
+  let length = 0;
+  eachLeaf(element, (leaf) => {
     length += sizeOf(leaf);
   });
   return length;
@@ -1308,18 +1300,18 @@ function textLength(element) {
 // The blocks of the text this view shows, in order, or null in a view of
 // pages. Those of a text document are the ones `pagination.js` lays out.
 function textBlocks() {
-  var original = document.querySelector(".odr-pagination-original");
+  const original = document.querySelector(".odr-pagination-original");
   if (original === null) {
-    var plain = document.querySelector(".odr-text-body, .odr-xml");
+    const plain = document.querySelector(".odr-text-body, .odr-xml");
     return plain === null ? null : [plain];
   }
-  var blocks = [];
+  const blocks = [];
   original
     .querySelectorAll(".odr-text-flow, .odr-page-inner")
-    .forEach(function (container) {
-      var content =
+    .forEach((container) => {
+      const content =
         container.querySelector(":scope > .odr-page-body") || container;
-      Array.prototype.forEach.call(content.children, function (child) {
+      Array.prototype.forEach.call(content.children, (child) => {
         if (
           !skips(child) &&
           !child.matches(".odr-page-header, .odr-page-footer")
@@ -1336,7 +1328,7 @@ function leafBox(leaf, offset) {
   if (leaf.nodeType !== Node.TEXT_NODE) {
     return boxOf(leaf);
   }
-  var range = document.createRange();
+  const range = document.createRange();
   range.setStart(leaf, offset);
   range.setEnd(leaf, Math.min(leaf.length, offset + 1));
   return boxOf(range);
@@ -1345,20 +1337,20 @@ function leafBox(leaf, offset) {
 // The first leaf under @p element that reaches into the viewport, and the
 // first character of it that does.
 function topLeaf(element) {
-  for (var node = element.firstChild; node; node = node.nextSibling) {
+  for (let node = element.firstChild; node; node = node.nextSibling) {
     if (skips(node)) {
       continue;
     }
-    var range = document.createRange();
+    const range = document.createRange();
     if (node.nodeType === Node.TEXT_NODE) {
       range.selectNodeContents(node);
       if (!reaches(boxOf(range))) {
         continue;
       }
-      var low = 0;
-      var high = node.length - 1;
+      let low = 0;
+      let high = node.length - 1;
       while (low < high) {
-        var middle = (low + high) >> 1;
+        const middle = (low + high) >> 1;
         range.setStart(node, 0);
         range.setEnd(node, middle + 1);
         if (reaches(boxOf(range))) {
@@ -1372,12 +1364,12 @@ function topLeaf(element) {
     if (node.nodeType !== Node.ELEMENT_NODE) {
       continue;
     }
-    var box = boxOf(node);
+    const box = boxOf(node);
     if (box.height > 0 && !reaches(box)) {
       continue;
     }
     if (isUnloaded(node) && box.height > 0) {
-      var above = Math.max(0, -box.top) / box.height;
+      const above = Math.max(0, -box.top) / box.height;
       return { leaf: node, offset: Math.floor(above * sizeOf(node)) };
     }
     if (isAtom(node)) {
@@ -1386,7 +1378,7 @@ function topLeaf(element) {
       }
       continue;
     }
-    var found = topLeaf(node);
+    const found = topLeaf(node);
     if (found !== null) {
       return found;
     }
@@ -1400,25 +1392,25 @@ function shownBlocks(blocks) {
   if (!odr.documentView || !odr.documentView.active()) {
     return blocks;
   }
-  var page = single ? currentPage : topPage();
-  var from = page === null ? pageList.length : pageIndex(page);
-  var shown = [];
-  for (var i = from; i < (single ? from + 1 : pageList.length); ++i) {
-    var content = pageList[i].querySelector(".odr-pagination-body");
+  const page = single ? currentPage : topPage();
+  const from = page === null ? pageList.length : pageIndex(page);
+  const shown = [];
+  for (let i = from; i < (single ? from + 1 : pageList.length); ++i) {
+    const content = pageList[i].querySelector(".odr-pagination-body");
     shown.push.apply(shown, content === null ? [] : content.children);
   }
   paginationRoot
     .querySelectorAll(".odr-pagination-pending > *")
-    .forEach(function (chunk) {
+    .forEach((chunk) => {
       shown.push.apply(shown, chunk.children);
     });
   return shown;
 }
 
 function textPosition(blocks) {
-  var shown = shownBlocks(blocks);
-  for (var i = 0; i < shown.length; ++i) {
-    var box = boxOf(shown[i]);
+  const shown = shownBlocks(blocks);
+  for (let i = 0; i < shown.length; ++i) {
+    const box = boxOf(shown[i]);
     if (
       (box.height > 0 && !reaches(box)) ||
       // a frame on the page, which is out of the order of the text
@@ -1426,46 +1418,44 @@ function textPosition(blocks) {
     ) {
       continue;
     }
-    var top = topLeaf(shown[i]);
+    const top = topLeaf(shown[i]);
     if (top === null) {
       continue;
     }
-    var mapped = blocks === shown ? null : odr.documentView.mapping(shown[i]);
-    var source = mapped ? mapped.source : shown[i];
-    var text = (mapped ? mapped.start : 0) + top.offset;
-    eachLeaf(shown[i], function (leaf) {
+    const mapped = blocks === shown ? null : odr.documentView.mapping(shown[i]);
+    const source = mapped ? mapped.source : shown[i];
+    let text = (mapped ? mapped.start : 0) + top.offset;
+    eachLeaf(shown[i], (leaf) => {
       if (leaf === top.leaf) {
         return true;
       }
       text += sizeOf(leaf);
     });
-    for (var j = 0; j < blocks.length && blocks[j] !== source; ++j) {
+    for (let j = 0; j < blocks.length && blocks[j] !== source; ++j) {
       text += textLength(blocks[j]);
     }
     if (isUnloaded(top.leaf)) {
-      return { text: text, y: 0 };
+      return { text, y: 0 };
     }
-    var line = leafBox(top.leaf, top.offset);
+    const line = leafBox(top.leaf, top.offset);
     return {
-      text: text,
+      text,
       y: line.height ? (aloneAbove() - line.top) / line.height : 0,
     };
   }
   // below all of it
-  var length = blocks.reduce(function (sum, block) {
-    return sum + textLength(block);
-  }, 0);
+  const length = blocks.reduce((sum, block) => sum + textLength(block), 0);
   return { text: length, y: 0 };
 }
 
 // The box a place on @p page is a fraction of. That of a sheet is its rows,
 // as the empty grid around them grows with the view.
 function placeBox(page) {
-  var rows = page.querySelectorAll(".odr-sheet-rows");
+  const rows = page.querySelectorAll(".odr-sheet-rows");
   if (rows.length === 0) {
     return boxOf(page);
   }
-  var first = boxOf(rows[0]);
+  const first = boxOf(rows[0]);
   return {
     left: first.left,
     top: first.top,
@@ -1480,15 +1470,15 @@ odr.getPosition = function () {
   if (seeking !== null) {
     return Object.assign({}, seeking.position);
   }
-  var blocks = textBlocks();
+  const blocks = textBlocks();
   if (blocks !== null) {
     return textPosition(blocks);
   }
-  var page = single ? currentPage : readPage();
+  let page = single ? currentPage : readPage();
   if (page === null && pageList.length > 0) {
     page = pageList[pageList.length - 1];
   }
-  var box = placeBox(page || body);
+  const box = placeBox(page || body);
   return {
     page: page === null ? 0 : pageIndex(page),
     x: box.width ? -box.left / box.width : 0,
@@ -1499,9 +1489,9 @@ odr.getPosition = function () {
 // The leaf under @p element the character @p offset is in, the last one for
 // an offset past the end.
 function leafAt(element, offset) {
-  var found = null;
-  eachLeaf(element, function (leaf) {
-    found = { leaf: leaf, offset: Math.min(offset, sizeOf(leaf) - 1) };
+  let found = null;
+  eachLeaf(element, (leaf) => {
+    found = { leaf, offset: Math.min(offset, sizeOf(leaf) - 1) };
     offset -= sizeOf(leaf);
     return offset < 0;
   });
@@ -1511,14 +1501,14 @@ function leafAt(element, offset) {
 // The index in @p blocks of the one the text position @p text is in, and the
 // offset in it.
 function blockAt(blocks, text) {
-  var last = null;
-  for (var i = 0; i < blocks.length; ++i) {
-    var length = textLength(blocks[i]);
+  let last = null;
+  for (let i = 0; i < blocks.length; ++i) {
+    const length = textLength(blocks[i]);
     if (length > 0) {
       if (text < length) {
-        return { blocks: blocks, index: i, offset: text };
+        return { blocks, index: i, offset: text };
       }
-      last = { blocks: blocks, index: i, offset: length - 1 };
+      last = { blocks, index: i, offset: length - 1 };
     }
     text -= length;
   }
@@ -1529,7 +1519,7 @@ function blockAt(blocks, text) {
 // @p y of it above the viewport; null while it is not laid out, undefined
 // where nothing from there on in the block shows.
 function placeInBlock(block, offset, y) {
-  var element = block;
+  let element = block;
   if (odr.documentView && odr.documentView.active()) {
     element = odr.documentView.reach(block, offset);
     if (element === null) {
@@ -1537,21 +1527,21 @@ function placeInBlock(block, offset, y) {
     }
     offset -= odr.documentView.mapping(element).start;
   }
-  var at = leafAt(element, offset);
+  const at = leafAt(element, offset);
   if (at === null) {
     return undefined;
   }
-  var leaf = at.leaf;
+  let leaf = at.leaf;
   showElement(leaf.nodeType === Node.TEXT_NODE ? leaf.parentElement : leaf);
   if (isUnloaded(leaf)) {
     // it goes on once the chunk is filled
     return null;
   }
-  var line = leafBox(leaf, at.offset);
+  let line = leafBox(leaf, at.offset);
   if (line.height === 0) {
     // collapsed white space, hidden or folded
-    var passed = false;
-    eachLeaf(element, function (next) {
+    let passed = false;
+    eachLeaf(element, (next) => {
       if (passed) {
         leaf = next;
         line = leafBox(leaf, 0);
@@ -1564,14 +1554,14 @@ function placeInBlock(block, offset, y) {
     }
   }
   // the closest box, as what is above it may yet change its height
-  var holder = leaf.nodeType === Node.TEXT_NODE ? leaf.parentElement : leaf;
-  var box = boxOf(holder);
+  let holder = leaf.nodeType === Node.TEXT_NODE ? leaf.parentElement : leaf;
+  let box = boxOf(holder);
   if (box.height === 0) {
     holder = element;
     box = boxOf(holder);
   }
   // what was above the line elsewhere must not push it out of sight here
-  var into = Math.max(
+  const into = Math.max(
     y * line.height,
     -Math.min(
       window.innerHeight / 2,
@@ -1591,19 +1581,19 @@ function placeInBlock(block, offset, y) {
 // The same for @p place, or for the next block that shows, else the one
 // before.
 function placeOfText(place) {
-  var blocks = place.blocks;
-  var found = placeInBlock(blocks[place.index], place.offset, place.y);
-  for (var i = place.index + 1; found === undefined && i < blocks.length; ++i) {
+  const blocks = place.blocks;
+  let found = placeInBlock(blocks[place.index], place.offset, place.y);
+  for (let i = place.index + 1; found === undefined && i < blocks.length; ++i) {
     found = placeInBlock(blocks[i], 0, 0);
   }
-  for (i = place.index - 1; found === undefined && i >= 0; --i) {
+  for (let i = place.index - 1; found === undefined && i >= 0; --i) {
     found = placeInBlock(blocks[i], 0, 0);
   }
   return found === undefined ? null : found;
 }
 
 function placeOfPage(position) {
-  var page = pageList[position.page];
+  let page = pageList[position.page];
   if (page === undefined && paginating()) {
     if (wantedPage !== position.page) {
       want(position.page);
@@ -1614,35 +1604,35 @@ function placeOfPage(position) {
   if (page !== null) {
     showElement(page);
   }
-  var element = page || body;
-  var target = {
-    element: element,
+  const element = page || body;
+  const target = {
+    element,
     x: position.x === undefined ? null : 0,
     y: 0,
     top: false,
     intoX: position.x || 0,
     intoY: position.y || 0,
   };
-  var rows = element.querySelectorAll(".odr-sheet-rows");
+  const rows = element.querySelectorAll(".odr-sheet-rows");
   if (position.y === undefined || rows.length === 0) {
     return target;
   }
   // the rows at the place, as those above may yet change their height
-  var whole = placeBox(element);
-  var top = whole.top + position.y * whole.height;
-  var i = 0;
+  const whole = placeBox(element);
+  const top = whole.top + position.y * whole.height;
+  let i = 0;
   while (i < rows.length - 1 && boxOf(rows[i]).bottom <= top) {
     ++i;
   }
   showElement(rows[i]);
-  var box = boxOf(rows[i]);
+  const box = boxOf(rows[i]);
   target.element = rows[i];
   target.intoY = box.height ? (top - box.top) / box.height : 0;
   return target;
 }
 
 function seek() {
-  var target = seeking.place
+  const target = seeking.place
     ? placeOfText(seeking.place)
     : placeOfPage(seeking.position);
   if (target === null) {
@@ -1657,7 +1647,7 @@ function endSeek() {
   if (seeking === null) {
     return;
   }
-  var ended = seeking;
+  const ended = seeking;
   seeking = null;
   clearTimeout(ended.timer);
   if (wantedPage !== null && !ended.place) {
@@ -1680,27 +1670,27 @@ function endSeek() {
 function startSeek(position, place, limit, resolve) {
   seeking = {
     position: Object.assign({}, position),
-    place: place,
+    place,
     reached: false,
-    resolve: resolve,
+    resolve,
     timer: setTimeout(endSeek, limit),
   };
 }
 
 // Pagination lays the text out anew over several frames, and a scroll offset
 // is another place until it is done.
-document.addEventListener("odr-pagination-leave", function () {
+document.addEventListener("odr-pagination-leave", () => {
   if (wantedPage !== null) {
     // the reader is on the way to another page
     return;
   }
-  var top = window.scrollY <= 0 && (!single || currentIndex === 0);
-  var blocks = seeking === null && !top ? textBlocks() : null;
+  const top = window.scrollY <= 0 && (!single || currentIndex === 0);
+  const blocks = seeking === null && !top ? textBlocks() : null;
   if (blocks === null) {
     return;
   }
-  var position = textPosition(blocks);
-  var place = blockAt(blocks, position.text);
+  const position = textPosition(blocks);
+  const place = blockAt(blocks, position.text);
   if (place !== null) {
     place.y = position.y;
     startSeek(position, place, defaultTimeout, null);
@@ -1713,8 +1703,8 @@ function settled() {
     return;
   }
   if (document.fonts && document.fonts.status === "loading") {
-    var waiting = seeking;
-    document.fonts.ready.then(function () {
+    const waiting = seeking;
+    document.fonts.ready.then(() => {
       if (seeking === waiting) {
         seek();
       }
@@ -1725,7 +1715,7 @@ function settled() {
 }
 
 // a chunk of the text, the one gone to or one above it
-document.addEventListener("odr-chunk-filled", function () {
+document.addEventListener("odr-chunk-filled", () => {
   if (seeking !== null && seeking.place) {
     seek();
   }
@@ -1743,10 +1733,10 @@ odr.setPosition = function (position, options) {
   function whole(value) {
     return typeof value === "number" && value >= 0 && value % 1 === 0;
   }
-  var place = null;
-  var valid = !!position && isFraction(position.x) && isFraction(position.y);
+  let place = null;
+  let valid = !!position && isFraction(position.x) && isFraction(position.y);
   if (valid && position.text !== undefined) {
-    var blocks = whole(position.text) ? textBlocks() : null;
+    const blocks = whole(position.text) ? textBlocks() : null;
     place = blocks && blockAt(blocks, position.text);
     valid = place !== null;
   } else {
@@ -1761,7 +1751,7 @@ odr.setPosition = function (position, options) {
   if (place !== null) {
     place.y = position.y || 0;
   }
-  return new Promise(function (resolve) {
+  return new Promise((resolve) => {
     seekTo(position, place, timeLimit(options), resolve);
   });
 };
@@ -1780,24 +1770,19 @@ function seekTo(position, place, limit, resolve) {
 /// Goes to @p target once text pagination has laid it out; false where it is
 /// on a page, or the text is not paginated.
 function seekPending(target) {
-  var shown = target.closest(".odr-pagination-pending [data-odr-fragment]");
+  const shown = target.closest(".odr-pagination-pending [data-odr-fragment]");
   if (shown === null) {
     return false;
   }
-  var mapped = odr.documentView.mapping(shown);
-  var blocks = textBlocks();
-  var index = blocks.indexOf(mapped.source);
-  var offset = mapped.start + odr.documentView.offsetIn(shown, target, 0);
-  var text = offset;
-  for (var i = 0; i < index; ++i) {
+  const mapped = odr.documentView.mapping(shown);
+  const blocks = textBlocks();
+  const index = blocks.indexOf(mapped.source);
+  const offset = mapped.start + odr.documentView.offsetIn(shown, target, 0);
+  let text = offset;
+  for (let i = 0; i < index; ++i) {
     text += textLength(blocks[i]);
   }
-  seekTo(
-    { text: text, y: 0 },
-    { blocks: blocks, index: index, offset: offset, y: 0 },
-    defaultTimeout,
-    null,
-  );
+  seekTo({ text, y: 0 }, { blocks, index, offset, y: 0 }, defaultTimeout, null);
   return true;
 }
 
@@ -1807,8 +1792,8 @@ function withoutHash(url) {
 
 // The element @p hash names, as written or percent-encoded.
 function hashedElement(hash) {
-  var id = hash.slice(1);
-  var element = document.getElementById(id);
+  const id = hash.slice(1);
+  let element = document.getElementById(id);
   if (element === null) {
     try {
       element = document.getElementById(decodeURIComponent(id));
@@ -1820,8 +1805,8 @@ function hashedElement(hash) {
 }
 
 // On the document, as a chunk and a page box bring links later.
-document.addEventListener("click", function (event) {
-  var link = event.target.closest('a[href^="#"]');
+document.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#"]');
   if (link === null || event.defaultPrevented) {
     return;
   }
@@ -1833,11 +1818,11 @@ document.addEventListener("click", function (event) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
     return;
   }
-  var hash = link.getAttribute("href");
-  var target = hashedElement(hash);
-  var index = hashedPage(hash);
+  const hash = link.getAttribute("href");
+  const target = hashedElement(hash);
+  const index = hashedPage(hash);
   endSeek();
-  var pending = false;
+  let pending = false;
   if (target !== null) {
     odr.chunks.show(target);
     pending = seekPending(target);
@@ -1859,7 +1844,7 @@ document.addEventListener("click", function (event) {
   }
 });
 
-var gestures = [
+const gestures = [
   "format",
   "toggle",
   "shiftIndent",
@@ -1890,8 +1875,8 @@ var gestures = [
 // document refuses edits. `gestures` names the calls of `odr.editing` that
 // the document takes, `formats` the keys of its `format`.
 odr.getCapabilities = function () {
-  var stated = body.getAttribute("data-odr-editable");
-  var editing = null;
+  const stated = body.getAttribute("data-odr-editable");
+  let editing = null;
   if (odr.editing && stated !== null) {
     editing = {
       editable: stated === "true",
@@ -1901,7 +1886,7 @@ odr.getCapabilities = function () {
     };
   }
   return {
-    editing: editing,
+    editing,
     annotation: odr.annotation !== undefined,
     // a text has them while it is paginated
     pages:
@@ -1918,7 +1903,7 @@ odr.getCapabilities = function () {
 
 // under `continuous`, a page that pagination has yet to reach
 if (!single && pageList.length === 0 && paginating()) {
-  var hashed = hashedIndex(window.location.hash);
+  const hashed = hashedIndex(window.location.hash);
   if (hashed !== null && hashed > 0) {
     odr.setPage(hashed);
   }

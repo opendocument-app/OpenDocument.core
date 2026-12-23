@@ -5,23 +5,23 @@ import { odr } from "../odr";
 // index counted (`lazy-loading.md` decision 4). `total` is the number of
 // hits, and `current` the place of the selected one among them, which is
 // `currentEntry` and the hit `currentOrdinal` of it.
-var hits = [];
-var total = 0;
-var current = -1;
-var currentEntry = null;
-var currentOrdinal = 0;
-var keyword = "";
-var complete = true;
-var generation = 0;
-var done = [];
+let hits = [];
+let total = 0;
+let current = -1;
+let currentEntry = null;
+let currentOrdinal = 0;
+let keyword = "";
+let complete = true;
+let generation = 0;
+let done = [];
 
-var foldedCharacters = {};
+const foldedCharacters = {};
 
 // Case- and diacritic-folded: one character at a time, so the fold of a
 // text is the folds of its characters. Every space folds to one: the page
 // holds a tab as is, and a keyword is typed without one.
 function foldCharacter(character) {
-  var folded = foldedCharacters[character];
+  let folded = foldedCharacters[character];
   if (folded === undefined) {
     folded = foldedCharacters[character] = character
       .normalize("NFD")
@@ -33,7 +33,7 @@ function foldCharacter(character) {
 }
 
 // A character as `fold` takes it: a surrogate pair is one.
-var characters = /[\ud800-\udbff][\udc00-\udfff]|[^\x00-\x7f]/g;
+const characters = /[\ud800-\udbff][\udc00-\udfff]|[^\x00-\x7f]/g;
 
 // `fold` with no map, for the text of a chunk: an ASCII character folds by
 // `toLowerCase` of the whole text, which is far faster. A `\n` is where the
@@ -48,7 +48,7 @@ function foldText(text) {
 // `viewport.js` keeps the index text folded, because only a search reads it.
 odr.foldSearchText = foldText;
 
-var ascii = /^[\x00-\x7f]*$/;
+const ascii = /^[\x00-\x7f]*$/;
 
 // The folded `text` plus a folded-index to source-index map (with an end
 // sentinel), so a match maps back onto the source string. Folding per
@@ -58,18 +58,18 @@ function fold(text) {
   if (ascii.test(text)) {
     return { text: text.replace(/[\t\n]/g, " ").toLowerCase(), map: null };
   }
-  var folded = "";
-  var map = [];
-  for (var i = 0; i < text.length; ++i) {
-    var unit = text.charCodeAt(i);
-    var pair =
+  let folded = "";
+  const map = [];
+  for (let i = 0; i < text.length; ++i) {
+    const unit = text.charCodeAt(i);
+    const pair =
       unit >= 0xd800 &&
       unit <= 0xdbff &&
       i + 1 < text.length &&
       text.charCodeAt(i + 1) >= 0xdc00 &&
       text.charCodeAt(i + 1) <= 0xdfff;
-    var character = foldCharacter(pair ? text.substr(i, 2) : text[i]);
-    for (var j = 0; j < character.length; ++j) {
+    const character = foldCharacter(pair ? text.substr(i, 2) : text[i]);
+    for (let j = 0; j < character.length; ++j) {
       map.push(i);
     }
     folded += character;
@@ -78,17 +78,17 @@ function fold(text) {
     }
   }
   map.push(text.length);
-  return { text: folded, map: map };
+  return { text: folded, map };
 }
 
 // A search's own marks are not text it searches: a chunk that loads while
 // a keyword is highlighted is marked beside the marks of the others. A line
 // break stands between two words.
-var options = {
-  reject: function (element) {
+const options = {
+  reject(element) {
     return element.nodeName === "MARK";
   },
-  atom: function (element) {
+  atom(element) {
     return element.nodeName === "BR" ? " " : null;
   },
 };
@@ -96,10 +96,10 @@ var options = {
 // One folded string per block (`odr.blocks`), each piece of it mapped back
 // onto the text node it came from.
 function blocks(root) {
-  return odr.blocks.collect(root, options).map(function (block) {
-    var folded = { text: "", pieces: [] };
-    block.pieces.forEach(function (piece) {
-      var text = fold(odr.blocks.textOf(piece.node, options));
+  return odr.blocks.collect(root, options).map((block) => {
+    const folded = { text: "", pieces: [] };
+    block.pieces.forEach((piece) => {
+      const text = fold(odr.blocks.textOf(piece.node, options));
       folded.pieces.push({
         node: piece.node,
         begin: folded.text.length,
@@ -115,21 +115,21 @@ function blocks(root) {
 // Wraps `[from, to)` of a text node. Applied back to front within a node, so
 // the split never moves an offset still to be used.
 function wrap(node, from, to) {
-  var match = node.splitText(from);
+  const match = node.splitText(from);
   match.splitText(to - from);
-  var mark = document.createElement("mark");
+  const mark = document.createElement("mark");
   mark.className = "highlight";
   match.parentNode.replaceChild(mark, match);
   mark.appendChild(match);
   return mark;
 }
 
-var inner = /[\u1160-\u11ff\u3099\u309a]/;
+const inner = /[\u1160-\u11ff\u3099\u309a]/;
 
 // Where `needle` is in `text` from `from` on, -1 for nowhere. A match that
 // ends within a syllable or a voiced kana, which fold to several, is none.
 function find(text, needle, from) {
-  var at = text.indexOf(needle, from);
+  let at = text.indexOf(needle, from);
   while (at !== -1 && inner.test(text.charAt(at + needle.length))) {
     at = text.indexOf(needle, at + 1);
   }
@@ -140,13 +140,13 @@ function find(text, needle, from) {
 // covers. Collected before anything is wrapped, because wrapping splits the
 // nodes the offsets are measured in.
 function findIn(block, needle) {
-  var found = [];
-  var at = find(block.text, needle, 0);
+  const found = [];
+  let at = find(block.text, needle, 0);
   while (at !== -1) {
-    var end = at + needle.length;
-    var slices = [];
-    for (var i = 0; i < block.pieces.length; ++i) {
-      var piece = block.pieces[i];
+    const end = at + needle.length;
+    const slices = [];
+    for (let i = 0; i < block.pieces.length; ++i) {
+      const piece = block.pieces[i];
       if (
         piece.end <= at ||
         piece.begin >= end ||
@@ -154,8 +154,8 @@ function findIn(block, needle) {
       ) {
         continue;
       }
-      var from = Math.max(at, piece.begin) - piece.begin;
-      var to = Math.min(end, piece.end) - piece.begin;
+      const from = Math.max(at, piece.begin) - piece.begin;
+      const to = Math.min(end, piece.end) - piece.begin;
       slices.push({
         node: piece.node,
         from: piece.map === null ? from : piece.map[from],
@@ -172,9 +172,9 @@ function findIn(block, needle) {
 
 // How often `needle` is in `text`, counted as `findIn` counts.
 function count(text, needle) {
-  var found = 0;
+  let found = 0;
   for (
-    var at = find(text, needle, 0);
+    let at = find(text, needle, 0);
     at !== -1;
     at = find(text, needle, at + needle.length)
   ) {
@@ -185,21 +185,21 @@ function count(text, needle) {
 
 // Marks every occurrence under `root` and returns the hits in reading order.
 function markIn(root) {
-  var result = [];
-  blocks(root).forEach(function (block) {
-    var found = findIn(block, keyword);
+  const result = [];
+  blocks(root).forEach((block) => {
+    const found = findIn(block, keyword);
     // Wrapped back to front: an offset still to be used sits before the split
     // that would move it. The marks are collected back into reading order.
-    var wrapped = [];
-    for (var i = found.length - 1; i >= 0; --i) {
-      var marks = [];
-      for (var j = found[i].length - 1; j >= 0; --j) {
-        var slice = found[i][j];
+    const wrapped = [];
+    for (let i = found.length - 1; i >= 0; --i) {
+      const marks = [];
+      for (let j = found[i].length - 1; j >= 0; --j) {
+        const slice = found[i][j];
         marks.push(wrap(slice.node, slice.from, slice.to));
       }
       wrapped.push({ marks: marks.reverse() });
     }
-    for (var i = wrapped.length - 1; i >= 0; --i) {
+    for (let i = wrapped.length - 1; i >= 0; --i) {
       result.push(wrapped[i]);
     }
   });
@@ -211,7 +211,7 @@ function nodeOf(hit) {
 }
 
 function precedes(a, b) {
-  var position = nodeOf(a).compareDocumentPosition(nodeOf(b));
+  const position = nodeOf(a).compareDocumentPosition(nodeOf(b));
   return (position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
@@ -221,8 +221,8 @@ function weight(hit) {
 
 // The place of the first hit of `entry` among all hits.
 function placeOf(entry) {
-  var place = 0;
-  for (var i = 0; i < hits.length && hits[i] !== entry; ++i) {
+  let place = 0;
+  for (let i = 0; i < hits.length && hits[i] !== entry; ++i) {
     place += weight(hits[i]);
   }
   return place;
@@ -232,16 +232,16 @@ function placeOf(entry) {
 // entry, which stays selected.
 function recount() {
   total = 0;
-  for (var i = 0; i < hits.length; ++i) {
+  for (let i = 0; i < hits.length; ++i) {
     total += weight(hits[i]);
   }
   current = currentEntry === null ? -1 : placeOf(currentEntry) + currentOrdinal;
 }
 
 function resolveDone(found) {
-  var waiting = done;
+  const waiting = done;
   done = [];
-  waiting.forEach(function (resolve) {
+  waiting.forEach((resolve) => {
     resolve(found);
   });
 }
@@ -250,8 +250,8 @@ function notify() {
   if (typeof odr.onSearchChange === "function") {
     odr.onSearchChange({
       count: total,
-      current: current,
-      complete: complete,
+      current,
+      complete,
     });
   }
   if (complete) {
@@ -262,22 +262,22 @@ function notify() {
 // Adds the hits that the text of the chunks that have not loaded holds.
 // Both lists are in document order, so they merge.
 function finish(pending) {
-  var counted = [];
-  pending.forEach(function (chunk) {
+  const counted = [];
+  pending.forEach((chunk) => {
     if (chunk.text === null) {
       return;
     }
-    var text = chunk.folded ? chunk.text : foldText(chunk.text);
-    var found = count(text, keyword);
+    const text = chunk.folded ? chunk.text : foldText(chunk.text);
+    const found = count(text, keyword);
     if (found > 0) {
       counted.push({ chunk: chunk.chunk, count: found });
     }
   });
-  var merged = [];
-  var i = 0;
-  var j = 0;
+  const merged = [];
+  let i = 0;
+  let j = 0;
   while (i < hits.length || j < counted.length) {
-    var fromHits =
+    const fromHits =
       j === counted.length ||
       (i < hits.length && precedes(hits[i], counted[j]));
     merged.push(fromHits ? hits[i++] : counted[j++]);
@@ -293,20 +293,20 @@ function finish(pending) {
 
 // A chunk that loads while a keyword is searched for: its hits move from
 // the index into the DOM, and a hit selected in it is selected there.
-document.addEventListener("odr-chunk-filled", function (event) {
+document.addEventListener("odr-chunk-filled", (event) => {
   if (keyword === "") {
     return;
   }
-  var chunk = event.target;
-  var found = markIn(chunk);
-  var at = -1;
-  for (var i = 0; i < hits.length; ++i) {
+  const chunk = event.target;
+  const found = markIn(chunk);
+  let at = -1;
+  for (let i = 0; i < hits.length; ++i) {
     if (hits[i].chunk === chunk) {
       at = i;
       break;
     }
   }
-  var ordinal = -1;
+  let ordinal = -1;
   if (at !== -1) {
     if (currentEntry === hits[at]) {
       ordinal = currentOrdinal;
@@ -317,11 +317,11 @@ document.addEventListener("odr-chunk-filled", function (event) {
     return;
   } else {
     // a chunk that loaded before the index counted it
-    var high = hits.length;
+    let high = hits.length;
     at = 0;
     while (at < high) {
-      var middle = (at + high) >> 1;
-      if (precedes(hits[middle], { chunk: chunk })) {
+      const middle = (at + high) >> 1;
+      if (precedes(hits[middle], { chunk })) {
         at = middle + 1;
       } else {
         high = middle;
@@ -332,8 +332,8 @@ document.addEventListener("odr-chunk-filled", function (event) {
   recount();
   if (ordinal !== -1 && total > 0) {
     // the DOM states the hits of the chunk; the index only counted them
-    var place = at < hits.length ? placeOf(hits[at]) : total - 1;
-    var offset = Math.max(Math.min(ordinal, found.length - 1), 0);
+    const place = at < hits.length ? placeOf(hits[at]) : total - 1;
+    const offset = Math.max(Math.min(ordinal, found.length - 1), 0);
     select(Math.min(place + offset, total - 1));
   }
   notify();
@@ -341,32 +341,32 @@ document.addEventListener("odr-chunk-filled", function (event) {
 
 function select(index) {
   if (currentEntry !== null && currentEntry.marks !== undefined) {
-    currentEntry.marks.forEach(function (mark) {
+    currentEntry.marks.forEach((mark) => {
       mark.classList.remove("current");
     });
   }
-  var place = 0;
-  var i = 0;
+  let place = 0;
+  let i = 0;
   while (place + weight(hits[i]) <= index) {
     place += weight(hits[i++]);
   }
   current = index;
   currentEntry = hits[i];
   currentOrdinal = index - place;
-  var hit = currentEntry;
+  const hit = currentEntry;
   if (hit.marks === undefined) {
     // selected once its chunk loads
     odr.chunks.show(hit.chunk);
     hit.chunk.scrollIntoView({ block: "center", inline: "center" });
     return;
   }
-  hit.marks.forEach(function (mark) {
+  hit.marks.forEach((mark) => {
     mark.classList.add("current");
   });
   // A hit inside a folded section, or in a chunk the browser does not lay
   // out, is shown before it is scrolled to.
   for (
-    var element = hit.marks[0].parentElement;
+    let element = hit.marks[0].parentElement;
     element !== null;
     element = element.parentElement
   ) {
@@ -398,9 +398,9 @@ function step(delta, next) {
 
 // A search that a new one replaces resolves its `searchDone` with null.
 function reset() {
-  hits.forEach(function (hit) {
-    (hit.marks || []).forEach(function (mark) {
-      var parent = mark.parentNode;
+  hits.forEach((hit) => {
+    (hit.marks || []).forEach((mark) => {
+      const parent = mark.parentNode;
       if (!parent) {
         return;
       }
@@ -425,7 +425,7 @@ function reset() {
 // pagination shows the source flow while marks are in it
 function searchState(active) {
   document.dispatchEvent(
-    new CustomEvent("odr-search-state", { detail: { active: active } }),
+    new CustomEvent("odr-search-state", { detail: { active } }),
   );
 }
 
@@ -453,8 +453,8 @@ odr.search = function (text) {
     select(0);
   }
   complete = false;
-  var searched = generation;
-  var finishing = function (pending) {
+  const searched = generation;
+  const finishing = function (pending) {
     if (searched === generation) {
       finish(pending);
     }
@@ -473,7 +473,7 @@ odr.search = function (text) {
 // The count of the last search once it holds every chunk, or null where a
 // new search replaced it first.
 odr.searchDone = function () {
-  return new Promise(function (resolve) {
+  return new Promise((resolve) => {
     if (complete) {
       resolve(total);
     } else {

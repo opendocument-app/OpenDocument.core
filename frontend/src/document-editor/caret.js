@@ -35,7 +35,7 @@ export function samePlace(a, b) {
 
 /// The text node of @p run a range can point into, made where it has none.
 function textNodeOf(run) {
-  var node = run.firstChild;
+  let node = run.firstChild;
   if (node === null || node.nodeType !== 3) {
     node = run.insertBefore(document.createTextNode(""), run.firstChild);
   }
@@ -44,20 +44,20 @@ function textNodeOf(run) {
 
 /// The DOM point of @p place, which is in a run.
 export function pointIn(place) {
-  var node = textNodeOf(place.run);
+  const node = textNodeOf(place.run);
   return [node, Math.max(0, Math.min(place.offset, node.data.length))];
 }
 
 export function placeCaret(run, offset) {
-  var range = document.createRange();
-  range.setStart.apply(range, pointIn({ run: run, offset: offset }));
+  const range = document.createRange();
+  range.setStart.apply(range, pointIn({ run, offset }));
   range.collapse(true);
   selectSource(range);
 }
 
 /// Selects from the start of @p marked's first run to the end of its last.
 export function selectRange(marked) {
-  var range = document.createRange();
+  const range = document.createRange();
   if (marked.start.run === null) {
     range.setStart(marked.start.paragraph, 0);
   } else {
@@ -66,7 +66,7 @@ export function selectRange(marked) {
   if (marked.end.run === null) {
     range.setEnd(marked.end.paragraph, 0);
   } else {
-    var end = textNodeOf(marked.end.run);
+    const end = textNodeOf(marked.end.run);
     range.setEnd(end, end.data.length);
   }
   selectSource(range);
@@ -76,19 +76,19 @@ export function selectRange(marked) {
 /// browser counts characters inside a text node and children inside an
 /// element, either of which may sit under a nested wrapper.
 function offsetInRun(run, container, offset) {
-  var counted = 0;
+  let counted = 0;
   if (container.nodeType === 1) {
-    var child = container.firstChild;
-    for (var i = 0; i < offset && child !== null; ++i) {
+    let child = container.firstChild;
+    for (let i = 0; i < offset && child !== null; ++i) {
       counted += child.textContent.length;
       child = child.nextSibling;
     }
   } else {
     counted = offset;
   }
-  for (var node = container; node !== run; node = node.parentNode) {
+  for (let node = container; node !== run; node = node.parentNode) {
     for (
-      var previous = node.previousSibling;
+      let previous = node.previousSibling;
       previous !== null;
       previous = previous.previousSibling
     ) {
@@ -103,7 +103,7 @@ function offsetInRun(run, container, offset) {
 /// point in a field is the field's edge on the @p side of the range, `"end"`
 /// or the start.
 export function placeOf(container, offset, side) {
-  var field = fieldOf(container);
+  const field = fieldOf(container);
   if (field !== null) {
     container = field.parentNode;
     offset = Array.prototype.indexOf.call(container.childNodes, field);
@@ -111,27 +111,27 @@ export function placeOf(container, offset, side) {
       offset += 1;
     }
   }
-  var run = runOf(container);
+  const run = runOf(container);
   if (run !== null) {
     return {
-      run: run,
+      run,
       offset: offsetInRun(run, container, offset),
       paragraph: paragraphOf(run),
     };
   }
 
-  var paragraph = paragraphOf(container);
+  const paragraph = paragraphOf(container);
   if (paragraph === null) {
     return null;
   }
-  var runs = runsOf(paragraph);
+  const runs = runsOf(paragraph);
   if (runs.length === 0 && !holdsField(gapOf(paragraph, null, null))) {
-    return { run: null, offset: 0, paragraph: paragraph };
+    return { run: null, offset: 0, paragraph };
   }
-  var point = pointAt(container, offset, paragraph);
-  var before = null;
-  var after = null;
-  for (var i = 0; i < runs.length; ++i) {
+  const point = pointAt(container, offset, paragraph);
+  let before = null;
+  let after = null;
+  for (let i = 0; i < runs.length; ++i) {
     if (point.comparePoint(runs[i], 0) < 0) {
       before = runs[i];
     } else {
@@ -149,7 +149,7 @@ export function placeOf(container, offset, side) {
       return {
         run: before,
         offset: before.textContent.length,
-        paragraph: paragraph,
+        paragraph,
       };
     }
     point.collapse(false);
@@ -157,24 +157,22 @@ export function placeOf(container, offset, side) {
   if (after !== null) {
     point.setEndBefore(after);
     if (!holdsContent(point)) {
-      return { run: after, offset: 0, paragraph: paragraph };
+      return { run: after, offset: 0, paragraph };
     }
     point.collapse(true);
   }
   point.setEnd(paragraph, paragraph.childNodes.length);
-  return holdsContent(point)
-    ? null
-    : { run: null, offset: 0, paragraph: paragraph };
+  return holdsContent(point) ? null : { run: null, offset: 0, paragraph };
 }
 
 /// (@p container, @p offset) in @p paragraph as a collapsed range. Chrome
 /// states a point inside a picture, which stands for its edge.
 function pointAt(container, offset, paragraph) {
-  var point = document.createRange();
+  const point = document.createRange();
   point.setStart(container, offset);
-  var picture = pictureOf(container, paragraph);
+  const picture = pictureOf(container, paragraph);
   if (picture !== null) {
-    var lead = document.createRange();
+    const lead = document.createRange();
     lead.setStart(picture, 0);
     lead.setEnd(container, offset);
     if (lead.cloneContents().childNodes.length === 0) {
@@ -191,8 +189,8 @@ function pointAt(container, offset, paragraph) {
 /// paragraph holds to before all the next holds, as Chrome states a delete
 /// key there. Null for any other range.
 function boundaryOf(range) {
-  var from = paragraphOf(range.startContainer);
-  var to = paragraphOf(range.endContainer);
+  const from = paragraphOf(range.startContainer);
+  const to = paragraphOf(range.endContainer);
   if (
     from === null ||
     to === null ||
@@ -201,9 +199,9 @@ function boundaryOf(range) {
   ) {
     return null;
   }
-  var tail = pointAt(range.startContainer, range.startOffset, from);
+  const tail = pointAt(range.startContainer, range.startOffset, from);
   tail.setEnd(from, from.childNodes.length);
-  var head = pointAt(range.endContainer, range.endOffset, to);
+  const head = pointAt(range.endContainer, range.endOffset, to);
   head.setStart(to, 0);
   if (holdsContent(tail) || holdsContent(head)) {
     return null;
@@ -213,7 +211,7 @@ function boundaryOf(range) {
 
 /// Whether @p paragraph shows nothing but its marker and line box.
 export function showsNothing(paragraph) {
-  var all = gapOf(paragraph, null, null);
+  const all = gapOf(paragraph, null, null);
   return (
     !holdsContent(all) && all.cloneContents().querySelector("img") === null
   );
@@ -222,11 +220,11 @@ export function showsNothing(paragraph) {
 /// Whether nothing shows in @p paragraph ahead of the caret, which is in it
 /// and not in a run.
 export function leadsNothing(paragraph) {
-  var selection = window.getSelection();
+  const selection = window.getSelection();
   if (selection.rangeCount === 0 || !paragraph.contains(selection.focusNode)) {
     return showsNothing(paragraph);
   }
-  var ahead = document.createRange();
+  const ahead = document.createRange();
   ahead.setStart(paragraph, 0);
   ahead.setEnd(selection.focusNode, selection.focusOffset);
   return (
@@ -238,8 +236,8 @@ export function leadsNothing(paragraph) {
 /// may hold no run where it shows nothing, as Enter at a paragraph's end
 /// leaves one; null where one holds content no run carries.
 export function boundaryBetween(from, to) {
-  var last = runsOf(from).pop();
-  var first = runsOf(to)[0];
+  const last = runsOf(from).pop();
+  const first = runsOf(to)[0];
   if (
     (last === undefined && !showsNothing(from)) ||
     (first === undefined && !showsNothing(to))
@@ -254,7 +252,7 @@ export function boundaryBetween(from, to) {
 
 /// The picture in @p paragraph that @p node sits in, or null.
 export function pictureOf(node, paragraph) {
-  var element = node.nodeType === 1 ? node : node.parentElement;
+  let element = node.nodeType === 1 ? node : node.parentElement;
   while (element !== null && element !== paragraph) {
     if (removableWhole(element)) {
       return element;
@@ -267,7 +265,7 @@ export function pictureOf(node, paragraph) {
 /// What lies in @p paragraph between the runs @p before and @p after; a
 /// null one is the paragraph's edge.
 export function gapOf(paragraph, before, after) {
-  var gap = document.createRange();
+  const gap = document.createRange();
   if (before === null) {
     gap.setStart(paragraph, 0);
   } else {
@@ -284,9 +282,9 @@ export function gapOf(paragraph, before, after) {
 /// What lies between @p run and the run beside it on the @p direction side,
 /// or its paragraph's edge where it is the last that way.
 export function besideOf(run, direction) {
-  var paragraph = paragraphOf(run);
-  var runs = runsOf(paragraph);
-  var next = runs[runs.indexOf(run) + direction];
+  const paragraph = paragraphOf(run);
+  const runs = runsOf(paragraph);
+  const next = runs[runs.indexOf(run) + direction];
   return direction < 0
     ? gapOf(paragraph, next === undefined ? null : next, run)
     : gapOf(paragraph, run, next === undefined ? null : next);
@@ -294,9 +292,9 @@ export function besideOf(run, direction) {
 
 /// @p range's contents, without what matches @p selector.
 export function contentsOf(range, selector) {
-  var fragment = range.cloneContents();
-  var dropped = fragment.querySelectorAll(selector);
-  for (var i = 0; i < dropped.length; ++i) {
+  const fragment = range.cloneContents();
+  const dropped = fragment.querySelectorAll(selector);
+  for (let i = 0; i < dropped.length; ++i) {
     dropped[i].parentNode.removeChild(dropped[i]);
   }
   return fragment;
@@ -311,17 +309,17 @@ export function holdsField(range) {
 /// field, something addressed such as a picture, or a line break. A marker,
 /// a line over the text and the line box a paragraph ends with do not count.
 export function holdsContent(range) {
-  var fragment = contentsOf(range, MARKER + "," + LINE);
+  const fragment = contentsOf(range, `${MARKER},${LINE}`);
   if (
     /\S/.test(fragment.textContent) ||
-    fragment.querySelector(FIELD + ",[data-odr-id]:not(x-s:empty)") !== null
+    fragment.querySelector(`${FIELD},[data-odr-id]:not(x-s:empty)`) !== null
   ) {
     return true;
   }
-  var paragraph = paragraphOf(range.commonAncestorContainer);
-  var breaks = paragraph === null ? [] : paragraph.querySelectorAll("br");
-  for (var i = 0; i < breaks.length; ++i) {
-    var line = breaks[i];
+  const paragraph = paragraphOf(range.commonAncestorContainer);
+  const breaks = paragraph === null ? [] : paragraph.querySelectorAll("br");
+  for (let i = 0; i < breaks.length; ++i) {
+    const line = breaks[i];
     if (line !== paragraph.lastChild && range.intersectsNode(line)) {
       return true;
     }
@@ -332,7 +330,7 @@ export function holdsContent(range) {
 /// What lies between the places @p start and @p end; one without a run is
 /// its paragraph's edge.
 export function rangeBetween(start, end) {
-  var between = document.createRange();
+  const between = document.createRange();
   if (start.run === null) {
     between.setStart(start.paragraph, 0);
   } else {
@@ -349,36 +347,36 @@ export function rangeBetween(start, end) {
 /// The range an event states, or the selection where it states none - which
 /// is what a browser lacking `getTargetRanges` leaves us.
 export function rangeOf(event) {
-  var ranges =
+  const ranges =
     typeof event.getTargetRanges === "function" ? event.getTargetRanges() : [];
-  var range = ranges.length === 1 ? ranges[0] : undefined;
+  let range = ranges.length === 1 ? ranges[0] : undefined;
   if (range === undefined) {
-    var selection = window.getSelection();
+    const selection = window.getSelection();
     if (selection === null || selection.rangeCount === 0) {
       return null;
     }
     range = selection.getRangeAt(0);
   }
-  var view = viewAdapter();
+  const view = viewAdapter();
   if (view) {
     range = view.inputRange(range);
     if (!range) return null;
   }
-  var joined = boundaryOf(range);
+  const joined = boundaryOf(range);
   if (joined !== null) {
     return joined;
   }
-  var start = placeOf(range.startContainer, range.startOffset, "start");
-  var end = placeOf(range.endContainer, range.endOffset, "end");
-  var lineBreak = lineBreakIn(range);
+  const start = placeOf(range.startContainer, range.startOffset, "start");
+  const end = placeOf(range.endContainer, range.endOffset, "end");
+  const lineBreak = lineBreakIn(range);
   if (lineBreak !== null) {
-    var beside = start !== null ? start : end;
+    const beside = start !== null ? start : end;
     return beside === null ? null : takingBreak(beside, lineBreak);
   }
   if (start === null || end === null) {
     return null;
   }
-  var shown = shownStart(start, end);
+  const shown = shownStart(start, end);
   return { start: shown, end: samePlace(start, end) ? shown : end };
 }
 
@@ -388,17 +386,17 @@ function shownStart(start, end) {
   if (start.run === null || !start.run.hidden) {
     return start;
   }
-  var runs = runsOf(start.paragraph);
-  var at = runs.indexOf(start.run);
+  const runs = runsOf(start.paragraph);
+  const at = runs.indexOf(start.run);
   if (samePlace(start, end)) {
-    var shows = function (run) {
+    const shows = function (run) {
       return !run.hidden;
     };
-    var next = runs.slice(at).find(shows);
+    const next = runs.slice(at).find(shows);
     if (next !== undefined) {
       return { run: next, offset: 0, paragraph: start.paragraph };
     }
-    var last = runs.slice(0, at).filter(shows).pop();
+    const last = runs.slice(0, at).filter(shows).pop();
     return last === undefined
       ? start
       : {
@@ -407,7 +405,7 @@ function shownStart(start, end) {
           paragraph: start.paragraph,
         };
   }
-  var step = start;
+  let step = start;
   while (step !== null && step.run.hidden && step.run !== end.run) {
     step = runAfter(step.run);
   }
@@ -420,35 +418,33 @@ function shownStart(start, end) {
 /// Chrome states a delete key beside one; else null.
 function lineBreakIn(stated) {
   // an event states a `StaticRange`, which cannot clone what it covers
-  var range = document.createRange();
+  const range = document.createRange();
   range.setStart(stated.startContainer, stated.startOffset);
   range.setEnd(stated.endContainer, stated.endOffset);
-  var paragraph = paragraphOf(range.commonAncestorContainer);
+  const paragraph = paragraphOf(range.commonAncestorContainer);
   if (paragraph === null || range.collapsed) {
     return null;
   }
-  var fragment = range.cloneContents();
+  const fragment = range.cloneContents();
   if (fragment.textContent !== "") {
     return null;
   }
   // a run the range only touches comes along as an empty copy
-  var shown = Array.prototype.filter.call(
-    fragment.querySelectorAll("[data-odr-id],img," + FIELD),
-    function (element) {
-      return element.nodeName !== "X-S" || element.textContent !== "";
-    },
+  const shown = Array.prototype.filter.call(
+    fragment.querySelectorAll(`[data-odr-id],img,${FIELD}`),
+    (element) => element.nodeName !== "X-S" || element.textContent !== "",
   );
   if (shown.length !== 1 || shown[0].nodeName !== "BR") {
     return null;
   }
-  return breaksOf(paragraph).filter(function (lineBreak) {
-    return range.intersectsNode(lineBreak);
-  })[0];
+  return breaksOf(paragraph).filter((lineBreak) =>
+    range.intersectsNode(lineBreak),
+  )[0];
 }
 
 // The text a range reaches over: a run, a wrapper around one, a paragraph of
 // them, and the line box.
-var reachable = { "X-S": 1, A: 1, "X-P": 1, BR: 1, WBR: 1 };
+const reachable = { "X-S": 1, A: 1, "X-P": 1, BR: 1, WBR: 1 };
 
 /// Whether a range can take @p element away whole: it carries an address, so
 /// `removeElement` can name it, and holds no run to orphan. A picture is one,
@@ -467,9 +463,9 @@ export function removableWhole(element) {
 /// Whether everything between the places @p start and @p end is text, or
 /// sits in something the range takes away whole.
 export function coversOnlyText(start, end) {
-  var fragment = rangeBetween(start, end).cloneContents();
-  var nodes = fragment.querySelectorAll("*");
-  for (var i = 0; i < nodes.length; ++i) {
+  const fragment = rangeBetween(start, end).cloneContents();
+  const nodes = fragment.querySelectorAll("*");
+  for (let i = 0; i < nodes.length; ++i) {
     if (!reaches(nodes[i], fragment)) {
       return false;
     }
@@ -482,7 +478,7 @@ function reaches(element, fragment) {
   if (reachable[element.tagName] === 1 || isListBox(element)) {
     return true;
   }
-  for (var at = element; at !== null && at !== fragment; at = at.parentNode) {
+  for (let at = element; at !== null && at !== fragment; at = at.parentNode) {
     if (removableWhole(at)) {
       return true;
     }
@@ -494,8 +490,8 @@ function reaches(element, fragment) {
 /// something that is not a paragraph lies between them - a table, or a
 /// drawing anchored beside them rather than inside one.
 export function paragraphsBetween(first, last) {
-  var result = [];
-  for (var at = paragraphAfter(first); at !== last; at = paragraphAfter(at)) {
+  const result = [];
+  for (let at = paragraphAfter(first); at !== last; at = paragraphAfter(at)) {
     if (at === null || at.getAttribute("data-odr-id") === null) {
       return null;
     }
@@ -505,24 +501,24 @@ export function paragraphsBetween(first, last) {
 }
 
 export function runAfter(run) {
-  var paragraph = paragraphOf(run);
-  var runs = runsOf(paragraph);
-  var at = runs.indexOf(run);
+  const paragraph = paragraphOf(run);
+  const runs = runsOf(paragraph);
+  const at = runs.indexOf(run);
   if (at + 1 < runs.length) {
-    return { run: runs[at + 1], paragraph: paragraph };
+    return { run: runs[at + 1], paragraph };
   }
-  var next = paragraphAfter(paragraph);
+  const next = paragraphAfter(paragraph);
   if (next === null) {
     return null;
   }
-  var after = runsOf(next);
+  const after = runsOf(next);
   return after.length === 0 ? null : { run: after[0], paragraph: next };
 }
 
 /// @p place with the line break or picture @p lineBreak for a delete key to
 /// take.
 export function takingBreak(place, lineBreak) {
-  return { start: place, end: place, lineBreak: lineBreak };
+  return { start: place, end: place, lineBreak };
 }
 
 /// The paragraph boundary between the last run @p from of one paragraph and
@@ -544,12 +540,12 @@ export function boundary(from, to) {
 /// slide or a table, which takes along the frame it is all of, as
 /// `Document::remove` does; null for any other range.
 export function wholeIn(range) {
-  var picture = frameOf(range);
+  const picture = frameOf(range);
   if (picture !== null) {
     return picture;
   }
-  var node = range.startContainer;
-  var element = node.childNodes[range.startOffset];
+  const node = range.startContainer;
+  const element = node.childNodes[range.startOffset];
   if (
     range.endContainer !== node ||
     range.endOffset !== range.startOffset + 1 ||
@@ -562,10 +558,11 @@ export function wholeIn(range) {
   ) {
     return null;
   }
-  var frame = element.parentElement;
-  var held = Array.prototype.filter.call(frame.children, function (child) {
-    return child !== state.handles;
-  });
+  const frame = element.parentElement;
+  const held = Array.prototype.filter.call(
+    frame.children,
+    (child) => child !== state.handles,
+  );
   return frame.getAttribute("data-odr-id") !== null &&
     frame.tagName !== "X-P" &&
     held.length === 1
@@ -575,24 +572,24 @@ export function wholeIn(range) {
 
 /// What the local selection holds whole, null for none.
 export function selectedWhole() {
-  var selection = window.getSelection();
+  const selection = window.getSelection();
   if (selection === null || selection.isCollapsed) {
     return null;
   }
-  var view = viewAdapter();
-  var range = selection.getRangeAt(0);
+  const view = viewAdapter();
+  let range = selection.getRangeAt(0);
   range = view ? view.inputRange(range) : range;
   return range ? wholeIn(range) : null;
 }
 
 /// Selects @p element whole, so Delete takes it away.
 export function selectWhole(element) {
-  var view = viewAdapter();
+  const view = viewAdapter();
   if (view) {
     view.selectWhole(element);
     return;
   }
-  var range = document.createRange();
+  const range = document.createRange();
   range.selectNode(element);
   window.getSelection().removeAllRanges();
   window.getSelection().addRange(range);
@@ -601,17 +598,17 @@ export function selectWhole(element) {
 /// The element the selection starts in that matches @p selector, null for
 /// none in the document.
 export function selectedIn(selector) {
-  var selection = window.getSelection();
-  var node = selection === null ? null : selection.anchorNode;
-  var view = viewAdapter();
+  const selection = window.getSelection();
+  let node = selection === null ? null : selection.anchorNode;
+  const view = viewAdapter();
   if (view && node !== null) {
-    var point = view.sourceBoundary(
+    const point = view.sourceBoundary(
       view.sourcePoint(node, selection.anchorOffset),
     );
     node = point && point[0];
   }
-  var element =
+  const element =
     node === null || node.nodeType === 1 ? node : node.parentElement;
-  var found = element === null ? null : element.closest(selector);
+  const found = element === null ? null : element.closest(selector);
   return found !== null && root.contains(found) ? found : null;
 }

@@ -12,12 +12,10 @@ class TextEditor {
     // the text before what the browser is writing itself, null while it is not
     this.unrecorded = null;
     this.composing = false;
-    var self = this;
-    this.sent = odr.editing.sentLog(invertOp, function (ops) {
-      return self.applyOps(ops);
-    });
+    const self = this;
+    this.sent = odr.editing.sentLog(invertOp, (ops) => self.applyOps(ops));
 
-    this.textBody.addEventListener("compositionstart", function () {
+    this.textBody.addEventListener("compositionstart", () => {
       if (!odr.editing.isEnabled()) {
         return;
       }
@@ -29,12 +27,12 @@ class TextEditor {
       self.watch();
     });
 
-    this.textBody.addEventListener("compositionend", function () {
+    this.textBody.addEventListener("compositionend", () => {
       self.composing = false;
       self.recordWritten();
     });
 
-    this.textBody.addEventListener("input", function () {
+    this.textBody.addEventListener("input", () => {
       if (self.composing) {
         odr.editing.changed();
       } else {
@@ -42,7 +40,7 @@ class TextEditor {
       }
     });
 
-    this.textBody.addEventListener("beforeinput", function (event) {
+    this.textBody.addEventListener("beforeinput", (event) => {
       if (
         odr.editing.isEnabled() &&
         (!event.cancelable ||
@@ -68,9 +66,9 @@ class TextEditor {
         self.insertTextAction(event.data);
       } else if (event.inputType === "insertReplacementText") {
         // a picked suggestion, over the word it replaces
-        var target = event.getTargetRanges()[0];
+        const target = event.getTargetRanges()[0];
         if (target !== undefined) {
-          var range = document.createRange();
+          const range = document.createRange();
           range.setStart(target.startContainer, target.startOffset);
           range.setEnd(target.endContainer, target.endOffset);
           window.getSelection().removeAllRanges();
@@ -90,7 +88,7 @@ class TextEditor {
       }
     });
 
-    this.textBody.addEventListener("paste", function (event) {
+    this.textBody.addEventListener("paste", (event) => {
       event.preventDefault();
       if (!odr.editing.isEnabled()) {
         odr.editing.refuse("readOnly", null);
@@ -102,11 +100,11 @@ class TextEditor {
       );
     });
 
-    this.textBody.addEventListener("drop", function (event) {
+    this.textBody.addEventListener("drop", (event) => {
       event.preventDefault();
     });
 
-    this.textBody.addEventListener("dragover", function (event) {
+    this.textBody.addEventListener("dragover", (event) => {
       event.preventDefault();
     });
   }
@@ -121,7 +119,7 @@ class TextEditor {
     if (line.nextElementSibling !== null) {
       return line.nextElementSibling;
     }
-    var chunk = line.parentNode.nextElementSibling;
+    let chunk = line.parentNode.nextElementSibling;
     while (chunk !== null && chunk.firstElementChild === null) {
       chunk = chunk.nextElementSibling;
     }
@@ -132,7 +130,7 @@ class TextEditor {
     if (line.previousElementSibling !== null) {
       return line.previousElementSibling;
     }
-    var chunk = line.parentNode.previousElementSibling;
+    let chunk = line.parentNode.previousElementSibling;
     while (chunk !== null && chunk.lastElementChild === null) {
       chunk = chunk.previousElementSibling;
     }
@@ -141,7 +139,7 @@ class TextEditor {
 
   /// The line a point between lines or chunks leads, or the last one.
   lineFrom(container, offset) {
-    var child = container.childNodes[offset] || null;
+    let child = container.childNodes[offset] || null;
     while (child !== null && child.nodeType !== 1) {
       child = child.nextSibling;
     }
@@ -151,7 +149,7 @@ class TextEditor {
         end: false,
       };
     }
-    var chunk =
+    const chunk =
       container === this.textBody ? container.lastElementChild : container;
     return { line: chunk && chunk.lastElementChild, end: true };
   }
@@ -163,7 +161,7 @@ class TextEditor {
       container === this.textBody ||
       (container.parentNode === this.textBody && container.nodeType === 1)
     ) {
-      var at = this.lineFrom(container, offset);
+      const at = this.lineFrom(container, offset);
       if (at.line) {
         return this.getPosition(
           at.line,
@@ -171,30 +169,30 @@ class TextEditor {
         );
       }
     }
-    var line = container;
+    let line = container;
     while (line !== null && !this.isLine(line)) {
       line = line.parentNode;
     }
     if (line === null) {
-      return { line: -1, offset: offset };
+      return { line: -1, offset };
     }
-    var lineNr = Array.prototype.indexOf.call(line.parentNode.children, line);
+    let lineNr = Array.prototype.indexOf.call(line.parentNode.children, line);
     for (
-      var chunk = line.parentNode.previousElementSibling;
+      let chunk = line.parentNode.previousElementSibling;
       chunk !== null;
       chunk = chunk.previousElementSibling
     ) {
       lineNr += chunk.childElementCount;
     }
-    var range = document.createRange();
+    const range = document.createRange();
     range.selectNodeContents(line);
     range.setEnd(container, offset);
     return { line: lineNr, offset: range.toString().length };
   }
 
   getLine(lineNr) {
-    var chunks = this.textBody.children;
-    for (var i = 0; i < chunks.length; ++i) {
+    const chunks = this.textBody.children;
+    for (let i = 0; i < chunks.length; ++i) {
       if (lineNr < chunks[i].childElementCount) {
         return chunks[i].children[lineNr];
       }
@@ -207,13 +205,13 @@ class TextEditor {
   /// edit added or removed lines. A chunk with no line left goes, because it
   /// would keep its height.
   renumber() {
-    var start = 0;
-    for (var chunk = this.textBody.firstElementChild; chunk !== null;) {
-      var next = chunk.nextElementSibling;
+    let start = 0;
+    for (let chunk = this.textBody.firstElementChild; chunk !== null;) {
+      const next = chunk.nextElementSibling;
       if (chunk.childElementCount === 0) {
         this.textBody.removeChild(chunk);
       } else {
-        chunk.firstElementChild.style.counterReset = "odr-line " + start;
+        chunk.firstElementChild.style.counterReset = `odr-line ${start}`;
         start += chunk.childElementCount;
       }
       chunk = next;
@@ -237,17 +235,17 @@ class TextEditor {
 
   // Counts a line break as one character.
   movePosition(position, delta) {
-    var remainingDelta = Math.abs(delta);
-    var sign = delta >= 0 ? 1 : -1;
+    let remainingDelta = Math.abs(delta);
+    const sign = delta >= 0 ? 1 : -1;
 
-    var lineNr = position.line;
-    var offset = position.offset;
-    var line = this.getLine(lineNr);
-    var lineLength = this.getLineText(line).length;
+    let lineNr = position.line;
+    let offset = position.offset;
+    let line = this.getLine(lineNr);
+    let lineLength = this.getLineText(line).length;
 
     while (true) {
-      var remaining = sign > 0 ? lineLength - offset : offset;
-      var step = Math.min(remaining, remainingDelta);
+      const remaining = sign > 0 ? lineLength - offset : offset;
+      const step = Math.min(remaining, remainingDelta);
       offset += sign * step;
       remainingDelta -= step;
       if (remainingDelta === 0) {
@@ -264,18 +262,18 @@ class TextEditor {
       remainingDelta -= 1;
     }
 
-    return { line: lineNr, offset: offset };
+    return { line: lineNr, offset };
   }
 
   getText(from, to) {
-    var result = "";
-    var line = this.getLine(from.line);
-    for (var lineNr = from.line; lineNr <= to.line; ++lineNr) {
+    let result = "";
+    let line = this.getLine(from.line);
+    for (let lineNr = from.line; lineNr <= to.line; ++lineNr) {
       if (lineNr > from.line) {
         result += "\n";
         line = this.nextLine(line);
       }
-      var lineText = this.getLineText(line);
+      const lineText = this.getLineText(line);
       if (from.line === to.line) {
         result += lineText.slice(from.offset, to.offset);
       } else if (lineNr === from.line) {
@@ -290,10 +288,10 @@ class TextEditor {
   }
 
   insertText(position, text) {
-    var textLines = text.split("\n");
+    const textLines = text.split("\n");
 
-    var line = this.getLine(position.line);
-    var originalText = this.getLineText(line);
+    let line = this.getLine(position.line);
+    const originalText = this.getLineText(line);
 
     if (textLines.length === 1) {
       this.setLineText(
@@ -308,7 +306,7 @@ class TextEditor {
       };
     }
 
-    for (var i = 0; i < textLines.length; ++i) {
+    for (let i = 0; i < textLines.length; ++i) {
       if (i > 0) {
         line.parentNode.insertBefore(
           document.createElement("div"),
@@ -340,8 +338,8 @@ class TextEditor {
   }
 
   removeText(from, to) {
-    var firstLine = this.getLine(from.line);
-    var lastLine = this.getLine(to.line);
+    const firstLine = this.getLine(from.line);
+    const lastLine = this.getLine(to.line);
 
     this.setLineText(
       firstLine,
@@ -349,9 +347,9 @@ class TextEditor {
         this.getLineText(lastLine).slice(to.offset),
     );
 
-    for (var lineNr = from.line + 1; lineNr <= to.line; ++lineNr) {
-      var removed = this.nextLine(firstLine);
-      var chunk = removed.parentNode;
+    for (let lineNr = from.line + 1; lineNr <= to.line; ++lineNr) {
+      const removed = this.nextLine(firstLine);
+      const chunk = removed.parentNode;
       chunk.removeChild(removed);
       if (chunk.childElementCount === 0) {
         chunk.remove();
@@ -361,12 +359,12 @@ class TextEditor {
   }
 
   placeCursorAt(position) {
-    var point = this.pointIn(this.getLine(position.line), position.offset);
-    var range = document.createRange();
+    const point = this.pointIn(this.getLine(position.line), position.offset);
+    const range = document.createRange();
     range.setStart(point[0], point[1]);
     range.collapse(true);
 
-    var selection = window.getSelection();
+    const selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
   }
@@ -384,8 +382,8 @@ class TextEditor {
 
   /// Does @p change and puts the caret where it ends, if it is in the text.
   replay(change) {
-    var inText = this.caretOffset() !== null;
-    var end = this.doChange(change);
+    const inText = this.caretOffset() !== null;
+    const end = this.doChange(change);
     if (inText) {
       this.moveCaret(this.offsetOf(end));
     }
@@ -393,33 +391,33 @@ class TextEditor {
 
   /// Does @p change as another's edit is done: the caret stays by its text.
   takeBack(change) {
-    var caret = this.caretOffset();
-    var op = this.opOf(change);
+    const caret = this.caretOffset();
+    const op = this.opOf(change);
     this.doChange(change);
     this.moveCaret(shiftedBy(op, caret));
   }
 
   /// The caret as an offset into the whole text, null outside it.
   caretOffset() {
-    var selection = window.getSelection();
+    const selection = window.getSelection();
     if (
       selection.rangeCount !== 1 ||
       !this.textBody.contains(selection.anchorNode)
     ) {
       return null;
     }
-    var at = this.getPosition(selection.anchorNode, selection.anchorOffset);
+    const at = this.getPosition(selection.anchorNode, selection.anchorOffset);
     return at.line === -1 ? null : this.offsetOf(at);
   }
 
   /// Puts the caret at @p offset, null for nowhere. A selection in the text
   /// would focus it, so what had the focus gets it back.
   moveCaret(offset) {
-    var position = offset === null ? null : this.positionAt(offset);
+    const position = offset === null ? null : this.positionAt(offset);
     if (position === null || this.getLine(position.line).firstChild === null) {
       return;
     }
-    var focused = document.activeElement;
+    const focused = document.activeElement;
     this.placeCursorAt(position);
     if (focused === null || focused === document.body) {
       this.textBody.blur();
@@ -442,21 +440,21 @@ class TextEditor {
     if (this.unrecorded === null) {
       return;
     }
-    var before = this.unrecorded;
+    const before = this.unrecorded;
     this.unrecorded = null;
     // a browser may take the last line away with its last text
     if (this.getLine(0) === null) {
-      var chunk = document.createElement("div");
+      const chunk = document.createElement("div");
       chunk.className = "odr-text-lines";
       chunk.appendChild(document.createElement("div"));
       this.textBody.appendChild(chunk);
     }
-    var written = odr.editing.textDifference(before, this.text());
+    const written = odr.editing.textDifference(before, this.text());
     if (written.deleted === "" && written.inserted === "") {
       return;
     }
-    var position = this.positionAt(written.offset);
-    var line = this.getLine(position.line);
+    const position = this.positionAt(written.offset);
+    const line = this.getLine(position.line);
     if (line.firstChild === null) {
       this.setLineText(line, "");
       this.placeCursorAt(position);
@@ -466,14 +464,14 @@ class TextEditor {
       this.pushChange({
         type: "removeText",
         text: written.deleted,
-        position: position,
+        position,
       });
     }
     if (written.inserted !== "") {
       this.pushChange({
         type: "insertText",
         text: written.inserted,
-        position: position,
+        position,
       });
     }
   }
@@ -498,10 +496,10 @@ class TextEditor {
   }
 
   pushChange(change) {
-    var self = this;
+    const self = this;
     this.past.push(change);
     this.future = [];
-    this.send(change, function () {
+    this.send(change, () => {
       self.takeBack(self.invertChange(change));
       self.past.splice(self.past.lastIndexOf(change), 1);
     });
@@ -513,11 +511,11 @@ class TextEditor {
     if (this.past.length === 0) {
       return false;
     }
-    var self = this;
-    var change = this.past.pop();
+    const self = this;
+    const change = this.past.pop();
     this.future.push(change);
     this.replay(this.invertChange(change));
-    this.send(this.invertChange(change), function () {
+    this.send(this.invertChange(change), () => {
       self.takeBack(change);
       self.future.splice(self.future.lastIndexOf(change), 1);
       self.past.push(change);
@@ -531,11 +529,11 @@ class TextEditor {
     if (this.future.length === 0) {
       return false;
     }
-    var self = this;
-    var change = this.future.pop();
+    const self = this;
+    const change = this.future.pop();
     this.past.push(change);
     this.replay(change);
-    this.send(change, function () {
+    this.send(change, () => {
       self.takeBack(self.invertChange(change));
       self.past.splice(self.past.lastIndexOf(change), 1);
       self.future.push(change);
@@ -549,9 +547,9 @@ class TextEditor {
   /// Where @p position falls in the whole text, a line break counting one,
   /// in UTF-16 code units as the ops count.
   offsetOf(position) {
-    var offset = position.offset;
-    var line = this.getLine(0);
-    for (var lineNr = 0; lineNr < position.line; ++lineNr) {
+    let offset = position.offset;
+    let line = this.getLine(0);
+    for (let lineNr = 0; lineNr < position.line; ++lineNr) {
       offset += this.getLineText(line).length + 1;
       line = this.nextLine(line);
     }
@@ -560,15 +558,15 @@ class TextEditor {
 
   /// The position @p offset of the whole text falls at; null past its end.
   positionAt(offset) {
-    var lineNr = 0;
+    let lineNr = 0;
     for (
-      var line = this.getLine(0);
+      let line = this.getLine(0);
       line !== null;
       line = this.nextLine(line)
     ) {
-      var length = this.getLineText(line).length;
+      const length = this.getLineText(line).length;
       if (offset <= length) {
-        return { line: lineNr, offset: offset };
+        return { line: lineNr, offset };
       }
       offset -= length + 1;
       ++lineNr;
@@ -578,7 +576,7 @@ class TextEditor {
 
   /// The DOM point at @p offset into the whole text, null past its end.
   pointAt(offset) {
-    var position = this.positionAt(offset);
+    const position = this.positionAt(offset);
     return position === null
       ? null
       : this.pointIn(this.getLine(position.line), position.offset);
@@ -586,8 +584,8 @@ class TextEditor {
 
   /// The DOM point at @p offset of @p line, across its search marks.
   pointIn(line, offset) {
-    var left = offset;
-    var walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    let left = offset;
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       if (left <= walker.currentNode.data.length) {
         return [walker.currentNode, left];
@@ -603,7 +601,7 @@ class TextEditor {
     if (this.unrecorded === null) {
       return offset;
     }
-    var written = odr.editing.textDifference(this.unrecorded, this.text());
+    const written = odr.editing.textDifference(this.unrecorded, this.text());
     if (offset < written.offset + written.inserted.length) {
       return Math.min(offset, written.offset);
     }
@@ -612,7 +610,7 @@ class TextEditor {
 
   /// The local selection as offsets into the whole text, null outside it.
   presence() {
-    var selection = window.getSelection();
+    const selection = window.getSelection();
     if (
       selection === null ||
       selection.anchorNode === null ||
@@ -621,8 +619,11 @@ class TextEditor {
     ) {
       return null;
     }
-    var anchor = this.getPosition(selection.anchorNode, selection.anchorOffset);
-    var focus = this.getPosition(selection.focusNode, selection.focusOffset);
+    const anchor = this.getPosition(
+      selection.anchorNode,
+      selection.anchorOffset,
+    );
+    const focus = this.getPosition(selection.focusNode, selection.focusOffset);
     if (anchor.line === -1 || focus.line === -1) {
       return null;
     }
@@ -638,32 +639,32 @@ class TextEditor {
 
   /// Where @p selection shows now, for `odr.highlight`.
   shownSelection(selection) {
-    var ranges = [];
-    var caret = null;
-    var self = this;
-    selection.ranges.forEach(function (range) {
-      var from = Math.min(range.anchor.offset, range.focus.offset);
-      var to = Math.max(range.anchor.offset, range.focus.offset);
-      var start = self.pointAt(from);
-      var end = self.pointAt(to);
-      var focus = self.pointAt(range.focus.offset);
+    const ranges = [];
+    let caret = null;
+    const self = this;
+    selection.ranges.forEach((range) => {
+      const from = Math.min(range.anchor.offset, range.focus.offset);
+      const to = Math.max(range.anchor.offset, range.focus.offset);
+      const start = self.pointAt(from);
+      const end = self.pointAt(to);
+      const focus = self.pointAt(range.focus.offset);
       if (start === null || end === null) {
         return;
       }
       caret = document.createRange();
       caret.setStart(focus[0], focus[1]);
       if (from < to) {
-        var tinted = document.createRange();
+        const tinted = document.createRange();
         tinted.setStart(start[0], start[1]);
         tinted.setEnd(end[0], end[1]);
         ranges.push(tinted);
       }
     });
-    var last = selection.ranges[selection.ranges.length - 1];
-    var at = last === undefined ? null : this.positionAt(last.focus.offset);
+    const last = selection.ranges[selection.ranges.length - 1];
+    const at = last === undefined ? null : this.positionAt(last.focus.offset);
     return {
-      ranges: ranges,
-      caret: caret,
+      ranges,
+      caret,
       target: at === null ? null : this.getLine(at.line),
     };
   }
@@ -679,22 +680,22 @@ class TextEditor {
 
   /// Sends @p change while connected, with how to take it back.
   send(change, takeBack) {
-    var op = this.opOf(change);
+    const op = this.opOf(change);
     this.sent.remember(odr.editing.submit([op]), [op], takeBack);
   }
 
   /// Applies another participant's @p ops, whole or not at all, keeping the
   /// caret where its text went. The page's own undo history ends there.
   applyOps(ops) {
-    var caret = this.caretOffset();
-    var applied = [];
-    for (var i = 0; i < ops.length; ++i) {
-      var op = ops[i];
-      var position = this.positionAt(op.offset);
-      var change = {
+    let caret = this.caretOffset();
+    const applied = [];
+    for (let i = 0; i < ops.length; ++i) {
+      const op = ops[i];
+      const position = this.positionAt(op.offset);
+      const change = {
         type: op.op === "insertText" ? "insertText" : "removeText",
         text: op.text,
-        position: position,
+        position,
       };
       if (
         position === null ||
@@ -705,7 +706,7 @@ class TextEditor {
             this.movePosition(position, op.text.length),
           ) !== op.text)
       ) {
-        for (var j = applied.length - 1; j >= 0; --j) {
+        for (let j = applied.length - 1; j >= 0; --j) {
           this.doChange(this.invertChange(applied[j]));
         }
         return false;
@@ -723,9 +724,9 @@ class TextEditor {
 
   /// The file's whole text, which for a plain file is its whole document.
   text() {
-    var result = [];
+    const result = [];
     for (
-      var line = this.getLine(0);
+      let line = this.getLine(0);
       line !== null;
       line = this.nextLine(line)
     ) {
@@ -735,13 +736,13 @@ class TextEditor {
   }
 
   insertTextAction(text) {
-    var selection = window.getSelection();
+    const selection = window.getSelection();
     if (selection.rangeCount !== 1) {
       odr.editing.refuse("range", null);
       return;
     }
-    var range = selection.getRangeAt(0);
-    var position = this.getPosition(range.startContainer, range.startOffset);
+    const range = selection.getRangeAt(0);
+    const position = this.getPosition(range.startContainer, range.startOffset);
 
     if (
       range.startContainer !== range.endContainer ||
@@ -750,41 +751,41 @@ class TextEditor {
       this.removeTextAction("backward");
     }
 
-    var newPosition = this.insertText(position, text);
-    this.pushChange({ type: "insertText", text: text, position: position });
+    const newPosition = this.insertText(position, text);
+    this.pushChange({ type: "insertText", text, position });
     this.placeCursorAt(newPosition);
   }
 
   adjacentCharacter(position, direction) {
-    var text = this.getLineText(this.getLine(position.line));
-    var next = odr.editing.characterOffset(text, position.offset, direction);
+    const text = this.getLineText(this.getLine(position.line));
+    const next = odr.editing.characterOffset(text, position.offset, direction);
     return next === position.offset
       ? this.movePosition(position, direction)
       : { line: position.line, offset: next };
   }
 
   removeTextAction(mode) {
-    var selection = window.getSelection();
+    const selection = window.getSelection();
     if (selection.rangeCount !== 1) {
       odr.editing.refuse("range", null);
       return;
     }
-    var range = selection.getRangeAt(0);
-    var startPosition = this.getPosition(
+    const range = selection.getRangeAt(0);
+    const startPosition = this.getPosition(
       range.startContainer,
       range.startOffset,
     );
-    var endPosition = this.getPosition(range.endContainer, range.endOffset);
-    var isSelected =
+    const endPosition = this.getPosition(range.endContainer, range.endOffset);
+    const isSelected =
       range.startContainer !== range.endContainer ||
       range.startOffset !== range.endOffset;
 
-    var from = isSelected
+    const from = isSelected
       ? startPosition
       : mode === "forward"
         ? startPosition
         : this.adjacentCharacter(startPosition, -1);
-    var to = isSelected
+    const to = isSelected
       ? endPosition
       : mode === "forward"
         ? this.adjacentCharacter(endPosition, 1)
@@ -794,7 +795,7 @@ class TextEditor {
       return;
     }
 
-    var removedText = this.getText(from, to);
+    const removedText = this.getText(from, to);
     this.removeText(from, to);
     this.pushChange({
       type: "removeText",
@@ -822,11 +823,11 @@ function invertOp(op) {
   };
 }
 
-var textBody;
-var editor;
+let textBody;
+let editor;
 // the text the file holds, which `setContent` replaces: read when editing
 // starts, and again at every save
-var base = null;
+let base = null;
 
 function start() {
   textBody = document.querySelector(".odr-text-body");
@@ -836,36 +837,36 @@ function start() {
   editor = new TextEditor(textBody);
 
   odr.editing.attach({
-    enable: function () {
+    enable() {
       if (base === null) {
         base = editor.text();
       }
       textBody.setAttribute("contenteditable", "true");
     },
-    disable: function () {
+    disable() {
       editor.recordWritten();
       textBody.removeAttribute("contenteditable");
     },
     /// One operation or none: a plain file's content is the whole of it.
-    operations: function () {
+    operations() {
       if (editor.past.length === 0 && !editor.composed()) {
         return [];
       }
       return [{ op: "setContent", from: base, text: editor.text() }];
     },
-    canUndo: function () {
+    canUndo() {
       return editor.past.length > 0 || editor.composed();
     },
-    canRedo: function () {
+    canRedo() {
       return editor.future.length > 0;
     },
-    undo: function () {
+    undo() {
       return editor.undo();
     },
-    redo: function () {
+    redo() {
       return editor.redo();
     },
-    committed: function () {
+    committed() {
       base = editor.text();
       editor.past = [];
       editor.future = [];
@@ -873,28 +874,28 @@ function start() {
         editor.unrecorded = base;
       }
     },
-    settle: function () {
+    settle() {
       editor.recordWritten();
     },
-    connect: function () {
+    connect() {
       editor.sent.clear();
     },
-    disconnect: function () {
+    disconnect() {
       editor.sent.clear();
     },
     acknowledged: editor.sent.acknowledged,
-    applyRemote: function (ops) {
+    applyRemote(ops) {
       return editor.applyOps(ops);
     },
-    presence: function () {
+    presence() {
       return editor.presence();
     },
-    resolveSelection: function (selection) {
+    resolveSelection(selection) {
       return editor.shownSelection(selection);
     },
     rebase: editor.sent.rebase,
-    rollback: function (transactions) {
-      var taken = editor.sent.rollback(transactions);
+    rollback(transactions) {
+      const taken = editor.sent.rollback(transactions);
       odr.editing.changed();
       return taken;
     },

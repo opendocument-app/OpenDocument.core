@@ -80,22 +80,20 @@ import { state } from "./state";
 /// then sits. One run, several runs, or several paragraphs - the last case
 /// merges what is left of the two ends into one paragraph.
 function replaceRange(at, text) {
-  var start = at.start;
-  var end = at.end;
+  const start = at.start;
+  const end = at.end;
 
   if (at.lineBreak !== undefined) {
     perform(removeElement(at.lineBreak));
-    return text === ""
-      ? start
-      : replaceRange({ start: start, end: start }, text);
+    return text === "" ? start : replaceRange({ start, end: start }, text);
   }
 
   // the boundary alone goes, so what either paragraph holds moves with it
   if (at.boundary === true) {
     perform(mergeParagraph(start.paragraph));
     // an empty paragraph took the runs of the next, so the caret opens them
-    var opened = runsOf(start.paragraph)[0];
-    var joined =
+    const opened = runsOf(start.paragraph)[0];
+    const joined =
       start.run === null && opened !== undefined
         ? { run: opened, offset: 0, paragraph: start.paragraph }
         : start;
@@ -106,7 +104,7 @@ function replaceRange(at, text) {
 
   // Everything the range covers has to be expressible before any of it is
   // applied, or a refusal would leave half an edit on the page.
-  var between =
+  const between =
     start.paragraph === end.paragraph
       ? []
       : paragraphsBetween(start.paragraph, end.paragraph);
@@ -141,7 +139,7 @@ function replaceRange(at, text) {
       return start;
     }
     // a paragraph holding no run at all: the text opens one
-    var opened = perform(appendRun(start.paragraph, text));
+    const opened = perform(appendRun(start.paragraph, text));
     return {
       run: opened.run,
       offset: text.length,
@@ -149,8 +147,8 @@ function replaceRange(at, text) {
     };
   }
 
-  var head = start.run.textContent.slice(0, start.offset);
-  var caret = {
+  const head = start.run.textContent.slice(0, start.offset);
+  const caret = {
     run: start.run,
     offset: head.length + text.length,
     paragraph: start.paragraph,
@@ -166,7 +164,7 @@ function replaceRange(at, text) {
     return caret;
   }
 
-  var tail = end.run.textContent.slice(end.offset);
+  const tail = end.run.textContent.slice(end.offset);
   perform(setRunText(start.run, head + text));
 
   removeRunsBetween(start.paragraph, start.run, end.run);
@@ -186,18 +184,18 @@ function isEndOf(place, other) {
 /// and what lies @p between goes whole.
 function joinOver(start, end, between, text) {
   if (start.run !== null) {
-    var head = start.run.textContent.slice(0, start.offset);
+    const head = start.run.textContent.slice(0, start.offset);
     perform(setRunText(start.run, head + text));
     removeRunsBetween(start.paragraph, start.run, null);
   }
   if (end.run !== null) {
-    var tail = end.run.textContent.slice(end.offset);
+    const tail = end.run.textContent.slice(end.offset);
     removeRunsBetween(end.paragraph, null, end.run);
     perform(setRunText(end.run, tail));
   }
 
   // one in a list empties and merges, which takes its item along
-  for (var i = 0; i < between.length; ++i) {
+  for (let i = 0; i < between.length; ++i) {
     if (isListBox(between[i].parentElement)) {
       removeRunsBetween(between[i], null, null);
       perform(mergeParagraph(start.paragraph));
@@ -215,7 +213,7 @@ function joinOver(start, end, between, text) {
     };
   }
   // the empty paragraph took what was left of the end
-  var caret = { run: end.run, offset: 0, paragraph: start.paragraph };
+  const caret = { run: end.run, offset: 0, paragraph: start.paragraph };
   return text === "" ? caret : replaceRange({ start: caret, end: caret }, text);
 }
 
@@ -232,15 +230,15 @@ function onlyBoundary(start, end) {
   ) {
     return false;
   }
-  var probe = document.createRange();
+  const probe = document.createRange();
   probe.setStartAfter(start.run);
   probe.setEndBefore(end.run);
-  var fragment = contentsOf(probe, FIELD + "," + MARKER);
+  const fragment = contentsOf(probe, `${FIELD},${MARKER}`);
   if (/\S/.test(fragment.textContent)) {
     return false;
   }
-  var addressed = fragment.querySelectorAll("[data-odr-id]");
-  for (var i = 0; i < addressed.length; ++i) {
+  const addressed = fragment.querySelectorAll("[data-odr-id]");
+  for (let i = 0; i < addressed.length; ++i) {
     if (addressed[i].tagName !== "X-P") {
       return false;
     }
@@ -253,22 +251,19 @@ function onlyBoundary(start, end) {
 function addressedIn(paragraph) {
   return Array.prototype.filter.call(
     paragraph.querySelectorAll("[data-odr-id]"),
-    function (element) {
-      return (
-        (element.tagName === "X-S" || removableWhole(element)) &&
-        paragraphOf(element) === paragraph
-      );
-    },
+    (element) =>
+      (element.tagName === "X-S" || removableWhole(element)) &&
+      paragraphOf(element) === paragraph,
   );
 }
 
 /// Removes what @p paragraph holds strictly between @p after and @p before;
 /// a null end means from the first, or to the last.
 function removeRunsBetween(paragraph, after, before) {
-  var held = addressedIn(paragraph);
-  var from = after === null ? 0 : held.indexOf(after) + 1;
-  var to = before === null ? held.length : held.indexOf(before);
-  for (var i = from; i < to; ++i) {
+  const held = addressedIn(paragraph);
+  const from = after === null ? 0 : held.indexOf(after) + 1;
+  const to = before === null ? held.length : held.indexOf(before);
+  for (let i = from; i < to; ++i) {
     perform(removeElement(held[i]));
   }
 }
@@ -300,32 +295,32 @@ export function splitAt(at) {
   if (followsField(at.start)) {
     return null;
   }
-  var caret = replaceRange(at, "");
+  const caret = replaceRange(at, "");
   if (caret === null) {
     return null;
   }
-  var paragraph = caret.paragraph;
+  const paragraph = caret.paragraph;
 
   if (caret.run === null) {
-    var empty = perform(insertParagraph(paragraph));
+    const empty = perform(insertParagraph(paragraph));
     return { paragraph: empty.paragraph, run: null, offset: 0 };
   }
 
-  var after = caret.run;
+  let after = caret.run;
   if (caret.offset >= caret.run.textContent.length) {
     // the caret is at the end of its run: nothing has to be cut
   } else if (caret.offset === 0) {
-    var runs = runsOf(paragraph);
-    var before = runs.indexOf(caret.run) - 1;
+    const runs = runsOf(paragraph);
+    const before = runs.indexOf(caret.run) - 1;
     after = before < 0 ? null : runs[before];
   } else {
-    var whole = caret.run.textContent;
+    const whole = caret.run.textContent;
     perform(setRunText(caret.run, whole.slice(0, caret.offset)));
     perform(insertRun(caret.run, "after", whole.slice(caret.offset)));
   }
 
-  var split = perform(splitParagraph(paragraph, after));
-  var tailRuns = runsOf(split.tail);
+  const split = perform(splitParagraph(paragraph, after));
+  const tailRuns = runsOf(split.tail);
   return {
     paragraph: split.tail,
     run: tailRuns.length === 0 ? null : tailRuns[0],
@@ -337,14 +332,14 @@ export function splitAt(at) {
 /// where it then sits, cutting the run there. Answers where the caret
 /// lands: past it, which `after` names where no run follows.
 export function insertAt(at, make) {
-  var caret = replaceRange(at, "");
+  const caret = replaceRange(at, "");
   if (caret === null) {
     return null;
   }
-  var run = caret.run;
-  var paragraph = caret.paragraph;
-  var past = function (element) {
-    return { run: null, offset: 0, paragraph: paragraph, after: element };
+  const run = caret.run;
+  const paragraph = caret.paragraph;
+  const past = function (element) {
+    return { run: null, offset: 0, paragraph, after: element };
   };
   if (run === null) {
     return past(perform(make(paragraph, "parent")).element);
@@ -353,17 +348,17 @@ export function insertAt(at, make) {
     perform(make(run, "before"));
     return caret;
   }
-  var text = run.textContent;
+  const text = run.textContent;
   if (caret.offset < text.length) {
     perform(setRunText(run, text.slice(0, caret.offset)));
-    var tail = perform(insertRun(run, "after", text.slice(caret.offset)));
+    const tail = perform(insertRun(run, "after", text.slice(caret.offset)));
     perform(make(run, "after"));
-    return { run: tail.run, offset: 0, paragraph: paragraph };
+    return { run: tail.run, offset: 0, paragraph };
   }
-  var made = perform(make(run, "after"));
-  var next = runAfter(run);
+  const made = perform(make(run, "after"));
+  const next = runAfter(run);
   return next !== null && next.paragraph === paragraph
-    ? { run: next.run, offset: 0, paragraph: paragraph }
+    ? { run: next.run, offset: 0, paragraph }
     : past(made.element);
 }
 
@@ -379,7 +374,7 @@ export function restore(caret) {
     placeCaret(caret.run, caret.offset);
     return;
   }
-  var range = document.createRange();
+  const range = document.createRange();
   if (caret.after !== undefined) {
     range.setStartAfter(styledLineOf(caret.after) || caret.after);
   } else {
@@ -393,7 +388,7 @@ export function restore(caret) {
 
 // Every edit is one of two shapes: a range replaced by some text, or a
 // paragraph split where the caret sits. `text` reads what to put in.
-var replacing = {
+const replacing = {
   insertText: odr.editing.insertedText,
   insertReplacementText: odr.editing.insertedText,
   deleteContent: empty,
@@ -416,22 +411,22 @@ function empty() {
 // A delete whose range the browser did not state is one character, in the
 // direction the key names. The word and line deletes are not on this list:
 // guessing where a word ends would take away text the reader did not name.
-var extending = { deleteContentBackward: -1, deleteContentForward: 1 };
+const extending = { deleteContentBackward: -1, deleteContentForward: 1 };
 
 /// The run before @p run, reaching into the paragraph before where it is
 /// the first - which is what Backspace at a paragraph start does.
 function runBefore(run) {
-  var paragraph = paragraphOf(run);
-  var runs = runsOf(paragraph);
-  var at = runs.indexOf(run);
+  const paragraph = paragraphOf(run);
+  const runs = runsOf(paragraph);
+  const at = runs.indexOf(run);
   if (at > 0) {
-    return { run: runs[at - 1], paragraph: paragraph };
+    return { run: runs[at - 1], paragraph };
   }
-  var previous = paragraphBefore(paragraph);
+  const previous = paragraphBefore(paragraph);
   if (previous === null) {
     return null;
   }
-  var before = runsOf(previous);
+  const before = runsOf(previous);
   return before.length === 0
     ? null
     : { run: before[before.length - 1], paragraph: previous };
@@ -440,28 +435,25 @@ function runBefore(run) {
 /// The line break or picture between @p run and the run beside it on the
 /// @p direction side, nearest to @p run; null where there is none.
 function objectBeside(run, direction) {
-  var gap = besideOf(run, direction);
-  var paragraph = paragraphOf(run);
-  var breaks = breaksOf(paragraph);
+  const gap = besideOf(run, direction);
+  const paragraph = paragraphOf(run);
+  const breaks = breaksOf(paragraph);
   // one at the paragraph's edge moves along as the boundary goes
-  var beside = direction < 0 ? runBefore(run) : runAfter(run);
-  var inside = beside !== null && beside.paragraph === paragraph;
-  var objects = addressedIn(paragraph).filter(function (element) {
-    return (
+  const beside = direction < 0 ? runBefore(run) : runAfter(run);
+  const inside = beside !== null && beside.paragraph === paragraph;
+  const objects = addressedIn(paragraph).filter(
+    (element) =>
       gap.intersectsNode(element) &&
       (breaks.indexOf(element) !== -1 ||
         (inside &&
           removableWhole(element) &&
-          element.querySelector("img") !== null))
-    );
-  });
+          element.querySelector("img") !== null)),
+  );
   // the frame around a picture comes ahead of what it holds
-  var nearest = objects[direction < 0 ? objects.length - 1 : 0];
+  const nearest = objects[direction < 0 ? objects.length - 1 : 0];
   return nearest === undefined
     ? null
-    : objects.find(function (object) {
-        return object.contains(nearest);
-      });
+    : objects.find((object) => object.contains(nearest));
 }
 
 /// Grows a collapsed range by the one character a delete key takes, or by
@@ -471,16 +463,16 @@ function extendForDelete(at, direction) {
   if (at.lineBreak !== undefined || !isCollapsed(at)) {
     return at;
   }
-  var place = at.start;
+  const place = at.start;
   if (place.run === null) {
     // past a line break no run follows
-    var trailing = direction < 0 ? trailingBreakOf(place.paragraph) : null;
+    const trailing = direction < 0 ? trailingBreakOf(place.paragraph) : null;
     if (trailing === null) {
       // Backspace past content no run carries, a picture, is not the key's
       if (direction < 0 && !showsNothing(place.paragraph)) {
         return null;
       }
-      var other =
+      const other =
         direction < 0
           ? paragraphBefore(place.paragraph)
           : paragraphAfter(place.paragraph);
@@ -491,8 +483,8 @@ function extendForDelete(at, direction) {
         ? boundaryBetween(other, place.paragraph)
         : boundaryBetween(place.paragraph, other);
     }
-    var last = runsOf(place.paragraph).pop();
-    var end =
+    const last = runsOf(place.paragraph).pop();
+    const end =
       last === undefined
         ? place
         : {
@@ -502,7 +494,7 @@ function extendForDelete(at, direction) {
           };
     return takingBreak(end, trailing);
   }
-  var step = function (run, offset, by) {
+  const step = function (run, offset, by) {
     return odr.editing.characterOffset(run.textContent, offset, by);
   };
   if (direction < 0) {
@@ -516,7 +508,7 @@ function extendForDelete(at, direction) {
         end: place,
       };
     }
-    var lineBefore = objectBeside(place.run, -1);
+    const lineBefore = objectBeside(place.run, -1);
     if (lineBefore !== null) {
       return takingBreak(place, lineBefore);
     }
@@ -524,7 +516,7 @@ function extendForDelete(at, direction) {
     if (holdsField(besideOf(place.run, -1))) {
       return null;
     }
-    var before = runBefore(place.run);
+    const before = runBefore(place.run);
     if (before === null) {
       return null;
     }
@@ -552,14 +544,14 @@ function extendForDelete(at, direction) {
       },
     };
   }
-  var lineAfter = objectBeside(place.run, 1);
+  const lineAfter = objectBeside(place.run, 1);
   if (lineAfter !== null) {
     return takingBreak(place, lineAfter);
   }
   if (holdsField(besideOf(place.run, 1))) {
     return null;
   }
-  var after = runAfter(place.run);
+  const after = runAfter(place.run);
   if (after === null) {
     return null;
   }
@@ -581,13 +573,13 @@ function extendForDelete(at, direction) {
 // on the word under the caret for as long as the caret stays there.
 
 // the runs the browser may write into, each with the text it held before
-var unrecorded = [];
-var compositionGesture = null;
+let unrecorded = [];
+let compositionGesture = null;
 // between its start and its end the caret is the browser's: WebKit gives a
 // composition up where a script moves it
-var composing = false;
+let composing = false;
 // where WebKit took composed text away to put the final text in
-var committing = null;
+let committing = null;
 
 /// Puts the caret into @p run, which holds no text. The browser keeps none in
 /// an empty run and would write beside it; it takes the `<br>` away as it
@@ -595,7 +587,7 @@ var committing = null;
 function caretInEmpty(run) {
   run.textContent = "";
   run.appendChild(document.createElement("br"));
-  var range = document.createRange();
+  const range = document.createRange();
   range.setStart(run, 0);
   range.collapse(true);
   selectSource(range);
@@ -604,12 +596,12 @@ function caretInEmpty(run) {
 /// Gives the browser a run to write into where the caret's line is empty: no
 /// operation can name text beside the runs.
 function openRun() {
-  var at = rangeOf({});
+  const at = rangeOf({});
   if (!at || !isCollapsed(at)) {
     return;
   }
-  var paragraph = at.start.paragraph;
-  var run = at.start.run;
+  const paragraph = at.start.paragraph;
+  let run = at.start.run;
   if (
     paragraph.textContent !== "" ||
     paragraph.querySelector("img,br[data-odr-id]")
@@ -630,7 +622,7 @@ function openRun() {
 /// writes beside the runs. Where that is refused the text goes to one end, as
 /// a composition cannot be cancelled.
 function narrowToRun() {
-  var at = rangeOf({});
+  const at = rangeOf({});
   if (
     !at ||
     (at.lineBreak === undefined &&
@@ -640,11 +632,11 @@ function narrowToRun() {
   ) {
     return;
   }
-  var run = at.lineBreak === undefined ? at.start.run : null;
-  var kept = run === null ? "" : run.textContent.slice(at.start.offset);
+  const run = at.lineBreak === undefined ? at.start.run : null;
+  const kept = run === null ? "" : run.textContent.slice(at.start.offset);
   state.gesture += 1;
-  var outside = outOfScope(at);
-  var caret = outside ? null : replaceRange(at, kept);
+  const outside = outOfScope(at);
+  const caret = outside ? null : replaceRange(at, kept);
   if (caret === null) {
     refuse(null, outside ? "outOfScope" : "range", at);
     restore(at.start.run === null ? at.end : at.start);
@@ -654,7 +646,7 @@ function narrowToRun() {
   compositionGesture = state.gesture;
   restore(caret);
   if (kept !== "") {
-    var range = document.createRange();
+    const range = document.createRange();
     range.setStart.apply(range, pointIn(at.start));
     range.setEnd.apply(range, pointIn(caret));
     selectSource(range);
@@ -662,35 +654,35 @@ function narrowToRun() {
 }
 
 function beginComposition() {
-  var view = viewAdapter();
+  const view = viewAdapter();
   if (!view) {
     if (composing) return true;
-    withView(function () {
+    withView(() => {
       narrowToRun();
       openRun();
     });
     return true;
   }
   if (view.isComposing()) return true;
-  var at = rangeOf({});
+  const at = rangeOf({});
   if (!at || outOfScope(at)) {
     refuse(null, at ? "outOfScope" : "range", at);
     return false;
   }
+  let caret;
   if (!isCollapsed(at) || at.start.run === null) {
-    var caret;
-    var run =
+    const run =
       at.lineBreak === undefined && at.boundary !== true ? at.start.run : null;
-    var from = at.start.offset;
-    var until = run === at.end.run ? at.end.offset : undefined;
-    var kept = run === null ? "" : run.textContent.slice(from, until);
-    withView(function () {
+    const from = at.start.offset;
+    const until = run === at.end.run ? at.end.offset : undefined;
+    const kept = run === null ? "" : run.textContent.slice(from, until);
+    withView(() => {
       state.gesture += 1;
       compositionGesture = state.gesture;
       // the browser writes over what is left selected, in its run
       caret = replaceRange(at, kept);
       if (caret && caret.run === null) {
-        var inserted = perform(appendRun(caret.paragraph, ""));
+        const inserted = perform(appendRun(caret.paragraph, ""));
         caret.run = inserted.run;
       }
       if (caret) restore(caret);
@@ -700,22 +692,22 @@ function beginComposition() {
       refuse(null, "range", at);
       return false;
     }
-    var to = from + kept.length;
+    const to = from + kept.length;
     if (kept !== "" && !view.selectInFragment(run, from, to)) {
       // it lies on two pages
-      withView(function () {
-        var end = { run: run, offset: to, paragraph: at.start.paragraph };
-        caret = replaceRange({ start: at.start, end: end }, "");
+      withView(() => {
+        const end = { run, offset: to, paragraph: at.start.paragraph };
+        caret = replaceRange({ start: at.start, end }, "");
         restore(caret);
       });
     }
   }
   if (view.compositionStart()) return true;
   // A native caret may sit beside a run, at the paragraph's edge.
-  var place = caret || at.start;
+  const place = caret || at.start;
   if (place.run === null) return false;
-  var selection = view.capture();
-  var point = {
+  const selection = view.capture();
+  const point = {
     element: place.run,
     offset: place.offset,
     affinity: selection && selection.focus.affinity,
@@ -731,7 +723,7 @@ function abortComposition(event) {
 }
 
 export function finishComposition() {
-  var view = viewAdapter();
+  const view = viewAdapter();
   if (!view || !view.isComposing()) return;
   root.blur();
   // Some keyboards omit compositionend when the editable host loses focus.
@@ -744,24 +736,24 @@ export function finishComposition() {
 }
 
 function watch(run) {
-  for (var i = 0; i < unrecorded.length; ++i) {
+  for (let i = 0; i < unrecorded.length; ++i) {
     if (unrecorded[i].run === run) {
       return;
     }
   }
   // WebKit takes a paragraph away with its last text
-  var places = [];
-  for (var node = run; node !== root; node = node.parentNode) {
+  const places = [];
+  for (let node = run; node !== root; node = node.parentNode) {
     places.unshift({
-      node: node,
+      node,
       parent: node.parentNode,
       next: node.nextSibling,
     });
   }
   unrecorded.push({
-    run: run,
+    run,
     paragraph: paragraphOf(run),
-    places: places,
+    places,
     before: run.textContent,
     // the first one's is what undo goes back to
     selection: unrecorded.length
@@ -773,7 +765,7 @@ function watch(run) {
 /// All runs of the paragraph: beside an empty run the browser writes into the
 /// next one that holds text.
 function watchSelection() {
-  var at = rangeOf({});
+  const at = rangeOf({});
   if (at) {
     runsOf(at.start.paragraph).forEach(watch);
     runsOf(at.end.paragraph).forEach(watch);
@@ -789,19 +781,19 @@ function putRunBack(entry) {
   }
   // it may have gone with its text still in it, and a `<br>` in its place
   entry.run.textContent = "";
-  entry.places.forEach(function (place) {
+  entry.places.forEach((place) => {
     if (place.node.parentNode !== place.parent) {
-      var next = place.next;
+      const next = place.next;
       place.parent.insertBefore(
         place.node,
         next !== null && next.parentNode === place.parent ? next : null,
       );
     }
   });
-  var paragraph = entry.paragraph;
+  const paragraph = entry.paragraph;
   Array.prototype.filter
     .call(paragraph.childNodes, isLineBox)
-    .forEach(function (box) {
+    .forEach((box) => {
       box.remove();
     });
   refreshLineBox(paragraph);
@@ -811,11 +803,11 @@ function putRunBack(entry) {
 /// away with its run; under a view the source still holds it. One undo takes
 /// both.
 function commitComposition(text) {
-  var at = committing;
-  var view = viewAdapter();
+  const at = committing;
+  const view = viewAdapter();
   committing = null;
   state.gesture = at.gesture;
-  withView(function () {
+  withView(() => {
     restore(
       replaceRange({ start: at.start, end: view ? at.end : at.start }, text),
     );
@@ -828,14 +820,14 @@ function commitComposition(text) {
 
 /// One step for what the browser wrote into the watched runs.
 export function recordWritten() {
-  var before = unrecorded.length ? unrecorded[0].selection : null;
-  var changes = [];
-  var first = null;
+  const before = unrecorded.length ? unrecorded[0].selection : null;
+  const changes = [];
+  let first = null;
   // the last first, as each goes ahead of what followed it
   unrecorded
     .slice()
     .reverse()
-    .forEach(function (entry) {
+    .forEach((entry) => {
       if (!entry.run.isConnected) {
         putRunBack(entry);
         first = entry.run;
@@ -848,9 +840,9 @@ export function recordWritten() {
   ) {
     caretInEmpty(first);
   }
-  for (var i = 0; i < unrecorded.length; ++i) {
-    var entry = unrecorded[i];
-    var after = entry.run.textContent;
+  for (let i = 0; i < unrecorded.length; ++i) {
+    const entry = unrecorded[i];
+    const after = entry.run.textContent;
     if (after === entry.before) {
       continue;
     }
@@ -861,7 +853,7 @@ export function recordWritten() {
       );
       continue;
     }
-    changes.push({ run: entry.run, before: entry.before, after: after });
+    changes.push({ run: entry.run, before: entry.before, after });
   }
   unrecorded = [];
   if (changes.length === 0) {
@@ -872,16 +864,18 @@ export function recordWritten() {
   record({
     selectionBefore: before,
     selectionAfter: viewAdapter() ? odr.documentView.capture() : null,
-    ops: changes.reduce(function (ops, change) {
-      return ops.concat(textOps(idOf(change.run), change.before, change.after));
-    }, []),
-    apply: function () {
-      changes.forEach(function (change) {
+    ops: changes.reduce(
+      (ops, change) =>
+        ops.concat(textOps(idOf(change.run), change.before, change.after)),
+      [],
+    ),
+    apply() {
+      changes.forEach((change) => {
         change.run.textContent = change.after;
       });
     },
-    revert: function () {
-      changes.forEach(function (change) {
+    revert() {
+      changes.forEach((change) => {
         change.run.textContent = change.before;
       });
     },
@@ -894,16 +888,16 @@ function onCompositionStart(event) {
   committing = null;
   state.composedMark = null;
   if (odr.editing.isEnabled()) {
-    var mark = pendingApplies(rangeOf({})) ? state.pending : null;
+    const mark = pendingApplies(rangeOf({})) ? state.pending : null;
     if (!beginComposition()) {
       abortComposition(event);
       return;
     }
     composing = true;
     watchSelection();
-    var at = mark === null ? null : rangeOf({});
+    const at = mark === null ? null : rangeOf({});
     if (at !== null && at.start.run !== null) {
-      state.composedMark = { mark: mark, start: at.start };
+      state.composedMark = { mark, start: at.start };
       dropPending();
     }
   }
@@ -911,7 +905,7 @@ function onCompositionStart(event) {
 
 function onInput(event) {
   if (odr.editing.isEnabled()) {
-    var view = viewAdapter();
+    const view = viewAdapter();
     // the view may have lost the run, and the final text is to come
     if (view && committing) return;
     if (view) view.compositionSync();
@@ -927,7 +921,7 @@ function onInput(event) {
 function onCompositionEnd() {
   composing = false;
   if (odr.editing.isEnabled()) {
-    var view = viewAdapter();
+    const view = viewAdapter();
     // taken away, and nothing put in
     if (view && committing) commitComposition("");
     if (view) view.compositionSync();
@@ -942,9 +936,9 @@ function onCompositionEnd() {
 /// Puts the mark that waited for the composed text on it, as one undo with
 /// the text.
 function markComposed() {
-  var composed = state.composedMark;
+  const composed = state.composedMark;
   state.composedMark = null;
-  var at = composed === null ? null : rangeOf({});
+  const at = composed === null ? null : rangeOf({});
   if (
     at === null ||
     !isCollapsed(at) ||
@@ -957,8 +951,8 @@ function markComposed() {
   // a save may have emptied the log since
   state.gesture =
     done.length > 0 ? done[done.length - 1].gesture : state.gesture + 1;
-  withView(function () {
-    var marked = markRange(
+  withView(() => {
+    const marked = markRange(
       { start: composed.start, end: at.start },
       composed.mark,
     );
@@ -973,7 +967,7 @@ function onBeforeInput(event) {
     beforeInput(event);
     return;
   }
-  withView(function () {
+  withView(() => {
     beforeInput(event);
   });
   if (event.defaultPrevented) {
@@ -984,31 +978,31 @@ function onBeforeInput(event) {
 /// Scrolls as far as the caret needs: the browser does so only for text it
 /// writes itself. A selection may end far from what the reader looks at.
 function revealCaret() {
-  var selection = window.getSelection();
+  const selection = window.getSelection();
   if (!selection.isCollapsed || selection.rangeCount === 0) {
     return;
   }
-  var caret = document.createRange();
+  const caret = document.createRange();
   caret.setStart(selection.focusNode, selection.focusOffset);
-  var node = caret.startContainer;
+  const node = caret.startContainer;
   // an empty line has no rect of its own
-  var measured =
+  const measured =
     caret.getClientRects().length > 0
       ? caret
       : node.nodeType === 1
         ? node
         : node.parentElement;
-  var rect = odr.getViewportRect
+  const rect = odr.getViewportRect
     ? odr.getViewportRect(measured)
     : measured.getBoundingClientRect();
   // an on-screen keyboard shrinks only the visual viewport
-  var shown = window.visualViewport;
-  var top = shown ? shown.offsetTop : 0;
-  var left = shown ? shown.offsetLeft : 0;
-  var bottom = top + (shown ? shown.height : window.innerHeight);
-  var right = left + (shown ? shown.width : window.innerWidth);
-  var x = past(rect.left, rect.right, left, right);
-  var y = past(rect.top, rect.bottom, top, bottom);
+  const shown = window.visualViewport;
+  const top = shown ? shown.offsetTop : 0;
+  const left = shown ? shown.offsetLeft : 0;
+  const bottom = top + (shown ? shown.height : window.innerHeight);
+  const right = left + (shown ? shown.width : window.innerWidth);
+  const x = past(rect.left, rect.right, left, right);
+  const y = past(rect.top, rect.bottom, top, bottom);
   if (x !== 0 || y !== 0) {
     window.scrollBy({ left: x, top: y, behavior: "instant" });
   }
@@ -1023,8 +1017,8 @@ function beforeInput(event) {
   // what the browser wrote before this is a gesture of its own
   recordWritten();
   state.gesture += 1;
-  var type = event.inputType;
-  var at = rangeOf(event);
+  const type = event.inputType;
+  const at = rangeOf(event);
 
   if (!odr.editing.isEnabled()) {
     refuse(event, "readOnly", at);
@@ -1076,13 +1070,13 @@ function beforeInput(event) {
 
   // a selected object goes with a delete and takes no text; alone in its
   // paragraph it has no run to name it by
-  var alone =
+  const alone =
     at === null ||
     (at.lineBreak === undefined &&
       at.boundary !== true &&
       at.start.run === null &&
       samePlace(at.start, at.end));
-  var whole = alone ? selectedWhole() : null;
+  const whole = alone ? selectedWhole() : null;
   if (at === null || whole !== null) {
     if (whole !== null) {
       event.preventDefault();
@@ -1103,17 +1097,17 @@ function beforeInput(event) {
     // Enter in an empty item ends the list there, as Word does
     if (isCollapsed(at) && isBare(at.start.paragraph)) {
       event.preventDefault();
-      var paragraph = at.start.paragraph;
+      const paragraph = at.start.paragraph;
       // a nested one goes a level higher first
       if (listOf(paragraph).level > 0) {
         shiftLevels([paragraph], -1, at);
         return;
       }
       perform(setParagraphList(paragraph, null));
-      restore({ paragraph: paragraph, run: null, offset: 0 });
+      restore({ paragraph, run: null, offset: 0 });
       return;
     }
-    var split = splitAt(at);
+    const split = splitAt(at);
     if (split === null) {
       refuse(event, "range", at);
       return;
@@ -1128,7 +1122,7 @@ function beforeInput(event) {
       refuse(event, "outOfScope", at);
       return;
     }
-    var broken = breakLineAt(at);
+    const broken = breakLineAt(at);
     if (broken === null) {
       refuse(event, "range", at);
       return;
@@ -1139,7 +1133,7 @@ function beforeInput(event) {
   }
 
   if (type === "insertFromPaste") {
-    var pasted = event.dataTransfer
+    const pasted = event.dataTransfer
       ? event.dataTransfer.getData("text/plain")
       : null;
     if (pasted === null) {
@@ -1162,7 +1156,7 @@ function beforeInput(event) {
     return;
   }
 
-  var property = toggling[type];
+  const property = toggling[type];
   if (property !== undefined) {
     // the browser's own mark is never taken
     event.preventDefault();
@@ -1180,7 +1174,7 @@ function beforeInput(event) {
     return;
   }
 
-  var alignment = aligning[type];
+  const alignment = aligning[type];
   if (alignment !== undefined) {
     event.preventDefault();
     if (!odr.takesKeys("shortcuts")) {
@@ -1194,14 +1188,14 @@ function beforeInput(event) {
     return;
   }
 
-  var text = replacing[type];
+  const text = replacing[type];
   if (text === undefined) {
     refuse(event, "unsupportedEdit", at);
     return;
   }
 
   // Backspace at the start of an item takes its marker away first
-  var opening = at.start.paragraph;
+  const opening = at.start.paragraph;
   if (
     type === "deleteContentBackward" &&
     isCollapsed(at) &&
@@ -1218,7 +1212,7 @@ function beforeInput(event) {
     return;
   }
 
-  var covering =
+  const covering =
     extending[type] === undefined ? at : extendForDelete(at, extending[type]);
   if (covering === null) {
     // nothing to take: the key does nothing rather than being refused
@@ -1231,7 +1225,7 @@ function beforeInput(event) {
     return;
   }
 
-  var caret = typeOver(covering, text(event), at);
+  const caret = typeOver(covering, text(event), at);
   if (caret === null) {
     refuse(event, "range", at);
     return;
@@ -1243,7 +1237,7 @@ function beforeInput(event) {
 /// Writes @p typed over @p covering, in the style marked at @p at for the
 /// next character; the caret after it, null where the range refuses it.
 export function typeOver(covering, typed, at) {
-  var caret = replaceRange(covering, typed);
+  const caret = replaceRange(covering, typed);
   if (caret === null || typed === "" || !pendingApplies(at)) {
     return caret;
   }
@@ -1256,7 +1250,7 @@ export function typeOver(covering, typed, at) {
 }
 
 // a marker that a space typed after it, at a paragraph's start, makes a list
-var listMarkers = {
+const listMarkers = {
   "-": "unordered",
   "*": "unordered",
   "1.": "ordered",
@@ -1267,7 +1261,7 @@ var listMarkers = {
 /// space just typed after it, as markdown and Word do, and answers the
 /// caret then; null where it does not. Undo brings the marker back.
 function listShortcut(caret) {
-  var paragraph = caret.paragraph;
+  const paragraph = caret.paragraph;
   if (
     caret.run === null ||
     listOf(paragraph) !== null ||
@@ -1278,10 +1272,10 @@ function listShortcut(caret) {
   ) {
     return null;
   }
-  var typed = caret.run.textContent.slice(0, caret.offset);
-  var type = listMarkers[typed.slice(0, -1)];
-  var at = { start: caret, end: caret };
-  var first = done.length;
+  const typed = caret.run.textContent.slice(0, caret.offset);
+  const type = listMarkers[typed.slice(0, -1)];
+  const at = { start: caret, end: caret };
+  const first = done.length;
   if (
     typed.slice(-1) !== " " ||
     type === undefined ||
@@ -1292,14 +1286,14 @@ function listShortcut(caret) {
   }
   // in the gesture `format` opened, so one undo takes both back
   done[first].caretBefore = caret;
-  var marker = { run: caret.run, offset: 0, paragraph: paragraph };
+  const marker = { run: caret.run, offset: 0, paragraph };
   return replaceRange({ start: marker, end: caret }, "");
 }
 
 /// A paste is its lines: the first replaces the selection, each one after
 /// it opens a paragraph.
 function paste(at, pasted) {
-  var lines = pasted.split(/\r\n|\r|\n/);
+  const lines = pasted.split(/\r\n|\r|\n/);
   // refused before anything changes
   if (
     lines.length > 1 &&
@@ -1309,11 +1303,11 @@ function paste(at, pasted) {
   ) {
     return false;
   }
-  var caret = replaceRange(at, lines[0]);
+  let caret = replaceRange(at, lines[0]);
   if (caret === null) {
     return false;
   }
-  for (var i = 1; i < lines.length; ++i) {
+  for (let i = 1; i < lines.length; ++i) {
     caret = splitAt({ start: caret, end: caret });
     if (caret !== null && lines[i] !== "") {
       caret = replaceRange({ start: caret, end: caret }, lines[i]);

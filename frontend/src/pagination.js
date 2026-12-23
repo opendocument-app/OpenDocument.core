@@ -2,27 +2,27 @@
 
 import { odr } from "./odr";
 
-var view;
-var root;
-var original;
-var textMap;
-var range;
-var boundary;
-var templates = Object.create(null),
+let view;
+let root;
+let original;
+let textMap;
+let range;
+let boundary;
+let templates = Object.create(null),
   sources = new WeakMap();
-var options;
-var column;
-var pending;
-var queue = [],
+let options;
+let column;
+let pending;
+let queue = [],
   pages = [],
   index = 0,
   oversized = 0;
-var current = null,
+let current = null,
   frame = 0,
   timer = 0,
   active = false,
   pendingBreak = false;
-var restartKey = "root",
+let restartKey = "root",
   searching = false,
   printing = false,
   restartPending = false,
@@ -30,22 +30,22 @@ var restartKey = "root",
   started = false;
 // Until the first pages fill the viewport, at their fit: what shows before
 // is the source unfitted, or a page about to be scaled.
-var opening;
-var wasColumn;
-var wasBackdrop;
-var loadedImages = new Set();
+let opening;
+let wasColumn;
+let wasBackdrop;
+const loadedImages = new Set();
 // Under `single`, the page shown and one asked for past those laid out,
 // which `viewport.js` states.
-var single;
-var shownPage = 0,
+let single;
+let shownPage = 0,
   wantedPage = -1;
 // The block and the offset in it a reading position asked for.
-var wantedText = null;
+let wantedText = null;
 
 function state() {
   return {
     enabled: options.enabled,
-    active: active,
+    active,
     complete: active && index === queue.length,
     pageCount: pages.length,
     processedBlocks: index,
@@ -54,10 +54,8 @@ function state() {
   };
 }
 function report() {
-  var detail = state();
-  document.dispatchEvent(
-    new CustomEvent("odr-pagination-change", { detail: detail }),
-  );
+  const detail = state();
+  document.dispatchEvent(new CustomEvent("odr-pagination-change", { detail }));
   if (opening && !active) reveal();
   if (typeof odr.onPaginationChange === "function")
     odr.onPaginationChange(detail);
@@ -79,13 +77,13 @@ function revealing(pass) {
   };
 }
 function nodes() {
-  var result = [];
+  const result = [];
   original
     .querySelectorAll(".odr-text-flow, .odr-page-inner")
-    .forEach(function (container) {
-      var content =
+    .forEach((container) => {
+      const content =
         container.querySelector(":scope > .odr-page-body") || container;
-      Array.prototype.forEach.call(content.childNodes, function (node) {
+      Array.prototype.forEach.call(content.childNodes, (node) => {
         if (
           node.nodeType === 1 &&
           !node.matches(
@@ -100,16 +98,16 @@ function nodes() {
 // Legacy fallback page boxes must not become paragraph boundaries in the model.
 function normalizeSource() {
   if (original.querySelector(".odr-text-flow")) return;
-  var flow = document.createElement("div");
+  const flow = document.createElement("div");
   flow.className = "odr-text-flow";
-  original.querySelectorAll(".odr-page-inner").forEach(function (inner, group) {
-    var content = inner.querySelector(":scope > .odr-page-body") || inner;
-    var children = Array.from(content.children).filter(function (n) {
-      return !n.matches(".odr-page-header, .odr-page-footer");
-    });
+  original.querySelectorAll(".odr-page-inner").forEach((inner, group) => {
+    const content = inner.querySelector(":scope > .odr-page-body") || inner;
+    const children = Array.from(content.children).filter(
+      (n) => !n.matches(".odr-page-header, .odr-page-footer"),
+    );
     if (group && children.length)
       children[0].setAttribute("data-odr-flow-break", "");
-    children.forEach(function (n) {
+    children.forEach((n) => {
       flow.appendChild(n);
     });
   });
@@ -121,11 +119,11 @@ function normalizeSource() {
 /// The blocks there are now. One a list item or a cell took in is none, so
 /// `sources` drops it: a point in it belongs to the block around it.
 function collect() {
-  var known = sources;
+  const known = sources;
   sources = new WeakMap();
-  return nodes().map(function (node) {
-    var item = known.get(node) || {
-      node: node,
+  return nodes().map((node) => {
+    const item = known.get(node) || {
+      node,
       offset: 0,
       views: [],
       tail: null,
@@ -135,15 +133,15 @@ function collect() {
   });
 }
 function fragment(item, start, end) {
-  var clone;
+  let clone;
   if (start === 0 && end === item.map.length) clone = item.node.cloneNode(true);
   else {
-    var selected = range(item.map, start, end),
+    let selected = range(item.map, start, end),
       contents = selected.cloneContents();
-    var ancestor = selected.commonAncestorContainer;
+    let ancestor = selected.commonAncestorContainer;
     if (ancestor.nodeType === 3) ancestor = ancestor.parentNode;
     while (ancestor !== item.node) {
-      var wrapper = ancestor.cloneNode(false);
+      const wrapper = ancestor.cloneNode(false);
       wrapper.appendChild(contents);
       contents = wrapper;
       ancestor = ancestor.parentNode;
@@ -163,14 +161,13 @@ function fragment(item, start, end) {
 // measuring a page does not lay out every block still after it. Chrome also
 // walks every `content-visibility` element on each style update, which is
 // why the chunks carry it rather than each block.
-var chunkSize = 64;
+const chunkSize = 64;
 function estimate(chunk) {
   // 3em a block until the chunk is shown, then the size it was shown at
-  chunk.style.containIntrinsicBlockSize =
-    "auto " + 3 * chunk.childElementCount + "em";
+  chunk.style.containIntrinsicBlockSize = `auto ${3 * chunk.childElementCount}em`;
 }
 function appendPending(node) {
-  var chunk = pending.lastElementChild;
+  let chunk = pending.lastElementChild;
   if (!chunk || chunk.childElementCount >= chunkSize) {
     chunk = document.createElement("div");
     chunk.className = "odr-pagination-chunk";
@@ -180,7 +177,7 @@ function appendPending(node) {
   estimate(chunk);
 }
 function leavePending(node) {
-  var chunk = node.parentNode;
+  const chunk = node.parentNode;
   node.remove();
   if (chunk && chunk.parentNode === pending) {
     if (chunk.firstChild) estimate(chunk);
@@ -190,7 +187,7 @@ function leavePending(node) {
 /// The pending block after @p node, across chunks.
 function nextPending(node) {
   if (node.nextSibling) return node.nextSibling;
-  for (var c = node.parentNode.nextSibling; c; c = c.nextSibling) {
+  for (let c = node.parentNode.nextSibling; c; c = c.nextSibling) {
     if (c.firstChild) return c.firstChild;
   }
   return null;
@@ -226,11 +223,11 @@ function fits() {
 }
 /// The first offset in @p map whose glyph ends below @p limit.
 function firstAfter(map, limit) {
-  var low = 0,
+  let low = 0,
     high = map.length;
   while (low < high) {
-    var middle = (low + high) >> 1;
-    var rect = range(map, 0, middle + 1).getBoundingClientRect();
+    const middle = (low + high) >> 1;
+    const rect = range(map, 0, middle + 1).getBoundingClientRect();
     if (rect.bottom <= limit + 0.1) low = middle + 1;
     else high = middle;
   }
@@ -238,7 +235,7 @@ function firstAfter(map, limit) {
 }
 function paragraph(item) {
   if (!item.map.length) return false;
-  var start = item.offset,
+  let start = item.offset,
     end = Math.min(item.map.length, start + 512),
     shown;
   while (true) {
@@ -249,17 +246,17 @@ function paragraph(item) {
     end = Math.min(item.map.length, start + (end - start) * 2);
   }
   if (!fits()) {
-    var map = textMap(shown);
-    var cut = firstAfter(map, current.body.getBoundingClientRect().bottom);
+    const map = textMap(shown);
+    let cut = firstAfter(map, current.body.getBoundingClientRect().bottom);
     if (cut < map.length) {
       // Different fonts can have different glyph bottoms on the same line.
-      var overflowing = range(map, cut, cut + 1).getBoundingClientRect();
+      const overflowing = range(map, cut, cut + 1).getBoundingClientRect();
       cut = firstAfter(map, overflowing.top);
     }
     // A glyph can fit while its line box does not. Retain only whole lines.
     while (cut > 0) {
-      var last = range(map, cut - 1, cut).getBoundingClientRect();
-      var candidate = fragment(item, start, start + cut);
+      const last = range(map, cut - 1, cut).getBoundingClientRect();
+      const candidate = fragment(item, start, start + cut);
       shown.replaceWith(candidate);
       if (fits()) {
         shown = candidate;
@@ -267,7 +264,7 @@ function paragraph(item) {
         break;
       }
       candidate.replaceWith(shown);
-      var earlier = firstAfter(map, last.top);
+      const earlier = firstAfter(map, last.top);
       // Zero-height glyphs may offer no earlier line boundary.
       cut = earlier < cut ? earlier : 0;
     }
@@ -292,36 +289,36 @@ function viewportRect(node) {
 /// Restores the scroll position after layout. With @p anchored, it follows
 /// the text at the top of the viewport; otherwise it keeps the offset.
 function readingPosition(anchored) {
-  var scrollLeft = window.scrollX,
+  const scrollLeft = window.scrollX,
     scrollTop = window.scrollY;
-  var point = null;
+  let point = null;
   if (anchored) {
-    var x = window.innerWidth / 2,
+    const x = window.innerWidth / 2,
       y = Math.min(80, window.innerHeight / 4);
-    var caret = document.caretPositionFromPoint
+    const caret = document.caretPositionFromPoint
       ? document.caretPositionFromPoint(x, y)
       : null;
-    var r =
+    const r =
       !caret && document.caretRangeFromPoint
         ? document.caretRangeFromPoint(x, y)
         : null;
-    var node = caret ? caret.offsetNode : r && r.startContainer;
-    var offset = caret ? caret.offset : r && r.startOffset;
+    const node = caret ? caret.offsetNode : r && r.startContainer;
+    const offset = caret ? caret.offset : r && r.startOffset;
     point = node && view.sourcePoint(node, offset);
   }
   function top() {
-    var at = point && projectedPoint(point);
+    const at = point && projectedPoint(point);
     if (!at || pending.contains(at[0])) return null;
-    var probe = document.createRange();
+    const probe = document.createRange();
     probe.setStart(at[0], at[1]);
     probe.collapse(true);
-    var rect = viewportRect(probe);
+    const rect = viewportRect(probe);
     return rect.height ? rect.top : null;
   }
-  var before = top();
+  const before = top();
   function restore() {
-    var after = top();
-    var targetTop =
+    const after = top();
+    const targetTop =
       before !== null && after !== null
         ? window.scrollY + after - before
         : scrollTop;
@@ -339,24 +336,24 @@ function readingPosition(anchored) {
   return restore;
 }
 function blockOf(point) {
-  var block = point.element;
+  let block = point.element;
   while (block && !sources.has(block)) block = block.parentElement;
   return block && sources.get(block);
 }
 function projectedPoint(point) {
   if (!point.element || !original.contains(point.element)) return null;
-  var item = blockOf(point);
+  const item = blockOf(point);
   if (!item) return null;
-  var positions = item.views.concat(item.tail ? [item.tail] : []),
+  let positions = item.views.concat(item.tail ? [item.tail] : []),
     fallback = null;
-  for (var i = 0; i < positions.length; ++i) {
-    var shown = positions[i];
+  for (let i = 0; i < positions.length; ++i) {
+    const shown = positions[i];
     if (!shown.isConnected) continue;
-    var candidates = [shown].concat(
+    const candidates = [shown].concat(
       Array.from(shown.querySelectorAll("[data-odr-source-id]")),
     );
-    for (var j = 0; j < candidates.length; ++j) {
-      var record = view.mapping(candidates[j]);
+    for (let j = 0; j < candidates.length; ++j) {
+      const record = view.mapping(candidates[j]);
       if (
         !record ||
         record.source !== point.element ||
@@ -364,7 +361,7 @@ function projectedPoint(point) {
         point.offset > record.end
       )
         continue;
-      var result = boundary(
+      const result = boundary(
         textMap(candidates[j]),
         point.offset - record.start,
       );
@@ -389,7 +386,7 @@ function busy() {
 }
 function restartLater(delay) {
   clearTimeout(timer);
-  timer = setTimeout(function () {
+  timer = setTimeout(() => {
     timer = 0;
     layOut();
   }, delay);
@@ -412,9 +409,9 @@ function stop() {
   leaving();
   if (view.finishComposition) view.finishComposition();
   pause();
-  var selection = view.capture();
+  const selection = view.capture();
   active = false;
-  pages.forEach(function (p) {
+  pages.forEach((p) => {
     p.node.remove();
   });
   pages = [];
@@ -422,14 +419,14 @@ function stop() {
   oversized = 0;
   pending.textContent = "";
   column.style.removeProperty("min-height");
-  queue.forEach(function (item) {
+  queue.forEach((item) => {
     item.views = [];
     item.tail = null;
   });
   original.hidden = false;
   original.removeAttribute("contenteditable");
   original.removeAttribute("aria-hidden");
-  original.querySelectorAll("[data-odr-source-bookmark]").forEach(function (n) {
+  original.querySelectorAll("[data-odr-source-bookmark]").forEach((n) => {
     n.id = n.getAttribute("data-odr-source-bookmark");
     n.removeAttribute("data-odr-source-bookmark");
   });
@@ -439,7 +436,7 @@ function stop() {
   view.discardRecords();
   view.restore(selection);
 }
-var layOut;
+let layOut;
 function decorations() {
   root.classList.toggle("odr-pagination-borders", options.showPageBorders);
   root.classList.toggle("odr-pagination-animate", options.animate);
@@ -447,31 +444,31 @@ function decorations() {
     document.body.classList.toggle("odr-background", options.showPageBorders);
 }
 function page(key) {
-  var template = templates[key] || templates.root;
-  var node = template.content.firstElementChild.cloneNode(true);
+  const template = templates[key] || templates.root;
+  const node = template.content.firstElementChild.cloneNode(true);
   if (opening || replacingPages > 0) {
     node.style.animation = "none";
     if (replacingPages > 0) --replacingPages;
   }
-  node.querySelectorAll("[data-odr-marginal]").forEach(function (placeholder) {
-    var marginal = root.querySelector(
-      'template[data-odr-marginal-template="' +
-        placeholder.getAttribute("data-odr-marginal") +
-        '"]',
+  node.querySelectorAll("[data-odr-marginal]").forEach((placeholder) => {
+    const marginal = root.querySelector(
+      `template[data-odr-marginal-template="${placeholder.getAttribute(
+        "data-odr-marginal",
+      )}"]`,
     );
     if (marginal) placeholder.replaceWith(marginal.content.cloneNode(true));
   });
   node
     .querySelectorAll(".odr-pagination-header, .odr-pagination-footer")
-    .forEach(function (margin) {
+    .forEach((margin) => {
       margin.setAttribute("contenteditable", "false");
     });
-  node.querySelectorAll("[id]").forEach(function (n) {
+  node.querySelectorAll("[id]").forEach((n) => {
     n.removeAttribute("id");
   });
   column.insertBefore(node, pending);
   current = {
-    node: node,
+    node,
     body: node.querySelector(".odr-pagination-body"),
     layout: template.getAttribute("data-odr-page-template"),
     next: template.getAttribute("data-odr-next-layout"),
@@ -481,16 +478,16 @@ function page(key) {
     checkpoint: {
       item: queue[index],
       offset: queue[index] ? queue[index].offset : 0,
-      pendingBreak: pendingBreak,
+      pendingBreak,
     },
   };
   pages.push(current);
-  pending.style.width = current.body.offsetWidth + "px";
+  pending.style.width = `${current.body.offsetWidth}px`;
   return current;
 }
 /// Where the text laid out so far ends, in the viewport.
 function written() {
-  var last = current.body.lastElementChild;
+  const last = current.body.lastElementChild;
   return last ? viewportRect(last).bottom : viewportRect(current.body).top;
 }
 function force(value) {
@@ -507,24 +504,22 @@ function near() {
   return viewportRect(current.node).bottom < window.innerHeight * 3;
 }
 function laidOut(item, offset) {
-  var at = queue.indexOf(item);
+  const at = queue.indexOf(item);
   return at < index || (at === index && offset < item.offset);
 }
 /// What shows the text at @p offset of the block @p element. Null where it
 /// is not laid out yet, which this asks for; null as @p element ends that.
 function reach(element, offset) {
-  var item = element && sources.get(element);
+  const item = element && sources.get(element);
   wantedText = null;
   if (!active || !item) return null;
   if (!laidOut(item, offset)) {
-    wantedText = { item: item, offset: offset };
+    wantedText = { item, offset };
     schedule();
     return null;
   }
   return (
-    item.views.find(function (shown) {
-      return view.mapping(shown).end > offset;
-    }) ||
+    item.views.find((shown) => view.mapping(shown).end > offset) ||
     item.views[item.views.length - 1] ||
     null
   );
@@ -537,7 +532,7 @@ function schedule() {
     (current !== null && index === queue.length)
   )
     return;
-  frame = requestAnimationFrame(function () {
+  frame = requestAnimationFrame(() => {
     step();
     busy();
   });
@@ -545,7 +540,7 @@ function schedule() {
 }
 /// Lays out for a frame's budget, and whatever that takes up to @p required,
 /// however far from the viewport.
-var step;
+let step;
 /// With @p change, a change of style to make once the reading position is
 /// taken.
 function update(records, selection, change) {
@@ -559,33 +554,33 @@ function update(records, selection, change) {
     return;
   }
   // Removing page boxes can immediately clamp the browser's scroll offset.
-  var restorePosition = readingPosition(true);
+  const restorePosition = readingPosition(true);
   if (change) change();
   // Keep the scroll range until budgeted reflow has rebuilt the visible pages.
-  column.style.minHeight = column.offsetHeight + "px";
+  column.style.minHeight = `${column.offsetHeight}px`;
   pause();
-  var changed = new Set(),
+  let changed = new Set(),
     old = queue,
     next = collect(),
     nextSet = new Set(next),
     earliest = old.length;
-  var textOnly = true;
+  let textOnly = true;
   function touch(node) {
     for (
-      var n = node.nodeType === 1 ? node : node.parentNode;
+      let n = node.nodeType === 1 ? node : node.parentNode;
       n && n !== original;
       n = n.parentNode
     ) {
-      var item = sources.get(n);
+      const item = sources.get(n);
       if (item) {
         changed.add(item);
-        var at = old.indexOf(item);
+        const at = old.indexOf(item);
         if (at >= 0) earliest = Math.min(earliest, at);
         return;
       }
     }
   }
-  records.forEach(function (r) {
+  records.forEach((r) => {
     if (
       r.type !== "characterData" &&
       !(
@@ -593,13 +588,11 @@ function update(records, selection, change) {
         r.target.nodeName === "X-S" &&
         Array.from(r.addedNodes)
           .concat(Array.from(r.removedNodes))
-          .every(function (n) {
-            return n.nodeType === 3;
-          })
+          .every((n) => n.nodeType === 3)
       )
     )
       textOnly = false;
-    var target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+    const target = r.target.nodeType === 1 ? r.target : r.target.parentElement;
     if (
       target &&
       (target.closest("style") ||
@@ -611,18 +604,18 @@ function update(records, selection, change) {
     Array.from(r.removedNodes || []).forEach(touch);
     Array.from(r.addedNodes || []).forEach(touch);
   });
-  for (var i = 0; i < Math.max(old.length, next.length); ++i) {
+  for (let i = 0; i < Math.max(old.length, next.length); ++i) {
     if (old[i] !== next[i]) {
       earliest = Math.min(earliest, i);
       break;
     }
   }
-  var pageIndex = pages.length - 1;
+  let pageIndex = pages.length - 1;
   if (old[earliest] && old[earliest].views.length) {
-    var affected = old[earliest],
+    let affected = old[earliest],
       firstView = affected.views[0];
     if (textOnly && !affected.node.querySelector("br")) {
-      var before = affected.text,
+      let before = affected.text,
         after = affected.node.textContent,
         prefix = 0;
       while (
@@ -631,45 +624,39 @@ function update(records, selection, change) {
         before[prefix] === after[prefix]
       )
         ++prefix;
-      var fragmentIndex = affected.views.findIndex(function (n) {
-        return view.mapping(n).end >= prefix;
-      });
+      const fragmentIndex = affected.views.findIndex(
+        (n) => view.mapping(n).end >= prefix,
+      );
       if (fragmentIndex >= 0) firstView = affected.views[fragmentIndex];
     }
-    var first = firstView.closest(".odr-pagination-page");
-    pageIndex = pages.findIndex(function (p) {
-      return p.node === first;
-    });
+    const first = firstView.closest(".odr-pagination-page");
+    pageIndex = pages.findIndex((p) => p.node === first);
   }
   // A smaller block may now fit in the unused space on the preceding page.
   pageIndex = Math.max(0, pageIndex - 1);
   while (pageIndex > 0 && next.indexOf(pages[pageIndex].checkpoint.item) < 0)
     --pageIndex;
   // The first page starts at the first block, which may be a new one.
-  var checkpoint =
+  const checkpoint =
     pageIndex > 0
       ? pages[pageIndex].checkpoint
       : { item: next[0], offset: 0, pendingBreak: false };
   restartKey = pageIndex > 0 ? pages[pageIndex].layout : "root";
   index = Math.max(0, next.indexOf(checkpoint.item));
   replacingPages = pages.length - pageIndex;
-  pages.splice(pageIndex).forEach(function (p) {
+  pages.splice(pageIndex).forEach((p) => {
     p.node.remove();
   });
-  oversized = pages.filter(function (p) {
-    return p.oversized;
-  }).length;
-  old.forEach(function (item) {
-    item.views = item.views.filter(function (n) {
-      return n.isConnected;
-    });
+  oversized = pages.filter((p) => p.oversized).length;
+  old.forEach((item) => {
+    item.views = item.views.filter((n) => n.isConnected);
     if (!nextSet.has(item)) dropTail(item);
   });
   queue = next;
   current = null;
   pendingBreak = checkpoint.pendingBreak;
-  for (var j = index; j < queue.length; ++j) {
-    var item = queue[j],
+  for (let j = index; j < queue.length; ++j) {
+    const item = queue[j],
       offset = j === index ? checkpoint.offset : 0;
     item.needsPage = false;
     item.after = undefined;
@@ -683,11 +670,11 @@ function update(records, selection, change) {
     item.offset = offset;
   }
   // New tails go in as one batch per run, before the tail that follows them.
-  var following = null,
+  let following = null,
     batch = null;
   function place() {
     if (batch === null) return;
-    var first = batch.firstChild;
+    const first = batch.firstChild;
     if (following) {
       following.parentNode.insertBefore(batch, following);
       estimate(following.parentNode);
@@ -697,8 +684,8 @@ function update(records, selection, change) {
     following = first;
     batch = null;
   }
-  for (var k = queue.length - 1; k >= index; --k) {
-    var remaining = queue[k].tail;
+  for (let k = queue.length - 1; k >= index; --k) {
+    const remaining = queue[k].tail;
     if (!remaining) continue;
     if (!remaining.parentNode) {
       batch = batch || document.createDocumentFragment();
@@ -707,7 +694,7 @@ function update(records, selection, change) {
     }
     place();
     if (nextPending(remaining) !== following) {
-      var chunk = remaining.parentNode;
+      const chunk = remaining.parentNode;
       if (following) following.parentNode.insertBefore(remaining, following);
       else appendPending(remaining);
       if (following) estimate(following.parentNode);
@@ -719,8 +706,8 @@ function update(records, selection, change) {
   place();
   // Render the affected visible area now; distant pages remain frame-budgeted.
   // The line being typed on cannot wait: a browser scrolls to the caret.
-  var typedOn = selection && blockOf(selection.focus);
-  var reading = change && restorePosition.point;
+  const typedOn = selection && blockOf(selection.focus);
+  const reading = change && restorePosition.point;
   step(
     restorePosition,
     changed.has(typedOn) ? typedOn : reading ? blockOf(reading) : null,
@@ -733,28 +720,26 @@ function invalidate() {
   if (active) restartLater(100);
 }
 function copy(event) {
-  var s = window.getSelection();
+  const s = window.getSelection();
   if (!active || !s || s.isCollapsed || !event.clipboardData) return;
-  var selected = view.inputRange(s.getRangeAt(0));
+  const selected = view.inputRange(s.getRangeAt(0));
   if (!selected) return;
-  var contents = selected.cloneContents();
-  var plainFragment = contents.cloneNode(true);
-  plainFragment.querySelectorAll("br").forEach(function (br) {
+  const contents = selected.cloneContents();
+  const plainFragment = contents.cloneNode(true);
+  plainFragment.querySelectorAll("br").forEach((br) => {
     br.replaceWith("\n");
   });
-  var paragraphs = plainFragment.querySelectorAll("x-p");
-  var plain = paragraphs.length
+  const paragraphs = plainFragment.querySelectorAll("x-p");
+  const plain = paragraphs.length
     ? Array.from(paragraphs)
-        .map(function (p) {
-          return p.textContent;
-        })
+        .map((p) => p.textContent)
         .join("\n")
     : plainFragment.textContent;
-  var holder = document.createElement("div");
+  const holder = document.createElement("div");
   holder.appendChild(contents);
   holder
     .querySelectorAll("[data-odr-id], [data-odr-source-bookmark]")
-    .forEach(function (n) {
+    .forEach((n) => {
       n.removeAttribute("data-odr-id");
       n.removeAttribute("data-odr-source-bookmark");
     });
@@ -763,7 +748,7 @@ function copy(event) {
   event.preventDefault();
   return true;
 }
-var width;
+let width;
 
 function start() {
   view = odr.documentView;
@@ -773,11 +758,9 @@ function start() {
   textMap = view.textMap;
   range = view.range;
   boundary = view.boundary;
-  root
-    .querySelectorAll("template[data-odr-page-template]")
-    .forEach(function (t) {
-      templates[t.getAttribute("data-odr-page-template")] = t;
-    });
+  root.querySelectorAll("template[data-odr-page-template]").forEach((t) => {
+    templates[t.getAttribute("data-odr-page-template")] = t;
+  });
   options = {
     enabled: root.getAttribute("data-odr-pagination") === "true",
     explicitBreaks: root.getAttribute("data-odr-page-breaks") !== "false",
@@ -794,8 +777,8 @@ function start() {
   wasColumn = root.classList.contains("odr-pages");
   wasBackdrop = wasColumn && document.body.classList.contains("odr-background");
   single = document.body.getAttribute("data-odr-page-layout") === "single";
-  layOut = revealing(function () {
-    var first = !started;
+  layOut = revealing(() => {
+    const first = !started;
     started = true;
     if (view.isComposing()) {
       restartPending = true;
@@ -804,16 +787,16 @@ function start() {
     }
     if (!first && !active) leaving();
     restartPending = false;
-    var selection = view.capture();
+    const selection = view.capture();
     // a relayout replaces pages already seen, which fade in only once
-    var shown = pages.length;
+    const shown = pages.length;
     stop();
     if (!options.enabled || printing || searching) {
       report();
       return;
     }
     normalizeSource();
-    original.querySelectorAll("[id]").forEach(function (n) {
+    original.querySelectorAll("[id]").forEach((n) => {
       n.setAttribute("data-odr-source-bookmark", n.id);
       n.removeAttribute("id");
     });
@@ -822,7 +805,7 @@ function start() {
     pendingBreak = false;
     restartKey = "root";
     replacingPages = shown;
-    queue.forEach(function (item) {
+    queue.forEach((item) => {
       item.map = textMap(item.node);
       item.text = item.node.textContent;
       item.offset = 0;
@@ -843,22 +826,22 @@ function start() {
     schedule();
     report();
   });
-  step = revealing(function (restorePosition, required) {
+  step = revealing((restorePosition, required) => {
     frame = 0;
     function short() {
       return !!required && queue.indexOf(required) >= index;
     }
     if (!active || view.isComposing() || !(near() || short())) return;
-    var selection = view.capture();
+    const selection = view.capture();
     // Without an edit, a step only adds pages at the frontier: text above it
     // stays put, and pending text below it has no anchor.
     restorePosition = restorePosition || readingPosition(false);
-    var deadline =
+    const deadline =
       performance.now() + (wantedText || (!single && wantedPage >= 0) ? 40 : 6);
     // A page keeps its height until it is oversized, so only a new or grown
     // page can carry the frontier away; scroll anchoring moves pages only while
     // the frontier is above the viewport, where it stays near either way.
-    var measured = null,
+    let measured = null,
       wasNear = true;
     function stillNear() {
       if (current !== measured || current.oversized) {
@@ -870,13 +853,13 @@ function start() {
     if (current === null) page(restartKey);
     column.classList.add("odr-pagination-measuring");
     while (index < queue.length && (stillNear() || short())) {
-      var item = queue[index],
+      const item = queue[index],
         node = item.node,
         style = getComputedStyle(node);
       if (item.after === undefined) item.after = force(style.breakAfter);
-      var master = !item.offset && node.getAttribute("data-odr-master-page");
-      var marker = node.hasAttribute("data-odr-page-break");
-      var breaks =
+      const master = !item.offset && node.getAttribute("data-odr-master-page");
+      const marker = node.hasAttribute("data-odr-page-break");
+      const breaks =
         options.explicitBreaks &&
         (pendingBreak ||
           node.hasAttribute("data-odr-flow-break") ||
@@ -894,23 +877,21 @@ function start() {
         else if (
           master &&
           master !== current.master &&
-          templates[master + "-first"]
+          templates[`${master}-first`]
         ) {
           current.node.remove();
           pages.pop();
-          page(master + "-first");
+          page(`${master}-first`);
         }
       }
-      var simple =
+      const simple =
         node.nodeName === "X-P" &&
         !node.hasAttribute("data-odr-source-bookmark") &&
         !Array.from(
           node.querySelectorAll(
             'img, svg, table, [data-odr-source-bookmark], [contenteditable="false"], [data-odr-frame]',
           ),
-        ).some(function (n) {
-          return !n.closest(".odr-stroke");
-        });
+        ).some((n) => !n.closest(".odr-stroke"));
       if (simple && paragraph(item)) {
         if (item.offset === item.map.length) {
           pendingBreak = options.explicitBreaks && item.after;
@@ -921,9 +902,9 @@ function start() {
         pendingBreak = options.explicitBreaks;
         ++index;
       } else {
-        var clone = fragment(item, item.offset, item.map.length);
+        const clone = fragment(item, item.offset, item.map.length);
         current.body.appendChild(clone);
-        var inFlow =
+        const inFlow =
           style.position !== "absolute" && style.position !== "fixed";
         if (inFlow && !fits()) {
           if (current.count > 0) {
@@ -933,7 +914,7 @@ function start() {
           if (!fits()) {
             current.oversized = true;
             ++oversized;
-            current.node.style.minHeight = current.node.offsetHeight + "px";
+            current.node.style.minHeight = `${current.node.offsetHeight}px`;
             current.node.style.height = "auto";
             current.body.style.flex = "0 0 auto";
             current.node.setAttribute("data-odr-oversized", "");
@@ -967,28 +948,28 @@ function start() {
     if (index < queue.length && near()) schedule();
   });
   view.connect({
-    active: function () {
+    active() {
       return active;
     },
     point: projectedPoint,
-    reach: reach,
-    update: update,
-    pause: pause,
+    reach,
+    update,
+    pause,
   });
   odr.pagination = {
-    getOptions: function () {
+    getOptions() {
       return Object.assign({}, options);
     },
     getState: state,
-    setOptions: function (value) {
-      Object.keys(value).forEach(function (key) {
+    setOptions(value) {
+      Object.keys(value).forEach((key) => {
         if (
           !Object.prototype.hasOwnProperty.call(options, key) ||
           typeof value[key] !== "boolean"
         )
-          throw new TypeError("invalid pagination option: " + key);
+          throw new TypeError(`invalid pagination option: ${key}`);
       });
-      var reflow =
+      const reflow =
         (value.enabled !== undefined && value.enabled !== options.enabled) ||
         (value.explicitBreaks !== undefined &&
           value.explicitBreaks !== options.explicitBreaks);
@@ -1000,36 +981,34 @@ function start() {
     refresh: layOut,
     // Lays the pages out anew around @p change, a change of the text's
     // style, keeping the text at the top of the viewport there.
-    restyle: function (change) {
+    restyle(change) {
       if (!active) {
         change();
         return;
       }
       leaving();
-      var all = { type: "attributes", target: original };
+      const all = { type: "attributes", target: original };
       update([all], view.capture(), change);
     },
-    getPages: function () {
-      return pages.map(function (p) {
-        return {
-          layout: p.layout,
-          width: p.node.offsetWidth,
-          height: p.node.offsetHeight,
-          oversized: p.oversized,
-        };
-      });
+    getPages() {
+      return pages.map((p) => ({
+        layout: p.layout,
+        width: p.node.offsetWidth,
+        height: p.node.offsetHeight,
+        oversized: p.oversized,
+      }));
     },
   };
-  document.addEventListener("odr-page-change", function (event) {
+  document.addEventListener("odr-page-change", (event) => {
     if (!single) return;
     if (event.detail.page !== null) shownPage = event.detail.page;
     schedule();
   });
-  document.addEventListener("odr-page-wanted", function (event) {
+  document.addEventListener("odr-page-wanted", (event) => {
     wantedPage = event.detail.page;
     schedule();
   });
-  document.addEventListener("odr-search-state", function (event) {
+  document.addEventListener("odr-search-state", (event) => {
     searching = event.detail.active;
     if (searching) {
       stop();
@@ -1037,7 +1016,7 @@ function start() {
     } else restartLater(0);
   });
   document.addEventListener("copy", copy);
-  document.addEventListener("cut", function (event) {
+  document.addEventListener("cut", (event) => {
     if (!odr.editing || !odr.editing.isEnabled() || !copy(event)) return;
     document.body.dispatchEvent(
       new InputEvent("beforeinput", {
@@ -1049,7 +1028,7 @@ function start() {
   });
   window.addEventListener("scroll", schedule, { passive: true });
   width = window.innerWidth;
-  window.addEventListener("resize", function () {
+  window.addEventListener("resize", () => {
     // A soft keyboard changes only the height, which no page depends on.
     if (window.innerWidth === width) return schedule();
     width = window.innerWidth;
@@ -1057,11 +1036,10 @@ function start() {
   });
   root.addEventListener(
     "load",
-    function (event) {
-      var image = event.target;
+    (event) => {
+      const image = event.target;
       if (image.tagName !== "IMG") return;
-      var key =
-        image.currentSrc + ":" + image.naturalWidth + ":" + image.naturalHeight;
+      const key = `${image.currentSrc}:${image.naturalWidth}:${image.naturalHeight}`;
       if (!loadedImages.has(key)) {
         loadedImages.add(key);
         invalidate();
@@ -1075,19 +1053,19 @@ function start() {
       document.fonts.ready.then(invalidate);
     document.fonts.addEventListener("loadingdone", invalidate);
   }
-  window.addEventListener("beforeprint", function () {
+  window.addEventListener("beforeprint", () => {
     printing = true;
     stop();
     report();
   });
-  window.addEventListener("afterprint", function () {
+  window.addEventListener("afterprint", () => {
     printing = false;
     layOut();
   });
   // after the scripts that follow, which listen to the first pass, unless a
   // host started it already
   if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", function () {
+    document.addEventListener("DOMContentLoaded", () => {
       if (!started) layOut();
     });
   else layOut();

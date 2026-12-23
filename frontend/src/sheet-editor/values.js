@@ -2,11 +2,11 @@
 // reader's own spelling, and as the document writes them.
 
 /// The document's decimal separator, defaulting to `.`.
-var DECIMAL = (function () {
-  var locale = document.body.getAttribute("data-odr-locale");
+const DECIMAL = (function () {
+  const locale = document.body.getAttribute("data-odr-locale");
   try {
-    var parts = new Intl.NumberFormat(locale || "en").formatToParts(1.5);
-    for (var i = 0; i < parts.length; ++i) {
+    const parts = new Intl.NumberFormat(locale || "en").formatToParts(1.5);
+    for (let i = 0; i < parts.length; ++i) {
       if (parts[i].type === "decimal") {
         return parts[i].value;
       }
@@ -16,7 +16,7 @@ var DECIMAL = (function () {
   }
   return ".";
 })();
-var NUMBER = new RegExp(
+const NUMBER = new RegExp(
   "^[+-]?([0-9]+(D[0-9]*)?|D[0-9]+)([eE][+-]?[0-9]+)?$".replace(
     /D/g,
     DECIMAL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
@@ -26,8 +26,8 @@ var NUMBER = new RegExp(
 // A date is typed in the document's order, else the reader's: a file that
 // states no locale has no order of its own. Gregorian and Latin digits, so
 // what `spell` writes `parse` reads back.
-var DATE_FORMAT = (function () {
-  var options = {
+const DATE_FORMAT = (function () {
+  const options = {
     year: "numeric",
     month: "numeric",
     day: "numeric",
@@ -35,7 +35,7 @@ var DATE_FORMAT = (function () {
     calendar: "gregory",
     numberingSystem: "latn",
   };
-  var locale =
+  const locale =
     document.body.getAttribute("data-odr-locale") ||
     navigator.language ||
     "en-US";
@@ -47,10 +47,10 @@ var DATE_FORMAT = (function () {
 })();
 
 /// The order of day, month and year, as `dmy`, and the sign between them.
-var DATE_ORDER = (function () {
-  var order = "";
-  var separator = null;
-  DATE_FORMAT.formatToParts(Date.UTC(2025, 10, 22)).forEach(function (part) {
+const DATE_ORDER = (function () {
+  let order = "";
+  let separator = null;
+  DATE_FORMAT.formatToParts(Date.UTC(2025, 10, 22)).forEach((part) => {
     if (part.type === "day" || part.type === "month" || part.type === "year") {
       order += part.type.charAt(0);
     } else if (part.type === "literal" && separator === null) {
@@ -58,7 +58,7 @@ var DATE_ORDER = (function () {
     }
   });
   return order.length === 3 && separator !== null
-    ? { order: order, separator: separator }
+    ? { order, separator }
     : { order: "mdy", separator: "/" };
 })();
 
@@ -66,19 +66,19 @@ function escaped(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-var ISO_DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
-var LOCAL_DATE = new RegExp(
+const ISO_DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
+const LOCAL_DATE = new RegExp(
   "^(\\d{1,4})\\s*S\\s*(\\d{1,2})\\s*S\\s*(\\d{1,4})\\s*S?$".replace(
     /S/g,
     escaped(DATE_ORDER.separator),
   ),
 );
-var TIME =
+const TIME =
   /^(-?)(\d{1,4}):(\d{2})(?::(\d{2})(?:[.,](\d{1,3}))?)?(?:\s*([ap])\.?m?\.?)?$/i;
 
 /// Days since 1899-12-30, or null where the date is none.
 function civilDays(year, month, day) {
-  var date = new Date(0);
+  const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
   if (
     date.getUTCFullYear() !== year ||
@@ -93,19 +93,19 @@ function civilDays(year, month, day) {
 /// A typed date as days since 1899-12-30; a two-digit year below 30 is 20xx,
 /// as Excel reads one.
 function readDate(text) {
-  var iso = ISO_DATE.exec(text);
+  const iso = ISO_DATE.exec(text);
   if (iso !== null) {
     return civilDays(Number(iso[1]), Number(iso[2]), Number(iso[3]));
   }
-  var local = LOCAL_DATE.exec(text);
+  const local = LOCAL_DATE.exec(text);
   if (local === null) {
     return null;
   }
-  var parts = {};
-  for (var i = 0; i < 3; ++i) {
+  const parts = {};
+  for (let i = 0; i < 3; ++i) {
     parts[DATE_ORDER.order.charAt(i)] = local[i + 1];
   }
-  var year = Number(parts.y);
+  let year = Number(parts.y);
   if (parts.y.length <= 2) {
     year += year < 30 ? 2000 : 1900;
   }
@@ -115,13 +115,13 @@ function readDate(text) {
 /// A typed time as days; an hour past 23 or a sign is a duration, without
 /// `AM`/`PM`.
 function readTime(text) {
-  var time = TIME.exec(text);
+  const time = TIME.exec(text);
   if (time === null) {
     return null;
   }
-  var hours = Number(time[2]);
-  var minutes = Number(time[3]);
-  var seconds = Number(time[4] || 0) + Number("0." + (time[5] || "0"));
+  let hours = Number(time[2]);
+  const minutes = Number(time[3]);
+  const seconds = Number(time[4] || 0) + Number(`0.${time[5] || "0"}`);
   if (minutes > 59 || seconds >= 60) {
     return null;
   }
@@ -131,28 +131,28 @@ function readTime(text) {
     }
     hours = (hours % 12) + (time[6].toLowerCase() === "p" ? 12 : 0);
   }
-  var result = (hours * 3600 + minutes * 60 + seconds) / 86400;
+  const result = (hours * 3600 + minutes * 60 + seconds) / 86400;
   return time[1] !== "" ? -result : result;
 }
 
 /// A date, a time, or a date and a time, or null.
 function readMoment(text) {
-  var date = readDate(text);
+  let date = readDate(text);
   if (date !== null) {
     return { type: "date", number: date };
   }
-  var time = readTime(text);
+  let time = readTime(text);
   if (time !== null) {
     return { type: "time", number: time };
   }
   // a date can hold spaces, `2. 1. 2025`, and so can a time, `6:00 PM`
-  for (var split = text.search(/\s/); split > 0;) {
+  for (let split = text.search(/\s/); split > 0;) {
     date = readDate(text.slice(0, split));
     time = readTime(text.slice(split).trim());
     if (date !== null && time !== null && time >= 0 && time < 1) {
       return { type: "date", number: date + time };
     }
-    var next = text.slice(split + 1).search(/\s/);
+    const next = text.slice(split + 1).search(/\s/);
     split = next < 0 ? -1 : split + 1 + next;
   }
   return null;
@@ -161,20 +161,20 @@ function readMoment(text) {
 /// Parses numbers and, on styled sheets, locale dates/times. Other input
 /// stays text; a leading apostrophe forces text.
 export function parse(text) {
-  var quoted = text.charAt(0) === "'";
-  var content = quoted ? text.slice(1) : text;
+  const quoted = text.charAt(0) === "'";
+  const content = quoted ? text.slice(1) : text;
   if (content === "") {
     return { type: "empty" };
   }
-  var number = Number(content.replace(DECIMAL, "."));
+  const number = Number(content.replace(DECIMAL, "."));
   if (!quoted && NUMBER.test(content) && Number.isFinite(number)) {
     return {
       type: "number",
-      number: number,
+      number,
       text: content,
     };
   }
-  var moment = quoted || !styles ? null : readMoment(content);
+  const moment = quoted || !styles ? null : readMoment(content);
   if (moment !== null) {
     moment.text = content;
     return moment;
@@ -188,28 +188,26 @@ function twoDigits(value) {
 
 /// @p seconds as `h:mm`, with seconds where it has them.
 function spellTime(seconds) {
-  var magnitude = Math.abs(seconds);
-  var result =
-    (seconds < 0 ? "-" : "") +
-    Math.floor(magnitude / 3600) +
-    ":" +
-    twoDigits(Math.floor(magnitude / 60) % 60);
+  const magnitude = Math.abs(seconds);
+  const result = `${
+    (seconds < 0 ? "-" : "") + Math.floor(magnitude / 3600)
+  }:${twoDigits(Math.floor(magnitude / 60) % 60)}`;
   return magnitude % 60 !== 0
-    ? result + ":" + twoDigits(magnitude % 60)
+    ? `${result}:${twoDigits(magnitude % 60)}`
     : result;
 }
 
 /// A date or a time as the locale writes one, which `parse` reads back.
 function spellMoment(value) {
   // rounded as a whole, so 23:59:59.6 is the next day
-  var seconds = Math.round(value.number * 86400);
+  const seconds = Math.round(value.number * 86400);
   if (value.type === "time") {
     return spellTime(seconds);
   }
-  var days = Math.floor(seconds / 86400);
-  var date = DATE_FORMAT.format(new Date((days - 25569) * 86400000));
-  var time = seconds - days * 86400;
-  return time > 0 ? date + " " + spellTime(time) : date;
+  const days = Math.floor(seconds / 86400);
+  const date = DATE_FORMAT.format(new Date((days - 25569) * 86400000));
+  const time = seconds - days * 86400;
+  return time > 0 ? `${date} ${spellTime(time)}` : date;
 }
 
 /// What the editor opens on: a formatted number its value, and a string
@@ -218,7 +216,7 @@ export function spell(value) {
   if (value.type === "empty") {
     return "";
   }
-  var text = value.text;
+  const text = value.text;
   if (value.type === "number" && !same(parse(text), value)) {
     return String(value.number).replace(".", DECIMAL);
   }
@@ -232,7 +230,7 @@ export function spell(value) {
     value.type === "string" &&
     (text.charAt(0) === "=" || !same(parse(text), value))
   ) {
-    return "'" + text;
+    return `'${text}`;
   }
   return text;
 }
@@ -242,11 +240,11 @@ export function spell(value) {
 /// The decimal sign @p decimal is one only ahead of a digit, so `STDEV.S`
 /// keeps its dot.
 function swapped(text, swaps, decimal) {
-  var result = "";
-  var quote = null;
-  var braces = 0;
-  for (var i = 0; i < text.length; ++i) {
-    var c = text.charAt(i);
+  let result = "";
+  let quote = null;
+  let braces = 0;
+  for (let i = 0; i < text.length; ++i) {
+    let c = text.charAt(i);
     if (quote !== null) {
       quote = c === quote ? null : quote;
     } else if (c === '"' || c === "'") {
@@ -325,5 +323,5 @@ export function formulaOf(cell) {
 }
 
 // A csv states no style.
-export var styles =
+export const styles =
   document.body.getAttribute("data-odr-sheet-styles") !== "false";

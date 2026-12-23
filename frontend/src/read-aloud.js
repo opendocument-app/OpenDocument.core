@@ -7,21 +7,21 @@ import { odr } from "./odr";
 // UTF-16 units: under what any engine takes at once (Android's is 4000),
 // and short enough that `previous` does not go back far. A longer block
 // goes in parts, cut at the end of a sentence.
-var LIMIT = 1000;
-var CHUNK_TIMEOUT = 10000;
+const LIMIT = 1000;
+const CHUNK_TIMEOUT = 10000;
 // the reader's own scroll wins over following the voice for this long
-var SCROLLED_AWAY = 5000;
+const SCROLLED_AWAY = 5000;
 
 // what the renderer writes where the document describes no picture
-var PLACEHOLDERS = {
+const PLACEHOLDERS = {
   "Error: image not found or unsupported": true,
   "external image not loaded": true,
 };
-var MARGINALS =
+const MARGINALS =
   ".odr-page-header, .odr-page-footer, .odr-pagination-header, .odr-pagination-footer";
-var SENTENCE_END = /[.!?…。！？]["'”’»)\]]*\s*$/;
+const SENTENCE_END = /[.!?…。！？]["'”’»)\]]*\s*$/;
 
-var blocks = odr.blocks;
+const blocks = odr.blocks;
 
 // Headers and footers are left out, and a list's markers: a voice
 // spells a bullet's glyph, and runs a number into the item's first word.
@@ -45,13 +45,13 @@ function atom(element) {
     return " ";
   }
   if (element.nodeName === "IMG") {
-    var alt = (element.getAttribute("alt") || "").trim();
-    return alt === "" || PLACEHOLDERS[alt] === true ? null : " " + alt + " ";
+    const alt = (element.getAttribute("alt") || "").trim();
+    return alt === "" || PLACEHOLDERS[alt] === true ? null : ` ${alt} `;
   }
   return null;
 }
 
-var options = { reject: reject, atom: atom };
+const options = { reject, atom };
 
 function pending(node) {
   return (
@@ -67,21 +67,21 @@ function rootOf() {
   if (odr.sheet !== undefined && odr.sheet !== null) {
     return sheetShown().table;
   }
-  var view = odr.documentView;
+  const view = odr.documentView;
   return view !== undefined && view.source ? view.source : document.body;
 }
 
 /// The sheet pinned, else the first in view, else the one `odr.sheet`
 /// names: in a continuous layout every sheet shows, one under the other.
 function sheetShown() {
-  var sheets = odr.sheets || [];
-  for (var i = 0; i < sheets.length; ++i) {
+  const sheets = odr.sheets || [];
+  for (let i = 0; i < sheets.length; ++i) {
     if (sheets[i].pinned() !== null) {
       return sheets[i];
     }
   }
-  for (var j = 0; j < sheets.length; ++j) {
-    var rect = sheets[j].table.getBoundingClientRect();
+  for (let j = 0; j < sheets.length; ++j) {
+    const rect = sheets[j].table.getBoundingClientRect();
     if (rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
       return sheets[j];
     }
@@ -92,8 +92,9 @@ function sheetShown() {
 /// A slide, which a presentation reads one at a time. A pdf page or a
 /// sheet is not in `.odr-pages`.
 function slideOf(node) {
-  var element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-  var page = element === null ? null : element.closest(".odr-page");
+  const element =
+    node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  const page = element === null ? null : element.closest(".odr-page");
   return page !== null &&
     page.parentElement !== null &&
     page.parentElement.classList.contains("odr-pages") &&
@@ -113,8 +114,8 @@ function loadChunk(chunk) {
   if (odr.chunks === undefined || typeof odr.chunks.load !== "function") {
     return Promise.resolve();
   }
-  return new Promise(function (resolve) {
-    var timer = setTimeout(resolve, CHUNK_TIMEOUT);
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, CHUNK_TIMEOUT);
     function finished() {
       clearTimeout(timer);
       resolve();
@@ -126,18 +127,18 @@ function loadChunk(chunk) {
 /// The next node @p walk visits, a chunk that has not loaded loaded first
 /// and walked into. A chunk that does not load is passed over.
 function step(walk, forward) {
-  var node = forward ? walk.nextNode() : walk.previousNode();
+  const node = forward ? walk.nextNode() : walk.previousNode();
   if (node === null || !pending(node)) {
     return Promise.resolve(node);
   }
-  return loadChunk(node).then(function () {
+  return loadChunk(node).then(() => {
     walk.currentNode = node;
     if (!forward && !pending(node)) {
       // into it from its end
-      var inner = blocks.walker(node, options);
-      var last = null;
+      const inner = blocks.walker(node, options);
+      let last = null;
       for (
-        var each = inner.nextNode();
+        let each = inner.nextNode();
         each !== null;
         each = inner.nextNode()
       ) {
@@ -158,7 +159,7 @@ function readable(root, node) {
     return false;
   }
   for (
-    var element = node.parentElement;
+    let element = node.parentElement;
     element !== null && element !== root;
     element = element.parentElement
   ) {
@@ -178,18 +179,18 @@ function visited(node) {
 /// The block @p first begins, @p walk standing on it: the nodes after it
 /// that flow in the same box.
 function blockFrom(walk, first) {
-  var owner = blocks.blockOf(first);
-  var block = {
+  const owner = blocks.blockOf(first);
+  const block = {
     owners: [owner],
     text: "",
     pieces: [],
-    first: first,
+    first,
     last: first,
   };
   function add(node) {
-    var text = blocks.textOf(node, options);
+    const text = blocks.textOf(node, options);
     block.pieces.push({
-      node: node,
+      node,
       begin: block.text.length,
       end: block.text.length + text.length,
     });
@@ -198,7 +199,7 @@ function blockFrom(walk, first) {
   }
   add(first);
   function more() {
-    return step(walk, true).then(function (node) {
+    return step(walk, true).then((node) => {
       if (node === null || blocks.blockOf(node) !== owner) {
         return block;
       }
@@ -212,65 +213,63 @@ function blockFrom(walk, first) {
 /// The first block with words after @p after, a node in @p root, or from
 /// the start of @p root where it is null.
 function blockAfter(root, after) {
-  var walk = blocks.walker(root, options);
+  const walk = blocks.walker(root, options);
   if (after !== null) {
     walk.currentNode = after;
   }
-  return step(walk, true).then(function (node) {
+  return step(walk, true).then((node) => {
     if (node === null) {
       return null;
     }
-    return blockFrom(walk, node).then(function (block) {
-      return block.text.trim() === "" ? blockAfter(root, block.last) : block;
-    });
+    return blockFrom(walk, node).then((block) =>
+      block.text.trim() === "" ? blockAfter(root, block.last) : block,
+    );
   });
 }
 
 /// The block @p node is in, from its start, or the first after it; one
 /// without words passed over unless @p empty.
 function blockAt(root, node, empty) {
-  var walk = blocks.walker(root, options);
+  const walk = blocks.walker(root, options);
   walk.currentNode = node;
   // a chunk that has not loaded is walked into once it has
-  var found =
+  const found =
     visited(node) && !pending(node)
       ? Promise.resolve(node)
-      : (pending(node) ? loadChunk(node) : Promise.resolve()).then(function () {
+      : (pending(node) ? loadChunk(node) : Promise.resolve()).then(() => {
           walk.currentNode = node;
           return step(walk, true);
         });
-  return found.then(function (first) {
+  return found.then((first) => {
     if (first === null) {
       return null;
     }
-    var owner = blocks.blockOf(first);
+    const owner = blocks.blockOf(first);
     walk.currentNode = first;
     for (
-      var back = walk.previousNode();
+      let back = walk.previousNode();
       back !== null && !pending(back) && blocks.blockOf(back) === owner;
       back = walk.previousNode()
     ) {
       first = back;
     }
     walk.currentNode = first;
-    return blockFrom(walk, first).then(function (block) {
-      return block.text.trim() === "" && !empty
-        ? blockAfter(root, block.last)
-        : block;
-    });
+    return blockFrom(walk, first).then((block) =>
+      block.text.trim() === "" && !empty ? blockAfter(root, block.last) : block,
+    );
   });
 }
 
 /// The block with words before the one @p first begins.
 function blockBefore(root, first) {
-  var walk = blocks.walker(root, options);
+  const walk = blocks.walker(root, options);
   walk.currentNode = first;
   function back() {
-    return step(walk, false).then(function (node) {
+    return step(walk, false).then((node) => {
       if (node === null) {
         return null;
       }
-      return blockAt(root, node, true).then(function (block) {
+      return blockAt(root, node, true).then((block) => {
         if (block === null || block.text.trim() !== "") {
           return block;
         }
@@ -286,7 +285,7 @@ function blockBefore(root, first) {
 /// that follow on in the same box are read with it, up to the end of a
 /// sentence.
 function lineOf(owner) {
-  var parent = owner === null ? null : owner.parentElement;
+  const parent = owner === null ? null : owner.parentElement;
   return (
     parent !== null &&
     (parent.classList.contains("sel") ||
@@ -302,8 +301,8 @@ function grow(root, block) {
     if (SENTENCE_END.test(block.text) || block.text.length >= LIMIT) {
       return block;
     }
-    return blockAfter(root, block.last).then(function (next) {
-      var line = block.owners[block.owners.length - 1];
+    return blockAfter(root, block.last).then((next) => {
+      const line = block.owners[block.owners.length - 1];
       if (next === null || next.owners[0] !== line.nextElementSibling) {
         return block;
       }
@@ -315,8 +314,8 @@ function grow(root, block) {
         });
         block.text += " ";
       }
-      var base = block.text.length;
-      next.pieces.forEach(function (piece) {
+      const base = block.text.length;
+      next.pieces.forEach((piece) => {
         block.pieces.push({
           node: piece.node,
           begin: base + piece.begin,
@@ -338,21 +337,21 @@ function partEnd(text, from) {
   if (text.length - from <= LIMIT) {
     return text.length;
   }
-  var window_ = text.slice(from, from + LIMIT);
-  var cut = 0;
+  const window_ = text.slice(from, from + LIMIT);
+  let cut = 0;
   if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
-    var segments = new Intl.Segmenter(undefined, {
+    const segments = new Intl.Segmenter(undefined, {
       granularity: "sentence",
     }).segment(window_);
-    for (var each of segments) {
+    for (const each of segments) {
       if (each.index > 0) {
         cut = each.index;
       }
     }
   } else {
-    var sentence = /[.!?…。！？]["'”’»)\]]*\s+/g;
+    const sentence = /[.!?…。！？]["'”’»)\]]*\s+/g;
     for (
-      var match = sentence.exec(window_);
+      let match = sentence.exec(window_);
       match !== null;
       match = sentence.exec(window_)
     ) {
@@ -366,7 +365,7 @@ function partEnd(text, from) {
   }
   if (cut === 0) {
     cut = LIMIT;
-    var unit = text.charCodeAt(from + cut - 1);
+    const unit = text.charCodeAt(from + cut - 1);
     if (unit >= 0xd800 && unit <= 0xdbff) {
       --cut;
     }
@@ -374,14 +373,14 @@ function partEnd(text, from) {
   return from + cut;
 }
 
-var counter = 0;
+let counter = 0;
 
 /// An utterance: the part of @p block from @p from, each piece of its
 /// text with the node it came from and where in that node it starts.
 function part(block, from) {
-  var to = partEnd(block.text, from);
-  var pieces = [];
-  block.pieces.forEach(function (piece) {
+  const to = partEnd(block.text, from);
+  const pieces = [];
+  block.pieces.forEach((piece) => {
     if (piece.end <= from || piece.begin >= to) {
       return;
     }
@@ -393,12 +392,12 @@ function part(block, from) {
     });
   });
   return {
-    id: "r" + ++counter,
+    id: `r${++counter}`,
     text: block.text.slice(from, to),
-    pieces: pieces,
-    block: block,
-    from: from,
-    to: to,
+    pieces,
+    block,
+    from,
+    to,
     word: null,
     stale: false,
   };
@@ -407,11 +406,11 @@ function part(block, from) {
 /// The last node of the box @p block ends in, which a search's marks or an
 /// edit may have split further since.
 function tailOf(root, block) {
-  var last = block.last;
-  var owner = blocks.blockOf(last);
-  var walk = blocks.walker(root, options);
+  let last = block.last;
+  const owner = blocks.blockOf(last);
+  const walk = blocks.walker(root, options);
   walk.currentNode = last;
-  for (var next = walk.nextNode(); next !== null; next = walk.nextNode()) {
+  for (let next = walk.nextNode(); next !== null; next = walk.nextNode()) {
     if (pending(next) || blocks.blockOf(next) !== owner) {
       break;
     }
@@ -426,7 +425,7 @@ function resume(root, block) {
   if (block.last.isConnected && root.contains(block.last)) {
     return tailOf(root, block);
   }
-  var owner = block.owners[block.owners.length - 1];
+  const owner = block.owners[block.owners.length - 1];
   return owner !== null && owner.isConnected && root.contains(owner)
     ? lastDescendant(owner)
     : undefined;
@@ -434,21 +433,17 @@ function resume(root, block) {
 
 /// The utterance after @p utterance, null at the end.
 function after(root, utterance) {
-  var block = utterance.block;
+  const block = utterance.block;
   if (block.text.slice(utterance.to).trim() !== "") {
     return Promise.resolve(part(block, utterance.to));
   }
-  var from = resume(root, block);
+  const from = resume(root, block);
   if (from === undefined) {
     return Promise.resolve(null);
   }
   return blockAfter(root, from)
-    .then(function (next) {
-      return grow(root, next);
-    })
-    .then(function (next) {
-      return next === null ? null : part(next, 0);
-    });
+    .then((next) => grow(root, next))
+    .then((next) => (next === null ? null : part(next, 0)));
 }
 
 // - where it is shown -
@@ -456,21 +451,21 @@ function after(root, utterance) {
 /// Where the pages a paginated view projects show a point of its source,
 /// null where they do not yet.
 function shown(node, offset) {
-  var view = odr.documentView;
+  const view = odr.documentView;
   if (view === undefined || !view.active() || !view.source.contains(node)) {
     return [node, offset];
   }
-  var point = view.sourcePoint(node, offset);
+  const point = view.sourcePoint(node, offset);
   return point === null ? null : view.viewPoint(point);
 }
 
 function edge(piece, at) {
-  var node = piece.node;
+  const node = piece.node;
   if (node.nodeType === Node.TEXT_NODE) {
     return shown(node, piece.offset + at - piece.begin);
   }
-  var parent = node.parentNode;
-  var index = Array.prototype.indexOf.call(parent.childNodes, node);
+  const parent = node.parentNode;
+  const index = Array.prototype.indexOf.call(parent.childNodes, node);
   return shown(parent, at > piece.begin ? index + 1 : index);
 }
 
@@ -478,8 +473,8 @@ function edge(piece, at) {
 /// for each node it came from, so what lies between, a list's marker or
 /// the space between two lines, is not painted.
 function rangesOf(utterance, begin, end) {
-  var ranges = [];
-  utterance.pieces.forEach(function (piece) {
+  const ranges = [];
+  utterance.pieces.forEach((piece) => {
     if (
       piece.node === null ||
       !piece.node.isConnected ||
@@ -488,12 +483,12 @@ function rangesOf(utterance, begin, end) {
     ) {
       return;
     }
-    var start = edge(piece, Math.max(begin, piece.begin));
-    var stop = edge(piece, Math.min(end, piece.end));
+    const start = edge(piece, Math.max(begin, piece.begin));
+    const stop = edge(piece, Math.min(end, piece.end));
     if (start === null || stop === null) {
       return;
     }
-    var range = document.createRange();
+    const range = document.createRange();
     try {
       range.setStart(start[0], start[1]);
       range.setEnd(stop[0], stop[1]);
@@ -507,28 +502,28 @@ function rangesOf(utterance, begin, end) {
 }
 
 function cellOf(utterance) {
-  var owner = utterance.block.owners[0];
+  const owner = utterance.block.owners[0];
   return owner !== null && owner.closest(".odr-sheet") !== null
     ? owner.closest("td")
     : null;
 }
 
-var tints =
+const tints =
   typeof CSS !== "undefined" &&
   CSS.highlights !== undefined &&
   typeof Highlight === "function";
-var layer = null;
-var boxes = [];
-var frame = 0;
+let layer = null;
+const boxes = [];
+let frame = 0;
 
-var styled = false;
+let styled = false;
 
 function ensureStyle() {
   if (styled) {
     return;
   }
   styled = true;
-  var style = document.createElement("style");
+  const style = document.createElement("style");
   style.textContent =
     "::highlight(odr-read-block){background-color:rgba(255,213,0,.25)}" +
     "::highlight(odr-read-word){background-color:rgba(255,170,0,.55)}" +
@@ -553,13 +548,13 @@ function ensureLayer() {
 /// Boxes over @p rects: a sheet's cell, outlined as a selection is, and
 /// the block where the browser paints no highlight.
 function place(rects) {
-  var used = 0;
-  rects.forEach(function (given) {
-    var rect = given.rect;
+  let used = 0;
+  rects.forEach((given) => {
+    const rect = given.rect;
     if (rect.width === 0 && rect.height === 0) {
       return;
     }
-    var box = boxes[used];
+    let box = boxes[used];
     if (box === undefined) {
       box = document.createElement("div");
       box.className = "odr-read-box";
@@ -573,13 +568,13 @@ function place(rects) {
       given.outline ? "none" : "rgba(255,213,0,.25)",
       "important",
     );
-    box.style.width = rect.width + "px";
-    box.style.height = rect.height + "px";
-    box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
+    box.style.width = `${rect.width}px`;
+    box.style.height = `${rect.height}px`;
+    box.style.transform = `translate(${rect.left}px,${rect.top}px)`;
     box.style.display = "";
     ++used;
   });
-  for (var i = used; i < boxes.length; ++i) {
+  for (let i = used; i < boxes.length; ++i) {
     boxes[i].style.display = "none";
   }
 }
@@ -589,8 +584,8 @@ function paint(name, ranges) {
     CSS.highlights.delete(name);
     return;
   }
-  var highlight = new Highlight();
-  ranges.forEach(function (range) {
+  const highlight = new Highlight();
+  ranges.forEach((range) => {
     highlight.add(range);
   });
   CSS.highlights.set(name, highlight);
@@ -599,10 +594,10 @@ function paint(name, ranges) {
 function draw() {
   frame = 0;
   ensureStyle();
-  var utterance = state === null ? null : state.current;
-  var block =
+  const utterance = state === null ? null : state.current;
+  const block =
     utterance === null ? [] : rangesOf(utterance, 0, utterance.text.length);
-  var word =
+  const word =
     utterance === null || utterance.stale || utterance.word === null
       ? []
       : rangesOf(utterance, utterance.word[0], utterance.word[1]);
@@ -610,15 +605,15 @@ function draw() {
     paint("odr-read-block", block);
     paint("odr-read-word", word);
   }
-  var rects = [];
-  var cell = utterance === null ? null : cellOf(utterance);
+  const rects = [];
+  const cell = utterance === null ? null : cellOf(utterance);
   if (cell !== null) {
     rects.push({ rect: cell.getBoundingClientRect(), outline: true });
   }
   if (!tints) {
-    block.forEach(function (range) {
-      Array.prototype.forEach.call(range.getClientRects(), function (rect) {
-        rects.push({ rect: rect, outline: false });
+    block.forEach((range) => {
+      Array.prototype.forEach.call(range.getClientRects(), (rect) => {
+        rects.push({ rect, outline: false });
       });
     });
   }
@@ -648,7 +643,7 @@ function clear() {
   }
 }
 
-var scrolledAt = -Infinity;
+let scrolledAt = -Infinity;
 function scrolled() {
   scrolledAt = Date.now();
 }
@@ -659,10 +654,10 @@ window.addEventListener("touchmove", scrolled, {
 });
 window.addEventListener(
   "keydown",
-  function (event) {
+  (event) => {
     // in text being edited, a key moves the caret, not the view
-    var target = event.target;
-    var editing =
+    const target = event.target;
+    const editing =
       target !== null &&
       target.nodeType === Node.ELEMENT_NODE &&
       (target.isContentEditable ||
@@ -678,11 +673,11 @@ window.addEventListener(
 );
 
 function inView(range) {
-  var rects = range.getClientRects();
+  const rects = range.getClientRects();
   if (rects.length === 0) {
     return false;
   }
-  var rect = rects[0];
+  const rect = rects[0];
   return (
     (rect.width > 0 || rect.height > 0) &&
     rect.top >= 0 &&
@@ -695,15 +690,15 @@ function inView(range) {
 /// Brings the first of @p ranges into view, turning to its page, unless
 /// the reader scrolled away a moment ago. One in view stays where it is.
 function follow(ranges) {
-  var range = ranges.length === 0 ? null : ranges[0];
+  const range = ranges.length === 0 ? null : ranges[0];
   if (range === null || Date.now() - scrolledAt < SCROLLED_AWAY) {
     return;
   }
   if (inView(range)) {
     return;
   }
-  var node = range.startContainer;
-  var element =
+  const node = range.startContainer;
+  let element =
     node.nodeType === Node.ELEMENT_NODE
       ? node.childNodes[range.startOffset] || node
       : node;
@@ -724,7 +719,7 @@ function follow(ranges) {
 
 window.addEventListener(
   "scroll",
-  function () {
+  () => {
     if (boxes.length > 0) {
       schedule();
     }
@@ -747,8 +742,8 @@ document.addEventListener("odr-page-change", moved);
 /// speaks; `next`, the one sent after it, null at the end and undefined
 /// while it is worked out; `held`, the first of the next slide, which waits
 /// for `next()`; `history`, what was read, for `previous()`.
-var state = null;
-var generation = 0;
+let state = null;
+let generation = 0;
 
 function send(detail) {
   if (typeof odr.onReadAloud === "function") {
@@ -757,14 +752,14 @@ function send(detail) {
 }
 
 function langOf(utterance) {
-  var owner = utterance.block.owners[0];
-  var marked = owner === null ? null : owner.closest("[lang]");
-  var lang = marked !== null ? marked.lang : document.documentElement.lang;
+  const owner = utterance.block.owners[0];
+  const marked = owner === null ? null : owner.closest("[lang]");
+  const lang = marked !== null ? marked.lang : document.documentElement.lang;
   return lang || null;
 }
 
 function message(utterance, flush) {
-  var detail = {
+  const detail = {
     id: utterance.id,
     text: utterance.text,
     lang: langOf(utterance),
@@ -781,16 +776,17 @@ function edited(records) {
   if (state === null) {
     return;
   }
-  [state.current, state.next].forEach(function (utterance) {
+  [state.current, state.next].forEach((utterance) => {
     if (!utterance) {
       return;
     }
-    for (var i = 0; i < records.length; ++i) {
-      var target = records[i].target;
+    for (let i = 0; i < records.length; ++i) {
+      const target = records[i].target;
       if (
-        utterance.block.owners.some(function (owner) {
-          return owner !== null && (owner === target || owner.contains(target));
-        })
+        utterance.block.owners.some(
+          (owner) =>
+            owner !== null && (owner === target || owner.contains(target)),
+        )
       ) {
         utterance.stale = true;
         utterance.word = null;
@@ -812,10 +808,10 @@ function breaksSlide(from, to) {
 /// Works out what follows the current utterance and sends it, so the
 /// host has it queued before the current one ends.
 function prefetch() {
-  var token = generation;
-  var from = state.current;
+  const token = generation;
+  const from = state.current;
   state.next = undefined;
-  after(state.root, from).then(function (next) {
+  after(state.root, from).then((next) => {
     if (token !== generation || state === null || state.current !== from) {
       return;
     }
@@ -848,7 +844,7 @@ function speak(utterance, flush) {
 
 function show() {
   schedule();
-  var utterance = state.current;
+  const utterance = state.current;
   follow(rangesOf(utterance, 0, Math.min(utterance.text.length, 1)));
 }
 
@@ -860,7 +856,7 @@ function advance() {
   }
   state.waiting = false;
   state.history.push(state.current);
-  var next = state.next;
+  const next = state.next;
   if (next !== null) {
     state.current = next;
     state.next = undefined;
@@ -870,7 +866,7 @@ function advance() {
   }
   if (state.held !== null) {
     // the slide is read: the next waits for `next()`
-    var held = state.held;
+    const held = state.held;
     state.current = null;
     state.next = undefined;
     clear();
@@ -899,8 +895,8 @@ function end() {
 /// or where the selection starts, in the source of a paginated view.
 function selected(root) {
   if (odr.sheet !== undefined && odr.sheet !== null) {
-    var pin = sheetShown().pinned();
-    var cell = pin === null ? null : pin.cell;
+    const pin = sheetShown().pinned();
+    let cell = pin === null ? null : pin.cell;
     if (cell !== null && blocks.hidden(cell)) {
       // a header, which is not read: a row's starts at its row, a column's
       // from the view
@@ -910,18 +906,18 @@ function selected(root) {
     }
     return cell !== null && root.contains(cell) ? cell : null;
   }
-  var selection = window.getSelection();
+  const selection = window.getSelection();
   if (selection === null || selection.rangeCount === 0) {
     return null;
   }
-  var range = selection.getRangeAt(0);
+  const range = selection.getRangeAt(0);
   return inSource(root, range.startContainer, range.startOffset);
 }
 
 function inSource(root, node, offset) {
-  var view = odr.documentView;
+  const view = odr.documentView;
   if (view !== undefined && view.active() && !view.source.contains(node)) {
-    var point = view.sourceBoundary(view.sourcePoint(node, offset));
+    const point = view.sourceBoundary(view.sourcePoint(node, offset));
     if (point === null) {
       return null;
     }
@@ -937,7 +933,7 @@ function inSource(root, node, offset) {
 /// What of the window shows content. A sheet's headers stick over its cells,
 /// and only a sheet is read from the column scrolled to.
 function viewport(root) {
-  var corner = root.querySelector(":scope>.odr-sheet-head .odr-sheet-corner");
+  const corner = root.querySelector(":scope>.odr-sheet-head .odr-sheet-corner");
   if (corner === null) {
     return {
       top: 0,
@@ -946,7 +942,7 @@ function viewport(root) {
       right: Infinity,
     };
   }
-  var rect = corner.getBoundingClientRect();
+  const rect = corner.getBoundingClientRect();
   return {
     top: Math.max(0, rect.bottom),
     left: Math.max(0, rect.right),
@@ -957,11 +953,12 @@ function viewport(root) {
 
 /// The lines of @p text that are not above the view, by their middle.
 function linesFrom(text, port) {
-  var range = document.createRange();
+  const range = document.createRange();
   range.selectNodeContents(text);
-  return Array.prototype.filter.call(range.getClientRects(), function (rect) {
-    return rect.width > 0 && (rect.top + rect.bottom) / 2 > port.top;
-  });
+  return Array.prototype.filter.call(
+    range.getClientRects(),
+    (rect) => rect.width > 0 && (rect.top + rect.bottom) / 2 > port.top,
+  );
 }
 
 function shows(rect, port) {
@@ -973,12 +970,12 @@ function shows(rect, port) {
 /// The first text in reading order that shows, or a chunk in view that has
 /// not loaded; else the page shown, else the first text after the view.
 function firstInView(root) {
-  var view = odr.documentView;
-  var paginated = view !== undefined && view.active() && view.source === root;
-  var port = viewport(root);
-  var following = null;
-  var walk = blocks.walker(paginated ? document.body : root, {
-    reject: function (element) {
+  const view = odr.documentView;
+  const paginated = view !== undefined && view.active() && view.source === root;
+  const port = viewport(root);
+  let following = null;
+  const walk = blocks.walker(paginated ? document.body : root, {
+    reject(element) {
       if (reject(element)) {
         return true;
       }
@@ -986,35 +983,30 @@ function firstInView(root) {
       if (!element.matches(".odr-chunk, .odr-pagination-chunk")) {
         return false;
       }
-      var rect = element.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
       if (rect.top >= port.bottom && following === null) {
         following = inSource(root, element, 0);
       }
       return rect.bottom <= port.top || rect.top >= port.bottom;
     },
-    atom: atom,
+    atom,
   });
-  for (var node = walk.nextNode(); node !== null; node = walk.nextNode()) {
-    var text = node.nodeType === Node.TEXT_NODE;
+  for (let node = walk.nextNode(); node !== null; node = walk.nextNode()) {
+    const text = node.nodeType === Node.TEXT_NODE;
     if (text ? node.nodeValue.trim() === "" : !pending(node)) {
       continue;
     }
-    var lines = text ? linesFrom(node, port) : [];
-    var found = text && lines.length === 0 ? null : inSource(root, node, 0);
+    const lines = text ? linesFrom(node, port) : [];
+    const found = text && lines.length === 0 ? null : inSource(root, node, 0);
     if (found === null) {
       continue;
     }
-    if (
-      !text ||
-      lines.some(function (rect) {
-        return shows(rect, port);
-      })
-    ) {
+    if (!text || lines.some((rect) => shows(rect, port))) {
       return found;
     }
     following = following || found;
   }
-  var page = document.querySelector(".odr-page-current");
+  const page = document.querySelector(".odr-page-current");
   return page !== null && root.contains(page) ? page : following;
 }
 
@@ -1022,11 +1014,11 @@ odr.readAloud = {
   /// Reads from @p from: `"selection"`, `"view"` or `"start"`. A
   /// selection falls back to the view. Of @p options, `continuous` reads
   /// on past the end of a slide rather than waiting for `next()`.
-  start: function (from, options) {
+  start(from, options) {
     end();
-    var root = rootOf();
+    const root = rootOf();
     state = {
-      root: root,
+      root,
       continuous: !!(options && options.continuous),
       current: null,
       next: undefined,
@@ -1040,17 +1032,15 @@ odr.readAloud = {
       childList: true,
       characterData: true,
     });
-    var token = ++generation;
-    var node =
+    const token = ++generation;
+    const node =
       from === "start"
         ? null
         : (from === "selection" ? selected(root) : null) || firstInView(root);
-    var found = node === null ? blockAfter(root, null) : blockAt(root, node);
+    const found = node === null ? blockAfter(root, null) : blockAt(root, node);
     found
-      .then(function (block) {
-        return grow(root, block);
-      })
-      .then(function (block) {
+      .then((block) => grow(root, block))
+      .then((block) => {
         if (token !== generation) {
           return;
         }
@@ -1064,7 +1054,7 @@ odr.readAloud = {
   },
 
   /// Skips to the next utterance, or to the next slide where one waits.
-  next: function () {
+  next() {
     if (state === null) {
       return false;
     }
@@ -1081,9 +1071,9 @@ odr.readAloud = {
       speak(state.next, true);
       return true;
     }
-    var token = ++generation;
-    var from = state.current;
-    after(state.root, from).then(function (next) {
+    const token = ++generation;
+    const from = state.current;
+    after(state.root, from).then((next) => {
       if (token !== generation || state === null) {
         return;
       }
@@ -1098,24 +1088,22 @@ odr.readAloud = {
   },
 
   /// Goes back an utterance, before where reading started too.
-  previous: function () {
+  previous() {
     if (state === null) {
       return false;
     }
-    var token = ++generation;
-    var root = state.root;
-    var back = state.history.pop();
+    const token = ++generation;
+    const root = state.root;
+    const back = state.history.pop();
     if (back !== undefined) {
       // as the block reads now, an edit since included
-      var first = back.block.first;
+      const first = back.block.first;
       (first.isConnected && root.contains(first)
         ? blockAt(root, first)
         : Promise.resolve(null)
       )
-        .then(function (block) {
-          return grow(root, block);
-        })
-        .then(function (block) {
+        .then((block) => grow(root, block))
+        .then((block) => {
           if (token !== generation || state === null) {
             return;
           }
@@ -1124,20 +1112,19 @@ odr.readAloud = {
             return;
           }
           // what is left of the block from there, else all of it
-          var from = block.text.slice(back.from).trim() === "" ? 0 : back.from;
+          const from =
+            block.text.slice(back.from).trim() === "" ? 0 : back.from;
           speak(part(block, from), true);
         });
       return true;
     }
-    var at = state.current || state.held;
+    const at = state.current || state.held;
     if (at === null) {
       return false;
     }
     blockBefore(root, at.block.first)
-      .then(function (block) {
-        return grow(root, block);
-      })
-      .then(function (block) {
+      .then((block) => grow(root, block))
+      .then((block) => {
         if (token !== generation || state === null) {
           return;
         }
@@ -1146,13 +1133,13 @@ odr.readAloud = {
     return true;
   },
 
-  stop: function () {
+  stop() {
     end();
   },
 
   /// The host: the voice is at `[begin, end)` of utterance @p id, in
   /// UTF-16 units of its text.
-  progress: function (id, begin, end) {
+  progress(id, begin, end) {
     if (state === null) {
       return false;
     }
@@ -1165,7 +1152,7 @@ odr.readAloud = {
       // the host moved on before it said the last one was done
       advance();
     }
-    var utterance = state.current;
+    const utterance = state.current;
     if (utterance === null || utterance.id !== id || utterance.stale) {
       return false;
     }
@@ -1176,7 +1163,7 @@ odr.readAloud = {
   },
 
   /// The host: utterance @p id was spoken to its end.
-  done: function (id) {
+  done(id) {
     if (state === null || state.current === null || state.current.id !== id) {
       return false;
     }
@@ -1185,7 +1172,7 @@ odr.readAloud = {
   },
 
   /// The utterance spoken, `{id, text}`, or null.
-  current: function () {
+  current() {
     return state === null || state.current === null
       ? null
       : { id: state.current.id, text: state.current.text };

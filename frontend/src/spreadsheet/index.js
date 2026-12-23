@@ -4,34 +4,34 @@ import { odr } from "../odr";
 import { bindSheet } from "./table";
 
 function start() {
-  var tables = document.querySelectorAll(".odr-sheet");
+  const tables = document.querySelectorAll(".odr-sheet");
   if (tables.length === 0) {
     return;
   }
 
-  var apis = [];
+  const apis = [];
   // the sheet pinned last, else the one shown
-  var active = null;
+  let active = null;
 
   // One pin on the page: a sheet that takes one clears the others', or a
   // key would reach two of them.
   function activate(api) {
     active = api;
-    apis.forEach(function (other) {
+    apis.forEach((other) => {
       if (other !== api && other.pinned() !== null) {
         other.pin(null);
       }
     });
   }
 
-  var bound = new WeakMap();
+  const bound = new WeakMap();
 
   /// Takes the sheets the page holds now, in its order, and binds a new one.
   function followSheets() {
-    var at = apis.indexOf(active);
-    var held = Array.prototype.map.call(
+    const at = apis.indexOf(active);
+    const held = Array.prototype.map.call(
       document.querySelectorAll(".odr-sheet"),
-      function (table) {
+      (table) => {
         if (!bound.has(table)) {
           bound.set(table, bindSheet(table, activate));
         }
@@ -47,7 +47,7 @@ function start() {
 
   // Under a single-page layout the reader is in the sheet shown.
   function followPage() {
-    apis.forEach(function (api) {
+    apis.forEach((api) => {
       if (api.table.classList.contains("odr-page-current")) {
         active = api;
         api.refresh();
@@ -59,7 +59,7 @@ function start() {
 
   Object.defineProperty(odr, "sheet", {
     configurable: true,
-    get: function () {
+    get() {
       return active;
     },
   });
@@ -71,7 +71,7 @@ function start() {
   };
   // The sheet a table is, which the editor beside this script works on.
   odr.sheetFor = function (table) {
-    for (var i = 0; i < apis.length; ++i) {
+    for (let i = 0; i < apis.length; ++i) {
       if (apis[i].table === table) {
         return apis[i];
       }

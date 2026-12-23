@@ -4,31 +4,31 @@
 
 import { odr } from "./odr";
 
-var pages = document.getElementsByClassName("odr-page");
+const pages = document.getElementsByClassName("odr-page");
 
-var overlay = null;
-var shown = null;
-var index = -1;
+let overlay = null;
+let shown = null;
+let index = -1;
 // the shown slide's builds: how many clicks they take, how many are played,
 // and each target with its list
-var steps = 0;
-var stepped = 0;
-var builds = [];
+let steps = 0;
+let stepped = 0;
+let builds = [];
 // the seconds after which the shown slide goes on by itself, or null
-var advance = null;
+let advance = null;
 
 // @p playing is how long the builds of the step take, which go first.
 function arm(playing) {
   if (advance !== null)
     timer = setTimeout(
-      function () {
+      () => {
         step(1);
       },
       Math.max(advance, playing) * 1000,
     );
 }
-var showing = null;
-var overflow = "";
+let showing = null;
+let overflow = "";
 
 function shows(i) {
   return pages[i] !== undefined && !pages[i].hasAttribute("data-odr-hidden");
@@ -44,7 +44,7 @@ function reach(i, direction) {
 function state() {
   return overlay === null
     ? null
-    : { running: true, slide: index, step: stepped, steps: steps };
+    : { running: true, slide: index, step: stepped, steps };
 }
 
 function changed() {
@@ -54,36 +54,39 @@ function changed() {
 
 // The slide's box, fitted to the window and centred; each shown slide is a
 // layer in it, which a transition moves.
-var screen = null;
-var current = null;
-var timer = null;
+let screen = null;
+let current = null;
+let timer = null;
 
 function fit() {
   if (shown === null) return;
-  var width = shown.offsetWidth;
-  var height = shown.offsetHeight;
-  var scale = Math.min(window.innerWidth / width, window.innerHeight / height);
-  screen.style.width = width * scale + "px";
-  screen.style.height = height * scale + "px";
-  var layers = screen.children;
-  for (var i = 0; i < layers.length; ++i)
-    layers[i].firstChild.style.transform = "scale(" + scale + ")";
+  const width = shown.offsetWidth;
+  const height = shown.offsetHeight;
+  const scale = Math.min(
+    window.innerWidth / width,
+    window.innerHeight / height,
+  );
+  screen.style.width = `${width * scale}px`;
+  screen.style.height = `${height * scale}px`;
+  const layers = screen.children;
+  for (let i = 0; i < layers.length; ++i)
+    layers[i].firstChild.style.transform = `scale(${scale})`;
 }
 
 // A copy of @p page that no script of the view takes for one of its own.
 function copy(page) {
-  var clone = page.cloneNode(true);
+  const clone = page.cloneNode(true);
   clone.classList.remove("odr-page", "odr-page-current", "odr-chunk");
   clone.removeAttribute("data-odr-page");
-  var editable = clone.querySelectorAll("[contenteditable]");
-  for (var i = 0; i < editable.length; ++i)
+  const editable = clone.querySelectorAll("[contenteditable]");
+  for (let i = 0; i < editable.length; ++i)
     editable[i].removeAttribute("contenteditable");
   clone.style.position = "absolute";
   clone.style.left = "0";
   clone.style.top = "0";
   clone.style.margin = "0";
   clone.style.transformOrigin = "0 0";
-  var layer = document.createElement("div");
+  const layer = document.createElement("div");
   layer.setAttribute(
     "style",
     "position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden",
@@ -100,14 +103,14 @@ function transitionOf(page) {
   }
 }
 
-var offsets = {
+const offsets = {
   left: ["-100%", "0"],
   right: ["100%", "0"],
   up: ["0", "-100%"],
   down: ["0", "100%"],
 };
 // what a wipe has not uncovered yet, as it moves each way
-var wipes = {
+const wipes = {
   left: "inset(0 0 0 100%)",
   right: "inset(0 100% 0 0)",
   up: "inset(100% 0 0 0)",
@@ -116,15 +119,15 @@ var wipes = {
 
 // What plays now. Chrome before 84, which Android 8 to 11 ship, has neither
 // `getAnimations` nor `finished`.
-var playing = [];
+const playing = [];
 
 // Resolves once the animation ends, or is ended.
 function animate(element, keyframes, timing) {
-  var animation = element.animate(keyframes, timing);
+  const animation = element.animate(keyframes, timing);
   playing.push(animation);
-  return new Promise(function (resolve) {
+  return new Promise((resolve) => {
     animation.onfinish = animation.oncancel = function () {
-      var i = playing.indexOf(animation);
+      const i = playing.indexOf(animation);
       if (i >= 0) playing.splice(i, 1);
       resolve();
     };
@@ -133,14 +136,14 @@ function animate(element, keyframes, timing) {
 
 // Plays @p transition from the layer @p from to @p to; resolves at its end.
 function play(transition, from, to) {
-  var timing = {
+  const timing = {
     duration: transition.duration * 1000,
     easing: "ease-in-out",
   };
-  var to_ = offsets[transition.direction] || offsets.left;
-  var shift = "translate(" + to_[0] + "," + to_[1] + ")";
-  var back = "translate(" + negate(to_[0]) + "," + negate(to_[1]) + ")";
-  var ends = [];
+  const to_ = offsets[transition.direction] || offsets.left;
+  const shift = `translate(${to_[0]},${to_[1]})`;
+  const back = `translate(${negate(to_[0])},${negate(to_[1])})`;
+  const ends = [];
   function move(layer, keyframes) {
     ends.push(animate(layer, keyframes, timing));
   }
@@ -183,7 +186,7 @@ function negate(offset) {
     ? "0"
     : offset.charAt(0) === "-"
       ? offset.slice(1)
-      : "-" + offset;
+      : `-${offset}`;
 }
 
 // Ends what the last slide still plays, so a quick step does not wait, and
@@ -192,10 +195,10 @@ function settle() {
   clearTimeout(timer);
   timer = null;
   if (screen === null) return;
-  playing.splice(0).forEach(function (animation) {
+  playing.splice(0).forEach((animation) => {
     animation.finish();
   });
-  Array.prototype.slice.call(screen.children).forEach(function (layer) {
+  Array.prototype.slice.call(screen.children).forEach((layer) => {
     if (layer !== current) layer.remove();
   });
 }
@@ -207,12 +210,12 @@ function still() {
 function buildsOf(layer) {
   return Array.prototype.map.call(
     layer.querySelectorAll("[data-odr-animation]"),
-    function (target) {
-      var list = [];
+    (target) => {
+      let list = [];
       try {
         list = JSON.parse(target.getAttribute("data-odr-animation"));
       } catch (e) {}
-      return { target: target, list: list };
+      return { target, list };
     },
   );
 }
@@ -220,9 +223,9 @@ function buildsOf(layer) {
 // Shows each target as it is once step @p last has played; -1 is before
 // the slide's own builds.
 function arrange(last) {
-  builds.forEach(function (build) {
-    var visible = null;
-    build.list.forEach(function (animation) {
+  builds.forEach((build) => {
+    let visible = null;
+    build.list.forEach((animation) => {
       if (animation.kind === "emphasis") return;
       if (visible === null) visible = animation.kind !== "entrance";
       if (animation.step <= last) visible = animation.kind === "entrance";
@@ -231,17 +234,17 @@ function arrange(last) {
   });
 }
 
-var opposite = { left: "right", right: "left", up: "down", down: "up" };
+const opposite = { left: "right", right: "left", up: "down", down: "up" };
 
 // The keyframes that bring a target in by @p effect going @p direction.
 function entrance(effect, direction) {
-  var width = shown.offsetWidth;
-  var height = shown.offsetHeight;
-  var away = {
-    left: width + "px 0",
-    right: -width + "px 0",
-    up: "0 " + height + "px",
-    down: "0 " + -height + "px",
+  const width = shown.offsetWidth;
+  const height = shown.offsetHeight;
+  const away = {
+    left: `${width}px 0`,
+    right: `${-width}px 0`,
+    up: `0 ${height}px`,
+    down: `0 ${-height}px`,
   };
   switch (effect) {
     case "fade":
@@ -264,21 +267,21 @@ function entrance(effect, direction) {
 // Plays the builds of step @p n, and leaves the slide as it is after it.
 // Answers the seconds they take.
 function build(n) {
-  var seconds = 0;
+  let seconds = 0;
   arrange(n);
   if (still()) return seconds;
-  builds.forEach(function (build) {
-    build.list.forEach(function (animation) {
+  builds.forEach((build) => {
+    build.list.forEach((animation) => {
       if (animation.step !== n || animation.kind === "emphasis") return;
-      var exit = animation.kind === "exit";
-      var keyframes = entrance(
+      const exit = animation.kind === "exit";
+      let keyframes = entrance(
         animation.effect,
         exit ? opposite[animation.direction] : animation.direction,
       );
       if (keyframes === null) {
         keyframes = [{ visibility: "hidden" }, { visibility: "visible" }];
       } else {
-        keyframes.forEach(function (keyframe) {
+        keyframes.forEach((keyframe) => {
           keyframe.visibility = "visible";
         });
       }
@@ -303,21 +306,21 @@ function show(i, forward, end) {
   index = i;
   steps = stepped = 0;
   builds = [];
-  var page = pages[i];
+  const page = pages[i];
   // the view follows, so stopping leaves it at the slide shown last
   if (typeof odr.setPage === "function") odr.setPage(i);
-  var token = (showing = {});
-  var ready =
+  const token = (showing = {});
+  const ready =
     odr.chunks && typeof odr.chunks.load === "function"
       ? odr.chunks.load(page)
       : Promise.resolve();
   return ready
-    .catch(function () {})
-    .then(function () {
+    .catch(() => {})
+    .then(() => {
       if (showing !== token || overlay === null) return;
       settle();
-      var from = current;
-      var to = (current = copy(page));
+      const from = current;
+      const to = (current = copy(page));
       shown = to.firstChild;
       builds = buildsOf(to);
       steps = Number(page.getAttribute("data-odr-steps")) || 0;
@@ -326,16 +329,16 @@ function show(i, forward, end) {
       screen.appendChild(to);
       fit();
       changed();
-      var transition = transitionOf(page);
+      const transition = transitionOf(page);
       advance =
         transition !== null && typeof transition.after === "number"
           ? transition.after
           : null;
-      var played =
+      const played =
         forward && from !== null && transition !== null && !still()
           ? play(transition, from, to)
           : Promise.resolve();
-      return played.then(function () {
+      return played.then(() => {
         if (showing !== token || overlay === null) return;
         settle();
         arm(end ? 0 : build(0));
@@ -347,7 +350,7 @@ function show(i, forward, end) {
 // shows with its builds played.
 function step(direction) {
   if (overlay === null) return false;
-  var to = stepped + direction;
+  const to = stepped + direction;
   if (to >= 0 && to <= steps) {
     // A transition finishing now must not replay step 0 over this step.
     showing = {};
@@ -359,7 +362,7 @@ function step(direction) {
     changed();
     return true;
   }
-  var next = reach(index + direction, direction);
+  const next = reach(index + direction, direction);
   if (next < 0) return false;
   show(next, direction > 0, direction < 0);
   return true;
@@ -368,7 +371,7 @@ function step(direction) {
 function onKey(event) {
   if (overlay === null || event.altKey || event.ctrlKey || event.metaKey)
     return;
-  var handled = true;
+  let handled = true;
   switch (event.key) {
     case "ArrowRight":
     case "ArrowDown":
@@ -411,15 +414,15 @@ function swallow(event) {
 
 // A tap on the left third goes back, anywhere else forward; a swipe goes
 // the way it is drawn.
-var down = null;
+let down = null;
 function onDown(event) {
   if (event.button !== 0 || !event.isPrimary) return;
   down = { x: event.clientX, y: event.clientY };
 }
 function onUp(event) {
   if (down === null) return;
-  var dx = event.clientX - down.x;
-  var dy = event.clientY - down.y;
+  const dx = event.clientX - down.x;
+  const dy = event.clientY - down.y;
   down = null;
   if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
     step(dx < 0 ? 1 : -1);
@@ -431,10 +434,10 @@ function onUp(event) {
 odr.presentation = {
   // Shows slide @p start, the current page if none, or the next one a show
   // does not skip. False for a view without slides to show.
-  start: function (start) {
-    var from =
+  start(start) {
+    const from =
       typeof start === "number" ? start : odr.getPage ? odr.getPage() : 0;
-    var first = reach(from === null ? 0 : from, 1);
+    let first = reach(from === null ? 0 : from, 1);
     if (first < 0) first = reach(pages.length - 1, -1);
     if (first < 0) return false;
     if (overlay === null) {
@@ -467,7 +470,7 @@ odr.presentation = {
     show(first);
     return true;
   },
-  stop: function () {
+  stop() {
     if (overlay === null) return false;
     settle();
     window.removeEventListener("keydown", onKey, true);
@@ -482,11 +485,11 @@ odr.presentation = {
     changed();
     return true;
   },
-  next: function () {
+  next() {
     return step(1);
   },
-  previous: function () {
+  previous() {
     return step(-1);
   },
-  state: state,
+  state,
 };

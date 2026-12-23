@@ -48,8 +48,8 @@ import { state } from "./state";
 
 // a step holds the operations it puts on the wire and the two halves of
 // taking it back; `done` is what a save reads, `undone` what redo replays
-export var done = [];
-export var undone = [];
+export const done = [];
+export const undone = [];
 
 // undo and redo take all steps of one gesture together
 
@@ -67,7 +67,7 @@ export function record(step) {
   step.gesture = state.gesture;
   done.push(step);
   undone.length = 0;
-  sent.remember(odr.editing.submit(step.ops), step.ops, function () {
+  sent.remember(odr.editing.submit(step.ops), step.ops, () => {
     step.revert();
     done.splice(done.lastIndexOf(step), 1);
   });
@@ -82,25 +82,21 @@ function madeBy(step) {
     ? []
     : step.ops
         .map(invertOp)
-        .filter(function (op) {
-          return op !== null && /^remove(Element|Slide)$/.test(op.op);
-        })
-        .map(function (op) {
-          return op.op === "removeSlide" ? op.page : op.id;
-        });
+        .filter((op) => op !== null && /^remove(Element|Slide)$/.test(op.op))
+        .map((op) => (op.op === "removeSlide" ? op.page : op.id));
 }
 
 export function takeBack(step) {
-  var made = madeBy(step).map(function (id) {
-    var element =
-      addressed(id) || document.querySelector('[data-odr-page="' + id + '"]');
+  const made = madeBy(step).map((id) => {
+    const element =
+      addressed(id) || document.querySelector(`[data-odr-page="${id}"]`);
     if (element !== null) {
       leaving(element);
     }
-    return { id: id, element: element };
+    return { id, element };
   });
   step.revert();
-  made.forEach(function (each) {
+  made.forEach((each) => {
     if (each.element !== null && each.element.parentNode === null) {
       removed.set(String(each.id), each.element);
     }
@@ -109,14 +105,14 @@ export function takeBack(step) {
 
 export function applyAgain(step) {
   step.apply();
-  madeBy(step).forEach(function (id) {
+  madeBy(step).forEach((id) => {
     removed.delete(String(id));
   });
 }
 
 // ------------------------------------------------------------- streaming
 
-export var sent = odr.editing.sentLog(invertOp, applyRemote);
+export const sent = odr.editing.sentLog(invertOp, applyRemote);
 
 /// The op that takes @p op back, null for one that has none. See
 /// `docs/design/editing.md`.
@@ -162,7 +158,7 @@ function invertOp(op) {
         index: op.from,
       };
     case "splitParagraph": {
-      var merge = {
+      const merge = {
         op: "mergeParagraph",
         paragraph: op.paragraph,
         next: op.id,
@@ -171,12 +167,12 @@ function invertOp(op) {
       return merge;
     }
     case "mergeParagraph": {
-      var split = {
+      const split = {
         op: "splitParagraph",
         paragraph: op.paragraph,
         id: op.next,
       };
-      var after = merges.get(op);
+      const after = merges.get(op);
       if (after !== undefined && after !== null) {
         split.after = after;
       }
@@ -218,14 +214,14 @@ function remoteStep(op) {
       return setRunText(checkedRun(op.id, 0, op.from, op.from), op.text);
     case "insertText":
     case "deleteText": {
-      var at = op.offset;
-      var run = checkedRun(
+      const at = op.offset;
+      const run = checkedRun(
         op.id,
         at,
         op.op === "deleteText" ? op.text : "",
         null,
       );
-      var text = run.textContent;
+      const text = run.textContent;
       return setRunText(
         run,
         op.op === "insertText"
@@ -290,18 +286,18 @@ function remoteStep(op) {
     case "insertParagraph":
       return insertParagraph(byId(op.after), op.id);
     case "splitParagraph": {
-      var paragraph = byId(op.paragraph);
-      var after = op.after === undefined ? null : byId(op.after);
-      var back = removed.get(String(op.id));
+      const paragraph = byId(op.paragraph);
+      const after = op.after === undefined ? null : byId(op.after);
+      const back = removed.get(String(op.id));
       return back === undefined
         ? splitParagraph(paragraph, after, op.id)
         : unmergeParagraph(paragraph, after, back);
     }
     case "mergeParagraph": {
-      var merged = byId(op.paragraph);
-      var next = byId(op.next);
+      const merged = byId(op.paragraph);
+      const next = byId(op.next);
       if (paragraphAfter(merged) !== next) {
-        throw new Error("element " + op.next + " does not follow");
+        throw new Error(`element ${op.next} does not follow`);
       }
       return mergeParagraph(merged);
     }
@@ -320,28 +316,28 @@ function remoteStep(op) {
     case "setFrameBox":
       return setFrameBox(byId(op.id), op.box);
     case "setParagraphList": {
-      var listing = setParagraphList(byId(op.id), op.list);
+      const listing = setParagraphList(byId(op.id), op.list);
       if (listing === null) {
-        throw new Error("paragraph " + op.id + " cannot take that list");
+        throw new Error(`paragraph ${op.id} cannot take that list`);
       }
       return listing;
     }
     case "setListStart": {
-      var restart = setListStart(byId(op.id), op.start);
+      const restart = setListStart(byId(op.id), op.start);
       if (restart === null) {
-        throw new Error("paragraph " + op.id + " cannot restart");
+        throw new Error(`paragraph ${op.id} cannot restart`);
       }
       return restart;
     }
     case "setListLabel": {
-      var relabel = setListLabel(byId(op.id), op.label);
+      const relabel = setListLabel(byId(op.id), op.label);
       if (relabel === null) {
-        throw new Error("paragraph " + op.id + " cannot take that label");
+        throw new Error(`paragraph ${op.id} cannot take that label`);
       }
       return relabel;
     }
     default:
-      throw new Error("no view of " + op.op);
+      throw new Error(`no view of ${op.op}`);
   }
 }
 
@@ -349,25 +345,25 @@ function remoteStep(op) {
 /// exactly @p whole unless that is null. A page that differs from the
 /// session must not apply an edit made on text it does not show.
 function checkedRun(id, offset, expected, whole) {
-  var run = byId(id);
-  var text = run.textContent;
+  const run = byId(id);
+  const text = run.textContent;
   if (
     (whole !== null && text !== whole) ||
     offset > text.length ||
     text.slice(offset, offset + expected.length) !== expected
   ) {
-    throw new Error("run " + id + " does not hold what the op replaces");
+    throw new Error(`run ${id} does not hold what the op replaces`);
   }
   return run;
 }
 
 /// The slide or drawing page of id @p id.
 function pageById(id) {
-  var page =
-    document.querySelector('[data-odr-page="' + id + '"]') ||
+  const page =
+    document.querySelector(`[data-odr-page="${id}"]`) ||
     removed.get(String(id));
   if (page === undefined || !page.hasAttribute("data-odr-page")) {
-    throw new Error("no page " + id);
+    throw new Error(`no page ${id}`);
   }
   return page;
 }
@@ -382,13 +378,13 @@ function attached(element) {
 /// Puts back what the page took away, the element @p id names or one that
 /// holds it.
 function restoreStep(id) {
-  var key = String(id);
-  var element = removed.get(key);
+  let key = String(id);
+  let element = removed.get(key);
   if (element === undefined) {
-    removed.forEach(function (candidate, candidateKey) {
+    removed.forEach((candidate, candidateKey) => {
       if (
         element === undefined &&
-        candidate.querySelector('[data-odr-id="' + key + '"]') !== null
+        candidate.querySelector(`[data-odr-id="${key}"]`) !== null
       ) {
         element = candidate;
         key = candidateKey;
@@ -396,13 +392,13 @@ function restoreStep(id) {
     });
   }
   if (element === undefined) {
-    throw new Error("no removed element " + id);
+    throw new Error(`no removed element ${id}`);
   }
-  var styled = element.odrRemovedFrom.styled;
-  var paragraph = null;
+  const styled = element.odrRemovedFrom.styled;
+  let paragraph = null;
   return {
     ops: [],
-    apply: function () {
+    apply() {
       putReturning(element);
       paragraph = element.nodeName === "X-P" ? null : paragraphOf(element);
       if (styled !== null) {
@@ -413,7 +409,7 @@ function restoreStep(id) {
       }
       removed.delete(key);
     },
-    revert: function () {
+    revert() {
       element.parentNode.removeChild(element);
       if (styled !== null) {
         styled.parentNode.removeChild(styled);
@@ -432,18 +428,18 @@ export function applyRemote(ops) {
   dropPending();
   // its offset may not hold any more
   state.composedMark = null;
-  return withView(function () {
-    var applied = [];
+  return withView(() => {
+    const applied = [];
     try {
-      for (var i = 0; i < ops.length; ++i) {
-        var step = remoteStep(ops[i]);
+      for (let i = 0; i < ops.length; ++i) {
+        const step = remoteStep(ops[i]);
         if (step !== null) {
           step.apply();
           applied.push(step);
         }
       }
     } catch (error) {
-      for (var j = applied.length - 1; j >= 0; --j) {
+      for (let j = applied.length - 1; j >= 0; --j) {
         applied[j].revert();
       }
       return false;
@@ -457,10 +453,10 @@ export function applyRemote(ops) {
 
 /// The ops that take @p steps back, last first; null where one has none.
 export function inverseOf(steps) {
-  var ops = [];
-  for (var i = steps.length - 1; i >= 0; --i) {
-    for (var j = steps[i].ops.length - 1; j >= 0; --j) {
-      var inverse = invertOp(steps[i].ops[j]);
+  const ops = [];
+  for (let i = steps.length - 1; i >= 0; --i) {
+    for (let j = steps[i].ops.length - 1; j >= 0; --j) {
+      const inverse = invertOp(steps[i].ops[j]);
       if (inverse === null) {
         return null;
       }
@@ -474,11 +470,11 @@ export function inverseOf(steps) {
 /// what they created rather than creating it twice; null where one cannot,
 /// as rows a delete took for good.
 export function redoOf(steps) {
-  var ops = [];
-  for (var i = 0; i < steps.length; ++i) {
-    for (var j = 0; j < steps[i].ops.length; ++j) {
-      var inverse = invertOp(steps[i].ops[j]);
-      var again = inverse === null ? null : invertOp(inverse);
+  const ops = [];
+  for (let i = 0; i < steps.length; ++i) {
+    for (let j = 0; j < steps[i].ops.length; ++j) {
+      const inverse = invertOp(steps[i].ops[j]);
+      const again = inverse === null ? null : invertOp(inverse);
       if (again === null) {
         return null;
       }
@@ -491,8 +487,8 @@ export function redoOf(steps) {
 /// A copy of @p op carrying @p text: folding must not write into the
 /// operation its step hands over again after an undo and a redo.
 function withText(op, text) {
-  var copy = {};
-  for (var field in op) {
+  const copy = {};
+  for (const field in op) {
     if (Object.prototype.hasOwnProperty.call(op, field)) {
       copy[field] = op[field];
     }
@@ -502,7 +498,7 @@ function withText(op, text) {
 }
 
 // the fields an op names an element in
-var NAMING = ["id", "after", "before", "parent", "paragraph", "page"];
+const NAMING = ["id", "after", "before", "parent", "paragraph", "page"];
 
 /// The earlier operation of a kind in @p kinds on @p op's run. One of a
 /// kind in @p skips on that run lies between them harmlessly - its text and
@@ -510,9 +506,9 @@ var NAMING = ["id", "after", "before", "parent", "paragraph", "page"];
 /// stops the walk: a run put beside it takes what it holds at that moment.
 /// @p naming holds where in @p result an element is named, by its id.
 function foldable(result, naming, op, kinds, skips) {
-  var places = naming.get(op.id) || [];
-  for (var i = places.length - 1; i >= 0; --i) {
-    var earlier = result[places[i]];
+  const places = naming.get(op.id) || [];
+  for (let i = places.length - 1; i >= 0; --i) {
+    const earlier = result[places[i]];
     if (earlier.id === op.id && kinds.indexOf(earlier.op) !== -1) {
       return places[i];
     }
@@ -525,8 +521,8 @@ function foldable(result, naming, op, kinds, skips) {
 
 /// @p over's keys written over @p base's.
 export function merged(base, over) {
-  var result = {};
-  var key;
+  const result = {};
+  let key;
   for (key in base) {
     if (Object.prototype.hasOwnProperty.call(base, key)) {
       result[key] = base[key];
@@ -551,7 +547,7 @@ function withStyle(earlier, later) {
   };
 }
 
-var TEXT_OPS = ["setText", "insertText", "deleteText"];
+const TEXT_OPS = ["setText", "insertText", "deleteText"];
 
 /// The text @p op's run held before it, a fold of earlier ones included.
 function textBefore(op) {
@@ -564,18 +560,18 @@ function textBefore(op) {
 /// styles of one paragraph, are one where the later keys win. The result is
 /// still invertible.
 function coalesce(ops) {
-  var result = [];
-  var naming = new Map();
-  for (var i = 0; i < ops.length; ++i) {
-    var op = ops[i];
-    var at = -1;
+  const result = [];
+  const naming = new Map();
+  for (let i = 0; i < ops.length; ++i) {
+    const op = ops[i];
+    let at = -1;
     if (TEXT_OPS.indexOf(op.op) !== -1) {
       at = foldable(result, naming, op, ["insertRun"].concat(TEXT_OPS), [
         "setTextStyle",
       ]);
       if (at !== -1) {
-        var after = texts.get(op).after;
-        var earlier = result[at];
+        const after = texts.get(op).after;
+        const earlier = result[at];
         result[at] =
           earlier.op === "insertRun"
             ? withText(earlier, after)
@@ -602,11 +598,11 @@ function coalesce(ops) {
         continue;
       }
     }
-    NAMING.forEach(function (field) {
+    NAMING.forEach((field) => {
       if (op[field] === undefined) {
         return;
       }
-      var places = naming.get(op[field]) || [];
+      const places = naming.get(op[field]) || [];
       if (places[places.length - 1] !== result.length) {
         places.push(result.length);
         naming.set(op[field], places);
@@ -618,9 +614,9 @@ function coalesce(ops) {
 }
 
 export function operations() {
-  var ops = [];
-  for (var i = 0; i < done.length; ++i) {
-    for (var j = 0; j < done[i].ops.length; ++j) {
+  const ops = [];
+  for (let i = 0; i < done.length; ++i) {
+    for (let j = 0; j < done[i].ops.length; ++j) {
       ops.push(done[i].ops[j]);
     }
   }

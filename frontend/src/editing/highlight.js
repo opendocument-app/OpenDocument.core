@@ -6,15 +6,15 @@ import { odr } from "../odr";
 
 // past `<body>`, which is the editable root, and fixed, so a scroll in any
 // container only moves what it places
-var layer = null;
-var rules = null;
-var marks = new Map();
-var frame = 0;
+let layer = null;
+let rules = null;
+const marks = new Map();
+let frame = 0;
 
-var GLIDE = "transform 80ms linear";
-var LABEL_SHOWN = 3000;
+const GLIDE = "transform 80ms linear";
+const LABEL_SHOWN = 3000;
 
-var tints = typeof CSS !== "undefined" && CSS.highlights !== undefined;
+const tints = typeof CSS !== "undefined" && CSS.highlights !== undefined;
 
 function ensureLayer() {
   if (layer !== null) {
@@ -36,14 +36,11 @@ function paint(element, background) {
 }
 
 function tintRules() {
-  var text = "";
-  marks.forEach(function (mark, key) {
-    text +=
-      "::highlight(odr-" +
-      key +
-      "){background-color:color-mix(in srgb," +
-      mark.color +
-      " 28%,transparent)}";
+  let text = "";
+  marks.forEach((mark, key) => {
+    text += `::highlight(odr-${key}){background-color:color-mix(in srgb,${
+      mark.color
+    } 28%,transparent)}`;
   });
   rules.textContent = text;
 }
@@ -58,16 +55,16 @@ function reducedMotion() {
 /// The line box @p caret, a collapsed range, sits on; null where it shows
 /// nothing, as in an element without text.
 function rectOf(caret) {
-  var rects = caret.getClientRects();
+  const rects = caret.getClientRects();
   if (rects.length > 0) {
     return rects[rects.length - 1];
   }
-  var node = caret.startContainer;
-  var element = node.nodeType === 1 ? node : node.parentElement;
+  const node = caret.startContainer;
+  const element = node.nodeType === 1 ? node : node.parentElement;
   if (element === null || !element.isConnected) {
     return null;
   }
-  var box = element.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
   return box.height === 0 ? null : box;
 }
 
@@ -75,27 +72,27 @@ function tint(key, ranges) {
   if (!tints) {
     return;
   }
-  var highlight = new Highlight();
-  ranges.forEach(function (range) {
+  const highlight = new Highlight();
+  ranges.forEach((range) => {
     highlight.add(range);
   });
-  CSS.highlights.set("odr-" + key, highlight);
+  CSS.highlights.set(`odr-${key}`, highlight);
 }
 
 /// Outlines @p boxes in @p mark's color, each an element or `{rect, fill,
 /// dashed}` with `rect` a function answering where it is on screen, null
 /// for nowhere; `fill` tints it. Answers the first that shows, or null.
 function outline(mark, boxes) {
-  var first = null;
-  var used = 0;
-  boxes.forEach(function (given) {
-    var element = given.nodeType === 1;
-    var rect = element ? given.getBoundingClientRect() : given.rect();
+  let first = null;
+  let used = 0;
+  boxes.forEach((given) => {
+    const element = given.nodeType === 1;
+    const rect = element ? given.getBoundingClientRect() : given.rect();
     if (rect === null || (rect.width === 0 && rect.height === 0)) {
       return;
     }
     first = first || rect;
-    var box = mark.boxes[used];
+    let box = mark.boxes[used];
     if (box === undefined) {
       box = document.createElement("div");
       box.className = "odr-highlight-box";
@@ -107,32 +104,32 @@ function outline(mark, boxes) {
     box.style.border =
       !element && given.fill
         ? "none"
-        : "2px " + (given.dashed ? "dashed " : "solid ") + mark.color;
+        : `2px ${given.dashed ? "dashed " : "solid "}${mark.color}`;
     paint(
       box,
       !element && given.fill
-        ? "color-mix(in srgb," + mark.color + " 18%,transparent)"
+        ? `color-mix(in srgb,${mark.color} 18%,transparent)`
         : "none",
     );
-    box.style.width = rect.width + "px";
-    box.style.height = rect.height + "px";
-    box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
+    box.style.width = `${rect.width}px`;
+    box.style.height = `${rect.height}px`;
+    box.style.transform = `translate(${rect.left}px,${rect.top}px)`;
     box.style.display = "";
     ++used;
   });
-  for (var i = used; i < mark.boxes.length; ++i) {
+  for (let i = used; i < mark.boxes.length; ++i) {
     mark.boxes[i].style.display = "none";
   }
   return first;
 }
 
-var ARROWS = {
+const ARROWS = {
   top: "\u2191",
   bottom: "\u2193",
   left: "\u2190",
   right: "\u2192",
 };
-var MARGIN = 6;
+const MARGIN = 6;
 
 /// Which edge of the view @p rect lies past, null for none: it shows.
 function edgePast(rect) {
@@ -154,8 +151,8 @@ function edgePast(rect) {
 /// The edge of the view @p rect lies past with that rect, null where it
 /// shows.
 function awayFrom(rect) {
-  var edge = edgePast(rect);
-  return edge === null ? null : { edge: edge, rect: rect };
+  const edge = edgePast(rect);
+  return edge === null ? null : { edge, rect };
 }
 
 /// Where a mark lies that nothing of shows: @p target's box, or where its
@@ -168,16 +165,16 @@ function awayOf(target, away) {
   if (!target || !target.isConnected) {
     return null;
   }
-  var rect = target.getBoundingClientRect();
+  const rect = target.getBoundingClientRect();
   if (rect.width > 0 || rect.height > 0) {
     return awayFrom(rect);
   }
-  var page = target.closest(".odr-page");
-  var shown = document.querySelector(".odr-page-current");
+  const page = target.closest(".odr-page");
+  const shown = document.querySelector(".odr-page-current");
   if (page === null || shown === null || page === shown) {
     return null;
   }
-  var before =
+  const before =
     page.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING;
   return { edge: before ? "top" : "bottom", rect: null };
 }
@@ -185,23 +182,23 @@ function awayOf(target, away) {
 /// Pins @p mark's marker to the edge of the view @p away names, across
 /// from where it is along that edge.
 function placeMarker(mark, away) {
-  var marker = mark.marker;
+  const marker = mark.marker;
   if (away === null) {
     marker.style.display = "none";
     return;
   }
   marker.textContent =
     ARROWS[away.edge] +
-    (mark.label.textContent ? " " + mark.label.textContent : "");
+    (mark.label.textContent ? ` ${mark.label.textContent}` : "");
   paint(marker, mark.color);
   marker.style.display = "";
-  var width = marker.offsetWidth;
-  var height = marker.offsetHeight;
-  var clamp = function (value, size, limit) {
+  const width = marker.offsetWidth;
+  const height = marker.offsetHeight;
+  const clamp = function (value, size, limit) {
     return Math.max(MARGIN, Math.min(value, limit - size - MARGIN));
   };
-  var rect = away.rect;
-  var left =
+  const rect = away.rect;
+  const left =
     away.edge === "left"
       ? MARGIN
       : away.edge === "right"
@@ -211,7 +208,7 @@ function placeMarker(mark, away) {
             width,
             window.innerWidth,
           );
-  var top =
+  const top =
     away.edge === "top"
       ? MARGIN
       : away.edge === "bottom"
@@ -221,18 +218,18 @@ function placeMarker(mark, away) {
             height,
             window.innerHeight,
           );
-  marker.style.transform = "translate(" + left + "px," + top + "px)";
+  marker.style.transform = `translate(${left}px,${top}px)`;
 }
 
 /// Draws @p mark as its `resolve` finds it now: the page may have laid
 /// its text out anew since. Where none of it is in view, a marker on the
 /// edge of the view says which way it is.
 function place(mark, key) {
-  var found = mark.resolve() || {};
+  const found = mark.resolve() || {};
   tint(key, found.ranges || []);
-  var framed = outline(mark, found.boxes || []);
-  var caret = found.caret || null;
-  var rect = caret === null ? null : rectOf(caret);
+  const framed = outline(mark, found.boxes || []);
+  const caret = found.caret || null;
+  let rect = caret === null ? null : rectOf(caret);
   // a frame's label sits on its top edge, where a caret of no height goes
   if (rect === null && framed !== null) {
     rect = { left: framed.left + 1, top: framed.top, height: 0 };
@@ -252,10 +249,10 @@ function place(mark, key) {
     mark.element.style.display = "none";
     return;
   }
-  var element = mark.element;
-  var last = mark.at;
+  const element = mark.element;
+  const last = mark.at;
   // along a line it glides, anywhere else it jumps
-  var glides =
+  const glides =
     last !== null &&
     element.style.display !== "none" &&
     Math.abs(last.top - rect.top) < 1 &&
@@ -263,10 +260,10 @@ function place(mark, key) {
     !reducedMotion();
   element.style.transition = glides ? GLIDE : "none";
   element.style.display = "";
-  element.style.height = rect.height + "px";
-  element.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
+  element.style.height = `${rect.height}px`;
+  element.style.transform = `translate(${rect.left}px,${rect.top}px)`;
   // under the caret where the view leaves no room above it
-  var below = rect.top < mark.label.offsetHeight;
+  const below = rect.top < mark.label.offsetHeight;
   mark.label.style.bottom = below ? "auto" : "100%";
   mark.label.style.top = below ? "100%" : "auto";
   mark.at = { left: rect.left, top: rect.top };
@@ -286,26 +283,26 @@ function schedule() {
 function showLabel(mark) {
   mark.label.style.opacity = "1";
   clearTimeout(mark.fade);
-  mark.fade = setTimeout(function () {
+  mark.fade = setTimeout(() => {
     mark.label.style.opacity = "0";
   }, LABEL_SHOWN);
 }
 
 function create(key) {
   ensureLayer();
-  var element = document.createElement("div");
+  const element = document.createElement("div");
   element.className = "odr-highlight-caret";
   element.setAttribute("data-odr-highlight", key);
   element.style.cssText =
     "position:absolute;left:0;top:0;width:2px;margin-left:-1px;display:none";
-  var label = document.createElement("div");
+  const label = document.createElement("div");
   label.className = "odr-highlight-label";
   label.style.cssText =
     "position:absolute;left:0;white-space:nowrap;font:12px/1.4 sans-serif;" +
     "color:#fff;padding:0 4px;border-radius:3px 3px 3px 0;transition:opacity 300ms";
   element.appendChild(label);
   layer.appendChild(element);
-  var marker = document.createElement("div");
+  const marker = document.createElement("div");
   marker.className = "odr-highlight-marker";
   marker.setAttribute("data-odr-highlight-marker", key);
   marker.style.cssText =
@@ -313,10 +310,10 @@ function create(key) {
     "color:#fff;padding:0 6px;border-radius:9px;cursor:pointer;pointer-events:auto;" +
     "box-shadow:0 1px 3px rgba(0,0,0,.3)";
   layer.appendChild(marker);
-  var created = {
-    element: element,
-    label: label,
-    marker: marker,
+  const created = {
+    element,
+    label,
+    marker,
     reveal: null,
     color: null,
     where: null,
@@ -325,7 +322,7 @@ function create(key) {
     at: null,
     fade: 0,
   };
-  marker.addEventListener("click", function () {
+  marker.addEventListener("click", () => {
     if (typeof created.reveal === "function") {
       created.reveal();
     }
@@ -350,8 +347,8 @@ odr.highlight = {
   /// marker on the edge points to `target`, an element, or to the edge
   /// `away` names; clicking it calls the mark's `reveal`. A changed `where`
   /// shows the label again for a while.
-  set: function (key, mark) {
-    var shown = marks.get(key);
+  set(key, mark) {
+    let shown = marks.get(key);
     if (shown === undefined) {
       shown = create(key);
       marks.set(key, shown);
@@ -372,25 +369,25 @@ odr.highlight = {
     schedule();
   },
 
-  remove: function (key) {
-    var shown = marks.get(key);
+  remove(key) {
+    const shown = marks.get(key);
     if (shown === undefined) {
       return;
     }
     clearTimeout(shown.fade);
     shown.element.parentNode.removeChild(shown.element);
     shown.marker.parentNode.removeChild(shown.marker);
-    shown.boxes.forEach(function (box) {
+    shown.boxes.forEach((box) => {
       box.parentNode.removeChild(box);
     });
     marks.delete(key);
     if (tints) {
-      CSS.highlights.delete("odr-" + key);
+      CSS.highlights.delete(`odr-${key}`);
     }
     tintRules();
   },
 
-  keys: function () {
+  keys() {
     return Array.from(marks.keys());
   },
 };

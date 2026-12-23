@@ -3,28 +3,28 @@
 
 import { odr } from "./odr";
 
-var root;
-var source;
+let root;
+let source;
 
-var minScale = 0.5;
-var maxScale = 4;
-var scale = 1;
-var observer = null;
+const minScale = 0.5;
+const maxScale = 4;
+let scale = 1;
+let observer = null;
 function clamp(value) {
   return Math.min(maxScale, Math.max(minScale, value));
 }
-var absolute = /^-?[\d.]+(?:pt|px|pc|in|cm|mm|q)$/i;
+const absolute = /^-?[\d.]+(?:pt|px|pc|in|cm|mm|q)$/i;
 
 // Core writes the sizes of the text inline, in pt. Text fitted to a shape
 // keeps its size.
 function restyle(element) {
   if (element instanceof SVGElement) return;
-  ["font-size", "line-height"].forEach(function (property) {
-    var value = element.style.getPropertyValue(property);
+  ["font-size", "line-height"].forEach((property) => {
+    const value = element.style.getPropertyValue(property);
     if (absolute.test(value))
       element.style.setProperty(
         property,
-        "calc(" + value + " * var(--odr-text-scale, 1))",
+        `calc(${value} * var(--odr-text-scale, 1))`,
         element.style.getPropertyPriority(property),
       );
   });
@@ -32,7 +32,7 @@ function restyle(element) {
 function restyleAll(node) {
   if (node.nodeType === 1 && node.hasAttribute("style")) restyle(node);
   node.querySelectorAll("[style]").forEach(restyle);
-  node.querySelectorAll("template").forEach(function (template) {
+  node.querySelectorAll("template").forEach((template) => {
     restyleAll(template.content);
   });
 }
@@ -42,11 +42,11 @@ function restyleAll(node) {
 function watch() {
   if (observer !== null) return;
   restyleAll(root);
-  observer = new MutationObserver(function (records) {
-    records.forEach(function (record) {
+  observer = new MutationObserver((records) => {
+    records.forEach((record) => {
       if (record.type === "attributes") restyle(record.target);
       else
-        record.addedNodes.forEach(function (node) {
+        record.addedNodes.forEach((node) => {
           if (node.nodeType === 1) restyleAll(node);
         });
     });
@@ -61,11 +61,11 @@ function watch() {
 
 // Keeps the text at the top of the viewport there, in a flow.
 function keepPlace() {
-  var x = window.innerWidth / 2,
+  const x = window.innerWidth / 2,
     y = Math.min(80, window.innerHeight / 4);
-  var range = null;
+  let range = null;
   if (document.caretPositionFromPoint) {
-    var caret = document.caretPositionFromPoint(x, y);
+    const caret = document.caretPositionFromPoint(x, y);
     if (caret) {
       range = document.createRange();
       range.setStart(caret.offsetNode, caret.offset);
@@ -73,7 +73,7 @@ function keepPlace() {
   } else if (document.caretRangeFromPoint) {
     range = document.caretRangeFromPoint(x, y);
   }
-  var before = range && odr.getViewportRect(range).top;
+  const before = range && odr.getViewportRect(range).top;
   return function () {
     if (!range || !range.startContainer.isConnected) return;
     window.scrollBy(0, odr.getViewportRect(range).top - before);
@@ -81,7 +81,7 @@ function keepPlace() {
 }
 
 // `HtmlConfig::text_scale`, before the first layout
-var opening;
+let opening;
 
 function start() {
   root = document.querySelector("[data-odr-pagination]");
@@ -100,18 +100,18 @@ function start() {
 
   // 1 is the size the document states.
   odr.setTextScale = function (value) {
-    var next = clamp(Number(value));
+    const next = clamp(Number(value));
     if (value === null || !isFinite(next) || next === scale) return scale;
     watch();
     scale = next;
     function apply() {
       root.style.setProperty("--odr-text-scale", String(next));
     }
-    var pagination = odr.pagination;
+    const pagination = odr.pagination;
     if (pagination && pagination.getState().active) {
       pagination.restyle(apply);
     } else {
-      var restore = keepPlace();
+      const restore = keepPlace();
       apply();
       restore();
     }

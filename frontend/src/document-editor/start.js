@@ -103,13 +103,13 @@ function textRoot() {
 /// the nearest one, not of a comment or a text box, nor one that goes on from
 /// the page before: a line is placed from where its paragraph starts.
 function nearestParagraph(text, event) {
-  var view = viewAdapter();
-  var nearest = null;
-  var least = Infinity;
+  const view = viewAdapter();
+  let nearest = null;
+  let least = Infinity;
   text
     .querySelectorAll(view ? "x-p[data-odr-source-id]" : "x-p[data-odr-id]")
-    .forEach(function (paragraph) {
-      var box = paragraph.getBoundingClientRect();
+    .forEach((paragraph) => {
+      const box = paragraph.getBoundingClientRect();
       if (
         box.height === 0 ||
         paragraph.closest("aside,.odr-text-frame") !== null ||
@@ -117,7 +117,7 @@ function nearestParagraph(text, event) {
       ) {
         return;
       }
-      var away = Math.hypot(
+      const away = Math.hypot(
         Math.max(box.left - event.clientX, 0, event.clientX - box.right),
         Math.max(box.top - event.clientY, 0, event.clientY - box.bottom),
       );
@@ -134,7 +134,7 @@ function inView(page) {
   if (page.getClientRects().length === 0) {
     return false;
   }
-  var box = odr.getViewportRect
+  const box = odr.getViewportRect
     ? odr.getViewportRect(page)
     : page.getBoundingClientRect();
   return box.bottom > 0 && box.top < window.innerHeight;
@@ -144,23 +144,23 @@ function inView(page) {
 /// one. A selection can stay behind on a slide the reader scrolled away
 /// from, or that `single` no longer shows.
 function gesturePage() {
-  var selected = selectedPage();
+  const selected = selectedPage();
   if (selected !== null && inView(selected)) {
     return selected;
   }
-  var index = typeof odr.getPage === "function" ? odr.getPage() : null;
+  const index = typeof odr.getPage === "function" ? odr.getPage() : null;
   return (index === null ? selected : pages()[index]) || null;
 }
 
 /// A box in the middle of @p page, two thirds as wide.
 function defaultBox(page) {
-  var style = getComputedStyle(page);
-  var width = parseFloat(style.width);
-  var height = parseFloat(style.height);
-  var boxWidth = (width * 2) / 3;
-  var boxHeight = Math.min(height / 4, 96);
+  const style = getComputedStyle(page);
+  const width = parseFloat(style.width);
+  const height = parseFloat(style.height);
+  const boxWidth = (width * 2) / 3;
+  const boxHeight = Math.min(height / 4, 96);
   function cm(pixels) {
-    return Math.round((pixels / 96) * 254) / 100 + "cm";
+    return `${Math.round((pixels / 96) * 254) / 100}cm`;
   }
   return {
     x: cm((width - boxWidth) / 2),
@@ -172,9 +172,9 @@ function defaultBox(page) {
 
 /// Puts the caret into the first paragraph of @p element, if it holds one.
 function caretInto(element) {
-  var paragraph = element.querySelector("x-p[data-odr-id]");
+  const paragraph = element.querySelector("x-p[data-odr-id]");
   if (paragraph !== null) {
-    restore({ run: null, paragraph: paragraph, offset: 0 });
+    restore({ run: null, paragraph, offset: 0 });
   }
 }
 
@@ -199,20 +199,20 @@ function structureAllowed(detail, insert) {
 /// A slide of the @p layout -th template at @p index among the slides;
 /// without an index, after `gesturePage`, else last.
 function insertSlide(request) {
-  var layout = request.layout === undefined ? 0 : request.layout;
-  var detail = { layout: layout };
+  const layout = request.layout === undefined ? 0 : request.layout;
+  const detail = { layout };
   if (!structureAllowed(detail)) {
     return false;
   }
-  var all = pages();
-  var selected = gesturePage();
-  var index =
+  const all = pages();
+  const selected = gesturePage();
+  const index =
     request.index !== undefined
       ? request.index
       : selected !== null
         ? all.indexOf(selected) + 1
         : all.length;
-  var template = slideTemplates()[layout];
+  const template = slideTemplates()[layout];
   if (
     template === undefined ||
     all.length === 0 ||
@@ -226,7 +226,7 @@ function insertSlide(request) {
   }
 
   state.gesture += 1;
-  var slide = perform(slideInsertion(index, layout)).slide;
+  const slide = perform(slideInsertion(index, layout)).slide;
   // under a single-page layout, the slide becomes the one shown
   if (odr.chunks !== undefined) {
     odr.chunks.show(slide);
@@ -243,18 +243,18 @@ function slideOf(request) {
   if (slideTemplates().length === 0) {
     return null;
   }
-  var slide =
+  const slide =
     request.page === undefined ? gesturePage() : pages()[request.page];
   return slide === undefined ? null : slide;
 }
 
 /// Removes the @p page -th slide, else `gesturePage`.
 function removeSlide(request) {
-  var detail = { page: request.page === undefined ? null : request.page };
+  const detail = { page: request.page === undefined ? null : request.page };
   if (!structureAllowed(detail)) {
     return false;
   }
-  var slide = slideOf(request);
+  const slide = slideOf(request);
   if (slide === null) {
     odr.editing.refuse("unsupportedEdit", detail);
     return false;
@@ -265,7 +265,7 @@ function removeSlide(request) {
   }
 
   state.gesture += 1;
-  var neighbour = slide.nextElementSibling || slide.previousElementSibling;
+  const neighbour = slide.nextElementSibling || slide.previousElementSibling;
   perform(slideRemoval(slide));
   if (neighbour !== null && neighbour.hasAttribute("data-odr-page")) {
     caretInto(neighbour);
@@ -275,14 +275,14 @@ function removeSlide(request) {
 
 /// The index of the slide a gesture without one takes; null for none.
 function currentSlide() {
-  var slide = slideOf({});
+  const slide = slideOf({});
   return slide === null ? null : pages().indexOf(slide);
 }
 
 /// Puts the @p page -th slide, else `gesturePage`, at @p index among the
 /// slides, counted after the move, or @p by places from where it is.
 function moveSlide(request) {
-  var detail = {
+  const detail = {
     page: request.page === undefined ? null : request.page,
     index: request.index === undefined ? null : request.index,
   };
@@ -292,10 +292,10 @@ function moveSlide(request) {
   if (!structureAllowed(detail)) {
     return false;
   }
-  var slide = slideOf(request);
-  var all = pages();
-  var from = all.indexOf(slide);
-  var index = request.by === undefined ? request.index : from + request.by;
+  const slide = slideOf(request);
+  const all = pages();
+  const from = all.indexOf(slide);
+  const index = request.by === undefined ? request.index : from + request.by;
   if (
     slide === null ||
     (request.by !== undefined && request.index !== undefined) ||
@@ -328,24 +328,25 @@ function moveSlide(request) {
 /// and @p width by @p height, each a CSS length in a fixed unit; without any
 /// of the four, `defaultBox`.
 function insertTextBox(request) {
-  var detail = { page: request.page === undefined ? null : request.page };
+  const detail = { page: request.page === undefined ? null : request.page };
   if (!structureAllowed(detail)) {
     return false;
   }
-  var page = request.page === undefined ? gesturePage() : pages()[request.page];
-  var template = document.querySelector("template.odr-text-box-template");
-  var placed = ["x", "y", "width", "height"].some(function (key) {
-    return request[key] !== undefined;
-  });
-  var box = placed || !page ? request : defaultBox(page);
-  var lengths = [box.x, box.y, box.width, box.height];
-  var valid =
+  const page =
+    request.page === undefined ? gesturePage() : pages()[request.page];
+  const template = document.querySelector("template.odr-text-box-template");
+  const placed = ["x", "y", "width", "height"].some(
+    (key) => request[key] !== undefined,
+  );
+  const box = placed || !page ? request : defaultBox(page);
+  const lengths = [box.x, box.y, box.width, box.height];
+  const valid =
     page !== null &&
     page !== undefined &&
     template !== null &&
-    lengths.every(function (length) {
-      return typeof length === "string" && FIXED_LENGTH.test(length);
-    }) &&
+    lengths.every(
+      (length) => typeof length === "string" && FIXED_LENGTH.test(length),
+    ) &&
     parseFloat(box.width) > 0 &&
     parseFloat(box.height) > 0;
   if (!valid) {
@@ -364,16 +365,16 @@ function insertTextBox(request) {
 /// `{element, offset}`, a run and an offset into its text, or a paragraph
 /// that holds none. Null outside both.
 function addressOf(container, offset) {
-  var view = viewAdapter();
+  const view = viewAdapter();
   if (view) {
-    var point = view.sourceBoundary(view.sourcePoint(container, offset));
+    const point = view.sourceBoundary(view.sourcePoint(container, offset));
     if (!point) {
       return null;
     }
     container = point[0];
     offset = point[1];
   }
-  var place = placeOf(container, offset, "start");
+  const place = placeOf(container, offset, "start");
   if (place === null) {
     return null;
   }
@@ -385,26 +386,22 @@ function addressOf(container, offset) {
 /// The picture or drawing @p range covers whole, with no text beside it;
 /// null for any other range.
 export function frameOf(range) {
-  var fragment = range.cloneContents();
+  const fragment = range.cloneContents();
   if (fragment.textContent !== "") {
     return null;
   }
   // the edges of the runs and paragraphs around it are cloned too
-  var whole = Array.prototype.filter.call(
+  const whole = Array.prototype.filter.call(
     fragment.querySelectorAll("[data-odr-id]"),
-    function (element) {
-      return element.tagName !== "X-S" && element.tagName !== "X-P";
-    },
+    (element) => element.tagName !== "X-S" && element.tagName !== "X-P",
   );
   if (
     whole.length === 0 ||
-    !whole.every(function (element) {
-      return whole[0].contains(element);
-    })
+    !whole.every((element) => whole[0].contains(element))
   ) {
     return null;
   }
-  var frame = addressed(whole[0].getAttribute("data-odr-id"));
+  const frame = addressed(whole[0].getAttribute("data-odr-id"));
   return frame !== null && removableWhole(frame) ? frame : null;
 }
 
@@ -419,9 +416,9 @@ export function removeWhole(element) {
     refuse(null, "outOfScope", null);
     return false;
   }
-  var parent = element.parentNode;
-  var index = Array.prototype.indexOf.call(parent.childNodes, element);
-  var beside = placeBeside(element);
+  const parent = element.parentNode;
+  const index = Array.prototype.indexOf.call(parent.childNodes, element);
+  const beside = placeBeside(element);
   perform(removeElement(element));
   if (beside !== null) {
     restore(beside);
@@ -429,7 +426,7 @@ export function removeWhole(element) {
     // the pages show no place outside every paragraph
     window.getSelection().removeAllRanges();
   } else {
-    var caret = document.createRange();
+    const caret = document.createRange();
     caret.setStart(parent, index);
     caret.collapse(true);
     selectSource(caret);
@@ -442,14 +439,14 @@ export function removeWhole(element) {
 /// start of the paragraph after it, else the end of the one before. Null
 /// without either, and for an element in a paragraph or on a slide.
 function placeBeside(element) {
-  var flow = element.closest(".odr-page-body, .odr-text-flow");
+  const flow = element.closest(".odr-page-body, .odr-text-flow");
   if (flow === null || paragraphOf(element.parentNode) !== null) {
     return null;
   }
-  var before = null;
-  var paragraphs = flow.querySelectorAll("x-p[data-odr-id]");
-  for (var i = 0; i < paragraphs.length; ++i) {
-    var paragraph = paragraphs[i];
+  let before = null;
+  const paragraphs = flow.querySelectorAll("x-p[data-odr-id]");
+  for (let i = 0; i < paragraphs.length; ++i) {
+    const paragraph = paragraphs[i];
     // one in a text box or a comment is not beside the element
     if (
       element.contains(paragraph) ||
@@ -461,14 +458,14 @@ function placeBeside(element) {
       element.compareDocumentPosition(paragraph) &
       Node.DOCUMENT_POSITION_FOLLOWING
     ) {
-      return { run: null, offset: 0, paragraph: paragraph };
+      return { run: null, offset: 0, paragraph };
     }
     before = paragraph;
   }
   if (before === null) {
     return null;
   }
-  var last = runsOf(before).pop();
+  const last = runsOf(before).pop();
   return last === undefined
     ? { run: null, offset: 0, paragraph: before }
     : { run: last, offset: last.textContent.length, paragraph: before };
@@ -477,47 +474,47 @@ function placeBeside(element) {
 /// Removes the table the caret is in, with the frame it is all of.
 function removeTable() {
   finishComposition();
-  return withView(function () {
+  return withView(() => {
     recordWritten();
-    var table = selectedIn("table[data-odr-id]");
+    const table = selectedIn("table[data-odr-id]");
     if (table === null) {
       refuse(null, "range", null);
       return false;
     }
-    var range = document.createRange();
+    const range = document.createRange();
     range.selectNode(table);
     return removeWhole(wholeIn(range));
   });
 }
 
-var IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
 /// 10 MiB, base64-encoded, as core takes it
-var IMAGE_DATA_LIMIT = Math.floor((10 * 1024 * 1024) / 3) * 4;
+const IMAGE_DATA_LIMIT = Math.floor((10 * 1024 * 1024) / 3) * 4;
 
 /// A picture of @p request `{data, type, width, height}`, `data` base64 and
 /// the lengths CSS in a fixed unit: in a document of pages, on the
 /// `page`-th or `gesturePage`, at `x` and `y` or in its middle; in text, at
 /// the caret, in place of what it covers.
 function insertPicture(request) {
-  var detail = { type: request.type === undefined ? null : request.type };
+  const detail = { type: request.type === undefined ? null : request.type };
   if (!structureAllowed(detail, "picture")) {
     return false;
   }
-  var valid =
+  const valid =
     typeof request.data === "string" &&
     request.data !== "" &&
     request.data.length <= IMAGE_DATA_LIMIT &&
     IMAGE_TYPES.indexOf(request.type) !== -1 &&
-    [request.width, request.height].every(function (length) {
-      return typeof length === "string" && FIXED_LENGTH.test(length);
-    }) &&
+    [request.width, request.height].every(
+      (length) => typeof length === "string" && FIXED_LENGTH.test(length),
+    ) &&
     parseFloat(request.width) > 0 &&
     parseFloat(request.height) > 0;
   if (!valid) {
     odr.editing.refuse("unsupportedEdit", detail);
     return false;
   }
-  var image = {
+  const image = {
     data: request.data,
     type: request.type,
     width: request.width,
@@ -525,43 +522,43 @@ function insertPicture(request) {
   };
 
   if (request.page !== undefined || pages().length > 0) {
-    var page =
+    const page =
       request.page === undefined ? gesturePage() : pages()[request.page];
     if (page === null || page === undefined) {
       odr.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     // in the middle of the page by default
-    var centred = function (side) {
-      var free =
+    const centred = function (side) {
+      const free =
         parseFloat(getComputedStyle(page)[side]) - pixels(image[side], 0);
       return centimetres(Math.max(free / 2, 0));
     };
     image.x = request.x === undefined ? centred("width") : request.x;
     image.y = request.y === undefined ? centred("height") : request.y;
     if (
-      ![image.x, image.y].every(function (length) {
-        return typeof length === "string" && FIXED_LENGTH.test(length);
-      })
+      ![image.x, image.y].every(
+        (length) => typeof length === "string" && FIXED_LENGTH.test(length),
+      )
     ) {
       odr.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     state.gesture += 1;
-    var placed = perform(placeImage(page, image));
+    const placed = perform(placeImage(page, image));
     selectWhole(placed.element);
     return true;
   }
 
-  var at = rangeOf({});
+  const at = rangeOf({});
   if (at === null || outOfScope(at)) {
     refuse(null, at === null ? "range" : "outOfScope", at);
     return false;
   }
   state.gesture += 1;
-  var caret = insertAt(at, function (anchor, where) {
-    return insertImage(anchor, where, image);
-  });
+  const caret = insertAt(at, (anchor, where) =>
+    insertImage(anchor, where, image),
+  );
   if (caret === null) {
     refuse(null, "range", at);
     return false;
@@ -573,14 +570,14 @@ function insertPicture(request) {
 /// The caret after what @p at covers. An end at the start of a later
 /// paragraph, as a triple click leaves it, covers none of that one.
 function caretAfter(at) {
-  var end = at.end;
-  var first = runsOf(end.paragraph)[0];
-  var opens =
+  let end = at.end;
+  const first = runsOf(end.paragraph)[0];
+  const opens =
     first === undefined ||
     (end.run === first &&
       end.offset === 0 &&
       !holdsContent(gapOf(end.paragraph, null, first)));
-  var paragraphs = opens ? paragraphsAt(at) : null;
+  const paragraphs = opens ? paragraphsAt(at) : null;
   if (paragraphs !== null && paragraphs.length > 1) {
     // no run is the paragraph's end, past a picture that closes it
     end = {
@@ -589,18 +586,18 @@ function caretAfter(at) {
       paragraph: paragraphs[paragraphs.length - 2],
     };
   }
-  return { start: end, end: end };
+  return { start: end, end };
 }
 
 /// A comment of @p request `{text, author}` at the caret, or after what is
 /// selected, dated now; text pages only.
 function insertComment(request) {
-  var detail = {};
+  const detail = {};
   if (!structureAllowed(detail, "comment")) {
     return false;
   }
-  var text = request.text === undefined ? "" : request.text;
-  var author = request.author === undefined ? "" : request.author;
+  const text = request.text === undefined ? "" : request.text;
+  const author = request.author === undefined ? "" : request.author;
   if (
     typeof text !== "string" ||
     typeof author !== "string" ||
@@ -611,20 +608,20 @@ function insertComment(request) {
     odr.editing.refuse("unsupportedEdit", detail);
     return false;
   }
-  var at = rangeOf({});
+  const at = rangeOf({});
   if (at === null || outOfScope(at)) {
     refuse(null, at === null ? "range" : "outOfScope", at);
     return false;
   }
-  var note = {
-    author: author,
-    date: new Date().toISOString().slice(0, 19) + "Z",
-    text: text,
+  const note = {
+    author,
+    date: `${new Date().toISOString().slice(0, 19)}Z`,
+    text,
   };
   state.gesture += 1;
-  var caret = insertAt(caretAfter(at), function (anchor, where) {
-    return insertAnnotation(anchor, where, note);
-  });
+  const caret = insertAt(caretAfter(at), (anchor, where) =>
+    insertAnnotation(anchor, where, note),
+  );
   if (caret === null) {
     refuse(null, "range", at);
     return false;
@@ -638,25 +635,25 @@ function insertComment(request) {
 /// removes the rows or columns the caret's cell spans.
 export function tableGesture(rows, inserts, request) {
   finishComposition();
-  return withView(function () {
+  return withView(() => {
     recordWritten();
     request = request || {};
-    var count = request.count === undefined ? 1 : request.count;
-    var detail = { rows: rows, count: count };
+    const count = request.count === undefined ? 1 : request.count;
+    const detail = { rows, count };
     if (!structureAllowed(detail, "table")) {
       return false;
     }
-    var at = rangeOf({});
-    var paragraph = at === null ? null : at.start.paragraph;
-    var cell = paragraph === null ? null : paragraph.closest("td");
-    var table = cell === null ? null : cell.closest("table");
-    var grid =
+    const at = rangeOf({});
+    const paragraph = at === null ? null : at.start.paragraph;
+    const cell = paragraph === null ? null : paragraph.closest("td");
+    const table = cell === null ? null : cell.closest("table");
+    let grid =
       table === null ||
       !table.hasAttribute("data-odr-id") ||
       table.closest("[data-odr-page]") !== null
         ? null
         : tableGrid(table);
-    var limit = rows ? 1000 : 63;
+    const limit = rows ? 1000 : 63;
     if (
       grid === null ||
       typeof count !== "number" ||
@@ -667,19 +664,19 @@ export function tableGesture(rows, inserts, request) {
       odr.editing.refuse("unsupportedEdit", detail);
       return false;
     }
-    var row = null;
-    var column = null;
-    grid.forEach(function (line, r) {
-      line.forEach(function (owner, c) {
+    let row = null;
+    let column = null;
+    grid.forEach((line, r) => {
+      line.forEach((owner, c) => {
         if (row === null && owner.cell === cell) {
           row = r;
           column = c;
         }
       });
     });
-    var start = rows ? row : column;
-    var span = rows ? cell.rowSpan : cell.colSpan;
-    var step = inserts
+    const start = rows ? row : column;
+    const span = rows ? cell.rowSpan : cell.colSpan;
+    const step = inserts
       ? (rows ? insertRowsAt : insertColumnsAt)(
           table,
           request.after ? start + span : start,
@@ -692,8 +689,8 @@ export function tableGesture(rows, inserts, request) {
     }
     state.gesture += 1;
     perform(step);
-    var made = step.ops[0].paragraphs;
-    var landing = null;
+    const made = step.ops[0].paragraphs;
+    let landing = null;
     if (!inserts) {
       grid = tableGrid(table);
       landing =
@@ -713,27 +710,26 @@ export function tableGesture(rows, inserts, request) {
 /// split there leaves after it; the caret goes into its first cell. Only
 /// the body takes one.
 function insertTable(request) {
-  var rows = request.rows === undefined ? 2 : request.rows;
-  var columns = request.columns === undefined ? 2 : request.columns;
-  var detail = { rows: rows, columns: columns };
+  const rows = request.rows === undefined ? 2 : request.rows;
+  const columns = request.columns === undefined ? 2 : request.columns;
+  const detail = { rows, columns };
   if (!structureAllowed(detail, "table")) {
     return false;
   }
-  var counts = [
+  const counts = [
     [rows, 1000],
     [columns, 63],
   ];
-  var at = rangeOf({});
-  var paragraph = at === null ? null : at.start.paragraph;
+  const at = rangeOf({});
+  const paragraph = at === null ? null : at.start.paragraph;
   if (
-    !counts.every(function (count) {
-      return (
+    !counts.every(
+      (count) =>
         typeof count[0] === "number" &&
         count[0] === Math.floor(count[0]) &&
         count[0] >= 1 &&
-        count[0] <= count[1]
-      );
-    }) ||
+        count[0] <= count[1],
+    ) ||
     paragraph === null ||
     listOf(paragraph) !== null ||
     paragraph.closest("td, [data-odr-page], .odr-text-frame") !== null
@@ -742,22 +738,22 @@ function insertTable(request) {
     return false;
   }
   state.gesture += 1;
-  var runs = runsOf(paragraph);
-  var opens =
+  const runs = runsOf(paragraph);
+  const opens =
     isCollapsed(at) &&
     (at.start.run === null
       ? leadsNothing(paragraph)
       : at.start.run === runs[0] && at.start.offset === 0);
-  var before = opens ? paragraph : null;
+  let before = opens ? paragraph : null;
   if (before === null) {
-    var split = splitAt(at);
+    const split = splitAt(at);
     if (split === null) {
       refuse(null, "range", at);
       return false;
     }
     before = split.paragraph;
   }
-  var made = perform(insertTableBefore(before, rows, columns));
+  const made = perform(insertTableBefore(before, rows, columns));
   restore({
     paragraph: made.element.querySelector("x-p"),
     run: null,
@@ -769,32 +765,32 @@ function insertTable(request) {
 /// The local selection in the text, or a frame, null for neither.
 function selectionInText(selection) {
   if (!selection.isCollapsed) {
-    var view = viewAdapter();
-    var range = view
+    const view = viewAdapter();
+    const range = view
       ? view.inputRange(selection.getRangeAt(0))
       : selection.getRangeAt(0);
-    var frame = range ? wholeIn(range) : null;
+    const frame = range ? wholeIn(range) : null;
     if (frame !== null) {
       return { frame: idOf(frame) };
     }
   }
-  var anchor = addressOf(selection.anchorNode, selection.anchorOffset);
-  var focus = addressOf(selection.focusNode, selection.focusOffset);
+  const anchor = addressOf(selection.anchorNode, selection.anchorOffset);
+  const focus = addressOf(selection.focusNode, selection.focusOffset);
   return anchor === null || focus === null
     ? null
-    : { ranges: [{ anchor: anchor, focus: focus }] };
+    : { ranges: [{ anchor, focus }] };
 }
 
 /// The local selection as `collaborative-editing.md` presence item 2
 /// addresses it, with the slide it is on; null where it is in neither text
 /// nor a slide.
 function presence() {
-  var selection = window.getSelection();
+  const selection = window.getSelection();
   if (selection === null || selection.anchorNode === null) {
     return null;
   }
-  var found = selectionInText(selection);
-  var page = selectedPage();
+  const found = selectionInText(selection);
+  const page = selectedPage();
   if (page === null) {
     return found;
   }
@@ -804,23 +800,23 @@ function presence() {
 /// The model's DOM point @p position names, null where the page lacks its
 /// element. A paragraph stands for the start of its first run.
 function pointOf(position) {
-  var element = addressed(position.element);
+  let element = addressed(position.element);
   if (element === null) {
     return null;
   }
-  var offset = position.offset;
+  let offset = position.offset;
   if (element.tagName === "X-P") {
-    var first = runsOf(element)[0];
+    const first = runsOf(element)[0];
     if (first === undefined) {
       return [element, 0];
     }
     element = first;
     offset = 0;
   }
-  var walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  var last = null;
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  let last = null;
   while (walker.nextNode()) {
-    var node = walker.currentNode;
+    const node = walker.currentNode;
     if (offset <= node.data.length) {
       return [node, offset];
     }
@@ -832,13 +828,13 @@ function pointOf(position) {
 
 /// Where @p position shows: in the pages a view projects, or the model.
 function shownPoint(position) {
-  var point = pointOf(position);
-  var view = viewAdapter();
+  const point = pointOf(position);
+  const view = viewAdapter();
   if (point === null || !view) {
     return point;
   }
-  var node = point[0].nodeType === 1 ? point[0] : point[0].parentElement;
-  var owner = node.closest("x-s[data-odr-id], x-p[data-odr-id]");
+  const node = point[0].nodeType === 1 ? point[0] : point[0].parentElement;
+  const owner = node.closest("x-s[data-odr-id], x-p[data-odr-id]");
   return view.viewPoint({
     element: owner,
     offset: view.offsetIn(owner, point[0], point[1]),
@@ -846,7 +842,7 @@ function shownPoint(position) {
 }
 
 function collapsedAt(point) {
-  var range = document.createRange();
+  const range = document.createRange();
   range.setStart(point[0], point[1]);
   return range;
 }
@@ -854,48 +850,48 @@ function collapsedAt(point) {
 /// What shows @p id: in the pages a view projects, every piece of it.
 function shownElements(id) {
   if (!viewAdapter()) {
-    var element = addressed(id);
+    const element = addressed(id);
     return element === null ? [] : [element];
   }
   return Array.prototype.slice.call(
-    document.querySelectorAll('[data-odr-source-id="' + String(id) + '"]'),
+    document.querySelectorAll(`[data-odr-source-id="${String(id)}"]`),
   );
 }
 
 /// The ranges, caret and outlined boxes @p selection shows now, for
 /// `odr.highlight`.
 function shownSelection(selection) {
-  var ranges = [];
-  var caret = null;
+  const ranges = [];
+  let caret = null;
   if (selection.frame !== undefined) {
-    var shown = shownElements(selection.frame);
+    const shown = shownElements(selection.frame);
     return {
-      ranges: ranges,
-      caret: caret,
+      ranges,
+      caret,
       boxes: shown,
       target: shown[0] || addressed(selection.frame),
     };
   }
   if (selection.ranges === undefined) {
     // on a slide, but in none of its text
-    var slide = document.querySelector(
-      '[data-odr-page="' + String(selection.slide) + '"]',
+    const slide = document.querySelector(
+      `[data-odr-page="${String(selection.slide)}"]`,
     );
     return {
-      ranges: ranges,
-      caret: caret,
+      ranges,
+      caret,
       boxes: slide === null ? [] : [slide],
       target: slide,
     };
   }
-  selection.ranges.forEach(function (range) {
-    var anchor = shownPoint(range.anchor);
-    var focus = shownPoint(range.focus);
+  selection.ranges.forEach((range) => {
+    const anchor = shownPoint(range.anchor);
+    const focus = shownPoint(range.focus);
     if (anchor === null || focus === null) {
       return;
     }
     caret = collapsedAt(focus);
-    var tinted = collapsedAt(anchor);
+    const tinted = collapsedAt(anchor);
     if (tinted.comparePoint(focus[0], focus[1]) < 0) {
       tinted.setStart(focus[0], focus[1]);
       tinted.setEnd(anchor[0], anchor[1]);
@@ -906,21 +902,21 @@ function shownSelection(selection) {
       ranges.push(tinted);
     }
   });
-  var last = selection.ranges[selection.ranges.length - 1];
-  var at = last === undefined ? null : pointOf(last.focus);
+  const last = selection.ranges[selection.ranges.length - 1];
+  const at = last === undefined ? null : pointOf(last.focus);
   if (caret === null && at !== null && viewAdapter()) {
     // a view lays its pages out from the start, so what it has not is below
-    return { ranges: ranges, caret: caret, away: "bottom" };
+    return { ranges, caret, away: "bottom" };
   }
-  var target =
+  const target =
     at === null ? null : at[0].nodeType === 1 ? at[0] : at[0].parentElement;
-  return { ranges: ranges, caret: caret, target: target };
+  return { ranges, caret, target };
 }
 
 /// Whether position @p pair[0] comes before @p pair[1] in the text.
 function precedes(pair) {
-  var first = pointOf(pair[0]);
-  var second = pointOf(pair[1]);
+  const first = pointOf(pair[0]);
+  const second = pointOf(pair[1]);
   return (
     first !== null &&
     second !== null &&
@@ -944,20 +940,20 @@ function start() {
   listenToFormat();
   listenToInput();
   odr.editing.attach({
-    enable: function () {
+    enable() {
       root.setAttribute("contenteditable", "true");
       markFrames();
       markActiveFrame();
     },
-    disable: function () {
+    disable() {
       finishComposition();
       dropPending();
       root.removeAttribute("contenteditable");
       markActiveFrame();
       markSelectedFrame();
     },
-    operations: operations,
-    connect: function (id) {
+    operations,
+    connect(id) {
       state.client = id;
       sent.clear();
       if (undone.length > 0) {
@@ -966,42 +962,42 @@ function start() {
         odr.editing.changed();
       }
     },
-    applyRemote: applyRemote,
-    presence: presence,
-    precedes: precedes,
+    applyRemote,
+    presence,
+    precedes,
     resolveSelection: shownSelection,
     /// Records what an open composition wrote, so it is a step of its own
     /// before the page takes an answer or another participant's edit.
-    settle: function () {
+    settle() {
       finishComposition();
       recordWritten();
     },
-    disconnect: function () {
+    disconnect() {
       sent.clear();
     },
     acknowledged: sent.acknowledged,
     rebase: sent.rebase,
-    rollback: function (transactions) {
+    rollback(transactions) {
       dropPending();
-      var taken = sent.rollback(transactions);
+      const taken = sent.rollback(transactions);
       markFrames();
       return taken;
     },
-    formats: function () {
-      return properties.concat(paragraphKeys).filter(function (key) {
-        return offers("data-odr-formats", key);
-      });
+    formats() {
+      return properties
+        .concat(paragraphKeys)
+        .filter((key) => offers("data-odr-formats", key));
     },
-    shiftIndent: shiftIndent,
+    shiftIndent,
     strokes: {
-      offered: function () {
+      offered() {
         return (
           odr.editing.scope() !== "paragraph" &&
           offers("data-odr-inserts", "stroke") &&
           (pages().length > 0 || textRoot() !== null)
         );
       },
-      ready: function (detail) {
+      ready(detail) {
         if (!structureAllowed(detail, "stroke")) {
           return false;
         }
@@ -1012,10 +1008,10 @@ function start() {
         finishComposition();
         return true;
       },
-      layerAt: function (event) {
-        var text = textRoot();
+      layerAt(event) {
+        const text = textRoot();
         if (text !== null) {
-          var shown = viewAdapter()
+          const shown = viewAdapter()
             ? event.target.closest(".odr-pagination-page")
             : text;
           return shown === null || !text.contains(event.target)
@@ -1024,11 +1020,11 @@ function start() {
               ? shown
               : nearestParagraph(shown, event);
         }
-        var page = event.target.closest("[data-odr-page]");
+        const page = event.target.closest("[data-odr-page]");
         return pages().indexOf(page) === -1 ? null : page;
       },
-      insert: function (layer, stroke) {
-        var model = modelOf(layer);
+      insert(layer, stroke) {
+        const model = modelOf(layer);
         // another participant may have taken it meanwhile
         if (model === null || !model.isConnected) {
           return;
@@ -1036,32 +1032,32 @@ function start() {
         state.gesture += 1;
         perform(insertStroke(model, stroke));
       },
-      erase: function (frames) {
+      erase(frames) {
         state.gesture += 1;
         // one after the other, or an undo would put one ahead of a neighbour
         // still gone; the view may show others after the first
-        withView(function () {
-          frames.map(modelOf).forEach(function (frame) {
+        withView(() => {
+          frames.map(modelOf).forEach((frame) => {
             perform(removeElement(frame));
           });
         });
       },
     },
-    supports: function (gesture) {
+    supports(gesture) {
       if (gesture === "shiftIndent") {
         return (
           offers("data-odr-formats", "indent") ||
           offers("data-odr-formats", "level")
         );
       }
-      var needs = {
+      const needs = {
         insertTextBox: "template.odr-text-box-template",
         insertSlide: "template.odr-slide-template",
         removeSlide: "template.odr-slide-template",
         moveSlide: "template.odr-slide-template",
       }[gesture];
       // what `data-odr-inserts` names it, null where every file takes it
-      var inserts = {
+      const inserts = {
         insertTable: "table",
         insertTableRow: "table",
         removeTableRow: "table",
@@ -1087,99 +1083,100 @@ function start() {
           (inserts === "picture" || pages().length === 0))
       );
     },
-    insertSlide: insertSlide,
-    insertTextBox: insertTextBox,
-    removeSlide: removeSlide,
-    moveSlide: moveSlide,
-    currentSlide: currentSlide,
-    removeTable: removeTable,
-    insertTable: function (request) {
+    insertSlide,
+    insertTextBox,
+    removeSlide,
+    moveSlide,
+    currentSlide,
+    removeTable,
+    insertTable(request) {
       finishComposition();
-      return withView(function () {
+      return withView(() => {
         recordWritten();
         return insertTable(request || {});
       });
     },
-    insertTableRow: function (request) {
+    insertTableRow(request) {
       return tableGesture(true, true, request);
     },
-    removeTableRow: function () {
+    removeTableRow() {
       return tableGesture(true, false, {});
     },
-    insertTableColumn: function (request) {
+    insertTableColumn(request) {
       return tableGesture(false, true, request);
     },
-    removeTableColumn: function () {
+    removeTableColumn() {
       return tableGesture(false, false, {});
     },
-    insertImage: function (request) {
+    insertImage(request) {
       finishComposition();
-      return withView(function () {
+      return withView(() => {
         recordWritten();
         return insertPicture(request || {});
       });
     },
-    insertComment: function (request) {
+    insertComment(request) {
       finishComposition();
-      return withView(function () {
+      return withView(() => {
         recordWritten();
         return insertComment(request || {});
       });
     },
-    format: function (style) {
+    format(style) {
       finishComposition();
-      return withView(function () {
+      return withView(() => {
         recordWritten();
         return format(style, rangeOf({}));
       });
     },
-    toggle: function (property) {
+    toggle(property) {
       finishComposition();
-      return withView(function () {
+      return withView(() => {
         recordWritten();
         return toggle(property, rangeOf({}));
       });
     },
-    canUndo: function () {
+    canUndo() {
       return done.length > 0;
     },
-    canRedo: function () {
+    canRedo() {
       return undone.length > 0;
     },
-    undo: function () {
+    undo() {
       finishComposition();
-      return withView(function () {
+      return withView(() => {
         recordWritten();
         if (done.length === 0) {
           return false;
         }
-        var taken = done[done.length - 1].gesture;
-        var steps = [];
+        const taken = done[done.length - 1].gesture;
+        const steps = [];
         for (
-          var at = done.length - 1;
+          let at = done.length - 1;
           at >= 0 && done[at].gesture === taken;
           --at
         ) {
           steps.unshift(done[at]);
         }
-        var inverse = odr.editing.isConnected() ? inverseOf(steps) : [];
+        const inverse = odr.editing.isConnected() ? inverseOf(steps) : [];
         if (inverse === null) {
           odr.editing.refuse("unsupportedEdit", null);
           return false;
         }
+        let step;
         while (done.length > 0 && done[done.length - 1].gesture === taken) {
-          var step = done.pop();
+          step = done.pop();
           takeBack(step);
           undone.push(step);
         }
-        sent.remember(odr.editing.submit(inverse), inverse, function () {
-          for (var i = 0; i < steps.length; ++i) {
+        sent.remember(odr.editing.submit(inverse), inverse, () => {
+          for (let i = 0; i < steps.length; ++i) {
             applyAgain(steps[i]);
             undone.splice(undone.lastIndexOf(steps[i]), 1);
             done.push(steps[i]);
           }
         });
-        var view = viewAdapter() || plainView;
+        const view = viewAdapter() || plainView;
         if (step.caretBefore !== undefined) {
           restore(step.caretBefore);
         } else {
@@ -1190,34 +1187,35 @@ function start() {
         return true;
       });
     },
-    redo: function () {
+    redo() {
       finishComposition();
-      return withView(function () {
+      return withView(() => {
         recordWritten();
         if (undone.length === 0) {
           return false;
         }
-        var given = undone[undone.length - 1].gesture;
-        var steps = [];
-        var at = undone.length - 1;
+        const given = undone[undone.length - 1].gesture;
+        const steps = [];
+        let at = undone.length - 1;
         for (; at >= 0 && undone[at].gesture === given; --at) {
           steps.push(undone[at]);
         }
-        var again = odr.editing.isConnected() ? redoOf(steps) : [];
+        const again = odr.editing.isConnected() ? redoOf(steps) : [];
         if (again === null) {
           odr.editing.refuse("unsupportedEdit", null);
           return false;
         }
+        let step;
         while (
           undone.length > 0 &&
           undone[undone.length - 1].gesture === given
         ) {
-          var step = undone.pop();
+          step = undone.pop();
           applyAgain(step);
           done.push(step);
         }
-        sent.remember(odr.editing.submit(again), again, function () {
-          for (var i = steps.length - 1; i >= 0; --i) {
+        sent.remember(odr.editing.submit(again), again, () => {
+          for (let i = steps.length - 1; i >= 0; --i) {
             takeBack(steps[i]);
             done.splice(done.lastIndexOf(steps[i]), 1);
             undone.push(steps[i]);
@@ -1229,7 +1227,7 @@ function start() {
         return true;
       });
     },
-    committed: function () {
+    committed() {
       finishComposition();
       dropPending();
       done.length = 0;

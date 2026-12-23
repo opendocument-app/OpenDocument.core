@@ -8,24 +8,24 @@
 import { odr } from "../odr";
 import { bindEditor } from "./sheet";
 
-var tables;
+let tables;
 
-var shared;
-var editors;
-var editorOfTable = new WeakMap();
+let shared;
+let editors;
+const editorOfTable = new WeakMap();
 
-var template;
+let template;
 /// What a host set on every sheet, for one that comes later.
-var sheetOptions = {};
+const sheetOptions = {};
 /// The next `data-odr-sheet`, which a sheet keeps wherever it moves.
-var nextId;
+let nextId;
 
 /// Takes the sheets as the page holds them now: an op names a sheet by its
 /// position at that time.
 function followSheets() {
   odr.followSheets();
-  editors = odr.sheets.map(function (api, index) {
-    var editor = editorOfTable.get(api.table);
+  editors = odr.sheets.map((api, index) => {
+    let editor = editorOfTable.get(api.table);
     if (editor === undefined) {
       editor = bindEditor(api.table, shared);
       editorOfTable.set(api.table, editor);
@@ -47,14 +47,10 @@ function takeSheet(table) {
 
 /// Puts @p table at @p index among the other sheets.
 function placeSheet(table, index) {
-  var others = editors
-    .map(function (editor) {
-      return editor.sheet.table;
-    })
-    .filter(function (other) {
-      return other !== table;
-    });
-  var last = others[others.length - 1];
+  const others = editors
+    .map((editor) => editor.sheet.table)
+    .filter((other) => other !== table);
+  const last = others[others.length - 1];
   last.parentNode.insertBefore(
     table,
     index < others.length ? others[index] : last.nextSibling,
@@ -68,8 +64,8 @@ function sheetStep(op, apply, revert) {
   shared.record({
     sheet: op.sheet === undefined ? op.index : op.sheet,
     table: null,
-    replay: function (move) {
-      editors.forEach(function (editor) {
+    replay(move) {
+      editors.forEach((editor) => {
         editor.close();
       });
       move();
@@ -89,15 +85,13 @@ function isIndex(value, end) {
 /// @p name where a new sheet can take it, as `Spreadsheet::insert_sheet`
 /// decides it; a free one where it is empty, else null.
 function sheetName(name) {
-  var taken = odr.editing.sheetNames().map(function (other) {
-    return other.toLowerCase();
-  });
+  const taken = odr.editing.sheetNames().map((other) => other.toLowerCase());
   if (name === undefined || name === "") {
-    var number = taken.length + 1;
-    while (taken.indexOf("sheet" + number) !== -1) {
+    let number = taken.length + 1;
+    while (taken.indexOf(`sheet${number}`) !== -1) {
       number += 1;
     }
-    return "Sheet" + number;
+    return `Sheet${number}`;
   }
   return typeof name === "string" &&
     !/[[\]*?:/\\]|^'|'$/.test(name) &&
@@ -113,9 +107,9 @@ function runSheetOp(op) {
   if (template === null) {
     return null;
   }
-  var table;
+  let table;
   if (op.op === "insertSheet") {
-    var name = sheetName(op.name);
+    const name = sheetName(op.name);
     if (name === null || !isIndex(op.index, editors.length + 1)) {
       return null;
     }
@@ -125,16 +119,16 @@ function runSheetOp(op) {
     table.setAttribute("data-odr-sheet", String(nextId++));
     table.setAttribute("data-odr-sheet-name", name);
     sheetStep(
-      { op: "insertSheet", index: op.index, name: name },
-      function () {
+      { op: "insertSheet", index: op.index, name },
+      () => {
         placeSheet(table, op.index);
       },
-      function () {
+      () => {
         takeSheet(table);
       },
     );
     if (odr.chunks !== undefined) {
-      table.querySelectorAll(".odr-chunk").forEach(function (chunk) {
+      table.querySelectorAll(".odr-chunk").forEach((chunk) => {
         odr.chunks.observe(chunk);
       });
     }
@@ -147,7 +141,7 @@ function runSheetOp(op) {
   // a table that leaves its place blurs the cell editor, which would commit
   editors[op.sheet].close();
   if (op.op === "removeSheet") {
-    var kept = (template.getAttribute("data-odr-kept") || "").split(" ");
+    const kept = (template.getAttribute("data-odr-kept") || "").split(" ");
     if (
       editors.length === 1 ||
       kept.indexOf(table.getAttribute("data-odr-sheet")) !== -1
@@ -156,10 +150,10 @@ function runSheetOp(op) {
     }
     sheetStep(
       { op: "removeSheet", sheet: op.sheet },
-      function () {
+      () => {
         takeSheet(table);
       },
-      function () {
+      () => {
         placeSheet(table, op.sheet);
       },
     );
@@ -171,10 +165,10 @@ function runSheetOp(op) {
   if (op.index !== op.sheet) {
     sheetStep(
       { op: "moveSheet", sheet: op.sheet, index: op.index },
-      function () {
+      () => {
         placeSheet(table, op.index);
       },
-      function () {
+      () => {
         placeSheet(table, op.sheet);
       },
     );
@@ -187,12 +181,12 @@ function strokeStep(table, ops, apply, revert) {
   apply();
   shared.record({
     sheet: editorOfTable.get(table).index(),
-    table: table,
-    replay: function (move) {
+    table,
+    replay(move) {
       move();
       odr.editing.changed();
     },
-    ops: ops,
+    ops,
     undo: revert,
     redo: apply,
   });
@@ -201,25 +195,25 @@ function strokeStep(table, ops, apply, revert) {
 
 /// Draws @p stroke in @p layer as the element @p id.
 function insertStroke(layer, stroke, id) {
-  var table = layer.closest(".odr-sheet");
-  var frame = odr.editing.strokeFrame(stroke);
+  const table = layer.closest(".odr-sheet");
+  const frame = odr.editing.strokeFrame(stroke);
   frame.setAttribute("data-odr-id", id);
   strokeStep(
     table,
     [
       {
         op: "insertStroke",
-        id: id,
+        id,
         sheet: editorOfTable.get(table).index(),
         points: stroke.points,
         color: stroke.color,
         width: stroke.width,
       },
     ],
-    function () {
+    () => {
       layer.appendChild(frame);
     },
-    function () {
+    () => {
       frame.remove();
     },
   );
@@ -227,29 +221,25 @@ function insertStroke(layer, stroke, id) {
 
 /// The id @p frame states: a number the render wrote, else a created id.
 function strokeId(frame) {
-  var id = frame.getAttribute("data-odr-id");
+  const id = frame.getAttribute("data-odr-id");
   return /^[0-9]+$/.test(id) ? Number(id) : id;
 }
 
 /// Takes @p frames, lines of one sheet, as one step.
 function eraseStrokes(frames) {
-  var layer = frames[0].parentNode;
-  var taken = frames.map(function (frame) {
-    return { frame: frame, layer: layer, next: null };
-  });
+  const layer = frames[0].parentNode;
+  const taken = frames.map((frame) => ({ frame, layer, next: null }));
   strokeStep(
     layer.closest(".odr-sheet"),
-    frames.map(function (frame) {
-      return { op: "removeElement", id: strokeId(frame) };
-    }),
-    function () {
-      taken.forEach(function (one) {
+    frames.map((frame) => ({ op: "removeElement", id: strokeId(frame) })),
+    () => {
+      taken.forEach((one) => {
         one.next = one.frame.nextSibling;
         shared.erased.set(strokeId(one.frame), one);
         one.frame.remove();
       });
     },
-    function () {
+    () => {
       // backwards, as each `next` is what stood there as it went
       taken.slice().reverse().forEach(putBack);
     },
@@ -257,7 +247,7 @@ function eraseStrokes(frames) {
 }
 
 function putBack(taken) {
-  var next = taken.next;
+  const next = taken.next;
   taken.layer.insertBefore(
     taken.frame,
     next !== null && next.parentNode === taken.layer ? next : null,
@@ -275,27 +265,25 @@ function applyStrokeOp(op) {
     return true;
   }
   if (op.op === "restoreElement") {
-    var taken = shared.erased.get(op.id);
+    const taken = shared.erased.get(op.id);
     if (taken === undefined || taken.frame.isConnected) {
       return false;
     }
     strokeStep(
       taken.layer.closest(".odr-sheet"),
       [op],
-      function () {
+      () => {
         putBack(taken);
       },
-      function () {
+      () => {
         taken.frame.remove();
       },
     );
     return true;
   }
-  var frame = Array.prototype.find.call(
+  const frame = Array.prototype.find.call(
     document.querySelectorAll(".odr-sheet-shapes > .odr-stroke[data-odr-id]"),
-    function (one) {
-      return strokeId(one) === op.id;
-    },
+    (one) => strokeId(one) === op.id,
   );
   if (frame === undefined) {
     return false;
@@ -308,17 +296,17 @@ function layerOf(table) {
   return table.querySelector(".odr-sheet-shapes");
 }
 
-var strokes;
+let strokes;
 
 /// A host's sheet gesture. Without a `sheet` it is about the active one.
 function sheetGesture(kind) {
   return function (request) {
-    var current = active();
+    const current = active();
     current.finish();
     if (!odr.editing.isEnabled()) {
       return false;
     }
-    var op = { op: kind };
+    const op = { op: kind };
     if (kind === "insertSheet") {
       op.index =
         request.index === undefined ? current.index() + 1 : request.index;
@@ -327,7 +315,7 @@ function sheetGesture(kind) {
       op.sheet = request.sheet === undefined ? current.index() : request.sheet;
       op.index = request.index;
     }
-    var table = runSheetOp(op);
+    const table = runSheetOp(op);
     if (table === null) {
       odr.editing.refuse("unsupportedEdit", {
         sheet: op.sheet === undefined ? null : op.sheet,
@@ -352,7 +340,7 @@ function invertOp(op) {
   if (shared.partial.has(op)) {
     return null;
   }
-  var inverse = Object.assign({}, op);
+  const inverse = Object.assign({}, op);
   switch (op.op) {
     case "setCell":
       inverse.from = op.value;
@@ -385,7 +373,7 @@ function invertOp(op) {
 }
 
 function editorOf(index) {
-  for (var i = 0; i < editors.length; ++i) {
+  for (let i = 0; i < editors.length; ++i) {
     if (editors[i].index() === index) {
       return editors[i];
     }
@@ -396,16 +384,11 @@ function editorOf(index) {
 /// Suspends the open editor for @p ops, null for ones that are not known.
 /// The function it answers resumes it past the ops that ran.
 function suspendAll(ops) {
-  var moves =
-    ops === null ||
-    ops.some(function (op) {
-      return /(Rows|Columns|Sheet)$/.test(op.op);
-    });
-  var resumes = editors.map(function (editor) {
-    return editor.suspend(moves);
-  });
+  const moves =
+    ops === null || ops.some((op) => /(Rows|Columns|Sheet)$/.test(op.op));
+  const resumes = editors.map((editor) => editor.suspend(moves));
   return function (ran) {
-    resumes.forEach(function (resume) {
+    resumes.forEach((resume) => {
       resume(ran);
     });
   };
@@ -414,12 +397,12 @@ function suspendAll(ops) {
 /// Applies another participant's @p ops, whole or not at all. The page's
 /// own undo history ends there.
 function applyRemote(ops) {
-  var resume = suspendAll(ops);
-  var start = shared.history.length;
-  var applied = true;
+  const resume = suspendAll(ops);
+  const start = shared.history.length;
+  let applied = true;
   shared.remote = true;
   try {
-    for (var i = 0; i < ops.length && applied; ++i) {
+    for (let i = 0; i < ops.length && applied; ++i) {
       if (/Sheet$/.test(ops[i].op)) {
         applied = runSheetOp(ops[i]) !== null;
         continue;
@@ -428,7 +411,7 @@ function applyRemote(ops) {
         applied = applyStrokeOp(ops[i]);
         continue;
       }
-      var editor = editorOf(ops[i].sheet);
+      const editor = editorOf(ops[i].sheet);
       applied = editor !== null && editor.apply(ops[i]);
     }
   } catch (error) {
@@ -452,7 +435,7 @@ function applyRemote(ops) {
 
 // The editor of the sheet the reader is in, which `odr.sheet` answers for.
 function active() {
-  for (var i = 0; i < editors.length; ++i) {
+  for (let i = 0; i < editors.length; ++i) {
     if (editors[i].sheet === odr.sheet) {
       return editors[i];
     }
@@ -462,7 +445,7 @@ function active() {
 
 function onEach(name) {
   return function (argument) {
-    editors.forEach(function (editor) {
+    editors.forEach((editor) => {
       editor[name](argument);
     });
   };
@@ -498,49 +481,45 @@ function start() {
     // where each erased line sat, by its id, for a restore another
     // participant sends
     erased: new Map(),
-    isStrokeOp: function (op) {
+    isStrokeOp(op) {
       return /^insertStroke$|Element$/.test(op.op);
     },
     // one evaluator for every sheet of the page, and for the stream
-    formulaModule: function () {
+    formulaModule() {
       return odr.editing.module();
     },
     /// Puts @p entry on the history; a connected page sends its ops.
-    record: function (entry) {
+    record(entry) {
       shared.history.push(entry);
       shared.undone = [];
       if (!shared.remote) {
-        shared.sent.remember(
-          odr.editing.submit(entry.ops),
-          entry.ops,
-          function () {
-            entry.undo();
-            shared.history.splice(shared.history.lastIndexOf(entry), 1);
-          },
-        );
+        shared.sent.remember(odr.editing.submit(entry.ops), entry.ops, () => {
+          entry.undo();
+          shared.history.splice(shared.history.lastIndexOf(entry), 1);
+        });
       }
     },
   };
-  editors = Array.prototype.map.call(tables, function (table) {
-    return bindEditor(table, shared);
-  });
-  editors.forEach(function (editor) {
+  editors = Array.prototype.map.call(tables, (table) =>
+    bindEditor(table, shared),
+  );
+  editors.forEach((editor) => {
     editorOfTable.set(editor.sheet.table, editor);
   });
   template = document.querySelector("template.odr-sheet-template");
   nextId = tables.length;
   strokes = {
-    offered: function () {
+    offered() {
       return (
         odr.editing.scope() !== "paragraph" &&
         document.body.getAttribute("data-odr-inserts") === null
       );
     },
-    ready: function (detail) {
+    ready(detail) {
       if (!odr.editing.isEnabled()) {
         return false;
       }
-      var reason = !odr.editing.isEditable()
+      const reason = !odr.editing.isEditable()
         ? "readOnly"
         : odr.editing.scope() === "paragraph"
           ? "outOfScope"
@@ -554,8 +533,8 @@ function start() {
       onEach("finish")();
       return true;
     },
-    layerAt: function (event) {
-      var table = event.target.closest(".odr-sheet");
+    layerAt(event) {
+      const table = event.target.closest(".odr-sheet");
       return table === null ||
         event.target.closest(
           ".odr-sheet-head,.odr-sheet-row-header," +
@@ -564,8 +543,8 @@ function start() {
         ? null
         : layerOf(table);
     },
-    insert: function (layer, stroke) {
-      insertStroke(layer, stroke, shared.client + ":" + ++shared.lastMinted);
+    insert(layer, stroke) {
+      insertStroke(layer, stroke, `${shared.client}:${++shared.lastMinted}`);
     },
     erase: eraseStrokes,
   };
@@ -576,13 +555,9 @@ function start() {
   /// Loads the evaluator the page carries, which an edit or `enable` does
   /// too. Resolves to whether the page computes its formula cells.
   odr.editing.loadFormulas = function () {
-    return Promise.all(
-      editors.map(function (editor) {
-        return editor.loadFormulas();
-      }),
-    ).then(function (loaded) {
-      return loaded.indexOf(true) !== -1;
-    });
+    return Promise.all(editors.map((editor) => editor.loadFormulas())).then(
+      (loaded) => loaded.indexOf(true) !== -1,
+    );
   };
   /// Merged into what is set, on every sheet; an unknown key throws.
   odr.editing.setSheetOptions = function (value) {
@@ -601,33 +576,31 @@ function start() {
   odr.editing.attach({
     finish: onEach("finish"),
     /// What an open editor holds, which the log takes once it closes.
-    pending: function () {
+    pending() {
       return [].concat.apply(
         [],
-        editors.map(function (editor) {
-          return editor.pending();
-        }),
+        editors.map((editor) => editor.pending()),
       );
     },
     // A cell nothing can commit must keep no overlay open over it.
     disable: onEach("close"),
-    operations: function () {
+    operations() {
       return editors[0].coalesced(true);
     },
-    canUndo: function () {
+    canUndo() {
       return shared.history.length > shared.floor;
     },
-    canRedo: function () {
+    canRedo() {
       return shared.undone.length > 0;
     },
     /// Takes the last step back, on whichever sheet; false where there is
     /// none.
-    undo: function () {
+    undo() {
       if (shared.history.length <= shared.floor) {
         return false;
       }
-      var entry = shared.history[shared.history.length - 1];
-      var inverse = shared.connected
+      const entry = shared.history[shared.history.length - 1];
+      const inverse = shared.connected
         ? odr.editing.inverseOf(entry.ops, invertOp)
         : [];
       if (inverse === null) {
@@ -637,33 +610,29 @@ function start() {
       shared.history.pop();
       shared.undone.push(entry);
       entry.replay(entry.undo);
-      shared.sent.remember(odr.editing.submit(inverse), inverse, function () {
+      shared.sent.remember(odr.editing.submit(inverse), inverse, () => {
         shared.undone.splice(shared.undone.lastIndexOf(entry), 1);
         shared.history.push(entry);
         entry.redo();
       });
       return true;
     },
-    redo: function () {
+    redo() {
       if (shared.undone.length === 0) {
         return false;
       }
-      var entry = shared.undone.pop();
+      const entry = shared.undone.pop();
       shared.history.push(entry);
       entry.replay(entry.redo);
-      shared.sent.remember(
-        odr.editing.submit(entry.ops),
-        entry.ops,
-        function () {
-          shared.history.splice(shared.history.lastIndexOf(entry), 1);
-          shared.undone.push(entry);
-          entry.undo();
-        },
-      );
+      shared.sent.remember(odr.editing.submit(entry.ops), entry.ops, () => {
+        shared.history.splice(shared.history.lastIndexOf(entry), 1);
+        shared.undone.push(entry);
+        entry.undo();
+      });
       return true;
     },
-    strokes: strokes,
-    connect: function (id) {
+    strokes,
+    connect(id) {
       shared.connected = true;
       shared.client = id;
       if (shared.undone.length > 0) {
@@ -673,25 +642,25 @@ function start() {
       }
       shared.sent.clear();
     },
-    disconnect: function () {
+    disconnect() {
       shared.connected = false;
       shared.sent.clear();
     },
     acknowledged: shared.sent.acknowledged,
-    applyRemote: applyRemote,
-    presence: function () {
+    applyRemote,
+    presence() {
       return active().presence();
     },
-    resolveSelection: function (selection) {
-      var editor =
+    resolveSelection(selection) {
+      const editor =
         selection.sheet === undefined ? null : editorOf(selection.sheet);
       return editor === null ? null : editor.resolveSelection(selection);
     },
     rebase: shared.sent.rebase,
-    rollback: function (transactions) {
-      var ops = shared.sent.inverses(transactions);
-      var resume = suspendAll(ops);
-      var taken = shared.sent.rollback(transactions);
+    rollback(transactions) {
+      const ops = shared.sent.inverses(transactions);
+      const resume = suspendAll(ops);
+      const taken = shared.sent.rollback(transactions);
       shared.repaint();
       odr.editing.changed();
       resume(ops);
@@ -700,7 +669,7 @@ function start() {
     insertSheet: sheetGesture("insertSheet"),
     removeSheet: sheetGesture("removeSheet"),
     moveSheet: sheetGesture("moveSheet"),
-    formats: function () {
+    formats() {
       return document.body.getAttribute("data-odr-sheet-styles") === "false"
         ? []
         : [
@@ -714,7 +683,7 @@ function start() {
             "align",
           ];
     },
-    supports: function (gesture) {
+    supports(gesture) {
       if (/Sheet$/.test(gesture)) {
         return template !== null;
       }
@@ -730,10 +699,10 @@ function start() {
     insertColumns: onActive("insertColumns"),
     deleteColumns: onActive("deleteColumns"),
     enable: onEach("enable"),
-    committed: function () {
+    committed() {
       onEach("takeGiven")();
       // every sheet reads the log it saved, then it goes, then the marks
-      editors.forEach(function (editor) {
+      editors.forEach((editor) => {
         editor.committed();
       });
       shared.history = [];

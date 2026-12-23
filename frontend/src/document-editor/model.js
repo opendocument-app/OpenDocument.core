@@ -13,7 +13,7 @@ import { markFrames } from "./format";
 import { placeOf, pointIn } from "./caret";
 import { state } from "./state";
 
-export var root = document.body;
+export const root = document.body;
 
 /// What holds the document's elements: the page, or the source a view
 /// projects.
@@ -28,17 +28,17 @@ export function viewAdapter() {
 }
 
 export function withView(action) {
-  var view = viewAdapter();
+  let view = viewAdapter();
   view = view || plainView;
-  var before = view.capture(),
+  const before = view.capture(),
     first = done.length;
   ++held;
   view.begin();
   try {
     return action();
   } finally {
-    var after = view.capture();
-    for (var i = first; i < done.length; ++i) {
+    const after = view.capture();
+    for (let i = first; i < done.length; ++i) {
       if (!done[i].selectionBefore) {
         done[i].selectionBefore = before;
         done[i].selectionAfter = after;
@@ -54,8 +54,8 @@ export function withView(action) {
 
 // gestures under way, and whether one changed the log: a host hears of a
 // gesture once, as reading the log takes in all of it
-var held = 0;
-var unheard = false;
+let held = 0;
+let unheard = false;
 
 export function logChanged() {
   unheard = held > 0;
@@ -66,34 +66,34 @@ export function logChanged() {
 }
 
 // the selection in the document's own elements, where no view projects them
-export var plainView = {
-  begin: function () {},
-  end: function () {},
-  capture: function () {
-    var at = window.getSelection();
+export const plainView = {
+  begin() {},
+  end() {},
+  capture() {
+    const at = window.getSelection();
     if (at === null || at.anchorNode === null) return null;
-    var anchor = placeOf(at.anchorNode, at.anchorOffset, "start");
-    var focus = placeOf(at.focusNode, at.focusOffset, "end");
-    return anchor && focus ? { anchor: anchor, focus: focus } : null;
+    const anchor = placeOf(at.anchorNode, at.anchorOffset, "start");
+    const focus = placeOf(at.focusNode, at.focusOffset, "end");
+    return anchor && focus ? { anchor, focus } : null;
   },
-  restore: function (at) {
+  restore(at) {
     if (!at) return;
-    var point = function (place) {
+    const point = function (place) {
       return place.run === null ? [place.paragraph, 0] : pointIn(place);
     };
-    var a = point(at.anchor);
-    var f = point(at.focus);
+    const a = point(at.anchor);
+    const f = point(at.focus);
     window.getSelection().setBaseAndExtent(a[0], a[1], f[0], f[1]);
   },
 };
 
 export function selectSource(range) {
-  var view = viewAdapter();
+  const view = viewAdapter();
   if (view) {
     view.select(range);
     return;
   }
-  var selection = window.getSelection();
+  const selection = window.getSelection();
   selection.removeAllRanges();
   selection.addRange(range);
 }
@@ -103,10 +103,10 @@ export function selectSource(range) {
 // ids for the elements this page creates, `<client>:<n>`; the render wrote
 // numbers, and replay tells the two apart by the type. A page that is not
 // connected draws its client, as the document remembers every id it created.
-var lastMinted = 0;
+let lastMinted = 0;
 
 export function mint() {
-  return state.client + ":" + ++lastMinted;
+  return `${state.client}:${++lastMinted}`;
 }
 
 /// The id @p text spells: a number the render wrote, else a created id.
@@ -128,18 +128,18 @@ export function runOf(node) {
   if (node === null || node === undefined) {
     return null;
   }
-  var element = node.nodeType === 1 ? node : node.parentElement;
+  const element = node.nodeType === 1 ? node : node.parentElement;
   return element === null ? null : element.closest("x-s[data-odr-id]");
 }
 
 /// What wraps a field: its text has no address, so no edit reaches into it.
-export var FIELD = 'x-s[contenteditable="false"]';
+export const FIELD = 'x-s[contenteditable="false"]';
 
 /// What a paragraph shows that no edit names: its list or heading marker.
-export var MARKER = "x-s.odr-list-marker,x-s.odr-heading-marker";
+export const MARKER = "x-s.odr-list-marker,x-s.odr-heading-marker";
 
 /// A line drawn over the text: it takes no room, and a caret passes it.
-export var LINE =
+export const LINE =
   '.odr-stroke[style*="position:absolute"],' +
   '.odr-stroke[style*="position: absolute"]';
 
@@ -159,7 +159,7 @@ export function fieldOf(node) {
   if (node === null || node === undefined) {
     return null;
   }
-  var element = node.nodeType === 1 ? node : node.parentElement;
+  const element = node.nodeType === 1 ? node : node.parentElement;
   return element === null ? null : element.closest(FIELD);
 }
 
@@ -167,7 +167,7 @@ export function paragraphOf(node) {
   if (node === null || node === undefined) {
     return null;
   }
-  var element = node.nodeType === 1 ? node : node.parentElement;
+  const element = node.nodeType === 1 ? node : node.parentElement;
   return element === null ? null : element.closest("x-p[data-odr-id]");
 }
 
@@ -176,9 +176,7 @@ export function paragraphOf(node) {
 export function runsOf(paragraph) {
   return Array.prototype.filter.call(
     paragraph.querySelectorAll("x-s[data-odr-id]"),
-    function (run) {
-      return paragraphOf(run) === paragraph;
-    },
+    (run) => paragraphOf(run) === paragraph,
   );
 }
 
@@ -195,7 +193,7 @@ export function isLineBox(node) {
 
 /// The line box @p paragraph ends with, or null.
 export function lineBoxOf(paragraph) {
-  var last = paragraph.lastChild;
+  const last = paragraph.lastChild;
   return last !== null && isLineBox(last) ? last : null;
 }
 
@@ -203,26 +201,24 @@ export function lineBoxOf(paragraph) {
 export function breaksOf(paragraph) {
   return Array.prototype.filter.call(
     paragraph.querySelectorAll("br[data-odr-id]"),
-    function (lineBreak) {
-      return paragraphOf(lineBreak) === paragraph;
-    },
+    (lineBreak) => paragraphOf(lineBreak) === paragraph,
   );
 }
 
 /// The last line break of @p paragraph where nothing a reader sees follows
 /// it, else null.
 export function trailingBreakOf(paragraph) {
-  var breaks = breaksOf(paragraph);
+  const breaks = breaksOf(paragraph);
   if (breaks.length === 0) {
     return null;
   }
-  var last = breaks[breaks.length - 1];
-  var tail = document.createRange();
+  const last = breaks[breaks.length - 1];
+  const tail = document.createRange();
   tail.setStartAfter(last);
   tail.setEnd(paragraph, paragraph.childNodes.length);
-  var fragment = tail.cloneContents();
+  const fragment = tail.cloneContents();
   return fragment.textContent === "" &&
-    fragment.querySelector("[data-odr-id],img," + FIELD) === null
+    fragment.querySelector(`[data-odr-id],img,${FIELD}`) === null
     ? last
     : null;
 }
@@ -231,22 +227,22 @@ export function trailingBreakOf(paragraph) {
 /// nothing and `<wbr>` where it holds something; keeping to that makes an
 /// edited page look like a freshly rendered one.
 export function refreshLineBox(paragraph) {
-  var box;
+  let box;
   while ((box = lineBoxOf(paragraph)) !== null) {
     paragraph.removeChild(box);
   }
   // a picture is content the same way text is, as the renderer has it
-  var holds =
+  const holds =
     paragraph.textContent !== "" ||
     !Array.prototype.every.call(paragraph.children, takesNoRoom);
-  var blank = !holds || trailingBreakOf(paragraph) !== null;
+  const blank = !holds || trailingBreakOf(paragraph) !== null;
   paragraph.appendChild(document.createElement(blank ? "br" : "wbr"));
 }
 
 /// A copy of @p element carrying what it looks like and none of what it
 /// holds. @p id is null for a wrapper no operation names.
 export function shellCopy(element, id) {
-  var copy = element.cloneNode(false);
+  const copy = element.cloneNode(false);
   copy.removeAttribute("data-odr-flow-break");
   if (id === null) {
     copy.removeAttribute("data-odr-id");
@@ -272,9 +268,10 @@ export function isListBox(element) {
 /// them. An item that holds nothing is passed where @p overEmpty is set, else
 /// ends the search. Null where there is none.
 export function paragraphBeside(paragraph, direction, overEmpty) {
-  var sibling = direction < 0 ? "previousElementSibling" : "nextElementSibling";
-  var child = direction < 0 ? "lastElementChild" : "firstElementChild";
-  var at = paragraph;
+  const sibling =
+    direction < 0 ? "previousElementSibling" : "nextElementSibling";
+  const child = direction < 0 ? "lastElementChild" : "firstElementChild";
+  let at = paragraph;
   do {
     while (at[sibling] === null) {
       at = at.parentElement;
@@ -303,7 +300,7 @@ export function paragraphBefore(paragraph) {
 /// The element @p id names in the model, the page or the source a view
 /// projects; null where there is none.
 export function addressed(id) {
-  return modelRoot().querySelector('[data-odr-id="' + String(id) + '"]');
+  return modelRoot().querySelector(`[data-odr-id="${String(id)}"]`);
 }
 
 /// Puts @p element back into @p parent before @p at, or ahead of the line
@@ -313,7 +310,7 @@ export function putBack(parent, element, at) {
     parent.insertBefore(element, at);
     return;
   }
-  var box = parent.nodeName === "X-P" ? lineBoxOf(parent) : null;
+  const box = parent.nodeName === "X-P" ? lineBoxOf(parent) : null;
   parent.insertBefore(element, box);
   if (parent.nodeName === "X-P") {
     refreshLineBox(parent);
@@ -322,15 +319,15 @@ export function putBack(parent, element, at) {
 
 /// `#rrggbb` for a computed `rgb(…)`, null for a transparent one.
 export function hexOf(computed) {
-  var match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(
+  const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(
     computed,
   );
   if (match === null || (match[4] !== undefined && Number(match[4]) === 0)) {
     return null;
   }
-  var hex = "#";
-  for (var i = 1; i <= 3; ++i) {
-    hex += ("0" + Number(match[i]).toString(16)).slice(-2);
+  let hex = "#";
+  for (let i = 1; i <= 3; ++i) {
+    hex += `0${Number(match[i]).toString(16)}`.slice(-2);
   }
   return hex;
 }
@@ -344,12 +341,12 @@ export function indentOf(paragraph) {
 /// `data-odr-formats` or an insert of `data-odr-inserts`; an attribute
 /// that is not there allows all.
 export function offers(attribute, name) {
-  var listed = document.body.getAttribute(attribute);
+  const listed = document.body.getAttribute(attribute);
   return listed === null || listed.split(" ").indexOf(name) !== -1;
 }
 
 // CSS pixels per unit of the lengths the renderer writes
-var pixelsPer = {
+const pixelsPer = {
   px: 1,
   in: 96,
   cm: 96 / 2.54,
@@ -361,7 +358,7 @@ var pixelsPer = {
 
 /// The CSS @p length in pixels, @p fallback where it is no fixed one.
 export function pixels(length, fallback) {
-  var match = /^(-?[0-9.]+)([a-z]+)$/.exec(length);
+  const match = /^(-?[0-9.]+)([a-z]+)$/.exec(length);
   return match !== null && pixelsPer[match[2]] !== undefined
     ? parseFloat(match[1]) * pixelsPer[match[2]]
     : fallback;
@@ -369,7 +366,7 @@ export function pixels(length, fallback) {
 
 /// @p px CSS pixels in centimetres, as `setFrameBox` takes them.
 export function centimetres(px) {
-  return String(Math.round((px * 2540) / 96) / 1000) + "cm";
+  return `${String(Math.round((px * 2540) / 96) / 1000)}cm`;
 }
 
 /// In scope `paragraph` an edit starts and ends in one paragraph.
@@ -391,7 +388,7 @@ export function refuse(event, reason, at) {
   });
 }
 
-export var FIXED_LENGTH = /^-?(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/;
+export const FIXED_LENGTH = /^-?(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/;
 
 export function pages() {
   return Array.prototype.slice.call(
@@ -401,11 +398,11 @@ export function pages() {
 
 /// The page the selection starts in, or null.
 export function selectedPage() {
-  var selection = window.getSelection();
+  const selection = window.getSelection();
   if (selection === null || selection.rangeCount === 0) {
     return null;
   }
-  var node = selection.getRangeAt(0).startContainer;
-  var element = node.nodeType === 1 ? node : node.parentElement;
+  const node = selection.getRangeAt(0).startContainer;
+  const element = node.nodeType === 1 ? node : node.parentElement;
   return element === null ? null : element.closest("[data-odr-page]");
 }
