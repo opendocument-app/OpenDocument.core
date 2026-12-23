@@ -38,8 +38,9 @@ body{margin:0;background:var(--odr-sheet-canvas)}
    into it included. */
 .odr-sheet-rows>tbody>tr>td{vertical-align:bottom;height:inherit;padding:1px 6px;font-family:var(--odr-sheet-font);font-size:10pt}
 /* Exactly the cell's height, which is what holds a row to the height the file
-   states. `translate_sheet` says per cell what a line too long for it does. */
-.odr-sheet-rows>tbody>tr>td>x-p{height:inherit}
+   states. `translate_sheet` says per cell what a line too long for it does, and
+   how high the text of a merged cell may be. */
+.odr-sheet-rows>tbody>tr>td>x-p{height:var(--odr-text-height,inherit);max-height:var(--odr-text-max-height,none)}
 /* Sticky cells in a collapsed border model do not repaint their borders in
    Chrome or WebKit, so the ruler uses inset shadows. */
 .odr-sheet th{position:sticky;background:var(--odr-sheet-ruler);color:var(--odr-sheet-ruler-text);font:500 12px/1.6 var(--odr-sheet-font);text-align:center;vertical-align:middle;padding:0 4px;white-space:nowrap;user-select:none}
@@ -70,7 +71,7 @@ body{margin:0;background:var(--odr-sheet-canvas)}
    wrapper the script adds to a cell that writes its string without one. */
 .odr-sheet td.odr-sheet-raised{overflow:visible!important;clip-path:none!important;z-index:4}
 .odr-sheet td.odr-sheet-raised.odr-sheet-pinned-cell{outline:none}
-.odr-sheet td.odr-sheet-raised>x-p,.odr-sheet td.odr-sheet-raised>.odr-sheet-raised-box{position:absolute!important;left:0;top:0;z-index:4;height:auto!important;min-width:100%;width:max-content;max-width:60vw;padding:1px 6px;margin:-1px -6px;background:var(--odr-sheet-raised)!important;box-shadow:0 1px 4px rgba(0,0,0,.35);outline:2px solid var(--odr-sheet-focus);outline-offset:-2px;overflow:visible!important;white-space:normal!important;white-space-collapse:preserve!important}
+.odr-sheet td.odr-sheet-raised>x-p,.odr-sheet td.odr-sheet-raised>.odr-sheet-raised-box{position:absolute!important;left:0;top:0;z-index:4;height:auto!important;max-height:none!important;min-width:100%;width:max-content;max-width:60vw;padding:1px 6px;margin:-1px -6px;background:var(--odr-sheet-raised)!important;box-shadow:0 1px 4px rgba(0,0,0,.35);outline:2px solid var(--odr-sheet-focus);outline-offset:-2px;overflow:visible!important;white-space:normal!important;white-space-collapse:preserve!important}
 @supports not (white-space-collapse:preserve){.odr-sheet td.odr-sheet-raised>x-p,.odr-sheet td.odr-sheet-raised>.odr-sheet-raised-box{white-space:pre-wrap!important}}
 .odr-sheet-raised-box{display:block}
 /* The editor is an overlay: over the ruler, which sticks at 3, and over the
