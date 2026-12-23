@@ -185,7 +185,8 @@ left. Each item states how core counted it (`data-odr-count`, from
 `ListCounter`. **Why not the wasm module:** only some builds embed it.
 
 `splitParagraph` in an item opens the next item; `mergeParagraph` may reach
-into the next item or list and removes what it empties.
+into the next item or list, past items that hold nothing, and removes what it
+empties.
 
 ### 13. Numbering
 

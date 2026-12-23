@@ -3666,6 +3666,75 @@ TEST(DocumentEdit, a_merge_across_the_ends_of_a_list) {
   }
 }
 
+TEST(DocumentEdit, a_merge_passes_an_item_a_removal_left_empty) {
+  const Document document = listed_text();
+  const std::string start = outline(document.root_element());
+  const Element x = paragraph_with(document, "x");
+  const Element b = paragraph_with(document, "b");
+  const Element c = paragraph_with(document, "c");
+  const Element after = paragraph_with(document, "after");
+  const Element x_end = last_child(x);
+  const Element c_end = last_child(c);
+
+  document.remove(b);
+  document.merge_paragraph_with_next(x.as_paragraph());
+  EXPECT_TRUE(paragraph_with(document, "xc"));
+  document.merge_paragraph_with_next(x.as_paragraph());
+  EXPECT_TRUE(paragraph_with(document, "xcafter"));
+
+  std::ignore =
+      document.unmerge_paragraph(x.as_paragraph(), c_end, after.identifier());
+  std::ignore =
+      document.unmerge_paragraph(x.as_paragraph(), x_end, c.identifier());
+  std::ignore = document.restore(b.identifier());
+  EXPECT_EQ(outline(reopened(document).root_element()), start);
+}
+
+TEST(DocumentEdit, a_merge_is_taken_back_behind_an_item_left_empty) {
+  const Document document = listed_text();
+  const Element c = paragraph_with(document, "c");
+  const Element after = paragraph_with(document, "after");
+  const nlohmann::json list = {{"type", "ordered"}, {"level", 0}};
+  EditReplay replay(document);
+  const auto apply = [&](const nlohmann::json &ops) {
+    std::ignore = replay.apply({{"version", 3}, {"ops", ops}});
+  };
+
+  apply({{{"op", "mergeParagraph"},
+          {"paragraph", c.identifier()},
+          {"next", after.identifier()}},
+         {{"op", "insertParagraph"}, {"after", c.identifier()}, {"id", "1:1"}},
+         {{"op", "setParagraphList"},
+          {"id", "1:1"},
+          {"from", list},
+          {"list", nullptr}}});
+  apply({{{"op", "setParagraphList"},
+          {"id", "1:1"},
+          {"from", nullptr},
+          {"list", list}},
+         {{"op", "removeElement"}, {"id", "1:1"}},
+         {{"op", "splitParagraph"},
+          {"paragraph", c.identifier()},
+          {"after", c.first_child().identifier()},
+          {"id", after.identifier()}}});
+
+  EXPECT_TRUE(paragraph_with(document, "c"));
+  EXPECT_TRUE(paragraph_with(document, "after"));
+}
+
+TEST(DocumentEdit, a_list_change_behind_an_item_left_empty_is_refused_whole) {
+  const Document document = listed_text();
+  document.remove(paragraph_with(document, "c"));
+  const std::string before = outline(document.root_element());
+
+  EXPECT_THROW(paragraph_with(document, "after")
+                   .as_paragraph()
+                   .set_list(ParagraphList(ListType::ordered, 1)),
+               UnsupportedOperation);
+
+  EXPECT_EQ(outline(document.root_element()), before);
+}
+
 TEST(DocumentEdit, a_merge_that_empties_a_list_takes_it_away) {
   for (const Document &document : {listed_text(), listed_docx()}) {
     const Element a = paragraph_with(document, "a");

@@ -34,7 +34,8 @@ public:
 
   /// What a merge into @p element_id takes from: its next sibling, or past the
   /// ends of the list items and lists around them, the first element of the
-  /// next item or of what follows the list. Null where nothing does.
+  /// next item that holds one or of what follows the list. Null where nothing
+  /// does.
   [[nodiscard]] ElementIdentifier
   next_across_lists(ElementIdentifier element_id) const;
 

@@ -15,8 +15,7 @@
   var runsOf = shared.runsOf;
   var shellCopy = shared.shellCopy;
   var isListBox = shared.isListBox;
-  var paragraphAfter = shared.paragraphAfter;
-  var paragraphBefore = shared.paragraphBefore;
+  var paragraphBeside = shared.paragraphBeside;
   var putBack = shared.putBack;
   var indentOf = shared.indentOf;
   var offers = shared.offers;
@@ -337,8 +336,8 @@
   /// style: the one stated, else its own list's of the kind, else a joinable
   /// neighbour's, else the default.
   function definitionFor(paragraph, list) {
-    var candidates = [paragraph, paragraphBefore(paragraph)];
-    candidates.push(paragraphAfter(paragraph));
+    var candidates = [paragraph, paragraphBeside(paragraph, -1, false)];
+    candidates.push(paragraphBeside(paragraph, 1, false));
     for (var i = 0; i < candidates.length; ++i) {
       var near = candidates[i];
       var definition =
@@ -372,7 +371,7 @@
   /// The deepest level @p paragraph may take in a list of @p style, as the
   /// core allows: one below the item before it.
   function deepestFor(paragraph, style) {
-    var before = paragraphBefore(paragraph);
+    var before = paragraphBeside(paragraph, -1, false);
     if (
       before === null ||
       itemOf(before) === null ||

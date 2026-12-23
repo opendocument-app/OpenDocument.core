@@ -300,37 +300,38 @@
     );
   }
 
-  /// The paragraph a merge into @p paragraph takes, as the core finds it: the
-  /// next sibling, or past the ends of the lists and items around them.
-  function paragraphAfter(paragraph) {
+  /// The paragraph beside @p paragraph, before it where @p direction is
+  /// negative: its sibling, or past the ends of the lists and items around
+  /// them. An item that holds nothing is passed where @p overEmpty is set, else
+  /// ends the search. Null where there is none.
+  function paragraphBeside(paragraph, direction, overEmpty) {
+    var sibling =
+      direction < 0 ? "previousElementSibling" : "nextElementSibling";
+    var child = direction < 0 ? "lastElementChild" : "firstElementChild";
     var at = paragraph;
-    while (at.nextElementSibling === null) {
-      at = at.parentElement;
-      if (!isListBox(at)) {
-        return null;
+    do {
+      while (at[sibling] === null) {
+        at = at.parentElement;
+        if (!isListBox(at)) {
+          return null;
+        }
       }
-    }
-    var next = at.nextElementSibling;
-    while (isListBox(next)) {
-      next = next.firstElementChild;
-    }
-    return next !== null && next.tagName === "X-P" ? next : null;
+      at = at[sibling];
+      while (isListBox(at) && at[child] !== null) {
+        at = at[child];
+      }
+    } while (overEmpty && isListBox(at));
+    return at.tagName === "X-P" ? at : null;
+  }
+
+  /// The paragraph a merge into @p paragraph takes, as the core finds it.
+  function paragraphAfter(paragraph) {
+    return paragraphBeside(paragraph, 1, true);
   }
 
   /// The paragraph whose `paragraphAfter` @p paragraph is.
   function paragraphBefore(paragraph) {
-    var at = paragraph;
-    while (at.previousElementSibling === null) {
-      at = at.parentElement;
-      if (!isListBox(at)) {
-        return null;
-      }
-    }
-    var previous = at.previousElementSibling;
-    while (isListBox(previous)) {
-      previous = previous.lastElementChild;
-    }
-    return previous !== null && previous.tagName === "X-P" ? previous : null;
+    return paragraphBeside(paragraph, -1, true);
   }
 
   /// The element @p id names in the model, the page or the source a view
@@ -473,6 +474,7 @@
     isListBox: isListBox,
     paragraphAfter: paragraphAfter,
     paragraphBefore: paragraphBefore,
+    paragraphBeside: paragraphBeside,
     addressed: addressed,
     putBack: putBack,
     hexOf: hexOf,
