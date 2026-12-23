@@ -629,7 +629,7 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
     const TableDimensions cell_span = cell.span();
     const ValueType cell_value_type = cell.value_type();
 
-    // `style:wrap-option` is `no-wrap` by default, and `wrapText` is off.
+    // `fo:wrap-option` is `no-wrap` by default, and `wrapText` is off.
     const bool wraps = cell_style.wrap_text.value_or(false);
     const std::uint32_t next_column = column_index + cell_span.columns;
     std::optional<SheetCell> next;

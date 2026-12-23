@@ -726,7 +726,7 @@ void Style::resolve_table_cell_style_(const pugi::xml_node node,
     result.vertical_align = vertical_align;
   }
   if (const pugi::xml_attribute wrap_option =
-          table_cell_properties.attribute("style:wrap-option")) {
+          table_cell_properties.attribute("fo:wrap-option")) {
     result.wrap_text = std::strcmp("wrap", wrap_option.value()) == 0;
   }
   result.background_color =

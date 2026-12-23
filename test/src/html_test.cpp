@@ -1547,6 +1547,7 @@ DecodedFile fods_file(const std::string &rows, const std::string &columns = "",
       R"( xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0")"
       R"( xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0")"
       R"( xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0")"
+      R"( xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0")"
       R"( office:version="1.3")"
       R"( office:mimetype="application/vnd.oasis.opendocument.spreadsheet">)"
       R"(<office:automatic-styles>)"
@@ -1558,7 +1559,7 @@ DecodedFile fods_file(const std::string &rows, const std::string &columns = "",
       R"(</style:style>)"
       R"(<style:style style:name="ce2" style:family="table-cell">)"
       R"(<style:table-cell-properties style:vertical-align="top")"
-      R"( style:wrap-option="wrap"/>)"
+      R"( fo:wrap-option="wrap"/>)"
       R"(</style:style>)"
       R"(</office:automatic-styles>)"
       R"(<office:body><office:spreadsheet><table:table table:name="Sheet1">)" +
