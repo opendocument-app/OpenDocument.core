@@ -1,52 +1,50 @@
 // The editor of one sheet: the cell overlay, the locks, the `setCell` and
 // `setCellStyle` ops. `start.js` binds one to every sheet of the page
 // and keeps what they share.
-(window.odr.sheetEditor || {}).bind = function (table, shared) {
-  "use strict";
 
-  var odr = window.odr;
-  var parts = odr.sheetEditor;
+import { odr } from "../odr";
+import {
+  parse,
+  spell,
+  localized,
+  delocalized,
+  same,
+  fromValue,
+  formulaOf,
+  styles,
+} from "./values";
+import {
+  STYLE_OPS,
+  STRUCTURE_OPS,
+  overlaps,
+  statedName,
+  bound,
+  arrayOf,
+  positionsOf,
+  spread,
+  readsAny,
+  movedIndex,
+  movedSpan,
+  NESTING,
+  inOrder,
+  cyclesOf,
+  difference,
+} from "./ranges";
+import {
+  setAttribute,
+  TOGGLES,
+  KEYS,
+  styleOf,
+  internedColors,
+  statedColor,
+  snapshot,
+  restore,
+  paintCell,
+  valid,
+  runsOf,
+} from "./styles";
 
-  // of `values.js`
-  var parse = parts.parse;
-  var spell = parts.spell;
-  var localized = parts.localized;
-  var delocalized = parts.delocalized;
-  var same = parts.same;
-  var fromValue = parts.fromValue;
-  var formulaOf = parts.formulaOf;
-  var styles = parts.styles;
-
-  // of `ranges.js`
-  var STYLE_OPS = parts.STYLE_OPS;
-  var STRUCTURE_OPS = parts.STRUCTURE_OPS;
-  var overlaps = parts.overlaps;
-  var statedName = parts.statedName;
-  var bound = parts.bound;
-  var arrayOf = parts.arrayOf;
-  var positionsOf = parts.positionsOf;
-  var spread = parts.spread;
-  var readsAny = parts.readsAny;
-  var movedIndex = parts.movedIndex;
-  var movedSpan = parts.movedSpan;
-  var NESTING = parts.NESTING;
-  var inOrder = parts.inOrder;
-  var cyclesOf = parts.cyclesOf;
-  var difference = parts.difference;
-
-  // of `styles.js`
-  var setAttribute = parts.setAttribute;
-  var TOGGLES = parts.TOGGLES;
-  var KEYS = parts.KEYS;
-  var styleOf = parts.styleOf;
-  var internedColors = parts.internedColors;
-  var statedColor = parts.statedColor;
-  var snapshot = parts.snapshot;
-  var restore = parts.restore;
-  var paintCell = parts.paintCell;
-  var valid = parts.valid;
-  var runsOf = parts.runsOf;
-
+export function bindEditor(table, shared) {
   // this sheet's part of `spreadsheet.js`
   var sheetApi = odr.sheetFor(table);
 
@@ -2244,4 +2242,4 @@
     },
     repaint: repaintStale,
   };
-};
+}

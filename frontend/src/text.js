@@ -1,12 +1,11 @@
 // The plain-text editor, which attaches to `odr.editing` like every other
 // format's. The lines sit in chunks, and the first line of each states the
 // number it counts from. See `docs/design/txt-editing.md`.
-(function () {
-  "use strict";
 
-  var odr = (window.odr = window.odr || {});
+import { odr } from "./odr";
 
-  function TextEditor(textBody) {
+class TextEditor {
+  constructor(textBody) {
     this.textBody = textBody;
     this.past = [];
     this.future = [];
@@ -112,13 +111,13 @@
     });
   }
 
-  TextEditor.prototype.isLine = function (node) {
+  isLine(node) {
     return (
       node.parentNode !== null && node.parentNode.parentNode === this.textBody
     );
-  };
+  }
 
-  TextEditor.prototype.nextLine = function (line) {
+  nextLine(line) {
     if (line.nextElementSibling !== null) {
       return line.nextElementSibling;
     }
@@ -127,9 +126,9 @@
       chunk = chunk.nextElementSibling;
     }
     return chunk !== null ? chunk.firstElementChild : null;
-  };
+  }
 
-  TextEditor.prototype.previousLine = function (line) {
+  previousLine(line) {
     if (line.previousElementSibling !== null) {
       return line.previousElementSibling;
     }
@@ -138,10 +137,10 @@
       chunk = chunk.previousElementSibling;
     }
     return chunk !== null ? chunk.lastElementChild : null;
-  };
+  }
 
   /// The line a point between lines or chunks leads, or the last one.
-  TextEditor.prototype.lineFrom = function (container, offset) {
+  lineFrom(container, offset) {
     var child = container.childNodes[offset] || null;
     while (child !== null && child.nodeType !== 1) {
       child = child.nextSibling;
@@ -155,11 +154,11 @@
     var chunk =
       container === this.textBody ? container.lastElementChild : container;
     return { line: chunk && chunk.lastElementChild, end: true };
-  };
+  }
 
   // Ignore formatting whitespace nodes when indexing lines.
   // Measure offsets from the line ancestor, including nested search marks.
-  TextEditor.prototype.getPosition = function (container, offset) {
+  getPosition(container, offset) {
     if (
       container === this.textBody ||
       (container.parentNode === this.textBody && container.nodeType === 1)
@@ -191,9 +190,9 @@
     range.selectNodeContents(line);
     range.setEnd(container, offset);
     return { line: lineNr, offset: range.toString().length };
-  };
+  }
 
-  TextEditor.prototype.getLine = function (lineNr) {
+  getLine(lineNr) {
     var chunks = this.textBody.children;
     for (var i = 0; i < chunks.length; ++i) {
       if (lineNr < chunks[i].childElementCount) {
@@ -202,12 +201,12 @@
       lineNr -= chunks[i].childElementCount;
     }
     return null;
-  };
+  }
 
   /// Where each chunk counts from, and the digits of the gutter, after an
   /// edit added or removed lines. A chunk with no line left goes, because it
   /// would keep its height.
-  TextEditor.prototype.renumber = function () {
+  renumber() {
     var start = 0;
     for (var chunk = this.textBody.firstElementChild; chunk !== null;) {
       var next = chunk.nextElementSibling;
@@ -223,21 +222,21 @@
       "--odr-text-digits",
       String(start).length,
     );
-  };
+  }
 
-  TextEditor.prototype.getLineText = function (line) {
+  getLineText(line) {
     return line.textContent;
-  };
+  }
 
-  TextEditor.prototype.setLineText = function (line, text) {
+  setLineText(line, text) {
     line.textContent = text;
     if (text === "") {
       line.appendChild(document.createElement("br"));
     }
-  };
+  }
 
   // Counts a line break as one character.
-  TextEditor.prototype.movePosition = function (position, delta) {
+  movePosition(position, delta) {
     var remainingDelta = Math.abs(delta);
     var sign = delta >= 0 ? 1 : -1;
 
@@ -266,9 +265,9 @@
     }
 
     return { line: lineNr, offset: offset };
-  };
+  }
 
-  TextEditor.prototype.getText = function (from, to) {
+  getText(from, to) {
     var result = "";
     var line = this.getLine(from.line);
     for (var lineNr = from.line; lineNr <= to.line; ++lineNr) {
@@ -288,9 +287,9 @@
       }
     }
     return result;
-  };
+  }
 
-  TextEditor.prototype.insertText = function (position, text) {
+  insertText(position, text) {
     var textLines = text.split("\n");
 
     var line = this.getLine(position.line);
@@ -338,9 +337,9 @@
       line: position.line + textLines.length - 1,
       offset: textLines[textLines.length - 1].length,
     };
-  };
+  }
 
-  TextEditor.prototype.removeText = function (from, to) {
+  removeText(from, to) {
     var firstLine = this.getLine(from.line);
     var lastLine = this.getLine(to.line);
 
@@ -359,9 +358,9 @@
       }
     }
     this.renumber();
-  };
+  }
 
-  TextEditor.prototype.placeCursorAt = function (position) {
+  placeCursorAt(position) {
     var point = this.pointIn(this.getLine(position.line), position.offset);
     var range = document.createRange();
     range.setStart(point[0], point[1]);
@@ -370,9 +369,9 @@
     var selection = window.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-  };
+  }
 
-  TextEditor.prototype.doChange = function (change) {
+  doChange(change) {
     if (change.type === "insertText") {
       return this.insertText(change.position, change.text);
     }
@@ -381,27 +380,27 @@
       this.movePosition(change.position, change.text.length),
     );
     return change.position;
-  };
+  }
 
   /// Does @p change and puts the caret where it ends, if it is in the text.
-  TextEditor.prototype.replay = function (change) {
+  replay(change) {
     var inText = this.caretOffset() !== null;
     var end = this.doChange(change);
     if (inText) {
       this.moveCaret(this.offsetOf(end));
     }
-  };
+  }
 
   /// Does @p change as another's edit is done: the caret stays by its text.
-  TextEditor.prototype.takeBack = function (change) {
+  takeBack(change) {
     var caret = this.caretOffset();
     var op = this.opOf(change);
     this.doChange(change);
     this.moveCaret(shiftedBy(op, caret));
-  };
+  }
 
   /// The caret as an offset into the whole text, null outside it.
-  TextEditor.prototype.caretOffset = function () {
+  caretOffset() {
     var selection = window.getSelection();
     if (
       selection.rangeCount !== 1 ||
@@ -411,20 +410,11 @@
     }
     var at = this.getPosition(selection.anchorNode, selection.anchorOffset);
     return at.line === -1 ? null : this.offsetOf(at);
-  };
-
-  function shiftedBy(op, caret) {
-    if (caret === null || op.offset >= caret) {
-      return caret;
-    }
-    return op.op === "insertText"
-      ? caret + op.text.length
-      : Math.max(op.offset, caret - op.text.length);
   }
 
   /// Puts the caret at @p offset, null for nowhere. A selection in the text
   /// would focus it, so what had the focus gets it back.
-  TextEditor.prototype.moveCaret = function (offset) {
+  moveCaret(offset) {
     var position = offset === null ? null : this.positionAt(offset);
     if (position === null || this.getLine(position.line).firstChild === null) {
       return;
@@ -436,19 +426,19 @@
     } else if (focused !== document.activeElement) {
       focused.focus({ preventScroll: true });
     }
-  };
+  }
 
   // ------------------------------------------------- what the browser writes
 
   /// Keeps the text as it is ahead of an input that cannot be cancelled.
-  TextEditor.prototype.watch = function () {
+  watch() {
     if (this.unrecorded === null) {
       this.unrecorded = this.text();
     }
-  };
+  }
 
   /// Records what the browser wrote since `watch`.
-  TextEditor.prototype.recordWritten = function () {
+  recordWritten() {
     if (this.unrecorded === null) {
       return;
     }
@@ -486,28 +476,28 @@
         position: position,
       });
     }
-  };
+  }
 
   /// Records a composition a scripted edit is about to cut short, which the
   /// browser ends without a `compositionend`.
-  TextEditor.prototype.endComposition = function () {
+  endComposition() {
     this.composing = false;
     this.recordWritten();
-  };
+  }
 
-  TextEditor.prototype.composed = function () {
+  composed() {
     return this.unrecorded !== null && this.unrecorded !== this.text();
-  };
+  }
 
-  TextEditor.prototype.invertChange = function (change) {
+  invertChange(change) {
     return {
       type: change.type === "insertText" ? "removeText" : "insertText",
       text: change.text,
       position: change.position,
     };
-  };
+  }
 
-  TextEditor.prototype.pushChange = function (change) {
+  pushChange(change) {
     var self = this;
     this.past.push(change);
     this.future = [];
@@ -516,9 +506,9 @@
       self.past.splice(self.past.lastIndexOf(change), 1);
     });
     odr.editing.changed();
-  };
+  }
 
-  TextEditor.prototype.undo = function () {
+  undo() {
     this.endComposition();
     if (this.past.length === 0) {
       return false;
@@ -534,9 +524,9 @@
     });
     odr.editing.changed();
     return true;
-  };
+  }
 
-  TextEditor.prototype.redo = function () {
+  redo() {
     this.endComposition();
     if (this.future.length === 0) {
       return false;
@@ -552,13 +542,13 @@
     });
     odr.editing.changed();
     return true;
-  };
+  }
 
   // ------------------------------------------------------------- streaming
 
   /// Where @p position falls in the whole text, a line break counting one,
   /// in UTF-16 code units as the ops count.
-  TextEditor.prototype.offsetOf = function (position) {
+  offsetOf(position) {
     var offset = position.offset;
     var line = this.getLine(0);
     for (var lineNr = 0; lineNr < position.line; ++lineNr) {
@@ -566,10 +556,10 @@
       line = this.nextLine(line);
     }
     return offset;
-  };
+  }
 
   /// The position @p offset of the whole text falls at; null past its end.
-  TextEditor.prototype.positionAt = function (offset) {
+  positionAt(offset) {
     var lineNr = 0;
     for (
       var line = this.getLine(0);
@@ -584,18 +574,18 @@
       ++lineNr;
     }
     return null;
-  };
+  }
 
   /// The DOM point at @p offset into the whole text, null past its end.
-  TextEditor.prototype.pointAt = function (offset) {
+  pointAt(offset) {
     var position = this.positionAt(offset);
     return position === null
       ? null
       : this.pointIn(this.getLine(position.line), position.offset);
-  };
+  }
 
   /// The DOM point at @p offset of @p line, across its search marks.
-  TextEditor.prototype.pointIn = function (line, offset) {
+  pointIn(line, offset) {
     var left = offset;
     var walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -605,11 +595,11 @@
       left -= walker.currentNode.data.length;
     }
     return [line, 0];
-  };
+  }
 
   /// @p offset into the text as last recorded: what is being composed is in no
   /// transaction yet.
-  TextEditor.prototype.recordedOffset = function (offset) {
+  recordedOffset(offset) {
     if (this.unrecorded === null) {
       return offset;
     }
@@ -618,10 +608,10 @@
       return Math.min(offset, written.offset);
     }
     return offset - written.inserted.length + written.deleted.length;
-  };
+  }
 
   /// The local selection as offsets into the whole text, null outside it.
-  TextEditor.prototype.presence = function () {
+  presence() {
     var selection = window.getSelection();
     if (
       selection === null ||
@@ -644,10 +634,10 @@
         },
       ],
     };
-  };
+  }
 
   /// Where @p selection shows now, for `odr.highlight`.
-  TextEditor.prototype.shownSelection = function (selection) {
+  shownSelection(selection) {
     var ranges = [];
     var caret = null;
     var self = this;
@@ -676,26 +666,26 @@
       caret: caret,
       target: at === null ? null : this.getLine(at.line),
     };
-  };
+  }
 
   /// The op @p change is on the wire.
-  TextEditor.prototype.opOf = function (change) {
+  opOf(change) {
     return {
       op: change.type === "insertText" ? "insertText" : "deleteText",
       offset: this.offsetOf(change.position),
       text: change.text,
     };
-  };
+  }
 
   /// Sends @p change while connected, with how to take it back.
-  TextEditor.prototype.send = function (change, takeBack) {
+  send(change, takeBack) {
     var op = this.opOf(change);
     this.sent.remember(odr.editing.submit([op]), [op], takeBack);
-  };
+  }
 
   /// Applies another participant's @p ops, whole or not at all, keeping the
   /// caret where its text went. The page's own undo history ends there.
-  TextEditor.prototype.applyOps = function (ops) {
+  applyOps(ops) {
     var caret = this.caretOffset();
     var applied = [];
     for (var i = 0; i < ops.length; ++i) {
@@ -729,18 +719,10 @@
     this.moveCaret(caret);
     odr.editing.changed();
     return true;
-  };
-
-  function invertOp(op) {
-    return {
-      op: op.op === "insertText" ? "deleteText" : "insertText",
-      offset: op.offset,
-      text: op.text,
-    };
   }
 
   /// The file's whole text, which for a plain file is its whole document.
-  TextEditor.prototype.text = function () {
+  text() {
     var result = [];
     for (
       var line = this.getLine(0);
@@ -750,9 +732,9 @@
       result.push(this.getLineText(line));
     }
     return result.join("\n");
-  };
+  }
 
-  TextEditor.prototype.insertTextAction = function (text) {
+  insertTextAction(text) {
     var selection = window.getSelection();
     if (selection.rangeCount !== 1) {
       odr.editing.refuse("range", null);
@@ -771,17 +753,17 @@
     var newPosition = this.insertText(position, text);
     this.pushChange({ type: "insertText", text: text, position: position });
     this.placeCursorAt(newPosition);
-  };
+  }
 
-  TextEditor.prototype.adjacentCharacter = function (position, direction) {
+  adjacentCharacter(position, direction) {
     var text = this.getLineText(this.getLine(position.line));
     var next = odr.editing.characterOffset(text, position.offset, direction);
     return next === position.offset
       ? this.movePosition(position, direction)
       : { line: position.line, offset: next };
-  };
+  }
 
-  TextEditor.prototype.removeTextAction = function (mode) {
+  removeTextAction(mode) {
     var selection = window.getSelection();
     if (selection.rangeCount !== 1) {
       odr.editing.refuse("range", null);
@@ -820,16 +802,38 @@
       position: from,
     });
     this.placeCursorAt(from);
-  };
+  }
+}
 
-  var textBody = document.querySelector(".odr-text-body");
+function shiftedBy(op, caret) {
+  if (caret === null || op.offset >= caret) {
+    return caret;
+  }
+  return op.op === "insertText"
+    ? caret + op.text.length
+    : Math.max(op.offset, caret - op.text.length);
+}
+
+function invertOp(op) {
+  return {
+    op: op.op === "insertText" ? "deleteText" : "insertText",
+    offset: op.offset,
+    text: op.text,
+  };
+}
+
+var textBody;
+var editor;
+// the text the file holds, which `setContent` replaces: read when editing
+// starts, and again at every save
+var base = null;
+
+function start() {
+  textBody = document.querySelector(".odr-text-body");
   if (!textBody) {
     return;
   }
-  var editor = new TextEditor(textBody);
-  // the text the file holds, which `setContent` replaces: read when editing
-  // starts, and again at every save
-  var base = null;
+  editor = new TextEditor(textBody);
 
   odr.editing.attach({
     enable: function () {
@@ -895,4 +899,6 @@
       return taken;
     },
   });
-})();
+}
+
+start();

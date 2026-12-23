@@ -11,6 +11,9 @@ What the renderer writes into its pages, embedded into the library.
 | `page-api.d.ts` | What a page offers its host on `window.odr`. |
 | `package.json` | Prettier, for `scripts/format` and the commit hook. A build does not need it. |
 
+A script is modules. One that needs something of the page ends in `start()`,
+which looks for it first. `odr.js` is `window.odr`.
+
 A bundle is one feature, and `src/odr/internal/html/frontend.cpp` decides which
 view gets which. Bundles share nothing but `window.odr`: what two of them import
 is in both.

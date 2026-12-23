@@ -30,13 +30,10 @@ frames and comments are in [object editing](object-editing.md).
 | `input` | typing, deleting, pasting, composition |
 | `start` | slides and objects; attaches to `odr.editing` |
 
-They load in this order and share `odr.documentEditor`, which is no API. A
-part takes what an earlier one offers into a `var` at its top. What a later
-one offers, and what is written after load (`shared.pending`), is read as
-`shared.name` where it is used. A listener is added with `listen`, which
-`start` starts once every part is there. `model` creates the
-object only where the page holds something to edit, and the others return
-without it.
+They import from one another, a cycle among them included: nothing of another
+part is called while the modules load. What more than one part writes is in
+`state`. `start` does nothing on a page that holds nothing to edit; else it
+adds the listeners of `format` and `input` and attaches the editor.
 
 ## Text
 

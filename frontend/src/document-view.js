@@ -1,372 +1,372 @@
 // Maps temporary page fragments to the document editor's authoritative DOM.
-(function () {
-  "use strict";
-  var odr = (window.odr = window.odr || {});
-  var source = document.querySelector(".odr-pagination-original");
+
+import { odr } from "./odr";
+
+var source;
+var projection = null,
+  depth = 0,
+  desired = null,
+  composing = null,
+  queued = [];
+var mappings = new WeakMap(),
+  elements = new Map();
+var observer;
+
+function active() {
+  return projection !== null && projection.active();
+}
+function textMap(node) {
+  var entries = [],
+    length = 0;
+  var walker = document.createTreeWalker(
+    node,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+  );
+  for (var n = walker.nextNode(); n; n = walker.nextNode()) {
+    var size = n.nodeType === 3 ? n.length : n.nodeName === "BR" ? 1 : 0;
+    if (size) {
+      entries.push({ node: n, start: length, end: length + size });
+      length += size;
+    }
+  }
+  return { root: node, entries: entries, length: length };
+}
+function boundary(map, offset) {
+  if (offset <= 0) return [map.root, 0];
+  if (offset >= map.length) return [map.root, map.root.childNodes.length];
+  var low = 0,
+    high = map.entries.length - 1;
+  while (low < high) {
+    var middle = (low + high) >> 1;
+    if (map.entries[middle].end <= offset) low = middle + 1;
+    else high = middle;
+  }
+  var entry = map.entries[low],
+    n = entry.node;
+  return n.nodeType === 3
+    ? [n, offset - entry.start]
+    : [n.parentNode, Array.prototype.indexOf.call(n.parentNode.childNodes, n)];
+}
+function range(map, start, end) {
+  var r = document.createRange(),
+    a = boundary(map, start),
+    b = boundary(map, end);
+  r.setStart(a[0], a[1]);
+  r.setEnd(b[0], b[1]);
+  return r;
+}
+function offsetIn(root, node, offset) {
+  var r = document.createRange();
+  r.selectNodeContents(root);
+  r.setEnd(node, offset);
+  return textMap(r.cloneContents()).length;
+}
+function address(id) {
+  var element = elements.get(id);
+  if (!element || !source.contains(element)) {
+    element = source.querySelector('[data-odr-id="' + id + '"]');
+    if (element) elements.set(id, element);
+  }
+  return element;
+}
+/// Where the first mapped fragment in @p child starts, or the last one ends.
+function edge(child, end) {
+  if (child.nodeType !== 1) return null;
+  var mapped = mappings.has(child) ? child : null;
+  if (!mapped) {
+    var candidates = Array.from(
+      child.querySelectorAll("[data-odr-fragment], [data-odr-source-id]"),
+    );
+    if (end) candidates.reverse();
+    mapped = candidates.find(function (n) {
+      return mappings.has(n);
+    });
+  }
+  return mapped
+    ? sourcePoint(
+        mapped,
+        end ? mapped.childNodes.length : 0,
+        end ? "upstream" : "downstream",
+      )
+    : null;
+}
+function sourcePoint(node, offset, affinity) {
+  if (!node) return null;
+  var element = node.nodeType === 1 ? node : node.parentElement;
+  if (source.contains(node)) {
+    var addressed =
+      element && element.closest("x-s[data-odr-id], x-p[data-odr-id]");
+    var owner = addressed || (element && element.closest("x-p"));
+    return owner
+      ? {
+          element: owner,
+          offset: offsetIn(owner, node, offset),
+          affinity: affinity || "downstream",
+        }
+      : { node: node, offset: offset };
+  }
+  for (
+    var view = element;
+    view && !mappings.has(view);
+    view = view.parentElement
+  ) {}
+  if (!view) {
+    if (!active()) return { node: node, offset: offset };
+    if (node.nodeType !== 1) return null;
+    // Native selections can end between page-body children, outside a run.
+    for (var i = offset; i < node.childNodes.length; ++i) {
+      var following = edge(node.childNodes[i], false);
+      if (following) return following;
+    }
+    for (var j = offset - 1; j >= 0; --j) {
+      var preceding = edge(node.childNodes[j], true);
+      if (preceding) return preceding;
+    }
+    return null;
+  }
+  var record = mappings.get(view);
+  var local = offsetIn(view, node, offset);
+  var point = boundary(textMap(record.source), record.start + local);
+  return sourcePoint(
+    point[0],
+    point[1],
+    affinity || (local === textMap(view).length ? "upstream" : "downstream"),
+  );
+}
+function sourceBoundary(point) {
+  if (!point) return null;
+  return point.element
+    ? boundary(textMap(point.element), point.offset)
+    : point.node && point.node.isConnected
+      ? [point.node, point.offset]
+      : null;
+}
+/// The element of a page @p r holds and nothing else, such as a picture,
+/// which has no text and so no range of offsets; null for any other range.
+function wholeIn(r) {
+  var node = r.startContainer;
+  var child =
+    r.endContainer === node && r.endOffset === r.startOffset + 1
+      ? node.childNodes[r.startOffset]
+      : null;
+  return child &&
+    child.nodeType === 1 &&
+    child.hasAttribute("data-odr-source-id") &&
+    !/^(X-S|X-P|BR)$/.test(child.nodeName) &&
+    !(child.nodeName === "A" && child.querySelector("x-s") !== null) &&
+    mappings.has(child)
+    ? child
+    : null;
+}
+function selectedWhole() {
+  var s = window.getSelection();
+  return active() && s && s.rangeCount ? wholeIn(s.getRangeAt(0)) : null;
+}
+/// What shows the source's @p element in a page, null for nothing yet.
+function shown(element) {
+  if (!element || !source.contains(element)) return null;
+  if (!active()) return element;
+  var id = element.getAttribute("data-odr-id");
+  return (
+    Array.from(
+      document.querySelectorAll('[data-odr-source-id="' + id + '"]'),
+    ).find(function (n) {
+      return (
+        mappings.has(n) &&
+        mappings.get(n).source === element &&
+        !n.closest(".odr-pagination-pending")
+      );
+    }) || null
+  );
+}
+function readSelection() {
+  if (desired) return desired;
+  var s = window.getSelection();
+  if (!s || !s.anchorNode) return null;
+  var whole = selectedWhole();
+  if (whole) return wholeSelection(mappings.get(whole).source);
+  var a = sourcePoint(s.anchorNode, s.anchorOffset),
+    b = sourcePoint(s.focusNode, s.focusOffset);
+  return a && b ? { anchor: a, focus: b } : null;
+}
+/// The selection of the source's @p element whole, at the caret before it.
+function wholeSelection(element) {
+  var parent = element.parentNode;
+  var at = sourcePoint(
+    parent,
+    Array.prototype.indexOf.call(parent.childNodes, element),
+  );
+  return { anchor: at, focus: at, whole: element };
+}
+function viewBoundary(point) {
+  if (!active()) return sourceBoundary(point);
+  if (!point.element) return null;
+  return projection.point(point);
+}
+function restore(selection) {
+  if (!selection) return;
+  desired = selection;
+  if (depth || composing) return;
+  var whole = shown(selection.whole);
+  if (whole) {
+    var around = document.createRange();
+    around.selectNode(whole);
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(around);
+    desired = null;
+    return;
+  }
+  var a = viewBoundary(selection.anchor),
+    b = viewBoundary(selection.focus);
+  if (a && b) {
+    window.getSelection().setBaseAndExtent(a[0], a[1], b[0], b[1]);
+    desired = null;
+  }
+}
+function flush(records) {
+  queued.push.apply(queued, records);
+  if (!active() || composing) return;
+  records = queued;
+  queued = [];
+  var selection = readSelection();
+  projection.update(records, selection);
+  restore(selection);
+}
+function bind(view, original, start, end) {
+  mappings.set(view, { source: original, start: start, end: end });
+  var nodes = [view].concat(
+    Array.from(view.querySelectorAll("[data-odr-id], [data-odr-source-id]")),
+  );
+  nodes.forEach(function (n) {
+    var id =
+      n.getAttribute("data-odr-id") || n.getAttribute("data-odr-source-id");
+    if (!id) return;
+    var model = address(id);
+    if (model) {
+      var from = model === original ? 0 : offsetIn(original, model, 0);
+      mappings.set(n, {
+        source: model,
+        start: Math.max(0, start - from),
+        end: Math.min(textMap(model).length, end - from),
+      });
+      n.setAttribute("data-odr-source-id", id);
+    }
+    n.removeAttribute("data-odr-id");
+  });
+  [view]
+    .concat(Array.from(view.querySelectorAll("[data-odr-source-bookmark]")))
+    .forEach(function (n) {
+      if (n.hasAttribute("data-odr-source-bookmark")) {
+        n.id = n.getAttribute("data-odr-source-bookmark");
+        n.removeAttribute("data-odr-source-bookmark");
+      }
+    });
+  return view;
+}
+/// The run of @p paragraph with text that is nearest before @p run, else
+/// after it.
+function besideIn(paragraph, run) {
+  var runs = Array.from(
+    paragraph.querySelectorAll("x-s[data-odr-source-id]"),
+  ).filter(function (n) {
+    return n === run || (mappings.has(n) && n.textContent !== "");
+  });
+  var at = runs.indexOf(run);
+  var before = at > 0;
+  var found = runs[before ? at - 1 : at + 1];
+  return found ? { run: found, before: before } : null;
+}
+/// Selects @p start to @p end of the source's @p run where one fragment shows
+/// all of it, for the browser to write over.
+function selectInFragment(run, start, end) {
+  var id = run.getAttribute("data-odr-id");
+  var view = Array.from(
+    document.querySelectorAll('x-s[data-odr-source-id="' + id + '"]'),
+  ).find(function (n) {
+    var record = mappings.get(n);
+    return (
+      record &&
+      record.source === run &&
+      record.start <= start &&
+      record.end >= end &&
+      !n.closest(".odr-pagination-pending")
+    );
+  });
+  if (!view) return false;
+  var from = mappings.get(view).start;
+  var r = range(textMap(view), start - from, end - from);
+  var s = window.getSelection();
+  s.setBaseAndExtent(
+    r.startContainer,
+    r.startOffset,
+    r.endContainer,
+    r.endOffset,
+  );
+  return true;
+}
+function compositionStart() {
+  if (!active() || composing) return false;
+  var s = window.getSelection();
+  var node = s && s.anchorNode;
+  var element = node && (node.nodeType === 1 ? node : node.parentElement);
+  var run = element && element.closest("x-s[data-odr-source-id]");
+  var record = run && mappings.get(run);
+  if (!record) return false;
+  var paragraph = run.closest("x-p");
+  var empty = record.source.textContent === "";
+  if (empty && paragraph && paragraph.textContent !== "") {
+    // the browser writes into the text beside an empty run
+    var beside = besideIn(paragraph, run);
+    if (beside === null) return false;
+    run = beside.run;
+    record = mappings.get(run);
+    empty = false;
+    s.collapse(run, beside.before ? run.childNodes.length : 0);
+  }
+  var filler = null;
+  if (empty) {
+    // it would write into the next paragraph, as an empty run holds no caret
+    filler = document.createElement("br");
+    run.textContent = "";
+    run.appendChild(filler);
+    s.collapse(run, 0);
+  }
+  composing = {
+    // a browser may still write beside the run, inside its paragraph
+    view: empty && paragraph && paragraph.textContent === "" ? paragraph : run,
+    paragraph: paragraph,
+    filler: filler,
+    source: record.source,
+    prefix: record.source.textContent.slice(0, record.start),
+    suffix: record.source.textContent.slice(record.end),
+  };
+  projection.pause();
+  return true;
+}
+function compositionSync() {
+  if (!composing) return;
+  // a browser may take the run away with the last of its text
+  var erased =
+    !composing.view.isConnected &&
+    composing.paragraph &&
+    composing.paragraph.isConnected;
+  if (!composing.view.isConnected && !erased) return;
+  var text = erased ? "" : composing.view.textContent;
+  if (composing.filler && text !== "") composing.filler.remove();
+  var value = composing.prefix + text + composing.suffix;
+  if (composing.source.textContent !== value)
+    composing.source.textContent = value;
+  mappings.get(composing.view).end = composing.prefix.length + text.length;
+}
+
+function start() {
+  source = document.querySelector(".odr-pagination-original");
   if (!source) return;
-  var projection = null,
-    depth = 0,
-    desired = null,
-    composing = null,
-    queued = [];
-  var mappings = new WeakMap(),
-    elements = new Map();
-  var observer = new MutationObserver(function (records) {
+  observer = new MutationObserver(function (records) {
     if (!active()) return;
     queued.push.apply(queued, records);
     if (!depth && !composing) flush([]);
   });
-
-  function active() {
-    return projection !== null && projection.active();
-  }
-  function textMap(node) {
-    var entries = [],
-      length = 0;
-    var walker = document.createTreeWalker(
-      node,
-      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
-    );
-    for (var n = walker.nextNode(); n; n = walker.nextNode()) {
-      var size = n.nodeType === 3 ? n.length : n.nodeName === "BR" ? 1 : 0;
-      if (size) {
-        entries.push({ node: n, start: length, end: length + size });
-        length += size;
-      }
-    }
-    return { root: node, entries: entries, length: length };
-  }
-  function boundary(map, offset) {
-    if (offset <= 0) return [map.root, 0];
-    if (offset >= map.length) return [map.root, map.root.childNodes.length];
-    var low = 0,
-      high = map.entries.length - 1;
-    while (low < high) {
-      var middle = (low + high) >> 1;
-      if (map.entries[middle].end <= offset) low = middle + 1;
-      else high = middle;
-    }
-    var entry = map.entries[low],
-      n = entry.node;
-    return n.nodeType === 3
-      ? [n, offset - entry.start]
-      : [
-          n.parentNode,
-          Array.prototype.indexOf.call(n.parentNode.childNodes, n),
-        ];
-  }
-  function range(map, start, end) {
-    var r = document.createRange(),
-      a = boundary(map, start),
-      b = boundary(map, end);
-    r.setStart(a[0], a[1]);
-    r.setEnd(b[0], b[1]);
-    return r;
-  }
-  function offsetIn(root, node, offset) {
-    var r = document.createRange();
-    r.selectNodeContents(root);
-    r.setEnd(node, offset);
-    return textMap(r.cloneContents()).length;
-  }
-  function address(id) {
-    var element = elements.get(id);
-    if (!element || !source.contains(element)) {
-      element = source.querySelector('[data-odr-id="' + id + '"]');
-      if (element) elements.set(id, element);
-    }
-    return element;
-  }
-  /// Where the first mapped fragment in @p child starts, or the last one ends.
-  function edge(child, end) {
-    if (child.nodeType !== 1) return null;
-    var mapped = mappings.has(child) ? child : null;
-    if (!mapped) {
-      var candidates = Array.from(
-        child.querySelectorAll("[data-odr-fragment], [data-odr-source-id]"),
-      );
-      if (end) candidates.reverse();
-      mapped = candidates.find(function (n) {
-        return mappings.has(n);
-      });
-    }
-    return mapped
-      ? sourcePoint(
-          mapped,
-          end ? mapped.childNodes.length : 0,
-          end ? "upstream" : "downstream",
-        )
-      : null;
-  }
-  function sourcePoint(node, offset, affinity) {
-    if (!node) return null;
-    var element = node.nodeType === 1 ? node : node.parentElement;
-    if (source.contains(node)) {
-      var addressed =
-        element && element.closest("x-s[data-odr-id], x-p[data-odr-id]");
-      var owner = addressed || (element && element.closest("x-p"));
-      return owner
-        ? {
-            element: owner,
-            offset: offsetIn(owner, node, offset),
-            affinity: affinity || "downstream",
-          }
-        : { node: node, offset: offset };
-    }
-    for (
-      var view = element;
-      view && !mappings.has(view);
-      view = view.parentElement
-    ) {}
-    if (!view) {
-      if (!active()) return { node: node, offset: offset };
-      if (node.nodeType !== 1) return null;
-      // Native selections can end between page-body children, outside a run.
-      for (var i = offset; i < node.childNodes.length; ++i) {
-        var following = edge(node.childNodes[i], false);
-        if (following) return following;
-      }
-      for (var j = offset - 1; j >= 0; --j) {
-        var preceding = edge(node.childNodes[j], true);
-        if (preceding) return preceding;
-      }
-      return null;
-    }
-    var record = mappings.get(view);
-    var local = offsetIn(view, node, offset);
-    var point = boundary(textMap(record.source), record.start + local);
-    return sourcePoint(
-      point[0],
-      point[1],
-      affinity || (local === textMap(view).length ? "upstream" : "downstream"),
-    );
-  }
-  function sourceBoundary(point) {
-    if (!point) return null;
-    return point.element
-      ? boundary(textMap(point.element), point.offset)
-      : point.node && point.node.isConnected
-        ? [point.node, point.offset]
-        : null;
-  }
-  /// The element of a page @p r holds and nothing else, such as a picture,
-  /// which has no text and so no range of offsets; null for any other range.
-  function wholeIn(r) {
-    var node = r.startContainer;
-    var child =
-      r.endContainer === node && r.endOffset === r.startOffset + 1
-        ? node.childNodes[r.startOffset]
-        : null;
-    return child &&
-      child.nodeType === 1 &&
-      child.hasAttribute("data-odr-source-id") &&
-      !/^(X-S|X-P|BR)$/.test(child.nodeName) &&
-      !(child.nodeName === "A" && child.querySelector("x-s") !== null) &&
-      mappings.has(child)
-      ? child
-      : null;
-  }
-  function selectedWhole() {
-    var s = window.getSelection();
-    return active() && s && s.rangeCount ? wholeIn(s.getRangeAt(0)) : null;
-  }
-  /// What shows the source's @p element in a page, null for nothing yet.
-  function shown(element) {
-    if (!element || !source.contains(element)) return null;
-    if (!active()) return element;
-    var id = element.getAttribute("data-odr-id");
-    return (
-      Array.from(
-        document.querySelectorAll('[data-odr-source-id="' + id + '"]'),
-      ).find(function (n) {
-        return (
-          mappings.has(n) &&
-          mappings.get(n).source === element &&
-          !n.closest(".odr-pagination-pending")
-        );
-      }) || null
-    );
-  }
-  function readSelection() {
-    if (desired) return desired;
-    var s = window.getSelection();
-    if (!s || !s.anchorNode) return null;
-    var whole = selectedWhole();
-    if (whole) return wholeSelection(mappings.get(whole).source);
-    var a = sourcePoint(s.anchorNode, s.anchorOffset),
-      b = sourcePoint(s.focusNode, s.focusOffset);
-    return a && b ? { anchor: a, focus: b } : null;
-  }
-  /// The selection of the source's @p element whole, at the caret before it.
-  function wholeSelection(element) {
-    var parent = element.parentNode;
-    var at = sourcePoint(
-      parent,
-      Array.prototype.indexOf.call(parent.childNodes, element),
-    );
-    return { anchor: at, focus: at, whole: element };
-  }
-  function viewBoundary(point) {
-    if (!active()) return sourceBoundary(point);
-    if (!point.element) return null;
-    return projection.point(point);
-  }
-  function restore(selection) {
-    if (!selection) return;
-    desired = selection;
-    if (depth || composing) return;
-    var whole = shown(selection.whole);
-    if (whole) {
-      var around = document.createRange();
-      around.selectNode(whole);
-      window.getSelection().removeAllRanges();
-      window.getSelection().addRange(around);
-      desired = null;
-      return;
-    }
-    var a = viewBoundary(selection.anchor),
-      b = viewBoundary(selection.focus);
-    if (a && b) {
-      window.getSelection().setBaseAndExtent(a[0], a[1], b[0], b[1]);
-      desired = null;
-    }
-  }
-  function flush(records) {
-    queued.push.apply(queued, records);
-    if (!active() || composing) return;
-    records = queued;
-    queued = [];
-    var selection = readSelection();
-    projection.update(records, selection);
-    restore(selection);
-  }
-  function bind(view, original, start, end) {
-    mappings.set(view, { source: original, start: start, end: end });
-    var nodes = [view].concat(
-      Array.from(view.querySelectorAll("[data-odr-id], [data-odr-source-id]")),
-    );
-    nodes.forEach(function (n) {
-      var id =
-        n.getAttribute("data-odr-id") || n.getAttribute("data-odr-source-id");
-      if (!id) return;
-      var model = address(id);
-      if (model) {
-        var from = model === original ? 0 : offsetIn(original, model, 0);
-        mappings.set(n, {
-          source: model,
-          start: Math.max(0, start - from),
-          end: Math.min(textMap(model).length, end - from),
-        });
-        n.setAttribute("data-odr-source-id", id);
-      }
-      n.removeAttribute("data-odr-id");
-    });
-    [view]
-      .concat(Array.from(view.querySelectorAll("[data-odr-source-bookmark]")))
-      .forEach(function (n) {
-        if (n.hasAttribute("data-odr-source-bookmark")) {
-          n.id = n.getAttribute("data-odr-source-bookmark");
-          n.removeAttribute("data-odr-source-bookmark");
-        }
-      });
-    return view;
-  }
-  /// The run of @p paragraph with text that is nearest before @p run, else
-  /// after it.
-  function besideIn(paragraph, run) {
-    var runs = Array.from(
-      paragraph.querySelectorAll("x-s[data-odr-source-id]"),
-    ).filter(function (n) {
-      return n === run || (mappings.has(n) && n.textContent !== "");
-    });
-    var at = runs.indexOf(run);
-    var before = at > 0;
-    var found = runs[before ? at - 1 : at + 1];
-    return found ? { run: found, before: before } : null;
-  }
-  /// Selects @p start to @p end of the source's @p run where one fragment shows
-  /// all of it, for the browser to write over.
-  function selectInFragment(run, start, end) {
-    var id = run.getAttribute("data-odr-id");
-    var view = Array.from(
-      document.querySelectorAll('x-s[data-odr-source-id="' + id + '"]'),
-    ).find(function (n) {
-      var record = mappings.get(n);
-      return (
-        record &&
-        record.source === run &&
-        record.start <= start &&
-        record.end >= end &&
-        !n.closest(".odr-pagination-pending")
-      );
-    });
-    if (!view) return false;
-    var from = mappings.get(view).start;
-    var r = range(textMap(view), start - from, end - from);
-    var s = window.getSelection();
-    s.setBaseAndExtent(
-      r.startContainer,
-      r.startOffset,
-      r.endContainer,
-      r.endOffset,
-    );
-    return true;
-  }
-  function compositionStart() {
-    if (!active() || composing) return false;
-    var s = window.getSelection();
-    var node = s && s.anchorNode;
-    var element = node && (node.nodeType === 1 ? node : node.parentElement);
-    var run = element && element.closest("x-s[data-odr-source-id]");
-    var record = run && mappings.get(run);
-    if (!record) return false;
-    var paragraph = run.closest("x-p");
-    var empty = record.source.textContent === "";
-    if (empty && paragraph && paragraph.textContent !== "") {
-      // the browser writes into the text beside an empty run
-      var beside = besideIn(paragraph, run);
-      if (beside === null) return false;
-      run = beside.run;
-      record = mappings.get(run);
-      empty = false;
-      s.collapse(run, beside.before ? run.childNodes.length : 0);
-    }
-    var filler = null;
-    if (empty) {
-      // it would write into the next paragraph, as an empty run holds no caret
-      filler = document.createElement("br");
-      run.textContent = "";
-      run.appendChild(filler);
-      s.collapse(run, 0);
-    }
-    composing = {
-      // a browser may still write beside the run, inside its paragraph
-      view:
-        empty && paragraph && paragraph.textContent === "" ? paragraph : run,
-      paragraph: paragraph,
-      filler: filler,
-      source: record.source,
-      prefix: record.source.textContent.slice(0, record.start),
-      suffix: record.source.textContent.slice(record.end),
-    };
-    projection.pause();
-    return true;
-  }
-  function compositionSync() {
-    if (!composing) return;
-    // a browser may take the run away with the last of its text
-    var erased =
-      !composing.view.isConnected &&
-      composing.paragraph &&
-      composing.paragraph.isConnected;
-    if (!composing.view.isConnected && !erased) return;
-    var text = erased ? "" : composing.view.textContent;
-    if (composing.filler && text !== "") composing.filler.remove();
-    var value = composing.prefix + text + composing.suffix;
-    if (composing.source.textContent !== value)
-      composing.source.textContent = value;
-    mappings.get(composing.view).end = composing.prefix.length + text.length;
-  }
   odr.documentView = {
     source: source,
     active: active,
@@ -463,4 +463,6 @@
       flush(observer.takeRecords());
     },
   };
-})();
+}
+
+start();
