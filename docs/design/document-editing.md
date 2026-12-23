@@ -2,9 +2,9 @@
 
 The editor of the document view, `frontend/document*.js` (`document-view.js`
 is not one of them). Text documents, presentations and drawings share it: it
-edits runs and paragraphs wherever the format puts them. The shared mode, addressing and op envelope are in
-[editing](editing.md); pictures, tables, frames and comments are in
-[object editing](object-editing.md).
+edits runs and paragraphs wherever the format puts them. The shared mode,
+addressing and op envelope are in [editing](editing.md); pictures, tables,
+frames and comments are in [object editing](object-editing.md).
 
 | Format | State |
 |---|---|
