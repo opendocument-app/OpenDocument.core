@@ -141,6 +141,7 @@ add_jar(odr_java
         "java/app/opendocument/core/Image.java"
         "java/app/opendocument/core/ImageFile.java"
         "java/app/opendocument/core/LineBreak.java"
+        "java/app/opendocument/core/LineCap.java"
         "java/app/opendocument/core/Link.java"
         "java/app/opendocument/core/ListCount.java"
         "java/app/opendocument/core/ListDefinition.java"

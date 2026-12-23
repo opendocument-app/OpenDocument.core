@@ -1,0 +1,198 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: the pen and the eraser</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body odr-background"
+    data-odr-editable="true"
+    data-odr-editing-scope="document"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <!-- A drawing as `translate` writes an editable one: a text box, and a
+         line another program drew. -->
+    <div class="odr-pages" id="pages">
+      <div class="odr-page-outer" style="position:relative;width:16cm;height:9cm;" data-odr-page="2">
+        <div class="odr-text-frame" style="position:absolute;left:1cm;top:1cm;width:6cm;height:3cm;" data-odr-id="3">
+          <x-p style="display:block;" data-odr-id="5"><x-s data-odr-id="6">Hello</x-s><wbr></x-p>
+        </div>
+        <div class="odr-stroke" data-odr-id="7" style="position:absolute;left:300pt;top:100pt;width:100pt;height:50pt;stroke:#ff0000;stroke-width:1pt;">
+          <svg xmlns="http://www.w3.org/2000/svg" overflow="visible" preserveAspectRatio="none" viewBox="0 0 1000 1000" style="position:absolute;top:0;left:0;width:100%;height:100%;"><path d="M0 0L1000 1000" fill="none" vector-effect="non-scaling-stroke"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason);
+      };
+      var page = document.querySelector("[data-odr-page]");
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function strokes() {
+        return page.querySelectorAll(".odr-stroke").length;
+      }
+      /// Fires @p type at @p x and @p y points on the page; false where the
+      /// page kept it from the browser.
+      function pointer(type, x, y, more) {
+        var rect = page.getBoundingClientRect();
+        var zoom = rect.width / page.offsetWidth;
+        var at = {
+          clientX: rect.left + (page.clientLeft + (x * 4) / 3) * zoom,
+          clientY: rect.top + (page.clientTop + (y * 4) / 3) * zoom,
+        };
+        var target = document.elementFromPoint(at.clientX, at.clientY) || page;
+        return target.dispatchEvent(
+          new PointerEvent(
+            type,
+            Object.assign(
+              { pointerId: 1, button: 0, bubbles: true, cancelable: true },
+              at,
+              more
+            )
+          )
+        );
+      }
+      function drag(points) {
+        pointer("pointerdown", points[0], points[1]);
+        for (var i = 2; i < points.length; i += 2) {
+          pointer("pointermove", points[i], points[i + 1]);
+        }
+        pointer("pointerup", points[points.length - 2], points[points.length - 1]);
+      }
+      function near(actual, expected) {
+        return actual.length === expected.length && actual.every(function (value, i) {
+          return Math.abs(value - expected[i]) < 0.6;
+        });
+      }
+
+      check("no tool while editing is off", odr.editing.setTool("pen") === false && odr.editing.getTool() === null);
+      odr.editing.enable();
+      check("a page takes the tools", odr.editing.supports("setTool"));
+      check("the pen arms", odr.editing.setTool("pen") === true && odr.editing.getTool() === "pen");
+      check("a pen it cannot draw with is refused",
+        odr.editing.setPen({ color: "red" }) === false && odr.editing.setPen({ width: "0pt" }) === false);
+      check("one it can is taken", odr.editing.setPen({ color: "#00aa00", width: "3pt" }) === true);
+
+      check("a press over text draws and places no caret",
+        pointer("pointerdown", 60, 60) === false);
+      pointer("pointermove", 100, 80);
+      check("the line follows before it is an edit", strokes() === 2 && ops().length === 0);
+      pointer("pointermove", 90, 120, { pointerId: 2 });
+      pointer("pointerup", 140, 60);
+      var op = ops()[0];
+      check("the release makes it one op",
+        ops().length === 1 && op.op === "insertStroke" && op.page === 2 &&
+          op.color === "#00aa00" && op.width === "3pt" &&
+          near(op.points, [60, 60, 100, 80, 140, 60]), ops());
+      var drawn = page.lastElementChild;
+      var rect = drawn.querySelector("path").getBoundingClientRect();
+      var at = page.getBoundingClientRect();
+      check("drawn where the pointer went",
+        Math.abs(rect.left - at.left - 80) < 4 && Math.abs(rect.width - 107) < 8, [rect, at]);
+
+      drag([200, 200]);
+      check("a tap is a dot", ops().length === 2 && near(ops()[1].points, [200, 200]), ops());
+      check("undo takes the last", odr.editing.undo() === true && strokes() === 2 && ops().length === 1);
+      check("and redo draws it again", odr.editing.redo() === true && strokes() === 3);
+
+      pointer("pointerdown", 20, 20);
+      pointer("pointermove", 40, 40);
+      pointer("pointercancel", 40, 40);
+      check("a cancelled line leaves nothing", strokes() === 3 && ops().length === 2);
+
+      page.style.transform = "scale(0.5)";
+      page.style.transformOrigin = "0 0";
+      drag([20, 180, 60, 180]);
+      check("a scaled page keeps its own points", near(ops()[2].points, [20, 180, 60, 180]), ops()[2]);
+      page.style.transform = "";
+      odr.editing.undo();
+
+      odr.editing.setTool("eraser");
+      drag([350, 200, 350, 240]);
+      check("the eraser leaves what it does not touch", strokes() === 3 && ops().length === 2);
+      drag([100, 40, 100, 110, 210, 210]);
+      check("a pass takes every line it crosses, and no text",
+        strokes() === 1 && page.querySelector(".odr-text-frame") !== null, ops());
+      check("in one step", odr.editing.undo() === true && strokes() === 3);
+      drag([380, 90, 320, 150]);
+      check("the file's own line goes as a removal",
+        strokes() === 2 && ops().some(function (one) {
+          return one.op === "removeElement" && one.id === 7;
+        }), ops());
+
+      odr.editing.undo();
+      odr.editing.setTool("pen");
+      drag([20, 200, 60, 200]);
+      drag([20, 215, 60, 215]);
+      drag([20, 230, 60, 230]);
+      drag([200, 230, 240, 230]);
+      var order = Array.prototype.slice.call(page.children);
+      odr.editing.setTool("eraser");
+      drag([40, 240, 40, 222, 40, 208]);
+      check("a pass upwards takes two lines", page.children.length === order.length - 2);
+      odr.editing.undo();
+      check("and undo puts each back at its depth",
+        order.every(function (child, i) {
+          return page.children[i] === child;
+        }));
+      drag([40, 240, 40, 222, 40, 208, 40, 190]);
+      odr.editing.undo();
+      odr.editing.redo();
+      odr.editing.undo();
+      check("and once more",
+        order.every(function (child, i) {
+          return page.children[i] === child;
+        }));
+
+      page.insertAdjacentHTML("beforeend",
+        '<svg class="odr-stroke" data-odr-id="8" overflow="visible" style="z-index:-1;position:absolute;top:0;left:0;stroke:#ff0000;">' +
+          '<line x1="300pt" y1="200pt" x2="340pt" y2="200pt"/></svg>');
+      drag([320, 190, 320, 210]);
+      check("a straight line of the file goes too",
+        ops().slice(-1)[0].op === "removeElement" && ops().slice(-1)[0].id === 8, ops().slice(-1));
+
+      odr.editing.setTool("pen");
+      pointer("pointerdown", 20, 180);
+      odr.editing.setPen({ color: "#112233" });
+      pointer("pointerup", 60, 180);
+      check("a line keeps the pen it began with", ops().slice(-1)[0].color === "#00aa00", ops().slice(-1));
+      odr.editing.setPen({ color: "#00aa00" });
+      check("a width no style takes is refused", odr.editing.setPen({ width: "2.pt" }) === false);
+      odr.editing.setPen({ width: "3pt" });
+
+      check("no other tool", (function () {
+        try {
+          odr.editing.setTool("brush");
+        } catch (error) {
+          return true;
+        }
+        return false;
+      })());
+      odr.editing.setTool(null);
+      check("without a tool a press is the page's again",
+        pointer("pointerdown", 60, 150) === true && ops().length > 0);
+      pointer("pointerup", 60, 150);
+      odr.editing.setTool("pen");
+      odr.editing.disable();
+      check("leaving the mode puts the pen down",
+        odr.editing.getTool() === null &&
+          !document.documentElement.classList.contains("odr-drawing"));
+      odr.editing.enable();
+      document.body.setAttribute("data-odr-editing-scope", "paragraph");
+      check("scope paragraph has no pen",
+        odr.editing.setTool("pen") === false && refusals.pop() === "outOfScope" &&
+          !odr.editing.supports("setTool"));
+    </script>
+  </body>
+</html>

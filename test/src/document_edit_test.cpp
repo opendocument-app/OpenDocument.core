@@ -22,11 +22,14 @@
 #include <nlohmann/json.hpp>
 #include <pugixml.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <iomanip>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -1678,6 +1681,158 @@ TEST(DocumentEdit, a_paragraph_style_the_handle_does_not_write_refuses) {
   EXPECT_THROW(paragraph_at(document, 3).as_paragraph().set_style(style),
                UnsupportedOperation);
   EXPECT_EQ(align_of(paragraph_at(document, 3)), std::nullopt);
+}
+
+TEST(DocumentEdit, a_stroke_on_a_page_survives_a_save) {
+  const std::vector<double> points{72, 72, 144, 108, 100, 90};
+  for (const Document &document :
+       {create_document(FileType::office_open_xml_presentation),
+        create_document(FileType::opendocument_presentation),
+        create_document(FileType::opendocument_graphics)}) {
+    const bool slides = document.document_type() == DocumentType::presentation;
+    const Element page = document.root_element().first_child();
+    const auto insert = [&](const std::span<const double> stroke) {
+      return slides
+                 ? document.as_presentation().insert_stroke(
+                       page, stroke, Color(0x12, 0x34, 0x56), Measure("2pt"))
+                 : document.as_drawing().insert_stroke(
+                       page, stroke, Color(0x12, 0x34, 0x56), Measure("2pt"));
+    };
+    std::ignore = insert(points);
+    std::ignore = insert(std::span(points).first(2));
+
+    const Document saved = reopened(document);
+    std::vector<Frame> strokes;
+    for (const Element child : saved.root_element().first_child().children()) {
+      if (child.as_frame().shape_type() == ShapeType::custom) {
+        strokes.push_back(child.as_frame());
+      }
+    }
+    ASSERT_EQ(strokes.size(), 2U);
+    const Frame &line = strokes[0];
+    EXPECT_NEAR(line.x()->magnitude_in(KnownUnit::inch), 1, 1e-3);
+    EXPECT_NEAR(line.y()->magnitude_in(KnownUnit::inch), 1, 1e-3);
+    EXPECT_NEAR(line.width()->magnitude_in(KnownUnit::inch), 1, 1e-3);
+    EXPECT_NEAR(line.height()->magnitude_in(KnownUnit::inch), 0.5, 1e-3);
+    EXPECT_EQ(line.style().stroke_color->rgb(), 0x123456U);
+    EXPECT_NEAR(line.style().stroke_width->magnitude_in(KnownUnit::point), 2,
+                1e-3);
+    EXPECT_EQ(line.style().stroke_cap, LineCap::round);
+    EXPECT_EQ(line.style().fill_color.value_or(Color(0, 0, 0, 0)).alpha, 0);
+    ASSERT_TRUE(line.path().has_value());
+    EXPECT_EQ(std::ranges::count(line.path()->data, 'L'), 2);
+    ASSERT_TRUE(strokes[1].path().has_value());
+    EXPECT_GT(strokes[1].path()->width, 0);
+  }
+}
+
+TEST(DocumentEdit, a_stroke_that_cannot_be_drawn_refuses) {
+  const Document document =
+      create_document(FileType::office_open_xml_presentation);
+  const Element page = document.root_element().first_child();
+  const auto insert = [&](const std::vector<double> &points, const Color &color,
+                          const char *width) {
+    std::ignore = document.as_presentation().insert_stroke(page, points, color,
+                                                           Measure(width));
+  };
+
+  EXPECT_THROW(insert({}, Color(), "2pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2, 3}, Color(), "2pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, std::nan("")}, Color(), "2pt"),
+               std::invalid_argument);
+  EXPECT_THROW(insert({1, 1e9}, Color(), "2pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(0, 0, 0, 9), "2pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(), "0pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(), "2%"), std::invalid_argument);
+}
+
+TEST(DocumentEdit, pptx_a_freeform_reads_its_own_scale_and_theme_colours) {
+  const auto shape = [](const std::string &path, const std::string &flip = "") {
+    return R"(<p:sp><p:nvSpPr><p:cNvPr id="9" name="f"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>)"
+           "<p:spPr><a:xfrm" +
+           flip +
+           R"(><a:off x="0" y="0"/><a:ext cx="200" cy="100"/></a:xfrm>)"
+           R"(<a:custGeom><a:pathLst><a:path w="20" h="20">)" +
+           path +
+           R"(</a:path></a:pathLst></a:custGeom><a:ln><a:noFill/></a:ln></p:spPr></p:sp>)";
+  };
+  const std::string start = R"(<a:moveTo><a:pt x="0" y="0"/></a:moveTo>)";
+  const Document document = pptx_of(
+      std::string(pptx_paragraphs) + "</p:txBody></p:sp>" +
+      shape(start + R"(<a:lnTo><a:pt x="20" y="10"/></a:lnTo><a:close/>)") +
+      shape(start + R"(<a:lnTo><a:pt x="hc" y="10"/></a:lnTo>)") +
+      shape(start + R"(<a:lnTo><a:pt x="20" y="10"/></a:lnTo>)",
+            R"( flipH="1" flipV="1")") +
+      "<p:sp><p:txBody>");
+
+  const Frame drawn = nth_of_type(document, ElementType::frame, 1).as_frame();
+  EXPECT_EQ(drawn.shape_type(), ShapeType::custom);
+  EXPECT_EQ(drawn.path()->data, "M0 0 L200 50 Z");
+  EXPECT_EQ(drawn.style().stroke_color->alpha, 0);
+  EXPECT_EQ(drawn.style().fill_color->alpha, 0);
+  // a guide is not evaluated, which leaves the shape its box
+  const Frame guided = nth_of_type(document, ElementType::frame, 2).as_frame();
+  EXPECT_EQ(guided.shape_type(), ShapeType::none);
+  const Frame flipped = nth_of_type(document, ElementType::frame, 3).as_frame();
+  EXPECT_EQ(flipped.path()->data, "M200 100 L0 50 ");
+}
+
+TEST(DocumentEdit, the_eraser_is_offered_the_lines_a_file_brings) {
+  const auto count = [](const Document &document) {
+    HtmlConfig config;
+    config.editable = true;
+    std::ostringstream out;
+    html::translate(document, config, Logger::null())
+        .list_views()
+        .back()
+        .write_html(out);
+    const std::string page = out.str();
+    std::size_t result = 0;
+    for (std::size_t at = page.find(R"(class="odr-stroke")");
+         at != std::string::npos;
+         at = page.find(R"(class="odr-stroke")", at + 1)) {
+      ++result;
+    }
+    return result;
+  };
+
+  // PowerPoint gives every shape a text body
+  const auto freeform = [](const std::string &text) {
+    return R"(<p:sp><p:nvSpPr><p:cNvPr id="9" name="f"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>)"
+           R"(<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="200" cy="100"/></a:xfrm>)"
+           R"(<a:custGeom><a:pathLst><a:path w="20" h="20">)"
+           R"(<a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="20" y="10"/></a:lnTo>)"
+           R"(</a:path></a:pathLst></a:custGeom></p:spPr><p:txBody><a:bodyPr/><a:p>)" +
+           text + "</a:p></p:txBody></p:sp>";
+  };
+  EXPECT_EQ(count(pptx_of(std::string(pptx_paragraphs) + "</p:txBody></p:sp>" +
+                          freeform(R"(<a:endParaRPr lang="en"/>)") +
+                          freeform("<a:r><a:t>text</a:t></a:r>") +
+                          "<p:sp><p:txBody>")),
+            1U);
+
+  // LibreOffice writes a stroke of two points as a `draw:line`
+  const auto line = [](const std::string &text) {
+    return R"(<draw:line svg:x1="1cm" svg:y1="1cm" svg:x2="3cm" svg:y2="1cm"><text:p>)" +
+           text + "</text:p></draw:line>";
+  };
+  EXPECT_EQ(
+      count(
+          odr::open(
+              File::from_memory(
+                  R"(<?xml version="1.0"?><office:document )"
+                  R"(xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" )"
+                  R"(xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" )"
+                  R"(xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" )"
+                  R"(xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" )"
+                  R"(office:mimetype="application/vnd.oasis.opendocument.graphics">)"
+                  R"(<office:body><office:drawing><draw:page>)" +
+                  line("") + line("text") +
+                  "</draw:page></office:drawing></office:body>"
+                  "</office:document>"))
+              .as_document_file()
+              .document()),
+      1U);
 }
 
 TEST(DocumentEdit, docx_an_align_op_writes_jc_in_schema_order) {

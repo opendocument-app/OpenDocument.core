@@ -51,6 +51,12 @@ typedef NS_ENUM(NSInteger, ODRHorizontalAlign) {
   ODRHorizontalAlignGeneral,
 } NS_SWIFT_NAME(HorizontalAlign);
 
+typedef NS_ENUM(NSInteger, ODRLineCap) {
+  ODRLineCapButt = 0,
+  ODRLineCapRound,
+  ODRLineCapSquare,
+} NS_SWIFT_NAME(LineCap);
+
 typedef NS_ENUM(NSInteger, ODRVerticalAlign) {
   ODRVerticalAlignTop = 0,
   ODRVerticalAlignMiddle,
@@ -339,6 +345,8 @@ NS_SWIFT_NAME(GraphicStyle)
 @property(nonatomic, readonly, nullable) ODRMeasure *strokeWidth;
 /// `ODRColor`, boxed in an `NSValue`.
 @property(nonatomic, readonly, nullable) NSValue *strokeColor;
+/// `ODRLineCap`, boxed.
+@property(nonatomic, readonly, nullable) NSNumber *strokeCap;
 /// `ODRColor`, boxed in an `NSValue`.
 @property(nonatomic, readonly, nullable) NSValue *fillColor;
 /// `ODRVerticalAlign`, boxed.

@@ -2976,7 +2976,7 @@ public:
   presentation_insert_image(const ElementIdentifier slide, const Measure &x,
                             const Measure &y,
                             const abstract::NewImage &image) override {
-    return insert_page_frame_(slide, [&](pugi::xml_node frame) {
+    return insert_page_shape_(slide, "draw:frame", [&](pugi::xml_node frame) {
       frame.append_attribute("draw:layer").set_value("layout");
       frame.append_attribute("svg:x").set_value(length_string(x).c_str());
       frame.append_attribute("svg:y").set_value(length_string(y).c_str());
@@ -2989,24 +2989,42 @@ public:
                        const abstract::NewImage &image) override {
     return presentation_insert_image(page, x, y, image);
   }
+  [[nodiscard]] ElementIdentifier
+  presentation_insert_stroke(const ElementIdentifier slide,
+                             const abstract::NewStroke &stroke) override {
+    return insert_page_shape_(slide, "draw:path", [&](pugi::xml_node path) {
+      write_stroke(
+          path,
+          m_document->style_registry().create_stroke_style(
+              automatic_styles_of(path.parent()), stroke.color, stroke.width),
+          stroke);
+      path.append_attribute("draw:layer").set_value("layout");
+    });
+  }
+  [[nodiscard]] ElementIdentifier
+  drawing_insert_stroke(const ElementIdentifier page,
+                        const abstract::NewStroke &stroke) override {
+    return presentation_insert_stroke(page, stroke);
+  }
 
   /// A `draw:frame` holding a `draw:text-box` with one empty paragraph.
   [[nodiscard]] ElementIdentifier
   insert_text_box_(const ElementIdentifier element_id, const Measure &x,
                    const Measure &y, const Measure &width,
                    const Measure &height) {
-    return insert_page_frame_(element_id, [&](pugi::xml_node frame) {
-      write_text_box(frame,
-                     m_document->style_registry().create_text_box_style(
-                         automatic_styles_of(frame.parent())),
-                     x, y, width, height);
-    });
+    return insert_page_shape_(
+        element_id, "draw:frame", [&](pugi::xml_node frame) {
+          write_text_box(frame,
+                         m_document->style_registry().create_text_box_style(
+                             automatic_styles_of(frame.parent())),
+                         x, y, width, height);
+        });
   }
 
-  /// A `draw:frame` that @p fill writes, ahead of the slide's notes, which
+  /// A @p tag that @p fill writes, ahead of the slide's notes, which
   /// LibreOffice keeps last.
   [[nodiscard]] ElementIdentifier
-  insert_page_frame_(const ElementIdentifier element_id,
+  insert_page_shape_(const ElementIdentifier element_id, const char *tag,
                      const std::function<void(pugi::xml_node)> &fill) {
     if (const ElementType type = element_type(element_id);
         type != ElementType::slide && type != ElementType::page) {
@@ -3014,8 +3032,8 @@ public:
     }
     pugi::xml_node page = get_node(element_id);
     const pugi::xml_node notes = page.child("presentation:notes");
-    pugi::xml_node frame = notes ? page.insert_child_before("draw:frame", notes)
-                                 : page.append_child("draw:frame");
+    pugi::xml_node frame =
+        notes ? page.insert_child_before(tag, notes) : page.append_child(tag);
     fill(frame);
 
     const ElementIdentifier frame_id = parse_tree(*m_registry, frame);

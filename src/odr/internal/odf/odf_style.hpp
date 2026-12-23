@@ -161,6 +161,10 @@ public:
   /// A graphic style under @p automatic_styles for a text box: no stroke, no
   /// fill, growing with its text. Made once per @p automatic_styles.
   std::string create_text_box_style(pugi::xml_node automatic_styles);
+  /// A graphic style under @p automatic_styles for a pen stroke: @p width wide
+  /// in @p color with round ends, no fill. Made once per @p automatic_styles.
+  std::string create_stroke_style(pugi::xml_node automatic_styles,
+                                  const Color &color, const Measure &width);
   /// A style of @p family under @p automatic_styles named `<stem><n>`, whose
   /// @p properties element carries @p attributes. Made once per
   /// @p automatic_styles, family and attributes.

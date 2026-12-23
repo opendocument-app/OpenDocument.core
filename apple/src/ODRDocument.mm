@@ -22,6 +22,15 @@ std::string bytes_of(NSData *data) {
   return {static_cast<const char *>(data.bytes), data.length};
 }
 
+std::vector<double> doubles_of(NSArray<NSNumber *> *values) {
+  std::vector<double> result;
+  result.reserve(values.count);
+  for (NSNumber *const value in values) {
+    result.push_back(value.doubleValue);
+  }
+  return result;
+}
+
 } // namespace
 
 @implementation ODRSheetPosition
@@ -522,6 +531,20 @@ std::string bytes_of(NSData *data) {
   });
 }
 
+- (nullable ODRFrame *)insertStrokeOnPage:(ODRElement *)page
+                                   points:(NSArray<NSNumber *> *)points
+                                    color:(ODRColor)color
+                                    width:(ODRMeasure *)width
+                                    error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self wrapFrame:self.handle.as_presentation().insert_stroke(
+                               page.handle, doubles_of(points),
+                               odr::Color(color.red, color.green, color.blue,
+                                          color.alpha),
+                               width.handle.value())];
+  });
+}
+
 @end
 
 @implementation ODRDrawing
@@ -554,6 +577,20 @@ std::string bytes_of(NSData *data) {
                                page.handle, x.handle.value(), y.handle.value(),
                                width.handle.value(), height.handle.value(),
                                bytes_of(data), to_string(mediaType))];
+  });
+}
+
+- (nullable ODRFrame *)insertStrokeOnPage:(ODRElement *)page
+                                   points:(NSArray<NSNumber *> *)points
+                                    color:(ODRColor)color
+                                    width:(ODRMeasure *)width
+                                    error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self wrapFrame:self.handle.as_drawing().insert_stroke(
+                               page.handle, doubles_of(points),
+                               odr::Color(color.red, color.green, color.blue,
+                                          color.alpha),
+                               width.handle.value())];
   });
 }
 

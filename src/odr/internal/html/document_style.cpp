@@ -695,6 +695,11 @@ std::string html::translate_drawing_style(const GraphicStyle &graphic_style) {
         .append(stroke_color->alpha == 0 ? "none" : color(*stroke_color))
         .append(";");
   }
+  if (graphic_style.stroke_cap == LineCap::round) {
+    result.append("stroke-linecap:round;stroke-linejoin:round;");
+  } else if (graphic_style.stroke_cap == LineCap::square) {
+    result.append("stroke-linecap:square;");
+  }
   if (const std::optional<Color> fill_color = graphic_style.fill_color;
       fill_color.has_value()) {
     result.append("fill:").append(color(*fill_color)).append(";");

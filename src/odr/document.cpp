@@ -561,6 +561,55 @@ Frame Document::insert_image_(const Element &page, const Measure &x,
           view->frame_view(identifier)};
 }
 
+Frame Presentation::insert_stroke(const Element &page,
+                                  const std::span<const double> points,
+                                  const Color &color,
+                                  const Measure &width) const {
+  return insert_stroke_(page, points, color, width);
+}
+
+Frame Drawing::insert_stroke(const Element &page,
+                             const std::span<const double> points,
+                             const Color &color, const Measure &width) const {
+  return insert_stroke_(page, points, color, width);
+}
+
+Frame Document::insert_stroke_(const Element &page,
+                               const std::span<const double> points,
+                               const Color &color, const Measure &width) const {
+  if (points.empty() || points.size() % 2 != 0) {
+    throw std::invalid_argument("a stroke needs pairs of coordinates");
+  }
+  if (!std::ranges::all_of(points, [](const double value) {
+        return std::abs(value) <= 100000;
+      })) {
+    throw std::invalid_argument("a stroke leaves every page");
+  }
+  if (color.alpha != 255) {
+    throw std::invalid_argument("a stroke needs an opaque color");
+  }
+  internal::util::document::check_fixed_lengths({width});
+  if (width.magnitude() <= 0) {
+    throw std::invalid_argument("a stroke needs a positive width");
+  }
+  const internal::abstract::NewStroke stroke{
+      .points = {points.begin(), points.end()}, .color = color, .width = width};
+
+  const ElementIdentifier page_id = check_(page);
+  ElementIdentifier identifier = null_element_id;
+  if (internal::abstract::PresentationEditor *slides =
+          m_impl->presentation_editor();
+      slides != nullptr) {
+    identifier = slides->presentation_insert_stroke(page_id, stroke);
+  } else {
+    identifier = required(m_impl->drawing_editor())
+                     .drawing_insert_stroke(page_id, stroke);
+  }
+  const internal::abstract::ElementView *view = m_impl->element_view();
+  return {view, impl()->element_editor(), identifier,
+          view->frame_view(identifier)};
+}
+
 /// The view @p paragraph answers to, refusing an element that is not a
 /// paragraph of this document.
 const internal::abstract::ParagraphView *

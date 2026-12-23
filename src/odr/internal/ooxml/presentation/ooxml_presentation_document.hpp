@@ -68,6 +68,9 @@ public:
   ElementIdentifier insert_image(ElementIdentifier slide_id, const Measure &x,
                                  const Measure &y,
                                  const abstract::NewImage &image);
+  /// A `p:sp` drawing @p stroke, last on the slide @p slide_id.
+  ElementIdentifier insert_stroke(ElementIdentifier slide_id,
+                                  const abstract::NewStroke &stroke);
   /// The layout, master and theme of the slide @p element_id, or null where
   /// it relates no layout.
   [[nodiscard]] const LayoutStyle *

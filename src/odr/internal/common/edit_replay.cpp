@@ -285,6 +285,9 @@ public:
     if (name == "insertTextBox") {
       return insert_text_box(op);
     }
+    if (name == "insertStroke") {
+      return insert_stroke(op);
+    }
     if (name == "insertImage") {
       return insert_image(op);
     }
@@ -946,6 +949,22 @@ private:
     if (paragraph.has_value()) {
       mint(*paragraph, util::document::first_paragraph_in(frame).identifier());
     }
+    return {{"op", "removeElement"}, {"id", frame.identifier()}};
+  }
+
+  nlohmann::json insert_stroke(const nlohmann::json &op) {
+    const std::string name = reserve_name(op.at("id"));
+    const auto points = op.at("points").get<std::vector<double>>();
+    const Color color = parse_color(op.at("color"));
+    const Measure width(op.at("width").get<std::string>());
+    const Element page = element_of(op, "page");
+    const Frame frame =
+        m_document->document_type() == DocumentType::presentation
+            ? m_document->as_presentation().insert_stroke(page, points, color,
+                                                          width)
+            : m_document->as_drawing().insert_stroke(page, points, color,
+                                                     width);
+    mint(name, frame.identifier());
     return {{"op", "removeElement"}, {"id", frame.identifier()}};
   }
 

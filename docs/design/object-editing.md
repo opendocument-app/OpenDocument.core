@@ -56,9 +56,20 @@ comment. `insertAnnotation` names the new comment's paragraph and run so the
 page can type into it at once. A removed docx comment is left out of the
 saved `comments.xml` but kept in memory for undo.
 
+### 6. A pen stroke is one shape and one op
+
+`insertStroke {id, page, points, color, width}` draws on a slide or a drawing
+page: `points` is `[x0, y0, x1, y1, ...]` in points from the page's corner.
+It becomes an odf `draw:path` or a pptx `a:custGeom` freeform with round caps.
+The page sends it when the pointer lifts; a tap writes the shortest line, which
+draws a dot. The eraser takes each stroke it touches whole with
+`removeElement`, so it also takes an open line another program drew, and never
+a closed shape, a picture or text. One pass is one undo step.
+
 ## The page
 
-Gestures: `insertImage` on every page; `insertTable`, `insertTableRow`,
+Gestures: `insertImage` on every page; `setTool` ("pen", "eraser") and
+`setPen` on slides and drawing pages; `insertTable`, `insertTableRow`,
 `removeTableRow`, `insertTableColumn`, `removeTableColumn`, `removeTable` and
 `insertComment` on a text page, each at the caret. `data-odr-inserts` says
 which the file can take.
@@ -70,6 +81,7 @@ which the file can take.
   resolved state; pptx comments.
 - Pictures: replacing a picture's part, cropping, dropping the part a
   removed picture leaves behind.
+- Drawing on sheets and in odt and docx.
 - Frames: rotation, z-order, wrap and anchor; text boxes in odt and docx;
   pptx groups.
 - Tables: tables on slides (pptx `a:tbl`), merging and splitting cells,

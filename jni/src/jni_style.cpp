@@ -419,6 +419,8 @@ std::optional<bool> boolean_from_java(JNIEnv *env, const jobject value) {
   return result != JNI_FALSE;
 }
 
+} // namespace
+
 std::optional<odr::Color> color_from_java(JNIEnv *env, const jobject value) {
   if (value == nullptr) {
     return std::nullopt;
@@ -433,8 +435,6 @@ std::optional<odr::Color> color_from_java(JNIEnv *env, const jobject value) {
   env->DeleteLocalRef(cls);
   return result;
 }
-
-} // namespace
 
 odr::TextStyle text_style_from_java(JNIEnv *env, const jobject style) {
   odr::TextStyle result;
@@ -778,16 +778,16 @@ jobject make_shadow(JNIEnv *env, const std::optional<odr::Shadow> &shadow) {
 jobject make_graphic_style(JNIEnv *env, const odr::GraphicStyle &style) {
   return new_object(
       env, "app/opendocument/core/GraphicStyle",
-      "(Lapp/opendocument/core/Measure;Lapp/opendocument/core/Color;"
+      "(Lapp/opendocument/core/Measure;Lapp/opendocument/core/Color;I"
       "Lapp/opendocument/core/Color;III"
       "Lapp/opendocument/core/GradientFill;"
       "Lapp/opendocument/core/HatchFill;"
       "Lapp/opendocument/core/BitmapFill;"
       "Lapp/opendocument/core/Shadow;)V",
       make_measure(env, style.stroke_width),
-      make_color(env, style.stroke_color), make_color(env, style.fill_color),
-      enum_code(style.vertical_align), enum_code(style.text_wrap),
-      enum_code(style.horizontal_position),
+      make_color(env, style.stroke_color), enum_code(style.stroke_cap),
+      make_color(env, style.fill_color), enum_code(style.vertical_align),
+      enum_code(style.text_wrap), enum_code(style.horizontal_position),
       make_gradient_fill(env, style.fill_gradient),
       make_hatch_fill(env, style.fill_hatch),
       make_bitmap_fill(env, style.fill_bitmap), make_shadow(env, style.shadow));

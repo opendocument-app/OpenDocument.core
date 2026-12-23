@@ -212,7 +212,7 @@ and core come from one build. The ops, by area:
   `setColumnStyle`, `insertRows`, `deleteRows`, `insertColumns`,
   `deleteColumns` ([spreadsheet editing](spreadsheet-editing.md),
   [object editing](object-editing.md))
-- objects: `setFrameBox`, `insertImage`, `insertAnnotation`,
+- objects: `setFrameBox`, `insertImage`, `insertStroke`, `insertAnnotation`,
   `insertTable` ([object editing](object-editing.md))
 - structure: `insertSheet`, `removeSheet`, `moveSheet`, `insertSlide`,
   `removeSlide`, `moveSlide`, `insertTextBox`

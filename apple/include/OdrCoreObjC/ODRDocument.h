@@ -304,6 +304,15 @@ NS_SWIFT_NAME(Presentation)
                                    error:(NSError **)error
     NS_SWIFT_NAME(insertImage(on:x:y:width:height:data:mediaType:));
 
+/// A freehand stroke on the page: `points` is x0, y0, x1, y1, ... in points
+/// from its top left, y down. The color is opaque, the width in a fixed unit.
+- (nullable ODRFrame *)insertStrokeOnPage:(ODRElement *)page
+                                   points:(NSArray<NSNumber *> *)points
+                                    color:(ODRColor)color
+                                    width:(ODRMeasure *)width
+                                    error:(NSError **)error
+    NS_SWIFT_NAME(insertStroke(on:points:color:width:));
+
 @end
 
 /// A drawing: its pages — `odr::Drawing`.
@@ -332,6 +341,15 @@ NS_SWIFT_NAME(Drawing)
                                mediaType:(NSString *)mediaType
                                    error:(NSError **)error
     NS_SWIFT_NAME(insertImage(on:x:y:width:height:data:mediaType:));
+
+/// A freehand stroke on the page: `points` is x0, y0, x1, y1, ... in points
+/// from its top left, y down. The color is opaque, the width in a fixed unit.
+- (nullable ODRFrame *)insertStrokeOnPage:(ODRElement *)page
+                                   points:(NSArray<NSNumber *> *)points
+                                    color:(ODRColor)color
+                                    width:(ODRMeasure *)width
+                                    error:(NSError **)error
+    NS_SWIFT_NAME(insertStroke(on:points:color:width:));
 
 @end
 

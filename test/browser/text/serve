@@ -17,6 +17,7 @@ serve(
         "early.html",
         "empty.html",
         "slides.html",
+        "draw.html",
         "stream.html",
         "lists.html",
         "objects.html",

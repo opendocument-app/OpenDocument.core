@@ -1158,6 +1158,27 @@ bool holds_text(const Element &element) {
   return false;
 }
 
+/// Whether @p children hold nothing but empty paragraphs, as most lines do.
+bool only_empty_paragraphs(const ElementRange &children) {
+  return std::ranges::all_of(children, [](const Element &child) {
+    // the text body of a pptx shape is a group
+    return child.type() == ElementType::group
+               ? only_empty_paragraphs(child.children())
+               : child.type() == ElementType::paragraph &&
+                     !html::has_content(child.children());
+  });
+}
+
+/// The classes of a line's box: `odr-stroke`, which the eraser of
+/// `document.js` takes and a press goes past, where @p bare of text.
+std::optional<HtmlWritable> line_class(const GraphicStyle &style,
+                                       const bool bare) {
+  if (!bare) {
+    return shadow_class(style);
+  }
+  return style.shadow.has_value() ? "odr-stroke odr-shadow" : "odr-stroke";
+}
+
 /// The classes of a drawing's box: @p classes, and `odr-text-frame` where the
 /// editor can type into it, which the editing mode outlines.
 std::optional<HtmlWritable> frame_class(const Frame &frame, std::string classes,
@@ -1404,10 +1425,11 @@ void translate_simple_shape(const Frame &frame, const GraphicStyle &style,
 void translate_line(const Frame &frame, const GraphicStyle &style,
                     const WritingState &state) {
   const DrawingLine line = frame.line().value_or(DrawingLine());
+  const bool bare = only_empty_paragraphs(frame.children());
 
   state.out().write_element_begin(
       "svg", HtmlElementOptions()
-                 .set_class(shadow_class(style))
+                 .set_class(line_class(style, bare))
                  .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
                    clb("xmlns", "http://www.w3.org/2000/svg");
                    clb("version", "1.1");
@@ -1432,9 +1454,7 @@ void translate_line(const Frame &frame, const GraphicStyle &style,
 
   // A line's own text sits at its middle; most carry an empty paragraph and
   // want no box at all.
-  if (std::ranges::any_of(frame.children(), [](const Element &child) {
-        return has_content(child.children());
-      })) {
+  if (!bare) {
     const std::string middle =
         "position:absolute;left:calc((" + css_length(line.x1) + " + " +
         css_length(line.x2) + ")/2);top:calc((" + css_length(line.y1) + " + " +
@@ -1461,8 +1481,71 @@ void translate_text_path_shape(const Frame &frame, const GraphicStyle &style,
   state.out().write_element_end("div");
 }
 
+std::string view_box(const DrawingPath &path) {
+  const auto number = [](const double value) {
+    return util::number::to_string_significant(value, 7);
+  };
+  return number(path.x) + " " + number(path.y) + " " + number(path.width) +
+         " " + number(path.height);
+}
+
+/// @p path stretched to an svg styled by @p style, unfilled where @p open.
+void write_path(const DrawingPath &path, const bool open,
+                const std::string &style, const WritingState &state) {
+  state.out().write_element_begin(
+      "svg", HtmlElementOptions()
+                 .set_attributes(HtmlAttributesVector{
+                     {"xmlns", "http://www.w3.org/2000/svg"},
+                     {"version", "1.1"},
+                     {"overflow", "visible"},
+                     {"preserveAspectRatio", "none"},
+                     {"viewBox", view_box(path)}})
+                 .set_style(style));
+  HtmlAttributesVector attributes{
+      {"d", path.data},
+      // A ring is two subpaths, and only even-odd leaves its hole.
+      {"fill-rule", "evenodd"},
+      // The view box scales, and not evenly; the stroke must not.
+      {"vector-effect", "non-scaling-stroke"}};
+  if (open) {
+    attributes.emplace_back("fill", "none");
+  }
+  state.out().write_element_begin("path",
+                                  HtmlElementOptions()
+                                      .set_close_type(HtmlCloseType::trailing)
+                                      .set_attributes(std::move(attributes)));
+  state.out().write_element_end("svg");
+}
+
+/// A line drawn over the page: an outline that never closes, with no text.
+void translate_drawn_line(const Frame &frame, const DrawingPath &path,
+                          const GraphicStyle &style,
+                          const WritingState &state) {
+  state.out().write_element_begin(
+      "div",
+      HtmlElementOptions()
+          .set_class(line_class(style, true))
+          .set_attributes(frame_attributes(frame, state))
+          .set_style(translate_shape_properties(frame) + shape_style(style)));
+  write_path(path, true,
+             "position:absolute;top:0;left:0;width:100%;height:100%;" +
+                 translate_shadow(style, false, frame.transform()),
+             state);
+  state.out().write_element_end("div");
+}
+
 void translate_custom_shape(const Frame &frame, const GraphicStyle &style,
                             const WritingState &state) {
+  const std::optional<DrawingPath> path = frame.path();
+  // An outline that never closes is a line, which svg would else fill as if it
+  // did.
+  const bool open =
+      path.has_value() && path->data.find_first_of("Zz") == std::string::npos;
+  if (open && only_empty_paragraphs(frame.children())) {
+    translate_drawn_line(frame, *path, style, state);
+    return;
+  }
+
   state.out().write_element_begin(
       "div",
       HtmlElementOptions()
@@ -1472,51 +1555,20 @@ void translate_custom_shape(const Frame &frame, const GraphicStyle &style,
           .set_style(translate_shape_properties(frame) + shape_style(style)));
   translate_children(frame.children(), state);
 
-  if (const std::optional<DrawingPath> path = frame.path(); path.has_value()) {
-    const auto number = [](const double value) {
-      return util::number::to_string_significant(value, 7);
-    };
-    // An outline that never closes is a line, which svg would else fill as if
-    // it did.
-    const bool open = path->data.find_first_of("Zz") == std::string::npos;
+  if (path.has_value()) {
     const std::string svg_shadow = begin_shape_shadow(frame, style, state);
     if (!open) {
-      translate_fill_layer(frame, style,
-                           number(path->x) + " " + number(path->y) + " " +
-                               number(path->width) + " " + number(path->height),
+      translate_fill_layer(frame, style, view_box(*path),
                            R"(<path fill-rule="evenodd" d=")" +
                                xml::escape_attribute(path->data) + R"("/>)",
                            state);
     }
     state.out().write_new_line();
-    state.out().write_element_begin(
-        "svg",
-        HtmlElementOptions()
-            .set_attributes(HtmlAttributesVector{
-                {"xmlns", "http://www.w3.org/2000/svg"},
-                {"version", "1.1"},
-                {"overflow", "visible"},
-                {"preserveAspectRatio", "none"},
-                {"viewBox", number(path->x) + " " + number(path->y) + " " +
-                                number(path->width) + " " +
-                                number(path->height)}})
-            .set_style("z-index:-1;width:inherit;height:inherit;position:"
-                       "absolute;top:0;left:0;padding:inherit;" +
-                       svg_shadow));
-    HtmlAttributesVector attributes{
-        {"d", path->data},
-        // A ring is two subpaths, and only even-odd leaves its hole.
-        {"fill-rule", "evenodd"},
-        // The view box scales, and not evenly; the stroke must not.
-        {"vector-effect", "non-scaling-stroke"}};
-    if (open) {
-      attributes.emplace_back("fill", "none");
-    }
-    state.out().write_element_begin("path",
-                                    HtmlElementOptions()
-                                        .set_close_type(HtmlCloseType::trailing)
-                                        .set_attributes(std::move(attributes)));
-    state.out().write_element_end("svg");
+    write_path(*path, open,
+               "z-index:-1;width:inherit;height:inherit;position:absolute;"
+               "top:0;left:0;padding:inherit;" +
+                   svg_shadow,
+               state);
     end_shape_shadow(style, state);
   }
 

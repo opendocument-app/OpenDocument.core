@@ -15,6 +15,7 @@
 namespace {
 
 using odr_jni::checked_integer;
+using odr_jni::color_from_java;
 using odr_jni::destroy_handle;
 using odr_jni::from_handle;
 using odr_jni::guarded;
@@ -102,6 +103,25 @@ std::string bytes_of(JNIEnv *env, const jbyteArray array) {
   env->GetByteArrayRegion(array, 0, checked_integer<jsize>(result.size()),
                           reinterpret_cast<jbyte *>(result.data()));
   return result;
+}
+
+std::vector<double> doubles_of(JNIEnv *env, const jdoubleArray array) {
+  if (array == nullptr) {
+    throw std::invalid_argument("a stroke needs points");
+  }
+  std::vector<double> result(
+      checked_integer<std::size_t>(env->GetArrayLength(array)));
+  env->GetDoubleArrayRegion(array, 0, checked_integer<jsize>(result.size()),
+                            result.data());
+  return result;
+}
+
+odr::Color stroke_color(JNIEnv *env, const jobject value) {
+  const std::optional<odr::Color> result = color_from_java(env, value);
+  if (!result.has_value()) {
+    throw std::invalid_argument("a stroke needs a color");
+  }
+  return *result;
 }
 
 } // namespace
@@ -529,6 +549,18 @@ Java_app_opendocument_core_Presentation_insertTextBoxNative(
 }
 
 extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Presentation_insertStrokeNative(
+    JNIEnv *env, jobject, jlong handle, jlong page_handle, jdoubleArray points,
+    jobject color, jobject width) {
+  return guarded(env, [&] {
+    return wrap_element(
+        from_handle<odr::Document>(handle)->as_presentation().insert_stroke(
+            element(page_handle), doubles_of(env, points),
+            stroke_color(env, color), text_box_measure(env, width)));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_Presentation_insertImageNative(
     JNIEnv *env, jobject, jlong handle, jlong page_handle, jobject x, jobject y,
     jobject width, jobject height, jbyteArray data, jstring media_type) {
@@ -543,6 +575,18 @@ Java_app_opendocument_core_Presentation_insertImageNative(
 }
 
 // app.opendocument.core.Drawing
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Drawing_insertStrokeNative(
+    JNIEnv *env, jobject, jlong handle, jlong page_handle, jdoubleArray points,
+    jobject color, jobject width) {
+  return guarded(env, [&] {
+    return wrap_element(
+        from_handle<odr::Document>(handle)->as_drawing().insert_stroke(
+            element(page_handle), doubles_of(env, points),
+            stroke_color(env, color), text_box_measure(env, width)));
+  });
+}
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_Drawing_insertImageNative(

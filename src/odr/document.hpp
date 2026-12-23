@@ -25,6 +25,7 @@ enum class FileType;
 enum class DocumentType;
 class Annotation;
 class DocumentFile;
+struct Color;
 class Drawing;
 class Element;
 class Frame;
@@ -276,6 +277,10 @@ protected:
                                     const Measure &height,
                                     const std::string &data,
                                     const std::string &media_type) const;
+  [[nodiscard]] Frame insert_stroke_(const Element &page,
+                                     std::span<const double> points,
+                                     const Color &color,
+                                     const Measure &width) const;
   [[nodiscard]] Frame insert_text_box_(const Element &page, const Measure &x,
                                        const Measure &y, const Measure &width,
                                        const Measure &height) const;
@@ -388,6 +393,17 @@ public:
                                    const std::string &data,
                                    const std::string &media_type) const;
 
+  /// A freehand stroke on the slide @p page, above what is there: @p points
+  /// `x0, y0, x1, y1, ...` in points from the page's top left, y down, in
+  /// @p color and @p width wide. One pair is a dot.
+  /// @throws std::invalid_argument for no or half a pair, a coordinate that is
+  /// not finite or beyond 100000, a color that is not opaque, or a width that
+  /// is not positive or has no fixed size.
+  [[nodiscard]] Frame insert_stroke(const Element &page,
+                                    std::span<const double> points,
+                                    const Color &color,
+                                    const Measure &width) const;
+
 private:
   explicit Presentation(const Document &document);
 
@@ -413,6 +429,13 @@ public:
                                    const Measure &height,
                                    const std::string &data,
                                    const std::string &media_type) const;
+
+  /// A freehand stroke on the drawing page @p page; the rest as
+  /// @ref Presentation::insert_stroke.
+  [[nodiscard]] Frame insert_stroke(const Element &page,
+                                    std::span<const double> points,
+                                    const Color &color,
+                                    const Measure &width) const;
 
 private:
   explicit Drawing(const Document &document);

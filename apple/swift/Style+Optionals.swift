@@ -54,6 +54,7 @@ extension TableCellStyle {
 
 extension GraphicStyle {
   public var stroke: Color? { strokeColor?.asColor }
+  public var cap: LineCap? { strokeCap?.asEnum(LineCap.self) }
   public var fill: Color? { fillColor?.asColor }
   public var vertical: VerticalAlign? { verticalAlign?.asEnum(VerticalAlign.self) }
   public var wrap: TextWrap? { textWrap?.asEnum(TextWrap.self) }

@@ -827,6 +827,15 @@ void Style::resolve_graphic_style_(const StyleRegistry *registry,
         stroke_color->red, stroke_color->green, stroke_color->blue,
         result.stroke_color.has_value() ? result.stroke_color->alpha : 255);
   }
+  if (const std::string_view cap =
+          graphic_properties.attribute("svg:stroke-linecap").value();
+      cap == "round") {
+    result.stroke_cap = LineCap::round;
+  } else if (cap == "square") {
+    result.stroke_cap = LineCap::square;
+  } else if (cap == "butt") {
+    result.stroke_cap = LineCap::butt;
+  }
   // `draw:fill` and `draw:fill-color` cascade independently, so the fill state
   // rides in the alpha — see AGENTS.md
   if (const pugi::xml_attribute fill =
@@ -1378,6 +1387,19 @@ StyleRegistry::create_text_box_style(const pugi::xml_node automatic_styles) {
                             {{"draw:stroke", "none"},
                              {"draw:fill", "none"},
                              {"draw:auto-grow-height", "true"}});
+}
+
+std::string
+StyleRegistry::create_stroke_style(const pugi::xml_node automatic_styles,
+                                   const Color &color, const Measure &width) {
+  return create_fixed_style(automatic_styles, "odrStroke", "graphic",
+                            "style:graphic-properties",
+                            {{"draw:stroke", "solid"},
+                             {"svg:stroke-width", length_string(width)},
+                             {"svg:stroke-color", color_value(color)},
+                             {"svg:stroke-linecap", "round"},
+                             {"draw:stroke-linejoin", "round"},
+                             {"draw:fill", "none"}});
 }
 
 std::string StyleRegistry::create_fixed_style(

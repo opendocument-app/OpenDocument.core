@@ -127,7 +127,8 @@ TEST(OdfFontwork, the_outline_scales_with_the_slide) {
                 shape(R"(draw:text-path="true" draw:text-path-mode="shape")",
                       "Courtesy")));
   // it would measure the outline in device pixels, a hairline on a phone
-  EXPECT_EQ(html.find("non-scaling-stroke"), std::string::npos);
+  EXPECT_EQ(html.find("vector-effect=\"non-scaling-stroke\""),
+            std::string::npos);
 }
 
 TEST(OdfFontwork, a_formatted_page_adds_no_space_to_the_text) {

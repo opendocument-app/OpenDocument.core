@@ -61,6 +61,11 @@ void odr_python::bind_style(py::module_ &m) {
       .value("right", odr::HorizontalAlign::right)
       .value("general", odr::HorizontalAlign::general);
 
+  py::enum_<odr::LineCap>(m, "LineCap")
+      .value("butt", odr::LineCap::butt)
+      .value("round", odr::LineCap::round)
+      .value("square", odr::LineCap::square);
+
   py::enum_<odr::VerticalAlign>(m, "VerticalAlign")
       .value("top", odr::VerticalAlign::top)
       .value("middle", odr::VerticalAlign::middle)
@@ -241,6 +246,7 @@ void odr_python::bind_style(py::module_ &m) {
       .def(py::init<>())
       .def_readwrite("stroke_width", &odr::GraphicStyle::stroke_width)
       .def_readwrite("stroke_color", &odr::GraphicStyle::stroke_color)
+      .def_readwrite("stroke_cap", &odr::GraphicStyle::stroke_cap)
       .def_readwrite("fill_color", &odr::GraphicStyle::fill_color)
       .def_readwrite("vertical_align", &odr::GraphicStyle::vertical_align)
       .def_readwrite("text_wrap", &odr::GraphicStyle::text_wrap)
