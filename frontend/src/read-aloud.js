@@ -56,7 +56,10 @@
   var options = { reject: reject, atom: atom };
 
   function pending(node) {
-    return node.nodeType === Node.ELEMENT_NODE && node.hasAttribute("data-odr-chunk-src");
+    return (
+      node.nodeType === Node.ELEMENT_NODE &&
+      node.hasAttribute("data-odr-chunk-src")
+    );
   }
 
   /// What is read: the sheet shown, of a workbook; the source of a
@@ -91,7 +94,8 @@
   /// A slide, which a presentation reads one at a time. A pdf page or a
   /// sheet is not in `.odr-pages`.
   function slideOf(node) {
-    var element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    var element =
+      node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
     var page = element === null ? null : element.closest(".odr-page");
     return page !== null &&
       page.parentElement !== null &&
@@ -135,7 +139,11 @@
         // into it from its end
         var inner = blocks.walker(node, options);
         var last = null;
-        for (var each = inner.nextNode(); each !== null; each = inner.nextNode()) {
+        for (
+          var each = inner.nextNode();
+          each !== null;
+          each = inner.nextNode()
+        ) {
           last = each;
         }
         if (last !== null) {
@@ -152,7 +160,11 @@
     if (!root.contains(node)) {
       return false;
     }
-    for (var element = node.parentElement; element !== null && element !== root; element = element.parentElement) {
+    for (
+      var element = node.parentElement;
+      element !== null && element !== root;
+      element = element.parentElement
+    ) {
       if (blocks.hidden(element) || reject(element)) {
         return false;
       }
@@ -161,17 +173,29 @@
   }
 
   function visited(node) {
-    return node.nodeType === Node.TEXT_NODE ? node.nodeValue.length > 0 : atom(node) !== null;
+    return node.nodeType === Node.TEXT_NODE
+      ? node.nodeValue.length > 0
+      : atom(node) !== null;
   }
 
   /// The block @p first begins, @p walk standing on it: the nodes after it
   /// that flow in the same box.
   function blockFrom(walk, first) {
     var owner = blocks.blockOf(first);
-    var block = { owners: [owner], text: "", pieces: [], first: first, last: first };
+    var block = {
+      owners: [owner],
+      text: "",
+      pieces: [],
+      first: first,
+      last: first,
+    };
     function add(node) {
       var text = blocks.textOf(node, options);
-      block.pieces.push({ node: node, begin: block.text.length, end: block.text.length + text.length });
+      block.pieces.push({
+        node: node,
+        begin: block.text.length,
+        end: block.text.length + text.length,
+      });
       block.text += text;
       block.last = node;
     }
@@ -211,24 +235,33 @@
     var walk = blocks.walker(root, options);
     walk.currentNode = node;
     // a chunk that has not loaded is walked into once it has
-    var found = visited(node) && !pending(node)
-      ? Promise.resolve(node)
-      : (pending(node) ? loadChunk(node) : Promise.resolve()).then(function () {
-          walk.currentNode = node;
-          return step(walk, true);
-        });
+    var found =
+      visited(node) && !pending(node)
+        ? Promise.resolve(node)
+        : (pending(node) ? loadChunk(node) : Promise.resolve()).then(
+            function () {
+              walk.currentNode = node;
+              return step(walk, true);
+            },
+          );
     return found.then(function (first) {
       if (first === null) {
         return null;
       }
       var owner = blocks.blockOf(first);
       walk.currentNode = first;
-      for (var back = walk.previousNode(); back !== null && !pending(back) && blocks.blockOf(back) === owner; back = walk.previousNode()) {
+      for (
+        var back = walk.previousNode();
+        back !== null && !pending(back) && blocks.blockOf(back) === owner;
+        back = walk.previousNode()
+      ) {
         first = back;
       }
       walk.currentNode = first;
       return blockFrom(walk, first).then(function (block) {
-        return block.text.trim() === "" && !empty ? blockAfter(root, block.last) : block;
+        return block.text.trim() === "" && !empty
+          ? blockAfter(root, block.last)
+          : block;
       });
     });
   }
@@ -261,7 +294,8 @@
     var parent = owner === null ? null : owner.parentElement;
     return (
       parent !== null &&
-      (parent.classList.contains("sel") || parent.classList.contains("odr-text-lines"))
+      (parent.classList.contains("sel") ||
+        parent.classList.contains("odr-text-lines"))
     );
   }
 
@@ -279,12 +313,20 @@
           return block;
         }
         if (!/[-\s]$/.test(block.text)) {
-          block.pieces.push({ node: null, begin: block.text.length, end: block.text.length + 1 });
+          block.pieces.push({
+            node: null,
+            begin: block.text.length,
+            end: block.text.length + 1,
+          });
           block.text += " ";
         }
         var base = block.text.length;
         next.pieces.forEach(function (piece) {
-          block.pieces.push({ node: piece.node, begin: base + piece.begin, end: base + piece.end });
+          block.pieces.push({
+            node: piece.node,
+            begin: base + piece.begin,
+            end: base + piece.end,
+          });
         });
         block.text += next.text;
         block.owners.push(next.owners[0]);
@@ -304,7 +346,9 @@
     var window_ = text.slice(from, from + LIMIT);
     var cut = 0;
     if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
-      var segments = new Intl.Segmenter(undefined, { granularity: "sentence" }).segment(window_);
+      var segments = new Intl.Segmenter(undefined, {
+        granularity: "sentence",
+      }).segment(window_);
       for (var each of segments) {
         if (each.index > 0) {
           cut = each.index;
@@ -312,7 +356,11 @@
       }
     } else {
       var sentence = /[.!?…。！？]["'”’»)\]]*\s+/g;
-      for (var match = sentence.exec(window_); match !== null; match = sentence.exec(window_)) {
+      for (
+        var match = sentence.exec(window_);
+        match !== null;
+        match = sentence.exec(window_)
+      ) {
         if (match.index + match[0].length < window_.length) {
           cut = match.index + match[0].length;
         }
@@ -384,7 +432,9 @@
       return tailOf(root, block);
     }
     var owner = block.owners[block.owners.length - 1];
-    return owner !== null && owner.isConnected && root.contains(owner) ? lastDescendant(owner) : undefined;
+    return owner !== null && owner.isConnected && root.contains(owner)
+      ? lastDescendant(owner)
+      : undefined;
   }
 
   /// The utterance after @p utterance, null at the end.
@@ -435,7 +485,12 @@
   function rangesOf(utterance, begin, end) {
     var ranges = [];
     utterance.pieces.forEach(function (piece) {
-      if (piece.node === null || !piece.node.isConnected || piece.end <= begin || piece.begin >= end) {
+      if (
+        piece.node === null ||
+        !piece.node.isConnected ||
+        piece.end <= begin ||
+        piece.begin >= end
+      ) {
         return;
       }
       var start = edge(piece, Math.max(begin, piece.begin));
@@ -458,10 +513,15 @@
 
   function cellOf(utterance) {
     var owner = utterance.block.owners[0];
-    return owner !== null && owner.closest(".odr-sheet") !== null ? owner.closest("td") : null;
+    return owner !== null && owner.closest(".odr-sheet") !== null
+      ? owner.closest("td")
+      : null;
   }
 
-  var tints = typeof CSS !== "undefined" && CSS.highlights !== undefined && typeof Highlight === "function";
+  var tints =
+    typeof CSS !== "undefined" &&
+    CSS.highlights !== undefined &&
+    typeof Highlight === "function";
   var layer = null;
   var boxes = [];
   var frame = 0;
@@ -490,7 +550,8 @@
     layer = document.createElement("div");
     layer.className = "odr-read-layer";
     layer.setAttribute("aria-hidden", "true");
-    layer.style.cssText = "position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2147483645";
+    layer.style.cssText =
+      "position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2147483645";
     document.documentElement.appendChild(layer);
   }
 
@@ -512,7 +573,11 @@
       }
       box.style.border = given.outline ? "2px solid rgb(255,170,0)" : "none";
       // important, as `document-dark.css` clears the background of every `div`
-      box.style.setProperty("background", given.outline ? "none" : "rgba(255,213,0,.25)", "important");
+      box.style.setProperty(
+        "background",
+        given.outline ? "none" : "rgba(255,213,0,.25)",
+        "important",
+      );
       box.style.width = rect.width + "px";
       box.style.height = rect.height + "px";
       box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
@@ -540,7 +605,8 @@
     frame = 0;
     ensureStyle();
     var utterance = state === null ? null : state.current;
-    var block = utterance === null ? [] : rangesOf(utterance, 0, utterance.text.length);
+    var block =
+      utterance === null ? [] : rangesOf(utterance, 0, utterance.text.length);
     var word =
       utterance === null || utterance.stale || utterance.word === null
         ? []
@@ -592,19 +658,28 @@
     scrolledAt = Date.now();
   }
   window.addEventListener("wheel", scrolled, { capture: true, passive: true });
-  window.addEventListener("touchmove", scrolled, { capture: true, passive: true });
+  window.addEventListener("touchmove", scrolled, {
+    capture: true,
+    passive: true,
+  });
   window.addEventListener(
     "keydown",
     function (event) {
       // in text being edited, a key moves the caret, not the view
       var target = event.target;
-      var editing = target !== null && target.nodeType === Node.ELEMENT_NODE &&
-        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName));
-      if (!editing && /^(Page(Up|Down)|Home|End|Arrow(Up|Down)| )$/.test(event.key)) {
+      var editing =
+        target !== null &&
+        target.nodeType === Node.ELEMENT_NODE &&
+        (target.isContentEditable ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName));
+      if (
+        !editing &&
+        /^(Page(Up|Down)|Home|End|Arrow(Up|Down)| )$/.test(event.key)
+      ) {
         scrolled();
       }
     },
-    true
+    true,
   );
 
   function inView(range) {
@@ -633,7 +708,10 @@
       return;
     }
     var node = range.startContainer;
-    var element = node.nodeType === Node.ELEMENT_NODE ? node.childNodes[range.startOffset] || node : node;
+    var element =
+      node.nodeType === Node.ELEMENT_NODE
+        ? node.childNodes[range.startOffset] || node
+        : node;
     if (element.nodeType !== Node.ELEMENT_NODE) {
       element = element.parentElement;
     }
@@ -649,11 +727,15 @@
     }
   }
 
-  window.addEventListener("scroll", function () {
-    if (boxes.length > 0) {
-      schedule();
-    }
-  }, { capture: true, passive: true });
+  window.addEventListener(
+    "scroll",
+    function () {
+      if (boxes.length > 0) {
+        schedule();
+      }
+    },
+    { capture: true, passive: true },
+  );
   // the text moved under the highlight
   function moved() {
     if (state !== null) {
@@ -687,7 +769,11 @@
   }
 
   function message(utterance, flush) {
-    var detail = { id: utterance.id, text: utterance.text, lang: langOf(utterance) };
+    var detail = {
+      id: utterance.id,
+      text: utterance.text,
+      lang: langOf(utterance),
+    };
     if (flush) {
       detail.flush = true;
     }
@@ -706,9 +792,13 @@
       }
       for (var i = 0; i < records.length; ++i) {
         var target = records[i].target;
-        if (utterance.block.owners.some(function (owner) {
-          return owner !== null && (owner === target || owner.contains(target));
-        })) {
+        if (
+          utterance.block.owners.some(function (owner) {
+            return (
+              owner !== null && (owner === target || owner.contains(target))
+            );
+          })
+        ) {
           utterance.stale = true;
           utterance.word = null;
           schedule();
@@ -821,7 +911,9 @@
       if (cell !== null && blocks.hidden(cell)) {
         // a header, which is not read: a row's starts at its row, a column's
         // from the view
-        cell = cell.classList.contains("odr-sheet-row-header") ? cell.parentElement : null;
+        cell = cell.classList.contains("odr-sheet-row-header")
+          ? cell.parentElement
+          : null;
       }
       return cell !== null && root.contains(cell) ? cell : null;
     }
@@ -843,7 +935,10 @@
       node = point[0];
       offset = point[1];
     }
-    if (node.nodeType === Node.ELEMENT_NODE && offset < node.childNodes.length) {
+    if (
+      node.nodeType === Node.ELEMENT_NODE &&
+      offset < node.childNodes.length
+    ) {
       node = node.childNodes[offset];
     }
     return readable(root, node) ? node : null;
@@ -854,7 +949,12 @@
   function viewport(root) {
     var corner = root.querySelector(":scope>.odr-sheet-head .odr-sheet-corner");
     if (corner === null) {
-      return { top: 0, left: -Infinity, bottom: window.innerHeight, right: Infinity };
+      return {
+        top: 0,
+        left: -Infinity,
+        bottom: window.innerHeight,
+        right: Infinity,
+      };
     }
     var rect = corner.getBoundingClientRect();
     return {
@@ -875,7 +975,9 @@
   }
 
   function shows(rect, port) {
-    return rect.top < port.bottom && rect.right > port.left && rect.left < port.right;
+    return (
+      rect.top < port.bottom && rect.right > port.left && rect.left < port.right
+    );
   }
 
   /// The first text in reading order that shows, or a chunk in view that has
@@ -912,7 +1014,12 @@
       if (found === null) {
         continue;
       }
-      if (!text || lines.some(function (rect) { return shows(rect, port); })) {
+      if (
+        !text ||
+        lines.some(function (rect) {
+          return shows(rect, port);
+        })
+      ) {
         return found;
       }
       following = following || found;
@@ -938,9 +1045,16 @@
         history: [],
         observer: new MutationObserver(edited),
       };
-      state.observer.observe(root, { subtree: true, childList: true, characterData: true });
+      state.observer.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
       var token = ++generation;
-      var node = from === "start" ? null : (from === "selection" ? selected(root) : null) || firstInView(root);
+      var node =
+        from === "start"
+          ? null
+          : (from === "selection" ? selected(root) : null) || firstInView(root);
       var found = node === null ? blockAfter(root, null) : blockAt(root, node);
       found
         .then(function (block) {
@@ -1004,7 +1118,10 @@
       if (back !== undefined) {
         // as the block reads now, an edit since included
         var first = back.block.first;
-        (first.isConnected && root.contains(first) ? blockAt(root, first) : Promise.resolve(null))
+        (first.isConnected && root.contains(first)
+          ? blockAt(root, first)
+          : Promise.resolve(null)
+        )
           .then(function (block) {
             return grow(root, block);
           })
@@ -1017,7 +1134,8 @@
               return;
             }
             // what is left of the block from there, else all of it
-            var from = block.text.slice(back.from).trim() === "" ? 0 : back.from;
+            var from =
+              block.text.slice(back.from).trim() === "" ? 0 : back.from;
             speak(part(block, from), true);
           });
         return true;
@@ -1034,7 +1152,10 @@
           if (token !== generation || state === null) {
             return;
           }
-          speak(block === null ? part(at.block, at.from) : part(block, 0), true);
+          speak(
+            block === null ? part(at.block, at.from) : part(block, 0),
+            true,
+          );
         });
       return true;
     },
@@ -1049,7 +1170,12 @@
       if (state === null) {
         return false;
       }
-      if (state.current !== null && state.current.id !== id && state.next && state.next.id === id) {
+      if (
+        state.current !== null &&
+        state.current.id !== id &&
+        state.next &&
+        state.next.id === id
+      ) {
         // the host moved on before it said the last one was done
         advance();
       }

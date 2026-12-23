@@ -4,10 +4,10 @@
 // rest have none, so they are pinned here. Appending stays silent by design;
 // reordering fails here rather than silently in a consumer months later.
 
-import assert from 'node:assert/strict';
-import { before, describe, it } from 'node:test';
+import assert from "node:assert/strict";
+import { before, describe, it } from "node:test";
 
-import { Odr } from './helper.mjs';
+import { Odr } from "./helper.mjs";
 
 const pinned = {
   HtmlResourceType: {
@@ -72,7 +72,7 @@ const pinned = {
   },
 };
 
-describe('enums', () => {
+describe("enums", () => {
   let enums;
   before(async () => {
     enums = (await Odr()).enums;
@@ -90,31 +90,31 @@ describe('enums', () => {
     });
   }
 
-  it('derives TextEncoding from the library, unknown first', () => {
+  it("derives TextEncoding from the library, unknown first", () => {
     assert.equal(enums.TextEncoding.unknown, 0);
     // keyed by the canonical name, as `FileType` is keyed by `odt`
-    assert.equal(enums.TextEncoding['UTF-8'], 1);
+    assert.equal(enums.TextEncoding["UTF-8"], 1);
     // a named-but-not-decodable one is still in the table
-    assert.equal(typeof enums.TextEncoding['Shift_JIS'], 'number');
+    assert.equal(typeof enums.TextEncoding["Shift_JIS"], "number");
   });
 
-  it('derives FileType from the library, unknown first', () => {
+  it("derives FileType from the library, unknown first", () => {
     assert.equal(enums.FileType.unknown, 0);
-    assert.equal(typeof enums.FileType.odt, 'number');
-    assert.equal(typeof enums.FileType.docx, 'number');
-    assert.equal(typeof enums.FileType.pdf, 'number');
+    assert.equal(typeof enums.FileType.odt, "number");
+    assert.equal(typeof enums.FileType.docx, "number");
+    assert.equal(typeof enums.FileType.pdf, "number");
   });
 
-  it('derives FileCategory and DocumentType too', () => {
+  it("derives FileCategory and DocumentType too", () => {
     assert.equal(enums.FileCategory.unknown, 0);
     assert.equal(enums.DocumentType.unknown, 0);
-    assert.equal(typeof enums.DocumentType.text, 'number');
-    assert.equal(typeof enums.FileCategory.document, 'number');
+    assert.equal(typeof enums.DocumentType.text, "number");
+    assert.equal(typeof enums.FileCategory.document, "number");
   });
 
   // The head keeps the order `ODRError` shipped, so an installed iOS app does
   // not read a moved number; the edit band is what the rendered page raises.
-  it('derives ErrorCode, both bands pinned', () => {
+  it("derives ErrorCode, both bands pinned", () => {
     assert.equal(enums.ErrorCode.Unknown, 1);
     assert.equal(enums.ErrorCode.UnsupportedFileType, 5);
     assert.equal(enums.ErrorCode.WrongPassword, 11);

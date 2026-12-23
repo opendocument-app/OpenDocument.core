@@ -43,7 +43,10 @@ function runScript(script) {
   return new Promise((resolve) => {
     // where `check-stream.cjs` writes what it sent
     const out = path.join(os.tmpdir(), path.basename(script) + ".json");
-    spawn(process.execPath, [script, out], { stdio: "inherit" }).on("exit", resolve);
+    spawn(process.execPath, [script, out], { stdio: "inherit" }).on(
+      "exit",
+      resolve,
+    );
   });
 }
 
@@ -55,12 +58,21 @@ async function check(browser, url) {
   try {
     await page.goto(url);
     // the pagination pages report on their own
-    const own = await page.evaluate(() => document.getElementById("results") !== null);
+    const own = await page.evaluate(
+      () => document.getElementById("results") !== null,
+    );
     if (own) {
-      await page.waitForSelector("body[data-test-result]", { state: "attached", timeout: TIMEOUT });
+      await page.waitForSelector("body[data-test-result]", {
+        state: "attached",
+        timeout: TIMEOUT,
+      });
       return await page.evaluate(() => ({
         summary: document.body.getAttribute("data-test-result"),
-        failures: document.getElementById("results").textContent.split("\n").filter((line) => line.startsWith("FAIL")).map((line) => line.slice(5)),
+        failures: document
+          .getElementById("results")
+          .textContent.split("\n")
+          .filter((line) => line.startsWith("FAIL"))
+          .map((line) => line.slice(5)),
         passed: document.body.getAttribute("data-test-result") === "pass",
       }));
     }
@@ -86,7 +98,10 @@ async function check(browser, url) {
       await page.waitForTimeout(100);
     }
     const failures = await page.evaluate(() =>
-      Array.from(document.querySelectorAll("#report .fail"), (line) => line.textContent)
+      Array.from(
+        document.querySelectorAll("#report .fail"),
+        (line) => line.textContent,
+      ),
     );
     if (!done) {
       failures.push(`not done after ${TIMEOUT / 1000} s`);
@@ -104,9 +119,12 @@ async function main() {
   const directories = (
     names.length > 0
       ? names
-      : fs.readdirSync(__dirname).filter((name) =>
-          // `corpus` serves no check page
-          name !== "corpus" && fs.existsSync(path.join(__dirname, name, "serve")))
+      : fs.readdirSync(__dirname).filter(
+          (name) =>
+            // `corpus` serves no check page
+            name !== "corpus" &&
+            fs.existsSync(path.join(__dirname, name, "serve")),
+        )
   ).map((name) => path.join(__dirname, name));
   const engine = process.env.BROWSER === "firefox" ? firefox : chromium;
   const browser = await engine.launch({
@@ -128,15 +146,26 @@ async function main() {
           failures.forEach((failure) => console.log(`  FAIL ${failure}`));
           failed = failed || !passed;
         }
-        const scripts = fs.readdirSync(directory).filter((name) => /^check.*\.cjs$/.test(name));
+        const scripts = fs
+          .readdirSync(directory)
+          .filter((name) => /^check.*\.cjs$/.test(name));
         const demo = fs.existsSync(path.join(directory, "demo-document.html"));
         for (const script of scripts) {
-          if (!demo && fs.readFileSync(path.join(directory, script), "utf8").includes("/demo.html")) {
-            console.log(`${path.basename(directory)}/${script}: skipped, make-demo.py has not run`);
+          if (
+            !demo &&
+            fs
+              .readFileSync(path.join(directory, script), "utf8")
+              .includes("/demo.html")
+          ) {
+            console.log(
+              `${path.basename(directory)}/${script}: skipped, make-demo.py has not run`,
+            );
             continue;
           }
           const status = await runScript(path.join(directory, script));
-          console.log(`${path.basename(directory)}/${script}: ${status === 0 ? "ok" : "failed"}`);
+          console.log(
+            `${path.basename(directory)}/${script}: ${status === 0 ? "ok" : "failed"}`,
+          );
           failed = failed || status !== 0;
         }
       } finally {

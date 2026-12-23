@@ -46,7 +46,9 @@
     this.textBody.addEventListener("beforeinput", function (event) {
       if (
         odr.editing.isEnabled() &&
-        (!event.cancelable || event.isComposing || /Composition/.test(event.inputType))
+        (!event.cancelable ||
+          event.isComposing ||
+          /Composition/.test(event.inputType))
       ) {
         self.watch();
         return;
@@ -97,7 +99,7 @@
       }
       self.endComposition();
       self.insertTextAction(
-        event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n")
+        event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n"),
       );
     });
 
@@ -111,7 +113,9 @@
   }
 
   TextEditor.prototype.isLine = function (node) {
-    return node.parentNode !== null && node.parentNode.parentNode === this.textBody;
+    return (
+      node.parentNode !== null && node.parentNode.parentNode === this.textBody
+    );
   };
 
   TextEditor.prototype.nextLine = function (line) {
@@ -143,9 +147,13 @@
       child = child.nextSibling;
     }
     if (child !== null) {
-      return { line: container === this.textBody ? child.firstElementChild : child, end: false };
+      return {
+        line: container === this.textBody ? child.firstElementChild : child,
+        end: false,
+      };
     }
-    var chunk = container === this.textBody ? container.lastElementChild : container;
+    var chunk =
+      container === this.textBody ? container.lastElementChild : container;
     return { line: chunk && chunk.lastElementChild, end: true };
   };
 
@@ -158,7 +166,10 @@
     ) {
       var at = this.lineFrom(container, offset);
       if (at.line) {
-        return this.getPosition(at.line, at.end ? at.line.childNodes.length : 0);
+        return this.getPosition(
+          at.line,
+          at.end ? at.line.childNodes.length : 0,
+        );
       }
     }
     var line = container;
@@ -198,7 +209,7 @@
   /// would keep its height.
   TextEditor.prototype.renumber = function () {
     var start = 0;
-    for (var chunk = this.textBody.firstElementChild; chunk !== null; ) {
+    for (var chunk = this.textBody.firstElementChild; chunk !== null;) {
       var next = chunk.nextElementSibling;
       if (chunk.childElementCount === 0) {
         this.textBody.removeChild(chunk);
@@ -210,7 +221,7 @@
     }
     this.textBody.parentNode.style.setProperty(
       "--odr-text-digits",
-      String(start).length
+      String(start).length,
     );
   };
 
@@ -290,7 +301,7 @@
         line,
         originalText.slice(0, position.offset) +
           textLines[0] +
-          originalText.slice(position.offset)
+          originalText.slice(position.offset),
       );
       return {
         line: position.line,
@@ -302,15 +313,21 @@
       if (i > 0) {
         line.parentNode.insertBefore(
           document.createElement("div"),
-          line.nextElementSibling
+          line.nextElementSibling,
         );
         line = line.nextElementSibling;
       }
 
       if (i === 0) {
-        this.setLineText(line, originalText.slice(0, position.offset) + textLines[i]);
+        this.setLineText(
+          line,
+          originalText.slice(0, position.offset) + textLines[i],
+        );
       } else if (i === textLines.length - 1) {
-        this.setLineText(line, textLines[i] + originalText.slice(position.offset));
+        this.setLineText(
+          line,
+          textLines[i] + originalText.slice(position.offset),
+        );
       } else {
         this.setLineText(line, textLines[i]);
       }
@@ -330,7 +347,7 @@
     this.setLineText(
       firstLine,
       this.getLineText(firstLine).slice(0, from.offset) +
-        this.getLineText(lastLine).slice(to.offset)
+        this.getLineText(lastLine).slice(to.offset),
     );
 
     for (var lineNr = from.line + 1; lineNr <= to.line; ++lineNr) {
@@ -361,7 +378,7 @@
     }
     this.removeText(
       change.position,
-      this.movePosition(change.position, change.text.length)
+      this.movePosition(change.position, change.text.length),
     );
     return change.position;
   };
@@ -386,7 +403,10 @@
   /// The caret as an offset into the whole text, null outside it.
   TextEditor.prototype.caretOffset = function () {
     var selection = window.getSelection();
-    if (selection.rangeCount !== 1 || !this.textBody.contains(selection.anchorNode)) {
+    if (
+      selection.rangeCount !== 1 ||
+      !this.textBody.contains(selection.anchorNode)
+    ) {
       return null;
     }
     var at = this.getPosition(selection.anchorNode, selection.anchorOffset);
@@ -453,10 +473,18 @@
     }
     this.renumber();
     if (written.deleted !== "") {
-      this.pushChange({ type: "removeText", text: written.deleted, position: position });
+      this.pushChange({
+        type: "removeText",
+        text: written.deleted,
+        position: position,
+      });
     }
     if (written.inserted !== "") {
-      this.pushChange({ type: "insertText", text: written.inserted, position: position });
+      this.pushChange({
+        type: "insertText",
+        text: written.inserted,
+        position: position,
+      });
     }
   };
 
@@ -543,7 +571,11 @@
   /// The position @p offset of the whole text falls at; null past its end.
   TextEditor.prototype.positionAt = function (offset) {
     var lineNr = 0;
-    for (var line = this.getLine(0); line !== null; line = this.nextLine(line)) {
+    for (
+      var line = this.getLine(0);
+      line !== null;
+      line = this.nextLine(line)
+    ) {
       var length = this.getLineText(line).length;
       if (offset <= length) {
         return { line: lineNr, offset: offset };
@@ -639,7 +671,11 @@
     });
     var last = selection.ranges[selection.ranges.length - 1];
     var at = last === undefined ? null : this.positionAt(last.focus.offset);
-    return { ranges: ranges, caret: caret, target: at === null ? null : this.getLine(at.line) };
+    return {
+      ranges: ranges,
+      caret: caret,
+      target: at === null ? null : this.getLine(at.line),
+    };
   };
 
   /// The op @p change is on the wire.
@@ -665,12 +701,19 @@
     for (var i = 0; i < ops.length; ++i) {
       var op = ops[i];
       var position = this.positionAt(op.offset);
-      var change = { type: op.op === "insertText" ? "insertText" : "removeText", text: op.text, position: position };
+      var change = {
+        type: op.op === "insertText" ? "insertText" : "removeText",
+        text: op.text,
+        position: position,
+      };
       if (
         position === null ||
         (op.op !== "insertText" && op.op !== "deleteText") ||
         (op.op === "deleteText" &&
-          this.getText(position, this.movePosition(position, op.text.length)) !== op.text)
+          this.getText(
+            position,
+            this.movePosition(position, op.text.length),
+          ) !== op.text)
       ) {
         for (var j = applied.length - 1; j >= 0; --j) {
           this.doChange(this.invertChange(applied[j]));
@@ -745,7 +788,10 @@
       return;
     }
     var range = selection.getRangeAt(0);
-    var startPosition = this.getPosition(range.startContainer, range.startOffset);
+    var startPosition = this.getPosition(
+      range.startContainer,
+      range.startOffset,
+    );
     var endPosition = this.getPosition(range.endContainer, range.endOffset);
     var isSelected =
       range.startContainer !== range.endContainer ||

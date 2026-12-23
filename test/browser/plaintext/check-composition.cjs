@@ -18,9 +18,13 @@ run(
     const commit = (text) => cdp.send("Input.insertText", { text });
     const text = () =>
       page.evaluate(() =>
-        Array.from(document.querySelectorAll(".odr-text-lines > div"), (line) => line.textContent).join("\n"),
+        Array.from(
+          document.querySelectorAll(".odr-text-lines > div"),
+          (line) => line.textContent,
+        ).join("\n"),
       );
-    const ops = () => page.evaluate(() => JSON.parse(odr.editing.getOperations()).ops);
+    const ops = () =>
+      page.evaluate(() => JSON.parse(odr.editing.getOperations()).ops);
     const select = (from, to = from) =>
       page.evaluate(
         ([from, to]) => {
@@ -46,7 +50,11 @@ run(
     };
     const holds = async (expected, message) => {
       assert.equal(await text(), expected, message);
-      assert.deepEqual(await ops(), [{ op: "setContent", from: START, text: expected }], message);
+      assert.deepEqual(
+        await ops(),
+        [{ op: "setContent", from: START, text: expected }],
+        message,
+      );
       assert.deepEqual(await page.evaluate(() => refusals), [], message);
     };
     const check = async (name, task) => {
@@ -139,7 +147,11 @@ run(
     await check("a key before it ends", async () => {
       await select([0, 5]);
       await compose("ab");
-      assert.equal(await page.evaluate(() => changes.pop().canUndo), true, "the host hears of it");
+      assert.equal(
+        await page.evaluate(() => changes.pop().canUndo),
+        true,
+        "the host hears of it",
+      );
       await page.keyboard.type("Z");
       await holds("helloabZ world\n\nthird line");
       await undoAll();
@@ -159,41 +171,57 @@ run(
       await page.evaluate(() => {
         const data = new DataTransfer();
         data.setData("text/plain", "P");
-        document
-          .querySelector(".odr-text-body")
-          .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        document.querySelector(".odr-text-body").dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
       });
       await holds("helloabP world\n\nthird line");
       await undoAll();
     });
 
-    await check("the caret it tells of is in what the session holds", async () => {
-      await page.evaluate(() => {
-        window.told = [];
-        window.revision = 0;
-        odr.editing.connect({
-          client: 2,
-          revision: 0,
-          submit(message) {
-            if (message.type === "presence") {
-              told.push(message.selection.ranges[0].focus.offset);
-            } else {
-              setTimeout(() => odr.editing.receive({ type: "ack", id: message.id, revision: ++revision }));
-            }
-          },
+    await check(
+      "the caret it tells of is in what the session holds",
+      async () => {
+        await page.evaluate(() => {
+          window.told = [];
+          window.revision = 0;
+          odr.editing.connect({
+            client: 2,
+            revision: 0,
+            submit(message) {
+              if (message.type === "presence") {
+                told.push(message.selection.ranges[0].focus.offset);
+              } else {
+                setTimeout(() =>
+                  odr.editing.receive({
+                    type: "ack",
+                    id: message.id,
+                    revision: ++revision,
+                  }),
+                );
+              }
+            },
+          });
         });
-      });
-      const tells = async (offset) => {
-        await page.waitForTimeout(100);
-        assert.equal(await page.evaluate(() => told[told.length - 1]), offset);
-      };
-      await select([2, 10]);
-      await tells(START.length);
-      await compose("ab");
-      await tells(START.length);
-      await commit("ab");
-      await tells(START.length + 2);
-    });
+        const tells = async (offset) => {
+          await page.waitForTimeout(100);
+          assert.equal(
+            await page.evaluate(() => told[told.length - 1]),
+            offset,
+          );
+        };
+        await select([2, 10]);
+        await tells(START.length);
+        await compose("ab");
+        await tells(START.length);
+        await commit("ab");
+        await tells(START.length + 2);
+      },
+    );
 
     await open();
     if (await page.evaluate(() => typeof createOdrPage === "undefined")) {
@@ -206,8 +234,12 @@ run(
           ops.forEach((op) => {
             const inserts = op.op === "insertText";
             const end = op.offset + (inserts ? 0 : op.text.length);
-            if (!inserts && session.slice(op.offset, end) !== op.text) throw new Error("diverged");
-            session = session.slice(0, op.offset) + (inserts ? op.text : "") + session.slice(end);
+            if (!inserts && session.slice(op.offset, end) !== op.text)
+              throw new Error("diverged");
+            session =
+              session.slice(0, op.offset) +
+              (inserts ? op.text : "") +
+              session.slice(end);
           });
         window.session = start;
         window.revision = 0;
@@ -219,28 +251,45 @@ run(
             const ahead = pushed
               .filter((each) => each.revision > message.base)
               .reduce((sum, each) => sum + each.length, 0);
-            apply(message.ops.map((op) => ({ ...op, offset: op.offset + ahead })));
-            odr.editing.receive({ type: "ack", id: message.id, revision: ++revision });
+            apply(
+              message.ops.map((op) => ({ ...op, offset: op.offset + ahead })),
+            );
+            odr.editing.receive({
+              type: "ack",
+              id: message.id,
+              revision: ++revision,
+            });
           }
         };
         window.push = (ops) => {
           apply(ops);
           pushed.push({ revision: ++revision, length: ops[0].text.length });
-          return odr.editing.receive({ type: "transaction", client: 9, revision, ops });
+          return odr.editing.receive({
+            type: "transaction",
+            client: 9,
+            revision,
+            ops,
+          });
         };
         window.waiting = [];
         await odr.editing.module();
         odr.editing.connect({
           client: 2,
           revision: 0,
-          submit: (message) => message.type === "transaction" && waiting.push(message),
+          submit: (message) =>
+            message.type === "transaction" && waiting.push(message),
         });
       }, START);
       const settled = () => page.waitForTimeout(100);
       await select([2, 5]);
       await compose("ab");
       // the session has nothing of the composition yet
-      assert.equal(await page.evaluate(() => push([{ op: "insertText", offset: 0, text: ">>" }])), true);
+      assert.equal(
+        await page.evaluate(() =>
+          push([{ op: "insertText", offset: 0, text: ">>" }]),
+        ),
+        true,
+      );
       await settled();
       await compose("abc");
       await commit("abc");

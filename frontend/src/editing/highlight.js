@@ -41,8 +41,11 @@
     var text = "";
     marks.forEach(function (mark, key) {
       text +=
-        "::highlight(odr-" + key + "){background-color:color-mix(in srgb," +
-        mark.color + " 28%,transparent)}";
+        "::highlight(odr-" +
+        key +
+        "){background-color:color-mix(in srgb," +
+        mark.color +
+        " 28%,transparent)}";
     });
     rules.textContent = text;
   }
@@ -98,13 +101,21 @@
       if (box === undefined) {
         box = document.createElement("div");
         box.className = "odr-highlight-box";
-        box.style.cssText = "position:absolute;left:0;top:0;box-sizing:border-box";
+        box.style.cssText =
+          "position:absolute;left:0;top:0;box-sizing:border-box";
         layer.appendChild(box);
         mark.boxes.push(box);
       }
       box.style.border =
-        !element && given.fill ? "none" : "2px " + (given.dashed ? "dashed " : "solid ") + mark.color;
-      paint(box, !element && given.fill ? "color-mix(in srgb," + mark.color + " 18%,transparent)" : "none");
+        !element && given.fill
+          ? "none"
+          : "2px " + (given.dashed ? "dashed " : "solid ") + mark.color;
+      paint(
+        box,
+        !element && given.fill
+          ? "color-mix(in srgb," + mark.color + " 18%,transparent)"
+          : "none",
+      );
       box.style.width = rect.width + "px";
       box.style.height = rect.height + "px";
       box.style.transform = "translate(" + rect.left + "px," + rect.top + "px)";
@@ -117,7 +128,12 @@
     return first;
   }
 
-  var ARROWS = { top: "\u2191", bottom: "\u2193", left: "\u2190", right: "\u2192" };
+  var ARROWS = {
+    top: "\u2191",
+    bottom: "\u2193",
+    left: "\u2190",
+    right: "\u2192",
+  };
   var MARGIN = 6;
 
   /// Which edge of the view @p rect lies past, null for none: it shows.
@@ -163,7 +179,8 @@
     if (page === null || shown === null || page === shown) {
       return null;
     }
-    var before = page.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING;
+    var before =
+      page.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING;
     return { edge: before ? "top" : "bottom", rect: null };
   }
 
@@ -175,7 +192,9 @@
       marker.style.display = "none";
       return;
     }
-    marker.textContent = ARROWS[away.edge] + (mark.label.textContent ? " " + mark.label.textContent : "");
+    marker.textContent =
+      ARROWS[away.edge] +
+      (mark.label.textContent ? " " + mark.label.textContent : "");
     paint(marker, mark.color);
     marker.style.display = "";
     var width = marker.offsetWidth;
@@ -189,13 +208,21 @@
         ? MARGIN
         : away.edge === "right"
           ? window.innerWidth - width - MARGIN
-          : clamp(rect === null ? (window.innerWidth - width) / 2 : rect.left, width, window.innerWidth);
+          : clamp(
+              rect === null ? (window.innerWidth - width) / 2 : rect.left,
+              width,
+              window.innerWidth,
+            );
     var top =
       away.edge === "top"
         ? MARGIN
         : away.edge === "bottom"
           ? window.innerHeight - height - MARGIN
-          : clamp(rect === null ? (window.innerHeight - height) / 2 : rect.top, height, window.innerHeight);
+          : clamp(
+              rect === null ? (window.innerHeight - height) / 2 : rect.top,
+              height,
+              window.innerHeight,
+            );
     marker.style.transform = "translate(" + left + "px," + top + "px)";
   }
 
@@ -221,7 +248,7 @@
             right: rect.left + 2,
             top: rect.top,
             bottom: rect.top + Math.max(rect.height, 1),
-          })
+          }),
     );
     if (rect === null) {
       mark.element.style.display = "none";

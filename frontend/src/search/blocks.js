@@ -6,12 +6,40 @@
   var odr = (window.odr = window.odr || {});
 
   var inlineTags = {
-    A: true, ABBR: true, AUDIO: true, B: true, BDI: true, BDO: true,
-    BIG: true, BR: true, CITE: true, CODE: true, DATA: true, DEL: true,
-    DFN: true, EM: true, FONT: true, I: true, IMG: true, INS: true, KBD: true,
-    LABEL: true, MARK: true, Q: true, S: true, SAMP: true, SMALL: true,
-    SPAN: true, STRONG: true, SUB: true, SUP: true, TIME: true, U: true,
-    VAR: true, VIDEO: true, WBR: true,
+    A: true,
+    ABBR: true,
+    AUDIO: true,
+    B: true,
+    BDI: true,
+    BDO: true,
+    BIG: true,
+    BR: true,
+    CITE: true,
+    CODE: true,
+    DATA: true,
+    DEL: true,
+    DFN: true,
+    EM: true,
+    FONT: true,
+    I: true,
+    IMG: true,
+    INS: true,
+    KBD: true,
+    LABEL: true,
+    MARK: true,
+    Q: true,
+    S: true,
+    SAMP: true,
+    SMALL: true,
+    SPAN: true,
+    STRONG: true,
+    SUB: true,
+    SUP: true,
+    TIME: true,
+    U: true,
+    VAR: true,
+    VIDEO: true,
+    WBR: true,
   };
 
   // Whether an element flows inline, from its own style, the one class the
@@ -31,7 +59,9 @@
       return false;
     }
     var name = element.nodeName;
-    return inlineTags[name] === true || (name.indexOf("-") !== -1 && name !== "X-P");
+    return (
+      inlineTags[name] === true || (name.indexOf("-") !== -1 && name !== "X-P")
+    );
   }
 
   // The box a node flows in. Text under one reads as a run; text under two
@@ -84,13 +114,15 @@
             ? NodeFilter.FILTER_ACCEPT
             : NodeFilter.FILTER_SKIP;
         },
-      }
+      },
     );
   }
 
   /// The text a node the walker visits stands for.
   function textOf(node, options) {
-    return node.nodeType === Node.TEXT_NODE ? node.nodeValue : options.atom(node);
+    return node.nodeType === Node.TEXT_NODE
+      ? node.nodeValue
+      : options.atom(node);
   }
 
   /// Every block under @p root: its text, and the piece of it each node the

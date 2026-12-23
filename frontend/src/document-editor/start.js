@@ -111,26 +111,26 @@
     var view = viewAdapter();
     var nearest = null;
     var least = Infinity;
-    text.querySelectorAll(
-      view ? "x-p[data-odr-source-id]" : "x-p[data-odr-id]"
-    ).forEach(function (paragraph) {
-      var box = paragraph.getBoundingClientRect();
-      if (
-        box.height === 0 ||
-        paragraph.closest("aside,.odr-text-frame") !== null ||
-        (view && view.mapping(paragraph).start > 0)
-      ) {
-        return;
-      }
-      var away = Math.hypot(
-        Math.max(box.left - event.clientX, 0, event.clientX - box.right),
-        Math.max(box.top - event.clientY, 0, event.clientY - box.bottom)
-      );
-      if (away < least) {
-        nearest = paragraph;
-        least = away;
-      }
-    });
+    text
+      .querySelectorAll(view ? "x-p[data-odr-source-id]" : "x-p[data-odr-id]")
+      .forEach(function (paragraph) {
+        var box = paragraph.getBoundingClientRect();
+        if (
+          box.height === 0 ||
+          paragraph.closest("aside,.odr-text-frame") !== null ||
+          (view && view.mapping(paragraph).start > 0)
+        ) {
+          return;
+        }
+        var away = Math.hypot(
+          Math.max(box.left - event.clientX, 0, event.clientX - box.right),
+          Math.max(box.top - event.clientY, 0, event.clientY - box.bottom),
+        );
+        if (away < least) {
+          nearest = paragraph;
+          least = away;
+        }
+      });
     return nearest;
   }
 
@@ -248,7 +248,8 @@
     if (slideTemplates().length === 0) {
       return null;
     }
-    var slide = request.page === undefined ? gesturePage() : pages()[request.page];
+    var slide =
+      request.page === undefined ? gesturePage() : pages()[request.page];
     return slide === undefined ? null : slide;
   }
 
@@ -399,7 +400,7 @@
       fragment.querySelectorAll("[data-odr-id]"),
       function (element) {
         return element.tagName !== "X-S" && element.tagName !== "X-P";
-      }
+      },
     );
     if (
       whole.length === 0 ||
@@ -544,9 +545,11 @@
       };
       image.x = request.x === undefined ? centred("width") : request.x;
       image.y = request.y === undefined ? centred("height") : request.y;
-      if (![image.x, image.y].every(function (length) {
-        return typeof length === "string" && FIXED_LENGTH.test(length);
-      })) {
+      if (
+        ![image.x, image.y].every(function (length) {
+          return typeof length === "string" && FIXED_LENGTH.test(length);
+        })
+      ) {
         odr.editing.refuse("unsupportedEdit", detail);
         return false;
       }
@@ -686,7 +689,7 @@
         ? (rows ? insertRowsAt : insertColumnsAt)(
             table,
             request.after ? start + span : start,
-            count
+            count,
           )
         : deleteCellsAt(table, rows, start, span);
       if (step === null) {
@@ -699,9 +702,10 @@
       var landing = null;
       if (!inserts) {
         grid = tableGrid(table);
-        landing = grid[Math.min(row, grid.length - 1)][
-          Math.min(column, grid[0].length - 1)
-        ].cell.querySelector("x-p");
+        landing =
+          grid[Math.min(row, grid.length - 1)][
+            Math.min(column, grid[0].length - 1)
+          ].cell.querySelector("x-p");
       } else {
         landing = made.length > 0 ? byId(made[0]) : cell.querySelector("x-p");
       }
@@ -772,7 +776,9 @@
   function selectionInText(selection) {
     if (!selection.isCollapsed) {
       var view = viewAdapter();
-      var range = view ? view.inputRange(selection.getRangeAt(0)) : selection.getRangeAt(0);
+      var range = view
+        ? view.inputRange(selection.getRangeAt(0))
+        : selection.getRangeAt(0);
       var frame = range ? wholeIn(range) : null;
       if (frame !== null) {
         return { frame: idOf(frame) };
@@ -858,7 +864,7 @@
       return element === null ? [] : [element];
     }
     return Array.prototype.slice.call(
-      document.querySelectorAll('[data-odr-source-id="' + String(id) + '"]')
+      document.querySelectorAll('[data-odr-source-id="' + String(id) + '"]'),
     );
   }
 
@@ -878,8 +884,15 @@
     }
     if (selection.ranges === undefined) {
       // on a slide, but in none of its text
-      var slide = document.querySelector('[data-odr-page="' + String(selection.slide) + '"]');
-      return { ranges: ranges, caret: caret, boxes: slide === null ? [] : [slide], target: slide };
+      var slide = document.querySelector(
+        '[data-odr-page="' + String(selection.slide) + '"]',
+      );
+      return {
+        ranges: ranges,
+        caret: caret,
+        boxes: slide === null ? [] : [slide],
+        target: slide,
+      };
     }
     selection.ranges.forEach(function (range) {
       var anchor = shownPoint(range.anchor);
@@ -905,7 +918,8 @@
       // a view lays its pages out from the start, so what it has not is below
       return { ranges: ranges, caret: caret, away: "bottom" };
     }
-    var target = at === null ? null : at[0].nodeType === 1 ? at[0] : at[0].parentElement;
+    var target =
+      at === null ? null : at[0].nodeType === 1 ? at[0] : at[0].parentElement;
     return { ranges: ranges, caret: caret, target: target };
   }
 
@@ -1133,7 +1147,11 @@
         }
         var taken = done[done.length - 1].gesture;
         var steps = [];
-        for (var at = done.length - 1; at >= 0 && done[at].gesture === taken; --at) {
+        for (
+          var at = done.length - 1;
+          at >= 0 && done[at].gesture === taken;
+          --at
+        ) {
           steps.unshift(done[at]);
         }
         var inverse = odr.editing.isConnected() ? inverseOf(steps) : [];
@@ -1182,7 +1200,10 @@
           odr.editing.refuse("unsupportedEdit", null);
           return false;
         }
-        while (undone.length > 0 && undone[undone.length - 1].gesture === given) {
+        while (
+          undone.length > 0 &&
+          undone[undone.length - 1].gesture === given
+        ) {
           var step = undone.pop();
           applyAgain(step);
           done.push(step);

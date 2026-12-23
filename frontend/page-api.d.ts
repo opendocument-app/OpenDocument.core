@@ -188,8 +188,7 @@ export interface EditingCapabilities {
 /** The point that stays in place while the zoom changes, in CSS pixels of the
  * window. Left out, the top of the window stays. */
 export type ZoomFocus =
-  | { x: number; y: number }
-  | { clientX: number; clientY: number };
+  { x: number; y: number } | { clientX: number; clientY: number };
 
 /** A box in CSS pixels of the window. */
 export interface ViewportRect {

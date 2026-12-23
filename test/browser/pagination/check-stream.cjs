@@ -27,7 +27,11 @@ run(async ({ page }) => {
         window.streamed.push(message);
         // a session that takes everything, answering after the task
         setTimeout(() =>
-          odr.editing.receive({ type: "ack", id: message.id, revision: ++revision }),
+          odr.editing.receive({
+            type: "ack",
+            id: message.id,
+            revision: ++revision,
+          }),
         );
       },
     });
@@ -35,8 +39,9 @@ run(async ({ page }) => {
   const caretAt = (paragraph, offset) =>
     doc.evaluate(
       ([paragraph, offset]) => {
-        const run = odr.documentView.source.querySelectorAll("x-p")[paragraph]
-          .querySelector("x-s[data-odr-id]");
+        const run = odr.documentView.source
+          .querySelectorAll("x-p")
+          [paragraph].querySelector("x-s[data-odr-id]");
         document.body.focus();
         odr.documentView.restore({
           anchor: { element: run, offset },
@@ -45,7 +50,8 @@ run(async ({ page }) => {
       },
       [paragraph, offset],
     );
-  const settle = () => doc.evaluate(() => new Promise((r) => setTimeout(r, 20)));
+  const settle = () =>
+    doc.evaluate(() => new Promise((r) => setTimeout(r, 20)));
 
   await caretAt(0, 2);
   await page.keyboard.insertText("😀 ");
@@ -59,7 +65,8 @@ run(async ({ page }) => {
   await page.keyboard.press("Backspace");
   await settle();
   await doc.evaluate(() => {
-    const run = odr.documentView.source.querySelectorAll("x-p")[0]
+    const run = odr.documentView.source
+      .querySelectorAll("x-p")[0]
       .querySelector("x-s[data-odr-id]");
     odr.documentView.restore({
       anchor: { element: run, offset: 0 },
@@ -123,10 +130,20 @@ run(async ({ page }) => {
     })),
   }));
   assert.equal(snapshot.revision, snapshot.transactions.length);
-  assert(snapshot.transactions.some((t) => t.ops.some((op) => op.op === "splitParagraph")));
-  assert(snapshot.transactions.some((t) => t.ops.some((op) => op.op === "mergeParagraph")));
+  assert(
+    snapshot.transactions.some((t) =>
+      t.ops.some((op) => op.op === "splitParagraph"),
+    ),
+  );
+  assert(
+    snapshot.transactions.some((t) =>
+      t.ops.some((op) => op.op === "mergeParagraph"),
+    ),
+  );
   fs.writeFileSync(process.argv[2], JSON.stringify(snapshot));
   console.log(
-    "PASS " + snapshot.transactions.length + " transactions streamed and acknowledged",
+    "PASS " +
+      snapshot.transactions.length +
+      " transactions streamed and acknowledged",
   );
 });

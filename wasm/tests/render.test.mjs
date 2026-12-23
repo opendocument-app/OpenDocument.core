@@ -1,21 +1,30 @@
-import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
 
-import { Odr, OdrError, fixture, minimalOds, minimalOdt, minimalPdf } from './helper.mjs';
+import {
+  Odr,
+  OdrError,
+  fixture,
+  minimalOds,
+  minimalOdt,
+  minimalPdf,
+} from "./helper.mjs";
 
-describe('render', () => {
+describe("render", () => {
   let odr;
   before(async () => {
     odr = await Odr();
   });
   after(() => odr.closeAll());
 
-  it('rejects invalid numeric config and view indices', () => {
+  it("rejects invalid numeric config and view indices", () => {
     const bytes = minimalOdt();
     for (const invalid of [-1, 0.5, NaN, Infinity, 2 ** 64]) {
       for (const config of [
-        { pageRangeBegin: invalid }, { pageRangeEnd: invalid },
-        { viewportWidth: invalid }, { spreadsheetStyleBuffer: invalid },
+        { pageRangeBegin: invalid },
+        { pageRangeEnd: invalid },
+        { viewportWidth: invalid },
+        { spreadsheetStyleBuffer: invalid },
         { spreadsheetCellLimit: invalid },
         { spreadsheetLimit: { rows: invalid, columns: 1 } },
         { spreadsheetLimit: { rows: 1, columns: invalid } },
@@ -34,7 +43,7 @@ describe('render', () => {
     }
   });
 
-  it('passes pagination options to the rendered view', () => {
+  it("passes pagination options to the rendered view", () => {
     const doc = odr.open(minimalOdt(), {
       textDocumentPagination: true,
       textDocumentPageBreaks: false,
@@ -54,8 +63,8 @@ describe('render', () => {
     }
   });
 
-  it('renders a view to self-contained html', () => {
-    const doc = odr.open(fixture('mixed-layout.odt'));
+  it("renders a view to self-contained html", () => {
+    const doc = odr.open(fixture("mixed-layout.odt"));
     try {
       const views = doc.listViews();
       assert.equal(views.length, 1);
@@ -64,9 +73,9 @@ describe('render', () => {
       assert.ok(Math.abs(pageSize.width - 595.3) < 1, pageSize.width);
       assert.ok(Math.abs(pageSize.height - 841.9) < 1, pageSize.height);
       assert.deepEqual(view, {
-        name: 'document',
+        name: "document",
         index: 0,
-        path: 'document.html',
+        path: "document.html",
         kind: odr.enums.HtmlViewKind.document,
       });
 
@@ -80,7 +89,7 @@ describe('render', () => {
       assert.deepEqual(externalResources, []);
       for (const [, src] of html.matchAll(/<img[^>]+src="([^"]*)"/g)) {
         assert.ok(
-          src.startsWith('data:'),
+          src.startsWith("data:"),
           `image src is not inline, so a blob: iframe would 404 on it: ${src}`,
         );
       }
@@ -89,8 +98,8 @@ describe('render', () => {
     }
   });
 
-  it('renders bytes built in memory, with no file involved', () => {
-    const doc = odr.open(minimalOdt('hello from a buffer'));
+  it("renders bytes built in memory, with no file involved", () => {
+    const doc = odr.open(minimalOdt("hello from a buffer"));
     try {
       assert.match(doc.render(0).html, /hello from a buffer/);
     } finally {
@@ -98,28 +107,31 @@ describe('render', () => {
     }
   });
 
-  it('reads a view back through the virtual filesystem', () => {
-    const doc = odr.open(fixture('mixed-layout.odt'));
+  it("reads a view back through the virtual filesystem", () => {
+    const doc = odr.open(fixture("mixed-layout.odt"));
     try {
       const rendered = doc.render(0).html;
-      const { bytes, mimeType } = doc.read('document.html');
+      const { bytes, mimeType } = doc.read("document.html");
 
-      assert.equal(mimeType, 'text/html');
+      assert.equal(mimeType, "text/html");
       assert.ok(bytes instanceof Uint8Array);
-      assert.equal(Buffer.from(bytes).toString('utf8'), rendered);
+      assert.equal(Buffer.from(bytes).toString("utf8"), rendered);
     } finally {
       doc.close();
     }
   });
 
-  it('reports an unknown path rather than returning empty bytes', () => {
-    const doc = odr.open(fixture('mixed-layout.odt'));
+  it("reports an unknown path rather than returning empty bytes", () => {
+    const doc = odr.open(fixture("mixed-layout.odt"));
     try {
-      assert.throws(() => doc.read('nope.html'), (e) => {
-        assert.ok(e instanceof OdrError);
-        assert.equal(e.name, 'FileNotFound');
-        return true;
-      });
+      assert.throws(
+        () => doc.read("nope.html"),
+        (e) => {
+          assert.ok(e instanceof OdrError);
+          assert.equal(e.name, "FileNotFound");
+          return true;
+        },
+      );
     } finally {
       doc.close();
     }
@@ -127,31 +139,36 @@ describe('render', () => {
 
   // The C++ suite covers where the floor lands; this only proves the sides
   // cross the binding as css lengths, omitted ones staying omitted.
-  it('honours a minimum content margin', () => {
-    const plain = odr.open(fixture('mixed-layout.odt'));
-    const inset = odr.open(fixture('mixed-layout.odt'), {
-      minContentMargin: { top: '12px', left: '1cm' },
+  it("honours a minimum content margin", () => {
+    const plain = odr.open(fixture("mixed-layout.odt"));
+    const inset = odr.open(fixture("mixed-layout.odt"), {
+      minContentMargin: { top: "12px", left: "1cm" },
     });
     try {
-      assert.ok(!plain.render(0).html.includes(':root{--odr-min-margin'));
+      assert.ok(!plain.render(0).html.includes(":root{--odr-min-margin"));
       const html = inset.render(0).html;
       assert.ok(
-        html.includes(':root{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}'),
+        html.includes(
+          ":root{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}",
+        ),
       );
-      assert.ok(!html.includes('--odr-min-margin-right:'));
+      assert.ok(!html.includes("--odr-min-margin-right:"));
     } finally {
       plain.close();
       inset.close();
     }
   });
 
-  it('honours a config passed at open', () => {
-    const plain = odr.open(fixture('mixed-layout.odt'));
-    const editable = odr.open(fixture('mixed-layout.odt'), { editable: true });
+  it("honours a config passed at open", () => {
+    const plain = odr.open(fixture("mixed-layout.odt"));
+    const editable = odr.open(fixture("mixed-layout.odt"), { editable: true });
     try {
       // `editable` writes the address the mode needs; the mode writes the
       // `contenteditable`.
-      assert.doesNotMatch(plain.render(0).html, /<x-[^>]*\sdata-odr-id="[^"]+"/);
+      assert.doesNotMatch(
+        plain.render(0).html,
+        /<x-[^>]*\sdata-odr-id="[^"]+"/,
+      );
       assert.match(editable.render(0).html, /<x-[^>]*\sdata-odr-id="[^"]+"/);
     } finally {
       plain.close();
@@ -159,35 +176,42 @@ describe('render', () => {
     }
   });
 
-  it('takes fonts from the sources a host orders', () => {
-    const doc = odr.open(fixture('mixed-layout.odt'), {
+  it("takes fonts from the sources a host orders", () => {
+    const doc = odr.open(fixture("mixed-layout.odt"), {
       fontSources: [
         {
-          type: 'faces',
+          type: "faces",
           faces: [
-            { family: 'Brand', url: 'https://example.com/b.woff2', weight: 'bold', style: 'italic' },
+            {
+              family: "Brand",
+              url: "https://example.com/b.woff2",
+              weight: "bold",
+              style: "italic",
+            },
           ],
         },
-        { type: 'system' },
+        { type: "system" },
       ],
     });
     try {
       assert.ok(
-        doc.render(0).html.includes(
-          "@font-face{font-family:'Brand';font-weight:bold;font-style:italic;" +
-            "src:url('https://example.com/b.woff2')",
-        ),
+        doc
+          .render(0)
+          .html.includes(
+            "@font-face{font-family:'Brand';font-weight:bold;font-style:italic;" +
+              "src:url('https://example.com/b.woff2')",
+          ),
       );
     } finally {
       doc.close();
     }
   });
 
-  it('honours a frame prompt', () => {
-    const plain = odr.open(fixture('mixed-layout.odt'), { editable: true });
-    const worded = odr.open(fixture('mixed-layout.odt'), {
+  it("honours a frame prompt", () => {
+    const plain = odr.open(fixture("mixed-layout.odt"), { editable: true });
+    const worded = odr.open(fixture("mixed-layout.odt"), {
       editable: true,
-      editingFramePrompt: 'Tippen',
+      editingFramePrompt: "Tippen",
     });
     try {
       assert.doesNotMatch(plain.render(0).html, /data-odr-frame-prompt="/);
@@ -198,34 +222,38 @@ describe('render', () => {
     }
   });
 
-  it('honours a page layout', () => {
+  it("honours a page layout", () => {
     const column = odr.open(minimalOds());
     const single = odr.open(minimalOds(), {
       pageLayout: odr.enums.HtmlPageLayout.single,
     });
     try {
       // the attribute, not the name: the page script names it too
-      assert.ok(!column.render(0).html.includes('data-odr-page-layout="single"'));
-      assert.ok(single.render(0).html.includes('data-odr-page-layout="single"'));
+      assert.ok(
+        !column.render(0).html.includes('data-odr-page-layout="single"'),
+      );
+      assert.ok(
+        single.render(0).html.includes('data-odr-page-layout="single"'),
+      );
     } finally {
       column.close();
       single.close();
     }
   });
 
-  it('runs the pages edge to edge without page borders', () => {
+  it("runs the pages edge to edge without page borders", () => {
     const framed = odr.open(minimalPdf());
     const borderless = odr.open(minimalPdf(), { pageBorders: false });
     try {
-      assert.ok(!framed.render(0).html.includes('body .odr-page{'));
-      assert.ok(borderless.render(0).html.includes('body .odr-page{'));
+      assert.ok(!framed.render(0).html.includes("body .odr-page{"));
+      assert.ok(borderless.render(0).html.includes("body .odr-page{"));
     } finally {
       framed.close();
       borderless.close();
     }
   });
 
-  it('draws the grid past the content unless asked not to', () => {
+  it("draws the grid past the content unless asked not to", () => {
     const grid = odr.open(minimalOds());
     const plain = odr.open(minimalOds(), { spreadsheetGrid: false });
     try {
@@ -238,7 +266,7 @@ describe('render', () => {
     }
   });
 
-  it('carries the page module where a sheet edits', () => {
+  it("carries the page module where a sheet edits", () => {
     const withFormula = new TextEncoder().encode(
       '<?xml version="1.0" encoding="UTF-8"?>' +
         '<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"' +
@@ -248,8 +276,8 @@ describe('render', () => {
         '<office:body><office:spreadsheet><table:table table:name="s"><table:table-row>' +
         '<table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell>' +
         '<table:table-cell table:formula="of:=[.A1]*2" office:value-type="float" office:value="2">' +
-        '<text:p>2</text:p></table:table-cell>' +
-        '</table:table-row></table:table></office:spreadsheet></office:body></office:document>',
+        "<text:p>2</text:p></table:table-cell>" +
+        "</table:table-row></table:table></office:spreadsheet></office:body></office:document>",
     );
     const carries = (bytes, editable) => {
       const doc = odr.open(bytes, { editable });

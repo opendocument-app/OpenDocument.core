@@ -1,2 +1,6 @@
-mark{background:#ff0}
-mark.current{background:orange}
+mark {
+  background: #ff0;
+}
+mark.current {
+  background: orange;
+}

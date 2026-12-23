@@ -228,14 +228,18 @@
   /// and not in a run.
   function leadsNothing(paragraph) {
     var selection = window.getSelection();
-    if (selection.rangeCount === 0 || !paragraph.contains(selection.focusNode)) {
+    if (
+      selection.rangeCount === 0 ||
+      !paragraph.contains(selection.focusNode)
+    ) {
       return showsNothing(paragraph);
     }
     var ahead = document.createRange();
     ahead.setStart(paragraph, 0);
     ahead.setEnd(selection.focusNode, selection.focusOffset);
     return (
-      !holdsContent(ahead) && ahead.cloneContents().querySelector("img") === null
+      !holdsContent(ahead) &&
+      ahead.cloneContents().querySelector("img") === null
     );
   }
 
@@ -253,7 +257,7 @@
     }
     return boundary(
       { run: last === undefined ? null : last, paragraph: from },
-      { run: first === undefined ? null : first, paragraph: to }
+      { run: first === undefined ? null : first, paragraph: to },
     );
   }
 
@@ -355,7 +359,9 @@
   /// is what a browser lacking `getTargetRanges` leaves us.
   function rangeOf(event) {
     var ranges =
-      typeof event.getTargetRanges === "function" ? event.getTargetRanges() : [];
+      typeof event.getTargetRanges === "function"
+        ? event.getTargetRanges()
+        : [];
     var range = ranges.length === 1 ? ranges[0] : undefined;
     if (range === undefined) {
       var selection = window.getSelection();
@@ -441,7 +447,7 @@
       fragment.querySelectorAll("[data-odr-id],img," + FIELD),
       function (element) {
         return element.nodeName !== "X-S" || element.textContent !== "";
-      }
+      },
     );
     if (shown.length !== 1 || shown[0].nodeName !== "BR") {
       return null;
@@ -611,7 +617,7 @@
     var view = viewAdapter();
     if (view && node !== null) {
       var point = view.sourceBoundary(
-        view.sourcePoint(node, selection.anchorOffset)
+        view.sourcePoint(node, selection.anchorOffset),
       );
       node = point && point[0];
     }

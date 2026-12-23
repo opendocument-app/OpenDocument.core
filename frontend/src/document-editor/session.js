@@ -105,8 +105,7 @@
   function takeBack(step) {
     var made = madeBy(step).map(function (id) {
       var element =
-        addressed(id) ||
-        document.querySelector('[data-odr-page="' + id + '"]');
+        addressed(id) || document.querySelector('[data-odr-page="' + id + '"]');
       if (element !== null) {
         leaving(element);
       }
@@ -138,9 +137,19 @@
       case "setText":
         return { op: "setText", id: op.id, from: op.text, text: op.from };
       case "insertText":
-        return { op: "deleteText", id: op.id, offset: op.offset, text: op.text };
+        return {
+          op: "deleteText",
+          id: op.id,
+          offset: op.offset,
+          text: op.text,
+        };
       case "deleteText":
-        return { op: "insertText", id: op.id, offset: op.offset, text: op.text };
+        return {
+          op: "insertText",
+          id: op.id,
+          offset: op.offset,
+          text: op.text,
+        };
       case "insertRun":
       case "insertLineBreak":
       case "insertImage":
@@ -158,14 +167,27 @@
       case "removeSlide":
         return { op: "restoreElement", id: op.page };
       case "moveSlide":
-        return { op: "moveSlide", page: op.page, from: op.index, index: op.from };
+        return {
+          op: "moveSlide",
+          page: op.page,
+          from: op.index,
+          index: op.from,
+        };
       case "splitParagraph": {
-        var merge = { op: "mergeParagraph", paragraph: op.paragraph, next: op.id };
+        var merge = {
+          op: "mergeParagraph",
+          paragraph: op.paragraph,
+          next: op.id,
+        };
         merges.set(merge, op.after === undefined ? null : op.after);
         return merge;
       }
       case "mergeParagraph": {
-        var split = { op: "splitParagraph", paragraph: op.paragraph, id: op.next };
+        var split = {
+          op: "splitParagraph",
+          paragraph: op.paragraph,
+          id: op.next,
+        };
         var after = merges.get(op);
         if (after !== undefined && after !== null) {
           split.after = after;
@@ -213,14 +235,14 @@
           op.id,
           at,
           op.op === "deleteText" ? op.text : "",
-          null
+          null,
         );
         var text = run.textContent;
         return setRunText(
           run,
           op.op === "insertText"
             ? text.slice(0, at) + op.text + text.slice(at)
-            : text.slice(0, at) + text.slice(at + op.text.length)
+            : text.slice(0, at) + text.slice(at + op.text.length),
         );
       }
       case "insertRun":
@@ -243,7 +265,7 @@
           op.rows,
           op.columns,
           op.id,
-          op.paragraphs
+          op.paragraphs,
         );
       case "insertRows":
       case "insertColumns":
@@ -254,7 +276,7 @@
         return insertStroke(
           op.page === undefined ? byId(op.paragraph) : pageById(op.page),
           op,
-          op.id
+          op.id,
         );
       case "insertImage":
         if (op.page !== undefined) {
@@ -569,7 +591,12 @@
           result[at] =
             earlier.op === "insertRun"
               ? withText(earlier, after)
-              : { op: "setText", id: op.id, from: textBefore(earlier), text: after };
+              : {
+                  op: "setText",
+                  id: op.id,
+                  from: textBefore(earlier),
+                  text: after,
+                };
           continue;
         }
       }

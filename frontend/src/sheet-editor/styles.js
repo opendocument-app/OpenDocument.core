@@ -22,7 +22,7 @@
   /// `#rrggbb` for a computed `rgb(…)`, null for a transparent one.
   function hexOf(computed) {
     var match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(
-      computed
+      computed,
     );
     if (match === null || (match[4] !== undefined && Number(match[4]) === 0)) {
       return null;
@@ -79,7 +79,7 @@
     var source = toOklab(
       parseInt(hex.slice(1, 3), 16),
       parseInt(hex.slice(3, 5), 16),
-      parseInt(hex.slice(5, 7), 16)
+      parseInt(hex.slice(5, 7), 16),
     );
     var t = 1 - source[0];
     var lab = [
@@ -140,7 +140,8 @@
     var align = getComputedStyle(holdersOf(cell)[0]).textAlign;
     return {
       bold: weight === "bold" || Number(weight) >= 600,
-      italic: computed.fontStyle === "italic" || computed.fontStyle === "oblique",
+      italic:
+        computed.fontStyle === "italic" || computed.fontStyle === "oblique",
       underline: lines.indexOf("underline") !== -1,
       strikethrough: lines.indexOf("line-through") !== -1,
       color: hexOf(computed.color),
@@ -224,7 +225,7 @@
   /// alignment, and a fill carries the colour the dark sheet paints.
   function paintCell(cell, style) {
     var texts = [cell].concat(
-      Array.prototype.slice.call(cell.querySelectorAll("x-p,x-s"))
+      Array.prototype.slice.call(cell.querySelectorAll("x-p,x-s")),
     );
     var runs = cell.querySelectorAll("x-s");
     var holders = holdersOf(cell);
@@ -238,9 +239,7 @@
       }
       if (style.color !== undefined) {
         node.style.color =
-          style.color === null
-            ? odr.editing.automaticColor(node)
-            : style.color;
+          style.color === null ? odr.editing.automaticColor(node) : style.color;
       }
       if (style.size !== undefined) {
         node.style.fontSize = style.size;
@@ -268,14 +267,16 @@
     }
     if (style.align !== undefined) {
       // null follows the value type, also after a later write changes it
-      holders.concat(holders[0] === cell ? [] : [cell]).forEach(function (node) {
-        node.style.textAlign =
-          style.align !== null
-            ? style.align
-            : node === cell
-              ? "var(--odr-align-by-type)"
-              : "inherit";
-      });
+      holders
+        .concat(holders[0] === cell ? [] : [cell])
+        .forEach(function (node) {
+          node.style.textAlign =
+            style.align !== null
+              ? style.align
+              : node === cell
+                ? "var(--odr-align-by-type)"
+                : "inherit";
+        });
     }
     if (style.fill !== undefined) {
       var fill = style.fill === null ? "transparent" : style.fill;
@@ -284,14 +285,18 @@
         cell.style.setProperty("--odr-auto-color", "inherit");
       } else {
         var rgb = parseInt(style.fill.slice(1), 16);
-        var dark = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) +
-          114 * (rgb & 255) < 128000;
-        cell.style.setProperty("--odr-auto-color", dark ? "#ffffff" : "initial");
+        var dark =
+          299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255) <
+          128000;
+        cell.style.setProperty(
+          "--odr-auto-color",
+          dark ? "#ffffff" : "initial",
+        );
       }
       cell.style.setProperty("--odr-fill", fill);
       cell.style.setProperty(
         "--odr-dark-fill",
-        style.fill === null ? "transparent" : darkFill(style.fill)
+        style.fill === null ? "transparent" : darkFill(style.fill),
       );
     }
   }

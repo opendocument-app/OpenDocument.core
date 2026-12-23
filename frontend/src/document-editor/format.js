@@ -221,10 +221,7 @@
             return false;
           }
         } else if (key === "size") {
-          if (
-            !FIXED_LENGTH.test(style.size) ||
-            !(parseFloat(style.size) > 0)
-          ) {
+          if (!FIXED_LENGTH.test(style.size) || !(parseFloat(style.size) > 0)) {
             return false;
           }
         } else if (toggles.indexOf(key) !== -1) {
@@ -586,8 +583,8 @@
             shown === undefined
               ? current.type
               : isOrdered(shown.format)
-              ? "ordered"
-              : "unordered",
+                ? "ordered"
+                : "unordered",
           level: level,
         };
         if (current.style !== undefined) {
@@ -898,7 +895,7 @@
         },
         end: caret,
       },
-      mark
+      mark,
     );
     if (marked === null) {
       return caret;
@@ -1281,7 +1278,7 @@
           frame.querySelectorAll("x-p"),
           function (paragraph) {
             return paragraph.textContent === "";
-          }
+          },
         );
         frame.classList.toggle("odr-text-frame-empty", empty);
       });

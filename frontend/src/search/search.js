@@ -42,7 +42,10 @@
   // `toLowerCase` of the whole text, which is far faster. A `\n` is where the
   // text of a block ends, so it stays.
   function foldText(text) {
-    return text.replace(characters, foldCharacter).replace(/\t/g, " ").toLowerCase();
+    return text
+      .replace(characters, foldCharacter)
+      .replace(/\t/g, " ")
+      .toLowerCase();
   }
 
   // `viewport.js` keeps the index text folded, because only a search reads it.
@@ -62,8 +65,12 @@
     var map = [];
     for (var i = 0; i < text.length; ++i) {
       var unit = text.charCodeAt(i);
-      var pair = unit >= 0xd800 && unit <= 0xdbff && i + 1 < text.length &&
-        text.charCodeAt(i + 1) >= 0xdc00 && text.charCodeAt(i + 1) <= 0xdfff;
+      var pair =
+        unit >= 0xd800 &&
+        unit <= 0xdbff &&
+        i + 1 < text.length &&
+        text.charCodeAt(i + 1) >= 0xdc00 &&
+        text.charCodeAt(i + 1) <= 0xdfff;
       var character = foldCharacter(pair ? text.substr(i, 2) : text[i]);
       for (var j = 0; j < character.length; ++j) {
         map.push(i);
@@ -231,7 +238,8 @@
     for (var i = 0; i < hits.length; ++i) {
       total += weight(hits[i]);
     }
-    current = currentEntry === null ? -1 : placeOf(currentEntry) + currentOrdinal;
+    current =
+      currentEntry === null ? -1 : placeOf(currentEntry) + currentOrdinal;
   }
 
   function resolveDone(found) {
@@ -377,7 +385,11 @@
   }
 
   function step(delta, next) {
-    if (next !== undefined && next !== null && fold(String(next)).text !== keyword) {
+    if (
+      next !== undefined &&
+      next !== null &&
+      fold(String(next)).text !== keyword
+    ) {
       return odr.search(next);
     }
     if (total === 0) {
@@ -417,7 +429,7 @@
   // pagination shows the source flow while marks are in it
   function searchState(active) {
     document.dispatchEvent(
-      new CustomEvent("odr-search-state", { detail: { active: active } })
+      new CustomEvent("odr-search-state", { detail: { active: active } }),
     );
   }
 
@@ -433,7 +445,9 @@
   // come with `odr.onSearchChange` and `odr.searchDone`.
   odr.search = function (text) {
     reset();
-    keyword = fold(text === undefined || text === null ? "" : String(text)).text;
+    keyword = fold(
+      text === undefined || text === null ? "" : String(text),
+    ).text;
     searchState(keyword !== "");
     if (keyword === "") {
       notify();

@@ -45,7 +45,7 @@ export interface TextStyle {
 
 /** What `Document.setParagraphStyle` states on a paragraph. */
 export interface ParagraphStyle {
-  align?: 'left' | 'center' | 'right' | 'justify';
+  align?: "left" | "center" | "right" | "justify";
   /** The left margin, a CSS length in a fixed unit; `null` takes the
    * paragraph's own away, which the page's `format` does not take. */
   indent?: string | null;
@@ -59,7 +59,7 @@ export interface ParagraphStyle {
  * `style` an ODF list style's name or a docx `w:numId`. Without a style a
  * neighbour's of the kind serves, else the document's default. */
 export interface ParagraphList {
-  type: 'ordered' | 'unordered';
+  type: "ordered" | "unordered";
   level: number;
   style?: string;
   /** What the levels of a list made for it are moved in by, a CSS length in a
@@ -72,14 +72,14 @@ export interface ParagraphList {
  * `\u0001` and a character of code N, stands for the counter of level N. */
 export interface ListLevel {
   format:
-    | 'none'
-    | 'bullet'
-    | 'decimal'
-    | 'decimal_zero'
-    | 'letter_lower'
-    | 'letter_upper'
-    | 'roman_lower'
-    | 'roman_upper';
+    | "none"
+    | "bullet"
+    | "decimal"
+    | "decimal_zero"
+    | "letter_lower"
+    | "letter_upper"
+    | "roman_lower"
+    | "roman_upper";
   label: string;
   start: number;
 }
@@ -115,22 +115,22 @@ export interface ListDefinition {
 export type ListLabel =
   | {
       format:
-        | 'decimal'
-        | 'decimal_zero'
-        | 'letter_lower'
-        | 'letter_upper'
-        | 'roman_lower'
-        | 'roman_upper';
+        | "decimal"
+        | "decimal_zero"
+        | "letter_lower"
+        | "letter_upper"
+        | "roman_lower"
+        | "roman_upper";
     }
   | { bullet: string };
 
 /** What `Document.setCellStyle` states on a cell: the keys of `TextStyle`
  * but `highlight`, and the cell's own ground and alignment. */
-export interface CellStyle extends Omit<TextStyle, 'highlight'> {
+export interface CellStyle extends Omit<TextStyle, "highlight"> {
   /** `null` takes a fill away. */
   fill?: string | null;
   /** `null` aligns by the value type. */
-  align?: 'left' | 'center' | 'right' | null;
+  align?: "left" | "center" | "right" | null;
 }
 
 export interface Capabilities {
@@ -312,7 +312,10 @@ export type HostCallback =
 /** What a page rendered with `hostOrigin` posts, as a JSON string: a callback, or the `answer` to
  * a call. */
 export type HostMessage =
-  | { type: "answer"; detail: { id: string | number; value?: unknown; error?: string } }
+  | {
+      type: "answer";
+      detail: { id: string | number; value?: unknown; error?: string };
+    }
   | { type: HostCallback; detail: unknown };
 
 /** What `odr.onReady` of a rendered page tells, and `odr.getCapabilities()`
@@ -483,7 +486,7 @@ export interface PdfImage {
 
 /** A run of text one show-text operator paints. */
 export interface PdfText {
-  kind: 'text';
+  kind: "text";
   /** Text space to user space, without the font size. */
   transform: PdfMatrix;
   /** `null` where the font the run names is not in the resources. */
@@ -503,7 +506,7 @@ export interface PdfText {
 
 /** A path one painting operator paints. */
 export interface PdfPath {
-  kind: 'path';
+  kind: "path";
   subpaths: PdfSubpath[];
   fill: boolean;
   stroke: boolean;
@@ -529,7 +532,7 @@ export interface PdfPath {
 
 /** An image painted by `Do` or written inline. */
 export interface PdfImageDraw {
-  kind: 'image';
+  kind: "image";
   /** The image's unit square to user space. */
   transform: PdfMatrix;
   alpha: number;
@@ -542,7 +545,7 @@ export interface PdfImageDraw {
 
 /** A shading painted over the clip by `sh`. */
 export interface PdfShadingFill {
-  kind: 'shading';
+  kind: "shading";
   /** Shading space to user space. */
   transform: PdfMatrix;
   alpha: number;
@@ -550,13 +553,14 @@ export interface PdfShadingFill {
 
 /** A transparency group, painted as a unit. */
 export interface PdfGroup {
-  kind: 'group';
+  kind: "group";
   content: PdfContent[];
   alpha: number;
 }
 
 /** One thing a page paints, in paint order. */
-export type PdfContent = PdfText | PdfPath | PdfImageDraw | PdfShadingFill | PdfGroup;
+export type PdfContent =
+  PdfText | PdfPath | PdfImageDraw | PdfShadingFill | PdfGroup;
 
 /**
  * A parsed pdf, read-only. It addresses its document's session, so closing
@@ -807,7 +811,12 @@ export declare class Document {
    * and leaves what it does not name.
    * @throws OdrError for a property it does not know
    */
-  setCellStyle(sheet: number, column: number, row: number, style: CellStyle): this;
+  setCellStyle(
+    sheet: number,
+    column: number,
+    row: number,
+    style: CellStyle,
+  ): this;
   /** `setCellStyle` on every cell of the row, also past what the file states. */
   setRowStyle(sheet: number, row: number, style: CellStyle): this;
   /** `setCellStyle` on every cell of the column, also past what the file states. */
@@ -885,7 +894,7 @@ export declare class Document {
    * How a paragraph's level of its list marks its items.
    * @throws OdrError `ValueNotStated` where it is in no list
    */
-  listLabel(id: number): ListLabel | { format: 'none' };
+  listLabel(id: number): ListLabel | { format: "none" };
   /**
    * Marks the items at a paragraph's level, in every list of its list's
    * style, with `label`: another number format for a numbered level,
@@ -991,7 +1000,10 @@ export declare class Odr {
    * sheet. Throws `UnsupportedFileType` for a type that cannot be created. */
   create(fileType: number, config?: HtmlConfig): Document;
   /** Applies to documents opened after the call. Null silences it again. */
-  setLogger(sink: ((level: number, message: string) => void) | null, level?: number): void;
+  setLogger(
+    sink: ((level: number, message: string) => void) | null,
+    level?: number,
+  ): void;
   /** Releases every open document; prefer closing them individually. */
   closeAll(): void;
 }

@@ -365,8 +365,7 @@
     var value = composing.prefix + text + composing.suffix;
     if (composing.source.textContent !== value)
       composing.source.textContent = value;
-    mappings.get(composing.view).end =
-      composing.prefix.length + text.length;
+    mappings.get(composing.view).end = composing.prefix.length + text.length;
   }
   odr.documentView = {
     source: source,

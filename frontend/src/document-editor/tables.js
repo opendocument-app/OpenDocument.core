@@ -41,7 +41,7 @@
         var cell = line.appendChild(document.createElement("td"));
         cell.setAttribute(
           "style",
-          "padding:0.097cm;border:0.5pt solid #000000;"
+          "padding:0.097cm;border:0.5pt solid #000000;",
         );
         var inner = cell.appendChild(document.createElement("x-p"));
         var made = paragraphs === undefined ? mint() : paragraphs[ids.length];
@@ -169,8 +169,8 @@
             emptyCell(
               owner.cell,
               owner.row === like ? owner.cell.colSpan : 1,
-              names.next()
-            )
+              names.next(),
+            ),
           );
         }
       }
@@ -219,10 +219,7 @@
     var grown = [];
     for (var r = 0; r < grid.length; ++r) {
       var owner = grid[r][like];
-      if (
-        owner.column < column &&
-        owner.column + owner.cell.colSpan > column
-      ) {
+      if (owner.column < column && owner.column + owner.cell.colSpan > column) {
         if (owner.row === r) {
           grown.push(owner.cell);
         }
@@ -243,7 +240,7 @@
       }
     }
     var columns = table.querySelectorAll(
-      ":scope > col, :scope > colgroup > col"
+      ":scope > col, :scope > colgroup > col",
     );
     var definitions = [];
     for (k = 0; columns.length > 0 && k < count; ++k) {
@@ -270,7 +267,7 @@
           var at = columns[like];
           at.parentNode.insertBefore(
             definition,
-            column < width ? columns[column] : at.nextSibling
+            column < width ? columns[column] : at.nextSibling,
           );
         });
       },
@@ -328,7 +325,7 @@
       }
     } else {
       var columns = table.querySelectorAll(
-        ":scope > col, :scope > colgroup > col"
+        ":scope > col, :scope > colgroup > col",
       );
       for (c = at; c < end && c < columns.length; ++c) {
         removed.push(columns[c]);
@@ -382,8 +379,10 @@
       step = deleteCellsAt(table, rows, at, op.count);
     }
     var made = step === null ? null : step.ops[0].paragraphs;
-    if (step === null || (made !== undefined && made.length !==
-        (op.paragraphs || []).length)) {
+    if (
+      step === null ||
+      (made !== undefined && made.length !== (op.paragraphs || []).length)
+    ) {
       throw new Error("a table edit this page cannot follow");
     }
     return step;

@@ -20,12 +20,15 @@ function fixture({ enabled = true, fit = "auto", width = "", pin = "" } = {}) {
       <div class="odr-pagination-original"><div class="odr-text-flow" id="source"><x-p>First paragraph</x-p><x-p>Second paragraph</x-p></div></div>
       ${template("root", 560)}${template("wide-first", 800)}${template("wide", 800)}
     </div>${["document-view.js", "pagination.js", "viewport.js"]
-      .map((name) => `<script>${read(name)}</script>`).join("")}`;
+      .map((name) => `<script>${read(name)}</script>`)
+      .join("")}`;
 }
 run(
   async ({ page }) => {
     async function load(options) {
-      await page.setContent('<iframe style="width:380px;height:700px;border:0"></iframe>');
+      await page.setContent(
+        '<iframe style="width:380px;height:700px;border:0"></iframe>',
+      );
       await page.locator("iframe").evaluate((frame, html) => {
         frame.srcdoc = html;
       }, fixture(options));
@@ -58,7 +61,9 @@ run(
         const wide = document.createElement("x-p");
         wide.setAttribute("data-odr-master-page", "wide");
         wide.textContent = "Wider layout";
-        odr.documentView.source.querySelector(".odr-text-flow").appendChild(wide);
+        odr.documentView.source
+          .querySelector(".odr-text-flow")
+          .appendChild(wide);
         odr.pagination.refresh();
       });
       await fitted(doc, 380, 832);
@@ -72,9 +77,13 @@ run(
       await fitted(doc, 380, 832);
     }
     const configured = await load({ enabled: false, width: 320 });
-    await configured.evaluate(() => odr.pagination.setOptions({ enabled: true }));
+    await configured.evaluate(() =>
+      odr.pagination.setOptions({ enabled: true }),
+    );
     await fitted(configured, 320);
-    await page.locator("iframe").evaluate((frame) => { frame.style.width = "500px"; });
+    await page.locator("iframe").evaluate((frame) => {
+      frame.style.width = "500px";
+    });
     await configured.waitForFunction(() => innerWidth === 500);
     await page.waitForTimeout(150);
     await fitted(configured, 320);
@@ -94,7 +103,9 @@ run(
     assert.equal(await pinned.evaluate(() => odr.getZoom()), 1.1);
     await pinned.evaluate(() => odr.resetZoom());
     await fitted(pinned);
-    console.log("PASS pagination iframe fitting, runtime toggles, mixed widths and zoom policy");
+    console.log(
+      "PASS pagination iframe fitting, runtime toggles, mixed widths and zoom policy",
+    );
   },
   { width: 1000 },
 );

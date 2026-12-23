@@ -44,10 +44,14 @@
       shared.history.push(entry);
       shared.undone = [];
       if (!shared.remote) {
-        shared.sent.remember(odr.editing.submit(entry.ops), entry.ops, function () {
-          entry.undo();
-          shared.history.splice(shared.history.lastIndexOf(entry), 1);
-        });
+        shared.sent.remember(
+          odr.editing.submit(entry.ops),
+          entry.ops,
+          function () {
+            entry.undo();
+            shared.history.splice(shared.history.lastIndexOf(entry), 1);
+          },
+        );
       }
     },
   };
@@ -102,7 +106,7 @@
     var last = others[others.length - 1];
     last.parentNode.insertBefore(
       table,
-      index < others.length ? others[index] : last.nextSibling
+      index < others.length ? others[index] : last.nextSibling,
     );
     followSheets();
   }
@@ -176,7 +180,7 @@
         },
         function () {
           takeSheet(table);
-        }
+        },
       );
       if (odr.chunks !== undefined) {
         table.querySelectorAll(".odr-chunk").forEach(function (chunk) {
@@ -206,7 +210,7 @@
         },
         function () {
           placeSheet(table, op.sheet);
-        }
+        },
       );
       return table;
     }
@@ -221,7 +225,7 @@
         },
         function () {
           placeSheet(table, op.sheet);
-        }
+        },
       );
     }
     return table;
@@ -266,7 +270,7 @@
       },
       function () {
         frame.remove();
-      }
+      },
     );
   }
 
@@ -297,7 +301,7 @@
       function () {
         // backwards, as each `next` is what stood there as it went
         taken.slice().reverse().forEach(putBack);
-      }
+      },
     );
   }
 
@@ -305,7 +309,7 @@
     var next = taken.next;
     taken.layer.insertBefore(
       taken.frame,
-      next !== null && next.parentNode === taken.layer ? next : null
+      next !== null && next.parentNode === taken.layer ? next : null,
     );
   }
 
@@ -332,7 +336,7 @@
         },
         function () {
           taken.frame.remove();
-        }
+        },
       );
       return true;
     }
@@ -340,7 +344,7 @@
       document.querySelectorAll(".odr-sheet-shapes > .odr-stroke[data-odr-id]"),
       function (one) {
         return strokeId(one) === op.id;
-      }
+      },
     );
     if (frame === undefined) {
       return false;
@@ -383,7 +387,7 @@
       return table === null ||
         event.target.closest(
           ".odr-sheet-head,.odr-sheet-row-header," +
-            ".odr-sheet-grid-ruler,.odr-sheet-grid-gutter"
+            ".odr-sheet-grid-ruler,.odr-sheet-grid-gutter",
         ) !== null
         ? null
         : layerOf(table);
@@ -404,10 +408,12 @@
       }
       var op = { op: kind };
       if (kind === "insertSheet") {
-        op.index = request.index === undefined ? current.index() + 1 : request.index;
+        op.index =
+          request.index === undefined ? current.index() + 1 : request.index;
         op.name = request.name;
       } else {
-        op.sheet = request.sheet === undefined ? current.index() : request.sheet;
+        op.sheet =
+          request.sheet === undefined ? current.index() : request.sheet;
         op.index = request.index;
       }
       var table = runSheetOp(op);
@@ -566,7 +572,7 @@
     return Promise.all(
       editors.map(function (editor) {
         return editor.loadFormulas();
-      })
+      }),
     ).then(function (loaded) {
       return loaded.indexOf(true) !== -1;
     });
@@ -593,7 +599,7 @@
         [],
         editors.map(function (editor) {
           return editor.pending();
-        })
+        }),
       );
     },
     // A cell nothing can commit must keep no overlay open over it.
@@ -614,7 +620,9 @@
         return false;
       }
       var entry = shared.history[shared.history.length - 1];
-      var inverse = shared.connected ? odr.editing.inverseOf(entry.ops, invertOp) : [];
+      var inverse = shared.connected
+        ? odr.editing.inverseOf(entry.ops, invertOp)
+        : [];
       if (inverse === null) {
         odr.editing.refuse("unsupportedEdit", { sheet: entry.sheet });
         return false;
@@ -636,11 +644,15 @@
       var entry = shared.undone.pop();
       shared.history.push(entry);
       entry.replay(entry.redo);
-      shared.sent.remember(odr.editing.submit(entry.ops), entry.ops, function () {
-        shared.history.splice(shared.history.lastIndexOf(entry), 1);
-        shared.undone.push(entry);
-        entry.undo();
-      });
+      shared.sent.remember(
+        odr.editing.submit(entry.ops),
+        entry.ops,
+        function () {
+          shared.history.splice(shared.history.lastIndexOf(entry), 1);
+          shared.undone.push(entry);
+          entry.undo();
+        },
+      );
       return true;
     },
     strokes: strokes,
@@ -664,7 +676,8 @@
       return active().presence();
     },
     resolveSelection: function (selection) {
-      var editor = selection.sheet === undefined ? null : editorOf(selection.sheet);
+      var editor =
+        selection.sheet === undefined ? null : editorOf(selection.sheet);
       return editor === null ? null : editor.resolveSelection(selection);
     },
     rebase: shared.sent.rebase,
@@ -683,7 +696,16 @@
     formats: function () {
       return document.body.getAttribute("data-odr-sheet-styles") === "false"
         ? []
-        : ["bold", "italic", "underline", "strikethrough", "color", "fill", "size", "align"];
+        : [
+            "bold",
+            "italic",
+            "underline",
+            "strikethrough",
+            "color",
+            "fill",
+            "size",
+            "align",
+          ];
     },
     supports: function (gesture) {
       if (/Sheet$/.test(gesture)) {

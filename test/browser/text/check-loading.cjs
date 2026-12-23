@@ -12,7 +12,9 @@ run(async ({ page }) => {
     await held;
     await route.continue();
   });
-  await page.goto("http://127.0.0.1:8734/composition.html", { waitUntil: "commit" });
+  await page.goto("http://127.0.0.1:8734/composition.html", {
+    waitUntil: "commit",
+  });
   await page.waitForFunction(() => window.odr?.editing);
   await page.evaluate(() => {
     odr.editing.enable();
