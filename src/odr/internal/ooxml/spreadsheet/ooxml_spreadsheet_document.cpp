@@ -2451,10 +2451,8 @@ public:
   frame_path(const ElementIdentifier element_id) const override {
     const pugi::xml_node properties =
         get_freeform(element_id).child("xdr:spPr");
-    const pugi::xml_node extent = properties.child("a:xfrm").child("a:ext");
     return read_custom_geometry(properties.child("a:custGeom"),
-                                extent.attribute("cx").as_double(0),
-                                extent.attribute("cy").as_double(0));
+                                properties.child("a:xfrm"));
   }
 
   [[nodiscard]] bool

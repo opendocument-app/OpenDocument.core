@@ -29,8 +29,8 @@ public final class Spreadsheet extends Document {
   }
 
   /**
-   * A freehand stroke on a sheet: {@code x0, y0, x1, y1, ...} in points from the top left of A1, y down,
-   * in an opaque color. The width needs a fixed unit.
+   * A freehand stroke on a sheet: {@code x0, y0, x1, y1, ...} in points from the top left of A1, y
+   * down, in an opaque color. The width needs a fixed unit.
    */
   public Frame insertStroke(Sheet sheet, double[] points, Color color, Measure width) {
     try {
