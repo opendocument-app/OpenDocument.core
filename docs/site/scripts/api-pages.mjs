@@ -16,7 +16,7 @@ import GithubSlugger, { slug } from 'github-slugger';
 import { codeToHtml } from 'shiki';
 
 import { groupLabel, languages } from '../src/references.mjs';
-import { groupOf, groups } from './api-groups.mjs';
+import { groupOf, groupsOf } from './api-groups.mjs';
 
 const content = 'src/content/docs';
 const width = 80;
@@ -243,12 +243,12 @@ for (const model of models) {
   rmSync(directory, { recursive: true, force: true });
   mkdirSync(directory, { recursive: true });
   const writer = new Writer(model, model.urls);
-  const grouped = new Map(groups.map((group) => [group, []]));
+  const grouped = new Map(groupsOf(model.id).map((group) => [group, []]));
 
   for (const page of model.pages) {
     const title = titleOf(page);
     const [only] = page.items;
-    const group = groupOf(page.file ?? files.get(sharedName(page)), title);
+    const group = groupOf(model.id, page.file ?? files.get(sharedName(page)), title);
     if (!group) throw new Error(`${model.id}: api-groups.mjs has no group for ${title}`);
     grouped.get(group).push(page);
 

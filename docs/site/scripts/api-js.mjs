@@ -1,4 +1,5 @@
-// Writes the JavaScript API to .api/js.json, as TypeDoc reads the declarations.
+// Writes the JavaScript APIs, as TypeDoc reads their declarations: the npm
+// package to .api/js.json, and what a rendered page offers to .api/page.json.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,18 +10,18 @@ import { ReflectionKind as Kind } from 'typedoc';
 
 const work = mkdtempSync(path.join(tmpdir(), 'odr-js-'));
 process.on('exit', () => rmSync(work, { recursive: true, force: true }));
-const json = path.join(work, 'api.json');
-const { status, error } = spawnSync('npx', ['typedoc', '--json', json], { stdio: 'inherit' });
-if (error) throw error;
-if (status !== 0) process.exit(status ?? 1);
-
-const api = JSON.parse(readFileSync(json, 'utf8'));
+function read(options) {
+  const json = path.join(work, 'api.json');
+  const { status, error } = spawnSync('npx', ['typedoc', '--options', options, '--json', json], { stdio: 'inherit' });
+  if (error) throw error;
+  if (status !== 0) process.exit(status ?? 1);
+  return JSON.parse(readFileSync(json, 'utf8'));
+}
 
 // a link can name the signature of a function instead of the function
-const owners = new Map();
-for (const { children = [] } of api.children) {
-  for (const { id, signatures = [] } of children) for (const signature of signatures) owners.set(signature.id, id);
-}
+let owners;
+const ownersOf = (api) =>
+  new Map(api.children.flatMap(({ children = [] }) => children.flatMap(({ id, signatures = [] }) => signatures.map((s) => [s.id, id]))));
 
 const between = (lists, separator) => lists.flatMap((list, i) => (i ? [separator, ...list] : list));
 
@@ -102,7 +103,7 @@ function member(node) {
       kind: 'function',
       section: constructor ? 'Constructors' : node.flags.isStatic ? 'Static methods' : 'Methods',
       signature: {
-        pre: [...prefix, node.name.replace(/^\[(.*)\]$/, '[Symbol.$1]')],
+        pre: [...prefix, node.name.replace(/^\[(.*)\]$/, '[Symbol.$1]') + (node.flags.isOptional ? '?' : '')],
         params: parameters(signature),
         post: constructor ? [] : [': ', ...type(signature.type)],
       },
@@ -126,9 +127,9 @@ const isCalled = ({ section, signature: { params }, doc: text }) => section !== 
 
 const hasPage = ({ target }) => typeof target === 'number';
 
-const pages = api
-  .children.filter(({ kind }) => kind !== Kind.Reference)
-  .map((node) => {
+// a namespace is what the page declares of `window`
+const pagesOf = (api) =>
+  api.children.filter(({ kind }) => ![Kind.Reference, Kind.Namespace].includes(kind)).map((node) => {
     const kind = { [Kind.Class]: 'class', [Kind.Interface]: 'interface', [Kind.TypeAlias]: 'type' }[node.kind];
     if (!kind) throw new Error(`no page for ${node.name}`);
     return {
@@ -153,4 +154,11 @@ const pages = api
   });
 
 mkdirSync('.api', { recursive: true });
-writeFileSync('.api/js.json', JSON.stringify({ pages }, null, 1));
+for (const [id, options] of [
+  ['js', 'typedoc.json'],
+  ['page', 'typedoc.page.json'],
+]) {
+  const api = read(options);
+  owners = ownersOf(api);
+  writeFileSync(`.api/${id}.json`, JSON.stringify({ pages: pagesOf(api) }, null, 1));
+}

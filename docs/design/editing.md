@@ -28,10 +28,10 @@ page's scripts have run, with what `odr.getCapabilities()` answers.
 
 `HtmlConfig::host_origin` is the way in for a page that embeds the view in a
 frame it cannot reach into. It posts `{call, args, id}` and the frame answers
-`{id, value}` or `{id, error}`. The bridge takes calls only from the parent
-window, only from the stated origin, and only of the JSON-in, JSON-out
-functions it lists. An opaque origin cannot be stated, as that would let any
-page in.
+`{type: "answer", detail}` with `{id, value}` or `{id, error}`. The bridge
+takes calls only from the parent window, only from the stated origin, and only
+of the JSON-in, JSON-out functions it lists. An opaque origin cannot be stated,
+as that would let any page in.
 
 Do not name an Android interface `odr`; the page uses that namespace. The
 bridge script runs last, so hosts can replace its callbacks afterwards. The

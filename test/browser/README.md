@@ -23,6 +23,11 @@ node test/browser/run.cjs [dir...]  # runs them headless, as CI does
 | [`plaintext`](plaintext/README.md) | 8739 | the `.txt` editor |
 | [`document-view`](document-view/README.md) | 8756 | `document-view.js` with a projection |
 
+`page-api.cjs` needs no browser: it holds `page-api.d.ts`, which declares the API
+of a page for its host, against the calls and callbacks of `host-bridge.js`, and
+finds names in the scripts that nothing declares. The documentation build runs
+it.
+
 ## How the pages run
 
 - `serve.py` serves the check directory. A file name that is not there is
