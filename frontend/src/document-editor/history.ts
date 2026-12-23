@@ -8,14 +8,7 @@ import { finishComposition, recordWritten } from "./composition.ts";
 import { restore } from "./edits.ts";
 import { markFrames } from "./frames.ts";
 import { inverseOf, invertOp, redoOf } from "./inverse.ts";
-import {
-  addressed,
-  logChanged,
-  plainView,
-  viewAdapter,
-  withView,
-} from "./model.ts";
-import type { SelectionView } from "./model.ts";
+import { addressed, logChanged, restoreSelection, withView } from "./model.ts";
 import { applyRemote } from "./remote.ts";
 import { leaving, removed } from "./removed.ts";
 import { state } from "./state.ts";
@@ -134,11 +127,10 @@ export function undo() {
         done.push(steps[i]);
       }
     });
-    const view: SelectionView = viewAdapter() || plainView;
     if (step.caretBefore !== undefined) {
       restore(step.caretBefore);
     } else {
-      view.restore(step.selectionBefore);
+      restoreSelection(step.selectionBefore);
     }
     odr.editing.changed();
     markFrames();
@@ -178,9 +170,7 @@ export function redo() {
         undone.push(steps[i]);
       }
     });
-    ((viewAdapter() || plainView) as SelectionView).restore(
-      step.selectionAfter,
-    );
+    restoreSelection(step.selectionAfter);
     odr.editing.changed();
     markFrames();
     return true;
