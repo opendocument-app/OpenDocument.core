@@ -525,7 +525,8 @@ TEST(html, flowing_text_is_inset_from_the_screen_edge) {
   const std::string page = render_odt(config);
 
   EXPECT_NE(page.find(R"(<div class="odr-text-flow">)"), std::string::npos);
-  EXPECT_NE(page.find(".odr-text-flow{padding:"), std::string::npos);
+  EXPECT_NE(odr::test::compact_css(page).find(".odr-text-flow{padding:"),
+            std::string::npos);
 }
 
 // The text a host's voice reads comes from the page, which knows its blocks
@@ -764,11 +765,14 @@ TEST(html, color_scheme_writes_the_dark_style) {
   HtmlConfig config;
 
   EXPECT_EQ(config.color_scheme, HtmlColorScheme::light);
-  EXPECT_EQ(render_odt(config).find("color-scheme:dark"), std::string::npos);
+  EXPECT_EQ(
+      odr::test::compact_css(render_odt(config)).find("{color-scheme:dark"),
+      std::string::npos);
 
   config.color_scheme = HtmlColorScheme::dark;
   const std::string dark = render_odt(config);
-  EXPECT_NE(dark.find("color-scheme:dark"), std::string::npos);
+  EXPECT_NE(odr::test::compact_css(dark).find("{color-scheme:dark"),
+            std::string::npos);
   EXPECT_EQ(dark.find("media=\"screen and (prefers-color-scheme"),
             std::string::npos);
   EXPECT_NE(dark.find(R"html(<style media="screen">)html"), std::string::npos);
@@ -818,7 +822,7 @@ TEST(html, a_cell_fill_turns_over_in_the_dark) {
             std::string::npos);
   EXPECT_NE(dark.find(";--odr-fill:#ffff00;"), std::string::npos);
   EXPECT_NE(
-      dark.find(
+      odr::test::compact_css(dark).find(
           "td{background-color:var(--odr-dark-fill,transparent)!important}"),
       std::string::npos);
 }
@@ -1290,7 +1294,8 @@ TEST(html, color_scheme_reaches_every_view) {
   config.color_scheme = HtmlColorScheme::dark;
 
   // a text file, and the gutter it numbers its lines in
-  const std::string text = render("odr-public/txt/lorem ipsum.txt", config);
+  const std::string text =
+      odr::test::compact_css(render("odr-public/txt/lorem ipsum.txt", config));
   EXPECT_NE(text.find("--odr-text-gutter:#161b22"), std::string::npos);
 
   // a source view
@@ -1298,7 +1303,8 @@ TEST(html, color_scheme_reaches_every_view) {
                                     DecodeOptions::as(FileType::xml));
   std::ostringstream xml;
   html::translate(xml_file, config).list_views().at(0).write_html(xml);
-  EXPECT_NE(xml.str().find("--odr-xml-name:#7ee787"), std::string::npos);
+  EXPECT_NE(odr::test::compact_css(xml.str()).find("--odr-xml-name:#7ee787"),
+            std::string::npos);
 
   // a file listing: the archive view of a zip
   const DecodedFile archive =
@@ -1306,12 +1312,12 @@ TEST(html, color_scheme_reaches_every_view) {
            DecodeOptions::as(FileType::zip), Logger::null());
   std::ostringstream listing;
   html::translate(archive, config).list_views().at(0).write_html(listing);
-  EXPECT_NE(listing.str().find("--odr-files-link:#6cb6ff"), std::string::npos);
+  const std::string files = odr::test::compact_css(listing.str());
+  EXPECT_NE(files.find("--odr-files-link:#6cb6ff"), std::string::npos);
 
   // the search mark turns its text over wherever a view paints one
   EXPECT_NE(text.find("mark{color:#0d1117!important}"), std::string::npos);
-  EXPECT_NE(listing.str().find("mark{color:#0d1117!important}"),
-            std::string::npos);
+  EXPECT_NE(files.find("mark{color:#0d1117!important}"), std::string::npos);
 }
 
 TEST(html, views) {
@@ -2953,21 +2959,22 @@ TEST(html, a_straight_line_of_a_sheet_can_be_erased) {
 TEST(html, a_printed_sheet_drops_the_ruler_and_fits_the_page) {
   const std::string sheet =
       render("odr-public/ods/file_example_ODS_10.ods", HtmlConfig());
+  const std::string style = odr::test::compact_css(sheet);
 
   // on screen the sheet keeps its stated width and its ruler. Every column of
   // this sheet is the same width, so that width is a class (#822).
   EXPECT_NE(sheet.find("<col class=\"c"), std::string::npos);
   EXPECT_NE(sheet.find("{width:"), std::string::npos);
-  EXPECT_NE(sheet.find("table-layout:fixed"), std::string::npos);
+  EXPECT_NE(style.find("table-layout:fixed"), std::string::npos);
   EXPECT_NE(sheet.find("class=\"odr-sheet-column-header\""), std::string::npos);
 
-  EXPECT_NE(sheet.find(".odr-sheet-head{display:none}"), std::string::npos);
-  EXPECT_NE(sheet.find(".odr-sheet-gutter{visibility:collapse"),
+  EXPECT_NE(style.find(".odr-sheet-head{display:none}"), std::string::npos);
+  EXPECT_NE(style.find(".odr-sheet-gutter{visibility:collapse"),
             std::string::npos);
   EXPECT_NE(
-      sheet.find(".odr-sheet{zoom:var(--odr-print-fit,1);max-width:100%}"),
+      style.find(".odr-sheet{zoom:var(--odr-print-fit,1);max-width:100%}"),
       std::string::npos);
-  EXPECT_NE(sheet.find(".odr-sheet col{min-width:0!important}"),
+  EXPECT_NE(style.find(".odr-sheet col{min-width:0!important}"),
             std::string::npos);
 }
 

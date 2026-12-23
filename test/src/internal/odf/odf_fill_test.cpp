@@ -12,6 +12,8 @@
 #include <odr/internal/zip/zip_archive.hpp>
 #include <odr/internal/zip/zip_file.hpp>
 
+#include <test_util.hpp>
+
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -646,8 +648,9 @@ TEST(OdfShadow, the_dark_sheet_clears_every_shadow) {
   }
   // a box with and without a fill, a line, a shape
   EXPECT_EQ(marked, 4U);
-  EXPECT_NE(page.find(".odr-shadow,.odr-shadow>*{box-shadow:none!important;"
-                      "filter:none!important}"),
+  EXPECT_NE(odr::test::compact_css(page).find(
+                ".odr-shadow,.odr-shadow>*{box-shadow:none!important;"
+                "filter:none!important}"),
             std::string::npos);
 }
 

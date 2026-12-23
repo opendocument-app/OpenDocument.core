@@ -14,6 +14,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -224,3 +225,27 @@ std::vector<TestFile> TestData::test_files_(const FileType file_type) const {
 }
 
 } // namespace odr::test
+
+namespace odr {
+
+std::string test::compact_css(const std::string &page) {
+  constexpr std::string_view space = " \n";
+  constexpr std::string_view tight = "{}:;,!>";
+  std::string result;
+  for (std::size_t i = 0; i < page.size(); ++i) {
+    if (space.contains(page[i])) {
+      const std::size_t next = page.find_first_not_of(space, i);
+      if (result.empty() || tight.contains(result.back()) ||
+          next == std::string::npos || tight.contains(page[next])) {
+        continue;
+      }
+    }
+    if (page[i] == '}' && result.ends_with(';')) {
+      result.pop_back();
+    }
+    result += page[i];
+  }
+  return result;
+}
+
+} // namespace odr

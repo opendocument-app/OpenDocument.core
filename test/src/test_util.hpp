@@ -48,4 +48,8 @@ private:
   std::vector<TestFile> m_test_files;
 };
 
+/// @p page with its stylesheets spaced as minifying does, for a build that
+/// does not minify them.
+std::string compact_css(const std::string &page);
+
 } // namespace odr::test
