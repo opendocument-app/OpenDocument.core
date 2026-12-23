@@ -288,14 +288,9 @@ cell_reads(const std::string &formula, const formula::Syntax syntax,
 /// Why a cell cannot be edited, or null where it can be. The names the page
 /// reports to its host; `spreadsheet-editing.md` decision 3 lists them. A
 /// formula is locked where the page has no evaluator to open it with.
-const char *cell_lock(const CellValue &value, const SheetCell &cell,
-                      const bool anchors_shapes) {
+const char *cell_lock(const CellValue &value, const SheetCell &cell) {
   if (value.has_formula() && !html::carries_page_module()) {
     return "formula";
-  }
-  // its drawings are what the cell is, and an overlay would cover them
-  if (anchors_shapes) {
-    return "shapes";
   }
   // a write replaces the cell's runs, and a link would go unseen with them
   return holds_plain_cell(cell.children()) ? nullptr : "rich";
@@ -343,9 +338,9 @@ struct FoldedCell {
 /// `content-visibility` are all ignored on a table cell.
 std::optional<FoldedCell> fold_cell(const SheetCell &cell,
                                     const html::WritingState &state,
-                                    const bool wraps, const bool anchors_shapes,
+                                    const bool wraps,
                                     const std::optional<Measure> &row_height) {
-  if (wraps || anchors_shapes) {
+  if (wraps) {
     return {};
   }
 
@@ -482,7 +477,6 @@ struct SheetRows final {
   std::uint32_t end_row{0};
   std::vector<std::optional<double>> column_pixels{};
   std::vector<std::string> column_styles{};
-  bool has_shapes{false};
   /// scaffolding: a read-only render states neither a lock nor a dependency
   std::optional<formula::Syntax> syntax{};
   std::uint32_t ordinal{0};
@@ -499,8 +493,6 @@ SheetRows sheet_rows(const Sheet &sheet, const WritingState &state) {
   if (rows.syntax.has_value()) {
     rows.ordinals_by_name = sheet_ordinals_by_name(sheet);
   }
-  const ElementRange shapes = sheet.shapes();
-  rows.has_shapes = shapes.begin() != shapes.end();
 
   // `table-layout:fixed` still sizes the table from its content, so an
   // unbroken line would widen its column; `max-width:0` takes the cell out of
@@ -645,9 +637,7 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
       next = sheet.cell(next_column, row_index);
     }
 
-    const bool anchors_shapes =
-        rows.has_shapes && column_index == 0 && row_index == 0;
-    const bool cuts_its_text = !anchors_shapes && holds_only_text(cell);
+    const bool cuts_its_text = holds_only_text(cell);
 
     std::string cell_css;
     if (!wraps && cuts_its_text) {
@@ -692,7 +682,7 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
     }
 
     const std::optional<FoldedCell> folded =
-        fold_cell(cell, state, wraps, anchors_shapes, table_row_style.height);
+        fold_cell(cell, state, wraps, table_row_style.height);
 
     const bool numeric = cell_value_type == ValueType::date ||
                          cell_value_type == ValueType::time ||
@@ -719,7 +709,7 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
         !state.config().editable ? nullptr
         : at.array_cells.contains(std::uint64_t{row_index} << 32 | column_index)
             ? "array"
-            : cell_lock(cell_value, cell, anchors_shapes);
+            : cell_lock(cell_value, cell);
     // what a formula bar shows, and the rectangles the page marks against
     const bool computes = cell_value.has_formula() &&
                           !cell_value.formula().empty() &&
@@ -800,11 +790,6 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
               return clazz.empty() ? std::nullopt
                                    : std::optional<HtmlWritable>(clazz);
             }()));
-    if (column_index == 0 && row_index == 0) {
-      for (const Element shape : sheet.shapes()) {
-        translate_element(shape, state);
-      }
-    }
     if (folded.has_value()) {
       state.out().out() << folded->text;
     } else if (valued && shown.empty() && cell_value.has_text() &&
@@ -1068,6 +1053,20 @@ std::string pair_of(const std::uint32_t first, const std::uint32_t second) {
   return std::to_string(first) + "," + std::to_string(second);
 }
 
+/// The drawings of @p sheet, in a layer of no height at the corner of A1.
+void write_shapes(const Sheet &sheet, const html::WritingState &state) {
+  const ElementRange shapes = sheet.shapes();
+  if (shapes.begin() == shapes.end()) {
+    return;
+  }
+  state.out().write_element_begin(
+      "div", html::HtmlElementOptions().set_class("odr-sheet-shapes"));
+  for (const Element shape : shapes) {
+    html::translate_element(shape, state);
+  }
+  state.out().write_element_end("div");
+}
+
 } // namespace
 
 void html::translate_sheet(const Sheet &sheet, const WritingState &state) {
@@ -1172,6 +1171,8 @@ void html::translate_sheet(const Sheet &sheet, const WritingState &state) {
     state.out().write_element_end("table");
   }
 
+  write_shapes(sheet, sheet_state);
+
   // a chunk ends where no merge is open, so no `rowspan` crosses two tables;
   // without lazy layout, all the rows are one table
   const bool lazy = state.config().lazy_layout;
@@ -1237,10 +1238,6 @@ void html::translate_sheet(const Sheet &sheet, const WritingState &state) {
             .set_class("odr-sheet-rows" +
                        chunk_classes(state.config(), first_row == 0))
             .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
-              // a shape hangs from A1 and may reach past the first chunk
-              if (lazy && first_row == 0 && rows->has_shapes) {
-                clb("data-odr-chunk-held", "");
-              }
               if (placeholder) {
                 clb("data-odr-chunk", chunk_key());
                 clb("data-odr-chunk-src", chunk_path());

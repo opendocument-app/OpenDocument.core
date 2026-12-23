@@ -140,6 +140,14 @@
       }
       check("two spaces in a cell show", textWidth("spaced") > textWidth("single"));
       check("and its value keeps them", odr.sheet.valueAt(0, 3).text === "a  b ");
+
+      // the svg of a line is a box at A1, wherever the line runs
+      document.querySelector(".odr-sheet-head").insertAdjacentHTML("afterend",
+        '<div class="odr-sheet-shapes"><svg overflow="visible" style="z-index:-1;position:absolute;top:0;left:0;stroke:#ff0000;">' +
+          '<line x1="300" y1="300" x2="400" y2="300"/></svg></div>');
+      var under = cutBlock.getBoundingClientRect();
+      check("a press beside a line on the sheet reaches the cell",
+        cutBlock.contains(document.elementFromPoint(under.left + 5, under.top + 8)));
     </script>
   </body>
 </html>

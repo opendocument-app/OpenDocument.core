@@ -61,10 +61,9 @@ same against any decode of the file.
 
 The page carries only what the browser cannot work out: `data-odr-lock` on a
 cell that refuses a write, with its reason (`formula` without a page module,
-`rich` for content past text and line breaks, `shapes` for a cell of only
-anchored drawings, `array` for an array formula's range, as Excel edits no
-part of one), and `data-odr-editable` on `<body>`. Every other cell is
-editable, an empty one included.
+`rich` for content past text and line breaks, `array` for an array formula's
+range, as Excel edits no part of one), and `data-odr-editable` on `<body>`.
+Every other cell is editable, an empty one included.
 
 The editor is a `textarea` overlay placed over the cell, so the sheet's DOM
 stays untouched until the commit. Alt or Ctrl with Enter breaks a line

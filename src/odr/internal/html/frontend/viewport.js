@@ -679,7 +679,7 @@
     }
   }
   for (var i = 0; i < chunks.length; ++i) {
-    if (near !== null && !chunks[i].hasAttribute("data-odr-chunk-held")) {
+    if (near !== null) {
       near.observe(chunks[i]);
     } else {
       setNear(chunks[i], true);
@@ -692,7 +692,7 @@
     var chunk = element.closest(".odr-chunk");
     if (chunk !== null) {
       setNear(chunk, true);
-      if (near !== null && !chunk.hasAttribute("data-odr-chunk-held")) {
+      if (near !== null) {
         near.unobserve(chunk);
         near.observe(chunk);
       }

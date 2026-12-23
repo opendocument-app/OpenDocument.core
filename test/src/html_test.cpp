@@ -2790,6 +2790,20 @@ TEST(html, markdown_list_defaults_are_one_escaped_attribute) {
             std::string::npos);
 }
 
+TEST(html, a_sheets_drawings_stand_beside_its_rows) {
+  HtmlConfig config;
+  config.editable = true;
+  const std::string sheet = render("odr-public/ods/draw.ods", config);
+
+  const std::size_t layer = sheet.find("<div class=\"odr-sheet-shapes\">");
+  const std::size_t rows = sheet.find("<table class=\"odr-sheet-rows");
+  ASSERT_NE(layer, std::string::npos);
+  ASSERT_NE(rows, std::string::npos);
+  EXPECT_LT(layer, sheet.find("<svg", layer));
+  EXPECT_LT(sheet.rfind("</svg>"), rows);
+  EXPECT_EQ(sheet.find("<td data-odr-lock"), std::string::npos);
+}
+
 // #816
 TEST(html, a_printed_sheet_drops_the_ruler_and_fits_the_page) {
   const std::string sheet =
