@@ -39,17 +39,19 @@ bool is_list(const Element &element) {
 /// next item or of what follows the list.
 Element merged_into(const Element &paragraph) {
   Element at = paragraph;
-  while (!at.next_sibling()) {
-    at = at.parent();
-    if (!at || !is_list(at)) {
-      return {};
+  do {
+    while (!at.next_sibling()) {
+      at = at.parent();
+      if (!at || !is_list(at)) {
+        return {};
+      }
     }
-  }
-  Element next = at.next_sibling();
-  while (next && is_list(next)) {
-    next = next.first_child();
-  }
-  return next;
+    at = at.next_sibling();
+    while (is_list(at) && at.first_child()) {
+      at = at.first_child();
+    }
+  } while (is_list(at));
+  return at;
 }
 
 template <typename T> T integer(const nlohmann::json &value) {

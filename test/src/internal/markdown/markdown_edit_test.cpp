@@ -485,6 +485,25 @@ TEST(MarkdownEdit, a_task_taken_out_leaves_its_sublist_without_a_box) {
   EXPECT_EQ(saved(doc), "a\n\n- - [x] b\n");
 }
 
+TEST(MarkdownEdit, a_merge_passes_an_item_a_removal_left_empty) {
+  const std::string markdown = "- a\n- b\n- c\n\nafter\n";
+  const Document doc = document(markdown);
+  EditReplay replay(doc);
+  const std::vector<ElementIdentifier> ids = paragraphs(doc);
+  const nlohmann::json removed =
+      replay.apply(envelope({{{"op", "removeElement"}, {"id", ids[1]}},
+                             {{"op", "removeElement"}, {"id", ids[2]}}}));
+
+  const nlohmann::json merged = replay.apply(envelope(
+      {{{"op", "mergeParagraph"}, {"paragraph", ids[0]}, {"next", ids[3]}}}));
+  EXPECT_EQ(paragraphs(doc).size(), 1);
+
+  replay.apply(envelope(merged.at("inverse")));
+  replay.apply(envelope(removed.at("inverse")));
+  EXPECT_EQ(paragraphs(doc), ids);
+  EXPECT_EQ(saved(doc), markdown);
+}
+
 TEST(MarkdownEdit, unmerge_refuses_a_removed_table) {
   const Document doc = document("first\n\n| a |\n| --- |\n| b |\n");
   const Paragraph first = doc.root_element().first_child().as_paragraph();

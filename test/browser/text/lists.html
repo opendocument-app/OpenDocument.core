@@ -945,7 +945,12 @@
         ops()
       );
 
+      function paragraphAt(id) {
+        return flow.querySelector('x-p[data-odr-id="' + id + '"]');
+      }
+
       // what a shared session sees, sent once this task is over
+      var transactions = [];
       var sent = [];
       function shared(id) {
         indented(id);
@@ -1000,6 +1005,62 @@
           back.op === "setParagraphList" && back.list.style === undefined &&
             back.list.indent === "3cm" && shift(19) === "3cm",
           [sent, shift(19)]
+        );
+        odr.editing.disconnect();
+
+        note("a refusal behind an item left empty");
+        reset();
+        odr.editing.disable();
+        [17, 19].forEach(function (id) {
+          var paragraph = run(id).parentNode;
+          run(id).remove();
+          paragraph.replaceChild(document.createElement("br"), paragraph.lastChild);
+        });
+        odr.editing.enable();
+        transactions = [];
+        var module = odr.editing.module;
+        odr.editing.module = function () {
+          return Promise.resolve({
+            // for edits that leave each other alone
+            transform: function (ops) {
+              return { ops: JSON.parse(ops), conflict: null };
+            },
+          });
+        };
+        odr.editing.connect({ client: 1, revision: 1, submit: function (message) {
+          if (message.type === "transaction") {
+            transactions.push(message);
+          }
+        } });
+        odr.editing.module = module;
+        select(paragraphAt(16), 1, paragraphAt(18), 0);
+        input("insertParagraph");
+        input("deleteContentBackward");
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }).then(function () {
+        check(
+          "Enter over the end of a list, then Backspace, merge and open anew",
+          transactions[0].ops.map(function (op) { return op.op; }).join() ===
+            "mergeParagraph,insertParagraph,setParagraphList" &&
+            outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{}) ",
+          [transactions, outline(flow)]
+        );
+        odr.editing.receive({ type: "transaction", revision: 2, ops: [
+          { op: "insertText", id: 3, offset: 0, text: "!" },
+        ] });
+        odr.editing.receive({ type: "refuse", id: transactions[0].id, reason: "stale" });
+        check(
+          "a refusal of it leaves the page connected",
+          odr.editing.isConnected(),
+          refusals
+        );
+        check(
+          "and brings the paragraph back",
+          paragraphAt(18) !== null && paragraphAt(16) !== null &&
+            flow.querySelectorAll("x-p").length === 6,
+          outline(flow)
         );
         odr.editing.disconnect();
       });

@@ -46,17 +46,20 @@ ElementIdentifier TreeEditor::split(const ElementIdentifier element_id,
 ElementIdentifier
 TreeEditor::next_across_lists(const ElementIdentifier element_id) const {
   ElementIdentifier at_id = element_id;
-  while (m_registry->element_at(at_id).next_sibling_id == null_element_id) {
-    at_id = m_registry->element_at(at_id).parent_id;
-    if (at_id == null_element_id || !is_list_(at_id)) {
-      return null_element_id;
+  do {
+    while (m_registry->element_at(at_id).next_sibling_id == null_element_id) {
+      at_id = m_registry->element_at(at_id).parent_id;
+      if (at_id == null_element_id || !is_list_(at_id)) {
+        return null_element_id;
+      }
     }
-  }
-  ElementIdentifier next_id = m_registry->element_at(at_id).next_sibling_id;
-  while (next_id != null_element_id && is_list_(next_id)) {
-    next_id = m_registry->element_at(next_id).first_child_id;
-  }
-  return next_id;
+    at_id = m_registry->element_at(at_id).next_sibling_id;
+    while (is_list_(at_id) &&
+           m_registry->element_at(at_id).first_child_id != null_element_id) {
+      at_id = m_registry->element_at(at_id).first_child_id;
+    }
+  } while (is_list_(at_id));
+  return at_id;
 }
 
 void TreeEditor::merge(const ElementIdentifier element_id,
