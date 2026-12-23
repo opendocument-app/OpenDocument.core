@@ -36,7 +36,7 @@ it.
   `checks.js`. `error-codes.js` is built from `src/odr/error_code.{hpp,cpp}`,
   because the library writes that table into the page.
 - A page loads the scripts in the order the library writes them:
-  `editing.js` first.
+  `editing.js` first. `document-editor.js` loads the parts of the text editor.
 - Each page prints its own report with a count (`checks.js`).
 - Pages that compute formulas or transform ops load `odr-page.js`, which the
   wasm build writes (`wasm/page`). Pass it to `serve`:

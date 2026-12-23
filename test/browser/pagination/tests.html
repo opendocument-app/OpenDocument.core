@@ -97,8 +97,8 @@
       }
       await new Promise(function (resolve) {
         var editor = d.createElement("script");
-        editor.src = "document.js";
-        editor.onload = resolve;
+        editor.src = "document-editor.js";
+        w.addEventListener("editor-loaded", resolve, { once: true });
         d.body.appendChild(editor);
       });
       check(!api.getState().active, "default disabled");

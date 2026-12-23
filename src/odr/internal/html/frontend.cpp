@@ -104,8 +104,27 @@ constexpr Asset fonts_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset text_scale_js_asset{HtmlResourceType::js, "text/javascript",
                                     "text-scale.js",
                                     frontend_assets::text_scale_js};
-constexpr Asset document_js_asset{HtmlResourceType::js, "text/javascript",
-                                  "document.js", frontend_assets::document_js};
+/// The parts of the text editor, in the order they load.
+constexpr std::array document_js_assets{
+    Asset{HtmlResourceType::js, "text/javascript", "document-model.js",
+          frontend_assets::document_model_js},
+    Asset{HtmlResourceType::js, "text/javascript", "document-caret.js",
+          frontend_assets::document_caret_js},
+    Asset{HtmlResourceType::js, "text/javascript", "document-lists.js",
+          frontend_assets::document_lists_js},
+    Asset{HtmlResourceType::js, "text/javascript", "document-steps.js",
+          frontend_assets::document_steps_js},
+    Asset{HtmlResourceType::js, "text/javascript", "document-tables.js",
+          frontend_assets::document_tables_js},
+    Asset{HtmlResourceType::js, "text/javascript", "document-session.js",
+          frontend_assets::document_session_js},
+    Asset{HtmlResourceType::js, "text/javascript", "document-format.js",
+          frontend_assets::document_format_js},
+    Asset{HtmlResourceType::js, "text/javascript", "document-input.js",
+          frontend_assets::document_input_js},
+    Asset{HtmlResourceType::js, "text/javascript", "document.js",
+          frontend_assets::document_js},
+};
 /// The mode, the refusals and the log a save reads, generic over the formats.
 constexpr Asset editing_js_asset{HtmlResourceType::js, "text/javascript",
                                  "editing.js", frontend_assets::editing_js};
@@ -438,7 +457,9 @@ void html::write_text_scale_script(const WritingState &state) {
 }
 
 void html::write_document_script(const WritingState &state) {
-  write_script(document_js_asset, state);
+  for (const Asset &asset : document_js_assets) {
+    write_script(asset, state);
+  }
 }
 
 void html::write_search_script(const WritingState &state) {
@@ -523,7 +544,9 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
     locate(text_scale_js_asset, config, resources);
   }
   if (config.editable) {
-    locate(document_js_asset, config, resources);
+    for (const Asset &asset : document_js_assets) {
+      locate(asset, config, resources);
+    }
   }
   if (config.editable && config.collaborative_editing && !spreadsheet &&
       carries_page_module()) {
