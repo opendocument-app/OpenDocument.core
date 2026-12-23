@@ -395,22 +395,47 @@ private:
     return result;
   }
 
-  /// Whether @p after, right below the paragraph @p before, would read as more
-  /// of it: a paragraph, or a list no line of a paragraph can open.
+  [[nodiscard]] bool is_text(const ElementIdentifier id) const {
+    return m_registry->element_at(id).type == ElementType::paragraph &&
+           !m_style_registry
+                ->heading_level(m_registry->element_text_style_index(id))
+                .has_value();
+  }
+
+  [[nodiscard]] bool is_quote(const ElementIdentifier id) const {
+    return m_registry->element_at(id).type == ElementType::group &&
+           m_registry->code_block_element(id) == nullptr;
+  }
+
+  /// Whether text right below @p id would read as more of it: of the paragraph
+  /// it ends with, whatever holds that, or as a row of a table.
+  [[nodiscard]] bool takes_text(const ElementIdentifier id) const {
+    const auto &element = m_registry->element_at(id);
+    if (is_quote(id) || element.type == ElementType::list ||
+        element.type == ElementType::list_item) {
+      return element.last_child_id != null_element_id &&
+             takes_text(element.last_child_id);
+    }
+    return is_text(id) || element.type == ElementType::table;
+  }
+
+  /// Whether @p after, right below @p before, would read as more of it.
   [[nodiscard]] bool runs_together(const ElementIdentifier before,
                                    const ElementIdentifier after) const {
-    const auto is_text = [&](const ElementIdentifier id) {
-      return m_registry->element_at(id).type == ElementType::paragraph &&
-             !m_style_registry
-                  ->heading_level(m_registry->element_text_style_index(id))
-                  .has_value();
-    };
+    if (is_quote(after)) {
+      return is_quote(before);
+    }
+    if (m_registry->element_at(after).type != ElementType::list) {
+      // md4c reads any line below a table as a row, a heading too
+      return m_registry->element_at(before).type == ElementType::table ||
+             ((is_text(after) ||
+               m_registry->element_at(after).type == ElementType::table) &&
+              takes_text(before));
+    }
     if (!is_text(before)) {
       return false;
     }
-    if (m_registry->element_at(after).type != ElementType::list) {
-      return is_text(after);
-    }
+    // a list no line of a paragraph can open
     const ElementRegistry::List &list = m_registry->list_element_at(after);
     const ElementIdentifier item = first_child(after);
     if ((list.type == ListType::ordered && list.start != 1) ||
