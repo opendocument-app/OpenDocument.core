@@ -681,6 +681,10 @@
     api.redo();
     check("a new mark drops what was undone", api.list().length === 1);
     api.undo();
+    api.clear();
+    check("a clear drops what was undone", redoable.at(-1) === false, redoable);
+    api.redo();
+    check("so a redo brings nothing back", api.list().length === 0);
     heard.length = 2;
     api.undo();
     api.clear();
@@ -696,6 +700,22 @@
     api.remove(api.list()[0].id);
     check("a removal is reported", heard.join() === "1,0", heard);
     api.setTool(null);
+
+    // --- a stamp cancelled after a page op leaves the op standing ----------
+    api.clear();
+    api.setStamp({ strokes: [[0, 0, 10, 10]] });
+    api.setTool("stamp");
+    document.dispatchEvent(new PointerEvent("pointerdown", at(150, 300)));
+    api.rotatePage(0, 90);
+    document.dispatchEvent(new PointerEvent("pointercancel", at(150, 300)));
+    check(
+      "a cancelled stamp goes, and a page turned meanwhile stays turned",
+      api.list().length === 0 && api.getPages()[0].rotate === 90,
+      api.getPages()
+    );
+    api.undo();
+    check("which one undo takes back", api.getPages()[0].rotate === 0);
+    api.setStamp(null);
 
     // --- the eraser: takes a touched mark whole, one gesture one undo -------
     api.clear();

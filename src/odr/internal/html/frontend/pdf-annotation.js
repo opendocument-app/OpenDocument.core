@@ -280,6 +280,9 @@
         });
     });
     pending.filter(isMark).forEach(draw);
+    if (placing) {
+      draw(placing.annotation);
+    }
     // a rebuild throws away the node a live stroke draws into
     var live = stroke || (placing && placing.annotation);
     strokeNode = live
@@ -563,7 +566,8 @@
   var strokeFrame = 0;
   var pointerDown = false;
   var settle = null;
-  // a stamp being placed: `{annotation, page, from, pointer, redo}`
+  // a stamp being placed: `{annotation, page, from, pointer}`; it is pending
+  // once the gesture ends
   var placing = null;
 
   // the eraser going over a page: `{page, pointer, at, erased}`
@@ -902,6 +906,10 @@
       return;
     }
     event.preventDefault();
+    if (placing) {
+      // its pointerup was lost
+      add(placing.annotation);
+    }
     var from = toShown(page, event.clientX * scale, event.clientY * scale);
     var annotation = {
       id: nextId++,
@@ -911,14 +919,11 @@
       color: color.slice(),
       width: width,
     };
-    var redo = undone;
-    add(annotation);
     placing = {
       annotation: annotation,
       page: page,
       from: from,
       pointer: event.pointerId,
-      redo: redo,
     };
     strokeNode = draw(annotation);
     page.setPointerCapture(event.pointerId);
@@ -940,7 +945,6 @@
   /// a placed stamp disarms the tool.
   function endStamp(event) {
     var annotation = placing.annotation;
-    var redo = placing.redo;
     if (event.type === "pointerup") {
       moveStamp(event);
       flushStroke();
@@ -948,14 +952,10 @@
     placing = null;
     strokeNode = null;
     if (event.type !== "pointerup") {
-      // `clear` may have taken it already
-      if (pending.indexOf(annotation) !== -1) {
-        pending = past.pop();
-        undone = redo;
-      }
       redraw();
       return;
     }
+    add(annotation);
     arm(null);
     changed();
   }
@@ -1385,7 +1385,9 @@
     },
     /// Drops what is pending and the history with it.
     clear: function () {
-      if (pending.length === 0 && past.length === 0) {
+      placing = null;
+      if (pending.length + past.length + undone.length === 0) {
+        redraw();
         return;
       }
       pending = [];
