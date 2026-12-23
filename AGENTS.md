@@ -136,9 +136,9 @@ cmake --build cmake-build-relwithdebinfo --target translate  # CLI: file to HTML
   so an editable sheet computes its formulas in the page. The wasm build
   embeds the one it builds. Without one, the page marks a formula stale.
 - Configuring downloads the esbuild that `frontend/cmake/esbuild.cmake` pins,
-  which bundles `frontend/`. `ODR_ESBUILD` names another one, for a build
-  without a network. `ODR_FRONTEND_MINIFY=OFF` leaves the pages readable, as a
-  debug build does.
+  which bundles `frontend/`. `ODR_ESBUILD` names another one by its
+  absolute path, for a build without a network. `ODR_FRONTEND_MINIFY=OFF`
+  leaves the pages readable, as a debug build does.
 - Test data is fetched, not vendored. `-DODR_TEST_FETCH_DATA=ON` makes
   `cmake/test_data.cmake` clone the repositories pinned in `test/data.cmake`
   into `test/data/`. It is off by default because the data is several

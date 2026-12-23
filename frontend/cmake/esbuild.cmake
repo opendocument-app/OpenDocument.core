@@ -20,6 +20,10 @@ set(ODR_ESBUILD_SHA512_win32-x64
 # @p directory where it is not there yet.
 function(odr_find_esbuild result given directory)
     if (NOT given STREQUAL "")
+        # it runs in another directory than the one it was named in
+        if (NOT IS_ABSOLUTE "${given}")
+            message(FATAL_ERROR "ODR_ESBUILD is not an absolute path: ${given}")
+        endif ()
         if (NOT EXISTS "${given}")
             message(FATAL_ERROR "no such esbuild: ${given}")
         endif ()
