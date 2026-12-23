@@ -1,8 +1,8 @@
 # sheet checks
 
-The sheet scripts (`spreadsheet.js`, `sheet-editing.js`, `editing.js`): a
-cell too narrow for its text, a position no `td` stands at, the grid, editing
-and formulas. Run with `test/browser/sheet/serve`. The formula pages,
+The sheet scripts (`spreadsheet.js`, `sheet-*.js`, `editing.js`): a cell
+too narrow for its text, a position no `td` stands at, the grid, editing and
+formulas. Run with `test/browser/sheet/serve`. The formula pages,
 `stream.html` and `presence.html` need `ODR_PAGE_WASM` (see
 [`../README.md`](../README.md)).
 

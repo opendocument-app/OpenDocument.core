@@ -452,7 +452,7 @@ TEST(html_common, a_global_locale_does_not_reach_the_css) {
   EXPECT_EQ(ihtml::color(translucent), "rgba(0,0,0,0.501961)");
 }
 
-// `sheet-editing.js` computes the same colours; its check page pins these.
+// `sheet-styles.js` computes the same colours; its check page pins these.
 TEST(html_common, a_dark_fill_is_what_the_sheet_editor_computes) {
   const auto dark = [](const std::uint32_t rgb) {
     return ihtml::color(ihtml::dark_fill(Color::from_rgb(rgb)));

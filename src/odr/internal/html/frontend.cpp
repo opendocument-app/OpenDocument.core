@@ -152,9 +152,18 @@ constexpr Asset spreadsheet_js_asset{HtmlResourceType::js, "text/javascript",
                                      frontend_assets::spreadsheet_js};
 /// The cell overlay, and the locks the markup states because the page cannot
 /// work them out. A sheet's editing is an overlay, not `contenteditable`.
-constexpr Asset sheet_editing_js_asset{HtmlResourceType::js, "text/javascript",
-                                       "sheet-editing.js",
-                                       frontend_assets::sheet_editing_js};
+constexpr std::array sheet_editing_js_assets{
+    Asset{HtmlResourceType::js, "text/javascript", "sheet-values.js",
+          frontend_assets::sheet_values_js},
+    Asset{HtmlResourceType::js, "text/javascript", "sheet-ranges.js",
+          frontend_assets::sheet_ranges_js},
+    Asset{HtmlResourceType::js, "text/javascript", "sheet-styles.js",
+          frontend_assets::sheet_styles_js},
+    Asset{HtmlResourceType::js, "text/javascript", "sheet-editor.js",
+          frontend_assets::sheet_editor_js},
+    Asset{HtmlResourceType::js, "text/javascript", "sheet-editing.js",
+          frontend_assets::sheet_editing_js},
+};
 /// One script with the wasm inside, about 730 KB, so a page carries it only
 /// where it edits a format that takes formulas, or takes another
 /// participant's edits.
@@ -476,7 +485,9 @@ void html::write_spreadsheet_script(const WritingState &state) {
 }
 
 void html::write_sheet_editing_script(const WritingState &state) {
-  write_script(sheet_editing_js_asset, state);
+  for (const Asset &asset : sheet_editing_js_assets) {
+    write_script(asset, state);
+  }
 }
 
 bool html::carries_page_module() { return !page_js_asset.content.empty(); }
@@ -562,7 +573,9 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
       if (!page_js_asset.content.empty()) {
         locate(page_js_asset, config, resources);
       }
-      locate(sheet_editing_js_asset, config, resources);
+      for (const Asset &asset : sheet_editing_js_assets) {
+        locate(asset, config, resources);
+      }
     }
   }
   locate_host_bridge(config, resources);

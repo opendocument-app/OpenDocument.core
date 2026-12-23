@@ -210,8 +210,9 @@ the evaluator computes.
 
 A whole-document view holds every sheet in one page.
 
-- `spreadsheet.js` and `sheet-editing.js` run their per-sheet code for every
-  `.odr-sheet`; each sheet keeps its own pin, selection, row index, grid,
+- `spreadsheet.js` and `sheet-editor.js` run their per-sheet code for every
+  `.odr-sheet`, the latter bound by `sheet-editing.js`, which keeps what the
+  sheets share; each sheet keeps its own pin, selection, row index, grid,
   overlay and formula state.
 - `odr.sheet` is the sheet the reader is in (pinned last, or shown under the
   single-page layout); `odr.sheets` lists all. One pin on the page. A sheet's
