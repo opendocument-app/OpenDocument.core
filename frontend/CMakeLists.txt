@@ -34,6 +34,7 @@ add_custom_command(
         "-DMINIFY=${ODR_FRONTEND_MINIFY}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/bundles.cmake"
         DEPENDS ${ODR_FRONTEND_SOURCES}
+        "${CMAKE_CURRENT_SOURCE_DIR}/tsconfig.json"
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/esbuild.cmake"
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/bundles.cmake"
         COMMENT "Bundling the html frontend"
