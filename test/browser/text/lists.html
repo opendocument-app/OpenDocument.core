@@ -984,6 +984,24 @@
           [sent, indents(14)]
         );
         odr.editing.disconnect();
+        shared(19);
+        flow.querySelectorAll("div.odr-list").forEach(function (list) {
+          list.remove();
+        });
+        odr.editing.format({ list: "ordered" });
+        select(run(19).firstChild, 0);
+        odr.editing.format({ list: null });
+        odr.editing.undo();
+        return Promise.resolve();
+      }).then(function () {
+        var back = sent[sent.length - 1];
+        check(
+          "an undo back into a list made here says where it stood",
+          back.op === "setParagraphList" && back.list.style === undefined &&
+            back.list.indent === "3cm" && shift(19) === "3cm",
+          [sent, shift(19)]
+        );
+        odr.editing.disconnect();
       });
     </script>
   </body>

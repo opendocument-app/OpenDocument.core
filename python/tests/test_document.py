@@ -445,9 +445,7 @@ def test_an_indented_paragraph_makes_an_indented_list(odt_path):
     assert paragraph.style().text_indent is None
 
     paragraph.set_list(
-        pyodr.ParagraphList(pyodr.ListType.ordered, 0).with_indent(
-            pyodr.Measure("3cm")
-        )
+        pyodr.ParagraphList(pyodr.ListType.ordered, 0).with_indent(pyodr.Measure("3cm"))
     )
     definition = paragraph.parent().parent().as_list().definition()
     assert str(definition.indent()) == "3cm"

@@ -950,7 +950,10 @@
   /// loses its own indents, which would win over the level's.
   function enterList(paragraph, list) {
     var enters = !isItem(paragraph.parentElement);
-    var loses = enters && paragraph.closest("[data-odr-page]") === null;
+    var loses =
+      enters &&
+      offers("data-odr-formats", "indent") &&
+      paragraph.closest("[data-odr-page]") === null;
     var into = Object.assign({}, list);
     if (!enters) {
       into.indent = shiftOf(paragraph);

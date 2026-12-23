@@ -124,8 +124,11 @@
       select(0, 3);
       check("a list is taken", odr.editing.toggle("orderedList") === true);
       check(
-        "and logged",
-        ops()[ops().length - 1].op === "setParagraphList",
+        "and logged, with no indent, which the file cannot hold",
+        ops()[ops().length - 1].op === "setParagraphList" &&
+          ops().every(function (op) {
+            return op.op !== "setParagraphStyle";
+          }),
         ops()
       );
       var nested = document.querySelector('x-s[data-odr-id="5"]');
