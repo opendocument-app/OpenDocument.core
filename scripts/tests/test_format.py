@@ -74,6 +74,30 @@ class FormatHookTest(unittest.TestCase):
         self.assertNotEqual(self.run_hook(str(formatter)).returncode, 0)
         self.assertEqual((self.repo / ".git/index").read_bytes(), index)
 
+    def test_formats_scripts_where_prettier_is_installed(self):
+        self.commit_initial()
+        names = ("page.js", "-dash and space.css")
+        for name in names:
+            (self.repo / name).write_text("a=1\n")
+            self.run_command("git", "add", "--", name)
+        self.assertEqual(self.run_hook().returncode, 0)
+        for name in names:
+            self.assertEqual(self.staged(name), "a=1\n")
+
+        prettier = self.repo / "frontend/node_modules/.bin/prettier"
+        prettier.parent.mkdir(parents=True)
+        # as prettier does, it takes a name that starts with a dash only so
+        prettier.write_text('#!/bin/sh\ncase "$1" in\n'
+                            '--stdin-filepath=?*) sed "s/=/ = /" ;;\n'
+                            '*) exit 2 ;;\nesac\n')
+        prettier.chmod(0o755)
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(self.staged(name), "a = 1\n")
+                self.assertEqual((self.repo / name).read_text(), "a = 1\n")
+
     def run_hook(self, formatter=FORMATTER):
         return subprocess.run(
             [ROOT / "scripts/git_hooks/pre-commit/0_format"],

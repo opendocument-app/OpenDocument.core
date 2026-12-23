@@ -19,7 +19,7 @@ git diff --cached --name-only --diff-filter=ACMRT -z |
         formatter=("$CLANG_FORMAT" --style=file --assume-filename="$file") ;;
       *.js|*.cjs|*.mjs|*.ts|*.css)
         [[ -x $PRETTIER ]] || continue
-        formatter=("$PRETTIER" --stdin-filepath "$file") ;;
+        formatter=("$PRETTIER" --stdin-filepath="$file") ;;
       *) continue ;;
     esac
     read -r mode staged _ < <(git --literal-pathspecs ls-files --stage -- "$file")
