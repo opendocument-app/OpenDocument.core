@@ -1078,6 +1078,7 @@ public:
     if (element_type(element_id) != ElementType::paragraph) {
       throw std::invalid_argument("only a paragraph is a list item");
     }
+    const std::int64_t indent = column_indent_(element_id);
     pugi::xml_node node = get_node(element_id);
     if (!list.has_value()) {
       node.child("w:pPr").remove_child("w:numPr");
@@ -1111,6 +1112,7 @@ public:
     if (drop_indent) {
       drop_indent_(node.child("w:pPr"));
     }
+    move_drawings_(element_id, column_indent_(element_id) - indent);
     relist_(element_id);
     renumber_lists_();
   }
@@ -1178,6 +1180,7 @@ public:
   }
   void paragraph_set_style(const ElementIdentifier element_id,
                            const ParagraphStyle &style) override {
+    const std::int64_t column_indent = column_indent_(element_id);
     pugi::xml_node node = get_node(element_id);
     pugi::xml_node properties = node.child("w:pPr");
     if (!properties) {
@@ -1213,6 +1216,7 @@ public:
       xml::set_attribute(indent, twips < 0 ? "w:hanging" : "w:firstLine",
                          std::to_string(std::abs(twips)).c_str());
     }
+    move_drawings_(element_id, column_indent_(element_id) - column_indent);
   }
 
   [[nodiscard]] TextStyle
@@ -2274,6 +2278,29 @@ private:
     const std::optional<Measure> indent =
         paragraph_style(element_id).margin.left;
     return indent.has_value() ? emus(*indent) : 0;
+  }
+
+  /// Moves the drawings under @p element_id that are placed from the column by
+  /// @p offset, in EMUs, to keep them where they are in an indented paragraph.
+  void move_drawings_(const ElementIdentifier element_id,
+                      const std::int64_t offset) const {
+    if (offset == 0) {
+      return;
+    }
+    for (ElementIdentifier id = element_first_child(element_id);
+         id != null_element_id; id = element_next_sibling(id)) {
+      if (element_type(id) != ElementType::frame) {
+        move_drawings_(id, offset);
+        continue;
+      }
+      const pugi::xml_node position =
+          get_frame_inner_node(id).child("wp:positionH");
+      if (pugi::xml_node x = position.child("wp:posOffset");
+          x && std::strcmp(position.attribute("relativeFrom").value(),
+                           "column") == 0) {
+        x.text().set(x.text().as_llong() + offset);
+      }
+    }
   }
 
   /// Where, in EMUs, the label of the list item @p paragraph starts.

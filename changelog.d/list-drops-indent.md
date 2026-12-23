@@ -6,3 +6,4 @@
   the same, and `ListDefinition::indent` states the shift, also in the
   bindings.
 - `Paragraph::set_style` writes `text_indent`, also in the bindings.
+- A line drawn on a docx paragraph moves with its indent in the file too.

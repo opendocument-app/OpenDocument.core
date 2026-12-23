@@ -789,11 +789,18 @@
       var list = previous;
       if (styleNameOf(previous) !== definition.style) {
         list = newBox("odr-list", "list");
-        var own = Object.assign({}, definition);
-        own.counter = "new:" + ++newLists;
-        // a list made afresh has a style of its own, as the core writes it
-        if (own.style.indexOf(":") !== -1) {
-          own.style = own.counter;
+        // a redo makes the same list again, which the steps after it join
+        var own = definition.made;
+        if (own === undefined) {
+          own = Object.assign({}, definition);
+          own.counter = "new:" + ++newLists;
+          // a list made afresh has a style of its own, as the core writes it
+          if (own.style.indexOf(":") !== -1) {
+            own.style = own.counter;
+          }
+          if (definition.style.indexOf("default:") === 0) {
+            definition.made = own;
+          }
         }
         list.setAttribute("data-odr-list", JSON.stringify(own));
         if (own.indent !== undefined) {

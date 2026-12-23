@@ -613,6 +613,23 @@
       check("and undo puts the paragraph back", indents(19) === "3cm|1cm|2cm", indents(19));
 
       reset();
+      flow.querySelectorAll("div.odr-list").forEach(function (list) {
+        list.remove();
+      });
+      var later = run(19).parentNode.cloneNode(true);
+      later.setAttribute("data-odr-id", "918");
+      later.querySelector("x-s").setAttribute("data-odr-id", "919");
+      run(19).parentNode.after(later);
+      select(run(19).firstChild, 0, run(919).firstChild, 1);
+      odr.editing.format({ list: "ordered" });
+      odr.editing.undo();
+      odr.editing.redo();
+      check("a list made of two paragraphs is one again after a redo",
+        run(19).closest("div.odr-list") === run(919).closest("div.odr-list") &&
+          run(919).closest("div.odr-list") !== null,
+        flow.innerHTML.slice(-900));
+
+      reset();
       odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
       odr.editing.receive({ type: "transaction", revision: 2, ops: [
         { op: "setParagraphList", id: 13, from: { type: "ordered", level: 0, style: "L1" }, list: null,

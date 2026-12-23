@@ -1732,6 +1732,24 @@ TEST(DocumentEdit, a_new_list_stands_where_its_paragraph_stood) {
   }
 }
 
+TEST(DocumentEdit, a_line_moves_with_the_indent_of_its_paragraph) {
+  for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
+    const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+    const Frame line =
+        document.insert_stroke(one, std::vector<double>{72, 0, 144, 9},
+                               Color(255, 0, 0), Measure("2pt"));
+    const auto x = [&line] { return line.x()->magnitude_in(KnownUnit::inch); };
+    ParagraphStyle style;
+    style.margin.left = Measure("3cm");
+    one.set_style(style);
+    EXPECT_NEAR(x(), 1, 2e-3);
+    one.set_list(ParagraphList(ListType::ordered, 0));
+    EXPECT_NEAR(x(), 1, 2e-3);
+    one.remove_list();
+    EXPECT_NEAR(x(), 1, 2e-3);
+  }
+}
+
 TEST(DocumentEdit, pptx_an_item_taken_out_goes_back) {
   const Document document = pptx_of(pptx_paragraphs);
   const Paragraph one = nth_paragraph(document, 0).as_paragraph();
