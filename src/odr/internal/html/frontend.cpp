@@ -554,14 +554,13 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
     locate(pagination_js_asset, config, resources);
     locate(text_scale_js_asset, config, resources);
   }
-  if (config.editable) {
+  if (config.editable && !spreadsheet) {
     for (const Asset &asset : document_js_assets) {
       locate(asset, config, resources);
     }
-  }
-  if (config.editable && config.collaborative_editing && !spreadsheet &&
-      carries_page_module()) {
-    locate(page_js_asset, config, resources);
+    if (config.collaborative_editing && carries_page_module()) {
+      locate(page_js_asset, config, resources);
+    }
   }
   if (spreadsheet) {
     locate(spreadsheet_css_asset, config, resources);
