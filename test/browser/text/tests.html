@@ -1232,8 +1232,8 @@
         ops().length === 0 && paragraph(10).style.marginLeft === ""
       );
       check(
-        "a negative or relative indent is refused",
-        ["-1in", "10%", "23in", 5].every(function (indent) {
+        "a negative, relative or malformed indent is refused",
+        ["-1in", "10%", "23in", "1.in", 5].every(function (indent) {
           return odr.editing.format({ indent: indent }) === false;
         })
       );

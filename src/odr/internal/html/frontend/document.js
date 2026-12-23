@@ -3632,7 +3632,9 @@
         return false;
       }
       if (listed) {
-        return shiftLevels(paragraphs, out ? -1 : 1, at);
+        var shifted = shiftLevels(paragraphs, out ? -1 : 1, at);
+        reportSelection(shifted);
+        return shifted;
       }
       gesture += 1;
       paragraphs.forEach(function (paragraph) {
@@ -5744,7 +5746,7 @@
   // A new slide or text box clones a template, the renderer's output for what
   // an insert copies (`structure-editing.md` section 6).
 
-  var FIXED_LENGTH = /^-?(\d+\.?\d*|\.\d+)(cm|mm|in|pt|pc|px)$/;
+  var FIXED_LENGTH = /^-?(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/;
 
   function pages() {
     return Array.prototype.slice.call(

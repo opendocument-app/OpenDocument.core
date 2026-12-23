@@ -178,8 +178,8 @@ export class Document {
     return this;
   }
 
-  // States `style` - `{align}`, as the page's `odr.editing.format` takes it
-  // - on one paragraph.
+  // States `style` - `{align, indent}`, as the page's `odr.editing.format`
+  // takes it - on one paragraph.
   setParagraphStyle(id, style) {
     unwrap(this.#core.setParagraphStyle(this.#handle, id, style));
     return this;
