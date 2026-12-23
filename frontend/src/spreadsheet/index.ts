@@ -1,8 +1,8 @@
 // Every sheet of the page gets the script below to itself, and `odr.sheet`
 // answers for the one the reader is in (`spreadsheet-editing.md`).
-import { odr } from "../odr";
-import type { Sheet } from "../odr";
-import { bindSheet } from "./table";
+import { odr } from "../odr.ts";
+import type { Sheet } from "../odr.ts";
+import { bindSheet } from "./table.ts";
 
 function start() {
   const tables = document.querySelectorAll(".odr-sheet");

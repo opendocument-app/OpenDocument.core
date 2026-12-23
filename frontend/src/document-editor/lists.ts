@@ -12,12 +12,12 @@ import {
   indentOf,
   offers,
   centimetres,
-} from "./model";
+} from "./model.ts";
 import type { ElementId, ListNumberFormat, ListType } from "../../page-api";
-import type { Op } from "../odr";
-import { perform } from "./session";
-import { setParagraphStyle, continuations } from "./steps";
-import type { Step, Undo } from "./steps";
+import type { Op } from "../odr.ts";
+import { perform } from "./session.ts";
+import { setParagraphStyle, continuations } from "./steps.ts";
+import type { Step, Undo } from "./steps.ts";
 
 export type LevelFormat = ListNumberFormat | "bullet" | "none";
 

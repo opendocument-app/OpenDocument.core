@@ -1,7 +1,7 @@
 // The style of what is selected: reading it, changing it, and the frame boxes
 // of a slide.
 
-import { odr } from "../odr";
+import { odr } from "../odr.ts";
 import type {
   Alignment,
   FormatKey,
@@ -27,7 +27,7 @@ import {
   FIXED_LENGTH,
   pages,
   selectedPage,
-} from "./model";
+} from "./model.ts";
 import {
   isCollapsed,
   samePlace,
@@ -41,8 +41,8 @@ import {
   selectedWhole,
   selectWhole,
   selectedIn,
-} from "./caret";
-import type { Place, RunPlace, Span } from "./caret";
+} from "./caret.ts";
+import type { Place, RunPlace, Span } from "./caret.ts";
 import {
   isOrdered,
   topListOf,
@@ -58,8 +58,8 @@ import {
   listLabelOf,
   setListLabel,
   setListStart,
-} from "./lists";
-import type { LevelLabel, ParagraphList } from "./lists";
+} from "./lists.ts";
+import type { LevelLabel, ParagraphList } from "./lists.ts";
 import {
   setRunText,
   insertRun,
@@ -72,7 +72,7 @@ import {
   setFrameBox,
   shownOf,
   copyKey,
-} from "./steps";
+} from "./steps.ts";
 import type {
   Box,
   BoxKey,
@@ -80,11 +80,16 @@ import type {
   ShownTextStyle,
   TextKey,
   TextStyle,
-} from "./steps";
-import { perform, merged } from "./session";
-import { restore, finishComposition, recordWritten, typeOver } from "./input";
-import { tableGesture } from "./start";
-import { state } from "./state";
+} from "./steps.ts";
+import { perform, merged } from "./session.ts";
+import {
+  restore,
+  finishComposition,
+  recordWritten,
+  typeOver,
+} from "./input.ts";
+import { tableGesture } from "./start.ts";
+import { state } from "./state.ts";
 
 // ------------------------------------------------------------- formatting
 

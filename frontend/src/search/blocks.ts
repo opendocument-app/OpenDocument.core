@@ -1,8 +1,8 @@
 // `odr.blocks`: the text of the page as the boxes it flows in, which search
 // matches within and read-aloud reads one at a time.
 
-import { odr } from "../odr";
-import type { Block, WalkerOptions } from "../odr";
+import { odr } from "../odr.ts";
+import type { Block, WalkerOptions } from "../odr.ts";
 
 const inlineTags: Record<string, boolean> = {
   A: true,

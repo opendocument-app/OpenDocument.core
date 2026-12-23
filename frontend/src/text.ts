@@ -2,8 +2,8 @@
 // format's. The lines sit in chunks, and the first line of each states the
 // number it counts from. See `docs/design/txt-editing.md`.
 
-import { odr } from "./odr";
-import type { Boundary, Op, SentLog, ShownSelection } from "./odr";
+import { odr } from "./odr.ts";
+import type { Boundary, Op, SentLog, ShownSelection } from "./odr.ts";
 import type { EditSelection, FileTextSelection } from "../page-api";
 
 /// A place in the text by its line. `line` is -1 outside the text.

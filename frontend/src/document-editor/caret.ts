@@ -15,10 +15,10 @@ import {
   breaksOf,
   isListBox,
   paragraphAfter,
-} from "./model";
-import type { Boundary } from "../odr";
-import { frameOf } from "./start";
-import { state } from "./state";
+} from "./model.ts";
+import type { Boundary } from "../odr.ts";
+import { frameOf } from "./start.ts";
+import { state } from "./state.ts";
 
 /// A run and the paragraph it is in; without a run, the paragraph's edge.
 export interface Edge {

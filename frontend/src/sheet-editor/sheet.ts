@@ -11,7 +11,7 @@ import type {
   SheetOptions,
   ToggleProperty,
 } from "../../page-api";
-import { odr } from "../odr";
+import { odr } from "../odr.ts";
 import type {
   CellValue,
   ColumnSlice,
@@ -32,7 +32,7 @@ import type {
   SheetExtent,
   ShownSelection,
   TakenRows,
-} from "../odr";
+} from "../odr.ts";
 import {
   parse,
   spell,
@@ -42,8 +42,8 @@ import {
   fromValue,
   formulaOf,
   styles,
-} from "./values";
-import type { CellFormula, WrittenValue } from "./values";
+} from "./values.ts";
+import type { CellFormula, WrittenValue } from "./values.ts";
 import {
   STYLE_OPS,
   STRUCTURE_OPS,
@@ -60,8 +60,8 @@ import {
   inOrder,
   cyclesOf,
   difference,
-} from "./ranges";
-import type { Axis, CellBox, MovedReader, Reader } from "./ranges";
+} from "./ranges.ts";
+import type { Axis, CellBox, MovedReader, Reader } from "./ranges.ts";
 import {
   setAttribute,
   TOGGLES,
@@ -74,8 +74,8 @@ import {
   paintCell,
   valid,
   runsOf,
-} from "./styles";
-import type { CellStyle, SheetToggle, StyledNode } from "./styles";
+} from "./styles.ts";
+import type { CellStyle, SheetToggle, StyledNode } from "./styles.ts";
 
 /// An edit on the undo history, on the sheet of `table`, or on the sheets
 /// themselves where that is null.

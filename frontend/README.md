@@ -18,6 +18,9 @@ share on it beside the API.
 esbuild drops the types without checking them. `npm run check` checks them,
 after `npm ci` here, and so does CI.
 
+`test/` holds the unit tests of what needs no page: `npm test`, on Node 22.18 or
+later, which runs TypeScript as it is. That is why an import states the `.ts`.
+
 A bundle is one feature, and `src/odr/internal/html/frontend.cpp` decides which
 view gets which. Bundles share nothing but `window.odr`: what two of them import
 is in both.

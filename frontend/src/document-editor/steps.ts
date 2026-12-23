@@ -1,8 +1,8 @@
 // The steps an edit is made of. A builder answers `{ops, apply, revert}`: what
 // goes on the wire, and the two halves of doing it and taking it back.
 
-import { odr } from "../odr";
-import type { Op, Stroke } from "../odr";
+import { odr } from "../odr.ts";
+import type { Op, Stroke } from "../odr.ts";
 import type {
   Alignment,
   ElementId,
@@ -31,11 +31,11 @@ import {
   pixels,
   centimetres,
   pages,
-} from "./model";
-import type { StepSelection } from "./model";
-import type { Place } from "./caret";
-import { renumber, splitItem } from "./lists";
-import { sent } from "./session";
+} from "./model.ts";
+import type { StepSelection } from "./model.ts";
+import type { Place } from "./caret.ts";
+import { renumber, splitItem } from "./lists.ts";
+import { sent } from "./session.ts";
 
 export interface Step {
   ops: Op[];

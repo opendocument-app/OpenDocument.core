@@ -2,8 +2,8 @@
 // tint of ranges and a caret with a label. See
 // `docs/design/collaborative-editing.md`, presence item 5.
 
-import { odr } from "../odr";
-import type { Edge, OutlineBox, ScreenRect, ShownSelection } from "../odr";
+import { odr } from "../odr.ts";
+import type { Edge, OutlineBox, ScreenRect, ShownSelection } from "../odr.ts";
 
 interface ScreenPoint {
   left: number;

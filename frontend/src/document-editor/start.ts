@@ -1,8 +1,8 @@
 // Slides, tables, pictures and comments, the selections of the other
 // participants, and what the editor offers `odr.editing`.
 
-import { odr } from "../odr";
-import type { Boundary, Point, Refusal, ShownSelection } from "../odr";
+import { odr } from "../odr.ts";
+import type { Boundary, Point, Refusal, ShownSelection } from "../odr.ts";
 import type {
   EditGesture,
   EditSelection,
@@ -39,8 +39,8 @@ import {
   FIXED_LENGTH,
   pages,
   selectedPage,
-} from "./model";
-import type { SelectionView } from "./model";
+} from "./model.ts";
+import type { SelectionView } from "./model.ts";
 import {
   isCollapsed,
   placeOf,
@@ -52,9 +52,9 @@ import {
   wholeIn,
   selectWhole,
   selectedIn,
-} from "./caret";
-import type { Place, Span } from "./caret";
-import { listOf } from "./lists";
+} from "./caret.ts";
+import type { Place, Span } from "./caret.ts";
+import { listOf } from "./lists.ts";
 import {
   byId,
   insertImage,
@@ -67,15 +67,15 @@ import {
   slideRemoval,
   slideMove,
   textBoxInsertion,
-} from "./steps";
-import type { Box, Picture, Step } from "./steps";
+} from "./steps.ts";
+import type { Box, Picture, Step } from "./steps.ts";
 import {
   insertTableBefore,
   tableGrid,
   insertRowsAt,
   insertColumnsAt,
   deleteCellsAt,
-} from "./tables";
+} from "./tables.ts";
 import {
   done,
   undone,
@@ -87,7 +87,7 @@ import {
   inverseOf,
   redoOf,
   operations,
-} from "./session";
+} from "./session.ts";
 import {
   properties,
   paragraphKeys,
@@ -102,7 +102,7 @@ import {
   markActiveFrame,
   markFrames,
   listenToFormat,
-} from "./format";
+} from "./format.ts";
 import {
   splitAt,
   insertAt,
@@ -110,8 +110,8 @@ import {
   finishComposition,
   recordWritten,
   listenToInput,
-} from "./input";
-import { state } from "./state";
+} from "./input.ts";
+import { state } from "./state.ts";
 
 // -------------------------------------------------------------- structure
 

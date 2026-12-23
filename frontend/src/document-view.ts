@@ -10,7 +10,7 @@ import {
   type TextMap,
   type TextMapEntry,
   odr,
-} from "./odr";
+} from "./odr.ts";
 
 /// A composition under way in the fragment `view`: the text of `source` is
 /// `prefix`, what `view` holds, and `suffix`.

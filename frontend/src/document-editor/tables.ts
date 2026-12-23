@@ -1,9 +1,9 @@
 // The steps that put in a table and change its rows and columns.
 
-import { mint, idOf } from "./model";
-import { byId } from "./steps";
-import type { ElementStep, NodePlace, Step } from "./steps";
-import type { Op } from "../odr";
+import { mint, idOf } from "./model.ts";
+import { byId } from "./steps.ts";
+import type { ElementStep, NodePlace, Step } from "./steps.ts";
+import type { Op } from "../odr.ts";
 import type { ElementId } from "../../page-api";
 
 /// What covers a slot of the grid: a cell, with where it starts.

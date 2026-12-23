@@ -11,7 +11,7 @@ import type {
   TimeoutOptions,
   ViewportRect,
 } from "../page-api";
-import { type PendingChunk, type SourcePoint, odr } from "./odr";
+import { type PendingChunk, type SourcePoint, odr } from "./odr.ts";
 
 interface ViewportPoint {
   x: number;

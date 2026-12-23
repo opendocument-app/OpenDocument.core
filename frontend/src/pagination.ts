@@ -12,7 +12,7 @@ import {
   type SourceSelection,
   type TextMap,
   odr,
-} from "./odr";
+} from "./odr.ts";
 
 /// A block of the source and how far it is laid out: `views` show its text up
 /// to `offset`, `tail` what follows. `collect` makes one without the text,

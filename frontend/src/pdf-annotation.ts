@@ -10,7 +10,7 @@ import type {
   MarkupAnnotation,
   MarkupType,
 } from "../page-api";
-import { odr } from "./odr";
+import { odr } from "./odr.ts";
 
 type Point = [x: number, y: number];
 type Size = [width: number, height: number];

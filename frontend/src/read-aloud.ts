@@ -2,8 +2,8 @@
 // speaks; the page walks its own text, a block at a time, and highlights
 // what the host says it is at (`docs/design/read-aloud.md`).
 
-import { odr } from "./odr";
-import type { Boundary, WalkerOptions } from "./odr";
+import { odr } from "./odr.ts";
+import type { Boundary, WalkerOptions } from "./odr.ts";
 import type { Utterance } from "../page-api";
 
 interface ReadPiece {

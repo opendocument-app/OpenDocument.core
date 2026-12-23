@@ -7,14 +7,14 @@
 // This part is the document in the page: its runs, paragraphs and pages, and
 // the ids that name them.
 
-import { odr } from "../odr";
-import type { Boundary, SourceSelection } from "../odr";
+import { odr } from "../odr.ts";
+import type { Boundary, SourceSelection } from "../odr.ts";
 import type { EditRefusedReason, ElementId } from "../../page-api";
-import { done } from "./session";
-import { markFrames } from "./format";
-import { placeOf, pointIn } from "./caret";
-import type { Place, Span } from "./caret";
-import { state } from "./state";
+import { done } from "./session.ts";
+import { markFrames } from "./format.ts";
+import { placeOf, pointIn } from "./caret.ts";
+import type { Place, Span } from "./caret.ts";
+import { state } from "./state.ts";
 
 /// A selection between places of the document's own elements.
 export interface PlaceSelection {

@@ -1,7 +1,7 @@
 // One sheet of the page: the ruler, and a table for each chunk of rows
 // (`lazy-loading.md` decision 3).
 import type { CellPosition, PinnedCell } from "../../page-api";
-import { odr } from "../odr";
+import { odr } from "../odr.ts";
 import type {
   CellValue,
   ColumnSlice,
@@ -13,7 +13,7 @@ import type {
   SheetExtent,
   SheetSelection,
   TakenRows,
-} from "../odr";
+} from "../odr.ts";
 
 /// How far a step goes along the columns and the rows.
 type Step = [columns: number, rows: number];

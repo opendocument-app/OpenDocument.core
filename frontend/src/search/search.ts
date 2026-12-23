@@ -1,5 +1,5 @@
-import { odr } from "../odr";
-import type { BlockPiece, PendingChunk, WalkerOptions } from "../odr";
+import { odr } from "../odr.ts";
+import type { BlockPiece, PendingChunk, WalkerOptions } from "../odr.ts";
 
 interface MarkedHit {
   marks: HTMLElement[];

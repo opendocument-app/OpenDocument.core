@@ -1,7 +1,7 @@
 // The fonts a view names and cannot draw, and fonts a host adds late; see
 // `docs/design/font-sources.md`.
 
-import { odr } from "./odr";
+import { odr } from "./odr.ts";
 
 const generic =
   /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|math|emoji|fangsong)$/i;

@@ -6,10 +6,10 @@
 // (`spreadsheet-editing.md`).
 
 import type { CellSelection, ElementId, SheetOptions } from "../../page-api";
-import { odr } from "../odr";
-import type { Op, Stroke, Strokes } from "../odr";
-import { bindEditor } from "./sheet";
-import type { ErasedStroke, Shared, SheetEditor } from "./sheet";
+import { odr } from "../odr.ts";
+import type { Op, Stroke, Strokes } from "../odr.ts";
+import { bindEditor } from "./sheet.ts";
+import type { ErasedStroke, Shared, SheetEditor } from "./sheet.ts";
 
 /// What a host's sheet gesture asks for.
 interface SheetRequest {

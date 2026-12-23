@@ -1,7 +1,7 @@
 // `odr.editing`: the editing mode, generic over the formats. A format's editor
 // attaches to it. See `docs/design/editing.md` decisions 9 to 12.
 
-import { odr } from "../odr";
+import { odr } from "../odr.ts";
 import type {
   Editor,
   Op,
@@ -13,7 +13,7 @@ import type {
   ShownSelection,
   Stroke,
   Transform,
-} from "../odr";
+} from "../odr.ts";
 import type {
   CellPosition,
   DrawingTool,

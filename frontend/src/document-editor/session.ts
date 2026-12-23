@@ -1,8 +1,8 @@
 // The log a save reads and undo takes back, and the edits of the other
 // participants.
 
-import { odr } from "../odr";
-import type { Op, Stroke } from "../odr";
+import { odr } from "../odr.ts";
+import type { Op, Stroke } from "../odr.ts";
 import type { ElementId } from "../../page-api";
 import {
   withView,
@@ -11,8 +11,8 @@ import {
   refreshLineBox,
   paragraphAfter,
   addressed,
-} from "./model";
-import { setParagraphList, setListLabel, setListStart } from "./lists";
+} from "./model.ts";
+import { setParagraphList, setListLabel, setListStart } from "./lists.ts";
 import {
   merges,
   continuations,
@@ -41,11 +41,11 @@ import {
   slideRemoval,
   slideMove,
   textBoxInsertion,
-} from "./steps";
-import type { Box, Note, Picture, Step } from "./steps";
-import { insertTableBefore, remoteTableStep } from "./tables";
-import { dropPending, markFrames } from "./format";
-import { state } from "./state";
+} from "./steps.ts";
+import type { Box, Note, Picture, Step } from "./steps.ts";
+import { insertTableBefore, remoteTableStep } from "./tables.ts";
+import { dropPending, markFrames } from "./format.ts";
+import { state } from "./state.ts";
 
 // -------------------------------------------------------------------- log
 

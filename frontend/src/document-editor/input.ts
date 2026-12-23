@@ -1,7 +1,7 @@
 // What the reader types, pastes and composes, turned into steps.
 
-import { odr } from "../odr";
-import type { Op } from "../odr";
+import { odr } from "../odr.ts";
+import type { Op } from "../odr.ts";
 import type { ListType } from "../../page-api";
 import {
   root,
@@ -24,8 +24,8 @@ import {
   offers,
   outOfScope,
   refuse,
-} from "./model";
-import type { SelectionView, StepSelection } from "./model";
+} from "./model.ts";
+import type { SelectionView, StepSelection } from "./model.ts";
 import {
   isCollapsed,
   samePlace,
@@ -47,9 +47,9 @@ import {
   takingBreak,
   boundary,
   selectedWhole,
-} from "./caret";
-import type { Place, RunEdge, RunPlace, Span } from "./caret";
-import { listOf, isBare, setParagraphList } from "./lists";
+} from "./caret.ts";
+import type { Place, RunEdge, RunPlace, Span } from "./caret.ts";
+import { listOf, isBare, setParagraphList } from "./lists.ts";
 import {
   textOps,
   setRunText,
@@ -61,9 +61,9 @@ import {
   splitParagraph,
   mergeParagraph,
   insertParagraph,
-} from "./steps";
-import type { ElementStep, NodePlace, TextChange, Where } from "./steps";
-import { done, perform, record } from "./session";
+} from "./steps.ts";
+import type { ElementStep, NodePlace, TextChange, Where } from "./steps.ts";
+import { done, perform, record } from "./session.ts";
 import {
   toggling,
   aligning,
@@ -75,9 +75,9 @@ import {
   format,
   toggle,
   applyPending,
-} from "./format";
-import { removeWhole } from "./start";
-import { state } from "./state";
+} from "./format.ts";
+import { removeWhole } from "./start.ts";
+import { state } from "./state.ts";
 
 /// A run the browser may write into, with where it sat and what it held.
 interface WatchedRun {

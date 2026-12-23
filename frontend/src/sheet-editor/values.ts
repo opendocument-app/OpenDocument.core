@@ -1,7 +1,7 @@
 // What a cell takes as typed and shows: numbers, dates and times in the
 // reader's own spelling, and as the document writes them.
 
-import type { CellValue } from "../odr";
+import type { CellValue } from "../odr.ts";
 
 /// What `setCell` writes into a cell.
 export type WrittenValue = CellValue | { type: "formula"; formula: string };

@@ -51,6 +51,10 @@ jobs:
         working-directory: frontend
         run: npm run check
 
+      - name: unit tests
+        working-directory: frontend
+        run: npm test
+
   # The kotlin of `android/`, which clang-format above does not see. spotless
   # does not go through the android build, so this needs java and the sdk on the
   # runner and nothing else — no NDK, no conan, no native libraries.

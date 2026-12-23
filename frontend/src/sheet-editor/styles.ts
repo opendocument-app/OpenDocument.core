@@ -2,8 +2,8 @@
 // theme shows for it.
 
 import type { FormatStyle } from "../../page-api";
-import { odr } from "../odr";
-import type { RowRun } from "../odr";
+import { odr } from "../odr.ts";
+import type { RowRun } from "../odr.ts";
 
 export type SheetToggle = "bold" | "italic" | "underline" | "strikethrough";
 

@@ -2,7 +2,7 @@
 // the order to compute in.
 
 import type { CellPosition } from "../../page-api";
-import type { FormulaMatrix, FormulaResult, Op, SheetExtent } from "../odr";
+import type { FormulaMatrix, FormulaResult, Op, SheetExtent } from "../odr.ts";
 
 export type Axis = "row" | "column";
 
