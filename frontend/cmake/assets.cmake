@@ -3,7 +3,7 @@
 #
 # Run in script mode:
 #   cmake -DASSETS=<path|path|…> -DOUTPUT=<header> \
-#         [-DPAGE_MODULE=<odr-page.js>] -P cmake/frontend_assets.cmake
+#         [-DPAGE_MODULE=<odr-page.js>] -P frontend/cmake/assets.cmake
 #
 # `odr_page_js` is the page module of `wasm/page`, and empty where the
 # build has none.
@@ -69,7 +69,7 @@ else ()
 endif ()
 
 set(_content "// Generated from frontend/ by\n\
-// cmake/frontend_assets.cmake. Do not edit.\n\
+// frontend/cmake/assets.cmake. Do not edit.\n\
 \n\
 #pragma once\n\
 \n\

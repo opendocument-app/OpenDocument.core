@@ -9,7 +9,7 @@
     return;
   }
 
-  // of `document-model.js`
+  // of `model.js`
   var root = shared.root;
   var viewAdapter = shared.viewAdapter;
   var withView = shared.withView;
@@ -29,7 +29,7 @@
   var pages = shared.pages;
   var selectedPage = shared.selectedPage;
 
-  // of `document-caret.js`
+  // of `caret.js`
   var isCollapsed = shared.isCollapsed;
   var placeOf = shared.placeOf;
   var leadsNothing = shared.leadsNothing;
@@ -41,10 +41,10 @@
   var selectWhole = shared.selectWhole;
   var selectedIn = shared.selectedIn;
 
-  // of `document-lists.js`
+  // of `lists.js`
   var listOf = shared.listOf;
 
-  // of `document-steps.js`
+  // of `steps.js`
   var byId = shared.byId;
   var insertImage = shared.insertImage;
   var insertAnnotation = shared.insertAnnotation;
@@ -57,14 +57,14 @@
   var slideMove = shared.slideMove;
   var textBoxInsertion = shared.textBoxInsertion;
 
-  // of `document-tables.js`
+  // of `tables.js`
   var insertTableBefore = shared.insertTableBefore;
   var tableGrid = shared.tableGrid;
   var insertRowsAt = shared.insertRowsAt;
   var insertColumnsAt = shared.insertColumnsAt;
   var deleteCellsAt = shared.deleteCellsAt;
 
-  // of `document-session.js`
+  // of `session.js`
   var done = shared.done;
   var undone = shared.undone;
   var perform = shared.perform;
@@ -76,7 +76,7 @@
   var redoOf = shared.redoOf;
   var operations = shared.operations;
 
-  // of `document-format.js`
+  // of `format.js`
   var properties = shared.properties;
   var paragraphKeys = shared.paragraphKeys;
   var paragraphsAt = shared.paragraphsAt;
@@ -90,7 +90,7 @@
   var markActiveFrame = shared.markActiveFrame;
   var markFrames = shared.markFrames;
 
-  // of `document-input.js`
+  // of `input.js`
   var splitAt = shared.splitAt;
   var insertAt = shared.insertAt;
   var restore = shared.restore;

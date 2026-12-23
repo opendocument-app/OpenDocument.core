@@ -20,7 +20,7 @@ option(ODR_PYTHON "Build Python bindings" OFF)
 option(ODR_JNI "Build JNI bindings" OFF)
 option(ODR_APPLE "Build Objective-C bindings as a framework" OFF)
 option(ODR_WASM "Build WebAssembly bindings" OFF)
-# Without it, configuring downloads the one `cmake/esbuild.cmake` pins.
+# Without it, configuring downloads the one `frontend/cmake/esbuild.cmake` pins.
 set(ODR_ESBUILD "$ENV{ODR_ESBUILD}" CACHE FILEPATH
         "The esbuild that bundles the scripts and stylesheets of the pages")
 set(ODR_FRONTEND_MINIFY_DEFAULT ON)
@@ -135,8 +135,8 @@ endif ()
 # The renderer's own stylesheets and scripts, embedded into the library so that
 # nothing has to be shipped beside it. esbuild bundles and minifies them.
 set(ODR_FRONTEND_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/frontend")
-include("cmake/esbuild.cmake")
-include("cmake/frontend_bundles.cmake")
+include("frontend/cmake/esbuild.cmake")
+include("frontend/cmake/bundles.cmake")
 # Generated rather than installed: it is an implementation detail of one source
 # file, and a consumer of the installed headers must not see it.
 set(ODR_FRONTEND_ASSETS_HEADER "${CMAKE_CURRENT_BINARY_DIR}/generated/odr/internal/html/frontend_assets.hpp")
@@ -159,10 +159,10 @@ add_custom_command(
         "-DOUTPUT_DIR=${ODR_FRONTEND_BUNDLE_DIRECTORY}"
         "-DESBUILD=${ODR_ESBUILD_PROGRAM}"
         "-DMINIFY=${ODR_FRONTEND_MINIFY}"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_bundles.cmake"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/frontend/cmake/bundles.cmake"
         DEPENDS ${ODR_FRONTEND_SOURCES}
-        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/esbuild.cmake"
-        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_bundles.cmake"
+        "${CMAKE_CURRENT_SOURCE_DIR}/frontend/cmake/esbuild.cmake"
+        "${CMAKE_CURRENT_SOURCE_DIR}/frontend/cmake/bundles.cmake"
         COMMENT "Bundling the html frontend"
         VERBATIM
 )
@@ -193,9 +193,9 @@ function(odr_frontend_assets_header header page_module)
             "-DASSETS=${ODR_FRONTEND_ASSETS_ARGUMENT}"
             "-DOUTPUT=${header}"
             "-DPAGE_MODULE=${page_module}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_assets.cmake"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/frontend/cmake/assets.cmake"
             DEPENDS odr_frontend ${ODR_FRONTEND_BUNDLE_PATHS} ${ARGN}
-            "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_assets.cmake"
+            "${CMAKE_CURRENT_SOURCE_DIR}/frontend/cmake/assets.cmake"
             COMMENT "Embedding the html frontend assets"
             VERBATIM
     )

@@ -31,7 +31,7 @@ def _bundle() -> None:
             f"-DESBUILD={os.environ.get('ODR_ESBUILD', '')}",
             f"-DMINIFY={os.environ.get('ODR_FRONTEND_MINIFY', 'ON')}",
             "-P",
-            str(SHARED.parents[1] / "cmake" / "frontend_bundles.cmake"),
+            str(SHARED.parents[1] / "frontend" / "cmake" / "bundles.cmake"),
         ],
         check=True,
         # stdout names the pages

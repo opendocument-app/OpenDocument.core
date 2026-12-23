@@ -9,7 +9,7 @@
     return;
   }
 
-  // of `document-model.js`
+  // of `model.js`
   var withView = shared.withView;
   var logChanged = shared.logChanged;
   var paragraphOf = shared.paragraphOf;
@@ -17,12 +17,12 @@
   var paragraphAfter = shared.paragraphAfter;
   var addressed = shared.addressed;
 
-  // of `document-lists.js`
+  // of `lists.js`
   var setParagraphList = shared.setParagraphList;
   var setListLabel = shared.setListLabel;
   var setListStart = shared.setListStart;
 
-  // of `document-steps.js`
+  // of `steps.js`
   var merges = shared.merges;
   var continuations = shared.continuations;
   var removed = shared.removed;
@@ -51,7 +51,7 @@
   var slideMove = shared.slideMove;
   var textBoxInsertion = shared.textBoxInsertion;
 
-  // of `document-tables.js`
+  // of `tables.js`
   var insertTableBefore = shared.insertTableBefore;
   var remoteTableStep = shared.remoteTableStep;
 

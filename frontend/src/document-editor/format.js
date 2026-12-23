@@ -9,7 +9,7 @@
     return;
   }
 
-  // of `document-model.js`
+  // of `model.js`
   var listen = shared.listen;
   var root = shared.root;
   var modelRoot = shared.modelRoot;
@@ -28,7 +28,7 @@
   var pages = shared.pages;
   var selectedPage = shared.selectedPage;
 
-  // of `document-caret.js`
+  // of `caret.js`
   var isCollapsed = shared.isCollapsed;
   var samePlace = shared.samePlace;
   var pointIn = shared.pointIn;
@@ -42,7 +42,7 @@
   var selectWhole = shared.selectWhole;
   var selectedIn = shared.selectedIn;
 
-  // of `document-lists.js`
+  // of `lists.js`
   var isOrdered = shared.isOrdered;
   var topListOf = shared.topListOf;
   var definitionOf = shared.definitionOf;
@@ -58,7 +58,7 @@
   var setListLabel = shared.setListLabel;
   var setListStart = shared.setListStart;
 
-  // of `document-steps.js`
+  // of `steps.js`
   var setRunText = shared.setRunText;
   var insertRun = shared.insertRun;
   var setRunStyle = shared.setRunStyle;
@@ -70,7 +70,7 @@
   var setFrameBox = shared.setFrameBox;
   var shownOf = shared.shownOf;
 
-  // of `document-session.js`
+  // of `session.js`
   var perform = shared.perform;
   var merged = shared.merged;
 

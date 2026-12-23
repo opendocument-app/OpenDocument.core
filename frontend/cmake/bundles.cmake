@@ -3,7 +3,7 @@
 # `styles/<name>.css`. Included, it names them; run in script mode, it writes
 # them:
 #   cmake -DOUTPUT_DIR=<dir> [-DESBUILD=<esbuild>] [-DMINIFY=OFF] \
-#         -P cmake/frontend_bundles.cmake
+#         -P frontend/cmake/bundles.cmake
 
 set(ODR_FRONTEND_BUNDLES
         "document-editor"
@@ -75,7 +75,7 @@ endif ()
 execute_process(
         COMMAND "${ESBUILD}" ${_arguments} --bundle --format=iife
         --target=chrome58,safari11 --log-level=warning "--outdir=${OUTPUT_DIR}"
-        WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../frontend"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/.."
         RESULT_VARIABLE _result)
 if (NOT _result EQUAL 0)
     message(FATAL_ERROR "esbuild failed: ${_result}")

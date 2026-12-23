@@ -26,7 +26,7 @@ namespace {
 /// One of the renderer's own stylesheets or scripts — "shipped" in the sense
 /// @ref odr::HtmlConfig::embed_shipped_resources means. @ref content is the
 /// stylesheet of that name in `frontend/styles/`, or the script
-/// `cmake/frontend_bundles.cmake` bundles out of `frontend/src/`.
+/// `frontend/cmake/bundles.cmake` bundles out of `frontend/src/`.
 struct Asset {
   HtmlResourceType type;
   std::string_view mime_type;

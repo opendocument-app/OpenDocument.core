@@ -9,7 +9,7 @@
     return;
   }
 
-  // of `document-model.js`
+  // of `model.js`
   var root = shared.root;
   var viewAdapter = shared.viewAdapter;
   var selectSource = shared.selectSource;

@@ -1,5 +1,5 @@
-// The text editor. `document-*.js` are its parts, in the order the page loads
-// them, and `document.js` attaches it to `odr.editing`. It owns the edit: it
+// The text editor. `index.js` lists its parts, in the order they
+// run, and `start.js` attaches it to `odr.editing`. It owns the edit: it
 // cancels what the browser was about to do and splices the source itself, so
 // the markup stays what the renderer wrote. See
 // `docs/design/document-editing.md`.
