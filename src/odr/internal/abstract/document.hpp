@@ -828,6 +828,11 @@ public:
   /// @throws UnsupportedOperation where the engine cannot write.
   virtual void spreadsheet_move_sheet(ElementIdentifier sheet,
                                       std::uint32_t index) = 0;
+  /// @p stroke on the sheet @p sheet, above what is there.
+  /// @throws UnsupportedOperation where the engine cannot write.
+  virtual ElementIdentifier
+  spreadsheet_insert_stroke(ElementIdentifier sheet,
+                            const NewStroke &stroke) = 0;
 };
 
 /// Edits a presentation's slides.

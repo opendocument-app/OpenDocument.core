@@ -14,6 +14,7 @@
 #include <string>
 #include <tuple>
 #include <unordered_map>
+#include <utility>
 
 #include <pugixml.hpp>
 
@@ -124,14 +125,22 @@ public:
     return m_element_relations.find(id);
   }
 
-  void append_shape(ElementIdentifier sheet_id, ElementIdentifier shape_id);
+  /// A sheet's children are its shapes; its cells hang in no chain.
+  [[nodiscard]] std::pair<ElementIdentifier &, ElementIdentifier &>
+  child_chain(ElementIdentifier id);
   void append_sheet_cell(ElementIdentifier sheet_id, ElementIdentifier cell_id);
+
+  /// Where `xml::TreeEditor` left the marker of each element it removed.
+  [[nodiscard]] SideTable<pugi::xml_node> &parked_markers() {
+    return m_parked_markers;
+  }
 
 private:
   SideTable<ElementRelations> m_element_relations;
   SideTable<Text> m_texts;
   SideTable<Sheet> m_sheets;
   SideTable<SheetCell> m_sheet_cells;
+  SideTable<pugi::xml_node> m_parked_markers;
 };
 
 } // namespace odr::internal::ooxml::spreadsheet

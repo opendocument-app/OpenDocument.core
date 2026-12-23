@@ -79,6 +79,8 @@ read them. The page states the frame on `<body>` with `data-odr-editable` and
 - `csv.html`: a page that states `data-odr-sheet-styles="false"`, as a csv
   does. A format and a toggle refuse with `unsupportedEdit`; a value is
   written.
+- `draw.html`: the pen and the eraser on two sheets, their undo and what
+  another participant draws.
 - `lines.html`: cells of several lines, as two `text:p` and as a `<br>`. The
   overlay holds the lines, Alt or Ctrl with Enter breaks one, and Enter
   commits.

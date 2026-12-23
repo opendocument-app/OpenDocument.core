@@ -1726,6 +1726,72 @@ TEST(DocumentEdit, a_stroke_on_a_page_survives_a_save) {
   }
 }
 
+TEST(DocumentEdit, a_stroke_on_a_sheet_survives_a_save) {
+  const std::string stroke =
+      R"("points":[72,72,144,108],"color":"#123456","width":"2pt"})";
+  for (const FileType type : {FileType::opendocument_spreadsheet,
+                              FileType::office_open_xml_workbook}) {
+    const Document document = create_document(type);
+    // a sheet of the file, and one that has no part in it yet
+    document.edit(
+        ops(R"({"op":"insertSheet","index":1,"name":"New"},)"
+            R"({"op":"insertStroke","sheet":0,"id":"0:1",)" +
+            stroke + R"(,{"op":"insertStroke","sheet":1,"id":"0:2",)" + stroke +
+            R"(,{"op":"insertStroke","sheet":1,"id":"0:3",)" + stroke +
+            R"(,{"op":"removeElement","id":"0:2"})"));
+
+    const Document saved = reopened(document);
+    for (const Element sheet : saved.root_element().children()) {
+      const ElementRange shapes = sheet.as_sheet().shapes();
+      ASSERT_EQ(std::distance(shapes.begin(), shapes.end()), 1);
+      const Frame line = (*shapes.begin()).as_frame();
+      EXPECT_EQ(line.shape_type(), ShapeType::custom);
+      EXPECT_NEAR(line.x()->magnitude_in(KnownUnit::inch), 1, 1e-3);
+      EXPECT_NEAR(line.height()->magnitude_in(KnownUnit::inch), 0.5, 1e-3);
+      EXPECT_EQ(line.style().stroke_color->rgb(), 0x123456U);
+      EXPECT_EQ(line.style().stroke_cap, LineCap::round);
+    }
+
+    // one the file holds goes and comes back between its neighbours
+    const Sheet sheet = saved.root_element().first_child().as_sheet();
+    const Element held = *sheet.shapes().begin();
+    saved.edit(ops(R"({"op":"insertStroke","sheet":0,"id":"0:1",)" + stroke +
+                   R"(,{"op":"removeElement","id":)" + id_of(held) + "}"));
+    EXPECT_NE(*sheet.shapes().begin(), held);
+    const Document without = reopened(saved);
+    const ElementRange left =
+        without.root_element().first_child().as_sheet().shapes();
+    EXPECT_EQ(std::distance(left.begin(), left.end()), 1);
+    saved.edit(ops(R"({"op":"restoreElement","id":)" + id_of(held) + "}"));
+    EXPECT_EQ(*sheet.shapes().begin(), held);
+  }
+}
+
+TEST(DocumentEdit, xlsx_a_removed_sheet_takes_its_drawing_along_and_back) {
+  const Document document = create_document(FileType::office_open_xml_workbook);
+  document.edit(
+      ops(R"({"op":"insertSheet","index":1,"name":"New"},)"
+          R"({"op":"insertStroke","sheet":1,"id":"0:1","points":[1,2],)"
+          R"("color":"#123456","width":"2pt"})"));
+  const std::string relationships = "xl/worksheets/_rels/sheet2.xml.rels";
+  EXPECT_NE(part_of(document, relationships).find("drawing1.xml"),
+            std::string::npos);
+
+  EXPECT_NE(part_of(document, "xl/drawings/drawing1.xml")
+                .find("<xdr:wsDr xmlns:xdr="),
+            std::string::npos);
+
+  const Element sheet = nth_of_type(document, ElementType::sheet, 1);
+  document.remove(sheet);
+  const std::shared_ptr<abstract::File> saved = std::make_shared<MemoryFile>(
+      std::string(document.save_to_memory().memory_data().value()));
+  EXPECT_FALSE(zip::ZipFile(saved).archive()->as_filesystem()->is_file(
+      AbsPath("/" + relationships)));
+  document.restore(sheet.identifier());
+  EXPECT_NE(part_of(document, relationships).find("drawing1.xml"),
+            std::string::npos);
+}
+
 TEST(DocumentEdit, a_stroke_that_cannot_be_drawn_refuses) {
   const Document document =
       create_document(FileType::office_open_xml_presentation);

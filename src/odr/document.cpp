@@ -574,6 +574,13 @@ Frame Drawing::insert_stroke(const Element &page,
   return insert_stroke_(page, points, color, width);
 }
 
+Frame Spreadsheet::insert_stroke(const Sheet &sheet,
+                                 const std::span<const double> points,
+                                 const Color &color,
+                                 const Measure &width) const {
+  return insert_stroke_(sheet, points, color, width);
+}
+
 Frame Document::insert_stroke_(const Element &page,
                                const std::span<const double> points,
                                const Color &color, const Measure &width) const {
@@ -601,6 +608,10 @@ Frame Document::insert_stroke_(const Element &page,
           m_impl->presentation_editor();
       slides != nullptr) {
     identifier = slides->presentation_insert_stroke(page_id, stroke);
+  } else if (internal::abstract::SpreadsheetEditor *sheets =
+                 m_impl->spreadsheet_editor();
+             sheets != nullptr) {
+    identifier = sheets->spreadsheet_insert_stroke(page_id, stroke);
   } else {
     identifier = required(m_impl->drawing_editor())
                      .drawing_insert_stroke(page_id, stroke);

@@ -7,6 +7,7 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/element_adapter.hpp>
 #include <odr/internal/common/file.hpp>
+#include <odr/internal/common/pen_stroke.hpp>
 #include <odr/internal/common/sheet_edits.hpp>
 #include <odr/internal/common/table_range.hpp>
 #include <odr/internal/formula/formula_ast.hpp>
@@ -14,11 +15,13 @@
 #include <odr/internal/formula/formula_value.hpp>
 #include <odr/internal/formula/formula_writer.hpp>
 #include <odr/internal/ooxml/ooxml_crypto.hpp>
+#include <odr/internal/ooxml/ooxml_geometry.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_parser.hpp>
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_references.hpp>
 #include <odr/internal/util/number_util.hpp>
 #include <odr/internal/util/string_util.hpp>
+#include <odr/internal/xml/xml_tree_edit.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
 
@@ -34,6 +37,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -79,6 +83,24 @@ pugi::xml_node calc_pr(pugi::xml_node workbook) {
     }
   }
   return workbook.append_child("calcPr");
+}
+
+/// Declares @p name as @p uri on @p node, where nothing above it does.
+void declare_namespace(pugi::xml_node node, const char *name, const char *uri) {
+  for (pugi::xml_node at = node; at; at = at.parent()) {
+    if (at.attribute(name)) {
+      return;
+    }
+  }
+  node.append_attribute(name).set_value(uri);
+}
+
+void declare_drawing_namespaces(const pugi::xml_node node) {
+  declare_namespace(
+      node, "xmlns:xdr",
+      "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing");
+  declare_namespace(node, "xmlns:a",
+                    "http://schemas.openxmlformats.org/drawingml/2006/main");
 }
 } // namespace
 
@@ -278,10 +300,12 @@ pugi::xml_node Document::workbook() const {
 }
 
 pugi::xml_node Document::part(const AbsPath &path) {
-  if (!m_files->is_file(path) || std::ranges::contains(m_dropped_parts, path)) {
+  const auto parsed = m_xml_documents_and_relations.find(path);
+  if (std::ranges::contains(m_dropped_parts, path) ||
+      (parsed == m_xml_documents_and_relations.end() &&
+       !m_files->is_file(path))) {
     return {};
   }
-  auto parsed = m_xml_documents_and_relations.find(path);
   const pugi::xml_node root = parsed != m_xml_documents_and_relations.end()
                                   ? parsed->second.first.document_element()
                                   : parse_xml_(path).first.document_element();
@@ -519,7 +543,6 @@ void Document::remove_sheet(const ElementIdentifier sheet,
       m_xml_documents_and_relations.at(workbook_path).second;
   removed.target = workbook_relations.at(removed.relationship_id);
   removed.path = resolve_part_path(workbook_path, removed.target);
-  removed.written = std::ranges::contains(m_written_parts, removed.path);
 
   // aside in the parking of each part, which no save writes
   removed.parked = xml::parking_of(entry).append_child("odr:sheet");
@@ -541,8 +564,10 @@ void Document::remove_sheet(const ElementIdentifier sheet,
   workbook_relations.erase(removed.relationship_id);
 
   // the dom stays, because the registry holds nodes in it
-  std::erase(m_written_parts, removed.path);
   for (const AbsPath &path : {removed.path, relationships_path(removed.path)}) {
+    if (std::erase(m_written_parts, path) > 0) {
+      removed.written.push_back(path);
+    }
     if (m_files->is_file(path)) {
       m_dropped_parts.push_back(path);
     }
@@ -621,9 +646,8 @@ void Document::restore_sheet(const ElementIdentifier sheet) {
   for (const AbsPath &path : {removed.path, relationships_path(removed.path)}) {
     std::erase(m_dropped_parts, path);
   }
-  if (removed.written) {
-    m_written_parts.push_back(removed.path);
-  }
+  m_written_parts.insert(m_written_parts.end(), removed.written.begin(),
+                         removed.written.end());
 }
 
 void Document::move_sheet(const ElementIdentifier sheet,
@@ -916,22 +940,129 @@ Document::parse_xml_(const AbsPath &path) {
   return {it->second.first, it->second.second};
 }
 
-pugi::xml_node Document::create_styles_() {
-  const auto ensure_part = [&](const AbsPath &path, const char *name,
-                               const char *xmlns) {
-    if (const pugi::xml_node existing = part(path)) {
-      return existing;
+pugi::xml_node Document::ensure_part_(const AbsPath &path, const char *name,
+                                      const char *xmlns) {
+  if (const pugi::xml_node existing = part(path)) {
+    return existing;
+  }
+  pugi::xml_node root =
+      m_xml_documents_and_relations[path].first.append_child(name);
+  root.append_attribute("xmlns").set_value(xmlns);
+  m_written_parts.push_back(path);
+  return root;
+}
+
+AbsPath Document::ensure_drawing_(const ElementIdentifier sheet) {
+  const AbsPath &sheet_path =
+      m_element_registry.element_relations(sheet)->origin;
+  Relations &relations = m_xml_documents_and_relations.at(sheet_path).second;
+  pugi::xml_node worksheet = m_element_registry.element_at(sheet).node;
+  if (const pugi::xml_node drawing = worksheet.child("drawing")) {
+    return resolve_part_path(sheet_path,
+                             relations.at(drawing.attribute("r:id").value()));
+  }
+  pugi::xml_node types = part(AbsPath("/[Content_Types].xml"));
+  if (!types) {
+    throw UnsupportedOperation();
+  }
+
+  AbsPath path("/");
+  for (std::uint32_t number = 1;; ++number) {
+    path = AbsPath(fmt::format("/xl/drawings/drawing{}.xml", number));
+    if (!m_files->is_file(path) &&
+        !m_xml_documents_and_relations.contains(path)) {
+      break;
     }
-    pugi::xml_node root =
-        m_xml_documents_and_relations[path].first.append_child(name);
-    root.append_attribute("xmlns").set_value(xmlns);
-    m_written_parts.push_back(path);
-    return root;
-  };
+  }
+  declare_drawing_namespaces(
+      m_xml_documents_and_relations[path].first.append_child("xdr:wsDr"));
+  m_written_parts.push_back(path);
+  pugi::xml_node type = types.append_child("Override");
+  type.append_attribute("PartName").set_value(path.string().c_str());
+  type.append_attribute("ContentType")
+      .set_value("application/vnd.openxmlformats-officedocument.drawing+xml");
+
+  std::string id = "odrDrawing";
+  while (relations.contains(id)) {
+    id += '_';
+  }
+  const std::string target = path.rebase(sheet_path.parent()).string();
+  pugi::xml_node relationship =
+      ensure_part_(
+          relationships_path(sheet_path), "Relationships",
+          "http://schemas.openxmlformats.org/package/2006/relationships")
+          .append_child("Relationship");
+  relationship.append_attribute("Id").set_value(id.c_str());
+  relationship.append_attribute("Type").set_value(
+      "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+      "drawing");
+  relationship.append_attribute("Target").set_value(target.c_str());
+  relations.emplace(id, target);
+
+  // ECMA-376 18.3.1.99 orders the children of a `worksheet`
+  static constexpr std::array<std::string_view, 9> after = {
+      "legacyDrawing", "legacyDrawingHF", "drawingHF",  "picture", "oleObjects",
+      "controls",      "webPublishItems", "tableParts", "extLst"};
+  pugi::xml_node next = worksheet.first_child();
+  while (next && !std::ranges::contains(after, std::string_view(next.name()))) {
+    next = next.next_sibling();
+  }
+  pugi::xml_node drawing = next ? worksheet.insert_child_before("drawing", next)
+                                : worksheet.append_child("drawing");
+  declare_namespace(
+      drawing, "xmlns:r",
+      "http://schemas.openxmlformats.org/officeDocument/2006/relationships");
+  drawing.append_attribute("r:id").set_value(id.c_str());
+  return path;
+}
+
+ElementIdentifier Document::insert_stroke(const ElementIdentifier sheet,
+                                          const abstract::NewStroke &stroke) {
+  const AbsPath path = ensure_drawing_(sheet);
+  pugi::xml_node drawing = part(path);
+  std::uint32_t shape_id = 2;
+  for (const pugi::xpath_node properties :
+       drawing.select_nodes(".//*[local-name()='cNvPr']")) {
+    shape_id =
+        std::max(shape_id, properties.node().attribute("id").as_uint() + 1);
+  }
+
+  pugi::xml_node anchor = drawing.append_child("xdr:absoluteAnchor");
+  declare_drawing_namespaces(anchor);
+  const StrokeOutline outline = stroke_outline(stroke.points, emus_per_point);
+  pugi::xml_node position = anchor.append_child("xdr:pos");
+  position.append_attribute("x").set_value(outline.x);
+  position.append_attribute("y").set_value(outline.y);
+  pugi::xml_node extent = anchor.append_child("xdr:ext");
+  extent.append_attribute("cx").set_value(outline.width);
+  extent.append_attribute("cy").set_value(outline.height);
+
+  pugi::xml_node shape = anchor.append_child("xdr:sp");
+  pugi::xml_node non_visual = shape.append_child("xdr:nvSpPr");
+  pugi::xml_node name = non_visual.append_child("xdr:cNvPr");
+  name.append_attribute("id").set_value(shape_id);
+  name.append_attribute("name").set_value(
+      fmt::format("Freeform {}", shape_id - 1).c_str());
+  non_visual.append_child("xdr:cNvSpPr");
+  pugi::xml_node properties = shape.append_child("xdr:spPr");
+  write_transform(properties, outline.x, outline.y, outline.width,
+                  outline.height);
+  write_stroke(properties, outline, stroke);
+  anchor.append_child("xdr:clientData");
+
+  const ParseContext context(path, relations_of(path),
+                             m_xml_documents_and_relations, m_shared_strings);
+  const ElementIdentifier frame =
+      parse_tree(m_element_registry, context, anchor);
+  m_element_registry.append_child(sheet, frame);
+  return frame;
+}
+
+pugi::xml_node Document::create_styles_() {
   const pugi::xml_node styles =
-      ensure_part(AbsPath("/xl/styles.xml"), "styleSheet",
-                  "http://schemas.openxmlformats.org/spreadsheetml/2006/main");
-  pugi::xml_node relationships = ensure_part(
+      ensure_part_(AbsPath("/xl/styles.xml"), "styleSheet",
+                   "http://schemas.openxmlformats.org/spreadsheetml/2006/main");
+  pugi::xml_node relationships = ensure_part_(
       AbsPath("/xl/_rels/workbook.xml.rels"), "Relationships",
       "http://schemas.openxmlformats.org/package/2006/relationships");
   std::string id = "odrStyles";
@@ -944,7 +1075,7 @@ pugi::xml_node Document::create_styles_() {
       "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
       "styles");
   relationship.append_attribute("Target").set_value("styles.xml");
-  pugi::xml_node types = ensure_part(
+  pugi::xml_node types = ensure_part_(
       AbsPath("/[Content_Types].xml"), "Types",
       "http://schemas.openxmlformats.org/package/2006/content-types");
   pugi::xml_node type =
@@ -1047,11 +1178,23 @@ public:
     return result;
   }
 
+  /// A frame can be removed; cells are edited by position.
+  [[nodiscard]] bool
+  element_is_editable(const ElementIdentifier element_id) const override {
+    return element_type(element_id) == ElementType::frame;
+  }
+
   /// References to the sheet stay as written and read `#REF!` while it is
   /// gone; `save` writes them so, as the rewrite of a delete of every row,
   /// then of every column. A sheet holding a table or a pivot table, or one
   /// a pivot cache reads, is refused: what names them is not rewritten.
   void element_remove(const ElementIdentifier element_id) override {
+    if (element_type(element_id) == ElementType::frame) {
+      std::ignore =
+          m_document->part(m_registry->element_relations(element_id)->origin);
+      xml::TreeEditor(*m_registry).remove(element_id);
+      return;
+    }
     if (element_type(element_id) != ElementType::sheet) {
       throw UnsupportedOperation();
     }
@@ -1072,6 +1215,9 @@ public:
 
   ElementIdentifier
   element_restore(const ElementIdentifier element_id) override {
+    if (m_registry->parked_type(element_id) == ElementType::frame) {
+      return xml::TreeEditor(*m_registry).restore(element_id);
+    }
     m_document->restore_sheet(element_id);
     m_edits.note_moved();
     return element_id;
@@ -1081,6 +1227,11 @@ public:
                               const std::uint32_t index) override {
     m_document->move_sheet(sheet, index);
     m_edits.note_moved();
+  }
+  ElementIdentifier
+  spreadsheet_insert_stroke(const ElementIdentifier sheet,
+                            const abstract::NewStroke &stroke) override {
+    return m_document->insert_stroke(sheet, stroke);
   }
 
   [[nodiscard]] std::string
@@ -2247,39 +2398,23 @@ public:
   }
   [[nodiscard]] std::optional<Measure>
   frame_x(const ElementIdentifier element_id) const override {
-    return read_emus_attribute(get_node(element_id)
-                                   .child("xdr:pic")
-                                   .child("xdr:spPr")
-                                   .child("a:xfrm")
-                                   .child("a:off")
-                                   .attribute("x"));
+    return read_emus_attribute(
+        get_frame_xfrm(element_id).child("a:off").attribute("x"));
   }
   [[nodiscard]] std::optional<Measure>
   frame_y(const ElementIdentifier element_id) const override {
-    return read_emus_attribute(get_node(element_id)
-                                   .child("xdr:pic")
-                                   .child("xdr:spPr")
-                                   .child("a:xfrm")
-                                   .child("a:off")
-                                   .attribute("y"));
+    return read_emus_attribute(
+        get_frame_xfrm(element_id).child("a:off").attribute("y"));
   }
   [[nodiscard]] std::optional<Measure>
   frame_width(const ElementIdentifier element_id) const override {
-    return read_emus_attribute(get_node(element_id)
-                                   .child("xdr:pic")
-                                   .child("xdr:spPr")
-                                   .child("a:xfrm")
-                                   .child("a:ext")
-                                   .attribute("cx"));
+    return read_emus_attribute(
+        get_frame_xfrm(element_id).child("a:ext").attribute("cx"));
   }
   [[nodiscard]] std::optional<Measure>
   frame_height(const ElementIdentifier element_id) const override {
-    return read_emus_attribute(get_node(element_id)
-                                   .child("xdr:pic")
-                                   .child("xdr:spPr")
-                                   .child("a:xfrm")
-                                   .child("a:ext")
-                                   .attribute("cy"));
+    return read_emus_attribute(
+        get_frame_xfrm(element_id).child("a:ext").attribute("cy"));
   }
   [[nodiscard]] std::optional<std::int32_t> frame_z_index(
       [[maybe_unused]] const ElementIdentifier element_id) const override {
@@ -2289,9 +2424,35 @@ public:
       [[maybe_unused]] const ElementIdentifier element_id) const override {
     return std::nullopt;
   }
-  [[nodiscard]] GraphicStyle frame_style(
-      [[maybe_unused]] const ElementIdentifier element_id) const override {
-    return {};
+  [[nodiscard]] GraphicStyle
+  frame_style(const ElementIdentifier element_id) const override {
+    const pugi::xml_node properties =
+        get_freeform(element_id).child("xdr:spPr");
+    if (!properties) {
+      return {};
+    }
+    const Color none(0, 0, 0, 0);
+    const pugi::xml_node line = properties.child("a:ln");
+    GraphicStyle result;
+    result.fill_color =
+        read_drawing_rgb_color(properties.child("a:solidFill")).value_or(none);
+    result.stroke_color =
+        read_drawing_rgb_color(line.child("a:solidFill")).value_or(none);
+    result.stroke_width = read_emus_attribute(line.attribute("w"));
+    result.stroke_cap = read_line_cap_attribute(line.attribute("cap"));
+    return result;
+  }
+  [[nodiscard]] ShapeType
+  frame_shape_type(const ElementIdentifier element_id) const override {
+    return frame_path(element_id).has_value() ? ShapeType::custom
+                                              : ShapeType::none;
+  }
+  [[nodiscard]] std::optional<DrawingPath>
+  frame_path(const ElementIdentifier element_id) const override {
+    const pugi::xml_node properties =
+        get_freeform(element_id).child("xdr:spPr");
+    return read_custom_geometry(properties.child("a:custGeom"),
+                                properties.child("a:xfrm"));
   }
 
   [[nodiscard]] bool
@@ -2340,6 +2501,31 @@ private:
   [[nodiscard]] pugi::xml_node
   get_node(const ElementIdentifier element_id) const {
     return m_registry->element_at(element_id).node;
+  }
+
+  /// The `xdr:sp` of the anchor @p element_id where it is a freeform with a
+  /// colour. TODO its text, its theme colours and the preset shapes
+  [[nodiscard]] pugi::xml_node
+  get_freeform(const ElementIdentifier element_id) const {
+    const pugi::xml_node shape = get_node(element_id).child("xdr:sp");
+    const pugi::xml_node properties = shape.child("xdr:spPr");
+    return properties.child("a:custGeom") &&
+                   (read_drawing_rgb_color(properties.child("a:solidFill"))
+                        .has_value() ||
+                    read_drawing_rgb_color(
+                        properties.child("a:ln").child("a:solidFill"))
+                        .has_value())
+               ? shape
+               : pugi::xml_node();
+  }
+
+  /// The `a:xfrm` of what the anchor @p element_id holds.
+  [[nodiscard]] pugi::xml_node
+  get_frame_xfrm(const ElementIdentifier element_id) const {
+    const pugi::xml_node picture = get_node(element_id).child("xdr:pic");
+    return (picture ? picture : get_freeform(element_id))
+        .child("xdr:spPr")
+        .child("a:xfrm");
   }
 
   /// A new `row` in @p sheet_data, before the first one past @p row: 18.3.1.80

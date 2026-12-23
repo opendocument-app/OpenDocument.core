@@ -1,0 +1,224 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet checks: the pen and the eraser</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-editing-scope="document" data-odr-keyboard="navigation shortcuts">
+    <!-- Two editable sheets, the first with a line the file holds. -->
+    <div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-name="One" style="--odr-sheet-gutter:40px;--odr-sheet-width:280px">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+            <th class="odr-sheet-column-header">C</th>
+          </tr>
+        </thead>
+      </table>
+      <div class="odr-sheet-shapes"><div class="odr-stroke" data-odr-id="7" style="position:absolute;left:10pt;top:80pt;width:100pt;height:20pt;stroke:#ff0000;stroke-width:1pt;"><svg xmlns="http://www.w3.org/2000/svg" overflow="visible" preserveAspectRatio="none" viewBox="0 0 100 20" style="position:absolute;top:0;left:0;width:100%;height:100%;"><path d="M0 0L100 20" fill="none" vector-effect="non-scaling-stroke"/></svg></div></div>
+      <table class="odr-sheet-rows">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <tbody>
+          <tr style="height:30px"><th class="odr-sheet-row-header">1</th><td>a1</td><td>b1</td><td>c1</td></tr>
+          <tr style="height:30px"><th class="odr-sheet-row-header">2</th><td>a2</td><td>b2</td><td>c2</td></tr>
+          <tr style="height:30px"><th class="odr-sheet-row-header">3</th><td>a3</td><td>b3</td><td>c3</td></tr>
+          <tr style="height:30px"><th class="odr-sheet-row-header">4</th><td>a4</td><td>b4</td><td>c4</td></tr>
+          <tr style="height:30px"><th class="odr-sheet-row-header">5</th><td>a5</td><td>b5</td><td>c5</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="odr-sheet" data-odr-sheet="1" data-odr-sheet-name="Two" style="--odr-sheet-gutter:40px;--odr-sheet-width:280px">
+      <table class="odr-sheet-head">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <thead>
+          <tr>
+            <th class="odr-sheet-corner"></th>
+            <th class="odr-sheet-column-header">A</th>
+            <th class="odr-sheet-column-header">B</th>
+            <th class="odr-sheet-column-header">C</th>
+          </tr>
+        </thead>
+      </table>
+      <div class="odr-sheet-shapes"></div>
+      <table class="odr-sheet-rows">
+        <col class="odr-sheet-gutter" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <col style="width: 80px" />
+        <tbody>
+          <tr style="height:30px"><th class="odr-sheet-row-header">1</th><td>a1</td><td>b1</td><td>c1</td></tr>
+          <tr style="height:30px"><th class="odr-sheet-row-header">2</th><td>a2</td><td>b2</td><td>c2</td></tr>
+          <tr style="height:30px"><th class="odr-sheet-row-header">3</th><td>a3</td><td>b3</td><td>c3</td></tr>
+          <tr style="height:30px"><th class="odr-sheet-row-header">4</th><td>a4</td><td>b4</td><td>c4</td></tr>
+          <tr style="height:30px"><th class="odr-sheet-row-header">5</th><td>a5</td><td>b5</td><td>c5</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var refusals = [];
+      odr.onEditRefused = function (event) {
+        refusals.push(event.reason);
+      };
+      var tables = document.querySelectorAll(".odr-sheet");
+      var layers = document.querySelectorAll(".odr-sheet-shapes");
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function strokes(index) {
+        return layers[index].querySelectorAll(".odr-stroke").length;
+      }
+      /// Fires @p type at @p x and @p y points from A1 of the sheet @p index;
+      /// false where the page kept it from the browser.
+      function pointer(index, type, x, y) {
+        var rect = layers[index].getBoundingClientRect();
+        var at = {
+          clientX: rect.left + (x * 4) / 3,
+          clientY: rect.top + (y * 4) / 3,
+        };
+        return document.elementFromPoint(at.clientX, at.clientY).dispatchEvent(
+          new PointerEvent(
+            type,
+            Object.assign({ pointerId: 1, button: 0, bubbles: true, cancelable: true }, at)
+          )
+        );
+      }
+      function drag(index, points) {
+        pointer(index, "pointerdown", points[0], points[1]);
+        for (var i = 2; i < points.length; i += 2) {
+          pointer(index, "pointermove", points[i], points[i + 1]);
+        }
+        pointer(index, "pointerup", points[points.length - 2], points[points.length - 1]);
+      }
+      function near(actual, expected) {
+        return actual.length === expected.length && actual.every(function (value, i) {
+          return Math.abs(value - expected[i]) < 0.6;
+        });
+      }
+
+      check("no tool while editing is off", odr.editing.setTool("pen") === false);
+      odr.editing.enable();
+      check("a sheet takes the tools", odr.editing.supports("setTool"));
+      odr.editing.editAt(0, 0);
+      document.querySelector("textarea,input").value = "typed";
+      check("the pen arms, and the open cell commits",
+        odr.editing.setTool("pen") === true && ops().length === 1 && ops()[0].op === "setCell", ops());
+
+      drag(0, [30, 10, 60, 40, 90, 20]);
+      var op = ops()[1];
+      check("a line over the cells is one op from the corner of A1",
+        ops().length === 2 && op.op === "insertStroke" && op.sheet === 0 &&
+          near(op.points, [30, 10, 60, 40, 90, 20]), ops());
+      check("it is drawn there", strokes(0) === 2);
+      drag(1, [20, 20, 40, 20]);
+      check("the other sheet draws in its own layer",
+        ops()[2].sheet === 1 && strokes(1) === 1 && ops()[2].id !== op.id, ops());
+      check("undo takes the last, on whichever sheet",
+        odr.editing.undo() === true && strokes(1) === 0 && strokes(0) === 2);
+      check("and redo draws it again", odr.editing.redo() === true && strokes(1) === 1);
+
+      var header = tables[0].querySelector(".odr-sheet-row-header");
+      check("a header is no place to draw",
+        header.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, bubbles: true, cancelable: true })) &&
+          ops().length === 3);
+      header.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, bubbles: true }));
+      check("nor one past the content",
+        ["odr-sheet-grid-gutter", "odr-sheet-grid-ruler"].every(function (name) {
+          var past = tables[0].appendChild(document.createElement("div"));
+          past.className = name;
+          past.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, bubbles: true, cancelable: true }));
+          past.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, bubbles: true }));
+          past.remove();
+          return ops().length === 3;
+        }));
+
+      odr.editing.setTool("eraser");
+      drag(0, [60, 5, 60, 110]);
+      check("a pass takes the lines it crosses, and no cell",
+        strokes(0) === 0 && ops().length === 5 && ops()[4].op === "removeElement" &&
+          tables[0].querySelectorAll("td").length === 15, ops());
+      check("the file's own line by the number it has",
+        ops().some(function (one) { return one.op === "removeElement" && one.id === 7; }));
+      check("in one step", odr.editing.undo() === true && strokes(0) === 2 &&
+        layers[0].firstElementChild.getAttribute("data-odr-id") === "7");
+      odr.editing.setTool(null);
+
+      odr.editing.setTool("pen");
+      drag(0, [20, 60, 80, 60]);
+      drag(0, [20, 75, 80, 75]);
+      drag(0, [120, 60, 120, 75]);
+      var order = Array.prototype.slice.call(layers[0].children);
+      odr.editing.setTool("eraser");
+      drag(0, [50, 85, 50, 70, 50, 55]);
+      var taken = order.length - layers[0].children.length;
+      odr.editing.undo();
+      check("undo puts each line back at its depth",
+        taken >= 2 && order.every(function (child, i) {
+          return layers[0].children[i] === child;
+        }), taken);
+      odr.editing.undo();
+      odr.editing.undo();
+      odr.editing.undo();
+      odr.editing.setTool(null);
+
+      odr.sheet.pin({ column: 1, row: 1 });
+      check("a row put in between moves no line and drops no op",
+        odr.editing.insertRows("above") === true && strokes(0) === 2 &&
+          ops().filter(function (one) { return one.op === "insertStroke"; }).length === 2, ops());
+
+      odr.editing.committed();
+      var sent = [];
+      odr.editing.connect({
+        client: 5,
+        revision: 0,
+        submit: function (message) {
+          if (message.type === "transaction") {
+            sent.push(message);
+          }
+        },
+      });
+      var revision = 0;
+      function remote(list) {
+        odr.editing.receive({ type: "transaction", revision: ++revision, ops: list });
+      }
+      remote([{ op: "insertStroke", id: "9:1", sheet: 1, points: [5, 5, 50, 5], color: "#0000ff", width: "2pt" }]);
+      check("another participant's line shows", strokes(1) === 2);
+      remote([{ op: "removeElement", id: "9:1" }]);
+      check("and goes", strokes(1) === 1);
+      remote([{ op: "restoreElement", id: "9:1" }]);
+      check("and comes back", strokes(1) === 2);
+      odr.editing.setTool("pen");
+      drag(0, [30, 10, 60, 40]);
+      Promise.resolve().then(function () {
+        check("a line of a connected page has its client's id",
+          sent.length === 1 && /^5:/.test(sent[0].ops[0].id), sent);
+        odr.editing.disconnect();
+        document.body.setAttribute("data-odr-inserts", "");
+        odr.editing.setTool(null);
+        check("a file that holds no line refuses the pen",
+          odr.editing.setTool("pen") === false && refusals.pop() === "unsupportedEdit" &&
+            !odr.editing.supports("setTool"));
+      });
+    </script>
+  </body>
+</html>

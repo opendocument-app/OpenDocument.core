@@ -205,7 +205,6 @@ public:
     if (!live(parked.parent_id)) {
       gone();
     }
-    const auto &parent = self.m_elements[parked.parent_id - 1];
     if (parked.previous_sibling_id != null_element_id) {
       if (!live(parked.previous_sibling_id)) {
         gone();
@@ -215,7 +214,8 @@ public:
           previous.next_sibling_id != parked.next_sibling_id) {
         gone();
       }
-    } else if (parent.first_child_id != parked.next_sibling_id) {
+    } else if (self.child_chain(parked.parent_id).first !=
+               parked.next_sibling_id) {
       gone();
     }
     self.m_parked.erase(entry);
@@ -245,28 +245,34 @@ public:
     parent.first_child_id = parent.last_child_id = null_element_id;
   }
 
-  void append_child(const ElementIdentifier parent_id,
+  /// The ends of the chain the children of @p id hang in; an engine that keeps
+  /// one in a payload shadows it.
+  [[nodiscard]] std::pair<Id &, Id &> child_chain(const ElementIdentifier id) {
+    Element &element = element_at(id);
+    return {element.first_child_id, element.last_child_id};
+  }
+
+  void append_child(this auto &self, const ElementIdentifier parent_id,
                     const ElementIdentifier child_id) {
-    Element &parent = element_at(parent_id);
-    link_child(parent_id, child_id, parent.first_child_id,
-               parent.last_child_id);
+    const auto [first_id, last_id] = self.child_chain(parent_id);
+    self.link_child(parent_id, child_id, first_id, last_id);
   }
 
   /// Links @p child_id beside @p anchor_id. Indices, as @ref link_child wants
-  /// them, and the element's own chain rather than one a payload holds.
-  void insert_sibling_after(const ElementIdentifier anchor_id,
+  /// them, in the @ref child_chain of its parent.
+  void insert_sibling_after(this auto &self, const ElementIdentifier anchor_id,
                             const ElementIdentifier child_id) {
-    insert_sibling_(anchor_id, child_id, Placement::after);
+    self.insert_sibling_(anchor_id, child_id, Placement::after);
   }
-  void insert_sibling_before(const ElementIdentifier anchor_id,
+  void insert_sibling_before(this auto &self, const ElementIdentifier anchor_id,
                              const ElementIdentifier child_id) {
-    insert_sibling_(anchor_id, child_id, Placement::before);
+    self.insert_sibling_(anchor_id, child_id, Placement::before);
   }
 
   /// Unlinks @p child_id from that same chain; it keeps its id and its
   /// payload and stops being reachable.
-  void unlink_child(const ElementIdentifier child_id) {
-    Element &child = element_at(child_id);
+  void unlink_child(this auto &self, const ElementIdentifier child_id) {
+    Element &child = self.element_at(child_id);
     const Id parent_id = child.parent_id;
     if (parent_id == null_element_id) {
       throw std::invalid_argument(
@@ -274,16 +280,17 @@ public:
     }
     const Id previous_id = child.previous_sibling_id;
     const Id next_id = child.next_sibling_id;
+    const auto [first_id, last_id] = self.child_chain(parent_id);
 
     if (previous_id != null_element_id) {
-      element_at(previous_id).next_sibling_id = next_id;
+      self.element_at(previous_id).next_sibling_id = next_id;
     } else {
-      element_at(parent_id).first_child_id = next_id;
+      first_id = next_id;
     }
     if (next_id != null_element_id) {
-      element_at(next_id).previous_sibling_id = previous_id;
+      self.element_at(next_id).previous_sibling_id = previous_id;
     } else {
-      element_at(parent_id).last_child_id = previous_id;
+      last_id = previous_id;
     }
 
     child.parent_id = null_element_id;
@@ -328,16 +335,16 @@ protected:
     last_id = static_cast<Id>(child_id);
   }
 
-  void insert_sibling_(const ElementIdentifier anchor_id,
+  void insert_sibling_(this auto &self, const ElementIdentifier anchor_id,
                        const ElementIdentifier child_id,
                        const Placement where) {
-    Element &anchor = element_at(anchor_id);
+    Element &anchor = self.element_at(anchor_id);
     const Id parent_id = anchor.parent_id;
     if (parent_id == null_element_id) {
       throw std::invalid_argument(
           "ElementRegistry::insert_sibling: anchor has no parent");
     }
-    Element &child = element_at(child_id);
+    Element &child = self.element_at(child_id);
     if (child.parent_id != null_element_id) {
       throw std::invalid_argument(
           "ElementRegistry::insert_sibling: child already has a parent");
@@ -353,15 +360,16 @@ protected:
     child.previous_sibling_id = previous_id;
     child.next_sibling_id = next_id;
 
+    const auto [first_id, last_id] = self.child_chain(parent_id);
     if (previous_id != null_element_id) {
-      element_at(previous_id).next_sibling_id = static_cast<Id>(child_id);
+      self.element_at(previous_id).next_sibling_id = static_cast<Id>(child_id);
     } else {
-      element_at(parent_id).first_child_id = static_cast<Id>(child_id);
+      first_id = static_cast<Id>(child_id);
     }
     if (next_id != null_element_id) {
-      element_at(next_id).previous_sibling_id = static_cast<Id>(child_id);
+      self.element_at(next_id).previous_sibling_id = static_cast<Id>(child_id);
     } else {
-      element_at(parent_id).last_child_id = static_cast<Id>(child_id);
+      last_id = static_cast<Id>(child_id);
     }
   }
 

@@ -277,7 +277,7 @@ parse_sheet_element(ElementRegistry &registry, const ParseContext &context,
       if (shape == null_element_id) {
         continue;
       }
-      registry.append_shape(element_id, shape);
+      registry.append_child(element_id, shape);
     }
   }
 
@@ -365,7 +365,8 @@ parse_any_element_tree(ElementRegistry &registry, const ParseContext &context,
       {"r", create_default_tree_parser(ElementType::span)},
       {"t", parse_text_element},
       {"v", parse_text_element},
-      {"xdr:twoCellAnchor", parse_frame_element}};
+      {"xdr:twoCellAnchor", parse_frame_element},
+      {"xdr:absoluteAnchor", parse_frame_element}};
 
   if (const auto constructor_it = parser_table.find(node.name());
       constructor_it != std::end(parser_table)) {

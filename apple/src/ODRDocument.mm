@@ -462,6 +462,20 @@ std::vector<double> doubles_of(NSArray<NSNumber *> *values) {
   });
 }
 
+- (nullable ODRFrame *)insertStrokeOnSheet:(ODRSheet *)sheet
+                                    points:(NSArray<NSNumber *> *)points
+                                     color:(ODRColor)color
+                                     width:(ODRMeasure *)width
+                                     error:(NSError **)error {
+  return guarded(error, [&]() -> ODRFrame * {
+    return [self wrapFrame:self.handle.as_spreadsheet().insert_stroke(
+                               sheet.handle.as_sheet(), doubles_of(points),
+                               odr::Color(color.red, color.green, color.blue,
+                                          color.alpha),
+                               width.handle.value())];
+  });
+}
+
 @end
 
 @implementation ODRPresentation

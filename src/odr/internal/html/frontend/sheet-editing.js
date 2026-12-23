@@ -23,6 +23,15 @@
     // while the page applies another participant's ops: what the editors
     // record then is not sent
     remote: false,
+    // a drawn line is `<client>:<n>`, as an element `document.js` creates
+    client: Math.floor(Math.random() * 0x7fffffff),
+    lastMinted: 0,
+    // where each erased line sat, by its id, for a restore another
+    // participant sends
+    erased: new Map(),
+    isStrokeOp: function (op) {
+      return /^insertStroke$|Element$/.test(op.op);
+    },
     // one evaluator for every sheet of the page, and for the stream
     formulaModule: function () {
       return odr.editing.module();
@@ -215,6 +224,173 @@
     return table;
   }
 
+  /// Runs @p apply as the step on @p table that @p ops are.
+  function strokeStep(table, ops, apply, revert) {
+    apply();
+    shared.record({
+      sheet: editorOfTable.get(table).index(),
+      table: table,
+      replay: function (move) {
+        move();
+        odr.editing.changed();
+      },
+      ops: ops,
+      undo: revert,
+      redo: apply,
+    });
+    odr.editing.changed();
+  }
+
+  /// Draws @p stroke in @p layer as the element @p id.
+  function insertStroke(layer, stroke, id) {
+    var table = layer.closest(".odr-sheet");
+    var frame = odr.editing.strokeFrame(stroke);
+    frame.setAttribute("data-odr-id", id);
+    strokeStep(
+      table,
+      [
+        {
+          op: "insertStroke",
+          id: id,
+          sheet: editorOfTable.get(table).index(),
+          points: stroke.points,
+          color: stroke.color,
+          width: stroke.width,
+        },
+      ],
+      function () {
+        layer.appendChild(frame);
+      },
+      function () {
+        frame.remove();
+      }
+    );
+  }
+
+  /// The id @p frame states: a number the render wrote, else a created id.
+  function strokeId(frame) {
+    var id = frame.getAttribute("data-odr-id");
+    return /^[0-9]+$/.test(id) ? Number(id) : id;
+  }
+
+  /// Takes @p frames, lines of one sheet, as one step.
+  function eraseStrokes(frames) {
+    var layer = frames[0].parentNode;
+    var taken = frames.map(function (frame) {
+      return { frame: frame, layer: layer, next: null };
+    });
+    strokeStep(
+      layer.closest(".odr-sheet"),
+      frames.map(function (frame) {
+        return { op: "removeElement", id: strokeId(frame) };
+      }),
+      function () {
+        taken.forEach(function (one) {
+          one.next = one.frame.nextSibling;
+          shared.erased.set(strokeId(one.frame), one);
+          one.frame.remove();
+        });
+      },
+      function () {
+        // backwards, as each `next` is what stood there as it went
+        taken.slice().reverse().forEach(putBack);
+      }
+    );
+  }
+
+  function putBack(taken) {
+    var next = taken.next;
+    taken.layer.insertBefore(
+      taken.frame,
+      next !== null && next.parentNode === taken.layer ? next : null
+    );
+  }
+
+  /// Applies another participant's @p op on a drawn line; false where it
+  /// cannot.
+  function applyStrokeOp(op) {
+    if (op.op === "insertStroke") {
+      if (!isIndex(op.sheet, editors.length)) {
+        return false;
+      }
+      insertStroke(layerOf(editors[op.sheet].sheet.table), op, op.id);
+      return true;
+    }
+    if (op.op === "restoreElement") {
+      var taken = shared.erased.get(op.id);
+      if (taken === undefined || taken.frame.isConnected) {
+        return false;
+      }
+      strokeStep(
+        taken.layer.closest(".odr-sheet"),
+        [op],
+        function () {
+          putBack(taken);
+        },
+        function () {
+          taken.frame.remove();
+        }
+      );
+      return true;
+    }
+    var frame = Array.prototype.find.call(
+      document.querySelectorAll(".odr-sheet-shapes > .odr-stroke[data-odr-id]"),
+      function (one) {
+        return strokeId(one) === op.id;
+      }
+    );
+    if (frame === undefined) {
+      return false;
+    }
+    eraseStrokes([frame]);
+    return true;
+  }
+
+  function layerOf(table) {
+    return table.querySelector(".odr-sheet-shapes");
+  }
+
+  var strokes = {
+    offered: function () {
+      return (
+        odr.editing.scope() !== "paragraph" &&
+        document.body.getAttribute("data-odr-inserts") === null
+      );
+    },
+    ready: function (detail) {
+      if (!odr.editing.isEnabled()) {
+        return false;
+      }
+      var reason = !odr.editing.isEditable()
+        ? "readOnly"
+        : odr.editing.scope() === "paragraph"
+          ? "outOfScope"
+          : !strokes.offered()
+            ? "unsupportedEdit"
+            : null;
+      if (reason !== null) {
+        odr.editing.refuse(reason, detail);
+        return false;
+      }
+      onEach("finish")();
+      return true;
+    },
+    layerAt: function (target) {
+      var table = target.closest(".odr-sheet");
+      return table === null ||
+        target.closest(
+          ".odr-sheet-head,.odr-sheet-row-header," +
+            ".odr-sheet-grid-ruler,.odr-sheet-grid-gutter"
+        ) !== null
+        ? null
+        : layerOf(table);
+    },
+    insert: function (layer, stroke) {
+      insertStroke(layer, stroke, shared.client + ":" + ++shared.lastMinted);
+    },
+    erase: eraseStrokes,
+  };
+
   /// A host's sheet gesture. Without a `sheet` it is about the active one.
   function sheetGesture(kind) {
     return function (request) {
@@ -275,6 +451,11 @@
         return { op: "removeSheet", sheet: op.index };
       case "moveSheet":
         return { op: "moveSheet", sheet: op.index, index: op.sheet };
+      case "insertStroke":
+      case "restoreElement":
+        return { op: "removeElement", id: op.id };
+      case "removeElement":
+        return { op: "restoreElement", id: op.id };
       default:
         return null;
     }
@@ -299,6 +480,10 @@
       for (var i = 0; i < ops.length && applied; ++i) {
         if (/Sheet$/.test(ops[i].op)) {
           applied = runSheetOp(ops[i]) !== null;
+          continue;
+        }
+        if (shared.isStrokeOp(ops[i])) {
+          applied = applyStrokeOp(ops[i]);
           continue;
         }
         var editor = editorOf(ops[i].sheet);
@@ -422,8 +607,15 @@
       });
       return true;
     },
-    connect: function () {
+    strokes: strokes,
+    connect: function (id) {
       shared.connected = true;
+      shared.client = id;
+      if (shared.undone.length > 0) {
+        // what they drew has another client's id
+        shared.undone = [];
+        odr.editing.changed();
+      }
       shared.sent.clear();
     },
     disconnect: function () {
@@ -594,6 +786,13 @@
       var ops = shared.history[i].ops;
       for (var j = 0; j < ops.length; ++j) {
         var op = ops[j];
+        if (shared.isStrokeOp(op)) {
+          // no cell reads a drawing
+          if (all) {
+            result.push(op);
+          }
+          continue;
+        }
         var structure = STRUCTURE_OPS[op.op] !== undefined;
         if (!all && otherSheet && !structure) {
           continue;

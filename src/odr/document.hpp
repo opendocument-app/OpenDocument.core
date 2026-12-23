@@ -325,6 +325,14 @@ public:
   /// @throws std::out_of_range for an index past the last sheet.
   void move_sheet(const Sheet &sheet, std::uint32_t index) const;
 
+  /// A freehand stroke on @p sheet, its points from the top left of A1; the
+  /// rest as @ref Presentation::insert_stroke. It stays where it is as rows and
+  /// columns come and go.
+  [[nodiscard]] Frame insert_stroke(const Sheet &sheet,
+                                    std::span<const double> points,
+                                    const Color &color,
+                                    const Measure &width) const;
+
   /// @name Formulas
   /// The graph is built the first time one of these is asked and kept.
   /// @{

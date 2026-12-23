@@ -275,6 +275,10 @@ class DocumentTest {
         names.add(sheet.asSheet().name());
       }
       assertEquals(List.of("C", "B"), names);
+      Frame stroke =
+          document.insertStroke(
+              last, new double[] {72, 72, 144, 90}, new Color(255, 0, 0), new Measure(2, "pt"));
+      assertEquals(LineCap.ROUND, stroke.style().strokeCap);
       document.remove(last);
       assertThrows(
           OdrException.class,

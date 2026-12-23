@@ -957,13 +957,19 @@ private:
     const auto points = op.at("points").get<std::vector<double>>();
     const Color color = parse_color(op.at("color"));
     const Measure width(op.at("width").get<std::string>());
-    const Element page = element_of(op, "page");
-    const Frame frame =
-        m_document->document_type() == DocumentType::presentation
-            ? m_document->as_presentation().insert_stroke(page, points, color,
-                                                          width)
-            : m_document->as_drawing().insert_stroke(page, points, color,
-                                                     width);
+    const auto insert = [&] {
+      if (op.contains("sheet")) {
+        return m_document->as_spreadsheet().insert_stroke(sheet_of(op), points,
+                                                          color, width);
+      }
+      const Element page = element_of(op, "page");
+      return m_document->document_type() == DocumentType::presentation
+                 ? m_document->as_presentation().insert_stroke(page, points,
+                                                               color, width)
+                 : m_document->as_drawing().insert_stroke(page, points, color,
+                                                          width);
+    };
+    const Frame frame = insert();
     mint(name, frame.identifier());
     return {{"op", "removeElement"}, {"id", frame.identifier()}};
   }

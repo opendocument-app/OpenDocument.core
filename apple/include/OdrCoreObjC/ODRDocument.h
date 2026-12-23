@@ -257,6 +257,16 @@ NS_SWIFT_NAME(Spreadsheet)
           toIndex:(uint32_t)index
             error:(NSError **)error NS_SWIFT_NAME(moveSheet(_:to:));
 
+/// A freehand stroke on the sheet: `points` is x0, y0, x1, y1, ... in points
+/// from the top left of A1, y down. The color is opaque, the width in a fixed
+/// unit.
+- (nullable ODRFrame *)insertStrokeOnSheet:(ODRSheet *)sheet
+                                    points:(NSArray<NSNumber *> *)points
+                                     color:(ODRColor)color
+                                     width:(ODRMeasure *)width
+                                     error:(NSError **)error
+    NS_SWIFT_NAME(insertStroke(on:points:color:width:));
+
 @end
 
 /// A presentation: its slides — `odr::Presentation`.

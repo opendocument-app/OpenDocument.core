@@ -89,6 +89,19 @@ ooxml::read_custom_geometry(const pugi::xml_node geometry,
   return result;
 }
 
+void ooxml::write_transform(pugi::xml_node shape_properties,
+                            const std::int64_t x, const std::int64_t y,
+                            const std::int64_t width,
+                            const std::int64_t height) {
+  pugi::xml_node transform = shape_properties.append_child("a:xfrm");
+  pugi::xml_node offset = transform.append_child("a:off");
+  offset.append_attribute("x").set_value(x);
+  offset.append_attribute("y").set_value(y);
+  pugi::xml_node extent = transform.append_child("a:ext");
+  extent.append_attribute("cx").set_value(width);
+  extent.append_attribute("cy").set_value(height);
+}
+
 void ooxml::write_stroke(pugi::xml_node shape_properties,
                          const StrokeOutline &outline,
                          const abstract::NewStroke &stroke) {

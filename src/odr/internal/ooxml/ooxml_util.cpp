@@ -240,6 +240,18 @@ ooxml::read_emus_attribute(const pugi::xml_attribute attribute) {
   return Measure(attribute.as_double() / 914400.0, DynamicUnit("in"));
 }
 
+std::optional<LineCap>
+ooxml::read_line_cap_attribute(const pugi::xml_attribute attribute) {
+  const std::string_view cap = attribute.value();
+  if (cap == "rnd") {
+    return LineCap::round;
+  }
+  if (cap == "sq") {
+    return LineCap::square;
+  }
+  return {};
+}
+
 std::int64_t ooxml::emus(const Measure &length) {
   return std::llround(length.magnitude_in(KnownUnit::inch) * 914400.0);
 }

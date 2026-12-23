@@ -73,6 +73,11 @@ public:
   /// move, with what counts sheets by position.
   void move_sheet(ElementIdentifier sheet, std::uint32_t index);
 
+  /// A freeform drawing @p stroke in an `xdr:absoluteAnchor` of the sheet
+  /// @p sheet, whose drawing part is made where it has none.
+  ElementIdentifier insert_stroke(ElementIdentifier sheet,
+                                  const abstract::NewStroke &stroke);
+
   [[nodiscard]] bool is_editable() const noexcept override;
   [[nodiscard]] bool is_savable(bool encrypted) const noexcept override;
 
@@ -100,7 +105,8 @@ private:
     /// Where it sat among the sheets, for what counts sheets by position.
     std::uint32_t index{0};
     AbsPath path;
-    bool written{false};
+    /// Which of its part and its relationships `save` writes from their dom.
+    std::vector<AbsPath> written;
     /// Holds its `sheet` entry and its local names, in the workbook's
     /// parking.
     pugi::xml_node parked;
@@ -114,6 +120,12 @@ private:
   number_format::Epoch m_epoch{number_format::Epoch::from_1900};
 
   pugi::xml_node create_styles_();
+  /// @ref part, made with a root @p name in @p xmlns where the package has
+  /// none.
+  pugi::xml_node ensure_part_(const AbsPath &path, const char *name,
+                              const char *xmlns);
+  /// The path of the drawing part of @p sheet, made where it has none.
+  AbsPath ensure_drawing_(ElementIdentifier sheet);
 
   std::pair<pugi::xml_document &, Relations &> parse_xml_(const AbsPath &path);
   /// Moves what counts sheets by position after the sheet at @p from went to

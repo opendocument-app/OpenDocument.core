@@ -2804,6 +2804,50 @@ TEST(html, a_sheets_drawings_stand_beside_its_rows) {
   EXPECT_EQ(sheet.find("<td data-odr-lock"), std::string::npos);
 }
 
+TEST(html, a_line_drawn_on_a_sheet_can_be_erased) {
+  HtmlConfig config;
+  config.editable = true;
+  for (const FileType type : {FileType::opendocument_spreadsheet,
+                              FileType::office_open_xml_workbook}) {
+    const Document document = create_document(type);
+    const auto layer = [&] {
+      std::ostringstream out;
+      html::translate(document, config).list_views().at(0).write_html(out);
+      const std::string page = std::move(out).str();
+      return page.substr(page.find("<div class=\"odr-sheet-shapes\">"), 600);
+    };
+    // the pen draws in it, so an empty one is there too
+    EXPECT_NE(layer().find("odr-sheet-shapes\"></div>"), std::string::npos);
+    const Frame line = document.as_spreadsheet().insert_stroke(
+        document.root_element().first_child().as_sheet(),
+        std::vector<double>{1, 2, 30, 40}, Color(1, 2, 3), Measure("2pt"));
+    EXPECT_NE(layer().find("data-odr-id=\"" +
+                           std::to_string(line.identifier()) + "\""),
+              std::string::npos);
+  }
+}
+
+TEST(html, a_straight_line_of_a_sheet_can_be_erased) {
+  HtmlConfig config;
+  config.editable = true;
+  // LibreOffice writes a stroke of two points so
+  const auto lines = [](const std::string &text) {
+    return R"(<table:shapes xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" )"
+           R"(xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0">)"
+           R"(<draw:line svg:x1="1cm" svg:y1="1cm" svg:x2="3cm" svg:y2="1cm"><text:p>)" +
+           text + "</text:p></draw:line></table:shapes>";
+  };
+  const auto layer = [&](const std::string &text) {
+    const std::string page = render_sheet(
+        fods_file(fods_row(fods_cell("first")), lines(text)), config);
+    return page.substr(page.find(R"(<div class="odr-sheet-shapes">)"), 600);
+  };
+  EXPECT_NE(layer("").find("data-odr-id"), std::string::npos);
+  const std::string labelled = layer("label");
+  EXPECT_NE(labelled.find("<line"), std::string::npos);
+  EXPECT_EQ(labelled.find("data-odr-id"), std::string::npos);
+}
+
 // #816
 TEST(html, a_printed_sheet_drops_the_ruler_and_fits_the_page) {
   const std::string sheet =
