@@ -16,6 +16,8 @@
   var nextId = 1;
   // what `setStamp` holds: strokes moved to the origin, and their extent
   var stamp = null;
+  // the id of the placed stamp that shows its handles, null for none
+  var selected = null;
 
   function copyArrays(value) {
     return Array.isArray(value) ? value.map(copyArrays) : value;
@@ -209,6 +211,21 @@
       .join(" ");
   }
 
+  /// `[left, top, right, bottom]` of @p strokes. A signature runs to many
+  /// thousand points, too many to spread.
+  function extentOf(strokes) {
+    var box = [Infinity, Infinity, -Infinity, -Infinity];
+    strokes.forEach(function (s) {
+      for (var i = 0; i < s.length; i += 2) {
+        box[0] = Math.min(box[0], s[i]);
+        box[1] = Math.min(box[1], s[i + 1]);
+        box[2] = Math.max(box[2], s[i]);
+        box[3] = Math.max(box[3], s[i + 1]);
+      }
+    });
+    return box;
+  }
+
   function draw(annotation) {
     var page = pageOf(annotation.page);
     if (!page) {
@@ -284,10 +301,18 @@
       draw(placing.annotation);
     }
     // a rebuild throws away the node a live stroke draws into
-    var live = stroke || (placing && placing.annotation);
-    strokeNode = live
-      ? document.querySelector('[data-odr-annotation="' + live.id + '"]')
-      : null;
+    var live =
+      stroke ||
+      (placing && placing.annotation) ||
+      (adjusting && adjusting.mark);
+    strokeNode = live ? nodeOf(live) : null;
+    drawHandles();
+  }
+
+  function nodeOf(annotation) {
+    return document.querySelector(
+      '[data-odr-annotation="' + annotation.id + '"]',
+    );
   }
 
   function pushBox(byPage, left, top, right, bottom) {
@@ -526,6 +551,9 @@
     }
     var before = tool;
     tool = value || null;
+    if (tool !== null) {
+      select(null);
+    }
     var drawing = takesPointer(tool);
     pages().forEach(function (page) {
       page.classList.toggle("an-draw", drawing);
@@ -573,8 +601,14 @@
   // the eraser going over a page: `{page, pointer, at, erased}`
   var erasing = null;
 
+  // the selected stamp under a drag: `{mark, strokes, page, pointer, corner,
+  // from}`, `strokes` where the drag has them, null before it moves
+  var adjusting = null;
+  // where a pointer went down with no tool armed: `{pointer, x, y}`
+  var tap = null;
+
   function livePointer() {
-    var gesture = placing || erasing;
+    var gesture = placing || erasing || adjusting;
     return stroke ? strokePointer : gesture ? gesture.pointer : null;
   }
 
@@ -635,6 +669,13 @@
     if (livePointer() !== null && event.pointerId !== livePointer()) {
       return;
     }
+    if (event.button === 0 && startAdjusting(event)) {
+      return;
+    }
+    tap =
+      tool === null && event.button === 0
+        ? { pointer: event.pointerId, x: event.clientX, y: event.clientY }
+        : null;
     pointerDown = true;
     // a new gesture supersedes a mark the previous one had queued
     window.clearTimeout(settle);
@@ -688,6 +729,10 @@
       moveStamp(event);
       return;
     }
+    if (adjusting && event.pointerId === adjusting.pointer) {
+      adjust(event);
+      return;
+    }
     if (erasing && event.pointerId === erasing.pointer) {
       var scaled = layoutScale(erasing.page);
       eraseTo(
@@ -736,6 +781,13 @@
   function onPointerUp(event) {
     if (livePointer() !== null && event.pointerId !== livePointer()) {
       return;
+    }
+    if (adjusting) {
+      endAdjusting(event);
+      return;
+    }
+    if (tap && event.type === "pointerup" && event.pointerId === tap.pointer) {
+      selectAt(event);
     }
     pointerDown = false;
     dragging = false;
@@ -915,6 +967,7 @@
       id: nextId++,
       page: +page.getAttribute("data-odr-page"),
       type: "ink",
+      stamp: true,
       strokes: stampStrokes(page, from, from),
       color: color.slice(),
       width: width,
@@ -956,7 +1009,186 @@
       return;
     }
     add(annotation);
+    // first, since a host may arm another tool as it hears of this one going
+    select(annotation.id);
     arm(null);
+    changed();
+  }
+
+  // --- the handles of a placed stamp -----------------------------------------
+
+  var grips = null;
+
+  function selectedMark() {
+    return (
+      pending.filter(function (a) {
+        return a.id === selected;
+      })[0] || null
+    );
+  }
+
+  function select(id) {
+    selected = id;
+    drawHandles();
+  }
+
+  function drawHandles() {
+    if (grips) {
+      grips.remove();
+      grips = null;
+    }
+    var mark = selectedMark();
+    var page = mark && pageOf(mark.page);
+    if (!page) {
+      return;
+    }
+    grips = document.createElement("div");
+    grips.className = "an-handles";
+    ["nw", "ne", "se", "sw"].forEach(function (corner) {
+      var handle = document.createElement("div");
+      handle.setAttribute("data-odr-corner", corner);
+      grips.appendChild(handle);
+    });
+    placeHandles(mark.strokes);
+    frameOf(page).appendChild(grips);
+  }
+
+  function placeHandles(strokes) {
+    var box = extentOf(strokes);
+    grips.style.left = box[0] + "pt";
+    grips.style.top = box[1] + "pt";
+    grips.style.width = box[2] - box[0] + "pt";
+    grips.style.height = box[3] - box[1] + "pt";
+  }
+
+  /// Selects the topmost stamp a tap is on, or none.
+  function selectAt(event) {
+    if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 5) {
+      return;
+    }
+    var scale = layoutScale(document.querySelector("[data-odr-page]"));
+    var page = pageAt(event.clientX * scale, event.clientY * scale);
+    var p = page && toBox(page, event.clientX * scale, event.clientY * scale);
+    var hit = pending.filter(function (a) {
+      if (!p || !a.stamp || a.page !== +page.getAttribute("data-odr-page")) {
+        return false;
+      }
+      var box = extentOf(a.strokes);
+      // a line has no height of its own to hit
+      return (
+        p[0] >= box[0] - 6 &&
+        p[0] <= box[2] + 6 &&
+        p[1] >= box[1] - 6 &&
+        p[1] <= box[3] + 6
+      );
+    });
+    select(hit.length > 0 ? hit[hit.length - 1].id : null);
+  }
+
+  /// Takes hold of the selected stamp where @p event is on its grips.
+  function startAdjusting(event) {
+    if (!grips || !grips.contains(event.target)) {
+      return false;
+    }
+    var mark = selectedMark();
+    var page = pageOf(mark.page);
+    var scale = layoutScale(page);
+    event.preventDefault();
+    adjusting = {
+      mark: mark,
+      strokes: null,
+      page: page,
+      pointer: event.pointerId,
+      corner: event.target.getAttribute("data-odr-corner"),
+      from: toBox(page, event.clientX * scale, event.clientY * scale),
+    };
+    strokeNode = nodeOf(mark);
+    page.setPointerCapture(event.pointerId);
+    return true;
+  }
+
+  /// Moves the stamp with the pointer, or sizes it from the corner opposite
+  /// the one held, in proportion. The page holds it whole either way.
+  function adjust(event) {
+    var scale = layoutScale(adjusting.page);
+    var p = toBox(
+      adjusting.page,
+      event.clientX * scale,
+      event.clientY * scale,
+    );
+    var frame = frameOf(adjusting.page);
+    var size = [frame.offsetWidth * 0.75, frame.offsetHeight * 0.75];
+    var box = extentOf(adjusting.mark.strokes);
+    var by = [p[0] - adjusting.from[0], p[1] - adjusting.from[1]];
+    if (adjusting.strokes === null && by[0] === 0 && by[1] === 0) {
+      return;
+    }
+    // each coordinate `v` goes to `origin + (v - origin) * factor + shift`
+    var origin = [0, 0];
+    var shift = [0, 0];
+    var factor = 1;
+    if (adjusting.corner === null) {
+      shift = by.map(function (d, i) {
+        return Math.max(-box[i], Math.min(d, size[i] - box[i + 2]));
+      });
+    } else {
+      var right = adjusting.corner.indexOf("e") !== -1;
+      var bottom = adjusting.corner.indexOf("s") !== -1;
+      origin = [right ? box[0] : box[2], bottom ? box[1] : box[3]];
+      var side = [
+        (right ? box[2] : box[0]) - origin[0],
+        (bottom ? box[3] : box[1]) - origin[1],
+      ];
+      var length = side[0] * side[0] + side[1] * side[1];
+      if (length === 0) {
+        return;
+      }
+      factor = 1 + (by[0] * side[0] + by[1] * side[1]) / length;
+      factor = Math.max(factor, 12 / Math.sqrt(length));
+      side.forEach(function (d, i) {
+        if (d !== 0) {
+          factor = Math.min(
+            factor,
+            (d > 0 ? size[i] - origin[i] : -origin[i]) / d,
+          );
+        }
+      });
+    }
+    adjusting.strokes = adjusting.mark.strokes.map(function (s) {
+      return s.map(function (v, i) {
+        return (
+          origin[i % 2] + (v - origin[i % 2]) * factor + shift[i % 2]
+        );
+      });
+    });
+    strokeData = inkPath(adjusting.strokes);
+    scheduleFlush();
+    if (grips) {
+      placeHandles(adjusting.strokes);
+    }
+  }
+
+  /// One drag is one step of the history; a cancelled one is none.
+  function endAdjusting(event) {
+    if (event.type === "pointerup") {
+      adjust(event);
+    }
+    var mark = adjusting.mark;
+    var strokes = adjusting.strokes;
+    adjusting = null;
+    strokeNode = null;
+    if (
+      event.type === "pointerup" &&
+      strokes !== null &&
+      pending.indexOf(mark) !== -1
+    ) {
+      commit(
+        pending.map(function (a) {
+          return a === mark ? Object.assign({}, mark, { strokes: strokes }) : a;
+        }),
+      );
+    }
+    redraw();
     changed();
   }
 
@@ -1294,7 +1526,9 @@
     /// What the "stamp" tool places, such as a signature the host keeps:
     /// `{strokes: [[x0, y0, x1, y1, ...], ...]}`, y-down, in any unit, since
     /// only its proportions count. A tap places it, or a drag sizes it; it is
-    /// written as ink in the pen's colour and width. Null disarms it.
+    /// written as ink in the pen's colour and width. Until the save it can be
+    /// dragged and sized by the handles it shows, which a tap on it brings
+    /// back. Null disarms it.
     setStamp: function (value) {
       if (value === null || value === undefined) {
         stamp = null;
@@ -1320,16 +1554,7 @@
       if (!valid) {
         throw new Error("odr.annotation: a stamp is strokes of x, y pairs");
       }
-      // a signature runs to many thousand points, too many to spread
-      var box = [Infinity, Infinity, -Infinity, -Infinity];
-      strokes.forEach(function (s) {
-        for (var i = 0; i < s.length; i += 2) {
-          box[0] = Math.min(box[0], s[i]);
-          box[1] = Math.min(box[1], s[i + 1]);
-          box[2] = Math.max(box[2], s[i]);
-          box[3] = Math.max(box[3], s[i + 1]);
-        }
-      });
+      var box = extentOf(strokes);
       stamp = {
         strokes: strokes.map(function (s) {
           return s.map(function (v, i) {
