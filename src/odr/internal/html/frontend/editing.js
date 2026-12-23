@@ -652,7 +652,8 @@
   // (`docs/design/object-editing.md` decision 6):
   // - `offered()`: whether this page has a use for the tools
   // - `ready(detail)`: whether one can be armed now, refusing where not
-  // - `layerAt(target)`: the element a press on @p target draws in, or null
+  // - `layerAt(event)`: the element a press at @p event draws in, or the one
+  //   whose lines the eraser takes; null where the page keeps the press
   // - `insert(layer, stroke)` and `erase(frames)`: one undo step each
 
   // "pen", "eraser" or null, and what the pen draws with
@@ -787,7 +788,9 @@
   /// no further apart than the eraser reaches.
   function linesIn(layer) {
     return Array.prototype.map.call(
-      layer.querySelectorAll(".odr-stroke[data-odr-id]"),
+      layer.querySelectorAll(
+        ".odr-stroke[data-odr-id], .odr-stroke[data-odr-source-id]"
+      ),
       function (frame) {
         var path = frame.querySelector("path, line");
         var matrix = path.getScreenCTM();
@@ -871,7 +874,7 @@
   /// The layer a press at @p event draws in, null where the page keeps it.
   function pressedLayer(event) {
     return tool !== null && event.target instanceof Element
-      ? strokes().layerAt(event.target)
+      ? strokes().layerAt(event)
       : null;
   }
 

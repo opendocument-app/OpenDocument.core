@@ -1,12 +1,14 @@
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
 
 #include <odr/document_element.hpp>
+#include <odr/internal/ooxml/ooxml_geometry.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_element_registry.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_list.hpp>
 
 #include <algorithm>
 #include <functional>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -134,6 +136,30 @@ parse_comment_reference(ElementRegistry &registry,
   return {element_id, node.next_sibling()};
 }
 
+/// A `w:drawing`, or the `mc:AlternateContent` Word wraps one in, whose shape
+/// the renderer draws as a line or an outline; its text is not read.
+std::tuple<ElementIdentifier, pugi::xml_node>
+parse_freeform(ElementRegistry &registry, const pugi::xml_node node) {
+  const pugi::xml_node shape = freeform_of(node);
+  if (!shape || shape.child("wps:txbx")) {
+    return {null_element_id, pugi::xml_node()};
+  }
+  const auto &[element_id, _] =
+      registry.create_element(ElementType::frame, node);
+  return {element_id, node.next_sibling()};
+}
+
+std::tuple<ElementIdentifier, pugi::xml_node>
+parse_drawing(ElementRegistry &registry, const NumberingRegistry &numbering,
+              const pugi::xml_node node) {
+  if (const auto freeform = parse_freeform(registry, node);
+      std::get<0>(freeform) != null_element_id) {
+    return freeform;
+  }
+  return parse_element_tree(registry, numbering, ElementType::frame, node,
+                            parse_any_element_children);
+}
+
 std::tuple<ElementIdentifier, pugi::xml_node>
 parse_table_row_element(ElementRegistry &registry,
                         const NumberingRegistry &numbering,
@@ -214,7 +240,10 @@ parse_any_element_tree(ElementRegistry &registry,
       {"w:tc", create_default_tree_parser(ElementType::table_cell)},
       {"w:sdt", create_default_tree_parser(ElementType::group)},
       {"w:sdtContent", create_default_tree_parser(ElementType::group)},
-      {"w:drawing", create_default_tree_parser(ElementType::frame)},
+      {"w:drawing", parse_drawing},
+      {"mc:AlternateContent",
+       [](ElementRegistry &r, const NumberingRegistry &,
+          const pugi::xml_node n) { return parse_freeform(r, n); }},
       {"wp:anchor", create_default_tree_parser(ElementType::group)},
       {"wp:inline", create_default_tree_parser(ElementType::group)},
       {"a:graphic", create_default_tree_parser(ElementType::group)},
@@ -238,6 +267,27 @@ parse_any_element_tree(ElementRegistry &registry,
 } // namespace odr::internal::ooxml::text
 
 namespace odr::internal::ooxml {
+
+pugi::xml_node text::drawing_of(const pugi::xml_node node) {
+  if (std::string_view(node.name()) != "mc:AlternateContent") {
+    return node;
+  }
+  for (const pugi::xml_node choice : node.children("mc:Choice")) {
+    if (std::string_view(choice.attribute("Requires").value()) == "wps") {
+      return choice.child("w:drawing");
+    }
+  }
+  return {};
+}
+
+pugi::xml_node text::freeform_of(const pugi::xml_node node) {
+  const pugi::xml_node shape = drawing_of(node)
+                                   .child("wp:anchor")
+                                   .child("a:graphic")
+                                   .child("a:graphicData")
+                                   .child("wps:wsp");
+  return is_rgb_freeform(shape.child("wps:spPr")) ? shape : pugi::xml_node();
+}
 
 ElementIdentifier text::parse_tree(ElementRegistry &registry,
                                    const NumberingRegistry &numbering,

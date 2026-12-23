@@ -258,6 +258,16 @@ public:
     self.link_child(parent_id, child_id, first_id, last_id);
   }
 
+  void prepend_child(this auto &self, const ElementIdentifier parent_id,
+                     const ElementIdentifier child_id) {
+    if (const Id first_id = self.child_chain(parent_id).first;
+        first_id != null_element_id) {
+      self.insert_sibling_before(first_id, child_id);
+    } else {
+      self.append_child(parent_id, child_id);
+    }
+  }
+
   /// Links @p child_id beside @p anchor_id. Indices, as @ref link_child wants
   /// them, in the @ref child_chain of its parent.
   void insert_sibling_after(this auto &self, const ElementIdentifier anchor_id,

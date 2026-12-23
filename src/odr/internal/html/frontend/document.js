@@ -120,6 +120,22 @@
   /// What a paragraph shows that no edit names: its list or heading marker.
   var MARKER = "x-s.odr-list-marker,x-s.odr-heading-marker";
 
+  /// A line drawn over the text: it takes no room, and a caret passes it.
+  var LINE =
+    '.odr-stroke[style*="position:absolute"],' +
+    '.odr-stroke[style*="position: absolute"]';
+
+  /// Whether @p node holds nothing that takes room in its paragraph.
+  function takesNoRoom(node) {
+    return (
+      node.nodeType === 1 &&
+      (node.matches(LINE) ||
+        (node.nodeName === "X-S" &&
+          !node.hasAttribute("data-odr-id") &&
+          Array.prototype.every.call(node.childNodes, takesNoRoom)))
+    );
+  }
+
   /// The field @p node sits in, or null.
   function fieldOf(node) {
     if (node === null || node === undefined) {
@@ -203,7 +219,8 @@
     }
     // a picture is content the same way text is, as the renderer has it
     var holds =
-      paragraph.textContent !== "" || paragraph.firstElementChild !== null;
+      paragraph.textContent !== "" ||
+      !Array.prototype.every.call(paragraph.children, takesNoRoom);
     var blank = !holds || trailingBreakOf(paragraph) !== null;
     paragraph.appendChild(document.createElement(blank ? "br" : "wbr"));
   }
@@ -522,7 +539,7 @@
     return (
       paragraph !== null &&
       listOf(paragraph) !== null &&
-      paragraph.querySelector("[data-odr-id]:not(x-s)") === null &&
+      paragraph.querySelector("[data-odr-id]:not(x-s):not(.odr-stroke)") === null &&
       runsOf(paragraph).every(function (run) {
         return run.textContent === "";
       })
@@ -1340,7 +1357,11 @@
       case "deleteColumns":
         return remoteTableStep(op);
       case "insertStroke":
-        return insertStroke(pageById(op.page), op, op.id);
+        return insertStroke(
+          op.page === undefined ? byId(op.paragraph) : pageById(op.page),
+          op,
+          op.id
+        );
       case "insertImage":
         if (op.page !== undefined) {
           return placeImage(pageById(op.page), op, op.id);
@@ -2045,28 +2066,42 @@
     };
   }
 
-  /// @p stroke, as `strokeFrame` takes it, on the page @p page.
-  function insertStroke(page, stroke, given) {
+  /// @p stroke, as `strokeFrame` takes it, on @p layer: a page, or a paragraph,
+  /// ahead of whose text it then stands as in the file.
+  function insertStroke(layer, stroke, given) {
+    var onPage = layer.hasAttribute("data-odr-page");
     var id = given === undefined ? mint() : given;
+    var op = {
+      op: "insertStroke",
+      id: id,
+      points: stroke.points,
+      color: stroke.color,
+      width: stroke.width,
+    };
+    if (onPage) {
+      op.page = pageIdOf(layer);
+    } else {
+      op.paragraph = idOf(layer);
+    }
     var frame = odr.editing.strokeFrame(stroke);
     frame.setAttribute("data-odr-id", String(id));
     return {
       element: frame,
-      ops: [
-        {
-          op: "insertStroke",
-          id: id,
-          page: pageIdOf(page),
-          points: stroke.points,
-          color: stroke.color,
-          width: stroke.width,
-        },
-      ],
+      ops: [op],
       apply: function () {
-        page.appendChild(frame);
+        var next = onPage ? null : layer.firstChild;
+        // past the lines drawn before, to lie over them
+        while (
+          next !== null &&
+          next.nodeType === 1 &&
+          (next.matches(MARKER) || takesNoRoom(next))
+        ) {
+          next = next.nextSibling;
+        }
+        layer.insertBefore(frame, next);
       },
       revert: function () {
-        page.removeChild(frame);
+        frame.remove();
       },
     };
   }
@@ -4416,13 +4451,13 @@
   }
 
   /// Whether @p range holds what a caret does not pass silently: text, a
-  /// field, something addressed such as a picture, or a line break. A marker
-  /// and the line box a paragraph ends with do not count.
+  /// field, something addressed such as a picture, or a line break. A marker,
+  /// a line over the text and the line box a paragraph ends with do not count.
   function holdsContent(range) {
-    var fragment = contentsOf(range, MARKER);
+    var fragment = contentsOf(range, MARKER + "," + LINE);
     if (
       /\S/.test(fragment.textContent) ||
-      fragment.querySelector(FIELD + ",[data-odr-id]") !== null
+      fragment.querySelector(FIELD + ",[data-odr-id]:not(x-s:empty)") !== null
     ) {
       return true;
     }
@@ -5784,6 +5819,41 @@
     );
   }
 
+  /// What holds the text of a text document, or null.
+  function textRoot() {
+    return document.querySelector("[data-odr-pagination]");
+  }
+
+  /// The paragraph shown in @p text a line drawn from @p event on hangs on:
+  /// the nearest one, not of a comment or a text box, nor one that goes on from
+  /// the page before: a line is placed from where its paragraph starts.
+  function nearestParagraph(text, event) {
+    var view = viewAdapter();
+    var nearest = null;
+    var least = Infinity;
+    text.querySelectorAll(
+      view ? "x-p[data-odr-source-id]" : "x-p[data-odr-id]"
+    ).forEach(function (paragraph) {
+      var box = paragraph.getBoundingClientRect();
+      if (
+        box.height === 0 ||
+        paragraph.closest("aside,.odr-text-frame") !== null ||
+        (view && view.mapping(paragraph).start > 0)
+      ) {
+        return;
+      }
+      var away = Math.hypot(
+        Math.max(box.left - event.clientX, 0, event.clientX - box.right),
+        Math.max(box.top - event.clientY, 0, event.clientY - box.bottom)
+      );
+      if (away < least) {
+        nearest = paragraph;
+        least = away;
+      }
+    });
+    return nearest;
+  }
+
   function slideTemplates() {
     return Array.prototype.slice.call(
       document.querySelectorAll("template.odr-slide-template")
@@ -6841,33 +6911,49 @@
         return (
           odr.editing.scope() !== "paragraph" &&
           offers("data-odr-inserts", "stroke") &&
-          pages().length > 0
+          (pages().length > 0 || textRoot() !== null)
         );
       },
       ready: function (detail) {
         if (!structureAllowed(detail, "stroke")) {
           return false;
         }
-        if (pages().length === 0) {
+        if (pages().length === 0 && textRoot() === null) {
           odr.editing.refuse("unsupportedEdit", detail);
           return false;
         }
         finishComposition();
         return true;
       },
-      layerAt: function (target) {
-        var page = target.closest("[data-odr-page]");
+      layerAt: function (event) {
+        var text = textRoot();
+        if (text !== null) {
+          var shown = viewAdapter()
+            ? event.target.closest(".odr-pagination-page")
+            : text;
+          return shown === null || !text.contains(event.target)
+            ? null
+            : odr.editing.getTool() === "eraser"
+              ? shown
+              : nearestParagraph(shown, event);
+        }
+        var page = event.target.closest("[data-odr-page]");
         return pages().indexOf(page) === -1 ? null : page;
       },
-      insert: function (page, stroke) {
+      insert: function (layer, stroke) {
+        var model = modelOf(layer);
+        // another participant may have taken it meanwhile
+        if (model === null || !model.isConnected) {
+          return;
+        }
         gesture += 1;
-        perform(insertStroke(page, stroke));
+        perform(insertStroke(model, stroke));
       },
       erase: function (frames) {
         gesture += 1;
         // one after the other, or an undo would put one ahead of a neighbour
-        // still gone
-        frames.forEach(function (frame) {
+        // still gone; the view may show others after the first
+        frames.map(modelOf).forEach(function (frame) {
           perform(removeElement(frame));
         });
       },

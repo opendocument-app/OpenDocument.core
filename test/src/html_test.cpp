@@ -2804,6 +2804,22 @@ TEST(html, a_sheets_drawings_stand_beside_its_rows) {
   EXPECT_EQ(sheet.find("<td data-odr-lock"), std::string::npos);
 }
 
+TEST(html, a_line_over_an_empty_paragraph_leaves_it_its_line) {
+  for (const FileType type :
+       {FileType::opendocument_text, FileType::office_open_xml_document}) {
+    const Document document = create_document(type);
+    std::ignore = document.insert_stroke(
+        document.root_element().first_child().as_paragraph(),
+        std::vector<double>{1, 2, 30, 40}, Color(1, 2, 3), Measure("2pt"));
+    std::ostringstream out;
+    html::translate(document, HtmlConfig()).list_views().at(0).write_html(out);
+    const std::string page = std::move(out).str();
+    const std::size_t line = page.find("<div class=\"odr-stroke\"");
+    ASSERT_NE(line, std::string::npos);
+    EXPECT_LT(page.find("<br>", line), page.find("</x-p>", line));
+  }
+}
+
 TEST(html, a_line_drawn_on_a_sheet_can_be_erased) {
   HtmlConfig config;
   config.editable = true;

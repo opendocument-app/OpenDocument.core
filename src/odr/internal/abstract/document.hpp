@@ -1065,6 +1065,13 @@ public:
       [[maybe_unused]] const std::uint32_t columns) {
     throw UnsupportedOperation();
   }
+  /// @p stroke ahead of the text of @p element_id, where a split leaves it,
+  /// over the ones there, placed from the text area of the paragraph.
+  virtual ElementIdentifier
+  paragraph_insert_stroke([[maybe_unused]] const ElementIdentifier element_id,
+                          [[maybe_unused]] const NewStroke &stroke) {
+    throw UnsupportedOperation();
+  }
 };
 
 /// Edits a run of text.

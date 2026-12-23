@@ -1077,6 +1077,83 @@
       select(at(9401), 2, 2);
       w.odr.editing.format({ bold: true });
       check(caretIn(9401, 2), "marking the word at the caret keeps the caret");
+
+      var long = "";
+      for (var word = 0; word < 400; ++word) long += "word" + word + " ";
+      await blocks(
+        '<x-p style="height:auto" data-odr-id="9500"><x-s data-odr-id="9501">' +
+          long + "</x-s><wbr></x-p>" + block(9510, "After"),
+      );
+      function shownParts(id) {
+        return Array.from(
+          d.querySelectorAll('.odr-pagination-body > x-p[data-odr-source-id="' + id + '"]'),
+        );
+      }
+      // from `points`, x and y in pixels from the corner of `node`
+      function drag(node, points) {
+        var box = node.getBoundingClientRect();
+        points.forEach(function (point, i) {
+          node.dispatchEvent(
+            new w.PointerEvent(
+              i === 0 ? "pointerdown" : i === points.length - 1 ? "pointerup" : "pointermove",
+              { pointerId: 1, button: 0, bubbles: true, cancelable: true,
+                clientX: box.left + point[0], clientY: box.top + point[1] },
+            ),
+          );
+        });
+      }
+      w.scrollTo(0, 0);
+      var split = shownParts(9500).length;
+      function firstPages() {
+        return shownParts(9500)
+          .slice(0, 2)
+          .map(function (n) {
+            return n.textContent;
+          })
+          .join("|");
+      }
+      var before = firstPages();
+      check(split > 1, "a long paragraph takes several pages");
+      w.odr.editing.setTool("pen");
+      drag(shownParts(9500)[0], [[10, 10], [60, 20], [90, 2000]]);
+      await delay(100);
+      var line = at(9500).querySelector(":scope > .odr-stroke");
+      check(line !== null && at(9500).firstChild === line, "the pen draws in the source of a page's paragraph");
+      check(
+        firstPages() === before,
+        "a line leaves the page breaks where they were, however far it reaches",
+      );
+      check(
+        shownParts(9500)[0].querySelector(".odr-stroke") !== null &&
+          shownParts(9500).slice(1).every(function (n) {
+            return n.querySelector(".odr-stroke") === null;
+          }),
+        "and shows where its paragraph starts",
+      );
+      var count = JSON.parse(w.odr.editing.getOperations()).ops.length;
+      if (split > 2) drag(shownParts(9500)[1], [[10, 10], [60, 20]]);
+      check(
+        JSON.parse(w.odr.editing.getOperations()).ops.length === count,
+        "a page no paragraph starts on takes no line",
+      );
+      w.odr.editing.setTool("eraser");
+      drag(shownParts(9500)[0], [[40, 0], [40, 40]]);
+      await delay(100);
+      check(
+        d.querySelector(".odr-stroke") === null,
+        "the eraser takes it from the page and the source",
+      );
+      w.odr.editing.undo();
+      await delay(100);
+      check(shownParts(9500)[0].querySelector(".odr-stroke") !== null, "and undo brings it back to both");
+      api.setOptions({ enabled: false });
+      await delay(100);
+      drag(at(9500), [[40, 0], [40, 40]]);
+      check(at(9500).querySelector(".odr-stroke") === null, "without pages the eraser takes it from the text");
+      w.odr.editing.undo();
+      api.setOptions({ enabled: true });
+      await delay(100);
+      w.odr.editing.setTool(null);
       w.odr.editing.disable();
     } catch (error) {
       check(false, error.stack);

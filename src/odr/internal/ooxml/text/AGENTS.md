@@ -97,6 +97,7 @@ Justified is `both` ([ECMA-376] 17.18.44); the reader also accepts `justify`.
   heavier-border rule.
 - One page layout per section.
 - Drawings: page-relative origin, `wp:positionV` alignment,
-  `relativeHeight` stacking, fill and stroke.
+  `relativeHeight` stacking; shapes other than freeforms in an RGB color
+  without text.
 - Comment ranges and replies.
 - `append_text` accepts paragraphs, spans and links only.

@@ -17,6 +17,9 @@ selection and when, and where it shows the others' as edits move them.
 `dark.html` checks that what is drawn over the text, others' carets and the
 block read aloud, keeps its colour under `document-dark.css`.
 
+`draw.html` draws and erases on a drawing page, `draw-text.html` in flowing
+text, where a line hangs on the nearest paragraph.
+
 `empty.html` is a new document: one addressed paragraph and no run. The
 editor decides on load whether a page is its own, so that shape needs a page
 of its own.

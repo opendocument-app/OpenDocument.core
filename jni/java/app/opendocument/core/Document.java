@@ -190,6 +190,20 @@ public class Document extends NativeResource {
     }
   }
 
+  /**
+   * A freehand stroke over the text, anchored to a paragraph: {@code points} is x0, y0, x1, y1, ...
+   * in points from the top left of its text area, y down. The color is opaque, the width in a fixed
+   * unit.
+   */
+  public Frame insertStroke(Paragraph paragraph, double[] points, Color color, Measure width) {
+    try {
+      return new Frame(
+          insertStrokeNative(handle(), paragraph.handle(), points, color, width), this);
+    } finally {
+      paragraph.keepAlive();
+    }
+  }
+
   /** A comment before a run: an author, an ISO 8601 date and one paragraph of text. */
   public Annotation insertAnnotationBefore(Text anchor, String author, String date, String text) {
     try {
@@ -339,6 +353,9 @@ public class Document extends NativeResource {
       String mediaType,
       Measure width,
       Measure height);
+
+  private native long insertStrokeNative(
+      long handle, long paragraphHandle, double[] points, Color color, Measure width);
 
   private native long insertAnnotationNative(
       long handle, long anchorHandle, boolean after, String author, String date, String text);

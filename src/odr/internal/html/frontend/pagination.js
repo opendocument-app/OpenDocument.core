@@ -641,6 +641,7 @@
       return wasNear;
     }
     if (current === null) page(restartKey);
+    column.classList.add("odr-pagination-measuring");
     while (index < queue.length && (stillNear() || short())) {
       var item = queue[index],
         node = item.node,
@@ -676,9 +677,13 @@
       var simple =
         node.nodeName === "X-P" &&
         !node.hasAttribute("data-odr-source-bookmark") &&
-        !node.querySelector(
-          'img, svg, table, [data-odr-source-bookmark], [contenteditable="false"], [data-odr-frame]',
-        );
+        !Array.from(
+          node.querySelectorAll(
+            'img, svg, table, [data-odr-source-bookmark], [contenteditable="false"], [data-odr-frame]',
+          ),
+        ).some(function (n) {
+          return !n.closest(".odr-stroke");
+        });
       if (simple && paragraph(item)) {
         if (item.offset === item.map.length) {
           pendingBreak = options.explicitBreaks && item.after;
@@ -718,6 +723,7 @@
       )
         break;
     }
+    column.classList.remove("odr-pagination-measuring");
     view.restore(selection);
     restorePosition();
     if (

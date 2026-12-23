@@ -259,6 +259,16 @@ class DocumentTest {
   }
 
   @Test
+  void insertStrokeInAText() {
+    Document document = Odr.createDocument(FileType.OPENDOCUMENT_TEXT);
+    Paragraph paragraph = childrenOf(document.rootElement()).get(0).asParagraph();
+    Frame stroke =
+        document.insertStroke(
+            paragraph, new double[] {72, 72, 144, 90}, new Color(255, 0, 0), new Measure(2, "pt"));
+    assertEquals(LineCap.ROUND, stroke.style().strokeCap);
+  }
+
+  @Test
   void moveAndRemoveSheets() throws IOException {
     for (FileType type :
         List.of(FileType.OPENDOCUMENT_SPREADSHEET, FileType.OFFICE_OPEN_XML_WORKBOOK)) {

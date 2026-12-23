@@ -385,6 +385,17 @@ Java_app_opendocument_core_Document_appendImageNative(
 }
 
 extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_Document_insertStrokeNative(
+    JNIEnv *env, jobject, jlong handle, jlong paragraph_handle,
+    jdoubleArray points, jobject color, jobject width) {
+  return guarded(env, [&] {
+    return wrap_element(from_handle<odr::Document>(handle)->insert_stroke(
+        element(paragraph_handle).as_paragraph(), doubles_of(env, points),
+        stroke_color(env, color), text_box_measure(env, width)));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_Document_splitParagraphNative(JNIEnv *env, jobject,
                                                          jlong handle,
                                                          jlong paragraph_handle,

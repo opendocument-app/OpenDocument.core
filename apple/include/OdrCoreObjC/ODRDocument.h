@@ -182,6 +182,16 @@ NS_SWIFT_NAME(Document)
                                error:(NSError **)error
     NS_SWIFT_NAME(appendImage(to:data:mediaType:width:height:));
 
+/// A freehand stroke over the text, anchored to `paragraph`: `points` is x0,
+/// y0, x1, y1, ... in points from the top left of its text area, y down. The
+/// color is opaque, the width in a fixed unit.
+- (nullable ODRFrame *)insertStrokeInParagraph:(ODRParagraph *)paragraph
+                                        points:(NSArray<NSNumber *> *)points
+                                         color:(ODRColor)color
+                                         width:(ODRMeasure *)width
+                                         error:(NSError **)error
+    NS_SWIFT_NAME(insertStroke(in:points:color:width:));
+
 /// A comment before `anchor` by `author` at `date` (ISO 8601), holding one
 /// paragraph of `text`.
 - (nullable ODRAnnotation *)insertAnnotationBefore:(ODRText *)anchor

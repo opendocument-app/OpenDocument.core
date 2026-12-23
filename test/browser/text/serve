@@ -18,6 +18,7 @@ serve(
         "empty.html",
         "slides.html",
         "draw.html",
+        "draw-text.html",
         "stream.html",
         "lists.html",
         "objects.html",

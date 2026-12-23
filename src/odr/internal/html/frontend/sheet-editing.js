@@ -375,10 +375,10 @@
       onEach("finish")();
       return true;
     },
-    layerAt: function (target) {
-      var table = target.closest(".odr-sheet");
+    layerAt: function (event) {
+      var table = event.target.closest(".odr-sheet");
       return table === null ||
-        target.closest(
+        event.target.closest(
           ".odr-sheet-head,.odr-sheet-row-header," +
             ".odr-sheet-grid-ruler,.odr-sheet-grid-gutter"
         ) !== null
