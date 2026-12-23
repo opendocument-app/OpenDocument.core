@@ -1480,6 +1480,23 @@ TEST(DocumentEdit, an_insert_naming_a_parent_and_a_run_to_sit_beside_refuses) {
 
 namespace {
 
+Document flat_text(const std::string &automatic_styles,
+                   const std::string &body) {
+  return DecodedFile(
+             open_strategy::open_file(
+                 std::make_shared<MemoryFile>(
+                     R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                     R"(<office:document office:mimetype=")"
+                     R"(application/vnd.oasis.opendocument.text">)"
+                     "<office:automatic-styles>" +
+                     automatic_styles +
+                     "</office:automatic-styles><office:body><office:text>" +
+                     body + "</office:text></office:body></office:document>"),
+                 {}, Logger::null()))
+      .as_document_file()
+      .document();
+}
+
 /// Two paragraphs sharing an automatic style with a margin, one under a named
 /// centered style, and a bare one.
 Document aligned_text() {
@@ -1627,6 +1644,72 @@ TEST(DocumentEdit, an_indent_op_survives_a_save) {
     EXPECT_EQ(align_of(nth_paragraph(saved, 0)), align);
     EXPECT_EQ(indent_of(nth_paragraph(saved, 1)), other);
   }
+}
+
+TEST(DocumentEdit, a_first_line_indent_survives_a_save) {
+  for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
+    ParagraphStyle style;
+    style.margin.left = Measure("3cm");
+    style.text_indent = Measure("-1cm");
+    nth_paragraph(document, 0).as_paragraph().set_style(style);
+    const Document saved = reopened(document);
+    EXPECT_NEAR(indent_of(nth_paragraph(saved, 0)).value(), 3 / 2.54, 1e-3);
+    if (document.file_type() == FileType::office_open_xml_document) {
+      // the reader does not know it
+      EXPECT_NE(part_of(document, "word/document.xml")
+                    .find(R"(<w:ind w:left="1701" w:hanging="567")"),
+                std::string::npos);
+      continue;
+    }
+    EXPECT_NEAR(nth_paragraph(saved, 0)
+                    .as_paragraph()
+                    .style()
+                    .text_indent->magnitude_in(KnownUnit::centimetre),
+                -1, 1e-3);
+  }
+}
+
+TEST(DocumentEdit, a_paragraph_loses_its_indent_to_a_list) {
+  for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
+    const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+    ParagraphStyle style;
+    style.margin.left = Measure("3cm");
+    style.text_indent = Measure("1cm");
+    one.set_style(style);
+
+    one.set_list(ParagraphList(ListType::ordered, 0));
+    EXPECT_FALSE(one.style().margin.left.has_value());
+    EXPECT_FALSE(one.style().text_indent.has_value());
+    one.remove_list();
+    EXPECT_FALSE(one.style().margin.left.has_value());
+
+    // an item's own is an item's
+    one.set_list(ParagraphList(ListType::ordered, 0));
+    one.set_style(style);
+    one.set_list(ParagraphList(ListType::unordered, 0));
+    EXPECT_TRUE(one.style().margin.left.has_value());
+    one.remove_list();
+    one.set_list(ParagraphList(ListType::ordered, 0), true);
+    EXPECT_NEAR(indent_of(one).value(), 3 / 2.54, 1e-3);
+  }
+}
+
+TEST(DocumentEdit, odt_an_indent_goes_from_the_margin_of_every_side) {
+  const Document document = flat_text(
+      R"(<style:style style:name="P1" style:family="paragraph">)"
+      R"(<style:paragraph-properties fo:margin="1in" fo:margin-top="2in"/>)"
+      R"(</style:style>)",
+      R"(<text:p text:style-name="P1">one</text:p>)"
+      R"(<text:p text:style-name="P1">two</text:p>)");
+  const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+  one.set_list(ParagraphList(ListType::unordered, 0));
+
+  const DirectionalStyle<Measure> margin = one.style().margin;
+  EXPECT_FALSE(margin.left.has_value());
+  EXPECT_EQ(margin.right->to_string(), "1in");
+  EXPECT_EQ(margin.top->to_string(), "2in");
+  EXPECT_EQ(margin.bottom->to_string(), "1in");
+  EXPECT_NEAR(indent_of(nth_paragraph(document, 1)).value(), 1, 1e-3);
 }
 
 TEST(DocumentEdit, an_indent_op_without_a_fixed_length_refuses) {

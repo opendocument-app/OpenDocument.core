@@ -1999,6 +1999,9 @@ public:
     if (!(emus >= 0 && emus <= 51206400)) {
       throw std::invalid_argument("paragraph indent is out of range");
     }
+    if (style.text_indent.has_value()) {
+      throw UnsupportedOperation();
+    }
     pugi::xml_node node = get_node(element_id);
     pugi::xml_node properties = node.child("a:pPr");
     if (!properties) {

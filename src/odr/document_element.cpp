@@ -848,14 +848,19 @@ void Paragraph::set_style(const ParagraphStyle &style) const {
   }
   if (style.direction.has_value() || style.margin.right.has_value() ||
       style.margin.top.has_value() || style.margin.bottom.has_value() ||
-      style.line_height.has_value() || style.text_indent.has_value() ||
-      style.break_before.has_value() || style.break_after.has_value()) {
+      style.line_height.has_value() || style.break_before.has_value() ||
+      style.break_after.has_value()) {
     throw UnsupportedOperation();
   }
-  if (style.margin.left.has_value()) {
-    internal::util::document::check_fixed_lengths({*style.margin.left});
-  } else if (!style.text_align.has_value()) {
+  if (!style.text_align.has_value() && !style.margin.left.has_value() &&
+      !style.text_indent.has_value()) {
     return;
+  }
+  for (const std::optional<Measure> &length :
+       {style.margin.left, style.text_indent}) {
+    if (length.has_value()) {
+      internal::util::document::check_fixed_lengths({*length});
+    }
   }
   required(editor_().paragraph_editor(m_identifier))
       .paragraph_set_style(m_identifier, style);
@@ -935,10 +940,17 @@ std::optional<ParagraphList> Paragraph::list() const {
   return exists_() ? m_typed_view->paragraph_list(m_identifier) : std::nullopt;
 }
 
-void Paragraph::set_list(const ParagraphList &list) const {
-  if (exists_()) {
-    required(editor_().paragraph_editor(m_identifier))
-        .paragraph_set_list(m_identifier, list);
+void Paragraph::set_list(const ParagraphList &list,
+                         const bool keep_indent) const {
+  if (!exists_()) {
+    return;
+  }
+  internal::abstract::ParagraphEditor &editor =
+      required(editor_().paragraph_editor(m_identifier));
+  const bool enters = !this->list().has_value();
+  editor.paragraph_set_list(m_identifier, list);
+  if (enters && !keep_indent) {
+    editor.paragraph_drop_indent(m_identifier);
   }
 }
 

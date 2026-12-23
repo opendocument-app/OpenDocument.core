@@ -492,6 +492,17 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
   if (same_target && name == over && name == "setFrameBox") {
     return past_style(op, applied, first, "box");
   }
+  // a paragraph loses its indents on its way into a list
+  if (same_target &&
+      ((name == "setParagraphList" && over == "setParagraphStyle") ||
+       (name == "setParagraphStyle" && over == "setParagraphList"))) {
+    const nlohmann::json &style =
+        (name == "setParagraphStyle" ? op : applied).at("style");
+    if (style.contains("indent") || style.contains("firstLine")) {
+      return conflict(op, applied);
+    }
+    return Ops{op};
+  }
   // where a paragraph lands and what it counts from depend on which list
   // change came last
   if (same_target && is_list_op(name) && is_list_op(over)) {

@@ -48,6 +48,9 @@ export interface ParagraphStyle {
   align?: 'left' | 'center' | 'right' | 'justify';
   /** The left margin, a CSS length in a fixed unit. */
   indent?: string;
+  /** What the first line adds to it, a CSS length in a fixed unit, negative
+   * where it hangs; not in pptx. */
+  firstLine?: string;
 }
 
 /** Where `Document.setParagraphList` puts a paragraph: `level` from 0, and
@@ -841,7 +844,9 @@ export declare class Document {
   /**
    * Puts a paragraph into `list` - of the list before it where that has the
    * style, else of the one after, else of a new one - or out of its list
-   * where `list` is `null`; the items after it count on.
+   * where `list` is `null`; the items after it count on. A paragraph of a
+   * text document that was in no list loses its own left and first-line
+   * indent.
    * @throws OdrError `UnsupportedOperation` for a level more than one
    * deeper than the item before
    */

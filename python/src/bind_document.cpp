@@ -320,7 +320,8 @@ void odr_python::bind_document(py::module_ &m) {
       .def("text_style", &odr::Paragraph::text_style)
       .def("marker", &odr::Paragraph::marker)
       .def("list", &odr::Paragraph::list)
-      .def("set_list", &odr::Paragraph::set_list, py::arg("list"))
+      .def("set_list", &odr::Paragraph::set_list, py::arg("list"),
+           py::arg("keep_indent") = false)
       .def("remove_list", &odr::Paragraph::remove_list)
       .def("list_start", &odr::Paragraph::list_start)
       .def("set_list_start", &odr::Paragraph::set_list_start, py::arg("start"))

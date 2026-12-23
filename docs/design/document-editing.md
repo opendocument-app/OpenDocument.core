@@ -133,6 +133,15 @@ tree behind the op.
 List and item wrappers carry no `data-odr-id`, so the page can rebuild them
 freely.
 
+**Indents:** a paragraph of a text document loses its own left and first-line
+indent when it enters a list, since they win over the level's. It keeps its
+right indent, and gets none back when it leaves the list. LibreOffice also
+moves the levels of the new list by the lost indent; we do not. An op with a
+`style` (`{indent, firstLine}`) keeps the paragraph's own indents and states
+these, which is how an inverse restores them. The page knows no docx
+first-line indent, so where it takes a list change back in a shared session,
+that indent stays lost.
+
 ### 12. Core and page build one shape
 
 - one paragraph per item; an item of level n+1 sits in a list at the end of

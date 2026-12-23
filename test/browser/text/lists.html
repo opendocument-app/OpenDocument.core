@@ -568,6 +568,42 @@
       );
       odr.editing.disconnect();
 
+      // the level indents an item, not the paragraph
+      function indents(id) {
+        var style = run(id).parentNode.style;
+        return style.marginLeft + "|" + style.textIndent + "|" + style.marginRight;
+      }
+      function indented(id, indent) {
+        reset();
+        var style = run(id).parentNode.style;
+        style.marginLeft = "3cm";
+        style.textIndent = "1cm";
+        style.marginRight = "2cm";
+      }
+      indented(19);
+      select(run(19).firstChild, 0);
+      check(
+        "a paragraph loses its left and first-line indent to a list",
+        odr.editing.format({ list: "ordered" }) === true && ops().length === 1 &&
+          ops()[0].style === undefined && indents(19) === "||2cm",
+        [ops(), indents(19)]
+      );
+      odr.editing.undo();
+      check("undo brings both back", indents(19) === "3cm|1cm|2cm", indents(19));
+      odr.editing.redo();
+      select(run(19).firstChild, 0);
+      odr.editing.format({ list: null });
+      check("out of the list they stay gone", indents(19) === "||2cm", indents(19));
+
+      reset();
+      odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+      odr.editing.receive({ type: "transaction", revision: 2, ops: [
+        { op: "setParagraphList", id: 13, from: { type: "ordered", level: 0, style: "L1" }, list: null,
+          style: { indent: "3cm", firstLine: "1cm" } },
+      ] });
+      check("another participant's undo restores them here", indents(14) === "3cm|1cm|", indents(14));
+      odr.editing.disconnect();
+
       // a list that counts on from L1 joins, as the core joins one with
       // `text:continue-numbering`
       reset();
@@ -870,6 +906,47 @@
           ops().length === 1 && ops()[0].list.style === "L1",
         ops()
       );
+
+      // what a shared session sees, sent once this task is over
+      var sent = [];
+      function shared(id) {
+        indented(id);
+        sent = [];
+        odr.editing.connect({ client: 3, revision: 1, submit: function (message) {
+          if (message.type === "transaction") {
+            sent = sent.concat(message.ops);
+          }
+        } });
+        select(run(id).firstChild, 0);
+      }
+      shared(19);
+      odr.editing.format({ list: "ordered" });
+      odr.editing.undo();
+      odr.editing.redo();
+      odr.editing.undo();
+      Promise.resolve().then(function () {
+        check(
+          "each undo out of a list states the indents it restores",
+          sent.length === 4 && sent[0].style === undefined && sent[2].style === undefined &&
+            [sent[1], sent[3]].every(function (op) {
+              return JSON.stringify(op.style) === '{"indent":"3cm","firstLine":"1cm"}';
+            }),
+          sent
+        );
+        odr.editing.disconnect();
+        shared(14);
+        odr.editing.format({ list: null });
+        odr.editing.undo();
+        return Promise.resolve();
+      }).then(function () {
+        check(
+          "an undo back into one keeps those the item had",
+          sent.length === 2 && JSON.stringify(sent[1].style) === "{}" &&
+            indents(14) === "3cm|1cm|2cm",
+          [sent, indents(14)]
+        );
+        odr.editing.disconnect();
+      });
     </script>
   </body>
 </html>

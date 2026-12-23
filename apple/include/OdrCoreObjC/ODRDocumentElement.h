@@ -342,15 +342,17 @@ NS_SWIFT_NAME(Paragraph)
 /// paragraph.
 @property(nonatomic, readonly, copy) NSString *marker;
 /// States the non-nil properties of `style` on the paragraph and leaves the
-/// rest. Only `textAlign` and `margin.left`, a length in a fixed unit, are
-/// written; any other refuses with `ODRErrorUnsupportedOperation`.
+/// rest. Only `textAlign`, `margin.left` and, but in pptx, `textIndent` are
+/// written, lengths in a fixed unit; any other refuses with
+/// `ODRErrorUnsupportedOperation`.
 - (BOOL)setStyle:(ODRParagraphStyle *)style error:(NSError **)error;
 /// The list the paragraph is an item of; nil where it is in none.
 @property(nonatomic, readonly, nullable) ODRParagraphList *list;
 /// Makes the paragraph an item of a list at `list`'s level: of the list
 /// before it where that has the style, else of the one after, else of a new
 /// one. Without a style a neighbour's of the same kind serves, else the
-/// document's default for the kind.
+/// document's default for the kind. A paragraph of a text document that was in
+/// no list loses its own left and first-line indent.
 - (BOOL)setList:(ODRParagraphList *)list error:(NSError **)error;
 /// Takes the paragraph out of its list; the items after it count on.
 - (BOOL)removeList:(NSError **)error;

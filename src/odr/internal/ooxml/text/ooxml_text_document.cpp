@@ -664,6 +664,10 @@ constexpr std::array<std::string_view, 39> run_property_order{
     "w:oMath"};
 
 /// [ECMA-376] 17.3.1.26 `CT_PPr`: a sequence, as `CT_RPr` is.
+/// Those of a `w:ind` that indent the first line ([ECMA-376] 17.3.1.12).
+constexpr std::array<const char *, 4> first_line_attributes{
+    "w:firstLine", "w:firstLineChars", "w:hanging", "w:hangingChars"};
+
 constexpr std::array<std::string_view, 36> paragraph_property_order{
     "w:pStyle",
     "w:keepNext",
@@ -1076,6 +1080,21 @@ public:
     renumber_lists_();
   }
 
+  void paragraph_drop_indent(const ElementIdentifier element_id) override {
+    pugi::xml_node properties = get_node(element_id).child("w:pPr");
+    pugi::xml_node indent = properties.child("w:ind");
+    for (const char *name :
+         {"w:left", "w:leftChars", "w:start", "w:startChars"}) {
+      indent.remove_attribute(name);
+    }
+    for (const char *name : first_line_attributes) {
+      indent.remove_attribute(name);
+    }
+    if (!indent.first_attribute()) {
+      properties.remove_child(indent);
+    }
+  }
+
   [[nodiscard]] std::optional<std::uint32_t>
   paragraph_list_start(const ElementIdentifier element_id) const override {
     const std::optional<ListCount> &count =
@@ -1163,6 +1182,16 @@ public:
       const std::int64_t twips =
           std::llround(style.margin.left->magnitude_in(KnownUnit::point) * 20);
       xml::set_attribute(indent, "w:left", std::to_string(twips).c_str());
+    }
+    if (style.text_indent.has_value()) {
+      pugi::xml_node indent = property("w:ind");
+      for (const char *name : first_line_attributes) {
+        indent.remove_attribute(name);
+      }
+      const std::int64_t twips =
+          std::llround(style.text_indent->magnitude_in(KnownUnit::point) * 20);
+      xml::set_attribute(indent, twips < 0 ? "w:hanging" : "w:firstLine",
+                         std::to_string(std::abs(twips)).c_str());
     }
   }
 

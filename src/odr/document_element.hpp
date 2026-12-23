@@ -698,8 +698,9 @@ public:
   /// names none.
   [[nodiscard]] MasterPage master_page() const;
   /// States the set fields of @p style on the paragraph and leaves the rest.
-  /// Only `text_align` and `margin.left`, a length in a fixed unit, are
-  /// written; any other field refuses with `UnsupportedOperation`.
+  /// Only `text_align`, `margin.left` and, but in pptx, `text_indent` are
+  /// written, lengths in a fixed unit; any other field refuses with
+  /// `UnsupportedOperation`.
   void set_style(const ParagraphStyle &style) const;
   [[nodiscard]] TextStyle text_style() const;
   /// A heading's number in a numbered outline, "1.2"; empty for any other
@@ -714,7 +715,11 @@ public:
   /// serves, the latter only where it shows a marker and is no docx list of
   /// headings, else the document's default for the kind. A level more than one
   /// deeper than the item before refuses with `UnsupportedOperation`.
-  void set_list(const ParagraphList &list) const;
+  ///
+  /// A paragraph of a text document that was in no list loses the left and
+  /// first-line indent of its own, which would win over the level's, unless
+  /// @p keep_indent.
+  void set_list(const ParagraphList &list, bool keep_indent = false) const;
   /// Takes the paragraph out of its list; the items after it count on.
   void remove_list() const;
   /// The number the paragraph's item starts its list's numbering at: the

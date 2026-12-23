@@ -1005,8 +1005,8 @@ class ParagraphEditor {
 public:
   virtual ~ParagraphEditor() = default;
 
-  /// Writes `text_align` and `margin.left` of @p style, of which one is set, on
-  /// the paragraph.
+  /// Writes `text_align`, `margin.left` and `text_indent` of @p style, of which
+  /// one is set, on the paragraph.
   virtual void
   paragraph_set_style([[maybe_unused]] const ElementIdentifier element_id,
                       [[maybe_unused]] const ParagraphStyle &style) {
@@ -1019,6 +1019,10 @@ public:
       [[maybe_unused]] const std::optional<ParagraphList> &list) {
     throw UnsupportedOperation();
   }
+  /// Takes away the left and first-line indent of the paragraph's own, where
+  /// the format lets them win over a list level's.
+  virtual void
+  paragraph_drop_indent([[maybe_unused]] const ElementIdentifier element_id) {}
   /// `Paragraph::set_list_start`.
   virtual void paragraph_set_list_start(
       [[maybe_unused]] const ElementIdentifier element_id,

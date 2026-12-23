@@ -1270,7 +1270,10 @@ StyleRegistry::create_paragraph_style(pugi::xml_node automatic_styles,
       style.text_align.has_value() ? text_align_value(*style.text_align) : "";
   const std::string indent =
       style.margin.left.has_value() ? length_string(*style.margin.left) : "";
-  const std::string key = fmt::format("{}|{}|{}", base, align, indent);
+  const std::string first_line =
+      style.text_indent.has_value() ? length_string(*style.text_indent) : "";
+  const std::string key =
+      fmt::format("{}|{}|{}|{}", base, align, indent, first_line);
   if (const auto it = m_created_paragraph_styles.find(key);
       it != std::end(m_created_paragraph_styles)) {
     return it->second;
@@ -1280,13 +1283,65 @@ StyleRegistry::create_paragraph_style(pugi::xml_node automatic_styles,
                                             "P", m_next_paragraph_style);
   const std::string name = node.attribute("style:name").value();
 
-  const pugi::xml_node properties =
-      properties_of(node, "style:paragraph-properties");
+  pugi::xml_node properties = properties_of(node, "style:paragraph-properties");
   if (!align.empty()) {
     xml::set_attribute(properties, "fo:text-align", align.c_str());
   }
   if (!indent.empty()) {
     xml::set_attribute(properties, "fo:margin-left", indent.c_str());
+  }
+  if (!first_line.empty()) {
+    properties.remove_attribute("style:auto-text-indent");
+    xml::set_attribute(properties, "fo:text-indent", first_line.c_str());
+  }
+
+  m_index_style[name] = node;
+  generate_style_(name, node);
+  m_created_paragraph_styles.emplace(key, name);
+  return name;
+}
+
+std::string
+StyleRegistry::create_unindented_style(pugi::xml_node automatic_styles,
+                                       const std::string &base_name) {
+  static constexpr std::array<const char *, 4> indents = {
+      "fo:margin", "fo:margin-left", "fo:text-indent",
+      "style:auto-text-indent"};
+  const auto base_it = m_index_style.find(base_name);
+  if (base_it == std::end(m_index_style) ||
+      std::strcmp(base_it->second.parent().name(), "office:automatic-styles") !=
+          0) {
+    return base_name;
+  }
+  if (const pugi::xml_node own =
+          base_it->second.child("style:paragraph-properties");
+      std::ranges::none_of(indents, [&](const char *name) {
+        return static_cast<bool>(own.attribute(name));
+      })) {
+    return base_name;
+  }
+  const std::string key = base_name + "|unindented";
+  if (const auto it = m_created_paragraph_styles.find(key);
+      it != std::end(m_created_paragraph_styles)) {
+    return it->second;
+  }
+
+  const pugi::xml_node node = create_style_(
+      automatic_styles, base_name, "paragraph", "P", m_next_paragraph_style);
+  const std::string name = node.attribute("style:name").value();
+  pugi::xml_node properties = node.child("style:paragraph-properties");
+  // the other sides of the shorthand stay
+  if (const std::string margin = properties.attribute("fo:margin").value();
+      !margin.empty()) {
+    for (const char *side :
+         {"fo:margin-right", "fo:margin-top", "fo:margin-bottom"}) {
+      if (!properties.attribute(side)) {
+        properties.append_attribute(side).set_value(margin.c_str());
+      }
+    }
+  }
+  for (const char *indent : indents) {
+    properties.remove_attribute(indent);
   }
 
   m_index_style[name] = node;

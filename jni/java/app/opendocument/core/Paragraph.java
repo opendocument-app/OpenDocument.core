@@ -12,8 +12,8 @@ public final class Paragraph extends Element {
 
   /**
    * States the non-null fields of {@code style} on the paragraph and leaves the rest. Only {@code
-   * textAlign} and {@code margin.left}, a length in a fixed unit, are written; any other field is
-   * refused.
+   * textAlign}, {@code margin.left} and, but in pptx, {@code textIndent} are written, lengths in a
+   * fixed unit; any other field is refused.
    */
   public void setStyle(ParagraphStyle style) {
     setStyleNative(handle(), style);
@@ -42,7 +42,8 @@ public final class Paragraph extends Element {
   /**
    * Makes the paragraph an item of a list at {@code list}'s level: of the list before it where that
    * has the style, else of the one after, else of a new one. Without a style a neighbour's of the
-   * same kind serves, else the document's default for the kind.
+   * same kind serves, else the document's default for the kind. A paragraph of a text document that
+   * was in no list loses its own left and first-line indent.
    */
   public void setList(ParagraphList list) {
     setListNative(

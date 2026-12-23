@@ -154,10 +154,15 @@ public:
                                 const char *base_name,
                                 const TableCellStyle &cell,
                                 const TextStyle &text);
-  /// A paragraph style carrying the `text_align` of @p style.
+  /// A paragraph style carrying the `text_align`, `margin.left` and
+  /// `text_indent` of @p style.
   std::string create_paragraph_style(pugi::xml_node automatic_styles,
                                      const char *base_name,
                                      const ParagraphStyle &style);
+  /// The paragraph style @p base_name without the left and first-line indent an
+  /// automatic one states; @p base_name where it states none.
+  std::string create_unindented_style(pugi::xml_node automatic_styles,
+                                      const std::string &base_name);
 
   /// A graphic style under @p automatic_styles for a text box: no stroke, no
   /// fill, growing with its text. Made once per @p automatic_styles.

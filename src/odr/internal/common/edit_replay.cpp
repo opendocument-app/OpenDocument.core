@@ -661,22 +661,52 @@ private:
   }
 
   /// The inverse states what the document resolved, a style the op left out
-  /// among it, so that it takes back exactly this.
+  /// among it, so that it takes back exactly this. An op with a `style` leaves
+  /// the paragraph its own indents and states those of `style`.
   nlohmann::json set_paragraph_list(const nlohmann::json &op) const {
     const Paragraph paragraph = paragraph_of(op, "id");
     std::ignore = parse_paragraph_list(op.at("from"));
     const nlohmann::json before = paragraph_list_json(paragraph);
+    const ParagraphStyle indents = paragraph.style();
+    const bool keeps = op.contains("style");
+    const ParagraphStyle style =
+        keeps ? parse_paragraph_style(op.at("style")) : ParagraphStyle();
     if (const std::optional<ParagraphList> list =
             parse_paragraph_list(op.at("list"));
         list.has_value()) {
-      paragraph.set_list(*list);
+      paragraph.set_list(*list, keeps);
     } else {
       paragraph.remove_list();
     }
-    return {{"op", "setParagraphList"},
-            {"id", paragraph.identifier()},
-            {"from", paragraph_list_json(paragraph)},
-            {"list", before}};
+    paragraph.set_style(style);
+
+    nlohmann::json inverse = {{"op", "setParagraphList"},
+                              {"id", paragraph.identifier()},
+                              {"from", paragraph_list_json(paragraph)},
+                              {"list", before}};
+    if (!keeps && before.is_null() != op.at("list").is_null()) {
+      inverse["style"] = dropped_indents(indents, paragraph.style());
+    }
+    return inverse;
+  }
+
+  /// The indents of @p before that @p after no longer has, as the `style` of
+  /// an op.
+  static nlohmann::json dropped_indents(const ParagraphStyle &before,
+                                        const ParagraphStyle &after) {
+    nlohmann::json result = nlohmann::json::object();
+    const auto state = [&result](const char *key,
+                                 const std::optional<Measure> &from,
+                                 const std::optional<Measure> &to) {
+      // no op states a percentage
+      if (from.has_value() && from != to &&
+          from->unit().dimension() == Dimension::length) {
+        result[key] = from->to_string();
+      }
+    };
+    state("indent", before.margin.left, after.margin.left);
+    state("firstLine", before.text_indent, after.text_indent);
+    return result;
   }
 
   std::optional<nlohmann::json> set_list_start(const nlohmann::json &op) const {
@@ -1357,6 +1387,10 @@ ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {
   for (const auto &[key, value] : json.items()) {
     if (key == "indent") {
       style.margin.left = Measure(value.get<std::string>());
+      continue;
+    }
+    if (key == "firstLine") {
+      style.text_indent = Measure(value.get<std::string>());
       continue;
     }
     if (key != "align") {

@@ -866,10 +866,30 @@
     drop(next);
   }
 
+  // by `setParagraphList`, the `style` its inverse states: the indents the
+  // paragraph lost on its way into a list, and none where it keeps its own
+  var lostIndents = new WeakMap();
+
+  /// The left and first-line indent @p paragraph shows, as `setParagraphList`
+  /// spells them.
+  function indentsOf(paragraph) {
+    var result = {};
+    var left = indentOf(paragraph);
+    var first = pixels(window.getComputedStyle(paragraph).textIndent, 0);
+    if (left !== 0) {
+      result.indent = centimetres(left);
+    }
+    if (first !== 0) {
+      result.firstLine = centimetres(first);
+    }
+    return result;
+  }
+
   /// Puts @p paragraph into @p list, `{type, level, style}` as the wire has
   /// it, or out of its list where that is null; null where the core would
-  /// refuse.
-  function setParagraphList(paragraph, list) {
+  /// refuse. On its way into a list the paragraph loses its own indents, which
+  /// would win over the level's, unless @p style states them.
+  function setParagraphList(paragraph, list, style) {
     var definition = null;
     if (list !== null) {
       definition = definitionFor(paragraph, list);
@@ -890,20 +910,41 @@
       }
     }
     var log = [];
+    var op = {
+      op: "setParagraphList",
+      id: idOf(paragraph),
+      from: listOf(paragraph),
+      list: wire,
+    };
+    var before = paragraph.getAttribute("style");
+    // a slide keeps them, as its core does
+    var indented = paragraph.closest("[data-odr-page]") === null;
+    var enters = list !== null && !isItem(paragraph.parentElement);
+    if (style !== undefined) {
+      op.style = style;
+    } else if (indented && enters) {
+      lostIndents.set(op, indentsOf(paragraph));
+    } else if (indented && list === null) {
+      lostIndents.set(op, {});
+    }
     return {
-      ops: [
-        {
-          op: "setParagraphList",
-          id: idOf(paragraph),
-          from: listOf(paragraph),
-          list: wire,
-        },
-      ],
+      ops: [op],
       apply: function () {
         listLog = [];
         leave(paragraph);
         if (definition !== null) {
           join(paragraph, definition, list.level);
+        }
+        if (style !== undefined) {
+          if (style.indent !== undefined) {
+            paragraph.style.marginLeft = style.indent;
+          }
+          if (style.firstLine !== undefined) {
+            paragraph.style.textIndent = style.firstLine;
+          }
+        } else if (indented && enters) {
+          paragraph.style.marginLeft = "";
+          paragraph.style.textIndent = "";
         }
         log = listLog;
         listLog = null;
@@ -913,6 +954,7 @@
         for (var i = log.length - 1; i >= 0; --i) {
           log[i]();
         }
+        restoreStyle(paragraph, before);
         renumber();
       },
     };
@@ -1262,8 +1304,16 @@
       case "setTextStyle":
       case "setParagraphStyle":
         return { op: op.op, id: op.id, from: op.style, style: op.from };
-      case "setParagraphList":
-        return { op: op.op, id: op.id, from: op.list, list: op.from };
+      case "setParagraphList": {
+        var listed = { op: op.op, id: op.id, from: op.list, list: op.from };
+        if (lostIndents.has(op)) {
+          listed.style = lostIndents.get(op);
+        }
+        if (op.style !== undefined) {
+          lostIndents.set(listed, op.style);
+        }
+        return listed;
+      }
       case "setListStart":
         if (continuations.has(op)) {
           return null;
@@ -1465,7 +1515,7 @@
       case "setFrameBox":
         return setFrameBox(byId(op.id), op.box);
       case "setParagraphList": {
-        var listing = setParagraphList(byId(op.id), op.list);
+        var listing = setParagraphList(byId(op.id), op.list, op.style);
         if (listing === null) {
           throw new Error("paragraph " + op.id + " cannot take that list");
         }

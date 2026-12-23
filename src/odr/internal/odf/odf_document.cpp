@@ -2699,6 +2699,19 @@ public:
     m_document->renumber_lists();
   }
 
+  void paragraph_drop_indent(const ElementIdentifier element_id) override {
+    if (m_document->document_type() != DocumentType::text) {
+      return;
+    }
+    pugi::xml_node node = get_node(element_id);
+    if (pugi::xml_attribute name = node.attribute("text:style-name")) {
+      name.set_value(
+          m_document->style_registry()
+              .create_unindented_style(automatic_styles_of(node), name.value())
+              .c_str());
+    }
+  }
+
   [[nodiscard]] std::optional<std::uint32_t>
   paragraph_list_start(const ElementIdentifier element_id) const override {
     return odf::paragraph_list_start(*m_registry, element_id);

@@ -725,6 +725,32 @@ TEST(EditReplay, a_list_change_takes_back_the_style_it_resolved) {
                std::invalid_argument);
 }
 
+TEST(EditReplay, a_list_change_takes_back_the_indents_it_dropped) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const ElementIdentifier three = paragraph_id(document, 1);
+  std::ignore = replay.apply(
+      envelope({{{"op", "setParagraphStyle"},
+                 {"id", three},
+                 {"from", {{"indent", "0cm"}, {"firstLine", "0cm"}}},
+                 {"style", {{"indent", "3cm"}, {"firstLine", "1cm"}}}}}));
+
+  const nlohmann::json into = replay.apply(
+      envelope({{{"op", "setParagraphList"},
+                 {"id", three},
+                 {"from", nullptr},
+                 {"list", {{"type", "unordered"}, {"level", 0}}}}}));
+  const nlohmann::json &out = into.at("inverse").at(0);
+  EXPECT_EQ(out.at("style"),
+            nlohmann::json({{"indent", "3cm"}, {"firstLine", "1cm"}}));
+
+  // back in it loses them again, and an item leaves with its own
+  const nlohmann::json again = replay.apply(envelope({out}));
+  EXPECT_FALSE(again.at("inverse").at(0).contains("style"));
+  const nlohmann::json third = replay.apply(envelope(again.at("inverse")));
+  EXPECT_EQ(third.at("inverse").at(0).at("style"), out.at("style"));
+}
+
 TEST(EditReplay, a_restart_takes_back_to_the_number_it_started_at) {
   const Document document = text_document();
   EditReplay replay(document);
