@@ -3101,7 +3101,14 @@
   }
 
   // the keys of `format` that a paragraph takes rather than its runs
-  var paragraphKeys = ["align", "indent", "list", "level", "listStart", "listLabel"];
+  var paragraphKeys = [
+    "align",
+    "indent",
+    "list",
+    "level",
+    "listStart",
+    "listLabel",
+  ];
 
   /// The run keys of @p style, or null where it has none.
   function textKeysOf(style) {
@@ -3428,7 +3435,10 @@
     ) {
       paragraphs = paragraphsAt(at);
       // a list's level indents its items
-      if (paragraphs === null || (indents && (listed || paragraphs.some(listOf)))) {
+      if (
+        paragraphs === null ||
+        (indents && (listed || paragraphs.some(listOf)))
+      ) {
         refuse(null, "range", at);
         return false;
       }
@@ -3468,8 +3478,10 @@
       if (indents) {
         own.indent = style.indent;
       }
-      for (var i = 0; i < paragraphs.length && Object.keys(own).length > 0; ++i) {
-        perform(setParagraphStyle(paragraphs[i], own));
+      if (Object.keys(own).length > 0) {
+        paragraphs.forEach(function (paragraph) {
+          perform(setParagraphStyle(paragraph, own));
+        });
       }
       targets.forEach(function (target) {
         var list = listFor(target, style);
@@ -3629,7 +3641,8 @@
           ? Math.max(indent - INDENT_STEP, 0)
           : Math.min(indent + INDENT_STEP, MAX_INDENT);
         // one past the bound already stays
-        if (listOf(paragraph) === null && (out ? next < indent : next > indent)) {
+        var moves = out ? next < indent : next > indent;
+        if (moves && listOf(paragraph) === null) {
           perform(setParagraphStyle(paragraph, { indent: centimetres(next) }));
         }
       });

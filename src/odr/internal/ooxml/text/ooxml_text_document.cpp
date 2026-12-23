@@ -1067,8 +1067,8 @@ public:
       for (const char *name : {"w:start", "w:startChars", "w:leftChars"}) {
         indent.remove_attribute(name);
       }
-      const long twips =
-          std::lround(style.margin.left->magnitude_in(KnownUnit::point) * 20);
+      const std::int64_t twips =
+          std::llround(style.margin.left->magnitude_in(KnownUnit::point) * 20);
       xml::set_attribute(indent, "w:left", std::to_string(twips).c_str());
     }
   }

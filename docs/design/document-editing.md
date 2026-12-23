@@ -111,9 +111,10 @@ pending for the next typed text.
 `setParagraphStyle` carries `align` (`left`, `center`, `right`,
 `justify`) and `indent` (the left margin, a length), one op per paragraph
 the selection reaches. ODF writes a fresh automatic paragraph style
-(decision 7); docx and pptx write into the paragraph's own properties. `start` and `end` are taken by ODF and docx and
-refused by pptx, whose `ST_TextAlignType` has neither. Under scope
-`paragraph` the host may align, because an alignment moves no range.
+(decision 7); docx and pptx write into the paragraph's own properties.
+`start` and `end` are taken by ODF and docx and refused by pptx, whose
+`ST_TextAlignType` has neither. Under scope `paragraph` the host may align,
+because an alignment moves no range.
 
 `shiftIndent` steps the indent by half an inch, and an item of a list by a
 level, since the level is what indents it. `format` refuses `indent` in a
