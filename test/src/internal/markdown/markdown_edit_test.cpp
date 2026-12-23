@@ -432,6 +432,7 @@ TEST(MarkdownEdit, a_level_counts_from_the_item_the_list_ends_with) {
            {"- a\n  - x\n- b\n\np\n", {2}, 3, 2, std::nullopt},
            {"- a\n  - x\n- b\n- c\n", {2}, 3, 2, std::nullopt},
            {"- a\n  - x\n    - y\n  - z\n\np\n", {3}, 4, 3, std::nullopt},
+           {"- a\n- b\n- c\n", {1}, 2, 1, std::nullopt},
            {"- a\n  - x\n- b\n\np\n", {}, 3, 1, "- a\n  - x\n- b\n  - p\n"},
            {"- a\n  - x\n\np\n", {}, 2, 2, "- a\n  - x\n    - p\n"}}) {
     const Document doc = document(markdown);

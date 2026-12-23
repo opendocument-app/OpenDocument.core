@@ -247,8 +247,12 @@ void TreeEditor::set_list(const ElementIdentifier paragraph_id,
     const ElementIdentifier top_id = top_list_(item_id);
     const ElementIdentifier own_id =
         top_list_(m_registry->element_at(paragraph_id).parent_id);
+    // an item that holds nothing takes no list: taking that back would drop
+    // the item, and with it the place of a paragraph removed from it
     if (!is_list_of_(top_id, list->type()) ||
         depth_(item_id) + 1 < list->level() ||
+        (depth_(item_id) < list->level() &&
+         m_registry->element_at(item_id).first_child_id == null_element_id) ||
         !is_in_lists_of_(item_id, list->type(), list->level()) ||
         (top_id != own_id &&
          top_id != m_registry->element_at(paragraph_id).previous_sibling_id)) {
