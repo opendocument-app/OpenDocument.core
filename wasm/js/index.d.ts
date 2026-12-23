@@ -46,11 +46,13 @@ export interface TextStyle {
 /** What `Document.setParagraphStyle` states on a paragraph. */
 export interface ParagraphStyle {
   align?: 'left' | 'center' | 'right' | 'justify';
-  /** The left margin, a CSS length in a fixed unit. */
-  indent?: string;
+  /** The left margin, a CSS length in a fixed unit; `null` takes the
+   * paragraph's own away, which the page's `format` does not take. */
+  indent?: string | null;
   /** What the first line adds to it, a CSS length in a fixed unit, negative
-   * where it hangs. The page's `format` does not take it. */
-  firstLine?: string;
+   * where it hangs, and `null` as above. The page's `format` does not take
+   * it. */
+  firstLine?: string | null;
 }
 
 /** Where `Document.setParagraphList` puts a paragraph: `level` from 0, and
@@ -60,6 +62,10 @@ export interface ParagraphList {
   type: 'ordered' | 'unordered';
   level: number;
   style?: string;
+  /** What the levels of a list made for it are moved in by, a CSS length in a
+   * fixed unit, in a text document or an odp; `paragraphList` never states
+   * it. */
+  indent?: string;
 }
 
 /** One level of a list style: `label` is literal text in which `%N`, or
@@ -99,8 +105,8 @@ export interface ListDefinition {
   restarts?: false;
   /** `true` where the items are all headings, as docx states them. */
   headings?: true;
-  /** What every level is moved in by, as `setParagraphList` makes the list of
-   * an indented paragraph; not known of any other list. */
+  /** What every level is moved in by, as `ParagraphList.indent` made it; not
+   * known of any other list. */
   indent?: string;
   levels: ListLevel[];
 }
@@ -847,9 +853,9 @@ export declare class Document {
   /**
    * Puts a paragraph into `list` - of the list before it where that has the
    * style, else of the one after, else of a new one - or out of its list
-   * where `list` is `null`; the items after it count on. A paragraph of a
-   * text document that was in no list loses its own left and first-line
-   * indent; a new list is moved in by the left one.
+   * where `list` is `null`; the items after it count on. Indents the
+   * paragraph states itself stay and win over the level's in a text
+   * document.
    * @throws OdrError `UnsupportedOperation` for a level more than one
    * deeper than the item before
    */

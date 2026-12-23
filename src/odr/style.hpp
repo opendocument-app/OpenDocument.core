@@ -463,8 +463,8 @@ public:
   /// Whether the items of the list are all headings, as docx states them; a new
   /// item next to such a list opens one of its own.
   [[nodiscard]] bool numbers_headings() const noexcept;
-  /// Whether every level is moved in, as `Paragraph::set_list` makes the list
-  /// of an indented paragraph; not known of any other list.
+  /// Whether every level is moved in, as a `ParagraphList::indent` made it; not
+  /// known of any other list.
   [[nodiscard]] bool has_indent() const noexcept;
   /// @throws ValueNotStated where it has none.
   [[nodiscard]] Measure indent() const;

@@ -241,9 +241,9 @@
       );
       check(
         "as one list change the core picks the style of",
-        ops().length === 1 && ops()[0].op === "setParagraphList" &&
-          ops()[0].from === null &&
-          JSON.stringify(ops()[0].list) === '{"type":"unordered","level":0}',
+        ops().length === 2 && ops()[1].op === "setParagraphList" &&
+          ops()[1].from === null &&
+          JSON.stringify(ops()[1].list) === '{"type":"unordered","level":0}',
         ops()
       );
       odr.editing.toggle("unorderedList");
@@ -281,7 +281,7 @@
       );
       check(
         "under its style",
-        JSON.stringify(ops()[0].list) === '{"type":"ordered","level":0,"style":"L1"}',
+        JSON.stringify(ops()[1].list) === '{"type":"ordered","level":0,"style":"L1"}',
         ops()
       );
 
@@ -584,8 +584,10 @@
       select(run(19).firstChild, 0);
       check(
         "a paragraph loses its left and first-line indent to a list",
-        odr.editing.format({ list: "ordered" }) === true && ops().length === 1 &&
-          ops()[0].style === undefined && indents(19) === "||2cm",
+        odr.editing.format({ list: "ordered" }) === true && ops().length === 2 &&
+          JSON.stringify(ops()[0].style) === '{"indent":null,"firstLine":null}' &&
+          JSON.stringify(ops()[0].from) === '{"indent":"3cm","firstLine":"1cm"}' &&
+          indents(19) === "||2cm",
         [ops(), indents(19)]
       );
       function shift(id) {
@@ -605,7 +607,8 @@
       });
       select(run(19).firstChild, 0);
       odr.editing.format({ list: "ordered" });
-      check("a new list stands where its paragraph stood", shift(19) === "3cm", shift(19));
+      check("a new list stands where its paragraph stood",
+        shift(19) === "3cm" && ops()[1].list.indent === "3cm", [shift(19), ops()]);
       odr.editing.format({ list: "unordered" });
       check("as does one of another kind in its place", shift(19) === "3cm", shift(19));
       odr.editing.undo();
@@ -632,7 +635,8 @@
       reset();
       odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
       odr.editing.receive({ type: "transaction", revision: 2, ops: [
-        { op: "setParagraphList", id: 13, from: { type: "ordered", level: 0, style: "L1" }, list: null,
+        { op: "setParagraphList", id: 13, from: { type: "ordered", level: 0, style: "L1" }, list: null },
+        { op: "setParagraphStyle", id: 13, from: { indent: null, firstLine: null },
           style: { indent: "3cm", firstLine: "1cm" } },
       ] });
       check("another participant's undo restores them here", indents(14) === "3cm|1cm|", indents(14));
@@ -961,10 +965,10 @@
       Promise.resolve().then(function () {
         check(
           "each undo out of a list states the indents it restores",
-          sent.length === 4 && sent[0].style === undefined && sent[2].style === undefined &&
-            [sent[1], sent[3]].every(function (op) {
-              return JSON.stringify(op.style) === '{"indent":"3cm","firstLine":"1cm"}';
-            }),
+          sent.length === 8 && [sent[3], sent[7]].every(function (op) {
+            return op.op === "setParagraphStyle" &&
+              JSON.stringify(op.style) === '{"indent":"3cm","firstLine":"1cm"}';
+          }),
           sent
         );
         odr.editing.disconnect();
@@ -975,7 +979,7 @@
       }).then(function () {
         check(
           "an undo back into one keeps those the item had",
-          sent.length === 2 && JSON.stringify(sent[1].style) === "{}" &&
+          sent.length === 2 && sent[1].op === "setParagraphList" &&
             indents(14) === "3cm|1cm|2cm",
           [sent, indents(14)]
         );

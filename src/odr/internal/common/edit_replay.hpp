@@ -32,10 +32,14 @@ std::pair<TableCellStyle, TextStyle>
 parse_cell_style(const nlohmann::json &json);
 /// The `style` of a `setParagraphStyle` op: `align` as `left`, `center`,
 /// `right` or `justify`, `indent`, the left margin, and `firstLine`, what the
-/// first line adds to it.
+/// first line adds to it. Leaves out the latter two where `null`.
 ParagraphStyle parse_paragraph_style(const nlohmann::json &json);
+/// States the `style` of a `setParagraphStyle` op on @p paragraph; a `null`
+/// `indent` or `firstLine` takes the paragraph's own away.
+void set_paragraph_style(const Paragraph &paragraph,
+                         const nlohmann::json &json);
 /// The `list` of a `setParagraphList` op: `type` as `ordered` or `unordered`,
-/// `level` from 0 and an optional `style`; `null` for none.
+/// `level` from 0 and an optional `style` and `indent`; `null` for none.
 std::optional<ParagraphList> parse_paragraph_list(const nlohmann::json &json);
 /// @ref parse_paragraph_list's form of the list @p paragraph is in.
 nlohmann::json paragraph_list_json(const Paragraph &paragraph);

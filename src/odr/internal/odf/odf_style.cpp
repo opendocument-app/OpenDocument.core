@@ -1301,43 +1301,33 @@ StyleRegistry::create_paragraph_style(pugi::xml_node automatic_styles,
   return name;
 }
 
-pugi::xml_node
-StyleRegistry::own_paragraph_properties_(const std::string &name) const {
-  const auto it = m_index_style.find(name);
-  return it != std::end(m_index_style) &&
-                 std::strcmp(it->second.parent().name(),
-                             "office:automatic-styles") == 0
-             ? it->second.child("style:paragraph-properties")
-             : pugi::xml_node();
-}
-
-std::optional<Measure>
-StyleRegistry::own_indent(const std::string &name) const {
-  const pugi::xml_node own = own_paragraph_properties_(name);
-  const pugi::xml_attribute left = own.attribute("fo:margin-left");
-  const std::optional<Measure> indent =
-      read_measure(left ? left : own.attribute("fo:margin"));
-  return indent.has_value() && indent->unit().dimension() == Dimension::length
-             ? indent
-             : std::nullopt;
-}
-
 std::string
 StyleRegistry::create_unindented_style(pugi::xml_node automatic_styles,
-                                       const std::string &base_name) {
-  static constexpr std::array<const char *, 4> indents = {
-      "fo:margin", "fo:margin-left", "fo:text-indent",
-      "style:auto-text-indent"};
-  if (const pugi::xml_node own = own_paragraph_properties_(base_name);
+                                       const std::string &base_name,
+                                       const bool left, const bool first_line) {
+  std::vector<const char *> indents;
+  if (left) {
+    indents.insert(indents.end(), {"fo:margin", "fo:margin-left"});
+  }
+  if (first_line) {
+    indents.insert(indents.end(), {"fo:text-indent", "style:auto-text-indent"});
+  }
+  const auto it = m_index_style.find(base_name);
+  if (it == std::end(m_index_style) ||
+      std::strcmp(it->second.parent().name(), "office:automatic-styles") != 0) {
+    return base_name;
+  }
+  if (const pugi::xml_node own = it->second.child("style:paragraph-properties");
       std::ranges::none_of(indents, [&](const char *name) {
         return static_cast<bool>(own.attribute(name));
       })) {
     return base_name;
   }
-  const std::string key = base_name + "|unindented";
-  if (const auto it = m_created_paragraph_styles.find(key);
-      it != std::end(m_created_paragraph_styles)) {
-    return it->second;
+  const std::string key =
+      fmt::format("{}|unindented|{}|{}", base_name, left, first_line);
+  if (const auto created = m_created_paragraph_styles.find(key);
+      created != std::end(m_created_paragraph_styles)) {
+    return created->second;
   }
 
   const pugi::xml_node node = create_style_(
@@ -1346,7 +1336,7 @@ StyleRegistry::create_unindented_style(pugi::xml_node automatic_styles,
   pugi::xml_node properties = node.child("style:paragraph-properties");
   // the other sides of the shorthand stay
   if (const std::string margin = properties.attribute("fo:margin").value();
-      !margin.empty()) {
+      left && !margin.empty()) {
     for (const char *side :
          {"fo:margin-right", "fo:margin-top", "fo:margin-bottom"}) {
       if (!properties.attribute(side)) {
@@ -1542,12 +1532,15 @@ StyleRegistry::list_indent(const std::string &name) const {
   if (!margin.has_value() || margin->unit().dimension() != Dimension::length) {
     return std::nullopt;
   }
+  // as written, to three decimals
   const double indent =
-      margin->magnitude_in(KnownUnit::centimetre) - 2 * list_level_step;
-  return std::abs(indent) < 1e-3
-             ? std::nullopt
-             : std::optional(
-                   Measure(indent, DynamicUnit(KnownUnit::centimetre)));
+      std::round(
+          (margin->magnitude_in(KnownUnit::centimetre) - 2 * list_level_step) *
+          1000) /
+      1000;
+  return indent == 0 ? std::nullopt
+                     : std::optional(
+                           Measure(indent, DynamicUnit(KnownUnit::centimetre)));
 }
 
 std::string

@@ -940,19 +940,34 @@ std::optional<ParagraphList> Paragraph::list() const {
   return exists_() ? m_typed_view->paragraph_list(m_identifier) : std::nullopt;
 }
 
-void Paragraph::set_list(const ParagraphList &list,
-                         const bool keep_indent) const {
+void Paragraph::remove_indent() const {
   if (exists_()) {
     required(editor_().paragraph_editor(m_identifier))
-        .paragraph_set_list(m_identifier, list,
-                            !keep_indent && !this->list().has_value());
+        .paragraph_remove_indents(m_identifier, true, false);
+  }
+}
+
+void Paragraph::remove_text_indent() const {
+  if (exists_()) {
+    required(editor_().paragraph_editor(m_identifier))
+        .paragraph_remove_indents(m_identifier, false, true);
+  }
+}
+
+void Paragraph::set_list(const ParagraphList &list) const {
+  if (exists_()) {
+    if (list.has_indent()) {
+      internal::util::document::check_fixed_lengths({list.indent()});
+    }
+    required(editor_().paragraph_editor(m_identifier))
+        .paragraph_set_list(m_identifier, list);
   }
 }
 
 void Paragraph::remove_list() const {
   if (exists_()) {
     required(editor_().paragraph_editor(m_identifier))
-        .paragraph_set_list(m_identifier, std::nullopt, false);
+        .paragraph_set_list(m_identifier, std::nullopt);
   }
 }
 
@@ -1010,6 +1025,12 @@ ParagraphList ParagraphList::with_style(std::string style) const {
   return result;
 }
 
+ParagraphList ParagraphList::with_indent(const Measure indent) const {
+  ParagraphList result = *this;
+  result.m_indent = indent;
+  return result;
+}
+
 ListType ParagraphList::type() const noexcept { return m_type; }
 
 std::uint32_t ParagraphList::level() const noexcept { return m_level; }
@@ -1021,6 +1042,15 @@ const std::string &ParagraphList::style() const {
     throw ValueNotStated();
   }
   return m_style;
+}
+
+bool ParagraphList::has_indent() const noexcept { return m_indent.has_value(); }
+
+Measure ParagraphList::indent() const {
+  if (!m_indent.has_value()) {
+    throw ValueNotStated();
+  }
+  return *m_indent;
 }
 
 ListLabel::ListLabel(const ListNumberFormat format, std::string bullet)

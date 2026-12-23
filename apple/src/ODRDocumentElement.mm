@@ -629,6 +629,20 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
   });
 }
 
+- (BOOL)removeIndent:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_paragraph().remove_indent();
+    return YES;
+  });
+}
+
+- (BOOL)removeTextIndent:(NSError **)error {
+  return guarded(error, [&] {
+    self.handle.as_paragraph().remove_text_indent();
+    return YES;
+  });
+}
+
 - (nullable ODRParagraphList *)list {
   return guarded_value(
       [&]() -> ODRParagraphList * {
@@ -652,6 +666,10 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
                               static_cast<std::uint32_t>(list.level));
     if (list.style != nil) {
       handle = handle.with_style(to_string(list.style));
+    }
+    if (list.indent != nil) {
+      handle =
+          handle.with_indent(odr::Measure(to_string(list.indent.stringValue)));
     }
     self.handle.as_paragraph().set_list(handle);
     return YES;
@@ -776,6 +794,15 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
   ODRParagraphList *const result =
       [[ODRParagraphList alloc] initWithType:_type level:_level];
   result->_style = [style copy];
+  result->_indent = _indent;
+  return result;
+}
+
+- (ODRParagraphList *)withIndent:(ODRMeasure *)indent {
+  ODRParagraphList *const result =
+      [[ODRParagraphList alloc] initWithType:_type level:_level];
+  result->_style = _style;
+  result->_indent = indent;
   return result;
 }
 
@@ -785,7 +812,8 @@ NSArray<ODRElement *> *to_nsarray(ODRElement *const source,
   }
   ODRParagraphList *const other = object;
   return _type == other.type && _level == other.level &&
-         (_style == other.style || [_style isEqualToString:other.style]);
+         (_style == other.style || [_style isEqualToString:other.style]) &&
+         (_indent == other.indent || [_indent isEqual:other.indent]);
 }
 
 - (NSUInteger)hash {

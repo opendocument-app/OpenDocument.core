@@ -60,8 +60,8 @@ public final class ListDefinition {
   }
 
   /**
-   * What every level is moved in by, as {@link Paragraph#setList} makes the list of an indented
-   * paragraph; null where that is not known.
+   * What every level is moved in by, as {@link ParagraphList#withIndent} made it; null where that is
+   * not known.
    */
   public Measure indent() {
     return indent;

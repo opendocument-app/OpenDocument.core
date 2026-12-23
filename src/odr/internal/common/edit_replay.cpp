@@ -606,7 +606,7 @@ private:
     const Paragraph paragraph = paragraph_of(op, "id");
     check_same_keys(op.at("style"), op.at("from"));
     std::ignore = parse_paragraph_style(op.at("from"));
-    paragraph.set_style(parse_paragraph_style(op.at("style")));
+    internal::set_paragraph_style(paragraph, op.at("style"));
     return {{"op", "setParagraphStyle"},
             {"id", paragraph.identifier()},
             {"from", op.at("style")},
@@ -661,61 +661,22 @@ private:
   }
 
   /// The inverse states what the document resolved, a style the op left out
-  /// among it, so that it takes back exactly this. An op with a `style` leaves
-  /// the paragraph its own indents and states those of `style`.
+  /// among it, so that it takes back exactly this.
   nlohmann::json set_paragraph_list(const nlohmann::json &op) const {
     const Paragraph paragraph = paragraph_of(op, "id");
     std::ignore = parse_paragraph_list(op.at("from"));
     const nlohmann::json before = paragraph_list_json(paragraph);
-    const ParagraphStyle indents = paragraph.style();
-    const bool keeps = op.contains("style");
-    const ParagraphStyle style =
-        keeps ? parse_paragraph_style(op.at("style")) : ParagraphStyle();
-    // refused before the list is written
-    for (const std::optional<Measure> &length :
-         {style.margin.left, style.text_indent}) {
-      if (length.has_value()) {
-        util::document::check_fixed_lengths({*length});
-      }
-    }
     if (const std::optional<ParagraphList> list =
             parse_paragraph_list(op.at("list"));
         list.has_value()) {
-      paragraph.set_list(*list, keeps);
+      paragraph.set_list(*list);
     } else {
       paragraph.remove_list();
     }
-    paragraph.set_style(style);
-
-    nlohmann::json inverse = {{"op", "setParagraphList"},
-                              {"id", paragraph.identifier()},
-                              {"from", paragraph_list_json(paragraph)},
-                              {"list", before}};
-    if (!keeps && before.is_null()) {
-      inverse["style"] = dropped_indents(indents, paragraph.style());
-    } else if (!keeps && op.at("list").is_null()) {
-      inverse["style"] = nlohmann::json::object();
-    }
-    return inverse;
-  }
-
-  /// The indents of @p before that @p after no longer has, as the `style` of
-  /// an op.
-  static nlohmann::json dropped_indents(const ParagraphStyle &before,
-                                        const ParagraphStyle &after) {
-    nlohmann::json result = nlohmann::json::object();
-    const auto state = [&result](const char *key,
-                                 const std::optional<Measure> &from,
-                                 const std::optional<Measure> &to) {
-      // no op states a percentage
-      if (from.has_value() && from != to &&
-          from->unit().dimension() == Dimension::length) {
-        result[key] = from->to_string();
-      }
-    };
-    state("indent", before.margin.left, after.margin.left);
-    state("firstLine", before.text_indent, after.text_indent);
-    return result;
+    return {{"op", "setParagraphList"},
+            {"id", paragraph.identifier()},
+            {"from", paragraph_list_json(paragraph)},
+            {"list", before}};
   }
 
   std::optional<nlohmann::json> set_list_start(const nlohmann::json &op) const {
@@ -1306,7 +1267,7 @@ internal::parse_paragraph_list(const nlohmann::json &json) {
     return std::nullopt;
   }
   for (const auto &[key, value] : json.items()) {
-    if (key != "type" && key != "level" && key != "style") {
+    if (key != "type" && key != "level" && key != "style" && key != "indent") {
       throw std::invalid_argument("unknown list property " + key);
     }
   }
@@ -1319,6 +1280,9 @@ internal::parse_paragraph_list(const nlohmann::json &json) {
                      integer<std::uint32_t>(json.at("level")));
   if (const auto style = json.find("style"); style != std::end(json)) {
     list = list.with_style(style->get<std::string>());
+  }
+  if (const auto indent = json.find("indent"); indent != std::end(json)) {
+    list = list.with_indent(Measure(indent->get<std::string>()));
   }
   return list;
 }
@@ -1397,12 +1361,11 @@ nlohmann::json internal::list_label_json(const ListLabel &label) {
 ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {
   ParagraphStyle style;
   for (const auto &[key, value] : json.items()) {
-    if (key == "indent") {
-      style.margin.left = Measure(value.get<std::string>());
-      continue;
-    }
-    if (key == "firstLine") {
-      style.text_indent = Measure(value.get<std::string>());
+    if (key == "indent" || key == "firstLine") {
+      if (!value.is_null()) {
+        (key == "indent" ? style.margin.left : style.text_indent) =
+            Measure(value.get<std::string>());
+      }
       continue;
     }
     if (key != "align") {
@@ -1422,6 +1385,18 @@ ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {
     }
   }
   return style;
+}
+
+void internal::set_paragraph_style(const Paragraph &paragraph,
+                                   const nlohmann::json &json) {
+  // refuses before anything is written
+  paragraph.set_style(parse_paragraph_style(json));
+  if (json.contains("indent") && json.at("indent").is_null()) {
+    paragraph.remove_indent();
+  }
+  if (json.contains("firstLine") && json.at("firstLine").is_null()) {
+    paragraph.remove_text_indent();
+  }
 }
 
 } // namespace odr

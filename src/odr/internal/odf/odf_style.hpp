@@ -159,14 +159,12 @@ public:
   std::string create_paragraph_style(pugi::xml_node automatic_styles,
                                      const char *base_name,
                                      const ParagraphStyle &style);
-  /// The left indent the automatic paragraph style @p name states itself, a
-  /// length.
-  [[nodiscard]] std::optional<Measure>
-  own_indent(const std::string &name) const;
-  /// The paragraph style @p base_name without the left and first-line indent an
-  /// automatic one states; @p base_name where it states none.
+  /// The paragraph style @p base_name without the left and the first-line
+  /// indent an automatic one states, as @p left and @p first_line ask;
+  /// @p base_name where it states none.
   std::string create_unindented_style(pugi::xml_node automatic_styles,
-                                      const std::string &base_name);
+                                      const std::string &base_name, bool left,
+                                      bool first_line);
 
   /// A graphic style under @p automatic_styles for a text box: no stroke, no
   /// fill, growing with its text. Made once per @p automatic_styles.
@@ -196,10 +194,6 @@ public:
   list_indent(const std::string &name) const;
 
 private:
-  /// The paragraph properties the automatic style @p name states itself.
-  [[nodiscard]] pugi::xml_node
-  own_paragraph_properties_(const std::string &name) const;
-
   /// by automatic styles and a key of family and attributes
   std::map<std::pair<pugi::xml_node, std::string>, std::string> m_fixed_styles;
   /// Where the search for a free `T<n>` name starts.

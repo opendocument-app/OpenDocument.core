@@ -498,7 +498,7 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
   if (same_target && name == over && name == "setFrameBox") {
     return past_style(op, applied, first, "box");
   }
-  // a paragraph loses its indents on its way into a list
+  // on a slide a list change writes the indents too
   if (same_target && ((name == "setParagraphList" && sets_indent(applied)) ||
                       (over == "setParagraphList" && sets_indent(op)))) {
     return conflict(op, applied);

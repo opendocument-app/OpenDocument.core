@@ -288,12 +288,19 @@ public:
   /// A copy in the list style @p style: an ODF list style's name or a docx
   /// `w:numId`.
   [[nodiscard]] ParagraphList with_style(std::string style) const;
+  /// A copy that moves every level in by @p indent, a length in a fixed unit,
+  /// where a new list is made for it. Text documents and odp only.
+  [[nodiscard]] ParagraphList with_indent(Measure indent) const;
 
   [[nodiscard]] ListType type() const noexcept;
   [[nodiscard]] std::uint32_t level() const noexcept;
   [[nodiscard]] bool has_style() const noexcept;
   /// @throws ValueNotStated where no style is stated.
   [[nodiscard]] const std::string &style() const;
+  /// Never stated by `Paragraph::list`; `ListDefinition::indent` is.
+  [[nodiscard]] bool has_indent() const noexcept;
+  /// @throws ValueNotStated where no indent is stated.
+  [[nodiscard]] Measure indent() const;
 
   bool operator==(const ParagraphList &) const = default;
 
@@ -301,6 +308,7 @@ private:
   ListType m_type;
   std::uint32_t m_level;
   std::string m_style;
+  std::optional<Measure> m_indent;
 };
 
 /// How a list level marks its items: a number in a format, or a bullet.
@@ -701,6 +709,11 @@ public:
   /// Only `text_align`, `margin.left` and `text_indent`, lengths in a fixed
   /// unit, are written; any other field refuses with `UnsupportedOperation`.
   void set_style(const ParagraphStyle &style) const;
+  /// Takes away the left indent the paragraph states itself, for that of its
+  /// style or list level to show.
+  void remove_indent() const;
+  /// As `remove_indent`, for the first line's.
+  void remove_text_indent() const;
   [[nodiscard]] TextStyle text_style() const;
   /// A heading's number in a numbered outline, "1.2"; empty for any other
   /// paragraph, also one in a list (see `ListItem::marker`).
@@ -715,11 +728,9 @@ public:
   /// headings, else the document's default for the kind. A level more than one
   /// deeper than the item before refuses with `UnsupportedOperation`.
   ///
-  /// A paragraph of a text document that was in no list loses the left and
-  /// first-line indent of its own, which would win over the level's, unless
-  /// @p keep_indent. A new list has its levels moved in by that left indent, or
-  /// by as much as the list the paragraph was in.
-  void set_list(const ParagraphList &list, bool keep_indent = false) const;
+  /// Indents the paragraph states itself stay and win over the level's in a
+  /// text document; `remove_indent` and `remove_text_indent` take them away.
+  void set_list(const ParagraphList &list) const;
   /// Takes the paragraph out of its list; the items after it count on.
   void remove_list() const;
   /// The number the paragraph's item starts its list's numbering at: the

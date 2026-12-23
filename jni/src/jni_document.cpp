@@ -1115,6 +1115,19 @@ Java_app_opendocument_core_Paragraph_setStyleNative(JNIEnv *env, jobject,
   });
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Paragraph_removeIndentNative(JNIEnv *env, jobject,
+                                                        jlong handle) {
+  guarded(env, [&] { element(handle).as_paragraph().remove_indent(); });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_app_opendocument_core_Paragraph_removeTextIndentNative(JNIEnv *env,
+                                                            jobject,
+                                                            jlong handle) {
+  guarded(env, [&] { element(handle).as_paragraph().remove_text_indent(); });
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_app_opendocument_core_Paragraph_hasListNative(JNIEnv *env, jobject,
                                                    jlong handle) {
@@ -1155,12 +1168,18 @@ Java_app_opendocument_core_Paragraph_listStyleNative(JNIEnv *env, jobject,
 extern "C" JNIEXPORT void JNICALL
 Java_app_opendocument_core_Paragraph_setListNative(JNIEnv *env, jobject,
                                                    jlong handle, jint type,
-                                                   jint level, jstring style) {
+                                                   jint level, jstring style,
+                                                   jobject indent) {
   guarded(env, [&] {
     odr::ParagraphList list(static_cast<odr::ListType>(type),
                             static_cast<std::uint32_t>(level));
     if (std::string name = to_string(env, style); !name.empty()) {
       list = list.with_style(std::move(name));
+    }
+    if (const std::optional<odr::Measure> measure =
+            measure_from_java(env, indent);
+        measure.has_value()) {
+      list = list.with_indent(*measure);
     }
     element(handle).as_paragraph().set_list(list);
   });

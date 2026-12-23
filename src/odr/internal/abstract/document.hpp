@@ -1012,14 +1012,19 @@ public:
                       [[maybe_unused]] const ParagraphStyle &style) {
     throw UnsupportedOperation();
   }
-  /// Puts the paragraph into @p list, or takes it out of its list where
-  /// @p list is none (`Paragraph::set_list`). With @p drop_indent it loses its
-  /// own left and first-line indent, where the format lets them win over a list
-  /// level's.
+  /// Takes away the left and the first-line indent the paragraph states itself,
+  /// as @p left and @p first_line ask.
   virtual void
-  paragraph_set_list([[maybe_unused]] const ElementIdentifier element_id,
-                     [[maybe_unused]] const std::optional<ParagraphList> &list,
-                     [[maybe_unused]] const bool drop_indent) {
+  paragraph_remove_indents([[maybe_unused]] const ElementIdentifier element_id,
+                           [[maybe_unused]] const bool left,
+                           [[maybe_unused]] const bool first_line) {
+    throw UnsupportedOperation();
+  }
+  /// Puts the paragraph into @p list, or takes it out of its list where
+  /// @p list is none (`Paragraph::set_list`).
+  virtual void paragraph_set_list(
+      [[maybe_unused]] const ElementIdentifier element_id,
+      [[maybe_unused]] const std::optional<ParagraphList> &list) {
     throw UnsupportedOperation();
   }
   /// `Paragraph::set_list_start`.

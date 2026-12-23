@@ -213,7 +213,7 @@ emscripten::val set_paragraph_style(const Handle handle, const double id,
     if (!paragraph) {
       throw std::invalid_argument("not a paragraph");
     }
-    paragraph.set_style(internal::parse_paragraph_style(style_json(style)));
+    internal::set_paragraph_style(paragraph, style_json(style));
     return ok();
   });
 }

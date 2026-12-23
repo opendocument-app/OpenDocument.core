@@ -2693,21 +2693,9 @@ public:
   }
 
   void paragraph_set_list(const ElementIdentifier element_id,
-                          const std::optional<ParagraphList> &list,
-                          const bool drop_indent) override {
-    StyleRegistry &styles = m_document->style_registry();
-    const pugi::xml_node node = get_node(element_id);
-    pugi::xml_attribute style = node.attribute("text:style-name");
-    const bool drops = drop_indent && style &&
-                       m_document->document_type() == DocumentType::text;
-    set_paragraph_list(*m_registry, styles, element_id, list,
-                       drops ? styles.own_indent(style.value()) : std::nullopt);
-    if (drops) {
-      style.set_value(
-          styles
-              .create_unindented_style(automatic_styles_of(node), style.value())
-              .c_str());
-    }
+                          const std::optional<ParagraphList> &list) override {
+    set_paragraph_list(*m_registry, m_document->style_registry(), element_id,
+                       list);
     m_document->renumber_lists();
   }
 
@@ -2763,6 +2751,18 @@ public:
       attribute = node.prepend_attribute("text:style-name");
     }
     attribute.set_value(name.c_str());
+  }
+  void paragraph_remove_indents(const ElementIdentifier element_id,
+                                const bool left,
+                                const bool first_line) override {
+    const pugi::xml_node node = get_node(element_id);
+    if (pugi::xml_attribute style = node.attribute("text:style-name")) {
+      style.set_value(m_document->style_registry()
+                          .create_unindented_style(automatic_styles_of(node),
+                                                   style.value(), left,
+                                                   first_line)
+                          .c_str());
+    }
   }
 
   [[nodiscard]] TextStyle

@@ -327,8 +327,10 @@ public:
     return markdown::paragraph_list(*m_registry, element_id);
   }
   void paragraph_set_list(const ElementIdentifier element_id,
-                          const std::optional<ParagraphList> &list,
-                          const bool /*drop_indent*/) override {
+                          const std::optional<ParagraphList> &list) override {
+    if (list.has_value() && list->has_indent()) {
+      throw UnsupportedOperation();
+    }
     editor_().set_list(element_id, list);
   }
   [[nodiscard]] std::optional<std::uint32_t>

@@ -540,6 +540,23 @@ class DocumentTest {
   }
 
   @Test
+  void anIndentedParagraphMakesAnIndentedList() throws IOException {
+    Document document = openDocument();
+    Paragraph paragraph = firstParagraph(document.rootElement());
+    Measure indent = new Measure(3, "cm");
+    ParagraphStyle style = new ParagraphStyle();
+    style.margin = new DirectionalMeasure(null, null, indent, null);
+    paragraph.setStyle(style);
+    paragraph.removeIndent();
+    paragraph.removeTextIndent();
+    assertNull(paragraph.style().margin.left);
+
+    paragraph.setList(new ParagraphList(ListType.ORDERED, 0).withIndent(indent));
+    ListDefinition definition = paragraph.parent().asListItem().parent().asList().definition();
+    assertEquals(3, definition.indent().magnitude, 1e-9);
+  }
+
+  @Test
   void setListPutsAParagraphIntoAListAndOut() throws IOException {
     Document document = openDocument();
     Paragraph paragraph = firstParagraph(document.rootElement());

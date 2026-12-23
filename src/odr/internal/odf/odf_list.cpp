@@ -345,8 +345,7 @@ public:
       : m_registry{&registry}, m_styles{&styles}, m_editor{registry} {}
 
   void set(const ElementIdentifier paragraph_id,
-           const std::optional<ParagraphList> &list,
-           const std::optional<Measure> &indent) const {
+           const std::optional<ParagraphList> &list) const {
     if (type_(paragraph_id) != ElementType::paragraph) {
       throw std::invalid_argument("only a paragraph is a list item");
     }
@@ -356,7 +355,7 @@ public:
       leave_(paragraph_id);
       return;
     }
-    const std::string style = style_for_(paragraph_id, *list, current, indent);
+    const std::string style = style_for_(paragraph_id, *list, current);
     if (current.has_value() && current->has_style() &&
         current->level() == list->level() && current->style() == style) {
       return;
@@ -598,8 +597,7 @@ private:
   /// default.
   [[nodiscard]] std::string
   style_for_(const ElementIdentifier paragraph_id, const ParagraphList &list,
-             const std::optional<ParagraphList> &current,
-             const std::optional<Measure> &indent) const {
+             const std::optional<ParagraphList> &current) const {
     if (list.has_style()) {
       if (!m_styles->list_style_node(list.style())) {
         throw std::invalid_argument("no list style " + list.style());
@@ -622,9 +620,7 @@ private:
     }
     return m_styles->default_list_style(
         automatic_styles_of(at_(paragraph_id).node), list.type(),
-        current.has_value()
-            ? m_styles->list_indent(style_of_(top_(paragraph_id)))
-            : indent);
+        list.has_indent() ? std::optional(list.indent()) : std::nullopt);
   }
 
   /// Takes @p paragraph_id out of every list around it. The items and lists
@@ -815,9 +811,8 @@ std::optional<ListDefinition> list_definition(const ElementRegistry &registry,
 
 void set_paragraph_list(ElementRegistry &registry, StyleRegistry &styles,
                         const ElementIdentifier paragraph_id,
-                        const std::optional<ParagraphList> &list,
-                        const std::optional<Measure> &indent) {
-  ListEditor(registry, styles).set(paragraph_id, list, indent);
+                        const std::optional<ParagraphList> &list) {
+  ListEditor(registry, styles).set(paragraph_id, list);
 }
 
 std::optional<std::uint32_t>

@@ -69,8 +69,8 @@ NS_SWIFT_NAME(ListDefinition)
 @property(nonatomic, readonly) BOOL canRestart;
 /// Whether the items of the list are all headings, as docx states them.
 @property(nonatomic, readonly) BOOL numbersHeadings;
-/// What every level is moved in by, as `setList` makes the list of an indented
-/// paragraph; nil where that is not known.
+/// What every level is moved in by, as `ParagraphList.withIndent` made it; nil
+/// where that is not known.
 @property(nonatomic, readonly, nullable) ODRMeasure *indent;
 
 - (instancetype)init NS_UNAVAILABLE;
@@ -85,10 +85,15 @@ NS_SWIFT_NAME(ParagraphList)
 @property(nonatomic, readonly) NSUInteger level;
 /// An ODF list style's name or a docx `w:numId`; nil where none is stated.
 @property(nonatomic, readonly, copy, nullable) NSString *style;
+/// What `withIndent` stated; `Paragraph.list` never states it.
+@property(nonatomic, readonly, nullable) ODRMeasure *indent;
 
 - (instancetype)initWithType:(ODRListType)type level:(NSUInteger)level;
 /// A copy in the list style `style`.
 - (ODRParagraphList *)withStyle:(NSString *)style;
+/// A copy that moves every level in by `indent`, a length in a fixed unit,
+/// where a new list is made for it. Text documents and odp only.
+- (ODRParagraphList *)withIndent:(ODRMeasure *)indent;
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -348,14 +353,18 @@ NS_SWIFT_NAME(Paragraph)
 /// rest. Only `textAlign`, `margin.left` and `textIndent`, lengths in a fixed
 /// unit, are written; any other refuses with `ODRErrorUnsupportedOperation`.
 - (BOOL)setStyle:(ODRParagraphStyle *)style error:(NSError **)error;
+/// Takes away the left indent the paragraph states itself, for that of its
+/// style or list level to show.
+- (BOOL)removeIndent:(NSError **)error;
+/// As `removeIndent`, for the first line's.
+- (BOOL)removeTextIndent:(NSError **)error;
 /// The list the paragraph is an item of; nil where it is in none.
 @property(nonatomic, readonly, nullable) ODRParagraphList *list;
 /// Makes the paragraph an item of a list at `list`'s level: of the list
 /// before it where that has the style, else of the one after, else of a new
 /// one. Without a style a neighbour's of the same kind serves, else the
-/// document's default for the kind. A paragraph of a text document that was in
-/// no list loses its own left and first-line indent; a new list is moved in by
-/// the left one.
+/// document's default for the kind. Indents the paragraph states itself stay
+/// and win over the level's in a text document.
 - (BOOL)setList:(ODRParagraphList *)list error:(NSError **)error;
 /// Takes the paragraph out of its list; the items after it count on.
 - (BOOL)removeList:(NSError **)error;

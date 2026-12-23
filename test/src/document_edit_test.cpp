@@ -1670,7 +1670,7 @@ TEST(DocumentEdit, a_first_line_indent_survives_a_save) {
   }
 }
 
-TEST(DocumentEdit, a_paragraph_loses_its_indent_to_a_list) {
+TEST(DocumentEdit, an_own_indent_goes_away) {
   for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
     const Paragraph one = nth_paragraph(document, 0).as_paragraph();
     ParagraphStyle style;
@@ -1678,24 +1678,24 @@ TEST(DocumentEdit, a_paragraph_loses_its_indent_to_a_list) {
     style.text_indent = Measure("1cm");
     one.set_style(style);
 
+    // a list leaves it as it is
     one.set_list(ParagraphList(ListType::ordered, 0));
-    EXPECT_FALSE(one.style().margin.left.has_value());
-    EXPECT_FALSE(one.style().text_indent.has_value());
-    one.remove_list();
-    EXPECT_FALSE(one.style().margin.left.has_value());
-
-    // an item's own is an item's
-    one.set_list(ParagraphList(ListType::ordered, 0));
-    one.set_style(style);
-    one.set_list(ParagraphList(ListType::unordered, 0));
-    EXPECT_TRUE(one.style().margin.left.has_value());
-    one.remove_list();
-    one.set_list(ParagraphList(ListType::ordered, 0), true);
     EXPECT_NEAR(indent_of(one).value(), 3 / 2.54, 1e-3);
+
+    one.remove_text_indent();
+    EXPECT_FALSE(one.style().text_indent.has_value());
+    EXPECT_NEAR(indent_of(one).value(), 3 / 2.54, 1e-3);
+    one.remove_indent();
+    EXPECT_FALSE(one.style().margin.left.has_value());
+    if (document.file_type() == FileType::office_open_xml_document) {
+      EXPECT_EQ(part_of(document, "word/document.xml").find("<w:ind"),
+                std::string::npos);
+    }
+    EXPECT_NO_THROW(one.remove_indent());
   }
 }
 
-TEST(DocumentEdit, a_new_list_stands_where_its_paragraph_stood) {
+TEST(DocumentEdit, a_new_list_is_moved_in_by_the_indent_stated) {
   for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
     const Paragraph one = nth_paragraph(document, 0).as_paragraph();
     const Paragraph two = nth_paragraph(document, 1).as_paragraph();
@@ -1706,29 +1706,21 @@ TEST(DocumentEdit, a_new_list_stands_where_its_paragraph_stood) {
                  ? definition.indent().magnitude_in(KnownUnit::centimetre)
                  : 0;
     };
-    ParagraphStyle style;
-    style.margin.left = Measure("3cm");
-    style.text_indent = Measure("1cm");
-    one.set_style(style);
-    two.set_style(style);
+    const ParagraphList ordered(ListType::ordered, 0);
 
+    one.set_list(ordered.with_indent(Measure("3cm")));
     // one that joins leaves the list where it is
-    one.set_list(ParagraphList(ListType::ordered, 0));
-    two.set_list(ParagraphList(ListType::ordered, 0));
+    two.set_list(ordered.with_indent(Measure("5cm")));
     EXPECT_NEAR(shift(one), 3, 2e-3);
     EXPECT_EQ(one.parent().parent(), two.parent().parent());
-
-    // a new kind stands where the old one did
-    one.set_list(ParagraphList(ListType::unordered, 0));
-    EXPECT_NEAR(shift(one), 3, 2e-3);
-    EXPECT_NEAR(shift(two), 3, 2e-3);
-    const Document saved = reopened(document);
-    EXPECT_NEAR(shift(nth_paragraph(saved, 0)), 3, 2e-3);
+    EXPECT_NEAR(shift(nth_paragraph(reopened(document), 0)), 3, 2e-3);
 
     one.remove_list();
     two.remove_list();
-    one.set_list(ParagraphList(ListType::ordered, 0));
+    one.set_list(ordered);
     EXPECT_EQ(shift(one), 0);
+    EXPECT_THROW(two.set_list(ordered.with_indent(Measure("10%"))),
+                 std::invalid_argument);
   }
 }
 
@@ -1743,7 +1735,10 @@ TEST(DocumentEdit, a_line_moves_with_the_indent_of_its_paragraph) {
     style.margin.left = Measure("3cm");
     one.set_style(style);
     EXPECT_NEAR(x(), 1, 2e-3);
-    one.set_list(ParagraphList(ListType::ordered, 0));
+    one.remove_indent();
+    EXPECT_NEAR(x(), 1, 2e-3);
+    one.set_list(
+        ParagraphList(ListType::ordered, 0).with_indent(Measure("3cm")));
     EXPECT_NEAR(x(), 1, 2e-3);
     one.remove_list();
     EXPECT_NEAR(x(), 1, 2e-3);
@@ -1771,32 +1766,24 @@ TEST(DocumentEdit, pptx_an_item_taken_out_goes_back) {
   EXPECT_EQ(one.style().text_indent, hang);
 }
 
-TEST(DocumentEdit, pptx_a_list_change_takes_back_its_indents) {
+TEST(DocumentEdit, pptx_an_own_indent_goes_away) {
   const Document document = pptx_of(pptx_paragraphs);
   const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+  const std::optional<double> before = indent_of(one);
   ParagraphStyle style;
   style.margin.left = Measure("3cm");
   style.text_indent = Measure("1cm");
   one.set_style(style);
-  EditReplay replay(document);
-  const auto apply = [&replay](const nlohmann::json &list_ops) {
-    return replay.apply({{"version", 3}, {"ops", list_ops}}).at("inverse");
-  };
-
-  const nlohmann::json out = apply(nlohmann::json::array(
-      {{{"op", "setParagraphList"},
-        {"id", one.identifier()},
-        {"from", nullptr},
-        {"list", {{"type", "unordered"}, {"level", 0}}}}}));
-  const std::optional<Measure> hang = one.style().text_indent;
-  const nlohmann::json in = apply(out);
-  EXPECT_NEAR(indent_of(one).value(), 3 / 2.54, 1e-3);
-  EXPECT_NEAR(one.style().text_indent->magnitude_in(KnownUnit::centimetre), 1,
-              1e-3);
-  const nlohmann::json again = apply(in);
-  EXPECT_EQ(one.style().text_indent, hang);
-  std::ignore = apply(apply(again));
-  EXPECT_EQ(one.style().text_indent, hang);
+  one.remove_indent();
+  EXPECT_EQ(indent_of(one), before);
+  EXPECT_TRUE(one.style().text_indent.has_value());
+  one.remove_text_indent();
+  EXPECT_EQ(part_of(document, "ppt/slides/slide1.xml").find("indent="),
+            std::string::npos);
+  EXPECT_THROW(
+      one.set_list(
+          ParagraphList(ListType::ordered, 0).with_indent(Measure("3cm"))),
+      UnsupportedOperation);
 }
 
 TEST(DocumentEdit, odt_an_indent_goes_from_the_margin_of_every_side) {
@@ -1807,7 +1794,7 @@ TEST(DocumentEdit, odt_an_indent_goes_from_the_margin_of_every_side) {
       R"(<text:p text:style-name="P1">one</text:p>)"
       R"(<text:p text:style-name="P1">two</text:p>)");
   const Paragraph one = nth_paragraph(document, 0).as_paragraph();
-  one.set_list(ParagraphList(ListType::unordered, 0));
+  one.remove_indent();
 
   const DirectionalStyle<Measure> margin = one.style().margin;
   EXPECT_FALSE(margin.left.has_value());

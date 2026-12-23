@@ -1709,9 +1709,9 @@ public:
   /// one of the kind, and a hang where the paragraph has none; out of a list,
   /// `a:buNone` where they would give one.
   void paragraph_set_list(const ElementIdentifier element_id,
-                          const std::optional<ParagraphList> &list,
-                          const bool /*drop_indent*/) override {
-    if (list.has_value() && list->level() > deepest_level(element_id)) {
+                          const std::optional<ParagraphList> &list) override {
+    if (list.has_value() &&
+        (list->has_indent() || list->level() > deepest_level(element_id))) {
       throw UnsupportedOperation();
     }
     // the paragraph's own bullet stays where nothing changes
@@ -2015,6 +2015,17 @@ public:
     }
     if (style.text_indent.has_value()) {
       xml::set_attribute(properties, "indent", std::to_string(indent).c_str());
+    }
+  }
+  void paragraph_remove_indents(const ElementIdentifier element_id,
+                                const bool left,
+                                const bool first_line) override {
+    pugi::xml_node properties = get_node(element_id).child("a:pPr");
+    if (left) {
+      properties.remove_attribute("marL");
+    }
+    if (first_line) {
+      properties.remove_attribute("indent");
     }
   }
 
