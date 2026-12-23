@@ -28,8 +28,8 @@
   var NUMBER = new RegExp(
     "^[+-]?([0-9]+(D[0-9]*)?|D[0-9]+)([eE][+-]?[0-9]+)?$".replace(
       /D/g,
-      DECIMAL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-    )
+      DECIMAL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    ),
   );
 
   // A date is typed in the document's order, else the reader's: a file that
@@ -60,7 +60,11 @@
     var order = "";
     var separator = null;
     DATE_FORMAT.formatToParts(Date.UTC(2025, 10, 22)).forEach(function (part) {
-      if (part.type === "day" || part.type === "month" || part.type === "year") {
+      if (
+        part.type === "day" ||
+        part.type === "month" ||
+        part.type === "year"
+      ) {
         order += part.type.charAt(0);
       } else if (part.type === "literal" && separator === null) {
         separator = part.value.trim() || part.value;
@@ -79,8 +83,8 @@
   var LOCAL_DATE = new RegExp(
     "^(\\d{1,4})\\s*S\\s*(\\d{1,2})\\s*S\\s*(\\d{1,4})\\s*S?$".replace(
       /S/g,
-      escaped(DATE_ORDER.separator)
-    )
+      escaped(DATE_ORDER.separator),
+    ),
   );
   var TIME =
     /^(-?)(\d{1,4}):(\d{2})(?::(\d{2})(?:[.,](\d{1,3}))?)?(?:\s*([ap])\.?m?\.?)?$/i;
@@ -155,7 +159,7 @@
       return { type: "time", number: time };
     }
     // a date can hold spaces, `2. 1. 2025`, and so can a time, `6:00 PM`
-    for (var split = text.search(/\s/); split > 0; ) {
+    for (var split = text.search(/\s/); split > 0;) {
       date = readDate(text.slice(0, split));
       time = readTime(text.slice(split).trim());
       if (date !== null && time !== null && time >= 0 && time < 1) {

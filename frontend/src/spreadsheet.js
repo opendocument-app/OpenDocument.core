@@ -36,7 +36,7 @@
           bound.set(table, bindSheet(table, activate));
         }
         return bound.get(table);
-      }
+      },
     );
     apis.splice.apply(apis, [0, apis.length].concat(held));
     if (apis.indexOf(active) === -1) {
@@ -94,7 +94,8 @@
   // loads later may bring a merge
   table.addEventListener("odr-chunk-filled", function (event) {
     index = null;
-    merged = merged || event.target.querySelector("td[colspan],td[rowspan]") !== null;
+    merged =
+      merged || event.target.querySelector("td[colspan],td[rowspan]") !== null;
   });
   var head = table.querySelector(".odr-sheet-head");
   var headerRow = head.tHead.rows[0];
@@ -325,7 +326,9 @@
   }
   function rowAt(place) {
     var labels = sortedLabels();
-    return labels === null || labels[place] === undefined ? place : labels[place];
+    return labels === null || labels[place] === undefined
+      ? place
+      : labels[place];
   }
 
   // The row @p by further down than @p row as the sheet shows them.
@@ -495,7 +498,11 @@
       };
     }
     if (at.column === null) {
-      return { columns: [0, lastColumn()], rows: [at.row, at.row], focus: null };
+      return {
+        columns: [0, lastColumn()],
+        rows: [at.row, at.row],
+        focus: null,
+      };
     }
     var to = focus === null ? at : focus;
     var above = placeOf(at.row) <= placeOf(to.row);
@@ -529,7 +536,11 @@
     }
     var seen = new Set();
     selectedRows().forEach(function (row) {
-      for (var column = range.columns[0]; column <= range.columns[1]; ++column) {
+      for (
+        var column = range.columns[0];
+        column <= range.columns[1];
+        ++column
+      ) {
         var cell = cellAt(column, row);
         if (cell === null || seen.has(cell)) {
           continue;
@@ -761,22 +772,24 @@
       }
     }
 
-    return line.filter(function (entry) {
-      return entry.sized && entry.nowrap;
-    }).map(function (entry) {
-      var spill =
-        entry.bound === null
-          ? 0
-          : entry.bound.offsetLeft -
-            entry.cell.offsetLeft -
-            entry.cell.offsetWidth;
-      var visible = spill > 0.5 || (entry.bound === null && !entry.stopped);
-      return {
-        cell: entry.cell,
-        overflow: visible ? "visible" : "hidden",
-        clipPath: spill > 0.5 ? "inset(0 " + -spill + "px 0 0)" : "none",
-      };
-    });
+    return line
+      .filter(function (entry) {
+        return entry.sized && entry.nowrap;
+      })
+      .map(function (entry) {
+        var spill =
+          entry.bound === null
+            ? 0
+            : entry.bound.offsetLeft -
+              entry.cell.offsetLeft -
+              entry.cell.offsetWidth;
+        var visible = spill > 0.5 || (entry.bound === null && !entry.stopped);
+        return {
+          cell: entry.cell,
+          overflow: visible ? "visible" : "hidden",
+          clipPath: spill > 0.5 ? "inset(0 " + -spill + "px 0 0)" : "none",
+        };
+      });
   }
 
   // The run a write goes through, so its style survives; the cell itself
@@ -797,7 +810,11 @@
   function textOf(node) {
     var text = "";
     var blocks = 0;
-    for (var child = node.firstChild; child !== null; child = child.nextSibling) {
+    for (
+      var child = node.firstChild;
+      child !== null;
+      child = child.nextSibling
+    ) {
       if (child.nodeType === Node.TEXT_NODE) {
         text += child.nodeValue;
       } else if (child.tagName === "BR") {
@@ -831,7 +848,11 @@
       // number is its text
       var stated = cell.getAttribute("data-odr-value");
       var number =
-        stated !== null ? Number(stated) : kind === "number" ? toNumber(text) : NaN;
+        stated !== null
+          ? Number(stated)
+          : kind === "number"
+            ? toNumber(text)
+            : NaN;
       if (Number.isFinite(number)) {
         return { type: kind, number: number, text: text };
       }
@@ -992,8 +1013,9 @@
         var td = document.createElement("td");
         var width = cols[column + 1];
         td.style.cssText =
-          (width !== undefined && width.style.width !== "" ? "max-width:0;" : "") +
-          "white-space:nowrap";
+          (width !== undefined && width.style.width !== ""
+            ? "max-width:0;"
+            : "") + "white-space:nowrap";
         tr.appendChild(td);
       }
       rows.push(tr);
@@ -1074,7 +1096,10 @@
     var cells = table.querySelectorAll("td[colspan]");
     for (var i = 0; i < cells.length; ++i) {
       var left = positionOf(cells[i]).column;
-      if (left < column && left + Number(cells[i].getAttribute("colspan")) > column) {
+      if (
+        left < column &&
+        left + Number(cells[i].getAttribute("colspan")) > column
+      ) {
         return true;
       }
     }
@@ -1090,7 +1115,10 @@
     columnHeaders().forEach(function (header, at) {
       var letters = header.firstChild;
       if (letters === null || letters.nodeType !== Node.TEXT_NODE) {
-        letters = header.insertBefore(document.createTextNode(""), header.firstChild);
+        letters = header.insertBefore(
+          document.createTextNode(""),
+          header.firstChild,
+        );
       }
       letters.nodeValue = columnName(at);
       var control = header.querySelector(".odr-sheet-sort");
@@ -1130,7 +1158,7 @@
         col.style.width = width;
         cols[0].parentNode.insertBefore(
           col,
-          nextCol === null ? cols[cols.length - 1].nextSibling : nextCol
+          nextCol === null ? cols[cols.length - 1].nextSibling : nextCol,
         );
       });
     });
@@ -1207,8 +1235,11 @@
       var width = getComputedStyle(headCols[at + 1]).width;
       if (parseFloat(width) === 0) {
         var style = getComputedStyle(headers[at]);
-        width = (parseFloat(style.width) + parseFloat(style.paddingLeft) +
-          parseFloat(style.paddingRight)) + "px";
+        width =
+          parseFloat(style.width) +
+          parseFloat(style.paddingLeft) +
+          parseFloat(style.paddingRight) +
+          "px";
       }
       slice.widths.push(width);
       slice.headers.push(headers[at]);
@@ -1228,7 +1259,11 @@
       var tds = [];
       for (var i = 1; i < tr.cells.length; ++i) {
         var position = positionOf(tr.cells[i]);
-        if (position !== null && position.column >= column && position.column < end) {
+        if (
+          position !== null &&
+          position.column >= column &&
+          position.column < end
+        ) {
           tds.push(tr.cells[i]);
         }
       }
@@ -1569,7 +1604,7 @@
       stops.push(
         "linear-gradient(var(--odr-sheet-line),var(--odr-sheet-line)) " +
           x +
-          "px 0/1px 100% no-repeat"
+          "px 0/1px 100% no-repeat",
       );
     });
     layers.belowContent.style.background = stops.join(",");
@@ -1632,14 +1667,14 @@
     var firstColumn = Math.max(0, Math.floor((at.left - content) / width));
     var endColumn = Math.min(
       extraColumns,
-      Math.ceil((at.right - content) / width)
+      Math.ceil((at.right - content) / width),
     );
     var columnCount = Math.max(0, endColumn - firstColumn);
     reuse(
       layers.columnLabels,
       layers.ruler,
       columnCount,
-      "odr-sheet-grid-label"
+      "odr-sheet-grid-label",
     );
     for (var j = 0; j < columnCount; ++j) {
       var letters = layers.columnLabels[j];
@@ -1660,7 +1695,7 @@
       layers.rowLines,
       layers.right,
       lines.length,
-      "odr-sheet-grid-row-line"
+      "odr-sheet-grid-row-line",
     );
     for (var m = 0; m < lines.length; ++m) {
       layers.rowLines[m].style.top = lines[m] + "px";
@@ -1675,24 +1710,24 @@
     var screenHeight = window.innerHeight / at.factor;
     if (growsRight) {
       var wanted = Math.ceil(
-        (at.right + 2 * screenWidth - contentWidth()) / cellWidth()
+        (at.right + 2 * screenWidth - contentWidth()) / cellWidth(),
       );
       extraColumns = Math.max(
         0,
-        Math.min(maximum[0] - contentColumns(), Math.max(extraColumns, wanted))
+        Math.min(maximum[0] - contentColumns(), Math.max(extraColumns, wanted)),
       );
     }
     if (growsDown) {
       var needed = Math.ceil(
-        (at.bottom + 2 * screenHeight - belowTop()) / cellHeight()
+        (at.bottom + 2 * screenHeight - belowTop()) / cellHeight(),
       );
       extraRows = Math.max(
         0,
         Math.min(
           maximum[1] - contentRows,
           Math.floor((heightLimit - belowTop()) / cellHeight()),
-          Math.max(extraRows, needed)
-        )
+          Math.max(extraRows, needed),
+        ),
       );
     }
   }
@@ -1886,7 +1921,7 @@
       var below = layers === null ? 0 : belowTop();
       row = Math.min(
         maximum[1] - 1,
-        contentRows - 1 + Math.floor((heightLimit - below) / cellHeight())
+        contentRows - 1 + Math.floor((heightLimit - below) / cellHeight()),
       );
     }
     return { column: column, row: row };
@@ -2215,7 +2250,7 @@
       };
       if (!(widens ? widenTo(to) : goToCell(to.column, to.row))) {
         table.dispatchEvent(
-          new CustomEvent("odr-sheet-move-refused", { detail: to })
+          new CustomEvent("odr-sheet-move-refused", { detail: to }),
         );
       }
     }
@@ -2248,14 +2283,20 @@
     }
     var lines = selectedRows().map(function (row) {
       var fields = [];
-      for (var column = range.columns[0]; column <= range.columns[1]; ++column) {
+      for (
+        var column = range.columns[0];
+        column <= range.columns[1];
+        ++column
+      ) {
         var cell = cellAt(column, row);
         var position = cell === null ? null : positionOf(cell);
         // a merge is copied once, at its anchor
         fields.push(
-          position !== null && position.column === column && position.row === row
+          position !== null &&
+            position.column === column &&
+            position.row === row
             ? clipboardText(cell)
-            : ""
+            : "",
         );
       }
       return fields.join("\t");
@@ -2263,7 +2304,6 @@
     event.clipboardData.setData("text/plain", lines.join("\n"));
     event.preventDefault();
   });
-
 
   var sortedColumn = -1;
   var sortedDirection = 0;
@@ -2330,7 +2370,7 @@
       reorder(
         rows.sort(function (a, b) {
           return rowOf(a) - rowOf(b);
-        })
+        }),
       );
       return;
     }
@@ -2401,7 +2441,7 @@
         sortedColumn = direction === 0 ? -1 : index;
         sortedDirection = direction;
       },
-      true
+      true,
     );
   }
   return api;

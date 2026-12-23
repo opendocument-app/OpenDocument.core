@@ -717,11 +717,7 @@
         pendingBreak = options.explicitBreaks && item.after;
         ++index;
       }
-      if (
-        performance.now() >= deadline &&
-        !short()
-      )
-        break;
+      if (performance.now() >= deadline && !short()) break;
     }
     column.classList.remove("odr-pagination-measuring");
     view.restore(selection);
@@ -737,11 +733,7 @@
     if (opening) root.classList.add("odr-pagination-shown");
     report();
     if (opening) {
-      if (
-        index === queue.length ||
-        written() >= window.innerHeight ||
-        !near()
-      )
+      if (index === queue.length || written() >= window.innerHeight || !near())
         opening = false;
       else root.classList.remove("odr-pagination-shown");
     }

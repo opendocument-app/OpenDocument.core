@@ -250,13 +250,22 @@ const { chromium, firefox } = require(
       [
         true,
         "quxaragraph",
-        [{ op: "setText", id: 4, from: "Second paragraph", text: "quxaragraph" }],
+        [
+          {
+            op: "setText",
+            id: 4,
+            from: "Second paragraph",
+            text: "quxaragraph",
+          },
+        ],
       ],
     );
     await page.evaluate(() => odr.editing.undo());
     assert.equal(
       await page.evaluate(
-        () => odr.documentView.source.querySelector('[data-odr-id="4"]').textContent,
+        () =>
+          odr.documentView.source.querySelector('[data-odr-id="4"]')
+            .textContent,
       ),
       "Second paragraph",
     );

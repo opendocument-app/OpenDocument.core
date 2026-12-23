@@ -74,10 +74,20 @@
     var difference = odr.editing.textDifference(before, after);
     var offset = difference.offset;
     if (difference.deleted !== "") {
-      ops.push({ op: "deleteText", id: id, offset: offset, text: difference.deleted });
+      ops.push({
+        op: "deleteText",
+        id: id,
+        offset: offset,
+        text: difference.deleted,
+      });
     }
     if (difference.inserted !== "") {
-      ops.push({ op: "insertText", id: id, offset: offset, text: difference.inserted });
+      ops.push({
+        op: "insertText",
+        id: id,
+        offset: offset,
+        text: difference.inserted,
+      });
     }
     ops.forEach(function (op) {
       texts.set(op, { before: before, after: after });
@@ -117,7 +127,7 @@
       apply: function () {
         anchor.parentNode.insertBefore(
           run,
-          where === "after" ? anchor.nextSibling : anchor
+          where === "after" ? anchor.nextSibling : anchor,
         );
       },
       revert: function () {
@@ -191,13 +201,13 @@
     var frame = document.createElement("div");
     frame.setAttribute(
       "style",
-      style + "width:" + image.width + ";height:" + image.height + ";"
+      style + "width:" + image.width + ";height:" + image.height + ";",
     );
     frame.setAttribute("data-odr-id", String(id));
     var picture = document.createElement("img");
     picture.setAttribute(
       "style",
-      "position:absolute;left:0;top:0;width:100%;height:100%"
+      "position:absolute;left:0;top:0;width:100%;height:100%",
     );
     picture.setAttribute("alt", "");
     picture.setAttribute("src", "data:" + image.type + ";base64," + image.data);
@@ -224,7 +234,7 @@
     var frame = pictureFrame(
       image,
       id,
-      "position:relative;display:inline-block;"
+      "position:relative;display:inline-block;",
     );
     var paragraph = where === "parent" ? anchor : paragraphOf(anchor);
     var op = imageOp(image, id);
@@ -340,7 +350,7 @@
         image.x +
         ";top:" +
         image.y +
-        ";"
+        ";",
     );
     var op = imageOp(image, id);
     op.page = pageIdOf(page);
@@ -737,11 +747,11 @@
       paragraph.querySelectorAll("[data-odr-id]"),
       function (element) {
         return element.parentElement.closest("x-p[data-odr-id]") === paragraph;
-      }
+      },
     );
     merges.set(
       op,
-      addressed.length === 0 ? null : idOf(addressed[addressed.length - 1])
+      addressed.length === 0 ? null : idOf(addressed[addressed.length - 1]),
     );
     return {
       ops: [op],
@@ -828,8 +838,11 @@
   function statedColor(run) {
     for (var at = run; at !== null && at !== root; at = at.parentElement) {
       var color = at.style.color;
-      if (/^var\(/.test(color) && run.closest("a") !== null &&
-          odr.editing.automaticColor(run) === "inherit") {
+      if (
+        /^var\(/.test(color) &&
+        run.closest("a") !== null &&
+        odr.editing.automaticColor(run) === "inherit"
+      ) {
         var shown = getComputedStyle(run).getPropertyValue("--odr-auto-color");
         return shown.trim() === "#ffffff" ? "#ffffff" : "#000000";
       }
@@ -889,19 +902,25 @@
         paragraph.style.textIndent === ""
           ? null
           : centimetres(
-              pixels(window.getComputedStyle(paragraph).textIndent, 0)
+              pixels(window.getComputedStyle(paragraph).textIndent, 0),
             );
     }
     return {
       ops: [
-        { op: "setParagraphStyle", id: idOf(paragraph), from: from, style: style },
+        {
+          op: "setParagraphStyle",
+          id: idOf(paragraph),
+          from: from,
+          style: style,
+        },
       ],
       apply: function () {
         if (style.align !== undefined) {
           paragraph.style.textAlign = style.align;
         }
         if (style.indent !== undefined) {
-          paragraph.style.marginLeft = style.indent === null ? "" : style.indent;
+          paragraph.style.marginLeft =
+            style.indent === null ? "" : style.indent;
         }
         if (style.firstLine !== undefined) {
           paragraph.style.textIndent =
@@ -965,7 +984,8 @@
       font: familyOf(computed.fontFamily),
       position: positionOf(run),
       bold: weight === "bold" || weight === "bolder" || Number(weight) >= 600,
-      italic: computed.fontStyle === "italic" || computed.fontStyle === "oblique",
+      italic:
+        computed.fontStyle === "italic" || computed.fontStyle === "oblique",
       underline: lines.indexOf("underline") !== -1,
       strikethrough: lines.indexOf("line-through") !== -1,
       highlight: hexOf(computed.backgroundColor),
@@ -1032,8 +1052,9 @@
       } else {
         css.backgroundColor = style.highlight;
         var rgb = parseInt(style.highlight.slice(1), 16);
-        var dark = 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) +
-          114 * (rgb & 255) < 128000;
+        var dark =
+          299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255) <
+          128000;
         css.setProperty("--odr-auto-color", dark ? "#ffffff" : "initial");
       }
     }
@@ -1098,7 +1119,7 @@
 
   function slideTemplates() {
     return Array.prototype.slice.call(
-      document.querySelectorAll("template.odr-slide-template")
+      document.querySelectorAll("template.odr-slide-template"),
     );
   }
 
@@ -1148,7 +1169,7 @@
         : {
             "data-odr-frames": given.frames,
             "data-odr-paragraphs": given.paragraphs,
-          }
+          },
     );
     var id = given === undefined ? mint() : given.id;
     var slide = page.fragment.querySelector(".odr-page-outer");
@@ -1156,7 +1177,8 @@
     // a page background's rule may come with it
     var nodes = Array.prototype.slice.call(page.fragment.childNodes);
     var parent = all[0].parentNode;
-    var before = index < all.length ? all[index] : all[all.length - 1].nextSibling;
+    var before =
+      index < all.length ? all[index] : all[all.length - 1].nextSibling;
     return {
       slide: slide,
       ops: [
@@ -1207,7 +1229,10 @@
     var others = all.filter(function (page) {
       return page !== slide;
     });
-    var before = index < others.length ? others[index] : others[others.length - 1].nextSibling;
+    var before =
+      index < others.length
+        ? others[index]
+        : others[others.length - 1].nextSibling;
     return {
       ops: [
         {
@@ -1237,7 +1262,7 @@
         : {
             "data-odr-frame": [given.id],
             "data-odr-paragraph": [given.paragraph],
-          }
+          },
     );
     var frameId = made.ids["data-odr-frame"][0];
     var frame = made.elements[frameId];

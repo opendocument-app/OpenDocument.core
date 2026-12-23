@@ -20,7 +20,11 @@ function stray() {
   );
   while (walker.nextNode()) {
     const owner = walker.currentNode.parentElement.closest("[data-odr-id]");
-    if (owner && owner.matches("x-p") && walker.currentNode.data.trim() !== "") {
+    if (
+      owner &&
+      owner.matches("x-p") &&
+      walker.currentNode.data.trim() !== ""
+    ) {
       found.push(walker.currentNode.data);
     }
   }
@@ -45,7 +49,12 @@ function snapshot() {
         link: run.closest("a") !== null,
       };
       const last = runs[runs.length - 1];
-      if (last && last.bold === shown.bold && last.italic === shown.italic && last.link === shown.link) {
+      if (
+        last &&
+        last.bold === shown.bold &&
+        last.italic === shown.italic &&
+        last.link === shown.link
+      ) {
         last.text += shown.text;
       } else {
         runs.push(shown);
@@ -77,9 +86,13 @@ function place([paragraph, offset, endParagraph, endOffset]) {
   };
   const [anchor, anchorOffset] = at(paragraph, offset);
   const [focus, focusOffset] =
-    endParagraph === undefined ? [anchor, anchorOffset] : at(endParagraph, endOffset);
+    endParagraph === undefined
+      ? [anchor, anchorOffset]
+      : at(endParagraph, endOffset);
   document.querySelector('[contenteditable="true"]').focus();
-  window.getSelection().setBaseAndExtent(anchor, anchorOffset, focus, focusOffset);
+  window
+    .getSelection()
+    .setBaseAndExtent(anchor, anchorOffset, focus, focusOffset);
 }
 
 run(async ({ page }) => {
@@ -101,7 +114,11 @@ run(async ({ page }) => {
           }
           window.streamed.push(message);
           setTimeout(() =>
-            odr.editing.receive({ type: "ack", id: message.id, revision: ++revision }),
+            odr.editing.receive({
+              type: "ack",
+              id: message.id,
+              revision: ++revision,
+            }),
           );
         },
       });
@@ -129,9 +146,13 @@ run(async ({ page }) => {
         );
       }
       // a gesture's transaction goes out at the end of its task
-      await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 10)));
+      await page.evaluate(
+        () => new Promise((resolve) => setTimeout(resolve, 10)),
+      );
     }
-    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await page.evaluate(
+      () => new Promise((resolve) => setTimeout(resolve, 50)),
+    );
     recorded[name] = await page.evaluate(
       (snapshotSource) => ({
         envelope: JSON.parse(odr.editing.getOperations()),

@@ -209,10 +209,7 @@
       frame.appendChild(svg);
     }
     var size = frameSize(page);
-    svg.setAttribute(
-      "viewBox",
-      "0 0 " + size[0] * 0.75 + " " + size[1] * 0.75,
-    );
+    svg.setAttribute("viewBox", "0 0 " + size[0] * 0.75 + " " + size[1] * 0.75);
     // no content turns it before the page has loaded
     if (frame === page) {
       turnBox(svg, turnOf(page), size[0] + "px", size[1] + "px");
@@ -978,9 +975,7 @@
     var dx = b[0] - a[0];
     var dy = b[1] - a[1];
     var length = dx * dx + dy * dy;
-    var t = length
-      ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length
-      : 0;
+    var t = length ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length : 0;
     t = Math.max(0, Math.min(1, t));
     return Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]);
   }
@@ -1031,7 +1026,10 @@
         [box[0], box[3]],
       ];
       return (
-        (a[0] >= box[0] && a[0] <= box[2] && a[1] >= box[1] && a[1] <= box[3]) ||
+        (a[0] >= box[0] &&
+          a[0] <= box[2] &&
+          a[1] >= box[1] &&
+          a[1] <= box[3]) ||
         corners.some(function (corner, i) {
           return segmentDistance(a, b, corner, corners[(i + 1) % 4]) <= reach;
         })
@@ -1283,11 +1281,7 @@
   /// the one held, in proportion. The page holds it whole either way.
   function adjust(event) {
     var scale = layoutScale(adjusting.page);
-    var p = toBox(
-      adjusting.page,
-      event.clientX * scale,
-      event.clientY * scale,
-    );
+    var p = toBox(adjusting.page, event.clientX * scale, event.clientY * scale);
     var size = frameSize(adjusting.page).map(function (length) {
       return length * 0.75;
     });
@@ -1332,9 +1326,7 @@
     }
     adjusting.strokes = adjusting.mark.strokes.map(function (s) {
       return s.map(function (v, i) {
-        return (
-          origin[i % 2] + (v - origin[i % 2]) * factor + shift[i % 2]
-        );
+        return origin[i % 2] + (v - origin[i % 2]) * factor + shift[i % 2];
       });
     });
     strokeData = inkPath(adjusting.strokes);
@@ -1446,10 +1438,7 @@
     page.style.height = height + "px";
     page.style.setProperty("page", name);
     // whole pixels, as core writes it
-    page.style.setProperty(
-      "--odr-pdf-print-height",
-      Math.floor(height) + "px",
-    );
+    page.style.setProperty("--odr-pdf-print-height", Math.floor(height) + "px");
   }
 
   /// Turns a rendered page's content in its frame, the page box swapping its

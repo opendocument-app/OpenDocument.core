@@ -171,7 +171,10 @@
 
     if (start.run === end.run) {
       perform(
-        setRunText(start.run, head + text + end.run.textContent.slice(end.offset))
+        setRunText(
+          start.run,
+          head + text + end.run.textContent.slice(end.offset),
+        ),
       );
       return caret;
     }
@@ -226,7 +229,9 @@
     }
     // the empty paragraph took what was left of the end
     var caret = { run: end.run, offset: 0, paragraph: start.paragraph };
-    return text === "" ? caret : replaceRange({ start: caret, end: caret }, text);
+    return text === ""
+      ? caret
+      : replaceRange({ start: caret, end: caret }, text);
   }
 
   /// Whether @p start is the end of a paragraph and @p end the start of the
@@ -268,7 +273,7 @@
           (element.tagName === "X-S" || removableWhole(element)) &&
           paragraphOf(element) === paragraph
         );
-      }
+      },
     );
   }
 
@@ -578,7 +583,11 @@
     }
     return {
       start: place,
-      end: { run: after.run, offset: step(after.run, 0, 1), paragraph: after.paragraph },
+      end: {
+        run: after.run,
+        offset: step(after.run, 0, 1),
+        paragraph: after.paragraph,
+      },
     };
   }
 
@@ -618,7 +627,10 @@
     }
     var paragraph = at.start.paragraph;
     var run = at.start.run;
-    if (paragraph.textContent !== "" || paragraph.querySelector("img,br[data-odr-id]")) {
+    if (
+      paragraph.textContent !== "" ||
+      paragraph.querySelector("img,br[data-odr-id]")
+    ) {
       return;
     }
     if (run === null) {
@@ -684,7 +696,10 @@
     }
     if (!isCollapsed(at) || at.start.run === null) {
       var caret;
-      var run = at.lineBreak === undefined && at.boundary !== true ? at.start.run : null;
+      var run =
+        at.lineBreak === undefined && at.boundary !== true
+          ? at.start.run
+          : null;
       var from = at.start.offset;
       var until = run === at.end.run ? at.end.offset : undefined;
       var kept = run === null ? "" : run.textContent.slice(from, until);
@@ -758,7 +773,11 @@
     // WebKit takes a paragraph away with its last text
     var places = [];
     for (var node = run; node !== root; node = node.parentNode) {
-      places.unshift({ node: node, parent: node.parentNode, next: node.nextSibling });
+      places.unshift({
+        node: node,
+        parent: node.parentNode,
+        next: node.nextSibling,
+      });
     }
     unrecorded.push({
       run: run,
@@ -766,7 +785,9 @@
       places: places,
       before: run.textContent,
       // the first one's is what undo goes back to
-      selection: unrecorded.length ? null : (viewAdapter() || plainView).capture(),
+      selection: unrecorded.length
+        ? null
+        : (viewAdapter() || plainView).capture(),
     });
   }
 
@@ -794,14 +815,16 @@
         var next = place.next;
         place.parent.insertBefore(
           place.node,
-          next !== null && next.parentNode === place.parent ? next : null
+          next !== null && next.parentNode === place.parent ? next : null,
         );
       }
     });
     var paragraph = entry.paragraph;
-    Array.prototype.filter.call(paragraph.childNodes, isLineBox).forEach(function (box) {
-      box.remove();
-    });
+    Array.prototype.filter
+      .call(paragraph.childNodes, isLineBox)
+      .forEach(function (box) {
+        box.remove();
+      });
     refreshLineBox(paragraph);
   }
 
@@ -814,7 +837,9 @@
     committing = null;
     shared.gesture = at.gesture;
     withView(function () {
-      restore(replaceRange({ start: at.start, end: view ? at.end : at.start }, text));
+      restore(
+        replaceRange({ start: at.start, end: view ? at.end : at.start }, text),
+      );
     });
     if (view) {
       view.compositionEnd(true);
@@ -828,13 +853,20 @@
     var changes = [];
     var first = null;
     // the last first, as each goes ahead of what followed it
-    unrecorded.slice().reverse().forEach(function (entry) {
-      if (!entry.run.isConnected) {
-        putRunBack(entry);
-        first = entry.run;
-      }
-    });
-    if (first !== null && first.isConnected && paragraphOf(first).textContent === "") {
+    unrecorded
+      .slice()
+      .reverse()
+      .forEach(function (entry) {
+        if (!entry.run.isConnected) {
+          putRunBack(entry);
+          first = entry.run;
+        }
+      });
+    if (
+      first !== null &&
+      first.isConnected &&
+      paragraphOf(first).textContent === ""
+    ) {
       caretInEmpty(first);
     }
     for (var i = 0; i < unrecorded.length; ++i) {
@@ -844,7 +876,10 @@
         continue;
       }
       if (!entry.run.isConnected) {
-        odr.onError(odr.errorCodes.unnameableEdit, "an edit landed where no operation can name it");
+        odr.onError(
+          odr.errorCodes.unnameableEdit,
+          "an edit landed where no operation can name it",
+        );
         continue;
       }
       changes.push({ run: entry.run, before: entry.before, after: after });
@@ -859,7 +894,9 @@
       selectionBefore: before,
       selectionAfter: viewAdapter() ? odr.documentView.capture() : null,
       ops: changes.reduce(function (ops, change) {
-        return ops.concat(textOps(idOf(change.run), change.before, change.after));
+        return ops.concat(
+          textOps(idOf(change.run), change.before, change.after),
+        );
       }, []),
       apply: function () {
         changes.forEach(function (change) {
@@ -870,7 +907,7 @@
         changes.forEach(function (change) {
           change.run.textContent = change.before;
         });
-      }
+      },
     });
     if (!viewAdapter()) compositionGesture = null;
   }
@@ -946,7 +983,7 @@
     withView(function () {
       var marked = markRange(
         { start: composed.start, end: at.start },
-        composed.mark
+        composed.mark,
       );
       if (marked !== null) {
         restore(marked.end);
@@ -978,11 +1015,12 @@
     caret.setStart(selection.focusNode, selection.focusOffset);
     var node = caret.startContainer;
     // an empty line has no rect of its own
-    var measured = caret.getClientRects().length > 0
-      ? caret
-      : node.nodeType === 1
-      ? node
-      : node.parentElement;
+    var measured =
+      caret.getClientRects().length > 0
+        ? caret
+        : node.nodeType === 1
+          ? node
+          : node.parentElement;
     var rect = odr.getViewportRect
       ? odr.getViewportRect(measured)
       : measured.getBoundingClientRect();
@@ -1039,12 +1077,19 @@
         return;
       }
       watchSelection();
-      if (type === "deleteCompositionText" && at !== null && at.end.run !== null) {
+      if (
+        type === "deleteCompositionText" &&
+        at !== null &&
+        at.end.run !== null
+      ) {
         // a view keeps one gesture for all of a composition
         if (compositionGesture === null) compositionGesture = shared.gesture;
         committing = {
           // the start may be stated as the end of the run before
-          start: at.start.run === at.end.run ? at.start : { run: at.end.run, offset: 0, paragraph: at.end.paragraph },
+          start:
+            at.start.run === at.end.run
+              ? at.start
+              : { run: at.end.run, offset: 0, paragraph: at.end.paragraph },
           end: at.end,
           gesture: compositionGesture,
         };
@@ -1196,9 +1241,8 @@
       return;
     }
 
-    var covering = extending[type] === undefined
-        ? at
-        : extendForDelete(at, extending[type]);
+    var covering =
+      extending[type] === undefined ? at : extendForDelete(at, extending[type]);
     if (covering === null) {
       // nothing to take: the key does nothing rather than being refused
       event.preventDefault();

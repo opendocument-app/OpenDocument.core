@@ -430,7 +430,7 @@
     document.dispatchEvent(
       new CustomEvent("odr-page-wanted", {
         detail: { page: index === null ? -1 : index },
-      })
+      }),
     );
   }
 
@@ -489,7 +489,7 @@
   function markAlone() {
     body.toggleAttribute(
       "data-odr-page-alone",
-      single ? currentPage !== null : pageList.length === 1 && !paginating()
+      single ? currentPage !== null : pageList.length === 1 && !paginating(),
     );
     restateHeight();
   }
@@ -561,7 +561,7 @@
         interrupted();
       }
     },
-    { passive: true }
+    { passive: true },
   );
   window.addEventListener("keydown", interrupted);
   // dragging the scroll bar
@@ -742,7 +742,7 @@
         function (error) {
           notify({ success: false, message: error.message });
           throw error;
-        }
+        },
       );
     },
     // Lays out the chunk that holds @p element, so it can be measured and
@@ -768,7 +768,9 @@
       delete texts[index];
       chunk.removeAttribute("data-odr-chunk-src");
       chunk.removeAttribute("data-odr-chunk-loading");
-      chunk.dispatchEvent(new CustomEvent("odr-chunk-filled", { bubbles: true }));
+      chunk.dispatchEvent(
+        new CustomEvent("odr-chunk-filled", { bubbles: true }),
+      );
     },
     // Keeps the text of the chunks that a script of the search index states
     // and that have not loaded since.
@@ -820,7 +822,7 @@
               return text === undefined
                 ? { chunk: chunk, text: null, folded: false }
                 : { chunk: chunk, text: text.text, folded: text.folded };
-            })
+            }),
         );
       }
       sources.forEach(function (source) {
@@ -890,9 +892,9 @@
           },
           function () {
             return false;
-          }
+          },
         );
-      })
+      }),
     ).then(function (results) {
       if (over) {
         return false;
@@ -900,7 +902,7 @@
       layout = layOutAll();
       var waits = Array.prototype.map.call(
         document.querySelectorAll("img"),
-        imageLoaded
+        imageLoaded,
       );
       if (document.fonts && document.fonts.ready) {
         waits.push(document.fonts.ready);
@@ -910,11 +912,7 @@
       });
     });
     var late = new Promise(function (resolve) {
-      timer = setTimeout(
-        resolve,
-        timeLimit(options),
-        false
-      );
+      timer = setTimeout(resolve, timeLimit(options), false);
     });
     return Promise.race([loaded, late]).then(function (complete) {
       clearTimeout(timer);
@@ -953,7 +951,11 @@
   function pageChanged() {
     var page = currentPage === null ? null : pageIndex(currentPage);
     var count = pageList.length;
-    if (reported !== null && reported.page === page && reported.count === count) {
+    if (
+      reported !== null &&
+      reported.page === page &&
+      reported.count === count
+    ) {
       return;
     }
     reported = { page: page, count: count };
@@ -962,7 +964,7 @@
     document.dispatchEvent(
       new CustomEvent("odr-page-change", {
         detail: { page: page, count: count },
-      })
+      }),
     );
     if (typeof odr.onPageChange === "function") {
       odr.onPageChange({ page: page, count: count });
@@ -984,7 +986,7 @@
           if (neighbour !== undefined) {
             load(neighbour);
           }
-        }
+        },
       );
       // a page of another size fits anew
       if (measures && pinned === null) {
@@ -1098,7 +1100,7 @@
       count: pageList.length,
     };
     document.dispatchEvent(
-      new CustomEvent("odr-page-change", { detail: reported })
+      new CustomEvent("odr-page-change", { detail: reported }),
     );
     // under `single`, loads the neighbours of the page it opens at
     if (currentPage !== null && (single || opening !== null)) {
@@ -1134,7 +1136,7 @@
         var selection = window.getSelection();
         var at = odr.documentView.sourcePoint(
           selection.focusNode,
-          selection.focusOffset
+          selection.focusOffset,
         );
         var same =
           at !== null &&
@@ -1273,8 +1275,8 @@
     return leaf.nodeType === Node.TEXT_NODE
       ? leaf.length
       : isUnloaded(leaf)
-      ? Number(leaf.getAttribute("data-odr-chunk-length"))
-      : 1;
+        ? Number(leaf.getAttribute("data-odr-chunk-length"))
+        : 1;
   }
 
   // Calls @p visit with the text nodes, atoms and unloaded chunks under
@@ -1297,7 +1299,7 @@
             ? NodeFilter.FILTER_ACCEPT
             : NodeFilter.FILTER_SKIP;
         },
-      }
+      },
     );
     while (walk.nextNode() !== null) {
       if (visit(walk.currentNode)) {
@@ -1582,7 +1584,10 @@
     // what was above the line elsewhere must not push it out of sight here
     var into = Math.max(
       y * line.height,
-      -Math.min(window.innerHeight / 2, Math.max(0, window.innerHeight - line.height))
+      -Math.min(
+        window.innerHeight / 2,
+        Math.max(0, window.innerHeight - line.height),
+      ),
     );
     return {
       element: holder,
@@ -1599,7 +1604,11 @@
   function placeOfText(place) {
     var blocks = place.blocks;
     var found = placeInBlock(blocks[place.index], place.offset, place.y);
-    for (var i = place.index + 1; found === undefined && i < blocks.length; ++i) {
+    for (
+      var i = place.index + 1;
+      found === undefined && i < blocks.length;
+      ++i
+    ) {
       found = placeInBlock(blocks[i], 0, 0);
     }
     for (i = place.index - 1; found === undefined && i >= 0; --i) {
@@ -1738,7 +1747,9 @@
   });
 
   function isFraction(value) {
-    return value === undefined || (typeof value === "number" && isFinite(value));
+    return (
+      value === undefined || (typeof value === "number" && isFinite(value))
+    );
   }
 
   // Goes to what `getPosition` answered, once it is laid out, and holds it
@@ -1802,7 +1813,7 @@
       { text: text, y: 0 },
       { blocks: blocks, index: index, offset: offset, y: 0 },
       defaultTimeout,
-      null
+      null,
     );
     return true;
   }

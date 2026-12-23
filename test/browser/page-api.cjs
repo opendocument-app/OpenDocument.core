@@ -17,7 +17,8 @@ const NOT_CALLED = {
   getViewportRect: "takes an element",
   "chunks.load": "takes an element",
   "pagination.restyle": "takes a function",
-  "pagination.refresh": "a page API of pagination.md that the bridge leaves out",
+  "pagination.refresh":
+    "a page API of pagination.md that the bridge leaves out",
   "sheet.cellAt": "answers an element",
   "sheet.positionOf": "takes an element",
   "sheet.pinned": "answers an element",
@@ -122,12 +123,14 @@ function checkScripts() {
     lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
     types: [],
   });
-  return ts
-    .getPreEmitDiagnostics(program)
-    .filter(({ code }) => code < 2000 || CERTAIN.includes(code))
-    .map(describe)
-    // the page module declares it
-    .filter((problem) => !problem.includes("'createOdrPage'"));
+  return (
+    ts
+      .getPreEmitDiagnostics(program)
+      .filter(({ code }) => code < 2000 || CERTAIN.includes(code))
+      .map(describe)
+      // the page module declares it
+      .filter((problem) => !problem.includes("'createOdrPage'"))
+  );
 }
 
 function main() {
@@ -138,7 +141,10 @@ function main() {
     noEmit: true,
     types: [],
   });
-  const problems = ts.getPreEmitDiagnostics(program).map(describe).concat(checkScripts());
+  const problems = ts
+    .getPreEmitDiagnostics(program)
+    .map(describe)
+    .concat(checkScripts());
 
   const bridge = readBridge();
   const declared = readDeclaration(program.getSourceFile(DECLARATION));
@@ -151,18 +157,36 @@ function main() {
       .forEach((name) => problems.push(`${name}: ${says}`));
   }
   const exceptions = Object.keys(NOT_CALLED);
-  missing(bridge.calls, declared.functions, "a call of the bridge, not declared as a function");
+  missing(
+    bridge.calls,
+    declared.functions,
+    "a call of the bridge, not declared as a function",
+  );
   missing(
     declared.functions,
     bridge.calls.concat(exceptions),
     "declared, but neither a call of the bridge nor an exception here",
   );
-  missing(exceptions, declared.functions, "an exception here, but not declared");
+  missing(
+    exceptions,
+    declared.functions,
+    "an exception here, but not declared",
+  );
   exceptions
     .filter((name) => bridge.calls.includes(name))
-    .forEach((name) => problems.push(`${name}: an exception here, but a call of the bridge`));
-  missing(bridge.callbacks, declared.callbacks, "forwarded by the bridge, not declared");
-  missing(declared.callbacks, bridge.callbacks, "declared, but not forwarded by the bridge");
+    .forEach((name) =>
+      problems.push(`${name}: an exception here, but a call of the bridge`),
+    );
+  missing(
+    bridge.callbacks,
+    declared.callbacks,
+    "forwarded by the bridge, not declared",
+  );
+  missing(
+    declared.callbacks,
+    bridge.callbacks,
+    "declared, but not forwarded by the bridge",
+  );
 
   problems.forEach((problem) => console.log(`FAIL ${problem}`));
   console.log(

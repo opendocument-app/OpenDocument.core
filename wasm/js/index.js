@@ -2,7 +2,7 @@
 // envelopes into exceptions and wraps handles in a `Document`. See
 // `wasm/AGENTS.md` for why the binding itself does neither.
 
-import createOdrModule from './odr-core.mjs';
+import createOdrModule from "./odr-core.mjs";
 
 export class OdrError extends Error {
   /// `detail` carries `code` (`odr::ErrorCode`) and, for an unsupported type,
@@ -141,7 +141,10 @@ export class Document {
   // Applies one transaction a connected page submitted, rolling back reversible edits on failure,
   // and answers `{revision, ids, ops, inverse}`; see `odr.editing.connect`.
   applyTransaction(transaction) {
-    const text = typeof transaction === 'string' ? transaction : JSON.stringify(transaction);
+    const text =
+      typeof transaction === "string"
+        ? transaction
+        : JSON.stringify(transaction);
     return JSON.parse(unwrap(this.#core.applyTransaction(this.#handle, text)));
   }
 
@@ -281,7 +284,9 @@ export class Document {
 
   // `afterId` of 0 splits before every child.
   splitParagraph(paragraphId, afterId = 0) {
-    return unwrap(this.#core.splitParagraph(this.#handle, paragraphId, afterId));
+    return unwrap(
+      this.#core.splitParagraph(this.#handle, paragraphId, afterId),
+    );
   }
 
   mergeParagraphWithNext(paragraphId) {
@@ -350,11 +355,17 @@ export class PdfDocument {
 
   // Throws past the last page.
   page(index) {
-    return new PdfPage(this.#core, this.#handle, unwrap(this.#core.pdfPage(this.#handle, index)));
+    return new PdfPage(
+      this.#core,
+      this.#handle,
+      unwrap(this.#core.pdfPage(this.#handle, index)),
+    );
   }
 
   pages() {
-    return Array.from({ length: this.pageCount() }, (_, index) => this.page(index));
+    return Array.from({ length: this.pageCount() }, (_, index) =>
+      this.page(index),
+    );
   }
 
   trailer() {
@@ -403,8 +414,17 @@ export class PdfPage {
   }
 
   annotations() {
-    return unwrap(this.#core.pdfPageAnnotations(this.#handle, this.#info.index)).map(
-      (info, index) => new PdfAnnotation(this.#core, this.#handle, this.#info.index, index, info),
+    return unwrap(
+      this.#core.pdfPageAnnotations(this.#handle, this.#info.index),
+    ).map(
+      (info, index) =>
+        new PdfAnnotation(
+          this.#core,
+          this.#handle,
+          this.#info.index,
+          index,
+          info,
+        ),
     );
   }
 
@@ -426,7 +446,11 @@ export class PdfPage {
   }
 
   equals(other) {
-    return other instanceof PdfPage && other.#handle === this.#handle && other.#info.index === this.#info.index;
+    return (
+      other instanceof PdfPage &&
+      other.#handle === this.#handle &&
+      other.#info.index === this.#info.index
+    );
   }
 }
 
@@ -466,11 +490,15 @@ export class PdfAnnotation {
   }
 
   content() {
-    return unwrap(this.#core.pdfAnnotationContent(this.#handle, this.#page, this.#index));
+    return unwrap(
+      this.#core.pdfAnnotationContent(this.#handle, this.#page, this.#index),
+    );
   }
 
   object() {
-    return unwrap(this.#core.pdfAnnotationObject(this.#handle, this.#page, this.#index));
+    return unwrap(
+      this.#core.pdfAnnotationObject(this.#handle, this.#page, this.#index),
+    );
   }
 
   equals(other) {
@@ -487,7 +515,7 @@ export class TextDocument extends Document {}
 
 export class Spreadsheet extends Document {
   // An empty sheet at `index`; an empty name takes the first free `SheetN`.
-  insertSheet(index, name = '') {
+  insertSheet(index, name = "") {
     unwrap(coreOf(this).insertSheet(this.handle, index, name));
     return this;
   }
@@ -518,13 +546,17 @@ export class Presentation extends Document {
   }
 
   insertTextBox(pageId, { x, y, width, height }) {
-    return unwrap(coreOf(this).insertTextBox(this.handle, pageId, x, y, width, height));
+    return unwrap(
+      coreOf(this).insertTextBox(this.handle, pageId, x, y, width, height),
+    );
   }
 }
 
 export class Drawing extends Document {
   insertTextBox(pageId, { x, y, width, height }) {
-    return unwrap(coreOf(this).insertTextBox(this.handle, pageId, x, y, width, height));
+    return unwrap(
+      coreOf(this).insertTextBox(this.handle, pageId, x, y, width, height),
+    );
   }
 }
 
@@ -553,13 +585,13 @@ export class Odr {
   }
 
   // `name` lets a signature-less format like markdown be detected.
-  detect(bytes, name = '') {
+  detect(bytes, name = "") {
     return unwrap(this.#core.detect(bytes, name));
   }
 
   // `fileType` forces an interpretation instead of detecting one; `name` is as
   // in `detect`.
-  open(bytes, { fileType, name = '', ...config } = {}) {
+  open(bytes, { fileType, name = "", ...config } = {}) {
     const handle =
       fileType === undefined
         ? unwrap(this.#core.open(bytes, name, config))
@@ -570,7 +602,10 @@ export class Odr {
   // A new document of `fileType`, one of `enums.FileType`, with one empty
   // paragraph or one empty sheet.
   create(fileType, config = {}) {
-    return new Document(this.#core, unwrap(this.#core.create(fileType, config)));
+    return new Document(
+      this.#core,
+      unwrap(this.#core.create(fileType, config)),
+    );
   }
 
   setLogger(sink, level = 2) {

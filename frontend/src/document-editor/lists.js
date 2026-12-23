@@ -100,7 +100,7 @@
     }
     var label = definition.label;
     var result = "";
-    for (var i = 0; i < label.length; ) {
+    for (var i = 0; i < label.length;) {
       var placeholder = 0;
       if (i + 1 < label.length) {
         if (label[i] === "%" && label[i + 1] >= "1" && label[i + 1] <= "9") {
@@ -117,7 +117,7 @@
         var number = this.numbers[placeholder - 1];
         result += formatNumber(
           this.formats[placeholder - 1] || "decimal",
-          number == null ? 1 : number
+          number == null ? 1 : number,
         );
       }
       i += 2;
@@ -136,7 +136,7 @@
   function renumber() {
     var counters = {};
     var items = modelRoot().querySelectorAll(
-      "div.odr-list-item[data-odr-count]"
+      "div.odr-list-item[data-odr-count]",
     );
     for (var i = 0; i < items.length; ++i) {
       var paragraph = items[i].firstElementChild;
@@ -177,7 +177,7 @@
     copy.setAttribute("data-odr-count", JSON.stringify(count));
     item.parentNode.insertBefore(copy, item.nextSibling);
     var moved = [];
-    for (var node = tail; node !== null; ) {
+    for (var node = tail; node !== null;) {
       var next = node.nextSibling;
       moved.push(node);
       copy.appendChild(node);
@@ -280,7 +280,8 @@
     return (
       paragraph !== null &&
       listOf(paragraph) !== null &&
-      paragraph.querySelector("[data-odr-id]:not(x-s):not(.odr-stroke)") === null &&
+      paragraph.querySelector("[data-odr-id]:not(x-s):not(.odr-stroke)") ===
+        null &&
       runsOf(paragraph).every(function (run) {
         return run.textContent === "";
       })
@@ -311,7 +312,7 @@
               format: "bullet",
               label: defaults.bullets[level % defaults.bullets.length],
               start: 1,
-            }
+            },
       );
     }
     return { style: "default:" + type, levels: levels };
@@ -363,7 +364,7 @@
       modelRoot().querySelectorAll("div.odr-list[data-odr-list]"),
       function (each) {
         return styleNameOf(each) === list.style;
-      }
+      },
     );
     return named === undefined ? null : definitionOf(named);
   }
@@ -444,7 +445,7 @@
   function cutAfter(box, after) {
     var copy = shellCopy(box, null);
     place(copy, box.parentNode, box.nextSibling);
-    for (var node = after.nextSibling; node !== null; ) {
+    for (var node = after.nextSibling; node !== null;) {
       var next = node.nextSibling;
       place(node, copy, null);
       node = next;
@@ -593,12 +594,12 @@
   /// takes it away; an item with no paragraph of its own goes into the item
   /// before it.
   function joinLists(list, next) {
-    for (var item = next.firstElementChild; item !== null; ) {
+    for (var item = next.firstElementChild; item !== null;) {
       var following = item.nextElementSibling;
       var last = list.lastElementChild;
       var first = item.firstElementChild;
       if (isItem(last) && isList(first)) {
-        for (var child = first; child !== null; ) {
+        for (var child = first; child !== null;) {
           var sibling = child.nextElementSibling;
           var tail = last.lastElementChild;
           if (child === first && isList(tail)) {
@@ -628,8 +629,7 @@
       if (
         definition === null ||
         definition.levels[list.level] === undefined ||
-        (list.level > 0 &&
-          deepestFor(paragraph, definition.style) < list.level)
+        (list.level > 0 && deepestFor(paragraph, definition.style) < list.level)
       ) {
         return null;
       }
@@ -704,7 +704,7 @@
     var step = setParagraphList(paragraph, into);
     if (loses && step !== null) {
       shared.perform(
-        shared.setParagraphStyle(paragraph, { indent: null, firstLine: null })
+        shared.setParagraphStyle(paragraph, { indent: null, firstLine: null }),
       );
     }
     shared.perform(step);
@@ -718,7 +718,7 @@
       top.querySelectorAll("x-p[data-odr-id]"),
       function (each) {
         return isItem(each.parentElement) && topListOf(each) === top;
-      }
+      },
     );
   }
 
@@ -779,7 +779,7 @@
     var counter = countOf(last).counter;
     var from = countOf(item).counter;
     var items = modelRoot().querySelectorAll(
-      "div.odr-list-item[data-odr-count]"
+      "div.odr-list-item[data-odr-count]",
     );
     var after = false;
     for (var i = 0; i < items.length; ++i) {
@@ -824,7 +824,7 @@
     return Object.assign(
       {},
       level,
-      label.bullet !== undefined ? { label: label.bullet } : label
+      label.bullet !== undefined ? { label: label.bullet } : label,
     );
   }
 
@@ -867,9 +867,7 @@
         var kind = function (at) {
           return isOrdered(at.format) === (label.bullet === undefined);
         };
-        var lists = modelRoot().querySelectorAll(
-          "div.odr-list[data-odr-list]"
-        );
+        var lists = modelRoot().querySelectorAll("div.odr-list[data-odr-list]");
         Array.prototype.filter.call(lists, reaches).forEach(function (list) {
           var own = Object.assign({}, definitionOf(list));
           if (kind(own.levels[level])) {
@@ -878,7 +876,7 @@
             setDefinition(list, own);
           }
           var items = list.querySelectorAll(
-            "div.odr-list-item[data-odr-count]"
+            "div.odr-list-item[data-odr-count]",
           );
           items.forEach(function (each) {
             var counted = countOf(each);

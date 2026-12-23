@@ -1,23 +1,87 @@
-.an{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:3}
+.an {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 3;
+}
 /* on the overlay, not on the shape: a blend inside an svg composites against
    the svg's own canvas, so the highlight would paint over the glyphs */
-.an-m{mix-blend-mode:multiply}
+.an-m {
+  mix-blend-mode: multiply;
+}
 /* the two properties `setOptions` writes */
-.p.an-draw .an{pointer-events:auto;cursor:crosshair}
-.p.an-draw .t,.p.an-draw .sel{pointer-events:none}
+.p.an-draw .an {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.p.an-draw .t,
+.p.an-draw .sel {
+  pointer-events: none;
+}
 /* none may interrupt a stroke. The pan is refused on the page, not on the
    overlay: a page gets its overlay with its first mark, too late for a touch
    that has started */
-.p.an-draw{touch-action:var(--odr-an-touch,none);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-html.an-drawing{overscroll-behavior:var(--odr-an-overscroll,contain)}
-html.odr-selecting .lk{pointer-events:none}
+.p.an-draw {
+  touch-action: var(--odr-an-touch, none);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.an-drawing {
+  overscroll-behavior: var(--odr-an-overscroll, contain);
+}
+html.odr-selecting .lk {
+  pointer-events: none;
+}
 /* a placed stamp's handles: the box moves it, a corner sizes it */
-.an-handles{position:absolute;z-index:4;outline:1px solid #1a73e8;cursor:move;touch-action:none;-webkit-user-select:none;user-select:none}
-.an-handles>div{position:absolute;width:11px;height:11px;margin:-6px;box-sizing:border-box;background:#fff;border:1px solid #1a73e8;touch-action:none}
+.an-handles {
+  position: absolute;
+  z-index: 4;
+  outline: 1px solid #1a73e8;
+  cursor: move;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.an-handles > div {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  margin: -6px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #1a73e8;
+  touch-action: none;
+}
 /* what a finger can hit, past what is drawn */
-.an-handles>div::after{content:"";position:absolute;inset:-10px}
-.an-handles>[data-odr-corner=nw]{left:0;top:0;cursor:nwse-resize}
-.an-handles>[data-odr-corner=ne]{left:100%;top:0;cursor:nesw-resize}
-.an-handles>[data-odr-corner=se]{left:100%;top:100%;cursor:nwse-resize}
-.an-handles>[data-odr-corner=sw]{left:0;top:100%;cursor:nesw-resize}
-@media print{.an-handles{display:none}}
+.an-handles > div::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.an-handles > [data-odr-corner="nw"] {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.an-handles > [data-odr-corner="ne"] {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.an-handles > [data-odr-corner="se"] {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.an-handles > [data-odr-corner="sw"] {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+@media print {
+  .an-handles {
+    display: none;
+  }
+}

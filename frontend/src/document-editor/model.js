@@ -17,7 +17,7 @@
   if (
     document.querySelector(
       ".odr-pages > [data-odr-page], x-p[data-odr-id], x-s[data-odr-id], " +
-        "template.odr-text-box-template"
+        "template.odr-text-box-template",
     ) === null
   ) {
     return;
@@ -211,7 +211,7 @@
       paragraph.querySelectorAll("x-s[data-odr-id]"),
       function (run) {
         return paragraphOf(run) === paragraph;
-      }
+      },
     );
   }
 
@@ -238,7 +238,7 @@
       paragraph.querySelectorAll("br[data-odr-id]"),
       function (lineBreak) {
         return paragraphOf(lineBreak) === paragraph;
-      }
+      },
     );
   }
 
@@ -357,7 +357,7 @@
   /// `#rrggbb` for a computed `rgb(…)`, null for a transparent one.
   function hexOf(computed) {
     var match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(
-      computed
+      computed,
     );
     if (match === null || (match[4] !== undefined && Number(match[4]) === 0)) {
       return null;
@@ -429,7 +429,7 @@
 
   function pages() {
     return Array.prototype.slice.call(
-      document.querySelectorAll(".odr-pages > [data-odr-page]")
+      document.querySelectorAll(".odr-pages > [data-odr-page]"),
     );
   }
 

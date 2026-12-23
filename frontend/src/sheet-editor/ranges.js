@@ -24,7 +24,9 @@
       (one.column === undefined ||
         other.column === undefined ||
         one.column === other.column) &&
-      (one.row === undefined || other.row === undefined || one.row === other.row)
+      (one.row === undefined ||
+        other.row === undefined ||
+        one.row === other.row)
     );
   }
 
@@ -270,7 +272,7 @@
         result.push(
           group.map(function (i) {
             return marked[i];
-          })
+          }),
         );
       }
     });

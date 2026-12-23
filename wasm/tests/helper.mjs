@@ -2,16 +2,16 @@
 // following `python/AGENTS.md`; `testfixtures/` holds only the two that cannot
 // be — a document with real layout, and an encrypted one.
 
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { deflateRawSync } from 'node:zlib';
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { deflateRawSync } from "node:zlib";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 // `ODR_WASM_DIST` is set by ctest; the fallback is where a by-hand cmake build
 // puts it.
-export const dist = process.env.ODR_WASM_DIST ?? join(here, '..', '..', 'dist');
+export const dist = process.env.ODR_WASM_DIST ?? join(here, "..", "..", "dist");
 
 // A static `export ... from` needs a literal specifier, and the package's
 // location is only known at run time, so the module is loaded once up front.
@@ -24,7 +24,7 @@ export async function Odr() {
 }
 
 export function fixture(name) {
-  return new Uint8Array(readFileSync(join(here, '..', 'testfixtures', name)));
+  return new Uint8Array(readFileSync(join(here, "..", "testfixtures", name)));
 }
 
 const crcTable = (() => {
@@ -57,7 +57,7 @@ function zip(entries) {
   for (const { name, data, store = false } of entries) {
     const raw = Buffer.from(data);
     const body = store ? raw : deflateRawSync(raw);
-    const nameBytes = Buffer.from(name, 'utf8');
+    const nameBytes = Buffer.from(name, "utf8");
     const method = store ? 0 : 8;
 
     const local = Buffer.alloc(30 + nameBytes.length);
@@ -102,63 +102,63 @@ function zip(entries) {
 // the documents below share.
 function odf(mimetype, content) {
   return zip([
-    { name: 'mimetype', data: mimetype, store: true },
+    { name: "mimetype", data: mimetype, store: true },
     {
-      name: 'META-INF/manifest.xml',
+      name: "META-INF/manifest.xml",
       data:
         '<?xml version="1.0" encoding="UTF-8"?>' +
         '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">' +
         `<manifest:file-entry manifest:full-path="/" manifest:media-type="${mimetype}"/>` +
         '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
-        '</manifest:manifest>',
+        "</manifest:manifest>",
     },
     {
-      name: 'content.xml',
+      name: "content.xml",
       data: `<?xml version="1.0" encoding="UTF-8"?>${content}`,
     },
   ]);
 }
 
 // The smallest odt that renders: one paragraph carrying `text`.
-export function minimalOdt(text = 'hello') {
+export function minimalOdt(text = "hello") {
   return odf(
-    'application/vnd.oasis.opendocument.text',
-    '<office:document-content' +
+    "application/vnd.oasis.opendocument.text",
+    "<office:document-content" +
       ' xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"' +
       ' xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"' +
       ' office:version="1.2">' +
-      '<office:body><office:text>' +
+      "<office:body><office:text>" +
       `<text:p>${text}</text:p>` +
-      '</office:text></office:body></office:document-content>',
+      "</office:text></office:body></office:document-content>",
   );
 }
 
 // The smallest ods that renders: one sheet, one string cell holding `text`.
-export function minimalOds(text = 'hello') {
+export function minimalOds(text = "hello") {
   return odf(
-    'application/vnd.oasis.opendocument.spreadsheet',
-    '<office:document-content' +
+    "application/vnd.oasis.opendocument.spreadsheet",
+    "<office:document-content" +
       ' xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"' +
       ' xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"' +
       ' xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"' +
       ' office:version="1.2">' +
-      '<office:body><office:spreadsheet>' +
+      "<office:body><office:spreadsheet>" +
       '<table:table table:name="Sheet1"><table:table-row>' +
       '<table:table-cell office:value-type="string">' +
       `<text:p>${text}</text:p>` +
-      '</table:table-cell></table:table-row></table:table>' +
-      '</office:spreadsheet></office:body></office:document-content>',
+      "</table:table-cell></table:table-row></table:table>" +
+      "</office:spreadsheet></office:body></office:document-content>",
   );
 }
 
 // The smallest pdf that opens: one page, its cross-reference offsets computed.
 export function minimalPdf() {
   return pdf([
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]' +
-      ' /Resources << >> /Contents 4 0 R >>',
-    '<< /Length 5 >>\nstream\nBT ET\nendstream',
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]" +
+      " /Resources << >> /Contents 4 0 R >>",
+    "<< /Length 5 >>\nstream\nBT ET\nendstream",
   ]);
 }
 
@@ -167,28 +167,28 @@ export function minimalPdf() {
 // `two_pages()` in `test/src/pdf_document_test.cpp`.
 export function twoPagePdf() {
   return pdf([
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 200 300] >>',
-    '<< /Type /Page /Parent 2 0 R /CropBox [190 290 10 10] /Rotate 90' +
-      ' /Resources << /Font << /F1 5 0 R >> /XObject << /Im1 7 0 R >> >>' +
-      ' /Contents 6 0 R /Annots [8 0 R << /Type /Annot /Subtype /Link' +
-      ' /Rect [0 0 1 1] /Contents <FEFF00E4> >>] >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 200 300] >>",
+    "<< /Type /Page /Parent 2 0 R /CropBox [190 290 10 10] /Rotate 90" +
+      " /Resources << /Font << /F1 5 0 R >> /XObject << /Im1 7 0 R >> >>" +
+      " /Contents 6 0 R /Annots [8 0 R << /Type /Annot /Subtype /Link" +
+      " /Rect [0 0 1 1] /Contents <FEFF00E4> >>] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
     stream(
-      '',
-      'q 1 0 0 RG 2 w 1 J 10 10 m 50 50 l S Q\n' +
-        'q 0 0 1 rg 10 10 m 20 30 30 30 40 10 c f Q\n' +
-        'BT /F1 12 Tf 20 30 Td (Hello) Tj ET\n' +
-        'q 10 0 0 10 60 60 cm /Im1 Do Q\n',
+      "",
+      "q 1 0 0 RG 2 w 1 J 10 10 m 50 50 l S Q\n" +
+        "q 0 0 1 rg 10 10 m 20 30 30 30 40 10 c f Q\n" +
+        "BT /F1 12 Tf 20 30 Td (Hello) Tj ET\n" +
+        "q 10 0 0 10 60 60 cm /Im1 Do Q\n",
     ),
     stream(
-      '/Type /XObject /Subtype /Image /Width 1 /Height 1' +
-        ' /ColorSpace /DeviceRGB /BitsPerComponent 8',
-      '\xff\x00\x00',
+      "/Type /XObject /Subtype /Image /Width 1 /Height 1" +
+        " /ColorSpace /DeviceRGB /BitsPerComponent 8",
+      "\xff\x00\x00",
     ),
-    '<< /Type /Annot /Subtype /Highlight /Rect [100 50 10 20]' +
-      ' /Contents (Note) /C [1 0 0] >>',
+    "<< /Type /Annot /Subtype /Highlight /Rect [100 50 10 20]" +
+      " /Contents (Note) /C [1 0 0] >>",
   ]);
 }
 
@@ -200,7 +200,7 @@ function stream(entries, data) {
 // A pdf of `objects`, its cross-reference offsets computed so they are right.
 // Every character is one latin-1 byte.
 function pdf(objects) {
-  let out = '%PDF-1.7\n';
+  let out = "%PDF-1.7\n";
   const offsets = [];
   objects.forEach((body, index) => {
     offsets.push(out.length);
@@ -210,10 +210,10 @@ function pdf(objects) {
   const start = out.length;
   out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
   for (const offset of offsets) {
-    out += `${String(offset).padStart(10, '0')} 00000 n \n`;
+    out += `${String(offset).padStart(10, "0")} 00000 n \n`;
   }
   out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n`;
   out += `startxref\n${start}\n%%EOF\n`;
 
-  return new Uint8Array(Buffer.from(out, 'latin1'));
+  return new Uint8Array(Buffer.from(out, "latin1"));
 }

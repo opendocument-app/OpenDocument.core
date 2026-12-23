@@ -3,29 +3,34 @@
 // dangle if a view were ever handed out. Nothing escapes but an integer, and
 // every case here has to end in an error rather than a crash.
 
-import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
 
-import { Odr, OdrError, minimalOdt } from './helper.mjs';
+import { Odr, OdrError, minimalOdt } from "./helper.mjs";
 
-describe('lifetimes', () => {
+describe("lifetimes", () => {
   let odr;
   before(async () => {
     odr = await Odr();
   });
   after(() => odr.closeAll());
 
-  it('refuses reentrant callbacks and recovers after JavaScript exceptions', () => {
+  it("refuses reentrant callbacks and recovers after JavaScript exceptions", () => {
     const doc = odr.open(minimalOdt(), { editable: true });
     try {
-      const id = Number(doc.render().html.match(/<x-s [^>]*data-odr-id="(\d+)"/)[1]);
+      const id = Number(
+        doc.render().html.match(/<x-s [^>]*data-odr-id="(\d+)"/)[1],
+      );
       let called = false;
       doc.setTextStyle(id, {
         toJSON() {
           called = true;
           for (const close of [() => doc.close(), () => odr.closeAll()]) {
-            assert.throws(close, (error) =>
-              error instanceof OdrError && /reentrant/.test(error.message));
+            assert.throws(
+              close,
+              (error) =>
+                error instanceof OdrError && /reentrant/.test(error.message),
+            );
           }
           return { bold: true };
         },
@@ -33,17 +38,23 @@ describe('lifetimes', () => {
       assert.equal(called, true);
       assert.match(doc.render().html, /font-weight:bold/);
 
-      const failure = new Error('style serialization failed');
-      assert.throws(() => doc.setTextStyle(id, {
-        toJSON() { throw failure; },
-      }), (error) => error === failure);
-      assert.equal(doc.meta().fileType, 'odt');
+      const failure = new Error("style serialization failed");
+      assert.throws(
+        () =>
+          doc.setTextStyle(id, {
+            toJSON() {
+              throw failure;
+            },
+          }),
+        (error) => error === failure,
+      );
+      assert.equal(doc.meta().fileType, "odt");
     } finally {
       doc.close();
     }
   });
 
-  it('refuses a handle that has been closed', () => {
+  it("refuses a handle that has been closed", () => {
     const doc = odr.open(minimalOdt());
     doc.render(0);
     doc.close();
@@ -52,7 +63,7 @@ describe('lifetimes', () => {
       () => doc.render(0),
       () => doc.listViews(),
       () => doc.meta(),
-      () => doc.read('document.html'),
+      () => doc.read("document.html"),
       () => doc.capabilities(),
     ]) {
       assert.throws(call, (e) => {
@@ -63,14 +74,14 @@ describe('lifetimes', () => {
     }
   });
 
-  it('closes twice without complaint, and says so', () => {
+  it("closes twice without complaint, and says so", () => {
     const doc = odr.open(minimalOdt());
     assert.equal(doc.close(), true);
     assert.equal(doc.close(), false);
   });
 
-  it('survives the worker boundary, because a handle is a number', () => {
-    const doc = odr.open(minimalOdt('across the wire'));
+  it("survives the worker boundary, because a handle is a number", () => {
+    const doc = odr.open(minimalOdt("across the wire"));
     try {
       // `structuredClone` is what `postMessage` does to a value.
       assert.ok(doc.handle > 0);
@@ -85,9 +96,9 @@ describe('lifetimes', () => {
     }
   });
 
-  it('keeps documents independent', () => {
-    const a = odr.open(minimalOdt('first'));
-    const b = odr.open(minimalOdt('second'));
+  it("keeps documents independent", () => {
+    const a = odr.open(minimalOdt("first"));
+    const b = odr.open(minimalOdt("second"));
     try {
       assert.notEqual(a.handle, b.handle);
       a.close();
@@ -98,13 +109,13 @@ describe('lifetimes', () => {
     }
   });
 
-  it('releases everything on closeAll', () => {
+  it("releases everything on closeAll", () => {
     const doc = odr.open(minimalOdt());
     odr.closeAll();
     assert.throws(() => doc.render(0), OdrError);
   });
 
-  it('closes through Symbol.dispose, so `using` works', () => {
+  it("closes through Symbol.dispose, so `using` works", () => {
     const doc = odr.open(minimalOdt());
     doc[Symbol.dispose]();
     assert.throws(() => doc.render(0), OdrError);

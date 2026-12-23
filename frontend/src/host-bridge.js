@@ -255,6 +255,9 @@
     send({ type: "error", detail: { code: code, message: message } });
   };
   odr.onZoomChange = function (zoom, followsFit) {
-    send({ type: "zoomChange", detail: { zoom: zoom, followsFit: followsFit } });
+    send({
+      type: "zoomChange",
+      detail: { zoom: zoom, followsFit: followsFit },
+    });
   };
 })();

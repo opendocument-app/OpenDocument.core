@@ -70,12 +70,15 @@
 
   // `detail` counts the clicks, as a browser counts them.
   window.doubleClick = function (element) {
-    element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
-    element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
     element.dispatchEvent(
-      new MouseEvent("dblclick", { bubbles: true, detail: 2 })
+      new MouseEvent("click", { bubbles: true, detail: 1 }),
+    );
+    element.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, detail: 2 }),
+    );
+    element.dispatchEvent(
+      new MouseEvent("dblclick", { bubbles: true, detail: 2 }),
     );
     document.body.offsetHeight;
   };
-
 })();

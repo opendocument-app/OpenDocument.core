@@ -212,7 +212,7 @@
   function valueBefore(column, row) {
     return fromValue(
       sheetApi.valueAt(column, row),
-      formulaOf(sheetApi.cellAt(column, row))
+      formulaOf(sheetApi.cellAt(column, row)),
     );
   }
 
@@ -256,9 +256,12 @@
       }),
       function () {
         sheetApi.together(function () {
-          steps.slice().reverse().forEach(function (step) {
-            step.undo();
-          });
+          steps
+            .slice()
+            .reverse()
+            .forEach(function (step) {
+              step.undo();
+            });
         });
       },
       function () {
@@ -267,7 +270,7 @@
             step.redo();
           });
         });
-      }
+      },
     );
   }
 
@@ -293,7 +296,7 @@
               formulas.syntax,
               sheetId,
               formulas.name,
-              namesAfter(coalesced())
+              namesAfter(coalesced()),
             ),
           }
         : { formula: null, reads: null };
@@ -329,7 +332,7 @@
         value: value,
       },
       // `setCell` states no boolean and no error
-      formulaBefore.formula !== null || shownBefore.type === before.type
+      formulaBefore.formula !== null || shownBefore.type === before.type,
     );
     if (formula.formula !== null) {
       written.set(op, { cell: cell, reads: formula.reads });
@@ -446,7 +449,7 @@
     if (!movedFormulas.has(key)) {
       movedFormulas.set(
         key,
-        formulas.module.move(formula, formulas.syntax, op.sheetName, op, on)
+        formulas.module.move(formula, formulas.syntax, op.sheetName, op, on),
       );
     }
     return movedFormulas.get(key);
@@ -471,7 +474,7 @@
           expression = moved(
             expression,
             op,
-            name.sheet === null ? null : undefined
+            name.sheet === null ? null : undefined,
           );
         }
       });
@@ -578,10 +581,10 @@
     var names = [];
     try {
       settings = JSON.parse(
-        document.body.getAttribute("data-odr-formula-settings") || "{}"
+        document.body.getAttribute("data-odr-formula-settings") || "{}",
       );
       names = JSON.parse(
-        document.body.getAttribute("data-odr-formula-names") || "[]"
+        document.body.getAttribute("data-odr-formula-names") || "[]",
       );
     } catch (e) {
       return null;
@@ -625,7 +628,7 @@
           formulas.booleanWords = module.booleanWords(
             formulas.locale,
             shown[0],
-            shown[1]
+            shown[1],
           );
           repaintStale();
           return true;
@@ -633,7 +636,7 @@
         function () {
           formulas = null;
           return false;
-        }
+        },
       );
     }
     return formulas.loading;
@@ -689,7 +692,7 @@
         category === "date" ? formulas.module.serial(days, {}) : result.number,
         code,
         formulas.locale,
-        false
+        false,
       );
       if (text === null) {
         return null;
@@ -760,7 +763,7 @@
         column,
         row,
         settings,
-        source
+        source,
       );
     }
 
@@ -776,7 +779,7 @@
         column,
         row,
         settings,
-        source
+        source,
       );
     }
 
@@ -830,9 +833,7 @@
           var array = results.has(owner.entry.cell)
             ? results.get(owner.entry.cell)
             : computeEntry(owner.entry);
-          return array === null
-            ? null
-            : spread(array, owner.column, owner.row);
+          return array === null ? null : spread(array, owner.column, owner.row);
         }
         if (entry !== undefined && entry.marked) {
           return results.has(cell) ? results.get(cell) : computeEntry(entry);
@@ -849,7 +850,7 @@
               ? entry.formula
               : cell.getAttribute("data-odr-formula"),
             column,
-            row
+            row,
           );
           --depth;
           return computed;
@@ -910,11 +911,11 @@
             : toFormula(
                 computed.has(entry.cell)
                   ? computed.get(entry.cell)
-                  : shownValue(entry.cell, entry.at.column, entry.at.row)
+                  : shownValue(entry.cell, entry.at.column, entry.at.row),
               );
         iterated.set(
           entry.cell,
-          held.type === "empty" ? { type: "number", number: 0 } : held
+          held.type === "empty" ? { type: "number", number: 0 } : held,
         );
       });
       var converged = false;
@@ -936,7 +937,7 @@
           } else {
             change = Math.max(
               change,
-              difference(iterated.get(entry.cell), value)
+              difference(iterated.get(entry.cell), value),
             );
             iterated.set(entry.cell, value);
           }
@@ -985,7 +986,7 @@
     if (!computed.has(entry.cell)) {
       computed.set(
         entry.cell,
-        shownValue(entry.cell, entry.at.column, entry.at.row)
+        shownValue(entry.cell, entry.at.column, entry.at.row),
       );
     }
     sheetApi.showValue(entry.at.column, entry.at.row, value);
@@ -1086,7 +1087,7 @@
               : spread(
                   result,
                   at.column - entry.at.column,
-                  at.row - entry.at.row
+                  at.row - entry.at.row,
                 );
         var value = element === null ? null : toShown(cell, element);
         if (value !== null) {
@@ -1177,11 +1178,7 @@
     var stated = typed === null ? cell.getAttribute("data-odr-formula") : null;
     var input =
       stated !== null && formulas !== null && formulas.module !== null
-        ? formulas.module.toInput(
-            stated,
-            formulas.syntax,
-            formulas.locale
-          )
+        ? formulas.module.toInput(stated, formulas.syntax, formulas.locale)
         : null;
     if (stated !== null && input === null) {
       refuse("formulaInput", column, row);
@@ -1301,7 +1298,7 @@
     var expression = formulas.module.toFile(
       delocalized(text.slice(1)),
       formulas.syntax,
-      formulas.locale
+      formulas.locale,
     );
     if (expression === null) {
       refused("formulaInvalid", at.column, at.row);
@@ -1397,7 +1394,7 @@
         "\n",
         overlay.selectionStart,
         overlay.selectionEnd,
-        "end"
+        "end",
       );
       grow();
     } else if (event.key === "Enter") {
@@ -1577,7 +1574,11 @@
     }
     var lock = cell.getAttribute("data-odr-lock");
     // as `cell_lock` writes it for a page without the module
-    if (lock === null && formulas === null && cell.hasAttribute("data-odr-formula")) {
+    if (
+      lock === null &&
+      formulas === null &&
+      cell.hasAttribute("data-odr-formula")
+    ) {
       return "formula";
     }
     return lock;
@@ -1684,7 +1685,10 @@
       var focus = range.focus;
       boxes.push({
         rect: function () {
-          return sheetApi.rectOf([focus.column, focus.column], [focus.row, focus.row]);
+          return sheetApi.rectOf(
+            [focus.column, focus.column],
+            [focus.row, focus.row],
+          );
         },
         dashed: !selection.editing,
       });
@@ -1704,18 +1708,27 @@
       }
     });
     var last = selection.ranges[selection.ranges.length - 1];
-    var target = last === undefined ? null : sheetApi.cellAt(last.focus.column, last.focus.row);
+    var target =
+      last === undefined
+        ? null
+        : sheetApi.cellAt(last.focus.column, last.focus.row);
     // a row in a chunk the page has not filled yet; it fills them downwards
-    var unfilled = last !== undefined && target === null && sheetApi.rectOf(
-      [last.focus.column, last.focus.column],
-      [last.focus.row, last.focus.row]
-    ) === null;
+    var unfilled =
+      last !== undefined &&
+      target === null &&
+      sheetApi.rectOf(
+        [last.focus.column, last.focus.column],
+        [last.focus.row, last.focus.row],
+      ) === null;
     return {
       ranges: [],
       caret: null,
       boxes: boxes,
       target: target || table,
-      away: unfilled && table.getBoundingClientRect().height > 0 ? "bottom" : undefined,
+      away:
+        unfilled && table.getBoundingClientRect().height > 0
+          ? "bottom"
+          : undefined,
     };
   }
 
@@ -1828,7 +1841,7 @@
         pin.column,
         pin.row,
         style,
-        before(cells[0].cell)
+        before(cells[0].cell),
       );
       // `from` is one style for all of the cells
       var uniform = cells.every(function (at) {
@@ -1840,7 +1853,9 @@
       ops.push(noted(op, uniform));
     } else {
       cells.forEach(function (at) {
-        ops.push(styleOp("setCellStyle", at.column, at.row, style, before(at.cell)));
+        ops.push(
+          styleOp("setCellStyle", at.column, at.row, style, before(at.cell)),
+        );
       });
     }
     paintCells(cells, style, ops);
@@ -1922,7 +1937,8 @@
     }
     readersOf();
     var range = sheetApi.selection();
-    var span = range === null ? null : axis === "row" ? range.rows : range.columns;
+    var span =
+      range === null ? null : axis === "row" ? range.rows : range.columns;
     var index = span === null ? null : after ? span[1] + 1 : span[0];
     var rows = axis === "row" ? sheetApi.selectedRows() : [];
     var count =
@@ -1946,10 +1962,12 @@
         : runsOf(
             rows.filter(function (row) {
               return !sheetApi.inGrid(0, row);
-            })
+            }),
           );
     var cuts = runs.some(function (run) {
-      return run.index !== null && cutsArray(axis, run.index, run.count, insert);
+      return (
+        run.index !== null && cutsArray(axis, run.index, run.count, insert)
+      );
     });
     if (count < 1 || cuts || !moveLines(axis, insert, runs, after)) {
       var detail = { sheet: sheet };
@@ -1997,7 +2015,9 @@
     recordOps(
       runs.map(function (run) {
         var op = {
-          op: (insert ? "insert" : "delete") + (axis === "row" ? "Rows" : "Columns"),
+          op:
+            (insert ? "insert" : "delete") +
+            (axis === "row" ? "Rows" : "Columns"),
           sheet: sheet,
         };
         op[axis] = run.index;
@@ -2005,7 +2025,7 @@
         return op;
       }),
       insert ? takeOut : putBack,
-      insert ? putBack : takeOut
+      insert ? putBack : takeOut,
     );
     return true;
   }
@@ -2015,7 +2035,9 @@
   function cellsOf(op) {
     if (op.op === "setCellStyle") {
       var cell = sheetApi.cellAt(op.column, op.row);
-      return cell === null ? [] : [{ cell: cell, column: op.column, row: op.row }];
+      return cell === null
+        ? []
+        : [{ cell: cell, column: op.column, row: op.row }];
     }
     var extent = sheetApi.extent();
     var result = [];
@@ -2040,7 +2062,9 @@
       readersOf();
       // the grid past the content is empty: nothing moves
       var index = op[axis];
-      if (axis === "row" ? sheetApi.inGrid(0, index) : sheetApi.inGrid(index, 0)) {
+      if (
+        axis === "row" ? sheetApi.inGrid(0, index) : sheetApi.inGrid(index, 0)
+      ) {
         return true;
       }
       return moveLines(axis, op.op.indexOf("insert") === 0, [
@@ -2048,7 +2072,10 @@
       ]);
     }
     if (op.op === "setCell") {
-      if (op.value.type === "formula" && (formulas === null || formulas.module === null)) {
+      if (
+        op.value.type === "formula" &&
+        (formulas === null || formulas.module === null)
+      ) {
         return false;
       }
     } else if (STYLE_OPS.indexOf(op.op) === -1 || !styles || !valid(op.style)) {
@@ -2130,7 +2157,10 @@
         : pin.column === null
           ? "row"
           : "column";
-    if (axis !== null && (event.key === "+" || (event.shiftKey && event.key === "="))) {
+    if (
+      axis !== null &&
+      (event.key === "+" || (event.shiftKey && event.key === "="))
+    ) {
       editStructure(axis, true, false);
     } else if (axis !== null && event.key === "-" && !event.shiftKey) {
       editStructure(axis, false, false);
@@ -2206,7 +2236,7 @@
         formulas.savedMoves = formulas.savedMoves.concat(
           coalesced().filter(function (op) {
             return STRUCTURE_OPS[op.op] !== undefined;
-          })
+          }),
         );
       }
       // the results shown are the ones the save wrote

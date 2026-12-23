@@ -167,9 +167,7 @@
       inserted: function (id) {
         return sent.some(function (entry) {
           return entry.ops.some(function (op) {
-            return (
-              /^insert(?!Text$)/.test(op.op) && String(op.id) === id
-            );
+            return /^insert(?!Text$)/.test(op.op) && String(op.id) === id;
           });
         });
       },
@@ -245,7 +243,7 @@
   /// The transactions the page has not had answered, oldest first.
   function unanswered() {
     return (connection.inFlight === null ? [] : [connection.inFlight]).concat(
-      connection.queue
+      connection.queue,
     );
   }
 
@@ -259,8 +257,14 @@
     for (var i = 0; i < pending.length; ++i) {
       var mine = connection.transform(pending[i].ops, remote, true);
       var theirs = connection.transform(remote, pending[i].ops, false);
-      if (mine === null || theirs === null || mine.conflict || theirs.conflict) {
-        var reason = (mine && mine.conflict) || (theirs && theirs.conflict) || null;
+      if (
+        mine === null ||
+        theirs === null ||
+        mine.conflict ||
+        theirs.conflict
+      ) {
+        var reason =
+          (mine && mine.conflict) || (theirs && theirs.conflict) || null;
         return { ops: remote, conflict: i, reason: reason };
       }
       pending[i].ops = mine.ops;
@@ -341,7 +345,11 @@
   /// it is taken at the revision it names.
   function sendPresence() {
     presenceFrame = 0;
-    if (connection === null || unanswered().length > 0 || connection.outgoing !== null) {
+    if (
+      connection === null ||
+      unanswered().length > 0 ||
+      connection.outgoing !== null
+    ) {
       return;
     }
     // an editor that cannot say where its selection is says nothing
@@ -402,7 +410,9 @@
         label: peer.name,
         where: JSON.stringify(peer.selection),
         resolve: function () {
-          return peer.selection === null ? null : editor.resolveSelection(peer.selection);
+          return peer.selection === null
+            ? null
+            : editor.resolveSelection(peer.selection);
         },
         reveal: function () {
           reveal(editor, peer);
@@ -422,7 +432,8 @@
   /// Brings @p peer's selection into view: its page turned to and its chunk
   /// laid out first, where it is in one the page has not.
   function reveal(editor, peer) {
-    var shown = peer.selection === null ? null : editor.resolveSelection(peer.selection);
+    var shown =
+      peer.selection === null ? null : editor.resolveSelection(peer.selection);
     if (!shown) {
       return;
     }
@@ -464,7 +475,13 @@
       return id !== undefined;
     });
     for (var h = 0; h < holders.length; ++h) {
-      if (connection.movePosition({ element: holders[h], offset: 0 }, ops, false) === null) {
+      if (
+        connection.movePosition(
+          { element: holders[h], offset: 0 },
+          ops,
+          false,
+        ) === null
+      ) {
         return null;
       }
     }
@@ -477,8 +494,16 @@
       var range = selection.ranges[i];
       if (sheet !== undefined) {
         // a cell moves with its rows, columns and sheet
-        var from = connection.movePosition(Object.assign({ sheet: selection.sheet }, range.anchor), ops, false);
-        var to = connection.movePosition(Object.assign({ sheet: selection.sheet }, range.focus), ops, false);
+        var from = connection.movePosition(
+          Object.assign({ sheet: selection.sheet }, range.anchor),
+          ops,
+          false,
+        );
+        var to = connection.movePosition(
+          Object.assign({ sheet: selection.sheet }, range.focus),
+          ops,
+          false,
+        );
         if (from === null || to === null) {
           return null;
         }
@@ -489,14 +514,23 @@
         });
         continue;
       }
-      var collapsed = JSON.stringify(range.anchor) === JSON.stringify(range.focus);
+      var collapsed =
+        JSON.stringify(range.anchor) === JSON.stringify(range.focus);
       // an edge does not grow: text typed at the start lands before it
       var anchorFirst =
         range.anchor.element === range.focus.element
           ? range.anchor.offset <= range.focus.offset
           : ask("precedes", [range.anchor, range.focus]);
-      var anchor = connection.movePosition(range.anchor, ops, !collapsed && anchorFirst);
-      var focus = connection.movePosition(range.focus, ops, !collapsed && !anchorFirst);
+      var anchor = connection.movePosition(
+        range.anchor,
+        ops,
+        !collapsed && anchorFirst,
+      );
+      var focus = connection.movePosition(
+        range.focus,
+        ops,
+        !collapsed && !anchorFirst,
+      );
       if (anchor === null || focus === null) {
         return null;
       }
@@ -542,7 +576,10 @@
         return null;
     }
     // a plain file's ops name no element
-    var at = op.id === undefined ? { offset: offset } : { element: op.id, offset: offset };
+    var at =
+      op.id === undefined
+        ? { offset: offset }
+        : { element: op.id, offset: offset };
     return { ranges: [{ anchor: at, focus: at }] };
   }
 
@@ -581,8 +618,10 @@
       return true;
     }
     var pending = connection.ahead.get(message.client);
-    if (message.seq <= connection.presenceSeen.get(message.client) ||
-        (pending !== undefined && message.seq <= pending.seq)) {
+    if (
+      message.seq <= connection.presenceSeen.get(message.client) ||
+      (pending !== undefined && message.seq <= pending.seq)
+    ) {
       return true;
     }
     var peer = peers.get(message.client);
@@ -591,9 +630,11 @@
       connection.presenceSeen.set(
         message.client,
         message.seq === undefined
-          ? Math.max(connection.presenceSeen.get(message.client) || 0,
-                     pending === undefined ? 0 : pending.seq)
-          : message.seq
+          ? Math.max(
+              connection.presenceSeen.get(message.client) || 0,
+              pending === undefined ? 0 : pending.seq,
+            )
+          : message.seq,
       );
       connection.ahead.delete(message.client);
       if (peers.delete(message.client)) {
@@ -732,21 +773,27 @@
     frame.className = "odr-stroke";
     frame.setAttribute(
       "style",
-      "position:absolute;left:" + left + "pt;top:" + top + "pt;width:" +
-        width + "pt;height:" + height + "pt;stroke:" + stroke.color +
-        ";stroke-width:" + stroke.width +
-        ";stroke-linecap:round;stroke-linejoin:round;"
+      "position:absolute;left:" +
+        left +
+        "pt;top:" +
+        top +
+        "pt;width:" +
+        width +
+        "pt;height:" +
+        height +
+        "pt;stroke:" +
+        stroke.color +
+        ";stroke-width:" +
+        stroke.width +
+        ";stroke-linecap:round;stroke-linejoin:round;",
     );
     var svg = frame.appendChild(document.createElementNS(SVG, "svg"));
     svg.setAttribute("overflow", "visible");
     svg.setAttribute("preserveAspectRatio", "none");
-    svg.setAttribute(
-      "viewBox",
-      left + " " + top + " " + width + " " + height
-    );
+    svg.setAttribute("viewBox", left + " " + top + " " + width + " " + height);
     svg.setAttribute(
       "style",
-      "position:absolute;top:0;left:0;width:100%;height:100%;"
+      "position:absolute;top:0;left:0;width:100%;height:100%;",
     );
     var path = svg.appendChild(document.createElementNS(SVG, "path"));
     path.setAttribute("d", strokePath(stroke.points));
@@ -816,7 +863,7 @@
   function linesIn(layer) {
     return Array.prototype.map.call(
       layer.querySelectorAll(
-        ".odr-stroke[data-odr-id], .odr-stroke[data-odr-source-id]"
+        ".odr-stroke[data-odr-id], .odr-stroke[data-odr-source-id]",
       ),
       function (frame) {
         var path = frame.querySelector("path, line");
@@ -824,22 +871,19 @@
         var length = path.getTotalLength();
         var scale = Math.max(
           Math.hypot(matrix.a, matrix.b),
-          Math.hypot(matrix.c, matrix.d)
+          Math.hypot(matrix.c, matrix.d),
         );
-        var steps = Math.min(
-          Math.ceil((length * scale) / ERASER_REACH),
-          10000
-        );
+        var steps = Math.min(Math.ceil((length * scale) / ERASER_REACH), 10000);
         var points = [];
         for (var i = 0; i <= steps; ++i) {
           points.push(
             path
               .getPointAtLength(steps === 0 ? 0 : (length * i) / steps)
-              .matrixTransform(matrix)
+              .matrixTransform(matrix),
           );
         }
         return { frame: frame, points: points };
-      }
+      },
     );
   }
 
@@ -862,7 +906,7 @@
         return (
           Math.hypot(
             point.x - from.x - along * dx,
-            point.y - from.y - along * dy
+            point.y - from.y - along * dy,
           ) <= ERASER_REACH
         );
       });
@@ -951,7 +995,7 @@
         path: frame.querySelector("path"),
       };
     },
-    true
+    true,
   );
   // the press would else place a caret, open a cell or follow a link
   ["mousedown", "click", "dblclick"].forEach(function (type) {
@@ -963,7 +1007,7 @@
           event.stopPropagation();
         }
       },
-      true
+      true,
     );
   });
   document.addEventListener("pointermove", function (event) {
@@ -1053,8 +1097,12 @@
       var next = Math.max(0, Math.min(text.length, offset + direction));
       var before = text.charCodeAt(next - 1);
       var after = text.charCodeAt(next);
-      if (before >= 0xd800 && before <= 0xdbff &&
-          after >= 0xdc00 && after <= 0xdfff) {
+      if (
+        before >= 0xd800 &&
+        before <= 0xdbff &&
+        after >= 0xdc00 &&
+        after <= 0xdfff
+      ) {
         next += direction;
       }
       return next;
@@ -1096,7 +1144,10 @@
     /// "Add text" until `HtmlConfig` or a host says otherwise; an empty string
     /// shows nothing.
     setFramePrompt: function (text) {
-      body.style.setProperty("--odr-frame-prompt", JSON.stringify(String(text)));
+      body.style.setProperty(
+        "--odr-frame-prompt",
+        JSON.stringify(String(text)),
+      );
     },
     /// `paragraph` or `document`, as `<body>` states it. Read per edit, so a
     /// host can widen it without a render.
@@ -1120,20 +1171,22 @@
     documentColors: function () {
       var colors = new Set();
       function read(style) {
-        [style.color, style.backgroundColor, style.fill].forEach(function (value) {
-          var rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
-          if (rgb !== null) {
-            colors.add(
-              "#" +
-                rgb
-                  .slice(1)
-                  .map(function (part) {
-                    return ("0" + Number(part).toString(16)).slice(-2);
-                  })
-                  .join("")
-            );
-          }
-        });
+        [style.color, style.backgroundColor, style.fill].forEach(
+          function (value) {
+            var rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(value);
+            if (rgb !== null) {
+              colors.add(
+                "#" +
+                  rgb
+                    .slice(1)
+                    .map(function (part) {
+                      return ("0" + Number(part).toString(16)).slice(-2);
+                    })
+                    .join(""),
+              );
+            }
+          },
+        );
       }
       body
         .querySelectorAll("[style]:not(.odr-sheet-editor)")
@@ -1215,7 +1268,7 @@
         document.querySelectorAll("template.odr-slide-template"),
         function (template) {
           return template.getAttribute("data-odr-name");
-        }
+        },
       );
     },
 
@@ -1348,7 +1401,7 @@
             document.querySelectorAll(".odr-sheet"),
             function (sheet) {
               return sheet.getAttribute("data-odr-sheet-name");
-            }
+            },
           );
     },
 
@@ -1398,11 +1451,19 @@
       var refused = refusal(reason);
       var key = reason + ":" + JSON.stringify(detail || null);
       var now = Date.now();
-      if (lastRefusal !== null && lastRefusal.key === key && now - lastRefusal.at < 2000) {
+      if (
+        lastRefusal !== null &&
+        lastRefusal.key === key &&
+        now - lastRefusal.at < 2000
+      ) {
         return;
       }
       lastRefusal = { key: key, at: now };
-      var event = { reason: reason, code: refused.code, message: refused.message };
+      var event = {
+        reason: reason,
+        code: refused.code,
+        message: refused.message,
+      };
       for (var field in detail) {
         if (Object.prototype.hasOwnProperty.call(detail, field)) {
           event[field] = detail[field];
@@ -1477,7 +1538,10 @@
           typeof host.submit === "function"
             ? host.submit
             : function (message) {
-                fire(message.type === "presence" ? "onPresence" : "onTransaction", message);
+                fire(
+                  message.type === "presence" ? "onPresence" : "onTransaction",
+                  message,
+                );
               },
         client: typeof host.client === "number" ? host.client : 0,
         revision: typeof host.revision === "number" ? host.revision : 0,
@@ -1516,7 +1580,7 @@
               return instance.transform(
                 JSON.stringify(ops),
                 JSON.stringify(applied),
-                appliedFirst
+                appliedFirst,
               );
             };
           }
@@ -1525,7 +1589,7 @@
               return instance.transformPosition(
                 JSON.stringify(position),
                 JSON.stringify(ops),
-                movesWithInsert
+                movesWithInsert,
               );
             };
           }
@@ -1623,7 +1687,11 @@
       if (typeof message === "string") {
         message = JSON.parse(message);
       }
-      if (connection === null || message === null || typeof message !== "object") {
+      if (
+        connection === null ||
+        message === null ||
+        typeof message !== "object"
+      ) {
         return false;
       }
       if (message.type === "ack") {
@@ -1633,7 +1701,10 @@
           odr.editing.disconnect();
           return false;
         }
-        if (connection.inFlight === null || message.id !== connection.inFlight.id) {
+        if (
+          connection.inFlight === null ||
+          message.id !== connection.inFlight.id
+        ) {
           return false;
         }
         remember(message.revision, connection.inFlight.ops);
@@ -1650,7 +1721,10 @@
           connection.refused.splice(connection.refused.indexOf(message.id), 1);
           return true;
         }
-        if (connection.inFlight === null || message.id !== connection.inFlight.id) {
+        if (
+          connection.inFlight === null ||
+          message.id !== connection.inFlight.id
+        ) {
           return false;
         }
         // an open composition is a step too, and goes out before the rest

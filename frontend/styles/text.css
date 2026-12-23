@@ -1,27 +1,86 @@
-:root{
---odr-text-fg:#1f2328;
---odr-text-muted:#8c959f;
---odr-text-line:#d8dee4;
---odr-text-gutter:#f6f8fa;
---odr-text-wash:rgba(0,0,0,.04);
---odr-text-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+:root {
+  --odr-text-fg: #1f2328;
+  --odr-text-muted: #8c959f;
+  --odr-text-line: #d8dee4;
+  --odr-text-gutter: #f6f8fa;
+  --odr-text-wash: rgba(0, 0, 0, 0.04);
+  --odr-text-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-body{margin:0;background:#fff}
+body {
+  margin: 0;
+  background: #fff;
+}
 /* The gutter is as wide as the largest line number, which the view states in
    digits. */
-.odr-text{--odr-text-gutter-left:max(16px,var(--odr-min-margin-left,0px));--odr-text-gutter-width:calc(var(--odr-text-gutter-left) + var(--odr-text-digits,1) * 1ch + 12px);display:flex;align-items:stretch;min-height:100vh;color:var(--odr-text-fg);font:13px/20px var(--odr-text-mono);tab-size:4;background:linear-gradient(to right,var(--odr-text-gutter) var(--odr-text-gutter-width),var(--odr-text-line) 0 calc(var(--odr-text-gutter-width) + 1px),transparent 0)}
-.odr-text-body{display:flex;flex-direction:column;flex:1;min-width:0;padding:max(16px,var(--odr-min-margin-top,0px)) max(16px,var(--odr-min-margin-right,0px)) max(16px,var(--odr-min-margin-bottom,0px)) 0;white-space:pre}
-.odr-text-wrap{white-space:break-spaces;word-break:break-word;overflow-wrap:anywhere}
+.odr-text {
+  --odr-text-gutter-left: max(16px, var(--odr-min-margin-left, 0px));
+  --odr-text-gutter-width: calc(
+    var(--odr-text-gutter-left) + var(--odr-text-digits, 1) * 1ch + 12px
+  );
+  display: flex;
+  align-items: stretch;
+  min-height: 100vh;
+  color: var(--odr-text-fg);
+  font: 13px/20px var(--odr-text-mono);
+  tab-size: 4;
+  background: linear-gradient(
+    to right,
+    var(--odr-text-gutter) var(--odr-text-gutter-width),
+    var(--odr-text-line) 0 calc(var(--odr-text-gutter-width) + 1px),
+    transparent 0
+  );
+}
+.odr-text-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding: max(16px, var(--odr-min-margin-top, 0px))
+    max(16px, var(--odr-min-margin-right, 0px))
+    max(16px, var(--odr-min-margin-bottom, 0px)) 0;
+  white-space: pre;
+}
+.odr-text-wrap {
+  white-space: break-spaces;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
 /* A chunk far from the viewport keeps the height it had when it was last
    shown. A browser before Chrome 95 drops the `auto` declaration and keeps
    only the size. */
-.odr-text-lines{display:flex;flex-direction:column;contain-intrinsic-size:0 calc(var(--odr-text-lines,256) * 20px);contain-intrinsic-height:auto calc(var(--odr-text-lines,256) * 20px)}
+.odr-text-lines {
+  display: flex;
+  flex-direction: column;
+  contain-intrinsic-size: 0 calc(var(--odr-text-lines, 256) * 20px);
+  contain-intrinsic-height: auto calc(var(--odr-text-lines, 256) * 20px);
+}
 /* A chunk that has not loaded its lines yet holds the height they will take,
    so the page does not move when they come. */
-.odr-text-lines[data-odr-chunk-src]{min-height:calc(var(--odr-text-lines,256) * 20px)}
-.odr-text-lines>div{position:relative;padding-left:calc(var(--odr-text-gutter-width) + 17px);counter-increment:odr-line}
-.odr-text-lines>div:hover{background:var(--odr-text-wash)}
+.odr-text-lines[data-odr-chunk-src] {
+  min-height: calc(var(--odr-text-lines, 256) * 20px);
+}
+.odr-text-lines > div {
+  position: relative;
+  padding-left: calc(var(--odr-text-gutter-width) + 17px);
+  counter-increment: odr-line;
+}
+.odr-text-lines > div:hover {
+  background: var(--odr-text-wash);
+}
 /* The numbers are ours, not the file's: generated content stays out of a
    selection, and the empty alternative text keeps it from a screen reader. */
-.odr-text-lines>div::before{position:absolute;left:var(--odr-text-gutter-left);width:calc(var(--odr-text-digits,1) * 1ch);text-align:right;color:var(--odr-text-muted);font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none;content:counter(odr-line);content:counter(odr-line) / ""}
-[contenteditable]:focus{outline:none}
+.odr-text-lines > div::before {
+  position: absolute;
+  left: var(--odr-text-gutter-left);
+  width: calc(var(--odr-text-digits, 1) * 1ch);
+  text-align: right;
+  color: var(--odr-text-muted);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  content: counter(odr-line);
+  content: counter(odr-line) / "";
+}
+[contenteditable]:focus {
+  outline: none;
+}
