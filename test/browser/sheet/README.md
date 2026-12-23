@@ -132,6 +132,15 @@ read them. The page states the frame on `<body>` with `data-odr-editable` and
   its booleans in, and the pair of the one word it shows: `WAHR` for a page
   that shows `FALSCH`, also in a French document.
 
+- `open-editor.html`: what an open editor holds, at a save, at the end of the
+  mode and after Escape. Delete over a range, every row deleted and undone,
+  and an arrow that scrolls.
+- `sort-editing.html`: a selection, a copy, Delete, a format and row edits
+  under a sort follow the rows as shown, and the ops name the rows of the file.
+- `stream-editor.html`: another participant's edits around an open editor,
+  undos a session cannot be told, and a computed cell whose row went.
+- `composition.html`: the page of `check-composition.cjs`, which composes in a
+  cell (see [`../README.md`](../README.md)).
 - `sorting.html`: the same questions after the sort control moved every row.
   Nothing is merged, because a merged sheet gets no sort control. A row is
   found by its label, not by its position.

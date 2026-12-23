@@ -115,7 +115,7 @@
     chunk.className = "odr-sheet-rows odr-chunk odr-chunk-near";
     chunk.appendChild(cloneColumns());
     chunk.appendChild(document.createElement("tbody"));
-    table.appendChild(chunk);
+    table.insertBefore(chunk, layers === null ? null : layers.below);
     if (odr.chunks !== undefined) {
       odr.chunks.observe(chunk);
     }
@@ -303,10 +303,40 @@
     return cell === undefined ? null : cell;
   }
 
+  // The labels as a sort shows them, null while they stand in the file's order.
+  function sortedLabels() {
+    var index = indexed();
+    if (index.sorted === undefined) {
+      var labels = Array.from(index.rows.keys());
+      var inOrder = labels.every(function (label, place) {
+        return place === 0 || labels[place - 1] < label;
+      });
+      index.sorted = inOrder ? null : labels;
+    }
+    return index.sorted;
+  }
+
+  // Where row @p row shows among the rows, and the row shown at @p place. A
+  // row past the content stands where its number says.
+  function placeOf(row) {
+    var labels = sortedLabels();
+    var place = labels === null ? -1 : labels.indexOf(row);
+    return place === -1 ? row : place;
+  }
+  function rowAt(place) {
+    var labels = sortedLabels();
+    return labels === null || labels[place] === undefined ? place : labels[place];
+  }
+
+  // The row @p by further down than @p row as the sheet shows them.
+  function rowBeside(row, by) {
+    return rowAt(placeOf(row) + by);
+  }
+
   // Where a `td` sits, the way an op names it. Null for anything else - a
-  // header, a cell of another table.
+  // header, a cell of another table, one an edit took away.
   function positionOf(cell) {
-    if (cell === null || cell.tagName !== "TD") {
+    if (cell === null || cell.tagName !== "TD" || !table.contains(cell)) {
       return null;
     }
     if (merged) {
@@ -447,7 +477,8 @@
   }
 
   // The rectangle the pin and the focus span, a header's row or column across
-  // the rendered extent, null where nothing is pinned.
+  // the rendered extent, null where nothing is pinned. `rows` are the first
+  // and the last one shown, which `selectedRows` lists.
   function selectionOf() {
     var at = pinnedPosition();
     if (at === null) {
@@ -459,7 +490,7 @@
     if (at.row === null) {
       return {
         columns: [at.column, at.column],
-        rows: [0, lastRow()],
+        rows: [rowAt(0), rowAt(lastRow())],
         focus: null,
       };
     }
@@ -467,11 +498,25 @@
       return { columns: [0, lastColumn()], rows: [at.row, at.row], focus: null };
     }
     var to = focus === null ? at : focus;
+    var above = placeOf(at.row) <= placeOf(to.row);
     return {
       columns: [Math.min(at.column, to.column), Math.max(at.column, to.column)],
-      rows: [Math.min(at.row, to.row), Math.max(at.row, to.row)],
+      rows: above ? [at.row, to.row] : [to.row, at.row],
       focus: { column: to.column, row: to.row },
     };
+  }
+
+  // The rows of the selection, in the order the sheet shows them.
+  function selectedRows() {
+    var range = selectionOf();
+    var result = [];
+    if (range !== null) {
+      var last = placeOf(range.rows[1]);
+      for (var place = placeOf(range.rows[0]); place <= last; ++place) {
+        result.push(rowAt(place));
+      }
+    }
+    return result;
   }
 
   // Every cell of the selection once, at the position an op names it by: a
@@ -483,7 +528,7 @@
       return result;
     }
     var seen = new Set();
-    for (var row = range.rows[0]; row <= range.rows[1]; ++row) {
+    selectedRows().forEach(function (row) {
       for (var column = range.columns[0]; column <= range.columns[1]; ++column) {
         var cell = cellAt(column, row);
         if (cell === null || seen.has(cell)) {
@@ -493,7 +538,7 @@
         var position = positionOf(cell);
         result.push({ cell: cell, column: position.column, row: position.row });
       }
-    }
+    });
     return result;
   }
 
@@ -643,17 +688,61 @@
   // rects: blink scales a rect by the body zoom, a `clip-path` is stated under
   // it.
   function reflow(row) {
+    if (reflows !== null) {
+      reflows.add(row);
+      return true;
+    }
+    return reflowRows([row]);
+  }
+
+  // The rows `together` has yet to reflow, null outside of one.
+  var reflows = null;
+
+  // Runs @p work, which shows many values, with one reflow at its end.
+  function together(work) {
+    if (reflows !== null) {
+      work();
+      return;
+    }
+    reflows = new Set();
+    try {
+      work();
+    } finally {
+      var rows = Array.from(reflows);
+      reflows = null;
+      reflowRows(rows);
+    }
+  }
+
+  // Reads every row before it writes one, so the browser lays out once. False
+  // where the sheet holds none of them.
+  function reflowRows(rows) {
+    var spills = rows.map(spillsOf);
+    spills.forEach(function (row) {
+      (row || []).forEach(function (entry) {
+        entry.cell.style.overflow = entry.overflow;
+        entry.cell.style.clipPath = entry.clipPath;
+      });
+    });
+    return spills.some(function (row) {
+      return row !== null;
+    });
+  }
+
+  // How far each cell of row @p row spills; none for a row that waits, null
+  // for one the sheet does not hold.
+  function spillsOf(row) {
     // a far chunk has no geometry: its rows wait until it is near
     var at = indexed().rows.get(row);
     var chunk = at === undefined ? null : at.tr.closest(".odr-chunk");
     // without lazy layout, the rows are in no chunk
     if (chunk !== null && !chunk.classList.contains("odr-chunk-near")) {
       waiting.add(row);
-      return true;
+      return [];
     }
     var line = rowState(row);
     if (line === null) {
-      return false;
+      return null;
     }
 
     // What each cell sees to its right: the next one showing something, or
@@ -672,25 +761,22 @@
       }
     }
 
-    for (var j = 0; j < line.length; ++j) {
-      var entry = line[j];
-      if (!entry.sized || !entry.nowrap) {
-        continue;
-      }
+    return line.filter(function (entry) {
+      return entry.sized && entry.nowrap;
+    }).map(function (entry) {
       var spill =
         entry.bound === null
           ? 0
           : entry.bound.offsetLeft -
             entry.cell.offsetLeft -
             entry.cell.offsetWidth;
-      entry.cell.style.overflow =
-        spill > 0.5 || (entry.bound === null && !entry.stopped)
-          ? "visible"
-          : "hidden";
-      entry.cell.style.clipPath =
-        spill > 0.5 ? "inset(0 " + -spill + "px 0 0)" : "none";
-    }
-    return true;
+      var visible = spill > 0.5 || (entry.bound === null && !entry.stopped);
+      return {
+        cell: entry.cell,
+        overflow: visible ? "visible" : "hidden",
+        clipPath: spill > 0.5 ? "inset(0 " + -spill + "px 0 0)" : "none",
+      };
+    });
   }
 
   // The run a write goes through, so its style survives; the cell itself
@@ -802,6 +888,9 @@
   // Whether a `rowspan` starting above @p row reaches it, so an edge there
   // would cut a merge.
   function spanReaches(row) {
+    if (!merged) {
+      return false;
+    }
     var cells = table.querySelectorAll("td[rowspan]");
     for (var i = 0; i < cells.length; ++i) {
       var top = rowOf(cells[i].parentElement);
@@ -812,16 +901,17 @@
     return false;
   }
 
-  // Labels every row from @p row on again, @p by further down.
-  function relabel(row, by) {
-    contentRows += by;
+  // Labels every row again, @p move answering where one goes.
+  function relabel(move) {
     var rows = bodyRows();
     for (var i = 0; i < rows.length; ++i) {
       var label = rowOf(rows[i]);
-      if (label >= row) {
-        rows[i].cells[0].textContent = String(label + by + 1);
+      var moved = move(label);
+      if (moved !== label) {
+        rows[i].cells[0].textContent = String(moved + 1);
       }
     }
+    index = null;
   }
 
   function changed() {
@@ -834,13 +924,44 @@
     }
   }
 
-  // Puts @p rows in at @p row, where the row the label names is shown, or
-  // after the one before it, and labels them and the rows below.
-  function restoreRows(row, rows) {
+  // Puts the rows of each of @p runs in at its index, the last run first as
+  // `deleteRuns` answers them: where the row the label names is shown, or
+  // after the one before it. Those two stand apart under a sort, where
+  // @p after picks the one before.
+  function restoreRuns(runs, after) {
     lower();
-    var at = indexed().rows.get(row);
-    var before = indexed().rows.get(row - 1);
-    relabel(row, rows.length);
+    runs = runs.slice().reverse();
+    relabel(function (label) {
+      runs.forEach(function (run) {
+        if (label >= run.index) {
+          label += run.rows.length;
+        }
+      });
+      return label;
+    });
+    var shown = indexed().rows;
+    var sorted = sortedLabels() !== null;
+    runs.forEach(function (run) {
+      contentRows += run.rows.length;
+      putIn(run.index, run.rows, shown, sorted, after);
+    });
+    changed();
+  }
+
+  function restoreRows(row, rows, after) {
+    restoreRuns([{ index: row, rows: rows }], after);
+  }
+
+  function putIn(row, rows, shown, sorted, after) {
+    var at = shown.get(row + rows.length);
+    // under a sort, what goes past the last row shows last too
+    var before =
+      at === undefined && after !== true && sorted
+        ? undefined
+        : shown.get(row - 1);
+    if (after === true && before !== undefined) {
+      at = undefined;
+    }
     for (var i = 0; i < rows.length; ++i) {
       rows[i].cells[0].textContent = String(row + i + 1);
       if (at !== undefined) {
@@ -852,12 +973,11 @@
         lastBody().appendChild(rows[i]);
       }
     }
-    changed();
   }
 
   // Inserts @p count unstyled rows at @p row. Returns null if the edit cuts a
   // merge or lies past the rendered rows.
-  function insertRows(row, count) {
+  function insertRows(row, count, after) {
     if (row > lastRow() + 1 || spanReaches(row)) {
       return null;
     }
@@ -878,32 +998,54 @@
       }
       rows.push(tr);
     }
-    restoreRows(row, rows);
+    restoreRows(row, rows, after);
     return rows;
   }
 
-  // Takes the rows from @p row on away, @p count of them at most, and moves
-  // the rows below up. The rows taken, for `restoreRows`; null where an edge
+  // Takes @p runs of rows away, the last one first, and moves the rows below
+  // up. The runs with their `rows`, for `restoreRuns`; null where an edge
   // would cut a merge.
-  function deleteRows(row, count) {
-    if (spanReaches(row) || spanReaches(row + count)) {
+  function deleteRuns(runs) {
+    var cuts = runs.some(function (run) {
+      return spanReaches(run.index) || spanReaches(run.index + run.count);
+    });
+    if (cuts) {
       return null;
     }
     lower();
-    var rows = [];
-    for (var at = row; at < row + count; ++at) {
-      var entry = indexed().rows.get(at);
-      if (entry !== undefined) {
-        rows.push(entry.tr);
+    var shown = indexed().rows;
+    var taken = runs.map(function (run) {
+      var rows = [];
+      for (var at = run.index; at < run.index + run.count; ++at) {
+        var entry = shown.get(at);
+        if (entry !== undefined) {
+          rows.push(entry.tr);
+        }
       }
-    }
-    rows.forEach(function (tr) {
-      tr.remove();
+      return { index: run.index, rows: rows };
+    });
+    taken.forEach(function (run) {
+      contentRows -= run.rows.length;
+      run.rows.forEach(function (tr) {
+        tr.remove();
+      });
     });
     dropEmptyChunks();
-    relabel(row + count, -count);
+    relabel(function (label) {
+      runs.forEach(function (run) {
+        if (label >= run.index + run.count) {
+          label -= run.count;
+        }
+      });
+      return label;
+    });
     changed();
-    return rows;
+    return taken;
+  }
+
+  function deleteRows(row, count) {
+    var taken = deleteRuns([{ index: row, count: count }]);
+    return taken === null ? null : taken[0].rows;
   }
 
   // The letters naming the column @p index, `A` for 0.
@@ -1363,11 +1505,13 @@
     var row = Math.min(rows[0], lastRowShown);
     var left = columnEdges(Math.min(columns[0], lastColumnShown), row);
     var right = columnEdges(Math.min(columns[1], lastColumnShown), row);
+    // a sort may show the later row first
+    var start = Math.min(top.start, bottom.start);
     return {
       left: left.start,
-      top: top.start,
+      top: start,
       width: right.end - left.start,
-      height: bottom.end - top.start,
+      height: Math.max(top.end, bottom.end) - start,
     };
   }
 
@@ -1638,10 +1782,18 @@
     if (!pinAt({ column: column, row: row })) {
       return false;
     }
-    var target = cellAt(column, row) || layers.mark;
-    target.scrollIntoView({ block: "nearest", inline: "nearest" });
-    refresh();
+    reveal(column, row);
     return true;
+  }
+
+  function reveal(column, row) {
+    var target = cellAt(column, row) || layers.mark;
+    // the headers stick over what scrolls under them
+    target.style.scrollMargin =
+      headerRow.offsetHeight + "px 0 0 " + gutterWidth() + "px";
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    target.style.scrollMargin = "";
+    refresh();
   }
 
   // An edit past the content needs a `td`: the columns and rows up to it are
@@ -1770,13 +1922,19 @@
     formulaAt: formulaAt,
     showValue: showValue,
     reflow: reflow,
+    reflowRows: reflowRows,
+    together: together,
     selection: selectionOf,
     select: select,
     rectOf: rectOf,
     selectedCells: selectedCells,
+    selectedRows: selectedRows,
+    rowBeside: rowBeside,
     insertRows: insertRows,
     deleteRows: deleteRows,
     restoreRows: restoreRows,
+    deleteRuns: deleteRuns,
+    restoreRuns: restoreRuns,
     insertColumns: insertColumns,
     deleteColumns: deleteColumns,
     restoreColumns: restoreColumns,
@@ -1907,9 +2065,12 @@
   document.addEventListener("pointerup", endDrag);
   document.addEventListener("pointercancel", endDrag);
 
-  // The canvas around the sheet included.
+  // The canvas around the sheet included, the editor over a cell not.
   document.addEventListener("click", function (event) {
-    if (event.target.closest(".odr-sheet") !== table) {
+    if (
+      event.target.closest(".odr-sheet") !== table &&
+      event.target.closest(".odr-sheet-editor") === null
+    ) {
       pin(-1, null, null);
     }
   });
@@ -1958,35 +2119,39 @@
         column >= 0 && row >= 0 && column <= edge.column && row <= edge.row
       );
     }
+    // `row` is a place, as the sheet shows the rows
+    function filled(column, row) {
+      return isFilled(column, rowAt(row));
+    }
     var column = at.column + step[0];
-    var row = at.row + step[1];
+    var row = placeOf(at.row) + step[1];
     if (!inside(column, row)) {
       return { column: at.column, row: at.row };
     }
-    if (isFilled(at.column, at.row) && isFilled(column, row)) {
+    if (isFilled(at.column, at.row) && filled(column, row)) {
       while (
         inside(column + step[0], row + step[1]) &&
-        isFilled(column + step[0], row + step[1])
+        filled(column + step[0], row + step[1])
       ) {
         column += step[0];
         row += step[1];
       }
-      return { column: column, row: row };
+      return { column: column, row: rowAt(row) };
     }
-    while (!isFilled(column, row)) {
+    while (!filled(column, row)) {
       var past =
         (step[0] > 0 && column >= content.columns) ||
         (step[1] > 0 && row >= content.rows);
       if (past || !inside(column + step[0], row + step[1])) {
         return {
           column: step[0] > 0 ? edge.column : column,
-          row: step[1] > 0 ? edge.row : row,
+          row: rowAt(step[1] > 0 ? edge.row : row),
         };
       }
       column += step[0];
       row += step[1];
     }
-    return { column: column, row: row };
+    return { column: column, row: rowAt(row) };
   }
 
   /// Ctrl or Cmd with an arrow, Home or End jumps the pin; true where the key
@@ -1996,18 +2161,26 @@
     if (arrows[event.key] !== undefined) {
       to = jumpTarget(from, arrows[event.key]);
     } else if (event.key === "Home") {
-      to = { column: 0, row: 0 };
+      to = { column: 0, row: rowAt(0) };
     } else if (event.key === "End") {
       var content = contentExtent();
-      to = { column: content.columns - 1, row: content.rows - 1 };
+      to = { column: content.columns - 1, row: rowAt(content.rows - 1) };
     } else {
       return false;
     }
     if (event.shiftKey) {
-      select(to);
+      widenTo(to);
     } else {
       goToCell(to.column, to.row);
     }
+    return true;
+  }
+
+  function widenTo(position) {
+    if (!select(position)) {
+      return false;
+    }
+    reveal(position.column, position.row);
     return true;
   }
 
@@ -2036,8 +2209,11 @@
       }
       var widens = event.shiftKey && event.key !== "Tab";
       var base = widens ? from : at;
-      var to = { column: base.column + step[0], row: base.row + step[1] };
-      if (!(widens ? select(to) : pinAt(to))) {
+      var to = {
+        column: base.column + step[0],
+        row: step[1] === 0 ? base.row : rowBeside(base.row, step[1]),
+      };
+      if (!(widens ? widenTo(to) : goToCell(to.column, to.row))) {
         table.dispatchEvent(
           new CustomEvent("odr-sheet-move-refused", { detail: to })
         );
@@ -2070,8 +2246,7 @@
     ) {
       return;
     }
-    var lines = [];
-    for (var row = range.rows[0]; row <= range.rows[1]; ++row) {
+    var lines = selectedRows().map(function (row) {
       var fields = [];
       for (var column = range.columns[0]; column <= range.columns[1]; ++column) {
         var cell = cellAt(column, row);
@@ -2083,8 +2258,8 @@
             : ""
         );
       }
-      lines.push(fields.join("\t"));
-    }
+      return fields.join("\t");
+    });
     event.clipboardData.setData("text/plain", lines.join("\n"));
     event.preventDefault();
   });
@@ -2144,6 +2319,8 @@
       }
       chunks[c].tBodies[0].appendChild(fragment);
     }
+    index = null;
+    paintSelection();
   }
 
   function sortBy(index, direction) {

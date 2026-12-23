@@ -23,6 +23,8 @@
     // while the page applies another participant's ops: what the editors
     // record then is not sent
     remote: false,
+    // the ops whose `from` leaves out some of what they replaced
+    partial: new WeakSet(),
     // a drawn line is `<client>:<n>`, as an element `document.js` creates
     client: Math.floor(Math.random() * 0x7fffffff),
     lastMinted: 0,
@@ -427,8 +429,11 @@
   }
 
   /// The op that takes @p op back, null for one that has none: a deleted row
-  /// or column, or a removed sheet, does not say what it held.
+  /// or column, a removed sheet, or one in `partial` does not say what it held.
   function invertOp(op) {
+    if (shared.partial.has(op)) {
+      return null;
+    }
     var inverse = Object.assign({}, op);
     switch (op.op) {
       case "setCell":
@@ -470,9 +475,28 @@
     return null;
   }
 
+  /// Suspends the open editor for @p ops, null for ones that are not known.
+  /// The function it answers resumes it past the ops that ran.
+  function suspendAll(ops) {
+    var moves =
+      ops === null ||
+      ops.some(function (op) {
+        return /(Rows|Columns|Sheet)$/.test(op.op);
+      });
+    var resumes = editors.map(function (editor) {
+      return editor.suspend(moves);
+    });
+    return function (ran) {
+      resumes.forEach(function (resume) {
+        resume(ran);
+      });
+    };
+  }
+
   /// Applies another participant's @p ops, whole or not at all. The page's
   /// own undo history ends there.
   function applyRemote(ops) {
+    var resume = suspendAll(ops);
     var start = shared.history.length;
     var applied = true;
     shared.remote = true;
@@ -504,6 +528,7 @@
     }
     shared.repaint();
     odr.editing.changed();
+    resume(applied ? ops : []);
     return applied;
   }
 
@@ -560,6 +585,16 @@
   odr.editing.editAt = onActive("editAt");
 
   odr.editing.attach({
+    finish: onEach("finish"),
+    /// What an open editor holds, which the log takes once it closes.
+    pending: function () {
+      return [].concat.apply(
+        [],
+        editors.map(function (editor) {
+          return editor.pending();
+        })
+      );
+    },
     // A cell nothing can commit must keep no overlay open over it.
     disable: onEach("close"),
     operations: function () {
@@ -633,12 +668,12 @@
     },
     rebase: shared.sent.rebase,
     rollback: function (transactions) {
-      editors.forEach(function (editor) {
-        editor.close();
-      });
+      var ops = shared.sent.inverses(transactions);
+      var resume = suspendAll(ops);
       var taken = shared.sent.rollback(transactions);
       shared.repaint();
       odr.editing.changed();
+      resume(ops);
       return taken;
     },
     insertSheet: sheetGesture("insertSheet"),
@@ -666,6 +701,7 @@
     deleteColumns: onActive("deleteColumns"),
     enable: onEach("enable"),
     committed: function () {
+      onEach("takeGiven")();
       // every sheet reads the log it saved, then it goes, then the marks
       editors.forEach(function (editor) {
         editor.committed();
@@ -748,6 +784,10 @@
   /// a write takes them into its history or the edit ends without one.
   var created = null;
   var editingAt = null;
+  /// What the editor opened with, null where that was typed.
+  var opened = null;
+  /// The value of the open editor as `pending` last gave it out, and its text.
+  var given = null;
 
   var STYLE_OPS = ["setCellStyle", "setRowStyle", "setColumnStyle"];
   /// The axis a row or column op moves along.
@@ -772,6 +812,15 @@
   /// The name of the sheet in @p other, as the file spells it.
   function statedName(other) {
     return other.getAttribute("data-odr-sheet-name") || "";
+  }
+
+  /// @p op, noted as partial unless its `from` is the @p whole of what it
+  /// replaced.
+  function noted(op, whole) {
+    if (!whole) {
+      shared.partial.add(op);
+    }
+    return op;
   }
 
   /// Coalesces values and style keys by position, with later writes winning.
@@ -1166,11 +1215,24 @@
       case "time":
       case "string":
         return before;
-      case "boolean":
-        return { type: "number", number: before.number ? 1 : 0 };
       default:
         return { type: "string", text: before.text || "" };
     }
+  }
+
+  function valueBefore(column, row) {
+    return fromValue(
+      sheetApi.valueAt(column, row),
+      formulaOf(sheetApi.cellAt(column, row))
+    );
+  }
+
+  /// Whether the cell at a position holds @p value already.
+  function holds(column, row, value) {
+    var formula = formulaOf(sheetApi.cellAt(column, row)).formula;
+    return value.type === "formula"
+      ? formula === value.formula
+      : formula === null && same(sheetApi.valueAt(column, row), value);
   }
 
   /// The formula a cell states, and what it reads, both null for none.
@@ -1189,15 +1251,62 @@
     }
   }
 
-  /// Writes @p value at a position: the cell shows it, and the op joins the
-  /// log beside the value it replaced. A formula value states its expression
-  /// in the syntax of the file, and shows nothing until it is computed. The
-  /// rows and columns @p made for the cell go with its undo.
+  /// Writes @p value at a position as one step. False where that changes
+  /// nothing.
   function write(column, row, value, made) {
+    var step = change(column, row, value, made);
+    if (step !== null) {
+      recordSteps([step]);
+    }
+    return step !== null;
+  }
+
+  /// Joins what is already on the page to the log as one entry.
+  function recordOps(ops, undo, redo) {
+    shared.record({
+      sheet: sheet,
+      table: table,
+      replay: replay,
+      ops: ops,
+      undo: undo,
+      redo: redo,
+    });
+    shared.repaint();
+    odr.editing.changed();
+  }
+
+  /// Joins @p steps, already on the page, to the log as one.
+  function recordSteps(steps) {
+    recordOps(
+      steps.map(function (step) {
+        return step.op;
+      }),
+      function () {
+        sheetApi.together(function () {
+          steps.slice().reverse().forEach(function (step) {
+            step.undo();
+          });
+        });
+      },
+      function () {
+        sheetApi.together(function () {
+          steps.forEach(function (step) {
+            step.redo();
+          });
+        });
+      }
+    );
+  }
+
+  /// Shows @p value at a position. The step it is, with the value it replaced
+  /// in its op; null where nothing changes. A formula value states its
+  /// expression in the syntax of the file, and shows nothing until it is
+  /// computed. The rows and columns @p made for the cell go with its undo.
+  function change(column, row, value, made) {
     var cell = sheetApi.cellAt(column, row);
     var before = sheetApi.valueAt(column, row);
-    if (cell === null || before === null) {
-      return false;
+    if (cell === null || before === null || holds(column, row, value)) {
+      return null;
     }
     // the log replays from the formulas the file states
     readersOf();
@@ -1215,12 +1324,6 @@
             ),
           }
         : { formula: null, reads: null };
-    if (
-      formula.formula === formulaBefore.formula &&
-      (formula.formula !== null || same(before, value))
-    ) {
-      return false;
-    }
     var shownBefore = shownValue(cell, column, row);
     var shown = value.type === "formula" ? { type: "empty" } : value;
     var computedBefore = computed.get(cell);
@@ -1241,24 +1344,25 @@
     }
 
     if (!apply(formula, shown, undefined)) {
-      return false;
+      return null;
     }
-    var op = {
-      op: "setCell",
-      sheet: sheet,
-      column: column,
-      row: row,
-      from: fromValue(before, formulaBefore),
-      value: value,
-    };
+    var op = noted(
+      {
+        op: "setCell",
+        sheet: sheet,
+        column: column,
+        row: row,
+        from: fromValue(before, formulaBefore),
+        value: value,
+      },
+      // `setCell` states no boolean and no error
+      formulaBefore.formula !== null || shownBefore.type === before.type
+    );
     if (formula.formula !== null) {
       written.set(op, { cell: cell, reads: formula.reads });
     }
-    shared.record({
-      sheet: sheet,
-      table: table,
-      replay: replay,
-      ops: [op],
+    return {
+      op: op,
       undo: function () {
         apply(formulaBefore, shownBefore, computedBefore);
         if (made) {
@@ -1271,10 +1375,27 @@
         }
         apply(formula, shown, undefined);
       },
+    };
+  }
+
+  /// Empties the selected cells as one step. A lock on one refuses them all.
+  function clearCells() {
+    var cells = sheetApi.selectedCells();
+    var refused = cells.some(function (at) {
+      return refuseAt(at.column, at.row);
     });
-    repaintStale();
-    odr.editing.changed();
-    return true;
+    var steps = [];
+    sheetApi.together(function () {
+      (refused ? [] : cells).forEach(function (at) {
+        var step = change(at.column, at.row, { type: "empty" });
+        if (step !== null) {
+          steps.push(step);
+        }
+      });
+    });
+    if (steps.length > 0) {
+      recordSteps(steps);
+    }
   }
 
   /// What each formula cell reads, off `data-odr-reads`. Only the rectangles
@@ -2157,10 +2278,11 @@
         return;
       }
       var at = sheetApi.positionOf(cell);
+      // an undo may bring a deleted cell back
       if (at !== null) {
         sheetApi.showValue(at.column, at.row, before);
+        computed.delete(cell);
       }
-      computed.delete(cell);
     });
   }
 
@@ -2355,6 +2477,7 @@
         : stated !== null
           ? "=" + localized(input)
           : spell(value);
+    opened = typed === null ? overlay.value : null;
     // in the page first, so `place` can measure the lines it holds
     document.body.appendChild(overlay);
     place(cell);
@@ -2371,6 +2494,7 @@
 
   function close() {
     var input = overlay;
+    given = null;
     overlay = null;
     editingAt = null;
     odr.editing.selectionMoved();
@@ -2383,6 +2507,52 @@
     }
   }
 
+  function untouched() {
+    return overlay.value === opened;
+  }
+
+  /// Where @p ops move the position @p at of a cell that is made for the
+  /// editor alone. Null where it goes, or where the ops are not known.
+  function movedBy(ops, at) {
+    if (ops === null) {
+      return null;
+    }
+    var to = { column: at.column, row: at.row };
+    ops.forEach(function (op) {
+      var axis = STRUCTURE_OPS[op.op];
+      if (axis !== undefined && op.sheet === sheet && to[axis] !== null) {
+        to[axis] = movedIndex(op, to[axis]);
+      }
+    });
+    return to.column === null || to.row === null ? null : to;
+  }
+
+  /// Takes an open editor away while another participant's edit @p moves the
+  /// cells, or while its own cell is made for it alone. The function it
+  /// answers opens it again where the ops moved it to.
+  function suspend(moves) {
+    if (overlay === null || (!moves && created === null)) {
+      return function () {};
+    }
+    var at = editingAt;
+    var cell = created === null ? sheetApi.cellAt(at.column, at.row) : null;
+    var typed = untouched() ? null : overlay.value;
+    var from = overlay.selectionStart;
+    var end = overlay.selectionEnd;
+    close();
+    return function (ops) {
+      var to = cell === null ? movedBy(ops, at) : sheetApi.positionOf(cell);
+      if (
+        to !== null &&
+        table.isConnected &&
+        edit(to.column, to.row, typed) &&
+        typed !== null
+      ) {
+        overlay.setSelectionRange(from, end);
+      }
+    };
+  }
+
   /// Ends an open edit: what it holds is committed, and a refused formula is
   /// dropped rather than left in an overlay nothing focuses again.
   function finish() {
@@ -2391,49 +2561,98 @@
     }
   }
 
+  /// The value the editor holds. Null for a formula the page cannot take,
+  /// which @p refused tells of: past the scope, without the evaluator, and
+  /// where it does not parse.
+  function typedValue(refused) {
+    var text = overlay.value;
+    var at = editingAt;
+    if (text.charAt(0) !== "=") {
+      return parse(text);
+    }
+    if (odr.editing.scope() === "paragraph") {
+      refused("outOfScope", at.column, at.row);
+      return null;
+    }
+    if (formulas === null || formulas.module === null) {
+      refused("formulaInput", at.column, at.row);
+      return null;
+    }
+    var expression = formulas.module.toFile(
+      delocalized(text.slice(1)),
+      formulas.syntax,
+      formulas.locale
+    );
+    if (expression === null) {
+      refused("formulaInvalid", at.column, at.row);
+      return null;
+    }
+    return { type: "formula", formula: expression };
+  }
+
+  /// The op that would commit the open editor, for a save that does not wait
+  /// for it. The page stays as it is, so Escape still drops what is typed.
+  function pending() {
+    given = null;
+    // a save tells of nothing, since the text may not be finished
+    var value =
+      overlay === null || untouched() ? null : typedValue(function () {});
+    if (value === null || holds(editingAt.column, editingAt.row, value)) {
+      return [];
+    }
+    given = { text: overlay.value, value: value };
+    return [
+      {
+        op: "setCell",
+        sheet: sheet,
+        column: editingAt.column,
+        row: editingAt.row,
+        from: valueBefore(editingAt.column, editingAt.row),
+        value: value,
+      },
+    ];
+  }
+
+  /// Writes what a save took from the open editor, which stays open.
+  function takeGiven() {
+    if (given === null) {
+      return;
+    }
+    var taken = given;
+    given = null;
+    opened = taken.text;
+    if (write(editingAt.column, editingAt.row, taken.value, created)) {
+      created = null;
+    }
+  }
+
   /// Commits what is typed and moves the pin by (@p columns, @p rows). A
-  /// formula the page cannot take is refused rather than written, and leaves
-  /// the editor open: past the scope, without the evaluator, and where it
-  /// does not parse.
+  /// refused formula leaves the editor open.
   function commit(columns, rows) {
     if (overlay === null) {
       return false;
     }
-    var text = overlay.value;
     var at = editingAt;
-    var value = null;
-    if (text.charAt(0) === "=") {
-      if (odr.editing.scope() === "paragraph") {
-        refuse("outOfScope", at.column, at.row);
-        return false;
-      }
-      if (formulas === null || formulas.module === null) {
-        refuse("formulaInput", at.column, at.row);
-        return false;
-      }
-      var expression = formulas.module.toFile(
-        delocalized(text.slice(1)),
-        formulas.syntax,
-        formulas.locale
-      );
-      if (expression === null) {
-        refuse("formulaInvalid", at.column, at.row);
-        return false;
-      }
-      value = { type: "formula", formula: expression };
+    var typed = !untouched();
+    var value = typed ? typedValue(refuse) : null;
+    if (typed && value === null) {
+      return false;
     }
     var made = created;
     created = null;
     close();
-    if (
-      !write(at.column, at.row, value !== null ? value : parse(text), made) &&
-      made !== null
-    ) {
+    if (!(typed && write(at.column, at.row, value, made)) && made !== null) {
       sheetApi.unmaterialize(made);
     }
-    if (!sheetApi.pin({ column: at.column + columns, row: at.row + rows })) {
-      sheetApi.pin({ column: at.column, row: at.row });
-      refuseCut(at.column + columns, at.row + rows);
+    sheetApi.pin(at);
+    if (columns !== 0 || rows !== 0) {
+      var next = {
+        column: at.column + columns,
+        row: rows === 0 ? at.row : sheetApi.rowBeside(at.row, rows),
+      };
+      if (!sheetApi.goToCell(next.column, next.row)) {
+        refuseCut(next.column, next.row);
+      }
     }
     return true;
   }
@@ -2443,6 +2662,10 @@
   function overlayKey(event) {
     // Typing is the overlay's, not the sheet's underneath it.
     event.stopPropagation();
+    // the key is the input method's; WebKit tells by the code alone
+    if (event.isComposing || event.keyCode === 229) {
+      return;
+    }
     if (event.key === "Escape") {
       close();
     } else if (
@@ -2491,15 +2714,27 @@
     }
 
     var at = sheetApi.pinned();
-    if (at === null || at.column === null || at.row === null) {
+    var clears = event.key === "Delete" || event.key === "Backspace";
+    if (at === null) {
+      return;
+    }
+    // a pinned header names no one cell
+    if (
+      (at.column === null || at.row === null) &&
+      (!clears || odr.editing.scope() === "paragraph")
+    ) {
       return;
     }
 
     if (event.key === "Enter" || event.key === "F2") {
       edit(at.column, at.row, null);
-    } else if (event.key === "Delete" || event.key === "Backspace") {
-      if (!refuseAt(at.column, at.row)) {
-        write(at.column, at.row, { type: "empty" });
+    } else if (clears) {
+      if (odr.editing.scope() === "paragraph") {
+        if (!refuseAt(at.column, at.row)) {
+          write(at.column, at.row, { type: "empty" });
+        }
+      } else {
+        clearCells();
       }
     } else if (event.key.length === 1) {
       edit(at.column, at.row, event.key);
@@ -2886,13 +3121,20 @@
       return null;
     }
     var pin = sheetApi.pinned();
+    // the first and the last row shown may be neighbours under a sort
+    var rows =
+      range.focus === null
+        ? sheetApi.selectedRows().sort(function (a, b) {
+            return a - b;
+          })
+        : [];
     var anchor =
       range.focus === null
-        ? { column: range.columns[0], row: range.rows[0] }
+        ? { column: range.columns[0], row: rows[0] }
         : { column: pin.column, row: pin.row };
     var focus =
       range.focus === null
-        ? { column: range.columns[1], row: range.rows[1] }
+        ? { column: range.columns[1], row: rows[rows.length - 1] }
         : range.focus;
     return {
       sheet: sheet,
@@ -3173,15 +3415,21 @@
     var pin = sheetApi.pinned();
     var header = pin.row === null || pin.column === null;
     if (header) {
-      ops.push(
-        styleOp(
-          pin.row === null ? "setColumnStyle" : "setRowStyle",
-          pin.column,
-          pin.row,
-          style,
-          before(cells[0].cell)
-        )
+      var op = styleOp(
+        pin.row === null ? "setColumnStyle" : "setRowStyle",
+        pin.column,
+        pin.row,
+        style,
+        before(cells[0].cell)
       );
+      // `from` is one style for all of the cells
+      var uniform = cells.every(function (at) {
+        var held = before(at.cell);
+        return Object.keys(op.from).every(function (key) {
+          return held[key] === op.from[key];
+        });
+      });
+      ops.push(noted(op, uniform));
     } else {
       cells.forEach(function (at) {
         ops.push(styleOp("setCellStyle", at.column, at.row, style, before(at.cell)));
@@ -3204,9 +3452,7 @@
       rows.add(at.row);
     });
     var reflow = function () {
-      rows.forEach(function (row) {
-        sheetApi.reflow(row);
-      });
+      sheetApi.reflowRows(Array.from(rows));
     };
     shared.record({
       sheet: sheet,
@@ -3270,7 +3516,15 @@
     var range = sheetApi.selection();
     var span = range === null ? null : axis === "row" ? range.rows : range.columns;
     var index = span === null ? null : after ? span[1] + 1 : span[0];
-    var count = span === null ? 0 : span[1] - span[0] + 1;
+    var rows = axis === "row" ? sheetApi.selectedRows() : [];
+    var count =
+      span === null
+        ? 0
+        : axis === "row"
+          ? rows.length
+          : insert
+            ? span[1] - span[0] + 1
+            : Math.min(span[1] + 1, sheetApi.extent().columns) - span[0];
     // the grid past the content is empty: nothing moves, nothing to record
     if (
       index !== null &&
@@ -3278,13 +3532,18 @@
     ) {
       return true;
     }
-    if (index !== null && cutsArray(axis, index, count, insert)) {
-      var refused = { sheet: sheet };
-      refused[axis] = index;
-      odr.editing.refuse("unsupportedEdit", refused);
-      return false;
-    }
-    if (index === null || !moveLines(axis, insert, index, count)) {
+    var runs =
+      insert || axis === "column" || index === null
+        ? [{ index: index, count: count }]
+        : runsOf(
+            rows.filter(function (row) {
+              return !sheetApi.inGrid(0, row);
+            })
+          );
+    var cuts = runs.some(function (run) {
+      return run.index !== null && cutsArray(axis, run.index, run.count, insert);
+    });
+    if (count < 1 || cuts || !moveLines(axis, insert, runs, after)) {
       var detail = { sheet: sheet };
       detail[axis] = index;
       odr.editing.refuse("unsupportedEdit", detail);
@@ -3294,33 +3553,73 @@
     return true;
   }
 
-  /// Inserts or deletes @p count rows or columns at @p index as one step.
-  function moveLines(axis, insert, index, count) {
+  /// @p rows as runs of neighbours, the last one first, so that deleting one
+  /// moves none of the others.
+  function runsOf(rows) {
+    var runs = [];
+    rows
+      .slice()
+      .sort(function (one, other) {
+        return other - one;
+      })
+      .forEach(function (row) {
+        var run = runs[runs.length - 1];
+        if (run !== undefined && run.index === row + 1) {
+          run.index = row;
+          run.count += 1;
+        } else {
+          runs.push({ index: row, count: 1 });
+        }
+      });
+    return runs;
+  }
+
+  /// Inserts or deletes the rows or columns of @p runs as one step.
+  function moveLines(axis, insert, runs, after) {
     shared.captureFormulas();
-    var plural = axis === "row" ? "Rows" : "Columns";
-    var taken = sheetApi[(insert ? "insert" : "delete") + plural](index, count);
+    var index = runs[0].index;
+    var count = runs[0].count;
+    var taken;
+    if (axis === "column") {
+      taken = insert
+        ? sheetApi.insertColumns(index, count)
+        : sheetApi.deleteColumns(index, count);
+    } else if (insert) {
+      taken = sheetApi.insertRows(index, count, after);
+      taken = taken === null ? null : [{ index: index, rows: taken }];
+    } else {
+      taken = sheetApi.deleteRuns(runs);
+    }
     if (taken === null) {
       return false;
     }
-    var op = { op: (insert ? "insert" : "delete") + plural, sheet: sheet };
-    op[axis] = index;
-    op.count = count;
     var takeOut = function () {
-      sheetApi["delete" + plural](index, count);
+      if (axis === "column") {
+        sheetApi.deleteColumns(index, count);
+      } else {
+        sheetApi.deleteRuns(runs);
+      }
     };
     var putBack = function () {
-      sheetApi["restore" + plural](index, taken);
+      if (axis === "column") {
+        sheetApi.restoreColumns(index, taken);
+      } else {
+        sheetApi.restoreRuns(taken, after);
+      }
     };
-    shared.record({
-      sheet: sheet,
-      table: table,
-      replay: replay,
-      ops: [op],
-      undo: insert ? takeOut : putBack,
-      redo: insert ? putBack : takeOut,
-    });
-    shared.repaint();
-    odr.editing.changed();
+    recordOps(
+      runs.map(function (run) {
+        var op = {
+          op: (insert ? "insert" : "delete") + (axis === "row" ? "Rows" : "Columns"),
+          sheet: sheet,
+        };
+        op[axis] = run.index;
+        op.count = run.count;
+        return op;
+      }),
+      insert ? takeOut : putBack,
+      insert ? putBack : takeOut
+    );
     return true;
   }
 
@@ -3351,14 +3650,15 @@
   function applyOp(op) {
     var axis = STRUCTURE_OPS[op.op];
     if (axis !== undefined) {
-      close();
       readersOf();
       // the grid past the content is empty: nothing moves
       var index = op[axis];
       if (axis === "row" ? sheetApi.inGrid(0, index) : sheetApi.inGrid(index, 0)) {
         return true;
       }
-      return moveLines(axis, op.op.indexOf("insert") === 0, index, op.count);
+      return moveLines(axis, op.op.indexOf("insert") === 0, [
+        { index: index, count: op.count },
+      ]);
     }
     if (op.op === "setCell") {
       if (op.value.type === "formula" && (formulas === null || formulas.module === null)) {
@@ -3378,24 +3678,17 @@
       }
     }
     if (op.op === "setCell") {
-      if (editingAt !== null && editingAt.column === op.column && editingAt.row === op.row) {
-        close();
-      }
       if (write(op.column, op.row, op.value, made)) {
         return true;
       }
       // nothing written is right only where the cell holds the value already
-      var cell = sheetApi.cellAt(op.column, op.row);
-      var holds =
-        cell !== null &&
-        (op.value.type === "formula"
-          ? formulaOf(cell).formula === op.value.formula
-          : formulaOf(cell).formula === null &&
-            same(sheetApi.valueAt(op.column, op.row), op.value));
+      var held =
+        sheetApi.cellAt(op.column, op.row) !== null &&
+        holds(op.column, op.row, op.value);
       if (made !== null) {
         sheetApi.unmaterialize(made);
       }
-      return holds;
+      return held;
     }
     paintCells(cellsOf(op), op.style, [op]);
     if (made !== null) {
@@ -3483,6 +3776,9 @@
       sheet = index;
     },
     finish: finish,
+    pending: pending,
+    takeGiven: takeGiven,
+    suspend: suspend,
     apply: applyOp,
     presence: presence,
     resolveSelection: resolveSelection,

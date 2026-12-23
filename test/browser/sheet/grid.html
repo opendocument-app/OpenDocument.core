@@ -142,9 +142,10 @@
       check("undo takes the columns away", odr.editing.undo() === true && odr.sheet.extent().columns === 3 && document.querySelectorAll(".odr-sheet-column-header").length === 3);
 
       odr.goToCell(1, 6);
+      var count = ops().length;
       press(document.body, "z");
       check("an edit far below makes every row up to it", editor() !== null && odr.sheet.extent().rows === 7);
-      var count = ops().length;
+      check("a save meanwhile takes what is typed", ops().length === count + 1 && ops()[count].row === 6 && ops()[count].value.text === "z", ops());
       press(editor(), "Escape");
       check("an edit left without a write takes them away", editor() === null && odr.sheet.extent().rows === 4 && ops().length === count, odr.sheet.extent());
       check("and keeps the empty cell pinned", JSON.stringify(pinned()) === '{"column":1,"row":6,"empty":true}', pinned());

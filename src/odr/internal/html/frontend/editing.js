@@ -195,6 +195,16 @@
           inverse: inverse,
         });
       },
+      /// The ops `rollback` of @p transactions runs, null where one has none.
+      inverses: function (transactions) {
+        return sent.reduceRight(function (ops, entry) {
+          return transactions.indexOf(entry.transaction) === -1
+            ? ops
+            : ops === null || entry.inverse === null
+              ? null
+              : ops.concat(entry.inverse);
+        }, []);
+      },
       /// Takes back what the refused @p transactions sent, newest first. False
       /// where one has no inverse past another participant's edit.
       rollback: function (transactions) {
@@ -1049,6 +1059,8 @@
     },
     disable: function () {
       if (editing) {
+        // while an editor still takes what is open
+        tell("finish");
         editing = false;
         setTool(null);
         tell("disable");
@@ -1411,7 +1423,13 @@
     /// version is what the library takes; a check page asserts it, because
     /// nothing else here would notice the two drifting apart.
     getOperations: function () {
-      return JSON.stringify({ version: 3, ops: operations() });
+      var ops = operations();
+      editors.forEach(function (editor) {
+        if (editor.pending !== undefined) {
+          ops = ops.concat(editor.pending());
+        }
+      });
+      return JSON.stringify({ version: 3, ops: ops });
     },
 
     /// False where no editor has an edit to take back.

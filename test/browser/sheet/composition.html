@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet fixture: a composition</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="build-sheet.js"></script>
+  </head>
+  <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts" data-odr-formula-syntax="opendocument">
+    <script>
+      buildSheet(0, [["a1", "b1"], ["a2", "b2"]]);
+    </script>
+    <div id="report"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="sheet-editing.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      // `check-composition.cjs` drives it
+      odr.editing.enable();
+      check("loads", odr.editing.isEnabled());
+    </script>
+  </body>
+</html>
