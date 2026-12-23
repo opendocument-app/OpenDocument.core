@@ -160,6 +160,17 @@
           transaction: transaction,
           takeBack: takeBack,
           inverse: inverseOf(ops, invert),
+          ops: ops,
+        });
+      },
+      /// Whether an unanswered transaction puts in the element @p id.
+      inserted: function (id) {
+        return sent.some(function (entry) {
+          return entry.ops.some(function (op) {
+            return (
+              /^insert(?!Text$)/.test(op.op) && String(op.id) === id
+            );
+          });
         });
       },
       acknowledged: function (transaction) {
@@ -170,6 +181,7 @@
       /// One take-back for what @p event's transaction sent, its inverse
       /// rewritten past the ops another participant's edit ran as after it.
       rebase: function (event) {
+        var ops = [];
         var inverse = [];
         var at = -1;
         for (var i = sent.length - 1; i >= 0; --i) {
@@ -178,6 +190,7 @@
               inverse === null || sent[i].inverse === null
                 ? null
                 : inverse.concat(sent[i].inverse);
+            ops = sent[i].ops.concat(ops);
             sent.splice(i, 1);
             at = i;
           }
@@ -193,6 +206,7 @@
           transaction: event.transaction,
           takeBack: null,
           inverse: inverse,
+          ops: ops,
         });
       },
       /// The ops `rollback` of @p transactions runs, null where one has none.
@@ -217,6 +231,9 @@
               entry.takeBack();
             } else if (entry.inverse === null || !apply(entry.inverse)) {
               taken = false;
+            }
+            if (entry.inverse !== null) {
+              movePeers(entry.inverse);
             }
           }
         }

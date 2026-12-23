@@ -20,6 +20,12 @@
 
   var root = document.body;
 
+  /// What holds the document's elements: the page, or the source a view
+  /// projects.
+  function modelRoot() {
+    return viewAdapter() ? odr.documentView.source : root;
+  }
+
   function viewAdapter() {
     return odr.documentView && odr.documentView.active()
       ? odr.documentView
@@ -31,6 +37,7 @@
     view = view || plainView;
     var before = view.capture(),
       first = done.length;
+    ++held;
     view.begin();
     try {
       return action();
@@ -43,6 +50,23 @@
         }
       }
       view.end();
+      --held;
+      if (held === 0 && unheard) {
+        logChanged();
+      }
+    }
+  }
+
+  // gestures under way, and whether one changed the log: a host hears of a
+  // gesture once, as reading the log takes in all of it
+  var held = 0;
+  var unheard = false;
+
+  function logChanged() {
+    unheard = held > 0;
+    if (!unheard) {
+      odr.editing.changed();
+      markFrames(selectedPage());
     }
   }
 
@@ -396,7 +420,9 @@
   /// that holds a paragraph of its own advances the counter it names.
   function renumber() {
     var counters = {};
-    var items = root.querySelectorAll("div.odr-list-item[data-odr-count]");
+    var items = modelRoot().querySelectorAll(
+      "div.odr-list-item[data-odr-count]"
+    );
     for (var i = 0; i < items.length; ++i) {
       var paragraph = items[i].firstElementChild;
       if (paragraph === null || paragraph.tagName !== "X-P") {
@@ -619,7 +645,7 @@
       return defaultDefinition(list.type);
     }
     var named = Array.prototype.find.call(
-      root.querySelectorAll("div.odr-list[data-odr-list]"),
+      modelRoot().querySelectorAll("div.odr-list[data-odr-list]"),
       function (each) {
         return styleNameOf(each) === list.style;
       }
@@ -654,7 +680,7 @@
       if (from === null) {
         node.parentNode.removeChild(node);
       } else {
-        from.insertBefore(node, at);
+        putBack(from, node, at);
       }
     });
   }
@@ -664,7 +690,7 @@
     var at = node.nextSibling;
     from.removeChild(node);
     listLog.push(function () {
-      from.insertBefore(node, at);
+      putBack(from, node, at);
     });
   }
 
@@ -1007,7 +1033,7 @@
     var family = definitionOf(top).family;
     var own = Array.prototype.find.call(top.children, itemCounted);
     var counter = own === undefined ? undefined : countOf(own).counter;
-    var lists = root.querySelectorAll("div.odr-list[data-odr-list]");
+    var lists = modelRoot().querySelectorAll("div.odr-list[data-odr-list]");
     for (var i = 0; i < lists.length && lists[i] !== top; ++i) {
       var first = definitionOf(lists[i]).levels[0];
       if (first !== undefined && isOrdered(first.format)) {
@@ -1035,7 +1061,9 @@
       .pop();
     var counter = countOf(last).counter;
     var from = countOf(item).counter;
-    var items = root.querySelectorAll("div.odr-list-item[data-odr-count]");
+    var items = modelRoot().querySelectorAll(
+      "div.odr-list-item[data-odr-count]"
+    );
     var after = false;
     for (var i = 0; i < items.length; ++i) {
       after = after || items[i] === item;
@@ -1122,7 +1150,9 @@
         var kind = function (at) {
           return isOrdered(at.format) === (label.bullet === undefined);
         };
-        var lists = root.querySelectorAll("div.odr-list[data-odr-list]");
+        var lists = modelRoot().querySelectorAll(
+          "div.odr-list[data-odr-list]"
+        );
         Array.prototype.filter.call(lists, reaches).forEach(function (list) {
           var own = Object.assign({}, definitionOf(list));
           if (kind(own.levels[level])) {
@@ -1196,6 +1226,8 @@
       ops: [op],
       apply: function () {
         listLog = [];
+        // a redo of the change before may have made it anew
+        var item = itemOf(paragraph);
         var top = topListOf(paragraph);
         var levels = definitionOf(top).levels;
         if (start !== null) {
@@ -1252,9 +1284,48 @@
       step.revert();
       done.splice(done.lastIndexOf(step), 1);
     });
-    odr.editing.changed();
-    markFrames(selectedPage());
+    logChanged();
     return step;
+  }
+
+  /// The ids of what @p step put in, as the session may restore those; none
+  /// without a session.
+  function madeBy(step) {
+    return !odr.editing.isConnected()
+      ? []
+      : step.ops
+          .map(invertOp)
+          .filter(function (op) {
+            return op !== null && /^remove(Element|Slide)$/.test(op.op);
+          })
+          .map(function (op) {
+            return op.op === "removeSlide" ? op.page : op.id;
+          });
+  }
+
+  function takeBack(step) {
+    var made = madeBy(step).map(function (id) {
+      var element =
+        addressed(id) ||
+        document.querySelector('[data-odr-page="' + id + '"]');
+      if (element !== null) {
+        leaving(element);
+      }
+      return { id: id, element: element };
+    });
+    step.revert();
+    made.forEach(function (each) {
+      if (each.element !== null && each.element.parentNode === null) {
+        removed.set(String(each.id), each.element);
+      }
+    });
+  }
+
+  function applyAgain(step) {
+    step.apply();
+    madeBy(step).forEach(function (id) {
+      removed.delete(String(id));
+    });
   }
 
   // ------------------------------------------------------------- streaming
@@ -1336,19 +1407,28 @@
     }
   }
 
-  // what another participant removed, by id, for its restore
-  var removedRemotely = new Map();
+  // what the page took away, by id: a restore puts that back, not a copy
+  var removed = new Map();
 
   /// The element @p id names in the model, the page or the source a view
   /// projects; null where there is none.
   function addressed(id) {
-    var model = viewAdapter() ? odr.documentView.source : root;
-    return model.querySelector('[data-odr-id="' + String(id) + '"]');
+    return modelRoot().querySelector('[data-odr-id="' + String(id) + '"]');
   }
 
-  /// The element @p id names in the model; throws where there is none.
+  /// The element @p id names in the model, or in what the page took away: the
+  /// session may have ordered an edit there first. Throws where there is none.
   function byId(id) {
     var found = addressed(id);
+    removed.forEach(function (element) {
+      // what a merge left of a paragraph holds nothing the session knows
+      if (found === null && element.odrRemovedFrom.moved === undefined) {
+        found =
+          element.getAttribute("data-odr-id") === String(id)
+            ? element
+            : element.querySelector('[data-odr-id="' + String(id) + '"]');
+      }
+    });
     if (found === null) {
       throw new Error("no element " + id);
     }
@@ -1428,21 +1508,8 @@
         return op.after !== undefined
           ? insertAnnotation(byId(op.after), "after", op, op.id)
           : insertAnnotation(byId(op.before), "before", op, op.id);
-      case "removeElement": {
-        var element = byId(op.id);
-        var removal = removeElement(element);
-        return {
-          ops: removal.ops,
-          apply: function () {
-            removal.apply();
-            removedRemotely.set(String(op.id), element);
-          },
-          revert: function () {
-            removedRemotely.delete(String(op.id));
-            removal.revert();
-          },
-        };
-      }
+      case "removeElement":
+        return removeElement(attached(byId(op.id)));
       case "restoreElement":
         return restoreStep(op.id);
       case "insertParagraph":
@@ -1450,43 +1517,10 @@
       case "splitParagraph": {
         var paragraph = byId(op.paragraph);
         var after = op.after === undefined ? null : byId(op.after);
-        var back = removedRemotely.get(String(op.id));
-        var split = splitParagraph(paragraph, after, op.id);
-        if (back === undefined) {
-          return split;
-        }
-        // the paragraph a merge took returns as it was, not as a copy
-        var shell = [];
-        var tail = null;
-        return {
-          ops: split.ops,
-          apply: function () {
-            split.apply();
-            tail = split.tail;
-            tail.parentNode.insertBefore(back, tail);
-            shell = Array.prototype.slice.call(back.childNodes);
-            shell.forEach(function (node) {
-              back.removeChild(node);
-            });
-            while (tail.firstChild !== null) {
-              back.appendChild(tail.firstChild);
-            }
-            tail.parentNode.removeChild(tail);
-            removedRemotely.delete(String(op.id));
-          },
-          revert: function () {
-            back.parentNode.insertBefore(tail, back);
-            while (back.firstChild !== null) {
-              tail.appendChild(back.firstChild);
-            }
-            shell.forEach(function (node) {
-              back.appendChild(node);
-            });
-            back.parentNode.removeChild(back);
-            removedRemotely.set(String(op.id), back);
-            split.revert();
-          },
-        };
+        var back = removed.get(String(op.id));
+        return back === undefined
+          ? splitParagraph(paragraph, after, op.id)
+          : unmergeParagraph(paragraph, after, back);
       }
       case "mergeParagraph": {
         var merged = byId(op.paragraph);
@@ -1494,19 +1528,16 @@
         if (paragraphAfter(merged) !== next) {
           throw new Error("element " + op.next + " does not follow");
         }
-        var merge = mergeParagraph(merged);
-        return {
-          ops: merge.ops,
-          apply: function () {
-            merge.apply();
-            removedRemotely.set(String(op.next), next);
-          },
-          revert: function () {
-            removedRemotely.delete(String(op.next));
-            merge.revert();
-          },
-        };
+        return mergeParagraph(merged);
       }
+      case "insertSlide":
+        return slideInsertion(op.index, op.layout, op);
+      case "removeSlide":
+        return slideRemoval(attached(pageById(op.page)));
+      case "moveSlide":
+        return slideMove(attached(pageById(op.page)), op.index);
+      case "insertTextBox":
+        return textBoxInsertion(pageById(op.page), op, op);
       case "setTextStyle":
         return setRunStyle(byId(op.id), op.style);
       case "setParagraphStyle":
@@ -1557,20 +1588,29 @@
 
   /// The slide or drawing page of id @p id.
   function pageById(id) {
-    var page = document.querySelector('[data-odr-page="' + id + '"]');
-    if (page === null) {
+    var page =
+      document.querySelector('[data-odr-page="' + id + '"]') ||
+      removed.get(String(id));
+    if (page === undefined || !page.hasAttribute("data-odr-page")) {
       throw new Error("no page " + id);
     }
     return page;
   }
 
-  /// Puts back what another participant removed, the element @p id names or
-  /// one that holds it.
+  function attached(element) {
+    if (element.parentNode === null) {
+      throw new Error("the page took that element away already");
+    }
+    return element;
+  }
+
+  /// Puts back what the page took away, the element @p id names or one that
+  /// holds it.
   function restoreStep(id) {
     var key = String(id);
-    var element = removedRemotely.get(key);
+    var element = removed.get(key);
     if (element === undefined) {
-      removedRemotely.forEach(function (candidate, candidateKey) {
+      removed.forEach(function (candidate, candidateKey) {
         if (
           element === undefined &&
           candidate.querySelector('[data-odr-id="' + key + '"]') !== null
@@ -1580,28 +1620,33 @@
         }
       });
     }
-    if (element === undefined || element.odrRemovedFrom === undefined) {
+    if (element === undefined) {
       throw new Error("no removed element " + id);
     }
-    var from = element.odrRemovedFrom;
-    var styled = from.styled || null;
+    var styled = element.odrRemovedFrom.styled;
+    var paragraph = null;
     return {
       ops: [],
       apply: function () {
-        putBack(from.parent, element, from.next);
+        putReturning(element);
+        paragraph = element.nodeName === "X-P" ? null : paragraphOf(element);
         if (styled !== null) {
-          from.parent.insertBefore(styled, element.nextSibling);
-          refreshLineBox(paragraphOf(element));
+          element.parentNode.insertBefore(styled, element.nextSibling);
         }
-        removedRemotely.delete(key);
+        if (paragraph !== null) {
+          refreshLineBox(paragraph);
+        }
+        removed.delete(key);
       },
       revert: function () {
         element.parentNode.removeChild(element);
         if (styled !== null) {
           styled.parentNode.removeChild(styled);
-          refreshLineBox(paragraphOf(from.parent));
         }
-        removedRemotely.set(key, element);
+        if (paragraph !== null) {
+          refreshLineBox(paragraph);
+        }
+        removed.set(key, element);
       },
     };
   }
@@ -1610,6 +1655,8 @@
   /// all. The page's own undo history ends there.
   function applyRemote(ops) {
     dropPending();
+    // its offset may not hold any more
+    composedMark = null;
     return withView(function () {
       var applied = [];
       try {
@@ -1679,32 +1726,22 @@
     return copy;
   }
 
-  /// Whether @p op names @p id in any of its fields.
-  function names(op, id) {
-    return (
-      op.id === id ||
-      op.after === id ||
-      op.before === id ||
-      op.parent === id ||
-      op.paragraph === id ||
-      op.page === id
-    );
-  }
+  // the fields an op names an element in
+  var NAMING = ["id", "after", "before", "parent", "paragraph", "page"];
 
   /// The earlier operation of a kind in @p kinds on @p op's run. One of a
   /// kind in @p skips on that run lies between them harmlessly - its text and
   /// its style are independent - but any other operation naming the run
   /// stops the walk: a run put beside it takes what it holds at that moment.
-  function foldable(result, op, kinds, skips) {
-    for (var i = result.length - 1; i >= 0; --i) {
-      var earlier = result[i];
-      if (kinds.indexOf(earlier.op) !== -1 && earlier.id === op.id) {
-        return i;
+  /// @p naming holds where in @p result an element is named, by its id.
+  function foldable(result, naming, op, kinds, skips) {
+    var places = naming.get(op.id) || [];
+    for (var i = places.length - 1; i >= 0; --i) {
+      var earlier = result[places[i]];
+      if (earlier.id === op.id && kinds.indexOf(earlier.op) !== -1) {
+        return places[i];
       }
-      if (skips.indexOf(earlier.op) !== -1 && earlier.id === op.id) {
-        continue;
-      }
-      if (names(earlier, op.id)) {
+      if (earlier.id !== op.id || skips.indexOf(earlier.op) === -1) {
         return -1;
       }
     }
@@ -1756,11 +1793,12 @@
   /// still invertible.
   function coalesce(ops) {
     var result = [];
+    var naming = new Map();
     for (var i = 0; i < ops.length; ++i) {
       var op = ops[i];
       var at = -1;
       if (TEXT_OPS.indexOf(op.op) !== -1) {
-        at = foldable(result, op, ["insertRun"].concat(TEXT_OPS), [
+        at = foldable(result, naming, op, ["insertRun"].concat(TEXT_OPS), [
           "setTextStyle",
         ]);
         if (at !== -1) {
@@ -1774,19 +1812,29 @@
         }
       }
       if (op.op === "setTextStyle") {
-        at = foldable(result, op, ["setTextStyle"], TEXT_OPS);
+        at = foldable(result, naming, op, ["setTextStyle"], TEXT_OPS);
         if (at !== -1) {
           result[at] = withStyle(result[at], op);
           continue;
         }
       }
       if (op.op === "setParagraphStyle") {
-        at = foldable(result, op, ["setParagraphStyle"], []);
+        at = foldable(result, naming, op, ["setParagraphStyle"], []);
         if (at !== -1) {
           result[at] = withStyle(result[at], op);
           continue;
         }
       }
+      NAMING.forEach(function (field) {
+        if (op[field] === undefined) {
+          return;
+        }
+        var places = naming.get(op[field]) || [];
+        if (places[places.length - 1] !== result.length) {
+          places.push(result.length);
+          naming.set(op[field], places);
+        }
+      });
       result.push(op);
     }
     return result;
@@ -2087,12 +2135,22 @@
       element: frame,
       ops: [op],
       apply: function () {
-        page.appendChild(frame);
+        page.insertBefore(frame, given === undefined ? null : unordered(page));
       },
       revert: function () {
         page.removeChild(frame);
       },
     };
+  }
+
+  /// The first child of @p layer that waits for the session's answer: what
+  /// another participant put there lies under it. Null for none.
+  function unordered(layer) {
+    return (
+      Array.prototype.find.call(layer.children, function (child) {
+        return sent.inserted(child.getAttribute("data-odr-id"));
+      }) || null
+    );
   }
 
   /// @p stroke, as `strokeFrame` takes it, on @p layer: a page, or a paragraph,
@@ -2118,9 +2176,12 @@
       element: frame,
       ops: [op],
       apply: function () {
-        var next = onPage ? null : layer.firstChild;
+        var own = given === undefined ? null : unordered(layer);
+        var next = onPage ? own : layer.firstChild;
         // past the lines drawn before, to lie over them
         while (
+          !onPage &&
+          next !== own &&
           next !== null &&
           next.nodeType === 1 &&
           (next.matches(MARKER) || takesNoRoom(next))
@@ -2530,8 +2591,8 @@
     return {
       ops: [{ op: "removeElement", id: idOf(element) }],
       apply: function () {
-        // where it sat, for a restore another participant sends
-        element.odrRemovedFrom = { parent: parent, next: at, styled: styled };
+        leaving(element);
+        removed.set(String(idOf(element)), element);
         parent.removeChild(element);
         if (styled !== null) {
           parent.removeChild(styled);
@@ -2541,6 +2602,7 @@
         }
       },
       revert: function () {
+        removed.delete(String(idOf(element)));
         putBack(parent, element, at);
         if (styled !== null) {
           parent.insertBefore(styled, element.nextSibling);
@@ -2550,6 +2612,44 @@
         }
       },
     };
+  }
+
+  /// Notes where @p element sits, for a restore the session sends.
+  function leaving(element) {
+    var styled = styledLineOf(element);
+    element.odrRemovedFrom = {
+      parent: element.parentNode,
+      next: pastBlanks((styled || element).nextSibling),
+      styled: styled,
+    };
+  }
+
+  /// Puts @p element back where it left, as the core does: ahead of what
+  /// followed it, wherever that went meanwhile. Throws where that is gone.
+  function putReturning(element) {
+    var from = element.odrRemovedFrom;
+    while (
+      from.next !== null &&
+      from.next.parentNode === null &&
+      from.next.odrRemovedFrom !== undefined
+    ) {
+      from = from.next.odrRemovedFrom;
+    }
+    var next = from.next;
+    if (next !== null && next.parentNode === null && !isLineBox(next)) {
+      throw new Error("what followed the element is gone");
+    }
+    var parent = next === null ? null : next.parentNode;
+    putBack(parent === null ? from.parent : parent, element, next);
+  }
+
+  /// @p node or the first after it that is no space between elements, which
+  /// stays where it is as an edit moves those.
+  function pastBlanks(node) {
+    while (node !== null && node.nodeType === 3 && !/\S/.test(node.data)) {
+      node = node.nextSibling;
+    }
+    return node;
   }
 
   /// Puts @p element back into @p parent before @p at, or ahead of the line
@@ -2577,12 +2677,15 @@
   }
 
   /// Splits @p element after @p stays - one of its children, or null to move
-  /// all of them - into a copy of itself. The line box is the paragraph's own
-  /// and stays out of the move.
-  function splitLevel(element, stays, id, undoLog) {
-    var copy = shellCopy(element, id);
+  /// all of them - into a copy of itself, the one in @p copies on a redo, as
+  /// later steps hold it. The line box is the paragraph's own and stays out of
+  /// the move.
+  function splitLevel(element, stays, id, undoLog, copies) {
+    var copy = copies.get(element) || shellCopy(element, id);
+    copies.set(element, copy);
     element.parentNode.insertBefore(copy, element.nextSibling);
     undoLog.push(function () {
+      copy.textContent = "";
       copy.parentNode.removeChild(copy);
     });
 
@@ -2621,6 +2724,7 @@
   function splitParagraph(paragraph, after, given) {
     var id = given === undefined ? mint() : given;
     var undoLog = [];
+    var copies = new Map();
     var tail = null;
 
     return {
@@ -2635,12 +2739,12 @@
         while (level !== paragraph) {
           // as the core does: a wrapper with nothing after the cut stays whole
           if (followedByContent(stays)) {
-            splitLevel(level, stays, null, undoLog);
+            splitLevel(level, stays, null, undoLog, copies);
           }
           stays = level;
           level = level.parentNode;
         }
-        tail = splitLevel(paragraph, stays, id, undoLog);
+        tail = splitLevel(paragraph, stays, id, undoLog, copies);
         var unsplit = splitItem(paragraph, tail);
         if (unsplit !== null) {
           undoLog.push(unsplit);
@@ -2656,6 +2760,138 @@
         refreshLineBox(paragraph);
         tail = null;
       },
+    };
+  }
+
+  /// Moves the places of what was taken from the end of @p paragraph and of
+  /// @p next as a merge joins them, @p moved what goes over. Answers what takes
+  /// that back.
+  function rejoin(paragraph, next, moved) {
+    var changes = [];
+    removed.forEach(function (element) {
+      var from = element.odrRemovedFrom;
+      var last = from.next === null || isLineBox(from.next);
+      var first = from.parent === paragraph;
+      if (!last || !(first ? moved.length > 0 : from.parent === next)) {
+        return;
+      }
+      var now = Object.assign({}, from, {
+        parent: paragraph,
+        next: first ? moved[0] : null,
+      });
+      element.odrRemovedFrom = now;
+      changes.push({ element: element, from: from, now: now });
+    });
+    return function () {
+      changes.forEach(function (change) {
+        if (change.element.odrRemovedFrom === change.now) {
+          change.element.odrRemovedFrom = change.from;
+        }
+      });
+    };
+  }
+
+  /// Splits @p paragraph after @p after, or before all of it where that is
+  /// null, into @p back: the paragraph a merge took returns where it was, with
+  /// the lists that left empty.
+  function unmergeParagraph(paragraph, after, back) {
+    var from = back.odrRemovedFrom;
+    var undoLog = [];
+
+    /// @p stays, or the last after it that no op names and the merge did not
+    /// bring: what is left of @p paragraph there.
+    function pastOwn(level, stays) {
+      var node = stays === null ? level.firstChild : stays.nextSibling;
+      while (
+        node !== null &&
+        !isLineBox(node) &&
+        from.moved.indexOf(node) === -1 &&
+        !(
+          node.nodeType === 1 &&
+          (node.hasAttribute("data-odr-id") ||
+            node.querySelector("[data-odr-id]") !== null)
+        )
+      ) {
+        stays = node;
+        node = node.nextSibling;
+      }
+      return stays;
+    }
+
+    function revert() {
+      for (var i = undoLog.length - 1; i >= 0; --i) {
+        undoLog[i]();
+      }
+      undoLog = [];
+      removed.set(String(idOf(back)), back);
+      refreshLineBox(paragraph);
+      renumber();
+    }
+
+    function putHeld(element) {
+      putReturning(element);
+      undoLog.push(function () {
+        element.parentNode.removeChild(element);
+      });
+    }
+
+    return {
+      ops: [],
+      apply: function () {
+        if (from.moved === undefined) {
+          throw new Error("no merge took that paragraph");
+        }
+        var stays = after;
+        var level = after === null ? paragraph : after.parentNode;
+        while (level !== paragraph) {
+          stays = pastOwn(level, stays);
+          if (followedByContent(stays)) {
+            splitLevel(level, stays, null, undoLog, new Map());
+          }
+          stays = level;
+          level = level.parentNode;
+        }
+        stays = pastOwn(paragraph, stays);
+        try {
+          from.holders.forEach(putHeld);
+          putHeld(back);
+          if (paragraphAfter(paragraph) !== back) {
+            throw new Error("the merged paragraph does not follow");
+          }
+        } catch (error) {
+          revert();
+          throw error;
+        }
+        var node = stays === null ? paragraph.firstChild : stays.nextSibling;
+        var moved = [];
+        while (node !== null) {
+          var next = node.nextSibling;
+          if (!isLineBox(node) && !(node.matches && node.matches(MARKER))) {
+            moved.push(node);
+            back.insertBefore(node, lineBoxOf(back));
+          }
+          node = next;
+        }
+        undoLog.push(function () {
+          var box = lineBoxOf(paragraph);
+          moved.forEach(function (each) {
+            paragraph.insertBefore(each, box);
+          });
+        });
+        from.rejoined();
+        removed.delete(String(idOf(back)));
+        // taken from the end of @p paragraph since the merge
+        removed.forEach(function (element) {
+          var left = element.odrRemovedFrom;
+          if (left.parent === paragraph && left.next === moved[0]) {
+            left.next = null;
+          }
+        });
+        refreshLineBox(paragraph);
+        refreshLineBox(back);
+        renumber();
+      },
+      revert: revert,
     };
   }
 
@@ -2691,6 +2927,10 @@
         undoLog.push(function () {
           parent.insertBefore(next, at);
         });
+        leaving(next);
+        var from = next.odrRemovedFrom;
+        from.moved = [];
+        from.holders = [];
 
         var node = next.firstChild;
         while (node !== null) {
@@ -2702,10 +2942,14 @@
               });
             })(node, next, following);
             paragraph.insertBefore(node, paragraph.lastChild);
+            from.moved.push(node);
           }
           node = following;
         }
+        from.rejoined = rejoin(paragraph, next, from.moved);
+        undoLog.push(from.rejoined);
         parent.removeChild(next);
+        removed.set(String(idOf(next)), next);
         // as the core does: the item and the lists that leaves empty go
         var box = parent;
         while (isListBox(box) && box.firstElementChild === null) {
@@ -2714,6 +2958,8 @@
               holder.insertBefore(emptied, after);
             });
           })(box, box.parentNode, box.nextSibling);
+          leaving(box);
+          from.holders.unshift(box);
           var above = box.parentNode;
           above.removeChild(box);
           box = above;
@@ -2724,6 +2970,7 @@
         }
       },
       revert: function () {
+        removed.delete(String(idOf(next)));
         for (var i = undoLog.length - 1; i >= 0; --i) {
           undoLog[i]();
         }
@@ -3064,9 +3311,7 @@
   /// Every run of the view in document order.
   function allRuns() {
     return Array.prototype.slice.call(
-      (viewAdapter() ? odr.documentView.source : root).querySelectorAll(
-        "x-s[data-odr-id]",
-      ),
+      modelRoot().querySelectorAll("x-s[data-odr-id]"),
     );
   }
 
@@ -3287,12 +3532,12 @@
   /// the mark lands on the covered text alone. Answers the range marked, or
   /// null where it cannot be named.
   function markRange(at, style) {
-    var start = at.start;
-    var end = at.end;
-    if (start.run === null || end.run === null) {
+    var start = runFrom(at.start, 1);
+    var end = runFrom(at.end, -1);
+    if (start === null || end === null) {
       return null;
     }
-    if (start.run !== end.run && !coversOnlyText(start.run, end.run)) {
+    if (start.run !== end.run && !coversOnlyText(start, end)) {
       return null;
     }
     if (
@@ -3306,6 +3551,9 @@
     var all = runsBetween(start.run, end.run);
     var from = 0;
     var to = all.length - 1;
+    if (to < 0) {
+      return null;
+    }
     var first = start.run;
     var last = end.run;
     var startOffset = start.offset;
@@ -3343,21 +3591,57 @@
       perform(setRunStyle(runs[i], style));
     }
     return {
-      start: { run: first, offset: 0, paragraph: paragraphOf(first) },
-      end: {
-        run: last,
-        offset: last.textContent.length,
-        paragraph: paragraphOf(last),
-      },
+      start:
+        at.start.run === null
+          ? at.start
+          : { run: first, offset: 0, paragraph: paragraphOf(first) },
+      end:
+        at.end.run === null
+          ? at.end
+          : {
+              run: last,
+              offset: last.textContent.length,
+              paragraph: paragraphOf(last),
+            },
     };
+  }
+
+  /// @p place, or where it is a paragraph without a run the edge of the next
+  /// run on the @p direction side; null where neither names text.
+  function runFrom(place, direction) {
+    if (place.run !== null) {
+      return place;
+    }
+    if (runsOf(place.paragraph).length > 0) {
+      return null;
+    }
+    var side =
+      direction > 0
+        ? Node.DOCUMENT_POSITION_FOLLOWING
+        : Node.DOCUMENT_POSITION_PRECEDING;
+    var beyond = allRuns().filter(function (run) {
+      return (place.paragraph.compareDocumentPosition(run) & side) !== 0;
+    });
+    var run = direction > 0 ? beyond[0] : beyond.pop();
+    return run === undefined
+      ? null
+      : {
+          run: run,
+          offset: direction > 0 ? 0 : run.textContent.length,
+          paragraph: paragraphOf(run),
+        };
   }
 
   /// The runs @p at reaches, for what a toggle or a host's buttons read.
   function coveredRuns(at) {
-    if (at === null || at.start.run === null || at.end.run === null) {
-      return [];
+    if (at === null || isCollapsed(at)) {
+      return at === null || at.start.run === null ? [] : [at.start.run];
     }
-    return runsBetween(at.start.run, at.end.run);
+    var start = runFrom(at.start, 1);
+    var end = runFrom(at.end, -1);
+    return start === null || end === null
+      ? []
+      : runsBetween(start.run, end.run);
   }
 
   // A mark a toggle set on a collapsed caret, waiting for the next typed
@@ -3630,6 +3914,9 @@
       var word = wordAround(at);
       if (word === null) {
         align();
+        if (listed || restarting || relabelling) {
+          reselect(at);
+        }
         pending = pendingApplies(at) ? merged(pending, text) : text;
         pendingAt = at.start;
         reportSelection(true);
@@ -3847,9 +4134,21 @@
 
   /// States @p box, lengths by `setFrameBox` key, on @p frame.
   function setFrameBox(frame, box) {
+    var before = {};
     var from = {};
+    var shown = shownOf(frame);
+    var laidOut = {
+      x: shown.offsetLeft,
+      y: shown.offsetTop,
+      width: shown.offsetWidth,
+      height: shown.offsetHeight,
+    };
     Object.keys(box).forEach(function (key) {
-      from[key] = frame.style[boxProperties[key]];
+      before[key] = frame.style[boxProperties[key]];
+      // the op states a length also where the file leaves it open
+      from[key] = /\d/.test(before[key])
+        ? before[key]
+        : centimetres(laidOut[key]);
     });
     var assign = function (lengths) {
       Object.keys(lengths).forEach(function (key) {
@@ -3862,7 +4161,7 @@
         assign(box);
       },
       revert: function () {
-        assign(from);
+        assign(before);
       },
     };
   }
@@ -3871,9 +4170,13 @@
   var handles = null;
 
   /// Whether @p frame takes a place as well as a size: one the page places
-  /// itself, as on a slide, not one in the flow of the text.
+  /// itself, as on a slide, not one in the flow of the text, nor one an odf
+  /// transform places, which turns it about its corner.
   function isPlaced(frame) {
-    return frame.style.position === "absolute";
+    return (
+      frame.style.position === "absolute" &&
+      !/^0(px)? 0(px)?/.test(frame.style.transformOrigin)
+    );
   }
 
   /// What shows @p element of the model, itself outside a view's pages.
@@ -4107,7 +4410,13 @@
     for (var r = 0; r < table.rows.length; ++r) {
       cells.push.apply(cells, table.rows[r].cells);
     }
-    var next = cells[cells.indexOf(cell) + (back ? -1 : 1)];
+    var by = back ? -1 : 1;
+    var at = cells.indexOf(cell) + by;
+    // a cell may hold no paragraph a caret goes into
+    while (cells[at] !== undefined && cells[at].querySelector("x-p") === null) {
+      at += by;
+    }
+    var next = cells[at];
     if (next === undefined) {
       if (!back) {
         tableGesture(true, true, { after: true });
@@ -4258,9 +4567,17 @@
   /// Selects from the start of @p marked's first run to the end of its last.
   function selectRange(marked) {
     var range = document.createRange();
-    range.setStart(textNodeOf(marked.start.run), 0);
-    var end = textNodeOf(marked.end.run);
-    range.setEnd(end, end.data.length);
+    if (marked.start.run === null) {
+      range.setStart(marked.start.paragraph, 0);
+    } else {
+      range.setStart(textNodeOf(marked.start.run), 0);
+    }
+    if (marked.end.run === null) {
+      range.setEnd(marked.end.paragraph, 0);
+    } else {
+      var end = textNodeOf(marked.end.run);
+      range.setEnd(end, end.data.length);
+    }
     selectSource(range);
   }
 
@@ -4521,12 +4838,21 @@
     return false;
   }
 
-  /// Whether a field lies between the runs @p from and @p to.
-  function fieldBetween(from, to) {
-    var probe = document.createRange();
-    probe.setStartAfter(from);
-    probe.setEndBefore(to);
-    return holdsField(probe);
+  /// What lies between the places @p start and @p end; one without a run is
+  /// its paragraph's edge.
+  function rangeBetween(start, end) {
+    var between = document.createRange();
+    if (start.run === null) {
+      between.setStart(start.paragraph, 0);
+    } else {
+      between.setStartAfter(start.run);
+    }
+    if (end.run === null) {
+      between.setEnd(end.paragraph, end.paragraph.childNodes.length);
+    } else {
+      between.setEndBefore(end.run);
+    }
+    return between;
   }
 
   /// The range an event states, or the selection where it states none - which
@@ -4669,21 +4995,26 @@
       return null;
     }
     if (start.run !== end.run || start.paragraph !== end.paragraph) {
-      // the far end has to be a run, and what lies between has to be text
-      if (start.run === null || end.run === null) {
+      // an end has to be a run or an empty paragraph, and what lies between
+      // has to be text
+      if (!isEndOf(start, end) || !isEndOf(end, start)) {
         return null;
       }
-      if (!coversOnlyText(start.run, end.run)) {
+      if (!coversOnlyText(start, end)) {
         return null;
       }
       // a field would stay while the text around it goes; the boundary alone
       // merges, and a field beside it moves with its paragraph
       if (
-        fieldBetween(start.run, end.run) &&
+        holdsField(rangeBetween(start, end)) &&
         !(text === "" && onlyBoundary(start, end))
       ) {
         return null;
       }
+    }
+
+    if (start.paragraph !== end.paragraph) {
+      return joinOver(start, end, between, text);
     }
 
     if (start.run === null) {
@@ -4716,17 +5047,32 @@
     var tail = end.run.textContent.slice(end.offset);
     perform(setRunText(start.run, head + text));
 
-    if (start.paragraph === end.paragraph) {
-      removeRunsBetween(start.paragraph, start.run, end.run);
-      perform(setRunText(end.run, tail));
-      return caret;
-    }
-
-    // Several paragraphs: what is left of each end joins, and everything
-    // between goes whole.
-    removeRunsBetween(start.paragraph, start.run, null);
-    removeRunsBetween(end.paragraph, null, end.run);
+    removeRunsBetween(start.paragraph, start.run, end.run);
     perform(setRunText(end.run, tail));
+    return caret;
+  }
+
+  /// Whether @p place can end a range that reaches to @p other.
+  function isEndOf(place, other) {
+    return (
+      place.run !== null ||
+      (place.paragraph !== other.paragraph && showsNothing(place.paragraph))
+    );
+  }
+
+  /// `replaceRange` over several paragraphs: what is left of each end joins,
+  /// and what lies @p between goes whole.
+  function joinOver(start, end, between, text) {
+    if (start.run !== null) {
+      var head = start.run.textContent.slice(0, start.offset);
+      perform(setRunText(start.run, head + text));
+      removeRunsBetween(start.paragraph, start.run, null);
+    }
+    if (end.run !== null) {
+      var tail = end.run.textContent.slice(end.offset);
+      removeRunsBetween(end.paragraph, null, end.run);
+      perform(setRunText(end.run, tail));
+    }
 
     // one in a list empties and merges, which takes its item along
     for (var i = 0; i < between.length; ++i) {
@@ -4739,13 +5085,24 @@
     }
     perform(mergeParagraph(start.paragraph));
 
-    return caret;
+    if (start.run !== null) {
+      return {
+        run: start.run,
+        offset: start.offset + text.length,
+        paragraph: start.paragraph,
+      };
+    }
+    // the empty paragraph took what was left of the end
+    var caret = { run: end.run, offset: 0, paragraph: start.paragraph };
+    return text === "" ? caret : replaceRange({ start: caret, end: caret }, text);
   }
 
   /// Whether @p start is the end of a paragraph and @p end the start of the
   /// next, with nothing between them but fields, markers and line boxes.
   function onlyBoundary(start, end) {
     if (
+      start.run === null ||
+      end.run === null ||
       start.paragraph === end.paragraph ||
       paragraphAfter(start.paragraph) !== end.paragraph ||
       end.offset !== 0 ||
@@ -4812,13 +5169,10 @@
     );
   }
 
-  /// Whether everything between @p from and @p to is text, or sits in
-  /// something the range takes away whole.
-  function coversOnlyText(from, to) {
-    var probe = document.createRange();
-    probe.setStartAfter(from);
-    probe.setEndBefore(to);
-    var fragment = probe.cloneContents();
+  /// Whether everything between the places @p start and @p end is text, or
+  /// sits in something the range takes away whole.
+  function coversOnlyText(start, end) {
+    var fragment = rangeBetween(start, end).cloneContents();
     var nodes = fragment.querySelectorAll("*");
     for (var i = 0; i < nodes.length; ++i) {
       if (!reaches(nodes[i], fragment)) {
@@ -4855,17 +5209,31 @@
     return result;
   }
 
+  /// Whether a field sits right before @p place. A paragraph splits after a
+  /// run, so a split there would move the field.
+  function followsField(place) {
+    return (
+      place.run !== null &&
+      place.offset === 0 &&
+      holdsField(besideOf(place.run, -1))
+    );
+  }
+
+  /// Whether a field sits right after @p place.
+  function precedesField(place) {
+    return (
+      place.run !== null &&
+      place.offset === place.run.textContent.length &&
+      holdsField(besideOf(place.run, 1))
+    );
+  }
+
   /// Enter: what the caret covers goes, and the paragraph splits where it
   /// then sits. Answers where the caret lands, which is the head of the new
   /// paragraph.
   function splitAt(at) {
-    // the split goes after a run, so a field right before the caret would
-    // move; refused before anything changes
-    if (
-      at.start.run !== null &&
-      at.start.offset === 0 &&
-      holdsField(besideOf(at.start.run, -1))
-    ) {
+    // refused before anything changes
+    if (followsField(at.start)) {
       return null;
     }
     var caret = replaceRange(at, "");
@@ -5020,19 +5388,35 @@
     return after.length === 0 ? null : { run: after[0], paragraph: next };
   }
 
-  /// The line break between @p run and the run beside it on the
+  /// The line break or picture between @p run and the run beside it on the
   /// @p direction side, nearest to @p run; null where there is none.
-  function lineBreakBeside(run, direction) {
+  function objectBeside(run, direction) {
     var gap = besideOf(run, direction);
-    var breaks = breaksOf(paragraphOf(run)).filter(function (lineBreak) {
-      return gap.intersectsNode(lineBreak);
+    var paragraph = paragraphOf(run);
+    var breaks = breaksOf(paragraph);
+    // one at the paragraph's edge moves along as the boundary goes
+    var beside = direction < 0 ? runBefore(run) : runAfter(run);
+    var inside = beside !== null && beside.paragraph === paragraph;
+    var objects = addressedIn(paragraph).filter(function (element) {
+      return (
+        gap.intersectsNode(element) &&
+        (breaks.indexOf(element) !== -1 ||
+          (inside &&
+            removableWhole(element) &&
+            element.querySelector("img") !== null))
+      );
     });
-    return breaks.length === 0
+    // the frame around a picture comes ahead of what it holds
+    var nearest = objects[direction < 0 ? objects.length - 1 : 0];
+    return nearest === undefined
       ? null
-      : breaks[direction < 0 ? breaks.length - 1 : 0];
+      : objects.find(function (object) {
+          return object.contains(nearest);
+        });
   }
 
-  /// @p place with the line break @p lineBreak for a delete key to take.
+  /// @p place with the line break or picture @p lineBreak for a delete key to
+  /// take.
   function takingBreak(place, lineBreak) {
     return { start: place, end: place, lineBreak: lineBreak };
   }
@@ -5089,7 +5473,7 @@
           end: place,
         };
       }
-      var lineBefore = lineBreakBeside(place.run, -1);
+      var lineBefore = objectBeside(place.run, -1);
       if (lineBefore !== null) {
         return takingBreak(place, lineBefore);
       }
@@ -5125,7 +5509,7 @@
         },
       };
     }
-    var lineAfter = lineBreakBeside(place.run, 1);
+    var lineAfter = objectBeside(place.run, 1);
     if (lineAfter !== null) {
       return takingBreak(place, lineAfter);
     }
@@ -5189,6 +5573,8 @@
   // between its start and its end the caret is the browser's: WebKit gives a
   // composition up where a script moves it
   var composing = false;
+  // the pending mark for composed text, and where that starts
+  var composedMark = null;
   // where WebKit took composed text away to put the final text in
   var committing = null;
 
@@ -5473,13 +5859,20 @@
   root.addEventListener("compositionstart", function (event) {
     composing = false;
     committing = null;
+    composedMark = null;
     if (odr.editing.isEnabled()) {
+      var mark = pendingApplies(rangeOf({})) ? pending : null;
       if (!beginComposition()) {
         abortComposition(event);
         return;
       }
       composing = true;
       watchSelection();
+      var at = mark === null ? null : rangeOf({});
+      if (at !== null && at.start.run !== null) {
+        composedMark = { mark: mark, start: at.start };
+        dropPending();
+      }
     }
   });
 
@@ -5508,9 +5901,38 @@
       withView(recordWritten);
       if (view) view.compositionEnd();
       compositionGesture = null;
+      markComposed();
     }
     committing = null;
   });
+
+  /// Puts the mark that waited for the composed text on it, as one undo with
+  /// the text.
+  function markComposed() {
+    var composed = composedMark;
+    composedMark = null;
+    var at = composed === null ? null : rangeOf({});
+    if (
+      at === null ||
+      !isCollapsed(at) ||
+      at.start.run !== composed.start.run ||
+      at.start.offset <= composed.start.offset ||
+      odr.editing.scope() === "paragraph"
+    ) {
+      return;
+    }
+    // a save may have emptied the log since
+    gesture = done.length > 0 ? done[done.length - 1].gesture : gesture + 1;
+    withView(function () {
+      var marked = markRange(
+        { start: composed.start, end: at.start },
+        composed.mark
+      );
+      if (marked !== null) {
+        restore(marked.end);
+      }
+    });
+  }
 
   root.addEventListener("beforeinput", function (event) {
     if (!event.cancelable || /Composition/.test(event.inputType)) {
@@ -5837,6 +6259,15 @@
   /// it opens a paragraph.
   function paste(at, pasted) {
     var lines = pasted.split(/\r\n|\r|\n/);
+    // refused before anything changes
+    if (
+      lines.length > 1 &&
+      ((lines[0] === "" && followsField(at.start)) ||
+        // the first split puts the field at the head of the next line
+        (lines.slice(1, -1).indexOf("") !== -1 && precedesField(at.end)))
+    ) {
+      return false;
+    }
     var caret = replaceRange(at, lines[0]);
     if (caret === null) {
       return false;
@@ -5961,9 +6392,10 @@
     };
   }
 
-  /// A clone of @p template: a fresh created id on each element its
-  /// @p attributes list, every other id dropped.
-  function instantiate(template, attributes) {
+  /// A clone of @p template: a created id on each element its @p attributes
+  /// list, every other id dropped. @p given holds the ids per attribute that
+  /// another participant created them under, null for fresh ones.
+  function instantiate(template, attributes, given) {
     var fragment = template.content.cloneNode(true);
     var fresh = {};
     var minted = {};
@@ -5973,9 +6405,9 @@
         .filter(function (id) {
           return id !== "";
         })
-        .map(function (id) {
+        .map(function (id, at) {
           var element = fragment.querySelector('[data-odr-id="' + id + '"]');
-          var created = mint();
+          var created = given === null ? mint() : given[attribute][at];
           if (element !== null) {
             fresh[created] = element;
           }
@@ -6050,18 +6482,39 @@
     }
 
     gesture += 1;
-    var page = instantiate(template, [
-      "data-odr-frames",
-      "data-odr-paragraphs",
-    ]);
-    var id = mint();
+    var slide = perform(slideInsertion(index, layout)).slide;
+    // under a single-page layout, the slide becomes the one shown
+    if (odr.chunks !== undefined) {
+      odr.chunks.show(slide);
+    }
+    slide.scrollIntoView({ block: "nearest" });
+    caretInto(slide);
+    return true;
+  }
+
+  /// The step that puts a slide of the @p layout -th template at @p index;
+  /// @p given is the op of another participant's, for its ids.
+  function slideInsertion(index, layout, given) {
+    var all = pages();
+    var page = instantiate(
+      slideTemplates()[layout],
+      ["data-odr-frames", "data-odr-paragraphs"],
+      given === undefined
+        ? null
+        : {
+            "data-odr-frames": given.frames,
+            "data-odr-paragraphs": given.paragraphs,
+          }
+    );
+    var id = given === undefined ? mint() : given.id;
     var slide = page.fragment.querySelector(".odr-page-outer");
     slide.setAttribute("data-odr-page", String(id));
     // a page background's rule may come with it
     var nodes = Array.prototype.slice.call(page.fragment.childNodes);
     var parent = all[0].parentNode;
     var before = index < all.length ? all[index] : all[all.length - 1].nextSibling;
-    perform({
+    return {
+      slide: slide,
       ops: [
         {
           op: "insertSlide",
@@ -6082,14 +6535,7 @@
           parent.removeChild(node);
         });
       },
-    });
-    // under a single-page layout, the slide becomes the one shown
-    if (odr.chunks !== undefined) {
-      odr.chunks.show(slide);
-    }
-    slide.scrollIntoView({ block: "nearest" });
-    caretInto(slide);
-    return true;
+    };
   }
 
   /// The slide a removal or a move takes: the @p page -th, else `gesturePage`.
@@ -6120,22 +6566,30 @@
     }
 
     gesture += 1;
-    var parent = slide.parentNode;
-    var next = slide.nextSibling;
     var neighbour = slide.nextElementSibling || slide.previousElementSibling;
-    perform({
-      ops: [{ op: "removeSlide", page: pageIdOf(slide) }],
-      apply: function () {
-        parent.removeChild(slide);
-      },
-      revert: function () {
-        parent.insertBefore(slide, next);
-      },
-    });
+    perform(slideRemoval(slide));
     if (neighbour !== null && neighbour.hasAttribute("data-odr-page")) {
       caretInto(neighbour);
     }
     return true;
+  }
+
+  function slideRemoval(slide) {
+    var parent = slide.parentNode;
+    var next = slide.nextSibling;
+    var id = pageIdOf(slide);
+    return {
+      ops: [{ op: "removeSlide", page: id }],
+      apply: function () {
+        leaving(slide);
+        removed.set(String(id), slide);
+        parent.removeChild(slide);
+      },
+      revert: function () {
+        removed.delete(String(id));
+        parent.insertBefore(slide, next);
+      },
+    };
   }
 
   /// The index of the slide a gesture without one takes; null for none.
@@ -6177,28 +6631,7 @@
     }
 
     gesture += 1;
-    var parent = slide.parentNode;
-    var next = slide.nextSibling;
-    var others = all.filter(function (page) {
-      return page !== slide;
-    });
-    var before = index < others.length ? others[index] : others[others.length - 1].nextSibling;
-    perform({
-      ops: [
-        {
-          op: "moveSlide",
-          page: pageIdOf(slide),
-          from: from,
-          index: index,
-        },
-      ],
-      apply: function () {
-        parent.insertBefore(slide, before);
-      },
-      revert: function () {
-        parent.insertBefore(slide, next);
-      },
-    });
+    perform(slideMove(slide, index));
     // under a single-page layout, the slide becomes the one shown
     if (odr.chunks !== undefined) {
       odr.chunks.show(slide);
@@ -6208,6 +6641,32 @@
     window.getSelection().collapse(slide, 0);
     caretInto(slide);
     return true;
+  }
+
+  function slideMove(slide, index) {
+    var parent = slide.parentNode;
+    var next = slide.nextSibling;
+    var all = pages();
+    var others = all.filter(function (page) {
+      return page !== slide;
+    });
+    var before = index < others.length ? others[index] : others[others.length - 1].nextSibling;
+    return {
+      ops: [
+        {
+          op: "moveSlide",
+          page: pageIdOf(slide),
+          from: all.indexOf(slide),
+          index: index,
+        },
+      ],
+      apply: function () {
+        parent.insertBefore(slide, before);
+      },
+      revert: function () {
+        parent.insertBefore(slide, next);
+      },
+    };
   }
 
   /// A text box on the @p page -th page, else `gesturePage`, at @p x and @p y
@@ -6241,14 +6700,31 @@
     }
 
     gesture += 1;
-    var made = instantiate(template, ["data-odr-frame", "data-odr-paragraph"]);
+    caretInto(perform(textBoxInsertion(page, box)).frame);
+    return true;
+  }
+
+  /// The step that puts a text box at @p box on @p page; @p given is the op
+  /// of another participant's, for its ids.
+  function textBoxInsertion(page, box, given) {
+    var made = instantiate(
+      document.querySelector("template.odr-text-box-template"),
+      ["data-odr-frame", "data-odr-paragraph"],
+      given === undefined
+        ? null
+        : {
+            "data-odr-frame": [given.id],
+            "data-odr-paragraph": [given.paragraph],
+          }
+    );
     var frameId = made.ids["data-odr-frame"][0];
     var frame = made.elements[frameId];
     frame.style.left = box.x;
     frame.style.top = box.y;
     frame.style.width = box.width;
     frame.style.height = box.height;
-    perform({
+    return {
+      frame: frame,
       ops: [
         {
           op: "insertTextBox",
@@ -6262,14 +6738,12 @@
         },
       ],
       apply: function () {
-        page.appendChild(frame);
+        page.insertBefore(frame, given === undefined ? null : unordered(page));
       },
       revert: function () {
         page.removeChild(frame);
       },
-    });
-    caretInto(frame);
-    return true;
+    };
   }
 
   // --------------------------------------------------------------- presence
@@ -7002,8 +7476,10 @@
         gesture += 1;
         // one after the other, or an undo would put one ahead of a neighbour
         // still gone; the view may show others after the first
-        frames.map(modelOf).forEach(function (frame) {
-          perform(removeElement(frame));
+        withView(function () {
+          frames.map(modelOf).forEach(function (frame) {
+            perform(removeElement(frame));
+          });
         });
       },
     },
@@ -7125,12 +7601,12 @@
         }
         while (done.length > 0 && done[done.length - 1].gesture === taken) {
           var step = done.pop();
-          step.revert();
+          takeBack(step);
           undone.push(step);
         }
         sent.remember(odr.editing.submit(inverse), inverse, function () {
           for (var i = 0; i < steps.length; ++i) {
-            steps[i].apply();
+            applyAgain(steps[i]);
             undone.splice(undone.lastIndexOf(steps[i]), 1);
             done.push(steps[i]);
           }
@@ -7166,12 +7642,12 @@
         }
         while (undone.length > 0 && undone[undone.length - 1].gesture === given) {
           var step = undone.pop();
-          step.apply();
+          applyAgain(step);
           done.push(step);
         }
         sent.remember(odr.editing.submit(again), again, function () {
           for (var i = steps.length - 1; i >= 0; --i) {
-            steps[i].revert();
+            takeBack(steps[i]);
             done.splice(done.lastIndexOf(steps[i]), 1);
             undone.push(steps[i]);
           }

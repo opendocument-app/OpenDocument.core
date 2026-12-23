@@ -184,6 +184,20 @@
         pointer("pointerdown", 60, 150) === true && ops().length > 0);
       pointer("pointerup", 60, 150);
       odr.editing.setTool("pen");
+      drag([20, 200, 60, 200]);
+      drag([20, 210, 60, 210]);
+      odr.editing.setTool("eraser");
+      var heard = 0;
+      odr.onEditChange = function () {
+        heard += 1;
+      };
+      drag([40, 190, 40, 220]);
+      check("a host hears of one pass of the eraser once",
+        heard === 1 && ops().slice(-2).every(function (op) {
+          return op.op === "removeElement" || op.op.indexOf("insert") !== 0;
+        }), heard);
+      odr.onEditChange = undefined;
+      odr.editing.setTool("pen");
       odr.editing.disable();
       check("leaving the mode puts the pen down",
         odr.editing.getTool() === null &&

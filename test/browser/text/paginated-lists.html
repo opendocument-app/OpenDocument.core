@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: lists under pagination</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- Under pagination the document's elements are no part of the page's
+         tree. -->
+    <div data-odr-pagination="true" data-odr-page-animation="false">
+      <div class="odr-pagination-original">
+        <div class="odr-text-flow">
+      <x-p style="display:block" data-odr-id="10"><x-s data-odr-id="11">intro</x-s><wbr></x-p>
+          <div class="odr-list" role="list" data-odr-list="{&quot;style&quot;:&quot;L1&quot;,&quot;levels&quot;:[{&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;%1.&quot;,&quot;start&quot;:1},{&quot;format&quot;:&quot;letter_lower&quot;,&quot;label&quot;:&quot;%2)&quot;,&quot;start&quot;:1}]}">
+            <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L1#1&quot;,&quot;level&quot;:0,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;%1.&quot;,&quot;start&quot;:1,&quot;restart&quot;:true}"><x-p style="display:block" data-odr-id="20"><x-s class="odr-list-marker">1.	</x-s><x-s data-odr-id="21">a</x-s><wbr></x-p></div>
+            <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L1#1&quot;,&quot;level&quot;:0,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;%1.&quot;,&quot;start&quot;:1}"><x-p style="display:block" data-odr-id="30"><x-s class="odr-list-marker">2.	</x-s><x-s data-odr-id="31">b</x-s><wbr></x-p></div>
+            <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L1#1&quot;,&quot;level&quot;:0,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;%1.&quot;,&quot;start&quot;:1}"><x-p style="display:block" data-odr-id="40"><x-s class="odr-list-marker">3.	</x-s><x-s data-odr-id="41">c</x-s><wbr></x-p></div>
+          </div>
+      <x-p style="display:block" data-odr-id="50"><x-s data-odr-id="51">mid</x-s><wbr></x-p>
+          <div class="odr-list" role="list" data-odr-list="{&quot;style&quot;:&quot;L2&quot;,&quot;levels&quot;:[{&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;%1.&quot;,&quot;start&quot;:1},{&quot;format&quot;:&quot;letter_lower&quot;,&quot;label&quot;:&quot;%2)&quot;,&quot;start&quot;:1}]}">
+            <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L2#1&quot;,&quot;level&quot;:0,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;%1.&quot;,&quot;start&quot;:1,&quot;restart&quot;:true}"><x-p style="display:block" data-odr-id="60"><x-s class="odr-list-marker">1.	</x-s><x-s data-odr-id="61">x</x-s><wbr></x-p></div>
+            <div class="odr-list-item" role="listitem" data-odr-count="{&quot;counter&quot;:&quot;L2#1&quot;,&quot;level&quot;:0,&quot;format&quot;:&quot;decimal&quot;,&quot;label&quot;:&quot;%1.&quot;,&quot;start&quot;:1}"><x-p style="display:block" data-odr-id="70"><x-s class="odr-list-marker">2.	</x-s><x-s data-odr-id="71">y</x-s><wbr></x-p></div>
+          </div>
+        </div>
+      </div>
+      <template data-odr-page-template="root" data-odr-next-layout="root" data-odr-master-page=""><div class="odr-page-outer odr-pagination-page odr-page" style="width:600px;height:800px"><div class="odr-pagination-inner" style="margin:20px"><div class="odr-pagination-body"></div></div></div></template>
+    </div>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="highlight.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document-view.js"></script>
+    <script src="document.js"></script>
+    <script src="pagination.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function byId(id) {
+        return document.querySelector('[data-odr-id="' + id + '"]');
+      }
+      function input(type, data) {
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", { inputType: type, data: data === undefined ? null : data, bubbles: true, cancelable: true })
+        );
+      }
+      function wait(ms) {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, ms);
+        });
+      }
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      var source = null;
+      function marks() {
+        return Array.from(source.querySelectorAll(".odr-list-marker"), function (marker) {
+          return marker.textContent.trim() + marker.parentNode.querySelector("[data-odr-id]").textContent;
+        }).join(" ");
+      }
+      function caret(id, offset) {
+        var range = document.createRange();
+        range.setStart(source.querySelector('[data-odr-id="' + id + '"]').firstChild, offset);
+        odr.documentView.select(range);
+      }
+      odr.pagination.setOptions({ enabled: true });
+      wait(500)
+        .then(function () {
+          odr.editing.enable();
+          source = odr.documentView.source;
+          check("the page is paginated", odr.documentView.active() === true);
+          check("the lists as written", marks() === "1.a 2.b 3.c 1.x 2.y", marks());
+          caret(31, 1);
+          input("insertParagraph");
+          return wait(200);
+        })
+        .then(function () {
+          input("insertText", "n");
+          return wait(200);
+        })
+        .then(function () {
+          check("a new item is counted", marks() === "1.a 2.b 3.n 4.c 1.x 2.y", marks());
+          odr.editing.undo();
+          odr.editing.undo();
+          check("and its undo", marks() === "1.a 2.b 3.c 1.x 2.y", marks());
+          caret(11, 5);
+          input("deleteContentForward");
+          return wait(200);
+        })
+        .then(function () {
+          check("an item that joins a paragraph too", marks() === "1.b 2.c 1.x 2.y", marks());
+          odr.editing.undo();
+          caret(61, 0);
+          check("a list continues the one before", odr.editing.format({ listStart: null }) === true && marks() === "1.a 2.b 3.c 4.x 5.y", marks());
+        });
+    </script>
+  </body>
+</html>

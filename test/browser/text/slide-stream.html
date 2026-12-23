@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: slides in a session</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- The slides of `slides.html`, edited by another participant. Needs
+         `ODR_PAGE_WASM` for `serve`. -->
+    <script>
+      var request = new XMLHttpRequest();
+      request.open("GET", "slides.html", false);
+      request.send();
+      var slides = new DOMParser().parseFromString(request.responseText, "text/html");
+      slides.querySelectorAll(".odr-pages,template").forEach(function (element) {
+        document.write(element.outerHTML);
+      });
+    </script>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="highlight.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function byId(id) {
+        return document.querySelector('[data-odr-id="' + id + '"]');
+      }
+      function input(type, data) {
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", { inputType: type, data: data === undefined ? null : data, bubbles: true, cancelable: true })
+        );
+      }
+      function wait(ms) {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, ms);
+        });
+      }
+      function ops() {
+        return JSON.parse(odr.editing.getOperations()).ops;
+      }
+      function order() {
+        return Array.from(document.querySelectorAll(".odr-pages > [data-odr-page]"), function (page) {
+          return page.getAttribute("data-odr-page");
+        }).join();
+      }
+      var revision = 0;
+      function receive(ops) {
+        return odr.editing.receive({ type: "transaction", client: 2, revision: ++revision, ops: ops });
+      }
+      odr.editing.enable();
+      odr.editing.connect({ client: 1, revision: 0, submit: function () {} });
+      odr.editing
+        .module()
+        .then(function () {
+          return wait(0);
+        })
+        .then(function () {
+          check("a slide goes in", receive([{ op: "insertSlide", index: 1, layout: 0, id: "2:1", frames: ["2:2", "2:3"], paragraphs: ["2:4", "2:5"] }]) && order() === "2,2:1,7", order());
+          check("with the other's ids", byId("2:2") !== null && byId("2:5") !== null && byId("2:1") === null);
+          check("text goes into it", receive([{ op: "insertRun", parent: "2:4", id: "2:6", text: "Title" }]) && byId("2:4").textContent === "Title");
+          check("one moves", receive([{ op: "moveSlide", page: "2:1", from: 1, index: 2 }]) && order() === "2,7,2:1", order());
+          check("one goes", receive([{ op: "removeSlide", page: 7 }]) && order() === "2,2:1", order());
+          check("and comes back where it was", receive([{ op: "restoreElement", id: 7 }]) && order() === "2,7,2:1", order());
+          check(
+            "a text box goes in",
+            receive([{ op: "insertTextBox", page: 7, x: "1cm", y: "2cm", width: "3cm", height: "4cm", id: "2:7", paragraph: "2:8" }]) &&
+              byId("2:7").style.left === "1cm" &&
+              byId("2:7").contains(byId("2:8"))
+          );
+          check("the page stays connected", odr.editing.isConnected());
+
+          note("what waits for the session's answer");
+          odr.editing.insertTextBox({ page: 1, x: "5cm", y: "5cm", width: "3cm", height: "4cm" });
+          var own = document.querySelector('[data-odr-page="7"]');
+          var mine = own.lastElementChild;
+          receive([{ op: "insertTextBox", page: 7, x: "1cm", y: "1cm", width: "3cm", height: "4cm", id: "2:9", paragraph: "2:10" }]);
+          check("lies over what another put there first", mine.getAttribute("data-odr-id").indexOf("1:") === 0 && mine.previousElementSibling === byId("2:9"), own.innerHTML);
+          odr.editing.removeSlide({ page: 1 });
+          return wait(0);
+        })
+        .then(function () {
+          check("a slide goes", order() === "2,2:1", order());
+          check("another may still type in it", receive([{ op: "insertRun", parent: "2:8", id: "2:11", text: "late" }]) && odr.editing.isConnected());
+        });
+    </script>
+  </body>
+</html>
