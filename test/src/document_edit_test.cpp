@@ -10,6 +10,7 @@
 
 #include <odr/internal/abstract/file.hpp>
 #include <odr/internal/abstract/filesystem.hpp>
+#include <odr/internal/common/edit_replay.hpp>
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/open_strategy.hpp>
@@ -1480,6 +1481,23 @@ TEST(DocumentEdit, an_insert_naming_a_parent_and_a_run_to_sit_beside_refuses) {
 
 namespace {
 
+Document flat_text(const std::string &automatic_styles,
+                   const std::string &body) {
+  return DecodedFile(
+             open_strategy::open_file(
+                 std::make_shared<MemoryFile>(
+                     R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                     R"(<office:document office:mimetype=")"
+                     R"(application/vnd.oasis.opendocument.text">)"
+                     "<office:automatic-styles>" +
+                     automatic_styles +
+                     "</office:automatic-styles><office:body><office:text>" +
+                     body + "</office:text></office:body></office:document>"),
+                 {}, Logger::null()))
+      .as_document_file()
+      .document();
+}
+
 /// Two paragraphs sharing an automatic style with a margin, one under a named
 /// centered style, and a bare one.
 Document aligned_text() {
@@ -1627,6 +1645,163 @@ TEST(DocumentEdit, an_indent_op_survives_a_save) {
     EXPECT_EQ(align_of(nth_paragraph(saved, 0)), align);
     EXPECT_EQ(indent_of(nth_paragraph(saved, 1)), other);
   }
+}
+
+TEST(DocumentEdit, a_first_line_indent_survives_a_save) {
+  for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
+    ParagraphStyle style;
+    style.margin.left = Measure("3cm");
+    style.text_indent = Measure("-1cm");
+    nth_paragraph(document, 0).as_paragraph().set_style(style);
+    const Document saved = reopened(document);
+    EXPECT_NEAR(indent_of(nth_paragraph(saved, 0)).value(), 3 / 2.54, 1e-3);
+    if (document.file_type() == FileType::office_open_xml_document) {
+      // the reader does not know it
+      EXPECT_NE(part_of(document, "word/document.xml")
+                    .find(R"(<w:ind w:left="1701" w:hanging="567")"),
+                std::string::npos);
+      continue;
+    }
+    EXPECT_NEAR(nth_paragraph(saved, 0)
+                    .as_paragraph()
+                    .style()
+                    .text_indent->magnitude_in(KnownUnit::centimetre),
+                -1, 1e-3);
+  }
+}
+
+TEST(DocumentEdit, an_own_indent_goes_away) {
+  for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
+    const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+    ParagraphStyle style;
+    style.margin.left = Measure("3cm");
+    style.text_indent = Measure("1cm");
+    one.set_style(style);
+
+    // a list leaves it as it is
+    one.set_list(ParagraphList(ListType::ordered, 0));
+    EXPECT_NEAR(indent_of(one).value(), 3 / 2.54, 1e-3);
+
+    one.remove_text_indent();
+    EXPECT_FALSE(one.style().text_indent.has_value());
+    EXPECT_NEAR(indent_of(one).value(), 3 / 2.54, 1e-3);
+    one.remove_indent();
+    EXPECT_FALSE(one.style().margin.left.has_value());
+    if (document.file_type() == FileType::office_open_xml_document) {
+      EXPECT_EQ(part_of(document, "word/document.xml").find("<w:ind"),
+                std::string::npos);
+    }
+    EXPECT_NO_THROW(one.remove_indent());
+  }
+}
+
+TEST(DocumentEdit, a_new_list_is_moved_in_by_the_indent_stated) {
+  for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
+    const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+    const Paragraph two = nth_paragraph(document, 1).as_paragraph();
+    const auto shift = [](const Element &item) {
+      const ListDefinition definition =
+          item.parent().parent().as_list().definition().value();
+      return definition.has_indent()
+                 ? definition.indent().magnitude_in(KnownUnit::centimetre)
+                 : 0;
+    };
+    const ParagraphList ordered(ListType::ordered, 0);
+
+    one.set_list(ordered.with_indent(Measure("3cm")));
+    // one that joins leaves the list where it is
+    two.set_list(ordered.with_indent(Measure("5cm")));
+    EXPECT_NEAR(shift(one), 3, 2e-3);
+    EXPECT_EQ(one.parent().parent(), two.parent().parent());
+    EXPECT_NEAR(shift(nth_paragraph(reopened(document), 0)), 3, 2e-3);
+
+    one.remove_list();
+    two.remove_list();
+    one.set_list(ordered);
+    EXPECT_EQ(shift(one), 0);
+    EXPECT_THROW(two.set_list(ordered.with_indent(Measure("10%"))),
+                 std::invalid_argument);
+  }
+}
+
+TEST(DocumentEdit, a_line_moves_with_the_indent_of_its_paragraph) {
+  for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
+    const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+    const Frame line =
+        document.insert_stroke(one, std::vector<double>{72, 0, 144, 9},
+                               Color(255, 0, 0), Measure("2pt"));
+    const auto x = [&line] { return line.x()->magnitude_in(KnownUnit::inch); };
+    ParagraphStyle style;
+    style.margin.left = Measure("3cm");
+    one.set_style(style);
+    EXPECT_NEAR(x(), 1, 2e-3);
+    one.remove_indent();
+    EXPECT_NEAR(x(), 1, 2e-3);
+    one.set_list(
+        ParagraphList(ListType::ordered, 0).with_indent(Measure("3cm")));
+    EXPECT_NEAR(x(), 1, 2e-3);
+    one.remove_list();
+    EXPECT_NEAR(x(), 1, 2e-3);
+  }
+}
+
+TEST(DocumentEdit, pptx_an_item_taken_out_goes_back) {
+  const Document document = pptx_of(pptx_paragraphs);
+  const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+  one.set_list(ParagraphList(ListType::unordered, 0));
+  const std::optional<Measure> hang = one.style().text_indent;
+  ASSERT_LT(hang->magnitude(), 0);
+  EditReplay replay(document);
+
+  const nlohmann::json result = replay.apply(
+      {{"version", 3},
+       {"ops",
+        nlohmann::json::array({{{"op", "setParagraphList"},
+                                {"id", one.identifier()},
+                                {"from", {{"type", "unordered"}, {"level", 0}}},
+                                {"list", nullptr}}})}});
+  std::ignore = replay.apply({{"version", 3}, {"ops", result.at("inverse")}});
+
+  EXPECT_TRUE(one.list().has_value());
+  EXPECT_EQ(one.style().text_indent, hang);
+}
+
+TEST(DocumentEdit, pptx_an_own_indent_goes_away) {
+  const Document document = pptx_of(pptx_paragraphs);
+  const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+  const std::optional<double> before = indent_of(one);
+  ParagraphStyle style;
+  style.margin.left = Measure("3cm");
+  style.text_indent = Measure("1cm");
+  one.set_style(style);
+  one.remove_indent();
+  EXPECT_EQ(indent_of(one), before);
+  EXPECT_TRUE(one.style().text_indent.has_value());
+  one.remove_text_indent();
+  EXPECT_EQ(part_of(document, "ppt/slides/slide1.xml").find("indent="),
+            std::string::npos);
+  EXPECT_THROW(
+      one.set_list(
+          ParagraphList(ListType::ordered, 0).with_indent(Measure("3cm"))),
+      UnsupportedOperation);
+}
+
+TEST(DocumentEdit, odt_an_indent_goes_from_the_margin_of_every_side) {
+  const Document document = flat_text(
+      R"(<style:style style:name="P1" style:family="paragraph">)"
+      R"(<style:paragraph-properties fo:margin="1in" fo:margin-top="2in"/>)"
+      R"(</style:style>)",
+      R"(<text:p text:style-name="P1">one</text:p>)"
+      R"(<text:p text:style-name="P1">two</text:p>)");
+  const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+  one.remove_indent();
+
+  const DirectionalStyle<Measure> margin = one.style().margin;
+  EXPECT_FALSE(margin.left.has_value());
+  EXPECT_EQ(margin.right->to_string(), "1in");
+  EXPECT_EQ(margin.top->to_string(), "2in");
+  EXPECT_EQ(margin.bottom->to_string(), "1in");
+  EXPECT_NEAR(indent_of(nth_paragraph(document, 1)).value(), 1, 1e-3);
 }
 
 TEST(DocumentEdit, an_indent_op_without_a_fixed_length_refuses) {

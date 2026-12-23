@@ -37,8 +37,13 @@ public:
   /// The `w:numId` of a new numbering of @p type: bullets `•`, `◦`, `▪` or
   /// numbers `1.`, `a.`, `i.` by level, with the numbering part where there is
   /// none. One per list, so that a change to one list's labels leaves the
-  /// others.
-  std::string default_numbering(ListType type);
+  /// others. Its levels are moved in by @p indent.
+  std::string default_numbering(ListType type,
+                                const std::optional<Measure> &indent);
+  /// What `default_numbering` moved the levels of @p num_id in by; none for
+  /// any other numbering.
+  [[nodiscard]] std::optional<Measure>
+  list_indent(const std::string &num_id) const;
   /// A new `w:numId`, numbered as @p num_id but with its first level starting
   /// at @p start.
   std::string restart_numbering(const std::string &num_id, std::uint32_t start);

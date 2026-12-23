@@ -100,10 +100,13 @@ void odr_python::bind_document(py::module_ &m) {
       .def(py::init<odr::ListType, std::uint32_t>(), py::arg("type"),
            py::arg("level"))
       .def("with_style", &odr::ParagraphList::with_style, py::arg("style"))
+      .def("with_indent", &odr::ParagraphList::with_indent, py::arg("indent"))
       .def("type", &odr::ParagraphList::type)
       .def("level", &odr::ParagraphList::level)
       .def("has_style", &odr::ParagraphList::has_style)
       .def("style", &odr::ParagraphList::style)
+      .def("has_indent", &odr::ParagraphList::has_indent)
+      .def("indent", &odr::ParagraphList::indent)
       .def(py::self == py::self);
 
   py::enum_<odr::ListNumberFormat>(m, "ListNumberFormat")
@@ -140,7 +143,15 @@ void odr_python::bind_document(py::module_ &m) {
            })
       .def("levels", &odr::ListDefinition::levels)
       .def("can_restart", &odr::ListDefinition::can_restart)
-      .def("numbers_headings", &odr::ListDefinition::numbers_headings);
+      .def("numbers_headings", &odr::ListDefinition::numbers_headings)
+      .def("indent",
+           [](const odr::ListDefinition &definition)
+               -> std::optional<odr::Measure> {
+             if (!definition.has_indent()) {
+               return std::nullopt;
+             }
+             return definition.indent();
+           });
 
   py::class_<odr::ListLabel>(m, "ListLabel")
       .def_static("numbered", &odr::ListLabel::numbered, py::arg("format"))
@@ -317,6 +328,8 @@ void odr_python::bind_document(py::module_ &m) {
   bind_element<odr::Paragraph>(m, "Paragraph")
       .def("style", &odr::Paragraph::style)
       .def("set_style", &odr::Paragraph::set_style, py::arg("style"))
+      .def("remove_indent", &odr::Paragraph::remove_indent)
+      .def("remove_text_indent", &odr::Paragraph::remove_text_indent)
       .def("text_style", &odr::Paragraph::text_style)
       .def("marker", &odr::Paragraph::marker)
       .def("list", &odr::Paragraph::list)

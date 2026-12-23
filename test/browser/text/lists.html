@@ -241,9 +241,9 @@
       );
       check(
         "as one list change the core picks the style of",
-        ops().length === 1 && ops()[0].op === "setParagraphList" &&
-          ops()[0].from === null &&
-          JSON.stringify(ops()[0].list) === '{"type":"unordered","level":0}',
+        ops().length === 2 && ops()[1].op === "setParagraphList" &&
+          ops()[1].from === null &&
+          JSON.stringify(ops()[1].list) === '{"type":"unordered","level":0}',
         ops()
       );
       odr.editing.toggle("unorderedList");
@@ -281,7 +281,7 @@
       );
       check(
         "under its style",
-        JSON.stringify(ops()[0].list) === '{"type":"ordered","level":0,"style":"L1"}',
+        JSON.stringify(ops()[1].list) === '{"type":"ordered","level":0,"style":"L1"}',
         ops()
       );
 
@@ -566,6 +566,80 @@
         outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c} 4.{after})",
         outline(flow)
       );
+      odr.editing.disconnect();
+
+      // the level indents an item, not the paragraph
+      function indents(id) {
+        var style = run(id).parentNode.style;
+        return style.marginLeft + "|" + style.textIndent + "|" + style.marginRight;
+      }
+      function indented(id, indent) {
+        reset();
+        var style = run(id).parentNode.style;
+        style.marginLeft = "3cm";
+        style.textIndent = "1cm";
+        style.marginRight = "2cm";
+      }
+      indented(19);
+      select(run(19).firstChild, 0);
+      check(
+        "a paragraph loses its left and first-line indent to a list",
+        odr.editing.format({ list: "ordered" }) === true && ops().length === 2 &&
+          JSON.stringify(ops()[0].style) === '{"indent":null,"firstLine":null}' &&
+          JSON.stringify(ops()[0].from) === '{"indent":"3cm","firstLine":"1cm"}' &&
+          indents(19) === "||2cm",
+        [ops(), indents(19)]
+      );
+      function shift(id) {
+        return run(id).closest("div.odr-list").style.marginLeft;
+      }
+      check("a list it joins stays where it is", shift(19) === "", shift(19));
+      odr.editing.undo();
+      check("undo brings both back", indents(19) === "3cm|1cm|2cm", indents(19));
+      odr.editing.redo();
+      select(run(19).firstChild, 0);
+      odr.editing.format({ list: null });
+      check("out of the list they stay gone", indents(19) === "||2cm", indents(19));
+
+      indented(19);
+      flow.querySelectorAll("div.odr-list").forEach(function (list) {
+        list.remove();
+      });
+      select(run(19).firstChild, 0);
+      odr.editing.format({ list: "ordered" });
+      check("a new list stands where its paragraph stood",
+        shift(19) === "3cm" && ops()[1].list.indent === "3cm", [shift(19), ops()]);
+      odr.editing.format({ list: "unordered" });
+      check("as does one of another kind in its place", shift(19) === "3cm", shift(19));
+      odr.editing.undo();
+      odr.editing.undo();
+      check("and undo puts the paragraph back", indents(19) === "3cm|1cm|2cm", indents(19));
+
+      reset();
+      flow.querySelectorAll("div.odr-list").forEach(function (list) {
+        list.remove();
+      });
+      var later = run(19).parentNode.cloneNode(true);
+      later.setAttribute("data-odr-id", "918");
+      later.querySelector("x-s").setAttribute("data-odr-id", "919");
+      run(19).parentNode.after(later);
+      select(run(19).firstChild, 0, run(919).firstChild, 1);
+      odr.editing.format({ list: "ordered" });
+      odr.editing.undo();
+      odr.editing.redo();
+      check("a list made of two paragraphs is one again after a redo",
+        run(19).closest("div.odr-list") === run(919).closest("div.odr-list") &&
+          run(919).closest("div.odr-list") !== null,
+        flow.innerHTML.slice(-900));
+
+      reset();
+      odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
+      odr.editing.receive({ type: "transaction", revision: 2, ops: [
+        { op: "setParagraphList", id: 13, from: { type: "ordered", level: 0, style: "L1" }, list: null },
+        { op: "setParagraphStyle", id: 13, from: { indent: null, firstLine: null },
+          style: { indent: "3cm", firstLine: "1cm" } },
+      ] });
+      check("another participant's undo restores them here", indents(14) === "3cm|1cm|", indents(14));
       odr.editing.disconnect();
 
       // a list that counts on from L1 joins, as the core joins one with
@@ -870,6 +944,65 @@
           ops().length === 1 && ops()[0].list.style === "L1",
         ops()
       );
+
+      // what a shared session sees, sent once this task is over
+      var sent = [];
+      function shared(id) {
+        indented(id);
+        sent = [];
+        odr.editing.connect({ client: 3, revision: 1, submit: function (message) {
+          if (message.type === "transaction") {
+            sent = sent.concat(message.ops);
+          }
+        } });
+        select(run(id).firstChild, 0);
+      }
+      shared(19);
+      odr.editing.format({ list: "ordered" });
+      odr.editing.undo();
+      odr.editing.redo();
+      odr.editing.undo();
+      Promise.resolve().then(function () {
+        check(
+          "each undo out of a list states the indents it restores",
+          sent.length === 8 && [sent[3], sent[7]].every(function (op) {
+            return op.op === "setParagraphStyle" &&
+              JSON.stringify(op.style) === '{"indent":"3cm","firstLine":"1cm"}';
+          }),
+          sent
+        );
+        odr.editing.disconnect();
+        shared(14);
+        odr.editing.format({ list: null });
+        odr.editing.undo();
+        return Promise.resolve();
+      }).then(function () {
+        check(
+          "an undo back into one keeps those the item had",
+          sent.length === 2 && sent[1].op === "setParagraphList" &&
+            indents(14) === "3cm|1cm|2cm",
+          [sent, indents(14)]
+        );
+        odr.editing.disconnect();
+        shared(19);
+        flow.querySelectorAll("div.odr-list").forEach(function (list) {
+          list.remove();
+        });
+        odr.editing.format({ list: "ordered" });
+        select(run(19).firstChild, 0);
+        odr.editing.format({ list: null });
+        odr.editing.undo();
+        return Promise.resolve();
+      }).then(function () {
+        var back = sent[sent.length - 1];
+        check(
+          "an undo back into a list made here says where it stood",
+          back.op === "setParagraphList" && back.list.style === undefined &&
+            back.list.indent === "3cm" && shift(19) === "3cm",
+          [sent, shift(19)]
+        );
+        odr.editing.disconnect();
+      });
     </script>
   </body>
 </html>

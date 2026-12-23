@@ -431,6 +431,26 @@ def test_set_paragraph_style_refuses_what_no_engine_writes(odt_path):
         first_paragraph(document.root_element()).set_style(style)
 
 
+def test_an_indented_paragraph_makes_an_indented_list(odt_path):
+    document = pyodr.open(str(odt_path)).as_document_file().document()
+    paragraph = first_paragraph(document.root_element())
+    style = pyodr.ParagraphStyle()
+    style.margin.left = pyodr.Measure("3cm")
+    style.text_indent = pyodr.Measure("1cm")
+    paragraph.set_style(style)
+
+    paragraph.remove_indent()
+    paragraph.remove_text_indent()
+    assert paragraph.style().margin.left is None
+    assert paragraph.style().text_indent is None
+
+    paragraph.set_list(
+        pyodr.ParagraphList(pyodr.ListType.ordered, 0).with_indent(pyodr.Measure("3cm"))
+    )
+    definition = paragraph.parent().parent().as_list().definition()
+    assert str(definition.indent()) == "3cm"
+
+
 def test_set_list_puts_a_paragraph_into_a_list_and_out(odt_path, tmp_path):
     document = pyodr.open(str(odt_path)).as_document_file().document()
     paragraph = first_paragraph(document.root_element())

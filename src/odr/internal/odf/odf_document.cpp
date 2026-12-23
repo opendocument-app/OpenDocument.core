@@ -2752,6 +2752,18 @@ public:
     }
     attribute.set_value(name.c_str());
   }
+  void paragraph_remove_indents(const ElementIdentifier element_id,
+                                const bool left,
+                                const bool first_line) override {
+    const pugi::xml_node node = get_node(element_id);
+    if (pugi::xml_attribute style = node.attribute("text:style-name")) {
+      style.set_value(m_document->style_registry()
+                          .create_unindented_style(automatic_styles_of(node),
+                                                   style.value(), left,
+                                                   first_line)
+                          .c_str());
+    }
+  }
 
   [[nodiscard]] TextStyle
   span_style(const ElementIdentifier element_id) const override {

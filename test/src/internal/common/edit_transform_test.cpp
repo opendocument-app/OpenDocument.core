@@ -669,6 +669,14 @@ TEST(EditTransform, what_the_order_decides_conflicts_either_way_round) {
                                 {"id", 1},
                                 {"from", nlohmann::json::object()},
                                 {"style", nlohmann::json::object()}};
+  nlohmann::json indent = align;
+  indent["style"]["indent"] = "1in";
+  const nlohmann::json list = {{"op", "setParagraphList"},
+                               {"id", 1},
+                               {"from", nullptr},
+                               {"list", {{"type", "ordered"}, {"level", 0}}}};
+  EXPECT_NO_THROW(std::ignore = transform(nlohmann::json::array({align}),
+                                          nlohmann::json::array({list})));
   const nlohmann::json label = {
       {"op", "setListLabel"}, {"id", 1}, {"from", nullptr}, {"label", "a"}};
   nlohmann::json other_label = label;
@@ -695,7 +703,8 @@ TEST(EditTransform, what_the_order_decides_conflicts_either_way_round) {
        {std::pair(insert_paragraph, split), std::pair(append_text, split),
         std::pair(insert_paragraph, merge), std::pair(append_text, merge),
         std::pair(align, split), std::pair(align, insert_paragraph),
-        std::pair(label, other_label), std::pair(formula, rows)}) {
+        std::pair(indent, list), std::pair(label, other_label),
+        std::pair(formula, rows)}) {
     for (const auto &[op, applied] : {std::pair(a, b), std::pair(b, a)}) {
       EXPECT_THROW(std::ignore = transform(nlohmann::json::array({op}),
                                            nlohmann::json::array({applied})),

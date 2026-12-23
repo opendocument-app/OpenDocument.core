@@ -789,13 +789,23 @@
       var list = previous;
       if (styleNameOf(previous) !== definition.style) {
         list = newBox("odr-list", "list");
-        var own = Object.assign({}, definition);
-        own.counter = "new:" + ++newLists;
-        // a list made afresh has a style of its own, as the core writes it
-        if (own.style.indexOf(":") !== -1) {
-          own.style = own.counter;
+        // a redo makes the same list again, which the steps after it join
+        var own = definition.made;
+        if (own === undefined) {
+          own = Object.assign({}, definition);
+          own.counter = "new:" + ++newLists;
+          // a list made afresh has a style of its own, as the core writes it
+          if (own.style.indexOf(":") !== -1) {
+            own.style = own.counter;
+          }
+          if (definition.style.indexOf("default:") === 0) {
+            definition.made = own;
+          }
         }
         list.setAttribute("data-odr-list", JSON.stringify(own));
+        if (own.indent !== undefined) {
+          list.style.marginLeft = own.indent;
+        }
         place(list, paragraph.parentNode, paragraph);
         restart = definition.levels[0].start;
       }
@@ -866,11 +876,12 @@
     drop(next);
   }
 
-  /// Puts @p paragraph into @p list, `{type, level, style}` as the wire has
-  /// it, or out of its list where that is null; null where the core would
-  /// refuse.
+  /// Puts @p paragraph into @p list, `{type, level, style, indent}` as the wire
+  /// has it, or out of its list where that is null; null where the core would
+  /// refuse. A list made for it is moved in by `indent`.
   function setParagraphList(paragraph, list) {
     var definition = null;
+    var wire = null;
     if (list !== null) {
       definition = definitionFor(paragraph, list);
       if (
@@ -881,12 +892,21 @@
       ) {
         return null;
       }
-    }
-    var wire = null;
-    if (list !== null) {
       wire = { type: list.type, level: list.level };
       if (definition.style.indexOf(":") === -1) {
         wire.style = definition.style;
+      } else if (list.indent !== undefined) {
+        wire.indent = list.indent;
+      }
+      if (definition.style === "default:" + list.type) {
+        definition.indent = list.indent;
+      }
+    }
+    var from = listOf(paragraph);
+    if (from !== null && from.style === undefined) {
+      var indent = shiftOf(paragraph);
+      if (indent !== undefined) {
+        from.indent = indent;
       }
     }
     var log = [];
@@ -895,7 +915,7 @@
         {
           op: "setParagraphList",
           id: idOf(paragraph),
-          from: listOf(paragraph),
+          from: from,
           list: wire,
         },
       ],
@@ -916,6 +936,35 @@
         renumber();
       },
     };
+  }
+
+  /// What the levels of the list of the item @p paragraph are moved in by;
+  /// undefined where that is not known.
+  function shiftOf(paragraph) {
+    var definition = definitionOf(topListOf(paragraph));
+    return definition === null ? undefined : definition.indent;
+  }
+
+  /// Puts @p paragraph into @p list for a gesture. A new list stands where the
+  /// paragraph or the list it was in stood; in a text document the paragraph
+  /// loses its own indents, which would win over the level's.
+  function enterList(paragraph, list) {
+    var enters = !isItem(paragraph.parentElement);
+    var loses =
+      enters &&
+      offers("data-odr-formats", "indent") &&
+      paragraph.closest("[data-odr-page]") === null;
+    var into = Object.assign({}, list);
+    if (!enters) {
+      into.indent = shiftOf(paragraph);
+    } else if (loses && indentOf(paragraph) !== 0) {
+      into.indent = centimetres(indentOf(paragraph));
+    }
+    var step = setParagraphList(paragraph, into);
+    if (loses && step !== null) {
+      perform(setParagraphStyle(paragraph, { indent: null, firstLine: null }));
+    }
+    perform(step);
   }
 
   /// The paragraphs of the list @p paragraph is in, top to bottom: what a
@@ -2767,7 +2816,8 @@
   }
 
   /// States @p style on @p paragraph as `translate_paragraph_style` writes
-  /// it; undo puts the attribute back as it was.
+  /// it, a null `indent` or `firstLine` taking its own away; undo puts the
+  /// attribute back as it was.
   function setParagraphStyle(paragraph, style) {
     var before = paragraph.getAttribute("style");
     var from = {};
@@ -2775,7 +2825,18 @@
       from.align = alignOf(paragraph) || "left";
     }
     if (style.indent !== undefined) {
-      from.indent = centimetres(indentOf(paragraph));
+      from.indent =
+        paragraph.style.marginLeft === ""
+          ? null
+          : centimetres(indentOf(paragraph));
+    }
+    if (style.firstLine !== undefined) {
+      from.firstLine =
+        paragraph.style.textIndent === ""
+          ? null
+          : centimetres(
+              pixels(window.getComputedStyle(paragraph).textIndent, 0)
+            );
     }
     return {
       ops: [
@@ -2786,7 +2847,11 @@
           paragraph.style.textAlign = style.align;
         }
         if (style.indent !== undefined) {
-          paragraph.style.marginLeft = style.indent;
+          paragraph.style.marginLeft = style.indent === null ? "" : style.indent;
+        }
+        if (style.firstLine !== undefined) {
+          paragraph.style.textIndent =
+            style.firstLine === null ? "" : style.firstLine;
         }
       },
       revert: function () {
@@ -3551,7 +3616,11 @@
       targets.forEach(function (target) {
         var list = listFor(target, style);
         if (list !== undefined) {
-          perform(setParagraphList(target, list));
+          if (list === null) {
+            perform(setParagraphList(target, null));
+          } else {
+            enterList(target, list);
+          }
         }
       });
       // where it restarts follows from the list the paragraph is now in

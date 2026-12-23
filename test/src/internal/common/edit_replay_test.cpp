@@ -725,6 +725,43 @@ TEST(EditReplay, a_list_change_takes_back_the_style_it_resolved) {
                std::invalid_argument);
 }
 
+TEST(EditReplay, a_paragraph_loses_its_indents_and_gets_them_back) {
+  const Document document = text_document();
+  EditReplay replay(document);
+  const ElementIdentifier three = paragraph_id(document, 1);
+  const Paragraph paragraph = document.element_by_id(three).as_paragraph();
+  const nlohmann::json none = {{"indent", nullptr}, {"firstLine", nullptr}};
+  const nlohmann::json indents = {{"indent", "3cm"}, {"firstLine", "1cm"}};
+  const auto style_op = [&](const nlohmann::json &from,
+                            const nlohmann::json &style) {
+    return nlohmann::json{{"op", "setParagraphStyle"},
+                          {"id", three},
+                          {"from", from},
+                          {"style", style}};
+  };
+  std::ignore = replay.apply(envelope({style_op(none, indents)}));
+
+  const nlohmann::json into = replay.apply(envelope(
+      {style_op(indents, none),
+       {{"op", "setParagraphList"},
+        {"id", three},
+        {"from", nullptr},
+        {"list", {{"type", "unordered"}, {"level", 0}, {"indent", "3cm"}}}}}));
+  EXPECT_FALSE(paragraph.style().margin.left.has_value());
+  EXPECT_FALSE(paragraph.style().text_indent.has_value());
+  EXPECT_TRUE(paragraph.list().has_value());
+
+  std::ignore = replay.apply(envelope(into.at("inverse")));
+  EXPECT_FALSE(paragraph.list().has_value());
+  EXPECT_EQ(paragraph.style().margin.left->to_string(), "3cm");
+  EXPECT_EQ(paragraph.style().text_indent->to_string(), "1cm");
+
+  EXPECT_THROW(std::ignore = replay.apply(envelope({style_op(
+                   none, {{"indent", "10%"}, {"firstLine", nullptr}})})),
+               std::invalid_argument);
+  EXPECT_EQ(paragraph.style().text_indent->to_string(), "1cm");
+}
+
 TEST(EditReplay, a_restart_takes_back_to_the_number_it_started_at) {
   const Document document = text_document();
   EditReplay replay(document);

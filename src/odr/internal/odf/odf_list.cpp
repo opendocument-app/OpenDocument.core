@@ -619,7 +619,8 @@ private:
       }
     }
     return m_styles->default_list_style(
-        automatic_styles_of(at_(paragraph_id).node), list.type());
+        automatic_styles_of(at_(paragraph_id).node), list.type(),
+        list.has_indent() ? std::optional(list.indent()) : std::nullopt);
   }
 
   /// Takes @p paragraph_id out of every list around it. The items and lists
@@ -803,7 +804,9 @@ std::optional<ListDefinition> list_definition(const ElementRegistry &registry,
   for (std::uint32_t level = 0; level < max_level; ++level) {
     levels.push_back(read_level(list_style, level, styles));
   }
-  return ListDefinition(std::move(style), std::move(levels));
+  const std::optional<Measure> indent = styles.list_indent(style);
+  const ListDefinition result(std::move(style), std::move(levels));
+  return indent.has_value() ? result.with_indent(*indent) : result;
 }
 
 void set_paragraph_list(ElementRegistry &registry, StyleRegistry &styles,

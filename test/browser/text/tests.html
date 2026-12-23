@@ -1200,7 +1200,7 @@
         odr.editing.shiftIndent() === true &&
           paragraph(30).style.marginLeft === "1.27cm" &&
           ops().length === 1 &&
-          JSON.stringify(ops()[0].from) === '{"indent":"0cm"}' &&
+          JSON.stringify(ops()[0].from) === '{"indent":null}' &&
           JSON.stringify(ops()[0].style) === '{"indent":"1.27cm"}'
       );
       odr.editing.shiftIndent();

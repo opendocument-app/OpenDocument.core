@@ -288,12 +288,19 @@ public:
   /// A copy in the list style @p style: an ODF list style's name or a docx
   /// `w:numId`.
   [[nodiscard]] ParagraphList with_style(std::string style) const;
+  /// A copy that moves every level in by @p indent, a length in a fixed unit,
+  /// where a new list is made for it. Text documents and odp only.
+  [[nodiscard]] ParagraphList with_indent(Measure indent) const;
 
   [[nodiscard]] ListType type() const noexcept;
   [[nodiscard]] std::uint32_t level() const noexcept;
   [[nodiscard]] bool has_style() const noexcept;
   /// @throws ValueNotStated where no style is stated.
   [[nodiscard]] const std::string &style() const;
+  /// Never stated by `Paragraph::list`; `ListDefinition::indent` is.
+  [[nodiscard]] bool has_indent() const noexcept;
+  /// @throws ValueNotStated where no indent is stated.
+  [[nodiscard]] Measure indent() const;
 
   bool operator==(const ParagraphList &) const = default;
 
@@ -301,6 +308,7 @@ private:
   ListType m_type;
   std::uint32_t m_level;
   std::string m_style;
+  std::optional<Measure> m_indent;
 };
 
 /// How a list level marks its items: a number in a format, or a bullet.
@@ -698,9 +706,14 @@ public:
   /// names none.
   [[nodiscard]] MasterPage master_page() const;
   /// States the set fields of @p style on the paragraph and leaves the rest.
-  /// Only `text_align` and `margin.left`, a length in a fixed unit, are
-  /// written; any other field refuses with `UnsupportedOperation`.
+  /// Only `text_align`, `margin.left` and `text_indent`, lengths in a fixed
+  /// unit, are written; any other field refuses with `UnsupportedOperation`.
   void set_style(const ParagraphStyle &style) const;
+  /// Takes away the left indent the paragraph states itself, for that of its
+  /// style or list level to show.
+  void remove_indent() const;
+  /// As `remove_indent`, for the first line's.
+  void remove_text_indent() const;
   [[nodiscard]] TextStyle text_style() const;
   /// A heading's number in a numbered outline, "1.2"; empty for any other
   /// paragraph, also one in a list (see `ListItem::marker`).
@@ -714,6 +727,9 @@ public:
   /// serves, the latter only where it shows a marker and is no docx list of
   /// headings, else the document's default for the kind. A level more than one
   /// deeper than the item before refuses with `UnsupportedOperation`.
+  ///
+  /// Indents the paragraph states itself stay and win over the level's in a
+  /// text document; `remove_indent` and `remove_text_indent` take them away.
   void set_list(const ParagraphList &list) const;
   /// Takes the paragraph out of its list; the items after it count on.
   void remove_list() const;

@@ -11,18 +11,21 @@ public final class ListDefinition {
   private final List<ListLevel> levels;
   private final boolean canRestart;
   private final boolean numbersHeadings;
+  private final Measure indent;
 
   ListDefinition(
       String style,
       String family,
       ListLevel[] levels,
       boolean canRestart,
-      boolean numbersHeadings) {
+      boolean numbersHeadings,
+      Measure indent) {
     this.style = style;
     this.family = family;
     this.levels = Collections.unmodifiableList(Arrays.asList(levels));
     this.canRestart = canRestart;
     this.numbersHeadings = numbersHeadings;
+    this.indent = indent;
   }
 
   /** An ODF list style's name, a docx {@code w:numId} or a pptx text body. */
@@ -54,5 +57,13 @@ public final class ListDefinition {
   /** Whether the items of the list are all headings, as docx states them. */
   public boolean numbersHeadings() {
     return numbersHeadings;
+  }
+
+  /**
+   * What every level is moved in by, as {@link ParagraphList#withIndent} made it; null where that is
+   * not known.
+   */
+  public Measure indent() {
+    return indent;
   }
 }

@@ -846,28 +846,31 @@ std::string count_of(const ListItem &item, const html::WritingState &state) {
   return list_count_json(*count).dump();
 }
 
-/// The style of @p list, a top-level one, and its levels, for the page to mark
-/// an item at a level no item showed yet; empty where it writes none.
-std::string definition_of(const List &list, const html::WritingState &state) {
-  if (!html::writes_edit_markup(list, state) ||
-      list.parent().type() == ElementType::list_item ||
-      list.parent().type() == ElementType::list) {
-    return {};
-  }
-  const std::optional<ListDefinition> definition = list.definition();
-  if (!definition.has_value()) {
-    return {};
-  }
-  return list_definition_json(*definition).dump();
+/// The definition of @p list where it is a top-level one.
+std::optional<ListDefinition> definition_of(const List &list) {
+  const ElementType parent = list.parent().type();
+  return parent == ElementType::list_item || parent == ElementType::list
+             ? std::nullopt
+             : list.definition();
 }
 
 } // namespace
 
 void html::translate_list(const Element &element, const WritingState &state) {
   HtmlAttributesVector attributes{{"role", "list"}};
-  if (const std::string definition = definition_of(element.as_list(), state);
-      !definition.empty()) {
-    attributes.emplace_back("data-odr-list", xml::escape_attribute(definition));
+  std::string style;
+  if (const std::optional<ListDefinition> definition =
+          definition_of(element.as_list());
+      definition.has_value()) {
+    // for the page to mark an item at a level no item showed yet
+    if (writes_edit_markup(element, state)) {
+      attributes.emplace_back(
+          "data-odr-list",
+          xml::escape_attribute(list_definition_json(*definition).dump()));
+    }
+    if (definition->has_indent()) {
+      style = "margin-left:" + css_length(definition->indent()) + ";";
+    }
   }
   // `div`s, not `ul`/`li`: an importer that draws its own marker over the one
   // we write shows both, and the macOS rich-text one does exactly that whatever
@@ -875,7 +878,8 @@ void html::translate_list(const Element &element, const WritingState &state) {
   state.out().write_element_begin("div",
                                   HtmlElementOptions()
                                       .set_class("odr-list")
-                                      .set_attributes(std::move(attributes)));
+                                      .set_attributes(std::move(attributes))
+                                      .set_style(style));
   translate_children(element.children(), state);
   state.out().write_element_end("div");
 }

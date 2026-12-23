@@ -848,14 +848,19 @@ void Paragraph::set_style(const ParagraphStyle &style) const {
   }
   if (style.direction.has_value() || style.margin.right.has_value() ||
       style.margin.top.has_value() || style.margin.bottom.has_value() ||
-      style.line_height.has_value() || style.text_indent.has_value() ||
-      style.break_before.has_value() || style.break_after.has_value()) {
+      style.line_height.has_value() || style.break_before.has_value() ||
+      style.break_after.has_value()) {
     throw UnsupportedOperation();
   }
-  if (style.margin.left.has_value()) {
-    internal::util::document::check_fixed_lengths({*style.margin.left});
-  } else if (!style.text_align.has_value()) {
+  if (!style.text_align.has_value() && !style.margin.left.has_value() &&
+      !style.text_indent.has_value()) {
     return;
+  }
+  for (const std::optional<Measure> &length :
+       {style.margin.left, style.text_indent}) {
+    if (length.has_value()) {
+      internal::util::document::check_fixed_lengths({*length});
+    }
   }
   required(editor_().paragraph_editor(m_identifier))
       .paragraph_set_style(m_identifier, style);
@@ -935,8 +940,25 @@ std::optional<ParagraphList> Paragraph::list() const {
   return exists_() ? m_typed_view->paragraph_list(m_identifier) : std::nullopt;
 }
 
+void Paragraph::remove_indent() const {
+  if (exists_()) {
+    required(editor_().paragraph_editor(m_identifier))
+        .paragraph_remove_indents(m_identifier, true, false);
+  }
+}
+
+void Paragraph::remove_text_indent() const {
+  if (exists_()) {
+    required(editor_().paragraph_editor(m_identifier))
+        .paragraph_remove_indents(m_identifier, false, true);
+  }
+}
+
 void Paragraph::set_list(const ParagraphList &list) const {
   if (exists_()) {
+    if (list.has_indent()) {
+      internal::util::document::check_fixed_lengths({list.indent()});
+    }
     required(editor_().paragraph_editor(m_identifier))
         .paragraph_set_list(m_identifier, list);
   }
@@ -1003,6 +1025,12 @@ ParagraphList ParagraphList::with_style(std::string style) const {
   return result;
 }
 
+ParagraphList ParagraphList::with_indent(const Measure indent) const {
+  ParagraphList result = *this;
+  result.m_indent = indent;
+  return result;
+}
+
 ListType ParagraphList::type() const noexcept { return m_type; }
 
 std::uint32_t ParagraphList::level() const noexcept { return m_level; }
@@ -1014,6 +1042,15 @@ const std::string &ParagraphList::style() const {
     throw ValueNotStated();
   }
   return m_style;
+}
+
+bool ParagraphList::has_indent() const noexcept { return m_indent.has_value(); }
+
+Measure ParagraphList::indent() const {
+  if (!m_indent.has_value()) {
+    throw ValueNotStated();
+  }
+  return *m_indent;
 }
 
 ListLabel::ListLabel(const ListNumberFormat format, std::string bullet)

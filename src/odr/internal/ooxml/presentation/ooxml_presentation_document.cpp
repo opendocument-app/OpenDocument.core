@@ -1710,7 +1710,8 @@ public:
   /// `a:buNone` where they would give one.
   void paragraph_set_list(const ElementIdentifier element_id,
                           const std::optional<ParagraphList> &list) override {
-    if (list.has_value() && list->level() > deepest_level(element_id)) {
+    if (list.has_value() &&
+        (list->has_indent() || list->level() > deepest_level(element_id))) {
       throw UnsupportedOperation();
     }
     // the paragraph's own bullet stays where nothing changes
@@ -1991,12 +1992,13 @@ public:
         throw UnsupportedOperation();
       }
     }
-    // [ECMA-376] 20.1.10.72 `ST_TextMargin`, 0 to 51206400
-    const double emus =
-        style.margin.left.has_value()
-            ? style.margin.left->magnitude_in(KnownUnit::inch) * 914400
-            : 0;
-    if (!(emus >= 0 && emus <= 51206400)) {
+    // [ECMA-376] 20.1.10.72 `ST_TextMargin`, 0 to 51206400, and 20.1.10.70
+    // `ST_TextIndent`, as far either way
+    const std::int64_t margin =
+        style.margin.left.has_value() ? emus(*style.margin.left) : 0;
+    const std::int64_t indent =
+        style.text_indent.has_value() ? emus(*style.text_indent) : 0;
+    if (margin < 0 || margin > 51206400 || std::abs(indent) > 51206400) {
       throw std::invalid_argument("paragraph indent is out of range");
     }
     pugi::xml_node node = get_node(element_id);
@@ -2009,8 +2011,21 @@ public:
       xml::set_attribute(properties, "algn", algn);
     }
     if (style.margin.left.has_value()) {
-      xml::set_attribute(properties, "marL",
-                         std::to_string(std::lround(emus)).c_str());
+      xml::set_attribute(properties, "marL", std::to_string(margin).c_str());
+    }
+    if (style.text_indent.has_value()) {
+      xml::set_attribute(properties, "indent", std::to_string(indent).c_str());
+    }
+  }
+  void paragraph_remove_indents(const ElementIdentifier element_id,
+                                const bool left,
+                                const bool first_line) override {
+    pugi::xml_node properties = get_node(element_id).child("a:pPr");
+    if (left) {
+      properties.remove_attribute("marL");
+    }
+    if (first_line) {
+      properties.remove_attribute("indent");
     }
   }
 

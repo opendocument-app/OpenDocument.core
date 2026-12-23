@@ -109,8 +109,9 @@ pending for the next typed text.
 ### 10. Alignment and indent are paragraph properties
 
 `setParagraphStyle` carries `align` (`left`, `center`, `right`,
-`justify`) and `indent` (the left margin, a length), one op per paragraph
-the selection reaches. ODF writes a fresh automatic paragraph style
+`justify`), `indent` (the left margin, a length) and `firstLine` (what the
+first line adds to it), one op per paragraph the selection reaches. `null` for
+either indent takes the paragraph's own away. ODF writes a fresh automatic paragraph style
 (decision 7); docx and pptx write into the paragraph's own properties.
 `start` and `end` are taken by ODF and docx and refused by pptx, whose
 `ST_TextAlignType` has neither. Under scope `paragraph` the host may align,
@@ -124,7 +125,7 @@ list. A first line's own indent stays.
 
 ### 11. One paragraph-centric op
 
-`setParagraphList` puts one paragraph into a list (`{type, level, style}`)
+`setParagraphList` puts one paragraph into a list (`{type, level, style, indent}`)
 or out of it (`null`); `from` has the same shape, so the op is its own
 inverse. docx and pptx store a list on the paragraph; ODF restructures the
 tree behind the op.
@@ -132,6 +133,18 @@ tree behind the op.
 **Why not tree ops:** two of the three formats have no list element to name.
 List and item wrappers carry no `data-odr-id`, so the page can rebuild them
 freely.
+
+**Indents:** a paragraph's own left and first-line indent win over the level's
+in a text document, so the gesture that makes it an item first takes them away
+with a `setParagraphStyle` of its own. Leaving the list does not bring them
+back. As in LibreOffice, a new list stands where the paragraph stood: `indent`
+moves every level in, and means nothing where a list is joined. A list made by a
+change of kind takes the shift of the one before it. Unlike LibreOffice we keep
+the right indent. The HTML shows only this shift (`indent` of `data-odr-list`,
+told by the names `odrNumbers` and `odrBullets`), not the indents other lists
+state. The page knows no docx first-line indent, so where it takes a list change
+back in a shared session, that indent stays lost. On a slide `setParagraphList`
+writes the indents itself, so it conflicts with a change of them.
 
 ### 12. Core and page build one shape
 

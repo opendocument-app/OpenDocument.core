@@ -154,10 +154,17 @@ public:
                                 const char *base_name,
                                 const TableCellStyle &cell,
                                 const TextStyle &text);
-  /// A paragraph style carrying the `text_align` of @p style.
+  /// A paragraph style carrying the `text_align`, `margin.left` and
+  /// `text_indent` of @p style.
   std::string create_paragraph_style(pugi::xml_node automatic_styles,
                                      const char *base_name,
                                      const ParagraphStyle &style);
+  /// The paragraph style @p base_name without the left and the first-line
+  /// indent an automatic one states, as @p left and @p first_line ask;
+  /// @p base_name where it states none.
+  std::string create_unindented_style(pugi::xml_node automatic_styles,
+                                      const std::string &base_name, bool left,
+                                      bool first_line);
 
   /// A graphic style under @p automatic_styles for a text box: no stroke, no
   /// fill, growing with its text. Made once per @p automatic_styles.
@@ -177,9 +184,14 @@ public:
       std::span<const std::pair<const char *, std::string>> attributes);
   /// A new list style under @p automatic_styles of @p type: bullets `•`,
   /// `◦`, `▪` or numbers `1.`, `a.`, `i.` by level. One per list, so that a
-  /// change to one list's labels leaves the others.
-  std::string default_list_style(pugi::xml_node automatic_styles,
-                                 ListType type);
+  /// change to one list's labels leaves the others. Its levels are moved in by
+  /// @p indent.
+  std::string default_list_style(pugi::xml_node automatic_styles, ListType type,
+                                 const std::optional<Measure> &indent);
+  /// What `default_list_style` moved the levels of @p name in by; none for any
+  /// other list style.
+  [[nodiscard]] std::optional<Measure>
+  list_indent(const std::string &name) const;
 
 private:
   /// by automatic styles and a key of family and attributes

@@ -12,11 +12,24 @@ public final class Paragraph extends Element {
 
   /**
    * States the non-null fields of {@code style} on the paragraph and leaves the rest. Only {@code
-   * textAlign} and {@code margin.left}, a length in a fixed unit, are written; any other field is
-   * refused.
+   * textAlign}, {@code margin.left} and {@code textIndent}, lengths in a fixed unit, are written;
+   * any other field is refused.
    */
   public void setStyle(ParagraphStyle style) {
     setStyleNative(handle(), style);
+  }
+
+  /**
+   * Takes away the left indent the paragraph states itself, for that of its style or list level to
+   * show.
+   */
+  public void removeIndent() {
+    removeIndentNative(handle());
+  }
+
+  /** As {@link #removeIndent}, for the first line's. */
+  public void removeTextIndent() {
+    removeTextIndentNative(handle());
   }
 
   public TextStyle textStyle() {
@@ -42,11 +55,16 @@ public final class Paragraph extends Element {
   /**
    * Makes the paragraph an item of a list at {@code list}'s level: of the list before it where that
    * has the style, else of the one after, else of a new one. Without a style a neighbour's of the
-   * same kind serves, else the document's default for the kind.
+   * same kind serves, else the document's default for the kind. Indents the paragraph states itself
+   * stay and win over the level's in a text document.
    */
   public void setList(ParagraphList list) {
     setListNative(
-        handle(), list.type().toNative(), list.level(), list.hasStyle() ? list.style() : "");
+        handle(),
+        list.type().toNative(),
+        list.level(),
+        list.hasStyle() ? list.style() : "",
+        list.indent());
   }
 
   /** Takes the paragraph out of its list; the items after it count on. */
@@ -111,11 +129,16 @@ public final class Paragraph extends Element {
 
   private native String listStyleNative(long handle);
 
-  private native void setListNative(long handle, int type, int level, String style);
+  private native void setListNative(
+      long handle, int type, int level, String style, Measure indent);
 
   private native void removeListNative(long handle);
 
   private native void setStyleNative(long handle, ParagraphStyle style);
+
+  private native void removeIndentNative(long handle);
+
+  private native void removeTextIndentNative(long handle);
 
   private native TextStyle textStyleNative(long handle);
 

@@ -1005,11 +1005,19 @@ class ParagraphEditor {
 public:
   virtual ~ParagraphEditor() = default;
 
-  /// Writes `text_align` and `margin.left` of @p style, of which one is set, on
-  /// the paragraph.
+  /// Writes `text_align`, `margin.left` and `text_indent` of @p style, of which
+  /// one is set, on the paragraph.
   virtual void
   paragraph_set_style([[maybe_unused]] const ElementIdentifier element_id,
                       [[maybe_unused]] const ParagraphStyle &style) {
+    throw UnsupportedOperation();
+  }
+  /// Takes away the left and the first-line indent the paragraph states itself,
+  /// as @p left and @p first_line ask.
+  virtual void
+  paragraph_remove_indents([[maybe_unused]] const ElementIdentifier element_id,
+                           [[maybe_unused]] const bool left,
+                           [[maybe_unused]] const bool first_line) {
     throw UnsupportedOperation();
   }
   /// Puts the paragraph into @p list, or takes it out of its list where

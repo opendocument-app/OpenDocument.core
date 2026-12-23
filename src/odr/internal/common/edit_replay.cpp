@@ -606,7 +606,7 @@ private:
     const Paragraph paragraph = paragraph_of(op, "id");
     check_same_keys(op.at("style"), op.at("from"));
     std::ignore = parse_paragraph_style(op.at("from"));
-    paragraph.set_style(parse_paragraph_style(op.at("style")));
+    internal::set_paragraph_style(paragraph, op.at("style"));
     return {{"op", "setParagraphStyle"},
             {"id", paragraph.identifier()},
             {"from", op.at("style")},
@@ -1267,7 +1267,7 @@ internal::parse_paragraph_list(const nlohmann::json &json) {
     return std::nullopt;
   }
   for (const auto &[key, value] : json.items()) {
-    if (key != "type" && key != "level" && key != "style") {
+    if (key != "type" && key != "level" && key != "style" && key != "indent") {
       throw std::invalid_argument("unknown list property " + key);
     }
   }
@@ -1280,6 +1280,9 @@ internal::parse_paragraph_list(const nlohmann::json &json) {
                      integer<std::uint32_t>(json.at("level")));
   if (const auto style = json.find("style"); style != std::end(json)) {
     list = list.with_style(style->get<std::string>());
+  }
+  if (const auto indent = json.find("indent"); indent != std::end(json)) {
+    list = list.with_indent(Measure(indent->get<std::string>()));
   }
   return list;
 }
@@ -1309,6 +1312,9 @@ internal::list_definition_json(const ListDefinition &definition) {
   }
   if (definition.numbers_headings()) {
     result["headings"] = true;
+  }
+  if (definition.has_indent()) {
+    result["indent"] = definition.indent().to_string();
   }
   for (const ListLevel &level : definition.levels()) {
     result["levels"].push_back(list_level_json(level));
@@ -1355,8 +1361,11 @@ nlohmann::json internal::list_label_json(const ListLabel &label) {
 ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {
   ParagraphStyle style;
   for (const auto &[key, value] : json.items()) {
-    if (key == "indent") {
-      style.margin.left = Measure(value.get<std::string>());
+    if (key == "indent" || key == "firstLine") {
+      if (!value.is_null()) {
+        (key == "indent" ? style.margin.left : style.text_indent) =
+            Measure(value.get<std::string>());
+      }
       continue;
     }
     if (key != "align") {
@@ -1376,6 +1385,18 @@ ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {
     }
   }
   return style;
+}
+
+void internal::set_paragraph_style(const Paragraph &paragraph,
+                                   const nlohmann::json &json) {
+  // refuses before anything is written
+  paragraph.set_style(parse_paragraph_style(json));
+  if (json.contains("indent") && json.at("indent").is_null()) {
+    paragraph.remove_indent();
+  }
+  if (json.contains("firstLine") && json.at("firstLine").is_null()) {
+    paragraph.remove_text_indent();
+  }
 }
 
 } // namespace odr
