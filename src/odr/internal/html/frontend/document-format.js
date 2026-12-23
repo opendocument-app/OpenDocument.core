@@ -10,6 +10,7 @@
   }
 
   // of `document-model.js`
+  var listen = shared.listen;
   var root = shared.root;
   var modelRoot = shared.modelRoot;
   var viewAdapter = shared.viewAdapter;
@@ -931,7 +932,7 @@
     odr.editing.selectionChanged(summary);
   }
 
-  document.addEventListener("selectionchange", function () {
+  listen(document, "selectionchange", function () {
     reportSelection(false);
     markActiveFrame();
     markSelectedFrame();
@@ -1001,7 +1002,7 @@
   // frame moves it; the frame follows the pointer and the box is one edit,
   // on release. A press on the move layer that does not move puts the caret
   // where it was.
-  root.addEventListener("pointerdown", function (event) {
+  listen(root, "pointerdown", function (event) {
     var kind =
       shared.handles !== null && event.button === 0
         ? event.target.getAttribute("data-odr-handle")
@@ -1111,7 +1112,7 @@
   });
 
   // Escape in a text box on a slide selects the box, so Delete takes it
-  document.addEventListener("keydown", function (event) {
+  listen(document, "keydown", function (event) {
     if (
       event.key !== "Escape" ||
       !odr.editing.isEnabled() ||
@@ -1127,7 +1128,7 @@
   });
 
   // a press on a picture selects it whole, which a browser does not do
-  root.addEventListener("mousedown", function (event) {
+  listen(root, "mousedown", function (event) {
     if (!odr.editing.isEnabled() || event.button !== 0) {
       return;
     }
@@ -1179,7 +1180,7 @@
 
   // Tab and Shift+Tab move list items a level, and else from cell to cell;
   // outside both Tab types a tab, as it does in Word
-  document.addEventListener("keydown", function (event) {
+  listen(document, "keydown", function (event) {
     if (
       event.key !== "Tab" ||
       event.ctrlKey ||
@@ -1264,7 +1265,7 @@
   }
 
   // a lazy slide fills after the mode was turned on
-  document.addEventListener("odr-chunk-filled", function (event) {
+  listen(document, "odr-chunk-filled", function (event) {
     if (odr.editing.isEnabled()) {
       markFrames(event.target);
     }

@@ -32,9 +32,11 @@ edits runs and paragraphs wherever the format puts them. The shared mode, addres
 
 They load in this order and share `odr.documentEditor`, which is no API. A
 script takes what an earlier one offers into a `var` at its top. What a later
-one offers, and what more than one writes, is read as `shared.name` where it
-is used. `document-model.js` creates the object only where the page holds
-something to edit, and the others return without it.
+one offers, and what is written after load (`shared.pending`), is read as
+`shared.name` where it is used. A listener is added with `listen`, which
+`document.js` starts once every part is there. `document-model.js` creates the
+object only where the page holds something to edit, and the others return
+without it.
 
 ## Text
 

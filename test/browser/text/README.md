@@ -92,6 +92,7 @@ another's landed. `comes-back.html` checks that an undo, a redo and a refusal
 put everything back where it was. `slide-stream.html` takes another participant's slides and
 text boxes. `paginated-lists.html` counts lists whose elements a view projects.
 `check-composition.cjs` composes at a caret with a mark set.
+`check-loading.cjs` uses a page before its last script is there.
 
 `fonts.html` checks missing-font discovery for quoted family names and names
 that also exist on JavaScript's object prototype.

@@ -920,6 +920,7 @@
     );
   }
 
+  shared.startListening();
   odr.editing.attach({
     enable: function () {
       root.setAttribute("contenteditable", "true");

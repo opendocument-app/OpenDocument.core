@@ -27,6 +27,20 @@
   /// more than one writes is kept here.
   var shared = (odr.documentEditor = {});
 
+  var listeners = [];
+
+  /// Listens once every part is loaded: a page that links them can be used
+  /// while they still arrive.
+  function listen(target, type, listener) {
+    listeners.push([target, type, listener]);
+  }
+
+  function startListening() {
+    listeners.splice(0).forEach(function (entry) {
+      entry[0].addEventListener(entry[1], entry[2]);
+    });
+  }
+
   var root = document.body;
 
   /// What holds the document's elements: the page, or the source a view
@@ -132,7 +146,9 @@
   }
 
   function idOf(element) {
-    return element === null ? null : idFrom(element.getAttribute("data-odr-id"));
+    return element === null
+      ? null
+      : idFrom(element.getAttribute("data-odr-id"));
   }
 
   function pageIdOf(page) {
@@ -408,9 +424,6 @@
     });
   }
 
-  // A new slide or text box clones a template, the renderer's output for what
-  // an insert copies (`structure-editing.md` section 6).
-
   var FIXED_LENGTH = /^-?(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/;
 
   function pages() {
@@ -431,6 +444,8 @@
   }
 
   Object.assign(shared, {
+    listen: listen,
+    startListening: startListening,
     root: root,
     modelRoot: modelRoot,
     viewAdapter: viewAdapter,

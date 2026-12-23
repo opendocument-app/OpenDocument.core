@@ -9,6 +9,7 @@
   }
 
   // of `document-model.js`
+  var listen = shared.listen;
   var root = shared.root;
   var viewAdapter = shared.viewAdapter;
   var withView = shared.withView;
@@ -874,7 +875,7 @@
     if (!viewAdapter()) compositionGesture = null;
   }
 
-  root.addEventListener("compositionstart", function (event) {
+  listen(root, "compositionstart", function (event) {
     composing = false;
     committing = null;
     shared.composedMark = null;
@@ -894,7 +895,7 @@
     }
   });
 
-  root.addEventListener("input", function (event) {
+  listen(root, "input", function (event) {
     if (odr.editing.isEnabled()) {
       var view = viewAdapter();
       // the view may have lost the run, and the final text is to come
@@ -909,7 +910,7 @@
   });
 
   // for a browser that writes a composition without an `input` for it
-  root.addEventListener("compositionend", function () {
+  listen(root, "compositionend", function () {
     composing = false;
     if (odr.editing.isEnabled()) {
       var view = viewAdapter();
@@ -953,7 +954,7 @@
     });
   }
 
-  root.addEventListener("beforeinput", function (event) {
+  listen(root, "beforeinput", function (event) {
     if (!event.cancelable || /Composition/.test(event.inputType)) {
       beforeInput(event);
       return;

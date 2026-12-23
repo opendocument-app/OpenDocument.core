@@ -1093,6 +1093,9 @@
     return view ? view.shown(element) : element;
   }
 
+  // A new slide or text box clones a template, the renderer's output for what
+  // an insert copies (`structure-editing.md` section 6).
+
   function slideTemplates() {
     return Array.prototype.slice.call(
       document.querySelectorAll("template.odr-slide-template")
