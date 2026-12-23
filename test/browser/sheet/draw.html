@@ -142,6 +142,15 @@
         header.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, bubbles: true, cancelable: true })) &&
           ops().length === 3);
       header.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, bubbles: true }));
+      check("nor one past the content",
+        ["odr-sheet-grid-gutter", "odr-sheet-grid-ruler"].every(function (name) {
+          var past = tables[0].appendChild(document.createElement("div"));
+          past.className = name;
+          past.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, bubbles: true, cancelable: true }));
+          past.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, button: 0, bubbles: true }));
+          past.remove();
+          return ops().length === 3;
+        }));
 
       odr.editing.setTool("eraser");
       drag(0, [60, 5, 60, 110]);
@@ -152,6 +161,24 @@
         ops().some(function (one) { return one.op === "removeElement" && one.id === 7; }));
       check("in one step", odr.editing.undo() === true && strokes(0) === 2 &&
         layers[0].firstElementChild.getAttribute("data-odr-id") === "7");
+      odr.editing.setTool(null);
+
+      odr.editing.setTool("pen");
+      drag(0, [20, 60, 80, 60]);
+      drag(0, [20, 75, 80, 75]);
+      drag(0, [120, 60, 120, 75]);
+      var order = Array.prototype.slice.call(layers[0].children);
+      odr.editing.setTool("eraser");
+      drag(0, [50, 85, 50, 70, 50, 55]);
+      var taken = order.length - layers[0].children.length;
+      odr.editing.undo();
+      check("undo puts each line back at its depth",
+        taken >= 2 && order.every(function (child, i) {
+          return layers[0].children[i] === child;
+        }), taken);
+      odr.editing.undo();
+      odr.editing.undo();
+      odr.editing.undo();
       odr.editing.setTool(null);
 
       odr.sheet.pin({ column: 1, row: 1 });

@@ -277,7 +277,7 @@
   function eraseStrokes(frames) {
     var layer = frames[0].parentNode;
     var taken = frames.map(function (frame) {
-      return { frame: frame, layer: layer, next: frame.nextSibling };
+      return { frame: frame, layer: layer, next: null };
     });
     strokeStep(
       layer.closest(".odr-sheet"),
@@ -286,12 +286,13 @@
       }),
       function () {
         taken.forEach(function (one) {
+          one.next = one.frame.nextSibling;
           shared.erased.set(strokeId(one.frame), one);
           one.frame.remove();
         });
       },
       function () {
-        // backwards, as one may have stood before the next
+        // backwards, as each `next` is what stood there as it went
         taken.slice().reverse().forEach(putBack);
       }
     );
@@ -377,7 +378,10 @@
     layerAt: function (target) {
       var table = target.closest(".odr-sheet");
       return table === null ||
-        target.closest(".odr-sheet-head,.odr-sheet-row-header") !== null
+        target.closest(
+          ".odr-sheet-head,.odr-sheet-row-header," +
+            ".odr-sheet-grid-ruler,.odr-sheet-grid-gutter"
+        ) !== null
         ? null
         : layerOf(table);
     },
