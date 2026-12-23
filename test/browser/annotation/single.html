@@ -1,0 +1,142 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>annotation checks: pages that do not show or have not loaded</title>
+    <link rel="stylesheet" href="pdf-annotation.css" />
+    <!-- what core writes for a pdf: a page per screen, and its print rules -->
+    <style>
+      body{margin:0}
+      .d{display:flex;flex-direction:column;align-items:flex-start;gap:16px}
+      .p{position:relative;overflow:hidden;background:#fff}
+      .pc{position:relative;width:100%;height:100%}
+      .x0{width:300pt}
+      .y0{height:450pt;--odr-pdf-height:6.25in;--odr-pdf-print-height:600px;--odr-pdf-print-scale:1}
+      .q0{page:odr-30000x45000}
+      @media screen{[data-odr-page-current] .odr-page:not(.odr-page-current){display:none}}
+      @media print{
+        .d{display:block}
+        .p{height:var(--odr-pdf-print-height)!important;break-after:page}
+        .p:last-child{break-after:auto}
+        .pc{height:var(--odr-pdf-height);transform:scale(var(--odr-pdf-print-scale));transform-origin:0 0}
+        #report{display:none}
+      }
+      @page{margin:0}
+      @page odr-30000x45000{size:300pt 450pt}
+      #report{position:fixed;right:0;top:0;width:30em}
+    </style>
+  </head>
+  <body data-odr-page-layout="single">
+    <div class="d">
+      <div class="p odr-page x0 y0 q0" id="p1" data-odr-page="0" data-odr-space="1,0,0,-1,0,450"><div class="pc">one</div></div>
+      <div class="p odr-page x0 y0 q0" id="p2" data-odr-page="1" data-odr-space="1,0,0,-1,0,450"><div class="pc">two</div></div>
+      <div class="p odr-page" id="p3" data-odr-chunk-src="" style="width:300pt;height:450pt;--odr-pdf-print-height:600px;page:odr-30000x45000" data-odr-page="2" data-odr-space="1,0,0,-1,0,450"></div>
+    </div>
+    <div id="report"></div>
+    <script src="viewport.js"></script>
+    <script src="pdf-annotation.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      var api = odr.annotation;
+      function byId(id) {
+        return document.getElementById(id);
+      }
+      ["p1", "p2", "p3"].forEach(function (id) {
+        byId(id).setPointerCapture = function () {};
+      });
+      function pointer(type, page, x, y, scale) {
+        var rect = page.getBoundingClientRect();
+        document.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            pointerId: 1,
+            clientX: (rect.left + x / 0.75) * (scale || 1),
+            clientY: (rect.top + y / 0.75) * (scale || 1),
+          })
+        );
+      }
+      function box(page) {
+        var svg = page.querySelector("svg.an");
+        return svg === null ? null : svg.getAttribute("viewBox");
+      }
+
+      note("a page that does not show");
+      api.setTool("ink");
+      pointer("pointerdown", byId("p1"), 30, 30);
+      pointer("pointermove", byId("p1"), 60, 60);
+      pointer("pointerup", byId("p1"), 60, 60);
+      check("a mark is drawn in the page's points", box(byId("p1")) === "0 0 300 450", box(byId("p1")));
+      odr.setPage(1);
+      window.dispatchEvent(new Event("resize"));
+      check("and stays so as another page shows", byId("p1").offsetWidth === 0 && box(byId("p1")) === "0 0 300 450", box(byId("p1")));
+
+      note("a webkit view, whose rects leave the zoom out");
+      var rects = odr.getViewportRect;
+      odr.getViewportRect = function (element) {
+        var rect = element.getBoundingClientRect();
+        return { left: rect.left / 2, top: rect.top / 2, width: rect.width / 2, height: rect.height / 2 };
+      };
+      pointer("pointerdown", byId("p2"), 100, 100, 0.5);
+      pointer("pointermove", byId("p2"), 140, 140, 0.5);
+      pointer("pointerup", byId("p2"), 140, 140, 0.5);
+      odr.getViewportRect = rects;
+      var stroke = api.list().pop().strokes[0];
+      check("the first point of a stroke is where the pen is", Math.abs(stroke[0] - 100) < 1 && Math.abs(stroke[1] - 100) < 1, stroke);
+      api.setTool(null);
+
+      note("a blank page after one that does not show");
+      api.insertPage(1);
+      var blank = document.querySelector("[data-odr-blank]");
+      check("takes its shape", blank.style.width === "400px" && blank.style.height === "600px", blank.style.cssText);
+      api.undo();
+
+      note("a page that has not loaded");
+      var stated = byId("p3").getAttribute("style");
+      odr.setPage(2);
+      [90, 180, 270].forEach(function (turn, i) {
+        api.rotatePage(2);
+        api.setTool("ink");
+        pointer("pointerdown", byId("p3"), 60, 60);
+        pointer("pointermove", byId("p3"), 90, 60);
+        pointer("pointerup", byId("p3"), 90, 60);
+        api.setTool(null);
+        var made = api.list().filter(function (each) {
+          return each.type === "ink" && each.page === 2;
+        }).pop().strokes[0].slice(0, 2);
+        check(
+          "a mark on it turned by " + turn + " is stored where it would be once loaded",
+          JSON.stringify(made.map(Math.round)) === JSON.stringify([[60, 390], [240, 390], [240, 60]][i]),
+          made
+        );
+        var shape = byId("p3").querySelector("svg.an > [data-odr-annotation]").getBoundingClientRect();
+        var rect = byId("p3").getBoundingClientRect();
+        check(
+          "and shows where it was drawn",
+          Math.abs((shape.left + shape.right) / 2 - rect.left - 100) < 3 && Math.abs((shape.top + shape.bottom) / 2 - rect.top - 80) < 3,
+          [shape.left - rect.left, shape.top - rect.top]
+        );
+        api.undo();
+      });
+      api.undo();
+      api.undo();
+      odr.setPage(0);
+      check("turns", byId("p3").style.width === "600px" && byId("p3").style.height === "400px", byId("p3").style.cssText);
+      byId("p3").innerHTML = '<div class="pc">three</div>';
+      byId("p3").removeAttribute("data-odr-chunk-src");
+      byId("p3").dispatchEvent(new CustomEvent("odr-chunk-filled", { bubbles: true }));
+      check("and its content once it has", /rotate\(90deg\)/.test(byId("p3").firstChild.style.transform), byId("p3").firstChild.style.cssText);
+      odr.setPage(2);
+      check("a full page wide", byId("p3").offsetWidth === 600 && byId("p3").firstChild.offsetWidth === 400);
+      api.undo();
+      check(
+        "undo leaves the size it states",
+        byId("p3").offsetWidth === 400 && byId("p3").offsetHeight === 600 && byId("p3").style.getPropertyValue("--odr-pdf-print-height") === "600px",
+        [stated, byId("p3").getAttribute("style")]
+      );
+      api.clear();
+      odr.setPage(0);
+    </script>
+  </body>
+</html>

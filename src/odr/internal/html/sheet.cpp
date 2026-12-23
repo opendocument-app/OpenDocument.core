@@ -908,17 +908,16 @@ struct BlockText final {
         }
         // `search.js` folds it to a space; only a new block writes a `\n`
         std::ranges::replace(content, '\n', ' ');
-        if (owner != 0 && owner != in) {
-          text += '\n';
-        }
-        owner = in;
-        text += content;
+        write(content, in);
         break;
       }
+      case ElementType::line_break:
+        // as `search.js` reads a `<br>`
+        write(" ", in);
+        break;
       case ElementType::span:
       case ElementType::link:
       case ElementType::bookmark:
-      case ElementType::line_break:
         append(child, in);
         break;
       default:
@@ -926,6 +925,15 @@ struct BlockText final {
         break;
       }
     }
+  }
+
+private:
+  void write(const std::string_view content, const std::uint64_t in) {
+    if (owner != 0 && owner != in) {
+      text += '\n';
+    }
+    owner = in;
+    text += content;
   }
 };
 

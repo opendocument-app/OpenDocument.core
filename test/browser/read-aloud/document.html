@@ -125,6 +125,47 @@
         })
         .then(function () {
           check("the block is highlighted", host.highlight("odr-read-block") === "Title", host.highlight("odr-read-block"));
+          note("a block that a search has split since it was sent");
+          odr.search("paragraph");
+          var count = host.sent.length;
+          odr.readAloud.done(odr.readAloud.current().id);
+          return host.until(function () {
+            return host.sent.length > count;
+          }).then(function () {
+            check("is not read again from the split", host.sent[count].text === "line one line two", host.sent.slice(count));
+            odr.resetSearch();
+            var first = document.getElementById("first");
+            first.normalize();
+            host.start("start");
+            return host.until(function () {
+              return host.sent.length >= 2;
+            }).then(function () {
+              var made = document.createElement("br");
+              var rest = document.getElementById("second").firstChild.splitText(1);
+              rest.parentNode.insertBefore(made, rest);
+              made.previousSibling.appendData("put in, more than it held");
+              var put = made.previousSibling.length - 1;
+              count = host.sent.length;
+              odr.readAloud.done(odr.readAloud.current().id);
+              return host.until(function () {
+                return host.sent.length > count;
+              }).then(function () {
+                check("nor from a break put into it", host.sent[count].text === "line one line two", host.sent.slice(count));
+                made.previousSibling.deleteData(1, put);
+                made.remove();
+                first.normalize();
+              });
+            });
+          }).then(function () {
+            host.start("start");
+            return host.until(function () {
+              return host.sent.length >= 2;
+            });
+          }).then(function () {
+            return host.frames();
+          });
+        })
+        .then(function () {
           check(
             "in a style the page has",
             Array.prototype.some.call(document.styleSheets, function (sheet) {

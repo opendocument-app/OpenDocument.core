@@ -112,6 +112,34 @@
     return null;
   }
 
+  /// The layout size of @p element, read off its style where `single` hides
+  /// it.
+  function sizeOf(element) {
+    if (element.offsetWidth > 0) {
+      return [element.offsetWidth, element.offsetHeight];
+    }
+    var style = getComputedStyle(element);
+    return [parseFloat(style.width) || 0, parseFloat(style.height) || 0];
+  }
+
+  /// The size of a page's content before any turn.
+  function frameSize(page) {
+    var frame = frameOf(page);
+    if (turnOf(page) !== 0 && frame !== page) {
+      return sizeOf(frame);
+    }
+    var size = sizeOf(page);
+    // one that has not loaded has only its box, whose sides a turn swaps
+    return turnOf(page) % 2 === 1 ? size.reverse() : size;
+  }
+
+  /// Any page that shows, for `layoutScale`.
+  function shownPage() {
+    return pages().filter(function (page) {
+      return page.offsetWidth > 0;
+    })[0];
+  }
+
   /// What an event's point is scaled by to reach the space the rects report,
   /// which is the space `toBox` takes. A webkit view leaves the fit's zoom out
   /// of a rect while an event carries it; a chromium one reports both alike.
@@ -147,9 +175,9 @@
   /// Page-box points of the page as shown to those of the page as rendered
   /// (y-down, the unit the overlay draws in), undoing a turn made here.
   function unturn(page, p) {
-    var frame = frameOf(page);
-    var w = frame.offsetWidth * 0.75;
-    var h = frame.offsetHeight * 0.75;
+    var size = frameSize(page);
+    var w = size[0] * 0.75;
+    var h = size[1] * 0.75;
     return [
       [p[0], p[1]],
       [p[1], h - p[0]],
@@ -180,11 +208,30 @@
       svg.setAttribute("preserveAspectRatio", "none");
       frame.appendChild(svg);
     }
+    var size = frameSize(page);
     svg.setAttribute(
       "viewBox",
-      "0 0 " + frame.offsetWidth * 0.75 + " " + frame.offsetHeight * 0.75,
+      "0 0 " + size[0] * 0.75 + " " + size[1] * 0.75,
     );
+    // no content turns it before the page has loaded
+    if (frame === page) {
+      turnBox(svg, turnOf(page), size[0] + "px", size[1] + "px");
+    }
     return svg;
+  }
+
+  /// Turns @p element, @p width by @p height, about the corner of its page.
+  function turnBox(element, q, width, height) {
+    var style = element.style;
+    style.width = q === 0 ? "" : width;
+    style.height = q === 0 ? "" : height;
+    style.transformOrigin = q === 0 ? "" : "0 0";
+    style.transform = [
+      "",
+      "translateX(" + height + ") rotate(90deg)",
+      "translate(" + width + ", " + height + ") rotate(180deg)",
+      "translateY(" + width + ") rotate(270deg)",
+    ][q];
   }
 
   function css(c) {
@@ -457,6 +504,17 @@
     return [top, bottom];
   }
 
+  /// Whether two client boxes touch on one line: lines set tight overlap a
+  /// little too.
+  function touch(a, b) {
+    var shared = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    return (
+      a.left - b.right < 0.6 &&
+      b.left - a.right < 0.6 &&
+      shared > Math.min(a.bottom - a.top, b.bottom - b.top) / 2
+    );
+  }
+
   /// Client boxes of one line that touch become one: a pdf quad is per line,
   /// and two of them meeting leaves a seam in the paint.
   function joined(boxes) {
@@ -467,24 +525,24 @@
         return a.top - b.top || a.left - b.left;
       })
       .forEach(function (b) {
-        var last = out[out.length - 1];
-        if (
-          last &&
-          b.left - last.right < 0.6 &&
-          b.top < last.bottom &&
-          b.bottom > last.top
-        ) {
-          last.right = Math.max(last.right, b.right);
-          last.top = Math.min(last.top, b.top);
-          last.bottom = Math.max(last.bottom, b.bottom);
-          return;
-        }
-        out.push({
+        var line = {
           left: b.left,
           top: b.top,
           right: b.right,
           bottom: b.bottom,
-        });
+        };
+        for (var i = out.length - 1; i >= 0; --i) {
+          if (touch(line, out[i])) {
+            var met = out.splice(i, 1)[0];
+            line.left = Math.min(line.left, met.left);
+            line.right = Math.max(line.right, met.right);
+            line.top = Math.min(line.top, met.top);
+            line.bottom = Math.max(line.bottom, met.bottom);
+            // it may reach one passed over
+            i = out.length;
+          }
+        }
+        out.push(line);
       });
     return out;
   }
@@ -603,7 +661,16 @@
     return type === "ink" || type === "stamp" || type === "eraser";
   }
 
+  var MARKS = ["highlight", "underline", "strikeOut", "squiggly"];
+
+  function known(type) {
+    if (type && MARKS.indexOf(type) === -1 && !takesPointer(type)) {
+      throw new Error("odr.annotation: unknown tool " + type);
+    }
+  }
+
   function arm(value) {
+    known(value);
     if (value === "stamp" && !stamp) {
       throw new Error("odr.annotation: no stamp is set");
     }
@@ -623,7 +690,19 @@
   }
 
   function rgbOf(value) {
-    return value.slice(0, 3).map(Number);
+    var rgb = value.slice(0, 3).map(Number);
+    if (rgb.length < 3 || !rgb.every(isFinite)) {
+      throw new Error("odr.annotation: a color is three numbers");
+    }
+    return rgb;
+  }
+
+  function widthOf(value) {
+    var points = Number(value);
+    if (value === null || !isFinite(points) || points < 0) {
+      throw new Error("odr.annotation: a width is a number of points");
+    }
+    return points;
   }
 
   function applyStyle(style) {
@@ -631,12 +710,13 @@
       color = rgbOf(style.color);
     }
     if (style && style.width !== undefined) {
-      width = Number(style.width);
+      width = widthOf(style.width);
     }
   }
 
   /// Marks the selection once and disarms, if there is anything to mark.
   function markOnce(type, style) {
+    known(type);
     var rgb = style && style.color ? rgbOf(style.color) : color;
     if (!markSelection(type, rgb, false)) {
       return false;
@@ -753,7 +833,7 @@
     ) {
       return;
     }
-    var scale = layoutScale(document.querySelector("[data-odr-page]"));
+    var scale = layoutScale(shownPage());
     var x = event.clientX * scale;
     var y = event.clientY * scale;
     var page = pageAt(x, y);
@@ -1024,7 +1104,7 @@
   }
 
   function startStamp(event) {
-    var scale = layoutScale(document.querySelector("[data-odr-page]"));
+    var scale = layoutScale(shownPage());
     var page = pageAt(event.clientX * scale, event.clientY * scale);
     if (!page) {
       return;
@@ -1143,7 +1223,7 @@
     if (Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 5) {
       return;
     }
-    var scale = layoutScale(document.querySelector("[data-odr-page]"));
+    var scale = layoutScale(shownPage());
     var page = pageAt(event.clientX * scale, event.clientY * scale);
     var p = page && toBox(page, event.clientX * scale, event.clientY * scale);
     var marks = page ? savedMarks(page).concat(pending) : [];
@@ -1332,19 +1412,58 @@
     return (((degrees / 90) % 4) + 4) % 4;
   }
 
+  // what `shape` states, as a page has it of its own
+  var SHAPE = ["width", "height", "page", "--odr-pdf-print-height"];
+  var shapes = new WeakMap();
+  var sheets = {};
+
+  /// Sizes a page box, and the sheet it prints on, in css pixels.
+  function shape(page, width, height) {
+    var name =
+      "odr-shaped-" + Math.round(width * 100) + "x" + Math.round(height * 100);
+    if (!sheets[name]) {
+      sheets[name] = document.createElement("style");
+      sheets[name].textContent =
+        "@page " + name + "{size:" + width + "px " + height + "px}";
+      document.head.appendChild(sheets[name]);
+    }
+    page.style.width = width + "px";
+    page.style.height = height + "px";
+    page.style.setProperty("page", name);
+    // whole pixels, as core writes it
+    page.style.setProperty(
+      "--odr-pdf-print-height",
+      Math.floor(height) + "px",
+    );
+  }
+
   /// Turns a rendered page's content in its frame, the page box swapping its
-  /// sides for an odd turn.
+  /// sides for an odd turn. The content of a page that has not loaded turns
+  /// once it has.
   function turn(page, degrees) {
     var q = quarterTurns(degrees);
-    if (q === turnOf(page)) {
-      return;
-    }
     var frame = frameOf(page);
-    if (frame === page) {
+    var framed = frame !== page;
+    if (
+      q === turnOf(page) &&
+      (q === 0 || !framed || frame.style.transform !== "")
+    ) {
       return;
     }
-    page.style.width = page.style.height = "";
-    frame.style.width = frame.style.height = frame.style.transform = "";
+    if (!shapes.has(page)) {
+      shapes.set(
+        page,
+        SHAPE.map(function (name) {
+          return page.style.getPropertyValue(name);
+        }),
+      );
+    }
+    shapes.get(page).forEach(function (value, i) {
+      page.style.setProperty(SHAPE[i], value);
+    });
+    if (framed) {
+      frame.style.width = frame.style.height = frame.style.transform = "";
+    }
     page.removeAttribute("data-odr-turn");
     if (q === 0) {
       return;
@@ -1352,19 +1471,13 @@
     var w = getComputedStyle(page).width;
     var h = getComputedStyle(page).height;
     if (q % 2 === 1) {
-      page.style.width = h;
-      page.style.height = w;
+      shape(page, parseFloat(h), parseFloat(w));
     }
-    frame.style.width = w;
-    frame.style.height = h;
-    frame.style.transformOrigin = "0 0";
-    frame.style.transform = [
-      "",
-      "translateX(" + h + ") rotate(90deg)",
-      "translate(" + w + ", " + h + ") rotate(180deg)",
-      "translateY(" + w + ") rotate(270deg)",
-    ][q];
     page.setAttribute("data-odr-turn", q);
+    if (!framed) {
+      return;
+    }
+    turnBox(frame, q, w, h);
   }
 
   var blanks = {};
@@ -1388,18 +1501,22 @@
     }
     var parent = anchor.parentNode;
     var slots = arrangement();
+    var byPage = {};
+    all.forEach(function (s) {
+      byPage[s.page] = s.element;
+    });
+    slots.forEach(function (slot) {
+      if (slot.blank === undefined) {
+        turn(byPage[slot.page], slot.rotate);
+      }
+    });
     var key = JSON.stringify(slots);
     if (key === laidOut) {
       return;
     }
     laidOut = key;
-    var byPage = {};
-    all.forEach(function (s) {
-      byPage[s.page] = s.element;
-    });
     var shown = slots.map(function (slot) {
       if (slot.blank === undefined) {
-        turn(byPage[slot.page], slot.rotate);
         return byPage[slot.page];
       }
       if (!blanks[slot.blank]) {
@@ -1440,11 +1557,11 @@
         model = element;
         return;
       }
-      var odd = quarterTurns(slots[i].rotate) % 2 === 1;
-      element.style.width =
-        (odd ? model.offsetHeight : model.offsetWidth) + "px";
-      element.style.height =
-        (odd ? model.offsetWidth : model.offsetHeight) + "px";
+      var size = sizeOf(model);
+      if (quarterTurns(slots[i].rotate) % 2 === 1) {
+        size.reverse();
+      }
+      shape(element, size[0], size[1]);
     });
     document.dispatchEvent(new CustomEvent("odr-pages-change"));
   }
@@ -1607,7 +1724,7 @@
       color = rgbOf(value);
     },
     setWidth: function (value) {
-      width = Number(value);
+      width = widthOf(value);
     },
     /// What the "stamp" tool places, such as a signature the host keeps:
     /// `{strokes: [[x0, y0, x1, y1, ...], ...]}`, y-down, in any unit, since

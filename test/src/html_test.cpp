@@ -1592,6 +1592,28 @@ std::string fods_row(const std::string &cells) {
   return "<table:table-row>" + cells + "</table:table-row>";
 }
 
+// A search of a page that loaded reads a `<br>` as a space, so its index does.
+TEST(html, a_search_index_takes_a_line_break_as_a_space) {
+  std::string rows;
+  for (std::uint32_t row = 0; row < 64 * 64 * 2; ++row) {
+    rows += fods_row(fods_cell("alpha<text:line-break/>beta"));
+  }
+  HtmlConfig config;
+  config.lazy_loading = true;
+  const HtmlService service =
+      html::translate(fods_file(rows), config, Logger::null());
+  // writing the page tells which chunks are indexed
+  for (const HtmlView &view : service.list_views()) {
+    std::ostringstream page;
+    view.write_html(page);
+  }
+
+  std::ostringstream index;
+  service.write("sheet0-search/0.js", index);
+  EXPECT_NE(index.str().find(R"(alpha beta\nalpha beta)"), std::string::npos);
+  EXPECT_EQ(index.str().find("alphabeta"), std::string::npos);
+}
+
 /// How many times @p needle occurs in @p haystack, without overlap.
 std::size_t count(const std::string &haystack, const std::string_view needle) {
   std::size_t result = 0;

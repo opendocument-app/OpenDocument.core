@@ -350,7 +350,7 @@
   // change; the top of the viewport where none is given.
   odr.setZoom = function (value, focus) {
     var next = Number(value);
-    if (!isFinite(next)) {
+    if (value === null || !isFinite(next)) {
       return applied();
     }
     pinned = Math.min(maxZoom, Math.max(minZoom, next));
@@ -360,7 +360,7 @@
   };
 
   odr.adjustZoom = function (factor, focus) {
-    return odr.setZoom(applied() * Number(factor), focus);
+    return odr.setZoom(factor ? applied() * Number(factor) : null, focus);
   };
 
   odr.resetZoom = function (focus) {

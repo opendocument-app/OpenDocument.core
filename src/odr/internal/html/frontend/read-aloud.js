@@ -361,11 +361,27 @@
     };
   }
 
+  /// The last node of the box @p block ends in, which a search's marks or an
+  /// edit may have split further since.
+  function tailOf(root, block) {
+    var last = block.last;
+    var owner = blocks.blockOf(last);
+    var walk = blocks.walker(root, options);
+    walk.currentNode = last;
+    for (var next = walk.nextNode(); next !== null; next = walk.nextNode()) {
+      if (pending(next) || blocks.blockOf(next) !== owner) {
+        break;
+      }
+      last = next;
+    }
+    return last;
+  }
+
   /// Where the walk goes on after @p block. Undefined where an edit took
   /// away all of it, so there is nothing to go on from.
   function resume(root, block) {
     if (block.last.isConnected && root.contains(block.last)) {
-      return block.last;
+      return tailOf(root, block);
     }
     var owner = block.owners[block.owners.length - 1];
     return owner !== null && owner.isConnected && root.contains(owner) ? lastDescendant(owner) : undefined;

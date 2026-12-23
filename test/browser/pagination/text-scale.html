@@ -143,6 +143,9 @@
       check(w.odr.setTextScale(9) === 4, "clamped to 4");
       check(w.odr.setTextScale(0.1) === 0.5, "clamped to 0.5");
       check(w.odr.setTextScale("x") === 0.5, "not a number changes nothing");
+      w.odr.setTextScale(1);
+      check(w.odr.setTextScale(null) === 1, "nor does null");
+      w.odr.setTextScale(0.5);
       w.odr.setTextScale(2);
 
       // the editor reports and records the size the document states
