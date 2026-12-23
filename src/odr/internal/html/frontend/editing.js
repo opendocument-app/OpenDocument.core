@@ -993,6 +993,34 @@
         ? "inherit"
         : "var(--odr-auto-color,initial)";
     },
+    /// What turns @p before into @p after: `inserted` takes the place of
+    /// `deleted` at `offset`, in UTF-16 code units.
+    textDifference: function (before, after) {
+      var start = 0;
+      var limit = Math.min(before.length, after.length);
+      while (start < limit && before[start] === after[start]) {
+        ++start;
+      }
+      var end = 0;
+      while (
+        end < limit - start &&
+        before[before.length - 1 - end] === after[after.length - 1 - end]
+      ) {
+        ++end;
+      }
+      // core refuses an offset inside a surrogate pair
+      if (start > 0 && /[\uDC00-\uDFFF]/.test(before[start])) {
+        --start;
+      }
+      if (end > 0 && /[\uD800-\uDBFF]/.test(before[before.length - end - 1])) {
+        --end;
+      }
+      return {
+        offset: start,
+        deleted: before.slice(start, before.length - end),
+        inserted: after.slice(start, after.length - end),
+      };
+    },
     /// Adjacent code-point boundary for a fallback delete, in UTF-16 offsets.
     characterOffset: function (text, offset, direction) {
       var next = Math.max(0, Math.min(text.length, offset + direction));

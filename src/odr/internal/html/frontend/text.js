@@ -10,12 +10,47 @@
     this.textBody = textBody;
     this.past = [];
     this.future = [];
+    // the text before what the browser is writing itself, null while it is not
+    this.unrecorded = null;
+    this.composing = false;
     var self = this;
     this.sent = odr.editing.sentLog(invertOp, function (ops) {
       return self.applyOps(ops);
     });
 
+    this.textBody.addEventListener("compositionstart", function () {
+      if (!odr.editing.isEnabled()) {
+        return;
+      }
+      self.recordWritten();
+      if (!window.getSelection().isCollapsed) {
+        self.removeTextAction("backward");
+      }
+      self.composing = true;
+      self.watch();
+    });
+
+    this.textBody.addEventListener("compositionend", function () {
+      self.composing = false;
+      self.recordWritten();
+    });
+
+    this.textBody.addEventListener("input", function () {
+      if (self.composing) {
+        odr.editing.changed();
+      } else {
+        self.recordWritten();
+      }
+    });
+
     this.textBody.addEventListener("beforeinput", function (event) {
+      if (
+        odr.editing.isEnabled() &&
+        (!event.cancelable || event.isComposing || /Composition/.test(event.inputType))
+      ) {
+        self.watch();
+        return;
+      }
       event.preventDefault();
 
       if (!odr.editing.isEnabled()) {
@@ -23,6 +58,7 @@
         return;
       }
 
+      self.endComposition();
       if (event.inputType === "historyUndo") {
         self.undo();
       } else if (event.inputType === "historyRedo") {
@@ -59,7 +95,10 @@
         odr.editing.refuse("readOnly", null);
         return;
       }
-      self.insertTextAction(event.clipboardData.getData("text/plain"));
+      self.endComposition();
+      self.insertTextAction(
+        event.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n")
+      );
     });
 
     this.textBody.addEventListener("drop", function (event) {
@@ -80,6 +119,9 @@
       return line.nextElementSibling;
     }
     var chunk = line.parentNode.nextElementSibling;
+    while (chunk !== null && chunk.firstElementChild === null) {
+      chunk = chunk.nextElementSibling;
+    }
     return chunk !== null ? chunk.firstElementChild : null;
   };
 
@@ -88,12 +130,37 @@
       return line.previousElementSibling;
     }
     var chunk = line.parentNode.previousElementSibling;
+    while (chunk !== null && chunk.lastElementChild === null) {
+      chunk = chunk.previousElementSibling;
+    }
     return chunk !== null ? chunk.lastElementChild : null;
+  };
+
+  /// The line a point between lines or chunks leads, or the last one.
+  TextEditor.prototype.lineFrom = function (container, offset) {
+    var child = container.childNodes[offset] || null;
+    while (child !== null && child.nodeType !== 1) {
+      child = child.nextSibling;
+    }
+    if (child !== null) {
+      return { line: container === this.textBody ? child.firstElementChild : child, end: false };
+    }
+    var chunk = container === this.textBody ? container.lastElementChild : container;
+    return { line: chunk && chunk.lastElementChild, end: true };
   };
 
   // Ignore formatting whitespace nodes when indexing lines.
   // Measure offsets from the line ancestor, including nested search marks.
   TextEditor.prototype.getPosition = function (container, offset) {
+    if (
+      container === this.textBody ||
+      (container.parentNode === this.textBody && container.nodeType === 1)
+    ) {
+      var at = this.lineFrom(container, offset);
+      if (at.line) {
+        return this.getPosition(at.line, at.end ? at.line.childNodes.length : 0);
+      }
+    }
     var line = container;
     while (line !== null && !this.isLine(line)) {
       line = line.parentNode;
@@ -278,10 +345,9 @@
   };
 
   TextEditor.prototype.placeCursorAt = function (position) {
-    var line = this.getLine(position.line);
+    var point = this.pointIn(this.getLine(position.line), position.offset);
     var range = document.createRange();
-    range.setStart(line.firstChild, position.offset);
-    range.setEnd(line.firstChild, position.offset);
+    range.setStart(point[0], point[1]);
     range.collapse(true);
 
     var selection = window.getSelection();
@@ -291,13 +357,118 @@
 
   TextEditor.prototype.doChange = function (change) {
     if (change.type === "insertText") {
-      this.insertText(change.position, change.text);
-    } else if (change.type === "removeText") {
-      this.removeText(
-        change.position,
-        this.movePosition(change.position, change.text.length)
-      );
+      return this.insertText(change.position, change.text);
     }
+    this.removeText(
+      change.position,
+      this.movePosition(change.position, change.text.length)
+    );
+    return change.position;
+  };
+
+  /// Does @p change and puts the caret where it ends, if it is in the text.
+  TextEditor.prototype.replay = function (change) {
+    var inText = this.caretOffset() !== null;
+    var end = this.doChange(change);
+    if (inText) {
+      this.moveCaret(this.offsetOf(end));
+    }
+  };
+
+  /// Does @p change as another's edit is done: the caret stays by its text.
+  TextEditor.prototype.takeBack = function (change) {
+    var caret = this.caretOffset();
+    var op = this.opOf(change);
+    this.doChange(change);
+    this.moveCaret(shiftedBy(op, caret));
+  };
+
+  /// The caret as an offset into the whole text, null outside it.
+  TextEditor.prototype.caretOffset = function () {
+    var selection = window.getSelection();
+    if (selection.rangeCount !== 1 || !this.textBody.contains(selection.anchorNode)) {
+      return null;
+    }
+    var at = this.getPosition(selection.anchorNode, selection.anchorOffset);
+    return at.line === -1 ? null : this.offsetOf(at);
+  };
+
+  function shiftedBy(op, caret) {
+    if (caret === null || op.offset >= caret) {
+      return caret;
+    }
+    return op.op === "insertText"
+      ? caret + op.text.length
+      : Math.max(op.offset, caret - op.text.length);
+  }
+
+  /// Puts the caret at @p offset, null for nowhere. A selection in the text
+  /// would focus it, so what had the focus gets it back.
+  TextEditor.prototype.moveCaret = function (offset) {
+    var position = offset === null ? null : this.positionAt(offset);
+    if (position === null || this.getLine(position.line).firstChild === null) {
+      return;
+    }
+    var focused = document.activeElement;
+    this.placeCursorAt(position);
+    if (focused === null || focused === document.body) {
+      this.textBody.blur();
+    } else if (focused !== document.activeElement) {
+      focused.focus({ preventScroll: true });
+    }
+  };
+
+  // ------------------------------------------------- what the browser writes
+
+  /// Keeps the text as it is ahead of an input that cannot be cancelled.
+  TextEditor.prototype.watch = function () {
+    if (this.unrecorded === null) {
+      this.unrecorded = this.text();
+    }
+  };
+
+  /// Records what the browser wrote since `watch`.
+  TextEditor.prototype.recordWritten = function () {
+    if (this.unrecorded === null) {
+      return;
+    }
+    var before = this.unrecorded;
+    this.unrecorded = null;
+    // a browser may take the last line away with its last text
+    if (this.getLine(0) === null) {
+      var chunk = document.createElement("div");
+      chunk.className = "odr-text-lines";
+      chunk.appendChild(document.createElement("div"));
+      this.textBody.appendChild(chunk);
+    }
+    var written = odr.editing.textDifference(before, this.text());
+    if (written.deleted === "" && written.inserted === "") {
+      return;
+    }
+    var position = this.positionAt(written.offset);
+    var line = this.getLine(position.line);
+    if (line.firstChild === null) {
+      this.setLineText(line, "");
+      this.placeCursorAt(position);
+    }
+    this.renumber();
+    if (written.deleted !== "") {
+      this.pushChange({ type: "removeText", text: written.deleted, position: position });
+    }
+    if (written.inserted !== "") {
+      this.pushChange({ type: "insertText", text: written.inserted, position: position });
+    }
+  };
+
+  /// Records a composition a scripted edit is about to cut short, which the
+  /// browser ends without a `compositionend`.
+  TextEditor.prototype.endComposition = function () {
+    this.composing = false;
+    this.recordWritten();
+  };
+
+  TextEditor.prototype.composed = function () {
+    return this.unrecorded !== null && this.unrecorded !== this.text();
   };
 
   TextEditor.prototype.invertChange = function (change) {
@@ -313,22 +484,23 @@
     this.past.push(change);
     this.future = [];
     this.send(change, function () {
-      self.doChange(self.invertChange(change));
+      self.takeBack(self.invertChange(change));
       self.past.splice(self.past.lastIndexOf(change), 1);
     });
     odr.editing.changed();
   };
 
   TextEditor.prototype.undo = function () {
+    this.endComposition();
     if (this.past.length === 0) {
       return false;
     }
     var self = this;
     var change = this.past.pop();
     this.future.push(change);
-    this.doChange(this.invertChange(change));
+    this.replay(this.invertChange(change));
     this.send(this.invertChange(change), function () {
-      self.doChange(change);
+      self.takeBack(change);
       self.future.splice(self.future.lastIndexOf(change), 1);
       self.past.push(change);
     });
@@ -337,15 +509,16 @@
   };
 
   TextEditor.prototype.redo = function () {
+    this.endComposition();
     if (this.future.length === 0) {
       return false;
     }
     var self = this;
     var change = this.future.pop();
     this.past.push(change);
-    this.doChange(change);
+    this.replay(change);
     this.send(change, function () {
-      self.doChange(self.invertChange(change));
+      self.takeBack(self.invertChange(change));
       self.past.splice(self.past.lastIndexOf(change), 1);
       self.future.push(change);
     });
@@ -384,11 +557,14 @@
   /// The DOM point at @p offset into the whole text, null past its end.
   TextEditor.prototype.pointAt = function (offset) {
     var position = this.positionAt(offset);
-    if (position === null) {
-      return null;
-    }
-    var line = this.getLine(position.line);
-    var left = position.offset;
+    return position === null
+      ? null
+      : this.pointIn(this.getLine(position.line), position.offset);
+  };
+
+  /// The DOM point at @p offset of @p line, across its search marks.
+  TextEditor.prototype.pointIn = function (line, offset) {
+    var left = offset;
     var walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       if (left <= walker.currentNode.data.length) {
@@ -397,6 +573,19 @@
       left -= walker.currentNode.data.length;
     }
     return [line, 0];
+  };
+
+  /// @p offset into the text as last recorded: what is being composed is in no
+  /// transaction yet.
+  TextEditor.prototype.recordedOffset = function (offset) {
+    if (this.unrecorded === null) {
+      return offset;
+    }
+    var written = odr.editing.textDifference(this.unrecorded, this.text());
+    if (offset < written.offset + written.inserted.length) {
+      return Math.min(offset, written.offset);
+    }
+    return offset - written.inserted.length + written.deleted.length;
   };
 
   /// The local selection as offsets into the whole text, null outside it.
@@ -417,7 +606,10 @@
     }
     return {
       ranges: [
-        { anchor: { offset: this.offsetOf(anchor) }, focus: { offset: this.offsetOf(focus) } },
+        {
+          anchor: { offset: this.recordedOffset(this.offsetOf(anchor)) },
+          focus: { offset: this.recordedOffset(this.offsetOf(focus)) },
+        },
       ],
     };
   };
@@ -468,12 +660,7 @@
   /// Applies another participant's @p ops, whole or not at all, keeping the
   /// caret where its text went. The page's own undo history ends there.
   TextEditor.prototype.applyOps = function (ops) {
-    var selection = window.getSelection();
-    var caret = null;
-    if (selection.rangeCount === 1 && this.textBody.contains(selection.anchorNode)) {
-      var at = this.getPosition(selection.anchorNode, selection.anchorOffset);
-      caret = at.line === -1 ? null : this.offsetOf(at);
-    }
+    var caret = this.caretOffset();
     var applied = [];
     for (var i = 0; i < ops.length; ++i) {
       var op = ops[i];
@@ -492,21 +679,11 @@
       }
       this.doChange(change);
       applied.push(change);
-      if (caret !== null && op.offset < caret) {
-        caret =
-          op.op === "insertText"
-            ? caret + op.text.length
-            : Math.max(op.offset, caret - op.text.length);
-      }
+      caret = shiftedBy(op, caret);
     }
     this.past = [];
     this.future = [];
-    if (caret !== null) {
-      var restored = this.positionAt(caret);
-      if (restored !== null && this.getLine(restored.line).firstChild !== null) {
-        this.placeCursorAt(restored);
-      }
-    }
+    this.moveCaret(caret);
     odr.editing.changed();
     return true;
   };
@@ -535,7 +712,7 @@
   TextEditor.prototype.insertTextAction = function (text) {
     var selection = window.getSelection();
     if (selection.rangeCount !== 1) {
-      console.log("Multiple selection ranges, not supported");
+      odr.editing.refuse("range", null);
       return;
     }
     var range = selection.getRangeAt(0);
@@ -564,7 +741,7 @@
   TextEditor.prototype.removeTextAction = function (mode) {
     var selection = window.getSelection();
     if (selection.rangeCount !== 1) {
-      console.log("Multiple selection ranges, not supported");
+      odr.editing.refuse("range", null);
       return;
     }
     var range = selection.getRangeAt(0);
@@ -586,7 +763,6 @@
         : endPosition;
 
     if (from.line === to.line && from.offset === to.offset) {
-      console.log("No text to remove");
       return;
     }
 
@@ -617,17 +793,18 @@
       textBody.setAttribute("contenteditable", "true");
     },
     disable: function () {
+      editor.recordWritten();
       textBody.removeAttribute("contenteditable");
     },
     /// One operation or none: a plain file's content is the whole of it.
     operations: function () {
-      if (editor.past.length === 0) {
+      if (editor.past.length === 0 && !editor.composed()) {
         return [];
       }
       return [{ op: "setContent", from: base, text: editor.text() }];
     },
     canUndo: function () {
-      return editor.past.length > 0;
+      return editor.past.length > 0 || editor.composed();
     },
     canRedo: function () {
       return editor.future.length > 0;
@@ -642,6 +819,12 @@
       base = editor.text();
       editor.past = [];
       editor.future = [];
+      if (editor.unrecorded !== null) {
+        editor.unrecorded = base;
+      }
+    },
+    settle: function () {
+      editor.recordWritten();
     },
     connect: function () {
       editor.sent.clear();
