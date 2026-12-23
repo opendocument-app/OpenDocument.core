@@ -96,7 +96,7 @@
   // 1 is the size the document states.
   odr.setTextScale = function (value) {
     var next = clamp(Number(value));
-    if (!isFinite(next) || next === scale) return scale;
+    if (value === null || !isFinite(next) || next === scale) return scale;
     watch();
     scale = next;
     function apply() {

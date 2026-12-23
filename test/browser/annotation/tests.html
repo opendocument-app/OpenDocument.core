@@ -125,6 +125,81 @@
   async function run() {
     check("the api is exposed", typeof api.getAnnotations === "function");
 
+    // --- what no save can take ----------------------------------------------
+    const throws = (action) => {
+      try {
+        action();
+        return false;
+      } catch (error) {
+        return true;
+      }
+    };
+    selectRun(0);
+    check(
+      "an unknown tool, a width and a colour that are none are refused",
+      throws(() => api.setTool("marker")) &&
+        throws(() => api.press("marker")) &&
+        throws(() => api.setWidth("wide")) &&
+        throws(() => api.setColor([1, 0])) &&
+        throws(() => api.setColor(["red", 0, 0])) &&
+        api.getTool() === null &&
+        api.list().length === 0,
+    );
+
+    // --- the runs of one line -----------------------------------------------
+    const mixed = document.createElement("div");
+    mixed.className = "t";
+    mixed.style.cssText =
+      "position:absolute;left:20px;top:400px;width:300px;height:60px";
+    mixed.innerHTML = [
+      [0, 12, 10, "a"],
+      [100, 10, 14, "b"],
+      [200, 12, 10, "c"],
+      [0, 22, 14, "d"],
+    ]
+      .map(
+        ([left, top, height, text]) =>
+          '<span class="sr" style="position:absolute;width:100px;overflow:hidden;' +
+          "left:" + left + "px;top:" + top + "px;height:" + height + 'px">' +
+          text + "</span>",
+      )
+      .join("");
+    document.getElementById("p2").appendChild(mixed);
+    window.getSelection().selectAllChildren(mixed);
+    api.press("highlight");
+    const lines = api.list()[0].boxes;
+    check(
+      "make one box, and the next line, which overlaps, another",
+      lines.length === 2 &&
+        near(lines[0][2] - lines[0][0], 225) &&
+        near(lines[1][2] - lines[1][0], 75),
+      lines,
+    );
+    api.clear();
+    // small text between large: sorted by top, it comes after both
+    mixed.innerHTML = [
+      [0, 10, 24, "a"],
+      [100, 20, 12, "b"],
+      [200, 10, 24, "c"],
+    ]
+      .map(
+        ([left, top, height, text]) =>
+          '<span class="sr" style="position:absolute;width:100px;overflow:hidden;' +
+          "left:" + left + "px;top:" + top + "px;height:" + height + 'px">' +
+          text + "</span>",
+      )
+      .join("");
+    window.getSelection().selectAllChildren(mixed);
+    api.press("highlight");
+    check(
+      "small text joins the large on both sides",
+      api.list()[0].boxes.length === 1 &&
+        near(api.list()[0].boxes[0][2] - api.list()[0].boxes[0][0], 225),
+      api.list()[0].boxes,
+    );
+    api.clear();
+    mixed.remove();
+
     // --- the armed tool is reported -----------------------------------------
     const tools = [];
     window.odr.onAnnotationToolChange = (event) => tools.push(event.tool);

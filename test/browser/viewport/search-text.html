@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>search checks: what a match is</title>
+  </head>
+  <body>
+    <div id="text">
+      <p id="hangul">&#xac01; &#xac00;</p>
+      <p id="kana">&#x30ac; &#x30ab; &#x30ab;&#x3099;</p>
+      <p id="break">foo<br />bar</p>
+      <p id="accent">caf&#xe9;</p>
+    </div>
+    <div aria-hidden="true"><div id="report"></div></div>
+    <script src="checks.js"></script>
+    <script src="blocks.js"></script>
+    <script src="search.js"></script>
+    <script>
+      function marked() {
+        return Array.from(document.querySelectorAll("mark"), function (mark) {
+          return mark.textContent;
+        }).join("|");
+      }
+      function finds(name, keyword, count, marks) {
+        var before = document.getElementById("text").innerHTML;
+        var found = odr.search(keyword);
+        check(name, found === count && marked() === marks, [found, marked()]);
+        odr.resetSearch();
+        document.getElementById("text").normalize();
+        check("and a reset leaves the text", document.getElementById("text").innerHTML === before);
+      }
+      finds("a syllable", String.fromCharCode(0xac01), 1, String.fromCharCode(0xac01));
+      finds("is not the one it starts with", String.fromCharCode(0xac00), 1, String.fromCharCode(0xac00));
+      finds("a kana is not its voiced one", String.fromCharCode(0x30ab), 1, String.fromCharCode(0x30ab));
+      finds("which is found however it is written", String.fromCharCode(0x30ac), 2, String.fromCharCode(0x30ac) + "|" + String.fromCharCode(0x30ab, 0x3099));
+      finds("a line break parts words", "foobar", 0, "");
+      finds("as a space does", "foo bar", 1, "foo|bar");
+      finds("and is none to find alone", "cafe", 1, "caf" + String.fromCharCode(0xe9));
+    </script>
+  </body>
+</html>

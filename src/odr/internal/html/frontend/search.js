@@ -78,10 +78,14 @@
   }
 
   // A search's own marks are not text it searches: a chunk that loads while
-  // a keyword is highlighted is marked beside the marks of the others.
+  // a keyword is highlighted is marked beside the marks of the others. A line
+  // break stands between two words.
   var options = {
     reject: function (element) {
       return element.nodeName === "MARK";
+    },
+    atom: function (element) {
+      return element.nodeName === "BR" ? " " : null;
     },
   };
 
@@ -91,7 +95,7 @@
     return odr.blocks.collect(root, options).map(function (block) {
       var folded = { text: "", pieces: [] };
       block.pieces.forEach(function (piece) {
-        var text = fold(piece.node.nodeValue);
+        var text = fold(odr.blocks.textOf(piece.node, options));
         folded.pieces.push({
           node: piece.node,
           begin: folded.text.length,
@@ -116,18 +120,34 @@
     return mark;
   }
 
+  var inner = /[\u1160-\u11ff\u3099\u309a]/;
+
+  // Where `needle` is in `text` from `from` on, -1 for nowhere. A match that
+  // ends within a syllable or a voiced kana, which fold to several, is none.
+  function find(text, needle, from) {
+    var at = text.indexOf(needle, from);
+    while (at !== -1 && inner.test(text.charAt(at + needle.length))) {
+      at = text.indexOf(needle, at + 1);
+    }
+    return at;
+  }
+
   // Every occurrence in `block`, each as the slices of the text nodes it
   // covers. Collected before anything is wrapped, because wrapping splits the
   // nodes the offsets are measured in.
   function findIn(block, needle) {
     var found = [];
-    var at = block.text.indexOf(needle);
+    var at = find(block.text, needle, 0);
     while (at !== -1) {
       var end = at + needle.length;
       var slices = [];
       for (var i = 0; i < block.pieces.length; ++i) {
         var piece = block.pieces[i];
-        if (piece.end <= at || piece.begin >= end) {
+        if (
+          piece.end <= at ||
+          piece.begin >= end ||
+          piece.node.nodeType !== Node.TEXT_NODE
+        ) {
           continue;
         }
         var from = Math.max(at, piece.begin) - piece.begin;
@@ -141,7 +161,7 @@
       if (slices.length > 0) {
         found.push(slices);
       }
-      at = block.text.indexOf(needle, end);
+      at = find(block.text, needle, end);
     }
     return found;
   }
@@ -150,9 +170,9 @@
   function count(text, needle) {
     var found = 0;
     for (
-      var at = text.indexOf(needle);
+      var at = find(text, needle, 0);
       at !== -1;
-      at = text.indexOf(needle, at + needle.length)
+      at = find(text, needle, at + needle.length)
     ) {
       ++found;
     }
