@@ -448,9 +448,39 @@ std::string Document::add_comment(const abstract::NewAnnotation &annotation) {
   return id;
 }
 
-std::string Document::default_numbering(const ListType type) {
+namespace {
+
+constexpr const char *default_numbers = "odrNumbers";
+constexpr const char *default_bullets = "odrBullets";
+/// Word's step of a list level, in twentieths of a point.
+constexpr std::int64_t list_level_step = 720;
+
+} // namespace
+
+std::optional<Measure> Document::list_indent(const std::string &num_id) const {
+  const pugi::xml_node abstract =
+      m_numbering_registry.abstract_numbering(num_id);
+  const std::string_view name =
+      abstract.child("w:name").attribute("w:val").value();
+  const pugi::xml_attribute left =
+      abstract.child("w:lvl").child("w:pPr").child("w:ind").attribute("w:left");
+  if ((name != default_numbers && name != default_bullets) || !left) {
+    return std::nullopt;
+  }
+  const std::int64_t twips = left.as_llong() - list_level_step;
+  return twips == 0 ? std::nullopt
+                    : std::optional(Measure(static_cast<double>(twips) / 20,
+                                            DynamicUnit(KnownUnit::point)));
+}
+
+std::string Document::default_numbering(const ListType type,
+                                        const std::optional<Measure> &indent) {
   const bool ordered = type == ListType::ordered;
-  const char *name = ordered ? "odrNumbers" : "odrBullets";
+  const char *name = ordered ? default_numbers : default_bullets;
+  const std::int64_t first =
+      indent.has_value()
+          ? std::llround(indent->magnitude_in(KnownUnit::point) * 20)
+          : 0;
   if (!m_numbering_xml.document_element()) {
     m_numbering_xml.append_child("w:numbering")
         .append_attribute("xmlns:w")
@@ -497,9 +527,10 @@ std::string Document::default_numbering(const ListType type) {
         .append_attribute("w:val")
         .set_value(text.c_str());
     lvl.append_child("w:lvlJc").append_attribute("w:val").set_value("left");
-    pugi::xml_node indent = lvl.append_child("w:pPr").append_child("w:ind");
-    indent.append_attribute("w:left").set_value(720 * (level + 1));
-    indent.append_attribute("w:hanging").set_value(360);
+    pugi::xml_node ind = lvl.append_child("w:pPr").append_child("w:ind");
+    ind.append_attribute("w:left").set_value(first +
+                                             list_level_step * (level + 1));
+    ind.append_attribute("w:hanging").set_value(360);
   }
 
   const std::string num_id = std::to_string(next_num_id);
@@ -1042,7 +1073,8 @@ public:
   }
 
   void paragraph_set_list(const ElementIdentifier element_id,
-                          const std::optional<ParagraphList> &list) override {
+                          const std::optional<ParagraphList> &list,
+                          const bool drop_indent) override {
     if (element_type(element_id) != ElementType::paragraph) {
       throw std::invalid_argument("only a paragraph is a list item");
     }
@@ -1054,7 +1086,7 @@ public:
       if (list->level() >= 9) {
         throw UnsupportedOperation();
       }
-      const std::string num_id = num_id_for_(element_id, *list);
+      const std::string num_id = num_id_for_(element_id, *list, drop_indent);
       if (list->level() > 0) {
         const pugi::xml_node before = paragraph_before_(node);
         if (!is_list_paragraph(before) ||
@@ -1076,23 +1108,11 @@ public:
       numbering.append_child("w:numId").append_attribute("w:val").set_value(
           num_id.c_str());
     }
+    if (drop_indent) {
+      drop_indent_(node.child("w:pPr"));
+    }
     relist_(element_id);
     renumber_lists_();
-  }
-
-  void paragraph_drop_indent(const ElementIdentifier element_id) override {
-    pugi::xml_node properties = get_node(element_id).child("w:pPr");
-    pugi::xml_node indent = properties.child("w:ind");
-    for (const char *name :
-         {"w:left", "w:leftChars", "w:start", "w:startChars"}) {
-      indent.remove_attribute(name);
-    }
-    for (const char *name : first_line_attributes) {
-      indent.remove_attribute(name);
-    }
-    if (!indent.first_attribute()) {
-      properties.remove_child(indent);
-    }
   }
 
   [[nodiscard]] std::optional<std::uint32_t>
@@ -1467,6 +1487,10 @@ public:
     ListDefinition result(num_id, std::move(levels));
     if (numbers_headings_(get_node(element_id))) {
       result = result.of_headings();
+    }
+    if (const std::optional<Measure> indent = m_document->list_indent(num_id);
+        indent.has_value()) {
+      result = result.with_indent(*indent);
     }
     // a label changes the abstract numbering, which other `w:numId`s share
     if (const std::string_view abstract_id =
@@ -2072,12 +2096,27 @@ private:
     return true;
   }
 
+  static void drop_indent_(pugi::xml_node properties) {
+    pugi::xml_node indent = properties.child("w:ind");
+    for (const char *name :
+         {"w:left", "w:leftChars", "w:start", "w:startChars"}) {
+      indent.remove_attribute(name);
+    }
+    for (const char *name : first_line_attributes) {
+      indent.remove_attribute(name);
+    }
+    if (!indent.first_attribute()) {
+      properties.remove_child(indent);
+    }
+  }
+
   /// The `w:numId` of the paragraph or a neighbour that shares its numbering
   /// with @p list's, else @p list's; without a style, its own of that kind,
   /// else a neighbour's that shows a marker and does not number headings, else
   /// the document's default.
   [[nodiscard]] std::string num_id_for_(const ElementIdentifier element_id,
-                                        const ParagraphList &list) const {
+                                        const ParagraphList &list,
+                                        const bool drop_indent) const {
     const NumberingRegistry &numbering = m_document->numbering_registry();
     if (list.has_style() && !numbering.has(list.style())) {
       throw std::invalid_argument("no numbering " + list.style());
@@ -2095,8 +2134,18 @@ private:
         return list_num_id(near);
       }
     }
-    return list.has_style() ? list.style()
-                            : m_document->default_numbering(list.type());
+    if (list.has_style()) {
+      return list.style();
+    }
+    std::optional<Measure> indent;
+    if (is_list_paragraph(node)) {
+      indent = m_document->list_indent(list_num_id(node));
+    } else if (drop_indent) {
+      const pugi::xml_node own = node.child("w:pPr").child("w:ind");
+      const pugi::xml_attribute start = own.attribute("w:start");
+      indent = read_twips_attribute(start ? start : own.attribute("w:left"));
+    }
+    return m_document->default_numbering(list.type(), indent);
   }
 
   /// Builds the lists around @p paragraph_id again from the `w:numPr` of

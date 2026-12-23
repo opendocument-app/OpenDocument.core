@@ -942,22 +942,17 @@ std::optional<ParagraphList> Paragraph::list() const {
 
 void Paragraph::set_list(const ParagraphList &list,
                          const bool keep_indent) const {
-  if (!exists_()) {
-    return;
-  }
-  internal::abstract::ParagraphEditor &editor =
-      required(editor_().paragraph_editor(m_identifier));
-  const bool enters = !this->list().has_value();
-  editor.paragraph_set_list(m_identifier, list);
-  if (enters && !keep_indent) {
-    editor.paragraph_drop_indent(m_identifier);
+  if (exists_()) {
+    required(editor_().paragraph_editor(m_identifier))
+        .paragraph_set_list(m_identifier, list,
+                            !keep_indent && !this->list().has_value());
   }
 }
 
 void Paragraph::remove_list() const {
   if (exists_()) {
     required(editor_().paragraph_editor(m_identifier))
-        .paragraph_set_list(m_identifier, std::nullopt);
+        .paragraph_set_list(m_identifier, std::nullopt, false);
   }
 }
 

@@ -1301,20 +1301,34 @@ StyleRegistry::create_paragraph_style(pugi::xml_node automatic_styles,
   return name;
 }
 
+pugi::xml_node
+StyleRegistry::own_paragraph_properties_(const std::string &name) const {
+  const auto it = m_index_style.find(name);
+  return it != std::end(m_index_style) &&
+                 std::strcmp(it->second.parent().name(),
+                             "office:automatic-styles") == 0
+             ? it->second.child("style:paragraph-properties")
+             : pugi::xml_node();
+}
+
+std::optional<Measure>
+StyleRegistry::own_indent(const std::string &name) const {
+  const pugi::xml_node own = own_paragraph_properties_(name);
+  const pugi::xml_attribute left = own.attribute("fo:margin-left");
+  const std::optional<Measure> indent =
+      read_measure(left ? left : own.attribute("fo:margin"));
+  return indent.has_value() && indent->unit().dimension() == Dimension::length
+             ? indent
+             : std::nullopt;
+}
+
 std::string
 StyleRegistry::create_unindented_style(pugi::xml_node automatic_styles,
                                        const std::string &base_name) {
   static constexpr std::array<const char *, 4> indents = {
       "fo:margin", "fo:margin-left", "fo:text-indent",
       "style:auto-text-indent"};
-  const auto base_it = m_index_style.find(base_name);
-  if (base_it == std::end(m_index_style) ||
-      std::strcmp(base_it->second.parent().name(), "office:automatic-styles") !=
-          0) {
-    return base_name;
-  }
-  if (const pugi::xml_node own =
-          base_it->second.child("style:paragraph-properties");
+  if (const pugi::xml_node own = own_paragraph_properties_(base_name);
       std::ranges::none_of(indents, [&](const char *name) {
         return static_cast<bool>(own.attribute(name));
       })) {
@@ -1504,12 +1518,49 @@ std::string StyleRegistry::create_fixed_style(
   return name;
 }
 
-std::string StyleRegistry::default_list_style(pugi::xml_node automatic_styles,
-                                              const ListType type) {
+namespace {
+
+constexpr const char *default_numbers = "odrNumbers";
+constexpr const char *default_bullets = "odrBullets";
+/// LibreOffice's step of a list level, in centimetres.
+constexpr double list_level_step = 0.635;
+
+} // namespace
+
+std::optional<Measure>
+StyleRegistry::list_indent(const std::string &name) const {
+  if (!name.starts_with(default_numbers) &&
+      !name.starts_with(default_bullets)) {
+    return std::nullopt;
+  }
+  const std::optional<Measure> margin =
+      read_measure(list_style_node(name)
+                       .first_child()
+                       .child("style:list-level-properties")
+                       .child("style:list-level-label-alignment")
+                       .attribute("fo:margin-left"));
+  if (!margin.has_value() || margin->unit().dimension() != Dimension::length) {
+    return std::nullopt;
+  }
+  const double indent =
+      margin->magnitude_in(KnownUnit::centimetre) - 2 * list_level_step;
+  return std::abs(indent) < 1e-3
+             ? std::nullopt
+             : std::optional(
+                   Measure(indent, DynamicUnit(KnownUnit::centimetre)));
+}
+
+std::string
+StyleRegistry::default_list_style(pugi::xml_node automatic_styles,
+                                  const ListType type,
+                                  const std::optional<Measure> &indent) {
   const bool ordered = type == ListType::ordered;
+  const double first =
+      indent.has_value() ? indent->magnitude_in(KnownUnit::centimetre) : 0;
   std::string name;
   for (std::uint32_t number = 1;; ++number) {
-    name = (ordered ? "odrNumbers" : "odrBullets") + std::to_string(number);
+    name =
+        (ordered ? default_numbers : default_bullets) + std::to_string(number);
     if (!m_index_list_style.contains(name)) {
       break;
     }
@@ -1532,13 +1583,13 @@ std::string StyleRegistry::default_list_style(pugi::xml_node automatic_styles,
       level_style.append_attribute("text:bullet-char")
           .set_value(bullets.at(level % 3));
     }
-    // LibreOffice's own steps: a quarter inch per level, the label hanging
+    // the label hangs by a step
     pugi::xml_node properties =
         level_style.append_child("style:list-level-properties");
     properties.append_attribute("text:list-level-position-and-space-mode")
         .set_value("label-alignment");
     const std::string margin =
-        std::to_string(0.635 * (level + 2)).substr(0, 5) + "cm";
+        fmt::format("{:.3f}cm", first + list_level_step * (level + 2));
     pugi::xml_node alignment =
         properties.append_child("style:list-level-label-alignment");
     alignment.append_attribute("text:label-followed-by").set_value("listtab");

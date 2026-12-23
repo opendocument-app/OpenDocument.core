@@ -588,12 +588,29 @@
           ops()[0].style === undefined && indents(19) === "||2cm",
         [ops(), indents(19)]
       );
+      function shift(id) {
+        return run(id).closest("div.odr-list").style.marginLeft;
+      }
+      check("a list it joins stays where it is", shift(19) === "", shift(19));
       odr.editing.undo();
       check("undo brings both back", indents(19) === "3cm|1cm|2cm", indents(19));
       odr.editing.redo();
       select(run(19).firstChild, 0);
       odr.editing.format({ list: null });
       check("out of the list they stay gone", indents(19) === "||2cm", indents(19));
+
+      indented(19);
+      flow.querySelectorAll("div.odr-list").forEach(function (list) {
+        list.remove();
+      });
+      select(run(19).firstChild, 0);
+      odr.editing.format({ list: "ordered" });
+      check("a new list stands where its paragraph stood", shift(19) === "3cm", shift(19));
+      odr.editing.format({ list: "unordered" });
+      check("as does one of another kind in its place", shift(19) === "3cm", shift(19));
+      odr.editing.undo();
+      odr.editing.undo();
+      check("and undo puts the paragraph back", indents(19) === "3cm|1cm|2cm", indents(19));
 
       reset();
       odr.editing.connect({ client: 3, revision: 1, submit: function () {} });

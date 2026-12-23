@@ -1695,6 +1695,43 @@ TEST(DocumentEdit, a_paragraph_loses_its_indent_to_a_list) {
   }
 }
 
+TEST(DocumentEdit, a_new_list_stands_where_its_paragraph_stood) {
+  for (const Document &document : {aligned_text(), docx_of(docx_paragraphs)}) {
+    const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+    const Paragraph two = nth_paragraph(document, 1).as_paragraph();
+    const auto shift = [](const Element &item) {
+      const ListDefinition definition =
+          item.parent().parent().as_list().definition().value();
+      return definition.has_indent()
+                 ? definition.indent().magnitude_in(KnownUnit::centimetre)
+                 : 0;
+    };
+    ParagraphStyle style;
+    style.margin.left = Measure("3cm");
+    style.text_indent = Measure("1cm");
+    one.set_style(style);
+    two.set_style(style);
+
+    // one that joins leaves the list where it is
+    one.set_list(ParagraphList(ListType::ordered, 0));
+    two.set_list(ParagraphList(ListType::ordered, 0));
+    EXPECT_NEAR(shift(one), 3, 2e-3);
+    EXPECT_EQ(one.parent().parent(), two.parent().parent());
+
+    // a new kind stands where the old one did
+    one.set_list(ParagraphList(ListType::unordered, 0));
+    EXPECT_NEAR(shift(one), 3, 2e-3);
+    EXPECT_NEAR(shift(two), 3, 2e-3);
+    const Document saved = reopened(document);
+    EXPECT_NEAR(shift(nth_paragraph(saved, 0)), 3, 2e-3);
+
+    one.remove_list();
+    two.remove_list();
+    one.set_list(ParagraphList(ListType::ordered, 0));
+    EXPECT_EQ(shift(one), 0);
+  }
+}
+
 TEST(DocumentEdit, pptx_an_item_taken_out_goes_back) {
   const Document document = pptx_of(pptx_paragraphs);
   const Paragraph one = nth_paragraph(document, 0).as_paragraph();

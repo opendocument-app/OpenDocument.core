@@ -796,6 +796,9 @@
           own.style = own.counter;
         }
         list.setAttribute("data-odr-list", JSON.stringify(own));
+        if (own.indent !== undefined) {
+          list.style.marginLeft = own.indent;
+        }
         place(list, paragraph.parentNode, paragraph);
         restart = definition.levels[0].start;
       }
@@ -866,8 +869,8 @@
     drop(next);
   }
 
-  // by `setParagraphList`, the `style` its inverse states: the indents the
-  // paragraph lost on its way into a list, and none where it keeps its own
+  // the `style` the inverse of a `setParagraphList` op states: the indents the
+  // paragraph lost, empty where it lost none
   var lostIndents = new WeakMap();
 
   /// The left and first-line indent @p paragraph shows, as `setParagraphList`
@@ -888,8 +891,17 @@
   /// Puts @p paragraph into @p list, `{type, level, style}` as the wire has
   /// it, or out of its list where that is null; null where the core would
   /// refuse. On its way into a list the paragraph loses its own indents, which
-  /// would win over the level's, unless @p style states them.
+  /// would win over the level's, unless @p style states them; a new list is
+  /// moved in by the left one, or by as much as the list it was in.
   function setParagraphList(paragraph, list, style) {
+    var current = topListOf(paragraph);
+    // a paragraph on a slide keeps them
+    var drops =
+      style === undefined &&
+      list !== null &&
+      !isItem(paragraph.parentElement) &&
+      paragraph.closest("[data-odr-page]") === null;
+    var lost = drops ? indentsOf(paragraph) : {};
     var definition = null;
     if (list !== null) {
       definition = definitionFor(paragraph, list);
@@ -900,6 +912,10 @@
           deepestFor(paragraph, definition.style) < list.level)
       ) {
         return null;
+      }
+      if (definition.style === "default:" + list.type) {
+        definition.indent =
+          current === null ? lost.indent : definitionOf(current).indent;
       }
     }
     var wire = null;
@@ -917,16 +933,10 @@
       list: wire,
     };
     var before = paragraph.getAttribute("style");
-    // a paragraph on a slide keeps them
-    var drops =
-      style === undefined &&
-      list !== null &&
-      !isItem(paragraph.parentElement) &&
-      paragraph.closest("[data-odr-page]") === null;
     if (style !== undefined) {
       op.style = style;
     } else if (drops || list === null) {
-      lostIndents.set(op, drops ? indentsOf(paragraph) : {});
+      lostIndents.set(op, lost);
     }
     return {
       ops: [op],

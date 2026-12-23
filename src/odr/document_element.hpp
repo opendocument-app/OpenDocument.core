@@ -717,7 +717,8 @@ public:
   ///
   /// A paragraph of a text document that was in no list loses the left and
   /// first-line indent of its own, which would win over the level's, unless
-  /// @p keep_indent.
+  /// @p keep_indent. A new list has its levels moved in by that left indent, or
+  /// by as much as the list the paragraph was in.
   void set_list(const ParagraphList &list, bool keep_indent = false) const;
   /// Takes the paragraph out of its list; the items after it count on.
   void remove_list() const;

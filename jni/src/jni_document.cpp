@@ -1348,13 +1348,16 @@ Java_app_opendocument_core_ListElement_definitionNative(JNIEnv *env, jobject,
     return odr_jni::new_object(
         env, "app/opendocument/core/ListDefinition",
         "(Ljava/lang/String;Ljava/lang/String;[Lapp/opendocument/core/"
-        "ListLevel;ZZ)V",
+        "ListLevel;ZZLapp/opendocument/core/Measure;)V",
         to_jstring(env, definition->style()),
         definition->has_family() ? to_jstring(env, definition->family())
                                  : nullptr,
         make_list_levels(env, definition->levels()),
         static_cast<jboolean>(definition->can_restart()),
-        static_cast<jboolean>(definition->numbers_headings()));
+        static_cast<jboolean>(definition->numbers_headings()),
+        definition->has_indent()
+            ? odr_jni::make_measure(env, definition->indent())
+            : nullptr);
   });
 }
 

@@ -2693,23 +2693,22 @@ public:
   }
 
   void paragraph_set_list(const ElementIdentifier element_id,
-                          const std::optional<ParagraphList> &list) override {
-    set_paragraph_list(*m_registry, m_document->style_registry(), element_id,
-                       list);
-    m_document->renumber_lists();
-  }
-
-  void paragraph_drop_indent(const ElementIdentifier element_id) override {
-    if (m_document->document_type() != DocumentType::text) {
-      return;
-    }
-    pugi::xml_node node = get_node(element_id);
-    if (pugi::xml_attribute name = node.attribute("text:style-name")) {
-      name.set_value(
-          m_document->style_registry()
-              .create_unindented_style(automatic_styles_of(node), name.value())
+                          const std::optional<ParagraphList> &list,
+                          const bool drop_indent) override {
+    StyleRegistry &styles = m_document->style_registry();
+    const pugi::xml_node node = get_node(element_id);
+    pugi::xml_attribute style = node.attribute("text:style-name");
+    const bool drops = drop_indent && style &&
+                       m_document->document_type() == DocumentType::text;
+    set_paragraph_list(*m_registry, styles, element_id, list,
+                       drops ? styles.own_indent(style.value()) : std::nullopt);
+    if (drops) {
+      style.set_value(
+          styles
+              .create_unindented_style(automatic_styles_of(node), style.value())
               .c_str());
     }
+    m_document->renumber_lists();
   }
 
   [[nodiscard]] std::optional<std::uint32_t>

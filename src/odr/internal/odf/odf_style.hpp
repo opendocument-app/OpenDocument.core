@@ -159,6 +159,10 @@ public:
   std::string create_paragraph_style(pugi::xml_node automatic_styles,
                                      const char *base_name,
                                      const ParagraphStyle &style);
+  /// The left indent the automatic paragraph style @p name states itself, a
+  /// length.
+  [[nodiscard]] std::optional<Measure>
+  own_indent(const std::string &name) const;
   /// The paragraph style @p base_name without the left and first-line indent an
   /// automatic one states; @p base_name where it states none.
   std::string create_unindented_style(pugi::xml_node automatic_styles,
@@ -182,11 +186,20 @@ public:
       std::span<const std::pair<const char *, std::string>> attributes);
   /// A new list style under @p automatic_styles of @p type: bullets `•`,
   /// `◦`, `▪` or numbers `1.`, `a.`, `i.` by level. One per list, so that a
-  /// change to one list's labels leaves the others.
-  std::string default_list_style(pugi::xml_node automatic_styles,
-                                 ListType type);
+  /// change to one list's labels leaves the others. Its levels are moved in by
+  /// @p indent.
+  std::string default_list_style(pugi::xml_node automatic_styles, ListType type,
+                                 const std::optional<Measure> &indent);
+  /// What `default_list_style` moved the levels of @p name in by; none for any
+  /// other list style.
+  [[nodiscard]] std::optional<Measure>
+  list_indent(const std::string &name) const;
 
 private:
+  /// The paragraph properties the automatic style @p name states itself.
+  [[nodiscard]] pugi::xml_node
+  own_paragraph_properties_(const std::string &name) const;
+
   /// by automatic styles and a key of family and attributes
   std::map<std::pair<pugi::xml_node, std::string>, std::string> m_fixed_styles;
   /// Where the search for a free `T<n>` name starts.

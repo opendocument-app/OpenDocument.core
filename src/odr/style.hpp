@@ -445,6 +445,8 @@ public:
   [[nodiscard]] ListDefinition without_restarts() const;
   /// This definition, of a list whose items are all headings.
   [[nodiscard]] ListDefinition of_headings() const;
+  /// This definition, with every level moved in by @p indent.
+  [[nodiscard]] ListDefinition with_indent(Measure indent) const;
 
   [[nodiscard]] const std::string &style() const noexcept;
   /// Whether a change of a level's label reaches more lists than those of
@@ -461,6 +463,11 @@ public:
   /// Whether the items of the list are all headings, as docx states them; a new
   /// item next to such a list opens one of its own.
   [[nodiscard]] bool numbers_headings() const noexcept;
+  /// Whether every level is moved in, as `Paragraph::set_list` makes the list
+  /// of an indented paragraph; not known of any other list.
+  [[nodiscard]] bool has_indent() const noexcept;
+  /// @throws ValueNotStated where it has none.
+  [[nodiscard]] Measure indent() const;
 
 private:
   std::string m_style;
@@ -468,6 +475,7 @@ private:
   std::vector<ListLevel> m_levels;
   bool m_can_restart{true};
   bool m_numbers_headings{false};
+  std::optional<Measure> m_indent;
 };
 
 } // namespace odr

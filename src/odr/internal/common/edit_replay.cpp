@@ -1349,6 +1349,9 @@ internal::list_definition_json(const ListDefinition &definition) {
   if (definition.numbers_headings()) {
     result["headings"] = true;
   }
+  if (definition.has_indent()) {
+    result["indent"] = definition.indent().to_string();
+  }
   for (const ListLevel &level : definition.levels()) {
     result["levels"].push_back(list_level_json(level));
   }

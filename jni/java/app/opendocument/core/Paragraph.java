@@ -43,7 +43,8 @@ public final class Paragraph extends Element {
    * Makes the paragraph an item of a list at {@code list}'s level: of the list before it where that
    * has the style, else of the one after, else of a new one. Without a style a neighbour's of the
    * same kind serves, else the document's default for the kind. A paragraph of a text document that
-   * was in no list loses its own left and first-line indent.
+   * was in no list loses its own left and first-line indent; a new list is moved in by the left
+   * one.
    */
   public void setList(ParagraphList list) {
     setListNative(

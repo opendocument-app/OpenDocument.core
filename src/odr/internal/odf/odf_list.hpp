@@ -28,10 +28,12 @@ std::optional<ListDefinition> list_definition(const ElementRegistry &registry,
                                               ElementIdentifier list_id);
 
 /// Puts @p paragraph_id into @p list, or takes it out of its list where that
-/// is none, as `Paragraph::set_list` says; the numbers are the caller's.
+/// is none, as `Paragraph::set_list` says; the numbers are the caller's. A new
+/// list has its levels moved in by @p indent, or as those of the list it left.
 void set_paragraph_list(ElementRegistry &registry, StyleRegistry &styles,
                         ElementIdentifier paragraph_id,
-                        const std::optional<ParagraphList> &list);
+                        const std::optional<ParagraphList> &list,
+                        const std::optional<Measure> &indent);
 
 /// The number @p paragraph_id, a list item, starts its numbering at, as
 /// `Paragraph::list_start` says.

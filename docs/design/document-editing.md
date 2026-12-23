@@ -136,8 +136,12 @@ freely.
 
 **Indents:** a paragraph of a text document loses its own left and first-line
 indent when it enters a list, since they win over the level's. Leaving the
-list does not bring them back. LibreOffice also drops the right indent, and
-moves the levels of the new list by the lost one; we do neither. An op with a
+list does not bring them back. As in LibreOffice, a new list has every level
+moved in by the lost left indent, so the item stays where it was, and a list
+made by a change of kind is moved in as the one before it; a list joined stays
+as it is. Unlike LibreOffice we keep the right indent. The HTML shows only this
+shift (`indent` of `data-odr-list`, told by the names `odrNumbers` and
+`odrBullets`), not the indents other lists state. An op with a
 `style` (`{indent, firstLine}`) keeps the paragraph's own indents and states
 these, which is how an inverse restores them. The page knows no docx
 first-line indent, so where it takes a list change back in a shared session,

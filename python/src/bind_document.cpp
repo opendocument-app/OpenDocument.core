@@ -140,7 +140,15 @@ void odr_python::bind_document(py::module_ &m) {
            })
       .def("levels", &odr::ListDefinition::levels)
       .def("can_restart", &odr::ListDefinition::can_restart)
-      .def("numbers_headings", &odr::ListDefinition::numbers_headings);
+      .def("numbers_headings", &odr::ListDefinition::numbers_headings)
+      .def("indent",
+           [](const odr::ListDefinition &definition)
+               -> std::optional<odr::Measure> {
+             if (!definition.has_indent()) {
+               return std::nullopt;
+             }
+             return definition.indent();
+           });
 
   py::class_<odr::ListLabel>(m, "ListLabel")
       .def_static("numbered", &odr::ListLabel::numbered, py::arg("format"))

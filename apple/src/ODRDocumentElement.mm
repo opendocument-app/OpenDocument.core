@@ -994,6 +994,9 @@ list_levels(const std::vector<odr::ListLevel> &levels) {
     _levels = list_levels(definition.levels());
     _canRestart = definition.can_restart();
     _numbersHeadings = definition.numbers_headings();
+    _indent = definition.has_indent()
+                  ? [ODRMeasure measureWithHandle:definition.indent()]
+                  : nil;
   }
   return self;
 }

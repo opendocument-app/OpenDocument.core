@@ -179,6 +179,12 @@ ListDefinition ListDefinition::of_headings() const {
   return result;
 }
 
+ListDefinition ListDefinition::with_indent(const Measure indent) const {
+  ListDefinition result = *this;
+  result.m_indent = indent;
+  return result;
+}
+
 const std::string &ListDefinition::style() const noexcept { return m_style; }
 
 bool ListDefinition::has_family() const noexcept {
@@ -200,6 +206,17 @@ bool ListDefinition::can_restart() const noexcept { return m_can_restart; }
 
 bool ListDefinition::numbers_headings() const noexcept {
   return m_numbers_headings;
+}
+
+bool ListDefinition::has_indent() const noexcept {
+  return m_indent.has_value();
+}
+
+Measure ListDefinition::indent() const {
+  if (!m_indent.has_value()) {
+    throw ValueNotStated();
+  }
+  return *m_indent;
 }
 
 } // namespace odr

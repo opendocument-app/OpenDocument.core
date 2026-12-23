@@ -99,6 +99,9 @@ export interface ListDefinition {
   restarts?: false;
   /** `true` where the items are all headings, as docx states them. */
   headings?: true;
+  /** What every level is moved in by, as `setParagraphList` makes the list of
+   * an indented paragraph; not known of any other list. */
+  indent?: string;
   levels: ListLevel[];
 }
 
@@ -846,7 +849,7 @@ export declare class Document {
    * style, else of the one after, else of a new one - or out of its list
    * where `list` is `null`; the items after it count on. A paragraph of a
    * text document that was in no list loses its own left and first-line
-   * indent.
+   * indent; a new list is moved in by the left one.
    * @throws OdrError `UnsupportedOperation` for a level more than one
    * deeper than the item before
    */

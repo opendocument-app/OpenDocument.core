@@ -69,6 +69,9 @@ NS_SWIFT_NAME(ListDefinition)
 @property(nonatomic, readonly) BOOL canRestart;
 /// Whether the items of the list are all headings, as docx states them.
 @property(nonatomic, readonly) BOOL numbersHeadings;
+/// What every level is moved in by, as `setList` makes the list of an indented
+/// paragraph; nil where that is not known.
+@property(nonatomic, readonly, nullable) ODRMeasure *indent;
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;
@@ -351,7 +354,8 @@ NS_SWIFT_NAME(Paragraph)
 /// before it where that has the style, else of the one after, else of a new
 /// one. Without a style a neighbour's of the same kind serves, else the
 /// document's default for the kind. A paragraph of a text document that was in
-/// no list loses its own left and first-line indent.
+/// no list loses its own left and first-line indent; a new list is moved in by
+/// the left one.
 - (BOOL)setList:(ODRParagraphList *)list error:(NSError **)error;
 /// Takes the paragraph out of its list; the items after it count on.
 - (BOOL)removeList:(NSError **)error;
