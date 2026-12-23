@@ -749,6 +749,12 @@ TEST(EditReplay, a_list_change_takes_back_the_indents_it_dropped) {
   EXPECT_FALSE(again.at("inverse").at(0).contains("style"));
   const nlohmann::json third = replay.apply(envelope(again.at("inverse")));
   EXPECT_EQ(third.at("inverse").at(0).at("style"), out.at("style"));
+
+  nlohmann::json relative = out;
+  relative["style"]["indent"] = "10%";
+  EXPECT_THROW(std::ignore = replay.apply(envelope({relative})),
+               std::invalid_argument);
+  EXPECT_EQ(paragraphs(document).size(), 1);
 }
 
 TEST(EditReplay, a_restart_takes_back_to_the_number_it_started_at) {

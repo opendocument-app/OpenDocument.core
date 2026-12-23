@@ -917,15 +917,16 @@
       list: wire,
     };
     var before = paragraph.getAttribute("style");
-    // a slide keeps them, as its core does
-    var indented = paragraph.closest("[data-odr-page]") === null;
-    var enters = list !== null && !isItem(paragraph.parentElement);
+    // a paragraph on a slide keeps them
+    var drops =
+      style === undefined &&
+      list !== null &&
+      !isItem(paragraph.parentElement) &&
+      paragraph.closest("[data-odr-page]") === null;
     if (style !== undefined) {
       op.style = style;
-    } else if (indented && enters) {
-      lostIndents.set(op, indentsOf(paragraph));
-    } else if (indented && list === null) {
-      lostIndents.set(op, {});
+    } else if (drops || list === null) {
+      lostIndents.set(op, drops ? indentsOf(paragraph) : {});
     }
     return {
       ops: [op],
@@ -935,16 +936,12 @@
         if (definition !== null) {
           join(paragraph, definition, list.level);
         }
-        if (style !== undefined) {
-          if (style.indent !== undefined) {
-            paragraph.style.marginLeft = style.indent;
-          }
-          if (style.firstLine !== undefined) {
-            paragraph.style.textIndent = style.firstLine;
-          }
-        } else if (indented && enters) {
-          paragraph.style.marginLeft = "";
-          paragraph.style.textIndent = "";
+        var indents = drops ? { indent: "", firstLine: "" } : style || {};
+        if (indents.indent !== undefined) {
+          paragraph.style.marginLeft = indents.indent;
+        }
+        if (indents.firstLine !== undefined) {
+          paragraph.style.textIndent = indents.firstLine;
         }
         log = listLog;
         listLog = null;

@@ -671,6 +671,13 @@ private:
     const bool keeps = op.contains("style");
     const ParagraphStyle style =
         keeps ? parse_paragraph_style(op.at("style")) : ParagraphStyle();
+    // refused before the list is written
+    for (const std::optional<Measure> &length :
+         {style.margin.left, style.text_indent}) {
+      if (length.has_value()) {
+        util::document::check_fixed_lengths({*length});
+      }
+    }
     if (const std::optional<ParagraphList> list =
             parse_paragraph_list(op.at("list"));
         list.has_value()) {
@@ -684,8 +691,10 @@ private:
                               {"id", paragraph.identifier()},
                               {"from", paragraph_list_json(paragraph)},
                               {"list", before}};
-    if (!keeps && before.is_null() != op.at("list").is_null()) {
+    if (!keeps && before.is_null()) {
       inverse["style"] = dropped_indents(indents, paragraph.style());
+    } else if (!keeps && op.at("list").is_null()) {
+      inverse["style"] = nlohmann::json::object();
     }
     return inverse;
   }

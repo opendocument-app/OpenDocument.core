@@ -12,8 +12,8 @@ public final class Paragraph extends Element {
 
   /**
    * States the non-null fields of {@code style} on the paragraph and leaves the rest. Only {@code
-   * textAlign}, {@code margin.left} and, but in pptx, {@code textIndent} are written, lengths in a
-   * fixed unit; any other field is refused.
+   * textAlign}, {@code margin.left} and {@code textIndent}, lengths in a fixed unit, are written;
+   * any other field is refused.
    */
   public void setStyle(ParagraphStyle style) {
     setStyleNative(handle(), style);

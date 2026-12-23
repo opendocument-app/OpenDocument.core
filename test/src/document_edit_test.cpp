@@ -10,6 +10,7 @@
 
 #include <odr/internal/abstract/file.hpp>
 #include <odr/internal/abstract/filesystem.hpp>
+#include <odr/internal/common/edit_replay.hpp>
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/open_strategy.hpp>
@@ -1692,6 +1693,55 @@ TEST(DocumentEdit, a_paragraph_loses_its_indent_to_a_list) {
     one.set_list(ParagraphList(ListType::ordered, 0), true);
     EXPECT_NEAR(indent_of(one).value(), 3 / 2.54, 1e-3);
   }
+}
+
+TEST(DocumentEdit, pptx_an_item_taken_out_goes_back) {
+  const Document document = pptx_of(pptx_paragraphs);
+  const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+  one.set_list(ParagraphList(ListType::unordered, 0));
+  const std::optional<Measure> hang = one.style().text_indent;
+  ASSERT_LT(hang->magnitude(), 0);
+  EditReplay replay(document);
+
+  const nlohmann::json result = replay.apply(
+      {{"version", 3},
+       {"ops",
+        nlohmann::json::array({{{"op", "setParagraphList"},
+                                {"id", one.identifier()},
+                                {"from", {{"type", "unordered"}, {"level", 0}}},
+                                {"list", nullptr}}})}});
+  std::ignore = replay.apply({{"version", 3}, {"ops", result.at("inverse")}});
+
+  EXPECT_TRUE(one.list().has_value());
+  EXPECT_EQ(one.style().text_indent, hang);
+}
+
+TEST(DocumentEdit, pptx_a_list_change_takes_back_its_indents) {
+  const Document document = pptx_of(pptx_paragraphs);
+  const Paragraph one = nth_paragraph(document, 0).as_paragraph();
+  ParagraphStyle style;
+  style.margin.left = Measure("3cm");
+  style.text_indent = Measure("1cm");
+  one.set_style(style);
+  EditReplay replay(document);
+  const auto apply = [&replay](const nlohmann::json &list_ops) {
+    return replay.apply({{"version", 3}, {"ops", list_ops}}).at("inverse");
+  };
+
+  const nlohmann::json out = apply(nlohmann::json::array(
+      {{{"op", "setParagraphList"},
+        {"id", one.identifier()},
+        {"from", nullptr},
+        {"list", {{"type", "unordered"}, {"level", 0}}}}}));
+  const std::optional<Measure> hang = one.style().text_indent;
+  const nlohmann::json in = apply(out);
+  EXPECT_NEAR(indent_of(one).value(), 3 / 2.54, 1e-3);
+  EXPECT_NEAR(one.style().text_indent->magnitude_in(KnownUnit::centimetre), 1,
+              1e-3);
+  const nlohmann::json again = apply(in);
+  EXPECT_EQ(one.style().text_indent, hang);
+  std::ignore = apply(apply(again));
+  EXPECT_EQ(one.style().text_indent, hang);
 }
 
 TEST(DocumentEdit, odt_an_indent_goes_from_the_margin_of_every_side) {

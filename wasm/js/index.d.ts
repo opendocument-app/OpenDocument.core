@@ -49,7 +49,7 @@ export interface ParagraphStyle {
   /** The left margin, a CSS length in a fixed unit. */
   indent?: string;
   /** What the first line adds to it, a CSS length in a fixed unit, negative
-   * where it hangs; not in pptx. */
+   * where it hangs. The page's `format` does not take it. */
   firstLine?: string;
 }
 

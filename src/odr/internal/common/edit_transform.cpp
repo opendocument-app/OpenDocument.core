@@ -76,6 +76,12 @@ bool is_list_op(const std::string &name) {
          name == "setListLabel";
 }
 
+bool sets_indent(const nlohmann::json &op) {
+  return op.at("op") == "setParagraphStyle" &&
+         (op.at("style").contains("indent") ||
+          op.at("style").contains("firstLine"));
+}
+
 TextEdit text_edit_of(const nlohmann::json &op) {
   TextEdit edit;
   edit.insert = op.at("op") == "insertText";
@@ -493,15 +499,9 @@ Rewritten past(const nlohmann::json &op, const nlohmann::json &applied,
     return past_style(op, applied, first, "box");
   }
   // a paragraph loses its indents on its way into a list
-  if (same_target &&
-      ((name == "setParagraphList" && over == "setParagraphStyle") ||
-       (name == "setParagraphStyle" && over == "setParagraphList"))) {
-    const nlohmann::json &style =
-        (name == "setParagraphStyle" ? op : applied).at("style");
-    if (style.contains("indent") || style.contains("firstLine")) {
-      return conflict(op, applied);
-    }
-    return Ops{op};
+  if (same_target && ((name == "setParagraphList" && sets_indent(applied)) ||
+                      (over == "setParagraphList" && sets_indent(op)))) {
+    return conflict(op, applied);
   }
   // where a paragraph lands and what it counts from depend on which list
   // change came last

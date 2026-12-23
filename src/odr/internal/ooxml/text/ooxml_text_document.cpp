@@ -663,11 +663,11 @@ constexpr std::array<std::string_view, 39> run_property_order{
     "w:specVanish",
     "w:oMath"};
 
-/// [ECMA-376] 17.3.1.26 `CT_PPr`: a sequence, as `CT_RPr` is.
 /// Those of a `w:ind` that indent the first line ([ECMA-376] 17.3.1.12).
 constexpr std::array<const char *, 4> first_line_attributes{
     "w:firstLine", "w:firstLineChars", "w:hanging", "w:hangingChars"};
 
+/// [ECMA-376] 17.3.1.26 `CT_PPr`: a sequence, as `CT_RPr` is.
 constexpr std::array<std::string_view, 36> paragraph_property_order{
     "w:pStyle",
     "w:keepNext",

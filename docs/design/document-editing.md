@@ -109,8 +109,9 @@ pending for the next typed text.
 ### 10. Alignment and indent are paragraph properties
 
 `setParagraphStyle` carries `align` (`left`, `center`, `right`,
-`justify`) and `indent` (the left margin, a length), one op per paragraph
-the selection reaches. ODF writes a fresh automatic paragraph style
+`justify`), `indent` (the left margin, a length) and `firstLine` (what the
+first line adds to it, which no gesture sets), one op per paragraph the
+selection reaches. ODF writes a fresh automatic paragraph style
 (decision 7); docx and pptx write into the paragraph's own properties.
 `start` and `end` are taken by ODF and docx and refused by pptx, whose
 `ST_TextAlignType` has neither. Under scope `paragraph` the host may align,
@@ -134,9 +135,9 @@ List and item wrappers carry no `data-odr-id`, so the page can rebuild them
 freely.
 
 **Indents:** a paragraph of a text document loses its own left and first-line
-indent when it enters a list, since they win over the level's. It keeps its
-right indent, and gets none back when it leaves the list. LibreOffice also
-moves the levels of the new list by the lost indent; we do not. An op with a
+indent when it enters a list, since they win over the level's. Leaving the
+list does not bring them back. LibreOffice also drops the right indent, and
+moves the levels of the new list by the lost one; we do neither. An op with a
 `style` (`{indent, firstLine}`) keeps the paragraph's own indents and states
 these, which is how an inverse restores them. The page knows no docx
 first-line indent, so where it takes a list change back in a shared session,
