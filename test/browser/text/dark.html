@@ -14,13 +14,13 @@
     </div>
 
     <div aria-hidden="true"><div id="report"></div></div>
-    <script src="highlight.js"></script>
-    <script src="blocks.js"></script>
     <script>
       // without it read-aloud draws boxes, as in a browser with no highlights
       var Highlight_ = window.Highlight;
       window.Highlight = undefined;
     </script>
+    <script src="editing.js"></script>
+    <script src="search.js"></script>
     <script src="read-aloud.js"></script>
     <script>
       window.Highlight = Highlight_;

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { run } = require("./browser.cjs");
-const assets = path.resolve(__dirname, "../../../src/odr/internal/html/frontend");
+const assets = path.resolve(__dirname, "../.frontend");
 const read = (name) => fs.readFileSync(path.join(assets, name), "utf8");
 function template(key, width) {
   return `<template data-odr-page-template="${key}" data-odr-next-layout="${key}" data-odr-master-page="${key}">

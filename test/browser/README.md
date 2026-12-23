@@ -1,7 +1,7 @@
 # Browser checks
 
 Checks for the scripts the renderer embeds
-(`src/odr/internal/html/frontend/`). What they do is visible only in a
+(`frontend/src/`). What they do is visible only in a
 browser, so these run on their own and not in `odr_test`. Each directory has a
 `README.md` that says what its pages cover.
 
@@ -31,13 +31,12 @@ it.
 ## How the pages run
 
 - `serve.py` serves the check directory. A file name that is not there is
-  answered out of `src/odr/internal/html/frontend/`, then out of
-  `test/browser/`, so a page runs the file the library embeds and the shared
-  `checks.js`. `error-codes.js` is built from `src/odr/error_code.{hpp,cpp}`,
+  answered out of `.frontend/`, then out of `test/browser/`. `serve.py` builds
+  `frontend/` into `.frontend/` on start as the library does, so a page runs what
+  ships. `ODR_FRONTEND_MINIFY=OFF` leaves it readable. `error-codes.js` is built from `src/odr/error_code.{hpp,cpp}`,
   because the library writes that table into the page.
 - A page loads the scripts in the order the library writes them:
-  `editing.js` first. `document-editor.js` loads the parts of the text
-  editor, `sheet-scripts.js` those of the sheet editor.
+  `editing.js` first. `document-editor.js` is the text editor, `sheet-editor.js` the sheet editor.
 - Each page prints its own report with a count (`checks.js`).
 - Pages that compute formulas or transform ops load `odr-page.js`, which the
   wasm build writes (`wasm/page`). Pass it to `serve`:

@@ -4,8 +4,8 @@
 server and no upload. The bytes never leave the machine.
 
 This is not [OpenDocument.js](https://github.com/opendocument-app/OpenDocument.js),
-the renderer's own frontend TypeScript, which is compiled into the library and
-not published. This package is the library itself.
+an earlier version of the scripts the pages carry, which now live in
+`frontend/`. This package is the library itself.
 
 ## Install
 

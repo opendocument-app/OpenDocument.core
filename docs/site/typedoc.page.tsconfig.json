@@ -8,5 +8,5 @@
     "noEmit": true,
     "types": []
   },
-  "files": ["../../src/odr/internal/html/frontend/page-api.d.ts"]
+  "files": ["../../frontend/page-api.d.ts"]
 }

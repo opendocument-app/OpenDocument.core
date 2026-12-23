@@ -2,7 +2,7 @@
   "$schema": "https://typedoc.org/schema.json",
   "name": "window.odr",
   "entryPoints": [
-    "../../src/odr/internal/html/frontend/page-api.d.ts"
+    "../../frontend/page-api.d.ts"
   ],
   "tsconfig": "typedoc.page.tsconfig.json",
   "readme": "none",

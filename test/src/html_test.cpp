@@ -531,17 +531,18 @@ TEST(html, flowing_text_is_inset_from_the_screen_edge) {
 // The text a host's voice reads comes from the page, which knows its blocks
 // and where they are shown (`read-aloud.md` decision 1).
 TEST(html, a_reading_view_carries_read_aloud) {
-  const HtmlConfig config;
+  HtmlConfig config;
+  config.embed_shipped_resources = false;
   for (const std::string path :
        {"odr-public/odt/about.odt", "odr-public/ods/empty.ods",
         "odr-public/odp/style-various-1.odp", "odr-public/txt/lorem ipsum.txt",
         "odr-public/pdf/empty.pdf"}) {
     SCOPED_TRACE(path);
     const std::string page = render(path, config);
-    EXPECT_EQ(occurrences(page, "odr.blocks = {"), 1);
-    EXPECT_EQ(occurrences(page, "odr.readAloud = {"), 1);
+    EXPECT_EQ(occurrences(page, "search.js\""), 1);
+    EXPECT_EQ(occurrences(page, "read-aloud.js\""), 1);
     // after the walker it takes
-    EXPECT_LT(page.find("odr.blocks = {"), page.find("odr.readAloud = {"));
+    EXPECT_LT(page.find("search.js\""), page.find("read-aloud.js\""));
   }
 
   const DecodedFile archive =
@@ -549,12 +550,14 @@ TEST(html, a_reading_view_carries_read_aloud) {
            DecodeOptions::as(FileType::zip), Logger::null());
   std::ostringstream listing;
   html::translate(archive, config).list_views().at(0).write_html(listing);
-  EXPECT_EQ(occurrences(listing.str(), "odr.blocks = {"), 1);
-  EXPECT_EQ(listing.str().find("odr.readAloud = {"), std::string::npos);
+  EXPECT_EQ(occurrences(listing.str(), "search.js\""), 1);
+  EXPECT_EQ(listing.str().find("read-aloud.js\""), std::string::npos);
 }
 
 // Hosts offer reading aloud by `translate_text`, before there is a page to ask.
 TEST(html, every_type_with_text_carries_read_aloud) {
+  HtmlConfig config;
+  config.embed_shipped_resources = false;
   for (const FileType type : all_file_types()) {
     if (!capabilities_by_file_type(type).translate_text) {
       continue;
@@ -578,8 +581,8 @@ TEST(html, every_type_with_text_carries_read_aloud) {
     const DecodedFile file =
         open(source, DecodeOptions::as(type), Logger::null());
     std::ostringstream page;
-    html::translate(file, HtmlConfig()).list_views().at(0).write_html(page);
-    EXPECT_EQ(occurrences(page.str(), "odr.readAloud = {"), 1);
+    html::translate(file, config).list_views().at(0).write_html(page);
+    EXPECT_EQ(occurrences(page.str(), "read-aloud.js\""), 1);
   }
 }
 
@@ -2213,10 +2216,9 @@ TEST(html, an_editable_sheet_carries_no_text_editor) {
       render_sheet(fods_file(fods_row(fods_cell("one"))), config);
   const std::string text = render("odr-public/odt/about.odt", config);
 
-  EXPECT_EQ(sheet.find("document-model.js"), std::string::npos);
-  EXPECT_EQ(sheet.find("document.js"), std::string::npos);
+  EXPECT_EQ(sheet.find("document-editor.js"), std::string::npos);
   EXPECT_NE(sheet.find("sheet-editor.js"), std::string::npos);
-  EXPECT_NE(text.find("document-model.js"), std::string::npos);
+  EXPECT_NE(text.find("document-editor.js"), std::string::npos);
 }
 
 // Which sheet an op names is a fact about the view, not about editing.
@@ -2284,21 +2286,22 @@ TEST(html, a_read_only_render_states_no_frame_prompt) {
 
 // A read-only render carries no state, no lock and no address.
 TEST(html, a_read_only_render_writes_no_editing_scaffolding) {
+  HtmlConfig config;
+  config.embed_shipped_resources = false;
   const std::string page = render_sheet(
       fods_file(fods_row(
           R"xml(<table:table-cell table:formula="of:=SUM([.B1:.C1])")xml"
           R"( office:value-type="float" office:value="7">)"
           R"(<text:p>7</text:p></table:table-cell>)")),
-      HtmlConfig());
+      config);
 
-  // The attribute, not the name: the stylesheet and the scripts name both.
   EXPECT_EQ(page.find(R"(data-odr-editable=")"), std::string::npos);
   EXPECT_EQ(page.find(R"(data-odr-lock=")"), std::string::npos);
   EXPECT_EQ(page.find(R"(data-odr-formula=")"), std::string::npos);
   EXPECT_EQ(page.find(R"(data-odr-reads=")"), std::string::npos);
   // The mode itself stays, so a host asks the page rather than tracking what
   // it rendered with.
-  EXPECT_NE(page.find("odr.takesKeys"), std::string::npos);
+  EXPECT_NE(page.find("editing.js\""), std::string::npos);
 }
 
 // The classes the scripts may take, which a host with its own bindings keeps.

@@ -64,7 +64,7 @@ class OpenDocumentCoreConan(ConanFile):
         "libjpeg-turbo/*:arithmetic_encoder": False,
     }
 
-    exports_sources = ["LICENSE", "apple/*", "cli/*", "cmake/*", "jni/*", "python/*", "resources/dist/*", "wasm/*", "src/*", "CMakeLists.txt"]
+    exports_sources = ["LICENSE", "apple/*", "cli/*", "cmake/*", "frontend/*", "jni/*", "python/*", "resources/dist/*", "wasm/*", "src/*", "CMakeLists.txt"]
 
     def config_options(self):
         if self.settings.os == "Windows":

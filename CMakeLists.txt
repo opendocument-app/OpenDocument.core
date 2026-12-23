@@ -20,6 +20,14 @@ option(ODR_PYTHON "Build Python bindings" OFF)
 option(ODR_JNI "Build JNI bindings" OFF)
 option(ODR_APPLE "Build Objective-C bindings as a framework" OFF)
 option(ODR_WASM "Build WebAssembly bindings" OFF)
+# Without it, configuring downloads the one `cmake/esbuild.cmake` pins.
+set(ODR_ESBUILD "$ENV{ODR_ESBUILD}" CACHE FILEPATH
+        "The esbuild that bundles the scripts and stylesheets of the pages")
+set(ODR_FRONTEND_MINIFY_DEFAULT ON)
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    set(ODR_FRONTEND_MINIFY_DEFAULT OFF)
+endif ()
+option(ODR_FRONTEND_MINIFY "Minify the scripts and stylesheets of the pages" ${ODR_FRONTEND_MINIFY_DEFAULT})
 # The environment names it too, so a build that goes through conan, a wheel or
 # a script gets it without a flag of its own.
 set(ODR_PAGE_MODULE "$ENV{ODR_PAGE_MODULE}" CACHE FILEPATH
@@ -124,62 +132,43 @@ else ()
     configure_file("${PRE_CONFIGURE_FILE}" "${POST_CONFIGURE_FILE}" @ONLY)
 endif ()
 
-# The renderer's own stylesheets and scripts. They live as the files a browser,
-# a formatter and `test/browser` can read, and are embedded into the library so
-# that nothing has to be shipped beside it.
-set(ODR_FRONTEND_ASSETS
-        "document.css"
-        "document-dark.css"
-        "spreadsheet.css"
-        "spreadsheet-dark.css"
-        "text.css"
-        "text-dark.css"
-        "xml.css"
-        "xml-dark.css"
-        "filesystem.css"
-        "filesystem-dark.css"
-        "media.css"
-        "search.css"
-        "search-dark.css"
-        "document-model.js"
-        "document-caret.js"
-        "document-lists.js"
-        "document-steps.js"
-        "document-tables.js"
-        "document-session.js"
-        "document-format.js"
-        "document-input.js"
-        "document.js"
-        "pagination.js"
-        "text-scale.js"
-        "fonts.js"
-        "presentation.js"
-        "document-view.js"
-        "editing.js"
-        "highlight.js"
-        "blocks.js"
-        "search.js"
-        "read-aloud.js"
-        "spreadsheet.js"
-        "sheet-values.js"
-        "sheet-ranges.js"
-        "sheet-styles.js"
-        "sheet-editor.js"
-        "sheet-editing.js"
-        "text.js"
-        "viewport.js"
-        "pdf-annotation.css"
-        "pdf-annotation.js"
-        "host-bridge.js"
-)
-set(ODR_FRONTEND_ASSET_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/odr/internal/html/frontend")
+# The renderer's own stylesheets and scripts, embedded into the library so that
+# nothing has to be shipped beside it. esbuild bundles and minifies them.
+set(ODR_FRONTEND_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/frontend")
+include("cmake/esbuild.cmake")
+include("cmake/frontend_bundles.cmake")
 # Generated rather than installed: it is an implementation detail of one source
 # file, and a consumer of the installed headers must not see it.
 set(ODR_FRONTEND_ASSETS_HEADER "${CMAKE_CURRENT_BINARY_DIR}/generated/odr/internal/html/frontend_assets.hpp")
-set(ODR_FRONTEND_ASSET_PATHS "")
-foreach (ODR_FRONTEND_ASSET IN LISTS ODR_FRONTEND_ASSETS)
-    list(APPEND ODR_FRONTEND_ASSET_PATHS "${ODR_FRONTEND_ASSET_DIRECTORY}/${ODR_FRONTEND_ASSET}")
+set(ODR_FRONTEND_BUNDLE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/frontend")
+odr_find_esbuild(ODR_ESBUILD_PROGRAM "${ODR_ESBUILD}" "${ODR_FRONTEND_BUNDLE_DIRECTORY}")
+
+set(ODR_FRONTEND_BUNDLE_PATHS "")
+foreach (ODR_FRONTEND_BUNDLE IN LISTS ODR_FRONTEND_BUNDLES)
+    list(APPEND ODR_FRONTEND_BUNDLE_PATHS "${ODR_FRONTEND_BUNDLE_DIRECTORY}/${ODR_FRONTEND_BUNDLE}.js")
 endforeach ()
+foreach (ODR_FRONTEND_STYLE IN LISTS ODR_FRONTEND_STYLES)
+    list(APPEND ODR_FRONTEND_BUNDLE_PATHS "${ODR_FRONTEND_BUNDLE_DIRECTORY}/${ODR_FRONTEND_STYLE}.css")
+endforeach ()
+file(GLOB_RECURSE ODR_FRONTEND_SOURCES CONFIGURE_DEPENDS
+        "${ODR_FRONTEND_DIRECTORY}/src/*.js" "${ODR_FRONTEND_DIRECTORY}/src/*.ts"
+        "${ODR_FRONTEND_DIRECTORY}/styles/*.css")
+add_custom_command(
+        OUTPUT ${ODR_FRONTEND_BUNDLE_PATHS}
+        COMMAND "${CMAKE_COMMAND}"
+        "-DOUTPUT_DIR=${ODR_FRONTEND_BUNDLE_DIRECTORY}"
+        "-DESBUILD=${ODR_ESBUILD_PROGRAM}"
+        "-DMINIFY=${ODR_FRONTEND_MINIFY}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_bundles.cmake"
+        DEPENDS ${ODR_FRONTEND_SOURCES}
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/esbuild.cmake"
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_bundles.cmake"
+        COMMENT "Bundling the html frontend"
+        VERBATIM
+)
+# Built ahead of the libraries that embed them, which would else each run the
+# command, at once under make.
+add_custom_target(odr_frontend DEPENDS ${ODR_FRONTEND_BUNDLE_PATHS})
 # The page module needs emscripten, so only the wasm build makes it. Another
 # build takes the file the release of its version carries, or goes without:
 # its pages then mark a formula stale rather than compute it.
@@ -194,19 +183,18 @@ if (NOT ODR_PAGE_MODULE_PATH STREQUAL "")
 endif ()
 # A `;` in a `-D` argument would split it into several, so the list travels
 # joined.
-string(JOIN "|" ODR_FRONTEND_ASSETS_ARGUMENT ${ODR_FRONTEND_ASSETS})
+string(JOIN "|" ODR_FRONTEND_ASSETS_ARGUMENT ${ODR_FRONTEND_BUNDLE_PATHS})
 # Writes @p header with @p page_module, which may be empty. The rest of the
 # arguments are what the header depends on beside the assets.
 function(odr_frontend_assets_header header page_module)
     add_custom_command(
             OUTPUT "${header}"
             COMMAND "${CMAKE_COMMAND}"
-            "-DASSET_DIR=${ODR_FRONTEND_ASSET_DIRECTORY}"
             "-DASSETS=${ODR_FRONTEND_ASSETS_ARGUMENT}"
             "-DOUTPUT=${header}"
             "-DPAGE_MODULE=${page_module}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_assets.cmake"
-            DEPENDS ${ODR_FRONTEND_ASSET_PATHS} ${ARGN}
+            DEPENDS odr_frontend ${ODR_FRONTEND_BUNDLE_PATHS} ${ARGN}
             "${CMAKE_CURRENT_SOURCE_DIR}/cmake/frontend_assets.cmake"
             COMMENT "Embedding the html frontend assets"
             VERBATIM
@@ -520,6 +508,7 @@ function(odr_configure_library target generated)
 endfunction()
 
 add_library(odr ${ODR_SOURCE_FILES} "${ODR_FRONTEND_ASSETS_HEADER}")
+add_dependencies(odr odr_frontend)
 set_target_properties(odr PROPERTIES OUTPUT_NAME odr)
 odr_configure_library(odr "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
@@ -539,6 +528,7 @@ if (ODR_WASM)
     set(ODR_OZ_SOURCE_FILES ${ODR_SOURCE_FILES})
     list(FILTER ODR_OZ_SOURCE_FILES EXCLUDE REGEX "/internal/formula/")
     add_library(odr_oz STATIC ${ODR_OZ_SOURCE_FILES} "${ODR_OZ_FRONTEND_ASSETS_HEADER}")
+    add_dependencies(odr_oz odr_frontend)
     odr_configure_library(odr_oz "${ODR_OZ_GENERATED}")
     target_compile_options(odr_oz PRIVATE -Oz -flto)
 

@@ -1,10 +1,10 @@
 """Serves a directory of browser checks beside the assets the pages load.
 
 A page links `viewport.js` or `spreadsheet.css` by name; those are not in the
-check directory but in `src/odr/internal/html/frontend/`, so what runs here is
-the file the library embeds rather than a copy of it. `checks.js` is shared by
-every check directory and sits here, which is the second place a name is
-looked up.
+check directory. They are built out of `frontend/` into `.frontend/` on start as
+the library embeds them, so what runs here is what ships.
+`ODR_FRONTEND_MINIFY=OFF` leaves them readable. `checks.js` is shared by every
+check directory and sits here, which is the second place a name is looked up.
 
 `error-codes.js` is the third case: the library writes that table into the page
 itself (`html/frontend.cpp::write_error_codes`), so there is no file to serve.
@@ -17,18 +17,27 @@ import os
 import pathlib
 import re
 import socketserver
-
-ASSETS = (
-    pathlib.Path(__file__).resolve().parents[2]
-    / "src"
-    / "odr"
-    / "internal"
-    / "html"
-    / "frontend"
-)
-
+import subprocess
 
 SHARED = pathlib.Path(__file__).resolve().parent
+BUNDLES = SHARED / ".frontend"
+
+
+def _bundle() -> None:
+    subprocess.run(
+        [
+            "cmake",
+            f"-DOUTPUT_DIR={BUNDLES}",
+            f"-DESBUILD={os.environ.get('ODR_ESBUILD', '')}",
+            f"-DMINIFY={os.environ.get('ODR_FRONTEND_MINIFY', 'ON')}",
+            "-P",
+            str(SHARED.parents[1] / "cmake" / "frontend_bundles.cmake"),
+        ],
+        check=True,
+        # stdout names the pages
+        stdout=subprocess.DEVNULL,
+    )
+
 
 _ERROR_CODE_DIRECTORY = pathlib.Path(__file__).resolve().parents[2] / "src" / "odr"
 
@@ -72,7 +81,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if translated.name == "odr-page.js" and _PAGE_MODULE:
             return _PAGE_MODULE
         if not translated.is_file():
-            for directory in (ASSETS, SHARED):
+            for directory in (BUNDLES, SHARED):
                 candidate = directory / translated.name
                 if candidate.is_file():
                     return str(candidate)
@@ -80,6 +89,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 def serve(port: int, directory: pathlib.Path, pages: tuple[str, ...]) -> None:
+    _bundle()
     handler = functools.partial(Handler, directory=str(directory))
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("127.0.0.1", port), handler) as server:

@@ -151,8 +151,10 @@ std::string text_of(const Element &element) {
 }
 
 std::string render(const DecodedFile &file) {
+  HtmlConfig config;
+  config.embed_shipped_resources = false;
   std::ostringstream html;
-  html::translate(file, HtmlConfig()).list_views().at(0).write_html(html);
+  html::translate(file, config).list_views().at(0).write_html(html);
   return html.str();
 }
 
@@ -171,7 +173,7 @@ TEST(HtmlPresentation, the_view_marks_hidden_slides_and_can_present) {
   EXPECT_EQ(html.substr(first, second - first).find("data-odr-hidden"),
             std::string::npos);
   EXPECT_NE(html.find("data-odr-hidden", second), std::string::npos);
-  EXPECT_NE(html.find("odr.presentation"), std::string::npos);
+  EXPECT_NE(html.find("presentation.js\""), std::string::npos);
 }
 
 TEST(HtmlPresentation, a_pptx_slide_tells_how_it_comes_in) {

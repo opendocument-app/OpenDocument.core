@@ -1,8 +1,8 @@
 # Generates the header that holds the renderer's stylesheets and scripts as
-# `std::string_view`s, one per file in `src/odr/internal/html/frontend/`.
+# `std::string_view`s, one per file.
 #
 # Run in script mode:
-#   cmake -DASSET_DIR=<dir> -DASSETS=<name|name|…> -DOUTPUT=<header> \
+#   cmake -DASSETS=<path|path|…> -DOUTPUT=<header> \
 #         [-DPAGE_MODULE=<odr-page.js>] -P cmake/frontend_assets.cmake
 #
 # `odr_page_js` is the page module of `wasm/page`, and empty where the
@@ -12,8 +12,8 @@
 
 cmake_minimum_required(VERSION 3.15)
 
-if (NOT DEFINED ASSET_DIR OR NOT DEFINED ASSETS OR NOT DEFINED OUTPUT)
-    message(FATAL_ERROR "ASSET_DIR, ASSETS and OUTPUT are all required")
+if (NOT DEFINED ASSETS OR NOT DEFINED OUTPUT)
+    message(FATAL_ERROR "ASSETS and OUTPUT are both required")
 endif ()
 
 string(REPLACE "|" ";" ASSETS "${ASSETS}")
@@ -50,8 +50,8 @@ function(embed _name _path)
     set(_views "${_views}" PARENT_SCOPE)
 endfunction()
 
-foreach (_asset IN LISTS ASSETS)
-    set(_path "${ASSET_DIR}/${_asset}")
+foreach (_path IN LISTS ASSETS)
+    get_filename_component(_asset "${_path}" NAME)
     if (NOT EXISTS "${_path}")
         message(FATAL_ERROR "no such frontend asset: ${_path}")
     endif ()
@@ -68,7 +68,7 @@ else ()
     string(APPEND _views "inline constexpr std::string_view odr_page_js{};\n")
 endif ()
 
-set(_content "// Generated from src/odr/internal/html/frontend/ by\n\
+set(_content "// Generated from frontend/ by\n\
 // cmake/frontend_assets.cmake. Do not edit.\n\
 \n\
 #pragma once\n\
