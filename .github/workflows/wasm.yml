@@ -281,6 +281,38 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "$GITHUB_REF_NAME" "$BUNDLE" --clobber
 
+  # The scripts of the rendered pages. Here, because some of the checks load the
+  # page module.
+  browser:
+    needs: build
+    # playwright has no chromium for 26.04 yet
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: setup node
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6
+        with:
+          node-version: 24
+
+      - name: download the page module
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: odr-page
+          path: page
+
+      # outside the checkout, which has no package.json at its root
+      - name: install playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/playwright" playwright@1.56.1
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: run the checks
+        env:
+          ODR_PAGE_WASM: ${{ github.workspace }}/page/odr-page.js
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/playwright/node_modules/playwright" node test/browser/run.cjs
+
   # npm trusted publishing (OIDC), as `python.yml` does with PyPI: the package
   # on npm must name this repository and workflow.
   npm:
@@ -335,7 +367,7 @@ jobs:
   ok:
     name: wasm
     if: always()
-    needs: [build]
+    needs: [build, browser]
     runs-on: ubuntu-slim
     steps:
       # A job no runner picked up is neither `failure` nor `cancelled`.
