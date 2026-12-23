@@ -1868,6 +1868,7 @@
   var gestures = [
     "format",
     "toggle",
+    "shiftIndent",
     "insertTextBox",
     "insertImage",
     "insertComment",

@@ -125,6 +125,7 @@
     "editing.documentColors",
     "editing.format",
     "editing.toggle",
+    "editing.shiftIndent",
     "editing.undo",
     "editing.redo",
     "editing.getOperations",

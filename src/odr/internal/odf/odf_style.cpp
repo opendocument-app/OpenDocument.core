@@ -1256,12 +1256,12 @@ std::string
 StyleRegistry::create_paragraph_style(pugi::xml_node automatic_styles,
                                       const char *base_name,
                                       const ParagraphStyle &style) {
-  if (!style.text_align.has_value()) {
-    throw std::invalid_argument("paragraph alignment is missing");
-  }
   const std::string base = base_name != nullptr ? base_name : "";
-  const std::string key =
-      fmt::format("{}|{}", base, static_cast<std::int32_t>(*style.text_align));
+  const std::string align =
+      style.text_align.has_value() ? text_align_value(*style.text_align) : "";
+  const std::string indent =
+      style.margin.left.has_value() ? length_string(*style.margin.left) : "";
+  const std::string key = fmt::format("{}|{}|{}", base, align, indent);
   if (const auto it = m_created_paragraph_styles.find(key);
       it != std::end(m_created_paragraph_styles)) {
     return it->second;
@@ -1271,8 +1271,14 @@ StyleRegistry::create_paragraph_style(pugi::xml_node automatic_styles,
                                             "P", m_next_paragraph_style);
   const std::string name = node.attribute("style:name").value();
 
-  xml::set_attribute(properties_of(node, "style:paragraph-properties"),
-                     "fo:text-align", text_align_value(*style.text_align));
+  const pugi::xml_node properties =
+      properties_of(node, "style:paragraph-properties");
+  if (!align.empty()) {
+    xml::set_attribute(properties, "fo:text-align", align.c_str());
+  }
+  if (!indent.empty()) {
+    xml::set_attribute(properties, "fo:margin-left", indent.c_str());
+  }
 
   m_index_style[name] = node;
   generate_style_(name, node);

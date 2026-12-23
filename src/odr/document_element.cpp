@@ -847,13 +847,14 @@ void Paragraph::set_style(const ParagraphStyle &style) const {
     return;
   }
   if (style.direction.has_value() || style.margin.right.has_value() ||
-      style.margin.top.has_value() || style.margin.left.has_value() ||
-      style.margin.bottom.has_value() || style.line_height.has_value() ||
-      style.text_indent.has_value() || style.break_before.has_value() ||
-      style.break_after.has_value()) {
+      style.margin.top.has_value() || style.margin.bottom.has_value() ||
+      style.line_height.has_value() || style.text_indent.has_value() ||
+      style.break_before.has_value() || style.break_after.has_value()) {
     throw UnsupportedOperation();
   }
-  if (!style.text_align.has_value()) {
+  if (style.margin.left.has_value()) {
+    internal::util::document::check_fixed_lengths({*style.margin.left});
+  } else if (!style.text_align.has_value()) {
     return;
   }
   required(editor_().paragraph_editor(m_identifier))

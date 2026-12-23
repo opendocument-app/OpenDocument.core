@@ -698,8 +698,8 @@ public:
   /// names none.
   [[nodiscard]] MasterPage master_page() const;
   /// States the set fields of @p style on the paragraph and leaves the rest.
-  /// Only `text_align` is written; any other field refuses with
-  /// `UnsupportedOperation`.
+  /// Only `text_align` and `margin.left`, a length in a fixed unit, are
+  /// written; any other field refuses with `UnsupportedOperation`.
   void set_style(const ParagraphStyle &style) const;
   [[nodiscard]] TextStyle text_style() const;
   /// A heading's number in a numbered outline, "1.2"; empty for any other

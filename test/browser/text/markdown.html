@@ -103,6 +103,13 @@
           }) && odr.editing.supports("format") && odr.editing.supports("toggle")
       );
       check(
+        "nor an indent outside a list",
+        refused(function () {
+          return odr.editing.shiftIndent();
+        }) && odr.editing.supports("shiftIndent"),
+        refusals
+      );
+      check(
         "as an unsupported edit",
         refusals.length > 0 &&
           refusals.every(function (reason) {

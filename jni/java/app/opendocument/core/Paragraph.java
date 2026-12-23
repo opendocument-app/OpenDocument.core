@@ -12,7 +12,8 @@ public final class Paragraph extends Element {
 
   /**
    * States the non-null fields of {@code style} on the paragraph and leaves the rest. Only {@code
-   * textAlign} is written; any other field is refused.
+   * textAlign} and {@code margin.left}, a length in a fixed unit, are written; any other field is
+   * refused.
    */
   public void setStyle(ParagraphStyle style) {
     setStyleNative(handle(), style);

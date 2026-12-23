@@ -1326,6 +1326,10 @@ nlohmann::json internal::list_label_json(const ListLabel &label) {
 ParagraphStyle internal::parse_paragraph_style(const nlohmann::json &json) {
   ParagraphStyle style;
   for (const auto &[key, value] : json.items()) {
+    if (key == "indent") {
+      style.margin.left = Measure(value.get<std::string>());
+      continue;
+    }
     if (key != "align") {
       throw std::invalid_argument("unknown paragraph style property " + key);
     }

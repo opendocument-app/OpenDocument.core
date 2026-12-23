@@ -1046,20 +1046,31 @@ public:
   }
   void paragraph_set_style(const ElementIdentifier element_id,
                            const ParagraphStyle &style) override {
-    if (!style.text_align.has_value()) {
-      throw std::invalid_argument("paragraph alignment is missing");
-    }
     pugi::xml_node node = get_node(element_id);
     pugi::xml_node properties = node.child("w:pPr");
     if (!properties) {
       properties = node.prepend_child("w:pPr");
     }
-    pugi::xml_node jc = properties.child("w:jc");
-    if (!jc) {
-      jc =
-          xml::insert_in_sequence(properties, "w:jc", paragraph_property_order);
+    const auto property = [&properties](const char *name) {
+      const pugi::xml_node existing = properties.child(name);
+      return existing ? existing
+                      : xml::insert_in_sequence(properties, name,
+                                                paragraph_property_order);
+    };
+    if (style.text_align.has_value()) {
+      xml::set_attribute(property("w:jc"), "w:val",
+                         jc_value(*style.text_align));
     }
-    xml::set_attribute(jc, "w:val", jc_value(*style.text_align));
+    if (style.margin.left.has_value()) {
+      pugi::xml_node indent = property("w:ind");
+      // [ECMA-376] 17.3.1.12: each of these would win over `w:left`
+      for (const char *name : {"w:start", "w:startChars", "w:leftChars"}) {
+        indent.remove_attribute(name);
+      }
+      const std::int64_t twips =
+          std::llround(style.margin.left->magnitude_in(KnownUnit::point) * 20);
+      xml::set_attribute(indent, "w:left", std::to_string(twips).c_str());
+    }
   }
 
   [[nodiscard]] TextStyle

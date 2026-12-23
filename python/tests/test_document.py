@@ -410,15 +410,16 @@ def test_set_style_aligns_a_paragraph(odt_path, tmp_path):
 
     style = pyodr.ParagraphStyle()
     style.text_align = pyodr.TextAlign.center
+    style.margin.left = pyodr.Measure("0.5in")
     first_paragraph(document.root_element()).set_style(style)
 
     path = tmp_path / "aligned.odt"
     path.write_bytes(document.save_to_memory())
     reloaded = pyodr.open(str(path)).as_document_file().document()
 
-    assert first_paragraph(reloaded.root_element()).style().text_align == (
-        pyodr.TextAlign.center
-    )
+    aligned = first_paragraph(reloaded.root_element()).style()
+    assert aligned.text_align == pyodr.TextAlign.center
+    assert aligned.margin.left == pyodr.Measure("0.5in")
 
 
 def test_set_paragraph_style_refuses_what_no_engine_writes(odt_path):

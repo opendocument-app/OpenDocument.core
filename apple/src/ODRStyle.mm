@@ -295,13 +295,16 @@ odr::Color unbox_color(NSValue *const value) {
 
 - (odr::ParagraphStyle)handle {
   if (_direction != nil || _margin.right != nil || _margin.top != nil ||
-      _margin.left != nil || _margin.bottom != nil || _lineHeight != nil ||
-      _textIndent != nil || _breakBefore != nil || _breakAfter != nil) {
+      _margin.bottom != nil || _lineHeight != nil || _textIndent != nil ||
+      _breakBefore != nil || _breakAfter != nil) {
     throw odr::UnsupportedOperation();
   }
   odr::ParagraphStyle result;
   if (_textAlign != nil) {
     result.text_align = static_cast<odr::TextAlign>(_textAlign.integerValue);
+  }
+  if (_margin.left != nil) {
+    result.margin.left = _margin.left.handle;
   }
   return result;
 }

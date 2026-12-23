@@ -1510,6 +1510,19 @@ std::string align_op(const Element paragraph, const std::string &align) {
          R"(,"from":{"align":"left"},"style":{"align":")" + align + R"("}})";
 }
 
+std::string indent_op(const Element paragraph, const std::string &indent) {
+  return R"({"op":"setParagraphStyle","id":)" + id_of(paragraph) +
+         R"(,"from":{"indent":"0cm"},"style":{"indent":")" + indent + R"("}})";
+}
+
+/// The left margin in inches.
+std::optional<double> indent_of(const Element paragraph) {
+  const std::optional<Measure> left =
+      paragraph.as_paragraph().style().margin.left;
+  return left.has_value() ? std::optional(left->magnitude_in(KnownUnit::inch))
+                          : std::nullopt;
+}
+
 std::optional<TextAlign> align_of(const Element paragraph) {
   return paragraph.as_paragraph().style().text_align;
 }
@@ -1590,11 +1603,56 @@ TEST(DocumentEdit, an_align_op_with_an_unknown_value_refuses) {
                std::invalid_argument);
   EXPECT_THROW(document.edit(ops(
                    R"({"op":"setParagraphStyle","id":)" + id_of(paragraph) +
-                   R"(,"from":{"indent":"0in"},"style":{"indent":"1in"}})")),
+                   R"(,"from":{"spacing":"0in"},"style":{"spacing":"1in"}})")),
                std::invalid_argument);
   EXPECT_THROW(document.edit(ops(align_op(run_at(document, 3, 0), "left"))),
                std::invalid_argument);
   EXPECT_EQ(align_of(paragraph), std::nullopt);
+}
+
+TEST(DocumentEdit, an_indent_op_survives_a_save) {
+  for (const Document &document :
+       {aligned_text(), docx_of(docx_paragraphs), pptx_of(pptx_paragraphs)}) {
+    const Element one = nth_paragraph(document, 0);
+    const std::optional<TextAlign> align = align_of(one);
+    const std::optional<double> other = indent_of(nth_paragraph(document, 1));
+
+    document.edit(ops(indent_op(one, "1.27cm")));
+
+    const Document saved = reopened(document);
+    EXPECT_NEAR(indent_of(nth_paragraph(saved, 0)).value(), 0.5, 1e-3);
+    EXPECT_EQ(align_of(nth_paragraph(saved, 0)), align);
+    EXPECT_EQ(indent_of(nth_paragraph(saved, 1)), other);
+  }
+}
+
+TEST(DocumentEdit, an_indent_op_without_a_fixed_length_refuses) {
+  const Document document = aligned_text();
+  const Element paragraph = paragraph_at(document, 3);
+
+  EXPECT_THROW(document.edit(ops(indent_op(paragraph, "10%"))),
+               std::invalid_argument);
+  EXPECT_EQ(indent_of(paragraph), std::nullopt);
+}
+
+TEST(DocumentEdit, docx_an_indent_op_replaces_what_would_win_over_it) {
+  const Document document = docx_of(
+      R"(<w:p><w:pPr><w:ind w:start="720" w:leftChars="100" w:hanging="360"/>)"
+      R"(<w:jc w:val="right"/></w:pPr><w:r><w:t>one</w:t></w:r></w:p>)");
+
+  document.edit(ops(indent_op(nth_paragraph(document, 0), "1in")));
+
+  EXPECT_NE(part_of(document, "word/document.xml")
+                .find(R"(<w:ind w:hanging="360" w:left="1440"/><w:jc)"),
+            std::string::npos);
+}
+
+TEST(DocumentEdit, pptx_an_indent_out_of_range_refuses) {
+  const Document document = pptx_of(pptx_paragraphs);
+
+  EXPECT_THROW(
+      document.edit(ops(indent_op(nth_paragraph(document, 0), "-1in"))),
+      std::invalid_argument);
 }
 
 TEST(DocumentEdit, a_read_only_engine_refuses_an_align_op) {
