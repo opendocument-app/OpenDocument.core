@@ -321,7 +321,9 @@
   }
 
   function showSaved() {
-    document.querySelectorAll("[data-odr-mark]").forEach(function (node) {
+    // a page that cannot be placed on has no index
+    var nodes = document.querySelectorAll("[data-odr-page] [data-odr-mark]");
+    nodes.forEach(function (node) {
       var page = node.closest("[data-odr-page]");
       var gone = isErased(
         +page.getAttribute("data-odr-page"),
@@ -329,6 +331,14 @@
       );
       node.style.display = gone ? "none" : "";
     });
+  }
+
+  /// Hides the file's own drawing of @p mark for one that can follow a drag.
+  function drawInPlace(mark) {
+    adjusting.page.querySelector(
+      '[data-odr-saved="' + mark.saved + '"]',
+    ).style.display = "none";
+    return draw(mark);
   }
 
   function redraw() {
@@ -344,6 +354,9 @@
     pending.filter(isMark).forEach(draw);
     if (placing) {
       draw(placing.annotation);
+    }
+    if (adjusting && adjusting.strokes !== null && adjusting.mark.saved) {
+      drawInPlace(adjusting.mark);
     }
     // a rebuild throws away the node a live stroke draws into
     var live =
@@ -1220,11 +1233,7 @@
       });
     }
     if (adjusting.strokes === null && adjusting.mark.saved) {
-      // the file's own drawing gives way to one that can follow
-      adjusting.page.querySelector(
-        '[data-odr-saved="' + adjusting.mark.saved + '"]',
-      ).style.display = "none";
-      strokeNode = draw(adjusting.mark);
+      strokeNode = drawInPlace(adjusting.mark);
     }
     adjusting.strokes = adjusting.mark.strokes.map(function (s) {
       return s.map(function (v, i) {
@@ -1688,6 +1697,7 @@
     /// Drops what is pending and the history with it.
     clear: function () {
       placing = null;
+      erasing = null;
       if (pending.length + past.length + undone.length === 0) {
         redraw();
         return;

@@ -344,8 +344,8 @@ Object annotation_appearance(const ObjectReference &appearance) {
   return Object(std::move(result));
 }
 
-/// `erased` with the popups (`/Parent`, 12.5.6.14) and replies (`/IRT`,
-/// 12.5.6.2) that mean nothing without them.
+/// `erased` with the popups (`/Popup`, or `/Parent` from their side, 12.5.6.14)
+/// and replies (`/IRT`, 12.5.6.2) that mean nothing without them.
 std::set<ObjectReference>
 with_dependents(const Page &page,
                 const std::span<const ObjectReference> erased) {
@@ -355,6 +355,13 @@ with_dependents(const Page &page,
     grew = false;
     for (const Annotation *annotation : page.annotations) {
       const Dictionary &dictionary = annotation->object.as_dictionary();
+      if (result.contains(annotation->object_reference)) {
+        if (const Object &popup = dictionary.get("Popup");
+            popup.is_reference()) {
+          grew |= result.insert(popup.as_reference()).second;
+        }
+        continue;
+      }
       const bool depends = std::ranges::any_of(
           std::array{"Parent", "IRT"}, [&](const char *key) {
             const Object &target = dictionary.get(key);

@@ -394,12 +394,15 @@ TEST(PdfAnnotation, erases_a_mark_with_its_popup_and_replies) {
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")
       .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
       .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-              "/Resources << >> /Annots [8 0 R 4 0 R 5 0 R 6 0 R 7 0 R] >>")
-      .object(markup("/Subtype /Highlight /QuadPoints [0 10 10 10 0 0 10 0]"))
+              "/Resources << >> /Annots [8 0 R 4 0 R 5 0 R 6 0 R 7 0 R 9 0 R] "
+              ">>")
+      .object(markup("/Subtype /Highlight /QuadPoints [0 10 10 10 0 0 10 0] "
+                     "/Popup 9 0 R"))
       .object(markup("/Subtype /Popup /Parent 4 0 R"))
       .object(markup("/Subtype /Text /IRT 4 0 R"))
       .object(markup("/Subtype /Link"))
       .object(markup("/Subtype /Text /IRT 6 0 R"))
+      .object(markup("/Subtype /Popup")) // its /Parent is optional
       .trailer("/Root 1 0 R /ID [<0102> <0304>]");
 
   std::ostringstream out;
@@ -408,7 +411,7 @@ TEST(PdfAnnotation, erases_a_mark_with_its_popup_and_replies) {
         std::make_unique<std::istringstream>(builder.build_classic()));
     const std::unique_ptr<Document> document = parser.parse_document();
     const Page *page = first_page(*document);
-    ASSERT_EQ(page->annotations.size(), 5);
+    ASSERT_EQ(page->annotations.size(), 6);
     IncrementalWriter writer(parser);
     update_page_annotations(writer, *page, {},
                             std::array{ObjectReference{4, 0}});

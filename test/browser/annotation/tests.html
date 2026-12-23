@@ -981,6 +981,53 @@
         shown().join() === "true,true,true" &&
           page1.querySelectorAll("svg.an path").length === 0
       );
+      gesture([350, 525]);
+      document
+        .querySelector(".an-handles")
+        .dispatchEvent(new PointerEvent("pointerdown", at(350, 525)));
+      document.dispatchEvent(new PointerEvent("pointermove", at(360, 535)));
+      window.dispatchEvent(new Event("resize"));
+      check(
+        "a redraw under the drag keeps the one that follows",
+        shown().join() === "true,true,false" &&
+          page1.querySelectorAll("svg.an path").length === 1,
+        shown()
+      );
+      let kept = true;
+      try {
+        api.removePage(0);
+      } catch (e) {
+        kept = false;
+      }
+      check("and its page may go meanwhile", kept);
+      document.dispatchEvent(new PointerEvent("pointercancel", at(360, 535)));
+      api.undo();
+
+      api.setTool("eraser");
+      document.dispatchEvent(new PointerEvent("pointerdown", at(150, 500)));
+      api.clear();
+      document.dispatchEvent(new PointerEvent("pointermove", at(150, 530)));
+      document.dispatchEvent(new PointerEvent("pointerup", at(150, 530)));
+      check(
+        "a clear ends the erase under way",
+        shown().join() === "true,true,true",
+        shown()
+      );
+      api.setTool(null);
+
+      // a page whose transform has no inverse has no index
+      const unplaced = document.createElement("div");
+      unplaced.innerHTML =
+        "<svg>" + mark("18 0", { type: "markup", boxes: [[0, 0, 1, 1]] }) + "</svg>";
+      document.body.appendChild(unplaced);
+      let redrawn = true;
+      try {
+        api.clear();
+      } catch (e) {
+        redrawn = false;
+      }
+      check("a mark on a page without an index is left alone", redrawn);
+      unplaced.remove();
       saved.remove();
       api.clear();
     }
