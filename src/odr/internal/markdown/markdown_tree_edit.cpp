@@ -242,14 +242,9 @@ void TreeEditor::set_list(const ElementIdentifier paragraph_id,
   }
   if (list.has_value() && list->level() > 0) {
     // the item before it is at most one level higher, in a list of the kind
-    const ElementIdentifier before_id = paragraph_before_(paragraph_id);
-    const ElementIdentifier item_id =
-        before_id == null_element_id
-            ? null_element_id
-            : ElementIdentifier{m_registry->element_at(before_id).parent_id};
+    const ElementIdentifier item_id = item_before_(paragraph_id);
     // and in the list right before it, once it is out of its own
-    const ElementIdentifier top_id =
-        is_item_(item_id) ? top_list_(item_id) : null_element_id;
+    const ElementIdentifier top_id = top_list_(item_id);
     const ElementIdentifier own_id =
         top_list_(m_registry->element_at(paragraph_id).parent_id);
     if (!is_list_of_(top_id, list->type()) ||
@@ -492,28 +487,23 @@ std::uint32_t TreeEditor::depth_(const ElementIdentifier item_id) const {
 }
 
 ElementIdentifier
-TreeEditor::paragraph_before_(const ElementIdentifier paragraph_id) const {
+TreeEditor::item_before_(const ElementIdentifier paragraph_id) const {
   ElementIdentifier at_id = paragraph_id;
-  while (true) {
-    const ElementIdentifier previous_id =
-        m_registry->element_at(at_id).previous_sibling_id;
-    if (previous_id == null_element_id) {
-      at_id = m_registry->element_at(at_id).parent_id;
-      if (at_id == null_element_id ||
-          m_registry->element_at(at_id).parent_id == null_element_id) {
-        return null_element_id;
-      }
-      continue;
-    }
-    at_id = previous_id;
-    while (m_registry->element_at(at_id).type != ElementType::paragraph &&
-           m_registry->element_at(at_id).last_child_id != null_element_id) {
-      at_id = m_registry->element_at(at_id).last_child_id;
-    }
-    if (m_registry->element_at(at_id).type == ElementType::paragraph) {
-      return at_id;
+  while (m_registry->element_at(at_id).previous_sibling_id == null_element_id) {
+    at_id = m_registry->element_at(at_id).parent_id;
+    if (at_id == null_element_id || !is_list_(at_id)) {
+      return null_element_id;
     }
   }
+  at_id = m_registry->element_at(at_id).previous_sibling_id;
+  while (is_list_(at_id) &&
+         m_registry->element_at(at_id).last_child_id != null_element_id) {
+    at_id = m_registry->element_at(at_id).last_child_id;
+  }
+  if (!is_item_(at_id)) {
+    at_id = m_registry->element_at(at_id).parent_id;
+  }
+  return is_item_(at_id) ? at_id : null_element_id;
 }
 
 ElementIdentifier

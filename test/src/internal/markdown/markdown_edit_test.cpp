@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -414,6 +415,46 @@ TEST(MarkdownEdit, a_level_needs_an_item_above) {
                              list_of("unordered", 1))})),
                UnsupportedOperation);
   EXPECT_EQ(saved(doc), "- a\n- b\n");
+}
+
+TEST(MarkdownEdit, a_level_counts_from_the_item_the_list_ends_with) {
+  struct Case final {
+    std::string markdown;
+    /// The paragraphs that go first.
+    std::vector<std::size_t> removed;
+    std::size_t paragraph{0};
+    std::uint32_t level{0};
+    /// What is saved, as before the change where it is refused.
+    std::optional<std::string> expected;
+  };
+  for (const auto &[markdown, removed, paragraph, level, expected] :
+       std::vector<Case>{
+           {"- a\n  - x\n- b\n\np\n", {2}, 3, 2, std::nullopt},
+           {"- a\n  - x\n- b\n- c\n", {2}, 3, 2, std::nullopt},
+           {"- a\n  - x\n    - y\n  - z\n\np\n", {3}, 4, 3, std::nullopt},
+           {"- a\n  - x\n- b\n\np\n", {}, 3, 1, "- a\n  - x\n- b\n  - p\n"},
+           {"- a\n  - x\n\np\n", {}, 2, 2, "- a\n  - x\n    - p\n"}}) {
+    const Document doc = document(markdown);
+    const std::vector<ElementIdentifier> ids = paragraphs(doc);
+    ASSERT_GT(ids.size(), paragraph) << markdown;
+    EditReplay replay(doc);
+    for (const std::size_t each : removed) {
+      replay.apply(envelope({{{"op", "removeElement"}, {"id", ids[each]}}}));
+    }
+    const std::string before = saved(doc);
+    const std::size_t elements = all(doc.root_element()).size();
+
+    const nlohmann::json change = envelope(
+        {set_list(ids[paragraph], nullptr, list_of("unordered", level))});
+    if (expected.has_value()) {
+      replay.apply(change);
+      EXPECT_EQ(saved(doc), *expected) << markdown;
+      continue;
+    }
+    EXPECT_THROW(replay.apply(change), UnsupportedOperation) << markdown;
+    EXPECT_EQ(saved(doc), before) << markdown;
+    EXPECT_EQ(all(doc.root_element()).size(), elements) << markdown;
+  }
 }
 
 TEST(MarkdownEdit, a_list_starts_again_where_it_is_cut) {
