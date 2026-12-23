@@ -1146,6 +1146,13 @@
       w.odr.editing.undo();
       await delay(100);
       check(shownParts(9500)[0].querySelector(".odr-stroke") !== null, "and undo brings it back to both");
+      api.setOptions({ enabled: false });
+      await delay(100);
+      drag(at(9500), [[40, 0], [40, 40]]);
+      check(at(9500).querySelector(".odr-stroke") === null, "without pages the eraser takes it from the text");
+      w.odr.editing.undo();
+      api.setOptions({ enabled: true });
+      await delay(100);
       w.odr.editing.setTool(null);
       w.odr.editing.disable();
     } catch (error) {

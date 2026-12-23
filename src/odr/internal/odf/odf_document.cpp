@@ -2591,9 +2591,10 @@ public:
     if (m_document->document_type() != DocumentType::text) {
       throw UnsupportedOperation();
     }
+    const double hang = paragraph_hang_(element_id, KnownUnit::point);
     abstract::NewStroke placed = stroke;
     for (std::size_t i = 0; i < placed.points.size(); i += 2) {
-      placed.points[i] += paragraph_hang_(element_id, KnownUnit::point);
+      placed.points[i] += hang;
     }
     pugi::xml_node path = get_node(element_id).prepend_child("draw:path");
     path.append_attribute("text:anchor-type").set_value("paragraph");

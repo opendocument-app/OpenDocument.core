@@ -115,10 +115,8 @@ ooxml::read_rgb_freeform_style(const pugi::xml_node shape_properties) {
 
 std::optional<DrawingPath>
 ooxml::read_freeform_path(const pugi::xml_node shape_properties) {
-  const pugi::xml_node extent = shape_properties.child("a:xfrm").child("a:ext");
   return read_custom_geometry(shape_properties.child("a:custGeom"),
-                              extent.attribute("cx").as_double(0),
-                              extent.attribute("cy").as_double(0));
+                              shape_properties.child("a:xfrm"));
 }
 
 void ooxml::write_transform(pugi::xml_node shape_properties,
