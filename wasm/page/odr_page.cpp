@@ -149,7 +149,7 @@ val to_js(const formula::Value &value) {
 /// throw: a JavaScript exception, which `noexcept` does not stop, unwinds
 /// through the evaluator without its destructors, so it leaks what the
 /// evaluation holds. The page drops the module after one (`compute` in
-/// `sheet-editing.js`).
+/// `sheet-editor.js`).
 class JsCellSource final : public formula::CellSource {
 public:
   JsCellSource(val source, const formula::Syntax syntax)
