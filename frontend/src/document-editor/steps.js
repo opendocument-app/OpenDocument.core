@@ -9,7 +9,7 @@
     return;
   }
 
-  // of `document-model.js`
+  // of `model.js`
   var root = shared.root;
   var viewAdapter = shared.viewAdapter;
   var mint = shared.mint;
@@ -32,7 +32,7 @@
   var centimetres = shared.centimetres;
   var pages = shared.pages;
 
-  // of `document-lists.js`
+  // of `lists.js`
   var renumber = shared.renumber;
   var splitItem = shared.splitItem;
 

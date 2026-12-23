@@ -25,8 +25,8 @@ namespace {
 
 /// One of the renderer's own stylesheets or scripts — "shipped" in the sense
 /// @ref odr::HtmlConfig::embed_shipped_resources means. @ref content is the
-/// file of that name under `src/odr/internal/html/frontend/`, embedded by
-/// `cmake/frontend_assets.cmake`.
+/// stylesheet of that name in `frontend/styles/`, or the script
+/// `frontend/cmake/bundles.cmake` bundles out of `frontend/src/`.
 struct Asset {
   HtmlResourceType type;
   std::string_view mime_type;
@@ -104,39 +104,14 @@ constexpr Asset fonts_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset text_scale_js_asset{HtmlResourceType::js, "text/javascript",
                                     "text-scale.js",
                                     frontend_assets::text_scale_js};
-/// The parts of the text editor, in the order they load.
-constexpr std::array document_js_assets{
-    Asset{HtmlResourceType::js, "text/javascript", "document-model.js",
-          frontend_assets::document_model_js},
-    Asset{HtmlResourceType::js, "text/javascript", "document-caret.js",
-          frontend_assets::document_caret_js},
-    Asset{HtmlResourceType::js, "text/javascript", "document-lists.js",
-          frontend_assets::document_lists_js},
-    Asset{HtmlResourceType::js, "text/javascript", "document-steps.js",
-          frontend_assets::document_steps_js},
-    Asset{HtmlResourceType::js, "text/javascript", "document-tables.js",
-          frontend_assets::document_tables_js},
-    Asset{HtmlResourceType::js, "text/javascript", "document-session.js",
-          frontend_assets::document_session_js},
-    Asset{HtmlResourceType::js, "text/javascript", "document-format.js",
-          frontend_assets::document_format_js},
-    Asset{HtmlResourceType::js, "text/javascript", "document-input.js",
-          frontend_assets::document_input_js},
-    Asset{HtmlResourceType::js, "text/javascript", "document.js",
-          frontend_assets::document_js},
-};
-/// The mode, the refusals and the log a save reads, generic over the formats.
+constexpr Asset document_editor_js_asset{
+    HtmlResourceType::js, "text/javascript", "document-editor.js",
+    frontend_assets::document_editor_js};
+/// The mode, the refusals and the log a save reads, generic over the formats,
+/// and what is drawn over the text without touching it: other participants'
+/// carets and selections.
 constexpr Asset editing_js_asset{HtmlResourceType::js, "text/javascript",
                                  "editing.js", frontend_assets::editing_js};
-/// What is drawn over the text without touching it: other participants'
-/// carets and selections.
-constexpr Asset highlight_js_asset{HtmlResourceType::js, "text/javascript",
-                                   "highlight.js",
-                                   frontend_assets::highlight_js};
-/// The text of the page as the boxes it flows in, which search and read-aloud
-/// walk.
-constexpr Asset blocks_js_asset{HtmlResourceType::js, "text/javascript",
-                                "blocks.js", frontend_assets::blocks_js};
 /// Text search over the rendered page, format-agnostic: it walks text nodes.
 constexpr Asset search_js_asset{HtmlResourceType::js, "text/javascript",
                                 "search.js", frontend_assets::search_js};
@@ -152,18 +127,9 @@ constexpr Asset spreadsheet_js_asset{HtmlResourceType::js, "text/javascript",
                                      frontend_assets::spreadsheet_js};
 /// The cell overlay, and the locks the markup states because the page cannot
 /// work them out. A sheet's editing is an overlay, not `contenteditable`.
-constexpr std::array sheet_editing_js_assets{
-    Asset{HtmlResourceType::js, "text/javascript", "sheet-values.js",
-          frontend_assets::sheet_values_js},
-    Asset{HtmlResourceType::js, "text/javascript", "sheet-ranges.js",
-          frontend_assets::sheet_ranges_js},
-    Asset{HtmlResourceType::js, "text/javascript", "sheet-styles.js",
-          frontend_assets::sheet_styles_js},
-    Asset{HtmlResourceType::js, "text/javascript", "sheet-editor.js",
-          frontend_assets::sheet_editor_js},
-    Asset{HtmlResourceType::js, "text/javascript", "sheet-editing.js",
-          frontend_assets::sheet_editing_js},
-};
+constexpr Asset sheet_editor_js_asset{HtmlResourceType::js, "text/javascript",
+                                      "sheet-editor.js",
+                                      frontend_assets::sheet_editor_js};
 /// One script with the wasm inside, about 730 KB, so a page carries it only
 /// where it edits a format that takes formulas, or takes another
 /// participant's edits.
@@ -442,7 +408,6 @@ void html::write_page_layout_attribute(const HtmlConfig &config,
 void html::write_editing_script(const WritingState &state) {
   write_error_codes(state);
   write_script(editing_js_asset, state);
-  write_script(highlight_js_asset, state);
 }
 
 void html::write_document_view_script(const WritingState &state) {
@@ -466,13 +431,10 @@ void html::write_text_scale_script(const WritingState &state) {
 }
 
 void html::write_document_script(const WritingState &state) {
-  for (const Asset &asset : document_js_assets) {
-    write_script(asset, state);
-  }
+  write_script(document_editor_js_asset, state);
 }
 
 void html::write_search_script(const WritingState &state) {
-  write_script(blocks_js_asset, state);
   write_script(search_js_asset, state);
 }
 
@@ -485,9 +447,7 @@ void html::write_spreadsheet_script(const WritingState &state) {
 }
 
 void html::write_sheet_editing_script(const WritingState &state) {
-  for (const Asset &asset : sheet_editing_js_assets) {
-    write_script(asset, state);
-  }
+  write_script(sheet_editor_js_asset, state);
 }
 
 bool html::carries_page_module() { return !page_js_asset.content.empty(); }
@@ -539,10 +499,10 @@ void html::write_host_bridge_script(const WritingState &state) {
 HtmlResources html::locate_document_resources(const HtmlConfig &config,
                                               const DocumentType type) {
   const bool spreadsheet = type == DocumentType::spreadsheet;
-  static constexpr std::array assets{
-      document_css_asset, search_css_asset,    blocks_js_asset,
-      search_js_asset,    read_aloud_js_asset, editing_js_asset,
-      highlight_js_asset, viewport_js_asset,   fonts_js_asset};
+  static constexpr std::array assets{document_css_asset, search_css_asset,
+                                     search_js_asset,    read_aloud_js_asset,
+                                     editing_js_asset,   viewport_js_asset,
+                                     fonts_js_asset};
   static constexpr std::array dark{document_dark_css_asset,
                                    search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
@@ -555,9 +515,7 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
     locate(text_scale_js_asset, config, resources);
   }
   if (config.editable && !spreadsheet) {
-    for (const Asset &asset : document_js_assets) {
-      locate(asset, config, resources);
-    }
+    locate(document_editor_js_asset, config, resources);
     if (config.collaborative_editing && carries_page_module()) {
       locate(page_js_asset, config, resources);
     }
@@ -572,9 +530,7 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
       if (!page_js_asset.content.empty()) {
         locate(page_js_asset, config, resources);
       }
-      for (const Asset &asset : sheet_editing_js_assets) {
-        locate(asset, config, resources);
-      }
+      locate(sheet_editor_js_asset, config, resources);
     }
   }
   locate_host_bridge(config, resources);
@@ -583,8 +539,7 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
 
 HtmlResources html::locate_filesystem_resources(const HtmlConfig &config) {
   static constexpr std::array assets{filesystem_css_asset, search_css_asset,
-                                     blocks_js_asset, search_js_asset,
-                                     viewport_js_asset};
+                                     search_js_asset, viewport_js_asset};
   static constexpr std::array dark{filesystem_dark_css_asset,
                                    search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
@@ -594,9 +549,8 @@ HtmlResources html::locate_filesystem_resources(const HtmlConfig &config) {
 
 HtmlResources html::locate_text_resources(const HtmlConfig &config) {
   static constexpr std::array assets{
-      text_css_asset,     search_css_asset,    blocks_js_asset,
-      search_js_asset,    read_aloud_js_asset, editing_js_asset,
-      highlight_js_asset, text_js_asset,       viewport_js_asset};
+      text_css_asset,   search_css_asset, search_js_asset,  read_aloud_js_asset,
+      editing_js_asset, text_js_asset,    viewport_js_asset};
   static constexpr std::array dark{text_dark_css_asset, search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
   if (config.editable && config.collaborative_editing &&
@@ -609,8 +563,7 @@ HtmlResources html::locate_text_resources(const HtmlConfig &config) {
 
 HtmlResources html::locate_xml_resources(const HtmlConfig &config) {
   static constexpr std::array assets{xml_css_asset, search_css_asset,
-                                     blocks_js_asset, search_js_asset,
-                                     viewport_js_asset};
+                                     search_js_asset, viewport_js_asset};
   static constexpr std::array dark{xml_dark_css_asset, search_dark_css_asset};
   HtmlResources resources = locate_all(assets, dark, config);
   locate_host_bridge(config, resources);
@@ -618,8 +571,7 @@ HtmlResources html::locate_xml_resources(const HtmlConfig &config) {
 }
 
 HtmlResources html::locate_search_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{search_css_asset, blocks_js_asset,
-                                     search_js_asset};
+  static constexpr std::array assets{search_css_asset, search_js_asset};
   return locate_all(assets, config);
 }
 

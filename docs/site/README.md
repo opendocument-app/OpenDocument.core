@@ -30,7 +30,7 @@ npm run dev        # the pages, with the API reference last built
 | `scripts/api-java.mjs` | The Java API, through `ApiDoclet.java`. It serves Android too, which has the same classes. |
 | `scripts/api_python.py` | The Python API: the signatures of the installed `pyodr`, with the C++ comment wherever the bindings have no docstring. |
 | `scripts/api-swift.mjs` | The Swift API, from symbol graphs of the headers and Swift sources under `apple/`, so it needs no built framework. |
-| `scripts/api-js.mjs` | The JavaScript API, from what TypeDoc reads in `wasm/js/index.d.ts`, and what a rendered page offers on `window.odr`, from `src/odr/internal/html/frontend/page-api.d.ts`. `npm run check:page` holds the latter against the scripts. |
+| `scripts/api-js.mjs` | The JavaScript API, from what TypeDoc reads in `wasm/js/index.d.ts`, and what a rendered page offers on `window.odr`, from `frontend/page-api.d.ts`. `npm run check:page` holds the latter against the scripts. |
 | `scripts/api-pages.mjs` | The pages of all of them. It describes the model. A name in backticks links itself. |
 | `scripts/api-groups.mjs` | The groups of the sidebar. A new type that C++ has no namesake for may need an entry; the script says so. |
 | `src/references.mjs` | The languages, the sidebar of their references, and the links from names in the guides to the C++ reference. `src/sidebar.ts` opens the one the reader is in. |

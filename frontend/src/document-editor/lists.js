@@ -9,7 +9,7 @@
     return;
   }
 
-  // of `document-model.js`
+  // of `model.js`
   var modelRoot = shared.modelRoot;
   var idOf = shared.idOf;
   var runsOf = shared.runsOf;

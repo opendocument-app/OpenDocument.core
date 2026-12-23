@@ -61,7 +61,7 @@
       template("wide", "wide", 500, 300, "Wide header") +
       // WebViews before 86 lack it
       "</div><script>delete Element.prototype.replaceChildren<\/script>" +
-      '<script src="blocks.js"><\/script><script src="search.js"><\/script><script src="editing.js"><\/script><script src="fonts.js"><\/script><script src="document-view.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
+      '<script src="search.js"><\/script><script src="editing.js"><\/script><script src="fonts.js"><\/script><script src="document-view.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
     try {
       await until(function () {
         return frame.contentWindow.odr && frame.contentWindow.odr.pagination;
@@ -98,7 +98,7 @@
       await new Promise(function (resolve) {
         var editor = d.createElement("script");
         editor.src = "document-editor.js";
-        w.addEventListener("editor-loaded", resolve, { once: true });
+        editor.onload = resolve;
         d.body.appendChild(editor);
       });
       check(!api.getState().active, "default disabled");

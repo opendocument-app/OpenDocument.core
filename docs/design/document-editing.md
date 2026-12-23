@@ -1,8 +1,8 @@
 # Document editing design
 
-The editor of the document view, `frontend/document*.js` (`document-view.js`
-is not one of them). Text documents, presentations and drawings share it: it
-edits runs and paragraphs wherever the format puts them. The shared mode,
+The editor of the document view, `frontend/src/document-editor/`. Text
+documents, presentations and drawings share it: it edits runs and paragraphs
+wherever the format puts them. The shared mode,
 addressing and op envelope are in [editing](editing.md); pictures, tables,
 frames and comments are in [object editing](object-editing.md).
 
@@ -16,25 +16,25 @@ frames and comments are in [object editing](object-editing.md).
 | txt | see [plain-text editing](txt-editing.md) |
 | everything else | read-only |
 
-## The scripts
+## The parts
 
-| Script | Holds |
+| Part | Holds |
 |---|---|
-| `document-model.js` | runs, paragraphs, pages and their ids |
-| `document-caret.js` | the caret and the selection as places in runs |
-| `document-lists.js` | labels, numbers, and what is in a list |
-| `document-steps.js` | the builders of `{ops, apply, revert}` |
-| `document-tables.js` | the same for tables, rows and columns |
-| `document-session.js` | the log, undo, and the edits of others |
-| `document-format.js` | the style of the selection, frame boxes |
-| `document-input.js` | typing, deleting, pasting, composition |
-| `document.js` | slides and objects; attaches to `odr.editing` |
+| `model` | runs, paragraphs, pages and their ids |
+| `caret` | the caret and the selection as places in runs |
+| `lists` | labels, numbers, and what is in a list |
+| `steps` | the builders of `{ops, apply, revert}` |
+| `tables` | the same for tables, rows and columns |
+| `session` | the log, undo, and the edits of others |
+| `format` | the style of the selection, frame boxes |
+| `input` | typing, deleting, pasting, composition |
+| `start` | slides and objects; attaches to `odr.editing` |
 
 They load in this order and share `odr.documentEditor`, which is no API. A
-script takes what an earlier one offers into a `var` at its top. What a later
+part takes what an earlier one offers into a `var` at its top. What a later
 one offers, and what is written after load (`shared.pending`), is read as
 `shared.name` where it is used. A listener is added with `listen`, which
-`document.js` starts once every part is there. `document-model.js` creates the
+`start` starts once every part is there. `model` creates the
 object only where the page holds something to edit, and the others return
 without it.
 

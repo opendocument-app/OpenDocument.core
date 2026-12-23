@@ -1,5 +1,5 @@
 // The editor of one sheet: the cell overlay, the locks, the `setCell` and
-// `setCellStyle` ops. `sheet-editing.js` binds one to every sheet of the page
+// `setCellStyle` ops. `start.js` binds one to every sheet of the page
 // and keeps what they share.
 (window.odr.sheetEditor || {}).bind = function (table, shared) {
   "use strict";
@@ -7,7 +7,7 @@
   var odr = window.odr;
   var parts = odr.sheetEditor;
 
-  // of `sheet-values.js`
+  // of `values.js`
   var parse = parts.parse;
   var spell = parts.spell;
   var localized = parts.localized;
@@ -17,7 +17,7 @@
   var formulaOf = parts.formulaOf;
   var styles = parts.styles;
 
-  // of `sheet-ranges.js`
+  // of `ranges.js`
   var STYLE_OPS = parts.STYLE_OPS;
   var STRUCTURE_OPS = parts.STRUCTURE_OPS;
   var overlaps = parts.overlaps;
@@ -34,7 +34,7 @@
   var cyclesOf = parts.cyclesOf;
   var difference = parts.difference;
 
-  // of `sheet-styles.js`
+  // of `styles.js`
   var setAttribute = parts.setAttribute;
   var TOGGLES = parts.TOGGLES;
   var KEYS = parts.KEYS;

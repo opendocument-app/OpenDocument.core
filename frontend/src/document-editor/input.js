@@ -8,7 +8,7 @@
     return;
   }
 
-  // of `document-model.js`
+  // of `model.js`
   var listen = shared.listen;
   var root = shared.root;
   var viewAdapter = shared.viewAdapter;
@@ -31,7 +31,7 @@
   var outOfScope = shared.outOfScope;
   var refuse = shared.refuse;
 
-  // of `document-caret.js`
+  // of `caret.js`
   var isCollapsed = shared.isCollapsed;
   var samePlace = shared.samePlace;
   var pointIn = shared.pointIn;
@@ -53,12 +53,12 @@
   var boundary = shared.boundary;
   var selectedWhole = shared.selectedWhole;
 
-  // of `document-lists.js`
+  // of `lists.js`
   var listOf = shared.listOf;
   var isBare = shared.isBare;
   var setParagraphList = shared.setParagraphList;
 
-  // of `document-steps.js`
+  // of `steps.js`
   var textOps = shared.textOps;
   var setRunText = shared.setRunText;
   var insertRun = shared.insertRun;
@@ -70,12 +70,12 @@
   var mergeParagraph = shared.mergeParagraph;
   var insertParagraph = shared.insertParagraph;
 
-  // of `document-session.js`
+  // of `session.js`
   var done = shared.done;
   var perform = shared.perform;
   var record = shared.record;
 
-  // of `document-format.js`
+  // of `format.js`
   var toggling = shared.toggling;
   var aligning = shared.aligning;
   var markRange = shared.markRange;

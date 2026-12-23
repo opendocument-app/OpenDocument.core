@@ -1,6 +1,6 @@
 # Plain-text editing design
 
-`frontend/text.js` edits a plain-text view on the shared
+`frontend/src/text.js` edits a plain-text view on the shared
 [`odr.editing`](editing.md) mode. A `TextFile` is lines of text with no
 element tree, so it has its own `TextFile::edit` and `TextFile::save`.
 

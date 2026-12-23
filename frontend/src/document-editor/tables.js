@@ -8,11 +8,11 @@
     return;
   }
 
-  // of `document-model.js`
+  // of `model.js`
   var mint = shared.mint;
   var idOf = shared.idOf;
 
-  // of `document-steps.js`
+  // of `steps.js`
   var byId = shared.byId;
 
   /// A table of @p rows by @p columns before @p paragraph, drawn as the

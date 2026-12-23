@@ -8,9 +8,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require(process.env.TYPESCRIPT_MODULE || "typescript");
 
-const FRONTEND = path.join(__dirname, "../../src/odr/internal/html/frontend");
+const FRONTEND = path.join(__dirname, "../../frontend");
 const DECLARATION = path.join(FRONTEND, "page-api.d.ts");
-const BRIDGE = path.join(FRONTEND, "host-bridge.js");
+const BRIDGE = path.join(FRONTEND, "src/host-bridge.js");
 
 /// Declared, but no call of the bridge, and why.
 const NOT_CALLED = {
@@ -110,9 +110,9 @@ function describe(diagnostic) {
 
 function checkScripts() {
   const scripts = fs
-    .readdirSync(FRONTEND)
+    .readdirSync(path.join(FRONTEND, "src"), { recursive: true })
     .filter((name) => name.endsWith(".js"))
-    .map((name) => path.join(FRONTEND, name));
+    .map((name) => path.join(FRONTEND, "src", name));
   const program = ts.createProgram(scripts, {
     allowJs: true,
     checkJs: true,

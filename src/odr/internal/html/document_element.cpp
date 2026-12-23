@@ -1192,7 +1192,7 @@ bool only_empty_paragraphs(const ElementRange &children) {
 }
 
 /// The classes of a line's box: `odr-stroke`, which the eraser of
-/// `document.js` takes and a press goes past, where @p bare of text.
+/// `document-editor.js` takes and a press goes past, where @p bare of text.
 std::optional<HtmlWritable> line_class(const GraphicStyle &style,
                                        const bool bare) {
   if (!bare) {

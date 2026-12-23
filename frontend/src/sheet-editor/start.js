@@ -1,6 +1,6 @@
 // The sheet's editor, attached to `odr.editing`: the cell overlay, the locks,
 // the `setCell` and `setCellStyle` ops. The mode itself is `editing.js`.
-// Every sheet of the page gets an editor of `sheet-editor.js` to itself. One
+// Every sheet of the page gets an editor of `sheet.js` to itself. One
 // history holds the steps of all of them in the order taken, because an op on
 // one sheet can move what a formula on another names
 // (`spreadsheet-editing.md`).

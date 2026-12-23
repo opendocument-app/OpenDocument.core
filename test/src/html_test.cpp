@@ -525,23 +525,25 @@ TEST(html, flowing_text_is_inset_from_the_screen_edge) {
   const std::string page = render_odt(config);
 
   EXPECT_NE(page.find(R"(<div class="odr-text-flow">)"), std::string::npos);
-  EXPECT_NE(page.find(".odr-text-flow{padding:"), std::string::npos);
+  EXPECT_NE(odr::test::compact_css(page).find(".odr-text-flow{padding:"),
+            std::string::npos);
 }
 
 // The text a host's voice reads comes from the page, which knows its blocks
 // and where they are shown (`read-aloud.md` decision 1).
 TEST(html, a_reading_view_carries_read_aloud) {
-  const HtmlConfig config;
+  HtmlConfig config;
+  config.embed_shipped_resources = false;
   for (const std::string path :
        {"odr-public/odt/about.odt", "odr-public/ods/empty.ods",
         "odr-public/odp/style-various-1.odp", "odr-public/txt/lorem ipsum.txt",
         "odr-public/pdf/empty.pdf"}) {
     SCOPED_TRACE(path);
     const std::string page = render(path, config);
-    EXPECT_EQ(occurrences(page, "odr.blocks = {"), 1);
-    EXPECT_EQ(occurrences(page, "odr.readAloud = {"), 1);
+    EXPECT_EQ(occurrences(page, "search.js\""), 1);
+    EXPECT_EQ(occurrences(page, "read-aloud.js\""), 1);
     // after the walker it takes
-    EXPECT_LT(page.find("odr.blocks = {"), page.find("odr.readAloud = {"));
+    EXPECT_LT(page.find("search.js\""), page.find("read-aloud.js\""));
   }
 
   const DecodedFile archive =
@@ -549,12 +551,14 @@ TEST(html, a_reading_view_carries_read_aloud) {
            DecodeOptions::as(FileType::zip), Logger::null());
   std::ostringstream listing;
   html::translate(archive, config).list_views().at(0).write_html(listing);
-  EXPECT_EQ(occurrences(listing.str(), "odr.blocks = {"), 1);
-  EXPECT_EQ(listing.str().find("odr.readAloud = {"), std::string::npos);
+  EXPECT_EQ(occurrences(listing.str(), "search.js\""), 1);
+  EXPECT_EQ(listing.str().find("read-aloud.js\""), std::string::npos);
 }
 
 // Hosts offer reading aloud by `translate_text`, before there is a page to ask.
 TEST(html, every_type_with_text_carries_read_aloud) {
+  HtmlConfig config;
+  config.embed_shipped_resources = false;
   for (const FileType type : all_file_types()) {
     if (!capabilities_by_file_type(type).translate_text) {
       continue;
@@ -578,8 +582,8 @@ TEST(html, every_type_with_text_carries_read_aloud) {
     const DecodedFile file =
         open(source, DecodeOptions::as(type), Logger::null());
     std::ostringstream page;
-    html::translate(file, HtmlConfig()).list_views().at(0).write_html(page);
-    EXPECT_EQ(occurrences(page.str(), "odr.readAloud = {"), 1);
+    html::translate(file, config).list_views().at(0).write_html(page);
+    EXPECT_EQ(occurrences(page.str(), "read-aloud.js\""), 1);
   }
 }
 
@@ -761,11 +765,14 @@ TEST(html, color_scheme_writes_the_dark_style) {
   HtmlConfig config;
 
   EXPECT_EQ(config.color_scheme, HtmlColorScheme::light);
-  EXPECT_EQ(render_odt(config).find("color-scheme:dark"), std::string::npos);
+  EXPECT_EQ(
+      odr::test::compact_css(render_odt(config)).find("{color-scheme:dark"),
+      std::string::npos);
 
   config.color_scheme = HtmlColorScheme::dark;
   const std::string dark = render_odt(config);
-  EXPECT_NE(dark.find("color-scheme:dark"), std::string::npos);
+  EXPECT_NE(odr::test::compact_css(dark).find("{color-scheme:dark"),
+            std::string::npos);
   EXPECT_EQ(dark.find("media=\"screen and (prefers-color-scheme"),
             std::string::npos);
   EXPECT_NE(dark.find(R"html(<style media="screen">)html"), std::string::npos);
@@ -815,7 +822,7 @@ TEST(html, a_cell_fill_turns_over_in_the_dark) {
             std::string::npos);
   EXPECT_NE(dark.find(";--odr-fill:#ffff00;"), std::string::npos);
   EXPECT_NE(
-      dark.find(
+      odr::test::compact_css(dark).find(
           "td{background-color:var(--odr-dark-fill,transparent)!important}"),
       std::string::npos);
 }
@@ -1287,7 +1294,8 @@ TEST(html, color_scheme_reaches_every_view) {
   config.color_scheme = HtmlColorScheme::dark;
 
   // a text file, and the gutter it numbers its lines in
-  const std::string text = render("odr-public/txt/lorem ipsum.txt", config);
+  const std::string text =
+      odr::test::compact_css(render("odr-public/txt/lorem ipsum.txt", config));
   EXPECT_NE(text.find("--odr-text-gutter:#161b22"), std::string::npos);
 
   // a source view
@@ -1295,7 +1303,8 @@ TEST(html, color_scheme_reaches_every_view) {
                                     DecodeOptions::as(FileType::xml));
   std::ostringstream xml;
   html::translate(xml_file, config).list_views().at(0).write_html(xml);
-  EXPECT_NE(xml.str().find("--odr-xml-name:#7ee787"), std::string::npos);
+  EXPECT_NE(odr::test::compact_css(xml.str()).find("--odr-xml-name:#7ee787"),
+            std::string::npos);
 
   // a file listing: the archive view of a zip
   const DecodedFile archive =
@@ -1303,12 +1312,12 @@ TEST(html, color_scheme_reaches_every_view) {
            DecodeOptions::as(FileType::zip), Logger::null());
   std::ostringstream listing;
   html::translate(archive, config).list_views().at(0).write_html(listing);
-  EXPECT_NE(listing.str().find("--odr-files-link:#6cb6ff"), std::string::npos);
+  const std::string files = odr::test::compact_css(listing.str());
+  EXPECT_NE(files.find("--odr-files-link:#6cb6ff"), std::string::npos);
 
   // the search mark turns its text over wherever a view paints one
   EXPECT_NE(text.find("mark{color:#0d1117!important}"), std::string::npos);
-  EXPECT_NE(listing.str().find("mark{color:#0d1117!important}"),
-            std::string::npos);
+  EXPECT_NE(files.find("mark{color:#0d1117!important}"), std::string::npos);
 }
 
 TEST(html, views) {
@@ -2213,10 +2222,9 @@ TEST(html, an_editable_sheet_carries_no_text_editor) {
       render_sheet(fods_file(fods_row(fods_cell("one"))), config);
   const std::string text = render("odr-public/odt/about.odt", config);
 
-  EXPECT_EQ(sheet.find("document-model.js"), std::string::npos);
-  EXPECT_EQ(sheet.find("document.js"), std::string::npos);
+  EXPECT_EQ(sheet.find("document-editor.js"), std::string::npos);
   EXPECT_NE(sheet.find("sheet-editor.js"), std::string::npos);
-  EXPECT_NE(text.find("document-model.js"), std::string::npos);
+  EXPECT_NE(text.find("document-editor.js"), std::string::npos);
 }
 
 // Which sheet an op names is a fact about the view, not about editing.
@@ -2284,21 +2292,22 @@ TEST(html, a_read_only_render_states_no_frame_prompt) {
 
 // A read-only render carries no state, no lock and no address.
 TEST(html, a_read_only_render_writes_no_editing_scaffolding) {
+  HtmlConfig config;
+  config.embed_shipped_resources = false;
   const std::string page = render_sheet(
       fods_file(fods_row(
           R"xml(<table:table-cell table:formula="of:=SUM([.B1:.C1])")xml"
           R"( office:value-type="float" office:value="7">)"
           R"(<text:p>7</text:p></table:table-cell>)")),
-      HtmlConfig());
+      config);
 
-  // The attribute, not the name: the stylesheet and the scripts name both.
   EXPECT_EQ(page.find(R"(data-odr-editable=")"), std::string::npos);
   EXPECT_EQ(page.find(R"(data-odr-lock=")"), std::string::npos);
   EXPECT_EQ(page.find(R"(data-odr-formula=")"), std::string::npos);
   EXPECT_EQ(page.find(R"(data-odr-reads=")"), std::string::npos);
   // The mode itself stays, so a host asks the page rather than tracking what
   // it rendered with.
-  EXPECT_NE(page.find("odr.takesKeys"), std::string::npos);
+  EXPECT_NE(page.find("editing.js\""), std::string::npos);
 }
 
 // The classes the scripts may take, which a host with its own bindings keeps.
@@ -2950,21 +2959,22 @@ TEST(html, a_straight_line_of_a_sheet_can_be_erased) {
 TEST(html, a_printed_sheet_drops_the_ruler_and_fits_the_page) {
   const std::string sheet =
       render("odr-public/ods/file_example_ODS_10.ods", HtmlConfig());
+  const std::string style = odr::test::compact_css(sheet);
 
   // on screen the sheet keeps its stated width and its ruler. Every column of
   // this sheet is the same width, so that width is a class (#822).
   EXPECT_NE(sheet.find("<col class=\"c"), std::string::npos);
   EXPECT_NE(sheet.find("{width:"), std::string::npos);
-  EXPECT_NE(sheet.find("table-layout:fixed"), std::string::npos);
+  EXPECT_NE(style.find("table-layout:fixed"), std::string::npos);
   EXPECT_NE(sheet.find("class=\"odr-sheet-column-header\""), std::string::npos);
 
-  EXPECT_NE(sheet.find(".odr-sheet-head{display:none}"), std::string::npos);
-  EXPECT_NE(sheet.find(".odr-sheet-gutter{visibility:collapse"),
+  EXPECT_NE(style.find(".odr-sheet-head{display:none}"), std::string::npos);
+  EXPECT_NE(style.find(".odr-sheet-gutter{visibility:collapse"),
             std::string::npos);
   EXPECT_NE(
-      sheet.find(".odr-sheet{zoom:var(--odr-print-fit,1);max-width:100%}"),
+      style.find(".odr-sheet{zoom:var(--odr-print-fit,1);max-width:100%}"),
       std::string::npos);
-  EXPECT_NE(sheet.find(".odr-sheet col{min-width:0!important}"),
+  EXPECT_NE(style.find(".odr-sheet col{min-width:0!important}"),
             std::string::npos);
 }
 

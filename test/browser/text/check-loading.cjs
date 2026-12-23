@@ -8,12 +8,12 @@ run(async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
   let release;
   const held = new Promise((resolve) => (release = resolve));
-  await page.route("**/document.js", async (route) => {
+  await page.route("**/document-editor.js", async (route) => {
     await held;
     await route.continue();
   });
   await page.goto("http://127.0.0.1:8734/composition.html", { waitUntil: "commit" });
-  await page.waitForFunction(() => window.odr?.documentEditor?.typeOver);
+  await page.waitForFunction(() => window.odr?.editing);
   await page.evaluate(() => {
     odr.editing.enable();
     window.getSelection().selectAllChildren(document.querySelector("x-p"));

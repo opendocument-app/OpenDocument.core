@@ -1,6 +1,6 @@
 # Read-aloud
 
-Status: the page side is built (`read-aloud.js`, `blocks.js`). The hosts
+Status: the page side is built (`read-aloud.js`, `search/blocks.js`). The hosts
 are open: Android still reads through its own injected script, and iOS and
 the web viewer have no read-aloud.
 
@@ -59,7 +59,7 @@ host**: the Android script repeated, with less, what the page already knows
   (`odr-read-block`, `odr-read-word`), which does not touch the DOM, so
   editing, search marks and remote cursors are undisturbed. Without it the
   block alone is boxed on a fixed layer outside `<body>`. `read-aloud.js`
-  paints itself because read-only pages lack `highlight.js`.
+  paints itself because read-only pages lack `editing/highlight.js`.
 - The block and word scroll into view unless the reader scrolled in the last
   five seconds; under `single` the page turns.
 
