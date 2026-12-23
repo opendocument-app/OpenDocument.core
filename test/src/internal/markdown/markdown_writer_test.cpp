@@ -165,6 +165,57 @@ TEST(MarkdownWriter, a_block_written_anew_reads_back_the_same) {
   EXPECT_EQ(dump(Document(rewritten(fixture))), dump(Document(fixture)));
 }
 
+/// An edit can put any two blocks side by side in an item of a tight list.
+TEST(MarkdownWriter, blocks_in_an_item_of_a_tight_list_stay_apart) {
+  constexpr auto blocks = std::to_array<std::string_view>({
+      "text",
+      "# heading",
+      "> quote",
+      "> # heading",
+      "> - item",
+      "> | a |\n  > |---|\n  > | b |",
+      "> ```\n  > code\n  > ```",
+      "```\n  code\n  ```",
+      "| a |\n  |---|\n  | b |",
+      "- item",
+      "- # heading",
+      "- > quote",
+      "- | a |\n    |---|\n    | b |",
+      "1. one",
+      "2. two",
+  });
+  const auto without_spacing = [](std::string tree) {
+    for (const std::string_view spacing : {" tight", " loose"}) {
+      for (std::size_t at = tree.find(spacing); at != std::string::npos;
+           at = tree.find(spacing, at)) {
+        tree.erase(at, spacing.size());
+      }
+    }
+    return tree;
+  };
+  for (const std::string_view first : blocks) {
+    for (const std::string_view second : blocks) {
+      const std::string markdown =
+          "- " + std::string(first) + "\n\n  " + std::string(second) + "\n";
+      Document document(markdown);
+      ElementRegistry &registry = document.element_registry();
+      const std::string tree = without_spacing(dump(document));
+      for (ElementIdentifier id = 1; id <= registry.size(); ++id) {
+        if (registry.element_at(id).type == ElementType::list) {
+          registry.list_element_at(id).tight = true;
+        }
+      }
+      registry.mark_edited(
+          registry.element_at(document.root_element()).first_child_id);
+      const std::string written = document.text();
+      EXPECT_EQ(without_spacing(dump(Document(written))), tree)
+          << "source:\n"
+          << markdown << "\nwritten:\n"
+          << written;
+    }
+  }
+}
+
 TEST(MarkdownWriter, what_ends_a_quote_stays_apart_from_it) {
   Document document("> a\n>\n> ---\n");
   ElementRegistry &registry = document.element_registry();
