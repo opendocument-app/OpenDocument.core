@@ -4,7 +4,7 @@ What the renderer writes into its pages, embedded into the library.
 
 | Path | What |
 |---|---|
-| `src/` | The scripts. `<name>.js` is bundled from `src/<name>` or `src/<name>/index`. |
+| `src/` | The scripts, in TypeScript. `<name>.js` is bundled from `src/<name>` or `src/<name>/index`. |
 | `styles/` | The stylesheets. |
 | `CMakeLists.txt` | The target `odr_frontend`, which the library is built after. |
 | `cmake/` | The scripts a build runs: they find esbuild, bundle, and write the header the library embeds. |
@@ -12,7 +12,11 @@ What the renderer writes into its pages, embedded into the library.
 | `package.json` | Prettier, for `scripts/format` and the commit hook. A build does not need it. |
 
 A script is modules. One that needs something of the page ends in `start()`,
-which looks for it first. `odr.js` is `window.odr`.
+which looks for it first. `odr.ts` types `window.odr`, with what the bundles
+share on it beside the API.
+
+esbuild drops the types without checking them. `npm run check` checks them,
+after `npm ci` here, and so does CI.
 
 A bundle is one feature, and `src/odr/internal/html/frontend.cpp` decides which
 view gets which. Bundles share nothing but `window.odr`: what two of them import
