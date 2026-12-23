@@ -12,6 +12,7 @@
 
 namespace odr::internal::pdf {
 
+struct Annotation;
 struct Font;
 struct Shading;
 struct XObject;
@@ -140,6 +141,9 @@ struct GroupElement {
   double alpha{1}; ///< `ca`
   std::string blend_mode;
   std::shared_ptr<const SoftMask> soft_mask;
+  /// The mark this is the appearance of, for the view to erase it as one; null
+  /// for page content.
+  const Annotation *annotation{nullptr};
 };
 
 /// A single page-content element, in paint (z) order. Shading *patterns* ride

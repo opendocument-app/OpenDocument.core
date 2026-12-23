@@ -12,6 +12,7 @@
 #include <internal/pdf/pdf_test_file_builder.hpp>
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -54,7 +55,7 @@ std::string annotated(const std::string &pdf, Annotate &&annotate) {
   EXPECT_NE(page, nullptr);
 
   IncrementalWriter writer(parser);
-  append_page_annotations(writer, *page, annotate(writer));
+  update_page_annotations(writer, *page, annotate(writer));
   std::ostringstream out;
   writer.write(out);
   return std::move(out).str();
@@ -310,8 +311,9 @@ TEST(PdfAnnotation, appends_to_an_existing_annots_array) {
     ASSERT_GT(before, 0);
 
     IncrementalWriter writer(parser);
-    append_page_annotations(writer, *page,
-                            {write_text_markup(writer, one_line_highlight())});
+    update_page_annotations(
+        writer, *page,
+        std::array{write_text_markup(writer, one_line_highlight())});
     writer.write(out);
   }
 
@@ -376,8 +378,74 @@ TEST(PdfAnnotation, a_direct_page_is_refused) {
   ASSERT_NE(page, nullptr);
 
   IncrementalWriter writer(parser);
-  EXPECT_THROW(
-      append_page_annotations(
-          writer, *page, {write_text_markup(writer, one_line_highlight())}),
-      std::invalid_argument);
+  EXPECT_THROW(update_page_annotations(
+                   writer, *page,
+                   std::array{write_text_markup(writer, one_line_highlight())}),
+               std::invalid_argument);
+}
+
+// The popup and the replies go with the mark they belong to, a reply to a reply
+// too; a link stays.
+TEST(PdfAnnotation, erases_a_mark_with_its_popup_and_replies) {
+  const auto markup = [](const std::string &rest) {
+    return "<< /Type /Annot /Rect [0 0 10 10] " + rest + " >>";
+  };
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Resources << >> /Annots [8 0 R 4 0 R 5 0 R 6 0 R 7 0 R 9 0 R] "
+              ">>")
+      .object(markup("/Subtype /Highlight /QuadPoints [0 10 10 10 0 0 10 0] "
+                     "/Popup 9 0 R"))
+      .object(markup("/Subtype /Popup /Parent 4 0 R"))
+      .object(markup("/Subtype /Text /IRT 4 0 R"))
+      .object(markup("/Subtype /Link"))
+      .object(markup("/Subtype /Text /IRT 6 0 R"))
+      .object(markup("/Subtype /Popup")) // its /Parent is optional
+      .trailer("/Root 1 0 R /ID [<0102> <0304>]");
+
+  std::ostringstream out;
+  {
+    DocumentParser parser(
+        std::make_unique<std::istringstream>(builder.build_classic()));
+    const std::unique_ptr<Document> document = parser.parse_document();
+    const Page *page = first_page(*document);
+    ASSERT_EQ(page->annotations.size(), 6);
+    IncrementalWriter writer(parser);
+    update_page_annotations(writer, *page, {},
+                            std::array{ObjectReference{4, 0}});
+    writer.write(out);
+  }
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(std::move(out).str()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const Page *page = first_page(*document);
+  ASSERT_EQ(page->annotations.size(), 1);
+  EXPECT_EQ(page->annotations[0]->object_reference, (ObjectReference{7, 0}));
+}
+
+TEST(PdfAnnotation, reads_only_a_mark_it_may_erase) {
+  DocumentParser parser(std::make_unique<std::istringstream>(mini_pdf()));
+  const auto mark = [&parser](const std::string &subtype, const Integer flags,
+                              const std::vector<double> &quads) {
+    Dictionary dictionary;
+    dictionary["Subtype"] = Object(Name{subtype});
+    dictionary["F"] = Object(flags);
+    Array points;
+    for (const double v : quads) {
+      points.holder().emplace_back(Real{v});
+    }
+    dictionary["QuadPoints"] = Object(std::move(points));
+    return read_mark(parser, dictionary);
+  };
+  const std::vector<double> quad{0, 10, 10, 10, 0, 0, 10, 0};
+
+  EXPECT_TRUE(mark("Highlight", 4, quad).has_value());
+  EXPECT_FALSE(mark("Highlight", 0x80, quad).has_value()) << "locked";
+  EXPECT_FALSE(mark("Highlight", 0x40, quad).has_value()) << "read-only";
+  EXPECT_FALSE(mark("Highlight", 4, {0, 1, 2}).has_value());
+  EXPECT_FALSE(mark("Link", 4, quad).has_value());
+  EXPECT_FALSE(mark("Ink", 4, quad).has_value()) << "no /InkList";
 }

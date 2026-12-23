@@ -287,8 +287,63 @@
     return "M " + x + " " + y + " h " + w + " v " + h + " h " + -w + " Z";
   }
 
+  /// The marks the file has on @p page that no pending entry erases, each as a
+  /// pending one with `saved`, its object.
+  function savedMarks(page) {
+    var index = +page.getAttribute("data-odr-page");
+    return Array.prototype.map
+      .call(page.querySelectorAll("[data-odr-mark]"), function (node) {
+        var mark = JSON.parse(node.getAttribute("data-odr-mark"));
+        mark.page = index;
+        mark.saved = node.getAttribute("data-odr-saved");
+        mark.id = index + ":" + mark.saved;
+        return mark;
+      })
+      .filter(function (mark) {
+        return !isErased(mark.page, mark.saved);
+      });
+  }
+
+  function isErased(page, saved) {
+    return pending.some(function (a) {
+      return a.type === "erase" && a.page === page && a.saved === saved;
+    });
+  }
+
+  /// The entry of `pending` that takes a saved @p mark off the file.
+  function erasure(mark) {
+    return {
+      id: nextId++,
+      type: "erase",
+      page: mark.page,
+      saved: mark.saved,
+    };
+  }
+
+  function showSaved() {
+    // a page that cannot be placed on has no index
+    var nodes = document.querySelectorAll("[data-odr-page] [data-odr-mark]");
+    nodes.forEach(function (node) {
+      var page = node.closest("[data-odr-page]");
+      var gone = isErased(
+        +page.getAttribute("data-odr-page"),
+        node.getAttribute("data-odr-saved"),
+      );
+      node.style.display = gone ? "none" : "";
+    });
+  }
+
+  /// Hides the file's own drawing of @p mark for one that can follow a drag.
+  function drawInPlace(mark) {
+    adjusting.page.querySelector(
+      '[data-odr-saved="' + mark.saved + '"]',
+    ).style.display = "none";
+    return draw(mark);
+  }
+
   function redraw() {
     layOut();
+    showSaved();
     pages().forEach(function (page) {
       frameOf(page)
         .querySelectorAll(":scope > svg.an")
@@ -299,6 +354,9 @@
     pending.filter(isMark).forEach(draw);
     if (placing) {
       draw(placing.annotation);
+    }
+    if (adjusting && adjusting.strokes !== null && adjusting.mark.saved) {
+      drawInPlace(adjusting.mark);
     }
     // a rebuild throws away the node a live stroke draws into
     var live =
@@ -598,7 +656,8 @@
   // once the gesture ends
   var placing = null;
 
-  // the eraser going over a page: `{page, pointer, at, erased}`
+  // the eraser going over a page: `{page, pointer, at, saved, erased}`,
+  // `saved` the file's marks it has not taken
   var erasing = null;
 
   // the selected stamp under a drag: `{mark, strokes, page, pointer, corner,
@@ -704,7 +763,13 @@
     event.preventDefault();
     var p = toBox(page, x, y);
     if (tool === "eraser") {
-      erasing = { page: page, pointer: event.pointerId, at: p, erased: false };
+      erasing = {
+        page: page,
+        pointer: event.pointerId,
+        at: p,
+        saved: savedMarks(page),
+        erased: false,
+      };
       eraseTo(p);
       page.setPointerCapture(event.pointerId);
       return;
@@ -890,8 +955,8 @@
     });
   }
 
-  /// Takes every mark between the eraser's last point and @p to, whole; a
-  /// gesture is one step of the history however many it takes.
+  /// Takes every mark between the eraser's last point and @p to, whole, the
+  /// file's too; a gesture is one step of the history however many it takes.
   function eraseTo(to) {
     var from = erasing.at;
     var index = +erasing.page.getAttribute("data-odr-page");
@@ -899,9 +964,16 @@
     var left = pending.filter(function (a) {
       return !isMark(a) || a.page !== index || !touches(a, from, to);
     });
-    if (left.length === pending.length) {
+    var taken = erasing.saved.filter(function (a) {
+      return touches(a, from, to);
+    });
+    if (left.length === pending.length && taken.length === 0) {
       return;
     }
+    erasing.saved = erasing.saved.filter(function (a) {
+      return taken.indexOf(a) === -1;
+    });
+    left = left.concat(taken.map(erasure));
     if (erasing.erased) {
       pending = left;
     } else {
@@ -1020,8 +1092,13 @@
   var grips = null;
 
   function selectedMark() {
+    var marks = pending;
+    if (typeof selected === "string") {
+      var page = pageOf(+selected.split(":")[0]);
+      marks = page ? savedMarks(page) : [];
+    }
     return (
-      pending.filter(function (a) {
+      marks.filter(function (a) {
         return a.id === selected;
       })[0] || null
     );
@@ -1069,8 +1146,9 @@
     var scale = layoutScale(document.querySelector("[data-odr-page]"));
     var page = pageAt(event.clientX * scale, event.clientY * scale);
     var p = page && toBox(page, event.clientX * scale, event.clientY * scale);
-    var hit = pending.filter(function (a) {
-      if (!p || !a.stamp || a.page !== +page.getAttribute("data-odr-page")) {
+    var marks = page ? savedMarks(page).concat(pending) : [];
+    var hit = marks.filter(function (a) {
+      if (!a.stamp || a.page !== +page.getAttribute("data-odr-page")) {
         return false;
       }
       var box = extentOf(a.strokes);
@@ -1154,6 +1232,9 @@
         }
       });
     }
+    if (adjusting.strokes === null && adjusting.mark.saved) {
+      strokeNode = drawInPlace(adjusting.mark);
+    }
     adjusting.strokes = adjusting.mark.strokes.map(function (s) {
       return s.map(function (v, i) {
         return (
@@ -1177,16 +1258,20 @@
     var strokes = adjusting.strokes;
     adjusting = null;
     strokeNode = null;
-    if (
-      event.type === "pointerup" &&
-      strokes !== null &&
-      pending.indexOf(mark) !== -1
-    ) {
-      commit(
-        pending.map(function (a) {
-          return a === mark ? Object.assign({}, mark, { strokes: strokes }) : a;
-        }),
-      );
+    if (event.type === "pointerup" && strokes !== null) {
+      var moved = Object.assign({}, mark, { strokes: strokes });
+      if (mark.saved) {
+        delete moved.saved;
+        moved.id = nextId++;
+        commit(pending.concat([erasure(mark), moved]));
+        selected = moved.id;
+      } else if (pending.indexOf(mark) !== -1) {
+        commit(
+          pending.map(function (a) {
+            return a === mark ? moved : a;
+          }),
+        );
+      }
     }
     redraw();
     changed();
@@ -1194,14 +1279,15 @@
 
   // --- the pages: removed, moved, turned and added ---------------------------
 
-  /// What `pending` holds besides marks: `{id, type: "page", op, index, to,
-  /// degrees}`, an op on the arrangement as the ones before it left it.
+  /// What `pending` holds besides marks: `erasure`s, and `{id, type: "page",
+  /// op, index, to, degrees}`, an op on the arrangement as the ones before it
+  /// left it.
   function isMark(entry) {
-    return entry.type !== "page";
+    return entry.type !== "erase" && !isPageOp(entry);
   }
 
   function isPageOp(entry) {
-    return !isMark(entry);
+    return entry.type === "page";
   }
 
   // the pages as rendered, `[{page, element}]`, read before any is moved
@@ -1526,9 +1612,9 @@
     /// What the "stamp" tool places, such as a signature the host keeps:
     /// `{strokes: [[x0, y0, x1, y1, ...], ...]}`, y-down, in any unit, since
     /// only its proportions count. A tap places it, or a drag sizes it; it is
-    /// written as ink in the pen's colour and width. Until the save it can be
-    /// dragged and sized by the handles it shows, which a tap on it brings
-    /// back. Null disarms it.
+    /// written as ink in the pen's colour and width. It can be dragged and
+    /// sized by the handles it shows, which a tap on it brings back, in a
+    /// file opened later too. Null disarms it.
     setStamp: function (value) {
       if (value === null || value === undefined) {
         stamp = null;
@@ -1611,6 +1697,7 @@
     /// Drops what is pending and the history with it.
     clear: function () {
       placing = null;
+      erasing = null;
       if (pending.length + past.length + undone.length === 0) {
         redraw();
         return;
@@ -1666,14 +1753,22 @@
         version: arranged ? 2 : 1,
         annotations: pending
           .filter(function (a) {
-            return isMark(a) && shown.indexOf(a.page) !== -1;
+            return !isPageOp(a) && shown.indexOf(a.page) !== -1;
           })
           .map(function (a) {
+            if (a.type === "erase") {
+              return {
+                page: a.page,
+                type: "erase",
+                reference: a.saved.split(" ").map(Number),
+              };
+            }
             var page = pageOf(a.page);
             if (a.type === "ink") {
               return {
                 page: a.page,
                 type: "ink",
+                stamp: a.stamp === true,
                 strokes: a.strokes.map(function (s) {
                   var out = [];
                   for (var i = 0; i < s.length; i += 2) {

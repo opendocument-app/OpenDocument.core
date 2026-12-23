@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -67,6 +68,9 @@ std::string number(const double value) {
   }
   return util::number::to_string_significant(value, 6);
 }
+
+/// `/Subj` (12.5.6.2) of ink that was placed as a stamp.
+constexpr std::string_view stamp_subject = "Stamp";
 
 /// The `/ExtGState` a multiplied appearance invokes as `/G0 gs`. Opacity is not
 /// in it: `/CA` already applies to the appearance as a whole (12.5.2), so
@@ -260,10 +264,116 @@ std::string ink_appearance(const Ink &ink) {
   return std::move(out).str();
 }
 
+/// An array of finite numbers; none for anything else.
+std::optional<std::vector<double>> read_numbers(DocumentParser &parser,
+                                                const Object &object) {
+  const Object array = parser.resolve_object_copy(object);
+  if (!array.is_array()) {
+    return std::nullopt;
+  }
+  std::vector<double> result;
+  result.reserve(array.as_array().size());
+  for (const Object &entry : array.as_array()) {
+    const std::optional<Real> value =
+        parser.resolve_object_copy(entry).as_real_opt();
+    if (!value.has_value() || !std::isfinite(*value)) {
+      return std::nullopt;
+    }
+    result.push_back(*value);
+  }
+  return result;
+}
+
+std::optional<TextMarkupKind> markup_kind_of(const std::string_view subtype) {
+  for (const TextMarkupKind kind :
+       {TextMarkupKind::highlight, TextMarkupKind::underline,
+        TextMarkupKind::strike_out, TextMarkupKind::squiggly}) {
+    if (subtype == subtype_of(kind)) {
+      return kind;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<TextMarkup> read_text_markup(DocumentParser &parser,
+                                           const Dictionary &dictionary,
+                                           const TextMarkupKind kind) {
+  const std::optional<std::vector<double>> points =
+      read_numbers(parser, dictionary.get("QuadPoints"));
+  if (!points.has_value() || points->empty() || points->size() % 8 != 0) {
+    return std::nullopt;
+  }
+  TextMarkup result;
+  result.kind = kind;
+  result.quads.resize(points->size() / 8);
+  for (std::size_t i = 0; i < points->size(); ++i) {
+    result.quads[i / 8][i % 8] = (*points)[i];
+  }
+  return result;
+}
+
+std::optional<Ink> read_ink(DocumentParser &parser,
+                            const Dictionary &dictionary) {
+  const Object strokes = parser.resolve_object_copy(dictionary.get("InkList"));
+  if (!strokes.is_array() || strokes.as_array().empty()) {
+    return std::nullopt;
+  }
+  Ink result;
+  for (const Object &entry : strokes.as_array()) {
+    std::optional<std::vector<double>> stroke = read_numbers(parser, entry);
+    if (!stroke.has_value() || stroke->empty() || stroke->size() % 2 != 0) {
+      return std::nullopt;
+    }
+    result.strokes.push_back(std::move(*stroke));
+  }
+  const Object border = parser.resolve_object_copy(dictionary.get("BS"));
+  if (border.is_dictionary()) {
+    result.width = parser.resolve_object_copy(border.as_dictionary().get("W"))
+                       .as_real_opt()
+                       .value_or(1);
+  }
+  result.stamp =
+      parser.resolve_object_copy(dictionary.get("Subj")).as_string_opt() ==
+      stamp_subject;
+  return result;
+}
+
 Object annotation_appearance(const ObjectReference &appearance) {
   Dictionary result;
   result["N"] = Object(appearance);
   return Object(std::move(result));
+}
+
+/// `erased` with the popups (`/Popup`, or `/Parent` from their side, 12.5.6.14)
+/// and replies (`/IRT`, 12.5.6.2) that mean nothing without them.
+std::set<ObjectReference>
+with_dependents(const Page &page,
+                const std::span<const ObjectReference> erased) {
+  std::set<ObjectReference> result(erased.begin(), erased.end());
+  // a reply to a reply may come before it
+  for (bool grew = !result.empty(); grew;) {
+    grew = false;
+    for (const Annotation *annotation : page.annotations) {
+      const Dictionary &dictionary = annotation->object.as_dictionary();
+      if (result.contains(annotation->object_reference)) {
+        if (const Object &popup = dictionary.get("Popup");
+            popup.is_reference()) {
+          grew |= result.insert(popup.as_reference()).second;
+        }
+        continue;
+      }
+      const bool depends = std::ranges::any_of(
+          std::array{"Parent", "IRT"}, [&](const char *key) {
+            const Object &target = dictionary.get(key);
+            return target.is_reference() &&
+                   result.contains(target.as_reference());
+          });
+      if (depends && annotation->object_reference.id != 0) {
+        grew |= result.insert(annotation->object_reference).second;
+      }
+    }
+  }
+  return result;
 }
 
 } // namespace
@@ -271,6 +381,41 @@ Object annotation_appearance(const ObjectReference &appearance) {
 } // namespace odr::internal::pdf
 
 namespace odr::internal {
+
+std::optional<pdf::AnnotationMark>
+pdf::read_mark(DocumentParser &parser, const Dictionary &dictionary) {
+  // ReadOnly (bit 7) and Locked (bit 8)
+  if (const std::optional<Integer> flags =
+          parser.resolve_object_copy(dictionary.get("F")).as_integer_opt();
+      flags.has_value() && (*flags & 0xC0) != 0) {
+    return std::nullopt;
+  }
+  const std::string subtype =
+      parser.resolve_object_copy(dictionary.get("Subtype"))
+          .as_name_opt()
+          .value_or("");
+
+  std::optional<AnnotationMark> result;
+  if (subtype == "Ink") {
+    result = read_ink(parser, dictionary);
+  } else if (const std::optional<TextMarkupKind> kind = markup_kind_of(subtype);
+             kind.has_value()) {
+    result = read_text_markup(parser, dictionary, *kind);
+  }
+  if (!result.has_value()) {
+    return std::nullopt;
+  }
+  if (const std::optional<std::vector<double>> color =
+          read_numbers(parser, dictionary.get("C"));
+      color.has_value() && color->size() == 3) {
+    std::visit(
+        [&color](auto &mark) {
+          std::ranges::copy(*color, mark.common.color.begin());
+        },
+        *result);
+  }
+  return result;
+}
 
 pdf::ObjectReference pdf::write_text_markup(IncrementalWriter &writer,
                                             const TextMarkup &markup) {
@@ -347,6 +492,9 @@ pdf::ObjectReference pdf::write_ink(IncrementalWriter &writer, const Ink &ink) {
   Dictionary border;
   border["W"] = Object(Real{ink.width});
   dictionary["BS"] = Object(std::move(border));
+  if (ink.stamp) {
+    dictionary["Subj"] = Object(StandardString{std::string(stamp_subject)});
+  }
   write_common(dictionary, ink.common, annotation);
   dictionary["AP"] = annotation_appearance(appearance);
 
@@ -354,10 +502,11 @@ pdf::ObjectReference pdf::write_ink(IncrementalWriter &writer, const Ink &ink) {
   return annotation;
 }
 
-void pdf::append_page_annotations(
+void pdf::update_page_annotations(
     IncrementalWriter &writer, const Page &page,
-    const std::vector<ObjectReference> &annotations) {
-  if (annotations.empty()) {
+    const std::span<const ObjectReference> added,
+    const std::span<const ObjectReference> erased) {
+  if (added.empty() && erased.empty()) {
     return;
   }
   if (page.object_reference.id == 0) {
@@ -370,8 +519,12 @@ void pdf::append_page_annotations(
       (written != nullptr ? *written : page.object).as_dictionary();
   const Object &existing = dictionary.get("Annots");
 
-  const auto extend = [&annotations](Array array) {
-    for (const ObjectReference &annotation : annotations) {
+  const std::set<ObjectReference> gone = with_dependents(page, erased);
+  const auto update = [&](Array array) {
+    std::erase_if(array.holder(), [&gone](const Object &entry) {
+      return entry.is_reference() && gone.contains(entry.as_reference());
+    });
+    for (const ObjectReference &annotation : added) {
       array.holder().emplace_back(annotation);
     }
     return array;
@@ -388,12 +541,12 @@ void pdf::append_page_annotations(
                              : writer.parser().read_object(reference).object;
     writer.set_object(
         reference,
-        Object(extend(array.is_array() ? array.as_array() : Array{})));
+        Object(update(array.is_array() ? array.as_array() : Array{})));
     return;
   }
 
   dictionary["Annots"] =
-      Object(extend(existing.is_array() ? existing.as_array() : Array{}));
+      Object(update(existing.is_array() ? existing.as_array() : Array{}));
   writer.set_object(page.object_reference, Object(std::move(dictionary)));
 }
 

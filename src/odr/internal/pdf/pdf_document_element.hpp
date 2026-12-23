@@ -1,6 +1,7 @@
 #pragma once
 
 #include <odr/internal/pdf/pdf_afm.hpp>
+#include <odr/internal/pdf/pdf_annotation.hpp>
 #include <odr/internal/pdf/pdf_cmap.hpp>
 #include <odr/internal/pdf/pdf_encoding.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
@@ -92,6 +93,8 @@ struct Annotation final : Element {
   util::math::Transform2D appearance_transform;
   /// `/CA` (12.5.2), the opacity the whole appearance composites at.
   double appearance_alpha{1};
+  /// What an update can erase: a mark with an object of its own to name.
+  std::optional<AnnotationMark> mark;
 };
 
 /// A resource dictionary (ISO 32000-1 7.8.3). Every subdictionary is resolved

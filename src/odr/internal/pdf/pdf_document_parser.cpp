@@ -1478,6 +1478,8 @@ Annotation *parse_annotation(State &state, const ObjectReference &reference) {
   Annotation *annotation =
       parse_annotation(state, object.object.as_dictionary());
   annotation->object_reference = reference;
+  annotation->mark =
+      read_mark(state.parser(), annotation->object.as_dictionary());
   return annotation;
 }
 

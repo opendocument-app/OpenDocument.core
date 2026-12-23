@@ -298,6 +298,7 @@ Ink read_ink(const nlohmann::json &value) {
     result.strokes.push_back(stroke.get<std::vector<double>>());
   }
   result.width = value.value("width", 1.0);
+  result.stamp = value.value("stamp", false);
   result.common = read_common(value);
   return result;
 }
@@ -322,6 +323,22 @@ std::vector<PageSlot> read_page_slots(const nlohmann::json &value) {
     }
     page_slot.rotate = rotate.get<Integer>();
     result.push_back(page_slot);
+  }
+  return result;
+}
+
+/// The saved mark of `page` that `value` erases.
+ObjectReference read_erased(const nlohmann::json &value, const Page &page) {
+  const auto &reference = at(value, "reference");
+  if (!reference.is_array() || reference.size() != 2) {
+    throw std::invalid_argument("reference is not a number and generation");
+  }
+  const ObjectReference result{reference[0].get<std::uint32_t>(),
+                               reference[1].get<std::uint16_t>()};
+  if (std::ranges::none_of(page.annotations, [&](const Annotation *a) {
+        return a->object_reference == result && a->mark.has_value();
+      })) {
+    throw std::invalid_argument("page has no mark " + result.to_string());
   }
   return result;
 }
@@ -353,7 +370,11 @@ void write_annotations(DocumentParser &parser, const nlohmann::json &json,
     arrange_pages(writer, *document, read_page_slots(json.at("pages")));
   }
   // one page rewrite per page, however many annotations land on it
-  std::map<std::size_t, std::vector<ObjectReference>> by_page;
+  struct PageUpdate {
+    std::vector<ObjectReference> added;
+    std::vector<ObjectReference> erased;
+  };
+  std::map<std::size_t, PageUpdate> by_page;
 
   for (const nlohmann::json &value : annotations) {
     const auto &page = at(value, "page");
@@ -363,14 +384,18 @@ void write_annotations(DocumentParser &parser, const nlohmann::json &json,
     const auto index = page.get<std::size_t>();
     const auto type = at(value, "type").get<std::string>();
 
-    by_page[index].push_back(
+    if (type == "erase") {
+      by_page[index].erased.push_back(read_erased(value, *pages[index]));
+      continue;
+    }
+    by_page[index].added.push_back(
         type == "ink"
             ? write_ink(writer, read_ink(value))
             : write_text_markup(writer, read_text_markup(value, type)));
   }
 
-  for (const auto &[index, references] : by_page) {
-    append_page_annotations(writer, *pages[index], references);
+  for (const auto &[index, update] : by_page) {
+    update_page_annotations(writer, *pages[index], update.added, update.erased);
   }
 
   writer.write(out);
