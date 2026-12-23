@@ -140,6 +140,9 @@ endif ()
 add_custom_target(odr_wasm_package
         COMMAND "${CMAKE_COMMAND}" -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/js" "${CMAKE_CURRENT_BINARY_DIR}/dist"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${PROJECT_SOURCE_DIR}/frontend/page-api.d.ts"
+        "${CMAKE_CURRENT_BINARY_DIR}/dist/page.d.ts"
 )
 add_dependencies(odr_wasm odr_wasm_package)
 
