@@ -3,6 +3,7 @@
 #include <odr/internal/formula/formula_evaluator.hpp>
 #include <odr/internal/formula/formula_function_names.hpp>
 #include <odr/internal/formula/formula_parser.hpp>
+#include <odr/internal/formula/formula_recalculator.hpp>
 #include <odr/internal/formula/formula_value.hpp>
 #include <odr/internal/formula/formula_writer.hpp>
 #include <odr/internal/number_format/number_format.hpp>
@@ -15,12 +16,15 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
 #include <random>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -85,6 +89,11 @@ formula::Settings settings_of(const val &object) {
   if (const val now = object["now"]; !is_absent(now)) {
     result.now = now.as<double>();
   }
+  if (const val iteration = object["iteration"]; !is_absent(iteration)) {
+    result.iteration =
+        formula::Iteration{iteration["steps"].as<std::uint32_t>(),
+                           iteration["difference"].as<double>()};
+  }
   return result;
 }
 
@@ -148,8 +157,8 @@ val to_js(const formula::Value &value) {
 /// The cells, in the callbacks of a JavaScript object. A callback must not
 /// throw: a JavaScript exception, which `noexcept` does not stop, unwinds
 /// through the evaluator without its destructors, so it leaks what the
-/// evaluation holds. The page drops the module after one (`compute` in
-/// `sheet-editor.js`).
+/// evaluation holds. The page drops the module after one (`repaint` in
+/// `sheet-editor/formulas.ts`).
 class JsCellSource final : public formula::CellSource {
 public:
   JsCellSource(val source, const formula::Syntax syntax)
@@ -195,65 +204,99 @@ private:
   formula::Syntax m_syntax;
 };
 
-/// What @p expression computes at a cell, null where the evaluator has no
-/// answer, as `formula::evaluate` gives none. The texts come as `val`: a
-/// callback evaluates again inside, and the invoker embind builds without
-/// eval keeps one argument list per function, so it would free a
-/// `std::string` argument twice.
-val evaluate(const val &expression, const val &syntax,
-             const std::uint32_t sheet, const std::uint32_t column,
-             const std::uint32_t row, const val &settings, const val &source) {
-  const std::optional<formula::Syntax> parsed_syntax =
-      syntax_of(syntax.as<std::string>());
-  if (!parsed_syntax.has_value()) {
-    return val::null();
-  }
-  const std::optional<formula::Node> node =
-      formula::parse(expression.as<std::string>(), *parsed_syntax);
-  if (!node.has_value()) {
-    return val::null();
-  }
-  const JsCellSource cells(source, *parsed_syntax);
-  formula::Settings computing = settings_of(settings);
-  computing.random = page_random;
-  const std::optional<formula::Value> result = formula::evaluate(
-      *node, SheetPosition(sheet, column, row), cells, computing);
-  return result.has_value() ? to_js(*result) : val::null();
-}
+/// How deep one evaluation nests in another, on the stack `STACK_SIZE` sets.
+constexpr std::size_t depth_limit = 16;
 
-/// What @p expression computes as an array formula anchored at a cell:
-/// `{columns, rows, cells}`, the cells row by row. Null where the evaluator
-/// has no answer. The texts come as `val`, as for @ref evaluate.
-val evaluate_array(const val &expression, const val &syntax,
-                   const std::uint32_t sheet, const std::uint32_t column,
-                   const std::uint32_t row, const val &settings,
-                   const val &source) {
-  const std::optional<formula::Syntax> parsed_syntax =
-      syntax_of(syntax.as<std::string>());
-  if (!parsed_syntax.has_value()) {
+/// The results of `cells`, one each: null where the evaluator has none, a
+/// value, or `{columns, rows, cells}` for an array formula, its cells row by
+/// row. A cell is `{column, row, formula, array, wanted}`: `array` is
+/// `{columns, rows}` or null, and one that is not `wanted` gets null and is
+/// computed only where another reads it. `source` gives every other cell, and
+/// what one of `cells` holds ahead of the first step of a cycle.
+val recalculate(const val &cells, const std::string &syntax,
+                const std::uint32_t sheet, const val &settings,
+                const val &source) {
+  const std::optional<formula::Syntax> file_syntax = syntax_of(syntax);
+  if (!file_syntax.has_value()) {
     return val::null();
   }
-  const std::optional<formula::Node> node =
-      formula::parse(expression.as<std::string>(), *parsed_syntax);
-  if (!node.has_value()) {
-    return val::null();
+  const auto count = cells["length"].as<std::uint32_t>();
+
+  std::unordered_map<SheetPosition, formula::FormulaCell> formulas;
+  std::unordered_set<SheetPosition> stale;
+  std::vector<std::optional<SheetPosition>> wanted;
+  wanted.reserve(count);
+  for (std::uint32_t i = 0; i < count; ++i) {
+    const val cell = cells[i];
+    const SheetPosition position(sheet, cell["column"].as<std::uint32_t>(),
+                                 cell["row"].as<std::uint32_t>());
+    wanted.push_back(cell["wanted"].as<bool>() ? std::optional(position)
+                                               : std::nullopt);
+    formula::FormulaCell entry;
+    if (const val expression = cell["formula"]; !is_absent(expression)) {
+      entry.node = formula::parse(expression.as<std::string>(), *file_syntax);
+    }
+    if (const val array = cell["array"]; !is_absent(array)) {
+      entry.array = formula::FormulaSpan{
+          position,
+          TableDimensions(array["rows"].as<std::uint32_t>(),
+                          array["columns"].as<std::uint32_t>()),
+          true};
+      formula::for_each_position(*entry.array, [&](const SheetPosition &at) {
+        stale.insert(at);
+        if (at != position) {
+          formulas.insert_or_assign(
+              at, formula::FormulaCell{std::nullopt, false, true, entry.array});
+        }
+      });
+    }
+    stale.insert(position);
+    formulas.insert_or_assign(position, std::move(entry));
   }
-  const JsCellSource cells(source, *parsed_syntax);
+
+  const JsCellSource base(source, *file_syntax);
   formula::Settings computing = settings_of(settings);
   computing.random = page_random;
-  const std::optional<formula::Matrix> result = formula::evaluate_array(
-      *node, SheetPosition(sheet, column, row), cells, computing);
-  if (!result.has_value()) {
-    return val::null();
+  formula::Recalculator recalculator(&base, std::move(computing), &formulas,
+                                     std::move(stale), depth_limit);
+  const auto compute_all = [&] {
+    for (const std::optional<SheetPosition> &position : wanted) {
+      if (position.has_value()) {
+        static_cast<void>(recalculator.compute(*position));
+      }
+    }
+  };
+  compute_all();
+  if (recalculator.iterate()) {
+    compute_all();
   }
-  val values = val::array();
-  for (const formula::Value &value : result->cells) {
-    values.call<void>("push", to_js(value));
+
+  val out = val::array();
+  const auto result_at = [&](const SheetPosition &position) {
+    const std::optional<formula::Value> value = recalculator.cell(position);
+    return value.has_value() ? to_js(*value) : val::null();
+  };
+  for (const std::optional<SheetPosition> &position : wanted) {
+    if (!position.has_value()) {
+      out.call<void>("push", val::null());
+      continue;
+    }
+    const std::optional<formula::FormulaSpan> &array =
+        formulas.at(*position).array;
+    if (!array.has_value() || !recalculator.cell(*position).has_value()) {
+      out.call<void>("push", result_at(*position));
+      continue;
+    }
+    val values = val::array();
+    formula::for_each_position(*array, [&](const SheetPosition &at) {
+      values.call<void>("push", result_at(at));
+    });
+    val matrix = val::object();
+    matrix.set("columns", array->size.columns);
+    matrix.set("rows", array->size.rows);
+    matrix.set("cells", values);
+    out.call<void>("push", matrix);
   }
-  val out = val::object();
-  out.set("columns", result->columns);
-  out.set("rows", result->rows);
-  out.set("cells", values);
   return out;
 }
 
@@ -469,8 +512,7 @@ val move_position(const std::string &position, const std::string &ops,
 } // namespace
 
 EMSCRIPTEN_BINDINGS(odr_page) {
-  emscripten::function("evaluate", &evaluate);
-  emscripten::function("evaluateArray", &evaluate_array);
+  emscripten::function("recalculate", &recalculate);
   emscripten::function("format", &format);
   emscripten::function("category", &category);
   emscripten::function("serial", &serial);

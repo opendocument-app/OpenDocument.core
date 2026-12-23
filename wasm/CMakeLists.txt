@@ -107,8 +107,7 @@ if (TARGET odr_formula_oz)
             -sENVIRONMENT=web,node
             -sALLOW_MEMORY_GROWTH=1
             -sFILESYSTEM=0
-            # a formula cell the page has not computed yet computes inside the
-            # callback that reads it, so a chain of them nests evaluations
+            # a chain of formula cells nests evaluations, `depth_limit` deep
             -sSTACK_SIZE=1048576
             -sDYNAMIC_EXECUTION=0
             # an app's WebView may be older than emscripten's default of 85;

@@ -113,10 +113,12 @@ a page with no host computes too.
   once (`page.yml`) and every package embeds that build; a build names it
   with `ODR_PAGE_MODULE`. A build without it locks formula cells and marks
   their results stale.
-- The page computes in dependency order, so no evaluation nests in another
-  (a long chain would overflow the wasm stack). A cell without an answer, or
-  one reading what the page does not hold, stays stale and is reported
-  through `odr.onCellsStale`.
+- The module takes the cells to compute at once. Their order, the cycles a
+  document iterates and the ranges of array formulas are the `Recalculator`'s
+  (`internal/formula`), which a save runs too. It nests evaluations only so
+  deep, as a long chain would overflow the wasm stack. A cell without an
+  answer, or one reading what the page does not hold, stays stale and is
+  reported through `odr.onCellsStale`.
 - A boolean result takes the words the page's boolean cells show, else the
   document language's (`number_format::boolean_words`).
 - The page's log carries the formulas, and a row or column op moves them as

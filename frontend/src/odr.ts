@@ -341,26 +341,26 @@ export interface FormulaSource {
   extent(sheet: number): SheetExtent;
 }
 
+/// A formula cell the module computes, over `array` where it is an array
+/// formula; one that is not `wanted` only where another reads it.
+export interface FormulaCell {
+  column: number;
+  row: number;
+  formula: string | null;
+  array: { columns: number; rows: number } | null;
+  wanted: boolean;
+}
+
 /// The page's wasm module, `wasm/page/odr_page.cpp`.
 export interface PageModule {
-  evaluate(
-    expression: string,
+  /// The results of @p cells, one each, null for one that is not `wanted`.
+  recalculate(
+    cells: FormulaCell[],
     syntax: string,
     sheet: number,
-    column: number,
-    row: number,
     settings: FormulaSettings,
     source: FormulaSource,
-  ): FormulaResult | null;
-  evaluateArray(
-    expression: string,
-    syntax: string,
-    sheet: number,
-    column: number,
-    row: number,
-    settings: FormulaSettings,
-    source: FormulaSource,
-  ): FormulaMatrix | null;
+  ): (FormulaResult | FormulaMatrix | null)[];
   format(
     number: number,
     code: string,
