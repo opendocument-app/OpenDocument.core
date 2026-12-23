@@ -128,6 +128,7 @@ read them. The page states the frame on `<body>` with `data-odr-editable` and
 - `formula-iteration.html`: an ods that iterates. A cycle computes until no
   cell changes by the difference, as LibreOffice computes it, and so does
   what reads it. A cycle that does not converge stays stale.
+- `formula-no-result.html`: error cells without a text read as empty
 - `formula-words.html`: a computed boolean takes the words the page shows
   its booleans in, and the pair of the one word it shows: `WAHR` for a page
   that shows `FALSCH`, also in a French document.
