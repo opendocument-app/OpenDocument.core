@@ -169,6 +169,10 @@
       cursor: ew-resize;
     }
   }
+  /* reaches as far as the pages, as the backdrop of a `<body>` does */
+  &.odr-background:not(body) {
+    min-width: min-content;
+  }
   &.odr-background {
     padding: 0;
     background: #525659;

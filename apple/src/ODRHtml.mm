@@ -321,6 +321,7 @@ to_font_sources(NSArray<ODRHtmlFontSource *> *sources) {
   _lazyLayout = config.lazy_layout ? YES : NO;
   _lazyLoading = config.lazy_loading ? YES : NO;
   _nameSuffix = to_nsstring(config.name_suffix);
+  _fragment = config.fragment ? YES : NO;
   _formatHtml = config.format_html ? YES : NO;
   _htmlIndent = config.html_indent;
   _htmlIndentString = to_nsstring(config.html_indent_string);
@@ -437,6 +438,7 @@ to_font_sources(NSArray<ODRHtmlFontSource *> *sources) {
     config.min_content_margin = odr::DirectionalStyle<odr::Measure>();
   }
   config.name_suffix = to_string(_nameSuffix);
+  config.fragment = _fragment == YES;
   config.format_html = _formatHtml == YES;
   config.html_indent = _htmlIndent;
   config.html_indent_string = to_string(_htmlIndentString);

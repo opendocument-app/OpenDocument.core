@@ -224,9 +224,9 @@ LinkResolver build_link_resolver(pdf::DocumentParser &parser,
 }
 
 /// @p partial is true where the view leaves out pages of the document, which
-/// then cannot be arranged.
+/// then cannot be arranged. @p copies is false where a copy has to do nothing.
 void write_pdf_body_begin(HtmlWriter &out, const HtmlConfig &config,
-                          const bool partial) {
+                          const bool partial, const bool copies) {
   out.write_body_begin({}, HtmlElementOptions().set_attributes(
                                [&](const HtmlAttributeWriterCallback &clb) {
                                  if (config.pdf_annotation_mark_on_selection) {
@@ -235,6 +235,10 @@ void write_pdf_body_begin(HtmlWriter &out, const HtmlConfig &config,
                                  }
                                  if (partial) {
                                    clb("data-odr-partial", "true");
+                                 }
+                                 if (config.fragment && !copies) {
+                                   clb("oncopy", "event.preventDefault();"
+                                                 "event.stopPropagation()");
                                  }
                                  write_page_layout_attribute(config, clb);
                                }));
@@ -1421,12 +1425,12 @@ public:
     for (auto &&resource : locate_read_aloud_resources(this->config())) {
       m_resources.emplace_back(std::move(resource));
     }
-    for (auto &&resource : locate_pdf_annotation_resources(this->config())) {
-      m_resources.emplace_back(std::move(resource));
-    }
     // declared before any page is parsed, so before the views are known
     for (auto &&resource : locate_viewport_resources(this->config())) {
       m_resources.push_back(std::move(resource));
+    }
+    for (auto &&resource : locate_pdf_annotation_resources(this->config())) {
+      m_resources.emplace_back(std::move(resource));
     }
   }
 
@@ -2412,9 +2416,14 @@ public:
     };
 
     if (fragment) {
-      out.out() << "<style>" << font_faces << font_styles;
-      styles.write_rules(out.out());
-      out.out() << "</style>";
+      std::ostringstream rules;
+      rules << font_faces << font_styles;
+      styles.write_rules(rules);
+      out.out() << "<style>"
+                << (config().fragment
+                        ? scope_rules(rules.view(), config().name_suffix)
+                        : rules.str())
+                << "</style>";
       for (const DualPageOut &page : pages_out) {
         write_page_content(page);
       }
@@ -2507,7 +2516,8 @@ public:
 
     write_pdf_body_begin(out, config(),
                          pages_out.size() + later.size() <
-                             m_render.document->collect_pages().size());
+                             m_render.document->collect_pages().size(),
+                         copies());
     out.write_element_begin("div", HtmlElementOptions().set_class("d"));
     std::size_t page_number = first_page_number;
     for (const DualPageOut &page : pages_out) {
@@ -3034,9 +3044,9 @@ public:
       out.write_element_end("div");
     };
 
-    write_pdf_body_begin(out, config(),
-                         pages_out.size() <
-                             m_render.document->collect_pages().size());
+    write_pdf_body_begin(
+        out, config(),
+        pages_out.size() < m_render.document->collect_pages().size(), copies());
     out.write_element_begin("div", HtmlElementOptions().set_class("d"));
     std::size_t page_number = first_page_number;
     for (const SinglePageOut &page : pages_out) {
@@ -3355,6 +3365,10 @@ public:
     write_content_margin_style(out, config());
     out.write_header_style_begin();
     out.out() << ".odr-document{margin:0;background:#525659}";
+    if (config().fragment) {
+      // the backdrop reaches as far as the pages, as that of a `<body>` does
+      out.out() << ".odr-document{min-width:min-content}";
+    }
     // `.d`: the page column, sized to the widest page so pages of differing
     // width centre against each other rather than against the viewport. Their
     // side margin is part of that width, so a phone screen keeps a gutter.
@@ -3423,6 +3437,12 @@ public:
     out.write_header_end();
   }
 
+  /// Whether a copy may reach the clipboard.
+  [[nodiscard]] bool copies() const {
+    return !config().pdf_enforce_permissions || !m_pdf_file.has_permissions() ||
+           m_pdf_file.permissions().copy;
+  }
+
   /// pdf.js `enablePermissions`: the text stays selectable, but a copy puts
   /// nothing on the clipboard, and a print shows nothing.
   void write_permissions(HtmlWriter &out) const {
@@ -3435,7 +3455,8 @@ public:
       out.out() << "@media print{.odr-document{display:none!important}}";
       out.write_header_style_end();
     }
-    if (!permissions.copy) {
+    // a fragment refuses it on its root
+    if (!copies() && !config().fragment) {
       out.write_script_begin();
       out.out() << R"(document.addEventListener("copy",function(e){)"
                    R"(e.preventDefault();e.stopPropagation()},true);)";

@@ -36,6 +36,7 @@ def test_html_config_defaults():
     assert config.host_message_handler == ""
     assert config.host_origin == ""
     assert config.name_suffix == ""
+    assert not config.fragment
     assert not config.pdf_annotation_mark_on_selection
     assert config.spreadsheet_gridlines == pyodr.HtmlTableGridlines.soft
 
@@ -328,3 +329,11 @@ def test_html_view_page_size():
     assert view.kind() == pyodr.HtmlViewKind.slide
     size = view.page_size()
     assert size.width > size.height > 0
+
+
+def test_a_fragment_has_no_head(odt_path):
+    config = pyodr.HtmlConfig()
+    config.fragment = True
+    html = render(odt_path, config)
+    assert html.startswith('<div class="odr-fragment"')
+    assert "<head" not in html

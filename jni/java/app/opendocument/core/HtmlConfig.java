@@ -124,6 +124,12 @@ public final class HtmlConfig {
    */
   public String nameSuffix = "";
 
+  /**
+   * Write a view as an element to put into another page: its styles and its content, without {@code
+   * <html>}, {@code <head>} and scripts.
+   */
+  public boolean fragment = false;
+
   public boolean formatHtml = false;
   public int htmlIndent = 1;
   public String htmlIndentString = "\t";

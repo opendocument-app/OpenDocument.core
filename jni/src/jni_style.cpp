@@ -989,6 +989,7 @@ jobject html_config_to_java(JNIEnv *env, const odr::HtmlConfig &config) {
   set_object("minContentMargin", "Lapp/opendocument/core/DirectionalMeasure;",
              make_directional_measure(env, config.min_content_margin));
   set_string("nameSuffix", config.name_suffix);
+  set_boolean("fragment", config.fragment);
   set_boolean("formatHtml", config.format_html);
   set_int("htmlIndent", config.html_indent);
   set_string("htmlIndentString", config.html_indent_string);
@@ -1228,6 +1229,7 @@ odr::HtmlConfig html_config_from_java(JNIEnv *env, jobject config) {
     env->DeleteLocalRef(margin);
   }
   result.name_suffix = get_string("nameSuffix");
+  result.fragment = get_boolean("fragment");
   result.format_html = get_boolean("formatHtml");
   result.html_indent = checked_integer<std::uint8_t>(get_int("htmlIndent"));
   result.html_indent_string = get_string("htmlIndentString");

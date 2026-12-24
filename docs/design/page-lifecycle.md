@@ -134,8 +134,12 @@ a selection inside one, which editing, copying and marking need.
   and pdf fonts. Empty by default. The ids of bookmarks need none, as a link is
   followed inside its document. A font a file embeds keeps its name, which
   editing reads back, so of two files that embed the same family one font wins.
-- `HtmlConfig` can ask for a view without `<html>` and `<head>`, for a host to
-  put into a root.
+- `HtmlConfig::fragment` writes a view without `<html>` and `<head>`: a
+  `.odr-fragment` with the styles and the root, for a host to put into its page.
+  It has no script, as one in `innerHTML` does not run; the host loads those its
+  resources name. Its rules name `.odr-document<suffix>`, so a dark view stands
+  beside a light one, and the bare classes of a pdf page get that prefix too:
+  `.t` of one file would else outrank the generated classes of an earlier one.
 
 Frames stay the recommendation for a file that is not trusted.
 
@@ -153,12 +157,16 @@ Each is a pull request that leaves pages working.
 3. (done) `create` and `destroy` in `page-api.d.ts`, for one document at a time.
 4. (done) The name suffix, and the scoped styles, which change the reference
    output.
-5. Two documents in one DOM, supported.
+5. (done) Two documents in one DOM: what the window has once is shared, a
+   document scrolls in the part of the page it is in, and `fragment` renders a
+   view to put there.
+6. The three internals that are left go off `window.odr`, once the tests of the
+   apps are without them.
 
 ## Checks
 
 - For each converted bundle, a browser check creates and destroys a document and
   finds no listener, observer, timer or added node left; a second `create` on
   the same root works.
-- After step 5, two documents of each kind side by side: an edit, a search, an
+- Two documents of each kind side by side: an edit, a search, an
   undo and a zoom in one leave the other as it was.
