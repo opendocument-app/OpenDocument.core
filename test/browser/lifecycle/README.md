@@ -23,3 +23,4 @@ it does so again on the same root.
 - `plaintext.html`: `text.js`, and two documents side by side.
 - `read-aloud.html`: `read-aloud.js`, with two documents read at once.
 - `presentation.html`: `presentation.js`, with a show that runs on destroy.
+- `host-bridge.html`: `host-bridge.js`, which only the document on `<body>` has.

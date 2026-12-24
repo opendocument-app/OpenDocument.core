@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>host bridge lifecycle checks</title>
+    <script>
+      window.odr = { autoStart: false };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="editing.js"></script>
+    <script src="search.js"></script>
+    <script src="viewport.js"></script>
+    <script src="host-bridge.js"></script>
+    <script>
+      var posted = [];
+      window.host = {
+        post: function (message) {
+          posted.push(JSON.parse(message));
+        },
+      };
+      function options() {
+        return { errorCodes: {}, hostMessageHandler: "host.post" };
+      }
+
+      window.addEventListener("load", async function () {
+        var part = create(rootOf("<p>part</p>"), options());
+        await wait(20);
+        check("only the document on <body> has a host", posted.length === 0, posted);
+        part.destroy();
+
+        var before = function () {};
+        var api = Object.assign(options(), { onReady: before });
+        var mark = leaks.mark();
+        var context = create(document.body, api);
+        await wait(20);
+        check(
+          "tells the host that it is ready",
+          posted.some(function (message) { return message.type === "ready"; }),
+          posted,
+        );
+        check("in place of the callback", context.api.onReady !== before);
+        context.destroy();
+        check("which destroy puts back", context.api.onReady === before);
+        check("and takes the others off", !context.api.onZoomChange);
+        check("nothing runs on", leaks.since(mark).length === 0, leaks.since(mark));
+      });
+    </script>
+  </body>
+</html>
