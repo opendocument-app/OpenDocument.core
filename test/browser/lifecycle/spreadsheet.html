@@ -82,15 +82,15 @@
         // cut, with every row shown
         grown.children[1].setAttribute("data-odr-cut", "5,3");
         context = create(grown);
-        context.api.sheets[0].insertRows(3, 1);
-        context.api.sheets[1].deleteRows(0, 1);
+        context.parts.sheets.all[0].insertRows(3, 1);
+        context.parts.sheets.all[1].deleteRows(0, 1);
         context.destroy();
         context = create(grown);
-        var rows = context.api.sheets.map(function (each) {
+        var rows = context.parts.sheets.all.map(function (each) {
           return each.extent().rows;
         });
         check("the grid starts past the rows put in and taken out", rows.join() === "4,2", rows);
-        check("and still goes on below them", context.api.sheets[1].inGrid(0, 2));
+        check("and still goes on below them", context.parts.sheets.all[1].inGrid(0, 2));
         context.destroy();
         grown.remove();
 
