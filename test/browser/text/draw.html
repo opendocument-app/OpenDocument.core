@@ -201,7 +201,7 @@
       odr.editing.disable();
       check("leaving the mode puts the pen down",
         odr.editing.getTool() === null &&
-          !document.documentElement.classList.contains("odr-drawing"));
+          !document.body.classList.contains("odr-drawing"));
       odr.editing.enable();
       document.body.setAttribute("data-odr-editing-scope", "paragraph");
       check("scope paragraph has no pen",

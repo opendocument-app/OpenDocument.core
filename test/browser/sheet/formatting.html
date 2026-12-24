@@ -336,9 +336,9 @@
       var rules = document.createElement("style");
       // an interned cell style, what dark mode shows instead, a page's own rule
       rules.textContent =
-        ".c1.c1.c1{color:#123456;background-color:#abcdef;--odr-dark-fill:#222222}" +
+        ".odr-document .c1.c1.c1{color:#123456;background-color:#abcdef;--odr-dark-fill:#222222}" +
         // of a render with a `name_suffix`
-        ".c1-a.c1-a.c1-a{color:#654321}" +
+        ".odr-document .c1-a.c1-a.c1-a{color:#654321}" +
         "td{color:#e6edf3!important}.odr-own{color:#010203}";
       document.head.appendChild(rules);
       var sheetless = document.createElement("style");
@@ -417,7 +417,7 @@
         computed(cell(0, 2)).color === "rgb(255, 255, 255)" && from(0, 2) === null);
       var stated = document.createElement("style");
       stated.textContent =
-        ".c7.c7.c7{color:#123456}.c7-a.c7-a.c7-a{color:#654321}.c8.c8.c8{color:var(--odr-auto-color,initial)}" +
+        ".odr-document .c7.c7.c7{color:#123456}.odr-document .c7-a.c7-a.c7-a{color:#654321}.odr-document .c8.c8.c8{color:var(--odr-auto-color,initial)}" +
         "td,x-p,x-s{color:#e6edf3!important}";
       document.head.appendChild(stated);
       cell(0, 2).style.cssText = "";

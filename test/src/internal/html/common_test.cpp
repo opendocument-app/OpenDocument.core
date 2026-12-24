@@ -96,9 +96,9 @@ std::string emit_zoom(const HtmlConfig &config, const ihtml::WidthFit fits,
 
 /// Written whatever the zoom is, so every case states it.
 constexpr const char *print =
-    "@media print{:root{--odr-zoom:1!important;"
-    "-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}"
-    "body{zoom:1!important}}";
+    "@media print{.odr-document{--odr-zoom:1!important;"
+    "-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;"
+    "zoom:1!important}}";
 
 std::string styled(const std::string &css) {
   return "<style>" + css + print + "</style>";
@@ -154,7 +154,7 @@ TEST(html_common, the_fit_scales_the_body_to_the_configured_viewport) {
 
   // `--odr-zoom` states a pin, and nothing pinned this one
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::browser, 800),
-            styled(":root{--odr-fit:0.5}body{zoom:0.5}"));
+            styled(".odr-document{--odr-fit:0.5}.odr-document{zoom:0.5}"));
 }
 
 TEST(html_common, the_fit_never_scales_up) {
@@ -169,11 +169,11 @@ TEST(html_common, the_fit_is_left_to_the_view_where_a_width_is_missing) {
 
   // no viewport width configured — the view measures itself instead
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::browser, 800),
-            styled(":root{--odr-fit:auto}"));
+            styled(".odr-document{--odr-fit:auto}"));
 
   config.viewport_width = 400;
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::browser, std::nullopt),
-            styled(":root{--odr-fit:auto}"));
+            styled(".odr-document{--odr-fit:auto}"));
 
   // nothing to fit: the view opens at actual size
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::none, 800), styled(""));
@@ -183,12 +183,12 @@ TEST(html_common, the_view_measures_the_fit_where_it_was_asked_to) {
   HtmlConfig config;
 
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::view, 800),
-            styled(":root{--odr-fit:view}"));
+            styled(".odr-document{--odr-fit:view}"));
 
   // a stated width does not turn it back into a factor the css writes
   config.viewport_width = 400;
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::view, 800),
-            styled(":root{--odr-fit:view}"));
+            styled(".odr-document{--odr-fit:view}"));
 }
 
 TEST(html_common, a_pinned_zoom_replaces_the_fit_it_opens_at) {
@@ -197,14 +197,17 @@ TEST(html_common, a_pinned_zoom_replaces_the_fit_it_opens_at) {
 
   // nothing is fitted, so the pinned zoom stands alone
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::none, 800),
-            styled(":root{--odr-zoom:2}body{zoom:2}"));
+            styled(".odr-document{--odr-zoom:2}.odr-document{zoom:2}"));
 
   // the fit is still stated, so `resetZoom()` has one to go back to
   config.viewport_width = 400;
-  EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::browser, 800),
-            styled(":root{--odr-fit:0.5;--odr-zoom:2}body{zoom:2}"));
-  EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::browser, std::nullopt),
-            styled(":root{--odr-fit:auto;--odr-zoom:2}body{zoom:2}"));
+  EXPECT_EQ(
+      emit_zoom(config, ihtml::WidthFit::browser, 800),
+      styled(".odr-document{--odr-fit:0.5;--odr-zoom:2}.odr-document{zoom:2}"));
+  EXPECT_EQ(
+      emit_zoom(config, ihtml::WidthFit::browser, std::nullopt),
+      styled(
+          ".odr-document{--odr-fit:auto;--odr-zoom:2}.odr-document{zoom:2}"));
 }
 
 TEST(html_common, a_zoom_pinned_to_actual_size_is_still_a_pin) {
@@ -213,16 +216,17 @@ TEST(html_common, a_zoom_pinned_to_actual_size_is_still_a_pin) {
 
   // nothing to apply, but the view has to know the fit was turned down
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::browser, std::nullopt),
-            styled(":root{--odr-fit:auto;--odr-zoom:1}"));
+            styled(".odr-document{--odr-fit:auto;--odr-zoom:1}"));
 
   config.viewport_width = 400;
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::browser, 800),
-            styled(":root{--odr-fit:0.5;--odr-zoom:1}"));
+            styled(".odr-document{--odr-fit:0.5;--odr-zoom:1}"));
 
   // and a pin that lands on the fit is a pin too: a resize leaves it alone
   config.initial_zoom = 0.5;
   EXPECT_EQ(emit_zoom(config, ihtml::WidthFit::browser, 800),
-            styled(":root{--odr-fit:0.5;--odr-zoom:0.5}body{zoom:0.5}"));
+            styled(".odr-document{--odr-fit:0.5;--odr-zoom:0.5}.odr-document{"
+                   "zoom:0.5}"));
 }
 
 namespace {
@@ -244,8 +248,9 @@ TEST(html_common, the_content_margin_states_the_sides_that_are_set) {
 
   config.min_content_margin.top = Measure("12px");
   config.min_content_margin.left = Measure("1cm");
-  EXPECT_EQ(emit_margin(config), "<style>:root{--odr-min-margin-top:12px;"
-                                 "--odr-min-margin-left:1cm;}</style>");
+  EXPECT_EQ(emit_margin(config),
+            "<style>.odr-document{--odr-min-margin-top:12px;"
+            "--odr-min-margin-left:1cm;}</style>");
 }
 
 // The stylesheets floor their insets with `max(16px,var(--odr-min-margin-*))`,

@@ -145,11 +145,13 @@ describe("render", () => {
       minContentMargin: { top: "12px", left: "1cm" },
     });
     try {
-      assert.ok(!plain.render(0).html.includes(":root{--odr-min-margin"));
+      assert.ok(
+        !plain.render(0).html.includes(".odr-document{--odr-min-margin"),
+      );
       const html = inset.render(0).html;
       assert.ok(
         html.includes(
-          ":root{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}",
+          ".odr-document{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}",
         ),
       );
       assert.ok(!html.includes("--odr-min-margin-right:"));

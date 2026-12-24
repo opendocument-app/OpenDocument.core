@@ -1,390 +1,391 @@
-body {
-  margin: 0;
-  background: #fff;
-}
-/* What the formats anchor against: a page for shapes, a paragraph or a cell
-   for frames. */
-x-p,
-td,
-.odr-page-outer {
-  position: relative;
-}
-/* Word and odf start a cell at its top where the browser default centres it; a
-   sheet says its own, more specifically. */
-td {
-  vertical-align: top;
-}
-x-p {
-  display: block;
-}
-/* Text the document hides; its paragraph states a `display` of its own. */
-x-p[hidden],
-x-s[hidden],
-br[hidden] {
-  display: none !important;
-}
-/* An empty run a keyboard composes into holds a `<br>`; after it the line box
-   would open a second line in Chrome. */
-x-p:has(x-s[data-odr-id] > br:only-child:not([data-odr-id])) > wbr {
-  display: none;
-}
-/* A run holds its text as is, spaces and tabs included, so the editor reads
-   back what the document holds. The wrap mode stays the parent's, so a sheet
-   cell keeps its `nowrap`. A tab goes to the next default tab stop of Word
-   and LibreOffice. */
-x-s {
-  display: inline;
-  white-space-collapse: preserve;
-  tab-size: 0.5in;
-}
-/* Chrome before 114 and Safari before 17.4. */
-@supports not (white-space-collapse: preserve) {
-  x-s {
-    white-space: pre-wrap;
-  }
-}
-/* a line drawn over the page: a press beside it reaches what it lies on */
-.odr-stroke {
-  pointer-events: none;
-}
-.odr-stroke path,
-.odr-stroke line {
-  pointer-events: stroke;
-}
-/* a pen or the eraser is armed: a touch draws, and neither pans nor selects */
-.odr-drawing [data-odr-page],
-.odr-drawing [data-odr-pagination] {
-  cursor: crosshair;
-  touch-action: none;
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-/* A box the editor types into shows its bounds while editing, so a reader
-   sees where to tap; inside the box, which a page may clip, and not printed.
-   The box the caret is in is drawn solid, and an empty one the caret is not
-   in says what it is for over its first paragraph, taking no room. */
-@media screen {
-  .odr-editing .odr-text-frame {
-    outline: 1px dashed rgba(128, 128, 128, 0.8);
-    outline-offset: -1px;
-  }
-  .odr-editing .odr-text-frame-active {
-    outline-style: solid;
-  }
-  .odr-editing
-    .odr-text-frame-empty:not(.odr-text-frame-active)
-    > x-p:first-of-type::before {
-    content: var(--odr-frame-prompt, "Add text");
-    position: absolute;
-    left: 0;
-    right: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: rgba(128, 128, 128, 0.9);
-    pointer-events: none;
-  }
-  /* The handles of a frame selected whole: its edges resize it, and on a frame
-   the page places, a layer over it moves it. */
-  .odr-frame-handles {
-    position: absolute;
-    inset: 0;
-    outline: 1px solid #1a73e8;
-    pointer-events: none;
-    user-select: none;
-  }
-  .odr-frame-handle {
-    position: absolute;
-    width: 9px;
-    height: 9px;
-    margin: -5px;
-    box-sizing: border-box;
-    background: #fff;
-    border: 1px solid #1a73e8;
-    pointer-events: auto;
-    touch-action: none;
-  }
-  .odr-frame-handle[data-odr-handle="move"] {
-    inset: 0;
-    width: auto;
-    height: auto;
-    margin: 0;
-    background: none;
-    border: 0;
-    cursor: move;
-  }
-  .odr-frame-handle[data-odr-handle="nw"] {
-    left: 0;
-    top: 0;
-    cursor: nwse-resize;
-  }
-  .odr-frame-handle[data-odr-handle="n"] {
-    left: 50%;
-    top: 0;
-    cursor: ns-resize;
-  }
-  .odr-frame-handle[data-odr-handle="ne"] {
-    left: 100%;
-    top: 0;
-    cursor: nesw-resize;
-  }
-  .odr-frame-handle[data-odr-handle="e"] {
-    left: 100%;
-    top: 50%;
-    cursor: ew-resize;
-  }
-  .odr-frame-handle[data-odr-handle="se"] {
-    left: 100%;
-    top: 100%;
-    cursor: nwse-resize;
-  }
-  .odr-frame-handle[data-odr-handle="s"] {
-    left: 50%;
-    top: 100%;
-    cursor: ns-resize;
-  }
-  .odr-frame-handle[data-odr-handle="sw"] {
-    left: 0;
-    top: 100%;
-    cursor: nesw-resize;
-  }
-  .odr-frame-handle[data-odr-handle="w"] {
-    left: 0;
-    top: 50%;
-    cursor: ew-resize;
-  }
-}
-.odr-background {
-  padding: 0;
-  background: #525659;
-}
-/* The page column, sized to the widest page so pages of differing width centre
-   against each other, not against the viewport. The page's side margin is part
-   of that width, so fitting the document to a phone screen leaves a gutter
-   instead of going edge to edge. */
-.odr-pages {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: max(16px, var(--odr-min-margin-top, 0px)) 0
-    max(16px, var(--odr-min-margin-bottom, 0px));
-  width: max-content;
-  min-width: 100%;
-}
-/* A stacking context, for the shape backgrounds a page holds at `z-index:-1`.
-   Not a negative `z-index`, which is one too but takes the page out of reach of
-   hit testing. */
-.odr-page-outer {
-  display: flex;
-  margin: 0 max(16px, var(--odr-min-margin-right, 0px)) 0
-    max(16px, var(--odr-min-margin-left, 0px));
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-  isolation: isolate;
-}
-/* Reflowed to the viewport there is no page box to inset the text. A physical
-   measure, like the page margin it stands in for; `--odr-min-margin-*` is the
-   floor the config puts under it, and is unset by default. */
-.odr-text-flow {
-  padding: max(3mm, var(--odr-min-margin-top, 0px))
-    max(3mm, var(--odr-min-margin-right, 0px))
-    max(3mm, var(--odr-min-margin-bottom, 0px))
-    max(3mm, var(--odr-min-margin-left, 0px));
-}
-/* The label is text rather than a `::marker`, which no selection would copy.
-   It hangs into the item's padding so wrapped lines align under the text. */
-.odr-list-item {
-  padding-left: 2em;
-}
-.odr-list-marker {
-  display: inline-block;
-  min-width: 2em;
-  margin-left: -2em;
-  white-space: pre;
-}
-.odr-heading-marker {
-  display: inline-block;
-  min-width: 2em;
-  white-space: pre;
-}
-/* One page box to a sheet. The `@page` rule the head writes sizes the sheet. */
-@media print {
-  .odr-background {
-    background: none;
-  }
-  .odr-pages {
-    display: block;
-    padding: 0;
-    width: auto;
-    min-width: 0;
-  }
-  .odr-page-outer {
-    margin: 0;
-    box-shadow: none;
-    break-after: page;
-  }
-  .odr-page-outer:last-child {
-    break-after: auto;
-  }
-}
-/* `odr.setTextScale`, for the text that states no size of its own. */
-[data-odr-pagination] {
-  font-size: calc(100% * var(--odr-text-scale, 1));
-}
-/* Paper does not take the reader's size. */
-@media print {
-  [data-odr-pagination] {
-    --odr-text-scale: 1 !important;
-  }
-}
-/* The templates are inert; without JS the existing flow/page boxes remain. */
-.odr-pagination-original {
-  display: contents;
-}
-.odr-pagination-original [data-odr-flow-break] {
-  break-before: page;
-}
-.odr-pagination-column {
-  display: none;
-}
-.odr-pagination-active > .odr-pagination-column {
-  display: flex;
-}
-.odr-pagination-original[hidden] {
-  display: none !important;
-}
-/* Hidden until the first pages are laid out at their fit; the delay stands in
-   for a script that never runs. */
-[data-odr-pagination="true"]:not(.odr-pagination-shown) {
-  visibility: hidden;
-  animation: odr-pagination-shown 0s 5s forwards;
-}
 @keyframes odr-pagination-shown {
   to {
     visibility: visible;
   }
 }
-.odr-pagination-page {
-  width: 210mm;
-  height: 297mm;
-  flex: none;
-  box-sizing: border-box;
-}
-.odr-pagination-inner {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-}
-.odr-pagination-body {
-  display: flow-root;
-  flex: 1;
-  min-height: 0;
-}
-.odr-pagination-header,
-.odr-pagination-footer {
-  display: flow-root;
-  flex: none;
-}
-.odr-pagination-pending {
-  margin: auto;
-}
-.odr-pagination-chunk {
-  content-visibility: auto;
-}
-/* a line drawn over the text takes no room on a page */
-.odr-pagination-measuring .odr-stroke {
-  display: none;
-}
-.odr-pagination-active:not(.odr-pagination-borders) .odr-pagination-page {
-  box-shadow: none;
-}
-/* One page shows, as `viewport.js` states: in the middle of the screen where
-   it is smaller. The zoom of the body scales the column. */
-@media screen {
-  body[data-odr-page-alone] .odr-pages {
-    box-sizing: border-box;
-    min-height: calc(var(--odr-view-height, 100vh) / var(--odr-zoom, 1));
+@keyframes odr-page-appear {
+  from {
+    opacity: 0.5;
+    translate: 0 4px;
   }
-  body[data-odr-page-alone] .odr-pages > .odr-page {
-    margin-top: auto;
-    margin-bottom: auto;
+  to {
+    opacity: 1;
+    translate: 0 0;
   }
-  [data-odr-page-alone] .odr-pagination-pending {
+}
+.odr-document {
+  margin: 0;
+  background: #fff;
+  /* What the formats anchor against: a page for shapes, a paragraph or a cell
+   for frames. */
+  x-p,
+  td,
+  .odr-page-outer {
+    position: relative;
+  }
+  /* Word and odf start a cell at its top where the browser default centres it; a
+   sheet says its own, more specifically. */
+  td {
+    vertical-align: top;
+  }
+  x-p {
+    display: block;
+  }
+  /* Text the document hides; its paragraph states a `display` of its own. */
+  x-p[hidden],
+  x-s[hidden],
+  br[hidden] {
+    display: none !important;
+  }
+  /* An empty run a keyboard composes into holds a `<br>`; after it the line box
+   would open a second line in Chrome. */
+  x-p:has(x-s[data-odr-id] > br:only-child:not([data-odr-id])) > wbr {
     display: none;
   }
-}
-/* One page at a time: the others stay laid out, as pagination measures the
-   page it fills, and the unformatted text has no page to show in. */
-@media screen {
-  [data-odr-page-current] .odr-pagination-page.odr-page:not(.odr-page-current) {
+  /* A run holds its text as is, spaces and tabs included, so the editor reads
+   back what the document holds. The wrap mode stays the parent's, so a sheet
+   cell keeps its `nowrap`. A tab goes to the next default tab stop of Word
+   and LibreOffice. */
+  x-s {
+    display: inline;
+    white-space-collapse: preserve;
+    tab-size: 0.5in;
+  }
+  /* Chrome before 114 and Safari before 17.4. */
+  @supports not (white-space-collapse: preserve) {
+    x-s {
+      white-space: pre-wrap;
+    }
+  }
+  /* a line drawn over the page: a press beside it reaches what it lies on */
+  .odr-stroke {
+    pointer-events: none;
+  }
+  .odr-stroke path,
+  .odr-stroke line {
+    pointer-events: stroke;
+  }
+  /* a pen or the eraser is armed: a touch draws, and neither pans nor selects */
+  &.odr-drawing [data-odr-page],
+  &.odr-drawing [data-odr-pagination] {
+    cursor: crosshair;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* A box the editor types into shows its bounds while editing, so a reader
+   sees where to tap; inside the box, which a page may clip, and not printed.
+   The box the caret is in is drawn solid, and an empty one the caret is not
+   in says what it is for over its first paragraph, taking no room. */
+  @media screen {
+    &.odr-editing .odr-text-frame {
+      outline: 1px dashed rgba(128, 128, 128, 0.8);
+      outline-offset: -1px;
+    }
+    &.odr-editing .odr-text-frame-active {
+      outline-style: solid;
+    }
+    &.odr-editing
+      .odr-text-frame-empty:not(.odr-text-frame-active)
+      > x-p:first-of-type::before {
+      content: var(--odr-frame-prompt, "Add text");
+      position: absolute;
+      left: 0;
+      right: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: rgba(128, 128, 128, 0.9);
+      pointer-events: none;
+    }
+    /* The handles of a frame selected whole: its edges resize it, and on a frame
+   the page places, a layer over it moves it. */
+    .odr-frame-handles {
+      position: absolute;
+      inset: 0;
+      outline: 1px solid #1a73e8;
+      pointer-events: none;
+      user-select: none;
+    }
+    .odr-frame-handle {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      margin: -5px;
+      box-sizing: border-box;
+      background: #fff;
+      border: 1px solid #1a73e8;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .odr-frame-handle[data-odr-handle="move"] {
+      inset: 0;
+      width: auto;
+      height: auto;
+      margin: 0;
+      background: none;
+      border: 0;
+      cursor: move;
+    }
+    .odr-frame-handle[data-odr-handle="nw"] {
+      left: 0;
+      top: 0;
+      cursor: nwse-resize;
+    }
+    .odr-frame-handle[data-odr-handle="n"] {
+      left: 50%;
+      top: 0;
+      cursor: ns-resize;
+    }
+    .odr-frame-handle[data-odr-handle="ne"] {
+      left: 100%;
+      top: 0;
+      cursor: nesw-resize;
+    }
+    .odr-frame-handle[data-odr-handle="e"] {
+      left: 100%;
+      top: 50%;
+      cursor: ew-resize;
+    }
+    .odr-frame-handle[data-odr-handle="se"] {
+      left: 100%;
+      top: 100%;
+      cursor: nwse-resize;
+    }
+    .odr-frame-handle[data-odr-handle="s"] {
+      left: 50%;
+      top: 100%;
+      cursor: ns-resize;
+    }
+    .odr-frame-handle[data-odr-handle="sw"] {
+      left: 0;
+      top: 100%;
+      cursor: nesw-resize;
+    }
+    .odr-frame-handle[data-odr-handle="w"] {
+      left: 0;
+      top: 50%;
+      cursor: ew-resize;
+    }
+  }
+  &.odr-background {
+    padding: 0;
+    background: #525659;
+  }
+  /* The page column, sized to the widest page so pages of differing width centre
+   against each other, not against the viewport. The page's side margin is part
+   of that width, so fitting the document to a phone screen leaves a gutter
+   instead of going edge to edge. */
+  .odr-pages {
     display: flex;
-    position: absolute;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: max(16px, var(--odr-min-margin-top, 0px)) 0
+      max(16px, var(--odr-min-margin-bottom, 0px));
+    width: max-content;
+    min-width: 100%;
+  }
+  /* A stacking context, for the shape backgrounds a page holds at `z-index:-1`.
+   Not a negative `z-index`, which is one too but takes the page out of reach of
+   hit testing. */
+  .odr-page-outer {
+    display: flex;
+    margin: 0 max(16px, var(--odr-min-margin-right, 0px)) 0
+      max(16px, var(--odr-min-margin-left, 0px));
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    isolation: isolate;
+  }
+  /* Reflowed to the viewport there is no page box to inset the text. A physical
+   measure, like the page margin it stands in for; `--odr-min-margin-*` is the
+   floor the config puts under it, and is unset by default. */
+  .odr-text-flow {
+    padding: max(3mm, var(--odr-min-margin-top, 0px))
+      max(3mm, var(--odr-min-margin-right, 0px))
+      max(3mm, var(--odr-min-margin-bottom, 0px))
+      max(3mm, var(--odr-min-margin-left, 0px));
+  }
+  /* The label is text rather than a `::marker`, which no selection would copy.
+   It hangs into the item's padding so wrapped lines align under the text. */
+  .odr-list-item {
+    padding-left: 2em;
+  }
+  .odr-list-marker {
+    display: inline-block;
+    min-width: 2em;
+    margin-left: -2em;
+    white-space: pre;
+  }
+  .odr-heading-marker {
+    display: inline-block;
+    min-width: 2em;
+    white-space: pre;
+  }
+  /* One page box to a sheet. The `@page` rule the head writes sizes the sheet. */
+  @media print {
+    &.odr-background {
+      background: none;
+    }
+    .odr-pages {
+      display: block;
+      padding: 0;
+      width: auto;
+      min-width: 0;
+    }
+    .odr-page-outer {
+      margin: 0;
+      box-shadow: none;
+      break-after: page;
+    }
+    .odr-page-outer:last-child {
+      break-after: auto;
+    }
+  }
+  /* `odr.setTextScale`, for the text that states no size of its own. */
+  [data-odr-pagination] {
+    font-size: calc(100% * var(--odr-text-scale, 1));
+  }
+  /* Paper does not take the reader's size. */
+  @media print {
+    [data-odr-pagination] {
+      --odr-text-scale: 1 !important;
+    }
+  }
+  /* The templates are inert; without JS the existing flow/page boxes remain. */
+  .odr-pagination-original {
+    display: contents;
+  }
+  .odr-pagination-original [data-odr-flow-break] {
+    break-before: page;
+  }
+  .odr-pagination-column {
+    display: none;
+  }
+  .odr-pagination-active > .odr-pagination-column {
+    display: flex;
+  }
+  .odr-pagination-original[hidden] {
+    display: none !important;
+  }
+  /* Hidden until the first pages are laid out at their fit; the delay stands in
+   for a script that never runs. */
+  [data-odr-pagination="true"]:not(.odr-pagination-shown) {
     visibility: hidden;
+    animation: odr-pagination-shown 0s 5s forwards;
   }
-  [data-odr-page-current] .odr-pagination-pending {
+  .odr-pagination-page {
+    width: 210mm;
+    height: 297mm;
+    flex: none;
+    box-sizing: border-box;
+  }
+  .odr-pagination-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .odr-pagination-body {
+    display: flow-root;
+    flex: 1;
+    min-height: 0;
+  }
+  .odr-pagination-header,
+  .odr-pagination-footer {
+    display: flow-root;
+    flex: none;
+  }
+  .odr-pagination-pending {
+    margin: auto;
+  }
+  .odr-pagination-chunk {
+    content-visibility: auto;
+  }
+  /* a line drawn over the text takes no room on a page */
+  .odr-pagination-measuring .odr-stroke {
     display: none;
   }
-}
-@media screen and (prefers-reduced-motion: no-preference) {
-  .odr-pagination-animate .odr-pagination-page {
-    animation: odr-page-appear 0.16s ease-out;
+  .odr-pagination-active:not(.odr-pagination-borders) .odr-pagination-page {
+    box-shadow: none;
   }
-  @keyframes odr-page-appear {
-    from {
-      opacity: 0.5;
-      translate: 0 4px;
+  /* One page shows, as `viewport.js` states: in the middle of the screen where
+   it is smaller. The zoom of the body scales the column. */
+  @media screen {
+    &[data-odr-page-alone] .odr-pages {
+      box-sizing: border-box;
+      min-height: calc(var(--odr-view-height, 100vh) / var(--odr-zoom, 1));
     }
-    to {
-      opacity: 1;
-      translate: 0 0;
+    &[data-odr-page-alone] .odr-pages > .odr-page {
+      margin-top: auto;
+      margin-bottom: auto;
+    }
+    &[data-odr-page-alone] .odr-pagination-pending {
+      display: none;
     }
   }
-}
-/* A comment: a marker in the text, the comment shown while it is hovered or
+  /* One page at a time: the others stay laid out, as pagination measures the
+   page it fills, and the unformatted text has no page to show in. */
+  @media screen {
+    &[data-odr-page-current]
+      .odr-pagination-page.odr-page:not(.odr-page-current) {
+      display: flex;
+      position: absolute;
+      visibility: hidden;
+    }
+    &[data-odr-page-current] .odr-pagination-pending {
+      display: none;
+    }
+  }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .odr-pagination-animate .odr-pagination-page {
+      animation: odr-page-appear 0.16s ease-out;
+    }
+  }
+  /* A comment: a marker in the text, the comment shown while it is hovered or
    focused. */
-x-annotation {
-  position: relative;
-  display: inline-block;
-  width: 0.8em;
-  height: 0.8em;
-  margin: 0 0.1em;
-  vertical-align: super;
-  background: #f2c94c;
-  border-radius: 0.2em 0.2em 0.2em 0;
-  cursor: default;
-}
-x-annotation > aside {
-  display: none;
-  position: absolute;
-  z-index: 10;
-  top: 100%;
-  left: 0;
-  width: 16em;
-  padding: 0.4em 0.6em;
-  background: #fff8c4;
-  border: 1px solid #d9c25a;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  color: #000;
-  font: calc(10pt * var(--odr-text-scale, 1))/1.3 sans-serif;
-  text-align: left;
-  text-indent: 0;
-  white-space: normal;
-  cursor: auto;
-}
-x-annotation:hover > aside,
-x-annotation:focus-within > aside {
-  display: block;
-}
-.odr-annotation-head {
-  font-weight: bold;
-  margin-bottom: 0.2em;
-}
-@media print {
   x-annotation {
+    position: relative;
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin: 0 0.1em;
+    vertical-align: super;
+    background: #f2c94c;
+    border-radius: 0.2em 0.2em 0.2em 0;
+    cursor: default;
+  }
+  x-annotation > aside {
     display: none;
+    position: absolute;
+    z-index: 10;
+    top: 100%;
+    left: 0;
+    width: 16em;
+    padding: 0.4em 0.6em;
+    background: #fff8c4;
+    border: 1px solid #d9c25a;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    color: #000;
+    font: calc(10pt * var(--odr-text-scale, 1))/1.3 sans-serif;
+    text-align: left;
+    text-indent: 0;
+    white-space: normal;
+    cursor: auto;
+  }
+  x-annotation:hover > aside,
+  x-annotation:focus-within > aside {
+    display: block;
+  }
+  .odr-annotation-head {
+    font-weight: bold;
+    margin-bottom: 0.2em;
+  }
+  @media print {
+    x-annotation {
+      display: none;
+    }
   }
 }

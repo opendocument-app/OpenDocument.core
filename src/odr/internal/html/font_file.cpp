@@ -112,26 +112,29 @@ public:
     out.out() << "@font-face{font-family:'odr-specimen';src:url(" << url
               << ");}";
     // The page's own margin, so it does not depend on the browser's.
-    out.out() << "body{margin:0;padding:max(8px,var(--odr-min-margin-top,0px)) "
+    out.out() << ".odr-document{margin:0;padding:max(8px,var(--odr-min-margin-"
+                 "top,0px)) "
                  "max(8px,var(--odr-min-margin-right,0px)) "
                  "max(8px,var(--odr-min-margin-bottom,0px)) "
                  "max(8px,var(--odr-min-margin-left,0px));background:#fff;"
                  "font-family:sans-serif;}";
-    out.out() << ".grid{display:flex;flex-wrap:wrap;}";
-    out.out() << ".cell{width:4em;height:4em;border:1px solid #ddd;margin:2px;"
+    out.out() << ".odr-document .grid{display:flex;flex-wrap:wrap;}";
+    out.out() << ".odr-document .cell{width:4em;height:4em;border:1px solid "
+                 "#ddd;margin:2px;"
                  "display:flex;flex-direction:column;align-items:center;"
                  "justify-content:center;}";
     out.out()
-        << ".glyph{font-family:'odr-specimen';font-size:2em;line-height:1;}";
-    out.out() << ".gid{font-size:.6em;color:#888;}";
+        << ".odr-document "
+           ".glyph{font-family:'odr-specimen';font-size:2em;line-height:1;}";
+    out.out() << ".odr-document .gid{font-size:.6em;color:#888;}";
     out.out() << "</style>";
 
     if (writes_dark_style(config())) {
       out.write_header_style_begin(dark_style_media(config()));
-      out.out() << ":root{color-scheme:dark}";
-      out.out() << "body{background:#0d1117;color:#e6edf3;}";
-      out.out() << ".cell{border-color:#30363d;}";
-      out.out() << ".gid{color:#8b949e;}";
+      out.out() << ".odr-root,.odr-document{color-scheme:dark}";
+      out.out() << ".odr-document{background:#0d1117;color:#e6edf3;}";
+      out.out() << ".odr-document .cell{border-color:#30363d;}";
+      out.out() << ".odr-document .gid{color:#8b949e;}";
       out.write_header_style_end();
     }
 

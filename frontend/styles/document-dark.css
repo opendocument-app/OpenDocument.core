@@ -1,66 +1,67 @@
-:root {
+.odr-root,
+.odr-document {
   color-scheme: dark;
 }
-body {
+.odr-document {
   background: #0d1117;
   color: #e6edf3;
-}
-/* The step to the page is what makes it read as a sheet. */
-.odr-background {
-  background: #010409;
-}
-.odr-page-outer {
-  background-color: #161b22 !important;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
-}
-/* Fills give way to the page, text to one legible against it.
+  /* The step to the page is what makes it read as a sheet. */
+  &.odr-background {
+    background: #010409;
+  }
+  .odr-page-outer {
+    background-color: #161b22 !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  }
+  /* Fills give way to the page, text to one legible against it.
    `background-image` is left alone: a page printed on a picture keeps it. */
-div,
-table,
-tr,
-td,
-x-p,
-x-s {
-  background-color: transparent !important;
-}
-/* A cell's fill is what tells one cell from the next, so it turns over rather
+  div,
+  table,
+  tr,
+  td,
+  x-p,
+  x-s {
+    background-color: transparent !important;
+  }
+  /* A cell's fill is what tells one cell from the next, so it turns over rather
    than giving way (`dark_fill`). */
-td {
-  background-color: var(--odr-dark-fill, transparent) !important;
-}
-/* A shape's fill is an svg `fill` (`translate_drawing_style`), not a
+  td {
+    background-color: var(--odr-dark-fill, transparent) !important;
+  }
+  /* A shape's fill is an svg `fill` (`translate_drawing_style`), not a
    background, and gives way like one. The stroke stays: it is the line. */
-svg,
-svg * {
-  fill: transparent !important;
-}
-/* Fontwork is text, so it turns legible rather than giving way. */
-.odr-text-path {
-  fill: #e6edf3 !important;
-}
-/* A gradient or hatch is a fill too (`odr-fill`), not a picture. */
-.odr-fill {
-  background-image: none !important;
-}
-/* On a dark page a shadow has nothing to darken, so every one gives way
+  svg,
+  svg * {
+    fill: transparent !important;
+  }
+  /* Fontwork is text, so it turns legible rather than giving way. */
+  .odr-text-path {
+    fill: #e6edf3 !important;
+  }
+  /* A gradient or hatch is a fill too (`odr-fill`), not a picture. */
+  .odr-fill {
+    background-image: none !important;
+  }
+  /* On a dark page a shadow has nothing to darken, so every one gives way
    (`odr-shadow`). */
-.odr-shadow,
-.odr-shadow > * {
-  box-shadow: none !important;
-  filter: none !important;
-}
-td,
-x-p,
-x-s {
-  color: #e6edf3 !important;
-}
-a,
-a x-p,
-a x-s {
-  color: #6cb6ff !important;
-}
-x-annotation > aside {
-  background: #3d3510;
-  border-color: #6b5a1e;
-  color: #e6edf3;
+  .odr-shadow,
+  .odr-shadow > * {
+    box-shadow: none !important;
+    filter: none !important;
+  }
+  td,
+  x-p,
+  x-s {
+    color: #e6edf3 !important;
+  }
+  a,
+  a x-p,
+  a x-s {
+    color: #6cb6ff !important;
+  }
+  x-annotation > aside {
+    background: #3d3510;
+    border-color: #6b5a1e;
+    color: #e6edf3;
+  }
 }

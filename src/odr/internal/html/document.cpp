@@ -231,7 +231,8 @@ void write_print_page_style(HtmlWriter &out, const Document &document) {
   if (fixed) {
     out.out() << "margin:0}";
     if (text) {
-      out.out() << "@media print{.odr-page-outer{min-height:0!important}}";
+      out.out() << "@media print{.odr-document .odr-page-outer{"
+                   "min-height:0!important}}";
     }
     out.write_header_style_end();
     return;
@@ -246,8 +247,9 @@ void write_print_page_style(HtmlWriter &out, const Document &document) {
   write_margin("right", page_layout.margin.right);
   write_margin("bottom", page_layout.margin.bottom);
   write_margin("left", page_layout.margin.left);
-  out.out() << "}@media print{.odr-page-outer{width:auto!important;"
-               "min-height:0!important}.odr-page-inner{margin:0!important}}";
+  out.out() << "}@media print{.odr-document .odr-page-outer{"
+               "width:auto!important;min-height:0!important}"
+               ".odr-document .odr-page-inner{margin:0!important}}";
   out.write_header_style_end();
 }
 
@@ -349,9 +351,9 @@ void write_body_begin(const Document &document, const WritingState &state) {
   }
 
   out.write_body_begin(
-      HtmlElementOptions()
-          .set_class(body_clazz)
-          .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
+      body_clazz,
+      HtmlElementOptions().set_attributes(
+          [&](const HtmlAttributeWriterCallback &clb) {
             // what `enable()` answers, stated only by a render that edits
             if (state.config().editable) {
               clb("data-odr-editable",

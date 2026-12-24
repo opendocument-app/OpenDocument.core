@@ -179,30 +179,33 @@ public:
     write_content_margin_style(out, config());
     out.write_header_style_begin();
     // The picture runs to the border unless the config puts a floor under it.
-    out.out() << "body{margin:0;padding:var(--odr-min-margin-top,0px) "
+    out.out() << ".odr-document{margin:0;padding:var(--odr-min-margin-top,0px) "
                  "var(--odr-min-margin-right,0px) "
                  "var(--odr-min-margin-bottom,0px) "
                  "var(--odr-min-margin-left,0px);background:#fff}";
     // in the middle of the screen, as `document.css` has a page that shows
     // alone; a larger picture starts at its top left
-    out.out() << "@media screen{body{display:flex;box-sizing:border-box;"
-                 "min-height:calc(var(--odr-view-height,100vh)"
-                 "/var(--odr-zoom,1))}img{flex:none;margin:auto}}";
+    out.out()
+        << "@media screen{.odr-document{display:flex;box-sizing:border-box;"
+           "min-height:calc(var(--odr-view-height,100vh)"
+           "/var(--odr-zoom,1))}.odr-document img{flex:none;margin:auto}}";
     if (width_fit(config(), true) != WidthFit::none) {
       // `100%` of a zoomed body is the viewport again, so the factor has to
       // be put back for the image to grow with it
-      out.out() << "img{max-width:calc(100% * var(--odr-zoom, 1));"
-                   "height:auto}";
+      out.out()
+          << ".odr-document img{max-width:calc(100% * var(--odr-zoom, 1));"
+             "height:auto}";
     }
     out.write_header_style_end();
     if (writes_dark_style(config())) {
       out.write_header_style_begin(dark_style_media(config()));
-      out.out() << ":root{color-scheme:dark}body{background:#0d1117}";
+      out.out() << ".odr-root,.odr-document{color-scheme:dark}"
+                   ".odr-document{background:#0d1117}";
       out.write_header_style_end();
     }
     out.write_header_end();
 
-    out.write_body_begin(HtmlElementOptions().set_class("odr-picture"));
+    out.write_body_begin("odr-picture");
 
     {
       out.write_new_line();

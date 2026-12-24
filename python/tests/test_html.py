@@ -191,13 +191,13 @@ def test_min_content_margin_reaches_the_html(odt_path):
     # the binding, unset sides and all.
     default = pyodr.HtmlConfig()
     assert default.min_content_margin.top is None
-    assert ":root{--odr-min-margin" not in render(odt_path, default)
+    assert ".odr-document{--odr-min-margin" not in render(odt_path, default)
 
     config = pyodr.HtmlConfig()
     config.min_content_margin.top = pyodr.Measure("12px")
     config.min_content_margin.left = pyodr.Measure("1cm")
     html = render(odt_path, config)
-    assert ":root{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}" in html
+    assert ".odr-document{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}" in html
     assert "--odr-min-margin-right:" not in html
 
 

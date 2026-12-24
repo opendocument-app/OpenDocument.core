@@ -361,14 +361,15 @@ void html::write_chunk_style(const WritingState &state) {
   HtmlWriter &out = state.out();
   out.write_header_style_begin();
   // WebKit prints a chunk that it skips blank
-  out.out() << ".odr-chunk{content-visibility:hidden}"
-               ".odr-chunk-near{content-visibility:visible}"
-               "@media print{.odr-chunk{content-visibility:visible}}";
+  out.out() << ".odr-document .odr-chunk{content-visibility:hidden}"
+               ".odr-document .odr-chunk-near{content-visibility:visible}"
+               "@media print{.odr-document .odr-chunk{"
+               "content-visibility:visible}}";
   out.write_header_style_end();
   // without the script, the browser decides what is near, at the cost of
   // one layout of each chunk on the first frame
-  out.write_raw("<noscript><style>@media screen{.odr-chunk{content-visibility:"
-                "auto}}</style></noscript>");
+  out.write_raw("<noscript><style>@media screen{.odr-document .odr-chunk{"
+                "content-visibility:auto}}</style></noscript>");
 }
 
 void html::write_page_layout_style(const WritingState &state) {
@@ -377,7 +378,7 @@ void html::write_page_layout_style(const WritingState &state) {
   }
   HtmlWriter &out = state.out();
   out.write_header_style_begin();
-  out.out() << "@media screen{[data-odr-page-current] "
+  out.out() << "@media screen{.odr-document[data-odr-page-current] "
                ".odr-page:not(.odr-page-current){display:none}}";
   out.write_header_style_end();
 }
@@ -389,11 +390,12 @@ void html::write_borderless_page_style(const WritingState &state,
   }
   HtmlWriter &out = state.out();
   out.write_header_style_begin();
-  // `body` outranks the view's own rules and the dark stylesheet's shadow
-  out.out() << "@media screen{body " << column
+  // twice, to outrank the view's own rules and the dark stylesheet's shadow
+  out.out() << "@media screen{.odr-document.odr-document " << column
             << "{gap:0;padding:var(--odr-min-margin-top,0px) 0 "
                "var(--odr-min-margin-bottom,0px)}"
-               "body .odr-page{margin:0 var(--odr-min-margin-right,0px) 0 "
+               ".odr-document.odr-document .odr-page{margin:0 "
+               "var(--odr-min-margin-right,0px) 0 "
                "var(--odr-min-margin-left,0px);box-shadow:none}}";
   out.write_header_style_end();
 }

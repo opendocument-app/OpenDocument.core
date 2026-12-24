@@ -649,7 +649,8 @@ TEST(OdfShadow, the_dark_sheet_clears_every_shadow) {
   // a box with and without a fill, a line, a shape
   EXPECT_EQ(marked, 4U);
   EXPECT_NE(odr::test::compact_css(page).find(
-                ".odr-shadow,.odr-shadow>*{box-shadow:none!important;"
+                ".odr-document .odr-shadow,.odr-document .odr-shadow>*{"
+                "box-shadow:none!important;"
                 "filter:none!important}"),
             std::string::npos);
 }

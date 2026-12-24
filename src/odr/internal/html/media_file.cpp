@@ -169,7 +169,7 @@ public:
     write_media_style(state);
     out.write_header_end();
 
-    out.write_body_begin(HtmlElementOptions().set_class("odr-media"));
+    out.write_body_begin("odr-media");
 
     out.write_element_begin(
         m_element,

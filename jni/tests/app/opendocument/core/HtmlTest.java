@@ -205,18 +205,18 @@ class HtmlTest {
   @Test
   void minContentMarginReachesTheHtml() throws IOException {
     assertNull(new HtmlConfig().minContentMargin.top);
-    assertTrue(!renderOdt(new HtmlConfig()).contains(":root{--odr-min-margin"));
+    assertTrue(!renderOdt(new HtmlConfig()).contains(".odr-document{--odr-min-margin"));
 
     // the field is the host's to null, and reading one is not a crash
     HtmlConfig cleared = new HtmlConfig();
     cleared.minContentMargin = null;
-    assertTrue(!renderOdt(cleared).contains(":root{--odr-min-margin"));
+    assertTrue(!renderOdt(cleared).contains(".odr-document{--odr-min-margin"));
 
     HtmlConfig config = new HtmlConfig();
     config.minContentMargin =
         new DirectionalMeasure(null, new Measure(12, "px"), new Measure(1, "cm"), null);
     assertTrue(
-        renderOdt(config).contains(":root{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}"));
+        renderOdt(config).contains(".odr-document{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}"));
 
     DecodedFile file = Odr.open(TestFiles.odtFile(tempDir).toString());
     HtmlConfig readBack = Html.translate(file, config).config();

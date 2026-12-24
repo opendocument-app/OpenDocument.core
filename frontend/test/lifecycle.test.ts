@@ -9,6 +9,9 @@ import type { Page } from "../src/odr.ts";
 function root(...inside: unknown[]) {
   const target = new EventTarget() as unknown as HTMLElement;
   target.contains = (other) => other === target || inside.includes(other);
+  Object.defineProperty(target, "classList", {
+    value: { contains: () => false, add() {}, remove() {} },
+  });
   return target;
 }
 

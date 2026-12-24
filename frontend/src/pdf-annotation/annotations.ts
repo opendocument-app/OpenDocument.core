@@ -199,6 +199,6 @@ export class Annotations extends Installed {
     this.tools.arm(null);
     this.pageLayout.clear();
     this.context.findAll("svg.an").forEach((svg) => svg.remove());
-    this.context.outer.classList.remove("odr-selecting");
+    this.context.root.classList.remove("odr-selecting");
   }
 }

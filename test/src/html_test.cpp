@@ -633,7 +633,7 @@ TEST(html, min_content_margin_reaches_every_view) {
 
   config.min_content_margin.left = Measure("7px");
   for (const std::string &page : every_view()) {
-    EXPECT_NE(page.find(":root{--odr-min-margin-left:7px;}"),
+    EXPECT_NE(page.find(".odr-document{--odr-min-margin-left:7px;}"),
               std::string::npos);
   }
 }
@@ -1133,12 +1133,14 @@ TEST(html, pages_without_borders_run_edge_to_edge) {
   };
   const auto check = [&](const auto &input, const std::string_view column) {
     const std::string borderless = render(input, false);
-    EXPECT_NE(borderless.find("@media screen{body " + std::string(column) +
-                              "{gap:0;"),
+    EXPECT_NE(borderless.find("@media screen{.odr-document.odr-document " +
+                              std::string(column) + "{gap:0;"),
               std::string::npos);
-    EXPECT_NE(borderless.find("body .odr-page{margin:0 "), std::string::npos);
+    EXPECT_NE(borderless.find(".odr-document.odr-document .odr-page{margin:0 "),
+              std::string::npos);
 
-    EXPECT_EQ(render(input, true).find("body .odr-page{"), std::string::npos);
+    EXPECT_EQ(render(input, true).find(".odr-document.odr-document .odr-page{"),
+              std::string::npos);
   };
   check(create_document(FileType::office_open_xml_presentation), ".odr-pages");
   check(open(TestData::test_file_path(
@@ -1148,7 +1150,7 @@ TEST(html, pages_without_borders_run_edge_to_edge) {
 
   // a sheet is an `odr-page` too, and has no border to take away
   EXPECT_EQ(render(create_document(FileType::office_open_xml_workbook), false)
-                .find("body .odr-page{"),
+                .find(".odr-document.odr-document .odr-page{"),
             std::string::npos);
 }
 
@@ -1372,7 +1374,7 @@ TEST(html, paged_output_fits_the_viewport) {
     config.viewport_width = 400;
     const std::string html = render(config);
     EXPECT_NE(html.find("--odr-fit:0."), std::string::npos);
-    EXPECT_NE(html.find("body{zoom:0."), std::string::npos);
+    EXPECT_NE(html.find(".odr-document{zoom:0."), std::string::npos);
     // the factor is in the css, which is the point of configuring the width;
     // the script is written for the zoom api, not to measure anything
     EXPECT_EQ(html.find("--odr-fit:auto"), std::string::npos);
@@ -1395,7 +1397,7 @@ TEST(html, paged_output_fits_the_viewport) {
     const std::string html = render(config);
     // no fit stated at all, and so nothing but the print rule to apply
     EXPECT_EQ(html.find("--odr-fit:"), std::string::npos);
-    EXPECT_EQ(html.find("body{zoom:0."), std::string::npos);
+    EXPECT_EQ(html.find(".odr-document{zoom:0."), std::string::npos);
   }
 
   {
@@ -1407,7 +1409,7 @@ TEST(html, paged_output_fits_the_viewport) {
     EXPECT_NE(html.find("--odr-fit:view"), std::string::npos);
     EXPECT_NE(html.find("initial-scale=1.0"), std::string::npos);
     // nothing to open at: the view measures and applies it
-    EXPECT_EQ(html.find("body{zoom:0."), std::string::npos);
+    EXPECT_EQ(html.find(".odr-document{zoom:0."), std::string::npos);
   }
 
   {
@@ -1416,7 +1418,7 @@ TEST(html, paged_output_fits_the_viewport) {
     config.initial_zoom = 2;
     const std::string html = render(config);
     EXPECT_NE(html.find("--odr-zoom:2"), std::string::npos);
-    EXPECT_NE(html.find("body{zoom:2}"), std::string::npos);
+    EXPECT_NE(html.find(".odr-document{zoom:2}"), std::string::npos);
     // still measured, so `resetZoom()` has a fit to go back to
     EXPECT_NE(html.find("--odr-fit:auto"), std::string::npos);
   }
@@ -1450,11 +1452,12 @@ TEST(html, each_view_fits_the_page_it_renders) {
     std::ostringstream out;
     service.list_views().at(view).write_html(out);
     const std::string html = std::move(out).str();
-    const std::size_t at = html.find("body{zoom:");
+    constexpr std::string_view rule = ".odr-document{zoom:";
+    const std::size_t at = html.find(rule);
     if (at == std::string::npos) {
       throw std::runtime_error("missing page zoom");
     }
-    return std::stod(html.substr(at + 10));
+    return std::stod(html.substr(at + rule.size()));
   };
 
   const double document_view = factor_of(0);
@@ -1671,7 +1674,8 @@ std::set<std::string> generated_names(const std::string &page,
                                       const std::string &suffix) {
   std::set<std::string> result;
   for (const std::regex &pattern :
-       {std::regex(R"re(\n\.([a-z]+[0-9][0-9a-z_]*))re" + suffix + "[.{]"),
+       {std::regex(R"re(\n(?:\.odr-document )?\.([a-z]+[0-9][0-9a-z_]*))re" +
+                   suffix + "[.{]"),
         std::regex(R"re(\.(f[vn][0-9]+))re" + suffix + "[{:]"),
         std::regex(R"re(font-family:'(odr-[fs][0-9]+[0-9_]*))re" + suffix +
                    "'"),
@@ -3554,7 +3558,8 @@ TEST(html, a_picture_stands_in_the_middle_of_the_screen) {
       .list_views()
       .at(0)
       .write_html(page);
-  EXPECT_NE(page.str().find(R"(<body class="odr-picture")"), std::string::npos);
-  EXPECT_NE(page.str().find("@media screen{body{display:flex;"),
+  EXPECT_NE(page.str().find(R"(<body class="odr-document odr-picture")"),
+            std::string::npos);
+  EXPECT_NE(page.str().find("@media screen{.odr-document{display:flex;"),
             std::string::npos);
 }

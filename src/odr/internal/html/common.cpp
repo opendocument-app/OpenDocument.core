@@ -208,7 +208,7 @@ void html::write_content_margin_style(HtmlWriter &out,
   }
 
   out.write_header_style_begin();
-  out.out() << ":root{";
+  out.out() << ".odr-document{";
   for (const auto &[name, measure] : sides) {
     if (measure.has_value()) {
       out.out() << "--odr-min-margin-" << name << ":" << measure->to_string()
@@ -260,7 +260,7 @@ void html::write_zoom_style(HtmlWriter &out, const HtmlConfig &config,
   out.write_header_style_begin();
 
   if (writes_fit || writes_pin) {
-    out.out() << ":root{";
+    out.out() << ".odr-document{";
     if (writes_fit) {
       out.out() << "--odr-fit:";
       if (fit.has_value()) {
@@ -281,14 +281,14 @@ void html::write_zoom_style(HtmlWriter &out, const HtmlConfig &config,
   if (writes_body_zoom) {
     // `zoom` scales the layout, so the page scrolls against the scaled size
     // instead of overflowing beside it
-    out.out() << "body{zoom:" << number(*zoom) << "}";
+    out.out() << ".odr-document{zoom:" << number(*zoom) << "}";
   }
 
   // paper has its own geometry; beats the script's inline zoom and adjustment
-  out.out() << "@media print{:root{--odr-zoom:1!important;"
+  out.out() << "@media print{.odr-document{--odr-zoom:1!important;"
                "-webkit-text-size-adjust:100%!important;"
-               "text-size-adjust:100%!important}"
-               "body{zoom:1!important}}";
+               "text-size-adjust:100%!important;"
+               "zoom:1!important}}";
 
   out.write_header_style_end();
 }
