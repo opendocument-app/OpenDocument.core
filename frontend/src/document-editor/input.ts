@@ -20,6 +20,14 @@ function past(from: number, to: number, start: number, end: number) {
 }
 
 export class Input extends Part<TextEditor> {
+  private get edits() {
+    return this.owner.edits;
+  }
+
+  private get model() {
+    return this.owner.model;
+  }
+
   // Every edit is one of two shapes: a range replaced by some text, or a
   // paragraph split where the caret sits. `text` reads what to put in.
   private readonly replacing: Record<string, (event: InputEvent) => string> = {
@@ -43,7 +51,7 @@ export class Input extends Part<TextEditor> {
       this.beforeInput(event);
       return;
     }
-    this.owner.model.withView(() => {
+    this.model.withView(() => {
       this.beforeInput(event);
     });
     if (event.defaultPrevented) {
@@ -103,7 +111,7 @@ export class Input extends Part<TextEditor> {
     const at = this.owner.caret.rangeOf(event);
 
     if (!this.api.editing.isEnabled()) {
-      this.owner.model.refuse(event, "readOnly", at);
+      this.model.refuse(event, "readOnly", at);
       return;
     }
 
@@ -141,13 +149,13 @@ export class Input extends Part<TextEditor> {
         }
         return;
       }
-      this.owner.model.refuse(event, "range", at);
+      this.model.refuse(event, "range", at);
       return;
     }
 
     if (type === "insertParagraph") {
       if (this.api.editing.scope() === "paragraph") {
-        this.owner.model.refuse(event, "outOfScope", at);
+        this.model.refuse(event, "outOfScope", at);
         return;
       }
       // Enter in an empty item ends the list there, as Word does
@@ -162,31 +170,31 @@ export class Input extends Part<TextEditor> {
         this.owner.history.perform(
           this.owner.listChanges.setParagraphList(paragraph, null),
         );
-        this.owner.edits.restore({ paragraph, run: null, offset: 0 });
+        this.edits.restore({ paragraph, run: null, offset: 0 });
         return;
       }
-      const split = this.owner.edits.splitAt(at);
+      const split = this.edits.splitAt(at);
       if (split === null) {
-        this.owner.model.refuse(event, "range", at);
+        this.model.refuse(event, "range", at);
         return;
       }
       event.preventDefault();
-      this.owner.edits.restore(split);
+      this.edits.restore(split);
       return;
     }
 
     if (type === "insertLineBreak") {
-      if (this.owner.model.outOfScope(at)) {
-        this.owner.model.refuse(event, "outOfScope", at);
+      if (this.model.outOfScope(at)) {
+        this.model.refuse(event, "outOfScope", at);
         return;
       }
-      const broken = this.owner.edits.breakLineAt(at);
+      const broken = this.edits.breakLineAt(at);
       if (broken === null) {
-        this.owner.model.refuse(event, "range", at);
+        this.model.refuse(event, "range", at);
         return;
       }
       event.preventDefault();
-      this.owner.edits.restore(broken);
+      this.edits.restore(broken);
       return;
     }
 
@@ -195,19 +203,19 @@ export class Input extends Part<TextEditor> {
         ? event.dataTransfer.getData("text/plain")
         : null;
       if (pasted === null) {
-        this.owner.model.refuse(event, "unsupportedEdit", at);
+        this.model.refuse(event, "unsupportedEdit", at);
         return;
       }
       // several lines open paragraphs
       if (
-        this.owner.model.outOfScope(at) ||
+        this.model.outOfScope(at) ||
         (this.api.editing.scope() === "paragraph" && /[\r\n]/.test(pasted))
       ) {
-        this.owner.model.refuse(event, "outOfScope", at);
+        this.model.refuse(event, "outOfScope", at);
         return;
       }
       if (!this.paste(at, pasted)) {
-        this.owner.model.refuse(event, "range", at);
+        this.model.refuse(event, "range", at);
         return;
       }
       event.preventDefault();
@@ -225,7 +233,7 @@ export class Input extends Part<TextEditor> {
       // The host draws no button for a key, so it cannot offer less here.
       // The chord keeps the gate `format` no longer carries.
       if (this.api.editing.scope() === "paragraph") {
-        this.owner.model.refuse(event, "outOfScope", at);
+        this.model.refuse(event, "outOfScope", at);
         return;
       }
       this.owner.format.toggle(property, at);
@@ -239,7 +247,7 @@ export class Input extends Part<TextEditor> {
         return;
       }
       if (this.api.editing.scope() === "paragraph") {
-        this.owner.model.refuse(event, "outOfScope", at);
+        this.model.refuse(event, "outOfScope", at);
         return;
       }
       this.owner.format.format({ align: alignment }, at);
@@ -248,7 +256,7 @@ export class Input extends Part<TextEditor> {
 
     const text = this.replacing[type];
     if (text === undefined) {
-      this.owner.model.refuse(event, "unsupportedEdit", at);
+      this.model.refuse(event, "unsupportedEdit", at);
       return;
     }
 
@@ -268,7 +276,7 @@ export class Input extends Part<TextEditor> {
       this.owner.history.perform(
         this.owner.listChanges.setParagraphList(opening, null),
       );
-      this.owner.edits.restore(at.start);
+      this.edits.restore(at.start);
       return;
     }
 
@@ -282,18 +290,18 @@ export class Input extends Part<TextEditor> {
       return;
     }
     // a delete at a paragraph's start reaches into the one before it
-    if (this.owner.model.outOfScope(covering)) {
-      this.owner.model.refuse(event, "outOfScope", at);
+    if (this.model.outOfScope(covering)) {
+      this.model.refuse(event, "outOfScope", at);
       return;
     }
 
     const caret = this.typeOver(covering, text(event), at);
     if (caret === null) {
-      this.owner.model.refuse(event, "range", at);
+      this.model.refuse(event, "range", at);
       return;
     }
     event.preventDefault();
-    this.owner.edits.restore(
+    this.edits.restore(
       (type === "insertText" && this.owner.listGestures.listShortcut(caret)) ||
         caret,
     );
@@ -302,7 +310,7 @@ export class Input extends Part<TextEditor> {
   /// Writes @p typed over @p covering, in the style marked at @p at for the
   /// next character; the caret after it, null where the range refuses it.
   typeOver(covering: Span, typed: string, at: Span): Place | null {
-    const caret = this.owner.edits.replaceRange(covering, typed);
+    const caret = this.edits.replaceRange(covering, typed);
     if (
       caret === null ||
       typed === "" ||
@@ -331,24 +339,21 @@ export class Input extends Part<TextEditor> {
     ) {
       return false;
     }
-    let caret = this.owner.edits.replaceRange(at, lines[0]);
+    let caret = this.edits.replaceRange(at, lines[0]);
     if (caret === null) {
       return false;
     }
     for (let i = 1; i < lines.length; ++i) {
-      caret = this.owner.edits.splitAt({ start: caret, end: caret });
+      caret = this.edits.splitAt({ start: caret, end: caret });
       if (caret !== null && lines[i] !== "") {
-        caret = this.owner.edits.replaceRange(
-          { start: caret, end: caret },
-          lines[i],
-        );
+        caret = this.edits.replaceRange({ start: caret, end: caret }, lines[i]);
       }
       if (caret === null) {
         // the lines before this one stand; a host replays onto a fresh decode
         return false;
       }
     }
-    this.owner.edits.restore(caret);
+    this.edits.restore(caret);
     return true;
   }
 
@@ -358,24 +363,20 @@ export class Input extends Part<TextEditor> {
         this.owner.composition.finishComposition;
     }
     this.context.listen(
-      this.owner.model.root,
+      this.model.root,
       "compositionstart",
       this.owner.composition.onCompositionStart,
     );
     this.context.listen(
-      this.owner.model.root,
+      this.model.root,
       "input",
       this.owner.composition.onInput,
     );
     this.context.listen(
-      this.owner.model.root,
+      this.model.root,
       "compositionend",
       this.owner.composition.onCompositionEnd,
     );
-    this.context.listen(
-      this.owner.model.root,
-      "beforeinput",
-      this.onBeforeInput,
-    );
+    this.context.listen(this.model.root, "beforeinput", this.onBeforeInput);
   }
 }

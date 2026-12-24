@@ -7,6 +7,10 @@ import { Part } from "../lifecycle.ts";
 import type { SheetEditing } from "./sheet-editing.ts";
 
 export class Remote extends Part<SheetEditing> {
+  private get history() {
+    return this.owner.history;
+  }
+
   /// Suspends the open editor for @p ops, null for ones that are not known.
   /// The function it answers resumes it past the ops that ran.
   private suspendAll(ops: Op[] | null) {
@@ -26,9 +30,9 @@ export class Remote extends Part<SheetEditing> {
   /// own undo history ends there.
   readonly applyRemote = (ops: Op[]) => {
     const resume = this.suspendAll(ops);
-    const start = this.owner.history.entries.length;
+    const start = this.history.entries.length;
     let applied = true;
-    this.owner.history.remote = true;
+    this.history.remote = true;
     try {
       for (let i = 0; i < ops.length && applied; ++i) {
         if (ops[i].op.endsWith("Sheet")) {
@@ -46,14 +50,14 @@ export class Remote extends Part<SheetEditing> {
       applied = false;
     }
     if (!applied) {
-      while (this.owner.history.entries.length > start) {
-        this.owner.history.entries.pop()!.undo();
+      while (this.history.entries.length > start) {
+        this.history.entries.pop()!.undo();
       }
     }
-    this.owner.history.remote = false;
+    this.history.remote = false;
     if (applied) {
-      this.owner.history.floor = this.owner.history.entries.length;
-      this.owner.history.undone = [];
+      this.history.floor = this.history.entries.length;
+      this.history.undone = [];
     }
     this.owner.editors.repaintAll();
     this.parts.editing.changed();
@@ -63,9 +67,9 @@ export class Remote extends Part<SheetEditing> {
 
   /// Takes back the page's own @p transactions; false where it cannot.
   readonly rollback = (transactions: number[]) => {
-    const ops = this.owner.history.sent.inverses(transactions);
+    const ops = this.history.sent.inverses(transactions);
     const resume = this.suspendAll(ops);
-    const taken = this.owner.history.sent.rollback(transactions);
+    const taken = this.history.sent.rollback(transactions);
     this.owner.editors.repaintAll();
     this.parts.editing.changed();
     resume(ops);

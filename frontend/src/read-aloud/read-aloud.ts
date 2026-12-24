@@ -94,10 +94,11 @@ export class ReadAloud extends Installed {
   /// Works out what follows the current utterance and sends it, so the
   /// host has it queued before the current one ends.
   private prefetch() {
+    const state = this.state!;
     const token = this.generation;
-    const from = this.state!.current!;
-    this.state!.next = undefined;
-    this.blocks.after(this.state!.root, from).then((next) => {
+    const from = state.current!;
+    state.next = undefined;
+    this.blocks.after(state.root, from).then((next) => {
       if (token !== this.generation || this.state?.current !== from) {
         return;
       }
@@ -119,11 +120,12 @@ export class ReadAloud extends Installed {
   /// The host speaks @p utterance now; @p flush, in place of what it has
   /// queued.
   private speak(utterance: Spoken, flush: boolean) {
+    const state = this.state!;
     const token = ++this.generation;
-    this.state!.current = utterance;
-    this.state!.next = undefined;
-    this.state!.held = null;
-    this.state!.waiting = false;
+    state.current = utterance;
+    state.next = undefined;
+    state.held = null;
+    state.waiting = false;
     this.send(message(utterance, flush));
     if (token !== this.generation) {
       // the host went elsewhere, or stopped it
@@ -146,23 +148,24 @@ export class ReadAloud extends Installed {
 
   /// The current utterance is done: the next one, sent already, is spoken.
   private advance() {
-    if (this.state!.next === undefined) {
-      this.state!.waiting = true;
+    const state = this.state!;
+    if (state.next === undefined) {
+      state.waiting = true;
       return;
     }
-    this.state!.waiting = false;
-    this.state!.history.push(this.state!.current!);
-    const next = this.state!.next;
+    state.waiting = false;
+    state.history.push(state.current!);
+    const next = state.next;
     if (next !== null) {
-      this.state!.current = next;
-      this.state!.next = undefined;
+      state.current = next;
+      state.next = undefined;
       this.show();
       return;
     }
-    if (this.state!.held !== null) {
+    if (state.held !== null) {
       // the slide is read: the next waits for `next()`
-      this.state!.current = null;
-      this.state!.next = undefined;
+      state.current = null;
+      state.next = undefined;
       this.painting.clear();
       this.send(null);
       return;

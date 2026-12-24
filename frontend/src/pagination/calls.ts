@@ -7,15 +7,19 @@ import { Room } from "../port.ts";
 import type { Pagination } from "./pagination.ts";
 
 export class Calls extends Part<Pagination> {
+  private get passes() {
+    return this.owner.passes;
+  }
+
   private readonly loadedImages = new Set<string>();
 
   start() {
     this.owner.view.connect({
       active: () => this.owner.flow.active,
       point: this.owner.place.projectedPoint,
-      reach: this.owner.passes.reach,
+      reach: this.passes.reach,
       update: this.owner.edits.update,
-      pause: this.owner.passes.pause,
+      pause: this.passes.pause,
     });
     this.api.pagination = {
       getOptions: () => ({ ...this.owner.options }),
@@ -35,13 +39,13 @@ export class Calls extends Part<Pagination> {
           (value.explicitBreaks !== undefined &&
             value.explicitBreaks !== this.owner.options.explicitBreaks);
         Object.assign(this.owner.options, value);
-        this.owner.passes.decorations();
+        this.passes.decorations();
         if (reflow) {
-          this.owner.passes.layOut();
+          this.passes.layOut();
         }
         return this.owner.state();
       },
-      refresh: this.owner.passes.layOut,
+      refresh: this.passes.layOut,
       // Lays the pages out anew around @p change, a change of the text's
       // style, keeping the text at the top of the viewport there.
       restyle: (change) => {
@@ -49,7 +53,7 @@ export class Calls extends Part<Pagination> {
           change();
           return;
         }
-        this.owner.passes.leaving();
+        this.passes.leaving();
         const all: ChangeRecord = {
           type: "attributes",
           target: this.owner.original,
@@ -65,18 +69,18 @@ export class Calls extends Part<Pagination> {
         })),
     };
     this.context.listen(this.context.root, "odr-page-change", (event) => {
-      this.owner.passes.showPage(event.detail.page);
+      this.passes.showPage(event.detail.page);
     });
     this.context.listen(this.context.root, "odr-page-wanted", (event) => {
-      this.owner.passes.wantPage(event.detail.page);
+      this.passes.wantPage(event.detail.page);
     });
     this.context.listen(this.context.root, "odr-search-state", (event) => {
-      this.owner.passes.suspended.searching = event.detail.active;
-      if (this.owner.passes.suspended.searching) {
-        this.owner.passes.stop();
+      this.passes.suspended.searching = event.detail.active;
+      if (this.passes.suspended.searching) {
+        this.passes.stop();
         this.owner.report();
       } else {
-        this.owner.passes.restartLater(0);
+        this.passes.restartLater(0);
       }
     });
     this.context.listen(document, "copy", this.owner.clipboard.copy);
@@ -97,17 +101,17 @@ export class Calls extends Part<Pagination> {
       );
     });
     const port = this.context.port;
-    port.onScroll(this.owner.passes.schedule);
+    port.onScroll(this.passes.schedule);
     const room = new Room(port, () =>
       this.context.whole ? port.width : port.room,
     );
     port.onResize(() => {
       // A soft keyboard changes only the height, which no page depends on.
       if (!room.changed) {
-        return this.owner.passes.schedule();
+        return this.passes.schedule();
       }
       room.take();
-      this.owner.passes.invalidate();
+      this.passes.invalidate();
     });
     this.context.listen(
       this.owner.root,
@@ -120,7 +124,7 @@ export class Calls extends Part<Pagination> {
         const key = `${image.currentSrc}:${image.naturalWidth}:${image.naturalHeight}`;
         if (!this.loadedImages.has(key)) {
           this.loadedImages.add(key);
-          this.owner.passes.invalidate();
+          this.passes.invalidate();
         }
       },
       true,
@@ -128,29 +132,29 @@ export class Calls extends Part<Pagination> {
     if (document.fonts) {
       // `ready` resolves at load also when no font was pending
       if (document.fonts.status === "loading") {
-        document.fonts.ready.then(this.owner.passes.invalidate);
+        document.fonts.ready.then(this.passes.invalidate);
       }
       this.context.listen(
         document.fonts,
         "loadingdone",
-        this.owner.passes.invalidate,
+        this.passes.invalidate,
       );
     }
     this.context.listen(window, "beforeprint", () => {
-      this.owner.passes.suspended.printing = true;
-      this.owner.passes.stop();
+      this.passes.suspended.printing = true;
+      this.passes.stop();
       this.owner.report();
     });
     this.context.listen(window, "afterprint", () => {
-      this.owner.passes.suspended.printing = false;
-      this.owner.passes.layOut();
+      this.passes.suspended.printing = false;
+      this.passes.layOut();
     });
     // after the scripts that follow, which listen to the first pass, unless a
     // host started it already
     if (document.readyState === "loading") {
-      this.context.listen(document, "DOMContentLoaded", this.owner.passes.open);
+      this.context.listen(document, "DOMContentLoaded", this.passes.open);
     } else {
-      this.owner.passes.layOut();
+      this.passes.layOut();
     }
   }
 }

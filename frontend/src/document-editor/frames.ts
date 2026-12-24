@@ -34,6 +34,10 @@ function isPlaced(frame: HTMLElement) {
 }
 
 export class Frames extends Part<TextEditor> {
+  private get state() {
+    return this.owner.state;
+  }
+
   private activePage: HTMLElement | null = null;
 
   /// States @p box, lengths by `setFrameBox` key, on @p frame.
@@ -80,21 +84,19 @@ export class Frames extends Part<TextEditor> {
       whole !== null && whole.tagName !== "BR" && whole.tagName !== "TABLE"
         ? this.owner.model.shownOf(whole)
         : null;
-    if (this.owner.state.handles?.parentNode === frame) {
+    if (this.state.handles?.parentNode === frame) {
       return;
     }
-    if (this.owner.state.handles !== null) {
-      this.owner.state.handles.parentNode!.removeChild(
-        this.owner.state.handles,
-      );
-      this.owner.state.handles = null;
+    if (this.state.handles !== null) {
+      this.state.handles.parentNode!.removeChild(this.state.handles);
+      this.state.handles = null;
     }
     if (frame === null) {
       return;
     }
-    this.owner.state.handles = document.createElement("div");
-    this.owner.state.handles.className = "odr-frame-handles";
-    this.owner.state.handles.setAttribute("contenteditable", "false");
+    this.state.handles = document.createElement("div");
+    this.state.handles.className = "odr-frame-handles";
+    this.state.handles.setAttribute("contenteditable", "false");
     const kinds = isPlaced(frame)
       ? ["move", "nw", "n", "ne", "e", "se", "s", "sw", "w"]
       : ["se"];
@@ -102,9 +104,9 @@ export class Frames extends Part<TextEditor> {
       const handle = document.createElement("div");
       handle.className = "odr-frame-handle";
       handle.setAttribute("data-odr-handle", kind);
-      this.owner.state.handles!.appendChild(handle);
+      this.state.handles!.appendChild(handle);
     });
-    frame.appendChild(this.owner.state.handles);
+    frame.appendChild(this.state.handles);
   }
 
   // A handle resizes the frame from its edge, the move layer of a placed
@@ -113,17 +115,17 @@ export class Frames extends Part<TextEditor> {
   // where it was.
   readonly onHandleDown = (event: PointerEvent) => {
     const kind =
-      this.owner.state.handles !== null && event.button === 0
+      this.state.handles !== null && event.button === 0
         ? (event.target as Element).getAttribute("data-odr-handle")
         : null;
     if (
       kind === null ||
-      !this.owner.state.handles!.contains(event.target as Element)
+      !this.state.handles!.contains(event.target as Element)
     ) {
       return;
     }
     event.preventDefault();
-    const frame = this.owner.state.handles!.parentNode as HTMLElement;
+    const frame = this.state.handles!.parentNode as HTMLElement;
     // the box as the renderer wrote it, which layout rounds to pixels
     const start = {
       x: event.clientX,
@@ -176,7 +178,7 @@ export class Frames extends Part<TextEditor> {
       end();
       const moved = box !== null && Object.keys(box).length > 0;
       if (ended.type === "pointerup" && moved) {
-        this.owner.state.gesture += 1;
+        this.state.gesture += 1;
         if (this.api.editing.scope() === "paragraph") {
           this.owner.model.refuse(null, "outOfScope", null);
           return;
@@ -189,10 +191,8 @@ export class Frames extends Part<TextEditor> {
         return;
       }
       if (ended.type === "pointerup" && kind === "move") {
-        this.owner.state.handles!.parentNode!.removeChild(
-          this.owner.state.handles!,
-        );
-        this.owner.state.handles = null;
+        this.state.handles!.parentNode!.removeChild(this.state.handles!);
+        this.state.handles = null;
         const at = document.caretRangeFromPoint
           ? document.caretRangeFromPoint(ended.clientX, ended.clientY)
           : null;

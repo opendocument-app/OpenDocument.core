@@ -16,6 +16,10 @@ interface SheetRequest {
 }
 
 export class Sheets extends Part<SheetEditing> {
+  private get editors() {
+    return this.owner.editors;
+  }
+
   private readonly template = this.context.find<HTMLTemplateElement>(
     "template.odr-sheet-template",
   );
@@ -28,9 +32,9 @@ export class Sheets extends Part<SheetEditing> {
 
   /// Gives every one of @p tables its editor.
   bindSheets(tables: HTMLElement[]) {
-    this.owner.editors.all = tables.map((table, index) => {
+    this.editors.all = tables.map((table, index) => {
       const editor = new SheetEditor(this.owner, table);
-      this.owner.editors.ofTable.set(table, editor);
+      this.editors.ofTable.set(table, editor);
       // a page of the whole workbook may have had its sheets moved
       if (this.template !== null) {
         editor.place(index);
@@ -47,7 +51,7 @@ export class Sheets extends Part<SheetEditing> {
 
   /// Merged into what is set, on every sheet; an unknown key throws.
   readonly setSheetOptions = (value: Partial<SheetOptions>) => {
-    this.owner.editors.all.forEach((editor) => {
+    this.editors.all.forEach((editor) => {
       editor.setOptions(value);
     });
     Object.assign(this.sheetOptions, value);
@@ -57,11 +61,11 @@ export class Sheets extends Part<SheetEditing> {
   /// position at that time.
   private followSheets() {
     this.parts.sheets!.follow();
-    this.owner.editors.all = this.parts.sheets!.all.map((api, index) => {
-      let editor = this.owner.editors.ofTable.get(api.table);
+    this.editors.all = this.parts.sheets!.all.map((api, index) => {
+      let editor = this.editors.ofTable.get(api.table);
       if (editor === undefined) {
         editor = new SheetEditor(this.owner, api.table);
-        this.owner.editors.ofTable.set(api.table, editor);
+        this.editors.ofTable.set(api.table, editor);
         editor.setOptions(this.sheetOptions);
         if (this.api.editing.isEnabled()) {
           editor.enable();
@@ -80,7 +84,7 @@ export class Sheets extends Part<SheetEditing> {
 
   /// Puts @p table at @p index among the other sheets.
   private placeSheet(table: HTMLElement, index: number) {
-    const others = this.owner.editors.all
+    const others = this.editors.all
       .map((editor) => editor.sheet.table)
       .filter((other) => other !== table);
     const last = others[others.length - 1];
@@ -98,7 +102,7 @@ export class Sheets extends Part<SheetEditing> {
       sheet: op.sheet === undefined ? op.index : op.sheet,
       table: null,
       replay: (move) => {
-        this.owner.editors.all.forEach((editor) => {
+        this.editors.all.forEach((editor) => {
           editor.close();
         });
         move();
@@ -141,10 +145,7 @@ export class Sheets extends Part<SheetEditing> {
     let table: HTMLElement;
     if (op.op === "insertSheet") {
       const name = this.sheetName(op.name);
-      if (
-        name === null ||
-        !isIndex(op.index, this.owner.editors.all.length + 1)
-      ) {
+      if (name === null || !isIndex(op.index, this.editors.all.length + 1)) {
         return null;
       }
       table = document
@@ -169,18 +170,18 @@ export class Sheets extends Part<SheetEditing> {
       }
       return table;
     }
-    if (!isIndex(op.sheet, this.owner.editors.all.length)) {
+    if (!isIndex(op.sheet, this.editors.all.length)) {
       return null;
     }
-    table = this.owner.editors.all[op.sheet].sheet.table;
+    table = this.editors.all[op.sheet].sheet.table;
     // a table that leaves its place blurs the cell editor, which would commit
-    this.owner.editors.all[op.sheet].close();
+    this.editors.all[op.sheet].close();
     if (op.op === "removeSheet") {
       const kept = (this.template.getAttribute("data-odr-kept") || "").split(
         " ",
       );
       if (
-        this.owner.editors.all.length === 1 ||
+        this.editors.all.length === 1 ||
         kept.includes(table.getAttribute("data-odr-sheet")!)
       ) {
         return null;
@@ -196,7 +197,7 @@ export class Sheets extends Part<SheetEditing> {
       );
       return table;
     }
-    if (!isIndex(op.index, this.owner.editors.all.length)) {
+    if (!isIndex(op.index, this.editors.all.length)) {
       return null;
     }
     if (op.index !== op.sheet) {
@@ -216,7 +217,7 @@ export class Sheets extends Part<SheetEditing> {
   /// A host's sheet gesture. Without a `sheet` it is about the active one.
   sheetGesture(kind: "insertSheet" | "removeSheet" | "moveSheet") {
     return (request: SheetRequest) => {
-      const current = this.owner.editors.active();
+      const current = this.editors.active();
       current.finish();
       if (!this.api.editing.isEnabled()) {
         return false;

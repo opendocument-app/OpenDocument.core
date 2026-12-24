@@ -139,6 +139,10 @@ const INDENT_STEP = 48;
 const MAX_INDENT = 2112;
 
 export class Format extends Part<TextEditor> {
+  private get model() {
+    return this.owner.model;
+  }
+
   // what the selection last reported, so a move that changes nothing is quiet
   private lastReported: string | null = null;
 
@@ -150,7 +154,7 @@ export class Format extends Part<TextEditor> {
     }
     let any = false;
     for (const key of Object.keys(style) as (keyof FormatStyle)[]) {
-      if (!this.owner.model.offers("data-odr-formats", key)) {
+      if (!this.model.offers("data-odr-formats", key)) {
         return false;
       }
       if (key === "color" || key === "highlight") {
@@ -225,19 +229,19 @@ export class Format extends Part<TextEditor> {
   format(style: FormatStyle, at: Span | null) {
     this.owner.state.gesture += 1;
     if (!this.api.editing.isEnabled()) {
-      this.owner.model.refuse(null, "readOnly", at);
+      this.model.refuse(null, "readOnly", at);
       return false;
     }
     if (!this.knownStyle(style)) {
-      this.owner.model.refuse(null, "unsupportedEdit", at);
+      this.model.refuse(null, "unsupportedEdit", at);
       return false;
     }
     if (at === null) {
-      this.owner.model.refuse(null, "range", at);
+      this.model.refuse(null, "range", at);
       return false;
     }
-    if (this.owner.model.outOfScope(at)) {
-      this.owner.model.refuse(null, "outOfScope", at);
+    if (this.model.outOfScope(at)) {
+      this.model.refuse(null, "outOfScope", at);
       return false;
     }
     // every paragraph has to be nameable before any run is marked, or a
@@ -260,7 +264,7 @@ export class Format extends Part<TextEditor> {
         paragraphs === null ||
         (indents && (listed || paragraphs.some(listOf)))
       ) {
-        this.owner.model.refuse(null, "range", at);
+        this.model.refuse(null, "range", at);
         return false;
       }
     }
@@ -294,7 +298,7 @@ export class Format extends Part<TextEditor> {
             kindAfter(paragraph, style) === kindOfLabel(style.listLabel!),
         ))
     ) {
-      this.owner.model.refuse(null, "range", at);
+      this.model.refuse(null, "range", at);
       return false;
     }
     const align = () => {
@@ -373,7 +377,7 @@ export class Format extends Part<TextEditor> {
     }
     const marked = this.owner.marks.markRange(at, text);
     if (marked === null) {
-      this.owner.model.refuse(null, "range", at);
+      this.model.refuse(null, "range", at);
       return false;
     }
     align();
@@ -442,30 +446,25 @@ export class Format extends Part<TextEditor> {
   /// @p out: a list by a level, any other by `INDENT_STEP`.
   readonly shiftIndent = (out?: boolean) => {
     this.owner.composition.finishComposition();
-    return this.owner.model.withView(() => {
+    return this.model.withView(() => {
       this.owner.composition.recordWritten();
       const at = this.owner.caret.rangeOf({});
       if (!this.api.editing.isEnabled()) {
-        this.owner.model.refuse(null, "readOnly", at);
+        this.model.refuse(null, "readOnly", at);
         return false;
       }
       const paragraphs = at === null ? null : paragraphsAt(at);
       if (paragraphs === null) {
-        this.owner.model.refuse(null, "range", at);
+        this.model.refuse(null, "range", at);
         return false;
       }
-      if (this.owner.model.outOfScope(at!)) {
-        this.owner.model.refuse(null, "outOfScope", at);
+      if (this.model.outOfScope(at!)) {
+        this.model.refuse(null, "outOfScope", at);
         return false;
       }
       const listed = listOf(paragraphs[0]) !== null;
-      if (
-        !this.owner.model.offers(
-          "data-odr-formats",
-          listed ? "level" : "indent",
-        )
-      ) {
-        this.owner.model.refuse(null, "unsupportedEdit", at);
+      if (!this.model.offers("data-odr-formats", listed ? "level" : "indent")) {
+        this.model.refuse(null, "unsupportedEdit", at);
         return false;
       }
       if (listed) {
@@ -509,7 +508,7 @@ export class Format extends Part<TextEditor> {
       style[property as TextToggle] =
         this.shownAt(at)[property as TextToggle] !== true;
     } else {
-      this.owner.model.refuse(null, "unsupportedEdit", at);
+      this.model.refuse(null, "unsupportedEdit", at);
       return false;
     }
     return this.format(style, at);
