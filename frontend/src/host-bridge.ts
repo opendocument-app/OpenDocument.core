@@ -6,6 +6,7 @@
 import type { Odr } from "../page-api";
 import { Installed } from "./lifecycle.ts";
 import { define } from "./odr.ts";
+import type { Page } from "./odr.ts";
 
 type Methods = Record<string, (...args: unknown[]) => unknown>;
 
@@ -277,7 +278,7 @@ class HostBridge extends Installed {
       });
   };
 
-  /// Replaces every callback, until the document ends.
+  /// Replaces every callback until the document ends.
   private forwardAll() {
     const send = this.send!;
     const odr = this.api;
@@ -318,13 +319,15 @@ class HostBridge extends Installed {
       });
     };
 
+    const forwarded = Object.assign({}, odr);
     this.context.own(() => {
-      const members = odr as unknown as Record<string, unknown>;
-      Object.keys(members)
-        .filter((name) => /^on[A-Z]/.test(name))
-        .forEach((name) => {
-          members[name] = (before as unknown as typeof members)[name];
-        });
+      (Object.keys(forwarded) as (keyof Page)[]).forEach((name) => {
+        const replaced = forwarded[name] !== before[name];
+        // one the host set since stays
+        if (replaced && odr[name] === forwarded[name]) {
+          Object.assign(odr, { [name]: before[name] });
+        }
+      });
     });
   }
 }

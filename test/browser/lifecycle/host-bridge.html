@@ -44,8 +44,11 @@
           posted,
         );
         check("in place of the callback", context.api.onReady !== before);
+        var later = function () {};
+        context.api.onPageChange = later;
         context.destroy();
         check("which destroy puts back", context.api.onReady === before);
+        check("but not over a later one", context.api.onPageChange === later);
         check("and takes the others off", !context.api.onZoomChange);
         check("nothing runs on", leaks.since(mark).length === 0, leaks.since(mark));
       });
