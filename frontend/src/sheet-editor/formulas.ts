@@ -49,6 +49,9 @@ export class Formulas {
       // one evaluator for every sheet of the page, and for the stream
       this.loading = this.sheet.editing.module()!.then(
         (module) => {
+          if (this.sheet.page.context.ended) {
+            return false;
+          }
           // nothing is computed yet, so the cells show what the file wrote
           evaluator.loaded(module, this.shownBooleanWords());
           this.repaint();
@@ -171,6 +174,11 @@ export class Formulas {
     });
   }
 
+  clearStale() {
+    this.stale.forEach((cell) => cell.classList.remove("odr-sheet-stale"));
+    this.stale = [];
+  }
+
   /// The marks follow the log, not the last write, so an undo takes back what
   /// it made stale and a save clears them with the log. A formula cell
   /// reading a marked one is marked too. Where the page computes, a marked
@@ -180,10 +188,7 @@ export class Formulas {
     const entries = this.moved(ops);
     markDependents(entries);
 
-    for (let j = 0; j < this.stale.length; ++j) {
-      this.stale[j].classList.remove("odr-sheet-stale");
-    }
-    this.stale = [];
+    this.clearStale();
 
     const marked = entries.filter((entry) => entry.marked);
     if (marked.length > 0) {

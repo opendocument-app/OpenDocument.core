@@ -31,10 +31,6 @@ export class Editors extends Part<SheetEditing> {
   /// moves what they name.
   readonly captureFormulas = this.onEach("captureFormulas");
 
-  setEditors(next: SheetEditor[]) {
-    this.all = next;
-  }
-
   editorOf(index: number) {
     for (let i = 0; i < this.all.length; ++i) {
       if (this.all[i].index() === index) {

@@ -187,11 +187,9 @@ export class SheetStrokes extends Part<SheetEditing> {
       );
       return true;
     }
-    const frame = Array.from(
-      this.context.findAll<HTMLElement>(
-        ".odr-sheet-shapes > .odr-stroke[data-odr-id]",
-      ),
-    ).find((one) => strokeId(one) === op.id);
+    const frame = this.context
+      .findAll(".odr-sheet-shapes > .odr-stroke[data-odr-id]")
+      .find((one) => strokeId(one) === op.id);
     if (frame === undefined) {
       return false;
     }

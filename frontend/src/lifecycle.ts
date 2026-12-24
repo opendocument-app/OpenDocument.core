@@ -40,7 +40,8 @@ export class Context {
   private readonly given: string[];
   private readonly cleanups = new Set<Stop>();
   private readonly kept = new WeakMap<Element, Set<string>>();
-  private ended = false;
+  /// Whether `destroy` ran, for what a promise still brings.
+  ended = false;
 
   constructor(root: HTMLElement, api: Page) {
     this.root = root;

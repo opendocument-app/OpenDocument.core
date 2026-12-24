@@ -27,7 +27,6 @@ export class EditedSheet {
     this.page = page;
     this.table = table;
     this.api = page.api.sheetFor(table)!;
-    page.context.own(() => this.outline(null));
     this.index = Number(table.getAttribute("data-odr-sheet") || 0);
     this.id = this.index;
     const stated = table.getAttribute("data-odr-cut");
@@ -49,7 +48,7 @@ export class EditedSheet {
   }
 
   /// The outline a refusal paints, so a host wiring nothing is not silent.
-  private outline(cell: HTMLElement | null) {
+  outline(cell: HTMLElement | null) {
     if (this.outlined !== null) {
       this.outlined.classList.remove("odr-sheet-refused");
     }

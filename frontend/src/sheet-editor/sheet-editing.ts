@@ -26,8 +26,9 @@ export class SheetEditing extends Installed {
 
   start() {
     this.context.own(() => {
+      // a cell taken here can mark others, on any sheet
       this.editors.onEach("finish")();
-      this.editors.onEach("close")();
+      this.editors.onEach("clearMarks")();
     });
     const tables = this.context.findAll<HTMLElement>(".odr-sheet");
     this.sheets.bindSheets(tables);
@@ -154,10 +155,8 @@ export class SheetEditing extends Installed {
       removeSheet: this.sheets.sheetGesture("removeSheet"),
       moveSheet: this.sheets.sheetGesture("moveSheet"),
       formats: () => {
-        return this.context.root.getAttribute("data-odr-sheet-styles") ===
-          "false"
-          ? []
-          : [
+        return this.values.styles
+          ? [
               "bold",
               "italic",
               "underline",
@@ -166,7 +165,8 @@ export class SheetEditing extends Installed {
               "fill",
               "size",
               "align",
-            ];
+            ]
+          : [];
       },
       supports: (gesture) => {
         if (/Sheet$/.test(gesture)) {
@@ -196,6 +196,4 @@ export class SheetEditing extends Installed {
       },
     });
   }
-
-  // STARTS: sheetEditing
 }

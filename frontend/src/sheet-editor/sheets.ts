@@ -28,13 +28,16 @@ export class Sheets extends Part<SheetEditing> {
 
   /// Gives every one of @p tables its editor.
   bindSheets(tables: HTMLElement[]) {
-    this.owner.editors.setEditors(
-      tables.map((table) => new SheetEditor(this.owner, table)),
-    );
-    this.owner.editors.all.forEach((editor) => {
-      this.owner.editors.ofTable.set(editor.sheet.table, editor);
+    this.owner.editors.all = tables.map((table, index) => {
+      const editor = new SheetEditor(this.owner, table);
+      this.owner.editors.ofTable.set(table, editor);
+      // a page of the whole workbook may have had its sheets moved
+      if (this.template !== null) {
+        editor.place(index);
+      }
+      this.nextId = Math.max(this.nextId, editor.id() + 1);
+      return editor;
     });
-    this.nextId = tables.length;
   }
 
   /// Whether the workbook takes a sheet op.
@@ -54,21 +57,19 @@ export class Sheets extends Part<SheetEditing> {
   /// position at that time.
   private followSheets() {
     this.api.followSheets();
-    this.owner.editors.setEditors(
-      this.api.sheets!.map((api, index) => {
-        let editor = this.owner.editors.ofTable.get(api.table);
-        if (editor === undefined) {
-          editor = new SheetEditor(this.owner, api.table);
-          this.owner.editors.ofTable.set(api.table, editor);
-          editor.setOptions(this.sheetOptions);
-          if (this.api.editing.isEnabled()) {
-            editor.enable();
-          }
+    this.owner.editors.all = this.api.sheets!.map((api, index) => {
+      let editor = this.owner.editors.ofTable.get(api.table);
+      if (editor === undefined) {
+        editor = new SheetEditor(this.owner, api.table);
+        this.owner.editors.ofTable.set(api.table, editor);
+        editor.setOptions(this.sheetOptions);
+        if (this.api.editing.isEnabled()) {
+          editor.enable();
         }
-        editor.place(index);
-        return editor;
-      }),
-    );
+      }
+      editor.place(index);
+      return editor;
+    });
   }
 
   private takeSheet(table: HTMLElement) {

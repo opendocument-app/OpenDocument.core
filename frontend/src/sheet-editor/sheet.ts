@@ -74,6 +74,10 @@ export class SheetEditor {
     return this.edited.index;
   }
 
+  id() {
+    return this.edited.id;
+  }
+
   place(index: number) {
     this.edited.index = index;
   }
@@ -96,6 +100,12 @@ export class SheetEditor {
 
   close() {
     this.overlay.close();
+  }
+
+  /// Takes the marks of the editor off the page.
+  clearMarks() {
+    this.formulas.clearStale();
+    this.edited.outline(null);
   }
 
   /// Applies another participant's @p op to this sheet; false where it cannot.

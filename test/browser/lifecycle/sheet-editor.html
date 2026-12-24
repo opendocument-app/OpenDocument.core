@@ -87,6 +87,44 @@
         check("and closes the editor", document.querySelector(".odr-sheet-editor") === null);
         open.remove();
 
+        open = sheets("f");
+        context = create(open);
+        context.api.editing.enable();
+        typed(context.api, "=1+");
+        context.destroy();
+        check("a formula refused on destroy leaves no outline", open.querySelector(".odr-sheet-refused") === null);
+        open.remove();
+
+        var stale = sheets("g");
+        var reader = stale.querySelectorAll("td")[2];
+        reader.setAttribute("data-odr-formula", "A1");
+        reader.setAttribute("data-odr-reads", "0,0,0,0,0");
+        context = create(stale);
+        context.api.editing.enable();
+        typed(context.api, "7");
+        context.api.editing.disable();
+        check("marks what an edit made stale", reader.classList.contains("odr-sheet-stale"));
+        context.destroy();
+        check("and takes the mark away on destroy", !reader.classList.contains("odr-sheet-stale"));
+        stale.remove();
+
+        var moved = sheets("h");
+        Array.from(moved.children).forEach(function (table, i) {
+          table.setAttribute("data-odr-sheet-name", "h" + i);
+        });
+        moved.insertAdjacentHTML("beforeend", '<template class="odr-sheet-template">' + sheet(0, "new") + "</template>");
+        context = create(moved);
+        context.api.editing.enable();
+        check("moves a sheet", context.api.editing.moveSheet({ sheet: 0, index: 1 }));
+        context.destroy();
+        context = create(moved);
+        context.api.editing.enable();
+        typed(context.api, "6");
+        context.api.editing.disable();
+        check("a moved sheet is named by its place", ops(context.api)[0].sheet === 0, ops(context.api));
+        context.destroy();
+        moved.remove();
+
         var english = sheets("d");
         var german = sheets("e");
         german.setAttribute("data-odr-locale", "de");
@@ -101,6 +139,27 @@
         check("a log stays in its document", ops(first).length === 0 && ops(second).length === 1);
         first.editing.undo();
         check("and an undo", ops(second).length === 1);
+
+        // the page loads the module once, so this comes last
+        var late = sheets("i");
+        late.setAttribute("data-odr-formula-syntax", "ooxml");
+        var arrive;
+        var errors = [];
+        window.addEventListener("unhandledrejection", function (event) {
+          errors.push(String(event.reason));
+          event.preventDefault();
+        });
+        window.createOdrPage = function () {
+          return new Promise(function (resolve) { arrive = resolve; });
+        };
+        context = create(late);
+        context.api.editing.enable();
+        var loaded = context.api.editing.loadFormulas();
+        context.destroy();
+        arrive({ booleanWords: function () { return ["", ""]; } });
+        check("a module that comes after destroy computes nothing", (await loaded.catch(String)) === false);
+        await wait(30);
+        check("and fails nowhere", errors.length === 0, errors);
       });
     </script>
   </body>
