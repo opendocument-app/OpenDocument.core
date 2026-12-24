@@ -14,3 +14,4 @@ it does so again on the same root.
 - `viewport.html`: `viewport.js`, with pages, one page at a time, and chunks.
 - `pagination.html`: `document-view.js` and `pagination.js`.
 - `spreadsheet.html`: `spreadsheet.js`, with the pin, the grid and a sort.
+- `editing.html`: `editing.js`, with an editor of the check, and a session.

@@ -24,8 +24,13 @@ function setOrRemove(element: Element, name: string, value: string | null) {
   }
 }
 
+let contexts = 0;
+
 /// One document. A feature registers here what must not outlive it.
 export class Context {
+  /// Tells the document apart in what a page has one of, such as the names of
+  /// its highlights.
+  readonly id = ++contexts;
   readonly root: HTMLElement;
   /// What the host calls.
   readonly api: Page;
@@ -53,6 +58,16 @@ export class Context {
   takesKeys(name: KeyClass): boolean {
     const taken = this.root.getAttribute("data-odr-keyboard") || "";
     return taken.split(" ").indexOf(name) !== -1;
+  }
+
+  /// A selector of what is in the document, for the rules a script writes; empty
+  /// where that is the whole page.
+  scope(): string {
+    if (this.whole) {
+      return "";
+    }
+    this.setAttribute(this.root, "data-odr-document", String(this.id));
+    return `[data-odr-document="${this.id}"] `;
   }
 
   /// What carries the css variables of the document.

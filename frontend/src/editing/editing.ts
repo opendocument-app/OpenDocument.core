@@ -1,414 +1,444 @@
 // `odr.editing`: the editing mode, generic over the formats. A format's editor
 // attaches to it. See `docs/design/editing.md` decisions 9 to 12.
 
-import { odr } from "../odr.ts";
-import { automaticColor, documentColors } from "./colors.ts";
-import { connection } from "./connection.ts";
-import {
-  ask,
-  changed,
-  delegate,
-  editors,
-  operations,
-  tell,
-} from "./editors.ts";
-import { fire, refuse } from "./host.ts";
-import { disable, editable, editing, enable } from "./mode.ts";
 import { loadModule, runsModule } from "./module.ts";
-import { getTool, setPen, setTool, strokes } from "./pen.ts";
-import { follow, listPeers, movePeers, schedulePresence } from "./presence.ts";
 import { inverseOf, sentLog } from "./sent-log.ts";
-import { connect, disconnect, receive, submit } from "./streaming.ts";
 import { strokeFrame } from "./strokes.ts";
 import { characterOffset, insertedText, textDifference } from "./text.ts";
+import { Installed } from "../lifecycle.ts";
+import { Colors } from "./colors.ts";
+import { Connection } from "./connection.ts";
+import { Editors } from "./editors.ts";
+import { Host } from "./host.ts";
+import { Mode } from "./mode.ts";
+import { Pen } from "./pen.ts";
+import { Presence } from "./presence.ts";
+import { Streaming } from "./streaming.ts";
 
-const body = document.body;
+export class EditingMode extends Installed {
+  private readonly body = this.context.root;
+  readonly colors = new Colors(this);
+  readonly connection = new Connection(this);
+  readonly editors = new Editors(this);
+  readonly host = new Host(this);
+  readonly mode = new Mode(this);
+  readonly pen = new Pen(this);
+  readonly presence = new Presence(this);
+  readonly streaming = new Streaming(this);
 
-odr.editing = {
-  sentLog(invert, apply) {
-    return sentLog(invert, apply, movePeers);
-  },
-  inverseOf,
-  insertedText,
-  automaticColor,
-  textDifference,
-  characterOffset,
-  enable,
-  disable,
-  isEnabled() {
-    return editing;
-  },
-  /// Whether `enable` would succeed.
-  isEditable() {
-    return editable;
-  },
-  /// What an empty frame on a slide or drawing page shows while editing,
-  /// "Add text" until `HtmlConfig` or a host says otherwise; an empty string
-  /// shows nothing.
-  setFramePrompt(text) {
-    body.style.setProperty("--odr-frame-prompt", JSON.stringify(String(text)));
-  },
-  /// `paragraph` or `document`, as `<body>` states it. Read per edit, so a
-  /// host can widen it without a render.
-  scope() {
-    return body.getAttribute("data-odr-editing-scope") === "paragraph"
-      ? "paragraph"
-      : "document";
-  },
-
-  /// Registers an editor; only `operations` is required. Its `supports` says
-  /// which of its gestures this page has no use for.
-  attach(editor) {
-    editors.push(editor);
-    if (editing && typeof editor.enable === "function") {
-      editor.enable();
+  /// The undo chord. A form field keeps its own text undo, and a key no editor
+  /// took is left to the browser.
+  private readonly chordKey = (event: KeyboardEvent) => {
+    if (
+      !this.mode.editing ||
+      event.altKey ||
+      !(event.ctrlKey || event.metaKey)
+    ) {
+      return;
     }
-  },
-
-  documentColors,
-
-  /// Whether this page takes @p gesture, the name of a call below, such as
-  /// `"format"` or `"insertTextBox"`. What is selected can still refuse it.
-  supports(gesture) {
-    if (!editable) {
-      return false;
+    const target = event.target as Element | null;
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+      return;
     }
-    if (gesture === "setTool") {
-      return strokes() !== null && strokes()!.offered();
+    const chord = event.key.toLowerCase();
+    if (chord !== "z" && chord !== "y") {
+      return;
     }
-    for (let i = editors.length - 1; i >= 0; --i) {
-      if (typeof editors[i][gesture] === "function") {
-        return !editors[i].supports || editors[i].supports!(gesture);
-      }
+    const taken =
+      chord === "y" || event.shiftKey
+        ? this.api.editing.redo()
+        : this.api.editing.undo();
+    if (taken) {
+      event.stopPropagation();
+      event.preventDefault();
     }
-    return false;
-  },
+  };
 
-  /// The keys `format` takes here; empty where none.
-  formats() {
-    if (editable) {
-      for (let i = editors.length - 1; i >= 0; --i) {
-        if (typeof editors[i].formats === "function") {
-          return editors[i].formats!();
-        }
-      }
-    }
-    return [];
-  },
-
-  /// Formats the selection in a `FormatStyle` of `page-api.d.ts`; false if
-  /// refused.
-  format(style) {
-    return delegate("format", style);
-  },
-
-  /// Moves the selected paragraphs half an inch in, or `out`; items of a
-  /// list a level. False where refused.
-  shiftIndent(out) {
-    return delegate("shiftIndent", out === true);
-  },
-
-  /// Flips a `ToggleProperty` on the selection; a mixed one turns on. On a
-  /// collapsed caret at a word boundary the mark waits for the next typed
-  /// text, and `onSelectionChange` shows it meanwhile.
-  toggle(property) {
-    return delegate("toggle", property);
-  },
-
-  /// Inserts as many rows as the selection spans, `"above"` it (the
-  /// default) or `"below"` it. False where refused.
-  insertRows(where) {
-    return delegate("insertRows", where);
-  },
-
-  /// The names of the layouts `insertSlide` counts; empty where none.
-  slideLayouts() {
-    return Array.from(
-      document.querySelectorAll("template.odr-slide-template"),
-      (template) => template.getAttribute("data-odr-name")!,
-    );
-  },
-
-  /// Inserts a slide of the `layout`-th layout (0) at `index`, else after
-  /// the selected slide, else last. False where refused.
-  insertSlide(request) {
-    return delegate("insertSlide", request || {});
-  },
-
-  /// Inserts a text box on the `page`-th page, else the selected one, else
-  /// the current one; `x`, `y`, `width`, `height` in cm, mm, in, pt, pc or
-  /// px, or none of them for the middle of the page. False where refused.
-  insertTextBox(request) {
-    return delegate("insertTextBox", request || {});
-  },
-
-  /// Inserts a picture: `data` base64 of at most 10 MiB, `type`
-  /// `image/png`, `image/jpeg` or `image/gif`, `width` and `height` as
-  /// `insertTextBox` takes them. On a slide or drawing page it goes on the
-  /// `page`-th page, else the selected one, at `x` and `y`, else in the
-  /// middle; in text, at the caret. False where refused.
-  insertImage(request) {
-    return delegate("insertImage", request || {});
-  },
-
-  /// Arms "pen", which draws on the pages, or "eraser", which takes each
-  /// drawn line it touches whole, the file's too; null for neither. A line,
-  /// and what one pass erases, is one undo step. False where refused, as for
-  /// a document without pages.
-  setTool(next) {
-    return setTool(next === undefined ? null : next);
-  },
-  getTool,
-  /// What the pen draws with: `color` as `#rrggbb` (`#1a73e8`) and `width`,
-  /// a CSS length in a fixed unit (`2pt`); one left out stays. False, and
-  /// nothing changed, where it is neither.
-  setPen,
-  strokeFrame,
-
-  /// Inserts a comment holding `text`, one line without tabs, by `author`,
-  /// dated now, at the caret of a text page, or after what is selected.
-  /// Its text then edits in its popover; the selection or Backspace takes
-  /// it away. False where refused.
-  insertComment(request) {
-    return delegate("insertComment", request || {});
-  },
-
-  /// Inserts a table of `rows` by `columns` (2 by 2) at the caret in the
-  /// body: before the paragraph the caret opens, else splitting it there.
-  /// False where refused.
-  insertTable(request) {
-    return delegate("insertTable", request || {});
-  },
-
-  /// Inserts `count` (1) rows above the caret's cell, below it with
-  /// `after`. A merge the new rows fall into grows over them. False where
-  /// refused.
-  insertTableRow(request) {
-    return delegate("insertTableRow", request || {});
-  },
-
-  /// Removes the rows the caret's cell spans; refused where a merge starts
-  /// in them and reaches past, or they are all the table has. A delete
-  /// cannot be taken back once the page is connected.
-  removeTableRow() {
-    return delegate("removeTableRow");
-  },
-
-  /// `insertTableRow` for columns, left of the caret's cell or right of it
-  /// with `after`.
-  insertTableColumn(request) {
-    return delegate("insertTableColumn", request || {});
-  },
-
-  /// `removeTableRow` for columns.
-  removeTableColumn() {
-    return delegate("removeTableColumn");
-  },
-
-  /// Removes the `page`-th slide, else the selected one, else the current
-  /// one. False where refused.
-  removeSlide(request) {
-    return delegate("removeSlide", request || {});
-  },
-
-  /// Puts the `page`-th slide, else the selected one, else the current one,
-  /// at `index` among the slides, counted after the move, or `by` places
-  /// from where it is, negative towards the first. False where refused.
-  moveSlide(request) {
-    return delegate("moveSlide", request || {});
-  },
-
-  /// The index of the slide that `removeSlide`, `moveSlide` and
-  /// `insertSlide` take without one: the selected one while any of it is in
-  /// the viewport, else the current one. Null where there is none.
-  currentSlide() {
-    for (let i = editors.length - 1; i >= 0; --i) {
-      if (typeof editors[i].currentSlide === "function") {
-        return editors[i].currentSlide!();
-      }
-    }
-    return null;
-  },
-
-  /// Removes the table the caret is in, with the frame it is all of. False
-  /// where refused.
-  removeTable() {
-    return delegate("removeTable", {});
-  },
-
-  /// The names of the workbook's sheets, in order; empty where the page does
-  /// not hold them all.
-  sheetNames() {
-    return document.querySelector("template.odr-sheet-template") === null
-      ? []
-      : Array.from(document.querySelectorAll(".odr-sheet"), (sheet) =>
-          sheet.getAttribute("data-odr-sheet-name")!,
-        );
-  },
-
-  /// Inserts an empty sheet at `index`, else after the one shown, named
-  /// `name`, else by its number. False where refused.
-  insertSheet(request) {
-    return delegate("insertSheet", request || {});
-  },
-
-  /// Removes the `sheet`-th sheet, else the one shown. False where refused.
-  removeSheet(request) {
-    return delegate("removeSheet", request || {});
-  },
-
-  /// Puts the `sheet`-th sheet, else the one shown, at `index` among the
-  /// sheets, counted after the move. False where refused.
-  moveSheet(request) {
-    return delegate("moveSheet", request || {});
-  },
-
-  /// Removes the rows the selection spans. False where refused.
-  deleteRows() {
-    return delegate("deleteRows");
-  },
-
-  /// Inserts as many columns as the selection spans, `"left"` of it (the
-  /// default) or `"right"` of it. False where refused.
-  insertColumns(where) {
-    return delegate("insertColumns", where);
-  },
-
-  /// Removes the columns the selection spans. False where refused.
-  deleteColumns() {
-    return delegate("deleteColumns");
-  },
-
-  /// The style the selection shows, a key per property the covered runs
-
-  /// agree on; raised by an editor as the selection moves.
-  selectionChanged(style) {
-    fire("onSelectionChange", style);
-  },
-
-  refuse,
-
-  /// The cells the edits so far left computing an old input. Raised
-  /// whenever the set changes, which an undo does too.
-  stale(detail) {
-    fire("onCellsStale", detail);
-  },
-
-  /// The log a host's save button reads; an editor calls it when its log
-  /// moved.
-  changed,
-
-  /// The envelope a host hands to `Document::edit` before saving. The
-  /// version is what the library takes; a check page asserts it, because
-  /// nothing else here would notice the two drifting apart.
-  getOperations() {
-    let ops = operations();
-    editors.forEach((editor) => {
-      if (editor.pending !== undefined) {
-        ops = ops.concat(editor.pending());
-      }
+  start() {
+    this.host.start();
+    this.pen.start();
+    this.presence.start();
+    this.context.own(() => {
+      this.streaming.disconnect();
+      this.mode.disable();
     });
-    return JSON.stringify({ version: 3, ops });
-  },
 
-  /// False where no editor has an edit to take back.
-  undo() {
-    return ask("undo");
-  },
-  redo() {
-    return ask("redo");
-  },
+    this.api.editing = {
+      sentLog: (invert, apply) => {
+        return sentLog(invert, apply, this.presence.movePeers);
+      },
+      inverseOf,
+      insertedText,
+      automaticColor: this.colors.automaticColor,
+      textDifference,
+      characterOffset,
+      enable: this.mode.enable,
+      disable: this.mode.disable,
+      isEnabled: () => {
+        return this.mode.editing;
+      },
+      /// Whether `enable` would succeed.
+      isEditable: () => {
+        return this.mode.editable;
+      },
+      /// What an empty frame on a slide or drawing page shows while editing,
+      /// "Add text" until `HtmlConfig` or a host says otherwise; an empty string
+      /// shows nothing.
+      setFramePrompt: (text) => {
+        this.context.setStyle(
+          this.body,
+          "--odr-frame-prompt",
+          JSON.stringify(String(text)),
+        );
+      },
+      /// `paragraph` or `document`, as `<body>` states it. Read per edit, so a
+      /// host can widen it without a render.
+      scope: () => {
+        return this.body.getAttribute("data-odr-editing-scope") === "paragraph"
+          ? "paragraph"
+          : "document";
+      },
 
-  /// The host saved: every editor's log resets and undo starts over.
-  committed() {
-    tell("committed");
-    odr.editing.changed();
-  },
+      /// Registers an editor; only `operations` is required. Its `supports` says
+      /// which of its gestures this page has no use for.
+      attach: (editor) => {
+        this.editors.all.push(editor);
+        if (this.mode.editing && typeof editor.enable === "function") {
+          editor.enable();
+        }
+      },
 
-  /// Streams every local transaction to @p host's `submit` as the page
-  /// applies it, instead of only recording it. Without a `submit` it goes
-  /// to `odr.onTransaction`, and a presence update to `odr.onPresence`,
-  /// which the host bridge carries as `transaction` and `presence`
-  /// messages. `client` names this page's created ids,
-  /// `revision` is the session's revision the page was rendered at.
-  connect,
+      documentColors: this.colors.documentColors,
 
-  /// Called by an editor whose selection moved where the browser's does
-  /// not follow, as a sheet's pin: a host hears of it as of any other.
-  selectionMoved() {
-    schedulePresence();
-  },
+      /// Whether this page takes @p gesture, the name of a call below, such as
+      /// `"format"` or `"insertTextBox"`. What is selected can still refuse it.
+      supports: (gesture) => {
+        if (!this.mode.editable) {
+          return false;
+        }
+        if (gesture === "setTool") {
+          return this.pen.strokes() !== null && this.pen.strokes()!.offered();
+        }
+        for (let i = this.editors.all.length - 1; i >= 0; --i) {
+          if (typeof this.editors.all[i][gesture] === "function") {
+            return (
+              !this.editors.all[i].supports ||
+              this.editors.all[i].supports!(gesture)
+            );
+          }
+        }
+        return false;
+      },
 
-  /// The other participants a host told of, `{client, name, color,
-  /// selection}`, their selections where this page shows them now.
-  peers: listPeers,
+      /// The keys `format` takes here; empty where none.
+      formats: () => {
+        if (this.mode.editable) {
+          for (let i = this.editors.all.length - 1; i >= 0; --i) {
+            if (typeof this.editors.all[i].formats === "function") {
+              return this.editors.all[i].formats!();
+            }
+          }
+        }
+        return [];
+      },
 
-  /// Keeps @p client's selection in view as it moves; null stops.
-  follow,
+      /// Formats the selection in a `FormatStyle` of `page-api.d.ts`; false if
+      /// refused.
+      format: (style) => {
+        return this.editors.delegate("format", style);
+      },
 
-  /// Whether the page computes with its wasm module: false where it carries
-  /// none, or where the browser is older than Chrome 74.
-  hasModule: runsModule,
+      /// Moves the selected paragraphs half an inch in, or `out`; items of a
+      /// list a level. False where refused.
+      shiftIndent: (out) => {
+        return this.editors.delegate("shiftIndent", out === true);
+      },
 
-  /// The page's wasm module, which holds the formula evaluator and the op
-  /// transform: a promise, loaded on first ask, or null where
-  /// `hasModule()` is false.
-  module: loadModule,
+      /// Flips a `ToggleProperty` on the selection; a mixed one turns on. On a
+      /// collapsed caret at a word boundary the mark waits for the next typed
+      /// text, and `onSelectionChange` shows it meanwhile.
+      toggle: (property) => {
+        return this.editors.delegate("toggle", property);
+      },
 
-  /// Goes back to recording only; what is still unanswered stays applied.
-  disconnect,
+      /// Inserts as many rows as the selection spans, `"above"` it (the
+      /// default) or `"below"` it. False where refused.
+      insertRows: (where) => {
+        return this.editors.delegate("insertRows", where);
+      },
 
-  isConnected() {
-    return connection !== null;
-  },
+      /// The names of the layouts `insertSlide` counts; empty where none.
+      slideLayouts: () => {
+        return Array.from(
+          this.context.findAll("template.odr-slide-template"),
+          (template) => template.getAttribute("data-odr-name")!,
+        );
+      },
 
-  /// The revision of the session the page last heard of.
-  revision() {
-    return connection === null ? null : connection.revision;
-  },
+      /// Inserts a slide of the `layout`-th layout (0) at `index`, else after
+      /// the selected slide, else last. False where refused.
+      insertSlide: (request) => {
+        return this.editors.delegate("insertSlide", request || {});
+      },
 
-  /// Called by an editor with the ops of a step it applied; answers the id
-  /// of the transaction they travel in, null where nothing is connected.
-  submit,
+      /// Inserts a text box on the `page`-th page, else the selected one, else
+      /// the current one; `x`, `y`, `width`, `height` in cm, mm, in, pt, pc or
+      /// px, or none of them for the middle of the page. False where refused.
+      insertTextBox: (request) => {
+        return this.editors.delegate("insertTextBox", request || {});
+      },
 
-  /// What the host pushes, as an object or its JSON: `ack` of the
-  /// transaction in flight with the session's revision, `refuse` of it, or
-  /// a `transaction` another participant made. False for one the page
-  /// cannot take, which ends the connection.
-  receive,
-};
+      /// Inserts a picture: `data` base64 of at most 10 MiB, `type`
+      /// `image/png`, `image/jpeg` or `image/gif`, `width` and `height` as
+      /// `insertTextBox` takes them. On a slide or drawing page it goes on the
+      /// `page`-th page, else the selected one, at `x` and `y`, else in the
+      /// middle; in text, at the caret. False where refused.
+      insertImage: (request) => {
+        return this.editors.delegate("insertImage", request || {});
+      },
 
-if (body.hasAttribute("data-odr-frame-prompt")) {
-  odr.editing.setFramePrompt(body.getAttribute("data-odr-frame-prompt")!);
-}
+      /// Arms "pen", which draws on the pages, or "eraser", which takes each
+      /// drawn line it touches whole, the file's too; null for neither. A line,
+      /// and what one pass erases, is one undo step. False where refused, as for
+      /// a document without pages.
+      setTool: (next) => {
+        return this.pen.setTool(next === undefined ? null : next);
+      },
+      getTool: this.pen.getTool,
+      /// What the pen draws with: `color` as `#rrggbb` (`#1a73e8`) and `width`,
+      /// a CSS length in a fixed unit (`2pt`); one left out stays. False, and
+      /// nothing changed, where it is neither.
+      setPen: this.pen.setPen,
+      strokeFrame,
 
-/// The name the apps and the wasm package call. Same envelope.
-odr.generateDiff = function () {
-  return odr.editing.getOperations();
-};
+      /// Inserts a comment holding `text`, one line without tabs, by `author`,
+      /// dated now, at the caret of a text page, or after what is selected.
+      /// Its text then edits in its popover; the selection or Backspace takes
+      /// it away. False where refused.
+      insertComment: (request) => {
+        return this.editors.delegate("insertComment", request || {});
+      },
 
-/// The undo chord. A form field keeps its own text undo, and a key no editor
-/// took is left to the browser.
-function chordKey(event: KeyboardEvent) {
-  if (!editing || event.altKey || !(event.ctrlKey || event.metaKey)) {
-    return;
+      /// Inserts a table of `rows` by `columns` (2 by 2) at the caret in the
+      /// body: before the paragraph the caret opens, else splitting it there.
+      /// False where refused.
+      insertTable: (request) => {
+        return this.editors.delegate("insertTable", request || {});
+      },
+
+      /// Inserts `count` (1) rows above the caret's cell, below it with
+      /// `after`. A merge the new rows fall into grows over them. False where
+      /// refused.
+      insertTableRow: (request) => {
+        return this.editors.delegate("insertTableRow", request || {});
+      },
+
+      /// Removes the rows the caret's cell spans; refused where a merge starts
+      /// in them and reaches past, or they are all the table has. A delete
+      /// cannot be taken back once the page is connected.
+      removeTableRow: () => {
+        return this.editors.delegate("removeTableRow");
+      },
+
+      /// `insertTableRow` for columns, left of the caret's cell or right of it
+      /// with `after`.
+      insertTableColumn: (request) => {
+        return this.editors.delegate("insertTableColumn", request || {});
+      },
+
+      /// `removeTableRow` for columns.
+      removeTableColumn: () => {
+        return this.editors.delegate("removeTableColumn");
+      },
+
+      /// Removes the `page`-th slide, else the selected one, else the current
+      /// one. False where refused.
+      removeSlide: (request) => {
+        return this.editors.delegate("removeSlide", request || {});
+      },
+
+      /// Puts the `page`-th slide, else the selected one, else the current one,
+      /// at `index` among the slides, counted after the move, or `by` places
+      /// from where it is, negative towards the first. False where refused.
+      moveSlide: (request) => {
+        return this.editors.delegate("moveSlide", request || {});
+      },
+
+      /// The index of the slide that `removeSlide`, `moveSlide` and
+      /// `insertSlide` take without one: the selected one while any of it is in
+      /// the viewport, else the current one. Null where there is none.
+      currentSlide: () => {
+        for (let i = this.editors.all.length - 1; i >= 0; --i) {
+          if (typeof this.editors.all[i].currentSlide === "function") {
+            return this.editors.all[i].currentSlide!();
+          }
+        }
+        return null;
+      },
+
+      /// Removes the table the caret is in, with the frame it is all of. False
+      /// where refused.
+      removeTable: () => {
+        return this.editors.delegate("removeTable", {});
+      },
+
+      /// The names of the workbook's sheets, in order; empty where the page does
+      /// not hold them all.
+      sheetNames: () => {
+        return this.context.find("template.odr-sheet-template") === null
+          ? []
+          : Array.from(this.context.findAll(".odr-sheet"), (sheet) =>
+              sheet.getAttribute("data-odr-sheet-name")!,
+            );
+      },
+
+      /// Inserts an empty sheet at `index`, else after the one shown, named
+      /// `name`, else by its number. False where refused.
+      insertSheet: (request) => {
+        return this.editors.delegate("insertSheet", request || {});
+      },
+
+      /// Removes the `sheet`-th sheet, else the one shown. False where refused.
+      removeSheet: (request) => {
+        return this.editors.delegate("removeSheet", request || {});
+      },
+
+      /// Puts the `sheet`-th sheet, else the one shown, at `index` among the
+      /// sheets, counted after the move. False where refused.
+      moveSheet: (request) => {
+        return this.editors.delegate("moveSheet", request || {});
+      },
+
+      /// Removes the rows the selection spans. False where refused.
+      deleteRows: () => {
+        return this.editors.delegate("deleteRows");
+      },
+
+      /// Inserts as many columns as the selection spans, `"left"` of it (the
+      /// default) or `"right"` of it. False where refused.
+      insertColumns: (where) => {
+        return this.editors.delegate("insertColumns", where);
+      },
+
+      /// Removes the columns the selection spans. False where refused.
+      deleteColumns: () => {
+        return this.editors.delegate("deleteColumns");
+      },
+
+      /// The style the selection shows, a key per property the covered runs
+
+      /// agree on; raised by an editor as the selection moves.
+      selectionChanged: (style) => {
+        this.host.fire("onSelectionChange", style);
+      },
+
+      refuse: this.host.refuse,
+
+      /// The cells the edits so far left computing an old input. Raised
+      /// whenever the set changes, which an undo does too.
+      stale: (detail) => {
+        this.host.fire("onCellsStale", detail);
+      },
+
+      /// The log a host's save button reads; an editor calls it when its log
+      /// moved.
+      changed: this.editors.changed,
+
+      /// The envelope a host hands to `Document::edit` before saving. The
+      /// version is what the library takes; a check page asserts it, because
+      /// nothing else here would notice the two drifting apart.
+      getOperations: () => {
+        let ops = this.editors.operations();
+        this.editors.all.forEach((editor) => {
+          if (editor.pending !== undefined) {
+            ops = ops.concat(editor.pending());
+          }
+        });
+        return JSON.stringify({ version: 3, ops });
+      },
+
+      /// False where no editor has an edit to take back.
+      undo: () => {
+        return this.editors.ask("undo");
+      },
+      redo: () => {
+        return this.editors.ask("redo");
+      },
+
+      /// The host saved: every editor's log resets and undo starts over.
+      committed: () => {
+        this.editors.tell("committed");
+        this.api.editing.changed();
+      },
+
+      /// Streams every local transaction to @p host's `submit` as the page
+      /// applies it, instead of only recording it. Without a `submit` it goes
+      /// to `odr.onTransaction`, and a presence update to `odr.onPresence`,
+      /// which the host bridge carries as `transaction` and `presence`
+      /// messages. `client` names this page's created ids,
+      /// `revision` is the session's revision the page was rendered at.
+      connect: this.streaming.connect,
+
+      /// Called by an editor whose selection moved where the browser's does
+      /// not follow, as a sheet's pin: a host hears of it as of any other.
+      selectionMoved: () => {
+        this.presence.schedulePresence();
+      },
+
+      /// The other participants a host told of, `{client, name, color,
+      /// selection}`, their selections where this page shows them now.
+      peers: this.presence.listPeers,
+
+      /// Keeps @p client's selection in view as it moves; null stops.
+      follow: this.presence.follow,
+
+      /// Whether the page computes with its wasm module: false where it carries
+      /// none, or where the browser is older than Chrome 74.
+      hasModule: runsModule,
+
+      /// The page's wasm module, which holds the formula evaluator and the op
+      /// transform: a promise, loaded on first ask, or null where
+      /// `hasModule()` is false.
+      module: loadModule,
+
+      /// Goes back to recording only; what is still unanswered stays applied.
+      disconnect: this.streaming.disconnect,
+
+      isConnected: () => {
+        return this.connection.session !== null;
+      },
+
+      /// The revision of the session the page last heard of.
+      revision: () => {
+        return this.connection.session === null
+          ? null
+          : this.connection.session.revision;
+      },
+
+      /// Called by an editor with the ops of a step it applied; answers the id
+      /// of the transaction they travel in, null where nothing is connected.
+      submit: this.streaming.submit,
+
+      /// What the host pushes, as an object or its JSON: `ack` of the
+      /// transaction in flight with the session's revision, `refuse` of it, or
+      /// a `transaction` another participant made. False for one the page
+      /// cannot take, which ends the connection.
+      receive: this.streaming.receive,
+    };
+
+    if (this.body.hasAttribute("data-odr-frame-prompt")) {
+      this.api.editing.setFramePrompt(
+        this.body.getAttribute("data-odr-frame-prompt")!,
+      );
+    }
+
+    /// The name the apps and the wasm package call. Same envelope.
+    this.api.generateDiff = () => {
+      return this.api.editing.getOperations();
+    };
+
+    if (this.context.takesKeys("shortcuts")) {
+      this.context.listen(document, "keydown", this.chordKey, true);
+    }
   }
-  const target = event.target as Element | null;
-  if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
-    return;
-  }
-  const chord = event.key.toLowerCase();
-  if (chord !== "z" && chord !== "y") {
-    return;
-  }
-  const taken =
-    chord === "y" || event.shiftKey ? odr.editing.redo() : odr.editing.undo();
-  if (taken) {
-    event.stopPropagation();
-    event.preventDefault();
-  }
-}
-
-if (odr.takesKeys("shortcuts")) {
-  document.addEventListener("keydown", chordKey, true);
 }
