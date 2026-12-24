@@ -5,7 +5,7 @@ import type { Pagination } from "./pagination.ts";
 
 export class Clipboard extends Part<Pagination> {
   readonly copy = (event: ClipboardEvent): true | undefined => {
-    const s = window.getSelection();
+    const s = this.context.selection();
     if (!this.owner.flow.active || !s || s.isCollapsed || !event.clipboardData)
       return;
     const selected = this.owner.view.inputRange(s.getRangeAt(0));

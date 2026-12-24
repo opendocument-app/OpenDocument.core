@@ -26,4 +26,6 @@ it does so again on the same root.
 - `host-bridge.html`: `host-bridge.js`, which only the document on `<body>` has.
 - `create.html`: `odr.create` and `destroy` as a host calls them, with every script
   of a text and with a chunk that loads.
+- `two.html`: two texts, two sheets and two presentations side by side: whose a key,
+  a copy, a link and a show is.
 - `home.html`: the document a page creates itself, destroyed and created again.

@@ -37,13 +37,15 @@ export class Context {
   /// What the features share beside it.
   readonly parts = {} as Parts;
 
+  private readonly registry: Registry;
   private readonly given: string[];
   private readonly cleanups = new Set<Stop>();
   private readonly kept = new WeakMap<Element, Set<string>>();
   /// Whether `destroy` ran, for what a promise still brings.
   ended = false;
 
-  constructor(root: HTMLElement, api: Page) {
+  constructor(root: HTMLElement, api: Page, registry: Registry) {
+    this.registry = registry;
     this.root = root;
     this.api = api;
     api.destroy = () => this.destroy();
@@ -79,6 +81,63 @@ export class Context {
 
   has(node: Node | null) {
     return this.root.contains(node);
+  }
+
+  /// Whether a press on @p target is about this document: one in it, or on the
+  /// canvas around it.
+  reaches(target: EventTarget | null) {
+    return (
+      this.whole ||
+      !(target instanceof Node) ||
+      this.root.contains(target) ||
+      target.contains(this.root)
+    );
+  }
+
+  /// Whether a key, or a copy, is this document's: the focus is in it, or
+  /// nowhere and it is the one last used.
+  hasKeys(event: Event) {
+    const target = event.target;
+    return (
+      this.whole ||
+      (target instanceof Node && this.root.contains(target)) ||
+      (this.reaches(target) && this.registry.lastUsed() === this)
+    );
+  }
+
+  listenToKeys(
+    listener: (event: KeyboardEvent) => void,
+    options?: AddEventListenerOptions | boolean,
+  ): Stop {
+    return this.listen(
+      document,
+      "keydown",
+      (event) => {
+        if (this.hasKeys(event)) {
+          listener(event);
+        }
+      },
+      options,
+    );
+  }
+
+  /// The selection of the window, null where another document holds it.
+  selection(): Selection | null {
+    const selection = window.getSelection();
+    return selection === null ||
+      this.whole ||
+      selection.anchorNode === null ||
+      (this.has(selection.anchorNode) && this.has(selection.focusNode))
+      ? selection
+      : null;
+  }
+
+  /// Leaves nothing selected in the document.
+  deselect() {
+    const selection = this.selection();
+    if (selection !== null) {
+      selection.removeAllRanges();
+    }
   }
 
   find<T extends Element = HTMLElement>(selector: string): T | null {
@@ -284,6 +343,12 @@ export class Part<Owner extends Installed> extends Installed {
 export class Registry {
   private readonly features: Feature[] = [];
   private readonly contexts = new Set<Context>();
+  private used: Context | null = null;
+
+  /// The document the reader pressed or focused last, else the first.
+  lastUsed(): Context | undefined {
+    return this.used || this.contexts.values().next().value;
+  }
 
   /// A document that is there already takes the feature at once. A script that
   /// runs again changes nothing.
@@ -301,10 +366,20 @@ export class Registry {
         throw new Error("the root is in a document already, or around one");
       }
     });
-    const context = new Context(root, api);
+    const context = new Context(root, api, this);
     this.contexts.add(context);
     // the last to run, once every feature has let go of the root
-    context.own(() => this.contexts.delete(context));
+    context.own(() => {
+      this.contexts.delete(context);
+      if (this.used === context) {
+        this.used = null;
+      }
+    });
+    const use = () => {
+      this.used = context;
+    };
+    context.listen(root, "pointerdown", use, true);
+    context.listen(root, "focusin", use, true);
     try {
       this.features.forEach((feature) => feature.install(context));
     } catch (error) {

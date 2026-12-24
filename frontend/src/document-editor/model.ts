@@ -252,19 +252,6 @@ export function indentOf(paragraph: Element) {
   return pixels(window.getComputedStyle(paragraph).marginLeft, 0);
 }
 
-/// The page the selection starts in, or null.
-export function selectedPage() {
-  const selection = window.getSelection();
-  if (selection === null || selection.rangeCount === 0) {
-    return null;
-  }
-  const node = selection.getRangeAt(0).startContainer;
-  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
-  return element === null
-    ? null
-    : element.closest<HTMLElement>("[data-odr-page]");
-}
-
 export class Model extends Part<TextEditor> {
   readonly root = this.context.root;
 
@@ -277,8 +264,8 @@ export class Model extends Part<TextEditor> {
   readonly plainView: SelectionView = {
     begin() {},
     end() {},
-    capture() {
-      const at = window.getSelection();
+    capture: () => {
+      const at = this.context.selection();
       if (at === null || at.anchorNode === null) return null;
       const anchor = placeOf(at.anchorNode, at.anchorOffset, "start");
       const focus = placeOf(at.focusNode!, at.focusOffset, "end");
@@ -343,7 +330,7 @@ export class Model extends Part<TextEditor> {
     this.unheard = this.held > 0;
     if (!this.unheard) {
       this.parts.editing.changed();
-      this.owner.frames.markFrames(selectedPage());
+      this.owner.frames.markFrames(this.selectedPage());
     }
   }
 
@@ -365,6 +352,20 @@ export class Model extends Part<TextEditor> {
     } else {
       this.plainView.restore(places);
     }
+  }
+
+  /// The page the selection starts in, or null.
+  selectedPage() {
+    const selection = this.context.selection();
+    if (selection === null || selection.rangeCount === 0) {
+      return null;
+    }
+    const node = selection.getRangeAt(0).startContainer;
+    const element =
+      node.nodeType === 1 ? (node as Element) : node.parentElement;
+    return element === null
+      ? null
+      : element.closest<HTMLElement>("[data-odr-page]");
   }
 
   selectSource(range: Range) {

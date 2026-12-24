@@ -121,6 +121,9 @@ function swallow(event: Event) {
   event.stopImmediatePropagation();
 }
 
+/// The show that runs, which another document's ends.
+let running: Presentation | null = null;
+
 export class Presentation extends Installed {
   private readonly pages = this.context.root.getElementsByClassName("odr-page");
   private overlay: HTMLElement | null = null;
@@ -518,6 +521,8 @@ export class Presentation extends Installed {
         if (first < 0) first = this.reach(this.pages.length - 1, -1);
         if (first < 0) return false;
         if (this.overlay === null) {
+          if (running !== null) running.api.presentation!.stop();
+          running = this;
           this.overlay = document.createElement("div");
           this.overlay.className = "odr-presentation";
           this.overlay.setAttribute(
@@ -551,6 +556,7 @@ export class Presentation extends Installed {
       },
       stop: () => {
         if (this.overlay === null) return false;
+        running = null;
         this.settle();
         this.listening.forEach((stop) => stop());
         this.overlay.remove();

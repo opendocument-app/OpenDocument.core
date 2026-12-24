@@ -76,9 +76,9 @@ export class TextEditor extends Installed {
       "pointerdown",
       this.frames.onHandleDown,
     );
-    this.context.listen(document, "keydown", this.keys.onEscape);
+    this.context.listenToKeys(this.keys.onEscape);
     this.context.listen(this.model.root, "mousedown", this.frames.onFrameDown);
-    this.context.listen(document, "keydown", this.keys.onTab);
+    this.context.listenToKeys(this.keys.onTab);
     this.context.listen(
       this.context.root,
       "odr-chunk-filled",

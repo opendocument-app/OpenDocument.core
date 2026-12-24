@@ -46,17 +46,12 @@ export class SheetKeyboard {
 
     // Navigation, not editing: a read-only sheet has a pin to clear.
     if (markup.context.takesKeys("navigation")) {
-      markup.context.listen(document, "keydown", (event) => {
+      markup.context.listenToKeys((event) => {
         if (event.key === "Escape") {
           this.selection.pin(-1, null, null);
         }
       });
-      markup.context.listen(
-        document,
-        "keydown",
-        (event) => this.navigationKey(event),
-        true,
-      );
+      markup.context.listenToKeys((event) => this.navigationKey(event), true);
     }
   }
 

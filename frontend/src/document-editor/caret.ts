@@ -583,7 +583,7 @@ export class Caret extends Part<TextEditor> {
     let range: Range | StaticRange | null | undefined =
       ranges.length === 1 ? ranges[0] : undefined;
     if (range === undefined) {
-      const selection = window.getSelection();
+      const selection = this.context.selection();
       if (selection === null || selection.rangeCount === 0) {
         return null;
       }
@@ -670,7 +670,7 @@ export class Caret extends Part<TextEditor> {
 
   /// What the local selection holds whole, null for none.
   selectedWhole() {
-    const selection = window.getSelection();
+    const selection = this.context.selection();
     if (selection === null || selection.isCollapsed) {
       return null;
     }
@@ -696,7 +696,7 @@ export class Caret extends Part<TextEditor> {
   /// The element the selection starts in that matches @p selector, null for
   /// none in the document.
   selectedIn(selector: string) {
-    const selection = window.getSelection();
+    const selection = this.context.selection();
     let node = selection === null ? null : selection.anchorNode;
     const view = this.owner.model.viewAdapter();
     if (view && node !== null) {

@@ -10,7 +10,6 @@ import {
   paragraphOf,
   refreshLineBox,
   runsOf,
-  selectedPage,
 } from "./model.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
@@ -151,7 +150,7 @@ export class Comments extends Part<TextEditor> {
       typeof author !== "string" ||
       // one run, as the page names it
       /[\r\n\t]/.test(text) ||
-      selectedPage() !== null
+      this.owner.model.selectedPage() !== null
     ) {
       this.parts.editing.refuse("unsupportedEdit", detail);
       return false;

@@ -121,7 +121,7 @@ export class TextMarks extends Part<Annotations> {
   /// the run's box, not the range's rect: that rect follows whatever font the
   /// browser substituted for the layer.
   private selectionBoxes(): Record<string, Box[]> {
-    const selection = window.getSelection();
+    const selection = this.context.selection();
     const byPage: Record<string, Box[]> = {};
     if (!selection || selection.isCollapsed) {
       return byPage;

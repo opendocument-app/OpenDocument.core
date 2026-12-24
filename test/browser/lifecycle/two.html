@@ -1,0 +1,154 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>two documents side by side</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <script>
+      window.odr = { autoStart: false, errorCodes: {} };
+    </script>
+  </head>
+  <body>
+    <input id="host" />
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document-editor.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="viewport.js"></script>
+    <script src="search.js"></script>
+    <script src="presentation.js"></script>
+    <script>
+      function made(markup) {
+        var root = rootOf(markup);
+        root.setAttribute("data-odr-editable", "true");
+        root.setAttribute("data-odr-keyboard", "navigation shortcuts");
+        return { root: root, api: odr.create(root) };
+      }
+      function text(name) {
+        return made(
+          '<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">' + name + "</x-s><wbr></x-p></div>" +
+            '<a href="#place">there</a><div style="height: 40px;"></div><p id="place">place</p>',
+        );
+      }
+      function sheet() {
+        var rows = "";
+        for (var row = 0; row < 4; ++row) {
+          rows += '<tr data-odr-row="' + row + '"><th>' + (row + 1) + "</th>";
+          for (var column = 0; column < 3; ++column) {
+            rows += "<td>" + column + row + "</td>";
+          }
+          rows += "</tr>";
+        }
+        return made(
+          '<div class="odr-sheet"><table class="odr-sheet-head"><colgroup><col><col><col><col></colgroup><thead><tr><th></th><th>A</th><th>B</th><th>C</th></tr></thead></table>' +
+            '<table class="odr-sheet-rows"><colgroup><col><col><col><col></colgroup><tbody>' + rows + "</tbody></table></div>",
+        );
+      }
+      function slides(name) {
+        return made('<div class="odr-pages"><div class="odr-page" style="width:200px;height:100px;">' + name + " 1</div>" +
+          '<div class="odr-page" style="width:200px;height:100px;">' + name + " 2</div></div>");
+      }
+      function key(target, options) {
+        target.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true }, options)));
+      }
+      function press(target) {
+        target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      }
+      function select(node, from, to) {
+        window.getSelection().setBaseAndExtent(node, from, node, to);
+      }
+      function type(root, data) {
+        root.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: data, bubbles: true, cancelable: true }));
+      }
+      function run(at) {
+        return at.root.querySelector("x-s");
+      }
+      function ops(at) {
+        return JSON.parse(at.api.editing.getOperations()).ops.length;
+      }
+      function drop() {
+        Array.prototype.forEach.call(arguments, function (at) {
+          at.api.destroy();
+          at.root.remove();
+        });
+      }
+
+      window.addEventListener("load", async function () {
+        var one = text("one");
+        var two = text("two");
+        var undo = { key: "z", ctrlKey: true };
+        [one, two].forEach(function (at) {
+          at.api.editing.enable();
+          select(run(at).firstChild, 0, 0);
+          type(at.root, "X");
+        });
+        check("each logs what is typed in it", ops(one) === 1 && ops(two) === 1);
+        press(two.root);
+        key(document.body, undo);
+        check("a key with no focus is of the one last used", ops(one) === 1 && ops(two) === 0, [ops(one), ops(two)]);
+        key(one.root, undo);
+        check("a key is of the one it is pressed in", ops(one) === 0);
+        type(one.root, "X");
+        select(run(one).firstChild, 0, 0);
+        type(one.root, "X");
+        press(one.root);
+        key(document.getElementById("host"), undo);
+        check("a key of the host is nobody's", ops(one) === 1, ops(one));
+
+        select(run(two).firstChild, 0, 2);
+        check("a format takes the selection in its document", !one.api.editing.format({ bold: true }) && ops(one) === 1 &&
+          two.api.editing.format({ bold: true }) && ops(two) > 0, [ops(one), ops(two)]);
+        one.api.editing.disable();
+        two.api.editing.disable();
+
+        var url = window.location.href;
+        var scrolled = [];
+        Element.prototype.scrollIntoView = (function (scroll) {
+          return function () {
+            scrolled.push(this);
+            return scroll.apply(this, arguments);
+          };
+        })(Element.prototype.scrollIntoView);
+        // without `data-odr-editable` a link is followed
+        two.root.querySelector("a").click();
+        check("a link leads to its own document", scrolled.length === 1 && two.root.contains(scrolled[0]), scrolled.length);
+        check("and leaves the URL alone", window.location.href === url);
+        drop(one, two);
+
+        one = sheet();
+        two = sheet();
+        one.api.sheet.pin({ column: 0, row: 0 });
+        two.api.sheet.pin({ column: 0, row: 0 });
+        press(two.root);
+        key(document.body, { key: "ArrowDown" });
+        check("an arrow moves one pin", one.api.sheet.pinned().row === 0 && two.api.sheet.pinned().row === 1,
+          [one.api.sheet.pinned().row, two.api.sheet.pinned().row]);
+        two.root.querySelector("td").click();
+        check("a click leaves the pin of the other", one.api.sheet.pinned() !== null);
+        window.getSelection().removeAllRanges();
+        var data = new DataTransfer();
+        document.body.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+        check("a copy is of the one last used", data.getData("text/plain") === "00", data.getData("text/plain"));
+        drop(one, two);
+
+        one = slides("one");
+        two = slides("two");
+        one.api.presentation.start();
+        two.api.presentation.start();
+        check("one show at a time", one.api.presentation.state() === null && two.api.presentation.state().running === true &&
+          document.querySelectorAll(".odr-presentation").length === 1);
+        two.api.presentation.stop();
+        check("and no scroll lock is left", document.documentElement.style.overflow === "");
+        one.api.search("one");
+        check("a search stays in its document", one.root.querySelectorAll("mark").length === 2 && two.root.querySelector("mark") === null);
+        one.api.setZoom(0.5);
+        check("so does a zoom", two.api.getZoom() !== 0.5);
+        drop(one, two);
+      });
+    </script>
+  </body>
+</html>
