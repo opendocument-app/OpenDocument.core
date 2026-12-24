@@ -3,13 +3,39 @@
 
 declare global {
   interface Window {
-    odr: Odr;
+    odr: OdrPage;
   }
 }
+
+/** What `window.odr` is: the document on `<body>`, which the page creates by
+ * itself, and the way to create one elsewhere. */
+export interface OdrPage extends Odr {
+  /** Set to `false` ahead of the scripts, as `window.odr = {autoStart: false}`,
+   * it leaves the documents to the host. `window.odr` then is none, and only
+   * has `create`. */
+  autoStart?: boolean;
+  /** Makes a document of the markup of a view, in `root`. It offers what
+   * `window.odr` offers for a page, with callbacks of its own, and
+   * {@link Odr.onReady} is called after this returned. One document at a time:
+   * the styles and the ids of two views are not kept apart yet. Throws for a
+   * `root` that is in a document or around one, and for a name in `callbacks`
+   * that is none. */
+  create(root: HTMLElement, callbacks?: OdrCallbacks | null): Odr;
+}
+
+/** The callbacks of a document, which can also be set on it later. */
+export type OdrCallbacks = Pick<Odr, Extract<keyof Odr, `on${string}`>>;
 
 /** What a page offers its host. A member that only some views have is optional;
  * {@link Odr.getCapabilities} tells what this one has. */
 export interface Odr {
+  /** Ends the document: its listeners, timers and overlays go, no callback is
+   * called again, and every other member of it is gone. The markup stays as
+   * last edited, for the host to remove, and can be created anew. What was not
+   * saved is lost, so read `editing.getOperations()` first. A second call does
+   * nothing. */
+  destroy(): void;
+
   /** Tells what this page offers, so a host can hide the controls it has no use
    * for. {@link Odr.onReady} hands over the same. */
   getCapabilities(): PageCapabilities;

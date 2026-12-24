@@ -12,8 +12,8 @@ Related: [editing](editing.md) decision 2 (the host bridge),
 ## API
 
 ```ts
-const view: Odr = window.odr.create(root, options); // everything `Odr` offers
-view.onEditChange = (detail) => { ... };            // callbacks are its own
+const view: Odr = window.odr.create(root, callbacks); // everything `Odr` offers
+view.onEditChange = (detail) => { ... };              // callbacks are its own
 view.destroy();
 ```
 
@@ -21,11 +21,15 @@ view.destroy();
   root that is in use, or that is inside or around one.
 - `onReady` fires once per document, after `create` returned.
 - `destroy` may be called twice. After it the document calls no callback, any
-  other call on it throws, and its root can be created again.
+  other call on it throws, and its root can be created again. `window.odr` keeps
+  `create`.
+- The script of a chunk calls `window.odr.chunks`, which hands it to the
+  document that asked for the script, or to none where that was destroyed.
 - A page the renderer wrote creates its document on `<body>` by itself, and
   `window.odr` is that document. Hosts change nothing. A host that loads the
   scripts for documents of its own sets `window.odr = {autoStart: false}` ahead
-  of them, and `window.odr` then only has `create`.
+  of them, and `window.odr` then only has `create`. They may then stand in the
+  `<head>`.
 
 ## Decisions
 
@@ -132,14 +136,13 @@ Frames stay the recommendation for a file that is not trusted.
 Each is a pull request that leaves pages working.
 
 1. (done) `define`, `Context`, `create` and `destroy`, with `search`, `fonts`
-   and `text-scale` on them. The rest starts as before, and `create` is not
-   public.
+   and `text-scale` on them.
 2. (done) The other bundles: `viewport`, `document-view`, `pagination`,
    `spreadsheet`, `editing`, `sheet-editor`, `document-editor`,
    `pdf-annotation`, `text`, `read-aloud`, `presentation` and `host-bridge`. The
    internals left `window.odr` for `parts`, but for `editing.editAt`,
    `editing.hasModule` and `sheet.pin`, which the tests of the apps call.
-3. `create` and `destroy` in `page-api.d.ts`, for one document at a time.
+3. (done) `create` and `destroy` in `page-api.d.ts`, for one document at a time.
 4. The scoped styles and the prefix, which changes the reference output.
 5. Two documents in one DOM, supported.
 

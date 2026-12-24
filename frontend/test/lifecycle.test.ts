@@ -48,7 +48,7 @@ test("destroy ends what a feature started, the last first", () => {
   element.dispatchEvent(new Event("click"));
   context.emit("onReady", null!);
   assert.deepEqual(log, ["click", "second", "first"]);
-  assert.deepEqual(Object.keys(members), ["hostOrigin", "onReady"]);
+  assert.deepEqual(Object.keys(members), ["hostOrigin", "onReady", "destroy"]);
 
   context.own(() => log.push("late"));
   context.listen(element, "click", () => log.push("late click"));

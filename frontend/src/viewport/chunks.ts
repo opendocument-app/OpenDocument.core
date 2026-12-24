@@ -2,6 +2,7 @@
 // scripts that fill them.
 
 import { Part } from "../lifecycle.ts";
+import { runChunkScript } from "./chunk-script.ts";
 import type { Viewport } from "./viewport.ts";
 
 export class Chunks extends Part<Viewport> {
@@ -43,25 +44,15 @@ export class Chunks extends Part<Viewport> {
     }
     chunk.setAttribute("data-odr-chunk-loading", "");
     pending = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = source;
-      const finished = (error: boolean) => {
+      runChunkScript(this.context, source, (ran) => {
         this.loads.delete(chunk);
         chunk.removeAttribute("data-odr-chunk-loading");
-        script.remove();
-        if (error) {
-          reject(new Error(`Could not load chunk: ${source}`));
-        } else {
+        if (ran && !chunk.hasAttribute("data-odr-chunk-src")) {
           resolve();
+        } else {
+          reject(new Error(`Could not load chunk: ${source}`));
         }
-      };
-      script.onload = function () {
-        finished(chunk.hasAttribute("data-odr-chunk-src"));
-      };
-      script.onerror = function () {
-        finished(true);
-      };
-      document.head.appendChild(script);
+      });
     });
     this.loads.set(chunk, pending);
     // Viewport loads have no caller waiting; loadAll still sees the rejection.

@@ -23,7 +23,7 @@
         "</div></div>";
 
       window.addEventListener("load", async function () {
-        check("nothing starts by itself", Object.keys(odr).join() === "autoStart", Object.keys(odr));
+        check("nothing starts by itself", Object.keys(odr).join() === "autoStart,create,chunks", Object.keys(odr));
 
         await lifecycle("search", {
           root: rootOf(markup),

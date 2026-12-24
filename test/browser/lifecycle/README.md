@@ -24,3 +24,6 @@ it does so again on the same root.
 - `read-aloud.html`: `read-aloud.js`, with two documents read at once.
 - `presentation.html`: `presentation.js`, with a show that runs on destroy.
 - `host-bridge.html`: `host-bridge.js`, which only the document on `<body>` has.
+- `create.html`: `odr.create` and `destroy` as a host calls them, with every script
+  of a text and with a chunk that loads.
+- `home.html`: the document a page creates itself, destroyed and created again.

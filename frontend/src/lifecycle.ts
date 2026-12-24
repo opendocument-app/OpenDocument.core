@@ -46,6 +46,7 @@ export class Context {
   constructor(root: HTMLElement, api: Page) {
     this.root = root;
     this.api = api;
+    api.destroy = () => this.destroy();
     this.given = Object.keys(api);
   }
 

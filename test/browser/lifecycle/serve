@@ -9,4 +9,4 @@ sys.path.insert(0, str(HERE.parent))
 
 from serve import serve  # noqa: E402
 
-serve(8740, HERE, ("text.html", "viewport.html", "pagination.html", "spreadsheet.html", "editing.html", "sheet-editor.html", "document-editor.html", "pdf-annotation.html", "plaintext.html", "read-aloud.html", "presentation.html", "host-bridge.html"))
+serve(8740, HERE, ("text.html", "viewport.html", "pagination.html", "spreadsheet.html", "editing.html", "sheet-editor.html", "document-editor.html", "pdf-annotation.html", "plaintext.html", "read-aloud.html", "presentation.html", "host-bridge.html", "create.html", "home.html"))

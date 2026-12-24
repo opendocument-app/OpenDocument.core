@@ -82,7 +82,11 @@
       check(
         title + "the API is gone",
         Object.keys(context.api).every(function (key) {
-          return given.indexOf(key) !== -1 || /^on[A-Z]/.test(key);
+          return (
+            key === "destroy" ||
+            given.indexOf(key) !== -1 ||
+            /^on[A-Z]/.test(key)
+          );
         }),
         Object.keys(context.api),
       );

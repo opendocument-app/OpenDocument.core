@@ -2,6 +2,7 @@
 
 import { type PendingChunk } from "../odr.ts";
 import { Part } from "../lifecycle.ts";
+import { runChunkScript } from "./chunk-script.ts";
 import type { Viewport } from "./viewport.ts";
 
 /// The text of a chunk that has not loaded.
@@ -28,17 +29,16 @@ export class ChunkTexts extends Part<Viewport> {
     let state = this.indexes[source];
     if (state === undefined) {
       state = this.indexes[source] = { done: false, waiting: [] };
-      const script = document.createElement("script");
-      script.src = source;
-      script.onload = script.onerror = function () {
-        script.remove();
+      runChunkScript(this.context, source, () => {
+        if (this.context.ended) {
+          return;
+        }
         state.done = true;
         state.waiting.forEach((waiting) => {
           waiting();
         });
         state.waiting = [];
-      };
-      document.head.appendChild(script);
+      });
     }
     if (state.done) {
       then();

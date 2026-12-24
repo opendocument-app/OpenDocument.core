@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>destroying the document of the page</title>
+    <script src="leaks.js"></script>
+    <script>
+      var ready = 0;
+      window.odr = { onReady: function () { ++ready; } };
+    </script>
+  </head>
+  <body>
+    <p>some text</p>
+    <div id="late" class="odr-chunk" data-odr-chunk="1" data-odr-chunk-src="chunk-1.js"></div>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script>
+      var mark = leaks.mark();
+    </script>
+    <script src="viewport.js"></script>
+    <script src="search.js"></script>
+    <script>
+      var errors = [];
+      window.addEventListener("error", function (event) {
+        errors.push(event.message);
+      });
+      window.addEventListener("load", async function () {
+        function wait(ms) {
+          return new Promise(function (resolve) {
+            setTimeout(resolve, ms);
+          });
+        }
+        await wait(50);
+        check("the page has its document", ready === 1 && odr.search("some") === 1);
+        check("which keeps another off its <body>", (function () {
+          try {
+            odr.create(document.getElementById("late"));
+          } catch (e) {
+            return true;
+          }
+        })());
+        odr.destroy();
+        check("it can be destroyed", odr.search === undefined && document.querySelector("mark") === null);
+        var filled = document.getElementById("late").innerHTML;
+        odr.chunks.fill(1, "<p>late</p>");
+        check("a chunk that comes later fills nothing", document.getElementById("late").innerHTML === filled && errors.length === 0, errors);
+        var view = odr.create(document.body, { onReady: function () { ++ready; } });
+        await wait(20);
+        check("and created again", ready === 2 && view.search("some") === 1 && view !== odr);
+        view.destroy();
+        var left = leaks.since(mark).filter(function (each) {
+          return !/ (error|load) on /.test(each);
+        });
+        check("nothing runs on", left.length === 0, left);
+      });
+    </script>
+  </body>
+</html>

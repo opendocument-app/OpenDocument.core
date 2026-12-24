@@ -13,6 +13,7 @@ const BRIDGE = path.join(FRONTEND, "src/host-bridge.ts");
 
 /// Declared, but no call of the bridge, and why.
 const NOT_CALLED = {
+  destroy: "a host behind the bridge drops the page",
   getViewportRect: "takes an element",
   "chunks.load": "takes an element",
   "pagination.restyle": "takes a function",
