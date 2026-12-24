@@ -762,6 +762,12 @@ protected:
     return {it->second, inserted};
   }
 
+  /// The id of a definition that belongs to @p id: `pat1_1c-a` for `pat1_1-a`.
+  [[nodiscard]] std::string sub_id(std::string id, const char part) const {
+    id.insert(id.size() - m_suffix.size(), 1, part);
+    return id;
+  }
+
   std::ostringstream m_defs;
 
 private:
@@ -1002,11 +1008,12 @@ public:
     const double bbox_w = pattern.bbox[2] - pattern.bbox[0];
     const double bbox_h = pattern.bbox[3] - pattern.bbox[1];
     if (bbox_w > 0 && bbox_h > 0) {
-      m_defs << "<clipPath id=\"" << id << "c\"><rect x=\""
+      const std::string clip_id = sub_id(id, 'c');
+      m_defs << "<clipPath id=\"" << clip_id << "\"><rect x=\""
              << round2(pattern.bbox[0]) << "\" y=\"" << round2(pattern.bbox[1])
              << "\" width=\"" << round2(bbox_w) << "\" height=\""
-             << round2(bbox_h) << "\"/></clipPath><g clip-path=\"url(#" << id
-             << "c)\">" << std::move(tile).str() << "</g>";
+             << round2(bbox_h) << "\"/></clipPath><g clip-path=\"url(#"
+             << clip_id << ")\">" << std::move(tile).str() << "</g>";
     } else {
       m_defs << std::move(tile).str();
     }

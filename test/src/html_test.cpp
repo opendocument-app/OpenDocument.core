@@ -1675,7 +1675,8 @@ std::set<std::string> generated_names(const std::string &page,
         std::regex(R"re(\.(f[vn][0-9]+))re" + suffix + "[{:]"),
         std::regex(R"re(font-family:'(odr-[fs][0-9]+[0-9_]*))re" + suffix +
                    "'"),
-        std::regex(R"re( id="((?:c|g|m|pat)[0-9]+_[0-9]+))re" + suffix)}) {
+        std::regex(R"re( id="((?:c|g|m|pat)[0-9]+_[0-9]+c?))re" + suffix +
+                   "\"")}) {
     for (std::sregex_iterator it(page.begin(), page.end(), pattern), end;
          it != end; ++it) {
       result.insert((*it)[1]);
@@ -1687,9 +1688,8 @@ std::set<std::string> generated_names(const std::string &page,
 } // namespace
 
 TEST(html, a_name_suffix_ends_every_generated_name) {
-  const auto check = [](const std::string &path, HtmlConfig config) {
-    const DecodedFile file =
-        open(TestData::test_file_path(path), {}, Logger::null());
+  const auto check_file = [](const DecodedFile &file, const std::string &path,
+                             HtmlConfig config) {
     const auto pages = [&](const std::string &suffix) {
       config.name_suffix = suffix;
       const HtmlService service = html::translate(file, config);
@@ -1717,6 +1717,31 @@ TEST(html, a_name_suffix_ends_every_generated_name) {
       EXPECT_EQ(names, generated_names(suffixed[i], "-qq")) << path << ' ' << i;
     }
   };
+
+  const auto check = [&](const std::string &path, const HtmlConfig &config) {
+    check_file(open(TestData::test_file_path(path), {}, Logger::null()), path,
+               config);
+  };
+
+  // a tiling pattern, whose clip has an id of its own
+  const std::string pattern =
+      test::pdf::PdfFileBuilder()
+          .object("<< /Type /Catalog /Pages 2 0 R >>")
+          .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+          .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 99 99] "
+                  "/Contents 4 0 R "
+                  "/Resources << /Pattern << /P 5 0 R >> >> >>")
+          .stream_object("", "/Pattern cs /P scn 0 0 90 90 re f")
+          .stream_object("/PatternType 1 /PaintType 1 /TilingType 1 "
+                         "/BBox [0 0 9 9] /XStep 9 /YStep 9 /Resources << >>",
+                         "1 0 0 rg 0 0 5 5 re f")
+          .trailer("/Root 1 0 R")
+          .build_classic();
+  const DecodedFile pattern_file = open(File::from_memory(pattern));
+  std::ostringstream pattern_page;
+  html::translate(pattern_file, {}).list_views().at(0).write_html(pattern_page);
+  EXPECT_NE(pattern_page.str().find("url(#pat1_1c)"), std::string::npos);
+  check_file(pattern_file, "pattern", {});
 
   check("odr-public/ods/Senza nome 1.ods", {});
   for (const PdfTextMode mode :
