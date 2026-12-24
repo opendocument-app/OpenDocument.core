@@ -5,6 +5,12 @@
     <title>destroy inside a callback</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <!-- what the renderer writes for a single-page layout -->
+    <style>
+      [data-odr-page-current] .odr-page:not(.odr-page-current) {
+        display: none;
+      }
+    </style>
     <script>
       window.odr = { autoStart: false, errorCodes: {} };
     </script>
@@ -64,6 +70,11 @@
               return '<div class="odr-page" style="width: 200px; height: 1000px;">slide ' + n + "</div>";
             }).join("") + "</div>",
         );
+      }
+      function single() {
+        var root = rootOf('<div class="odr-page"><p>One.</p></div><div class="odr-page"><p>Two.</p></div><div class="odr-page"><p>Three.</p></div>');
+        root.setAttribute("data-odr-page-layout", "single");
+        return root;
       }
       function paginated() {
         var paragraphs = "";
@@ -233,6 +244,14 @@
           function (view) { view.readAloud.next(); },
           function (view) { view.readAloud.next(); },
           function (view) { view.readAloud.done(view.readAloud.current().id); },
+        ]);
+
+        await inside("onPageChange as the voice turns the page", "onPageChange", single, [
+          function (view) { view.readAloud.start("start", { continuous: true }); },
+          function (view) { view.readAloud.done(view.readAloud.current().id); },
+          // the voice is at the one sent after it already
+          function (view) { view.readAloud.progress(view.readAloud.current().id + 1, 0, 1); },
+          function (view) { view.readAloud.previous(); },
         ]);
 
         await inside("onEditModeChange of a text", "onEditModeChange", text, [enable, function (view) { view.editing.disable(); }]);

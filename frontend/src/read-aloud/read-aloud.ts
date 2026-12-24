@@ -134,7 +134,6 @@ export class ReadAloud extends Installed {
       return;
     }
     this.show();
-    this.prefetch();
   }
 
   private show() {
@@ -143,6 +142,10 @@ export class ReadAloud extends Installed {
     this.painting.follow(
       this.painting.rangesOf(utterance, 0, Math.min(utterance.text.length, 1)),
     );
+    // the page turned for it, where the host may have stopped it
+    if (this.state !== null && this.state.current === utterance) {
+      this.prefetch();
+    }
   }
 
   /// The current utterance is done: the next one, sent already, is spoken.
@@ -158,7 +161,6 @@ export class ReadAloud extends Installed {
       this.state!.current = next;
       this.state!.next = undefined;
       this.show();
-      this.prefetch();
       return;
     }
     if (this.state!.held !== null) {
@@ -339,7 +341,7 @@ export class ReadAloud extends Installed {
           // the host moved on before it said the last one was done
           this.advance();
         }
-        const utterance = this.state.current;
+        const utterance = this.state === null ? null : this.state.current;
         if (utterance === null || utterance.id !== id || utterance.stale) {
           return false;
         }
