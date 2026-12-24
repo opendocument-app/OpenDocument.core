@@ -1,38 +1,38 @@
 // Draws all there is anew.
 
-import { drawHandles } from "./handles.ts";
-import { isMark, pending } from "./history.ts";
-import { live } from "./live.ts";
-import { draw, drawInPlace, nodeOf, showSaved } from "./overlay.ts";
-import { frameOf, pages } from "./page-boxes.ts";
-import { layOut } from "./page-layout.ts";
+import { isMark } from "./history.ts";
+import { frameOf } from "./page-boxes.ts";
+import { Part } from "../lifecycle.ts";
+import type { Annotations } from "./annotations.ts";
 
-export function redraw() {
-  layOut();
-  showSaved();
-  pages().forEach((page) => {
-    frameOf(page)
-      .querySelectorAll(":scope > svg.an")
-      .forEach((svg) => {
-        svg.textContent = "";
-      });
-  });
-  pending.filter(isMark).forEach(draw);
-  if (live.placing) {
-    draw(live.placing.annotation);
-  }
-  if (
-    live.adjusting &&
-    live.adjusting.strokes !== null &&
-    live.adjusting.mark.saved
-  ) {
-    drawInPlace(live.adjusting.mark);
-  }
-  // a rebuild throws away the node a live stroke draws into
-  const mark =
-    live.stroke ||
-    (live.placing && live.placing.annotation) ||
-    (live.adjusting && live.adjusting.mark);
-  live.node = mark ? nodeOf(mark) : null;
-  drawHandles();
+export class Redraw extends Part<Annotations> {
+  readonly redraw = () => {
+    this.owner.pageLayout.layOut();
+    this.owner.overlay.showSaved();
+    this.owner.pageBoxes.pages().forEach((page) => {
+      frameOf(page)
+        .querySelectorAll(":scope > svg.an")
+        .forEach((svg) => {
+          svg.textContent = "";
+        });
+    });
+    this.owner.history.pending.filter(isMark).forEach(this.owner.overlay.draw);
+    if (this.owner.live.placing) {
+      this.owner.overlay.draw(this.owner.live.placing.annotation);
+    }
+    if (
+      this.owner.live.adjusting &&
+      this.owner.live.adjusting.strokes !== null &&
+      this.owner.live.adjusting.mark.saved
+    ) {
+      this.owner.overlay.drawInPlace(this.owner.live.adjusting.mark);
+    }
+    // a rebuild throws away the node a live stroke draws into
+    const mark =
+      this.owner.live.stroke ||
+      (this.owner.live.placing && this.owner.live.placing.annotation) ||
+      (this.owner.live.adjusting && this.owner.live.adjusting.mark);
+    this.owner.live.node = mark ? this.owner.overlay.nodeOf(mark) : null;
+    this.owner.handles.drawHandles();
+  };
 }

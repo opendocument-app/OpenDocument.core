@@ -18,3 +18,5 @@ it does so again on the same root.
 - `sheet-editor.html`: `sheet-editor.js`, with an open cell, edits and two
   locales.
 - `document-editor.html`: `document-editor.js`, with typing and a text box.
+- `pdf-annotation.html`: `pdf-annotation.js`, with marks, page ops and a stroke
+  under way.

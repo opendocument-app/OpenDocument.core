@@ -1,5 +1,8 @@
 // The runs of the selection layer, in a browser that cannot justify them.
 
+import { Part } from "../lifecycle.ts";
+import type { Annotations } from "./annotations.ts";
+
 /// Fits the runs of the selection layer in @p root to their glyphs by letter
 /// spacing, where the `text-justify` that does it is missing: there a run's
 /// spaces take all the width it lacks, and a mark sits beside its word.
@@ -25,6 +28,13 @@ function fitRuns(root: Element) {
   });
 }
 
+function unfit(run: HTMLElement) {
+  run.style.letterSpacing = "";
+  if (run.style.length === 0) {
+    run.removeAttribute("style");
+  }
+}
+
 function fitChunk(event: Event) {
   const chunk = event.target as Element;
   // any other has no geometry yet
@@ -33,19 +43,29 @@ function fitChunk(event: Event) {
   }
 }
 
-export function startFitRuns() {
-  if (!CSS.supports("text-justify", "inter-character")) {
+export class FitRuns extends Part<Annotations> {
+  startFitRuns() {
+    if (CSS.supports("text-justify", "inter-character")) {
+      return;
+    }
+    const root = this.context.root;
     document.fonts.ready.then(() => {
-      document
-        .querySelectorAll(".p:not(.odr-chunk), .odr-chunk-near")
+      if (this.context.ended) {
+        return;
+      }
+      this.context
+        .findAll(".p:not(.odr-chunk), .odr-chunk-near")
         .forEach(fitRuns);
-      document.addEventListener("odr-chunk-near", fitChunk);
-      document.addEventListener("odr-chunk-filled", fitChunk);
-      document.addEventListener("odr-page-change", (event) => {
-        const page = document.querySelectorAll(".odr-page")[event.detail.page!];
+      this.context.listen(root, "odr-chunk-near", fitChunk);
+      this.context.listen(root, "odr-chunk-filled", fitChunk);
+      this.context.listen(root, "odr-page-change", (event) => {
+        const page = this.context.findAll(".odr-page")[event.detail.page!];
         if (page !== undefined) {
           fitRuns(page);
         }
+      });
+      this.context.own(() => {
+        this.context.findAll(".sel .sr[style]").forEach(unfit);
       });
     });
   }

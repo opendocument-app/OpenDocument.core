@@ -1338,7 +1338,8 @@
     check("a hidden page waits for geometry before fitting", !later.hasAttribute("style"));
     const laterPage = document.getElementById("later-page");
     laterPage.style.display = "";
-    document.dispatchEvent(new CustomEvent("odr-page-change", {
+    document.body.dispatchEvent(new CustomEvent("odr-page-change", {
+      bubbles: true,
       detail: { page: Array.from(document.querySelectorAll(".odr-page")).indexOf(laterPage) },
     }));
     word.setStart(later.firstChild, 5);

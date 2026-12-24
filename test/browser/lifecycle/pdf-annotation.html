@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>pdf annotation lifecycle checks</title>
+    <link rel="stylesheet" href="pdf-annotation.css" />
+    <style>
+      .p { position: relative; width: 300pt; height: 200pt; background: #fff; }
+      .pc { position: relative; width: 100%; height: 100%; }
+    </style>
+    <script>
+      window.odr = { autoStart: false };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script>CSS.supports = () => false;</script>
+    <script src="pdf-annotation.js"></script>
+    <script>
+      function pdf() {
+        var root = rootOf(
+          '<div class="d">' +
+            [0, 1, 2].map(function (n) {
+              return '<div class="p odr-page" data-odr-page="' + n + '" data-odr-space="1,0,0,-1,0,200">' +
+                '<div class="pc"><div class="sel"><span class="sr">page ' + n + "</span></div></div></div>";
+            }).join("") + "</div>",
+        );
+        root.querySelectorAll(".p").forEach(function (page) {
+          page.setPointerCapture = function () {};
+        });
+        return root;
+      }
+      function pointer(page, type, x, y) {
+        page.scrollIntoView();
+        var rect = page.getBoundingClientRect();
+        page.dispatchEvent(new PointerEvent(type, { clientX: rect.left + x, clientY: rect.top + y, bubbles: true, cancelable: true, pointerId: 1, button: 0 }));
+      }
+      function draw(page) {
+        pointer(page, "pointerdown", 40, 40);
+        pointer(page, "pointermove", 90, 60);
+        pointer(page, "pointerup", 90, 60);
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("marks", {
+          root: pdf(),
+          offers: ["annotation"],
+          use: async function (api, root) {
+            await wait(20);
+            api.annotation.setTool("ink");
+            check("shows the tool", root.classList.contains("an-drawing") && !document.documentElement.classList.contains("an-drawing"));
+            draw(root.querySelector(".p"));
+            check("draws", api.annotation.list().length === 1 && root.querySelector("svg.an path") !== null);
+          },
+        });
+
+        await lifecycle("page ops", {
+          root: pdf(),
+          offers: ["annotation"],
+          use: async function (api, root) {
+            var a = api.annotation;
+            check("arranges", a.rotatePage(0) && a.removePage(1) && a.insertPage(1) && a.movePage(2, 0));
+            check("shows it", root.querySelector("[data-odr-blank]") !== null && root.querySelector("[data-odr-turn]") !== null);
+          },
+        });
+
+        await lifecycle("a stroke under way", {
+          root: pdf(),
+          offers: ["annotation"],
+          use: async function (api, root) {
+            api.annotation.setTool("ink");
+            pointer(root.querySelector(".p"), "pointerdown", 40, 40);
+            pointer(root.querySelector(".p"), "pointermove", 90, 60);
+          },
+        });
+
+        var kept = 0;
+        var host = function () { ++kept; };
+        var one = pdf();
+        var context = create(one, { onAnnotationChange: host });
+        check("keeps the callback of the host", context.api.onAnnotationChange === host);
+        context.api.annotation.setTool("ink");
+        draw(one.querySelector(".p"));
+        check("and calls it", kept === 1, kept);
+        context.destroy();
+        check("but not for the destroy", kept === 1, kept);
+        one.remove();
+      });
+    </script>
+  </body>
+</html>
