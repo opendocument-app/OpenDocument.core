@@ -132,7 +132,7 @@ export class Leaves extends Part<Viewport> {
       .querySelectorAll(".odr-text-flow, .odr-page-inner")
       .forEach((container) => {
         const content =
-          container.querySelector(":scope > .odr-page-body") || container;
+          container.querySelector(":scope > .odr-page-body") ?? container;
         Array.from(content.children).forEach((child) => {
           if (
             !skips(child) &&

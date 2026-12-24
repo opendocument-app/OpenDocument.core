@@ -47,8 +47,7 @@ export class Streaming extends Part<EditingMode> {
         mine.conflict ||
         theirs.conflict
       ) {
-        const reason =
-          (mine && mine.conflict) || (theirs && theirs.conflict) || null;
+        const reason = mine?.conflict || theirs?.conflict || null;
         return { ops: remote, conflict: i, reason };
       }
       pending[i].ops = mine.ops!;
@@ -67,10 +66,10 @@ export class Streaming extends Part<EditingMode> {
   /// not, which ends the connection.
   private rollback(transactions: number[]) {
     let taken = true;
-    for (let i = 0; i < this.owner.editors.all.length; ++i) {
+    for (const editor of this.owner.editors.all) {
       if (
-        typeof this.owner.editors.all[i].rollback === "function" &&
-        this.owner.editors.all[i].rollback!(transactions) === false
+        typeof editor.rollback === "function" &&
+        !editor.rollback(transactions)
       ) {
         taken = false;
       }
@@ -87,7 +86,7 @@ export class Streaming extends Part<EditingMode> {
   }
 
   readonly connect = (host?: EditHost) => {
-    host = host || {};
+    host ??= {};
     // an editor that streams says so; one that does not would drop every
     // edit, and edits made before connecting never reach the session
     const streams = this.owner.editors.all.some(
@@ -139,22 +138,20 @@ export class Streaming extends Part<EditingMode> {
     if (loading !== null) {
       loading.then((instance) => {
         if (typeof instance.transform === "function") {
-          connected.transform = function (ops, applied, appliedFirst) {
-            return instance.transform(
+          connected.transform = (ops, applied, appliedFirst) =>
+            instance.transform(
               JSON.stringify(ops),
               JSON.stringify(applied),
               appliedFirst,
             );
-          };
         }
         if (typeof instance.transformPosition === "function") {
-          connected.movePosition = function (position, ops, movesWithInsert) {
-            return instance.transformPosition(
+          connected.movePosition = (position, ops, movesWithInsert) =>
+            instance.transformPosition(
               JSON.stringify(position),
               JSON.stringify(ops),
               movesWithInsert,
             );
-          };
         }
       });
     }
@@ -185,14 +182,12 @@ export class Streaming extends Part<EditingMode> {
 
   /// Whether @p id is the transaction the page waits on.
   private answers(id: number) {
-    return (
-      this.owner.connection.session!.inFlight !== null &&
-      id === this.owner.connection.session!.inFlight.id
-    );
+    const inFlight = this.owner.connection.session!.inFlight;
+    return inFlight !== null && id === inFlight.id;
   }
 
   private takeAck(message: AckMessage) {
-    if (this.owner.connection.session!.refused.indexOf(message.id) !== -1) {
+    if (this.owner.connection.session!.refused.includes(message.id)) {
       // the page and the session disagree on what conflicts
       this.context.emit(
         "onError",
@@ -219,7 +214,7 @@ export class Streaming extends Part<EditingMode> {
   }
 
   private takeRefusal(message: RefuseMessage) {
-    if (this.owner.connection.session!.refused.indexOf(message.id) !== -1) {
+    if (this.owner.connection.session!.refused.includes(message.id)) {
       this.owner.connection.session!.refused.splice(
         this.owner.connection.session!.refused.indexOf(message.id),
         1,
@@ -239,8 +234,8 @@ export class Streaming extends Part<EditingMode> {
     const taken = this.owner.connection
       .unanswered()
       .map((transaction) => transaction.id);
-    this.owner.connection.session!.inFlight = null;
-    this.owner.connection.session!.queue = [];
+    this.owner.connection.session.inFlight = null;
+    this.owner.connection.session.queue = [];
     if (!this.rollback(taken)) {
       return false;
     }
@@ -261,7 +256,7 @@ export class Streaming extends Part<EditingMode> {
     }
     let remote: Rebased = { ops: message.ops, conflict: -1 };
     if (this.owner.connection.unanswered().length > 0) {
-      if (this.owner.connection.session!.transform === null) {
+      if (this.owner.connection.session.transform === null) {
         // the session ordered it before what this page has unanswered,
         // and the page has no transform: the host renders it again
         this.context.emit(
@@ -277,15 +272,15 @@ export class Streaming extends Part<EditingMode> {
     if (remote.conflict !== -1) {
       const pending = this.owner.connection.unanswered();
       const dropped = pending.slice(remote.conflict);
-      if (dropped[0] === this.owner.connection.session!.inFlight) {
-        this.owner.connection.session!.refused.push(
-          this.owner.connection.session!.inFlight.id,
+      if (dropped[0] === this.owner.connection.session.inFlight) {
+        this.owner.connection.session.refused.push(
+          this.owner.connection.session.inFlight.id,
         );
-        this.owner.connection.session!.inFlight = null;
+        this.owner.connection.session.inFlight = null;
       }
-      this.owner.connection.session!.queue =
-        this.owner.connection.session!.queue.filter(
-          (transaction) => dropped.indexOf(transaction) === -1,
+      this.owner.connection.session.queue =
+        this.owner.connection.session.queue.filter(
+          (transaction) => !dropped.includes(transaction),
         );
       const ids = dropped.map((transaction) => transaction.id);
       if (!this.rollback(ids)) {
@@ -312,7 +307,7 @@ export class Streaming extends Part<EditingMode> {
       return true;
     }
     this.owner.connection.remember(message.revision, message.ops);
-    this.owner.connection.session!.revision = message.revision;
+    this.owner.connection.session.revision = message.revision;
     this.owner.presence.movePeers(remote.ops);
     this.owner.presence.followAuthor(
       message.client,

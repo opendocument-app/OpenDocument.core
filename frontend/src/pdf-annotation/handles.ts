@@ -18,7 +18,7 @@ export class Handles extends Part<Annotations> {
       const page = this.owner.pageBoxes.pageOf(+this.selected.split(":")[0]);
       marks = page ? this.owner.overlay.savedMarks(page) : [];
     }
-    return (marks.filter((a) => a.id === this.selected)[0] || null) as
+    return (marks.find((a) => a.id === this.selected) ?? null) as
       PendingInk | SavedInk | null;
   }
 
@@ -49,7 +49,7 @@ export class Handles extends Part<Annotations> {
       handle.setAttribute("data-odr-corner", corner);
       this.grips!.appendChild(handle);
     });
-    this.placeHandles(page, mark!.strokes);
+    this.placeHandles(page, mark.strokes);
     frameOf(page).appendChild(this.grips);
   }
 

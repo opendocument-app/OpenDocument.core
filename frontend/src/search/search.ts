@@ -60,8 +60,8 @@ export class Search extends Installed {
   // entry, which stays selected.
   private recount() {
     this.total = 0;
-    for (let i = 0; i < this.hits.length; ++i) {
-      this.total += weight(this.hits[i]);
+    for (const hit of this.hits) {
+      this.total += weight(hit);
     }
     this.current =
       this.currentEntry === null
@@ -121,7 +121,7 @@ export class Search extends Installed {
   }
 
   private select(index: number) {
-    if (this.currentEntry !== null && this.currentEntry.marks !== undefined) {
+    if (this.currentEntry?.marks !== undefined) {
       this.currentEntry.marks.forEach((mark) => {
         mark.classList.remove("current");
       });
@@ -186,7 +186,7 @@ export class Search extends Installed {
   // A search that a new one replaces resolves its `searchDone` with null.
   private reset() {
     this.hits.forEach((hit) => {
-      (hit.marks || []).forEach((mark) => {
+      (hit.marks ?? []).forEach((mark) => {
         const parent = mark.parentNode;
         if (!parent) {
           return;
@@ -313,24 +313,19 @@ export class Search extends Installed {
 
     // The count of the last search once it holds every chunk, or null where a
     // new search replaced it first.
-    this.api.searchDone = () => {
-      return new Promise((resolve) => {
+    this.api.searchDone = () =>
+      new Promise((resolve) => {
         if (this.complete) {
           resolve(this.total);
         } else {
           this.done.push(resolve);
         }
       });
-    };
 
     // An argument is searched for first unless it is already the highlighted
     // keyword, so a host can drive search and step from the same string.
-    this.api.searchNext = (text) => {
-      return this.step(1, text);
-    };
+    this.api.searchNext = (text) => this.step(1, text);
 
-    this.api.searchPrevious = (text) => {
-      return this.step(-1, text);
-    };
+    this.api.searchPrevious = (text) => this.step(-1, text);
   }
 }

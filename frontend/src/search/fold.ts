@@ -11,15 +11,11 @@ const foldedCharacters: Record<string, string> = {};
 // text is the folds of its characters. Every space folds to one: the page
 // holds a tab as is, and a keyword is typed without one.
 function foldCharacter(character: string) {
-  let folded = foldedCharacters[character];
-  if (folded === undefined) {
-    folded = foldedCharacters[character] = character
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[\t\n\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ")
-      .toLowerCase();
-  }
-  return folded;
+  return (foldedCharacters[character] ??= character
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\t\n\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ")
+    .toLowerCase());
 }
 
 // A character as `fold` takes it: a surrogate pair is one.

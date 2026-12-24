@@ -119,7 +119,7 @@ export class Presence extends Part<EditingMode> {
       });
     });
     this.parts.highlight.keys().forEach((key) => {
-      if (/^peer-/.test(key) && !keys[key]) {
+      if (key.startsWith("peer-") && !keys[key]) {
         this.parts.highlight!.remove(key);
       }
     });
@@ -140,11 +140,11 @@ export class Presence extends Part<EditingMode> {
       this.parts.chunks.show(shown.target);
       shown = editor.resolveSelection(peer.selection!)!;
     }
-    const box = (shown.boxes || [])[0];
+    const box = (shown.boxes ?? [])[0];
     const node = shown.caret
       ? shown.caret.startContainer
-      : box && box.nodeType === 1
-        ? (box as Element)
+      : box?.nodeType === 1
+        ? box
         : shown.target;
     if (node) {
       this.context.port.reveal(
@@ -197,13 +197,12 @@ export class Presence extends Part<EditingMode> {
       // an update that waited for a revision must not bring it back
       this.owner.connection.session!.presenceSeen.set(
         message.client,
-        message.seq === undefined
-          ? Math.max(
-              this.owner.connection.session!.presenceSeen.get(message.client) ||
-                0,
-              pending === undefined ? 0 : pending.seq,
-            )
-          : message.seq,
+        message.seq ??
+          Math.max(
+            this.owner.connection.session!.presenceSeen.get(message.client) ||
+              0,
+            pending === undefined ? 0 : pending.seq,
+          ),
       );
       this.owner.connection.session!.ahead.delete(message.client);
       if (this.peers.delete(message.client)) {
@@ -256,18 +255,17 @@ export class Presence extends Part<EditingMode> {
   }
 
   /// The other participants, their selections where this page shows them now.
-  readonly listPeers = (): Peer[] => {
-    return Array.from(this.peers.values()).map((peer) => ({
+  readonly listPeers = (): Peer[] =>
+    Array.from(this.peers.values()).map((peer) => ({
       client: peer.client,
       name: peer.name,
       color: peer.color,
       selection: peer.selection,
     }));
-  };
 
   /// Keeps @p client's selection in view as it moves; null stops.
   readonly follow = (client: number | null | undefined) => {
-    this.followed = client === null || client === undefined ? null : client;
+    this.followed = client ?? null;
     if (this.followed !== null) {
       this.schedulePeers();
     }

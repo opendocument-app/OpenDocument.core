@@ -47,7 +47,7 @@ export function isStrokeOp(op: Op) {
 /// The op that takes @p op back, null for one that has none: a deleted row
 /// or column, or a removed sheet.
 export function inverseOf(op: Op): Op | null {
-  const inverse: Op = Object.assign({}, op);
+  const inverse: Op = { ...op };
   switch (op.op) {
     case "setCell":
       inverse.from = op.value;
@@ -92,11 +92,10 @@ export function coalesced<Written>(
   const all = table === null;
   const result: Op[] = [];
   const byKey = new Map<string, number>();
-  for (let i = 0; i < history.length; ++i) {
-    const otherSheet = history[i].table !== table;
-    const ops = history[i].ops;
-    for (let j = 0; j < ops.length; ++j) {
-      let op = ops[j];
+  for (const step of history) {
+    const otherSheet = step.table !== table;
+    const ops = step.ops;
+    for (let op of ops) {
       if (isStrokeOp(op)) {
         // no cell reads a drawing
         if (all) {
@@ -109,30 +108,28 @@ export function coalesced<Written>(
         continue;
       }
       if (!all && structure) {
-        op = Object.assign({}, op, {
-          sheetName: statedName(history[i].table!),
-          otherSheet,
-        });
+        op = { ...op, sheetName: statedName(step.table!), otherSheet };
       }
-      if (structure || /Sheet$/.test(op.op)) {
+      if (structure || op.op.endsWith("Sheet")) {
         byKey.clear();
         result.push(op);
         continue;
       }
       const key = `${op.op}:${op.sheet}:${op.column}:${op.row}`;
       const at = byKey.get(key);
-      const styles = STYLE_OPS.indexOf(op.op) !== -1;
+      const styles = STYLE_OPS.includes(op.op);
       if (at === undefined) {
         byKey.set(key, result.length);
         result.push(op);
       } else if (styles) {
-        result[at] = Object.assign({}, op, {
-          from: Object.assign({}, op.from, result[at].from),
-          style: Object.assign({}, result[at].style, op.style),
-        });
+        result[at] = {
+          ...op,
+          from: { ...op.from, ...result[at].from },
+          style: { ...result[at].style, ...op.style },
+        };
       } else {
         // the first write's `from`, as the cell held it before the log
-        const folded = Object.assign({}, op, { from: result[at].from });
+        const folded = { ...op, from: result[at].from };
         if (written.has(op)) {
           written.set(folded, written.get(op)!);
         }
@@ -143,7 +140,7 @@ export function coalesced<Written>(
           const earlier = result[index];
           if (
             other !== key &&
-            STYLE_OPS.indexOf(earlier.op) !== -1 &&
+            STYLE_OPS.includes(earlier.op) &&
             overlaps(earlier, op)
           ) {
             byKey.delete(other);

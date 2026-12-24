@@ -12,8 +12,7 @@ export function overInk(
   let top = box.top;
   let bottom = box.bottom;
   const reach = (box.bottom - box.top) / 2;
-  for (let i = 0; i < glyphs.length; ++i) {
-    const g = glyphs[i];
+  for (const g of glyphs) {
     if (g.right <= box.left || g.left >= box.right) {
       continue;
     }

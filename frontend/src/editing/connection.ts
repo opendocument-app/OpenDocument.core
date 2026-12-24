@@ -39,7 +39,7 @@ interface Session {
 const later =
   typeof queueMicrotask === "function"
     ? queueMicrotask
-    : function (task: () => void) {
+    : (task: () => void) => {
         Promise.resolve().then(task);
       };
 
@@ -94,8 +94,8 @@ export class Connection extends Part<EditingMode> {
       this.session!.outgoing = { id: this.session!.next++, ops: [] };
       later(this.flush);
     }
-    for (let i = 0; i < ops.length; ++i) {
-      this.session!.outgoing.ops.push(ops[i]);
+    for (const op of ops) {
+      this.session!.outgoing.ops.push(op);
     }
     return this.session!.outgoing.id;
   }
@@ -109,9 +109,9 @@ export class Connection extends Part<EditingMode> {
       return null;
     }
     let ops: Op[] = [];
-    for (let i = 0; i < history.length; ++i) {
-      if (history[i].revision > base) {
-        ops = ops.concat(history[i].ops);
+    for (const step of history) {
+      if (step.revision > base) {
+        ops = ops.concat(step.ops);
       }
     }
     this.unanswered().forEach((transaction) => {

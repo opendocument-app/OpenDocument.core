@@ -29,7 +29,7 @@ const MARKS: AnnotationTool[] = [
 ];
 
 export function known(type: AnnotationTool | null) {
-  if (type && MARKS.indexOf(type) === -1 && !takesPointer(type)) {
+  if (type && !MARKS.includes(type) && !takesPointer(type)) {
     throw new Error(`odr.annotation: unknown tool ${type}`);
   }
 }
@@ -102,10 +102,10 @@ export class Tools extends Part<Annotations> {
   };
 
   applyStyle(style?: AnnotationStyle | null) {
-    if (style && style.color) {
+    if (style?.color) {
       this.setColor(style.color);
     }
-    if (style && style.width !== undefined) {
+    if (style?.width !== undefined) {
       this.setWidth(style.width);
     }
   }
@@ -132,7 +132,7 @@ export class Tools extends Part<Annotations> {
   }
 
   readonly setOptions = (value: Partial<AnnotationOptions> | null) => {
-    const keys = Object.keys(value || {}) as (keyof AnnotationOptions)[];
+    const keys = Object.keys(value ?? {}) as (keyof AnnotationOptions)[];
     keys.forEach((key) => {
       if (!Object.prototype.hasOwnProperty.call(this.options, key)) {
         throw new Error(`odr.annotation: unknown option ${key}`);

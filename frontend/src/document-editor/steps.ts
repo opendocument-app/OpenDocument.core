@@ -105,7 +105,7 @@ export class Steps extends Part<TextEditor> {
     text: string,
     given?: ElementId,
   ): RunStep {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const run = shellCopy(anchor, id);
     run.textContent = text;
     const op: Op = { op: "insertRun", text, id };
@@ -128,7 +128,7 @@ export class Steps extends Part<TextEditor> {
   /// The first run of a paragraph that holds none: what a reader types into
   /// after Enter.
   appendRun(paragraph: HTMLElement, text: string, given?: ElementId): RunStep {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const run = document.createElement("x-s");
     run.setAttribute("data-odr-id", String(id));
     run.textContent = text;
@@ -155,7 +155,7 @@ export class Steps extends Part<TextEditor> {
     where: Where,
     given?: ElementId,
   ): ElementStep => {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const lineBreak = document.createElement("br");
     lineBreak.setAttribute("data-odr-id", String(id));
     const styled = document.createElement("x-s");

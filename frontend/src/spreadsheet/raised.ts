@@ -45,7 +45,7 @@ export class RaisedCell {
 
   /// Whether @p node is inside what is raised.
   holds(node: Node) {
-    return this.raisedContent !== null && this.raisedContent.contains(node);
+    return this.raisedContent?.contains(node) ?? false;
   }
 
   lower() {
@@ -70,7 +70,7 @@ export class RaisedCell {
   // Over its neighbours rather than pushing them aside.
   raise(cell: HTMLElement | null) {
     this.lower();
-    if (cell === null || cell.tagName !== "TD") {
+    if (cell?.tagName !== "TD") {
       return;
     }
     let box = boxOf(cell);

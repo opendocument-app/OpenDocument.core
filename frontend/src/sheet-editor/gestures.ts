@@ -1,6 +1,6 @@
 // The keys and clicks of a sheet, and the policy a host sets for them.
 
-import type { CellPosition, SheetOptions } from "../../page-api";
+import type { SheetOptions } from "../../page-api";
 import type { Cells } from "./cells.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formatting } from "./formatting.ts";
@@ -85,7 +85,7 @@ export class Gestures {
 
   /// Merged into what is set; an unknown key throws.
   setOptions(value: Partial<SheetOptions> | null) {
-    (Object.keys(value || {}) as (keyof SheetOptions)[]).forEach(
+    (Object.keys(value ?? {}) as (keyof SheetOptions)[]).forEach(
       <K extends keyof SheetOptions>(key: K) => {
         if (!Object.prototype.hasOwnProperty.call(this.options, key)) {
           throw new Error(`odr.editing: unknown sheet option ${key}`);
@@ -184,7 +184,7 @@ export class Gestures {
     } else {
       const property = CHORDS[event.key.toLowerCase()];
       // an empty cell of the grid has no `td` yet, and `format` makes one
-      const empty = pin !== null && pin.cell === null && pin.row !== null;
+      const empty = pin?.cell === null && pin.row !== null;
       if (
         property === undefined ||
         (this.sheet.api.selectedCells().length === 0 && !empty)
@@ -208,7 +208,7 @@ export class Gestures {
       ) !== null
     ) {
       const pin = this.sheet.api.pinned();
-      if (pin !== null && pin.cell === null) {
+      if (pin?.cell === null) {
         at = { column: pin.column!, row: pin.row! };
       }
     }

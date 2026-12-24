@@ -67,7 +67,7 @@ export class Context {
 
   /// What it shows in and scrolls with.
   get port(): Port {
-    return this.shownIn || (this.shownIn = new Port(this));
+    return (this.shownIn ??= new Port(this));
   }
 
   /// Whether this is the document of the whole page, which has the hash and the
@@ -79,7 +79,7 @@ export class Context {
   /// Whether the scripts take a class of key event, which `HtmlConfig` decides.
   takesKeys(name: KeyClass): boolean {
     const taken = this.root.getAttribute("data-odr-keyboard") || "";
-    return taken.split(" ").indexOf(name) !== -1;
+    return taken.split(" ").includes(name);
   }
 
   /// A selector of what is in the document, for the rules a script writes. It
@@ -96,7 +96,7 @@ export class Context {
   /// stands outside its root.
   styledBy(clazz: string): string {
     return Array.from(this.root.classList)
-      .filter((name) => name.indexOf(ROOT) === 0)
+      .filter((name) => name.startsWith(ROOT))
       .concat(clazz)
       .join(" ");
   }
@@ -105,7 +105,7 @@ export class Context {
   styles<T extends Element = HTMLStyleElement>(selector = "style"): T[] {
     const holder = this.whole
       ? document
-      : this.root.closest(".odr-fragment") || this.root;
+      : (this.root.closest(".odr-fragment") ?? this.root);
     return Array.from(holder.querySelectorAll<T>(selector));
   }
 
@@ -347,7 +347,7 @@ export class Context {
       Object.getOwnPropertyDescriptors(this.api),
     ) as Page;
     Object.keys(this.api).forEach((key) => {
-      if (this.given.indexOf(key) === -1 && !/^on[A-Z]/.test(key)) {
+      if (!this.given.includes(key) && !/^on[A-Z]/.test(key)) {
         delete (this.api as unknown as Record<string, unknown>)[key];
       }
     });
@@ -392,7 +392,7 @@ export class Registry {
 
   /// The document the reader pressed or focused last, else the first.
   lastUsed(): Context | undefined {
-    return this.used || this.contexts.values().next().value;
+    return this.used ?? this.contexts.values().next().value;
   }
 
   /// A document that is there already takes the feature at once. A script that

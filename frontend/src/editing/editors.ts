@@ -37,25 +37,18 @@ export class Editors extends Part<EditingMode> {
   }
 
   tell<K extends EditorCall>(name: K, argument?: EditorArgument<K>) {
-    for (let i = 0; i < this.all.length; ++i) {
-      if (typeof this.all[i][name] === "function") {
-        (this.all[i][name] as (argument?: EditorArgument<K>) => unknown)(
-          argument,
-        );
+    for (const editor of this.all) {
+      if (typeof editor[name] === "function") {
+        (editor[name] as (argument?: EditorArgument<K>) => unknown)(argument);
       }
     }
   }
 
   /// What every editor would hand a save, in the order they attached.
   operations() {
-    const ops: Op[] = [];
-    for (let i = 0; i < this.all.length; ++i) {
-      const mine = this.all[i].operations();
-      for (let j = 0; j < mine.length; ++j) {
-        ops.push(mine[j]);
-      }
-    }
-    return ops;
+    return ([] as Op[]).concat(
+      ...this.all.map((editor) => editor.operations()),
+    );
   }
 
   /// Hands @p name to the last editor that has it, refusing where none does.

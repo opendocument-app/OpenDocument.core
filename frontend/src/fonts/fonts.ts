@@ -17,7 +17,9 @@ export class Fonts extends Installed {
     const seen: Record<string, boolean> = Object.create(null);
     const result: string[] = [];
     function take(value: string) {
-      if (/var\(/.test(value || "")) return;
+      if ((value || "").includes("var(")) {
+        return;
+      }
       const first = firstFamily(value);
       if (first && !generic.test(first) && !seen[first.toLowerCase()]) {
         seen[first.toLowerCase()] = true;
@@ -28,17 +30,18 @@ export class Fonts extends Installed {
     this.context
       .findAll('[style*="font-family"]')
       .forEach((element) => take(element.style.fontFamily));
-    for (let s = 0; s < document.styleSheets.length; ++s) {
+    for (const styleSheet of document.styleSheets) {
       let rules: CSSRuleList;
       try {
-        rules = document.styleSheets[s].cssRules;
-      } catch (e) {
+        rules = styleSheet.cssRules;
+      } catch {
         continue; // another origin's sheet
       }
-      for (let r = 0; r < rules.length; ++r) {
-        const rule = rules[r] as CSSStyleRule;
-        if (rule.style && !((rule as CSSRule) instanceof CSSFontFaceRule))
-          take(rule.style.fontFamily);
+      for (const rule of rules) {
+        const style = (rule as CSSStyleRule).style;
+        if (style && !(rule instanceof CSSFontFaceRule)) {
+          take(style.fontFamily);
+        }
       }
     }
     return result;
@@ -47,8 +50,7 @@ export class Fonts extends Installed {
   // Whether text in @p family measures unlike text in each fallback, so a
   // font of that name draws it.
   private draws(family: string): boolean {
-    this.canvas =
-      this.canvas || document.createElement("canvas").getContext("2d")!;
+    this.canvas ||= document.createElement("canvas").getContext("2d")!;
     const sample = "mmmmmmmmmmlli0Oo@WgQ";
     const name = `"${family.replace(/["\\]/g, "\\$&")}"`;
     return ["monospace", "serif", "sans-serif"].some((fallback) => {
@@ -60,7 +62,9 @@ export class Fonts extends Installed {
   }
 
   start() {
-    if (!window.FontFace || !document.fonts) return;
+    if (!window.FontFace || !document.fonts) {
+      return;
+    }
 
     this.api.fonts = {
       // The families the view names that no font draws, after the faces the
@@ -79,10 +83,10 @@ export class Fonts extends Installed {
       add: (family, source, descriptors) => {
         const face = new FontFace(
           family,
-          typeof source === "string" && !/^url\(/.test(source)
+          typeof source === "string" && !source.startsWith("url(")
             ? `url("${source.replace(/["\\]/g, "\\$&")}")`
             : source,
-          descriptors || {},
+          descriptors ?? {},
         );
         // loading in the set, it tells the pagination when it is done
         document.fonts.add(face);

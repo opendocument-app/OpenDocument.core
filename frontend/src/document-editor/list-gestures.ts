@@ -39,7 +39,7 @@ export class ListGestures extends Part<TextEditor> {
       enters &&
       this.owner.model.offers("data-odr-formats", "indent") &&
       paragraph.closest("[data-odr-page]") === null;
-    const into = Object.assign({}, list);
+    const into = { ...list };
     if (!enters) {
       into.indent = shiftOf(paragraph);
     } else if (loses && indentOf(paragraph) !== 0) {
@@ -76,8 +76,7 @@ export class ListGestures extends Part<TextEditor> {
       };
       const definition = this.owner.lists.definitionFor(paragraphs[0], want);
       if (
-        definition === null ||
-        definition.levels[style.level] === undefined ||
+        definition?.levels[style.level] === undefined ||
         (style.level > 0 &&
           deepestFor(paragraphs[0], definition.style) < style.level)
       ) {
@@ -108,7 +107,7 @@ export class ListGestures extends Part<TextEditor> {
       });
       level = Math.min(level, deepestFor(paragraph, definition!.style));
     }
-    if (current !== null && current.type === type && current.level === level) {
+    if (current?.type === type && current.level === level) {
       return undefined;
     }
     return { type, level };
@@ -193,7 +192,7 @@ export class ListGestures extends Part<TextEditor> {
     const at = { start: caret, end: caret };
     const first = this.owner.history.done.length;
     if (
-      typed.slice(-1) !== " " ||
+      !typed.endsWith(" ") ||
       type === undefined ||
       this.listTargets([paragraph], { list: type }, at) === null ||
       !this.owner.format.format({ list: type }, at)

@@ -54,13 +54,9 @@ function onlyBoundary(start: Place, end: Place) {
   if (/\S/.test(fragment.textContent)) {
     return false;
   }
-  const addressed = fragment.querySelectorAll("[data-odr-id]");
-  for (let i = 0; i < addressed.length; ++i) {
-    if (addressed[i].tagName !== "X-P") {
-      return false;
-    }
-  }
-  return true;
+  return Array.from(fragment.querySelectorAll("[data-odr-id]")).every(
+    (addressed) => addressed.tagName === "X-P",
+  );
 }
 
 /// What @p paragraph holds that an operation can name, in document order:
@@ -88,8 +84,7 @@ export function followsField(place: Place) {
 /// Whether a field sits right after @p place.
 export function precedesField(place: Place) {
   return (
-    place.run !== null &&
-    place.offset === place.run.textContent.length &&
+    place.offset === place.run?.textContent.length &&
     holdsField(besideOf(place.run, 1))
   );
 }
@@ -223,16 +218,14 @@ export class Edits extends Part<TextEditor> {
     }
 
     // one in a list empties and merges, which takes its item along
-    for (let i = 0; i < between.length; ++i) {
-      if (isListBox(between[i].parentElement)) {
-        this.removeRunsBetween(between[i], null, null);
+    for (const paragraph of between) {
+      if (isListBox(paragraph.parentElement)) {
+        this.removeRunsBetween(paragraph, null, null);
         this.owner.history.perform(
           this.owner.paragraphs.mergeParagraph(start.paragraph),
         );
       } else {
-        this.owner.history.perform(
-          this.owner.removed.removeElement(between[i]),
-        );
+        this.owner.history.perform(this.owner.removed.removeElement(paragraph));
       }
     }
     this.owner.history.perform(
@@ -338,9 +331,12 @@ export class Edits extends Part<TextEditor> {
     }
     const run = caret.run;
     const paragraph = caret.paragraph;
-    const past = function (element: HTMLElement): Place {
-      return { run: null, offset: 0, paragraph, after: element };
-    };
+    const past = (element: HTMLElement): Place => ({
+      run: null,
+      offset: 0,
+      paragraph,
+      after: element,
+    });
     if (run === null) {
       return past(
         this.owner.history.perform(make(paragraph, "parent")).element,
@@ -363,7 +359,7 @@ export class Edits extends Part<TextEditor> {
     }
     const made = this.owner.history.perform(make(run, "after"));
     const next = runAfter(run);
-    return next !== null && next.paragraph === paragraph
+    return next?.paragraph === paragraph
       ? { run: next.run, offset: 0, paragraph }
       : past(made.element);
   }
@@ -382,7 +378,7 @@ export class Edits extends Part<TextEditor> {
     }
     const range = document.createRange();
     if (caret.after !== undefined) {
-      range.setStartAfter(styledLineOf(caret.after) || caret.after);
+      range.setStartAfter(styledLineOf(caret.after) ?? caret.after);
     } else {
       range.setStart(caret.paragraph, 0);
     }

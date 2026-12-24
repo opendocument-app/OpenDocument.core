@@ -37,9 +37,7 @@ export class TextEditor extends Installed {
     this.listen();
     this.parts.editing.attach({
       enable: () => {
-        if (this.base === null) {
-          this.base = this.lines.text();
-        }
+        this.base ??= this.lines.text();
         this.textBody.setAttribute("contenteditable", "true");
       },
       disable: () => {
@@ -53,18 +51,10 @@ export class TextEditor extends Installed {
         }
         return [{ op: "setContent", from: this.base, text: this.lines.text() }];
       },
-      canUndo: () => {
-        return this.past.length > 0 || this.composed();
-      },
-      canRedo: () => {
-        return this.future.length > 0;
-      },
-      undo: () => {
-        return this.undo();
-      },
-      redo: () => {
-        return this.redo();
-      },
+      canUndo: () => this.past.length > 0 || this.composed(),
+      canRedo: () => this.future.length > 0,
+      undo: () => this.undo(),
+      redo: () => this.redo(),
       committed: () => {
         this.base = this.lines.text();
         this.past = [];
@@ -83,15 +73,10 @@ export class TextEditor extends Installed {
         this.sent.clear();
       },
       acknowledged: this.sent.acknowledged,
-      applyRemote: (ops) => {
-        return this.applyOps(ops);
-      },
-      presence: () => {
-        return this.presence();
-      },
-      resolveSelection: (selection: FileTextSelection) => {
-        return this.shownSelection(selection);
-      },
+      applyRemote: (ops) => this.applyOps(ops),
+      presence: () => this.presence(),
+      resolveSelection: (selection: FileTextSelection) =>
+        this.shownSelection(selection),
       rebase: this.sent.rebase,
       rollback: (transactions) => {
         const taken = this.sent.rollback(transactions);
@@ -132,7 +117,7 @@ export class TextEditor extends Installed {
         this.api.editing.isEnabled() &&
         (!event.cancelable ||
           event.isComposing ||
-          /Composition/.test(event.inputType))
+          event.inputType.includes("Composition"))
       ) {
         this.watch();
         return;
@@ -277,9 +262,7 @@ export class TextEditor extends Installed {
 
   /// Keeps the text as it is ahead of an input that cannot be cancelled.
   watch() {
-    if (this.unrecorded === null) {
-      this.unrecorded = this.lines.text();
-    }
+    this.unrecorded ??= this.lines.text();
   }
 
   /// Records what the browser wrote since `watch`.
@@ -479,8 +462,7 @@ export class TextEditor extends Installed {
   applyOps(ops: Op[]) {
     let caret = this.caretOffset();
     const applied: Change[] = [];
-    for (let i = 0; i < ops.length; ++i) {
-      const op = ops[i];
+    for (const op of ops) {
       const position = this.lines.positionAt(op.offset);
       const change: Change = {
         type: op.op === "insertText" ? "insertText" : "removeText",

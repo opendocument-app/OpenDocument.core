@@ -4,14 +4,12 @@
 import type {
   CellPosition,
   CellsStaleDetail,
-  DrawingTool,
   EditGesture,
   EditRefusedDetail,
   EditRefusedReason,
   EditSelection,
   ElementId,
   FormatKey,
-  Odr,
   OdrCallbacks,
   OdrChunks,
   OdrEditing,
@@ -607,16 +605,16 @@ interface Frontend {
   scripts: WeakMap<Element, Context>;
 }
 
-export const odr = (window.odr = window.odr || {}) as unknown as Page;
+export const odr = (window.odr ??= {} as OdrPage) as unknown as Page;
 
 /// The api of a document the host creates: the callbacks it gave.
 function apiWith(callbacks?: OdrCallbacks | null): Page {
-  Object.keys(callbacks || {}).forEach((name) => {
+  Object.keys(callbacks ?? {}).forEach((name) => {
     if (!/^on[A-Z]/.test(name)) {
       throw new TypeError(`no such callback: ${name}`);
     }
   });
-  return Object.assign({}, callbacks) as unknown as Page;
+  return { ...callbacks } as unknown as Page;
 }
 
 function open(): Frontend {
@@ -632,7 +630,7 @@ function open(): Frontend {
   // was destroyed fills nothing.
   const waiting = () => {
     const script = document.currentScript;
-    const context = (script && opened.scripts.get(script)) || opened.home;
+    const context = (script && opened.scripts.get(script)) ?? opened.home;
     return context === null || context.ended
       ? undefined
       : context.parts.chunkScripts;
@@ -656,7 +654,7 @@ function open(): Frontend {
   }
   return opened;
 }
-const frontend = (window.odrFrontend = window.odrFrontend || open());
+const frontend = (window.odrFrontend ??= open());
 
 export function define(feature: Feature) {
   frontend.registry.define(feature);

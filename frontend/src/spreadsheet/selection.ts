@@ -97,7 +97,7 @@ export class CellSelection {
         focus: null,
       };
     }
-    const to = this.focus === null ? (at as CellPosition) : this.focus;
+    const to = this.focus ?? (at as CellPosition);
     const above = this.cells.placeOf(at.row) <= this.cells.placeOf(to.row);
     return {
       columns: [Math.min(at.column, to.column), Math.max(at.column, to.column)],
@@ -152,15 +152,15 @@ export class CellSelection {
 
   // The pin's outline marks a single cell, so only a wider selection is washed.
   paintSelection() {
-    for (let i = 0; i < this.selected.length; ++i) {
-      this.selected[i].classList.remove("odr-sheet-selected");
+    for (const cell of this.selected) {
+      cell.classList.remove("odr-sheet-selected");
     }
     this.selected = [];
     const cells = this.selectedCells();
     if (cells.length > 1) {
-      for (let j = 0; j < cells.length; ++j) {
-        cells[j].cell.classList.add("odr-sheet-selected");
-        this.selected.push(cells[j].cell);
+      for (const cell of cells) {
+        cell.cell.classList.add("odr-sheet-selected");
+        this.selected.push(cell.cell);
       }
     }
     this.markup.table.dispatchEvent(new CustomEvent("odr-sheet-select"));
@@ -177,8 +177,7 @@ export class CellSelection {
       return false;
     }
     if (
-      this.focus !== null &&
-      this.focus.column === position.column &&
+      this.focus?.column === position.column &&
       this.focus.row === position.row
     ) {
       return true;

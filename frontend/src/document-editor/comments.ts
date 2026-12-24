@@ -56,7 +56,7 @@ export class Comments extends Part<TextEditor> {
     note: Note,
     given?: ElementId,
   ): ElementStep {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const marker = document.createElement("x-annotation");
     marker.setAttribute("tabindex", "0");
     marker.setAttribute("contenteditable", "false");
@@ -76,13 +76,8 @@ export class Comments extends Part<TextEditor> {
     }
     // a local one names its paragraph and run, so its text edits at once;
     // another participant's has the names its op gave, if any
-    const named = (name: ElementId | undefined) => {
-      return name !== undefined
-        ? name
-        : given === undefined
-          ? this.owner.model.mint()
-          : null;
-    };
+    const named = (name: ElementId | undefined) =>
+      name ?? (given === undefined ? this.owner.model.mint() : null);
     const text = aside.appendChild(document.createElement("x-p"));
     text.style.display = "block";
     const paragraphId = named(note.paragraph);
@@ -143,8 +138,8 @@ export class Comments extends Part<TextEditor> {
     if (!this.owner.gestures.structureAllowed(detail, "comment")) {
       return false;
     }
-    const text = request.text === undefined ? "" : request.text;
-    const author = request.author === undefined ? "" : request.author;
+    const text = request.text ?? "";
+    const author = request.author ?? "";
     if (
       typeof text !== "string" ||
       typeof author !== "string" ||

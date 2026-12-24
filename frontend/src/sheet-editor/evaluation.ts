@@ -17,15 +17,15 @@ import type { MovedReader } from "./readers.ts";
 function expressionOf(names: FormulaName[], name: string, at: number) {
   const key = name.toLowerCase();
   let global: string | null = null;
-  for (let i = 0; i < names.length; ++i) {
-    if (names[i].name !== key) {
+  for (const each of names) {
+    if (each.name !== key) {
       continue;
     }
-    if (names[i].sheet === at) {
-      return names[i].expression;
+    if (each.sheet === at) {
+      return each.expression;
     }
-    if (names[i].sheet === null && global === null) {
-      global = names[i].expression;
+    if (each.sheet === null) {
+      global ??= each.expression;
     }
   }
   return global;
@@ -53,11 +53,12 @@ export function evaluate(
   );
   // `NOW` reads the moment of the edit, in days since 1899-12-30 local time
   const moment = new Date();
-  const settings = Object.assign({}, evaluator.settings, {
+  const settings = {
+    ...evaluator.settings,
     now:
       (moment.getTime() - moment.getTimezoneOffset() * 60000) / 86400000 +
       25569,
-  });
+  };
   const answers = evaluator.module!.recalculate(
     marked.concat(unanswered).map((entry) => ({
       column: entry.at.column,

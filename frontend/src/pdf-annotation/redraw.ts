@@ -29,9 +29,9 @@ export class Redraw extends Part<Annotations> {
     }
     // a rebuild throws away the node a live stroke draws into
     const mark =
-      this.owner.live.stroke ||
-      (this.owner.live.placing && this.owner.live.placing.annotation) ||
-      (this.owner.live.adjusting && this.owner.live.adjusting.mark);
+      this.owner.live.stroke ??
+      this.owner.live.placing?.annotation ??
+      this.owner.live.adjusting?.mark;
     this.owner.live.node = mark ? this.owner.overlay.nodeOf(mark) : null;
     this.owner.handles.drawHandles();
   };

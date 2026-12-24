@@ -20,14 +20,10 @@ const SVG = "http://www.w3.org/2000/svg";
 /// The frame the renderer draws around @p stroke, `{points, color, width}`:
 /// `points` is `[x0, y0, x1, y1, ...]` in points from its layer's corner.
 export function strokeFrame(stroke: Stroke) {
-  const xs = stroke.points.filter((value, i) => i % 2 === 0);
-  const ys = stroke.points.filter((value, i) => i % 2 === 1);
-  const least = function (values: number[]) {
-    return values.reduce((a, b) => Math.min(a, b));
-  };
-  const most = function (values: number[]) {
-    return values.reduce((a, b) => Math.max(a, b));
-  };
+  const xs = stroke.points.filter((_, i) => i % 2 === 0);
+  const ys = stroke.points.filter((_, i) => i % 2 === 1);
+  const least = (values: number[]) => values.reduce((a, b) => Math.min(a, b));
+  const most = (values: number[]) => values.reduce((a, b) => Math.max(a, b));
   const left = least(xs);
   const top = least(ys);
   // a smaller box is laid out as empty, and draws nothing

@@ -50,11 +50,11 @@ export class Frames extends Part<TextEditor> {
     (Object.keys(box) as BoxKey[]).forEach((key) => {
       before[key] = frame.style[boxProperties[key]];
       // the op states a length also where the file leaves it open
-      from[key] = /\d/.test(before[key]!)
+      from[key] = /\d/.test(before[key])
         ? before[key]
         : centimetres(laidOut[key]);
     });
-    const assign = function (lengths: Partial<Box>) {
+    const assign = (lengths: Partial<Box>) => {
       (Object.keys(lengths) as BoxKey[]).forEach((key) => {
         frame.style[boxProperties[key]] = lengths[key]!;
       });
@@ -80,10 +80,7 @@ export class Frames extends Part<TextEditor> {
       whole !== null && whole.tagName !== "BR" && whole.tagName !== "TABLE"
         ? this.owner.model.shownOf(whole)
         : null;
-    if (
-      this.owner.state.handles !== null &&
-      this.owner.state.handles.parentNode === frame
-    ) {
+    if (this.owner.state.handles?.parentNode === frame) {
       return;
     }
     if (this.owner.state.handles !== null) {
@@ -145,11 +142,11 @@ export class Frames extends Part<TextEditor> {
     const target = event.target as HTMLElement;
     try {
       target.setPointerCapture(event.pointerId);
-    } catch (error) {
+    } catch {
       // a pointer the browser did not report, as a script dispatches one
     }
 
-    const follow = function (moved: PointerEvent) {
+    const follow = (moved: PointerEvent) => {
       const dx = (moved.clientX - start.x) / zoom;
       const dy = (moved.clientY - start.y) / zoom;
       const to = dragged(start, kind, dx, dy);

@@ -12,7 +12,7 @@ export class Drawing extends Part<Annotations> {
   inkTakes(event: PointerEvent): boolean {
     return (
       this.owner.tools.options.inkPointerTypes === null ||
-      this.owner.tools.options.inkPointerTypes.indexOf(event.pointerType) !== -1
+      this.owner.tools.options.inkPointerTypes.includes(event.pointerType)
     );
   }
 
@@ -51,12 +51,8 @@ export class Drawing extends Part<Annotations> {
     }
     let appended = false;
     const scale = this.owner.pageBoxes.layoutScale(page);
-    for (let i = 0; i < samples.length; ++i) {
-      const p = toBox(
-        page,
-        samples[i].clientX * scale,
-        samples[i].clientY * scale,
-      );
+    for (const sample of samples) {
+      const p = toBox(page, sample.clientX * scale, sample.clientY * scale);
       // drop the sub-point jitter a pointer emits while nearly still
       if (
         Math.abs(p[0] - points[points.length - 2]) +
@@ -97,7 +93,7 @@ export class Drawing extends Part<Annotations> {
   startErasing(page: HTMLElement, p: Point, pointer: number) {
     this.owner.live.erasing = {
       page,
-      pointer: pointer,
+      pointer,
       at: p,
       saved: this.owner.overlay.savedMarks(page),
       erased: false,
@@ -140,7 +136,7 @@ export class Drawing extends Part<Annotations> {
       return;
     }
     this.owner.live.erasing!.saved = this.owner.live.erasing!.saved.filter(
-      (a) => taken.indexOf(a) === -1,
+      (a) => !taken.includes(a),
     );
     left = left.concat(taken.map(this.owner.history.erasure));
     if (this.owner.live.erasing!.erased) {

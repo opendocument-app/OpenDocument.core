@@ -49,7 +49,7 @@ function splitLevel(
   undoLog: Undo[],
   copies: Map<HTMLElement, HTMLElement>,
 ) {
-  const copy = copies.get(element) || shellCopy(element, id);
+  const copy = copies.get(element) ?? shellCopy(element, id);
   copies.set(element, copy);
   element.parentNode!.insertBefore(copy, element.nextSibling);
   undoLog.push(() => {
@@ -63,10 +63,7 @@ function splitLevel(
   let node = stays === null ? element.firstChild : stays.nextSibling;
   while (node !== null) {
     const next = node.nextSibling;
-    if (
-      !isLineBox(node) &&
-      !((node as Element).matches && (node as Element).matches(MARKER))
-    ) {
+    if (!isLineBox(node) && !(node as Element).matches?.(MARKER)) {
       moved.push(node);
       copy.appendChild(node);
     }
@@ -74,8 +71,8 @@ function splitLevel(
   }
   undoLog.push(() => {
     const box = lineBoxOf(element);
-    for (let i = 0; i < moved.length; ++i) {
-      element.insertBefore(moved[i], box);
+    for (const child of moved) {
+      element.insertBefore(child, box);
     }
   });
   return copy;
@@ -98,7 +95,7 @@ export class Paragraphs extends Part<TextEditor> {
     after: HTMLElement | null,
     given?: ElementId,
   ): SplitStep {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     let undoLog: Undo[] = [];
     const copies = new Map<HTMLElement, HTMLElement>();
     let tail: HTMLElement | null = null;
@@ -156,14 +153,11 @@ export class Paragraphs extends Part<TextEditor> {
       if (!last || !(first ? moved.length > 0 : from.parent === next)) {
         return;
       }
-      const now = Object.assign({}, from, {
-        parent: paragraph,
-        next: first ? moved[0] : null,
-      });
+      const now = { ...from, parent: paragraph, next: first ? moved[0] : null };
       element.odrRemovedFrom = now;
       changes.push({ element, from, now });
     });
-    return function () {
+    return () => {
       changes.forEach((change) => {
         if (change.element.odrRemovedFrom === change.now) {
           change.element.odrRemovedFrom = change.from;
@@ -190,7 +184,7 @@ export class Paragraphs extends Part<TextEditor> {
       while (
         node !== null &&
         !isLineBox(node) &&
-        from.moved!.indexOf(node) === -1 &&
+        !from.moved!.includes(node) &&
         !(
           node.nodeType === 1 &&
           ((node as Element).hasAttribute("data-odr-id") ||
@@ -252,10 +246,7 @@ export class Paragraphs extends Part<TextEditor> {
         const moved: Node[] = [];
         while (node !== null) {
           const next = node.nextSibling;
-          if (
-            !isLineBox(node) &&
-            !((node as Element).matches && (node as Element).matches(MARKER))
-          ) {
+          if (!isLineBox(node) && !(node as Element).matches?.(MARKER)) {
             moved.push(node);
             back.insertBefore(node, lineBoxOf(back));
           }
@@ -324,15 +315,12 @@ export class Paragraphs extends Part<TextEditor> {
         let node = next.firstChild;
         while (node !== null) {
           const following = node.nextSibling;
-          if (
-            !isLineBox(node) &&
-            !((node as Element).matches && (node as Element).matches(MARKER))
-          ) {
-            (function (moved: Node, from: Node, back: Node | null) {
-              undoLog.push(() => {
-                from.insertBefore(moved, back);
-              });
-            })(node, next, following);
+          if (!isLineBox(node) && !(node as Element).matches?.(MARKER)) {
+            const moved = node;
+            const home = next;
+            undoLog.push(() => {
+              home.insertBefore(moved, following);
+            });
             paragraph.insertBefore(node, paragraph.lastChild);
             from.moved.push(node);
           }
@@ -345,14 +333,14 @@ export class Paragraphs extends Part<TextEditor> {
         // as the core does: the item and the lists that leaves empty go
         let box: Element = parent;
         while (isListBox(box) && box.firstElementChild === null) {
-          (function (emptied: Node, holder: Node, after: Node | null) {
-            undoLog.push(() => {
-              holder.insertBefore(emptied, after);
-            });
-          })(box, box.parentNode!, box.nextSibling);
+          const emptied = box;
+          const above = box.parentNode as Element;
+          const after = box.nextSibling;
+          undoLog.push(() => {
+            above.insertBefore(emptied, after);
+          });
           leaving(box);
           from.holders.unshift(box);
-          const above = box.parentNode as Element;
           above.removeChild(box);
           box = above;
         }
@@ -377,7 +365,7 @@ export class Paragraphs extends Part<TextEditor> {
   }
 
   insertParagraph(after: HTMLElement, given?: ElementId): ParagraphStep {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const paragraph = shellCopy(after, id);
     paragraph.appendChild(document.createElement("br"));
     return {

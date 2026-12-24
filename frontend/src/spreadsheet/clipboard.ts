@@ -44,9 +44,7 @@ export class SheetClipboard {
         const position = cell === null ? null : this.cells.positionOf(cell);
         // a merge is copied once, at its anchor
         fields.push(
-          position !== null &&
-            position.column === column &&
-            position.row === row
+          position?.column === column && position.row === row
             ? clipboardText(textOf(cell!))
             : "",
         );

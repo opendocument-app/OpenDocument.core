@@ -34,7 +34,9 @@ export class Passes extends Part<Pagination> {
       this.busy();
       return;
     }
-    if (!first && !this.owner.flow.active) this.leaving();
+    if (!first && !this.owner.flow.active) {
+      this.leaving();
+    }
     this.restartPending = false;
     const selection = this.owner.view.capture();
     // a relayout replaces pages already seen, which fade in only once
@@ -85,23 +87,20 @@ export class Passes extends Part<Pagination> {
   readonly step = this.owner.revealing(
     (restorePosition?: (() => void) | null, required?: Item | null) => {
       this.frame = null;
-      const short = (): boolean => {
-        return (
-          !!required &&
-          this.owner.flow.queue.indexOf(required) >= this.owner.flow.index
-        );
-      };
+      const short = (): boolean =>
+        !!required &&
+        this.owner.flow.queue.indexOf(required) >= this.owner.flow.index;
       if (
         !this.owner.flow.active ||
         this.owner.view.isComposing() ||
         !(this.near() || short())
-      )
+      ) {
         return;
+      }
       const selection = this.owner.view.capture();
       // Without an edit, a step only adds pages at the frontier: text above it
       // stays put, and pending text below it has no anchor.
-      restorePosition =
-        restorePosition || this.owner.place.readingPosition(false);
+      restorePosition ??= this.owner.place.readingPosition(false);
       const deadline =
         performance.now() +
         (this.wantedText || (!this.owner.single && this.wantedPage >= 0)
@@ -110,8 +109,8 @@ export class Passes extends Part<Pagination> {
       // A page keeps its height until it is oversized, so only a new or grown
       // page can carry the frontier away; scroll anchoring moves pages only while
       // the frontier is above the viewport, where it stays near either way.
-      let measured: PageBox | null = null,
-        wasNear = true;
+      let measured: PageBox | null = null;
+      let wasNear = true;
       const stillNear = (): boolean => {
         if (
           this.owner.flow.current !== measured ||
@@ -122,19 +121,18 @@ export class Passes extends Part<Pagination> {
         }
         return wasNear;
       };
-      if (this.owner.flow.current === null)
-        this.owner.flow.current = this.owner.fill.page(
-          this.owner.flow.restartKey,
-        );
+      this.owner.flow.current ??= this.owner.fill.page(
+        this.owner.flow.restartKey,
+      );
       this.owner.column.classList.add("odr-pagination-measuring");
       while (
         this.owner.flow.index < this.owner.flow.queue.length &&
         (stillNear() || short())
       ) {
-        const item = this.owner.flow.queue[this.owner.flow.index],
-          node = item.node,
-          style = getComputedStyle(node);
-        if (item.after === undefined) item.after = force(style.breakAfter);
+        const item = this.owner.flow.queue[this.owner.flow.index];
+        const node = item.node;
+        const style = getComputedStyle(node);
+        item.after ??= force(style.breakAfter);
         const master =
           !item.offset && node.getAttribute("data-odr-master-page");
         const marker = node.hasAttribute("data-odr-page-break");
@@ -150,14 +148,14 @@ export class Passes extends Part<Pagination> {
           !marker &&
           (master || breaks || this.owner.flow.current.oversized)
         ) {
-          if (this.owner.flow.current.count > 0)
+          if (this.owner.flow.current.count > 0) {
             this.owner.fill.page(
               master
                 ? master +
                     (master === this.owner.flow.current.master ? "" : "-first")
                 : this.owner.flow.current.next,
             );
-          else if (
+          } else if (
             master &&
             master !== this.owner.flow.current.master &&
             this.owner.templates[`${master}-first`]
@@ -180,7 +178,9 @@ export class Passes extends Part<Pagination> {
             this.owner.flow.pendingBreak =
               this.owner.options.explicitBreaks && item.after;
             ++this.owner.flow.index;
-          } else this.owner.flow.pendingBreak = false;
+          } else {
+            this.owner.flow.pendingBreak = false;
+          }
         } else if (marker) {
           this.owner.tails.dropTail(item);
           this.owner.flow.pendingBreak = this.owner.options.explicitBreaks;
@@ -214,12 +214,16 @@ export class Passes extends Part<Pagination> {
             }
           }
           this.owner.fill.accept(item, clone, item.map.length);
-          if (!inFlow) --this.owner.flow.current.count;
+          if (!inFlow) {
+            --this.owner.flow.current.count;
+          }
           this.owner.flow.pendingBreak =
             this.owner.options.explicitBreaks && item.after;
           ++this.owner.flow.index;
         }
-        if (performance.now() >= deadline && !short()) break;
+        if (performance.now() >= deadline && !short()) {
+          break;
+        }
       }
       this.owner.column.classList.remove("odr-pagination-measuring");
       this.owner.view.restore(selection);
@@ -228,13 +232,15 @@ export class Passes extends Part<Pagination> {
         this.owner.flow.index === this.owner.flow.queue.length ||
         this.owner.place.viewportRect(this.owner.flow.current.node).bottom >=
           this.context.port.bottom
-      )
+      ) {
         this.owner.column.style.removeProperty("min-height");
+      }
       // Shown while `viewport.js` fits the pages, which anchors the scroll on
       // what is visible; hidden again in the same task while the fitted text
       // does not reach the foot of the viewport and layout goes on.
-      if (this.owner.flow.opening)
+      if (this.owner.flow.opening) {
         this.owner.root.classList.add("odr-pagination-shown");
+      }
       this.owner.report();
       if (!this.owner.flow.active) {
         // the host stopped it
@@ -245,12 +251,15 @@ export class Passes extends Part<Pagination> {
           this.owner.flow.index === this.owner.flow.queue.length ||
           this.owner.fill.written() >= this.context.port.height ||
           !this.near()
-        )
+        ) {
           this.owner.flow.opening = false;
-        else this.owner.root.classList.remove("odr-pagination-shown");
+        } else {
+          this.owner.root.classList.remove("odr-pagination-shown");
+        }
       }
-      if (this.owner.flow.index < this.owner.flow.queue.length && this.near())
+      if (this.owner.flow.index < this.owner.flow.queue.length && this.near()) {
         this.schedule();
+      }
     },
   );
 
@@ -265,7 +274,9 @@ export class Passes extends Part<Pagination> {
   }
 
   restartLater(delay: number) {
-    if (this.timer) this.timer();
+    if (this.timer) {
+      this.timer();
+    }
     this.timer = this.context.timeout(() => {
       this.timer = null;
       this.layOut();
@@ -274,15 +285,21 @@ export class Passes extends Part<Pagination> {
   }
 
   readonly pause = () => {
-    if (this.frame) this.frame();
+    if (this.frame) {
+      this.frame();
+    }
     this.frame = null;
-    if (this.timer) this.timer();
+    if (this.timer) {
+      this.timer();
+    }
     this.timer = null;
     this.busy();
   };
 
   readonly invalidate = () => {
-    if (this.owner.flow.active) this.restartLater(100);
+    if (this.owner.flow.active) {
+      this.restartLater(100);
+    }
   };
 
   /// Says that what shows the text is about to change, for `viewport.js` to
@@ -292,9 +309,13 @@ export class Passes extends Part<Pagination> {
   }
 
   stop() {
-    if (!this.owner.flow.active) return;
+    if (!this.owner.flow.active) {
+      return;
+    }
     this.leaving();
-    if (this.owner.view.finishComposition) this.owner.view.finishComposition();
+    if (this.owner.view.finishComposition) {
+      this.owner.view.finishComposition();
+    }
     this.pause();
     const selection = this.owner.view.capture();
     this.owner.flow.active = false;
@@ -338,34 +359,45 @@ export class Passes extends Part<Pagination> {
       "odr-pagination-animate",
       this.owner.options.animate,
     );
-    if (this.owner.flow.active)
+    if (this.owner.flow.active) {
       this.context.root.classList.toggle(
         "odr-background",
         this.owner.options.showPageBorders,
       );
+    }
   }
 
   /// Starts, unless a host did already.
   readonly open = () => {
-    if (!this.started) this.layOut();
+    if (!this.started) {
+      this.layOut();
+    }
   };
 
   private near(): boolean {
-    if (this.owner.flow.current === null) return true;
+    if (this.owner.flow.current === null) {
+      return true;
+    }
     // the page to turn to next is there
     if (
       this.owner.single &&
       this.owner.flow.pages.length <=
         Math.max(this.shownPage, this.wantedPage) + 2
-    )
+    ) {
       return true;
-    if (this.owner.flow.pages.length <= this.wantedPage + 1) return true;
+    }
+    if (this.owner.flow.pages.length <= this.wantedPage + 1) {
+      return true;
+    }
     if (
       this.wantedText &&
       !this.laidOut(this.wantedText.item, this.wantedText.offset)
-    )
+    ) {
       return true;
-    if (this.owner.single) return false;
+    }
+    if (this.owner.single) {
+      return false;
+    }
     const port = this.context.port;
     return (
       this.owner.place.viewportRect(this.owner.flow.current.node).bottom <
@@ -389,7 +421,9 @@ export class Passes extends Part<Pagination> {
   ): HTMLElement | null => {
     const item = element && this.owner.source.sources.get(element);
     this.wantedText = null;
-    if (!this.owner.flow.active || !item) return null;
+    if (!this.owner.flow.active || !item) {
+      return null;
+    }
     if (!this.laidOut(item, offset!)) {
       this.wantedText = { item, offset: offset! };
       this.schedule();
@@ -398,15 +432,19 @@ export class Passes extends Part<Pagination> {
     return (
       item.views.find(
         (shown) => this.owner.view.mapping(shown)!.end > offset!,
-      ) ||
-      item.views[item.views.length - 1] ||
+      ) ??
+      item.views[item.views.length - 1] ??
       null
     );
   };
 
   showPage(index: number | null) {
-    if (!this.owner.single) return;
-    if (index !== null) this.shownPage = index;
+    if (!this.owner.single) {
+      return;
+    }
+    if (index !== null) {
+      this.shownPage = index;
+    }
     this.schedule();
   }
 
@@ -422,8 +460,9 @@ export class Passes extends Part<Pagination> {
       this.owner.view.isComposing() ||
       (this.owner.flow.current !== null &&
         this.owner.flow.index === this.owner.flow.queue.length)
-    )
+    ) {
       return;
+    }
     this.frame = this.context.frame(() => {
       this.step();
       this.busy();

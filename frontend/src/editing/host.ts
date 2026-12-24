@@ -38,7 +38,7 @@ export class Host extends Part<EditingMode> {
   // script, or into the fragment. The message stays here: it is for a console,
   // and nothing in this library is localised.
   readonly codes = (this.api.errorCodes =
-    this.stated() || this.api.errorCodes || odr.errorCodes || {});
+    this.stated() ?? this.api.errorCodes ?? odr.errorCodes ?? {});
 
   private stated(): Record<string, number> | null {
     const element = this.context.find("script.odr-error-codes");
@@ -62,24 +62,18 @@ export class Host extends Part<EditingMode> {
   /// the format addresses it. Painting it is the editor's.
   readonly refuse = (reason: EditRefusedReason, detail: Refusal | null) => {
     const refused = this.refusal(reason);
-    const key = `${reason}:${JSON.stringify(detail || null)}`;
+    const key = `${reason}:${JSON.stringify(detail ?? null)}`;
     const now = Date.now();
-    if (
-      this.lastRefusal !== null &&
-      this.lastRefusal.key === key &&
-      now - this.lastRefusal.at < 2000
-    ) {
+    if (this.lastRefusal?.key === key && now - this.lastRefusal.at < 2000) {
       return;
     }
     this.lastRefusal = { key, at: now };
-    const event: EditRefusedDetail = Object.assign(
-      {
-        reason,
-        code: refused.code,
-        message: refused.message,
-      },
-      detail,
-    );
+    const event: EditRefusedDetail = {
+      reason,
+      code: refused.code,
+      message: refused.message,
+      ...detail,
+    };
     this.fire("onEditRefused", event);
   };
 
@@ -101,7 +95,7 @@ export class Host extends Part<EditingMode> {
     };
     const api = this.api as unknown as Record<string, unknown>;
     Object.keys(callbacks).forEach((name) => {
-      api[name] = api[name] || callbacks[name as keyof Odr];
+      api[name] ||= callbacks[name as keyof Odr];
     });
   }
 }

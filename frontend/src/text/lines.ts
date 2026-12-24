@@ -18,9 +18,7 @@ export class Lines {
   }
 
   isLine(node: Node) {
-    return (
-      node.parentNode !== null && node.parentNode.parentNode === this.textBody
-    );
+    return node.parentNode?.parentNode === this.textBody;
   }
 
   nextLine(line: Element): Element | null {
@@ -28,7 +26,7 @@ export class Lines {
       return line.nextElementSibling;
     }
     let chunk = (line.parentNode as Element).nextElementSibling;
-    while (chunk !== null && chunk.firstElementChild === null) {
+    while (chunk?.firstElementChild === null) {
       chunk = chunk.nextElementSibling;
     }
     return chunk !== null ? chunk.firstElementChild : null;
@@ -39,7 +37,7 @@ export class Lines {
       return line.previousElementSibling;
     }
     let chunk = (line.parentNode as Element).previousElementSibling;
-    while (chunk !== null && chunk.lastElementChild === null) {
+    while (chunk?.lastElementChild === null) {
       chunk = chunk.previousElementSibling;
     }
     return chunk !== null ? chunk.lastElementChild : null;
@@ -62,7 +60,7 @@ export class Lines {
     }
     const chunk =
       container === this.textBody ? container.lastElementChild : container;
-    return { line: chunk && chunk.lastElementChild, end: true };
+    return { line: chunk?.lastElementChild ?? null, end: true };
   }
 
   // Ignore formatting whitespace nodes when indexing lines.
@@ -103,11 +101,11 @@ export class Lines {
 
   getLine(lineNr: number): Element | null {
     const chunks = this.textBody.children;
-    for (let i = 0; i < chunks.length; ++i) {
-      if (lineNr < chunks[i].childElementCount) {
-        return chunks[i].children[lineNr];
+    for (const chunk of chunks) {
+      if (lineNr < chunk.childElementCount) {
+        return chunk.children[lineNr];
       }
-      lineNr -= chunks[i].childElementCount;
+      lineNr -= chunk.childElementCount;
     }
     return null;
   }
@@ -135,7 +133,7 @@ export class Lines {
   }
 
   getLineText(line: Element) {
-    return line.textContent!;
+    return line.textContent;
   }
 
   setLineText(line: Element, text: string) {
@@ -152,7 +150,7 @@ export class Lines {
 
     let lineNr = position.line;
     let offset = position.offset;
-    let line: Element | null = this.getLine(lineNr)!;
+    let line = this.getLine(lineNr)!;
     let lineLength = this.getLineText(line).length;
 
     while (true) {
@@ -164,10 +162,11 @@ export class Lines {
         break;
       }
 
-      line = sign > 0 ? this.nextLine(line) : this.previousLine(line);
-      if (line === null) {
+      const next = sign > 0 ? this.nextLine(line) : this.previousLine(line);
+      if (next === null) {
         break;
       }
+      line = next;
       lineLength = this.getLineText(line).length;
       lineNr += sign;
       offset = sign > 0 ? 0 : lineLength;

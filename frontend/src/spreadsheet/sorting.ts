@@ -150,8 +150,8 @@ export class SheetSorting {
     }
 
     const keys = new Map<HTMLTableRowElement, SortKey>();
-    for (let i = 0; i < rows.length; ++i) {
-      keys.set(rows[i], keyOf(rows[i], index));
+    for (const row of rows) {
+      keys.set(row, keyOf(row, index));
     }
 
     // The stable sort keeps the document's order for ties.

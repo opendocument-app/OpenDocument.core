@@ -117,7 +117,7 @@ export class SheetEditor {
     if (op.op === "setCell") {
       return this.cells.apply(op);
     }
-    return STYLE_OPS.indexOf(op.op) !== -1 && this.formatting.apply(op);
+    return STYLE_OPS.includes(op.op) && this.formatting.apply(op);
   }
 
   presence() {

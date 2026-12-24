@@ -98,7 +98,7 @@ export function sentLog(
     inverses(transactions) {
       return sent.reduceRight<Op[] | null>(
         (ops, entry) =>
-          transactions.indexOf(entry.transaction) === -1
+          !transactions.includes(entry.transaction)
             ? ops
             : ops === null || entry.inverse === null
               ? null
@@ -112,7 +112,7 @@ export function sentLog(
       let taken = true;
       for (let i = sent.length - 1; i >= 0; --i) {
         const entry = sent[i];
-        if (transactions.indexOf(entry.transaction) !== -1) {
+        if (transactions.includes(entry.transaction)) {
           sent.splice(i, 1);
           if (entry.takeBack !== null) {
             entry.takeBack();

@@ -234,7 +234,7 @@ export class Slides extends Part<TextEditor> {
   /// A slide of the @p layout -th template at @p index among the slides;
   /// without an index, after `gesturePage`, else last.
   readonly insertSlide = (request: InsertSlideRequest) => {
-    const layout = request.layout === undefined ? 0 : request.layout;
+    const layout = request.layout ?? 0;
     const detail = { layout };
     if (!this.owner.gestures.structureAllowed(detail)) {
       return false;
@@ -242,11 +242,8 @@ export class Slides extends Part<TextEditor> {
     const all = this.owner.model.pages();
     const selected = this.owner.gestures.gesturePage();
     const index =
-      request.index !== undefined
-        ? request.index
-        : selected !== null
-          ? all.indexOf(selected) + 1
-          : all.length;
+      request.index ??
+      (selected !== null ? all.indexOf(selected) + 1 : all.length);
     const template = this.slideTemplates()[layout];
     if (
       template === undefined ||
@@ -289,7 +286,7 @@ export class Slides extends Part<TextEditor> {
 
   /// Removes the @p page -th slide, else `gesturePage`.
   readonly removeSlide = (request: RemoveSlideRequest) => {
-    const detail = { page: request.page === undefined ? null : request.page };
+    const detail = { page: request.page ?? null };
     if (!this.owner.gestures.structureAllowed(detail)) {
       return false;
     }
@@ -304,9 +301,9 @@ export class Slides extends Part<TextEditor> {
     }
 
     this.owner.state.gesture += 1;
-    const neighbour = slide.nextElementSibling || slide.previousElementSibling;
+    const neighbour = slide.nextElementSibling ?? slide.previousElementSibling;
     this.owner.history.perform(this.slideRemoval(slide));
-    if (neighbour !== null && neighbour.hasAttribute("data-odr-page")) {
+    if (neighbour?.hasAttribute("data-odr-page")) {
       this.owner.gestures.caretInto(neighbour);
     }
     return true;
@@ -322,8 +319,8 @@ export class Slides extends Part<TextEditor> {
   /// slides, counted after the move, or @p by places from where it is.
   readonly moveSlide = (request: MoveSlideRequest) => {
     const detail: Refusal = {
-      page: request.page === undefined ? null : request.page,
-      index: request.index === undefined ? null : request.index,
+      page: request.page ?? null,
+      index: request.index ?? null,
     };
     if (request.by !== undefined) {
       detail.by = request.by;
@@ -367,7 +364,7 @@ export class Slides extends Part<TextEditor> {
   /// and @p width by @p height, each a CSS length in a fixed unit; without any
   /// of the four, `defaultBox`.
   readonly insertTextBox = (request: InsertTextBoxRequest) => {
-    const detail = { page: request.page === undefined ? null : request.page };
+    const detail = { page: request.page ?? null };
     if (!this.owner.gestures.structureAllowed(detail)) {
       return false;
     }

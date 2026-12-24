@@ -30,14 +30,14 @@ export class Pages extends Part<Viewport> {
   // Whether text pagination may still add pages: under `single` a page past
   // them is asked for, and turned to once it is there.
   paginating(): boolean {
-    const state = this.api.pagination && this.api.pagination.getState();
+    const state = this.api.pagination?.getState();
     return !!state && state.enabled && !state.complete;
   }
 
   want(index: number | null) {
     this.wantedPage = index;
     this.context.dispatch("odr-page-wanted", {
-      page: index === null ? -1 : index,
+      page: index ?? -1,
     });
   }
 
@@ -128,7 +128,7 @@ export class Pages extends Part<Viewport> {
   keepCurrent(): boolean {
     if (this.owner.pageList.length === 0) {
       this.currentPage = null;
-    } else if (this.currentPage === null || !this.currentPage.isConnected) {
+    } else if (!this.currentPage?.isConnected) {
       // a relayout has the page again once it reaches it
       if (this.owner.pageList[this.currentIndex] || !this.paginating()) {
         this.mark(
@@ -190,7 +190,7 @@ export class Pages extends Part<Viewport> {
         ? this.hashedPage(this.owner.hash())
         : null;
     if (this.owner.pageList.length > 0) {
-      this.mark(this.owner.pageList[this.opening === null ? 0 : this.opening]);
+      this.mark(this.owner.pageList[this.opening ?? 0]);
     } else if (this.owner.single && this.paginating()) {
       const asked = hashedIndex(this.owner.hash());
       if (asked !== null && asked > 0) {

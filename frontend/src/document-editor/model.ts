@@ -188,8 +188,7 @@ export function shellCopy<T extends Element>(element: T, id: ElementId | null) {
 /// across.
 export function isListBox(element: Element | null): element is HTMLDivElement {
   return (
-    element !== null &&
-    element.nodeName === "DIV" &&
+    element?.nodeName === "DIV" &&
     (element.classList.contains("odr-list") ||
       element.classList.contains("odr-list-item"))
   );
@@ -209,18 +208,18 @@ export function paragraphBeside(
   const child = direction < 0 ? "lastElementChild" : "firstElementChild";
   let at: Element | null = paragraph;
   do {
-    while (at![sibling] === null) {
-      at = at!.parentElement;
+    while (at[sibling] === null) {
+      at = at.parentElement;
       if (!isListBox(at)) {
         return null;
       }
     }
-    at = at![sibling];
+    at = at[sibling];
     while (isListBox(at) && at[child] !== null) {
       at = at[child];
     }
   } while (overEmpty && isListBox(at));
-  return at!.tagName === "X-P" ? (at as HTMLElement) : null;
+  return at.tagName === "X-P" ? (at as HTMLElement) : null;
 }
 
 /// The paragraph a merge into @p paragraph takes, as the core finds it.
@@ -236,7 +235,7 @@ export function paragraphBefore(paragraph: Element) {
 /// Puts @p element back into @p parent before @p at, or ahead of the line
 /// box where @p at went: a merge in the same gesture replaces the box.
 export function putBack(parent: Node, element: Node, at: Node | null) {
-  if (at !== null && at.parentNode === parent) {
+  if (at?.parentNode === parent) {
     parent.insertBefore(element, at);
     return;
   }
@@ -266,16 +265,19 @@ export class Model extends Part<TextEditor> {
     end() {},
     capture: () => {
       const at = this.context.selection();
-      if (at === null || at.anchorNode === null) return null;
+      if (at === null || at.anchorNode === null) {
+        return null;
+      }
       const anchor = placeOf(at.anchorNode, at.anchorOffset, "start");
       const focus = placeOf(at.focusNode!, at.focusOffset, "end");
       return anchor && focus ? { anchor, focus } : null;
     },
     restore(at: PlaceSelection | null | undefined) {
-      if (!at) return;
-      const point = function (place: Place): Boundary {
-        return place.run === null ? [place.paragraph, 0] : pointIn(place);
-      };
+      if (!at) {
+        return;
+      }
+      const point = (place: Place): Boundary =>
+        place.run === null ? [place.paragraph, 0] : pointIn(place);
       const a = point(at.anchor);
       const f = point(at.focus);
       window.getSelection()!.setBaseAndExtent(a[0], a[1], f[0], f[1]);
@@ -296,16 +298,14 @@ export class Model extends Part<TextEditor> {
   }
 
   viewAdapter() {
-    return this.parts.documentView && this.parts.documentView.active()
-      ? this.parts.documentView
-      : null;
+    return this.parts.documentView?.active() ? this.parts.documentView : null;
   }
 
   withView<T>(action: () => T): T {
     let view: SelectionView | null = this.viewAdapter();
-    view = view || this.plainView;
-    const before = view.capture(),
-      first = this.owner.history.done.length;
+    view ??= this.plainView;
+    const before = view.capture();
+    const first = this.owner.history.done.length;
     ++this.held;
     view.begin();
     try {
@@ -337,7 +337,9 @@ export class Model extends Part<TextEditor> {
   /// Puts the selection back to @p at. The page may have been paginated or
   /// not when it was taken, whatever it is now.
   restoreSelection(at: StepSelection | null | undefined) {
-    if (!at) return;
+    if (!at) {
+      return;
+    }
     if (!("run" in at.anchor)) {
       this.parts.documentView!.restore(at as SourceSelection);
       return;
@@ -411,7 +413,7 @@ export class Model extends Part<TextEditor> {
   /// that is not there allows all.
   offers(attribute: string, name: string) {
     const listed = this.context.root.getAttribute(attribute);
-    return listed === null || listed.split(" ").indexOf(name) !== -1;
+    return listed === null || listed.split(" ").includes(name);
   }
 
   /// In scope `paragraph` an edit starts and ends in one paragraph.
@@ -423,7 +425,7 @@ export class Model extends Part<TextEditor> {
   }
 
   refuse(event: Event | null, reason: EditRefusedReason, at: Span | null) {
-    if (event !== null && event.cancelable) {
+    if (event?.cancelable) {
       event.preventDefault();
     }
     // the id keeps two refusals apart, so the same key in one run and then in

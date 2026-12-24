@@ -126,11 +126,10 @@ export class CellOverlay {
     this.overlay = document.createElement("textarea");
     this.overlay.className = "odr-sheet-editor";
     this.overlay.value =
-      typed !== null
-        ? typed
-        : stated !== null
-          ? `=${this.sheet.page.values.localized(input!)}`
-          : this.sheet.page.values.spell(value!);
+      typed ??
+      (stated !== null
+        ? `=${this.sheet.page.values.localized(input!)}`
+        : this.sheet.page.values.spell(value!));
     this.opened = typed === null ? this.overlay.value : null;
     // in the page first, so `place` can measure the lines it holds
     this.sheet.page.context.root.appendChild(this.overlay);
@@ -215,7 +214,7 @@ export class CellOverlay {
   private typedValue(refused: Refuse): WrittenValue | null {
     const text = this.overlay!.value;
     const at = this.editingAt!;
-    if (text.charAt(0) !== "=") {
+    if (!text.startsWith("=")) {
       return this.sheet.page.values.parse(text);
     }
     if (this.sheet.mode.scope() === "paragraph") {

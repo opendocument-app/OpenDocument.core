@@ -9,13 +9,10 @@ import type { TextEditor } from "./text-editor.ts";
 
 export class PenStrokes extends Part<TextEditor> {
   readonly calls: Strokes = {
-    offered: () => {
-      return (
-        this.api.editing.scope() !== "paragraph" &&
-        this.owner.model.offers("data-odr-inserts", "stroke") &&
-        (this.owner.model.pages().length > 0 || this.textRoot() !== null)
-      );
-    },
+    offered: () =>
+      this.api.editing.scope() !== "paragraph" &&
+      this.owner.model.offers("data-odr-inserts", "stroke") &&
+      (this.owner.model.pages().length > 0 || this.textRoot() !== null),
     ready: (detail) => {
       if (!this.owner.gestures.structureAllowed(detail, "stroke")) {
         return false;
@@ -42,12 +39,12 @@ export class PenStrokes extends Part<TextEditor> {
       const page = (event.target as Element).closest<HTMLElement>(
         "[data-odr-page]",
       );
-      return this.owner.model.pages().indexOf(page!) === -1 ? null : page;
+      return !this.owner.model.pages().includes(page!) ? null : page;
     },
     insert: (layer, stroke) => {
       const model = this.owner.model.modelOf(layer);
       // another participant may have taken it meanwhile
-      if (model === null || !model.isConnected) {
+      if (!model?.isConnected) {
         return;
       }
       this.owner.state.gesture += 1;
@@ -73,7 +70,7 @@ export class PenStrokes extends Part<TextEditor> {
     given?: ElementId,
   ): ElementStep {
     const onPage = layer.hasAttribute("data-odr-page");
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const op: Op = {
       op: "insertStroke",
       id,
@@ -99,8 +96,7 @@ export class PenStrokes extends Part<TextEditor> {
         while (
           !onPage &&
           next !== own &&
-          next !== null &&
-          next.nodeType === 1 &&
+          next?.nodeType === 1 &&
           ((next as Element).matches(MARKER) || takesNoRoom(next))
         ) {
           next = next.nextSibling;

@@ -22,7 +22,9 @@ export class Edits extends Part<Pagination> {
     change?: () => void,
   ) => {
     if (this.owner.passes.restartPending) {
-      if (change) change();
+      if (change) {
+        change();
+      }
       this.owner.passes.layOut();
       return;
     }
@@ -32,15 +34,17 @@ export class Edits extends Part<Pagination> {
     }
     // Removing page boxes can immediately clamp the browser's scroll offset.
     const restorePosition = this.owner.place.readingPosition(true);
-    if (change) change();
+    if (change) {
+      change();
+    }
     // Keep the scroll range until budgeted reflow has rebuilt the visible pages.
     this.owner.column.style.minHeight = `${this.owner.column.offsetHeight}px`;
     this.owner.passes.pause();
-    let changed = new Set<Item>(),
-      old = this.owner.flow.queue,
-      next = this.owner.source.collect(),
-      nextSet = new Set(next),
-      earliest = old.length;
+    const changed = new Set<Item>();
+    const old = this.owner.flow.queue;
+    const next = this.owner.source.collect();
+    const nextSet = new Set(next);
+    let earliest = old.length;
     let textOnly = true;
     const touch = (node: Node) => {
       for (
@@ -52,7 +56,9 @@ export class Edits extends Part<Pagination> {
         if (item) {
           changed.add(item);
           const at = old.indexOf(item);
-          if (at >= 0) earliest = Math.min(earliest, at);
+          if (at >= 0) {
+            earliest = Math.min(earliest, at);
+          }
           return;
         }
       }
@@ -67,8 +73,9 @@ export class Edits extends Part<Pagination> {
             .concat(Array.from(r.removedNodes!))
             .every((n) => n.nodeType === 3)
         )
-      )
+      ) {
         textOnly = false;
+      }
       const target =
         r.target.nodeType === 1
           ? (r.target as Element)
@@ -79,11 +86,12 @@ export class Edits extends Part<Pagination> {
           (r.type === "attributes" &&
             (target === this.owner.original ||
               target.matches(".odr-text-flow"))))
-      )
+      ) {
         earliest = 0;
+      }
       touch(r.target);
-      Array.from(r.removedNodes || []).forEach(touch);
-      Array.from(r.addedNodes || []).forEach(touch);
+      Array.from(r.removedNodes ?? []).forEach(touch);
+      Array.from(r.addedNodes ?? []).forEach(touch);
     });
     for (let i = 0; i < Math.max(old.length, next.length); ++i) {
       if (old[i] !== next[i]) {
@@ -92,23 +100,26 @@ export class Edits extends Part<Pagination> {
       }
     }
     let pageIndex = this.owner.flow.pages.length - 1;
-    if (old[earliest] && old[earliest].views.length) {
-      let affected = old[earliest],
-        firstView = affected.views[0];
+    if (old[earliest]?.views.length) {
+      const affected = old[earliest];
+      let firstView = affected.views[0];
       if (textOnly && !affected.node.querySelector("br")) {
-        let before = affected.text,
-          after = affected.node.textContent,
-          prefix = 0;
+        const before = affected.text;
+        const after = affected.node.textContent;
+        let prefix = 0;
         while (
           prefix < before.length &&
           prefix < after.length &&
           before[prefix] === after[prefix]
-        )
+        ) {
           ++prefix;
+        }
         const fragmentIndex = affected.views.findIndex(
           (n) => this.owner.view.mapping(n)!.end >= prefix,
         );
-        if (fragmentIndex >= 0) firstView = affected.views[fragmentIndex];
+        if (fragmentIndex >= 0) {
+          firstView = affected.views[fragmentIndex];
+        }
       }
       const first = firstView.closest(".odr-pagination-page");
       pageIndex = this.owner.flow.pages.findIndex((p) => p.node === first);
@@ -117,9 +128,10 @@ export class Edits extends Part<Pagination> {
     pageIndex = Math.max(0, pageIndex - 1);
     while (
       pageIndex > 0 &&
-      next.indexOf(this.owner.flow.pages[pageIndex].checkpoint.item) < 0
-    )
+      !next.includes(this.owner.flow.pages[pageIndex].checkpoint.item)
+    ) {
       --pageIndex;
+    }
     // The first page starts at the first block, which may be a new one.
     const checkpoint =
       pageIndex > 0
@@ -137,22 +149,25 @@ export class Edits extends Part<Pagination> {
     ).length;
     old.forEach((item) => {
       item.views = item.views.filter((n) => n.isConnected);
-      if (!nextSet.has(item)) this.owner.tails.dropTail(item);
+      if (!nextSet.has(item)) {
+        this.owner.tails.dropTail(item);
+      }
     });
     this.owner.flow.queue = next;
     this.owner.flow.current = null;
     this.owner.flow.pendingBreak = checkpoint.pendingBreak;
     for (let j = this.owner.flow.index; j < this.owner.flow.queue.length; ++j) {
-      const item = this.owner.flow.queue[j],
-        offset = j === this.owner.flow.index ? checkpoint.offset : 0;
+      const item = this.owner.flow.queue[j];
+      const offset = j === this.owner.flow.index ? checkpoint.offset : 0;
       item.needsPage = false;
       item.after = undefined;
       if (changed.has(item) || !item.map) {
         item.map = this.owner.view.textMap(item.node);
         item.text = item.node.textContent;
       }
-      if (!item.tail || item.offset !== offset || changed.has(item))
+      if (!item.tail || item.offset !== offset || changed.has(item)) {
         this.owner.tails.tail(item, offset, true);
+      }
       item.offset = offset;
     }
     this.owner.tails.placeTails();

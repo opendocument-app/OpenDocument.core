@@ -60,11 +60,10 @@ export class Marks extends Part<TextEditor> {
       return result;
     }
     const styles: ShownTextStyle[] = [];
-    for (let i = 0; i < runs.length; ++i) {
-      styles.push(this.owner.styles.styleOf(runs[i]));
+    for (const run of runs) {
+      styles.push(this.owner.styles.styleOf(run));
     }
-    for (let p = 0; p < properties.length; ++p) {
-      const key = properties[p];
+    for (const key of properties) {
       let agreed = true;
       for (let j = 1; j < styles.length && agreed; ++j) {
         agreed = styles[j][key] === styles[0][key];
@@ -159,9 +158,8 @@ export class Marks extends Part<TextEditor> {
       );
     }
 
-    const runs = this.runsBetween(first, last);
-    for (let i = 0; i < runs.length; ++i) {
-      this.owner.history.perform(this.owner.styles.setRunStyle(runs[i], style));
+    for (const run of this.runsBetween(first, last)) {
+      this.owner.history.perform(this.owner.styles.setRunStyle(run, style));
     }
     return {
       start:

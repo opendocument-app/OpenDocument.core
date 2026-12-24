@@ -39,7 +39,7 @@ export class Input extends Part<TextEditor> {
   };
 
   private readonly onBeforeInput = (event: InputEvent) => {
-    if (!event.cancelable || /Composition/.test(event.inputType)) {
+    if (!event.cancelable || event.inputType.includes("Composition")) {
       this.beforeInput(event);
       return;
     }
@@ -87,7 +87,7 @@ export class Input extends Part<TextEditor> {
     const x = past(rect.left, rect.right, left, right);
     const y = past(rect.top, rect.bottom, top, bottom);
     if (x !== 0 || y !== 0) {
-      (port.scroller || window).scrollBy({
+      (port.scroller ?? window).scrollBy({
         left: x,
         top: y,
         behavior: "instant",
@@ -119,7 +119,7 @@ export class Input extends Part<TextEditor> {
 
     // the browser writes these itself, and the `input` after it is recorded;
     // WebKit may let a composition be cancelled, but it is not an edit we own
-    if (!event.cancelable || /Composition/.test(type)) {
+    if (!event.cancelable || type.includes("Composition")) {
       this.owner.composition.beforeComposed(event, at);
       return;
     }
@@ -136,7 +136,7 @@ export class Input extends Part<TextEditor> {
     if (at === null || whole !== null) {
       if (whole !== null) {
         event.preventDefault();
-        if (/^delete/.test(type)) {
+        if (type.startsWith("delete")) {
           this.owner.gestures.removeWhole(whole);
         }
         return;
@@ -327,7 +327,7 @@ export class Input extends Part<TextEditor> {
       lines.length > 1 &&
       ((lines[0] === "" && followsField(at.start)) ||
         // the first split puts the field at the head of the next line
-        (lines.slice(1, -1).indexOf("") !== -1 && precedesField(at.end)))
+        (lines.slice(1, -1).includes("") && precedesField(at.end)))
     ) {
       return false;
     }
@@ -353,9 +353,10 @@ export class Input extends Part<TextEditor> {
   }
 
   listenToInput() {
-    if (this.parts.documentView)
+    if (this.parts.documentView) {
       this.parts.documentView.finishComposition =
         this.owner.composition.finishComposition;
+    }
     this.context.listen(
       this.owner.model.root,
       "compositionstart",

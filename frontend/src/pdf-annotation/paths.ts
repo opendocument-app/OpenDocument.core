@@ -23,7 +23,7 @@ export function inkPath(strokes: number[][]): string {
 
 /// The shape one covered box gets, in page-box points.
 export function barPath(type: MarkupType): (box: Box) => string {
-  return function (b) {
+  return (b) => {
     const h = b[3] - b[1];
     if (type === "highlight") {
       return rect(b[0], b[1], b[2] - b[0], h);

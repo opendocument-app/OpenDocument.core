@@ -76,7 +76,7 @@ export class Place extends Part<ReadAloud> {
       return sheet.table;
     }
     const view = this.parts.documentView;
-    return view !== undefined && view.source ? view.source : this.context.root;
+    return view?.source ?? this.context.root;
   }
 
   /// The sheet pinned, else the first in view, else the one `odr.sheet`
@@ -86,19 +86,17 @@ export class Place extends Part<ReadAloud> {
       return null;
     }
     const sheets = this.parts.sheets.all;
-    for (let i = 0; i < sheets.length; ++i) {
-      if (sheets[i].pinned() !== null) {
-        return sheets[i];
-      }
-    }
     const port = this.context.port;
-    for (let j = 0; j < sheets.length; ++j) {
-      const rect = sheets[j].table.getBoundingClientRect();
-      if (rect.height > 0 && rect.bottom > port.top && rect.top < port.bottom) {
-        return sheets[j];
-      }
-    }
-    return this.parts.sheets.current();
+    return (
+      sheets.find((sheet) => sheet.pinned() !== null) ??
+      sheets.find((sheet) => {
+        const rect = sheet.table.getBoundingClientRect();
+        return (
+          rect.height > 0 && rect.bottom > port.top && rect.top < port.bottom
+        );
+      }) ??
+      this.parts.sheets.current()
+    );
   }
 
   /// The node reading from the selection starts at: a sheet's pinned cell,
@@ -183,7 +181,7 @@ export class Place extends Part<ReadAloud> {
       if (!text || lines.some((rect) => shows(rect, port))) {
         return found;
       }
-      following = following || found;
+      following ??= found;
     }
     const page = this.context.find(".odr-page-current");
     return page !== null && root.contains(page) ? page : following;

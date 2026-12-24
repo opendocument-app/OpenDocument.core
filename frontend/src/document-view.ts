@@ -25,8 +25,8 @@ interface Composition {
 }
 
 function textMap(node: Node): TextMap {
-  let entries: TextMapEntry[] = [],
-    length = 0;
+  const entries: TextMapEntry[] = [];
+  let length = 0;
   const walker = document.createTreeWalker(
     node,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -43,17 +43,24 @@ function textMap(node: Node): TextMap {
 }
 
 function boundary(map: TextMap, offset: number): Boundary {
-  if (offset <= 0) return [map.root, 0];
-  if (offset >= map.length) return [map.root, map.root.childNodes.length];
-  let low = 0,
-    high = map.entries.length - 1;
+  if (offset <= 0) {
+    return [map.root, 0];
+  }
+  if (offset >= map.length) {
+    return [map.root, map.root.childNodes.length];
+  }
+  let low = 0;
+  let high = map.entries.length - 1;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (map.entries[middle].end <= offset) low = middle + 1;
-    else high = middle;
+    if (map.entries[middle].end <= offset) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
   }
-  const entry = map.entries[low],
-    n = entry.node;
+  const entry = map.entries[low];
+  const n = entry.node;
   return n.nodeType === 3
     ? [n, offset - entry.start]
     : [
@@ -63,9 +70,9 @@ function boundary(map: TextMap, offset: number): Boundary {
 }
 
 function range(map: TextMap, start: number, end: number): Range {
-  const r = document.createRange(),
-    a = boundary(map, start),
-    b = boundary(map, end);
+  const r = document.createRange();
+  const a = boundary(map, start);
+  const b = boundary(map, end);
   r.setStart(a[0], a[1]);
   r.setEnd(b[0], b[1]);
   return r;
@@ -79,10 +86,12 @@ function offsetIn(root: Node, node: Node, offset: number): number {
 }
 
 function sourceBoundary(point: SourcePoint | null): Boundary | null {
-  if (!point) return null;
+  if (!point) {
+    return null;
+  }
   return point.element
     ? boundary(textMap(point.element), point.offset)
-    : point.node && point.node.isConnected
+    : point.node?.isConnected
       ? [point.node, point.offset]
       : null;
 }
@@ -99,27 +108,33 @@ class SourceView extends Installed {
   private readonly mappings = new WeakMap<Node, Mapping>();
   private readonly elements = new Map<string, Element>();
   private readonly observer = new MutationObserver((records) => {
-    if (!this.active()) return;
+    if (!this.active()) {
+      return;
+    }
     this.queued = this.queued.concat(records);
-    if (!this.depth && !this.composing) this.flush([]);
+    if (!this.depth && !this.composing) {
+      this.flush([]);
+    }
   });
 
-  private readonly active = (): boolean => {
-    return this.projection !== null && this.projection.active();
-  };
+  private readonly active = (): boolean => this.projection?.active() ?? false;
 
   private address(id: string): Element | null {
     let element: Element | null | undefined = this.elements.get(id);
     if (!element || !this.source.contains(element)) {
       element = this.source.querySelector(`[data-odr-id="${id}"]`);
-      if (element) this.elements.set(id, element);
+      if (element) {
+        this.elements.set(id, element);
+      }
     }
     return element;
   }
 
   /// Where the first mapped fragment in @p child starts, or the last one ends.
   private edge(child: Node, end: boolean): SourcePoint | null {
-    if (child.nodeType !== 1) return null;
+    if (child.nodeType !== 1) {
+      return null;
+    }
     let mapped: Element | null | undefined = this.mappings.has(child)
       ? (child as Element)
       : null;
@@ -129,7 +144,9 @@ class SourceView extends Installed {
           "[data-odr-fragment], [data-odr-source-id]",
         ),
       );
-      if (end) candidates.reverse();
+      if (end) {
+        candidates.reverse();
+      }
       mapped = candidates.find((n) => this.mappings.has(n));
     }
     return mapped
@@ -146,13 +163,14 @@ class SourceView extends Installed {
     offset: number,
     affinity?: Affinity | null,
   ): SourcePoint | null => {
-    if (!node) return null;
+    if (!node) {
+      return null;
+    }
     const element =
       node.nodeType === 1 ? (node as Element) : node.parentElement;
     if (this.source.contains(node)) {
-      const addressed =
-        element && element.closest("x-s[data-odr-id], x-p[data-odr-id]");
-      const owner = addressed || (element && element.closest("x-p"));
+      const addressed = element?.closest("x-s[data-odr-id], x-p[data-odr-id]");
+      const owner = addressed ?? element?.closest("x-p");
       return owner
         ? {
             element: owner,
@@ -162,18 +180,28 @@ class SourceView extends Installed {
         : { node, offset };
     }
     let view = element;
-    while (view && !this.mappings.has(view)) view = view.parentElement;
+    while (view && !this.mappings.has(view)) {
+      view = view.parentElement;
+    }
     if (!view) {
-      if (!this.active()) return { node, offset };
-      if (node.nodeType !== 1) return null;
+      if (!this.active()) {
+        return { node, offset };
+      }
+      if (node.nodeType !== 1) {
+        return null;
+      }
       // Native selections can end between page-body children, outside a run.
       for (let i = offset; i < node.childNodes.length; ++i) {
         const following = this.edge(node.childNodes[i], false);
-        if (following) return following;
+        if (following) {
+          return following;
+        }
       }
       for (let j = offset - 1; j >= 0; --j) {
         const preceding = this.edge(node.childNodes[j], true);
-        if (preceding) return preceding;
+        if (preceding) {
+          return preceding;
+        }
       }
       return null;
     }
@@ -196,8 +224,7 @@ class SourceView extends Installed {
         ? node.childNodes[r.startOffset]
         : null
     ) as Element | null;
-    return child &&
-      child.nodeType === 1 &&
+    return child?.nodeType === 1 &&
       child.hasAttribute("data-odr-source-id") &&
       !/^(X-S|X-P|BR)$/.test(child.nodeName) &&
       !(child.nodeName === "A" && child.querySelector("x-s") !== null) &&
@@ -208,7 +235,7 @@ class SourceView extends Installed {
 
   private selectedWhole(): Element | null {
     const s = this.context.selection();
-    return this.active() && s && s.rangeCount
+    return this.active() && s?.rangeCount
       ? this.wholeIn(s.getRangeAt(0))
       : null;
   }
@@ -217,8 +244,12 @@ class SourceView extends Installed {
   private readonly shown = (
     element: Element | null | undefined,
   ): Element | null => {
-    if (!element || !this.source.contains(element)) return null;
-    if (!this.active()) return element;
+    if (!element || !this.source.contains(element)) {
+      return null;
+    }
+    if (!this.active()) {
+      return element;
+    }
     const id = element.getAttribute("data-odr-id");
     return (
       this.context
@@ -228,18 +259,24 @@ class SourceView extends Installed {
             this.mappings.has(n) &&
             this.mappings.get(n)!.source === element &&
             !n.closest(".odr-pagination-pending"),
-        ) || null
+        ) ?? null
     );
   };
 
   private readonly readSelection = (): SourceSelection | null => {
-    if (this.desired) return this.desired;
+    if (this.desired) {
+      return this.desired;
+    }
     const s = this.context.selection();
-    if (!s || !s.anchorNode) return null;
+    if (!s?.anchorNode) {
+      return null;
+    }
     const whole = this.selectedWhole();
-    if (whole) return this.wholeSelection(this.mappings.get(whole)!.source);
-    const a = this.sourcePoint(s.anchorNode, s.anchorOffset),
-      b = this.sourcePoint(s.focusNode, s.focusOffset);
+    if (whole) {
+      return this.wholeSelection(this.mappings.get(whole)!.source);
+    }
+    const a = this.sourcePoint(s.anchorNode, s.anchorOffset);
+    const b = this.sourcePoint(s.focusNode, s.focusOffset);
     return a && b ? { anchor: a, focus: b } : null;
   };
 
@@ -254,15 +291,23 @@ class SourceView extends Installed {
   }
 
   private readonly viewBoundary = (point: SourcePoint): Boundary | null => {
-    if (!this.active()) return sourceBoundary(point);
-    if (!point.element) return null;
+    if (!this.active()) {
+      return sourceBoundary(point);
+    }
+    if (!point.element) {
+      return null;
+    }
     return this.projection!.point(point);
   };
 
   private readonly restore = (selection: SourceSelection | null) => {
-    if (!selection) return;
+    if (!selection) {
+      return;
+    }
     this.desired = selection;
-    if (this.depth || this.composing) return;
+    if (this.depth || this.composing) {
+      return;
+    }
     const whole = this.shown(selection.whole);
     if (whole) {
       const around = document.createRange();
@@ -272,8 +317,8 @@ class SourceView extends Installed {
       this.desired = null;
       return;
     }
-    const a = this.viewBoundary(selection.anchor),
-      b = this.viewBoundary(selection.focus);
+    const a = this.viewBoundary(selection.anchor);
+    const b = this.viewBoundary(selection.focus);
     if (a && b) {
       window.getSelection()!.setBaseAndExtent(a[0], a[1], b[0], b[1]);
       this.desired = null;
@@ -282,7 +327,9 @@ class SourceView extends Installed {
 
   private flush(records: MutationRecord[]) {
     this.queued = this.queued.concat(records);
-    if (!this.active() || this.composing) return;
+    if (!this.active() || this.composing) {
+      return;
+    }
     records = this.queued;
     this.queued = [];
     const selection = this.readSelection();
@@ -303,7 +350,9 @@ class SourceView extends Installed {
     nodes.forEach((n) => {
       const id =
         n.getAttribute("data-odr-id") || n.getAttribute("data-odr-source-id");
-      if (!id) return;
+      if (!id) {
+        return;
+      }
       const model = this.address(id);
       if (model) {
         const from = model === original ? 0 : offsetIn(original, model, 0);
@@ -357,14 +406,15 @@ class SourceView extends Installed {
       .find((n) => {
         const record = this.mappings.get(n);
         return (
-          record &&
-          record.source === run &&
+          record?.source === run &&
           record.start <= start &&
           record.end >= end &&
           !n.closest(".odr-pagination-pending")
         );
       });
-    if (!view) return false;
+    if (!view) {
+      return false;
+    }
     const from = this.mappings.get(view)!.start;
     const r = range(textMap(view), start - from, end - from);
     const s = window.getSelection()!;
@@ -378,20 +428,26 @@ class SourceView extends Installed {
   };
 
   private readonly compositionStart = (): boolean => {
-    if (!this.active() || this.composing) return false;
+    if (!this.active() || this.composing) {
+      return false;
+    }
     const s = this.context.selection();
-    const node = s && s.anchorNode;
+    const node = s?.anchorNode;
     const element =
       node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
-    let run = element && element.closest("x-s[data-odr-source-id]");
+    let run = element?.closest("x-s[data-odr-source-id]");
     let record = run && this.mappings.get(run);
-    if (!run || !record) return false;
+    if (!run || !record) {
+      return false;
+    }
     const paragraph = run.closest("x-p");
     let empty = record.source.textContent === "";
     if (empty && paragraph && paragraph.textContent !== "") {
       // the browser writes into the text beside an empty run
       const beside = this.besideIn(paragraph, run);
-      if (beside === null) return false;
+      if (beside === null) {
+        return false;
+      }
       run = beside.run;
       record = this.mappings.get(run)!;
       empty = false;
@@ -407,8 +463,7 @@ class SourceView extends Installed {
     }
     this.composing = {
       // a browser may still write beside the run, inside its paragraph
-      view:
-        empty && paragraph && paragraph.textContent === "" ? paragraph : run,
+      view: empty && paragraph?.textContent === "" ? paragraph : run,
       paragraph,
       filler,
       source: record.source,
@@ -420,18 +475,23 @@ class SourceView extends Installed {
   };
 
   private readonly compositionSync = () => {
-    if (!this.composing) return;
+    if (!this.composing) {
+      return;
+    }
     // a browser may take the run away with the last of its text
     const erased =
-      !this.composing.view.isConnected &&
-      this.composing.paragraph &&
-      this.composing.paragraph.isConnected;
-    if (!this.composing.view.isConnected && !erased) return;
+      !this.composing.view.isConnected && this.composing.paragraph?.isConnected;
+    if (!this.composing.view.isConnected && !erased) {
+      return;
+    }
     const text = erased ? "" : this.composing.view.textContent;
-    if (this.composing.filler && text !== "") this.composing.filler.remove();
+    if (this.composing.filler && text !== "") {
+      this.composing.filler.remove();
+    }
     const value = this.composing.prefix + text + this.composing.suffix;
-    if (this.composing.source.textContent !== value)
+    if (this.composing.source.textContent !== value) {
       this.composing.source.textContent = value;
+    }
     this.mappings.get(this.composing.view)!.end =
       this.composing.prefix.length + text.length;
   };
@@ -446,9 +506,7 @@ class SourceView extends Installed {
       range,
       offsetIn,
       bind: this.bind,
-      mapping: (node) => {
-        return this.mappings.get(node);
-      },
+      mapping: (node) => this.mappings.get(node),
       sourcePoint: this.sourcePoint,
       sourceBoundary,
       viewPoint: this.viewBoundary,
@@ -472,7 +530,9 @@ class SourceView extends Installed {
       end: () => {
         if (--this.depth === 0) {
           this.flush(this.observer.takeRecords());
-          if (this.desired) this.restore(this.desired);
+          if (this.desired) {
+            this.restore(this.desired);
+          }
         }
       },
       discardRecords: () => {
@@ -491,19 +551,21 @@ class SourceView extends Installed {
       },
       shown: this.shown,
       /// See `reach` of `pagination.js`.
-      reach: (element, offset) => {
-        return this.projection!.reach(element, offset);
-      },
+      reach: (element, offset) => this.projection!.reach(element, offset),
       inputRange: (r) => {
-        if (!this.active()) return r;
-        let whole = this.wholeIn(r),
-          held = whole ? null : this.selectedWhole();
+        if (!this.active()) {
+          return r;
+        }
+        let whole = this.wholeIn(r);
+        const held = whole ? null : this.selectedWhole();
         if (held) {
           // a browser may state the text around what is selected
           const stated = document.createRange();
           stated.setStart(r.startContainer, r.startOffset);
           stated.setEnd(r.endContainer, r.endOffset);
-          if (!stated.collapsed && stated.intersectsNode(held)) whole = held;
+          if (!stated.collapsed && stated.intersectsNode(held)) {
+            whole = held;
+          }
         }
         if (whole) {
           const around = document.createRange();
@@ -514,7 +576,9 @@ class SourceView extends Installed {
           this.sourcePoint(r.startContainer, r.startOffset),
         );
         const b = sourceBoundary(this.sourcePoint(r.endContainer, r.endOffset));
-        if (!a || !b) return null;
+        if (!a || !b) {
+          return null;
+        }
         const result = document.createRange();
         result.setStart(a[0], a[1]);
         result.setEnd(b[0], b[1]);
@@ -523,13 +587,15 @@ class SourceView extends Installed {
       selectInFragment: this.selectInFragment,
       compositionStart: this.compositionStart,
       compositionSync: this.compositionSync,
-      isComposing: () => {
-        return this.composing !== null;
-      },
+      isComposing: () => this.composing !== null,
       /// @p settled where the source holds the final text already.
       compositionEnd: (settled) => {
-        if (!this.composing) return;
-        if (!settled) this.compositionSync();
+        if (!this.composing) {
+          return;
+        }
+        if (!settled) {
+          this.compositionSync();
+        }
         const selection = this.readSelection();
         this.composing = null;
         this.desired = selection;

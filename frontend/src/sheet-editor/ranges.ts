@@ -57,10 +57,8 @@ export function readsAny(
   entry: { reads: CellBox[] },
   positions: CellPosition[],
 ) {
-  for (let i = 0; i < entry.reads.length; ++i) {
-    const box = entry.reads[i];
-    for (let j = 0; j < positions.length; ++j) {
-      const at = positions[j];
+  for (const box of entry.reads) {
+    for (const at of positions) {
       if (
         at.column >= box[0] &&
         at.column <= box[1] &&
@@ -81,7 +79,7 @@ export function movedIndex(op: Op, index: number): number | null {
   if (index < edge) {
     return index;
   }
-  if (op.op.indexOf("insert") === 0) {
+  if (op.op.startsWith("insert")) {
     return index + op.count;
   }
   return index < edge + op.count ? null : index - op.count;
@@ -95,13 +93,13 @@ export function movedSpan(
   last: number,
 ): [first: number, last: number] | null {
   const edge = op[STRUCTURE_OPS[op.op]!];
-  const inserts = op.op.indexOf("insert") === 0;
+  const inserts = op.op.startsWith("insert");
   if (!inserts && first >= edge && last < edge + op.count) {
     return null;
   }
   const from = movedIndex(op, first);
   const to = movedIndex(op, last);
-  return [from === null ? edge : from, to === null ? edge - 1 : to];
+  return [from ?? edge, to ?? edge - 1];
 }
 
 /// Whether @p count rows or columns at @p index cut through the range of the
@@ -138,7 +136,7 @@ export function movedPosition(
   ops.forEach((op) => {
     const axis = STRUCTURE_OPS[op.op];
     if (axis !== undefined && op.sheet === sheet && to[axis] !== null) {
-      to[axis] = movedIndex(op, to[axis]!);
+      to[axis] = movedIndex(op, to[axis]);
     }
   });
   return to.column === null || to.row === null ? null : (to as CellPosition);
@@ -153,7 +151,7 @@ export function runsOf(rows: number[]) {
     .sort((one, other) => other - one)
     .forEach((row) => {
       const run = runs[runs.length - 1];
-      if (run !== undefined && run.index === row + 1) {
+      if (run?.index === row + 1) {
         run.index = row;
         run.count += 1;
       } else {

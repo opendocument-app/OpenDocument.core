@@ -41,7 +41,7 @@ export function atom(element: Element) {
   }
   if (element.nodeName === "IMG") {
     const alt = (element.getAttribute("alt") || "").trim();
-    return alt === "" || PLACEHOLDERS[alt] === true ? null : ` ${alt} `;
+    return alt === "" || PLACEHOLDERS[alt] ? null : ` ${alt} `;
   }
   return null;
 }
@@ -194,15 +194,14 @@ export class Blocks extends Part<ReadAloud> {
       block.last = node;
     }
     add(first);
-    const more = (): Promise<ReadBlock> => {
-      return this.step(walk, true).then((node) => {
+    const more = (): Promise<ReadBlock> =>
+      this.step(walk, true).then((node) => {
         if (node === null || blockOf(node) !== owner) {
           return block;
         }
         add(node);
         return more();
       });
-    };
     return more();
   }
 
@@ -269,20 +268,19 @@ export class Blocks extends Part<ReadAloud> {
   blockBefore(root: Element, first: Node) {
     const walk = walker(root, options);
     walk.currentNode = first;
-    const back = (): Promise<ReadBlock | null> => {
-      return this.step(walk, false).then((node) => {
+    const back = (): Promise<ReadBlock | null> =>
+      this.step(walk, false).then((node) => {
         if (node === null) {
           return null;
         }
         return this.blockAt(root, node, true).then((block) => {
-          if (block === null || block.text.trim() !== "") {
+          if (block?.text.trim() !== "") {
             return block;
           }
           walk.currentNode = block.first;
           return back();
         });
       });
-    };
     return back();
   }
 
@@ -300,7 +298,7 @@ export class Blocks extends Part<ReadAloud> {
       }
       return this.blockAfter(root, block.last).then((next) => {
         const line = block.owners[block.owners.length - 1];
-        if (next === null || next.owners[0] !== line!.nextElementSibling) {
+        if (next?.owners[0] !== line!.nextElementSibling) {
           return block;
         }
         if (!/[-\s]$/.test(block.text)) {

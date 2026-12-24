@@ -11,7 +11,8 @@ export class ChunkCalls extends Part<Viewport> {
     this.context.own(() => {
       this.api.chunks = given;
     });
-    this.api.chunks = Object.assign({}, given, {
+    this.api.chunks = {
+      ...given,
       // Loads every chunk without changing the selected page or viewport.
       // Resolves once all scripts have filled their chunks; rejects on failure.
       loadAll: () => {
@@ -40,7 +41,7 @@ export class ChunkCalls extends Part<Viewport> {
           ? Promise.resolve()
           : this.owner.chunks.load(chunk);
       },
-    });
+    };
     this.parts.chunkScripts = {
       // Puts the content of chunk @p index in, which its script states.
       fill: (index, html) => {

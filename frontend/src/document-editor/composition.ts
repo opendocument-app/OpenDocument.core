@@ -15,7 +15,7 @@ import {
   refreshLineBox,
   runsOf,
 } from "./model.ts";
-import type { SelectionView, StepSelection } from "./model.ts";
+import type { StepSelection } from "./model.ts";
 import type { NodePlace } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -129,14 +129,18 @@ export class Composition extends Part<TextEditor> {
   private beginComposition() {
     const view = this.owner.model.viewAdapter();
     if (!view) {
-      if (this.composing) return true;
+      if (this.composing) {
+        return true;
+      }
       this.owner.model.withView(() => {
         this.narrowToRun();
         this.openRun();
       });
       return true;
     }
-    if (view.isComposing()) return true;
+    if (view.isComposing()) {
+      return true;
+    }
     const at = this.owner.caret.rangeOf({});
     if (!at || this.owner.model.outOfScope(at)) {
       this.owner.model.refuse(null, at ? "outOfScope" : "range", at);
@@ -156,13 +160,15 @@ export class Composition extends Part<TextEditor> {
         this.compositionGesture = this.owner.state.gesture;
         // the browser writes over what is left selected, in its run
         caret = this.owner.edits.replaceRange(at, kept);
-        if (caret && caret.run === null) {
+        if (caret?.run === null) {
           const inserted = this.owner.history.perform(
             this.owner.steps.appendRun(caret.paragraph, ""),
           );
           caret = { ...caret, run: inserted.run } as RunPlace;
         }
-        if (caret) this.owner.edits.restore(caret);
+        if (caret) {
+          this.owner.edits.restore(caret);
+        }
       });
       if (!caret) {
         this.compositionGesture = null;
@@ -183,29 +189,37 @@ export class Composition extends Part<TextEditor> {
         });
       }
     }
-    if (view.compositionStart()) return true;
+    if (view.compositionStart()) {
+      return true;
+    }
     // A native caret may sit beside a run, at the paragraph's edge.
-    const place = caret || at.start;
-    if (place.run === null) return false;
+    const place = caret ?? at.start;
+    if (place.run === null) {
+      return false;
+    }
     const selection = view.capture();
     const point = {
       element: place.run,
       offset: place.offset,
-      affinity: (selection && selection.focus!.affinity) || undefined,
+      affinity: selection?.focus!.affinity || undefined,
     };
     view.restore({ anchor: point, focus: point });
     return view.compositionStart();
   }
 
   private abortComposition(event: Event) {
-    if (event.cancelable) event.preventDefault();
+    if (event.cancelable) {
+      event.preventDefault();
+    }
     event.stopImmediatePropagation();
     this.owner.model.root.blur();
   }
 
   readonly finishComposition = () => {
     const view = this.owner.model.viewAdapter();
-    if (!view || !view.isComposing()) return;
+    if (!view?.isComposing()) {
+      return;
+    }
     this.owner.model.root.blur();
     // Some keyboards omit compositionend when the editable host loses focus.
     if (view.isComposing()) {
@@ -217,10 +231,8 @@ export class Composition extends Part<TextEditor> {
   };
 
   private readonly watch = (run: HTMLElement) => {
-    for (let i = 0; i < this.unrecorded.length; ++i) {
-      if (this.unrecorded[i].run === run) {
-        return;
-      }
+    if (this.unrecorded.some((each) => each.run === run)) {
+      return;
     }
     // WebKit takes a paragraph away with its last text
     const places: NodePlace[] = [];
@@ -244,8 +256,7 @@ export class Composition extends Part<TextEditor> {
       selection: this.unrecorded.length
         ? null
         : (
-            (this.owner.model.viewAdapter() ||
-              this.owner.model.plainView) as SelectionView
+            this.owner.model.viewAdapter() ?? this.owner.model.plainView
           ).capture(),
     });
   };
@@ -274,7 +285,7 @@ export class Composition extends Part<TextEditor> {
         const next = place.next;
         place.parent.insertBefore(
           place.node,
-          next !== null && next.parentNode === place.parent ? next : null,
+          next?.parentNode === place.parent ? next : null,
         );
       }
     });
@@ -331,8 +342,7 @@ export class Composition extends Part<TextEditor> {
     ) {
       this.caretInEmpty(first);
     }
-    for (let i = 0; i < this.unrecorded.length; ++i) {
-      const entry = this.unrecorded[i];
+    for (const entry of this.unrecorded) {
       const after = entry.run.textContent;
       if (after === entry.before) {
         continue;
@@ -351,8 +361,11 @@ export class Composition extends Part<TextEditor> {
     if (changes.length === 0) {
       return;
     }
-    if (this.compositionGesture === null) this.owner.state.gesture += 1;
-    else this.owner.state.gesture = this.compositionGesture;
+    if (this.compositionGesture === null) {
+      this.owner.state.gesture += 1;
+    } else {
+      this.owner.state.gesture = this.compositionGesture;
+    }
     this.owner.history.record({
       selectionBefore: before,
       selectionAfter: this.owner.model.viewAdapter()
@@ -380,7 +393,9 @@ export class Composition extends Part<TextEditor> {
         });
       },
     });
-    if (!this.owner.model.viewAdapter()) this.compositionGesture = null;
+    if (!this.owner.model.viewAdapter()) {
+      this.compositionGesture = null;
+    }
   };
 
   readonly onCompositionStart = (event: Event) => {
@@ -409,8 +424,12 @@ export class Composition extends Part<TextEditor> {
     if (this.api.editing.isEnabled()) {
       const view = this.owner.model.viewAdapter();
       // the view may have lost the run, and the final text is to come
-      if (view && this.committing) return;
-      if (view) view.compositionSync();
+      if (view && this.committing) {
+        return;
+      }
+      if (view) {
+        view.compositionSync();
+      }
       this.owner.model.withView(this.recordWritten);
       if (view && !(event as InputEvent).isComposing) {
         view.compositionEnd();
@@ -425,10 +444,16 @@ export class Composition extends Part<TextEditor> {
     if (this.api.editing.isEnabled()) {
       const view = this.owner.model.viewAdapter();
       // taken away, and nothing put in
-      if (view && this.committing) this.commitComposition("");
-      if (view) view.compositionSync();
+      if (view && this.committing) {
+        this.commitComposition("");
+      }
+      if (view) {
+        view.compositionSync();
+      }
       this.owner.model.withView(this.recordWritten);
-      if (view) view.compositionEnd();
+      if (view) {
+        view.compositionEnd();
+      }
       this.compositionGesture = null;
       this.markComposed();
     }
@@ -490,8 +515,7 @@ export class Composition extends Part<TextEditor> {
       at.end.run !== null
     ) {
       // a view keeps one gesture for all of a composition
-      if (this.compositionGesture === null)
-        this.compositionGesture = this.owner.state.gesture;
+      this.compositionGesture ??= this.owner.state.gesture;
       this.committing = {
         // the start may be stated as the end of the run before
         start:

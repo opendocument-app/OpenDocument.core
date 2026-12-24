@@ -41,7 +41,7 @@ export class ColumnEdits {
     this.grid.refresh();
     this.markup.columnHeaders().forEach((header, at) => {
       let letters = header.firstChild;
-      if (letters === null || letters.nodeType !== Node.TEXT_NODE) {
+      if (letters?.nodeType !== Node.TEXT_NODE) {
         letters = header.insertBefore(
           document.createTextNode(""),
           header.firstChild,
@@ -72,7 +72,7 @@ export class ColumnEdits {
           col.style.width = width;
           cols[0].parentNode!.insertBefore(
             col,
-            nextCol === null ? cols[cols.length - 1].nextSibling : nextCol,
+            nextCol ?? cols[cols.length - 1].nextSibling,
           );
         });
       });
@@ -118,7 +118,7 @@ export class ColumnEdits {
     }
     const slice: ColumnSlice = { widths: [], headers: [], cells: [] };
     for (let i = 0; i < count; ++i) {
-      slice.widths.push(width === undefined ? "64px" : width);
+      slice.widths.push(width ?? "64px");
       const header = document.createElement("th");
       header.className = "odr-sheet-column-header";
       if (!this.cells.merged) {
@@ -127,14 +127,14 @@ export class ColumnEdits {
       slice.headers.push(header);
     }
     const rows = this.markup.bodyRows();
-    for (let r = 0; r < rows.length; ++r) {
+    for (const row of rows) {
       const tds: HTMLTableCellElement[] = [];
       for (let j = 0; j < count; ++j) {
         const td = document.createElement("td");
         td.style.cssText = "max-width:0;white-space:nowrap";
         tds.push(td);
       }
-      slice.cells.push({ tr: rows[r], tds });
+      slice.cells.push({ tr: row, tds });
     }
     this.restoreColumns(column, slice);
     return slice;
@@ -180,8 +180,7 @@ export class ColumnEdits {
       this.markup.widen(-parseFloat(width));
     });
     const rows = this.markup.bodyRows();
-    for (let r = 0; r < rows.length; ++r) {
-      const tr = rows[r];
+    for (const tr of rows) {
       const tds: HTMLTableCellElement[] = [];
       for (let i = 1; i < tr.cells.length; ++i) {
         const position = this.cells.positionOf(tr.cells[i]);

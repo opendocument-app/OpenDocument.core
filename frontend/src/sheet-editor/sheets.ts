@@ -119,7 +119,7 @@ export class Sheets extends Part<SheetEditing> {
       .map((other) => other.toLowerCase());
     if (name === undefined || name === "") {
       let number = taken.length + 1;
-      while (taken.indexOf(`sheet${number}`) !== -1) {
+      while (taken.includes(`sheet${number}`)) {
         number += 1;
       }
       return `Sheet${number}`;
@@ -127,7 +127,7 @@ export class Sheets extends Part<SheetEditing> {
     return typeof name === "string" &&
       !/[[\]*?:/\\]|^'|'$/.test(name) &&
       Array.from(name).length <= 31 &&
-      taken.indexOf(name.toLowerCase()) === -1
+      !taken.includes(name.toLowerCase())
       ? name
       : null;
   }
@@ -181,7 +181,7 @@ export class Sheets extends Part<SheetEditing> {
       );
       if (
         this.owner.editors.all.length === 1 ||
-        kept.indexOf(table.getAttribute("data-odr-sheet")!) !== -1
+        kept.includes(table.getAttribute("data-odr-sheet")!)
       ) {
         return null;
       }
@@ -223,12 +223,10 @@ export class Sheets extends Part<SheetEditing> {
       }
       const op: Op = { op: kind };
       if (kind === "insertSheet") {
-        op.index =
-          request.index === undefined ? current.index() + 1 : request.index;
+        op.index = request.index ?? current.index() + 1;
         op.name = request.name;
       } else {
-        op.sheet =
-          request.sheet === undefined ? current.index() : request.sheet;
+        op.sheet = request.sheet ?? current.index();
         op.index = request.index;
       }
       const table = this.runSheetOp(op);

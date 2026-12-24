@@ -35,11 +35,10 @@ export class SheetEditing extends Installed {
 
     /// Loads the evaluator the page carries, which an edit or `enable` does
     /// too. Resolves to whether the page computes its formula cells.
-    this.api.editing.loadFormulas = () => {
-      return Promise.all(
-        this.editors.all.map((editor) => editor.loadFormulas()),
-      ).then((loaded) => loaded.indexOf(true) !== -1);
-    };
+    this.api.editing.loadFormulas = () =>
+      Promise.all(this.editors.all.map((editor) => editor.loadFormulas())).then(
+        (loaded) => loaded.includes(true),
+      );
     /// Merged into what is set, on every sheet; an unknown key throws.
     this.api.editing.setSheetOptions = this.sheets.setSheetOptions;
     this.api.editing.getSheetOptions = this.editors.onActive("getOptions");
@@ -54,22 +53,15 @@ export class SheetEditing extends Installed {
     this.parts.editing.attach({
       finish: this.editors.onEach("finish"),
       /// What an open editor holds, which the log takes once it closes.
-      pending: () => {
-        return ([] as Op[]).concat(
+      pending: () =>
+        ([] as Op[]).concat(
           ...this.editors.all.map((editor) => editor.pending()),
-        );
-      },
+        ),
       // A cell nothing can commit must keep no overlay open over it.
       disable: this.editors.onEach("close"),
-      operations: () => {
-        return coalesced(this.history.entries, null, new WeakMap());
-      },
-      canUndo: () => {
-        return this.history.entries.length > this.history.floor;
-      },
-      canRedo: () => {
-        return this.history.undone.length > 0;
-      },
+      operations: () => coalesced(this.history.entries, null, new WeakMap()),
+      canUndo: () => this.history.entries.length > this.history.floor,
+      canRedo: () => this.history.undone.length > 0,
       /// Takes the last step back, on whichever sheet; false where there is
       /// none.
       undo: () => {
@@ -139,9 +131,7 @@ export class SheetEditing extends Installed {
       },
       acknowledged: this.history.sent.acknowledged,
       applyRemote: this.remote.applyRemote,
-      presence: () => {
-        return this.editors.active().presence();
-      },
+      presence: () => this.editors.active().presence(),
       resolveSelection: (selection: CellSelection) => {
         const editor =
           selection.sheet === undefined
@@ -154,8 +144,8 @@ export class SheetEditing extends Installed {
       insertSheet: this.sheets.sheetGesture("insertSheet"),
       removeSheet: this.sheets.sheetGesture("removeSheet"),
       moveSheet: this.sheets.sheetGesture("moveSheet"),
-      formats: () => {
-        return this.values.styles
+      formats: () =>
+        this.values.styles
           ? [
               "bold",
               "italic",
@@ -166,10 +156,9 @@ export class SheetEditing extends Installed {
               "size",
               "align",
             ]
-          : [];
-      },
+          : [],
       supports: (gesture) => {
-        if (/Sheet$/.test(gesture)) {
+        if (gesture.endsWith("Sheet")) {
           return this.sheets.takesSheetOps();
         }
         return (

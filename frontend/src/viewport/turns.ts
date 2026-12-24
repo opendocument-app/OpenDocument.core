@@ -35,7 +35,7 @@ export class Turns extends Part<Viewport> {
       }
       try {
         history.replaceState(history.state, "", hash);
-      } catch (e) {
+      } catch {
         // an `about:srcdoc` frame has no URL of its own to write
       }
     }, 250);
@@ -47,11 +47,7 @@ export class Turns extends Part<Viewport> {
         ? null
         : this.owner.pages.pageIndex(this.owner.pages.currentPage);
     const count = this.owner.pageList.length;
-    if (
-      this.reported !== null &&
-      this.reported.page === page &&
-      this.reported.count === count
-    ) {
+    if (this.reported?.page === page && this.reported.count === count) {
       return;
     }
     this.reported = { page, count };
@@ -121,8 +117,7 @@ export class Turns extends Part<Viewport> {
   // that page, whatever the browser scrolls to in between.
   readPage(): Element | null {
     return this.owner.hold.restoring &&
-      this.owner.hold.held !== null &&
-      this.owner.hold.held.element === this.owner.pages.currentPage
+      this.owner.hold.held?.element === this.owner.pages.currentPage
       ? this.owner.pages.currentPage
       : this.owner.pages.topPage();
   }
@@ -148,8 +143,9 @@ export class Turns extends Part<Viewport> {
     const previous = this.owner.fit.applied();
     this.owner.pages.markAlone();
     this.owner.fit.paginationFit();
-    if (this.owner.fit.measures && this.owner.fit.pinned === null)
+    if (this.owner.fit.measures && this.owner.fit.pinned === null) {
       this.owner.fit.refit();
+    }
     // Ordinary edits must not restart scroll restoration at an unchanged fit.
     if (Math.abs(this.owner.fit.applied() - previous) > 0.000001) {
       this.owner.hold.apply(this.owner.hold.anchor());
@@ -177,15 +173,11 @@ export class Turns extends Part<Viewport> {
   // The page of a paginated text the caret is on.
   private caretPage(): Element | null {
     const selection = window.getSelection();
-    const node = selection && selection.focusNode;
+    const node = selection?.focusNode;
     const element =
       node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
-    const page = element && element.closest(".odr-page");
-    return page &&
-      this.owner.paginationRoot !== null &&
-      this.owner.paginationRoot.contains(page)
-      ? page
-      : null;
+    const page = element?.closest(".odr-page");
+    return page && this.owner.paginationRoot?.contains(page) ? page : null;
   }
 
   // Typing past the foot of the page or an undo elsewhere; not a relayout
@@ -339,9 +331,7 @@ export class Turns extends Part<Viewport> {
   }
 
   start() {
-    this.api.getPageCount = () => {
-      return this.owner.pageList.length;
-    };
+    this.api.getPageCount = () => this.owner.pageList.length;
 
     // The shown page under `single`, the one at the top of the viewport under
     // `continuous`; null without pages.

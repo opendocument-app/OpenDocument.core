@@ -15,7 +15,7 @@ export class Remote extends Part<SheetEditing> {
     const resumes = this.owner.editors.all.map((editor) =>
       editor.suspend(moves),
     );
-    return function (ran: Op[] | null) {
+    return (ran: Op[] | null) => {
       resumes.forEach((resume) => {
         resume(ran);
       });
@@ -31,7 +31,7 @@ export class Remote extends Part<SheetEditing> {
     this.owner.history.remote = true;
     try {
       for (let i = 0; i < ops.length && applied; ++i) {
-        if (/Sheet$/.test(ops[i].op)) {
+        if (ops[i].op.endsWith("Sheet")) {
           applied = this.owner.sheets.runSheetOp(ops[i]) !== null;
           continue;
         }
@@ -40,9 +40,9 @@ export class Remote extends Part<SheetEditing> {
           continue;
         }
         const editor = this.owner.editors.editorOf(ops[i].sheet);
-        applied = editor !== null && editor.apply(ops[i]);
+        applied = editor?.apply(ops[i]) ?? false;
       }
-    } catch (error) {
+    } catch {
       applied = false;
     }
     if (!applied) {

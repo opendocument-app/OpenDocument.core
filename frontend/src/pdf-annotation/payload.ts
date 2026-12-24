@@ -15,15 +15,14 @@ interface Annotated {
 }
 
 export class Payload extends Part<Annotations> {
-  readonly keptPages = (): (KeptPage | BlankPage)[] => {
-    return this.owner.pageLayout
+  readonly keptPages = (): (KeptPage | BlankPage)[] =>
+    this.owner.pageLayout
       .arrangement()
       .map((slot) =>
         slot.blank === undefined
           ? { page: slot.page, rotate: slot.rotate }
           : { blank: true, rotate: slot.rotate },
       );
-  };
 
   readonly payload = (): string => {
     const arranged = this.owner.history.pending.some(isPageOp);
@@ -34,7 +33,7 @@ export class Payload extends Part<Annotations> {
       annotations: this.owner.history.pending
         .filter(
           (a): a is PendingMark | Erasure =>
-            !isPageOp(a) && shown.indexOf(a.page) !== -1,
+            !isPageOp(a) && shown.includes(a.page),
         )
         .map((a) => {
           if (a.type === "erase") {

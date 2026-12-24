@@ -89,12 +89,10 @@ export class History extends Part<Annotations> {
   }
 
   /// The entry of `pending` that takes a saved @p mark off the file.
-  readonly erasure = (mark: SavedMark): Erasure => {
-    return {
-      id: this.newId(),
-      type: "erase",
-      page: mark.page,
-      saved: mark.saved,
-    };
-  };
+  readonly erasure = (mark: SavedMark): Erasure => ({
+    id: this.newId(),
+    type: "erase",
+    page: mark.page,
+    saved: mark.saved,
+  });
 }

@@ -10,13 +10,9 @@ const maxZoom = 10;
 export class Zoom extends Part<Viewport> {
   start() {
     // `1` is actual size. Excludes the browser's own page and pinch zoom.
-    this.api.getZoom = () => {
-      return this.owner.fit.applied();
-    };
+    this.api.getZoom = () => this.owner.fit.applied();
 
-    this.api.isZoomFitted = () => {
-      return this.owner.fit.pinned === null;
-    };
+    this.api.isZoomFitted = () => this.owner.fit.pinned === null;
 
     // @p focus, a pinch's midpoint, is the point that stays put across the
     // change; the top of the viewport where none is given.
@@ -31,12 +27,11 @@ export class Zoom extends Part<Viewport> {
       return this.owner.fit.applied();
     };
 
-    this.api.adjustZoom = (factor, focus) => {
-      return this.api.setZoom(
+    this.api.adjustZoom = (factor, focus) =>
+      this.api.setZoom(
         factor ? this.owner.fit.applied() * Number(factor) : NaN,
         focus,
       );
-    };
 
     this.api.resetZoom = (focus) => {
       this.owner.fit.pin(null);

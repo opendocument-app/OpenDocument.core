@@ -57,7 +57,7 @@ export class History extends Part<TextEditor> {
   private takeBack(step: Step) {
     const made = this.madeBy(step).map((id) => {
       const element =
-        this.owner.model.addressed(id) ||
+        this.owner.model.addressed(id) ??
         this.context.find<HTMLElement>(`[data-odr-page="${id}"]`);
       if (element !== null) {
         leaving(element);
@@ -66,7 +66,7 @@ export class History extends Part<TextEditor> {
     });
     step.revert();
     made.forEach((each) => {
-      if (each.element !== null && each.element.parentNode === null) {
+      if (each.element?.parentNode === null) {
         this.owner.removed.removed.set(String(each.id), each.element);
       }
     });
@@ -85,7 +85,7 @@ export class History extends Part<TextEditor> {
     return (
       Array.from(layer.children).find((child) =>
         this.sent.inserted(child.getAttribute("data-odr-id")),
-      ) || null
+      ) ?? null
     );
   }
 
@@ -121,10 +121,10 @@ export class History extends Part<TextEditor> {
         this.undone.push(step);
       }
       this.sent.remember(this.parts.editing.submit(inverse), inverse, () => {
-        for (let i = 0; i < steps.length; ++i) {
-          this.applyAgain(steps[i]);
-          this.undone.splice(this.undone.lastIndexOf(steps[i]), 1);
-          this.done.push(steps[i]);
+        for (const step of steps) {
+          this.applyAgain(step);
+          this.undone.splice(this.undone.lastIndexOf(step), 1);
+          this.done.push(step);
         }
       });
       if (step.caretBefore !== undefined) {
@@ -182,9 +182,9 @@ export class History extends Part<TextEditor> {
 
   readonly operations = () => {
     const ops: Op[] = [];
-    for (let i = 0; i < this.done.length; ++i) {
-      for (let j = 0; j < this.done[i].ops.length; ++j) {
-        ops.push(this.done[i].ops[j]);
+    for (const step of this.done) {
+      for (const op of step.ops) {
+        ops.push(op);
       }
     }
     return coalesce(ops);

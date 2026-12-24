@@ -129,7 +129,7 @@ export function listOf(paragraph: Element): ParagraphList | null {
   };
   // a list the page made has a style the core names on its own
   const style = styleNameOf(topListOf(paragraph));
-  if (style !== null && style.indexOf(":") === -1) {
+  if (style !== null && !style.includes(":")) {
     result.style = style;
   }
   return result;
@@ -234,21 +234,18 @@ export class Lists extends Part<TextEditor> {
     const items = this.owner.model
       .modelRoot()
       .querySelectorAll("div.odr-list-item[data-odr-count]");
-    for (let i = 0; i < items.length; ++i) {
-      const paragraph = items[i].firstElementChild;
-      if (paragraph === null || paragraph.tagName !== "X-P") {
+    for (const item of items) {
+      const paragraph = item.firstElementChild;
+      if (paragraph?.tagName !== "X-P") {
         continue;
       }
-      const count = countOf(items[i]);
-      let counter = counters[count.counter];
-      if (counter === undefined) {
-        counter = counters[count.counter] = new Counter();
-      }
+      const count = countOf(item);
+      const counter = (counters[count.counter] ??= new Counter());
       if (count.restart) {
         counter.numbers[count.level] = null;
         counter.numbers.length = count.level + 1;
       }
-      (count.above || []).forEach((level, at) => {
+      (count.above ?? []).forEach((level, at) => {
         counter.start(at, level);
       });
       const text = counter.advance(count.level, count);
@@ -268,7 +265,7 @@ export class Lists extends Part<TextEditor> {
       return null;
     }
     const copy = shellCopy(item, null);
-    const count = Object.assign({}, countOf(item));
+    const count = { ...countOf(item) };
     delete count.restart;
     copy.setAttribute("data-odr-count", JSON.stringify(count));
     item.parentNode!.insertBefore(copy, item.nextSibling);

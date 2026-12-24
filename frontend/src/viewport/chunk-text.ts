@@ -50,13 +50,10 @@ export class ChunkTexts extends Part<Viewport> {
   // Keeps the text of the chunks that a script of the search index states
   // and that have not loaded since.
   readonly keepTexts = (stated: Record<string, string>) => {
-    const fold = this.context.parts.fold || null;
-    for (const key in stated) {
-      if (!Object.prototype.hasOwnProperty.call(stated, key)) {
-        continue;
-      }
+    const fold = this.context.parts.fold ?? null;
+    for (const key of Object.keys(stated)) {
       const chunk = this.context.find(`[data-odr-chunk="${key}"]`);
-      if (chunk !== null && chunk.hasAttribute("data-odr-chunk-src")) {
+      if (chunk?.hasAttribute("data-odr-chunk-src")) {
         this.byKey[key] = {
           text: fold === null ? stated[key] : fold(stated[key]),
           folded: fold !== null,
@@ -73,12 +70,11 @@ export class ChunkTexts extends Part<Viewport> {
     const waiting: HTMLElement[] = [];
     const sources: string[] = [];
     let group: string | null = null;
-    for (let i = 0; i < this.owner.chunks.all.length; ++i) {
-      group =
-        this.owner.chunks.all[i].getAttribute("data-odr-chunk-text") || group;
-      if (this.owner.chunks.all[i].hasAttribute("data-odr-chunk-src")) {
-        waiting.push(this.owner.chunks.all[i]);
-        if (group !== null && sources.indexOf(group) === -1) {
+    for (const chunk of this.owner.chunks.all) {
+      group = chunk.getAttribute("data-odr-chunk-text") || group;
+      if (chunk.hasAttribute("data-odr-chunk-src")) {
+        waiting.push(chunk);
+        if (group !== null && !sources.includes(group)) {
           sources.push(group);
         }
       }

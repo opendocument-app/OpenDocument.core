@@ -48,7 +48,7 @@ const inlineTags: Record<string, boolean> = {
 function isInline(element: HTMLElement) {
   const display = element.style.display;
   if (display !== "") {
-    return display.indexOf("inline") === 0 || display === "contents";
+    return display.startsWith("inline") || display === "contents";
   }
   if (element.namespaceURI !== "http://www.w3.org/1999/xhtml") {
     return true;
@@ -57,9 +57,7 @@ function isInline(element: HTMLElement) {
     return false;
   }
   const name = element.nodeName;
-  return (
-    inlineTags[name] === true || (name.indexOf("-") !== -1 && name !== "X-P")
-  );
+  return inlineTags[name] || (name.includes("-") && name !== "X-P");
 }
 
 // The box a node flows in. Text under one reads as a run; text under two
@@ -93,8 +91,8 @@ export function hidden(element: Element) {
 /// does, and `atom(element)` answers the text an element without text stands
 /// for, null for none, which the walker then visits as it does a text node.
 export function walker(root: Node, options?: WalkerOptions | null) {
-  const reject = (options && options.reject) || null;
-  const atom = (options && options.atom) || null;
+  const reject = options?.reject ?? null;
+  const atom = options?.atom ?? null;
   return document.createTreeWalker(
     root,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
@@ -105,10 +103,7 @@ export function walker(root: Node, options?: WalkerOptions | null) {
             ? NodeFilter.FILTER_ACCEPT
             : NodeFilter.FILTER_REJECT;
         }
-        if (
-          hidden(node as Element) ||
-          (reject !== null && reject(node as Element))
-        ) {
+        if (hidden(node as Element) || reject?.(node as Element)) {
           return NodeFilter.FILTER_REJECT;
         }
         return atom !== null && atom(node as Element) !== null

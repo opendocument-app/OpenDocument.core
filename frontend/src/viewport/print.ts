@@ -58,10 +58,10 @@ export class Print extends Part<Viewport> {
           this.context.findAll<HTMLImageElement>("img"),
           imageLoaded,
         );
-        if (document.fonts && document.fonts.ready) {
+        if (document.fonts?.ready) {
           waits.push(document.fonts.ready);
         }
-        return Promise.all(waits).then(() => results.indexOf(false) < 0);
+        return Promise.all(waits).then(() => !results.includes(false));
       });
       const late = new Promise<boolean>((resolve) => {
         const stopTimer = this.context.timeout(

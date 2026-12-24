@@ -8,10 +8,10 @@ export class TextClips extends Part<Viewport> {
   // nothing. Only a change inside the clip makes it draw again.
   private readonly redrawTextClips = () => {
     const clips = this.context.findAll("clipPath");
-    for (let i = 0; i < clips.length; ++i) {
-      const last = clips[i].lastElementChild;
-      if (last !== null && last.localName === "text") {
-        clips[i].appendChild(last);
+    for (const clip of clips) {
+      const last = clip.lastElementChild;
+      if (last?.localName === "text") {
+        clip.appendChild(last);
       }
     }
   };

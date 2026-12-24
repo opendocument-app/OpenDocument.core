@@ -70,8 +70,7 @@ export class Capabilities extends Part<Viewport> {
         // a text has them while it is paginated
         pages:
           this.owner.pageList.length > 0 ||
-          (this.api.pagination !== undefined &&
-            this.api.pagination.getState().enabled),
+          (this.api.pagination?.getState().enabled ?? false),
         pagination: this.api.pagination !== undefined,
         presentation: this.api.presentation !== undefined,
         sheets: this.api.sheets !== undefined && this.api.sheets.length > 0,

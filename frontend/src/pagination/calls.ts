@@ -11,26 +11,23 @@ export class Calls extends Part<Pagination> {
 
   start() {
     this.owner.view.connect({
-      active: () => {
-        return this.owner.flow.active;
-      },
+      active: () => this.owner.flow.active,
       point: this.owner.place.projectedPoint,
       reach: this.owner.passes.reach,
       update: this.owner.edits.update,
       pause: this.owner.passes.pause,
     });
     this.api.pagination = {
-      getOptions: () => {
-        return Object.assign({}, this.owner.options);
-      },
+      getOptions: () => ({ ...this.owner.options }),
       getState: this.owner.state,
       setOptions: (value) => {
         Object.keys(value).forEach((key) => {
           if (
             !Object.prototype.hasOwnProperty.call(this.owner.options, key) ||
             typeof value[key as keyof PaginationOptions] !== "boolean"
-          )
+          ) {
             throw new TypeError(`invalid pagination option: ${key}`);
+          }
         });
         const reflow =
           (value.enabled !== undefined &&
@@ -39,7 +36,9 @@ export class Calls extends Part<Pagination> {
             value.explicitBreaks !== this.owner.options.explicitBreaks);
         Object.assign(this.owner.options, value);
         this.owner.passes.decorations();
-        if (reflow) this.owner.passes.layOut();
+        if (reflow) {
+          this.owner.passes.layOut();
+        }
         return this.owner.state();
       },
       refresh: this.owner.passes.layOut,
@@ -57,14 +56,13 @@ export class Calls extends Part<Pagination> {
         };
         this.owner.edits.update([all], this.owner.view.capture(), change);
       },
-      getPages: () => {
-        return this.owner.flow.pages.map((p) => ({
+      getPages: () =>
+        this.owner.flow.pages.map((p) => ({
           layout: p.layout,
           width: p.node.offsetWidth,
           height: p.node.offsetHeight,
           oversized: p.oversized,
-        }));
-      },
+        })),
     };
     this.context.listen(this.context.root, "odr-page-change", (event) => {
       this.owner.passes.showPage(event.detail.page);
@@ -77,7 +75,9 @@ export class Calls extends Part<Pagination> {
       if (this.owner.passes.suspended.searching) {
         this.owner.passes.stop();
         this.owner.report();
-      } else this.owner.passes.restartLater(0);
+      } else {
+        this.owner.passes.restartLater(0);
+      }
     });
     this.context.listen(document, "copy", this.owner.clipboard.copy);
     this.context.listen(document, "cut", (event) => {
@@ -85,8 +85,9 @@ export class Calls extends Part<Pagination> {
         !this.api.editing ||
         !this.api.editing.isEnabled() ||
         !this.owner.clipboard.copy(event)
-      )
+      ) {
         return;
+      }
       this.context.root.dispatchEvent(
         new InputEvent("beforeinput", {
           bubbles: true,
@@ -102,7 +103,9 @@ export class Calls extends Part<Pagination> {
     );
     port.onResize(() => {
       // A soft keyboard changes only the height, which no page depends on.
-      if (!room.changed) return this.owner.passes.schedule();
+      if (!room.changed) {
+        return this.owner.passes.schedule();
+      }
       room.take();
       this.owner.passes.invalidate();
     });
@@ -111,7 +114,9 @@ export class Calls extends Part<Pagination> {
       "load",
       (event) => {
         const image = event.target as HTMLImageElement;
-        if (image.tagName !== "IMG") return;
+        if (image.tagName !== "IMG") {
+          return;
+        }
         const key = `${image.currentSrc}:${image.naturalWidth}:${image.naturalHeight}`;
         if (!this.loadedImages.has(key)) {
           this.loadedImages.add(key);
@@ -122,8 +127,9 @@ export class Calls extends Part<Pagination> {
     );
     if (document.fonts) {
       // `ready` resolves at load also when no font was pending
-      if (document.fonts.status === "loading")
+      if (document.fonts.status === "loading") {
         document.fonts.ready.then(this.owner.passes.invalidate);
+      }
       this.context.listen(
         document.fonts,
         "loadingdone",
@@ -141,8 +147,10 @@ export class Calls extends Part<Pagination> {
     });
     // after the scripts that follow, which listen to the first pass, unless a
     // host started it already
-    if (document.readyState === "loading")
+    if (document.readyState === "loading") {
       this.context.listen(document, "DOMContentLoaded", this.owner.passes.open);
-    else this.owner.passes.layOut();
+    } else {
+      this.owner.passes.layOut();
+    }
   }
 }

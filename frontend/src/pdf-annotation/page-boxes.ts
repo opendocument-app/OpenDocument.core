@@ -17,7 +17,7 @@ export function sizeOf(element: HTMLElement): Size {
 
 /// What a page's content and overlays sit in, which `rotatePage` turns.
 export function frameOf(page: HTMLElement): HTMLElement {
-  return page.querySelector<HTMLElement>(":scope > .pc") || page;
+  return page.querySelector<HTMLElement>(":scope > .pc") ?? page;
 }
 
 /// Quarter turns clockwise `rotatePage` gave the page.
@@ -68,34 +68,27 @@ export class PageBoxes extends Part<Annotations> {
   }
 
   pageOf(index: number): HTMLElement | null {
-    const all = this.pages();
-    for (let i = 0; i < all.length; ++i) {
-      if (+all[i].getAttribute("data-odr-page")! === index) {
-        return all[i];
-      }
-    }
-    return null;
+    return (
+      this.pages().find(
+        (page) => +page.getAttribute("data-odr-page")! === index,
+      ) ?? null
+    );
   }
 
   pageAt(x: number, y: number): HTMLElement | null {
-    const all = this.pages();
-    for (let i = 0; i < all.length; ++i) {
-      const rect = all[i].getBoundingClientRect();
-      if (
-        x >= rect.left &&
-        x <= rect.right &&
-        y >= rect.top &&
-        y <= rect.bottom
-      ) {
-        return all[i];
-      }
-    }
-    return null;
+    return (
+      this.pages().find((page) => {
+        const rect = page.getBoundingClientRect();
+        return (
+          x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+        );
+      }) ?? null
+    );
   }
 
   /// Any page that shows, for `layoutScale`.
   shownPage(): HTMLElement | undefined {
-    return this.pages().filter((page) => page.offsetWidth > 0)[0];
+    return this.pages().find((page) => page.offsetWidth > 0);
   }
 
   /// What an event's point is scaled by to reach the space the rects report,
@@ -108,6 +101,6 @@ export class PageBoxes extends Part<Annotations> {
     }
     const drawn = this.api.getViewportRect(page);
     const raw = page.getBoundingClientRect();
-    return drawn && drawn.width && raw.width ? raw.width / drawn.width : 1;
+    return drawn?.width && raw.width ? raw.width / drawn.width : 1;
   }
 }

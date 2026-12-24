@@ -217,7 +217,7 @@ export class SheetGrid {
         Math.floor((y - this.geometry.belowTop()) / this.bounds.cellHeight());
     } else {
       this.geometry.rowsBetween(y, y, (tr) => {
-        row = row === null ? rowOf(tr) : row;
+        row ??= rowOf(tr);
       });
     }
     return column === null || row === null || !this.inGrid(column, row)
@@ -236,9 +236,7 @@ export class SheetGrid {
     }
     this.on = next;
     if (this.on) {
-      if (this.layers === null) {
-        this.layers = new GridLayers(this.markup, this.bounds, this.geometry);
-      }
+      this.layers ??= new GridLayers(this.markup, this.bounds, this.geometry);
       this.markup.table.classList.add("odr-sheet-grid");
       this.grow();
       this.layout();
@@ -250,7 +248,7 @@ export class SheetGrid {
   }
 
   reveal(column: number, row: number) {
-    const target = this.cells.cellAt(column, row) || this.layers!.mark;
+    const target = this.cells.cellAt(column, row) ?? this.layers!.mark;
     // the headers stick over what scrolls under them
     target.style.scrollMargin = `${this.markup.headerRow.offsetHeight}px 0 0 ${this.geometry.gutterWidth()}px`;
     this.markup.context.port.reveal(target, {

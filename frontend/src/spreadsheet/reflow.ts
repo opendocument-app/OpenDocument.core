@@ -128,7 +128,7 @@ export class SheetReflow {
   reflowRows(rows: number[]) {
     const spills = rows.map((row) => this.spillsOf(row));
     spills.forEach((row) => {
-      (row || []).forEach((entry) => {
+      (row ?? []).forEach((entry) => {
         entry.cell.style.overflow = entry.overflow;
         entry.cell.style.clipPath = entry.clipPath;
       });

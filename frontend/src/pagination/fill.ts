@@ -13,7 +13,9 @@ export class Fill extends Part<Pagination> {
     ) as HTMLElement;
     if (this.owner.flow.opening || this.owner.flow.replacingPages > 0) {
       node.style.animation = "none";
-      if (this.owner.flow.replacingPages > 0) --this.owner.flow.replacingPages;
+      if (this.owner.flow.replacingPages > 0) {
+        --this.owner.flow.replacingPages;
+      }
     }
     node.querySelectorAll("[data-odr-marginal]").forEach((placeholder) => {
       const marginal = this.owner.root.querySelector<HTMLTemplateElement>(
@@ -21,7 +23,9 @@ export class Fill extends Part<Pagination> {
           "data-odr-marginal",
         )}"]`,
       );
-      if (marginal) placeholder.replaceWith(marginal.content.cloneNode(true));
+      if (marginal) {
+        placeholder.replaceWith(marginal.content.cloneNode(true));
+      }
     });
     node
       .querySelectorAll(".odr-pagination-header, .odr-pagination-footer")
@@ -79,28 +83,35 @@ export class Fill extends Part<Pagination> {
 
   /// The first offset in @p map whose glyph ends below @p limit.
   private firstAfter(map: TextMap, limit: number): number {
-    let low = 0,
-      high = map.length;
+    let low = 0;
+    let high = map.length;
     while (low < high) {
       const middle = (low + high) >> 1;
       const rect = this.owner.view
         .range(map, 0, middle + 1)
         .getBoundingClientRect();
-      if (rect.bottom <= limit + 0.1) low = middle + 1;
-      else high = middle;
+      if (rect.bottom <= limit + 0.1) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
     }
     return low;
   }
 
   paragraph(item: Item): boolean {
-    if (!item.map.length) return false;
-    let start = item.offset,
-      end = Math.min(item.map.length, start + 512),
-      shown: HTMLElement;
+    if (!item.map.length) {
+      return false;
+    }
+    const start = item.offset;
+    let end = Math.min(item.map.length, start + 512);
+    let shown: HTMLElement;
     while (true) {
       shown = this.owner.source.fragment(item, start, end);
       this.owner.flow.current!.body.appendChild(shown);
-      if (!this.fits() || end === item.map.length) break;
+      if (!this.fits() || end === item.map.length) {
+        break;
+      }
       shown.remove();
       end = Math.min(item.map.length, start + (end - start) * 2);
     }

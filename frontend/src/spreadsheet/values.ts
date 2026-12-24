@@ -11,8 +11,7 @@ import type { SheetReflow } from "./reflow.ts";
 function runOf(cell: HTMLElement) {
   let box = boxOf(cell);
   while (
-    box !== null &&
-    box.childElementCount === 1 &&
+    box?.childElementCount === 1 &&
     box.firstElementChild!.tagName === "X-S"
   ) {
     box = box.firstElementChild as HTMLElement;

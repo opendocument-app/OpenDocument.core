@@ -28,8 +28,8 @@ export function point(
   if (!value) {
     return null;
   }
-  const x = (value.x !== undefined ? value.x : value.clientX) as number;
-  const y = (value.y !== undefined ? value.y : value.clientY) as number;
+  const x = (value.x ?? value.clientX) as number;
+  const y = (value.y ?? value.clientY) as number;
   return isFinite(x) && isFinite(y) ? { x, y } : null;
 }
 
@@ -90,7 +90,7 @@ export class Hold extends Part<Viewport> {
   };
 
   private restore(target: Anchor | null) {
-    if (!target || !target.element.isConnected) {
+    if (!target?.element.isConnected) {
       return;
     }
     const box = this.owner.boxes.boxOf(target.element);

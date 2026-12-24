@@ -17,8 +17,7 @@ function placeBeside(element: Element): Place | null {
   }
   let before: HTMLElement | null = null;
   const paragraphs = flow.querySelectorAll<HTMLElement>("x-p[data-odr-id]");
-  for (let i = 0; i < paragraphs.length; ++i) {
-    const paragraph = paragraphs[i];
+  for (const paragraph of paragraphs) {
     // one in a text box or a comment is not beside the element
     if (
       element.contains(paragraph) ||
@@ -67,7 +66,7 @@ export class Gestures extends Part<TextEditor> {
     const index =
       typeof this.api.getPage === "function" ? this.api.getPage() : null;
     return (
-      (index === null ? selected : this.owner.model.pages()[index]) || null
+      (index === null ? selected : this.owner.model.pages()[index]) ?? null
     );
   }
 

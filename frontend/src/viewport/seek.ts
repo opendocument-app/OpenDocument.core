@@ -44,7 +44,7 @@ export class Seeker extends Part<Viewport> {
     y: number,
   ): Anchor | null | undefined {
     let element: Element | null = block;
-    if (this.parts.documentView && this.parts.documentView.active()) {
+    if (this.parts.documentView?.active()) {
       element = this.parts.documentView.reach(block, offset);
       if (element === null) {
         return null;
@@ -74,7 +74,7 @@ export class Seeker extends Part<Viewport> {
           leaf = next;
           line = this.owner.position.leafBox(leaf, 0);
         }
-        passed = passed || next === at.leaf;
+        passed ||= next === at.leaf;
         return line.height > 0;
       });
       if (line.height === 0) {
@@ -135,7 +135,7 @@ export class Seeker extends Part<Viewport> {
       }
       return null;
     }
-    page = page || this.owner.pageList[this.owner.pageList.length - 1] || null;
+    page ??= this.owner.pageList[this.owner.pageList.length - 1] || null;
     if (page !== null) {
       this.owner.turns.showElement(page);
     }
@@ -190,11 +190,7 @@ export class Seeker extends Part<Viewport> {
     if (this.owner.pages.wantedPage !== null && !ended.place) {
       this.owner.pages.want(null);
     }
-    if (
-      ended.place &&
-      this.parts.documentView &&
-      this.parts.documentView.active()
-    ) {
+    if (ended.place && this.parts.documentView?.active()) {
       this.parts.documentView.reach(null);
     }
     if (ended.resolve === null) {
@@ -213,7 +209,7 @@ export class Seeker extends Part<Viewport> {
     resolve: ((reached: boolean) => void) | null,
   ) {
     this.seeking = {
-      position: Object.assign({}, position),
+      position: { ...position },
       place,
       reached: false,
       resolve,
@@ -223,10 +219,10 @@ export class Seeker extends Part<Viewport> {
 
   // The page stood still at the place. A font that arrives lays it out anew.
   settled() {
-    if (this.seeking === null || !this.seeking.reached) {
+    if (!this.seeking?.reached) {
       return;
     }
-    if (document.fonts && document.fonts.status === "loading") {
+    if (document.fonts?.status === "loading") {
       const waiting = this.seeking;
       document.fonts.ready.then(() => {
         if (this.seeking === waiting) {
@@ -299,7 +295,7 @@ export class Seeker extends Part<Viewport> {
       window,
       "touchmove",
       (event) => {
-        if (this.seeking !== null && this.seeking.reached) {
+        if (this.seeking?.reached) {
           pressed(event);
         }
       },
@@ -336,7 +332,7 @@ export class Seeker extends Part<Viewport> {
 
     // a chunk of the text, the one gone to or one above it
     this.context.listen(this.context.root, "odr-chunk-filled", () => {
-      if (this.seeking !== null && this.seeking.place) {
+      if (this.seeking?.place) {
         this.seek();
       }
     });
@@ -364,7 +360,7 @@ export class Seeker extends Part<Viewport> {
         place = blocks && blockAt(blocks, position.text);
         valid = place !== null;
       } else {
-        valid = valid && whole(position.page);
+        valid &&= whole(position.page);
       }
       if (!valid) {
         this.context.emit("onPositionReached", { reached: false });

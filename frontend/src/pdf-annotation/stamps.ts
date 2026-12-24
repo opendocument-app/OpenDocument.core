@@ -143,10 +143,7 @@ export class Stamps extends Part<Annotations> {
 
   /// Takes hold of the selected stamp where @p event is on its grips.
   startAdjusting(event: PointerEvent): boolean {
-    if (
-      !this.owner.handles.grips ||
-      !this.owner.handles.grips.contains(event.target as Node)
-    ) {
+    if (!this.owner.handles.grips?.contains(event.target as Node)) {
       return false;
     }
     const mark = this.owner.handles.selectedMark()!;
@@ -228,7 +225,7 @@ export class Stamps extends Part<Annotations> {
     this.owner.live.adjusting = null;
     this.owner.live.node = null;
     if (event.type === "pointerup" && strokes !== null) {
-      const moved = Object.assign({}, mark, { strokes }) as PendingInk;
+      const moved = { ...mark, strokes } as PendingInk;
       if (mark.saved) {
         delete moved.saved;
         moved.id = this.owner.history.newId();
@@ -239,9 +236,7 @@ export class Stamps extends Part<Annotations> {
           ]),
         );
         this.owner.handles.keepSelected(moved.id);
-      } else if (
-        this.owner.history.pending.indexOf(mark as PendingInk) !== -1
-      ) {
+      } else if (this.owner.history.pending.includes(mark as PendingInk)) {
         this.owner.history.commit(
           this.owner.history.pending.map((a) => (a === mark ? moved : a)),
         );

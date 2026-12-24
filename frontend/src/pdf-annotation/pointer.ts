@@ -71,7 +71,7 @@ export class Pointer extends Part<Annotations> {
     // a new gesture supersedes a mark the previous one had queued
     this.settle?.();
     const target = event.target as Element;
-    this.dragging = !(target.closest && target.closest(".lk"));
+    this.dragging = !target.closest?.(".lk");
     // handles move without pointer events
     this.handles = event.pointerType !== "mouse";
     this.updateSelecting();
@@ -105,24 +105,15 @@ export class Pointer extends Part<Annotations> {
   };
 
   readonly onPointerMove = (event: PointerEvent) => {
-    if (
-      this.owner.live.placing &&
-      event.pointerId === this.owner.live.placing.pointer
-    ) {
+    if (event.pointerId === this.owner.live.placing?.pointer) {
       this.owner.stamps.moveStamp(event);
       return;
     }
-    if (
-      this.owner.live.adjusting &&
-      event.pointerId === this.owner.live.adjusting.pointer
-    ) {
+    if (event.pointerId === this.owner.live.adjusting?.pointer) {
       this.owner.stamps.adjust(event);
       return;
     }
-    if (
-      this.owner.live.erasing &&
-      event.pointerId === this.owner.live.erasing.pointer
-    ) {
+    if (event.pointerId === this.owner.live.erasing?.pointer) {
       this.owner.drawing.moveEraser(event);
       return;
     }

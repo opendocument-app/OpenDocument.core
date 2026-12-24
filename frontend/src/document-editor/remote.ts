@@ -271,9 +271,9 @@ export class Remote extends Part<TextEditor> {
   /// The slide or drawing page of id @p id.
   private pageById(id: ElementId) {
     const page =
-      this.context.find<HTMLElement>(`[data-odr-page="${id}"]`) ||
+      this.context.find<HTMLElement>(`[data-odr-page="${id}"]`) ??
       this.owner.removed.removed.get(String(id));
-    if (page === undefined || !page.hasAttribute("data-odr-page")) {
+    if (!page?.hasAttribute("data-odr-page")) {
       throw new Error(`no page ${id}`);
     }
     return page;
@@ -288,14 +288,14 @@ export class Remote extends Part<TextEditor> {
     return this.owner.model.withView(() => {
       const applied: Step[] = [];
       try {
-        for (let i = 0; i < ops.length; ++i) {
-          const step = this.remoteStep(ops[i]);
+        for (const op of ops) {
+          const step = this.remoteStep(op);
           if (step !== null) {
             step.apply();
             applied.push(step);
           }
         }
-      } catch (error) {
+      } catch {
         for (let j = applied.length - 1; j >= 0; --j) {
           applied[j].revert();
         }

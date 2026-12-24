@@ -136,14 +136,14 @@ export class Port {
   }
 
   scrollTo(options: ScrollToOptions) {
-    (this.scroller || window).scrollTo(options);
+    (this.scroller ?? window).scrollTo(options);
   }
 
   /// As `scrollIntoView`, but what is around the scroller stays where it is.
   reveal(element: Element, options: ScrollIntoViewOptions) {
     const around: Stop[] = [];
     for (
-      let at = this.scroller && this.scroller.parentElement;
+      let at = this.scroller?.parentElement ?? null;
       at !== null;
       at = at.parentElement
     ) {

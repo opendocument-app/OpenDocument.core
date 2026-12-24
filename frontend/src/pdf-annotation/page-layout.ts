@@ -27,12 +27,10 @@ export class PageLayout extends Part<Annotations> {
   private laidOut: string | null = null;
 
   private sourcePages(): SourcePage[] {
-    if (this.source === null) {
-      this.source = this.owner.pageBoxes.pages().map((element) => ({
-        page: +element.getAttribute("data-odr-page")!,
-        element,
-      }));
-    }
+    this.source ??= this.owner.pageBoxes.pages().map((element) => ({
+      page: +element.getAttribute("data-odr-page")!,
+      element,
+    }));
     return this.source;
   }
 
@@ -160,15 +158,15 @@ export class PageLayout extends Part<Annotations> {
       .map((s) => s.element)
       .concat(Object.keys(this.blanks).map((id) => this.blanks[id]))
       .forEach((element) => {
-        if (element.parentNode && shown.indexOf(element) === -1) {
+        if (element.parentNode && !shown.includes(element)) {
           element.remove();
         }
       });
     // a blank page takes the shape of the page before it, as the saved one
     // does, or of the first
-    let model = shown.filter(
+    let model = shown.find(
       (element) => !element.hasAttribute("data-odr-blank"),
-    )[0];
+    )!;
     shown.forEach((element, i) => {
       if (!element.hasAttribute("data-odr-blank")) {
         model = element;

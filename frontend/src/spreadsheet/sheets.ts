@@ -55,7 +55,7 @@ export class Sheets extends Installed {
       this.offered.length,
       ...held.map((api) => this.offers.get(api)!),
     );
-    if (this.apis.indexOf(this.active!) === -1) {
+    if (!this.apis.includes(this.active!)) {
       this.active = this.apis[Math.min(Math.max(at, 0), this.apis.length - 1)];
     }
   };
@@ -71,9 +71,8 @@ export class Sheets extends Installed {
   };
 
   // The sheet a table is, which the editor beside this script works on.
-  private readonly sheetFor = (table: Element) => {
-    return this.apis.filter((api) => api.table === table)[0] || null;
-  };
+  private readonly sheetFor = (table: Element) =>
+    this.apis.find((api) => api.table === table) ?? null;
 
   start() {
     this.followSheets();
@@ -90,13 +89,11 @@ export class Sheets extends Installed {
       all: this.apis,
       follow: this.followSheets,
       of: this.sheetFor,
-      current: () => this.active || null,
+      current: () => this.active ?? null,
       activate: (table) => {
         this.activate(this.sheetFor(table)!);
       },
     };
-    this.api.goToCell = (column, row) => {
-      return this.active!.goToCell(column, row);
-    };
+    this.api.goToCell = (column, row) => this.active!.goToCell(column, row);
   }
 }

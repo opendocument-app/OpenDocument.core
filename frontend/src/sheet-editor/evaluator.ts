@@ -194,7 +194,7 @@ export function evaluatorOf(sheet: EditedSheet) {
       body.getAttribute("data-odr-formula-settings") || "{}",
     );
     names = JSON.parse(body.getAttribute("data-odr-formula-names") || "[]");
-  } catch (e) {
+  } catch {
     return null;
   }
   return new SheetEvaluator(sheet, syntax, settings, names);
