@@ -54,9 +54,7 @@ export class Host extends Part<EditingMode> {
   }
 
   fire<K extends HostCallback>(name: K, event: HostDetail<K>) {
-    if (typeof this.api[name] === "function") {
-      (this.api[name] as (event: HostDetail<K>) => void)(event);
-    }
+    this.context.emit(name, ...([event] as Parameters<NonNullable<Odr[K]>>));
   }
 
   /// Reports a refused edit, dropping a repeat of the same one within two

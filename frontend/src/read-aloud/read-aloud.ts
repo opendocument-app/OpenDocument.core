@@ -113,7 +113,8 @@ export class ReadAloud extends Installed {
       if (next !== null) {
         this.send(message(next, false));
       }
-      if (this.state.waiting) {
+      // the host may have stopped it
+      if (this.state !== null && this.state.waiting) {
         this.advance();
       }
     });
@@ -122,12 +123,16 @@ export class ReadAloud extends Installed {
   /// The host speaks @p utterance now; @p flush, in place of what it has
   /// queued.
   private speak(utterance: Spoken, flush: boolean) {
-    ++this.generation;
+    const token = ++this.generation;
     this.state!.current = utterance;
     this.state!.next = undefined;
     this.state!.held = null;
     this.state!.waiting = false;
     this.send(message(utterance, flush));
+    if (token !== this.generation) {
+      // the host went elsewhere, or stopped it
+      return;
+    }
     this.show();
     this.prefetch();
   }
@@ -158,12 +163,10 @@ export class ReadAloud extends Installed {
     }
     if (this.state!.held !== null) {
       // the slide is read: the next waits for `next()`
-      const held = this.state!.held;
       this.state!.current = null;
       this.state!.next = undefined;
       this.painting.clear();
       this.send(null);
-      this.state!.held = held;
       return;
     }
     this.finish();
