@@ -244,7 +244,7 @@ export class Sheets extends Part<SheetEditing> {
         if (this.parts.chunks !== undefined) {
           this.parts.chunks.show(table);
         }
-        table.scrollIntoView({ block: "nearest" });
+        this.context.port.reveal(table, { block: "nearest" });
       }
       return true;
     };

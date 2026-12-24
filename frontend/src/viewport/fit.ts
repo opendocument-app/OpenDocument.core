@@ -3,7 +3,7 @@
 import { Part } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
-const framed = window.top !== window.self;
+const inFrame = window.top !== window.self;
 
 function finite(value: string): number | null {
   const number = parseFloat(value);
@@ -12,9 +12,11 @@ function finite(value: string): number | null {
 
 export class Fit extends Part<Viewport> {
   // A number is the css stating the fit; `view` and `auto` ask us to measure
-  // it. `auto` only in a frame, where the viewport meta tag is inert.
+  // it. `auto` only in a frame or a part of a page, where the viewport meta tag
+  // is inert.
+  private readonly framed = inFrame || !this.context.whole;
   private readonly stated = this.declared("--odr-fit");
-  measures = this.stated === "view" || (this.stated === "auto" && framed);
+  measures = this.stated === "view" || (this.stated === "auto" && this.framed);
   fit = this.measures ? 1 : parseFloat(this.stated) || 1;
 
   private readonly pageFit =
@@ -52,7 +54,7 @@ export class Fit extends Part<Viewport> {
     this.measures =
       !!paged &&
       (this.pageFit === "view" ||
-        (this.pageFit === "auto" && (framed || this.fitWidth > 0)));
+        (this.pageFit === "auto" && (this.framed || this.fitWidth > 0)));
     if (!this.measures) this.fit = 1;
   }
 
@@ -137,7 +139,7 @@ export class Fit extends Part<Viewport> {
   }
 
   private measureFit(): number {
-    const available = this.fitWidth || document.documentElement.clientWidth;
+    const available = this.fitWidth || this.context.port.room;
     if (!available) {
       return this.fit;
     }

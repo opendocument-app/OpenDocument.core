@@ -91,12 +91,12 @@ export class Turns extends Part<Viewport> {
       }
     }
     if (scroll) {
-      page.scrollIntoView({ block: "start", inline: "nearest" });
+      this.context.port.reveal(page, { block: "start", inline: "nearest" });
       if (late) {
         this.owner.hold.hold({
           element: page,
           x: null,
-          y: this.owner.boxes.boxOf(page).top,
+          y: this.owner.boxes.boxOf(page).top - this.context.port.top,
           top: false,
           intoX: 0,
           intoY: 0,
@@ -286,7 +286,7 @@ export class Turns extends Part<Viewport> {
       this.turnTo(this.owner.pages.currentPage, !this.owner.single);
     }
     if (!this.owner.single) {
-      this.context.listen(window, "scroll", this.track, { passive: true });
+      this.context.port.onScroll(this.track);
     }
     this.context.listen(window, "hashchange", () => {
       const index = hashedIndex(this.owner.hash());

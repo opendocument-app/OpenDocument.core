@@ -38,9 +38,9 @@ export class SheetGrid {
     this.geometry = geometry;
     const refresh = () => this.refresh();
     const context = markup.context;
-    context.listen(window, "scroll", refresh, { passive: true });
+    context.port.onScroll(refresh);
     context.listen(window, "load", refresh);
-    context.listen(window, "resize", refresh);
+    context.port.onResize(refresh);
     context.listen(markup.table, "odr-chunk-filled", refresh);
     this.setGrid(true);
   }
@@ -141,8 +141,8 @@ export class SheetGrid {
   // last row and column: a fling stops at the edge only until the next look.
   private grow() {
     const at = this.geometry.view();
-    const screenWidth = window.innerWidth / at.factor;
-    const screenHeight = window.innerHeight / at.factor;
+    const screenWidth = at.right - at.left;
+    const screenHeight = at.bottom - at.top;
     if (this.bounds.growsRight) {
       const wanted = Math.ceil(
         (at.right + 2 * screenWidth - this.geometry.contentWidth()) /
@@ -253,7 +253,10 @@ export class SheetGrid {
     const target = this.cells.cellAt(column, row) || this.layers!.mark;
     // the headers stick over what scrolls under them
     target.style.scrollMargin = `${this.markup.headerRow.offsetHeight}px 0 0 ${this.geometry.gutterWidth()}px`;
-    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    this.markup.context.port.reveal(target, {
+      block: "nearest",
+      inline: "nearest",
+    });
     target.style.scrollMargin = "";
     this.refresh();
   }

@@ -95,8 +95,8 @@ export class Seeker extends Part<Viewport> {
     const into = Math.max(
       y * line.height,
       -Math.min(
-        window.innerHeight / 2,
-        Math.max(0, window.innerHeight - line.height),
+        this.context.port.height / 2,
+        Math.max(0, this.context.port.height - line.height),
       ),
     );
     return {
@@ -319,7 +319,7 @@ export class Seeker extends Part<Viewport> {
         return;
       }
       const top =
-        window.scrollY <= 0 &&
+        this.context.port.scrollY <= 0 &&
         (!this.owner.single || this.owner.pages.currentIndex === 0);
       const blocks =
         this.seeking === null && !top ? this.owner.leaves.textBlocks() : null;

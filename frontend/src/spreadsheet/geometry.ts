@@ -68,6 +68,7 @@ export class SheetGeometry {
   // Where the sheet is in view, in its own pixels: a zoom on the body scales
   // both the rect and the scroll, so the ratio of the two takes it out.
   view() {
+    const port = this.markup.context.port;
     const box = this.markup.table.getBoundingClientRect();
     let factor =
       this.markup.table.offsetWidth > 0
@@ -77,10 +78,10 @@ export class SheetGeometry {
       factor = 1;
     }
     return {
-      left: -box.left / factor,
-      top: -box.top / factor,
-      right: (window.innerWidth - box.left) / factor,
-      bottom: (window.innerHeight - box.top) / factor,
+      left: (port.left - box.left) / factor,
+      top: (port.top - box.top) / factor,
+      right: (port.right - box.left) / factor,
+      bottom: (port.bottom - box.top) / factor,
       factor,
       box,
     };

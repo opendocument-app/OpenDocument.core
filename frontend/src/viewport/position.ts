@@ -14,11 +14,6 @@ import {
 import { Part } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
-// A pixel more than `topPage` allows for would skip a line of small text.
-function reaches(box: ViewportRect): boolean {
-  return box.height > 0 && box.bottom > 2;
-}
-
 export class Position extends Part<Viewport> {
   // The box of the character of @p leaf at @p offset, or of the atom it is.
   leafBox(leaf: Leaf, offset: number): ViewportRect {
@@ -31,6 +26,11 @@ export class Position extends Part<Viewport> {
     return this.owner.boxes.boxOf(range);
   }
 
+  // A pixel more than `topPage` allows for would skip a line of small text.
+  private reaches(box: ViewportRect): boolean {
+    return box.height > 0 && box.bottom > this.context.port.top + 2;
+  }
+
   // The first leaf under @p element that reaches into the viewport, and the
   // first character of it that does.
   private topLeaf(element: Element): LeafPoint | null {
@@ -41,7 +41,7 @@ export class Position extends Part<Viewport> {
       const range = document.createRange();
       if (node.nodeType === Node.TEXT_NODE) {
         range.selectNodeContents(node);
-        if (!reaches(this.owner.boxes.boxOf(range))) {
+        if (!this.reaches(this.owner.boxes.boxOf(range))) {
           continue;
         }
         let low = 0;
@@ -50,7 +50,7 @@ export class Position extends Part<Viewport> {
           const middle = (low + high) >> 1;
           range.setStart(node, 0);
           range.setEnd(node, middle + 1);
-          if (reaches(this.owner.boxes.boxOf(range))) {
+          if (this.reaches(this.owner.boxes.boxOf(range))) {
             high = middle;
           } else {
             low = middle + 1;
@@ -62,11 +62,11 @@ export class Position extends Part<Viewport> {
         continue;
       }
       const box = this.owner.boxes.boxOf(node as Element);
-      if (box.height > 0 && !reaches(box)) {
+      if (box.height > 0 && !this.reaches(box)) {
         continue;
       }
       if (isUnloaded(node) && box.height > 0) {
-        const above = Math.max(0, -box.top) / box.height;
+        const above = Math.max(0, this.context.port.top - box.top) / box.height;
         return {
           leaf: node as Element,
           offset: Math.floor(above * sizeOf(node as Element)),
@@ -123,7 +123,7 @@ export class Position extends Part<Viewport> {
     for (let i = 0; i < shown.length; ++i) {
       const box = this.owner.boxes.boxOf(shown[i]);
       if (
-        (box.height > 0 && !reaches(box)) ||
+        (box.height > 0 && !this.reaches(box)) ||
         // a frame on the page, which is out of the order of the text
         /^(absolute|fixed)$/.test(getComputedStyle(shown[i]).position)
       ) {
@@ -153,7 +153,7 @@ export class Position extends Part<Viewport> {
       return {
         text,
         y: line.height
-          ? (this.owner.pages.aloneAbove() - line.top) / line.height
+          ? (this.owner.pages.shownTop() - line.top) / line.height
           : 0,
       };
     }
@@ -200,9 +200,9 @@ export class Position extends Part<Viewport> {
       const box = this.placeBox(page || this.owner.body);
       return {
         page: page === null ? 0 : this.owner.pages.pageIndex(page),
-        x: box.width ? -box.left / box.width : 0,
+        x: box.width ? (this.context.port.left - box.left) / box.width : 0,
         y: box.height
-          ? (this.owner.pages.aloneAbove() - box.top) / box.height
+          ? (this.owner.pages.shownTop() - box.top) / box.height
           : 0,
       };
     };

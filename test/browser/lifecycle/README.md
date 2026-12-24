@@ -28,4 +28,6 @@ it does so again on the same root.
   of a text and with a chunk that loads.
 - `two.html`: two texts, two sheets and two presentations side by side: whose a key,
   a copy, a link and a show is.
+- `columns.html`: documents in columns that scroll: pages, positions, the fit,
+  chunks, the grid and the marks.
 - `home.html`: the document a page creates itself, destroyed and created again.

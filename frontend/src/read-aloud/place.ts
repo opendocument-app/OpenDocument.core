@@ -3,10 +3,11 @@
 import { hidden, walker } from "../search/blocks.ts";
 import { atom, pending, readable, reject } from "./blocks.ts";
 import { Part } from "../lifecycle.ts";
+import type { Port } from "../port.ts";
 import type { ReadAloud } from "./read-aloud.ts";
 
-/// What of the window shows content.
-interface Port {
+/// What of the port shows content.
+interface Shown {
   top: number;
   left: number;
   bottom: number;
@@ -29,29 +30,29 @@ export function slideOf(node: Node) {
     : null;
 }
 
-/// What of the window shows content. A sheet's headers stick over its cells,
+/// What of the port shows content. A sheet's headers stick over its cells,
 /// and only a sheet is read from the column scrolled to.
-function viewport(root: Element): Port {
+function shownOf(root: Element, port: Port): Shown {
   const corner = root.querySelector(":scope>.odr-sheet-head .odr-sheet-corner");
   if (corner === null) {
     return {
-      top: 0,
+      top: port.top,
       left: -Infinity,
-      bottom: window.innerHeight,
+      bottom: port.bottom,
       right: Infinity,
     };
   }
   const rect = corner.getBoundingClientRect();
   return {
-    top: Math.max(0, rect.bottom),
-    left: Math.max(0, rect.right),
-    bottom: window.innerHeight,
-    right: window.innerWidth,
+    top: Math.max(port.top, rect.bottom),
+    left: Math.max(port.left, rect.right),
+    bottom: port.bottom,
+    right: port.right,
   };
 }
 
 /// The lines of @p text that are not above the view, by their middle.
-function linesFrom(text: Node, port: Port) {
+function linesFrom(text: Node, port: Shown) {
   const range = document.createRange();
   range.selectNodeContents(text);
   return Array.from(range.getClientRects()).filter(
@@ -59,7 +60,7 @@ function linesFrom(text: Node, port: Port) {
   );
 }
 
-function shows(rect: DOMRect, port: Port) {
+function shows(rect: DOMRect, port: Shown) {
   return (
     rect.top < port.bottom && rect.right > port.left && rect.left < port.right
   );
@@ -90,9 +91,10 @@ export class Place extends Part<ReadAloud> {
         return sheets[i];
       }
     }
+    const port = this.context.port;
     for (let j = 0; j < sheets.length; ++j) {
       const rect = sheets[j].table.getBoundingClientRect();
-      if (rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight) {
+      if (rect.height > 0 && rect.bottom > port.top && rect.top < port.bottom) {
         return sheets[j];
       }
     }
@@ -148,7 +150,7 @@ export class Place extends Part<ReadAloud> {
     const view = this.parts.documentView;
     const paginated =
       view !== undefined && view.active() && view.source === root;
-    const port = viewport(root);
+    const port = shownOf(root, this.context.port);
     let following: Node | null = null;
     const walk = walker(paginated ? this.context.root : root, {
       reject: (element) => {

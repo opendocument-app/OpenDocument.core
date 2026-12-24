@@ -147,13 +147,10 @@ export class Presence extends Part<EditingMode> {
         ? (box as Element)
         : shown.target;
     if (node) {
-      (node.nodeType === 1
-        ? (node as Element)
-        : node.parentElement!
-      ).scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-      });
+      this.context.port.reveal(
+        node.nodeType === 1 ? (node as Element) : node.parentElement!,
+        { block: "nearest", inline: "nearest" },
+      );
     }
   }
 

@@ -53,7 +53,7 @@ export class Annotations extends Installed {
       "selectionchange",
       this.pointer.onSelectionChange,
     );
-    this.context.listen(window, "resize", this.redraw.redraw);
+    this.context.port.onResize(this.redraw.redraw);
     // a page that loads replaces what its empty box held, the marks too
     this.context.listen(
       this.context.root,

@@ -5,6 +5,7 @@
 import { define } from "../odr.ts";
 import type { Edge, OutlineBox, ScreenRect, ShownSelection } from "../odr.ts";
 import { Installed, type Stop } from "../lifecycle.ts";
+import type { Port } from "../port.ts";
 
 interface ScreenPoint {
   left: number;
@@ -92,17 +93,17 @@ const ARROWS: Record<Edge, string> = {
 const MARGIN = 6;
 
 /// Which edge of the view @p rect lies past, null for none: it shows.
-function edgePast(rect: ScreenEdges): Edge | null {
-  if (rect.bottom < 0) {
+function edgePast(rect: ScreenEdges, port: Port): Edge | null {
+  if (rect.bottom < port.top) {
     return "top";
   }
-  if (rect.top > window.innerHeight) {
+  if (rect.top > port.bottom) {
     return "bottom";
   }
-  if (rect.right < 0) {
+  if (rect.right < port.left) {
     return "left";
   }
-  if (rect.left > window.innerWidth) {
+  if (rect.left > port.right) {
     return "right";
   }
   return null;
@@ -110,14 +111,14 @@ function edgePast(rect: ScreenEdges): Edge | null {
 
 /// The edge of the view @p rect lies past with that rect, null where it
 /// shows.
-function awayFrom(rect: ScreenEdges): Away | null {
-  const edge = edgePast(rect);
+function awayFrom(rect: ScreenEdges, port: Port): Away | null {
+  const edge = edgePast(rect, port);
   return edge === null ? null : { edge, rect };
 }
 
 /// Pins @p mark's marker to the edge of the view @p away names, across
 /// from where it is along that edge.
-function placeMarker(mark: DrawnMark, away: Away | null) {
+function placeMarker(mark: DrawnMark, away: Away | null, port: Port) {
   const marker = mark.marker;
   if (away === null) {
     marker.style.display = "none";
@@ -130,29 +131,29 @@ function placeMarker(mark: DrawnMark, away: Away | null) {
   marker.style.display = "";
   const width = marker.offsetWidth;
   const height = marker.offsetHeight;
-  const clamp = function (value: number, size: number, limit: number) {
-    return Math.max(MARGIN, Math.min(value, limit - size - MARGIN));
+  const clamp = function (value: number, from: number, to: number) {
+    return Math.max(from + MARGIN, Math.min(value, to - MARGIN));
   };
   const rect = away.rect;
   const left =
     away.edge === "left"
-      ? MARGIN
+      ? port.left + MARGIN
       : away.edge === "right"
-        ? window.innerWidth - width - MARGIN
+        ? port.right - width - MARGIN
         : clamp(
-            rect === null ? (window.innerWidth - width) / 2 : rect.left,
-            width,
-            window.innerWidth,
+            rect === null ? port.left + (port.width - width) / 2 : rect.left,
+            port.left,
+            port.right - width,
           );
   const top =
     away.edge === "top"
-      ? MARGIN
+      ? port.top + MARGIN
       : away.edge === "bottom"
-        ? window.innerHeight - height - MARGIN
+        ? port.bottom - height - MARGIN
         : clamp(
-            rect === null ? (window.innerHeight - height) / 2 : rect.top,
-            height,
-            window.innerHeight,
+            rect === null ? port.top + (port.height - height) / 2 : rect.top,
+            port.top,
+            port.bottom - height,
           );
   marker.style.transform = `translate(${left}px,${top}px)`;
 }
@@ -258,7 +259,7 @@ class Highlights extends Installed {
     }
     const rect = target.getBoundingClientRect();
     if (rect.width > 0 || rect.height > 0) {
-      return awayFrom(rect);
+      return awayFrom(rect, this.context.port);
     }
     const page = target.closest(".odr-page");
     const shown = this.context.find(".odr-page-current");
@@ -287,12 +288,16 @@ class Highlights extends Installed {
       mark,
       rect === null
         ? this.awayOf(found.target, found.away)
-        : awayFrom({
-            left: rect.left,
-            right: rect.left + 2,
-            top: rect.top,
-            bottom: rect.top + Math.max(rect.height, 1),
-          }),
+        : awayFrom(
+            {
+              left: rect.left,
+              right: rect.left + 2,
+              top: rect.top,
+              bottom: rect.top + Math.max(rect.height, 1),
+            },
+            this.context.port,
+          ),
+      this.context.port,
     );
     if (rect === null) {
       mark.element.style.display = "none";
@@ -312,7 +317,7 @@ class Highlights extends Installed {
     element.style.height = `${rect.height}px`;
     element.style.transform = `translate(${rect.left}px,${rect.top}px)`;
     // under the caret where the view leaves no room above it
-    const below = rect.top < mark.label.offsetHeight;
+    const below = rect.top - this.context.port.top < mark.label.offsetHeight;
     mark.label.style.bottom = below ? "auto" : "100%";
     mark.label.style.top = below ? "100%" : "auto";
     mark.at = { left: rect.left, top: rect.top };
@@ -320,6 +325,9 @@ class Highlights extends Installed {
 
   private readonly draw = () => {
     this.frame = false;
+    if (this.layer !== null) {
+      this.context.port.clip(this.layer);
+    }
     this.marks.forEach(this.place);
   };
 
@@ -395,7 +403,7 @@ class Highlights extends Installed {
       passive: true,
     });
 
-    this.context.listen(window, "resize", this.schedule);
+    this.context.port.onResize(this.schedule);
 
     // the text moved under the marks
     this.context.listen(

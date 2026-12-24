@@ -44,13 +44,21 @@ export class Pages extends Part<Viewport> {
   // The height a page that shows alone is centred in. Not `100vh`, which leaves
   // out what a webview gains by showing a wide page smaller, and not
   // `innerHeight`, which changes as the reader pinches.
-  private readonly stateHeight = () => {
+  private windowHeight(): number {
     const probe = document.createElement("div");
     probe.style.cssText =
       "position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden";
     document.documentElement.appendChild(probe);
     const height = Math.floor(probe.getBoundingClientRect().height);
     document.documentElement.removeChild(probe);
+    return height;
+  }
+
+  private readonly stateHeight = () => {
+    const height =
+      this.context.port.scroller === null
+        ? this.windowHeight()
+        : this.context.port.height;
     if (height > 0) {
       this.context.setStyle(
         this.context.outer,
@@ -73,15 +81,17 @@ export class Pages extends Part<Viewport> {
     }
   }
 
-  // What a page that shows alone leaves free above it, which is no place in
-  // the document. One taller than the screen has the margin of any page.
-  aloneAbove(): number {
+  // Where the document starts to show: below what a page that shows alone leaves
+  // free above it, which is no place in it. One taller than the screen has the
+  // margin of any page.
+  shownTop(): number {
+    const port = this.context.port;
     const page = this.owner.single ? this.currentPage : this.owner.pageList[0];
     if (!page || !this.owner.body.hasAttribute("data-odr-page-alone")) {
-      return 0;
+      return port.top;
     }
     const box = this.owner.boxes.boxOf(page);
-    return box.height < window.innerHeight ? Math.max(0, box.top) : 0;
+    return box.height < port.height ? Math.max(port.top, box.top) : port.top;
   }
 
   // One page shows: the current one under `single`, or the only one there is,
@@ -141,9 +151,10 @@ export class Pages extends Part<Viewport> {
     let low = 0;
     let high = this.owner.pageList.length - 1;
     let found: Element | null = null;
+    const top = this.context.port.top + 2;
     while (low <= high) {
       const middle = (low + high) >> 1;
-      if (this.owner.pageList[middle].getBoundingClientRect().bottom > 2) {
+      if (this.owner.boxes.boxOf(this.owner.pageList[middle]).bottom > top) {
         found = this.owner.pageList[middle];
         high = middle - 1;
       } else {
@@ -165,7 +176,7 @@ export class Pages extends Part<Viewport> {
       this.owner.paginationRoot !== null
     ) {
       this.stateHeight();
-      this.context.listen(window, "resize", this.stateHeight);
+      this.context.port.onResize(this.stateHeight);
       if (window.visualViewport) {
         this.context.listen(window.visualViewport, "resize", this.stateHeight);
       }

@@ -1,6 +1,7 @@
 // The place the reader is at, held while the scale or the width changes.
 
 import { Part } from "../lifecycle.ts";
+import { Room } from "../port.ts";
 import type { Viewport } from "./viewport.ts";
 
 interface ViewportPoint {
@@ -8,8 +9,8 @@ interface ViewportPoint {
   y: number;
 }
 
-/// A place in an element, its box the unit of `intoX` and `intoY`, and the
-/// viewport coordinates it is held at. A null `x` holds only the other.
+/// A place in an element, its box the unit of `intoX` and `intoY`, and where in
+/// the port it is held. A null `x` holds only the other.
 export interface Anchor {
   element: Element;
   x: number | null;
@@ -35,7 +36,10 @@ export function point(
 export class Hold extends Part<Viewport> {
   // The width the anchor below was taken at: a scroll arriving after the
   // viewport changed is the browser's doing, not the reader's.
-  private width = 0;
+  private readonly room = new Room(
+    this.context.port,
+    () => this.context.port.room,
+  );
 
   // Where the reader is, kept current: by the time a resize arrives the browser
   // has relaid out and moved the scroll.
@@ -54,20 +58,19 @@ export class Hold extends Part<Viewport> {
   // fraction of the scroll height cannot stand in, the height scales too. Only
   // a given point pins x; the page column centres itself.
   anchor(point?: ViewportPoint | null): Anchor | null {
-    const x = point
-      ? point.x
-      : Math.floor(document.documentElement.clientWidth / 2);
-    const y = point ? point.y : 1;
+    const port = this.context.port;
+    const x = point ? point.x : port.middle;
+    const y = point ? point.y : port.top + 1;
     const element = document.elementFromPoint(x, y);
-    if (!element) {
+    if (!element || !(this.context.whole || this.context.has(element))) {
       return null;
     }
     const box = this.owner.boxes.boxOf(element);
     return {
       element,
-      x: point ? x : null,
-      y,
-      top: !point && window.scrollY <= 0,
+      x: point ? x - port.left : null,
+      y: y - port.top,
+      top: !point && port.scrollY <= 0,
       intoX: box.width ? (x - box.left) / box.width : 0,
       intoY: box.height ? (y - box.top) / box.height : 0,
     };
@@ -77,7 +80,7 @@ export class Hold extends Part<Viewport> {
     if (this.restoring) {
       return;
     }
-    if (document.documentElement.clientWidth !== this.width) {
+    if (this.room.changed) {
       // The viewport changed without a resize event. What is on screen is the
       // browser's guess, not the reader's position, so fit from here instead.
       this.resized();
@@ -91,11 +94,14 @@ export class Hold extends Part<Viewport> {
       return;
     }
     const box = this.owner.boxes.boxOf(target.element);
-    const deltaY = box.top + target.intoY * box.height - target.y;
+    const port = this.context.port;
+    const deltaY = box.top + target.intoY * box.height - target.y - port.top;
     const deltaX =
-      target.x === null ? 0 : box.left + target.intoX * box.width - target.x;
+      target.x === null
+        ? 0
+        : box.left + target.intoX * box.width - target.x - port.left;
     if (deltaX || deltaY) {
-      window.scrollBy(deltaX, deltaY);
+      port.scrollBy(deltaX, deltaY);
     }
   }
 
@@ -144,14 +150,14 @@ export class Hold extends Part<Viewport> {
   }
 
   private readonly resized = () => {
-    if (document.documentElement.clientWidth === this.width) {
+    if (!this.room.changed) {
       // Nothing that changes the scale: a height-only change, or a pinch,
       // where restoring would fight the reader.
       return;
     }
 
     const target = this.held;
-    this.width = document.documentElement.clientWidth;
+    this.room.take();
 
     if (this.owner.fit.pinned !== null || !this.owner.fit.measures) {
       // The scale does not follow the viewport; the reader's place still does.
@@ -170,12 +176,12 @@ export class Hold extends Part<Viewport> {
   }
 
   startHold() {
-    this.width = document.documentElement.clientWidth;
+    this.room.take();
     this.owner.fit.startFit();
     this.remember();
 
-    this.context.listen(window, "scroll", this.remember, { passive: true });
-    this.context.listen(window, "resize", this.resized);
+    this.context.port.onScroll(this.remember);
+    this.context.port.onResize(this.resized);
     if (window.visualViewport) {
       this.context.listen(window.visualViewport, "resize", this.resized);
     }

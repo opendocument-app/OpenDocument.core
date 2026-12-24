@@ -3,6 +3,7 @@
 import type { PaginationOptions } from "../../page-api";
 import { type ChangeRecord } from "./edits.ts";
 import { Part } from "../lifecycle.ts";
+import { Room } from "../port.ts";
 import type { Pagination } from "./pagination.ts";
 
 export class Calls extends Part<Pagination> {
@@ -94,14 +95,15 @@ export class Calls extends Part<Pagination> {
         }),
       );
     });
-    this.context.listen(window, "scroll", this.owner.passes.schedule, {
-      passive: true,
-    });
-    let width = window.innerWidth;
-    this.context.listen(window, "resize", () => {
+    const port = this.context.port;
+    port.onScroll(this.owner.passes.schedule);
+    const room = new Room(port, () =>
+      this.context.whole ? port.width : port.room,
+    );
+    port.onResize(() => {
       // A soft keyboard changes only the height, which no page depends on.
-      if (window.innerWidth === width) return this.owner.passes.schedule();
-      width = window.innerWidth;
+      if (!room.changed) return this.owner.passes.schedule();
+      room.take();
       this.owner.passes.invalidate();
     });
     this.context.listen(
