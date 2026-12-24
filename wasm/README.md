@@ -77,6 +77,15 @@ download(new Blob([saved]));
 page.editing.committed();
 ```
 
+The package types `window.odr` of a rendered page too. This import is for the
+types alone and gives every window, the frame's included, its `odr`:
+
+```ts
+import type { Odr as Page } from '@opendocument/odr-core/page';
+
+const page: Page = iframe.contentWindow!.odr;
+```
+
 [Edit in the browser](https://docs.opendocument.app/guides/browser-editing/)
 walks through the loop and the page's callbacks. Specific to this package:
 `doc.recalculate()` updates supported formulas (save also recalculates them),

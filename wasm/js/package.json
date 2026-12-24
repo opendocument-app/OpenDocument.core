@@ -28,12 +28,16 @@
       "types": "./index.d.ts",
       "default": "./index.js"
     },
+    "./page": {
+      "types": "./page.d.ts"
+    },
     "./odr-core.wasm": "./odr-core.wasm",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
     "index.d.ts",
+    "page.d.ts",
     "odr-core.mjs",
     "odr-core.wasm",
     "README.md"
