@@ -136,7 +136,7 @@ Each is a pull request that leaves pages working.
 1. (done) `define`, `Context`, `create` and `destroy`, with `search`, `fonts`
    and `text-scale` on them. The rest starts as before, and `create` is not
    public.
-2. The other bundles: `viewport` (done); `document-view` and `pagination`;
+2. The other bundles: `viewport`, `document-view` and `pagination` (done);
    `spreadsheet` and `sheet-editor`; `editing` and `document-editor`;
    `pdf-annotation`; `text`; `read-aloud` and `presentation`; `host-bridge`.
    The internals leave `window.odr` for `parts` here.

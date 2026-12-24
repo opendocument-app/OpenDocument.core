@@ -1,0 +1,87 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>pagination lifecycle checks</title>
+    <style>
+      .odr-page { width: 300px; height: 200px; overflow: hidden; }
+      .odr-pagination-body { height: 200px; }
+      .odr-page p { margin: 0; line-height: 20px; }
+      [hidden] { display: none; }
+    </style>
+    <script>
+      window.odr = { autoStart: false };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="document-view.js"></script>
+    <script src="viewport.js"></script>
+    <script src="pagination.js"></script>
+    <script>
+      function text(name) {
+        var paragraphs = "";
+        for (var i = 1; i <= 40; ++i) {
+          paragraphs += '<p id="' + name + i + '" data-odr-id="' + name + i + '">' + name + " " + i + "</p>";
+        }
+        return rootOf(
+          '<div data-odr-pagination="true">' +
+            '<template data-odr-page-template="root" data-odr-next-layout="root"><div class="odr-page-outer odr-pagination-page odr-page"><div class="odr-pagination-inner"><div class="odr-pagination-body"></div></div></div></template>' +
+            '<div class="odr-pagination-original"><div class="odr-text-flow">' + paragraphs + "</div></div></div>",
+        );
+      }
+
+      async function laidOut(api) {
+        for (var i = 0; i < 100 && !api.pagination.getState().complete; ++i) {
+          window.dispatchEvent(new Event("scroll"));
+          await wait(20);
+        }
+        return api.pagination.getState();
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("pages of a text", {
+          root: text("a"),
+          // the ids went away and came back, behind the other attributes
+          edited: true,
+          offers: ["documentView", "pagination", "setPage"],
+          use: async function (api, root) {
+            var state = await laidOut(api);
+            check("lays the text out", state.pageCount > 1, state);
+            check("and shows it", root.querySelectorAll(".odr-pagination-column .odr-page").length === state.pageCount);
+            api.pagination.refresh();
+          },
+        });
+
+        var restored = text("d");
+        var context = create(restored);
+        await laidOut(context.api);
+        context.destroy();
+        var source = restored.querySelector(".odr-pagination-original");
+        check("shows the source again", !source.hidden && !source.hasAttribute("aria-hidden") &&
+          restored.querySelector(".odr-pagination-column") === null);
+        check("with its ids", source.querySelectorAll("[id]").length === 40);
+        check("and no state left", restored.firstElementChild.className === "" &&
+          !restored.firstElementChild.hasAttribute("aria-busy"), restored.firstElementChild.className);
+        restored.remove();
+
+        var one = text("b");
+        var two = text("c");
+        var first = create(one);
+        var second = create(two);
+        await laidOut(first.api);
+        await laidOut(second.api);
+        check("each lays out its text", one.querySelector(".odr-page").textContent.indexOf("b 1") === 0 &&
+          two.querySelector(".odr-page").textContent.indexOf("c 1") === 0);
+        first.api.pagination.setOptions({ enabled: false });
+        check("an option stays in its document", !first.api.pagination.getState().active && second.api.pagination.getState().active);
+        first.destroy();
+        check("the other goes on", second.api.pagination.refresh() === undefined && second.api.pagination.getState().active);
+        second.destroy();
+      });
+    </script>
+  </body>
+</html>
