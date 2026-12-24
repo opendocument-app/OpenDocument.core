@@ -129,7 +129,9 @@ export function state(): PaginationState {
 
 export function report() {
   const detail = state();
-  document.dispatchEvent(new CustomEvent("odr-pagination-change", { detail }));
+  document.body.dispatchEvent(
+    new CustomEvent("odr-pagination-change", { bubbles: true, detail }),
+  );
   if (flow.opening && !flow.active) reveal();
   if (typeof odr.onPaginationChange === "function")
     odr.onPaginationChange(detail);

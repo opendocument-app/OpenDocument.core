@@ -172,7 +172,9 @@ export function layOut() {
     }
     shape(element, size[0], size[1]);
   });
-  document.dispatchEvent(new CustomEvent("odr-pages-change"));
+  document.body.dispatchEvent(
+    new CustomEvent("odr-pages-change", { bubbles: true }),
+  );
 }
 
 /// Records a page op, if the arrangement can take it. A page of the source

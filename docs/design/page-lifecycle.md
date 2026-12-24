@@ -57,6 +57,7 @@ is no API.
 | `root`, `find`, `findAll` | the element, and lookups inside it only |
 | `listen` | a listener, removed on destroy |
 | `timeout`, `frame` | a timer or a frame, cancelled on destroy |
+| `setStyle`, `setAttribute` | what was there before is put back on destroy |
 | `own(cleanup)` | anything else: an observer, an overlay, a connection |
 | `dispatch`, `emit` | an event for the other features, a callback of the host |
 | `api` | the public object |
@@ -109,8 +110,8 @@ class Pointer extends Part<PdfAnnotation> {
 | Printing | the host picks one; the rest is hidden |
 | Presentation | one at a time; a second one stops the first |
 
-The events between bundles (`odr-page-change`, ...) are dispatched on the root
-instead of `document`.
+The events between bundles (`odr-page-change`, ...) are dispatched on the root,
+and bubble.
 
 ### 6. The markup is scoped by a prefix, not a shadow root
 
@@ -135,7 +136,7 @@ Each is a pull request that leaves pages working.
 1. (done) `define`, `Context`, `create` and `destroy`, with `search`, `fonts`
    and `text-scale` on them. The rest starts as before, and `create` is not
    public.
-2. The other bundles: `viewport`; `document-view` and `pagination`;
+2. The other bundles: `viewport` (done); `document-view` and `pagination`;
    `spreadsheet` and `sheet-editor`; `editing` and `document-editor`;
    `pdf-annotation`; `text`; `read-aloud` and `presentation`; `host-bridge`.
    The internals leave `window.odr` for `parts` here.

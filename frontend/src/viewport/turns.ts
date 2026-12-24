@@ -2,369 +2,389 @@
 // who follows the current one.
 
 import type { PageChangeDetail } from "../../page-api";
-import { type SourcePoint, odr } from "../odr.ts";
-import { boxOf } from "./boxes.ts";
-import { load, showChunk } from "./chunks.ts";
-import { body, pageList, paginationRoot, single } from "./dom.ts";
-import {
-  applied,
-  fit,
-  measures,
-  notify,
-  paginationFit,
-  pinned,
-  refit,
-  zoomBody,
-} from "./fit.ts";
+import { type SourcePoint } from "../odr.ts";
 import { hashedIndex } from "./hash.ts";
-import {
-  anchor,
-  apply,
-  held,
-  hold,
-  remember,
-  restoring,
-  shifting,
-  taken,
-} from "./hold.ts";
-import {
-  currentIndex,
-  currentPage,
-  keepCurrent,
-  mark,
-  markAlone,
-  opening,
-  pageIndex,
-  paginating,
-  topPage,
-  want,
-  wantedPage,
-} from "./pages.ts";
-import { endSeek, seek, seeking, seekTo } from "./seek.ts";
 import { defaultTimeout } from "./time-limit.ts";
+import { Part, type Stop } from "../lifecycle.ts";
+import type { Viewport } from "./viewport.ts";
 
-let reported: PageChangeDetail | null = null;
-let hashTimer = 0;
+export class Turns extends Part<Viewport> {
+  private reported: PageChangeDetail | null = null;
+  private stopHash: Stop | null = null;
 
-// The hash follows the current page, late: a browser limits how often a
-// page may replace its history entry, and a scroll passes many pages.
-function writeHash() {
-  clearTimeout(hashTimer);
-  hashTimer = setTimeout(() => {
-    if (currentPage === null) {
+  // A timer, not a frame: a page in the background gets few frames, and its
+  // host still wants to know.
+  private tracking = false;
+
+  // The hash follows the current page, late: a browser limits how often a
+  // page may replace its history entry, and a scroll passes many pages.
+  private writeHash() {
+    if (!this.context.whole) {
       return;
     }
-    const hash = `#page=${pageIndex(currentPage) + 1}`;
-    if (window.location.hash === hash) {
+    if (this.stopHash !== null) {
+      this.stopHash();
+    }
+    this.stopHash = this.context.timeout(() => {
+      if (this.owner.pages.currentPage === null) {
+        return;
+      }
+      const hash = `#page=${this.owner.pages.pageIndex(this.owner.pages.currentPage) + 1}`;
+      if (window.location.hash === hash) {
+        return;
+      }
+      try {
+        history.replaceState(history.state, "", hash);
+      } catch (e) {
+        // an `about:srcdoc` frame has no URL of its own to write
+      }
+    }, 250);
+  }
+
+  private pageChanged() {
+    const page =
+      this.owner.pages.currentPage === null
+        ? null
+        : this.owner.pages.pageIndex(this.owner.pages.currentPage);
+    const count = this.owner.pageList.length;
+    if (
+      this.reported !== null &&
+      this.reported.page === page &&
+      this.reported.count === count
+    ) {
       return;
     }
-    try {
-      history.replaceState(history.state, "", hash);
-    } catch (e) {
-      // an `about:srcdoc` frame has no URL of its own to write
-    }
-  }, 250);
-}
-
-function pageChanged() {
-  const page = currentPage === null ? null : pageIndex(currentPage);
-  const count = pageList.length;
-  if (reported !== null && reported.page === page && reported.count === count) {
-    return;
+    this.reported = { page, count };
+    this.writeHash();
+    // for the page's own scripts: the sheet scripts follow the sheet shown
+    this.context.dispatch("odr-page-change", { page, count });
+    this.context.emit("onPageChange", { page, count });
   }
-  reported = { page, count };
-  writeHash();
-  // for the page's own scripts: the sheet scripts follow the sheet shown
-  document.dispatchEvent(
-    new CustomEvent("odr-page-change", {
-      detail: { page, count },
-    }),
-  );
-  if (typeof odr.onPageChange === "function") {
-    odr.onPageChange({ page, count });
-  }
-}
 
-// Makes @p page current: shown under `single`, and with @p scroll, scrolled
-// to its top.
-function turnTo(page: Element, scroll: boolean) {
-  mark(page);
-  // a settling run would scroll back to where the reader was, and what it
-  // guards against would move @p page
-  let late = shifting;
-  taken();
-  showChunk(page);
-  if (single) {
-    [pageList[currentIndex - 1], pageList[currentIndex + 1]].forEach(
-      (neighbour) => {
+  // Makes @p page current: shown under `single`, and with @p scroll, scrolled
+  // to its top.
+  private turnTo(page: Element, scroll: boolean) {
+    this.owner.pages.mark(page);
+    // a settling run would scroll back to where the reader was, and what it
+    // guards against would move @p page
+    let late = this.owner.hold.shifting;
+    this.owner.hold.taken();
+    this.owner.chunks.showChunk(page);
+    if (this.owner.single) {
+      [
+        this.owner.pageList[this.owner.pages.currentIndex - 1],
+        this.owner.pageList[this.owner.pages.currentIndex + 1],
+      ].forEach((neighbour) => {
         if (neighbour !== undefined) {
-          load(neighbour);
+          this.owner.chunks.load(neighbour);
         }
-      },
-    );
-    // a page of another size fits anew
-    if (measures && pinned === null) {
-      const before = fit;
-      refit();
-      if (fit !== before) {
-        zoomBody(applied());
-        late = true;
-        notify();
+      });
+      // a page of another size fits anew
+      if (this.owner.fit.measures && this.owner.fit.pinned === null) {
+        const before = this.owner.fit.fit;
+        this.owner.fit.refit();
+        if (this.owner.fit.fit !== before) {
+          this.owner.fit.zoomBody(this.owner.fit.applied());
+          late = true;
+          this.owner.fit.notify();
+        }
       }
     }
+    if (scroll) {
+      page.scrollIntoView({ block: "start", inline: "nearest" });
+      if (late) {
+        this.owner.hold.hold({
+          element: page,
+          x: null,
+          y: this.owner.boxes.boxOf(page).top,
+          top: false,
+          intoX: 0,
+          intoY: 0,
+        });
+      }
+    }
+    this.owner.hold.remember();
+    this.pageChanged();
   }
-  if (scroll) {
-    page.scrollIntoView({ block: "start", inline: "nearest" });
-    if (late) {
-      hold({
-        element: page,
-        x: null,
-        y: boxOf(page).top,
-        top: false,
-        intoX: 0,
-        intoY: 0,
+
+  // Lays out the chunk that holds @p element, and under `single`, turns to its
+  // page.
+  showElement(element: Element) {
+    const page = this.owner.single ? element.closest(".odr-page") : null;
+    if (page !== null && page !== this.owner.pages.currentPage) {
+      this.turnTo(page, false);
+    }
+    this.owner.chunks.showChunk(element);
+  }
+
+  // The current page under `continuous`: while the place turned to is held,
+  // that page, whatever the browser scrolls to in between.
+  readPage(): Element | null {
+    return this.owner.hold.restoring &&
+      this.owner.hold.held !== null &&
+      this.owner.hold.held.element === this.owner.pages.currentPage
+      ? this.owner.pages.currentPage
+      : this.owner.pages.topPage();
+  }
+
+  private readonly track = () => {
+    if (this.tracking) {
+      return;
+    }
+    this.tracking = true;
+    this.context.timeout(() => {
+      this.tracking = false;
+      const page = this.readPage();
+      if (page !== null && page !== this.owner.pages.currentPage) {
+        this.owner.pages.mark(page);
+        this.pageChanged();
+      }
+    }, 100);
+  };
+
+  // An insert, a removal, a move or their undo: a removed current page
+  // hands over to the one now in its place, else the one before.
+  private readonly refreshPages = () => {
+    const previous = this.owner.fit.applied();
+    this.owner.pages.markAlone();
+    this.owner.fit.paginationFit();
+    if (this.owner.fit.measures && this.owner.fit.pinned === null)
+      this.owner.fit.refit();
+    // Ordinary edits must not restart scroll restoration at an unchanged fit.
+    if (Math.abs(this.owner.fit.applied() - previous) > 0.000001) {
+      this.owner.hold.apply(this.owner.hold.anchor());
+    }
+    if (
+      this.owner.pages.wantedPage !== null &&
+      (this.owner.pageList[this.owner.pages.wantedPage] ||
+        !this.owner.pages.paginating())
+    ) {
+      const index = Math.min(
+        this.owner.pages.wantedPage,
+        this.owner.pageList.length - 1,
+      );
+      this.owner.pages.want(null);
+      if (index >= 0 && this.owner.seeker.seeking === null) {
+        this.turnTo(this.owner.pageList[index], true);
+        return;
+      }
+    }
+    if (this.owner.pages.keepCurrent()) {
+      this.pageChanged();
+    }
+  };
+
+  // The page of a paginated text the caret is on.
+  private caretPage(): Element | null {
+    const selection = window.getSelection();
+    const node = selection && selection.focusNode;
+    const element =
+      node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
+    const page = element && element.closest(".odr-page");
+    return page &&
+      this.owner.paginationRoot !== null &&
+      this.owner.paginationRoot.contains(page)
+      ? page
+      : null;
+  }
+
+  // Typing past the foot of the page or an undo elsewhere; not a relayout
+  // that puts the caret back on its page while the reader is on another.
+  private followCaret() {
+    let caretAt: SourcePoint | null = null;
+    this.context.listen(document, "selectionchange", () => {
+      const page = this.caretPage();
+      if (page === null) {
+        return;
+      }
+      const selection = window.getSelection()!;
+      const at = this.api.documentView!.sourcePoint(
+        selection.focusNode,
+        selection.focusOffset,
+      );
+      const same =
+        at !== null &&
+        caretAt !== null &&
+        at.element === caretAt.element &&
+        at.offset === caretAt.offset;
+      caretAt = at;
+      if (same) {
+        return;
+      }
+      if (page !== this.owner.pages.currentPage) {
+        this.turnTo(page, true);
+      }
+    });
+  }
+
+  private startKeys() {
+    const keys = (
+      this.owner.body.getAttribute("data-odr-keyboard") || ""
+    ).split(" ");
+    if (this.owner.single && keys.indexOf("navigation") !== -1) {
+      this.context.listen(document, "keydown", (event) => {
+        const target = event.target as HTMLElement | null;
+        if (
+          event.defaultPrevented ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          this.owner.pages.currentPage === null ||
+          (target !== null &&
+            (target.isContentEditable ||
+              /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName)))
+        ) {
+          return;
+        }
+        const index = this.owner.pages.pageIndex(this.owner.pages.currentPage);
+        let next: number;
+        switch (event.key) {
+          case "ArrowRight":
+          case "PageDown":
+            next = index + 1;
+            break;
+          case "ArrowLeft":
+          case "PageUp":
+            next = index - 1;
+            break;
+          case "Home":
+            next = 0;
+            break;
+          case "End":
+            next = this.owner.pages.paginating()
+              ? Number.MAX_SAFE_INTEGER
+              : this.owner.pageList.length - 1;
+            break;
+          default:
+            return;
+        }
+        if (this.api.setPage(next)) {
+          event.preventDefault();
+        }
       });
     }
   }
-  remember();
-  pageChanged();
-}
 
-// Lays out the chunk that holds @p element, and under `single`, turns to its
-// page.
-export function showElement(element: Element) {
-  const page = single ? element.closest(".odr-page") : null;
-  if (page !== null && page !== currentPage) {
-    turnTo(page, false);
-  }
-  showChunk(element);
-}
-
-// The current page under `continuous`: while the place turned to is held,
-// that page, whatever the browser scrolls to in between.
-export function readPage(): Element | null {
-  return restoring && held !== null && held.element === currentPage
-    ? currentPage
-    : topPage();
-}
-
-// A timer, not a frame: a page in the background gets few frames, and its
-// host still wants to know.
-let tracking = 0;
-
-function track() {
-  if (tracking !== 0) {
-    return;
-  }
-  tracking = setTimeout(() => {
-    tracking = 0;
-    const page = readPage();
-    if (page !== null && page !== currentPage) {
-      mark(page);
-      pageChanged();
-    }
-  }, 100);
-}
-
-// An insert, a removal, a move or their undo: a removed current page
-// hands over to the one now in its place, else the one before.
-function refreshPages() {
-  const previous = applied();
-  markAlone();
-  paginationFit();
-  if (measures && pinned === null) refit();
-  // Ordinary edits must not restart scroll restoration at an unchanged fit.
-  if (Math.abs(applied() - previous) > 0.000001) {
-    apply(anchor());
-  }
-  if (wantedPage !== null && (pageList[wantedPage] || !paginating())) {
-    const index = Math.min(wantedPage, pageList.length - 1);
-    want(null);
-    if (index >= 0 && seeking === null) {
-      turnTo(pageList[index], true);
+  startTurns() {
+    if (
+      this.owner.paginationRoot === null &&
+      this.owner.pageList.length === 0
+    ) {
       return;
     }
-  }
-  if (keepCurrent()) {
-    pageChanged();
-  }
-}
-
-// The page of a paginated text the caret is on.
-function caretPage(): Element | null {
-  const selection = window.getSelection();
-  const node = selection && selection.focusNode;
-  const element =
-    node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
-  const page = element && element.closest(".odr-page");
-  return page && paginationRoot !== null && paginationRoot.contains(page)
-    ? page
-    : null;
-}
-
-// Typing past the foot of the page or an undo elsewhere; not a relayout
-// that puts the caret back on its page while the reader is on another.
-function followCaret() {
-  let caretAt: SourcePoint | null = null;
-  document.addEventListener("selectionchange", () => {
-    const page = caretPage();
-    if (page === null) {
-      return;
+    this.reported = {
+      page:
+        this.owner.pages.currentPage === null
+          ? null
+          : this.owner.pages.pageIndex(this.owner.pages.currentPage),
+      count: this.owner.pageList.length,
+    };
+    this.context.dispatch("odr-page-change", this.reported);
+    // under `single`, loads the neighbours of the page it opens at
+    if (
+      this.owner.pages.currentPage !== null &&
+      (this.owner.single || this.owner.pages.opening !== null)
+    ) {
+      this.turnTo(this.owner.pages.currentPage, !this.owner.single);
     }
-    const selection = window.getSelection()!;
-    const at = odr.documentView!.sourcePoint(
-      selection.focusNode,
-      selection.focusOffset,
-    );
-    const same =
-      at !== null &&
-      caretAt !== null &&
-      at.element === caretAt.element &&
-      at.offset === caretAt.offset;
-    caretAt = at;
-    if (same) {
-      return;
+    if (!this.owner.single) {
+      this.context.listen(window, "scroll", this.track, { passive: true });
     }
-    if (page !== currentPage) {
-      turnTo(page, true);
-    }
-  });
-}
-
-function startKeys() {
-  const keys = (body.getAttribute("data-odr-keyboard") || "").split(" ");
-  if (single && keys.indexOf("navigation") !== -1) {
-    document.addEventListener("keydown", (event) => {
-      const target = event.target as HTMLElement | null;
+    this.context.listen(window, "hashchange", () => {
+      const index = hashedIndex(this.owner.hash());
       if (
-        event.defaultPrevented ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        currentPage === null ||
-        (target !== null &&
-          (target.isContentEditable ||
-            /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName)))
+        index !== null &&
+        index !== this.owner.pages.pageIndex(this.owner.pages.currentPage)
       ) {
-        return;
-      }
-      const index = pageIndex(currentPage);
-      let next: number;
-      switch (event.key) {
-        case "ArrowRight":
-        case "PageDown":
-          next = index + 1;
-          break;
-        case "ArrowLeft":
-        case "PageUp":
-          next = index - 1;
-          break;
-        case "Home":
-          next = 0;
-          break;
-        case "End":
-          next = paginating() ? Number.MAX_SAFE_INTEGER : pageList.length - 1;
-          break;
-        default:
-          return;
-      }
-      if (odr.setPage(next)) {
-        event.preventDefault();
+        this.api.setPage(index);
       }
     });
-  }
-}
 
-export function startTurns() {
-  if (paginationRoot === null && pageList.length === 0) {
-    return;
-  }
-  reported = {
-    page: currentPage === null ? null : pageIndex(currentPage),
-    count: pageList.length,
-  };
-  document.dispatchEvent(
-    new CustomEvent("odr-page-change", { detail: reported }),
-  );
-  // under `single`, loads the neighbours of the page it opens at
-  if (currentPage !== null && (single || opening !== null)) {
-    turnTo(currentPage, !single);
-  }
-  if (!single) {
-    window.addEventListener("scroll", track, { passive: true });
-  }
-  window.addEventListener("hashchange", () => {
-    const index = hashedIndex(window.location.hash);
-    if (index !== null && index !== pageIndex(currentPage)) {
-      odr.setPage(index);
-    }
-  });
-
-  document.addEventListener("odr-pagination-change", () => {
-    refreshPages();
-    if (seeking !== null) {
-      seek();
-    }
-  });
-  // a pdf page turned, which changes no child
-  document.addEventListener("odr-pages-change", refreshPages);
-  if (single && paginationRoot !== null) {
-    followCaret();
-  }
-  if (typeof MutationObserver === "function" && pageList.length > 0) {
-    new MutationObserver(refreshPages).observe(pageList[0].parentNode!, {
-      childList: true,
+    this.context.listen(this.context.root, "odr-pagination-change", () => {
+      this.refreshPages();
+      if (this.owner.seeker.seeking !== null) {
+        this.owner.seeker.seek();
+      }
     });
-  }
-  startKeys();
-}
-
-odr.getPageCount = function () {
-  return pageList.length;
-};
-
-// The shown page under `single`, the one at the top of the viewport under
-// `continuous`; null without pages.
-odr.getPage = function () {
-  const page = single ? currentPage : readPage();
-  return page === null ? null : pageIndex(page);
-};
-
-// False for an index that names no page. A page that text pagination has yet
-// to reach is turned to once it is there, and the last one if the text ends
-// before.
-odr.setPage = function (index) {
-  if (typeof index !== "number" || index !== Math.floor(index) || index < 0) {
-    return false;
-  }
-  const page = pageList[index];
-  if (page === undefined) {
-    if (!paginating()) {
-      return false;
+    // a pdf page turned, which changes no child
+    this.context.listen(
+      this.context.root,
+      "odr-pages-change",
+      this.refreshPages,
+    );
+    if (this.owner.single && this.owner.paginationRoot !== null) {
+      this.followCaret();
     }
-    endSeek();
-    if (single) {
-      want(index);
-    } else {
-      seekTo({ page: index }, null, defaultTimeout, null);
+    if (
+      typeof MutationObserver === "function" &&
+      this.owner.pageList.length > 0
+    ) {
+      const observer = new MutationObserver(this.refreshPages);
+      observer.observe(this.owner.pageList[0].parentNode!, { childList: true });
+      this.context.own(() => observer.disconnect());
     }
-    return true;
+    this.startKeys();
   }
-  endSeek();
-  if (wantedPage !== null) {
-    want(null);
-  }
-  turnTo(page, true);
-  return true;
-};
 
-// under `continuous`, a page that pagination has yet to reach
-export function askForHashedPage() {
-  if (!single && pageList.length === 0 && paginating()) {
-    const hashed = hashedIndex(window.location.hash);
-    if (hashed !== null && hashed > 0) {
-      odr.setPage(hashed);
+  // under `continuous`, a page that pagination has yet to reach
+  askForHashedPage() {
+    if (
+      !this.owner.single &&
+      this.owner.pageList.length === 0 &&
+      this.owner.pages.paginating()
+    ) {
+      const hashed = hashedIndex(this.owner.hash());
+      if (hashed !== null && hashed > 0) {
+        this.api.setPage(hashed);
+      }
     }
+  }
+
+  start() {
+    this.api.getPageCount = () => {
+      return this.owner.pageList.length;
+    };
+
+    // The shown page under `single`, the one at the top of the viewport under
+    // `continuous`; null without pages.
+    this.api.getPage = () => {
+      const page = this.owner.single
+        ? this.owner.pages.currentPage
+        : this.readPage();
+      return page === null ? null : this.owner.pages.pageIndex(page);
+    };
+
+    // False for an index that names no page. A page that text pagination has yet
+    // to reach is turned to once it is there, and the last one if the text ends
+    // before.
+    this.api.setPage = (index) => {
+      if (
+        typeof index !== "number" ||
+        index !== Math.floor(index) ||
+        index < 0
+      ) {
+        return false;
+      }
+      const page = this.owner.pageList[index];
+      if (page === undefined) {
+        if (!this.owner.pages.paginating()) {
+          return false;
+        }
+        this.owner.seeker.endSeek();
+        if (this.owner.single) {
+          this.owner.pages.want(index);
+        } else {
+          this.owner.seeker.seekTo({ page: index }, null, defaultTimeout, null);
+        }
+        return true;
+      }
+      this.owner.seeker.endSeek();
+      if (this.owner.pages.wantedPage !== null) {
+        this.owner.pages.want(null);
+      }
+      this.turnTo(page, true);
+      return true;
+    };
   }
 }

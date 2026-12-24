@@ -5,8 +5,8 @@ import type {
   EditingCapabilities,
   PageCapabilities,
 } from "../../page-api";
-import { odr } from "../odr.ts";
-import { body, pageList } from "./dom.ts";
+import { Part } from "../lifecycle.ts";
+import type { Viewport } from "./viewport.ts";
 
 const gestures: EditGesture[] = [
   "format",
@@ -34,48 +34,51 @@ const gestures: EditGesture[] = [
   "moveSheet",
 ];
 
-// What this page offers, so a host shows no control it has no use for.
-// `editing` is null in a render without it; `editable` is false where the
-// document refuses edits. `gestures` names the calls of `odr.editing` that
-// the document takes, `formats` the keys of its `format`.
-odr.getCapabilities = function (): PageCapabilities {
-  const stated = body.getAttribute("data-odr-editable");
-  let editing: EditingCapabilities | null = null;
-  if (odr.editing && stated !== null) {
-    editing = {
-      editable: stated === "true",
-      scope: odr.editing.scope(),
-      gestures: gestures.filter(odr.editing.supports),
-      formats: odr.editing.formats(),
-    };
-  }
-  return {
-    editing,
-    annotation: odr.annotation !== undefined,
-    // a text has them while it is paginated
-    pages:
-      pageList.length > 0 ||
-      (odr.pagination !== undefined && odr.pagination.getState().enabled),
-    pagination: odr.pagination !== undefined,
-    presentation: odr.presentation !== undefined,
-    sheets: odr.sheets !== undefined && odr.sheets.length > 0,
-    search: typeof odr.search === "function",
-    readAloud: odr.readAloud !== undefined,
-    textScale: typeof odr.setTextScale === "function",
+export class Capabilities extends Part<Viewport> {
+  // once the scripts after this one have run
+  private readonly ready = () => {
+    this.context.emit("onReady", this.api.getCapabilities());
   };
-};
 
-// once the scripts after this one have run
-function ready() {
-  if (typeof odr.onReady === "function") {
-    odr.onReady(odr.getCapabilities());
+  startReady() {
+    if (document.readyState === "loading") {
+      this.context.listen(document, "DOMContentLoaded", this.ready);
+    } else {
+      this.context.timeout(this.ready, 0);
+    }
   }
-}
 
-export function startReady() {
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", ready);
-  } else {
-    setTimeout(ready, 0);
+  start() {
+    // What this page offers, so a host shows no control it has no use for.
+    // `editing` is null in a render without it; `editable` is false where the
+    // document refuses edits. `gestures` names the calls of `odr.editing` that
+    // the document takes, `formats` the keys of its `format`.
+    this.api.getCapabilities = (): PageCapabilities => {
+      const stated = this.owner.body.getAttribute("data-odr-editable");
+      let editing: EditingCapabilities | null = null;
+      if (this.api.editing && stated !== null) {
+        editing = {
+          editable: stated === "true",
+          scope: this.api.editing.scope(),
+          gestures: gestures.filter(this.api.editing.supports),
+          formats: this.api.editing.formats(),
+        };
+      }
+      return {
+        editing,
+        annotation: this.api.annotation !== undefined,
+        // a text has them while it is paginated
+        pages:
+          this.owner.pageList.length > 0 ||
+          (this.api.pagination !== undefined &&
+            this.api.pagination.getState().enabled),
+        pagination: this.api.pagination !== undefined,
+        presentation: this.api.presentation !== undefined,
+        sheets: this.api.sheets !== undefined && this.api.sheets.length > 0,
+        search: typeof this.api.search === "function",
+        readAloud: this.api.readAloud !== undefined,
+        textScale: typeof this.api.setTextScale === "function",
+      };
+    };
   }
 }
