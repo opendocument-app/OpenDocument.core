@@ -37,13 +37,18 @@
     return copy.outerHTML;
   }
 
+  /// The markup of `root`; an attribute left empty is as good as none.
+  function markupOf(root) {
+    return root.outerHTML.replace(/ (class|style)=""/g, "");
+  }
+
   /// Creates a document in `root`, lets `use(api)` work with it and destroys
   /// it, twice. `edited` says that `use` changes the document itself.
   window.lifecycle = async function (name, options) {
     var root = options.root;
     for (var round = 1; round <= 2; ++round) {
       var title = name + (round === 1 ? ": " : ", again: ");
-      var markup = root.outerHTML;
+      var markup = markupOf(root);
       var around = outside(root);
       var mark = leaks.mark();
       var context = create(root, options.api);
@@ -66,8 +71,8 @@
       if (!options.edited) {
         check(
           title + "the markup is as before",
-          root.outerHTML === markup,
-          root.outerHTML,
+          markupOf(root) === markup,
+          markupOf(root),
         );
       }
       check(

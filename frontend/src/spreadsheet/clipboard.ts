@@ -1,4 +1,5 @@
 // Copying the cells selected.
+import type { Context } from "../lifecycle.ts";
 import type { SheetCells } from "./cells.ts";
 import { typingIn } from "./keyboard.ts";
 import { clipboardText } from "./notation.ts";
@@ -9,11 +10,11 @@ export class SheetClipboard {
   private readonly cells: SheetCells;
   private readonly selection: CellSelection;
 
-  constructor(cells: SheetCells, selection: CellSelection) {
+  constructor(context: Context, cells: SheetCells, selection: CellSelection) {
     this.cells = cells;
     this.selection = selection;
 
-    document.addEventListener("copy", (event) => this.copy(event));
+    context.listen(document, "copy", (event) => this.copy(event));
   }
 
   // Copying with nothing selected but cells copies them, tab-separated; text

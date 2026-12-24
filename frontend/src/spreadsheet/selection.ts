@@ -36,6 +36,7 @@ export class CellSelection {
     this.wash = wash;
     this.grid = grid;
     this.activate = activate;
+    markup.context.own(() => this.pin(-1, null, null));
   }
 
   pin(

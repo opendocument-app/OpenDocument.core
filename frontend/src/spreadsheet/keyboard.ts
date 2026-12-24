@@ -1,6 +1,5 @@
 // The keys that move the pin and widen the selection.
 import type { CellPosition } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { SheetBounds } from "./bounds.ts";
 import type { SheetCells } from "./cells.ts";
 import type { SheetGrid } from "./grid.ts";
@@ -46,13 +45,14 @@ export class SheetKeyboard {
     this.selection = selection;
 
     // Navigation, not editing: a read-only sheet has a pin to clear.
-    if (odr.takesKeys("navigation")) {
-      document.addEventListener("keydown", (event) => {
+    if (markup.context.takesKeys("navigation")) {
+      markup.context.listen(document, "keydown", (event) => {
         if (event.key === "Escape") {
           this.selection.pin(-1, null, null);
         }
       });
-      document.addEventListener(
+      markup.context.listen(
+        document,
         "keydown",
         (event) => this.navigationKey(event),
         true,

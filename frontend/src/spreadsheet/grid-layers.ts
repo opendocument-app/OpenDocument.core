@@ -32,6 +32,8 @@ export class GridLayers {
   private readonly gutter: HTMLElement;
   private readonly ruler: HTMLElement;
   private readonly measure: HTMLElement;
+  /// By how much the gutter made the sheet wider.
+  private widened = 0;
   private readonly rowLabels: HTMLElement[] = [];
   private readonly columnLabels: HTMLElement[] = [];
   private readonly rowLines: HTMLElement[] = [];
@@ -68,6 +70,13 @@ export class GridLayers {
     table.insertBefore(this.ruler, markup.head.nextSibling);
     table.appendChild(this.mark);
     markup.below = this.below;
+    markup.context.own(() => {
+      [this.below, this.right, this.ruler, this.mark].forEach((layer) => {
+        layer.remove();
+      });
+      table.classList.remove("odr-sheet-grid");
+      markup.widen(-this.widened);
+    });
   }
 
   // The row numbers past the content outgrow the gutter the content needed:
@@ -80,8 +89,13 @@ export class GridLayers {
     if (needed <= current) {
       return false;
     }
-    this.markup.table.style.setProperty("--odr-sheet-gutter", `${needed}px`);
+    this.markup.context.setStyle(
+      this.markup.table,
+      "--odr-sheet-gutter",
+      `${needed}px`,
+    );
     this.markup.widen(needed - current);
+    this.widened += needed - current;
     return true;
   }
 
@@ -129,8 +143,16 @@ export class GridLayers {
     below.style.display = extraRows > 0 ? "" : "none";
     below.style.width = `${content + extraWidth}px`;
     below.style.height = `${extraRows * height}px`;
-    this.markup.table.style.setProperty("--odr-grid-width", `${width}px`);
-    this.markup.table.style.setProperty("--odr-grid-height", `${height}px`);
+    this.markup.context.setStyle(
+      this.markup.table,
+      "--odr-grid-width",
+      `${width}px`,
+    );
+    this.markup.context.setStyle(
+      this.markup.table,
+      "--odr-grid-height",
+      `${height}px`,
+    );
     this.belowColumns.style.left = `${content}px`;
     this.belowColumns.style.width = `${extraWidth}px`;
     this.belowContent.style.left = `${gutter}px`;

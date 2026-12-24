@@ -2,7 +2,7 @@
 // it. See `docs/design/page-lifecycle.md`.
 
 import type { Odr } from "../page-api";
-import type { Page, PageEvents, Parts } from "./odr.ts";
+import type { KeyClass, Page, PageEvents, Parts } from "./odr.ts";
 
 /// Ends what it was answered for. A second call does nothing.
 export type Stop = () => void;
@@ -47,6 +47,12 @@ export class Context {
   /// height of the window to itself.
   get whole() {
     return this.root === document.body;
+  }
+
+  /// Whether the scripts take a class of key event, which `HtmlConfig` decides.
+  takesKeys(name: KeyClass): boolean {
+    const taken = this.root.getAttribute("data-odr-keyboard") || "";
+    return taken.split(" ").indexOf(name) !== -1;
   }
 
   /// What carries the css variables of the document.

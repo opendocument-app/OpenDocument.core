@@ -24,7 +24,7 @@ export class SheetGrid {
   layers: GridLayers | null = null;
   private extraColumns = 0;
   private extraRows = 0;
-  private scheduled = 0;
+  private scheduled = false;
 
   constructor(
     markup: SheetMarkup,
@@ -37,10 +37,11 @@ export class SheetGrid {
     this.bounds = bounds;
     this.geometry = geometry;
     const refresh = () => this.refresh();
-    window.addEventListener("scroll", refresh, { passive: true });
-    window.addEventListener("load", refresh);
-    window.addEventListener("resize", refresh);
-    markup.table.addEventListener("odr-chunk-filled", refresh);
+    const context = markup.context;
+    context.listen(window, "scroll", refresh, { passive: true });
+    context.listen(window, "load", refresh);
+    context.listen(window, "resize", refresh);
+    context.listen(markup.table, "odr-chunk-filled", refresh);
     this.setGrid(true);
   }
 
@@ -174,12 +175,13 @@ export class SheetGrid {
   }
 
   refresh() {
-    if (!this.on || this.scheduled !== 0) {
+    if (!this.on || this.scheduled) {
       return;
     }
     // a timer, not a frame: a page in the background gets few frames
-    this.scheduled = setTimeout(() => {
-      this.scheduled = 0;
+    this.scheduled = true;
+    this.markup.context.timeout(() => {
+      this.scheduled = false;
       if (this.on) {
         this.grow();
         this.layout();

@@ -1,4 +1,5 @@
 // Sorting the rows of a sheet by a column, off a control in its header.
+import type { Context } from "../lifecycle.ts";
 import { rowOf } from "./cells.ts";
 import type { SheetCells } from "./cells.ts";
 import type { SheetMarkup } from "./markup.ts";
@@ -7,10 +8,11 @@ import type { CellSelection } from "./selection.ts";
 import { BLANK, compareKeys, NUMBER, TEXT } from "./sort-order.ts";
 import type { SortKey } from "./sort-order.ts";
 
-export function addSortControl(header: HTMLElement) {
+export function addSortControl(context: Context, header: HTMLElement) {
   const control = document.createElement("span");
   control.className = "odr-sheet-sort";
   header.appendChild(control);
+  context.own(() => control.remove());
 }
 
 function keyOf(row: HTMLTableRowElement, index: number): SortKey {
@@ -63,14 +65,19 @@ export class SheetSorting {
     }
     this.markup.columnHeaders().forEach((header) => {
       const letters = header.textContent;
-      addSortControl(header);
+      addSortControl(this.markup.context, header);
       (header.lastChild as Element).setAttribute(
         "title",
         `sort by column ${letters}`,
       );
     });
 
-    table.addEventListener("click", (event) => this.clicked(event), true);
+    this.markup.context.listen(
+      table,
+      "click",
+      (event) => this.clicked(event),
+      true,
+    );
   }
 
   /// Moves the column sorted by, after @p count columns from @p column on went

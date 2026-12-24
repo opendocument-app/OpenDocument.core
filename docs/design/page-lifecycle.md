@@ -136,8 +136,8 @@ Each is a pull request that leaves pages working.
 1. (done) `define`, `Context`, `create` and `destroy`, with `search`, `fonts`
    and `text-scale` on them. The rest starts as before, and `create` is not
    public.
-2. The other bundles: `viewport`, `document-view` and `pagination` (done);
-   `spreadsheet` and `sheet-editor`; `editing` and `document-editor`;
+2. The other bundles: `viewport`, `document-view`, `pagination` and
+   `spreadsheet` (done); `editing`; `sheet-editor`; `document-editor`;
    `pdf-annotation`; `text`; `read-aloud` and `presentation`; `host-bridge`.
    The internals leave `window.odr` for `parts` here.
 3. `create` and `destroy` in `page-api.d.ts`, for one document at a time.
