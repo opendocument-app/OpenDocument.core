@@ -1,84 +1,156 @@
 // The editing of a plain text: what is typed and composed, undo, and the edits
 // of the other participants.
 
-import { odr } from "../odr.ts";
 import type { Op, SentLog, ShownSelection } from "../odr.ts";
 import type { EditSelection, FileTextSelection } from "../../page-api";
+import { Installed } from "../lifecycle.ts";
+import type { Context } from "../lifecycle.ts";
 import { Lines } from "./lines.ts";
 import { invertChange, invertOp, offsetBefore, shiftedBy } from "./ops.ts";
 import type { Change, LinePosition } from "./ops.ts";
 
 type Direction = "backward" | "forward";
 
-export class TextEditor {
-  declare textBody: HTMLElement;
-  declare lines: Lines;
-  declare past: Change[];
-  declare future: Change[];
-  declare unrecorded: string | null;
-  declare composing: boolean;
-  declare sent: SentLog;
+export class TextEditor extends Installed {
+  readonly textBody: HTMLElement;
+  readonly lines: Lines;
+  past: Change[] = [];
+  future: Change[] = [];
+  // the text before what the browser is writing itself, null while it is not
+  unrecorded: string | null = null;
+  readonly sent: SentLog = this.api.editing.sentLog(invertOp, (ops) =>
+    this.applyOps(ops),
+  );
 
-  constructor(textBody: HTMLElement) {
+  private composing = false;
+  // the text the file holds, which `setContent` replaces: read when editing
+  // starts, and again at every save
+  private base: string | null = null;
+
+  constructor(context: Context, textBody: HTMLElement) {
+    super(context);
     this.textBody = textBody;
     this.lines = new Lines(textBody);
-    this.past = [];
-    this.future = [];
-    // the text before what the browser is writing itself, null while it is not
-    this.unrecorded = null;
-    this.composing = false;
-    const self = this;
-    this.sent = odr.editing.sentLog(invertOp, (ops) => self.applyOps(ops));
+  }
 
-    this.textBody.addEventListener("compositionstart", () => {
-      if (!odr.editing.isEnabled()) {
+  start() {
+    this.listen();
+    this.api.editing.attach({
+      enable: () => {
+        if (this.base === null) {
+          this.base = this.lines.text();
+        }
+        this.textBody.setAttribute("contenteditable", "true");
+      },
+      disable: () => {
+        this.recordWritten();
+        this.textBody.removeAttribute("contenteditable");
+      },
+      /// One operation or none: a plain file's content is the whole of it.
+      operations: () => {
+        if (this.past.length === 0 && !this.composed()) {
+          return [];
+        }
+        return [{ op: "setContent", from: this.base, text: this.lines.text() }];
+      },
+      canUndo: () => {
+        return this.past.length > 0 || this.composed();
+      },
+      canRedo: () => {
+        return this.future.length > 0;
+      },
+      undo: () => {
+        return this.undo();
+      },
+      redo: () => {
+        return this.redo();
+      },
+      committed: () => {
+        this.base = this.lines.text();
+        this.past = [];
+        this.future = [];
+        if (this.unrecorded !== null) {
+          this.unrecorded = this.base;
+        }
+      },
+      settle: () => {
+        this.recordWritten();
+      },
+      connect: () => {
+        this.sent.clear();
+      },
+      disconnect: () => {
+        this.sent.clear();
+      },
+      acknowledged: this.sent.acknowledged,
+      applyRemote: (ops) => {
+        return this.applyOps(ops);
+      },
+      presence: () => {
+        return this.presence();
+      },
+      resolveSelection: (selection: FileTextSelection) => {
+        return this.shownSelection(selection);
+      },
+      rebase: this.sent.rebase,
+      rollback: (transactions) => {
+        const taken = this.sent.rollback(transactions);
+        this.api.editing.changed();
+        return taken;
+      },
+    });
+  }
+
+  private listen() {
+    this.context.listen(this.textBody, "compositionstart", () => {
+      if (!this.api.editing.isEnabled()) {
         return;
       }
-      self.recordWritten();
+      this.recordWritten();
       if (!window.getSelection()!.isCollapsed) {
-        self.removeTextAction("backward");
+        this.removeTextAction("backward");
       }
-      self.composing = true;
-      self.watch();
+      this.composing = true;
+      this.watch();
     });
 
-    this.textBody.addEventListener("compositionend", () => {
-      self.composing = false;
-      self.recordWritten();
+    this.context.listen(this.textBody, "compositionend", () => {
+      this.composing = false;
+      this.recordWritten();
     });
 
-    this.textBody.addEventListener("input", () => {
-      if (self.composing) {
-        odr.editing.changed();
+    this.context.listen(this.textBody, "input", () => {
+      if (this.composing) {
+        this.api.editing.changed();
       } else {
-        self.recordWritten();
+        this.recordWritten();
       }
     });
 
-    this.textBody.addEventListener("beforeinput", (event) => {
+    this.context.listen(this.textBody, "beforeinput", (event) => {
       if (
-        odr.editing.isEnabled() &&
+        this.api.editing.isEnabled() &&
         (!event.cancelable ||
           event.isComposing ||
           /Composition/.test(event.inputType))
       ) {
-        self.watch();
+        this.watch();
         return;
       }
       event.preventDefault();
 
-      if (!odr.editing.isEnabled()) {
-        odr.editing.refuse("readOnly", null);
+      if (!this.api.editing.isEnabled()) {
+        this.api.editing.refuse("readOnly", null);
         return;
       }
 
-      self.endComposition();
+      this.endComposition();
       if (event.inputType === "historyUndo") {
-        self.undo();
+        this.undo();
       } else if (event.inputType === "historyRedo") {
-        self.redo();
+        this.redo();
       } else if (event.inputType === "insertText") {
-        self.insertTextAction(event.data!);
+        this.insertTextAction(event.data!);
       } else if (event.inputType === "insertReplacementText") {
         // a picked suggestion, over the word it replaces
         const target = event.getTargetRanges()[0];
@@ -89,37 +161,37 @@ export class TextEditor {
           window.getSelection()!.removeAllRanges();
           window.getSelection()!.addRange(range);
         }
-        self.insertTextAction(odr.editing.insertedText(event));
+        this.insertTextAction(this.api.editing.insertedText(event));
       } else if (event.inputType === "insertParagraph") {
-        self.insertTextAction("\n");
+        this.insertTextAction("\n");
       } else if (event.inputType === "deleteContentBackward") {
-        self.removeTextAction("backward");
+        this.removeTextAction("backward");
       } else if (event.inputType === "deleteContentForward") {
-        self.removeTextAction("forward");
+        this.removeTextAction("forward");
       } else {
         // a closed list, as the document editor's is: what we cannot record
         // is refused rather than swallowed
-        odr.editing.refuse("unsupportedEdit", null);
+        this.api.editing.refuse("unsupportedEdit", null);
       }
     });
 
-    this.textBody.addEventListener("paste", (event) => {
+    this.context.listen(this.textBody, "paste", (event) => {
       event.preventDefault();
-      if (!odr.editing.isEnabled()) {
-        odr.editing.refuse("readOnly", null);
+      if (!this.api.editing.isEnabled()) {
+        this.api.editing.refuse("readOnly", null);
         return;
       }
-      self.endComposition();
-      self.insertTextAction(
+      this.endComposition();
+      this.insertTextAction(
         event.clipboardData!.getData("text/plain").replace(/\r\n?/g, "\n"),
       );
     });
 
-    this.textBody.addEventListener("drop", (event) => {
+    this.context.listen(this.textBody, "drop", (event) => {
       event.preventDefault();
     });
 
-    this.textBody.addEventListener("dragover", (event) => {
+    this.context.listen(this.textBody, "dragover", (event) => {
       event.preventDefault();
     });
   }
@@ -224,7 +296,7 @@ export class TextEditor {
       chunk.appendChild(document.createElement("div"));
       this.textBody.appendChild(chunk);
     }
-    const written = odr.editing.textDifference(before, this.lines.text());
+    const written = this.api.editing.textDifference(before, this.lines.text());
     if (written.deleted === "" && written.inserted === "") {
       return;
     }
@@ -263,14 +335,13 @@ export class TextEditor {
   }
 
   pushChange(change: Change) {
-    const self = this;
     this.past.push(change);
     this.future = [];
     this.send(change, () => {
-      self.takeBack(invertChange(change));
-      self.past.splice(self.past.lastIndexOf(change), 1);
+      this.takeBack(invertChange(change));
+      this.past.splice(this.past.lastIndexOf(change), 1);
     });
-    odr.editing.changed();
+    this.api.editing.changed();
   }
 
   undo() {
@@ -278,16 +349,15 @@ export class TextEditor {
     if (this.past.length === 0) {
       return false;
     }
-    const self = this;
     const change = this.past.pop()!;
     this.future.push(change);
     this.replay(invertChange(change));
     this.send(invertChange(change), () => {
-      self.takeBack(change);
-      self.future.splice(self.future.lastIndexOf(change), 1);
-      self.past.push(change);
+      this.takeBack(change);
+      this.future.splice(this.future.lastIndexOf(change), 1);
+      this.past.push(change);
     });
-    odr.editing.changed();
+    this.api.editing.changed();
     return true;
   }
 
@@ -296,16 +366,15 @@ export class TextEditor {
     if (this.future.length === 0) {
       return false;
     }
-    const self = this;
     const change = this.future.pop()!;
     this.past.push(change);
     this.replay(change);
     this.send(change, () => {
-      self.takeBack(invertChange(change));
-      self.past.splice(self.past.lastIndexOf(change), 1);
-      self.future.push(change);
+      this.takeBack(invertChange(change));
+      this.past.splice(this.past.lastIndexOf(change), 1);
+      this.future.push(change);
     });
-    odr.editing.changed();
+    this.api.editing.changed();
     return true;
   }
 
@@ -316,7 +385,7 @@ export class TextEditor {
     if (this.unrecorded === null) {
       return offset;
     }
-    const written = odr.editing.textDifference(
+    const written = this.api.editing.textDifference(
       this.unrecorded,
       this.lines.text(),
     );
@@ -359,13 +428,12 @@ export class TextEditor {
   shownSelection(selection: FileTextSelection): ShownSelection {
     const ranges: Range[] = [];
     let caret: Range | null = null;
-    const self = this;
     selection.ranges.forEach((range) => {
       const from = Math.min(range.anchor.offset, range.focus.offset);
       const to = Math.max(range.anchor.offset, range.focus.offset);
-      const start = self.lines.pointAt(from);
-      const end = self.lines.pointAt(to);
-      const focus = self.lines.pointAt(range.focus.offset);
+      const start = this.lines.pointAt(from);
+      const end = this.lines.pointAt(to);
+      const focus = this.lines.pointAt(range.focus.offset);
       if (start === null || end === null) {
         return;
       }
@@ -400,7 +468,7 @@ export class TextEditor {
   /// Sends @p change while connected, with how to take it back.
   send(change: Change, takeBack: () => void) {
     const op = this.opOf(change);
-    this.sent.remember(odr.editing.submit([op]), [op], takeBack);
+    this.sent.remember(this.api.editing.submit([op]), [op], takeBack);
   }
 
   /// Applies another participant's @p ops, whole or not at all, keeping the
@@ -437,14 +505,14 @@ export class TextEditor {
     this.past = [];
     this.future = [];
     this.moveCaret(caret);
-    odr.editing.changed();
+    this.api.editing.changed();
     return true;
   }
 
   insertTextAction(text: string) {
     const selection = window.getSelection()!;
     if (selection.rangeCount !== 1) {
-      odr.editing.refuse("range", null);
+      this.api.editing.refuse("range", null);
       return;
     }
     const range = selection.getRangeAt(0);
@@ -467,7 +535,11 @@ export class TextEditor {
 
   adjacentCharacter(position: LinePosition, direction: number): LinePosition {
     const text = this.lines.getLineText(this.lines.getLine(position.line)!);
-    const next = odr.editing.characterOffset(text, position.offset, direction);
+    const next = this.api.editing.characterOffset(
+      text,
+      position.offset,
+      direction,
+    );
     return next === position.offset
       ? this.lines.movePosition(position, direction)
       : { line: position.line, offset: next };
@@ -476,7 +548,7 @@ export class TextEditor {
   removeTextAction(mode: Direction) {
     const selection = window.getSelection()!;
     if (selection.rangeCount !== 1) {
-      odr.editing.refuse("range", null);
+      this.api.editing.refuse("range", null);
       return;
     }
     const range = selection.getRangeAt(0);
