@@ -661,6 +661,8 @@ export interface HtmlConfig {
   textDocumentPageAnimation?: boolean;
   /** The size the text of a text document opens at, 1 being the size it states; the page's odr.setTextScale changes it. */
   textScale?: number;
+  /** Ends the class names, the ids and the pdf fonts the renderer makes up, so that views of several files fit into one page. A `-`, then letters, digits, `-` and `_`. */
+  nameSuffix?: string;
   formatHtml?: boolean;
   /** Lay out only the lines, rows, pages and slides near the viewport; on by default. */
   lazyLayout?: boolean;

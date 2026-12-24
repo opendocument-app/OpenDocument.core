@@ -297,6 +297,7 @@ HtmlConfig wasm::to_html_config(const emscripten::val &value) {
   read(value, "textDocumentPageBorders", config.text_document_page_borders);
   read(value, "textDocumentPageAnimation", config.text_document_page_animation);
   read(value, "textScale", config.text_scale);
+  read(value, "nameSuffix", config.name_suffix);
   read(value, "formatHtml", config.format_html);
   read(value, "lazyLayout", config.lazy_layout);
   read(value, "spreadsheetGrid", config.spreadsheet_grid);

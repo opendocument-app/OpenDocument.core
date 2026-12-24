@@ -1023,7 +1023,8 @@ std::string image_alt(const Image &image) {
 void write_shared_image(const Image &image, const WritingState &state) {
   std::unordered_map<std::string, std::string> &ids = *state.shared_images();
   const auto [id, first] = ids.try_emplace(
-      image.href(), fmt::format("odr-shared-image-{}", ids.size()));
+      image.href(), fmt::format("odr-shared-image-{}{}", ids.size(),
+                                state.config().name_suffix));
 
   const std::string alt = image_alt(image);
   state.out().write_element_begin(

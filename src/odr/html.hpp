@@ -280,6 +280,13 @@ struct HtmlConfig {
   /// css cannot read as a length is ignored. A sheet is never inset.
   DirectionalStyle<Measure> min_content_margin;
 
+  /// Ends the class names, the ids and the pdf fonts the renderer makes up, so
+  /// that views of several files fit into one page: with `-a`, `c0-a` for `c0`.
+  /// A `-`, then letters, digits, `-` and `_`; a render throws
+  /// `std::invalid_argument` for any other.
+  /// The names a file gives, such as of a bookmark or a font, stay as they are.
+  std::string name_suffix;
+
   /// Indent and break the output into lines rather than writing one stream.
   bool format_html{false};
   /// Repeated @ref html_indent_string per nesting level; 0 disables indenting.

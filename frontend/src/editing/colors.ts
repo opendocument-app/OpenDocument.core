@@ -43,7 +43,9 @@ export class Colors extends Part<EditingMode> {
       }
       Array.from(element.sheet.cssRules as Iterable<CSSRule>).forEach(
         (rule) => {
-          if (/^(\.\w+)\1\1$/.test((rule as CSSStyleRule).selectorText || "")) {
+          if (
+            /^(\.[\w-]+)\1\1$/.test((rule as CSSStyleRule).selectorText || "")
+          ) {
             read((rule as CSSStyleRule).style);
           }
         },

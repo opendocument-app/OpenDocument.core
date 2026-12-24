@@ -116,7 +116,7 @@ class Pointer extends Part<PdfAnnotation> {
 The events between bundles (`odr-page-change`, ...) are dispatched on the root,
 and bubble.
 
-### 6. The markup is scoped by a prefix, not a shadow root
+### 6. The markup is scoped by a suffix, not a shadow root
 
 Two views collide in one DOM: rules on `body` and `:root`, generated class
 names, `@font-face` families, and ids of bookmarks and shared images.
@@ -126,7 +126,10 @@ a selection inside one, which editing, copying and marking need.
 
 - Shipped rules move from `body` and `:root` to `.odr-document`, which the
   renderer writes on `<body>`.
-- `HtmlConfig` takes a prefix for generated names and ids, empty by default.
+- `HtmlConfig::name_suffix` ends the names the renderer makes up: classes, ids
+  and pdf fonts. Empty by default. The ids of bookmarks need none, as a link is
+  followed inside its document. A font a file embeds keeps its name, which
+  editing reads back, so of two files that embed the same family one font wins.
 - `HtmlConfig` can ask for a view without `<html>` and `<head>`, for a host to
   put into a root.
 
@@ -144,7 +147,8 @@ Each is a pull request that leaves pages working.
    internals left `window.odr` for `parts`, but for `editing.editAt`,
    `editing.hasModule` and `sheet.pin`, which the tests of the apps call.
 3. (done) `create` and `destroy` in `page-api.d.ts`, for one document at a time.
-4. The scoped styles and the prefix, which changes the reference output.
+4. (suffix done) The name suffix, and the scoped styles, which change the
+   reference output.
 5. Two documents in one DOM, supported.
 
 ## Checks

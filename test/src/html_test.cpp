@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <regex>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -21,6 +22,7 @@
 #include <odr/odr.hpp>
 
 #include <odr/internal/common/path.hpp>
+#include <odr/internal/util/string_util.hpp>
 
 #include <internal/pdf/pdf_test_file_builder.hpp>
 
@@ -1660,6 +1662,110 @@ const HtmlView &view_at(const HtmlService &service,
 }
 
 } // namespace
+
+namespace {
+
+/// The classes, the font faces and the ids of svg definitions that @p page
+/// makes up, those that end in @p suffix only, without it.
+std::set<std::string> generated_names(const std::string &page,
+                                      const std::string &suffix) {
+  std::set<std::string> result;
+  for (const std::regex &pattern :
+       {std::regex(R"re(\n\.([a-z]+[0-9][0-9a-z_]*))re" + suffix + "[.{]"),
+        std::regex(R"re(\.(f[vn][0-9]+))re" + suffix + "[{:]"),
+        std::regex(R"re(font-family:'(odr-[fs][0-9]+[0-9_]*))re" + suffix +
+                   "'"),
+        std::regex(R"re( id="((?:c|g|m|pat)[0-9]+_[0-9]+c?))re" + suffix +
+                   "\"")}) {
+    for (std::sregex_iterator it(page.begin(), page.end(), pattern), end;
+         it != end; ++it) {
+      result.insert((*it)[1]);
+    }
+  }
+  return result;
+}
+
+} // namespace
+
+TEST(html, a_name_suffix_ends_every_generated_name) {
+  const auto check_file = [](const DecodedFile &file, const std::string &path,
+                             HtmlConfig config) {
+    const auto pages = [&](const std::string &suffix) {
+      config.name_suffix = suffix;
+      const HtmlService service = html::translate(file, config);
+      std::vector<std::string> result;
+      std::ostringstream first;
+      service.write_html(service.list_views().at(0).path(), first);
+      result.push_back(std::move(first).str());
+      if (service.exists("pdf-pages/2.js")) {
+        std::ostringstream second;
+        service.write("pdf-pages/2.js", second);
+        result.push_back(std::move(second).str());
+      }
+      return result;
+    };
+    const std::vector<std::string> plain = pages("");
+    const std::vector<std::string> suffixed = pages("-qq");
+    ASSERT_EQ(plain.size(), suffixed.size());
+    for (std::size_t i = 0; i < plain.size(); ++i) {
+      std::string without = suffixed[i];
+      util::string::replace_all(without, "-qq", "");
+      EXPECT_TRUE(without == plain[i]) << path << ' ' << i;
+
+      const std::set<std::string> names = generated_names(plain[i], "");
+      EXPECT_FALSE(names.empty()) << path << ' ' << i;
+      EXPECT_EQ(names, generated_names(suffixed[i], "-qq")) << path << ' ' << i;
+    }
+  };
+
+  const auto check = [&](const std::string &path, const HtmlConfig &config) {
+    check_file(open(TestData::test_file_path(path), {}, Logger::null()), path,
+               config);
+  };
+
+  // a tiling pattern, whose clip has an id of its own
+  const std::string pattern =
+      test::pdf::PdfFileBuilder()
+          .object("<< /Type /Catalog /Pages 2 0 R >>")
+          .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+          .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 99 99] "
+                  "/Contents 4 0 R "
+                  "/Resources << /Pattern << /P 5 0 R >> >> >>")
+          .stream_object("", "/Pattern cs /P scn 0 0 90 90 re f")
+          .stream_object("/PatternType 1 /PaintType 1 /TilingType 1 "
+                         "/BBox [0 0 9 9] /XStep 9 /YStep 9 /Resources << >>",
+                         "1 0 0 rg 0 0 5 5 re f")
+          .trailer("/Root 1 0 R")
+          .build_classic();
+  const DecodedFile pattern_file = open(File::from_memory(pattern));
+  std::ostringstream pattern_page;
+  html::translate(pattern_file, {}).list_views().at(0).write_html(pattern_page);
+  EXPECT_NE(pattern_page.str().find("url(#pat1_1c)"), std::string::npos);
+  check_file(pattern_file, "pattern", {});
+
+  check("odr-public/ods/Senza nome 1.ods", {});
+  for (const PdfTextMode mode :
+       {PdfTextMode::dual_layer, PdfTextMode::single_layer}) {
+    HtmlConfig config;
+    config.pdf_text_mode = mode;
+    check("odr-public/pdf/style-various-1.pdf", config);
+    check("odr-public/pdf/opendocument-app-website.pdf", config);
+  }
+  HtmlConfig lazy;
+  lazy.lazy_loading = true;
+  check("odr-public/pdf/opendocument-app-website.pdf", lazy);
+}
+
+TEST(html, a_name_suffix_is_part_of_a_name) {
+  for (const std::string suffix : {"-a{}", "a", "1"}) {
+    HtmlConfig config;
+    config.name_suffix = suffix;
+    EXPECT_THROW(std::ignore = html::translate(
+                     create_document(FileType::opendocument_text), config),
+                 std::invalid_argument)
+        << suffix;
+  }
+}
 
 // #737. The entity forms are resolved before the href is stored, so the filter
 // has to run after that resolution.

@@ -118,6 +118,12 @@ public final class HtmlConfig {
   public DirectionalMeasure minContentMargin =
       new DirectionalMeasure(null, null, null, null);
 
+  /**
+   * Ends the class names, the ids and the pdf fonts the renderer makes up, so that views of several
+   * files fit into one page. A {@code -}, then letters, digits, {@code -} and {@code _}.
+   */
+  public String nameSuffix = "";
+
   public boolean formatHtml = false;
   public int htmlIndent = 1;
   public String htmlIndentString = "\t";
