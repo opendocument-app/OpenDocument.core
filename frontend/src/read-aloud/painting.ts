@@ -238,8 +238,10 @@ export class Painting extends Part<ReadAloud> {
     }
   }
 
-  private readonly scrolled = () => {
-    this.scrolledAt = Date.now();
+  private readonly scrolled = (event: Event) => {
+    if (this.context.reaches(event.target)) {
+      this.scrolledAt = Date.now();
+    }
   };
 
   /// Brings the first of @p ranges into view, turning to its page, unless
@@ -306,9 +308,10 @@ export class Painting extends Part<ReadAloud> {
             /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName));
         if (
           !editing &&
+          this.context.hasKeys(event) &&
           /^(Page(Up|Down)|Home|End|Arrow(Up|Down)| )$/.test(event.key)
         ) {
-          this.scrolled();
+          this.scrolled(event);
         }
       },
       true,

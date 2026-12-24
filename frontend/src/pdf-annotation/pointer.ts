@@ -40,7 +40,7 @@ export class Pointer extends Part<Annotations> {
   }
 
   private updateSelecting() {
-    const selection = window.getSelection();
+    const selection = this.context.selection();
     this.context.outer.classList.toggle(
       "odr-selecting",
       this.dragging ||
@@ -49,6 +49,9 @@ export class Pointer extends Part<Annotations> {
   }
 
   readonly onPointerDown = (event: PointerEvent) => {
+    if (!this.context.reaches(event.target)) {
+      return;
+    }
     // another pointer cannot take over a stroke; the same one going down again
     // lost its pointerup and starts afresh
     if (

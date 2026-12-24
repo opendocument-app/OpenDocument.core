@@ -14,7 +14,11 @@ export class SheetClipboard {
     this.cells = cells;
     this.selection = selection;
 
-    context.listen(document, "copy", (event) => this.copy(event));
+    context.listen(document, "copy", (event) => {
+      if (context.hasKeys(event)) {
+        this.copy(event);
+      }
+    });
   }
 
   // Copying with nothing selected but cells copies them, tab-separated; text

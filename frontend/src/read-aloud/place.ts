@@ -115,7 +115,7 @@ export class Place extends Part<ReadAloud> {
       }
       return cell !== null && root.contains(cell) ? cell : null;
     }
-    const selection = window.getSelection();
+    const selection = this.context.selection();
     if (selection === null || selection.rangeCount === 0) {
       return null;
     }

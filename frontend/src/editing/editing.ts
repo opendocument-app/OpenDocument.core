@@ -441,7 +441,7 @@ export class EditingMode extends Installed {
     };
 
     if (this.context.takesKeys("shortcuts")) {
-      this.context.listen(document, "keydown", this.chordKey, true);
+      this.context.listenToKeys(this.chordKey, true);
     }
   }
 }

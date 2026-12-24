@@ -98,7 +98,7 @@ export class Pen extends Part<EditingMode> {
       if (!this.strokes()!.ready({ tool: next })) {
         return false;
       }
-      window.getSelection()!.removeAllRanges();
+      this.context.deselect();
     }
     this.dropDrawing();
     this.tool = next;
@@ -131,7 +131,9 @@ export class Pen extends Part<EditingMode> {
 
   /// The layer a press at @p event draws in, null where the page keeps it.
   private pressedLayer(event: MouseEvent) {
-    return this.tool !== null && event.target instanceof Element
+    return this.tool !== null &&
+      event.target instanceof Element &&
+      this.context.reaches(event.target)
       ? this.strokes()!.layerAt(event)
       : null;
   }

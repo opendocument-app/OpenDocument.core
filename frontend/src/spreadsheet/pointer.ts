@@ -72,6 +72,7 @@ export class SheetPointer {
     // The canvas around the sheet included, the editor over a cell not.
     context.listen(document, "click", (event) => {
       if (
+        context.reaches(event.target) &&
         (event.target as Element).closest(".odr-sheet") !== table &&
         (event.target as Element).closest(".odr-sheet-editor") === null
       ) {

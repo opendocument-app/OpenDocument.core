@@ -10,7 +10,7 @@ import type {
   TextSelection,
 } from "../../page-api";
 import { placeOf } from "./caret.ts";
-import { idOf, pageIdOf, runsOf, selectedPage } from "./model.ts";
+import { idOf, pageIdOf, runsOf } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
 
@@ -71,12 +71,12 @@ export class Presence extends Part<TextEditor> {
   /// addresses it, with the slide it is on; null where it is in neither text
   /// nor a slide.
   readonly presence = (): EditSelection | null => {
-    const selection = window.getSelection();
+    const selection = this.context.selection();
     if (selection === null || selection.anchorNode === null) {
       return null;
     }
     const found = this.selectionInText(selection);
-    const page = selectedPage();
+    const page = this.owner.model.selectedPage();
     if (page === null) {
       return found;
     }

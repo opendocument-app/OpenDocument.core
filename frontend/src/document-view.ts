@@ -207,7 +207,7 @@ class SourceView extends Installed {
   }
 
   private selectedWhole(): Element | null {
-    const s = window.getSelection();
+    const s = this.context.selection();
     return this.active() && s && s.rangeCount
       ? this.wholeIn(s.getRangeAt(0))
       : null;
@@ -234,7 +234,7 @@ class SourceView extends Installed {
 
   private readonly readSelection = (): SourceSelection | null => {
     if (this.desired) return this.desired;
-    const s = window.getSelection();
+    const s = this.context.selection();
     if (!s || !s.anchorNode) return null;
     const whole = this.selectedWhole();
     if (whole) return this.wholeSelection(this.mappings.get(whole)!.source);
@@ -379,7 +379,7 @@ class SourceView extends Installed {
 
   private readonly compositionStart = (): boolean => {
     if (!this.active() || this.composing) return false;
-    const s = window.getSelection();
+    const s = this.context.selection();
     const node = s && s.anchorNode;
     const element =
       node && (node.nodeType === 1 ? (node as Element) : node.parentElement);

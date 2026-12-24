@@ -287,26 +287,27 @@ export class Seeker extends Part<Viewport> {
 
   startInterrupts() {
     this.context.own(this.endSeek);
-    this.context.listen(window, "wheel", this.interrupted, { passive: true });
-    this.context.listen(window, "touchstart", this.interrupted, {
-      passive: true,
-    });
+    const pressed = (event: Event) => {
+      if (this.context.reaches(event.target)) {
+        this.interrupted();
+      }
+    };
+    this.context.listen(window, "wheel", pressed, { passive: true });
+    this.context.listen(window, "touchstart", pressed, { passive: true });
     // a finger down since before a relayout, once the place is there again
     this.context.listen(
       window,
       "touchmove",
-      () => {
+      (event) => {
         if (this.seeking !== null && this.seeking.reached) {
-          this.interrupted();
+          pressed(event);
         }
       },
       { passive: true },
     );
-    this.context.listen(window, "keydown", this.interrupted);
+    this.context.listenToKeys(this.interrupted);
     // dragging the scroll bar
-    this.context.listen(window, "mousedown", this.interrupted, {
-      passive: true,
-    });
+    this.context.listen(window, "mousedown", pressed, { passive: true });
   }
 
   startSeeking() {

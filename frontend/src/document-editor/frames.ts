@@ -3,7 +3,7 @@
 
 import { pictureOf } from "./caret.ts";
 import { dragged } from "./frame-geometry.ts";
-import { idOf, selectedPage } from "./model.ts";
+import { idOf } from "./model.ts";
 import type { Step } from "./steps.ts";
 import { centimetres, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
@@ -237,7 +237,9 @@ export class Frames extends Part<TextEditor> {
   private activeFrame: Element | null = null;
 
   markActiveFrame() {
-    const page = this.api.editing.isEnabled() ? selectedPage() : null;
+    const page = this.api.editing.isEnabled()
+      ? this.owner.model.selectedPage()
+      : null;
     // a slide or a text box just inserted is entered before it was marked
     if (page !== this.activePage) {
       this.markFrames(page);

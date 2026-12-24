@@ -3,7 +3,7 @@
 
 import type { Refusal } from "../odr.ts";
 import type { Place } from "./caret.ts";
-import { paragraphOf, runsOf, selectedPage } from "./model.ts";
+import { paragraphOf, runsOf } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
 
@@ -59,7 +59,7 @@ export class Gestures extends Part<TextEditor> {
   /// one. A selection can stay behind on a slide the reader scrolled away
   /// from, or that `single` no longer shows.
   gesturePage() {
-    const selected = selectedPage();
+    const selected = this.owner.model.selectedPage();
     if (selected !== null && this.inView(selected)) {
       return selected;
     }

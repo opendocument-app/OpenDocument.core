@@ -8,15 +8,19 @@ export class Links extends Part<Viewport> {
   // The element @p hash names, as written or percent-encoded.
   private hashedElement(hash: string): HTMLElement | null {
     const id = hash.slice(1);
-    let element = document.getElementById(id);
+    let element = this.named(id);
     if (element === null) {
       try {
-        element = document.getElementById(decodeURIComponent(id));
+        element = this.named(decodeURIComponent(id));
       } catch (e) {
         // a `%` that encodes nothing
       }
     }
-    return this.context.has(element) ? element : null;
+    return element;
+  }
+
+  private named(id: string) {
+    return id === "" ? null : this.context.find(`[id="${CSS.escape(id)}"]`);
   }
 
   startLinks() {
@@ -44,8 +48,12 @@ export class Links extends Part<Viewport> {
         pending = this.owner.seeker.seekPending(target);
       }
       // An `about:srcdoc` frame resolves the link against the page that embeds
-      // it, and following it would replace the document.
-      if (withoutHash(document.baseURI) === withoutHash(document.URL)) {
+      // it, and following it would replace the document. The hash of the window
+      // is not that of a document in a part of it.
+      if (
+        this.context.whole &&
+        withoutHash(document.baseURI) === withoutHash(document.URL)
+      ) {
         return;
       }
       event.preventDefault();

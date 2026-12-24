@@ -219,7 +219,7 @@ export class Turns extends Part<Viewport> {
 
   private startKeys() {
     if (this.owner.single && this.context.takesKeys("navigation")) {
-      this.context.listen(document, "keydown", (event) => {
+      this.context.listenToKeys((event) => {
         const target = event.target as HTMLElement | null;
         if (
           event.defaultPrevented ||

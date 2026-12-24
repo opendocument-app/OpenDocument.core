@@ -54,14 +54,9 @@ export class Gestures {
     };
 
     if (context.takesKeys("navigation")) {
-      context.listen(
-        document,
-        "keydown",
-        (event) => {
-          this.pinnedKey(event);
-        },
-        true,
-      );
+      context.listenToKeys((event) => {
+        this.pinnedKey(event);
+      }, true);
     }
     // `spreadsheet` moves the pin; a move past the cut is refused here
     context.listen(sheet.table, "odr-sheet-move-refused", (event) => {
@@ -82,14 +77,9 @@ export class Gestures {
       this.click(event);
     });
     if (context.takesKeys("shortcuts")) {
-      context.listen(
-        document,
-        "keydown",
-        (event) => {
-          this.chordKey(event);
-        },
-        true,
-      );
+      context.listenToKeys((event) => {
+        this.chordKey(event);
+      }, true);
     }
   }
 
