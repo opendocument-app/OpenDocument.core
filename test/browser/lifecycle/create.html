@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>odr.create checks</title>
+    <link rel="stylesheet" href="document.css" />
+    <script>
+      window.odr = { autoStart: false, errorCodes: {} };
+    </script>
+    <script src="leaks.js"></script>
+    <!-- in the head, where there is no body yet -->
+    <script src="editing.js"></script>
+    <script src="document-view.js"></script>
+    <script src="document-editor.js"></script>
+    <script src="viewport.js"></script>
+    <script src="search.js"></script>
+    <script src="fonts.js"></script>
+    <script src="read-aloud.js"></script>
+    <script src="presentation.js"></script>
+    <script src="host-bridge.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script>
+      function text(more) {
+        var root = rootOf(
+          '<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">some text</x-s><wbr></x-p></div>' +
+            (more || ""),
+        );
+        root.setAttribute("data-odr-editable", "true");
+        return root;
+      }
+      function chunk() {
+        var source = "odr.chunks.fill(1, '<p>loaded</p>'); window.ran = (window.ran || 0) + 1;";
+        return '<div class="odr-chunk" data-odr-chunk="1" data-odr-chunk-src="data:text/javascript,' + encodeURIComponent(source) + '"></div>';
+      }
+      function thrown(work) {
+        try {
+          work();
+        } catch (error) {
+          return error;
+        }
+        return null;
+      }
+
+      window.addEventListener("load", async function () {
+        var root = text();
+        var mark = leaks.mark();
+        var ready = [];
+        var returned = false;
+        var view = odr.create(root, {
+          onReady: function (detail) {
+            ready.push(returned && detail.editing.editable && detail.search && this === view);
+          },
+        });
+        returned = true;
+        await wait(30);
+        check("is ready once, after create returned", ready.join() === "true", ready);
+        check("offers the api", view.search("some") === 1 && view.editing.enable() && view.readAloud !== undefined);
+        check("which is not window.odr", view !== odr && odr.search === undefined && odr.editing === undefined);
+        var changes = 0;
+        view.onEditChange = function () {
+          ++changes;
+        };
+        view.resetSearch();
+        window.getSelection().setBaseAndExtent(root.querySelector("x-s").firstChild, 0, root.querySelector("x-s").firstChild, 4);
+        view.editing.format({ bold: true });
+        check("a callback can be set later", changes > 0 && JSON.parse(view.editing.getOperations()).ops.length > 0);
+        view.destroy();
+        view.destroy();
+        check("destroy ends it", leaks.since(mark).length === 0, leaks.since(mark));
+        check("and its calls", thrown(function () { view.search("some"); }) instanceof TypeError && view.editing === undefined);
+        check("and leaves the text", root.textContent === "some text");
+        view = odr.create(root);
+        check("the root takes another", view.search("some") === 1);
+        check("and only one", /already/.test(thrown(function () { odr.create(root); }).message));
+        view.destroy();
+        check("a name that is no callback is refused", thrown(function () { odr.create(root, { search: function () {} }); }) instanceof TypeError);
+        check("as is what is no element", thrown(function () { odr.create("#root"); }) instanceof TypeError);
+        check("which leaves no document", thrown(function () { odr.create(root).destroy(); }) === null);
+        root.remove();
+
+        root = text(chunk());
+        view = odr.create(root);
+        await view.chunks.loadAll();
+        check("a chunk script fills its document", root.lastChild.textContent === "loaded" && window.ran === 1);
+        view.destroy();
+        root.remove();
+
+        root = text(chunk());
+        view = odr.create(root);
+        var loading = view.chunks.load(root.lastChild).then(function () { return "loaded"; }, function () { return "given up"; });
+        view.destroy();
+        check("a load under way is given up", (await loading) === "given up");
+        view = odr.create(root);
+        await view.chunks.loadAll();
+        await wait(30);
+        check("and the next document loads it", root.lastChild.textContent === "loaded" && !root.lastChild.hasAttribute("data-odr-chunk-loading"));
+        view.destroy();
+        root.firstChild.nextSibling.setAttribute("data-odr-chunk-src", "data:text/javascript,");
+        root.lastChild.setAttribute("data-odr-chunk-text", "data:text/javascript,odr.chunks.text({1:'some'})");
+        var told = 0;
+        view = odr.create(root, { onSearchChange: function () { ++told; } });
+        view.search("some");
+        var before = told;
+        view.destroy();
+        await wait(30);
+        check("nor does a search go on as its index comes", told === before && root.querySelector("mark") === null, [told, before]);
+        check("no script is left", document.head.querySelector('script[src^="data:"]') === null);
+        root.remove();
+      });
+    </script>
+  </body>
+</html>

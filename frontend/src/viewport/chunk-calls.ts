@@ -6,7 +6,12 @@ import type { Viewport } from "./viewport.ts";
 
 export class ChunkCalls extends Part<Viewport> {
   start() {
-    this.api.chunks = {
+    // `window.odr` has what the chunk scripts call there already
+    const given = this.api.chunks;
+    this.context.own(() => {
+      this.api.chunks = given;
+    });
+    this.api.chunks = Object.assign({}, given, {
       // Loads every chunk without changing the selected page or viewport.
       // Resolves once all scripts have filled their chunks; rejects on failure.
       loadAll: () => {
@@ -29,12 +34,14 @@ export class ChunkCalls extends Part<Viewport> {
       },
       // Loads the chunk @p element is, or is in, without showing it. Resolves
       // once its script has filled it, at once where there is nothing to load.
-      load: (element) => {
+      load: (element: Element) => {
         const chunk = element.closest(".odr-chunk");
         return chunk === null
           ? Promise.resolve()
           : this.owner.chunks.load(chunk);
       },
+    });
+    this.parts.chunkScripts = {
       // Puts the content of chunk @p index in, which its script states.
       fill: (index, html) => {
         const chunk = this.context.find(`[data-odr-chunk="${index}"]`);

@@ -96,6 +96,16 @@ function type(node) {
       return [...type(node.objectType), "[", ...type(node.indexType), "]"];
     case "query":
       return ["typeof ", ...type(node.queryType)];
+    case "templateLiteral":
+      return [
+        `\`${node.head}`,
+        ...node.tail.flatMap(([part, text]) => [
+          "${",
+          ...type(part),
+          `}${text}`,
+        ]),
+        "`",
+      ];
     case "reflection": {
       const [signature] = node.declaration.signatures ?? [];
       if (signature)
