@@ -73,6 +73,32 @@
           },
         });
 
+        // an empty box is marked, and a drag of its handle goes on at destroy
+        var boxed = text("boxed");
+        boxed.querySelector('[data-odr-id="14"]').textContent = "";
+        // spelled as the browser does, which the drag has it do
+        var spelled = boxed.querySelector(".odr-text-frame").style;
+        spelled.cssText = spelled.cssText;
+        await lifecycle("a drag", {
+          root: boxed,
+          offers: ["editing"],
+          use: async function (api, root) {
+            var frame = root.querySelector(".odr-text-frame");
+            api.editing.enable();
+            check("marks the empty box", frame.classList.contains("odr-text-frame-empty"));
+            select(frame.querySelector("x-p"), 0);
+            await wait(20);
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+            await wait(20);
+            var handle = root.querySelector('[data-odr-handle="se"]');
+            check("draws the handles", handle !== null);
+            if (handle === null) return;
+            handle.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 100, clientY: 100 }));
+            handle.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 140, clientY: 130 }));
+            check("follows the pointer", frame.style.width !== "8cm", frame.style.width);
+          },
+        });
+
         var gone = text("gone");
         var context = create(gone);
         context.api.editing.enable();
@@ -81,6 +107,22 @@
         type(gone, "X");
         check("types nothing after destroy", run(gone).textContent === "gone");
         gone.remove();
+
+        // a participant who comes back names no element as one still there
+        var joined = text("joined");
+        for (var round = 1; round <= 2; ++round) {
+          var session = create(joined);
+          check("connects", session.api.editing.connect({ client: 7, submit: function () {} }));
+          session.api.editing.enable();
+          select(run(joined).firstChild, 1);
+          joined.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertParagraph", bubbles: true, cancelable: true }));
+          session.destroy();
+        }
+        var ids = Array.from(joined.querySelectorAll('[data-odr-id^="7:"]'), function (made) {
+          return made.getAttribute("data-odr-id");
+        });
+        check("names each new element once", ids.length >= 3 && new Set(ids).size === ids.length, ids);
+        joined.remove();
 
         var one = text("one");
         var two = text("two");

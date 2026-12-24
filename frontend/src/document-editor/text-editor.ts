@@ -88,6 +88,7 @@ export class TextEditor extends Installed {
   }
 
   start() {
+    this.context.own(() => this.frames.unmarkFrames());
     this.listen();
     this.api.editing.attach({
       enable: () => {
@@ -105,6 +106,7 @@ export class TextEditor extends Installed {
       operations: this.history.operations,
       connect: (id: number) => {
         this.state.client = id;
+        this.model.mintPastShown();
         this.history.sent.clear();
         if (this.history.undone.length > 0) {
           this.history.undone.length = 0;

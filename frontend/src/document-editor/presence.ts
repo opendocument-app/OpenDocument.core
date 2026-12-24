@@ -134,9 +134,7 @@ export class Presence extends Part<TextEditor> {
       const element = this.owner.model.addressed(id);
       return element === null ? [] : [element];
     }
-    return Array.from(
-      this.context.findAll(`[data-odr-source-id="${String(id)}"]`),
-    );
+    return this.context.findAll(`[data-odr-source-id="${String(id)}"]`);
   }
 
   /// The ranges, caret and outlined boxes @p selection shows now, for

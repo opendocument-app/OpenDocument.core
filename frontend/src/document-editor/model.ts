@@ -378,6 +378,21 @@ export class Model extends Part<TextEditor> {
     selection.addRange(range);
   }
 
+  /// Has the ids this page mints go on after those of its client on the page.
+  mintPastShown() {
+    const prefix = `${this.owner.state.client}:`;
+    ["data-odr-id", "data-odr-page"].forEach((name) => {
+      this.modelRoot()
+        .querySelectorAll(`[${name}^="${prefix}"]`)
+        .forEach((element) => {
+          const minted = Number(
+            element.getAttribute(name)!.slice(prefix.length),
+          );
+          this.lastMinted = Math.max(this.lastMinted, minted);
+        });
+    });
+  }
+
   mint() {
     return `${this.owner.state.client}:${++this.lastMinted}`;
   }
@@ -418,9 +433,7 @@ export class Model extends Part<TextEditor> {
   }
 
   pages() {
-    return Array.from(
-      this.context.findAll<HTMLElement>(".odr-pages > [data-odr-page]"),
-    );
+    return this.context.findAll<HTMLElement>(".odr-pages > [data-odr-page]");
   }
 
   /// What shows @p element of the model, itself outside a view's pages.

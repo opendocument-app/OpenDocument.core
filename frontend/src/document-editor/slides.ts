@@ -53,8 +53,8 @@ function defaultBox(page: Element): Box {
 
 export class Slides extends Part<TextEditor> {
   private slideTemplates() {
-    return Array.from(
-      this.context.findAll<HTMLTemplateElement>("template.odr-slide-template"),
+    return this.context.findAll<HTMLTemplateElement>(
+      "template.odr-slide-template",
     );
   }
 

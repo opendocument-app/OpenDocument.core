@@ -266,6 +266,12 @@ export class Frames extends Part<TextEditor> {
     }
   };
 
+  unmarkFrames() {
+    this.context
+      .findAll(".odr-text-frame-empty")
+      .forEach((frame) => frame.classList.remove("odr-text-frame-empty"));
+  }
+
   /// Marks the empty frames of @p page, or of every page where it is
   /// undefined; a null page is none.
   markFrames(page?: HTMLElement | null) {
