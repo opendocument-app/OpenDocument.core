@@ -216,7 +216,8 @@ class HtmlTest {
     config.minContentMargin =
         new DirectionalMeasure(null, new Measure(12, "px"), new Measure(1, "cm"), null);
     assertTrue(
-        renderOdt(config).contains(".odr-document{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}"));
+        renderOdt(config)
+            .contains(".odr-document{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}"));
 
     DecodedFile file = Odr.open(TestFiles.odtFile(tempDir).toString());
     HtmlConfig readBack = Html.translate(file, config).config();

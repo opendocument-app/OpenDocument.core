@@ -349,7 +349,8 @@ std::string page_bitmap_class(const BitmapFill &bitmap,
       state.page_backgrounds();
   const auto [it, first] =
       classes.try_emplace(bitmap.href.empty() ? url : bitmap.href,
-                          fmt::format("odr-page-bg-{}", classes.size()));
+                          fmt::format("odr-page-bg-{}{}", classes.size(),
+                                      state.config().name_suffix));
   if (!first && !state.repeat_page_backgrounds()) {
     return it->second;
   }
@@ -361,7 +362,7 @@ std::string page_bitmap_class(const BitmapFill &bitmap,
   }
   // more specific than the page box's own `background`
   state.out().write_element_begin("style");
-  state.out().write_raw(".odr-page-outer." + it->second +
+  state.out().write_raw(".odr-document .odr-page-outer." + it->second +
                             "{background-image:" + html::css_url(url) + "}",
                         false);
   state.out().write_element_end("style");

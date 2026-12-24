@@ -148,8 +148,8 @@ TEST(OdfPageBackground, a_slide_takes_its_own_bitmap) {
   EXPECT_EQ(background.fill_bitmap->href, "Pictures/red.png");
 
   const std::string html = render(path);
-  EXPECT_NE(html.find(".odr-page-outer.odr-page-bg-0{background-image:url("
-                      "\"data:image/png;base64,"),
+  EXPECT_NE(html.find(".odr-document .odr-page-outer.odr-page-bg-0{"
+                      "background-image:url(\"data:image/png;base64,"),
             std::string::npos);
   EXPECT_NE(html.find(R"(class="odr-page-outer odr-page odr-page-bg-0)"),
             std::string::npos);
@@ -167,6 +167,11 @@ TEST(OdfPageBackground, the_slides_showing_one_bitmap_share_its_rule) {
 
   EXPECT_EQ(count(html, "data:image/png;base64,"), 1);
   EXPECT_EQ(count(html, R"(class="odr-page-outer odr-page odr-page-bg-0)"), 3);
+
+  HtmlConfig config;
+  config.name_suffix = "-a";
+  // the rule and the three pages
+  EXPECT_EQ(count(render(path, 0, config), "odr-page-bg-0-a"), 4);
 }
 
 TEST(OdfPageBackground, a_linked_bitmap_is_a_resource) {
