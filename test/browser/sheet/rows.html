@@ -139,7 +139,7 @@
         );
       }
       function write(column, row, text) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = text;
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -156,7 +156,7 @@
       odr.editing.enable();
 
       note("insert");
-      odr.sheet.pin({ column: 0, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
       check("a row goes in above the selection", odr.editing.insertRows() === true);
       check("the rows below move down", column(0) === "1,,2,3,x,y,z", column(0));
       check("and are labelled again", labels() === "1 2 3 4 5 6 7", labels());
@@ -176,7 +176,7 @@
       note("writes around an insert");
       write(0, 1, "5");
       check("a write into the new row joins the log", spelled() === "insertRows1x1 setCell1", spelled());
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       odr.editing.insertRows("above");
       write(0, 1, "4");
       check(
@@ -188,7 +188,7 @@
 
       note("merges");
       refusals = [];
-      odr.sheet.pin({ column: 0, row: 6 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 6 });
       check("an edge inside a merge refuses", odr.editing.insertRows("above") === false && refusals.join() === "unsupportedEdit at 6", refusals.join());
       check("and so does a delete cutting it", odr.editing.deleteRows() === false);
       check("an edge after it does not", odr.editing.insertRows("below") === true && column(0) === ",4,5,2,3,x,y,,z", column(0));
@@ -202,7 +202,7 @@
       odr.editing.redo();
 
       note("a delete out of a range");
-      odr.sheet.pin({ column: 0, row: 2 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 2 });
       odr.editing.deleteRows();
       check("the sum moves up", odr.sheet.positionOf(sum).row === 2, odr.sheet.positionOf(sum).row);
       check("and is marked with what reads it", staleNow() === "1,2 1,3", staleNow());
@@ -215,7 +215,7 @@
       pinRowHeader(0);
       press("-", {});
       check("ctrl - deletes it", ops().length === before + 2 && ops()[before + 1].op === "deleteRows");
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       press("-", {});
       check("a cell selection takes neither", ops().length === before + 2);
 

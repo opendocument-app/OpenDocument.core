@@ -6,7 +6,7 @@ const { run } = require("../pagination/browser.cjs");
 run(async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   await page.goto("http://127.0.0.1:8732/composition.html");
-  await page.evaluate(() => odr.editing.editAt(0, 0));
+  await page.evaluate(() => odrFrontend.home.parts.editing.editAt(0, 0));
   await cdp.send("Input.imeSetComposition", {
     text: "ni",
     selectionStart: 2,

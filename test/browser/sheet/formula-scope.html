@@ -60,7 +60,7 @@
         return odr.sheet.cellAt(column, row).textContent;
       }
       function type(column, row, typed) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         editor().value = typed;
         editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       }

@@ -110,12 +110,12 @@
         target.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true }));
       }
       check("the mode turns on", odr.editing.enable() === true);
-      odr.sheet.pin({ column: 2, row: 2 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 2 });
       press(document.body, "ArrowDown");
       check("an arrow steps off the content onto the grid", JSON.stringify(pinned()) === '{"column":2,"row":3,"empty":true}', pinned());
       press(document.body, "x");
       check("typing there makes its row and opens the editor", editor() !== null && odr.sheet.cellAt(2, 3) !== null);
-      check("the content grows by the row", odr.sheet.extent().rows === 4, odr.sheet.extent());
+      check("the content grows by the row", odrFrontend.home.parts.sheets.current().extent().rows === 4, odrFrontend.home.parts.sheets.current().extent());
       editor().value = "below";
       press(editor(), "Enter");
       var last = ops()[ops().length - 1];
@@ -126,28 +126,28 @@
       );
       check("the cell shows it", odr.sheet.cellAt(2, 3).textContent === "below");
       check("the grid starts below it", shownLabels("gutter")[0] === "5", shownLabels("gutter"));
-      odr.sheet.pin({ column: 2, row: 3 });
-      check("undo takes the row away", odr.editing.undo() === true && odr.sheet.cellAt(2, 3) === null && odr.sheet.extent().rows === 3);
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 3 });
+      check("undo takes the row away", odr.editing.undo() === true && odr.sheet.cellAt(2, 3) === null && odrFrontend.home.parts.sheets.current().extent().rows === 3);
       check("and keeps its cell pinned", JSON.stringify(pinned()) === '{"column":2,"row":3,"empty":true}', pinned());
       check("redo brings it back, written", odr.editing.redo() === true && odr.sheet.cellAt(2, 3).textContent === "below");
       check("and pins its td", JSON.stringify(pinned()) === '{"column":2,"row":3,"empty":false}', pinned());
 
       odr.goToCell(4, 0);
       press(document.body, "y");
-      check("beside the content its columns are made", editor() !== null && odr.sheet.extent().columns === 5, odr.sheet.extent());
+      check("beside the content its columns are made", editor() !== null && odrFrontend.home.parts.sheets.current().extent().columns === 5, odrFrontend.home.parts.sheets.current().extent());
       check("with their letters", document.querySelectorAll(".odr-sheet-column-header").length === 5);
       editor().value = "beside";
       press(editor(), "Enter");
       check("and the cell is written", odr.sheet.cellAt(4, 0).textContent === "beside" && ops()[ops().length - 1].column === 4);
-      check("undo takes the columns away", odr.editing.undo() === true && odr.sheet.extent().columns === 3 && document.querySelectorAll(".odr-sheet-column-header").length === 3);
+      check("undo takes the columns away", odr.editing.undo() === true && odrFrontend.home.parts.sheets.current().extent().columns === 3 && document.querySelectorAll(".odr-sheet-column-header").length === 3);
 
       odr.goToCell(1, 6);
       var count = ops().length;
       press(document.body, "z");
-      check("an edit far below makes every row up to it", editor() !== null && odr.sheet.extent().rows === 7);
+      check("an edit far below makes every row up to it", editor() !== null && odrFrontend.home.parts.sheets.current().extent().rows === 7);
       check("a save meanwhile takes what is typed", ops().length === count + 1 && ops()[count].row === 6 && ops()[count].value.text === "z", ops());
       press(editor(), "Escape");
-      check("an edit left without a write takes them away", editor() === null && odr.sheet.extent().rows === 4 && ops().length === count, odr.sheet.extent());
+      check("an edit left without a write takes them away", editor() === null && odrFrontend.home.parts.sheets.current().extent().rows === 4 && ops().length === count, odrFrontend.home.parts.sheets.current().extent());
       check("and keeps the empty cell pinned", JSON.stringify(pinned()) === '{"column":1,"row":6,"empty":true}', pinned());
 
       odr.goToCell(1, 6);
@@ -159,7 +159,7 @@
       press(editor(), "Escape");
 
       note("rows that go in");
-      odr.sheet.insertRows(1, 1);
+      odrFrontend.home.parts.sheets.current().insertRows(1, 1);
       setTimeout(function () {
         check("move the grid down a row", shownLabels("gutter")[0] === "6", shownLabels("gutter"));
 
@@ -167,7 +167,7 @@
         odr.editing.setSheetOptions({ grid: false });
         check("the option says so", odr.editing.getSheetOptions().grid === false);
         check("the layers go", getComputedStyle(layer("below")).display === "none" && getComputedStyle(layer("ruler")).display === "none");
-        check("an empty cell cannot be pinned", odr.sheet.pin({ column: 4, row: 0 }) === false);
+        check("an empty cell cannot be pinned", odrFrontend.home.parts.sheets.current().pin({ column: 4, row: 0 }) === false);
         odr.editing.setSheetOptions({ grid: true });
         check("and back on", getComputedStyle(layer("below")).display !== "none");
         odr.sheet.setGrid(false);
@@ -176,11 +176,11 @@
 
         note("columns that go in");
         var right = layer("right").offsetLeft;
-        odr.sheet.insertColumns(1, 1);
+        odrFrontend.home.parts.sheets.current().insertColumns(1, 1);
         setTimeout(function () {
           check("move the grid right a column", layer("right").offsetLeft === right + 64, { before: right, after: layer("right").offsetLeft });
           check("and its letters go on from E", shownLabels("ruler").join() === "E,F", shownLabels("ruler"));
-          var removed = odr.sheet.deleteColumns(1, 1);
+          var removed = odrFrontend.home.parts.sheets.current().deleteColumns(1, 1);
           check("the removed column keeps its rendered width", parseFloat(removed.widths[0]) === 64, removed.widths);
           setTimeout(function () {
             check("and back when it goes", layer("right").offsetLeft === right && shownLabels("ruler").join() === "D,E,F", { left: layer("right").offsetLeft, labels: shownLabels("ruler") });

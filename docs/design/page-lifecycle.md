@@ -160,8 +160,9 @@ Each is a pull request that leaves pages working.
 5. (done) Two documents in one DOM: what the window has once is shared, a
    document scrolls in the part of the page it is in, and `fragment` renders a
    view to put there.
-6. The three internals that are left go off `window.odr`, once the tests of the
-   apps are without them.
+6. The internals that are left go off `window.odr`, once the tests of the apps
+   are without them: `goToCell` stands in for `sheet.pin`, a double click on the
+   cell for `editing.editAt`, and `loadFormulas` for `editing.hasModule`.
 
 ## Checks
 

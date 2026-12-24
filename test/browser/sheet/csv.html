@@ -62,18 +62,18 @@
       check("the page takes rows, and no format",
         odr.editing.supports("insertRows") && !odr.editing.supports("format") &&
           !odr.editing.supports("toggle") && !odr.editing.supports("insertTextBox"));
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       check("a fill is refused", odr.editing.format({ fill: "#ffff00" }) === false);
       check("as unsupported", refusals.length === 1 && refusals[0] === "unsupportedEdit");
       check("bold too", odr.editing.toggle("bold") === false && ops().length === 0);
       check("and the cell keeps no style", odr.sheet.cellAt(0, 0).getAttribute("style").indexOf("background") === -1);
 
-      odr.editing.editAt(1, 0);
+      odrFrontend.home.parts.editing.editAt(1, 0);
       editor().value = "c";
       editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       check("a value is still written", ops().length === 1 && ops()[0].op === "setCell");
       ["2025-01-02", "18:30"].forEach(function (text) {
-        odr.editing.editAt(1, 0);
+        odrFrontend.home.parts.editing.editAt(1, 0);
         editor().value = text;
         editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
         check("CSV keeps " + text + " as text", ops()[0].value.type === "string" && ops()[0].value.text === text);

@@ -56,7 +56,7 @@
     <script src="spreadsheet.js"></script>
     <script src="checks.js"></script>
     <script>
-      var sheet = odr.sheet;
+      var sheet = odrFrontend.home.parts.sheets.current();
       function cell(column, row) {
         return sheet.cellAt(column, row);
       }

@@ -116,7 +116,7 @@
         after.length === 0
       );
 
-      odr.sheet.pin({ column: 0, row: 3 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 3 });
       var pinned = odr.sheet.pinned();
       check(
         "a pin by position follows the row, not the place",
@@ -127,7 +127,7 @@
         pinned.cell.parentElement.cells[0].textContent.trim() === "4" &&
           pinned.cell.parentElement.rowIndex - 1 !== 3
       );
-      odr.sheet.pin(null);
+      odrFrontend.home.parts.sheets.current().pin(null);
 
       click(document.querySelectorAll(".odr-sheet-sort")[1]);
       click(document.querySelectorAll(".odr-sheet-sort")[1]);
@@ -138,19 +138,19 @@
       click(document.querySelectorAll(".odr-sheet-sort")[3]);
       check("a date column sorts by the value, not the text", labels() === "21534");
 
-      odr.sheet.insertRows(4, 1);
+      odrFrontend.home.parts.sheets.current().insertRows(4, 1);
       check("a row goes in where the row it moves is shown", labels() === "215634", labels());
       click(document.querySelectorAll(".odr-sheet-sort")[3]);
       click(document.querySelectorAll(".odr-sheet-sort")[3]);
       check("and the file's order takes it in", labels() === "123456", labels());
 
       click(document.querySelectorAll(".odr-sheet-sort")[3]);
-      odr.sheet.insertColumns(0, 1);
+      odrFrontend.home.parts.sheets.current().insertColumns(0, 1);
       var controls = document.querySelectorAll(".odr-sheet-sort");
       check("a sort follows its column past an insert", controls[4].classList.contains("odr-sheet-sort-asc"));
       click(controls[4]);
       check("so its next click turns it round", controls[4].classList.contains("odr-sheet-sort-desc"));
-      odr.sheet.deleteColumns(4, 1);
+      odrFrontend.home.parts.sheets.current().deleteColumns(4, 1);
       click(document.querySelectorAll(".odr-sheet-sort")[1]);
       check(
         "a deleted sort column leaves the next sort to start afresh",

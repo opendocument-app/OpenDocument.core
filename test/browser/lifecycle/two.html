@@ -121,8 +121,8 @@
 
         one = sheet();
         two = sheet();
-        one.api.sheet.pin({ column: 0, row: 0 });
-        two.api.sheet.pin({ column: 0, row: 0 });
+        one.api.goToCell(0, 0);
+        two.api.goToCell(0, 0);
         press(two.root);
         key(document.body, { key: "ArrowDown" });
         check("an arrow moves one pin", one.api.sheet.pinned().row === 0 && two.api.sheet.pinned().row === 1,

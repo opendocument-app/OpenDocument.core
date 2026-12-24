@@ -129,10 +129,10 @@
         return match === null ? null : parseFloat(match[1].trim().split(/\s+/)[1]);
       }
 
-      check("the mode has to be enabled", odr.editing.editAt(0, 3) === false);
+      check("the mode has to be enabled", odrFrontend.home.parts.editing.editAt(0, 3) === false);
       check("and says so", odr.editing.enable() === true && odr.editing.isEnabled());
 
-      check("editing a cell opens an overlay", odr.editing.editAt(0, 3) === true && editor() !== null);
+      check("editing a cell opens an overlay", odrFrontend.home.parts.editing.editAt(0, 3) === true && editor() !== null);
       var box = cell(0, 3).getBoundingClientRect();
       check(
         "it stands over the cell",
@@ -143,7 +143,7 @@
       check("holding what the cell shows", editor().value === "edit me");
       // `viewport.js` zooms the body, which a rect carries in blink only.
       document.body.style.zoom = "0.5";
-      odr.editing.editAt(0, 3);
+      odrFrontend.home.parts.editing.editAt(0, 3);
       var zoomed = cell(0, 3).getBoundingClientRect();
       check(
         "it stands over it under a body zoom too",
@@ -152,12 +152,12 @@
       );
       document.body.style.zoom = "";
       press(editor(), "Escape");
-      odr.editing.editAt(0, 3);
+      odrFrontend.home.parts.editing.editAt(0, 3);
       press(editor(), "Escape");
       check("escape closes it", editor() === null);
       check("and the cell is as it was", cell(0, 3).textContent === "edit me" && ops().length === 0);
 
-      odr.editing.editAt(0, 3);
+      odrFrontend.home.parts.editing.editAt(0, 3);
       editor().value = "12.5";
       press(editor(), "Enter");
       check("enter commits", editor() === null && cell(0, 3).textContent === "12.5");
@@ -176,7 +176,7 @@
       var below = odr.sheet.pinned();
       check("the pin moved to the row below", below.column === 0 && below.row === 4);
 
-      odr.editing.editAt(0, 3);
+      odrFrontend.home.parts.editing.editAt(0, 3);
       editor().value = "'12";
       press(editor(), "Enter");
       check("a leading quote forces a string", cell(0, 3).textContent === "12");
@@ -190,7 +190,7 @@
         ops()[0].from.type === "string" && ops()[0].from.text === "edit me",
         ops()[0].from
       );
-      odr.editing.editAt(0, 3);
+      odrFrontend.home.parts.editing.editAt(0, 3);
       check("a string that reads as a number opens with its quote", editor().value === "'12");
       press(editor(), "Enter");
       check(
@@ -198,7 +198,7 @@
         !cell(0, 3).classList.contains("odr-value-type-float") && ops()[0].value.type === "string"
       );
 
-      odr.editing.editAt(0, 3);
+      odrFrontend.home.parts.editing.editAt(0, 3);
       editor().value = "done";
       press(editor(), "Tab");
       var right = odr.sheet.pinned();
@@ -206,7 +206,7 @@
       check("the last write is what the op says", ops()[0].value.text === "done");
 
       refusals = [];
-      odr.editing.editAt(2, 1);
+      odrFrontend.home.parts.editing.editAt(2, 1);
       editor().value = "=SUM(A1:A2)";
       press(editor(), "Enter");
       check("a typed formula is refused", refusals.length === 1 && refusals[0] === "formulaInput 1006 at 2,1");
@@ -215,12 +215,12 @@
       check("the cell was not written", cell(2, 1).textContent === "" && ops().length === 1);
 
       refusals = [];
-      check("a formula cell cannot be edited", odr.editing.editAt(1, 2) === false && editor() === null);
+      check("a formula cell cannot be edited", odrFrontend.home.parts.editing.editAt(1, 2) === false && editor() === null);
       check("and says why", refusals.length === 1 && refusals[0] === "formula 1002 at 1,2");
       check("the cell is outlined for the tap it answers", cell(1, 2).classList.contains("odr-sheet-refused"));
-      check("a cell holding a link neither", odr.editing.editAt(3, 2) === false);
+      check("a cell holding a link neither", odrFrontend.home.parts.editing.editAt(3, 2) === false);
 
-      odr.editing.editAt(2, 2);
+      odrFrontend.home.parts.editing.editAt(2, 2);
       editor().value = "plain";
       press(editor(), "Enter");
       check(
@@ -229,14 +229,14 @@
           cell(2, 2).querySelector("x-s").style.fontWeight === "bold"
       );
 
-      odr.sheet.pin({ column: 0, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
       press(document.body, "ArrowRight");
       check("an arrow moves the pin", odr.sheet.pinned().column === 1 && odr.sheet.pinned().row === 1);
       press(document.body, "x");
       check("a printable key opens the editor on what it typed", editor() !== null && editor().value === "x");
       press(editor(), "Escape");
 
-      odr.sheet.pin({ column: 0, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
       press(document.body, "Delete");
       check("delete clears the cell", cell(0, 1).textContent === "");
       check(
@@ -246,14 +246,14 @@
 
       var spilling = cell(0, 0);
       check("a string starts out cut where its neighbour ends", inset(spilling) === -80);
-      odr.editing.editAt(1, 0);
+      odrFrontend.home.parts.editing.editAt(1, 0);
       editor().value = "stop it";
       press(editor(), "Enter");
       check(
         "filling that neighbour cuts it at its own edge",
         spilling.style.overflow === "hidden" && spilling.style.clipPath === "none"
       );
-      odr.sheet.pin({ column: 1, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
       press(document.body, "Delete");
       check(
         "emptying it lets the string run up to the next cell showing something",
@@ -269,9 +269,9 @@
       // A `clip-path` is stated in layout pixels, which a rect under a body
       // zoom is not.
       document.body.style.zoom = "0.5";
-      odr.sheet.pin({ column: 2, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 0 });
       press(document.body, "Delete");
-      odr.editing.editAt(2, 0);
+      odrFrontend.home.parts.editing.editAt(2, 0);
       editor().value = "stop";
       press(editor(), "Enter");
       check(
@@ -281,7 +281,7 @@
       );
       document.body.style.zoom = "";
 
-      odr.editing.editAt(0, 3);
+      odrFrontend.home.parts.editing.editAt(0, 3);
       odr.editing.disable();
       check("disabling closes the editor", editor() === null && odr.editing.isEnabled() === false);
       check(
@@ -308,7 +308,7 @@
         ops().length === 0 && last().dirty === false && last().canUndo === false
       );
 
-      odr.editing.editAt(3, 0);
+      odrFrontend.home.parts.editing.editAt(3, 0);
       editor().value = "one";
       press(editor(), "Enter");
       check(
@@ -319,7 +319,7 @@
           last().canRedo === false
       );
 
-      odr.editing.editAt(3, 0);
+      odrFrontend.home.parts.editing.editAt(3, 0);
       editor().value = "two";
       press(editor(), "Enter");
       check(
@@ -350,10 +350,10 @@
       // What an edit leaves stale: the cells reading it, and those reading them.
       odr.editing.committed();
       staleEvents = [];
-      check("a formula cell hands out its expression", odr.sheet.formulaAt(1, 2) === "of:=SUM([.A1:.A2])");
-      check("and a cell holding none hands out nothing", odr.sheet.formulaAt(0, 0) === null);
+      check("a formula cell hands out its expression", odrFrontend.home.parts.sheets.current().formulaAt(1, 2) === "of:=SUM([.A1:.A2])");
+      check("and a cell holding none hands out nothing", odrFrontend.home.parts.sheets.current().formulaAt(0, 0) === null);
 
-      odr.editing.editAt(0, 1);
+      odrFrontend.home.parts.editing.editAt(0, 1);
       editor().value = "99";
       press(editor(), "Enter");
       check("writing an input marks the formula reading it", staleNow() === "1,2 1,4");
@@ -366,7 +366,7 @@
           staleEvents[0].cells[0].row === 2
       );
 
-      odr.editing.editAt(3, 4);
+      odrFrontend.home.parts.editing.editAt(3, 4);
       editor().value = "nothing reads this";
       press(editor(), "Enter");
       check("a write nothing reads leaves the set as it was", staleNow() === "1,2 1,4");
@@ -446,7 +446,7 @@
       odr.editing.disable();
       odr.editing.enable();
 
-      odr.editing.editAt(3, 0);
+      odrFrontend.home.parts.editing.editAt(3, 0);
       editor().value = "one";
       press(editor(), "Enter");
       odr.editing.committed();
@@ -471,7 +471,7 @@
 
       check("the mode is still on", odr.editing.isEnabled() === true);
       pointer("fine");
-      odr.sheet.pin(null);
+      odrFrontend.home.parts.sheets.current().pin(null);
       click(cell(0, 0));
       check("a fine pointer selects a cell rather than opening it", editor() === null);
       doubleClick(cell(0, 0));
@@ -493,7 +493,7 @@
       // A tap, a pause, a tap is two clicks of `detail: 1`, so the second one
       // reaches the cell the first pinned.
       pointer("fine");
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       click(cell(0, 0));
       check("a second click holds the pin while the sheet is edited", odr.sheet.pinned() !== null);
       var header = document.querySelectorAll(".odr-sheet-column-header")[1];

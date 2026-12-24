@@ -98,20 +98,20 @@
       );
 
       note("rows");
-      var inserted = odr.sheet.insertRows(2, 1);
+      var inserted = odrFrontend.home.parts.sheets.current().insertRows(2, 1);
       check("a row goes into the chunk of the row it moves", counts() === "2 3 1", counts());
       check("and every row is labelled again", labels() === "123456", labels());
-      odr.sheet.deleteRows(2, 1);
+      odrFrontend.home.parts.sheets.current().deleteRows(2, 1);
       check("a delete takes it out of that chunk", counts() === "2 2 1" && column(1) === "r1,r2,r3,r4,r5");
 
-      var taken = odr.sheet.deleteRows(4, 1);
+      var taken = odrFrontend.home.parts.sheets.current().deleteRows(4, 1);
       check("a chunk with no row left goes", chunks.length === 2, counts());
-      odr.sheet.restoreRows(4, taken);
+      odrFrontend.home.parts.sheets.current().restoreRows(4, taken);
       check("and a row past the last chunk goes into the last one", counts() === "2 3", counts());
       check("in its place", column(1) === "r1,r2,r3,r4,r5", column(1));
 
       note("columns");
-      var slice = odr.sheet.insertColumns(1, 1);
+      var slice = odrFrontend.home.parts.sheets.current().insertColumns(1, 1);
       check(
         "a column goes into every table",
         Array.prototype.every.call(document.querySelectorAll(".odr-sheet table"), function (part) {
@@ -119,7 +119,7 @@
         })
       );
       check("and its cells into every row", column(2) === "r1,r2,r3,r4,r5", column(2));
-      odr.sheet.deleteColumns(1, 1);
+      odrFrontend.home.parts.sheets.current().deleteColumns(1, 1);
       check(
         "a delete takes it out of every table",
         Array.prototype.every.call(document.querySelectorAll(".odr-sheet table"), function (part) {
@@ -131,7 +131,7 @@
       var last = chunks[chunks.length - 1];
       last.classList.remove("odr-chunk-near");
       var far = odr.sheet.cellAt(1, 4);
-      odr.sheet.showValue(1, 4, "a string far too long for its cell");
+      odrFrontend.home.parts.sheets.current().showValue(1, 4, "a string far too long for its cell");
       check("a write into a far chunk waits with its spill", far.style.clipPath === "");
       last.classList.add("odr-chunk-near");
       last.dispatchEvent(new CustomEvent("odr-chunk-near", { bubbles: true }));

@@ -131,7 +131,7 @@
         );
       }
       function write(column, row, text) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = text;
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -144,7 +144,7 @@
       odr.editing.enable();
 
       note("insert");
-      odr.sheet.pin({ column: 1, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
       check("a column goes in left of the selection", odr.editing.insertColumns() === true);
       check("the cells right of it move on", row(0) === "1,,2,3,x,y,z", row(0));
       check("and the headers are lettered again", letters() === "A B C D E F G", letters());
@@ -170,7 +170,7 @@
       note("writes around an insert");
       write(1, 0, "5");
       check("a write into the new column joins the log", spelled() === "insertColumns1x1 setCell1", spelled());
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       odr.editing.insertColumns("right");
       write(1, 0, "4");
       check(
@@ -182,7 +182,7 @@
 
       note("merges");
       refusals = [];
-      odr.sheet.pin({ column: 6, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 6, row: 0 });
       check("an edge inside a merge refuses", odr.editing.insertColumns("left") === false && refusals.join() === "unsupportedEdit at 6", refusals.join());
       check("and so does a delete cutting it", odr.editing.deleteColumns() === false);
       check("an edge after it does not", odr.editing.insertColumns("right") === true && row(0) === "1,4,5,2,3,x,y,,z", row(0));
@@ -200,7 +200,7 @@
       odr.editing.redo();
 
       note("a delete out of a range");
-      odr.sheet.pin({ column: 2, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 0 });
       odr.editing.deleteColumns();
       check("the sum moves back", odr.sheet.positionOf(sum).column === 2, odr.sheet.positionOf(sum).column);
       check("and is marked with what reads it", staleNow() === "2,1 3,1", staleNow());
@@ -230,13 +230,13 @@
       sheet.querySelectorAll("table").forEach(function (table) {
         table.querySelectorAll("col")[1].style.width = "60.5px";
       });
-      var visible = odr.sheet.deleteColumns(0, 1);
+      var visible = odrFrontend.home.parts.sheets.current().deleteColumns(0, 1);
       check("a fractional width stays fractional", parseFloat(visible.widths[0]) === 60.5, visible.widths);
-      odr.sheet.restoreColumns(0, visible);
+      odrFrontend.home.parts.sheets.current().restoreColumns(0, visible);
       sheet.style.display = "none";
-      var hidden = odr.sheet.deleteColumns(0, 1);
+      var hidden = odrFrontend.home.parts.sheets.current().deleteColumns(0, 1);
       check("a hidden sheet retains its column width", parseFloat(hidden.widths[0]) === 60.5, hidden.widths);
-      odr.sheet.restoreColumns(0, hidden);
+      odrFrontend.home.parts.sheets.current().restoreColumns(0, hidden);
       sheet.style.display = "";
     </script>
   </body>

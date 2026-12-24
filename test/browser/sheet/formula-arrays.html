@@ -93,7 +93,7 @@
         return odr.sheet.cellAt(column, row).textContent;
       }
       function type(column, row, typed) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = typed;
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -110,23 +110,23 @@
         check("an edit computes every cell of the range, and what reads one", shows() === "2|10|6|11|35", shows());
 
         refusals = [];
-        odr.editing.editAt(1, 1);
+        odrFrontend.home.parts.editing.editAt(1, 1);
         check("a cell of the range is refused", refusals.join() === "array" && document.querySelector(".odr-sheet-editor") === null, refusals.join());
-        odr.editing.editAt(1, 0);
+        odrFrontend.home.parts.editing.editAt(1, 0);
         check("and so is the formula's own", refusals.join() === "array,array", refusals.join());
 
         refusals = [];
-        odr.sheet.pin({ column: 0, row: 1 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
         odr.editing.insertRows();
         check("a row edit through the range is refused", refusals.join() === "unsupportedEdit" && text(1, 1) === "10", refusals.join());
 
         refusals = [];
-        odr.sheet.pin({ column: 5, row: 0 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 5, row: 0 });
         odr.editing.insertColumns();
         check("so is a column edit through an array that reads no cell", refusals.join() === "unsupportedEdit" && text(5, 0) === "2", refusals.join());
 
         refusals = [];
-        odr.sheet.pin({ column: 0, row: 0 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         odr.editing.insertRows();
         type(0, 2, "7");
         check("after a row edit above it the range computes where it moved", text(1, 2) === "14" && text(2, 1) === "15", text(1, 2) + " " + text(2, 1));

@@ -71,7 +71,7 @@
         target.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true }));
       }
       function write(text) {
-        odr.sheet.pin({ column: 0, row: 0 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         press(document.body, "q");
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = text;

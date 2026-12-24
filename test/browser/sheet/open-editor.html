@@ -25,7 +25,7 @@
       odr.editing.enable();
 
       note("a save");
-      odr.editing.editAt(0, 0);
+      odrFrontend.home.parts.editing.editAt(0, 0);
       check("nothing typed is no edit", sheetOps().length === 0);
       sheetEditor().value = "typed";
       var ops = sheetOps();
@@ -34,7 +34,7 @@
       pressKey("Escape");
       check("which Escape still drops", sheetOps().length === 0 && odr.sheet.cellAt(0, 0).textContent === "a1");
 
-      odr.editing.editAt(0, 0);
+      odrFrontend.home.parts.editing.editAt(0, 0);
       sheetEditor().value = "saved";
       sheetOps();
       sheetEditor().value = "saved, then more";
@@ -47,21 +47,21 @@
       check("and can be dropped", sheetOps().length === 0 && odr.sheet.cellAt(0, 0).textContent === "saved");
 
       note("leaving the mode");
-      odr.editing.editAt(1, 0);
+      odrFrontend.home.parts.editing.editAt(1, 0);
       sheetEditor().value = "kept";
       odr.editing.disable();
       check("commits what is typed", sheetEditor() === null && odr.sheet.cellAt(1, 0).textContent === "kept" && sheetOps().length === 1);
       odr.editing.enable();
 
       note("the pin");
-      odr.editing.editAt(2, 1);
+      odrFrontend.home.parts.editing.editAt(2, 1);
       sheetEditor().dispatchEvent(new MouseEvent("click", { bubbles: true }));
       check("a click in the editor keeps it", pinned() === "2,1", pinned());
       pressKey("Escape");
 
       note("a range");
-      odr.sheet.pin({ column: 0, row: 1 });
-      odr.sheet.select({ column: 1, row: 2 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
+      odrFrontend.home.parts.sheets.current().select({ column: 1, row: 2 });
       var before = sheetOps().length;
       pressKey("Delete");
       check("Delete clears all of it", shownRows() === "1 saved kept c1|2   c2|3   c3", shownRows());
@@ -70,15 +70,15 @@
       check("and one undo", shownRows() === "1 saved kept c1|2 a2 b2 c2|3 a3 b3 c3", shownRows());
 
       odr.sheet.cellAt(1, 2).setAttribute("data-odr-lock", "rich");
-      odr.sheet.pin({ column: 0, row: 1 });
-      odr.sheet.select({ column: 1, row: 2 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
+      odrFrontend.home.parts.sheets.current().select({ column: 1, row: 2 });
       pressKey("Delete");
       check("a lock in it refuses all of it", odr.sheet.cellAt(0, 1).textContent === "a2");
       odr.sheet.cellAt(1, 2).removeAttribute("data-odr-lock");
 
       note("every row");
-      odr.sheet.pin({ column: 0, row: 0 });
-      odr.sheet.select({ column: 0, row: 2 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().select({ column: 0, row: 2 });
       check("can go", odr.editing.deleteRows() === true && shownRows() === "", shownRows());
       odr.editing.undo();
       check("and come back", shownRows() === "1 saved kept c1|2 a2 b2 c2|3 a3 b3 c3", shownRows());
@@ -87,12 +87,12 @@
       check("above the empty grid", (rows.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
 
       note("a selection that reaches past the content");
-      odr.sheet.pin({ column: 0, row: 5 });
-      odr.sheet.select({ column: 0, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 5 });
+      odrFrontend.home.parts.sheets.current().select({ column: 0, row: 1 });
       odr.editing.deleteRows();
-      check("deletes the rows there are", odr.sheet.extent().rows === 1 && sheetOps().pop().count === 2, [odr.sheet.extent(), sheetOps()]);
+      check("deletes the rows there are", odrFrontend.home.parts.sheets.current().extent().rows === 1 && sheetOps().pop().count === 2, [odrFrontend.home.parts.sheets.current().extent(), sheetOps()]);
       odr.editing.undo();
-      check("and brings them back", odr.sheet.extent().rows === 3 && shownRows() === "1 saved kept c1|2 a2 b2 c2|3 a3 b3 c3", shownRows());
+      check("and brings them back", odrFrontend.home.parts.sheets.current().extent().rows === 3 && shownRows() === "1 saved kept c1|2 a2 b2 c2|3 a3 b3 c3", shownRows());
 
       note("Delete on a header");
       document.querySelectorAll(".odr-sheet-column-header")[1].dispatchEvent(new MouseEvent("click", { bubbles: true }));
@@ -102,7 +102,7 @@
 
       note("a save of a formula not finished");
       refusals = [];
-      odr.editing.editAt(0, 1);
+      odrFrontend.home.parts.editing.editAt(0, 1);
       sheetEditor().value = "=SUM(";
       odr.editing.getOperations();
       check("tells of nothing", refusals.length === 0 && sheetEditor() !== null, refusals);
@@ -112,10 +112,10 @@
       document.querySelector(".odr-sheet").style.marginBottom = "4000px";
       odr.goToCell(0, 60);
       window.scrollTo(0, 0);
-      odr.sheet.pin({ column: 0, row: 60 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 60 });
       pressKey("ArrowDown");
       check("an arrow scrolls to the pin", pinned() === "0,61" && window.scrollY > 0, { pin: pinned(), y: window.scrollY });
-      odr.sheet.pin({ column: 0, row: 60 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 60 });
       odr.goToCell(0, 60);
       for (var up = 0; up < 58; ++up) {
         pressKey("ArrowUp");

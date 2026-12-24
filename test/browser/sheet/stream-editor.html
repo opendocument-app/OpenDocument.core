@@ -43,7 +43,7 @@
         return { type: "string", text: value };
       }
       function type(column, row, value) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         sheetEditor().value = value;
         pressKey("Enter");
       }
@@ -54,7 +54,7 @@
           note("a computed cell a delete took away");
           type(0, 0, "10");
           check("computes", odr.sheet.cellAt(2, 0).textContent === "15");
-          odr.sheet.pin({ column: 0, row: 0 });
+          odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
           odr.editing.deleteRows();
           check("leaves the other cells alone", shownRows() === "1 2 TRUE c2|2 3 z c3|3   ", shownRows());
           odr.editing.undo();
@@ -76,7 +76,7 @@
         .then(settled)
         .then(function () {
           note("the open editor");
-          odr.editing.editAt(1, 2);
+          odrFrontend.home.parts.editing.editAt(1, 2);
           sheetEditor().value = "typing";
           sheetEditor().setSelectionRange(2, 2);
           check("another's row above it is taken", receive([{ op: "insertRows", sheet: 0, row: 0, count: 1 }]));
@@ -96,12 +96,12 @@
           check("over the other's", last.ops[0].from.text === "theirs" && last.ops[0].row === 3, last);
           odr.editing.receive({ type: "ack", id: last.id, revision: ++revision });
 
-          odr.editing.editAt(1, 3);
+          odrFrontend.home.parts.editing.editAt(1, 3);
           receive([{ op: "setCell", sheet: 0, column: 1, row: 3, from: text("typing"), value: text("newer") }]);
           pressKey("Enter");
           check("an editor nothing was typed in puts nothing back", odr.sheet.cellAt(1, 3).textContent === "newer");
 
-          odr.editing.editAt(1, 3);
+          odrFrontend.home.parts.editing.editAt(1, 3);
           sheetEditor().value = "lost";
           receive([{ op: "deleteRows", sheet: 0, row: 3, count: 1 }]);
           check("one whose cell goes, goes", sheetEditor() === null && shownRows() === "1   |2 4 x 6|3 2 TRUE c2|4   ", shownRows());
@@ -129,7 +129,7 @@
           return settled().then(function () {
             check("and nothing goes out", sent.length === count);
             receive([{ op: "setCellStyle", sheet: 0, column: 1, row: 1, from: { bold: false }, style: { bold: true } }]);
-            odr.sheet.pin({ column: 2, row: 1 });
+            odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 1 });
             odr.editing.format({ italic: true });
             return settled();
           });
@@ -155,17 +155,17 @@
           return settled();
         })
         .then(function () {
-          odr.editing.editAt(2, 2);
+          odrFrontend.home.parts.editing.editAt(2, 2);
           sheetEditor().value = "half";
           check("is taken back", odr.editing.receive({ type: "refuse", id: sent[sent.length - 1].id }) === true && odr.sheet.cellAt(1, 3).textContent !== "refused");
           check("and leaves the editor", sheetEditor() !== null && sheetEditor().value === "half");
           pressKey("Escape");
-          odr.sheet.pin({ column: 0, row: 0 });
+          odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
           odr.editing.insertRows("above");
           return settled();
         })
         .then(function () {
-          odr.editing.editAt(2, 2);
+          odrFrontend.home.parts.editing.editAt(2, 2);
           sheetEditor().value = "half";
           odr.editing.receive({ type: "refuse", id: sent[sent.length - 1].id });
           check("a refused row moves it back", sheetEditor() !== null && sheetEditor().value === "half");

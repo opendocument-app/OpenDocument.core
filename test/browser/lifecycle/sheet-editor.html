@@ -43,7 +43,7 @@
       }
 
       function typed(api, text) {
-        api.editing.editAt(0, 0);
+        api.sheet.cellAt(0, 0).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
         document.querySelector(".odr-sheet-editor").value = text;
       }
       function ops(api) {
@@ -57,7 +57,7 @@
           use: async function (api, root) {
             check("offers the gestures", api.editing.supports("insertRows") && api.editing.formats().length > 0);
             api.editing.enable();
-            api.sheet.pin({ column: 0, row: 0 });
+            api.goToCell(0, 0);
             typed(api, "3");
             check("opens over a cell, in the document", root.querySelector(".odr-sheet-editor") !== null);
           },

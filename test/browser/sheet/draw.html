@@ -119,7 +119,7 @@
       check("no tool while editing is off", odr.editing.setTool("pen") === false);
       odr.editing.enable();
       check("a sheet takes the tools", odr.editing.supports("setTool"));
-      odr.editing.editAt(0, 0);
+      odrFrontend.home.parts.editing.editAt(0, 0);
       document.querySelector("textarea,input").value = "typed";
       check("the pen arms, and the open cell commits",
         odr.editing.setTool("pen") === true && ops().length === 1 && ops()[0].op === "setCell", ops());
@@ -181,7 +181,7 @@
       odr.editing.undo();
       odr.editing.setTool(null);
 
-      odr.sheet.pin({ column: 1, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 1 });
       check("a row put in between moves no line and drops no op",
         odr.editing.insertRows("above") === true && strokes(0) === 2 &&
           ops().filter(function (one) { return one.op === "insertStroke"; }).length === 2, ops());

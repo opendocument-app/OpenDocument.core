@@ -122,7 +122,6 @@ export class EditingMode extends Installed {
     };
 
     this.api.editing = {
-      hasModule: runsModule,
       enable: this.mode.enable,
       disable: this.mode.disable,
       isEnabled: () => {

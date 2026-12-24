@@ -42,8 +42,9 @@ export class Editors extends Part<SheetEditing> {
 
   /// The editor of the sheet the reader is in, which `odr.sheet` answers for.
   active() {
+    const current = this.parts.sheets!.current();
     for (let i = 0; i < this.all.length; ++i) {
-      if (this.all[i].sheet === this.api.sheet) {
+      if (this.all[i].sheet === current) {
         return this.all[i];
       }
     }

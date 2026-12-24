@@ -162,7 +162,7 @@
         return range.getBoundingClientRect().width;
       }
       check("two spaces in a cell show", textWidth("spaced") > textWidth("single"));
-      check("and its value keeps them", odr.sheet.valueAt(0, 3).text === "a  b ");
+      check("and its value keeps them", odrFrontend.home.parts.sheets.current().valueAt(0, 3).text === "a  b ");
 
       // the svg of a line is a box at A1, wherever the line runs
       document.querySelector(".odr-sheet-head").insertAdjacentHTML("afterend",
