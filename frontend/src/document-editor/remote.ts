@@ -19,6 +19,10 @@ function attached(element: HTMLElement) {
 }
 
 export class Remote extends Part<TextEditor> {
+  private get removed() {
+    return this.owner.removed;
+  }
+
   /// The step that applies another participant's @p op to this page. Throws
   /// if the page lacks an element the op names.
   private remoteStep(op: Op): Step | null {
@@ -48,20 +52,20 @@ export class Remote extends Part<TextEditor> {
       case "insertRun":
         if (op.parent !== undefined) {
           return this.owner.steps.appendRun(
-            this.owner.removed.byId(op.parent),
+            this.removed.byId(op.parent),
             op.text,
             op.id,
           );
         }
         return op.after !== undefined
           ? this.owner.steps.insertRun(
-              this.owner.removed.byId(op.after),
+              this.removed.byId(op.after),
               "after",
               op.text,
               op.id,
             )
           : this.owner.steps.insertRun(
-              this.owner.removed.byId(op.before),
+              this.removed.byId(op.before),
               "before",
               op.text,
               op.id,
@@ -69,25 +73,25 @@ export class Remote extends Part<TextEditor> {
       case "insertLineBreak":
         if (op.parent !== undefined) {
           return this.owner.steps.insertLineBreak(
-            this.owner.removed.byId(op.parent),
+            this.removed.byId(op.parent),
             "parent",
             op.id,
           );
         }
         return op.after !== undefined
           ? this.owner.steps.insertLineBreak(
-              this.owner.removed.byId(op.after),
+              this.removed.byId(op.after),
               "after",
               op.id,
             )
           : this.owner.steps.insertLineBreak(
-              this.owner.removed.byId(op.before),
+              this.removed.byId(op.before),
               "before",
               op.id,
             );
       case "insertTable":
         return this.owner.tables.insertTableBefore(
-          this.owner.removed.byId(op.before),
+          this.removed.byId(op.before),
           op.rows,
           op.columns,
           op.id,
@@ -101,7 +105,7 @@ export class Remote extends Part<TextEditor> {
       case "insertStroke":
         return this.owner.strokes.insertStroke(
           op.page === undefined
-            ? this.owner.removed.byId(op.paragraph)
+            ? this.removed.byId(op.paragraph)
             : this.pageById(op.page),
           op as Op & Stroke,
           op.id,
@@ -116,7 +120,7 @@ export class Remote extends Part<TextEditor> {
         }
         if (op.parent !== undefined) {
           return this.owner.pictures.insertImage(
-            this.owner.removed.byId(op.parent),
+            this.removed.byId(op.parent),
             "parent",
             op as Op & Picture,
             op.id,
@@ -124,13 +128,13 @@ export class Remote extends Part<TextEditor> {
         }
         return op.after !== undefined
           ? this.owner.pictures.insertImage(
-              this.owner.removed.byId(op.after),
+              this.removed.byId(op.after),
               "after",
               op as Op & Picture,
               op.id,
             )
           : this.owner.pictures.insertImage(
-              this.owner.removed.byId(op.before),
+              this.removed.byId(op.before),
               "before",
               op as Op & Picture,
               op.id,
@@ -138,7 +142,7 @@ export class Remote extends Part<TextEditor> {
       case "insertAnnotation":
         if (op.parent !== undefined) {
           return this.owner.comments.insertAnnotation(
-            this.owner.removed.byId(op.parent),
+            this.removed.byId(op.parent),
             "parent",
             op as Op & Note,
             op.id,
@@ -146,40 +150,38 @@ export class Remote extends Part<TextEditor> {
         }
         return op.after !== undefined
           ? this.owner.comments.insertAnnotation(
-              this.owner.removed.byId(op.after),
+              this.removed.byId(op.after),
               "after",
               op as Op & Note,
               op.id,
             )
           : this.owner.comments.insertAnnotation(
-              this.owner.removed.byId(op.before),
+              this.removed.byId(op.before),
               "before",
               op as Op & Note,
               op.id,
             );
       case "removeElement":
-        return this.owner.removed.removeElement(
-          attached(this.owner.removed.byId(op.id)),
-        );
+        return this.removed.removeElement(attached(this.removed.byId(op.id)));
       case "restoreElement":
-        return this.owner.removed.restoreStep(op.id);
+        return this.removed.restoreStep(op.id);
       case "insertParagraph":
         return this.owner.paragraphs.insertParagraph(
-          this.owner.removed.byId(op.after),
+          this.removed.byId(op.after),
           op.id,
         );
       case "splitParagraph": {
-        const paragraph = this.owner.removed.byId(op.paragraph);
+        const paragraph = this.removed.byId(op.paragraph);
         const after =
-          op.after === undefined ? null : this.owner.removed.byId(op.after);
-        const back = this.owner.removed.removed.get(String(op.id));
+          op.after === undefined ? null : this.removed.byId(op.after);
+        const back = this.removed.removed.get(String(op.id));
         return back === undefined
           ? this.owner.paragraphs.splitParagraph(paragraph, after, op.id)
           : this.owner.paragraphs.unmergeParagraph(paragraph, after, back);
       }
       case "mergeParagraph": {
-        const merged = this.owner.removed.byId(op.paragraph);
-        const next = this.owner.removed.byId(op.next);
+        const merged = this.removed.byId(op.paragraph);
+        const next = this.removed.byId(op.next);
         if (paragraphAfter(merged) !== next) {
           throw new Error(`element ${op.next} does not follow`);
         }
@@ -202,19 +204,16 @@ export class Remote extends Part<TextEditor> {
         );
       case "setTextStyle":
         return this.owner.styles.setRunStyle(
-          this.owner.removed.byId(op.id),
+          this.removed.byId(op.id),
           op.style,
         );
       case "setParagraphStyle":
-        return setParagraphStyle(this.owner.removed.byId(op.id), op.style);
+        return setParagraphStyle(this.removed.byId(op.id), op.style);
       case "setFrameBox":
-        return this.owner.frames.setFrameBox(
-          this.owner.removed.byId(op.id),
-          op.box,
-        );
+        return this.owner.frames.setFrameBox(this.removed.byId(op.id), op.box);
       case "setParagraphList": {
         const listing = this.owner.listChanges.setParagraphList(
-          this.owner.removed.byId(op.id),
+          this.removed.byId(op.id),
           op.list,
         );
         if (listing === null) {
@@ -224,7 +223,7 @@ export class Remote extends Part<TextEditor> {
       }
       case "setListStart": {
         const restart = this.owner.listChanges.setListStart(
-          this.owner.removed.byId(op.id),
+          this.removed.byId(op.id),
           op.start,
         );
         if (restart === null) {
@@ -234,7 +233,7 @@ export class Remote extends Part<TextEditor> {
       }
       case "setListLabel": {
         const relabel = this.owner.listChanges.setListLabel(
-          this.owner.removed.byId(op.id),
+          this.removed.byId(op.id),
           op.label,
         );
         if (relabel === null) {
@@ -256,7 +255,7 @@ export class Remote extends Part<TextEditor> {
     expected: string,
     whole: string | null,
   ) {
-    const run = this.owner.removed.byId(id);
+    const run = this.removed.byId(id);
     const text = run.textContent;
     if (
       (whole !== null && text !== whole) ||
@@ -272,7 +271,7 @@ export class Remote extends Part<TextEditor> {
   private pageById(id: ElementId) {
     const page =
       this.context.find<HTMLElement>(`[data-odr-page="${id}"]`) ??
-      this.owner.removed.removed.get(String(id));
+      this.removed.removed.get(String(id));
     if (!page?.hasAttribute("data-odr-page")) {
       throw new Error(`no page ${id}`);
     }

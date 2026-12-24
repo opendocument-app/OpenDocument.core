@@ -31,6 +31,15 @@ const COLORS = [
 ];
 
 export class Presence extends Part<EditingMode> {
+  private get connection() {
+    return this.owner.connection;
+  }
+
+  /// Of a page that is connected.
+  private get session() {
+    return this.connection.session!;
+  }
+
   // Where the other participants are, as each last said and moved since by
   // what the page applied. See `collaborative-editing.md`.
   private readonly peers = new Map<number, PeerState>();
@@ -44,9 +53,9 @@ export class Presence extends Part<EditingMode> {
   private readonly sendPresence = () => {
     this.presenceFrame = false;
     if (
-      this.owner.connection.session === null ||
-      this.owner.connection.unanswered().length > 0 ||
-      this.owner.connection.session.outgoing !== null
+      this.connection.session === null ||
+      this.connection.unanswered().length > 0 ||
+      this.session.outgoing !== null
     ) {
       return;
     }
@@ -62,21 +71,21 @@ export class Presence extends Part<EditingMode> {
       selection = tells[i].presence!();
     }
     const key = JSON.stringify(selection);
-    if (key === this.owner.connection.session.presence) {
+    if (key === this.session.presence) {
       return;
     }
-    this.owner.connection.session.presence = key;
-    this.owner.connection.session.submit({
+    this.session.presence = key;
+    this.session.submit({
       type: "presence",
-      client: this.owner.connection.session.client,
-      seq: ++this.owner.connection.session.presenceSeq,
-      base: this.owner.connection.session.revision,
+      client: this.session.client,
+      seq: ++this.session.presenceSeq,
+      base: this.session.revision,
       selection,
     });
   };
 
   readonly schedulePresence = () => {
-    if (this.owner.connection.session !== null && !this.presenceFrame) {
+    if (this.connection.session !== null && !this.presenceFrame) {
       this.presenceFrame = true;
       this.context.frame(this.sendPresence);
     }
@@ -162,11 +171,8 @@ export class Presence extends Part<EditingMode> {
   }
 
   private movedPast(selection: EditSelection | null, ops: Op[]) {
-    return moved(
-      selection,
-      ops,
-      this.owner.connection.session!.movePosition,
-      (points) => this.owner.editors.ask("precedes", points),
+    return moved(selection, ops, this.session.movePosition, (points) =>
+      this.owner.editors.ask("precedes", points),
     );
   }
 
@@ -181,13 +187,12 @@ export class Presence extends Part<EditingMode> {
   };
 
   takePresence(message: RemotePresenceMessage | PeerLeftMessage) {
-    if (message.client === this.owner.connection.session!.client) {
+    if (message.client === this.session.client) {
       return true;
     }
-    const pending = this.owner.connection.session!.ahead.get(message.client);
+    const pending = this.session.ahead.get(message.client);
     if (
-      message.seq! <=
-        this.owner.connection.session!.presenceSeen.get(message.client)! ||
+      message.seq! <= this.session.presenceSeen.get(message.client)! ||
       (pending !== undefined && message.seq! <= pending.seq)
     ) {
       return true;
@@ -195,16 +200,15 @@ export class Presence extends Part<EditingMode> {
     let peer = this.peers.get(message.client);
     if (message.selection === null) {
       // an update that waited for a revision must not bring it back
-      this.owner.connection.session!.presenceSeen.set(
+      this.session.presenceSeen.set(
         message.client,
         message.seq ??
           Math.max(
-            this.owner.connection.session!.presenceSeen.get(message.client) ||
-              0,
+            this.session.presenceSeen.get(message.client) || 0,
             pending === undefined ? 0 : pending.seq,
           ),
       );
-      this.owner.connection.session!.ahead.delete(message.client);
+      this.session.ahead.delete(message.client);
       if (this.peers.delete(message.client)) {
         this.schedulePeers();
       }
@@ -213,21 +217,18 @@ export class Presence extends Part<EditingMode> {
     if (peer !== undefined && message.base < peer.movedAt) {
       return true;
     }
-    if (message.base > this.owner.connection.session!.revision) {
+    if (message.base > this.session.revision) {
       // it overtook a transaction it was taken after
-      this.owner.connection.session!.ahead.set(message.client, message);
+      this.session.ahead.set(message.client, message);
       return true;
     }
-    const since = this.owner.connection.appliedSince(message.base);
+    const since = this.connection.appliedSince(message.base);
     if (peer === undefined) {
       peer = { client: message.client, movedAt: -1 } as PeerState;
       this.peers.set(message.client, peer);
     }
-    this.owner.connection.session!.presenceSeen.set(
-      message.client,
-      message.seq,
-    );
-    this.owner.connection.session!.ahead.delete(message.client);
+    this.session.presenceSeen.set(message.client, message.seq);
+    this.session.ahead.delete(message.client);
     peer.name = typeof message.name === "string" ? message.name : "";
     // the color goes into a stylesheet
     peer.color =
@@ -242,7 +243,7 @@ export class Presence extends Part<EditingMode> {
 
   /// Takes the presence updates that waited for the revision they name.
   takeAhead() {
-    const session = this.owner.connection.session;
+    const session = this.connection.session;
     if (session === null) {
       return;
     }

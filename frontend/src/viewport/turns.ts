@@ -9,6 +9,22 @@ import { Part, type Stop } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
 export class Turns extends Part<Viewport> {
+  private get fit() {
+    return this.owner.fit;
+  }
+
+  private get pageList() {
+    return this.owner.pageList;
+  }
+
+  private get pages() {
+    return this.owner.pages;
+  }
+
+  private get single() {
+    return this.owner.single;
+  }
+
   private reported: PageChangeDetail | null = null;
   private stopHash: Stop | null = null;
 
@@ -26,10 +42,10 @@ export class Turns extends Part<Viewport> {
       this.stopHash();
     }
     this.stopHash = this.context.timeout(() => {
-      if (this.owner.pages.currentPage === null) {
+      if (this.pages.currentPage === null) {
         return;
       }
-      const hash = `#page=${this.owner.pages.pageIndex(this.owner.pages.currentPage) + 1}`;
+      const hash = `#page=${this.pages.pageIndex(this.pages.currentPage) + 1}`;
       if (window.location.hash === hash) {
         return;
       }
@@ -43,10 +59,10 @@ export class Turns extends Part<Viewport> {
 
   private pageChanged() {
     const page =
-      this.owner.pages.currentPage === null
+      this.pages.currentPage === null
         ? null
-        : this.owner.pages.pageIndex(this.owner.pages.currentPage);
-    const count = this.owner.pageList.length;
+        : this.pages.pageIndex(this.pages.currentPage);
+    const count = this.pageList.length;
     if (this.reported?.page === page && this.reported.count === count) {
       return;
     }
@@ -60,29 +76,29 @@ export class Turns extends Part<Viewport> {
   // Makes @p page current: shown under `single`, and with @p scroll, scrolled
   // to its top.
   private turnTo(page: Element, scroll: boolean) {
-    this.owner.pages.mark(page);
+    this.pages.mark(page);
     // a settling run would scroll back to where the reader was, and what it
     // guards against would move @p page
     let late = this.owner.hold.shifting;
     this.owner.hold.taken();
     this.owner.chunks.showChunk(page);
-    if (this.owner.single) {
+    if (this.single) {
       [
-        this.owner.pageList[this.owner.pages.currentIndex - 1],
-        this.owner.pageList[this.owner.pages.currentIndex + 1],
+        this.pageList[this.pages.currentIndex - 1],
+        this.pageList[this.pages.currentIndex + 1],
       ].forEach((neighbour) => {
         if (neighbour !== undefined) {
           this.owner.chunks.load(neighbour);
         }
       });
       // a page of another size fits anew
-      if (this.owner.fit.measures && this.owner.fit.pinned === null) {
-        const before = this.owner.fit.fit;
-        this.owner.fit.refit();
-        if (this.owner.fit.fit !== before) {
-          this.owner.fit.zoomBody(this.owner.fit.applied());
+      if (this.fit.measures && this.fit.pinned === null) {
+        const before = this.fit.fit;
+        this.fit.refit();
+        if (this.fit.fit !== before) {
+          this.fit.zoomBody(this.fit.applied());
           late = true;
-          this.owner.fit.notify();
+          this.fit.notify();
         }
       }
     }
@@ -106,8 +122,8 @@ export class Turns extends Part<Viewport> {
   // Lays out the chunk that holds @p element, and under `single`, turns to its
   // page.
   showElement(element: Element) {
-    const page = this.owner.single ? element.closest(".odr-page") : null;
-    if (page !== null && page !== this.owner.pages.currentPage) {
+    const page = this.single ? element.closest(".odr-page") : null;
+    if (page !== null && page !== this.pages.currentPage) {
       this.turnTo(page, false);
     }
     this.owner.chunks.showChunk(element);
@@ -117,9 +133,9 @@ export class Turns extends Part<Viewport> {
   // that page, whatever the browser scrolls to in between.
   readPage(): Element | null {
     return this.owner.hold.restoring &&
-      this.owner.hold.held?.element === this.owner.pages.currentPage
-      ? this.owner.pages.currentPage
-      : this.owner.pages.topPage();
+      this.owner.hold.held?.element === this.pages.currentPage
+      ? this.pages.currentPage
+      : this.pages.topPage();
   }
 
   private readonly track = () => {
@@ -130,8 +146,8 @@ export class Turns extends Part<Viewport> {
     this.context.timeout(() => {
       this.tracking = false;
       const page = this.readPage();
-      if (page !== null && page !== this.owner.pages.currentPage) {
-        this.owner.pages.mark(page);
+      if (page !== null && page !== this.pages.currentPage) {
+        this.pages.mark(page);
         this.pageChanged();
       }
     }, 100);
@@ -140,32 +156,28 @@ export class Turns extends Part<Viewport> {
   // An insert, a removal, a move or their undo: a removed current page
   // hands over to the one now in its place, else the one before.
   private readonly refreshPages = () => {
-    const previous = this.owner.fit.applied();
-    this.owner.pages.markAlone();
-    this.owner.fit.paginationFit();
-    if (this.owner.fit.measures && this.owner.fit.pinned === null) {
-      this.owner.fit.refit();
+    const previous = this.fit.applied();
+    this.pages.markAlone();
+    this.fit.paginationFit();
+    if (this.fit.measures && this.fit.pinned === null) {
+      this.fit.refit();
     }
     // Ordinary edits must not restart scroll restoration at an unchanged fit.
-    if (Math.abs(this.owner.fit.applied() - previous) > 0.000001) {
+    if (Math.abs(this.fit.applied() - previous) > 0.000001) {
       this.owner.hold.apply(this.owner.hold.anchor());
     }
     if (
-      this.owner.pages.wantedPage !== null &&
-      (this.owner.pageList[this.owner.pages.wantedPage] ||
-        !this.owner.pages.paginating())
+      this.pages.wantedPage !== null &&
+      (this.pageList[this.pages.wantedPage] || !this.pages.paginating())
     ) {
-      const index = Math.min(
-        this.owner.pages.wantedPage,
-        this.owner.pageList.length - 1,
-      );
-      this.owner.pages.want(null);
+      const index = Math.min(this.pages.wantedPage, this.pageList.length - 1);
+      this.pages.want(null);
       if (index >= 0 && this.owner.seeker.seeking === null) {
-        this.turnTo(this.owner.pageList[index], true);
+        this.turnTo(this.pageList[index], true);
         return;
       }
     }
-    if (this.owner.pages.keepCurrent()) {
+    if (this.pages.keepCurrent()) {
       this.pageChanged();
     }
   };
@@ -203,14 +215,14 @@ export class Turns extends Part<Viewport> {
       if (same) {
         return;
       }
-      if (page !== this.owner.pages.currentPage) {
+      if (page !== this.pages.currentPage) {
         this.turnTo(page, true);
       }
     });
   }
 
   private startKeys() {
-    if (this.owner.single && this.context.takesKeys("navigation")) {
+    if (this.single && this.context.takesKeys("navigation")) {
       this.context.listenToKeys((event) => {
         const target = event.target as HTMLElement | null;
         if (
@@ -219,14 +231,14 @@ export class Turns extends Part<Viewport> {
           event.ctrlKey ||
           event.metaKey ||
           event.shiftKey ||
-          this.owner.pages.currentPage === null ||
+          this.pages.currentPage === null ||
           (target !== null &&
             (target.isContentEditable ||
               /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName)))
         ) {
           return;
         }
-        const index = this.owner.pages.pageIndex(this.owner.pages.currentPage);
+        const index = this.pages.pageIndex(this.pages.currentPage);
         let next: number;
         switch (event.key) {
           case "ArrowRight":
@@ -241,9 +253,9 @@ export class Turns extends Part<Viewport> {
             next = 0;
             break;
           case "End":
-            next = this.owner.pages.paginating()
+            next = this.pages.paginating()
               ? Number.MAX_SAFE_INTEGER
-              : this.owner.pageList.length - 1;
+              : this.pageList.length - 1;
             break;
           default:
             return;
@@ -256,35 +268,32 @@ export class Turns extends Part<Viewport> {
   }
 
   startTurns() {
-    if (
-      this.owner.paginationRoot === null &&
-      this.owner.pageList.length === 0
-    ) {
+    if (this.owner.paginationRoot === null && this.pageList.length === 0) {
       return;
     }
     this.reported = {
       page:
-        this.owner.pages.currentPage === null
+        this.pages.currentPage === null
           ? null
-          : this.owner.pages.pageIndex(this.owner.pages.currentPage),
-      count: this.owner.pageList.length,
+          : this.pages.pageIndex(this.pages.currentPage),
+      count: this.pageList.length,
     };
     this.context.dispatch("odr-page-change", this.reported);
     // under `single`, loads the neighbours of the page it opens at
     if (
-      this.owner.pages.currentPage !== null &&
-      (this.owner.single || this.owner.pages.opening !== null)
+      this.pages.currentPage !== null &&
+      (this.single || this.pages.opening !== null)
     ) {
-      this.turnTo(this.owner.pages.currentPage, !this.owner.single);
+      this.turnTo(this.pages.currentPage, !this.single);
     }
-    if (!this.owner.single) {
+    if (!this.single) {
       this.context.port.onScroll(this.track);
     }
     this.context.listen(window, "hashchange", () => {
       const index = hashedIndex(this.owner.hash());
       if (
         index !== null &&
-        index !== this.owner.pages.pageIndex(this.owner.pages.currentPage)
+        index !== this.pages.pageIndex(this.pages.currentPage)
       ) {
         this.api.setPage(index);
       }
@@ -302,15 +311,12 @@ export class Turns extends Part<Viewport> {
       "odr-pages-change",
       this.refreshPages,
     );
-    if (this.owner.single && this.owner.paginationRoot !== null) {
+    if (this.single && this.owner.paginationRoot !== null) {
       this.followCaret();
     }
-    if (
-      typeof MutationObserver === "function" &&
-      this.owner.pageList.length > 0
-    ) {
+    if (typeof MutationObserver === "function" && this.pageList.length > 0) {
       const observer = new MutationObserver(this.refreshPages);
-      observer.observe(this.owner.pageList[0].parentNode!, { childList: true });
+      observer.observe(this.pageList[0].parentNode!, { childList: true });
       this.context.own(() => observer.disconnect());
     }
     this.startKeys();
@@ -318,11 +324,7 @@ export class Turns extends Part<Viewport> {
 
   // under `continuous`, a page that pagination has yet to reach
   askForHashedPage() {
-    if (
-      !this.owner.single &&
-      this.owner.pageList.length === 0 &&
-      this.owner.pages.paginating()
-    ) {
+    if (!this.single && this.pageList.length === 0 && this.pages.paginating()) {
       const hashed = hashedIndex(this.owner.hash());
       if (hashed !== null && hashed > 0) {
         this.api.setPage(hashed);
@@ -331,15 +333,13 @@ export class Turns extends Part<Viewport> {
   }
 
   start() {
-    this.api.getPageCount = () => this.owner.pageList.length;
+    this.api.getPageCount = () => this.pageList.length;
 
     // The shown page under `single`, the one at the top of the viewport under
     // `continuous`; null without pages.
     this.api.getPage = () => {
-      const page = this.owner.single
-        ? this.owner.pages.currentPage
-        : this.readPage();
-      return page === null ? null : this.owner.pages.pageIndex(page);
+      const page = this.single ? this.pages.currentPage : this.readPage();
+      return page === null ? null : this.pages.pageIndex(page);
     };
 
     // False for an index that names no page. A page that text pagination has yet
@@ -353,22 +353,22 @@ export class Turns extends Part<Viewport> {
       ) {
         return false;
       }
-      const page = this.owner.pageList[index];
+      const page = this.pageList[index];
       if (page === undefined) {
-        if (!this.owner.pages.paginating()) {
+        if (!this.pages.paginating()) {
           return false;
         }
         this.owner.seeker.endSeek();
-        if (this.owner.single) {
-          this.owner.pages.want(index);
+        if (this.single) {
+          this.pages.want(index);
         } else {
           this.owner.seeker.seekTo({ page: index }, null, defaultTimeout, null);
         }
         return true;
       }
       this.owner.seeker.endSeek();
-      if (this.owner.pages.wantedPage !== null) {
-        this.owner.pages.want(null);
+      if (this.pages.wantedPage !== null) {
+        this.pages.want(null);
       }
       this.turnTo(page, true);
       return true;

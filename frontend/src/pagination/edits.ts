@@ -14,6 +14,10 @@ export interface ChangeRecord {
 }
 
 export class Edits extends Part<Pagination> {
+  private get flow() {
+    return this.owner.flow;
+  }
+
   /// With @p change, a change of style to make once the reading position is
   /// taken.
   readonly update = (
@@ -28,7 +32,7 @@ export class Edits extends Part<Pagination> {
       this.owner.passes.layOut();
       return;
     }
-    if (!this.owner.flow.active || !records.length) {
+    if (!this.flow.active || !records.length) {
       this.owner.passes.schedule();
       return;
     }
@@ -41,7 +45,7 @@ export class Edits extends Part<Pagination> {
     this.owner.column.style.minHeight = `${this.owner.column.offsetHeight}px`;
     this.owner.passes.pause();
     const changed = new Set<Item>();
-    const old = this.owner.flow.queue;
+    const old = this.flow.queue;
     const next = this.owner.source.collect();
     const nextSet = new Set(next);
     let earliest = old.length;
@@ -99,7 +103,7 @@ export class Edits extends Part<Pagination> {
         break;
       }
     }
-    let pageIndex = this.owner.flow.pages.length - 1;
+    let pageIndex = this.flow.pages.length - 1;
     if (old[earliest]?.views.length) {
       const affected = old[earliest];
       let firstView = affected.views[0];
@@ -122,43 +126,41 @@ export class Edits extends Part<Pagination> {
         }
       }
       const first = firstView.closest(".odr-pagination-page");
-      pageIndex = this.owner.flow.pages.findIndex((p) => p.node === first);
+      pageIndex = this.flow.pages.findIndex((p) => p.node === first);
     }
     // A smaller block may now fit in the unused space on the preceding page.
     pageIndex = Math.max(0, pageIndex - 1);
     while (
       pageIndex > 0 &&
-      !next.includes(this.owner.flow.pages[pageIndex].checkpoint.item)
+      !next.includes(this.flow.pages[pageIndex].checkpoint.item)
     ) {
       --pageIndex;
     }
     // The first page starts at the first block, which may be a new one.
     const checkpoint =
       pageIndex > 0
-        ? this.owner.flow.pages[pageIndex].checkpoint
+        ? this.flow.pages[pageIndex].checkpoint
         : { item: next[0], offset: 0, pendingBreak: false };
-    this.owner.flow.restartKey =
-      pageIndex > 0 ? this.owner.flow.pages[pageIndex].layout : "root";
-    this.owner.flow.index = Math.max(0, next.indexOf(checkpoint.item));
-    this.owner.flow.replacingPages = this.owner.flow.pages.length - pageIndex;
-    this.owner.flow.pages.splice(pageIndex).forEach((p) => {
+    this.flow.restartKey =
+      pageIndex > 0 ? this.flow.pages[pageIndex].layout : "root";
+    this.flow.index = Math.max(0, next.indexOf(checkpoint.item));
+    this.flow.replacingPages = this.flow.pages.length - pageIndex;
+    this.flow.pages.splice(pageIndex).forEach((p) => {
       p.node.remove();
     });
-    this.owner.flow.oversized = this.owner.flow.pages.filter(
-      (p) => p.oversized,
-    ).length;
+    this.flow.oversized = this.flow.pages.filter((p) => p.oversized).length;
     old.forEach((item) => {
       item.views = item.views.filter((n) => n.isConnected);
       if (!nextSet.has(item)) {
         this.owner.tails.dropTail(item);
       }
     });
-    this.owner.flow.queue = next;
-    this.owner.flow.current = null;
-    this.owner.flow.pendingBreak = checkpoint.pendingBreak;
-    for (let j = this.owner.flow.index; j < this.owner.flow.queue.length; ++j) {
-      const item = this.owner.flow.queue[j];
-      const offset = j === this.owner.flow.index ? checkpoint.offset : 0;
+    this.flow.queue = next;
+    this.flow.current = null;
+    this.flow.pendingBreak = checkpoint.pendingBreak;
+    for (let j = this.flow.index; j < this.flow.queue.length; ++j) {
+      const item = this.flow.queue[j];
+      const offset = j === this.flow.index ? checkpoint.offset : 0;
       item.needsPage = false;
       item.after = undefined;
       if (changed.has(item) || !item.map) {

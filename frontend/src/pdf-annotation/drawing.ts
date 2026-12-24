@@ -9,6 +9,10 @@ import { Part } from "../lifecycle.ts";
 import type { Annotations } from "./annotations.ts";
 
 export class Drawing extends Part<Annotations> {
+  private get live() {
+    return this.owner.live;
+  }
+
   inkTakes(event: PointerEvent): boolean {
     return (
       this.owner.tools.options.inkPointerTypes === null ||
@@ -17,7 +21,7 @@ export class Drawing extends Part<Annotations> {
   }
 
   startStroke(page: HTMLElement, p: Point, pointer: number) {
-    this.owner.live.stroke = {
+    this.live.stroke = {
       id: this.owner.history.newId(),
       page: +page.getAttribute("data-odr-page")!,
       type: "ink",
@@ -25,22 +29,19 @@ export class Drawing extends Part<Annotations> {
       color: this.owner.tools.color.slice() as AnnotationColor,
       width: this.owner.tools.width,
     };
-    this.owner.history.add(this.owner.live.stroke);
-    this.owner.live.pointer = pointer;
-    this.owner.live.data = `M ${p[0]} ${p[1]}`;
-    this.owner.live.node = this.owner.overlay.draw(this.owner.live.stroke);
+    this.owner.history.add(this.live.stroke);
+    this.live.pointer = pointer;
+    this.live.data = `M ${p[0]} ${p[1]}`;
+    this.live.node = this.owner.overlay.draw(this.live.stroke);
     page.setPointerCapture(pointer);
   }
 
   moveStroke(event: PointerEvent) {
-    if (
-      !this.owner.live.stroke ||
-      event.pointerId !== this.owner.live.pointer
-    ) {
+    if (!this.live.stroke || event.pointerId !== this.live.pointer) {
       return;
     }
-    const page = this.owner.pageBoxes.pageOf(this.owner.live.stroke.page)!;
-    const points = this.owner.live.stroke.strokes[0];
+    const page = this.owner.pageBoxes.pageOf(this.live.stroke.page)!;
+    const points = this.live.stroke.strokes[0];
     // a synthetic event coalesces none, and is its own sample
     let samples =
       typeof event.getCoalescedEvents === "function"
@@ -62,36 +63,36 @@ export class Drawing extends Part<Annotations> {
         continue;
       }
       points.push(p[0], p[1]);
-      this.owner.live.data += ` L ${p[0]} ${p[1]}`;
+      this.live.data += ` L ${p[0]} ${p[1]}`;
       appended = true;
     }
     if (appended) {
-      this.owner.live.scheduleFlush();
+      this.live.scheduleFlush();
     }
   }
 
   endStroke(event: PointerEvent) {
-    if (!this.owner.live.stroke) {
+    if (!this.live.stroke) {
       return;
     }
     if (event.type === "pointerup") {
       this.moveStroke(event);
     }
-    const points = this.owner.live.stroke.strokes[0];
+    const points = this.live.stroke.strokes[0];
     if (points.length < 4) {
       // a tap with no drag leaves a dot, which is a legitimate mark
       points.push(points[0], points[1]);
-      this.owner.live.data += ` L ${points[0]} ${points[1]}`;
+      this.live.data += ` L ${points[0]} ${points[1]}`;
     }
-    this.owner.live.flushStroke();
-    this.owner.live.stroke = null;
-    this.owner.live.node = null;
-    this.owner.live.pointer = null;
+    this.live.flushStroke();
+    this.live.stroke = null;
+    this.live.node = null;
+    this.live.pointer = null;
     this.owner.events.changed();
   }
 
   startErasing(page: HTMLElement, p: Point, pointer: number) {
-    this.owner.live.erasing = {
+    this.live.erasing = {
       page,
       pointer,
       at: p,
@@ -103,7 +104,7 @@ export class Drawing extends Part<Annotations> {
   }
 
   moveEraser(event: PointerEvent) {
-    const page = this.owner.live.erasing!.page;
+    const page = this.live.erasing!.page;
     const scale = this.owner.pageBoxes.layoutScale(page);
     this.eraseTo(toBox(page, event.clientX * scale, event.clientY * scale));
   }
@@ -112,7 +113,7 @@ export class Drawing extends Part<Annotations> {
     if (event.type === "pointerup") {
       this.moveEraser(event);
     }
-    this.owner.live.erasing = null;
+    this.live.erasing = null;
     this.owner.events.changed();
   }
 
@@ -120,13 +121,13 @@ export class Drawing extends Part<Annotations> {
   /// file's too; a gesture is one step of the history however many it takes.
   private eraseTo(to: Point) {
     const reach = this.owner.tools.options.eraserWidth / 2;
-    const from = this.owner.live.erasing!.at;
-    const index = +this.owner.live.erasing!.page.getAttribute("data-odr-page")!;
-    this.owner.live.erasing!.at = to;
+    const from = this.live.erasing!.at;
+    const index = +this.live.erasing!.page.getAttribute("data-odr-page")!;
+    this.live.erasing!.at = to;
     let left: Entry[] = this.owner.history.pending.filter(
       (a) => !isMark(a) || a.page !== index || !touches(a, from, to, reach),
     );
-    const taken = this.owner.live.erasing!.saved.filter((a) =>
+    const taken = this.live.erasing!.saved.filter((a) =>
       touches(a, from, to, reach),
     );
     if (
@@ -135,15 +136,15 @@ export class Drawing extends Part<Annotations> {
     ) {
       return;
     }
-    this.owner.live.erasing!.saved = this.owner.live.erasing!.saved.filter(
+    this.live.erasing!.saved = this.live.erasing!.saved.filter(
       (a) => !taken.includes(a),
     );
     left = left.concat(taken.map(this.owner.history.erasure));
-    if (this.owner.live.erasing!.erased) {
+    if (this.live.erasing!.erased) {
       this.owner.history.amend(left);
     } else {
       this.owner.history.commit(left);
-      this.owner.live.erasing!.erased = true;
+      this.live.erasing!.erased = true;
     }
     this.owner.redraw.redraw();
   }
