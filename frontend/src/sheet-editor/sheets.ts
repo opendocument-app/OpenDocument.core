@@ -225,7 +225,7 @@ export class Sheets extends Part<SheetEditing> {
       const op: Op = { op: kind };
       if (kind === "insertSheet") {
         op.index = request.index ?? current.index() + 1;
-        op.name = request.name;
+        op.name = request.name ?? undefined;
       } else {
         op.sheet = request.sheet ?? current.index();
         op.index = request.index;

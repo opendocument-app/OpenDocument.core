@@ -231,7 +231,7 @@
 
       caretIn(document.querySelector('x-p[data-odr-id="5"]'));
       check("without a page, on the selected one",
-        odr.editing.insertTextBox({ x: "1in", y: "1in", width: "2in", height: "1in" }) === true &&
+        odr.editing.insertTextBox({ page: null, x: "1in", y: "1in", width: "2in", height: "1in" }) === true &&
           ops()[5].page === 2, ops()[5]);
       [
         { page: 0, x: "10%", y: "0cm", width: "1cm", height: "1cm" },
@@ -268,7 +268,7 @@
       check("redo moves it again", slides()[3] === order[0] && ops().length === count + 1);
       caretIn(document.querySelector('x-p[data-odr-id="5"]'));
       check("without a page, the selected one moves",
-        odr.editing.moveSlide({ index: 2 }) === true && pageOf(slides()[2]) === 2 &&
+        odr.editing.moveSlide({ page: null, index: 2, by: null }) === true && pageOf(slides()[2]) === 2 &&
           ops()[count + 1].page === 2, ops()[count + 1]);
       check("to where it is, nothing is logged",
         odr.editing.moveSlide({ page: 0, index: 0 }) === true && ops().length === count + 2);
@@ -287,7 +287,7 @@
           ops()[count].index === 3, ops()[count]);
       odr.editing.undo();
       check("also towards the first",
-        odr.editing.moveSlide({ page: 2, by: -1 }) === true && slides()[1] === order[2]);
+        odr.editing.moveSlide({ page: 2, index: null, by: -1 }) === true && slides()[1] === order[2]);
       odr.editing.undo();
       check("but not past it",
         odr.editing.moveSlide({ page: 0, by: -1 }) === false && ops().length === count);
@@ -307,7 +307,7 @@
       check("redo takes it again", slides().length === 3 && ops().length === count + 1);
       caretIn(document.querySelector('x-p[data-odr-id="5"]'));
       check("without a page, the selected one goes",
-        odr.editing.removeSlide() === true &&
+        odr.editing.removeSlide({ page: null }) === true &&
           document.querySelector('[data-odr-page="2"]') === null &&
           ops()[count + 1].page === 2, ops()[count + 1]);
       before = refusals.length;

@@ -93,7 +93,7 @@
       odr.editing.enable();
 
       note("an insert");
-      check("goes after the sheet shown", odr.editing.insertSheet() === true && names() === "one Sheet3 two", names());
+      check("goes after the sheet shown", odr.editing.insertSheet({ index: null, name: null }) === true && names() === "one Sheet3 two", names());
       check("and shows", odr.sheet === odr.sheets[1] && odr.getPage() === 1, odr.getPage());
       write("new");
       check("a cell of it can be written", odr.sheet.cellAt(0, 0).textContent === "new");

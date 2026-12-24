@@ -163,11 +163,12 @@ export class Pictures extends Part<TextEditor> {
       height: request.height,
     };
 
-    if (request.page !== undefined || this.owner.model.pages().length > 0) {
+    const index = request.page ?? null;
+    if (index !== null || this.owner.model.pages().length > 0) {
       const page =
-        request.page === undefined
+        index === null
           ? this.owner.gestures.gesturePage()
-          : this.owner.model.pages()[request.page];
+          : this.owner.model.pages()[index];
       if (page === null || page === undefined) {
         this.parts.editing.refuse("unsupportedEdit", detail);
         return false;

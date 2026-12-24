@@ -445,6 +445,20 @@
 
         reset();
         caret(byId(10).firstChild, 0);
+        odr.editing.insertTable({ rows: 2, columns: 2 });
+        table = byId(ops()[0].id);
+        table.rows[0].cells[1].rowSpan = 2;
+        table.rows[1].replaceChildren();
+        caret(byId(ops()[0].paragraphs[0]), 0);
+        check(
+          "a table whose rows leave a hole refuses",
+          odr.editing.insertTableRow({ after: true }) === false &&
+            refusals.join() === "unsupportedEdit",
+          refusals
+        );
+
+        reset();
+        caret(byId(10).firstChild, 0);
         odr.editing.insertTable({ rows: 1, columns: 2 });
         table = byId(ops()[0].id);
         var first = byId(ops()[0].paragraphs[0]);

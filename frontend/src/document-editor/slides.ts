@@ -285,11 +285,10 @@ export class Slides extends Part<TextEditor> {
     if (this.slideTemplates().length === 0) {
       return null;
     }
+    const page = request.page ?? null;
     const slide =
-      request.page === undefined
-        ? this.gestures.gesturePage()
-        : this.model.pages()[request.page];
-    return slide === undefined ? null : slide;
+      page === null ? this.gestures.gesturePage() : this.model.pages()[page];
+    return slide ?? null;
   }
 
   /// Removes the @p page -th slide, else `gesturePage`.
@@ -330,8 +329,9 @@ export class Slides extends Part<TextEditor> {
       page: request.page ?? null,
       index: request.index ?? null,
     };
-    if (request.by !== undefined) {
-      detail.by = request.by;
+    const by = request.by ?? null;
+    if (by !== null) {
+      detail.by = by;
     }
     if (!this.gestures.structureAllowed(detail)) {
       return false;
@@ -339,10 +339,10 @@ export class Slides extends Part<TextEditor> {
     const slide = this.slideOf(request);
     const all: (HTMLElement | null)[] = this.model.pages();
     const from = all.indexOf(slide);
-    const index = request.by === undefined ? request.index : from + request.by;
+    const index = by === null ? request.index : from + by;
     if (
       slide === null ||
-      (request.by !== undefined && request.index !== undefined) ||
+      (by !== null && detail.index !== null) ||
       typeof index !== "number" ||
       index < 0 ||
       index >= all.length ||
@@ -377,12 +377,12 @@ export class Slides extends Part<TextEditor> {
       return false;
     }
     const page =
-      request.page === undefined
+      detail.page === null
         ? this.gestures.gesturePage()
-        : this.model.pages()[request.page];
+        : this.model.pages()[detail.page];
     const template = this.context.find("template.odr-text-box-template");
     const placed = (["x", "y", "width", "height"] as const).some(
-      (key) => request[key] !== undefined,
+      (key) => (request[key] ?? null) !== null,
     );
     const box = placed || !page ? request : defaultBox(page);
     const lengths = [box.x, box.y, box.width, box.height];

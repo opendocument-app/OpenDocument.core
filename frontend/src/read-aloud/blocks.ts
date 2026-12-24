@@ -10,10 +10,10 @@ import type { ReadAloud } from "./read-aloud.ts";
 const CHUNK_TIMEOUT = 10000;
 
 // what the renderer writes where the document describes no picture
-const PLACEHOLDERS: Record<string, boolean> = {
-  "Error: image not found or unsupported": true,
-  "external image not loaded": true,
-};
+const PLACEHOLDERS = new Set([
+  "Error: image not found or unsupported",
+  "external image not loaded",
+]);
 
 const MARGINALS =
   ".odr-page-header, .odr-page-footer, .odr-pagination-header, .odr-pagination-footer";
@@ -41,7 +41,7 @@ export function atom(element: Element) {
   }
   if (element.nodeName === "IMG") {
     const alt = (element.getAttribute("alt") || "").trim();
-    return alt === "" || PLACEHOLDERS[alt] ? null : ` ${alt} `;
+    return alt === "" || PLACEHOLDERS.has(alt) ? null : ` ${alt} `;
   }
   return null;
 }
