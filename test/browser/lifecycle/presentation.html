@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>presentation lifecycle checks</title>
+    <script>
+      window.odr = { autoStart: false };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="viewport.js"></script>
+    <script src="presentation.js"></script>
+    <script>
+      function slides(name) {
+        return rootOf(
+          '<div class="odr-pages">' +
+            [1, 2].map(function (n) {
+              return '<div class="odr-page" style="width: 200px; height: 100px;">' + name + " " + n + "</div>";
+            }).join("") + "</div>",
+        );
+      }
+      function shows() {
+        return document.querySelectorAll(".odr-presentation").length;
+      }
+      function key(name) {
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("a show", {
+          root: slides("some"),
+          offers: ["presentation"],
+          use: async function (api) {
+            check("starts", api.presentation.start(0) && shows() === 1);
+            await wait(50);
+            key("ArrowRight");
+            await wait(50);
+            check("takes the keys", api.presentation.state().slide === 1, api.presentation.state());
+          },
+        });
+        check("destroy ends the show", shows() === 0);
+
+        await lifecycle("a show that stopped", {
+          root: slides("other"),
+          offers: ["presentation"],
+          use: async function (api) {
+            api.presentation.start(1);
+            await wait(50);
+            check("stops", api.presentation.stop() && shows() === 0);
+          },
+        });
+
+        slides("first");
+        var second = slides("second");
+        var context = create(second);
+        context.api.presentation.start();
+        await wait(50);
+        check("shows the slides of its document", /second 1/.test(document.querySelector(".odr-presentation").textContent));
+        context.destroy();
+      });
+    </script>
+  </body>
+</html>

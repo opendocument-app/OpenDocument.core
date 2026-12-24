@@ -21,3 +21,5 @@ it does so again on the same root.
 - `pdf-annotation.html`: `pdf-annotation.js`, with marks, page ops and a stroke
   under way.
 - `plaintext.html`: `text.js`, and two documents side by side.
+- `read-aloud.html`: `read-aloud.js`, with two documents read at once.
+- `presentation.html`: `presentation.js`, with a show that runs on destroy.

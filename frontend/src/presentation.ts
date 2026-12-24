@@ -3,7 +3,9 @@
 // zoom, edits and selection stay as they are.
 
 import type { PresentationState } from "../page-api";
-import { odr } from "./odr.ts";
+import { Installed } from "./lifecycle.ts";
+import type { Stop } from "./lifecycle.ts";
+import { define } from "./odr.ts";
 
 type Direction = "left" | "right" | "up" | "down";
 
@@ -29,75 +31,6 @@ interface BuildEffect {
 interface Build {
   target: HTMLElement;
   list: BuildEffect[];
-}
-
-const pages = document.getElementsByClassName("odr-page");
-
-let overlay: HTMLElement | null = null;
-let shown: HTMLElement | null = null;
-let index = -1;
-// the shown slide's builds: how many clicks they take, how many are played,
-// and each target with its list
-let steps = 0;
-let stepped = 0;
-let builds: Build[] = [];
-// the seconds after which the shown slide goes on by itself, or null
-let advance: number | null = null;
-
-// @p playing is how long the builds of the step take, which go first.
-function arm(playing: number) {
-  if (advance !== null)
-    timer = setTimeout(
-      () => {
-        step(1);
-      },
-      Math.max(advance, playing) * 1000,
-    );
-}
-let showing: object | null = null;
-let overflow = "";
-
-function shows(i: number): boolean {
-  return pages[i] !== undefined && !pages[i].hasAttribute("data-odr-hidden");
-}
-
-// The slide a show reaches from @p i going @p direction, @p i itself if it
-// is not hidden; -1 past either end.
-function reach(i: number, direction: number): number {
-  while (pages[i] !== undefined && !shows(i)) i += direction;
-  return pages[i] === undefined ? -1 : i;
-}
-
-function state(): PresentationState | null {
-  return overlay === null
-    ? null
-    : { running: true, slide: index, step: stepped, steps };
-}
-
-function changed() {
-  if (typeof odr.onPresentationChange === "function")
-    odr.onPresentationChange(state() || { running: false });
-}
-
-// The slide's box, fitted to the window and centred; each shown slide is a
-// layer in it, which a transition moves.
-let screen: HTMLElement | null = null;
-let current: HTMLElement | null = null;
-let timer = 0;
-
-function fit() {
-  if (shown === null) return;
-  const width = shown.offsetWidth;
-  const height = shown.offsetHeight;
-  const scale = Math.min(
-    window.innerWidth / width,
-    window.innerHeight / height,
-  );
-  screen!.style.width = `${width * scale}px`;
-  screen!.style.height = `${height * scale}px`;
-  const layers = screen!.children;
-  for (let i = 0; i < layers.length; ++i)
-    (layers[i].firstChild as HTMLElement).style.transform = `scale(${scale})`;
 }
 
 // A copy of @p page that no script of the view takes for one of its own.
@@ -136,6 +69,7 @@ const offsets = {
   up: ["0", "-100%"],
   down: ["0", "100%"],
 };
+
 // what a wipe has not uncovered yet, as it moves each way
 const wipes = {
   left: "inset(0 0 0 100%)",
@@ -144,98 +78,12 @@ const wipes = {
   down: "inset(0 0 100% 0)",
 };
 
-// What plays now. Chrome before 84, which Android 8 to 11 ship, has neither
-// `getAnimations` nor `finished`.
-const playing: Animation[] = [];
-
-// Resolves once the animation ends, or is ended.
-function animate(
-  element: Element,
-  keyframes: Keyframe[],
-  timing: KeyframeAnimationOptions,
-): Promise<void> {
-  const animation = element.animate(keyframes, timing);
-  playing.push(animation);
-  return new Promise((resolve) => {
-    animation.onfinish = animation.oncancel = function () {
-      const i = playing.indexOf(animation);
-      if (i >= 0) playing.splice(i, 1);
-      resolve();
-    };
-  });
-}
-
-// Plays @p transition from the layer @p from to @p to; resolves at its end.
-function play(
-  transition: Transition,
-  from: HTMLElement,
-  to: HTMLElement,
-): Promise<void[]> {
-  const timing = {
-    duration: transition.duration * 1000,
-    easing: "ease-in-out",
-  };
-  const to_ = offsets[transition.direction!] || offsets.left;
-  const shift = `translate(${to_[0]},${to_[1]})`;
-  const back = `translate(${negate(to_[0])},${negate(to_[1])})`;
-  const ends: Promise<void>[] = [];
-  function move(layer: HTMLElement, keyframes: Keyframe[]) {
-    ends.push(animate(layer, keyframes, timing));
-  }
-  switch (transition.effect) {
-    case "fade":
-      move(to, [{ opacity: 0 }, { opacity: 1 }]);
-      break;
-    case "push":
-      move(to, [{ transform: back }, { transform: "none" }]);
-      move(from, [{ transform: "none" }, { transform: shift }]);
-      break;
-    case "cover":
-      move(to, [{ transform: back }, { transform: "none" }]);
-      break;
-    case "uncover":
-      screen!.appendChild(from);
-      move(from, [{ transform: "none" }, { transform: shift }]);
-      break;
-    case "wipe":
-      move(to, [
-        { clipPath: wipes[transition.direction!] || wipes.left },
-        { clipPath: "inset(0)" },
-      ]);
-      break;
-    case "split":
-      move(to, [{ clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0)" }]);
-      break;
-    case "zoom":
-      move(to, [
-        { transform: "scale(0)", opacity: 0 },
-        { transform: "none", opacity: 1 },
-      ]);
-      break;
-  }
-  return Promise.all(ends);
-}
-
 function negate(offset: string): string {
   return offset === "0"
     ? "0"
     : offset.charAt(0) === "-"
       ? offset.slice(1)
       : `-${offset}`;
-}
-
-// Ends what the last slide still plays, so a quick step does not wait, and
-// leaves only its layer.
-function settle() {
-  clearTimeout(timer);
-  timer = 0;
-  if (screen === null) return;
-  playing.splice(0).forEach((animation) => {
-    animation.finish();
-  });
-  Array.from(screen.children).forEach((layer) => {
-    if (layer !== current) layer.remove();
-  });
 }
 
 function still(): boolean {
@@ -255,194 +103,12 @@ function buildsOf(layer: Element): Build[] {
   );
 }
 
-// Shows each target as it is once step @p last has played; -1 is before
-// the slide's own builds.
-function arrange(last: number) {
-  builds.forEach((build) => {
-    let visible: boolean | null = null;
-    build.list.forEach((animation) => {
-      if (animation.kind === "emphasis") return;
-      if (visible === null) visible = animation.kind !== "entrance";
-      if (animation.step <= last) visible = animation.kind === "entrance";
-    });
-    build.target.style.visibility = visible === false ? "hidden" : "";
-  });
-}
-
 const opposite: Record<Direction, Direction> = {
   left: "right",
   right: "left",
   up: "down",
   down: "up",
 };
-
-// The keyframes that bring a target in by @p effect going @p direction.
-function entrance(
-  effect: string,
-  direction: Direction | undefined,
-): Keyframe[] | null {
-  const width = shown!.offsetWidth;
-  const height = shown!.offsetHeight;
-  const away = {
-    left: `${width}px 0`,
-    right: `${-width}px 0`,
-    up: `0 ${height}px`,
-    down: `0 ${-height}px`,
-  };
-  switch (effect) {
-    case "fade":
-      return [{ opacity: 0 }, { opacity: 1 }];
-    case "fly":
-      return [{ translate: away[direction!] || away.up }, { translate: "0 0" }];
-    case "wipe":
-      return [
-        { clipPath: wipes[direction!] || wipes.right },
-        { clipPath: "inset(0)" },
-      ];
-    case "split":
-      return [{ clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0)" }];
-    case "zoom":
-      return [{ scale: "0" }, { scale: "1" }];
-  }
-  return null;
-}
-
-// Plays the builds of step @p n, and leaves the slide as it is after it.
-// Answers the seconds they take.
-function build(n: number): number {
-  let seconds = 0;
-  arrange(n);
-  if (still()) return seconds;
-  builds.forEach((build) => {
-    build.list.forEach((animation) => {
-      if (animation.step !== n || animation.kind === "emphasis") return;
-      const exit = animation.kind === "exit";
-      let keyframes = entrance(
-        animation.effect,
-        exit ? opposite[animation.direction!] : animation.direction,
-      );
-      if (keyframes === null) {
-        keyframes = [{ visibility: "hidden" }, { visibility: "visible" }];
-      } else {
-        keyframes.forEach((keyframe) => {
-          keyframe.visibility = "visible";
-        });
-      }
-      if (exit) keyframes.reverse();
-      seconds = Math.max(seconds, animation.delay + animation.duration);
-      animate(build.target, keyframes, {
-        duration: Math.max(animation.duration * 1000, 1),
-        delay: animation.delay * 1000,
-        easing: "ease-out",
-        // an entrance waits unseen for its delay, an exit seen
-        fill: "backwards",
-      });
-    });
-  });
-  return seconds;
-}
-
-// Shows slide @p i; going on, with the transition it comes in by, else, at
-// its end, every build played.
-function show(i: number, forward?: boolean, end?: boolean): Promise<void> {
-  settle();
-  index = i;
-  steps = stepped = 0;
-  builds = [];
-  const page = pages[i];
-  // the view follows, so stopping leaves it at the slide shown last
-  if (typeof odr.setPage === "function") odr.setPage(i);
-  const token = (showing = {});
-  const ready =
-    odr.chunks && typeof odr.chunks.load === "function"
-      ? odr.chunks.load(page)
-      : Promise.resolve();
-  return ready
-    .catch(() => {})
-    .then(() => {
-      if (showing !== token || overlay === null) return;
-      settle();
-      const from = current;
-      const to = (current = copy(page));
-      shown = to.firstChild as HTMLElement;
-      builds = buildsOf(to);
-      steps = Number(page.getAttribute("data-odr-steps")) || 0;
-      stepped = end ? steps : 0;
-      arrange(end ? steps : -1);
-      screen!.appendChild(to);
-      fit();
-      changed();
-      const transition = transitionOf(page);
-      advance =
-        transition !== null && typeof transition.after === "number"
-          ? transition.after
-          : null;
-      const played =
-        forward && from !== null && transition !== null && !still()
-          ? play(transition, from, to)
-          : Promise.resolve();
-      return played.then(() => {
-        if (showing !== token || overlay === null) return;
-        settle();
-        arm(end ? 0 : build(0));
-      });
-    });
-}
-
-// A build on or back, else the next or the last slide, which going back
-// shows with its builds played.
-function step(direction: number): boolean {
-  if (overlay === null) return false;
-  const to = stepped + direction;
-  if (to >= 0 && to <= steps) {
-    // A transition finishing now must not replay step 0 over this step.
-    showing = {};
-    settle();
-    stepped = to;
-    if (direction > 0) {
-      arm(build(to));
-    } else arrange(to);
-    changed();
-    return true;
-  }
-  const next = reach(index + direction, direction);
-  if (next < 0) return false;
-  show(next, direction > 0, direction < 0);
-  return true;
-}
-
-function onKey(event: KeyboardEvent) {
-  if (overlay === null || event.altKey || event.ctrlKey || event.metaKey)
-    return;
-  let handled = true;
-  switch (event.key) {
-    case "ArrowRight":
-    case "ArrowDown":
-    case "PageDown":
-    case " ":
-    case "Enter":
-      step(1);
-      break;
-    case "ArrowLeft":
-    case "ArrowUp":
-    case "PageUp":
-    case "Backspace":
-      step(-1);
-      break;
-    case "Home":
-      if (reach(0, 1) >= 0) show(reach(0, 1));
-      break;
-    case "End":
-      if (reach(pages.length - 1, -1) >= 0) show(reach(pages.length - 1, -1));
-      break;
-    case "Escape":
-      odr.presentation!.stop();
-      break;
-    default:
-      handled = false;
-  }
-  if (handled) swallow(event);
-}
 
 // Typing would edit the view behind the show, where its caret still is. A
 // composition cannot be stopped, so the editor has to hear of it.
@@ -455,84 +121,469 @@ function swallow(event: Event) {
   event.stopImmediatePropagation();
 }
 
-// A tap on the left third goes back, anywhere else forward; a swipe goes
-// the way it is drawn.
-let down: { x: number; y: number } | null = null;
-function onDown(event: PointerEvent) {
-  if (event.button !== 0 || !event.isPrimary) return;
-  down = { x: event.clientX, y: event.clientY };
-}
-function onUp(event: PointerEvent) {
-  if (down === null) return;
-  const dx = event.clientX - down.x;
-  const dy = event.clientY - down.y;
-  down = null;
-  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-    step(dx < 0 ? 1 : -1);
-  } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
-    step(event.clientX < window.innerWidth / 3 ? -1 : 1);
+export class Presentation extends Installed {
+  private readonly pages = this.context.root.getElementsByClassName("odr-page");
+  private overlay: HTMLElement | null = null;
+  private shown: HTMLElement | null = null;
+  private index = -1;
+
+  // the shown slide's builds: how many clicks they take, how many are played,
+  // and each target with its list
+  private steps = 0;
+  private stepped = 0;
+  private builds: Build[] = [];
+
+  // the seconds after which the shown slide goes on by itself, or null
+  private advance: number | null = null;
+  private showing: object | null = null;
+  private overflow = "";
+  // what listens to the window while a show runs
+  private listening: Stop[] = [];
+
+  // The slide's box, fitted to the window and centred; each shown slide is a
+  // layer in it, which a transition moves.
+  private screen: HTMLElement | null = null;
+  private current: HTMLElement | null = null;
+  private timer: Stop | null = null;
+
+  // What plays now. Chrome before 84, which Android 8 to 11 ship, has neither
+  // `getAnimations` nor `finished`.
+  private readonly playing: Animation[] = [];
+
+  // A tap on the left third goes back, anywhere else forward; a swipe goes
+  // the way it is drawn.
+  private down: { x: number; y: number } | null = null;
+
+  // @p playing is how long the builds of the step take, which go first.
+  private arm(playing: number) {
+    if (this.advance !== null)
+      this.timer = this.context.timeout(
+        () => {
+          this.step(1);
+        },
+        Math.max(this.advance, playing) * 1000,
+      );
+  }
+
+  private shows(i: number): boolean {
+    return (
+      this.pages[i] !== undefined &&
+      !this.pages[i].hasAttribute("data-odr-hidden")
+    );
+  }
+
+  // The slide a show reaches from @p i going @p direction, @p i itself if it
+  // is not hidden; -1 past either end.
+  private reach(i: number, direction: number): number {
+    while (this.pages[i] !== undefined && !this.shows(i)) i += direction;
+    return this.pages[i] === undefined ? -1 : i;
+  }
+
+  private readonly state = (): PresentationState | null => {
+    return this.overlay === null
+      ? null
+      : {
+          running: true,
+          slide: this.index,
+          step: this.stepped,
+          steps: this.steps,
+        };
+  };
+
+  private changed() {
+    this.context.emit(
+      "onPresentationChange",
+      this.state() || { running: false },
+    );
+  }
+
+  private readonly fit = () => {
+    if (this.shown === null) return;
+    const width = this.shown.offsetWidth;
+    const height = this.shown.offsetHeight;
+    const scale = Math.min(
+      window.innerWidth / width,
+      window.innerHeight / height,
+    );
+    this.screen!.style.width = `${width * scale}px`;
+    this.screen!.style.height = `${height * scale}px`;
+    const layers = this.screen!.children;
+    for (let i = 0; i < layers.length; ++i)
+      (layers[i].firstChild as HTMLElement).style.transform = `scale(${scale})`;
+  };
+
+  // Resolves once the animation ends, or is ended.
+  private animate(
+    element: Element,
+    keyframes: Keyframe[],
+    timing: KeyframeAnimationOptions,
+  ): Promise<void> {
+    const animation = element.animate(keyframes, timing);
+    this.playing.push(animation);
+    return new Promise((resolve) => {
+      animation.onfinish = animation.oncancel = () => {
+        const i = this.playing.indexOf(animation);
+        if (i >= 0) this.playing.splice(i, 1);
+        resolve();
+      };
+    });
+  }
+
+  // Plays @p transition from the layer @p from to @p to; resolves at its end.
+  private play(
+    transition: Transition,
+    from: HTMLElement,
+    to: HTMLElement,
+  ): Promise<void[]> {
+    const timing = {
+      duration: transition.duration * 1000,
+      easing: "ease-in-out",
+    };
+    const to_ = offsets[transition.direction!] || offsets.left;
+    const shift = `translate(${to_[0]},${to_[1]})`;
+    const back = `translate(${negate(to_[0])},${negate(to_[1])})`;
+    const ends: Promise<void>[] = [];
+    const move = (layer: HTMLElement, keyframes: Keyframe[]) => {
+      ends.push(this.animate(layer, keyframes, timing));
+    };
+    switch (transition.effect) {
+      case "fade":
+        move(to, [{ opacity: 0 }, { opacity: 1 }]);
+        break;
+      case "push":
+        move(to, [{ transform: back }, { transform: "none" }]);
+        move(from, [{ transform: "none" }, { transform: shift }]);
+        break;
+      case "cover":
+        move(to, [{ transform: back }, { transform: "none" }]);
+        break;
+      case "uncover":
+        this.screen!.appendChild(from);
+        move(from, [{ transform: "none" }, { transform: shift }]);
+        break;
+      case "wipe":
+        move(to, [
+          { clipPath: wipes[transition.direction!] || wipes.left },
+          { clipPath: "inset(0)" },
+        ]);
+        break;
+      case "split":
+        move(to, [
+          { clipPath: "inset(0 50% 0 50%)" },
+          { clipPath: "inset(0)" },
+        ]);
+        break;
+      case "zoom":
+        move(to, [
+          { transform: "scale(0)", opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ]);
+        break;
+    }
+    return Promise.all(ends);
+  }
+
+  // Ends what the last slide still plays, so a quick step does not wait, and
+  // leaves only its layer.
+  private settle() {
+    this.timer?.();
+    this.timer = null;
+    if (this.screen === null) return;
+    this.playing.splice(0).forEach((animation) => {
+      animation.finish();
+    });
+    Array.from(this.screen.children).forEach((layer) => {
+      if (layer !== this.current) layer.remove();
+    });
+  }
+
+  // Shows each target as it is once step @p last has played; -1 is before
+  // the slide's own builds.
+  private arrange(last: number) {
+    this.builds.forEach((build) => {
+      let visible: boolean | null = null;
+      build.list.forEach((animation) => {
+        if (animation.kind === "emphasis") return;
+        if (visible === null) visible = animation.kind !== "entrance";
+        if (animation.step <= last) visible = animation.kind === "entrance";
+      });
+      build.target.style.visibility = visible === false ? "hidden" : "";
+    });
+  }
+
+  // The keyframes that bring a target in by @p effect going @p direction.
+  private entrance(
+    effect: string,
+    direction: Direction | undefined,
+  ): Keyframe[] | null {
+    const width = this.shown!.offsetWidth;
+    const height = this.shown!.offsetHeight;
+    const away = {
+      left: `${width}px 0`,
+      right: `${-width}px 0`,
+      up: `0 ${height}px`,
+      down: `0 ${-height}px`,
+    };
+    switch (effect) {
+      case "fade":
+        return [{ opacity: 0 }, { opacity: 1 }];
+      case "fly":
+        return [
+          { translate: away[direction!] || away.up },
+          { translate: "0 0" },
+        ];
+      case "wipe":
+        return [
+          { clipPath: wipes[direction!] || wipes.right },
+          { clipPath: "inset(0)" },
+        ];
+      case "split":
+        return [{ clipPath: "inset(0 50% 0 50%)" }, { clipPath: "inset(0)" }];
+      case "zoom":
+        return [{ scale: "0" }, { scale: "1" }];
+    }
+    return null;
+  }
+
+  // Plays the builds of step @p n, and leaves the slide as it is after it.
+  // Answers the seconds they take.
+  private build(n: number): number {
+    let seconds = 0;
+    this.arrange(n);
+    if (still()) return seconds;
+    this.builds.forEach((build) => {
+      build.list.forEach((animation) => {
+        if (animation.step !== n || animation.kind === "emphasis") return;
+        const exit = animation.kind === "exit";
+        let keyframes = this.entrance(
+          animation.effect,
+          exit ? opposite[animation.direction!] : animation.direction,
+        );
+        if (keyframes === null) {
+          keyframes = [{ visibility: "hidden" }, { visibility: "visible" }];
+        } else {
+          keyframes.forEach((keyframe) => {
+            keyframe.visibility = "visible";
+          });
+        }
+        if (exit) keyframes.reverse();
+        seconds = Math.max(seconds, animation.delay + animation.duration);
+        this.animate(build.target, keyframes, {
+          duration: Math.max(animation.duration * 1000, 1),
+          delay: animation.delay * 1000,
+          easing: "ease-out",
+          // an entrance waits unseen for its delay, an exit seen
+          fill: "backwards",
+        });
+      });
+    });
+    return seconds;
+  }
+
+  // Shows slide @p i; going on, with the transition it comes in by, else, at
+  // its end, every build played.
+  private show(i: number, forward?: boolean, end?: boolean): Promise<void> {
+    this.settle();
+    this.index = i;
+    this.steps = this.stepped = 0;
+    this.builds = [];
+    const page = this.pages[i];
+    // the view follows, so stopping leaves it at the slide shown last
+    if (typeof this.api.setPage === "function") this.api.setPage(i);
+    const token = (this.showing = {});
+    const ready =
+      this.api.chunks && typeof this.api.chunks.load === "function"
+        ? this.api.chunks.load(page)
+        : Promise.resolve();
+    return ready
+      .catch(() => {})
+      .then(() => {
+        if (this.showing !== token || this.overlay === null) return;
+        this.settle();
+        const from = this.current;
+        const to = (this.current = copy(page));
+        this.shown = to.firstChild as HTMLElement;
+        this.builds = buildsOf(to);
+        this.steps = Number(page.getAttribute("data-odr-steps")) || 0;
+        this.stepped = end ? this.steps : 0;
+        this.arrange(end ? this.steps : -1);
+        this.screen!.appendChild(to);
+        this.fit();
+        this.changed();
+        const transition = transitionOf(page);
+        this.advance =
+          transition !== null && typeof transition.after === "number"
+            ? transition.after
+            : null;
+        const played =
+          forward && from !== null && transition !== null && !still()
+            ? this.play(transition, from, to)
+            : Promise.resolve();
+        return played.then(() => {
+          if (this.showing !== token || this.overlay === null) return;
+          this.settle();
+          this.arm(end ? 0 : this.build(0));
+        });
+      });
+  }
+
+  // A build on or back, else the next or the last slide, which going back
+  // shows with its builds played.
+  private step(direction: number): boolean {
+    if (this.overlay === null) return false;
+    const to = this.stepped + direction;
+    if (to >= 0 && to <= this.steps) {
+      // A transition finishing now must not replay step 0 over this step.
+      this.showing = {};
+      this.settle();
+      this.stepped = to;
+      if (direction > 0) {
+        this.arm(this.build(to));
+      } else this.arrange(to);
+      this.changed();
+      return true;
+    }
+    const next = this.reach(this.index + direction, direction);
+    if (next < 0) return false;
+    this.show(next, direction > 0, direction < 0);
+    return true;
+  }
+
+  private readonly onKey = (event: KeyboardEvent) => {
+    if (this.overlay === null || event.altKey || event.ctrlKey || event.metaKey)
+      return;
+    let handled = true;
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowDown":
+      case "PageDown":
+      case " ":
+      case "Enter":
+        this.step(1);
+        break;
+      case "ArrowLeft":
+      case "ArrowUp":
+      case "PageUp":
+      case "Backspace":
+        this.step(-1);
+        break;
+      case "Home":
+        if (this.reach(0, 1) >= 0) this.show(this.reach(0, 1));
+        break;
+      case "End":
+        if (this.reach(this.pages.length - 1, -1) >= 0)
+          this.show(this.reach(this.pages.length - 1, -1));
+        break;
+      case "Escape":
+        this.api.presentation!.stop();
+        break;
+      default:
+        handled = false;
+    }
+    if (handled) swallow(event);
+  };
+
+  private readonly onDown = (event: PointerEvent) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    this.down = { x: event.clientX, y: event.clientY };
+  };
+
+  private readonly onUp = (event: PointerEvent) => {
+    if (this.down === null) return;
+    const dx = event.clientX - this.down.x;
+    const dy = event.clientY - this.down.y;
+    this.down = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      this.step(dx < 0 ? 1 : -1);
+    } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+      this.step(event.clientX < window.innerWidth / 3 ? -1 : 1);
+    }
+  };
+
+  start() {
+    this.context.own(() => {
+      this.api.presentation!.stop();
+    });
+    this.api.presentation = {
+      // Shows slide @p start, the current page if none, or the next one a show
+      // does not skip. False for a view without slides to show.
+      start: (start) => {
+        const from =
+          typeof start === "number"
+            ? start
+            : this.api.getPage
+              ? this.api.getPage()
+              : 0;
+        let first = this.reach(from === null ? 0 : from, 1);
+        if (first < 0) first = this.reach(this.pages.length - 1, -1);
+        if (first < 0) return false;
+        if (this.overlay === null) {
+          this.overlay = document.createElement("div");
+          this.overlay.className = "odr-presentation";
+          this.overlay.setAttribute(
+            "style",
+            "position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;" +
+              "overflow:hidden;" +
+              "background:#000!important;user-select:none;-webkit-user-select:none;" +
+              "touch-action:none",
+          );
+          this.screen = document.createElement("div");
+          this.screen.setAttribute(
+            "style",
+            "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);" +
+              "overflow:hidden",
+          );
+          this.overlay.appendChild(this.screen);
+          this.overlay.addEventListener("pointerdown", this.onDown);
+          this.overlay.addEventListener("pointerup", this.onUp);
+          document.documentElement.appendChild(this.overlay);
+          this.overflow = document.documentElement.style.overflow;
+          document.documentElement.style.overflow = "hidden";
+          this.context.root.setAttribute("data-odr-presenting", "");
+          this.listening = [
+            this.context.listen(window, "keydown", this.onKey, true),
+            this.context.listen(window, "beforeinput", onInput, true),
+            this.context.listen(window, "resize", this.fit),
+          ];
+        }
+        this.show(first);
+        return true;
+      },
+      stop: () => {
+        if (this.overlay === null) return false;
+        this.settle();
+        this.listening.forEach((stop) => stop());
+        this.overlay.remove();
+        this.overlay =
+          this.screen =
+          this.current =
+          this.shown =
+          this.showing =
+            null;
+        const page = document.documentElement;
+        page.style.overflow = this.overflow;
+        if (page.getAttribute("style") === "") page.removeAttribute("style");
+        this.context.root.removeAttribute("data-odr-presenting");
+        // the overlay hid the place from the view, which loses it in a resize
+        if (typeof this.api.setPage === "function")
+          this.api.setPage(this.index);
+        this.changed();
+        return true;
+      },
+      next: () => {
+        return this.step(1);
+      },
+      previous: () => {
+        return this.step(-1);
+      },
+      state: this.state,
+    };
   }
 }
 
-odr.presentation = {
-  // Shows slide @p start, the current page if none, or the next one a show
-  // does not skip. False for a view without slides to show.
-  start(start) {
-    const from =
-      typeof start === "number" ? start : odr.getPage ? odr.getPage() : 0;
-    let first = reach(from === null ? 0 : from, 1);
-    if (first < 0) first = reach(pages.length - 1, -1);
-    if (first < 0) return false;
-    if (overlay === null) {
-      overlay = document.createElement("div");
-      overlay.className = "odr-presentation";
-      overlay.setAttribute(
-        "style",
-        "position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;" +
-          "overflow:hidden;" +
-          "background:#000!important;user-select:none;-webkit-user-select:none;" +
-          "touch-action:none",
-      );
-      screen = document.createElement("div");
-      screen.setAttribute(
-        "style",
-        "position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);" +
-          "overflow:hidden",
-      );
-      overlay.appendChild(screen);
-      overlay.addEventListener("pointerdown", onDown);
-      overlay.addEventListener("pointerup", onUp);
-      document.documentElement.appendChild(overlay);
-      overflow = document.documentElement.style.overflow;
-      document.documentElement.style.overflow = "hidden";
-      document.body.setAttribute("data-odr-presenting", "");
-      window.addEventListener("keydown", onKey, true);
-      window.addEventListener("beforeinput", onInput, true);
-      window.addEventListener("resize", fit);
-    }
-    show(first);
-    return true;
+define({
+  name: "presentation",
+  install(context) {
+    new Presentation(context).start();
   },
-  stop() {
-    if (overlay === null) return false;
-    settle();
-    window.removeEventListener("keydown", onKey, true);
-    window.removeEventListener("beforeinput", onInput, true);
-    window.removeEventListener("resize", fit);
-    overlay.remove();
-    overlay = screen = current = shown = showing = null;
-    document.documentElement.style.overflow = overflow;
-    document.body.removeAttribute("data-odr-presenting");
-    // the overlay hid the place from the view, which loses it in a resize
-    if (typeof odr.setPage === "function") odr.setPage(index);
-    changed();
-    return true;
-  },
-  next() {
-    return step(1);
-  },
-  previous() {
-    return step(-1);
-  },
-  state,
-};
+});
