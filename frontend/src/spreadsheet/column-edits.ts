@@ -122,7 +122,7 @@ export class ColumnEdits {
       const header = document.createElement("th");
       header.className = "odr-sheet-column-header";
       if (!this.cells.merged) {
-        addSortControl(header);
+        addSortControl(this.markup.context, header);
       }
       slice.headers.push(header);
     }

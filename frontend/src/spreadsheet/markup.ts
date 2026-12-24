@@ -1,8 +1,9 @@
 // The tables of a sheet: the ruler, and one for each chunk of rows
 // (`lazy-loading.md` decision 3).
-import { odr } from "../odr.ts";
+import type { Context } from "../lifecycle.ts";
 
 export class SheetMarkup {
+  readonly context: Context;
   readonly table: HTMLElement;
   readonly head: HTMLTableElement;
   readonly headerRow: HTMLTableRowElement;
@@ -10,7 +11,8 @@ export class SheetMarkup {
   /// The layer the grid draws below the rows, null where it draws none.
   below: HTMLElement | null = null;
 
-  constructor(table: HTMLElement) {
+  constructor(context: Context, table: HTMLElement) {
+    this.context = context;
     this.table = table;
     this.head = table.querySelector<HTMLTableElement>(".odr-sheet-head")!;
     this.headerRow = this.head.tHead!.rows[0];
@@ -37,8 +39,9 @@ export class SheetMarkup {
     chunk.appendChild(this.cloneColumns());
     chunk.appendChild(document.createElement("tbody"));
     this.table.insertBefore(chunk, this.below);
-    if (odr.chunks !== undefined) {
-      odr.chunks.observe(chunk);
+    const chunks = this.context.api.chunks;
+    if (chunks !== undefined) {
+      chunks.observe(chunk);
     }
     return chunk.tBodies[0];
   }

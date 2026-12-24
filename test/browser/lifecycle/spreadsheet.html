@@ -1,0 +1,106 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>spreadsheet lifecycle checks</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <script>
+      window.odr = { autoStart: false };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script>
+      function sheet(index, name) {
+        var cols = '<col class="odr-sheet-gutter"><col style="width: 80px"><col style="width: 80px">';
+        var rows = [3, 1, 2]
+          .map(function (value, i) {
+            return '<tr><th class="odr-sheet-row-header">' + (i + 1) + '</th><td class="odr-value-type-float">' + value +
+              "</td><td>" + name + value + "</td></tr>";
+          })
+          .join("");
+        return '<div class="odr-sheet" data-odr-sheet="' + index + '" data-odr-sheet-extent="2,3" data-odr-sheet-max="6,2000"' +
+          ' data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter: 14px; --odr-sheet-width: 174px;">' +
+          '<table class="odr-sheet-head">' + cols + '<thead><tr><th class="odr-sheet-corner"></th>' +
+          '<th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead></table>' +
+          '<table class="odr-sheet-rows odr-chunk odr-chunk-near">' + cols + "<tbody>" + rows + "</tbody></table></div>";
+      }
+      function sheets(name) {
+        var root = rootOf(sheet(0, name) + sheet(1, name));
+        root.setAttribute("data-odr-keyboard", "navigation");
+        return root;
+      }
+      function key(name) {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("sheets", {
+          root: sheets("a"),
+          offers: ["sheet", "sheets", "sheetFor", "goToCell"],
+          use: async function (api, root) {
+            check("has its sheets", api.sheets.length === 2 && api.sheets[1].table === root.children[1]);
+            check("draws the grid", root.querySelector(".odr-sheet-grid-below") !== null);
+            root.querySelector("td").click();
+            check("pins a cell", api.sheet.pinned().row === 0 && root.querySelector(".odr-sheet-pinned-cell") !== null);
+            key("ArrowDown");
+            check("a key moves the pin", api.sheet.pinned().row === 1, api.sheet.pinned());
+            api.sheets[1].goToCell(1, 1500);
+            await wait(60);
+            check("pins in the other sheet", api.sheet === api.sheets[1]);
+          },
+        });
+
+        await lifecycle("a sort", {
+          root: sheets("b"),
+          // sorted rows stay sorted
+          edited: true,
+          offers: ["sheet"],
+          use: async function (api, root) {
+            root.querySelector(".odr-sheet-sort").click();
+            check("sorts", root.querySelector("td").textContent === "1");
+          },
+        });
+
+        var edited = sheets("c");
+        var context = create(edited);
+        var table = edited.firstElementChild;
+        context.api.sheets[0].insertColumns(1, 1, "40px");
+        context.destroy();
+        check("a column put in stays, and the width of it", table.style.getPropertyValue("--odr-sheet-width") === "214px" &&
+          table.querySelectorAll(".odr-sheet-column-header").length === 3, table.style.cssText);
+        check("without its sort control", table.querySelector(".odr-sheet-sort") === null);
+        edited.remove();
+
+        var grown = sheets("f");
+        // cut, with every row shown
+        grown.children[1].setAttribute("data-odr-cut", "5,3");
+        context = create(grown);
+        context.api.sheets[0].insertRows(3, 1);
+        context.api.sheets[1].deleteRows(0, 1);
+        context.destroy();
+        context = create(grown);
+        var rows = context.api.sheets.map(function (each) {
+          return each.extent().rows;
+        });
+        check("the grid starts past the rows put in and taken out", rows.join() === "4,2", rows);
+        check("and still goes on below them", context.api.sheets[1].inGrid(0, 2));
+        context.destroy();
+        grown.remove();
+
+        var one = sheets("d");
+        var two = sheets("e");
+        var first = create(one).api;
+        var second = create(two).api;
+        second.sheets[0].pin({ column: 0, row: 0 });
+        check("a pin stays in its document", first.sheet.pinned() === null && second.sheet.pinned() !== null);
+        check("each answers for its sheets", first.sheetFor(two.firstElementChild) === null);
+      });
+    </script>
+  </body>
+</html>

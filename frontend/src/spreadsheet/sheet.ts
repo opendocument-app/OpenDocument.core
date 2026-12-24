@@ -1,5 +1,6 @@
 // One sheet of the page: puts its parts together, and answers what the page
 // and its host ask of it.
+import type { Context } from "../lifecycle.ts";
 import type { Sheet } from "../odr.ts";
 import { SheetBounds } from "./bounds.ts";
 import { SheetCells } from "./cells.ts";
@@ -26,8 +27,12 @@ export class SheetTable {
 
   /// @p activate is told when the sheet takes the pin. The parts are made in the
   /// order their listeners go on.
-  constructor(table: HTMLElement, activate: (sheet: Sheet) => void) {
-    const markup = new SheetMarkup(table);
+  constructor(
+    context: Context,
+    table: HTMLElement,
+    activate: (sheet: Sheet) => void,
+  ) {
+    const markup = new SheetMarkup(context, table);
     const cells = new SheetCells(markup);
     const wash = new ColumnWash(markup, cells);
     const raised = new RaisedCell();
@@ -109,7 +114,7 @@ export class SheetTable {
 
     new SheetPointer(markup, cells, raised, wash, grid, selection);
     new SheetKeyboard(markup, cells, bounds, grid, selection);
-    new SheetClipboard(cells, selection);
+    new SheetClipboard(context, cells, selection);
     sorting.offerControls();
   }
 }

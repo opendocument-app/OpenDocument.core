@@ -14,6 +14,7 @@ export class ColumnWash {
     this.cells = cells;
     this.style = document.createElement("style");
     document.head.appendChild(this.style);
+    markup.context.own(() => this.style.remove());
 
     const table = markup.table;
     this.scoped = table.hasAttribute("data-odr-sheet")

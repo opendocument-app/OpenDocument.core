@@ -218,10 +218,7 @@ export class Turns extends Part<Viewport> {
   }
 
   private startKeys() {
-    const keys = (
-      this.owner.body.getAttribute("data-odr-keyboard") || ""
-    ).split(" ");
-    if (this.owner.single && keys.indexOf("navigation") !== -1) {
+    if (this.owner.single && this.context.takesKeys("navigation")) {
       this.context.listen(document, "keydown", (event) => {
         const target = event.target as HTMLElement | null;
         if (

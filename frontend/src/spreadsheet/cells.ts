@@ -46,7 +46,7 @@ export class SheetCells {
 
     // the position map is built off the rows the page has, and a chunk that
     // loads later may bring a merge
-    table.addEventListener("odr-chunk-filled", (event) => {
+    markup.context.listen(table, "odr-chunk-filled", (event) => {
       this.index = null;
       this.merged =
         this.merged ||

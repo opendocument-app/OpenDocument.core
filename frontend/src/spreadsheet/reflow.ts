@@ -54,7 +54,7 @@ export class SheetReflow {
 
   constructor(markup: SheetMarkup, cells: SheetCells) {
     this.cells = cells;
-    markup.table.addEventListener("odr-chunk-near", (event) => {
+    markup.context.listen(markup.table, "odr-chunk-near", (event) => {
       this.waiting.forEach((row) => {
         const entry = this.cells.rows().get(row);
         if (

@@ -1,5 +1,5 @@
 // The mouse and touch on a sheet: hovering, clicking, and dragging a selection.
-import { odr } from "../odr.ts";
+import type { Odr } from "../../page-api";
 import type { SheetCells } from "./cells.ts";
 import type { SheetGrid } from "./grid.ts";
 import type { SheetMarkup } from "./markup.ts";
@@ -9,7 +9,7 @@ import type { ColumnWash } from "./wash.ts";
 
 /// Whether the sheet is in the mode that writes cells. The editor is a
 /// script of its own, and a read-only view carries none of it.
-function editingEnabled() {
+function editingEnabled(odr: Odr) {
   return (
     odr.editing !== undefined &&
     typeof odr.editing.isEnabled === "function" &&
@@ -42,33 +42,35 @@ export class SheetPointer {
     this.grid = grid;
     this.selection = selection;
 
+    const context = markup.context;
+    context.own(() => this.endDrag());
     if (grid.layers !== null) {
       const clicked = (event: MouseEvent) => this.gridClicked(event);
-      grid.layers.below.addEventListener("click", clicked);
-      grid.layers.right.addEventListener("click", clicked);
+      context.listen(grid.layers.below, "click", clicked);
+      context.listen(grid.layers.right, "click", clicked);
     }
 
     const table = markup.table;
-    table.addEventListener("mouseover", (event) => {
+    context.listen(table, "mouseover", (event) => {
       this.hover(
         this.wash.rulerColumn(
           (event.target as Element).closest<HTMLTableCellElement>("td,th"),
         ),
       );
     });
-    table.addEventListener("mouseleave", () => {
+    context.listen(table, "mouseleave", () => {
       this.wash.hovered = -1;
       this.wash.paint();
     });
-    table.addEventListener("click", (event) => this.clicked(event));
-    table.addEventListener("pointerdown", (event) => this.pressed(event));
-    table.addEventListener("pointermove", (event) => this.moved(event));
+    context.listen(table, "click", (event) => this.clicked(event));
+    context.listen(table, "pointerdown", (event) => this.pressed(event));
+    context.listen(table, "pointermove", (event) => this.moved(event));
     const endDrag = () => this.endDrag();
-    document.addEventListener("pointerup", endDrag);
-    document.addEventListener("pointercancel", endDrag);
+    context.listen(document, "pointerup", endDrag);
+    context.listen(document, "pointercancel", endDrag);
 
     // The canvas around the sheet included, the editor over a cell not.
-    document.addEventListener("click", (event) => {
+    context.listen(document, "click", (event) => {
       if (
         (event.target as Element).closest(".odr-sheet") !== table &&
         (event.target as Element).closest(".odr-sheet-editor") === null
@@ -131,7 +133,8 @@ export class SheetPointer {
     // sheet holds its pin too, because the editor opens over that cell and
     // reads it. A header opens none, so it still clears.
     if (cell === this.selection.pinnedCell) {
-      const takenByEditor = editingEnabled() && cell.tagName === "TD";
+      const takenByEditor =
+        editingEnabled(this.markup.context.api) && cell.tagName === "TD";
       if (event.detail <= 1 && !takenByEditor) {
         this.selection.pin(-1, null, null);
       }
