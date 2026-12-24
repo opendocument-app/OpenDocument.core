@@ -255,6 +255,4 @@ export class TextEditor extends Installed {
       },
     });
   }
-
-  // STARTS: textEditor
 }
