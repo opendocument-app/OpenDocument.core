@@ -338,7 +338,8 @@ export class Composition extends Part<TextEditor> {
         continue;
       }
       if (!entry.run.isConnected) {
-        this.api.onError!(
+        this.context.emit(
+          "onError",
           this.api.errorCodes.unnameableEdit,
           "an edit landed where no operation can name it",
         );

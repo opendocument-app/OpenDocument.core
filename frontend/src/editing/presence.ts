@@ -243,9 +243,13 @@ export class Presence extends Part<EditingMode> {
 
   /// Takes the presence updates that waited for the revision they name.
   takeAhead() {
-    this.owner.connection.session!.ahead.forEach((message, client) => {
-      if (message.base <= this.owner.connection.session!.revision) {
-        this.owner.connection.session!.ahead.delete(client);
+    const session = this.owner.connection.session;
+    if (session === null) {
+      return;
+    }
+    session.ahead.forEach((message, client) => {
+      if (message.base <= session.revision) {
+        session.ahead.delete(client);
         this.takePresence(message);
       }
     });

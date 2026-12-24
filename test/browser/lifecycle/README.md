@@ -30,4 +30,5 @@ it does so again on the same root.
   a copy, a link and a show is.
 - `columns.html`: documents in columns that scroll: pages, positions, the fit,
   chunks, the grid and the marks.
+- `callbacks.html`: `destroy` inside each callback, at every call of it.
 - `home.html`: the document a page creates itself, destroyed and created again.

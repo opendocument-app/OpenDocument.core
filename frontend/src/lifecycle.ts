@@ -38,6 +38,9 @@ export class Context {
   readonly root: HTMLElement;
   /// What the host calls.
   readonly api: Page;
+  /// The same for the scripts, which keep its members after destroy: the one
+  /// that called the host back goes on.
+  inner: Page;
   /// What the features share beside it.
   readonly parts = {} as Parts;
 
@@ -52,7 +55,7 @@ export class Context {
   constructor(root: HTMLElement, api: Page, registry: Registry) {
     this.registry = registry;
     this.root = root;
-    this.api = api;
+    this.api = this.inner = api;
     // a render states it, so that a page without scripts is styled
     if (!root.classList.contains(ROOT)) {
       root.classList.add(ROOT);
@@ -260,6 +263,9 @@ export class Context {
 
   /// States @p property inline on @p element; destroy puts back what was there.
   setStyle(element: HTMLElement, property: string, value: string) {
+    if (this.ended) {
+      return;
+    }
     this.keep(element, property, () => {
       const stated = element.style.getPropertyValue(property);
       const priority = element.style.getPropertyPriority(property);
@@ -276,6 +282,9 @@ export class Context {
   /// Sets @p name on @p element, or removes it for null; destroy puts back what
   /// was there.
   setAttribute(element: Element, name: string, value: string | null) {
+    if (this.ended) {
+      return;
+    }
     this.keep(element, `[${name}]`, () => {
       const stated = element.getAttribute(name);
       return () => {
@@ -333,6 +342,10 @@ export class Context {
           errors.push(error);
         }
       });
+    this.inner = Object.defineProperties(
+      {},
+      Object.getOwnPropertyDescriptors(this.api),
+    ) as Page;
     Object.keys(this.api).forEach((key) => {
       if (this.given.indexOf(key) === -1 && !/^on[A-Z]/.test(key)) {
         delete (this.api as unknown as Record<string, unknown>)[key];
@@ -353,7 +366,7 @@ export class Installed {
   }
 
   get api(): Page {
-    return this.context.api;
+    return this.context.inner;
   }
 
   get parts(): Parts {
@@ -413,7 +426,12 @@ export class Registry {
     context.listen(root, "pointerdown", use, true);
     context.listen(root, "focusin", use, true);
     try {
-      this.features.forEach((feature) => feature.install(context));
+      this.features.forEach((feature) => {
+        // a callback of the one before may have ended it
+        if (!context.ended) {
+          feature.install(context);
+        }
+      });
     } catch (error) {
       try {
         context.destroy();

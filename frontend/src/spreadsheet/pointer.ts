@@ -135,7 +135,7 @@ export class SheetPointer {
     // reads it. A header opens none, so it still clears.
     if (cell === this.selection.pinnedCell) {
       const takenByEditor =
-        editingEnabled(this.markup.context.api) && cell.tagName === "TD";
+        editingEnabled(this.markup.context.inner) && cell.tagName === "TD";
       if (event.detail <= 1 && !takenByEditor) {
         this.selection.pin(-1, null, null);
       }

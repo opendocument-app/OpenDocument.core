@@ -20,10 +20,10 @@ view.destroy();
 - `create` takes the element that holds the markup of one view. It throws on a
   root that is in use, or that is inside or around one.
 - `onReady` fires once per document, after `create` returned.
-- `destroy` may be called twice, but not from inside a callback: what called it
-  goes on, and throws. After it the document calls no callback, any
-  other call on it throws, and its root can be created again. `window.odr` keeps
-  `create`.
+- `destroy` may be called twice, and from inside a callback: what called it goes
+  on with a copy of the api of its own, and starts nothing any more. After it the
+  document calls no callback, any other call on it throws, and its root can be
+  created again. `window.odr` keeps `create`.
 - The script of a chunk calls `window.odr.chunks`, which hands it to the
   document that asked for the script, or to none where that was destroyed.
 - A page the renderer wrote creates its document on `<body>` by itself, and

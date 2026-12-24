@@ -236,6 +236,10 @@ export class Passes extends Part<Pagination> {
       if (this.owner.flow.opening)
         this.owner.root.classList.add("odr-pagination-shown");
       this.owner.report();
+      if (!this.owner.flow.active) {
+        // the host stopped it
+        return;
+      }
       if (this.owner.flow.opening) {
         if (
           this.owner.flow.index === this.owner.flow.queue.length ||

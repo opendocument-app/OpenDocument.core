@@ -76,7 +76,8 @@ export class Streaming extends Part<EditingMode> {
       }
     }
     if (!taken) {
-      this.api.onError!(
+      this.context.emit(
+        "onError",
         this.owner.host.codes.unnameableEdit || 0,
         messages.unnameableEdit,
       );
@@ -193,7 +194,8 @@ export class Streaming extends Part<EditingMode> {
   private takeAck(message: AckMessage) {
     if (this.owner.connection.session!.refused.indexOf(message.id) !== -1) {
       // the page and the session disagree on what conflicts
-      this.api.onError!(
+      this.context.emit(
+        "onError",
         this.owner.host.codes.EditConflict || 0,
         messages.EditConflict,
       );
@@ -231,6 +233,9 @@ export class Streaming extends Part<EditingMode> {
     this.owner.editors.tell("settle");
     // transactions sent after it were made on top of it, so they go too
     this.owner.connection.flush();
+    if (this.owner.connection.session === null) {
+      return false;
+    }
     const taken = this.owner.connection
       .unanswered()
       .map((transaction) => transaction.id);
@@ -250,12 +255,17 @@ export class Streaming extends Part<EditingMode> {
   private takeTransaction(message: RemoteTransactionMessage) {
     this.owner.editors.tell("settle");
     this.owner.connection.flush();
+    // each call of the host may end the connection
+    if (this.owner.connection.session === null) {
+      return false;
+    }
     let remote: Rebased = { ops: message.ops, conflict: -1 };
     if (this.owner.connection.unanswered().length > 0) {
       if (this.owner.connection.session!.transform === null) {
         // the session ordered it before what this page has unanswered,
         // and the page has no transform: the host renders it again
-        this.api.onError!(
+        this.context.emit(
+          "onError",
           this.owner.host.codes.unnameableEdit || 0,
           messages.unnameableEdit,
         );
@@ -285,14 +295,21 @@ export class Streaming extends Part<EditingMode> {
         transaction: ids[0],
         detail: remote.reason,
       });
+      if (this.owner.connection.session === null) {
+        return false;
+      }
     }
     if (!this.owner.editors.ask("applyRemote", remote.ops)) {
-      this.api.onError!(
+      this.context.emit(
+        "onError",
         this.owner.host.codes.unnameableEdit || 0,
         messages.unnameableEdit,
       );
       this.disconnect();
       return false;
+    }
+    if (this.owner.connection.session === null) {
+      return true;
     }
     this.owner.connection.remember(message.revision, message.ops);
     this.owner.connection.session!.revision = message.revision;

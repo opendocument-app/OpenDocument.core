@@ -61,7 +61,7 @@
             api.editing.setFramePrompt("Add");
           },
         });
-        check("destroy ends the mode", modes[modes.length - 1] === false, modes);
+        check("destroy calls no callback", modes.join() === "true", modes);
 
         await lifecycle("a session", {
           root: text(true),

@@ -62,6 +62,51 @@ test("destroy ends what a feature started, the last first", () => {
   );
 });
 
+test("what called the host back goes on after destroy", () => {
+  const registry = new Registry();
+  let context!: Context;
+  let after = 0;
+  let calls = 0;
+  registry.define({
+    name: "a",
+    install(given) {
+      context = given;
+      given.inner.setPage = () => {
+        given.emit("onPageChange", null!);
+        after = given.inner.getPageCount();
+        given.emit("onPageChange", null!);
+        return true;
+      };
+      given.inner.getPageCount = () => 3;
+    },
+  });
+  const members = api({
+    onPageChange() {
+      ++calls;
+      context.destroy();
+    },
+  });
+  registry.create(root(), members);
+  members.setPage(1);
+  assert.equal(after, 3);
+  assert.equal(calls, 1);
+  assert.equal(members.setPage, undefined);
+});
+
+test("a document destroyed as it is created takes no more features", () => {
+  const registry = new Registry();
+  const log: string[] = [];
+  registry.define({ name: "a", install: (c) => c.emit("onReady", null!) });
+  registry.define({ name: "b", install: () => log.push("b") });
+  const members = api({
+    onReady(this: Page) {
+      this.destroy();
+    },
+  });
+  assert.ok(registry.create(root(), members).ended);
+  assert.deepEqual(log, []);
+});
+
 test("what stopped early is not stopped again", () => {
   const context = new Registry().create(root(), api());
   let count = 0;

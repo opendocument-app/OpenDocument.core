@@ -1,0 +1,380 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>destroy inside a callback</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <!-- what the renderer writes for a single-page layout -->
+    <style>
+      [data-odr-page-current] .odr-page:not(.odr-page-current) {
+        display: none;
+      }
+    </style>
+    <script>
+      window.odr = { autoStart: false, errorCodes: {} };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="search.js"></script>
+    <script src="read-aloud.js"></script>
+    <script src="document-view.js"></script>
+    <script src="viewport.js"></script>
+    <script src="pagination.js"></script>
+    <script src="text-scale.js"></script>
+    <script src="presentation.js"></script>
+    <script src="editing.js"></script>
+    <script src="text.js"></script>
+    <script src="document-editor.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="sheet-editor.js"></script>
+    <script src="pdf-annotation.js"></script>
+    <script>
+      function editable(root) {
+        root.setAttribute("data-odr-editable", "true");
+        root.setAttribute("data-odr-keyboard", "navigation shortcuts");
+        return root;
+      }
+      function text() {
+        return editable(
+          rootOf('<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">some text. some more.</x-s><wbr></x-p></div>'),
+        );
+      }
+      function scaled() {
+        return rootOf(
+          '<div data-odr-pagination="false" style="--odr-text-scale: 1;"><div class="odr-pagination-original"><x-p><x-s>text</x-s></x-p></div></div>',
+        );
+      }
+      function paragraphs() {
+        return rootOf("<p>One.</p><p>Two.</p><p>Three.</p>");
+      }
+      function chunks() {
+        var source = "odr.chunks.fill(1, '<p>loaded</p>')";
+        return rootOf('<p>text</p><div class="odr-chunk" data-odr-chunk="1" data-odr-chunk-src="data:text/javascript,' + encodeURIComponent(source) + '"></div>');
+      }
+      function lines() {
+        return editable(
+          rootOf(
+            '<div class="odr-text"><div class="odr-text-body"><div class="odr-text-lines"><div style="counter-reset:odr-line 0">line</div></div></div></div>',
+          ),
+        );
+      }
+      function slides() {
+        return rootOf(
+          '<div class="odr-pages">' +
+            [1, 2].map(function (n) {
+              return '<div class="odr-page" style="width: 200px; height: 1000px;">slide ' + n + "</div>";
+            }).join("") + "</div>",
+        );
+      }
+      function single() {
+        var root = rootOf('<div class="odr-page"><p>One.</p></div><div class="odr-page"><p>Two.</p></div><div class="odr-page"><p>Three.</p></div>');
+        root.setAttribute("data-odr-page-layout", "single");
+        return root;
+      }
+      function paginated() {
+        var paragraphs = "";
+        for (var i = 1; i <= 60; ++i) {
+          paragraphs += '<p data-odr-id="' + i + '">paragraph ' + i + "</p>";
+        }
+        return rootOf(
+          '<div data-odr-pagination="true">' +
+            '<template data-odr-page-template="root" data-odr-next-layout="root"><div class="odr-page-outer odr-pagination-page odr-page"><div class="odr-pagination-inner"><div class="odr-pagination-body"></div></div></div></template>' +
+            '<div class="odr-pagination-original"><div class="odr-text-flow">' + paragraphs + "</div></div></div>",
+        );
+      }
+      function pdf() {
+        var root = rootOf(
+          '<div class="d">' +
+            [0, 1].map(function (n) {
+              return '<div class="p odr-page" data-odr-page="' + n + '" data-odr-space="1,0,0,-1,0,200" style="position:relative;width:200px;height:200px">' +
+                '<div class="pc"><div class="sel"><span class="sr">page ' + n + "</span></div></div></div>";
+            }).join("") + "</div>",
+        );
+        root.querySelectorAll(".p").forEach(function (page) {
+          page.setPointerCapture = function () {};
+        });
+        return root;
+      }
+      // A1, and B1 which reads it
+      function sheet() {
+        var cols = '<col class="odr-sheet-gutter"><col style="width: 80px"><col style="width: 80px">';
+        return editable(
+          rootOf(
+            '<div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-name="Sheet1" data-odr-sheet-extent="2,2" data-odr-sheet-max="6,2000"' +
+              ' data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter: 14px; --odr-sheet-width: 174px;">' +
+              '<table class="odr-sheet-head">' + cols + '<thead><tr><th class="odr-sheet-corner"></th>' +
+              '<th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead></table>' +
+              '<table class="odr-sheet-rows odr-chunk odr-chunk-near">' + cols + "<tbody>" +
+              '<tr><th class="odr-sheet-row-header">1</th><td class="odr-value-type-float">3</td><td class="odr-value-type-float" data-odr-formula="of:=[.A1]+1" data-odr-reads="0,0,0,0,0">4</td></tr>' +
+              '<tr><th class="odr-sheet-row-header">2</th><td class="odr-value-type-float">1</td><td>text</td></tr>' +
+              "</tbody></table></div>",
+          ),
+        );
+      }
+
+      function key(name, more) {
+        (document.activeElement || document.body).dispatchEvent(
+          new KeyboardEvent("keydown", Object.assign({ key: name, bubbles: true, cancelable: true }, more)),
+        );
+      }
+      function open(view, column, row) {
+        view.sheet.cellAt(column, row).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      }
+      function commit(name) {
+        var editor = document.querySelector(".odr-sheet-editor");
+        editor.value = "7";
+        editor.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      }
+      function select(root, from, to) {
+        var run = root.querySelector("x-s").firstChild;
+        window.getSelection().setBaseAndExtent(run, from, run, to);
+      }
+      function type(target, data) {
+        target.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: data, bubbles: true, cancelable: true }));
+      }
+      function pointer(page, type, x, y) {
+        page.scrollIntoView();
+        var rect = page.getBoundingClientRect();
+        page.dispatchEvent(new PointerEvent(type, { clientX: rect.left + x, clientY: rect.top + y, bubbles: true, cancelable: true, pointerId: 1, button: 0 }));
+      }
+      function enable(view) { view.editing.enable(); }
+      function undo(view) { view.editing.undo(); }
+      function redo(view) { view.editing.redo(); }
+
+      /// Runs `steps` on a document of `make` that is destroyed inside the
+      /// first call of `name`, then inside the second, up to one that does not
+      /// come. `submits` says that a step hands the call on itself.
+      async function inside(title, name, make, steps, submits) {
+        var calls = 0;
+        for (var last = 1; last < 30; ++last) {
+          var root = make();
+          var shell = root.cloneNode(false).outerHTML;
+          var head = document.head.innerHTML;
+          var around = document.body.childElementCount;
+          var mark = leaks.mark();
+          var gone = false;
+          var view = null;
+          calls = 0;
+          var callbacks = { onEditRefused: function () {}, onEditModeChange: function () {}, onError: function () {} };
+          var destroy = function () {
+            if (++calls === last) {
+              gone = true;
+              // some are called before `create` returned
+              (view || this).destroy();
+            }
+          };
+          if (!submits) {
+            callbacks[name] = destroy;
+          }
+          view = odr.create(root, callbacks);
+          var error = null;
+          for (var i = 0; i < steps.length && !gone; ++i) {
+            try {
+              await steps[i](view, root, destroy);
+            } catch (thrown) {
+              error = error || String(thrown.stack || thrown);
+            }
+            await wait(30);
+          }
+          await wait(60);
+          var at = title + (last === 1 ? "" : ", call " + last) + ": ";
+          if (!gone) {
+            check(title + ": is called", calls > 0 && last > 1 && error === null, [calls, error]);
+            view.destroy();
+            root.remove();
+            return;
+          }
+          check(at + "what called goes on", error === null, error);
+          check(at + "is called no more", calls === last, calls);
+          check(at + "nothing runs on", leaks.since(mark).length === 0, leaks.since(mark));
+          check(at + "nothing is left", root.cloneNode(false).outerHTML.replace(/ (class|style)=""/g, "") === shell &&
+            root.querySelector(".odr-sheet-editor, .odr-text-frame-active, svg.an, mark") === null &&
+            document.body.childElementCount === around && document.head.innerHTML === head &&
+            (!CSS.highlights || CSS.highlights.size === 0),
+            [root.cloneNode(false).outerHTML, document.body.childElementCount - around, document.head.innerHTML === head,
+             CSS.highlights && Array.from(CSS.highlights.keys())]);
+          var again = odr.create(root);
+          check(at + "the root takes another", typeof again.destroy === "function");
+          again.destroy();
+          root.remove();
+        }
+        check(title + ": ends", false);
+      }
+
+      window.addEventListener("load", async function () {
+        await inside("onReady", "onReady", text, [function () { return wait(30); }]);
+        await inside("onZoomChange", "onZoomChange", slides, [
+          function (view) { view.setZoom(2); },
+          function (view) { view.setZoom(null); },
+        ]);
+        await inside("onTextScaleChange", "onTextScaleChange", scaled, [function (view) { view.setTextScale(2); }]);
+        await inside("onPageChange", "onPageChange", slides, [
+          function (view) { view.setPage(1); },
+          function (view) { view.setPage(0); },
+        ]);
+        await inside("onPositionReached", "onPositionReached", slides, [
+          function (view) { return view.setPosition({ page: 1, y: 0.2 }); },
+        ]);
+        await inside("onPrintReady", "onPrintReady", chunks, [function (view) { return view.preparePrint(); }]);
+        await inside("onChunksLoaded", "onChunksLoaded", chunks, [function (view) { return view.chunks.loadAll(); }]);
+        await inside("onSearchChange", "onSearchChange", text, [
+          function (view) { view.search("some"); },
+          function (view) { view.searchNext(); },
+          function (view) { view.resetSearch(); },
+        ]);
+        await inside("onPaginationChange", "onPaginationChange", paginated, [
+          function () { return wait(100); },
+          function (view) { view.pagination.refresh(); return wait(100); },
+          function (view) { view.pagination.setOptions({ enabled: false }); },
+        ]);
+        await inside("onPresentationChange", "onPresentationChange", slides, [
+          function (view) { view.presentation.start(0); },
+          function () { key("ArrowRight"); },
+          function (view) { view.presentation.stop(); },
+        ]);
+        await inside("onReadAloud", "onReadAloud", paragraphs, [
+          function (view) { view.readAloud.start("start"); },
+          function (view) { view.readAloud.done(view.readAloud.current().id); },
+          function (view) { view.readAloud.previous(); },
+          function (view) { view.readAloud.next(); },
+          function (view) { view.readAloud.next(); },
+          function (view) { view.readAloud.done(view.readAloud.current().id); },
+        ]);
+
+        await inside("onPageChange as the voice turns the page", "onPageChange", single, [
+          function (view) { view.readAloud.start("start", { continuous: true }); },
+          function (view) { view.readAloud.done(view.readAloud.current().id); },
+          // the voice is at the one sent after it already
+          function (view) { view.readAloud.progress(view.readAloud.current().id + 1, 0, 1); },
+          function (view) { view.readAloud.previous(); },
+        ]);
+
+        await inside("onEditModeChange of a text", "onEditModeChange", text, [enable, function (view) { view.editing.disable(); }]);
+        await inside("onEditModeChange of a sheet", "onEditModeChange", sheet, [enable, function (view) { open(view, 0, 0); }, function (view) { view.editing.disable(); }]);
+        await inside("onEditModeChange of plain text", "onEditModeChange", lines, [enable, function (view) { view.editing.disable(); }]);
+        await inside("a refused onEditModeChange", "onEditModeChange", slides, [enable]);
+
+        var typing = [
+          enable,
+          function (view, root) { select(root, 1, 1); },
+          function (view, root) { type(root, "X"); },
+          function (view, root) { select(root, 0, 4); },
+          function (view) { view.editing.format({ bold: true }); },
+          undo,
+          redo,
+        ];
+        await inside("onEditChange of a text", "onEditChange", text, typing);
+        await inside("onSelectionChange of a text", "onSelectionChange", text, typing);
+        await inside("onEditRefused of a text", "onEditRefused", text, [
+          enable,
+          function (view) { view.editing.removeSheet({ sheet: 0 }); },
+        ]);
+        await inside("onEditChange of plain text", "onEditChange", lines, [
+          enable,
+          function (view, root) {
+            var line = root.querySelector(".odr-text-lines > div").firstChild;
+            window.getSelection().collapse(line, 1);
+            type(root.querySelector(".odr-text-body"), "X");
+          },
+          undo,
+          redo,
+        ]);
+
+        var cells = [
+          enable,
+          function (view) { view.goToCell(0, 0); },
+          function (view) { view.editing.format({ bold: true }); },
+          function (view) { open(view, 0, 0); },
+          function () { commit("Enter"); },
+          function (view) { open(view, 0, 1); },
+          function () { commit("Tab"); },
+          function (view) { view.goToCell(0, 1); },
+          function (view) { view.editing.insertRows(); },
+          function (view) { view.editing.deleteRows(); },
+          undo,
+          undo,
+          redo,
+        ];
+        await inside("onEditChange of a sheet", "onEditChange", sheet, cells);
+        await inside("onSelectionChange of a sheet", "onSelectionChange", sheet, cells);
+        await inside("onCellsStale", "onCellsStale", sheet, cells);
+        await inside("onEditRefused of a sheet", "onEditRefused", sheet, [
+          enable,
+          function (view) { open(view, 1, 0); },
+          function (view) { view.goToCell(1, 0); },
+          function () { key("Delete"); },
+          function () { key("x"); },
+        ]);
+
+        await inside("onTransaction", "onTransaction", text, [function (view) { view.editing.connect({ client: 1 }); }].concat(typing));
+        await inside("onPresence", "onPresence", text, [function (view) { view.editing.connect({ client: 1 }); }].concat(typing));
+        await inside("submit", null, text, [
+          function (view, root, destroy) { view.editing.connect({ client: 1, submit: destroy }); },
+        ].concat(typing), true);
+        await inside("submit of a sheet", null, sheet, [
+          function (view, root, destroy) { view.editing.connect({ client: 1, submit: destroy }); },
+        ].concat(cells), true);
+        await inside("onTransaction with answers", "onTransaction", text, [
+          function (view) { view.editing.connect({ client: 1 }); },
+        ].concat(typing.slice(0, 5), [
+          function (view) { view.editing.receive({ type: "ack", id: 1, revision: 1 }); },
+        ]));
+        var refused = [
+          function (view) { view.editing.connect({ client: 1 }); },
+        ].concat(typing.slice(0, 3), [
+          function (view) { view.editing.receive({ type: "refuse", id: 1, reason: "stale" }); },
+        ]);
+        await inside("onEditRefused of a session", "onEditRefused", text, refused);
+        await inside("onEditChange of a session", "onEditChange", text, refused);
+        function remote(view) {
+          view.editing.receive({ type: "transaction", client: 2, id: 1, revision: 1, base: 0, version: 3, ops: [{ op: "insertText", id: 3, offset: 0, text: "other" }] });
+        }
+        function connect(view) { view.editing.connect({ client: 1 }); }
+        function typeAndTake(view, root) {
+          // what is typed goes out as the other one comes in
+          type(root, "X");
+          remote(view);
+        }
+        await inside("onTransaction as another comes", "onTransaction", text, [connect].concat(typing.slice(0, 2), [typeAndTake]));
+        await inside("onEditChange as another comes", "onEditChange", text, [connect].concat(typing.slice(0, 2), [remote]));
+        await inside("onSelectionChange as another comes", "onSelectionChange", text, [connect].concat(typing.slice(0, 2), [remote]));
+        await inside("onError", "onError", text, [
+          function (view) { view.editing.connect({ client: 1 }); },
+        ].concat(typing.slice(0, 3), [
+          // made beside what the page sent, which has no transform here
+          remote,
+        ]));
+
+        var marks = [
+          function (view) { view.annotation.setTool("ink"); },
+          function (view, root) {
+            var page = root.querySelector(".p");
+            pointer(page, "pointerdown", 40, 40);
+            pointer(page, "pointermove", 90, 60);
+            pointer(page, "pointerup", 90, 60);
+          },
+          function (view) { view.annotation.undo(); },
+          function (view) { view.annotation.redo(); },
+          function (view) { view.annotation.rotatePage(0); },
+          function (view) { view.annotation.insertPage(1); },
+          function (view) { view.annotation.movePage(1, 0); },
+          function (view) { view.annotation.removePage(0); },
+          function (view) { view.annotation.undo(); },
+          function (view) { view.annotation.clear(); },
+          function (view) { view.annotation.setTool(null); },
+        ];
+        await inside("onAnnotationChange", "onAnnotationChange", pdf, marks);
+        await inside("onAnnotationToolChange", "onAnnotationToolChange", pdf, marks);
+        await inside("onAnnotationRefused", "onAnnotationRefused", pdf, [
+          function (view) { view.annotation.removePage(0); },
+          function (view) { view.annotation.removePage(0); },
+        ]);
+      });
+    </script>
+  </body>
+</html>
