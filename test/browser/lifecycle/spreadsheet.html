@@ -99,6 +99,8 @@
         var second = create(two).api;
         second.sheets[0].pin({ column: 0, row: 0 });
         check("a pin stays in its document", first.sheet.pinned() === null && second.sheet.pinned() !== null);
+        check("a wash stays in its document", getComputedStyle(one.querySelector("td")).backgroundImage === "none" &&
+          getComputedStyle(two.querySelector("td")).backgroundImage !== "none");
         check("each answers for its sheets", first.sheetFor(two.firstElementChild) === null);
       });
     </script>

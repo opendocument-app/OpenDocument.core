@@ -131,7 +131,7 @@
           );
           // as a single-page layout does when it shows another slide
           document.querySelector('[data-odr-page="2"]').style.display = "none";
-          document.dispatchEvent(new CustomEvent("odr-page-change"));
+          document.body.dispatchEvent(new CustomEvent("odr-page-change", { bubbles: true }));
           return frames();
         })
         .then(function () {

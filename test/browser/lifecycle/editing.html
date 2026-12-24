@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>editing lifecycle checks</title>
+    <script>
+      window.odr = { autoStart: false, errorCodes: { readOnly: 7 } };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="editing.js"></script>
+    <script>
+      function text(editable) {
+        var root = rootOf("<p>some text</p>");
+        root.setAttribute("data-odr-editable", String(editable));
+        root.setAttribute("data-odr-keyboard", "shortcuts");
+        return root;
+      }
+      // what a format's editor would be
+      function editor(told, root) {
+        return {
+          operations: function () { return [{ op: "insertText", id: 1, offset: 0, text: told.name }]; },
+          enable: function () { told.push("enable"); },
+          disable: function () { told.push("disable"); },
+          finish: function () { told.push("finish"); },
+          undo: function () { told.push("undo"); return true; },
+          connect: function () { told.push("connect"); },
+          disconnect: function () { told.push("disconnect"); },
+          strokes: { offered: function () { return true; }, ready: function () { return true; } },
+          resolveSelection: function () {
+            var range = document.createRange();
+            range.selectNodeContents(root.querySelector("p"));
+            var caret = range.cloneRange();
+            caret.collapse(true);
+            return { ranges: [range], caret: caret };
+          },
+        };
+      }
+      function undoKey() {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+      }
+
+      window.addEventListener("load", async function () {
+        var modes = [];
+        await lifecycle("editing", {
+          root: text(true),
+          api: { onEditModeChange: function (event) { modes.push(event.editing); } },
+          offers: ["editing", "highlight", "generateDiff"],
+          use: async function (api, root) {
+            var told = [];
+            api.editing.attach(editor(told, root));
+            modes.length = 0;
+            check("turns on", api.editing.enable() && root.classList.contains("odr-editing") && modes[0] === true);
+            check("arms the pen", api.editing.setTool("pen") && root.classList.contains("odr-drawing"));
+            undoKey();
+            check("takes the undo key", told.indexOf("undo") !== -1, told);
+            api.editing.setFramePrompt("Add");
+          },
+        });
+        check("destroy ends the mode", modes[modes.length - 1] === false, modes);
+
+        await lifecycle("a session", {
+          root: text(true),
+          offers: ["editing"],
+          use: async function (api, root) {
+            var told = [];
+            var attached = editor(told, root);
+            attached.operations = function () { return []; };
+            api.editing.attach(attached);
+            check("connects", api.editing.connect({ client: 1, submit: function () {} }));
+            api.editing.receive({ type: "presence", client: 2, seq: 1, base: 0, name: "Two", color: "#ff0000",
+              selection: { ranges: [] } });
+            await wait(60);
+            check("shows a peer", document.querySelector(".odr-highlight-caret") !== null);
+          },
+        });
+        check("no highlight is left", !CSS.highlights || CSS.highlights.size === 0);
+
+        var one = text(true);
+        var two = text(false);
+        var first = create(one).api;
+        var refusedWith = null;
+        var second = create(two, { onEditModeChange: function (event) { refusedWith = event.code; } }).api;
+        first.editing.enable();
+        check("one edits", first.editing.isEnabled() && !second.editing.isEnabled());
+        check("the other refuses, with the page's code", !second.editing.enable() && refusedWith === 7, refusedWith);
+        first.editing.attach(editor([], one));
+        check("a log stays in its document", JSON.parse(first.generateDiff()).ops.length === 1 &&
+          JSON.parse(second.generateDiff()).ops.length === 0);
+      });
+    </script>
+  </body>
+</html>

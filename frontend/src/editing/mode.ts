@@ -1,51 +1,52 @@
 // Whether the page can be edited, and whether it is being edited.
 
-import { tell } from "./editors.ts";
-import { fire, refusal } from "./host.ts";
-import { setTool } from "./pen.ts";
+import { Part } from "../lifecycle.ts";
+import type { EditingMode } from "./editing.ts";
 
-// An absent `data-odr-editable` is a render offering no editing, and answers
-// `readOnly` like a document that refuses one.
-export const editable =
-  document.body.getAttribute("data-odr-editable") === "true";
+export class Mode extends Part<EditingMode> {
+  // An absent `data-odr-editable` is a render offering no editing, and answers
+  // `readOnly` like a document that refuses one.
+  readonly editable =
+    this.context.root.getAttribute("data-odr-editable") === "true";
 
-export let editing = false;
+  editing = false;
 
-function modeChange(reason: "readOnly" | null) {
-  const refused = reason ? refusal(reason) : null;
-  fire("onEditModeChange", {
-    editing,
-    editable,
-    reason: reason || null,
-    code: refused ? refused.code : 0,
-    message: refused ? refused.message : "",
-  });
-}
-
-/// False where nothing on this page can be edited, with the reason on
-/// `onEditModeChange` - so a host can grey its button before a click.
-export function enable() {
-  if (!editable) {
-    modeChange("readOnly");
-    return false;
+  private modeChange(reason: "readOnly" | null) {
+    const refused = reason ? this.owner.host.refusal(reason) : null;
+    this.owner.host.fire("onEditModeChange", {
+      editing: this.editing,
+      editable: this.editable,
+      reason: reason || null,
+      code: refused ? refused.code : 0,
+      message: refused ? refused.message : "",
+    });
   }
-  if (!editing) {
-    editing = true;
-    document.body.classList.add("odr-editing");
-    tell("enable");
-    modeChange(null);
-  }
-  return true;
-}
 
-export function disable() {
-  if (editing) {
-    // while an editor still takes what is open
-    tell("finish");
-    editing = false;
-    setTool(null);
-    tell("disable");
-    document.body.classList.remove("odr-editing");
-    modeChange(null);
-  }
+  /// False where nothing on this page can be edited, with the reason on
+  /// `onEditModeChange` - so a host can grey its button before a click.
+  readonly enable = () => {
+    if (!this.editable) {
+      this.modeChange("readOnly");
+      return false;
+    }
+    if (!this.editing) {
+      this.editing = true;
+      this.context.root.classList.add("odr-editing");
+      this.owner.editors.tell("enable");
+      this.modeChange(null);
+    }
+    return true;
+  };
+
+  readonly disable = () => {
+    if (this.editing) {
+      // while an editor still takes what is open
+      this.owner.editors.tell("finish");
+      this.editing = false;
+      this.owner.pen.setTool(null);
+      this.owner.editors.tell("disable");
+      this.context.root.classList.remove("odr-editing");
+      this.modeChange(null);
+    }
+  };
 }

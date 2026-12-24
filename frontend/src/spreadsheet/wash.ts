@@ -17,7 +17,8 @@ export class ColumnWash {
     markup.context.own(() => this.style.remove());
 
     const table = markup.table;
-    this.scoped = table.hasAttribute("data-odr-sheet")
+    this.scoped = markup.context.scope();
+    this.scoped += table.hasAttribute("data-odr-sheet")
       ? `.odr-sheet[data-odr-sheet="${table.getAttribute("data-odr-sheet")}"]`
       : ".odr-sheet";
   }

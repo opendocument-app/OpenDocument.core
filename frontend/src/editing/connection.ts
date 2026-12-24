@@ -4,6 +4,8 @@
 import type { Op, Transform } from "../odr.ts";
 import type { EditHost, RemotePresenceMessage } from "../../page-api";
 import type { MovePosition } from "./selection.ts";
+import { Part } from "../lifecycle.ts";
+import type { EditingMode } from "./editing.ts";
 
 interface Transaction {
   id: number;
@@ -15,7 +17,7 @@ interface HistoryEntry {
   ops: Op[];
 }
 
-interface Connection {
+interface Session {
   submit: NonNullable<EditHost["submit"]>;
   client: number;
   revision: number;
@@ -34,49 +36,6 @@ interface Connection {
   ahead: Map<number, RemotePresenceMessage>;
 }
 
-/// The host this page streams its transactions to, while one is connected:
-/// the one transaction it waits on, the ones queued behind it and the one
-/// the running task gathers.
-export let connection: Connection | null = null;
-
-export function setConnection(next: Connection | null) {
-  connection = next;
-}
-
-export function send() {
-  if (connection!.inFlight !== null || connection!.queue.length === 0) {
-    return;
-  }
-  const transaction = connection!.queue.shift()!;
-  connection!.inFlight = transaction;
-  connection!.submit({
-    type: "transaction",
-    client: connection!.client,
-    id: transaction.id,
-    base: connection!.revision,
-    version: 3,
-    ops: transaction.ops,
-  });
-}
-
-/// The transactions the page has not had answered, oldest first.
-export function unanswered(): Transaction[] {
-  return (connection!.inFlight === null ? [] : [connection!.inFlight]).concat(
-    connection!.queue,
-  );
-}
-
-/// Ends the transaction the running task gathered: a gesture's steps are
-/// recorded in one task, and travel, apply and fail together.
-export function flush() {
-  if (connection === null || connection.outgoing === null) {
-    return;
-  }
-  connection.queue.push(connection.outgoing);
-  connection.outgoing = null;
-  send();
-}
-
 const later =
   typeof queueMicrotask === "function"
     ? queueMicrotask
@@ -84,49 +43,94 @@ const later =
         Promise.resolve().then(task);
       };
 
-/// Puts @p ops into the transaction the running task gathers, and answers its
-/// id.
-export function gather(ops: Op[]) {
-  if (connection!.outgoing === null) {
-    connection!.outgoing = { id: connection!.next++, ops: [] };
-    later(flush);
-  }
-  for (let i = 0; i < ops.length; ++i) {
-    connection!.outgoing.ops.push(ops[i]);
-  }
-  return connection!.outgoing.id;
-}
-
 // as many of the session's last transactions as a late presence update
 // may have to be moved past
 const HISTORY = 200;
 
-/// The ops the page applied after revision @p base, in order: what the
-/// session ordered since, then what it has not answered. Null where the
-/// page no longer knows.
-export function appliedSince(base: number) {
-  const history = connection!.history;
-  if (base < connection!.historyFrom) {
-    return null;
-  }
-  let ops: Op[] = [];
-  for (let i = 0; i < history.length; ++i) {
-    if (history[i].revision > base) {
-      ops = ops.concat(history[i].ops);
-    }
-  }
-  unanswered().forEach((transaction) => {
-    ops = ops.concat(transaction.ops);
-  });
-  if (connection!.outgoing !== null) {
-    ops = ops.concat(connection!.outgoing.ops);
-  }
-  return ops;
-}
+export class Connection extends Part<EditingMode> {
+  /// The host this page streams its transactions to, while one is connected:
+  /// the one transaction it waits on, the ones queued behind it and the one
+  /// the running task gathers.
+  session: Session | null = null;
 
-export function remember(revision: number, ops: Op[]) {
-  connection!.history.push({ revision, ops });
-  if (connection!.history.length > HISTORY) {
-    connection!.historyFrom = connection!.history.shift()!.revision;
+  setSession(next: Session | null) {
+    this.session = next;
+  }
+
+  send() {
+    if (this.session!.inFlight !== null || this.session!.queue.length === 0) {
+      return;
+    }
+    const transaction = this.session!.queue.shift()!;
+    this.session!.inFlight = transaction;
+    this.session!.submit({
+      type: "transaction",
+      client: this.session!.client,
+      id: transaction.id,
+      base: this.session!.revision,
+      version: 3,
+      ops: transaction.ops,
+    });
+  }
+
+  /// The transactions the page has not had answered, oldest first.
+  unanswered(): Transaction[] {
+    return (
+      this.session!.inFlight === null ? [] : [this.session!.inFlight]
+    ).concat(this.session!.queue);
+  }
+
+  /// Ends the transaction the running task gathered: a gesture's steps are
+  /// recorded in one task, and travel, apply and fail together.
+  readonly flush = () => {
+    if (this.session === null || this.session.outgoing === null) {
+      return;
+    }
+    this.session.queue.push(this.session.outgoing);
+    this.session.outgoing = null;
+    this.send();
+  };
+
+  /// Puts @p ops into the transaction the running task gathers, and answers its
+  /// id.
+  gather(ops: Op[]) {
+    if (this.session!.outgoing === null) {
+      this.session!.outgoing = { id: this.session!.next++, ops: [] };
+      later(this.flush);
+    }
+    for (let i = 0; i < ops.length; ++i) {
+      this.session!.outgoing.ops.push(ops[i]);
+    }
+    return this.session!.outgoing.id;
+  }
+
+  /// The ops the page applied after revision @p base, in order: what the
+  /// session ordered since, then what it has not answered. Null where the
+  /// page no longer knows.
+  appliedSince(base: number) {
+    const history = this.session!.history;
+    if (base < this.session!.historyFrom) {
+      return null;
+    }
+    let ops: Op[] = [];
+    for (let i = 0; i < history.length; ++i) {
+      if (history[i].revision > base) {
+        ops = ops.concat(history[i].ops);
+      }
+    }
+    this.unanswered().forEach((transaction) => {
+      ops = ops.concat(transaction.ops);
+    });
+    if (this.session!.outgoing !== null) {
+      ops = ops.concat(this.session!.outgoing.ops);
+    }
+    return ops;
+  }
+
+  remember(revision: number, ops: Op[]) {
+    this.session!.history.push({ revision, ops });
+    if (this.session!.history.length > HISTORY) {
+      this.session!.historyFrom = this.session!.history.shift()!.revision;
+    }
   }
 }

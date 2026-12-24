@@ -8,8 +8,6 @@
 
 import type { Stroke } from "../odr.ts";
 import type { DrawingTool, PenStyle } from "../../page-api";
-import { editors } from "./editors.ts";
-import { refuse } from "./host.ts";
 import {
   layerPoint,
   linesIn,
@@ -18,6 +16,8 @@ import {
   touches,
 } from "./strokes.ts";
 import type { ErasableLine, ScreenPoint } from "./strokes.ts";
+import { Part } from "../lifecycle.ts";
+import type { EditingMode } from "./editing.ts";
 
 interface PenDrawing extends Stroke {
   pointer: number;
@@ -33,59 +33,6 @@ interface EraserPass {
   at: ScreenPoint;
   lines: ErasableLine[];
   taken: HTMLElement[];
-}
-
-// "pen", "eraser" or null, and what the pen draws with
-let tool: DrawingTool | null = null;
-let pen: PenStyle = { color: "#1a73e8", width: "2pt" };
-
-// the pointer drawing or erasing:
-// `{pointer, layer, points, color, width, frame, path}` or
-// `{pointer, layer, at, lines, taken}`
-let drawing: PenDrawing | EraserPass | null = null;
-
-export function strokes() {
-  for (let i = editors.length - 1; i >= 0; --i) {
-    if (editors[i].strokes !== undefined) {
-      return editors[i].strokes!;
-    }
-  }
-  return null;
-}
-
-export function setTool(next: DrawingTool | null) {
-  if ([null, "pen", "eraser"].indexOf(next) === -1) {
-    throw new Error(`odr.editing: no tool ${next}`);
-  }
-  if (next !== null) {
-    if (strokes() === null) {
-      refuse("unsupportedEdit", { tool: next });
-      return false;
-    }
-    if (!strokes()!.ready({ tool: next })) {
-      return false;
-    }
-    window.getSelection()!.removeAllRanges();
-  }
-  dropDrawing();
-  tool = next;
-  document.documentElement.classList.toggle("odr-drawing", tool !== null);
-  return true;
-}
-
-/// Ends the line or the pass under way as if it had not begun.
-function dropDrawing() {
-  if (drawing === null) {
-    return;
-  }
-  if (drawing.points === undefined) {
-    drawing.taken.forEach((frame) => {
-      frame.style.visibility = "";
-    });
-  } else {
-    drawing.frame.remove();
-  }
-  drawing = null;
 }
 
 /// Hides every stroke between the eraser's last place and @p event; the
@@ -120,129 +67,192 @@ function drawTo(line: PenDrawing, event: PointerEvent) {
   line.path.setAttribute("d", strokePath(line.points));
 }
 
-function moveTo(event: PointerEvent) {
-  if (drawing!.points === undefined) {
-    eraseTo(drawing as EraserPass, event);
-  } else {
-    drawTo(drawing as PenDrawing, event);
+export class Pen extends Part<EditingMode> {
+  // "pen", "eraser" or null, and what the pen draws with
+  private tool: DrawingTool | null = null;
+  private pen: PenStyle = { color: "#1a73e8", width: "2pt" };
+
+  // the pointer drawing or erasing:
+  // `{pointer, layer, points, color, width, frame, path}` or
+  // `{pointer, layer, at, lines, taken}`
+  private drawing: PenDrawing | EraserPass | null = null;
+
+  strokes() {
+    for (let i = this.owner.editors.all.length - 1; i >= 0; --i) {
+      if (this.owner.editors.all[i].strokes !== undefined) {
+        return this.owner.editors.all[i].strokes!;
+      }
+    }
+    return null;
   }
-}
 
-/// The layer a press at @p event draws in, null where the page keeps it.
-function pressedLayer(event: MouseEvent) {
-  return tool !== null && event.target instanceof Element
-    ? strokes()!.layerAt(event)
-    : null;
-}
+  setTool(next: DrawingTool | null) {
+    if ([null, "pen", "eraser"].indexOf(next) === -1) {
+      throw new Error(`odr.editing: no tool ${next}`);
+    }
+    if (next !== null) {
+      if (this.strokes() === null) {
+        this.owner.host.refuse("unsupportedEdit", { tool: next });
+        return false;
+      }
+      if (!this.strokes()!.ready({ tool: next })) {
+        return false;
+      }
+      window.getSelection()!.removeAllRanges();
+    }
+    this.dropDrawing();
+    this.tool = next;
+    this.context.outer.classList.toggle("odr-drawing", this.tool !== null);
+    return true;
+  }
 
-// ahead of the listeners that place a caret, pin a cell or drag a frame
-document.addEventListener(
-  "pointerdown",
-  (event) => {
-    const layer = pressedLayer(event);
-    if (layer === null) {
+  /// Ends the line or the pass under way as if it had not begun.
+  private dropDrawing() {
+    if (this.drawing === null) {
       return;
     }
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.button !== 0 || drawing !== null) {
-      return;
+    if (this.drawing.points === undefined) {
+      this.drawing.taken.forEach((frame) => {
+        frame.style.visibility = "";
+      });
+    } else {
+      this.drawing.frame.remove();
     }
-    try {
-      layer.setPointerCapture(event.pointerId);
-    } catch (error) {
-      // a pointer the browser did not report, as a script dispatches one
+    this.drawing = null;
+  }
+
+  private moveTo(event: PointerEvent) {
+    if (this.drawing!.points === undefined) {
+      eraseTo(this.drawing as EraserPass, event);
+    } else {
+      drawTo(this.drawing as PenDrawing, event);
     }
-    if (tool === "eraser") {
-      drawing = {
-        pointer: event.pointerId,
-        layer,
-        at: { x: event.clientX, y: event.clientY },
-        lines: linesIn(layer),
-        taken: [],
-      };
-      eraseTo(drawing, event);
-      return;
+  }
+
+  /// The layer a press at @p event draws in, null where the page keeps it.
+  private pressedLayer(event: MouseEvent) {
+    return this.tool !== null && event.target instanceof Element
+      ? this.strokes()!.layerAt(event)
+      : null;
+  }
+
+  readonly getTool = () => {
+    return this.tool;
+  };
+
+  /// Has the pen draw with @p style, one left out staying. False, and nothing
+  /// changed, where it is no colour or no width.
+  readonly setPen = (style: Partial<PenStyle>) => {
+    const next = Object.assign({}, this.pen, style);
+    if (
+      !/^#[0-9a-f]{6}$/i.test(next.color) ||
+      !/^(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/.test(next.width) ||
+      !(parseFloat(next.width) > 0)
+    ) {
+      return false;
     }
-    const points = layerPoint(layer, event);
-    const frame = strokeFrame({
-      points,
-      color: pen.color,
-      width: pen.width,
-    });
-    layer.appendChild(frame);
-    drawing = {
-      pointer: event.pointerId,
-      layer,
-      points,
-      color: pen.color,
-      width: pen.width,
-      frame,
-      path: frame.querySelector("path")!,
-    };
-  },
-  true,
-);
-// the press would else place a caret, open a cell or follow a link
-(["mousedown", "click", "dblclick"] as const).forEach((type) => {
-  document.addEventListener(
-    type,
-    (event) => {
-      if (pressedLayer(event) !== null) {
+    this.pen = { color: next.color, width: next.width };
+    return true;
+  };
+
+  start() {
+    // ahead of the listeners that place a caret, pin a cell or drag a frame
+    this.context.listen(
+      document,
+      "pointerdown",
+      (event) => {
+        const layer = this.pressedLayer(event);
+        if (layer === null) {
+          return;
+        }
         event.preventDefault();
         event.stopPropagation();
-      }
-    },
-    true,
-  );
-});
-document.addEventListener("pointermove", (event) => {
-  if (drawing !== null && event.pointerId === drawing.pointer) {
-    moveTo(event);
-  }
-});
-document.addEventListener("pointerup", (event) => {
-  if (drawing === null || event.pointerId !== drawing.pointer) {
-    return;
-  }
-  moveTo(event);
-  const ended = drawing;
-  dropDrawing();
-  if (ended.points !== undefined) {
-    strokes()!.insert(ended.layer, {
-      points: ended.points,
-      color: ended.color,
-      width: ended.width,
+        if (event.button !== 0 || this.drawing !== null) {
+          return;
+        }
+        try {
+          layer.setPointerCapture(event.pointerId);
+        } catch (error) {
+          // a pointer the browser did not report, as a script dispatches one
+        }
+        if (this.tool === "eraser") {
+          this.drawing = {
+            pointer: event.pointerId,
+            layer,
+            at: { x: event.clientX, y: event.clientY },
+            lines: linesIn(layer),
+            taken: [],
+          };
+          eraseTo(this.drawing, event);
+          return;
+        }
+        const points = layerPoint(layer, event);
+        const frame = strokeFrame({
+          points,
+          color: this.pen.color,
+          width: this.pen.width,
+        });
+        layer.appendChild(frame);
+        this.drawing = {
+          pointer: event.pointerId,
+          layer,
+          points,
+          color: this.pen.color,
+          width: this.pen.width,
+          frame,
+          path: frame.querySelector("path")!,
+        };
+      },
+      true,
+    );
+
+    // the press would else place a caret, open a cell or follow a link
+    (["mousedown", "click", "dblclick"] as const).forEach((type) => {
+      this.context.listen(
+        document,
+        type,
+        (event) => {
+          if (this.pressedLayer(event) !== null) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        },
+        true,
+      );
     });
-    return;
-  }
-  // another participant may have taken one meanwhile
-  const taken = ended.taken.filter((frame) => frame.isConnected);
-  if (taken.length > 0) {
-    strokes()!.erase(taken);
-  }
-});
-document.addEventListener("pointercancel", (event) => {
-  if (drawing !== null && event.pointerId === drawing.pointer) {
-    dropDrawing();
-  }
-});
 
-export function getTool() {
-  return tool;
-}
+    this.context.listen(document, "pointermove", (event) => {
+      if (this.drawing !== null && event.pointerId === this.drawing.pointer) {
+        this.moveTo(event);
+      }
+    });
 
-/// Has the pen draw with @p style, one left out staying. False, and nothing
-/// changed, where it is no colour or no width.
-export function setPen(style: Partial<PenStyle>) {
-  const next = Object.assign({}, pen, style);
-  if (
-    !/^#[0-9a-f]{6}$/i.test(next.color) ||
-    !/^(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/.test(next.width) ||
-    !(parseFloat(next.width) > 0)
-  ) {
-    return false;
+    this.context.listen(document, "pointerup", (event) => {
+      if (this.drawing === null || event.pointerId !== this.drawing.pointer) {
+        return;
+      }
+      this.moveTo(event);
+      const ended = this.drawing;
+      this.dropDrawing();
+      if (ended.points !== undefined) {
+        this.strokes()!.insert(ended.layer, {
+          points: ended.points,
+          color: ended.color,
+          width: ended.width,
+        });
+        return;
+      }
+      // another participant may have taken one meanwhile
+      const taken = ended.taken.filter((frame) => frame.isConnected);
+      if (taken.length > 0) {
+        this.strokes()!.erase(taken);
+      }
+    });
+
+    this.context.listen(document, "pointercancel", (event) => {
+      if (this.drawing !== null && event.pointerId === this.drawing.pointer) {
+        this.dropDrawing();
+      }
+    });
   }
-  pen = { color: next.color, width: next.width };
-  return true;
 }
