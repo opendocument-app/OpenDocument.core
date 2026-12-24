@@ -1,5 +1,6 @@
 // The style of a run and of a paragraph: what it shows, and stating it.
 
+import { firstFamily } from "../fonts/font-family.ts";
 import { odr } from "../odr.ts";
 import type { Alignment, FormatStyle, SelectionStyle } from "../../page-api";
 import { idOf, indentOf, root } from "./model.ts";
@@ -40,7 +41,7 @@ export const alignments: Alignment[] = ["left", "center", "right", "justify"];
 
 /// The first family of a computed `font-family`, unquoted.
 function familyOf(computed: string) {
-  return odr.firstFontFamily!(computed);
+  return firstFamily(computed);
 }
 
 /// Where @p run sits against the baseline: `vertical-align` is not

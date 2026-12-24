@@ -11,9 +11,11 @@ What the renderer writes into its pages, embedded into the library.
 | `page-api.d.ts` | What a page offers its host on `window.odr`. |
 | `package.json` | Prettier, for `scripts/format` and the commit hook. A build does not need it. |
 
-A script is modules. One that needs something of the page ends in `start()`,
-which looks for it first. `odr.ts` types `window.odr`, with what the bundles
-share on it beside the API.
+A script is modules, and defines a feature that a document installs:
+[`page-lifecycle.md`](../docs/design/page-lifecycle.md). State is in classes, and
+what a class starts it registers with its `Context`, which ends it. A script not
+converted yet ends in `start()` instead. `odr.ts` types `window.odr`, with what
+the bundles share on it beside the API.
 
 esbuild drops the types without checking them. `npm run check` checks them,
 after `npm ci` here, and so does CI.

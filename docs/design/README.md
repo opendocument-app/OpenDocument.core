@@ -52,6 +52,9 @@
 
 ## Viewing
 
+- [Page lifecycle](page-lifecycle.md) (in progress): a document
+  in a DOM created and destroyed as an object, several of them in one DOM, and
+  `window.odr` as the shorthand for the page's own.
 - [Pagination](pagination.md): a text document laid out as pages in the
   browser from core's page and master markup, one page at a time, and its text
   larger or smaller with the lines wrapped anew.

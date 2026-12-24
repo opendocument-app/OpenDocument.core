@@ -1,0 +1,13 @@
+# lifecycle checks
+
+Documents created and destroyed by a host, with `odr.autoStart` off. See
+[`page-lifecycle.md`](../../../docs/design/page-lifecycle.md). Run with
+`test/browser/lifecycle/serve` (see [`../README.md`](../README.md)).
+
+`leaks.js` runs ahead of the scripts and counts what they start: listeners,
+observers, timers and frames. `lifecycle.js` creates a document, uses it,
+destroys it, and checks that nothing is left and the markup is as before; then
+it does so again on the same root.
+
+- `text.html`: `search.js`, `fonts.js` and `text-scale.js`, and two documents
+  side by side.

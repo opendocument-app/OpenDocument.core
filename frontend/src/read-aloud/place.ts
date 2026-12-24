@@ -1,7 +1,8 @@
 // What is read, and where reading starts.
 
 import { odr } from "../odr.ts";
-import { atom, blocks, pending, readable, reject } from "./blocks.ts";
+import { hidden, walker } from "../search/blocks.ts";
+import { atom, pending, readable, reject } from "./blocks.ts";
 
 /// What of the window shows content.
 interface Port {
@@ -62,7 +63,7 @@ export function selected(root: Element): Node | null {
   if (odr.sheet !== undefined && odr.sheet !== null) {
     const pin = sheetShown()!.pinned();
     let cell: HTMLElement | null = pin === null ? null : pin.cell;
-    if (cell !== null && blocks.hidden(cell)) {
+    if (cell !== null && hidden(cell)) {
       // a header, which is not read: a row's starts at its row, a column's
       // from the view
       cell = cell.classList.contains("odr-sheet-row-header")
@@ -138,7 +139,7 @@ export function firstInView(root: Element): Node | null {
   const paginated = view !== undefined && view.active() && view.source === root;
   const port = viewport(root);
   let following: Node | null = null;
-  const walk = blocks.walker(paginated ? document.body : root, {
+  const walk = walker(paginated ? document.body : root, {
     reject(element) {
       if (reject(element)) {
         return true;

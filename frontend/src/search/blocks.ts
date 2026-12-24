@@ -1,7 +1,6 @@
-// `odr.blocks`: the text of the page as the boxes it flows in, which search
-// matches within and read-aloud reads one at a time.
+// The text of the page as the boxes it flows in, which search matches within
+// and read-aloud reads one at a time.
 
-import { odr } from "../odr.ts";
 import type { Block, WalkerOptions } from "../odr.ts";
 
 const inlineTags: Record<string, boolean> = {
@@ -65,7 +64,7 @@ function isInline(element: HTMLElement) {
 
 // The box a node flows in. Text under one reads as a run; text under two
 // does not, and a keyword must not match across the break between them.
-function blockOf(node: Node) {
+export function blockOf(node: Node) {
   let element = node.parentElement;
   while (element !== null && isInline(element)) {
     element = element.parentElement;
@@ -76,7 +75,7 @@ function blockOf(node: Node) {
 // `aria-hidden` keeps a pdf's glyph layer out, which repeats the text of
 // its text layer. The numbers and letters of a sheet label its rows and
 // columns; they are not its content. Nor is text the document hides.
-function hidden(element: Element) {
+export function hidden(element: Element) {
   const name = element.nodeName;
   return (
     name === "SCRIPT" ||
@@ -93,7 +92,7 @@ function hidden(element: Element) {
 /// @p options, `reject(element)` leaves out a subtree beside what `hidden`
 /// does, and `atom(element)` answers the text an element without text stands
 /// for, null for none, which the walker then visits as it does a text node.
-function walker(root: Node, options?: WalkerOptions | null) {
+export function walker(root: Node, options?: WalkerOptions | null) {
   const reject = (options && options.reject) || null;
   const atom = (options && options.atom) || null;
   return document.createTreeWalker(
@@ -121,7 +120,7 @@ function walker(root: Node, options?: WalkerOptions | null) {
 }
 
 /// The text a node the walker visits stands for.
-function textOf(node: Node, options?: WalkerOptions | null): string {
+export function textOf(node: Node, options?: WalkerOptions | null): string {
   return node.nodeType === Node.TEXT_NODE
     ? node.nodeValue!
     : options!.atom!(node as Element)!;
@@ -131,7 +130,7 @@ function textOf(node: Node, options?: WalkerOptions | null): string {
 /// walker visits contributed, `[begin, end)`. A pdf writes a word per span
 /// and a slide a run per span, so a block of several pieces is the
 /// ordinary case.
-function collect(root: Node, options?: WalkerOptions | null) {
+export function collect(root: Node, options?: WalkerOptions | null) {
   const walk = walker(root, options);
   const result: Block[] = [];
   let block: Element | null = null;
@@ -153,11 +152,3 @@ function collect(root: Node, options?: WalkerOptions | null) {
   }
   return result;
 }
-
-odr.blocks = {
-  blockOf,
-  hidden,
-  walker,
-  textOf,
-  collect,
-};

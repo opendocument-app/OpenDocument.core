@@ -1,0 +1,225 @@
+// A document in the DOM: what the scripts install into it, and what ends with
+// it. See `docs/design/page-lifecycle.md`.
+
+import type { Odr } from "../page-api";
+import type { Page, PageEvents, Parts } from "./odr.ts";
+
+/// Ends what it was answered for. A second call does nothing.
+export type Stop = () => void;
+
+type Callback = Extract<keyof Odr, `on${string}`>;
+
+/// What a script offers a document. `install` looks for the markup it needs,
+/// and leaves a document without it alone.
+export interface Feature {
+  name: string;
+  install(context: Context): void;
+}
+
+/// One document. A feature registers here what must not outlive it.
+export class Context {
+  readonly root: HTMLElement;
+  /// What the host calls.
+  readonly api: Page;
+  /// What the features share beside it.
+  readonly parts: Parts = {};
+
+  private readonly given: string[];
+  private readonly cleanups = new Set<Stop>();
+  private ended = false;
+
+  constructor(root: HTMLElement, api: Page) {
+    this.root = root;
+    this.api = api;
+    this.given = Object.keys(api);
+  }
+
+  get destroyed() {
+    return this.ended;
+  }
+
+  find<T extends Element = HTMLElement>(selector: string): T | null {
+    return this.root.querySelector<T>(selector);
+  }
+
+  findAll<T extends Element = HTMLElement>(selector: string): T[] {
+    return Array.from(this.root.querySelectorAll<T>(selector));
+  }
+
+  /// Runs @p cleanup on destroy, or now where that is over. The answer runs it
+  /// earlier.
+  own(cleanup: Stop): Stop {
+    if (this.ended) {
+      cleanup();
+      return () => {};
+    }
+    const stop = () => {
+      if (this.cleanups.delete(stop)) {
+        cleanup();
+      }
+    };
+    this.cleanups.add(stop);
+    return stop;
+  }
+
+  listen<T extends keyof WindowEventMap>(
+    target: Window,
+    type: T,
+    listener: (event: WindowEventMap[T]) => void,
+    options?: AddEventListenerOptions | boolean,
+  ): Stop;
+  listen<T extends keyof DocumentEventMap>(
+    target: Document,
+    type: T,
+    listener: (event: DocumentEventMap[T]) => void,
+    options?: AddEventListenerOptions | boolean,
+  ): Stop;
+  listen<T extends keyof HTMLElementEventMap>(
+    target: HTMLElement,
+    type: T,
+    listener: (event: HTMLElementEventMap[T]) => void,
+    options?: AddEventListenerOptions | boolean,
+  ): Stop;
+  listen(
+    target: EventTarget,
+    type: string,
+    listener: (event: any) => void,
+    options?: AddEventListenerOptions | boolean,
+  ): Stop {
+    if (this.ended) {
+      return () => {};
+    }
+    target.addEventListener(type, listener, options);
+    return this.own(() => {
+      target.removeEventListener(type, listener, options);
+    });
+  }
+
+  timeout(work: () => void, delay: number): Stop {
+    if (this.ended) {
+      return () => {};
+    }
+    const id = setTimeout(() => {
+      stop();
+      work();
+    }, delay);
+    const stop = this.own(() => clearTimeout(id));
+    return stop;
+  }
+
+  frame(work: () => void): Stop {
+    if (this.ended) {
+      return () => {};
+    }
+    const id = requestAnimationFrame(() => {
+      stop();
+      work();
+    });
+    const stop = this.own(() => cancelAnimationFrame(id));
+    return stop;
+  }
+
+  /// Tells the other features, from the root up.
+  dispatch<T extends keyof PageEvents>(
+    type: T,
+    detail: PageEvents[T]["detail"],
+  ) {
+    this.root.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));
+  }
+
+  /// Calls the host back, where it listens.
+  emit<K extends Callback>(
+    name: K,
+    ...args: Parameters<NonNullable<Odr[K]>>
+  ): void {
+    const callback = this.api[name] as ((...args: unknown[]) => void) | null;
+    if (!this.ended && typeof callback === "function") {
+      callback.apply(this.api, args);
+    }
+  }
+
+  /// Runs every cleanup, the last first, and takes the features' members off
+  /// `api`. Throws the first error of a cleanup once all ran.
+  destroy() {
+    if (this.ended) {
+      return;
+    }
+    this.ended = true;
+    const errors: unknown[] = [];
+    Array.from(this.cleanups)
+      .reverse()
+      .forEach((stop) => {
+        try {
+          stop();
+        } catch (error) {
+          errors.push(error);
+        }
+      });
+    Object.keys(this.api).forEach((key) => {
+      if (this.given.indexOf(key) === -1 && !/^on[A-Z]/.test(key)) {
+        delete (this.api as unknown as Record<string, unknown>)[key];
+      }
+    });
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+  }
+}
+
+/// What a feature makes for one document. Its fields are the feature's state.
+export class Installed {
+  readonly context: Context;
+
+  constructor(context: Context) {
+    this.context = context;
+  }
+
+  get api(): Page {
+    return this.context.api;
+  }
+}
+
+/// A piece of a feature with state of its own. The others are on @p owner.
+export class Part<Owner extends Installed> extends Installed {
+  readonly owner: Owner;
+
+  constructor(owner: Owner) {
+    super(owner.context);
+    this.owner = owner;
+  }
+}
+
+/// The features the scripts defined, and the documents they are in.
+export class Registry {
+  private readonly features: Feature[] = [];
+  private readonly contexts = new Set<Context>();
+
+  /// A document that is there already takes the feature at once. A script that
+  /// runs again changes nothing.
+  define(feature: Feature) {
+    if (this.features.some((known) => known.name === feature.name)) {
+      return;
+    }
+    this.features.push(feature);
+    this.contexts.forEach((context) => feature.install(context));
+  }
+
+  create(root: HTMLElement, api: Page): Context {
+    this.contexts.forEach((other) => {
+      if (other.root.contains(root) || root.contains(other.root)) {
+        throw new Error("the root is in a document already, or around one");
+      }
+    });
+    const context = new Context(root, api);
+    this.contexts.add(context);
+    // the last to run, once every feature has let go of the root
+    context.own(() => this.contexts.delete(context));
+    try {
+      this.features.forEach((feature) => feature.install(context));
+    } catch (error) {
+      context.destroy();
+      throw error;
+    }
+    return context;
+  }
+}

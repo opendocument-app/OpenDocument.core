@@ -1,3 +1,9 @@
-// Text search, and the boxes text flows in, which read-aloud walks too.
-import "./blocks.ts";
-import "./search.ts";
+import { define } from "../odr.ts";
+import { Search } from "./search.ts";
+
+define({
+  name: "search",
+  install(context) {
+    new Search(context).start();
+  },
+});

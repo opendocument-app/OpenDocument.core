@@ -1,6 +1,6 @@
 // The text of the chunks that have not loaded, for the search.
 
-import { type PendingChunk, odr } from "../odr.ts";
+import { type PendingChunk, parts } from "../odr.ts";
 import { chunks } from "./chunks.ts";
 
 /// The text of a chunk that has not loaded.
@@ -48,8 +48,7 @@ function loadIndex(source: string, then: () => void) {
 // Keeps the text of the chunks that a script of the search index states
 // and that have not loaded since.
 export function keepTexts(byKey: Record<string, string>) {
-  const fold =
-    typeof odr.foldSearchText === "function" ? odr.foldSearchText : null;
+  const fold = parts.fold || null;
   for (const key in byKey) {
     if (!Object.prototype.hasOwnProperty.call(byKey, key)) {
       continue;
