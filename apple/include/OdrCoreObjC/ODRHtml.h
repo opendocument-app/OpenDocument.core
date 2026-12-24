@@ -256,6 +256,10 @@ NS_SWIFT_NAME(HtmlConfig)
 /// `-` and `_`.
 @property(nonatomic, copy) NSString *nameSuffix;
 
+/// Write a view as an element to put into another page: its styles and its
+/// content, without `<html>`, `<head>` and scripts.
+@property(nonatomic) BOOL fragment;
+
 @property(nonatomic) BOOL formatHtml;
 /// Repeated `htmlIndentString` per nesting level; 0 disables indentation.
 @property(nonatomic) uint8_t htmlIndent;

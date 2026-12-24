@@ -287,6 +287,14 @@ struct HtmlConfig {
   /// The names a file gives, such as of a bookmark or a font, stay as they are.
   std::string name_suffix;
 
+  /// Write a view as an element to put into another page: its styles and its
+  /// content, without `<html>`, `<head>` and scripts. The page loads the
+  /// shipped scripts among the resources of the view, in their order, and hands
+  /// the element of class `odr-document` to `odr.create`. The styles are
+  /// written into it even where @ref embed_shipped_resources is off, and with a
+  /// @ref name_suffix hold for this view alone.
+  bool fragment{false};
+
   /// Indent and break the output into lines rather than writing one stream.
   bool format_html{false};
   /// Repeated @ref html_indent_string per nesting level; 0 disables indenting.

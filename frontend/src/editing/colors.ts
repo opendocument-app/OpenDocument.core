@@ -37,7 +37,7 @@ export class Colors extends Part<EditingMode> {
       });
     // a sheet's cell styles, which `StyleRegistry` writes as
     // `.odr-document .c0.c0.c0`
-    this.context.outer.querySelectorAll("style").forEach((element) => {
+    this.context.styles().forEach((element) => {
       // old WebViews give some elements no sheet
       if (element.sheet === null) {
         return;
@@ -45,7 +45,7 @@ export class Colors extends Part<EditingMode> {
       Array.from(element.sheet.cssRules as Iterable<CSSRule>).forEach(
         (rule) => {
           if (
-            /^\.odr-document (\.[\w-]+)\1\1$/.test(
+            /^\.odr-document[\w-]* (\.[\w-]+)\1\1$/.test(
               (rule as CSSStyleRule).selectorText || "",
             )
           ) {

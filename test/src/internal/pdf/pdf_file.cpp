@@ -742,5 +742,16 @@ TEST(PdfFile, enforced_permissions_refuse_what_the_file_refuses) {
         make_service(permissions_mini_pdf(-44), config), "document.html");
     EXPECT_FALSE(contains(all, "@media print{.odr-document{display:none"));
     EXPECT_FALSE(contains(all, R"(addEventListener("copy")"));
+
+    config.fragment = true;
+    EXPECT_TRUE(
+        contains(render_path(make_service(permissions_mini_pdf(-64), config),
+                             "document.html"),
+                 R"( oncopy="event.preventDefault();)"));
+    EXPECT_FALSE(
+        contains(render_path(make_service(permissions_mini_pdf(-44), config),
+                             "document.html"),
+                 " oncopy="));
+    config.fragment = false;
   }
 }

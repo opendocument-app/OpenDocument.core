@@ -108,7 +108,7 @@ public:
     const std::string url =
         file_to_url(reencoded, std::string(m_font_file.impl()->mimetype()));
 
-    out.out() << "<style>";
+    out.write_header_style_begin();
     out.out() << "@font-face{font-family:'odr-specimen';src:url(" << url
               << ");}";
     // The page's own margin, so it does not depend on the browser's.
@@ -127,7 +127,7 @@ public:
         << ".odr-document "
            ".glyph{font-family:'odr-specimen';font-size:2em;line-height:1;}";
     out.out() << ".odr-document .gid{font-size:.6em;color:#888;}";
-    out.out() << "</style>";
+    out.write_header_style_end();
 
     if (writes_dark_style(config())) {
       out.write_header_style_begin(dark_style_media(config()));

@@ -35,10 +35,15 @@ export class Host extends Part<EditingMode> {
   private lastRefusal: { key: string; at: number } | null = null;
 
   // The codes are `odr::ErrorCode`, written into the page ahead of this
-  // script. The message stays here: it is for a console, and nothing in this
-  // library is localised.
+  // script, or into the fragment. The message stays here: it is for a console,
+  // and nothing in this library is localised.
   readonly codes = (this.api.errorCodes =
-    this.api.errorCodes || odr.errorCodes || {});
+    this.stated() || this.api.errorCodes || odr.errorCodes || {});
+
+  private stated(): Record<string, number> | null {
+    const element = this.context.find("script.odr-error-codes");
+    return element === null ? null : JSON.parse(element.textContent || "{}");
+  }
 
   /// Falls back to `readOnly` for a reason no script here states.
   refusal(reason: EditRefusedReason) {

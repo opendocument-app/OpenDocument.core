@@ -89,6 +89,23 @@ export class Context {
     return `[data-odr-document="${this.id}"] `;
   }
 
+  /// @p clazz with the classes the rules of the document hang on, for what
+  /// stands outside its root.
+  styledBy(clazz: string): string {
+    return Array.from(this.root.classList)
+      .filter((name) => name.indexOf(ROOT) === 0)
+      .concat(clazz)
+      .join(" ");
+  }
+
+  /// The styles of the document that match @p selector.
+  styles<T extends Element = HTMLStyleElement>(selector = "style"): T[] {
+    const holder = this.whole
+      ? document
+      : this.root.closest(".odr-fragment") || this.root;
+    return Array.from(holder.querySelectorAll<T>(selector));
+  }
+
   /// What stands for the canvas around the document.
   get outer(): HTMLElement {
     return this.whole ? document.documentElement : this.root;

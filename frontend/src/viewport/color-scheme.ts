@@ -9,15 +9,13 @@ export class ColorScheme extends Part<Viewport> {
     // An Android webview reports the app's theme, not the reader's choice.
     this.api.setColorScheme = (scheme) => {
       const dark = "prefers-color-scheme: dark";
-      // with those in the head, where the document is the page's
-      const styles = this.context.outer.querySelectorAll<
-        HTMLStyleElement | HTMLLinkElement
-      >("style[media], link[media]");
-      for (let i = 0; i < styles.length; ++i) {
-        const style = styles[i];
+      const styles = this.context.styles<HTMLStyleElement | HTMLLinkElement>(
+        "style[media], link[media]",
+      );
+      styles.forEach((style) => {
         const media = style.getAttribute("data-odr-media") || style.media;
         if (media.indexOf(dark) < 0) {
-          continue;
+          return;
         }
         this.context.setAttribute(style, "data-odr-media", media);
         this.context.setAttribute(
@@ -25,7 +23,7 @@ export class ColorScheme extends Part<Viewport> {
           "media",
           scheme === "light" ? "not all" : scheme === "dark" ? "screen" : media,
         );
-      }
+      });
     };
   }
 }

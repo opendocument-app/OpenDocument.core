@@ -498,6 +498,14 @@ final class HtmlTests: XCTestCase {
     XCTAssertEqual(config.nameSuffix, "-a")
   }
 
+  func testFragmentRoundTrips() {
+    let config = HtmlConfig()
+    XCTAssertFalse(config.fragment)
+
+    config.fragment = true
+    XCTAssertTrue(config.fragment)
+  }
+
   func testBringOfflineWritesFiles() throws {
     let output = try temporaryDirectory()
     let html = try service().bringOffline(to: output)

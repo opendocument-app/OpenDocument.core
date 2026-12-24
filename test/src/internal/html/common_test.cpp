@@ -106,6 +106,20 @@ std::string styled(const std::string &css) {
 
 } // namespace
 
+TEST(html_common, the_rules_of_a_fragment_hold_for_one_document) {
+  EXPECT_EQ(
+      ihtml::scope_rules(".odr-document.odr-document .p{margin:0 .5em}", "-a"),
+      ".odr-document-a.odr-document-a .p{margin:0 .5em}");
+  EXPECT_EQ(ihtml::scope_rules(".t{top:0}\n.x0-a{left:1px}"
+                               "@media print{.pc,.p>svg.an{color:"
+                               "rgba(0,0,0,.5)}.p:last-child{top:0}}",
+                               "-a"),
+            ".odr-document-a .t{top:0}\n.odr-document-a .x0-a{left:1px}"
+            "@media print{.odr-document-a .pc,.odr-document-a .p>svg.an{color:"
+            "rgba(0,0,0,.5)}.odr-document-a .p:last-child{top:0}}");
+  EXPECT_EQ(ihtml::scope_rules(".t{top:0}", ""), ".odr-document .t{top:0}");
+}
+
 TEST(html_common, width_fit_follows_the_resolved_mode) {
   using ihtml::WidthFit;
   HtmlConfig config;

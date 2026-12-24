@@ -116,6 +116,7 @@ class HtmlTest {
     config.hostMessageHandler = "reader.postMessage";
     config.hostOrigin = "https://example.org";
     config.nameSuffix = "-a";
+    config.fragment = true;
 
     DecodedFile file = Odr.open(TestFiles.odtFile(tempDir).toString());
     HtmlConfig readBack = Html.translate(file, config).config();
@@ -136,6 +137,7 @@ class HtmlTest {
     assertEquals("reader.postMessage", readBack.hostMessageHandler);
     assertEquals("https://example.org", readBack.hostOrigin);
     assertEquals("-a", readBack.nameSuffix);
+    assertTrue(readBack.fragment);
   }
 
   /** Proves the scope crosses JNI; the C++ suite covers the rest. */

@@ -663,6 +663,8 @@ export interface HtmlConfig {
   textScale?: number;
   /** Ends the class names, the ids and the pdf fonts the renderer makes up, so that views of several files fit into one page. A `-`, then letters, digits, `-` and `_`. */
   nameSuffix?: string;
+  /** Write a view as an element to put into another page: its styles and its content, without `<html>`, `<head>` and scripts. */
+  fragment?: boolean;
   formatHtml?: boolean;
   /** Lay out only the lines, rows, pages and slides near the viewport; on by default. */
   lazyLayout?: boolean;

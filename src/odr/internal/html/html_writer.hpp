@@ -4,6 +4,7 @@
 
 #include <functional>
 #include <iosfwd>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -54,13 +55,20 @@ struct HtmlElementOptions {
   HtmlElementOptions &set_extra(std::optional<HtmlWritable> _extra);
 };
 
+/// The rules of @p css for the document of class `odr-document<suffix>` alone:
+/// it stands in for `.odr-document`, and ahead of a selector that starts at
+/// another class. Takes the css we write, not any.
+std::string scope_rules(std::string_view css, std::string_view suffix);
+
 class HtmlWriter {
 public:
   HtmlWriter(std::ostream &out, bool format, std::string indent,
              std::uint32_t current_indent = 0);
   HtmlWriter(std::ostream &out, const HtmlConfig &config);
 
-  /// The class `odr-root` is given, so @p options states none.
+  /// The class is given, so @p options states none: `odr-root`, or
+  /// `odr-fragment` on the `<div>` of a fragment, for which the parts of a
+  /// `<head>` but its styles write nothing.
   void write_begin(const HtmlElementOptions &options = {});
   void write_end();
 
@@ -102,6 +110,11 @@ private:
   };
 
   std::ostream *m_out{nullptr};
+  /// The rules of a fragment's `<style>` until `scope_rules` had them.
+  std::ostringstream m_rules;
+  bool m_in_rules{false};
+  bool m_fragment{false};
+  std::string m_suffix;
   bool m_format{false};
   std::string m_indent;
   std::uint32_t m_current_indent{0};

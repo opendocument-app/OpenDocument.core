@@ -1760,6 +1760,65 @@ TEST(html, a_name_suffix_ends_every_generated_name) {
   check("odr-public/pdf/opendocument-app-website.pdf", lazy);
 }
 
+TEST(html, a_fragment_has_its_styles_and_no_scripts) {
+  const auto render = [](const std::string &path, const HtmlConfig &config) {
+    const HtmlService service = html::translate(
+        open(TestData::test_file_path(path), {}, Logger::null()), config);
+    std::ostringstream out;
+    HtmlResources resources =
+        service.write_html(service.list_views().at(0).path(), out);
+    return std::pair(std::move(out).str(), std::move(resources));
+  };
+
+  for (const std::string path :
+       {"odr-public/odt/style-various-1.odt", "odr-public/ods/Senza nome 1.ods",
+        "odr-public/odp/style-various-1.odp",
+        "odr-public/pdf/style-various-1.pdf", "odr-public/txt/lorem ipsum.txt",
+        "odr-public/png/tango-example-icons.png"}) {
+    HtmlConfig config;
+    config.fragment = true;
+    config.name_suffix = "-qq";
+    config.editable = true;
+    config.color_scheme = HtmlColorScheme::system;
+    config.host_origin = "https://example.org";
+    config.embed_shipped_resources = false;
+    const auto [html, resources] = render(path, config);
+
+    EXPECT_TRUE(html.starts_with(R"(<div class="odr-fragment")")) << path;
+    EXPECT_TRUE(html.ends_with("</div>")) << path;
+    EXPECT_NE(html.find(R"(<div class="odr-document odr-document-qq)"),
+              std::string::npos)
+        << path;
+    for (const std::string_view none :
+         {"<html", "<head", "<body", "<meta", "<title", "<link", "<!DOCTYPE",
+          ".odr-document{", ".odr-document ", "window.odr"}) {
+      EXPECT_EQ(html.find(none), std::string::npos) << path << ' ' << none;
+    }
+    EXPECT_NE(html.find(".odr-document-qq"), std::string::npos) << path;
+
+    std::vector<std::string> scripts;
+    for (const auto &[resource, location] : resources) {
+      EXPECT_FALSE(resource.is_shipped() &&
+                   resource.type() == HtmlResourceType::css)
+          << path;
+      if (resource.type() == HtmlResourceType::js) {
+        scripts.push_back(resource.name());
+      }
+    }
+    // the order in which a page loads them
+    config.fragment = false;
+    config.host_origin.clear();
+    const std::string page = render(path, config).first;
+    std::vector<std::string> loaded;
+    const std::regex script(R"re(<script[^>]* src="[^"]*?([\w-]+\.js)")re");
+    for (std::sregex_iterator it(page.begin(), page.end(), script), end;
+         it != end; ++it) {
+      loaded.push_back((*it)[1]);
+    }
+    EXPECT_EQ(scripts, loaded) << path;
+  }
+}
+
 TEST(html, a_name_suffix_is_part_of_a_name) {
   for (const std::string suffix : {"-a{}", "a", "1"}) {
     HtmlConfig config;

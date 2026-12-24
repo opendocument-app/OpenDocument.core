@@ -14,11 +14,12 @@ export interface OdrPage extends Odr {
    * it leaves the documents to the host. `window.odr` then is none, and only
    * has `create`. */
   autoStart?: boolean;
-  /** Makes a document of the markup of a view, in `root`. It offers what
+  /** Makes a document of the markup of a view, in `root`: of a render with
+   * `HtmlConfig::fragment` the element of class `odr-document`. It offers what
    * `window.odr` offers for a page, with callbacks of its own, and
-   * {@link Odr.onReady} is called after this returned. One document at a time:
-   * the styles and the ids of two views are not kept apart yet. It scrolls with
-   * the window, or the nearest element around `root` that does, so `root` itself
+   * {@link Odr.onReady} is called after this returned. A page holds any number
+   * of them, each rendered with a `name_suffix` of its own. It scrolls with the
+   * window, or the nearest element around `root` that does, so `root` itself
    * must not. Throws for a `root` that is in a document or around one, and for a
    * name in `callbacks` that is none. */
   create(root: HTMLElement, callbacks?: OdrCallbacks | null): Odr;

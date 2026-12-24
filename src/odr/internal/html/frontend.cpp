@@ -180,13 +180,18 @@ HtmlResources locate_all(const std::span<const Asset> assets,
                          const HtmlConfig &config) {
   HtmlResources resources;
   for (const Asset &asset : assets) {
+    // a fragment has its styles inside
+    if (config.fragment && asset.type == HtmlResourceType::css) {
+      continue;
+    }
     locate(asset, config, resources);
   }
   return resources;
 }
 
 bool has_host(const HtmlConfig &config) {
-  return !config.host_message_handler.empty() || !config.host_origin.empty();
+  return !config.fragment &&
+         (!config.host_message_handler.empty() || !config.host_origin.empty());
 }
 
 /// Every view with `viewport.js` takes the bridge too, for `onZoomChange`.
@@ -201,7 +206,7 @@ HtmlResources locate_all(const std::span<const Asset> assets,
                          const std::span<const Asset> dark,
                          const HtmlConfig &config) {
   HtmlResources resources = locate_all(assets, config);
-  if (writes_dark_style(config)) {
+  if (writes_dark_style(config) && !config.fragment) {
     for (const Asset &asset : dark) {
       locate(asset, config, resources);
     }
@@ -212,11 +217,13 @@ HtmlResources locate_all(const std::span<const Asset> assets,
 /// @p media, when given, gates the stylesheet on that media query.
 void write_style(const Asset &asset, const WritingState &state,
                  const std::string_view media = {}) {
-  if (const HtmlResourceLocation location =
-          locate(asset, state.config(), state.resources());
-      location.has_value()) {
-    state.out().write_header_style(xml::escape_attribute(*location), media);
-    return;
+  if (!state.config().fragment) {
+    if (const HtmlResourceLocation location =
+            locate(asset, state.config(), state.resources());
+        location.has_value()) {
+      state.out().write_header_style(xml::escape_attribute(*location), media);
+      return;
+    }
   }
 
   state.out().write_header_style_begin(media);
@@ -233,10 +240,15 @@ void write_dark_style(const Asset &asset, const WritingState &state) {
 /// The editing band of @ref odr::ErrorCode. Always inline, even where the
 /// config links the scripts: it is per-render data, not an asset.
 void write_error_codes(const WritingState &state) {
-  state.out().write_script_begin();
-
+  const bool fragment = state.config().fragment;
   std::ostream &out = state.out().out();
-  out << "\nwindow.odr = window.odr || {};\nwindow.odr.errorCodes = {";
+  if (fragment) {
+    // data, as no script in it would run
+    out << R"(<script type="application/json" class="odr-error-codes">{)";
+  } else {
+    state.out().write_script_begin();
+    out << "\nwindow.odr = window.odr || {};\nwindow.odr.errorCodes = {";
+  }
   bool first = true;
   for (const ErrorCode code : all_error_codes()) {
     // a conflict the page finds itself, before the session refuses it
@@ -247,15 +259,22 @@ void write_error_codes(const WritingState &state) {
         << "\": " << static_cast<std::int32_t>(code);
     first = false;
   }
+  if (fragment) {
+    out << "\n}</script>";
+    return;
+  }
   out << "\n};\n";
 
   state.out().write_script_end();
 }
 
 void write_script(const Asset &asset, const WritingState &state) {
-  if (const HtmlResourceLocation location =
-          locate(asset, state.config(), state.resources());
-      location.has_value()) {
+  const HtmlResourceLocation location =
+      locate(asset, state.config(), state.resources());
+  if (state.config().fragment) {
+    return;
+  }
+  if (location.has_value()) {
     state.out().write_script(xml::escape_attribute(*location));
     return;
   }
@@ -366,6 +385,9 @@ void html::write_chunk_style(const WritingState &state) {
                "@media print{.odr-document .odr-chunk{"
                "content-visibility:visible}}";
   out.write_header_style_end();
+  if (state.config().fragment) {
+    return;
+  }
   // without the script, the browser decides what is near, at the cost of
   // one layout of each chunk on the first frame
   out.write_raw("<noscript><style>@media screen{.odr-document .odr-chunk{"
@@ -498,43 +520,41 @@ void html::write_host_bridge_script(const WritingState &state) {
   write_script(host_bridge_js_asset, state);
 }
 
+/// The scripts in the order `write_body_end` writes them.
 HtmlResources html::locate_document_resources(const HtmlConfig &config,
                                               const DocumentType type) {
-  const bool spreadsheet = type == DocumentType::spreadsheet;
-  static constexpr std::array assets{document_css_asset, search_css_asset,
-                                     search_js_asset,    read_aloud_js_asset,
-                                     editing_js_asset,   viewport_js_asset,
-                                     fonts_js_asset};
-  static constexpr std::array dark{document_dark_css_asset,
-                                   search_dark_css_asset};
-  HtmlResources resources = locate_all(assets, dark, config);
+  std::vector<Asset> assets{document_css_asset, search_css_asset};
+  std::vector<Asset> dark{document_dark_css_asset, search_dark_css_asset};
+  if (type == DocumentType::spreadsheet) {
+    assets.push_back(spreadsheet_css_asset);
+    dark.push_back(spreadsheet_dark_css_asset);
+  }
+  assets.insert(assets.end(),
+                {search_js_asset, read_aloud_js_asset, fonts_js_asset});
   if (type == DocumentType::presentation) {
-    locate(presentation_js_asset, config, resources);
+    assets.push_back(presentation_js_asset);
   }
+  assets.push_back(editing_js_asset);
   if (type == DocumentType::text) {
-    locate(document_view_js_asset, config, resources);
-    locate(pagination_js_asset, config, resources);
-    locate(text_scale_js_asset, config, resources);
+    assets.insert(assets.end(), {document_view_js_asset, pagination_js_asset,
+                                 text_scale_js_asset});
   }
-  if (config.editable && !spreadsheet) {
-    locate(document_editor_js_asset, config, resources);
-    if (config.collaborative_editing && carries_page_module()) {
-      locate(page_js_asset, config, resources);
-    }
-  }
-  if (spreadsheet) {
-    locate(spreadsheet_css_asset, config, resources);
-    if (writes_dark_style(config)) {
-      locate(spreadsheet_dark_css_asset, config, resources);
-    }
-    locate(spreadsheet_js_asset, config, resources);
+  if (type == DocumentType::spreadsheet) {
+    assets.push_back(spreadsheet_js_asset);
     if (config.editable) {
-      if (!page_js_asset.content.empty()) {
-        locate(page_js_asset, config, resources);
+      if (carries_page_module()) {
+        assets.push_back(page_js_asset);
       }
-      locate(sheet_editor_js_asset, config, resources);
+      assets.push_back(sheet_editor_js_asset);
+    }
+  } else if (config.editable) {
+    assets.push_back(document_editor_js_asset);
+    if (config.collaborative_editing && carries_page_module()) {
+      assets.push_back(page_js_asset);
     }
   }
+  assets.push_back(viewport_js_asset);
+  HtmlResources resources = locate_all(assets, dark, config);
   locate_host_bridge(config, resources);
   return resources;
 }
@@ -550,15 +570,16 @@ HtmlResources html::locate_filesystem_resources(const HtmlConfig &config) {
 }
 
 HtmlResources html::locate_text_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{
-      text_css_asset,   search_css_asset, search_js_asset,  read_aloud_js_asset,
-      editing_js_asset, text_js_asset,    viewport_js_asset};
+  std::vector<Asset> assets{text_css_asset,   search_css_asset,
+                            search_js_asset,  read_aloud_js_asset,
+                            editing_js_asset, text_js_asset};
   static constexpr std::array dark{text_dark_css_asset, search_dark_css_asset};
-  HtmlResources resources = locate_all(assets, dark, config);
   if (config.editable && config.collaborative_editing &&
       carries_page_module()) {
-    locate(page_js_asset, config, resources);
+    assets.push_back(page_js_asset);
   }
+  assets.push_back(viewport_js_asset);
+  HtmlResources resources = locate_all(assets, dark, config);
   locate_host_bridge(config, resources);
   return resources;
 }

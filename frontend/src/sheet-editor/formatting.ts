@@ -151,7 +151,7 @@ export class Formatting {
     const interned =
       style.color === undefined
         ? null
-        : internedColors(this.sheet.page.context.outer);
+        : internedColors(this.sheet.page.context.styles());
     const before = (cell: HTMLElement) => {
       const shown = styleOf(cell);
       if (interned !== null) {

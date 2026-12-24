@@ -193,15 +193,15 @@ export function styleOf(cell: HTMLElement): CellStyle {
 
 /// The colour each interned cell style states, by its class, which
 /// `StyleRegistry` writes as `.odr-document .c0.c0.c0`.
-export function internedColors(within: Element) {
+export function internedColors(styles: HTMLStyleElement[]) {
   const colors = new Map<string, string>();
-  within.querySelectorAll("style").forEach((element) => {
+  styles.forEach((element) => {
     // old WebViews give some elements no sheet
     if (element.sheet === null) {
       return;
     }
     (Array.from(element.sheet.cssRules) as CSSStyleRule[]).forEach((rule) => {
-      const name = /^\.odr-document \.([\w-]+)\.\1\.\1$/.exec(
+      const name = /^\.odr-document[\w-]* \.([\w-]+)\.\1\.\1$/.exec(
         rule.selectorText || "",
       );
       if (name !== null && rule.style.color !== "") {

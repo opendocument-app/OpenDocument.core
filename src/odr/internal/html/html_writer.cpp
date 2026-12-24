@@ -145,19 +145,54 @@ HtmlElementOptions::set_extra(std::optional<HtmlWritable> _extra) {
   return *this;
 }
 
+std::string scope_rules(const std::string_view css,
+                        const std::string_view suffix) {
+  static constexpr std::string_view root = ".odr-document";
+  std::string result;
+  result.reserve(css.size());
+  for (std::size_t i = 0; i < css.size(); ++i) {
+    if (css[i] != '.') {
+      result += css[i];
+      continue;
+    }
+    if (css.substr(i).starts_with(root)) {
+      result += root;
+      result += suffix;
+      i += root.size() - 1;
+      continue;
+    }
+    // not `.5`, and not a second class of a selector
+    if (i + 1 < css.size() && util::string::is_ascii_letter(css[i + 1]) &&
+        (i == 0 || std::string_view("{},\n").contains(css[i - 1]))) {
+      result += root;
+      result += suffix;
+      result += ' ';
+    }
+    result += '.';
+  }
+  return result;
+}
+
 HtmlWriter::HtmlWriter(std::ostream &out, const bool format, std::string indent,
                        const std::uint32_t current_indent)
     : m_out{&out}, m_format{format}, m_indent(std::move(indent)),
       m_current_indent{current_indent} {}
 
 HtmlWriter::HtmlWriter(std::ostream &out, const HtmlConfig &config)
-    : HtmlWriter{out, config.format_html,
-                 util::string::repeat(config.html_indent_string,
-                                      config.html_indent)} {}
+    : HtmlWriter{
+          out, config.format_html,
+          util::string::repeat(config.html_indent_string, config.html_indent)} {
+  m_fragment = config.fragment;
+  m_suffix = config.name_suffix;
+}
 
 void HtmlWriter::write_begin(const HtmlElementOptions &options) {
-  out() << "<!DOCTYPE html>\n";
-  out() << R"(<html class="odr-root")";
+  if (m_fragment) {
+    out() << R"(<div class="odr-fragment")";
+  } else {
+    out() << "<!DOCTYPE html>\n";
+    out() << R"(<html class="odr-root")";
+  }
   write_element_options(out(), options);
   out() << ">";
 }
@@ -165,10 +200,13 @@ void HtmlWriter::write_begin(const HtmlElementOptions &options) {
 void HtmlWriter::write_end() {
   write_new_line();
 
-  out() << "</html>";
+  out() << (m_fragment ? "</div>" : "</html>");
 }
 
 void HtmlWriter::write_header_begin() {
+  if (m_fragment) {
+    return;
+  }
   write_new_line();
   ++m_current_indent;
 
@@ -176,6 +214,9 @@ void HtmlWriter::write_header_begin() {
 }
 
 void HtmlWriter::write_header_end() {
+  if (m_fragment) {
+    return;
+  }
   --m_current_indent;
   write_new_line();
 
@@ -183,6 +224,9 @@ void HtmlWriter::write_header_end() {
 }
 
 void HtmlWriter::write_header_title(const std::string &title) {
+  if (m_fragment) {
+    return;
+  }
   write_new_line();
 
   out() << "<title>" << title << "</title>";
@@ -190,6 +234,9 @@ void HtmlWriter::write_header_title(const std::string &title) {
 
 void HtmlWriter::write_header_meta(const std::string &name,
                                    const std::string &content) {
+  if (m_fragment) {
+    return;
+  }
   write_new_line();
 
   out() << R"(<meta name=")";
@@ -204,6 +251,9 @@ void HtmlWriter::write_header_viewport(const std::string &viewport) {
 }
 
 void HtmlWriter::write_header_charset(const std::string &charset) {
+  if (m_fragment) {
+    return;
+  }
   write_new_line();
 
   out() << "<meta charset=\"";
@@ -233,9 +283,15 @@ void HtmlWriter::write_header_style_begin(const std::string_view media) {
     out() << R"( media=")" << media << "\"";
   }
   out() << ">";
+  m_in_rules = m_fragment;
 }
 
 void HtmlWriter::write_header_style_end() {
+  if (m_in_rules) {
+    m_in_rules = false;
+    out() << scope_rules(std::move(m_rules).str(), m_suffix);
+    m_rules = {};
+  }
   --m_current_indent;
   write_new_line();
 
@@ -264,12 +320,19 @@ void HtmlWriter::write_script_end() {
 
 void HtmlWriter::write_body_begin(const std::string &clazz,
                                   HtmlElementOptions options) {
-  options.set_class(clazz.empty() ? "odr-document" : "odr-document " + clazz);
+  std::string classes = "odr-document";
+  if (m_fragment && !m_suffix.empty()) {
+    classes += " odr-document" + m_suffix;
+  }
+  if (!clazz.empty()) {
+    classes += " " + clazz;
+  }
+  options.set_class(std::move(classes));
 
   write_new_line();
   ++m_current_indent;
 
-  out() << "<body";
+  out() << (m_fragment ? "<div" : "<body");
   write_element_options(out(), options);
   out() << ">";
 }
@@ -278,7 +341,7 @@ void HtmlWriter::write_body_end() {
   --m_current_indent;
   write_new_line();
 
-  out() << "</body>";
+  out() << (m_fragment ? "</div>" : "</body>");
 }
 
 void HtmlWriter::write_element_begin(const std::string &name,
@@ -341,6 +404,6 @@ void HtmlWriter::write_raw(const HtmlWritable &writable, const bool new_line) {
   write_writable(out(), writable);
 }
 
-std::ostream &HtmlWriter::out() { return *m_out; }
+std::ostream &HtmlWriter::out() { return m_in_rules ? m_rules : *m_out; }
 
 } // namespace odr::internal::html
