@@ -2422,7 +2422,7 @@ public:
       out.out() << "<style>"
                 << (config().fragment
                         ? scope_rules(rules.view(), config().name_suffix)
-                        : std::move(rules).str())
+                        : rules.str())
                 << "</style>";
       for (const DualPageOut &page : pages_out) {
         write_page_content(page);
