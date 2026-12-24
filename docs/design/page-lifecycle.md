@@ -138,7 +138,7 @@ Each is a pull request that leaves pages working.
    public.
 2. The other bundles: `viewport`, `document-view`, `pagination`,
    `spreadsheet`, `editing`, `sheet-editor`, `document-editor`,
-   `pdf-annotation` and `text` (done); `read-aloud` and `presentation`;
+   `pdf-annotation`, `text`, `read-aloud` and `presentation` (done);
    `host-bridge`.
    The internals leave `window.odr` for `parts` here.
 3. `create` and `destroy` in `page-api.d.ts`, for one document at a time.

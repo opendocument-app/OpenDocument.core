@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>read aloud lifecycle checks</title>
+    <script>
+      window.odr = { autoStart: false };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="viewport.js"></script>
+    <script src="read-aloud.js"></script>
+    <script>
+      function text(name) {
+        return rootOf('<p lang="en">' + name + " one.</p><p>" + name + " two.</p>");
+      }
+      function painted() {
+        return Array.from(CSS.highlights.keys()).filter(function (key) {
+          return key.indexOf("odr-read") === 0;
+        });
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("reading", {
+          root: text("Some"),
+          offers: ["readAloud"],
+          use: async function (api) {
+            var said = [];
+            api.onReadAloud = function (utterance) {
+              said.push(utterance);
+            };
+            api.readAloud.start("start");
+            await wait(50);
+            check("sends what to speak", said.length === 2 && said[0].text === "Some one.", said);
+            api.readAloud.progress(said[0].id, 0, 4);
+            await wait(50);
+            check("paints it", painted().length === 2, painted());
+          },
+        });
+        check("destroy takes the paint", painted().length === 0, painted());
+
+        var said = { one: [], two: [] };
+        var one = create(text("One"), { onReadAloud: function (u) { said.one.push(u); } });
+        var two = create(text("Two"), { onReadAloud: function (u) { said.two.push(u); } });
+        one.api.readAloud.start("start");
+        two.api.readAloud.start("start");
+        await wait(50);
+        check("each reads its own", said.one[0].text === "One one." && said.two[0].text === "Two one.", said);
+        check("and paints it", painted().length === 2, painted());
+        one.destroy();
+        check("one ends without the other", painted().length === 1 && two.api.readAloud.current() !== null, painted());
+        two.api.readAloud.start("start");
+        two.destroy();
+        var count = said.two.length;
+        await wait(50);
+        check("says nothing after destroy", said.two.length === count);
+      });
+    </script>
+  </body>
+</html>

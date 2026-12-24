@@ -21,7 +21,7 @@ export interface PartPiece extends ReadPiece {
   offset: number;
 }
 
-export interface Part {
+export interface Spoken {
   id: string;
   text: string;
   pieces: PartPiece[];
@@ -87,7 +87,7 @@ let counter = 0;
 
 /// An utterance: the part of @p block from @p from, each piece of its
 /// text with the node it came from and where in that node it starts.
-export function part(block: ReadBlock, from: number): Part {
+export function part(block: ReadBlock, from: number): Spoken {
   const to = partEnd(block.text, from);
   const pieces: PartPiece[] = [];
   block.pieces.forEach((piece) => {
