@@ -6,14 +6,25 @@ import { Part } from "../lifecycle.ts";
 import type { Pagination } from "./pagination.ts";
 
 export class Fill extends Part<Pagination> {
+  private get flow() {
+    return this.owner.flow;
+  }
+
+  /// The page being filled.
+  private get current() {
+    return this.flow.current!;
+  }
+
   page(key: string): PageBox {
     const template = this.owner.templates[key] || this.owner.templates.root;
     const node = template.content.firstElementChild!.cloneNode(
       true,
     ) as HTMLElement;
-    if (this.owner.flow.opening || this.owner.flow.replacingPages > 0) {
+    if (this.flow.opening || this.flow.replacingPages > 0) {
       node.style.animation = "none";
-      if (this.owner.flow.replacingPages > 0) --this.owner.flow.replacingPages;
+      if (this.flow.replacingPages > 0) {
+        --this.flow.replacingPages;
+      }
     }
     node.querySelectorAll("[data-odr-marginal]").forEach((placeholder) => {
       const marginal = this.owner.root.querySelector<HTMLTemplateElement>(
@@ -21,7 +32,9 @@ export class Fill extends Part<Pagination> {
           "data-odr-marginal",
         )}"]`,
       );
-      if (marginal) placeholder.replaceWith(marginal.content.cloneNode(true));
+      if (marginal) {
+        placeholder.replaceWith(marginal.content.cloneNode(true));
+      }
     });
     node
       .querySelectorAll(".odr-pagination-header, .odr-pagination-footer")
@@ -32,7 +45,7 @@ export class Fill extends Part<Pagination> {
       n.removeAttribute("id");
     });
     this.owner.column.insertBefore(node, this.owner.pending);
-    this.owner.flow.current = {
+    this.flow.current = {
       node,
       body: node.querySelector<HTMLElement>(".odr-pagination-body")!,
       layout: template.getAttribute("data-odr-page-template")!,
@@ -41,16 +54,16 @@ export class Fill extends Part<Pagination> {
       count: 0,
       oversized: false,
       checkpoint: {
-        item: this.owner.flow.queue[this.owner.flow.index],
-        offset: this.owner.flow.queue[this.owner.flow.index]
-          ? this.owner.flow.queue[this.owner.flow.index].offset
+        item: this.flow.queue[this.flow.index],
+        offset: this.flow.queue[this.flow.index]
+          ? this.flow.queue[this.flow.index].offset
           : 0,
-        pendingBreak: this.owner.flow.pendingBreak,
+        pendingBreak: this.flow.pendingBreak,
       },
     };
-    this.owner.flow.pages.push(this.owner.flow.current);
-    this.owner.pending.style.width = `${this.owner.flow.current.body.offsetWidth}px`;
-    return this.owner.flow.current;
+    this.flow.pages.push(this.flow.current);
+    this.owner.pending.style.width = `${this.flow.current.body.offsetWidth}px`;
+    return this.flow.current;
   }
 
   accept(item: Item, clone: HTMLElement, end: number) {
@@ -66,41 +79,45 @@ export class Fill extends Part<Pagination> {
       item.tail.style.textIndent = "0";
     }
     item.offset = end;
-    ++this.owner.flow.current!.count;
+    ++this.current.count;
     item.needsPage = end < item.map.length;
   }
 
   fits(): boolean {
-    return (
-      this.owner.flow.current!.body.scrollHeight <=
-      this.owner.flow.current!.body.clientHeight + 1
-    );
+    return this.current.body.scrollHeight <= this.current.body.clientHeight + 1;
   }
 
   /// The first offset in @p map whose glyph ends below @p limit.
   private firstAfter(map: TextMap, limit: number): number {
-    let low = 0,
-      high = map.length;
+    let low = 0;
+    let high = map.length;
     while (low < high) {
       const middle = (low + high) >> 1;
       const rect = this.owner.view
         .range(map, 0, middle + 1)
         .getBoundingClientRect();
-      if (rect.bottom <= limit + 0.1) low = middle + 1;
-      else high = middle;
+      if (rect.bottom <= limit + 0.1) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
     }
     return low;
   }
 
   paragraph(item: Item): boolean {
-    if (!item.map.length) return false;
-    let start = item.offset,
-      end = Math.min(item.map.length, start + 512),
-      shown: HTMLElement;
+    if (!item.map.length) {
+      return false;
+    }
+    const start = item.offset;
+    let end = Math.min(item.map.length, start + 512);
+    let shown: HTMLElement;
     while (true) {
       shown = this.owner.source.fragment(item, start, end);
-      this.owner.flow.current!.body.appendChild(shown);
-      if (!this.fits() || end === item.map.length) break;
+      this.current.body.appendChild(shown);
+      if (!this.fits() || end === item.map.length) {
+        break;
+      }
       shown.remove();
       end = Math.min(item.map.length, start + (end - start) * 2);
     }
@@ -108,7 +125,7 @@ export class Fill extends Part<Pagination> {
       const map = this.owner.view.textMap(shown);
       let cut = this.firstAfter(
         map,
-        this.owner.flow.current!.body.getBoundingClientRect().bottom,
+        this.current.body.getBoundingClientRect().bottom,
       );
       if (cut < map.length) {
         // Different fonts can have different glyph bottoms on the same line.
@@ -136,7 +153,7 @@ export class Fill extends Part<Pagination> {
       }
       if (cut === 0 || end === start) {
         shown.remove();
-        if (this.owner.flow.current!.count > 0) {
+        if (this.current.count > 0) {
           item.needsPage = true;
           return true;
         }
@@ -150,9 +167,9 @@ export class Fill extends Part<Pagination> {
 
   /// Where the text laid out so far ends, in the viewport.
   written(): number {
-    const last = this.owner.flow.current!.body.lastElementChild;
+    const last = this.current.body.lastElementChild;
     return last
       ? this.owner.place.viewportRect(last).bottom
-      : this.owner.place.viewportRect(this.owner.flow.current!.body).top;
+      : this.owner.place.viewportRect(this.current.body).top;
   }
 }

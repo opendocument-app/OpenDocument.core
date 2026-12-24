@@ -24,12 +24,12 @@ interface Moment {
 function decimalOf(locale: string | null) {
   try {
     const parts = new Intl.NumberFormat(locale || "en").formatToParts(1.5);
-    for (let i = 0; i < parts.length; ++i) {
-      if (parts[i].type === "decimal") {
-        return parts[i].value;
+    for (const part of parts) {
+      if (part.type === "decimal") {
+        return part.value;
       }
     }
-  } catch (e) {
+  } catch {
     // a tag the browser does not know
   }
   return ".";
@@ -59,7 +59,7 @@ function dateFormatOf(stated: string | null) {
   const locale = stated || navigator.language || "en-US";
   try {
     return new Intl.DateTimeFormat(locale, options);
-  } catch (e) {
+  } catch {
     return new Intl.DateTimeFormat("en-US", options);
   }
 }
@@ -291,7 +291,7 @@ export class Values extends Part<SheetEditing> {
   /// Parses numbers and, on styled sheets, locale dates/times. Other input
   /// stays text; a leading apostrophe forces text.
   parse(text: string): CellValue {
-    const quoted = text.charAt(0) === "'";
+    const quoted = text.startsWith("'");
     const content = quoted ? text.slice(1) : text;
     if (content === "") {
       return { type: "empty" };
@@ -342,7 +342,7 @@ export class Values extends Part<SheetEditing> {
     }
     if (
       value.type === "string" &&
-      (text.charAt(0) === "=" || !same(this.parse(text), value))
+      (text.startsWith("=") || !same(this.parse(text), value))
     ) {
       return `'${text}`;
     }

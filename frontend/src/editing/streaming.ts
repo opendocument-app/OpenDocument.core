@@ -23,41 +23,45 @@ interface Rebased {
 }
 
 export class Streaming extends Part<EditingMode> {
+  private get connection() {
+    return this.owner.connection;
+  }
+
+  /// Of a page that is connected.
+  private get session() {
+    return this.connection.session!;
+  }
+
+  private get editors() {
+    return this.owner.editors;
+  }
+
   /// Rewrites the unanswered transactions to run after @p remote, which the
   /// session ordered before them, and answers @p remote rewritten to run
   /// after them, with where the first that conflicts sits, -1 for none. The
   /// session refuses that one, and the page takes it back with all after it;
   /// @p remote then runs after the ones before it.
   private rebase(remote: Op[]): Rebased {
-    const pending = this.owner.connection.unanswered();
+    const pending = this.connection.unanswered();
     for (let i = 0; i < pending.length; ++i) {
-      const mine = this.owner.connection.session!.transform!(
-        pending[i].ops,
-        remote,
-        true,
-      );
-      const theirs = this.owner.connection.session!.transform!(
-        remote,
-        pending[i].ops,
-        false,
-      );
+      const mine = this.session.transform!(pending[i].ops, remote, true);
+      const theirs = this.session.transform!(remote, pending[i].ops, false);
       if (
         mine === null ||
         theirs === null ||
         mine.conflict ||
         theirs.conflict
       ) {
-        const reason =
-          (mine && mine.conflict) || (theirs && theirs.conflict) || null;
+        const reason = mine?.conflict || theirs?.conflict || null;
         return { ops: remote, conflict: i, reason };
       }
       pending[i].ops = mine.ops!;
       remote = theirs.ops!;
       // a transaction's inverse runs where the remote ops past it do
-      this.owner.editors.tell("rebase", {
+      this.editors.tell("rebase", {
         transaction: pending[i].id,
         ops: remote,
-        transform: this.owner.connection.session!.transform!,
+        transform: this.session.transform!,
       });
     }
     return { ops: remote, conflict: -1 };
@@ -67,10 +71,10 @@ export class Streaming extends Part<EditingMode> {
   /// not, which ends the connection.
   private rollback(transactions: number[]) {
     let taken = true;
-    for (let i = 0; i < this.owner.editors.all.length; ++i) {
+    for (const editor of this.editors.all) {
       if (
-        typeof this.owner.editors.all[i].rollback === "function" &&
-        this.owner.editors.all[i].rollback!(transactions) === false
+        typeof editor.rollback === "function" &&
+        !editor.rollback(transactions)
       ) {
         taken = false;
       }
@@ -87,16 +91,16 @@ export class Streaming extends Part<EditingMode> {
   }
 
   readonly connect = (host?: EditHost) => {
-    host = host || {};
+    host ??= {};
     // an editor that streams says so; one that does not would drop every
     // edit, and edits made before connecting never reach the session
-    const streams = this.owner.editors.all.some(
+    const streams = this.editors.all.some(
       (editor) => typeof editor.connect === "function",
     );
-    if (!streams || this.owner.editors.operations().length > 0) {
+    if (!streams || this.editors.operations().length > 0) {
       return false;
     }
-    this.owner.connection.session = {
+    this.connection.session = {
       submit:
         typeof host.submit === "function"
           ? host.submit
@@ -134,65 +138,61 @@ export class Streaming extends Part<EditingMode> {
       presenceSeen: new Map(),
       ahead: new Map(),
     };
-    const connected = this.owner.connection.session;
+    const connected = this.connection.session;
     const loading = this.parts.editing.module();
     if (loading !== null) {
       loading.then((instance) => {
         if (typeof instance.transform === "function") {
-          connected.transform = function (ops, applied, appliedFirst) {
-            return instance.transform(
+          connected.transform = (ops, applied, appliedFirst) =>
+            instance.transform(
               JSON.stringify(ops),
               JSON.stringify(applied),
               appliedFirst,
             );
-          };
         }
         if (typeof instance.transformPosition === "function") {
-          connected.movePosition = function (position, ops, movesWithInsert) {
-            return instance.transformPosition(
+          connected.movePosition = (position, ops, movesWithInsert) =>
+            instance.transformPosition(
               JSON.stringify(position),
               JSON.stringify(ops),
               movesWithInsert,
             );
-          };
         }
       });
     }
-    this.owner.editors.tell("connect", connected.client);
+    this.editors.tell("connect", connected.client);
     this.owner.presence.schedulePresence();
     return true;
   };
 
   /// Goes back to recording only; what is still unanswered stays applied.
   readonly disconnect = () => {
-    if (this.owner.connection.session !== null) {
-      this.owner.connection.session = null;
+    if (this.connection.session !== null) {
+      this.connection.session = null;
       this.owner.presence.clearPeers();
-      this.owner.editors.tell("disconnect");
+      this.editors.tell("disconnect");
     }
   };
 
   /// Sends @p ops, which the page applied; answers the id of the transaction they
   /// travel in, null where nothing is connected.
   readonly submit = (ops: Op[]) => {
-    if (this.owner.connection.session === null || ops.length === 0) {
+    if (this.connection.session === null || ops.length === 0) {
       return null;
     }
-    const id = this.owner.connection.gather(ops);
+    const id = this.connection.gather(ops);
     this.owner.presence.movePeers(ops);
     return id;
   };
 
   /// Whether @p id is the transaction the page waits on.
   private answers(id: number) {
-    return (
-      this.owner.connection.session!.inFlight !== null &&
-      id === this.owner.connection.session!.inFlight.id
-    );
+    const inFlight = this.session.inFlight;
+    return inFlight !== null && id === inFlight.id;
   }
 
   private takeAck(message: AckMessage) {
-    if (this.owner.connection.session!.refused.indexOf(message.id) !== -1) {
+    if (this.session.refused.includes(message.id)) {
       // the page and the session disagree on what conflicts
       this.context.emit(
         "onError",
@@ -205,42 +205,36 @@ export class Streaming extends Part<EditingMode> {
     if (!this.answers(message.id)) {
       return false;
     }
-    this.owner.connection.remember(
-      message.revision,
-      this.owner.connection.session!.inFlight!.ops,
-    );
-    this.owner.connection.session!.revision = message.revision;
-    this.owner.connection.session!.inFlight = null;
-    this.owner.editors.tell("acknowledged", message.id);
-    this.owner.connection.send();
+    this.connection.remember(message.revision, this.session.inFlight!.ops);
+    this.session.revision = message.revision;
+    this.session.inFlight = null;
+    this.editors.tell("acknowledged", message.id);
+    this.connection.send();
     this.owner.presence.takeAhead();
     this.owner.presence.schedulePresence();
     return true;
   }
 
   private takeRefusal(message: RefuseMessage) {
-    if (this.owner.connection.session!.refused.indexOf(message.id) !== -1) {
-      this.owner.connection.session!.refused.splice(
-        this.owner.connection.session!.refused.indexOf(message.id),
-        1,
-      );
+    if (this.session.refused.includes(message.id)) {
+      this.session.refused.splice(this.session.refused.indexOf(message.id), 1);
       return true;
     }
     if (!this.answers(message.id)) {
       return false;
     }
     // an open composition is a step too, and goes out before the rest
-    this.owner.editors.tell("settle");
+    this.editors.tell("settle");
     // transactions sent after it were made on top of it, so they go too
-    this.owner.connection.flush();
-    if (this.owner.connection.session === null) {
+    this.connection.flush();
+    if (this.connection.session === null) {
       return false;
     }
-    const taken = this.owner.connection
+    const taken = this.connection
       .unanswered()
       .map((transaction) => transaction.id);
-    this.owner.connection.session!.inFlight = null;
-    this.owner.connection.session!.queue = [];
+    this.session.inFlight = null;
+    this.session.queue = [];
     if (!this.rollback(taken)) {
       return false;
     }
@@ -248,20 +242,20 @@ export class Streaming extends Part<EditingMode> {
       transaction: message.id,
       detail: message.reason === undefined ? null : message.reason,
     });
-    this.owner.editors.changed();
+    this.editors.changed();
     return true;
   }
 
   private takeTransaction(message: RemoteTransactionMessage) {
-    this.owner.editors.tell("settle");
-    this.owner.connection.flush();
+    this.editors.tell("settle");
+    this.connection.flush();
     // each call of the host may end the connection
-    if (this.owner.connection.session === null) {
+    if (this.connection.session === null) {
       return false;
     }
     let remote: Rebased = { ops: message.ops, conflict: -1 };
-    if (this.owner.connection.unanswered().length > 0) {
-      if (this.owner.connection.session!.transform === null) {
+    if (this.connection.unanswered().length > 0) {
+      if (this.session.transform === null) {
         // the session ordered it before what this page has unanswered,
         // and the page has no transform: the host renders it again
         this.context.emit(
@@ -275,18 +269,15 @@ export class Streaming extends Part<EditingMode> {
       remote = this.rebase(message.ops);
     }
     if (remote.conflict !== -1) {
-      const pending = this.owner.connection.unanswered();
+      const pending = this.connection.unanswered();
       const dropped = pending.slice(remote.conflict);
-      if (dropped[0] === this.owner.connection.session!.inFlight) {
-        this.owner.connection.session!.refused.push(
-          this.owner.connection.session!.inFlight.id,
-        );
-        this.owner.connection.session!.inFlight = null;
+      if (dropped[0] === this.session.inFlight) {
+        this.session.refused.push(this.session.inFlight.id);
+        this.session.inFlight = null;
       }
-      this.owner.connection.session!.queue =
-        this.owner.connection.session!.queue.filter(
-          (transaction) => dropped.indexOf(transaction) === -1,
-        );
+      this.session.queue = this.session.queue.filter(
+        (transaction) => !dropped.includes(transaction),
+      );
       const ids = dropped.map((transaction) => transaction.id);
       if (!this.rollback(ids)) {
         return false;
@@ -295,11 +286,11 @@ export class Streaming extends Part<EditingMode> {
         transaction: ids[0],
         detail: remote.reason,
       });
-      if (this.owner.connection.session === null) {
+      if (this.connection.session === null) {
         return false;
       }
     }
-    if (!this.owner.editors.ask("applyRemote", remote.ops)) {
+    if (!this.editors.ask("applyRemote", remote.ops)) {
       this.context.emit(
         "onError",
         this.owner.host.codes.unnameableEdit || 0,
@@ -308,20 +299,20 @@ export class Streaming extends Part<EditingMode> {
       this.disconnect();
       return false;
     }
-    if (this.owner.connection.session === null) {
+    if (this.connection.session === null) {
       return true;
     }
-    this.owner.connection.remember(message.revision, message.ops);
-    this.owner.connection.session!.revision = message.revision;
+    this.connection.remember(message.revision, message.ops);
+    this.session.revision = message.revision;
     this.owner.presence.movePeers(remote.ops);
     this.owner.presence.followAuthor(
       message.client,
       message.revision,
       remote.ops,
     );
-    this.owner.connection.send();
+    this.connection.send();
     this.owner.presence.takeAhead();
-    this.owner.editors.changed();
+    this.editors.changed();
     return true;
   }
 
@@ -332,7 +323,7 @@ export class Streaming extends Part<EditingMode> {
       message = JSON.parse(message);
     }
     if (
-      this.owner.connection.session === null ||
+      this.connection.session === null ||
       message === null ||
       typeof message !== "object"
     ) {

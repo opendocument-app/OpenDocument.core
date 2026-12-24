@@ -17,8 +17,8 @@ export class TableGestures extends Part<TextEditor> {
   /// split there leaves after it; the caret goes into its first cell. Only
   /// the body takes one.
   insertTable(request: InsertTableRequest) {
-    const rows = request.rows === undefined ? 2 : request.rows;
-    const columns = request.columns === undefined ? 2 : request.columns;
+    const rows = request.rows ?? 2;
+    const columns = request.columns ?? 2;
     const detail = { rows, columns };
     if (!this.owner.gestures.structureAllowed(detail, "table")) {
       return false;
@@ -82,8 +82,8 @@ export class TableGestures extends Part<TextEditor> {
     this.owner.composition.finishComposition();
     return this.owner.model.withView(() => {
       this.owner.composition.recordWritten();
-      request = request || {};
-      const count = request.count === undefined ? 1 : request.count;
+      request ??= {};
+      const count = request.count ?? 1;
       const detail = { rows, count };
       if (!this.owner.gestures.structureAllowed(detail, "table")) {
         return false;
@@ -176,13 +176,13 @@ export class TableGestures extends Part<TextEditor> {
   moveToCell(cell: HTMLTableCellElement, back: boolean) {
     const table = cell.closest("table")!;
     const cells: HTMLTableCellElement[] = [];
-    for (let r = 0; r < table.rows.length; ++r) {
-      cells.push(...table.rows[r].cells);
+    for (const row of table.rows) {
+      cells.push(...row.cells);
     }
     const by = back ? -1 : 1;
     let at = cells.indexOf(cell) + by;
     // a cell may hold no paragraph a caret goes into
-    while (cells[at] !== undefined && cells[at].querySelector("x-p") === null) {
+    while (cells[at]?.querySelector("x-p") === null) {
       at += by;
     }
     const next = cells[at];

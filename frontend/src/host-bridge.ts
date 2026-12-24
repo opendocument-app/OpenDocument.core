@@ -185,7 +185,7 @@ class HostBridge extends Installed {
     ) {
       console.warn(`odr: not an origin, so no calls: ${this.api.hostOrigin}`);
     }
-    this.send = this.handler() || (this.origin !== null ? this.post : null);
+    this.send = this.handler() ?? (this.origin !== null ? this.post : null);
     if (this.send !== null) {
       this.forwardAll();
     }
@@ -200,7 +200,7 @@ class HostBridge extends Installed {
     try {
       const origin = new URL(this.api.hostOrigin).origin;
       return origin === "null" ? null : origin;
-    } catch (e) {
+    } catch {
       return null;
     }
   }
@@ -225,13 +225,13 @@ class HostBridge extends Installed {
     }
     // a string, because an Android `addJavascriptInterface` method takes no
     // object
-    return function (message: HostMessage) {
+    return (message: HostMessage) => {
       (target as Methods)[method](JSON.stringify(message));
     };
   }
 
   private run(call: string, args: unknown) {
-    if (calls.indexOf(call as Call) < 0) {
+    if (!calls.includes(call as Call)) {
       throw new Error(`no such call: ${call}`);
     }
     const path = call.split(".");
@@ -270,7 +270,7 @@ class HostBridge extends Installed {
         answer({ value: value === undefined ? null : value });
       })
       .catch((error) => {
-        const text = String((error && error.message) || error);
+        const text = String(error?.message || error);
         if (message.id === undefined) {
           console.warn(`odr: ${message.call}: ${text}`);
         }
@@ -282,9 +282,9 @@ class HostBridge extends Installed {
   private forwardAll() {
     const send = this.send!;
     const odr = this.api;
-    const before = Object.assign({}, odr);
+    const before = { ...odr };
     function forward(type: string) {
-      return function (detail: unknown) {
+      return (detail: unknown) => {
         send({ type, detail: detail === undefined ? null : detail });
       };
     }
@@ -309,17 +309,17 @@ class HostBridge extends Installed {
     odr.onPresence = forward("presence");
     odr.onReadAloud = forward("readAloud");
     odr.onPresentationChange = forward("presentationChange");
-    odr.onError = function (code, message) {
+    odr.onError = (code, message) => {
       send({ type: "error", detail: { code, message } });
     };
-    odr.onZoomChange = function (zoom, followsFit) {
+    odr.onZoomChange = (zoom, followsFit) => {
       send({
         type: "zoomChange",
         detail: { zoom, followsFit },
       });
     };
 
-    const forwarded = Object.assign({}, odr);
+    const forwarded = { ...odr };
     this.context.own(() => {
       (Object.keys(forwarded) as (keyof Page)[]).forEach((name) => {
         const replaced = forwarded[name] !== before[name];

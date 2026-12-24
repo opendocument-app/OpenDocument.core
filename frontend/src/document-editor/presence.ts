@@ -80,7 +80,7 @@ export class Presence extends Part<TextEditor> {
     if (page === null) {
       return found;
     }
-    return Object.assign({ slide: pageIdOf(page) }, found);
+    return { slide: pageIdOf(page), ...found };
   };
 
   /// The model's DOM point @p position names, null where the page lacks its

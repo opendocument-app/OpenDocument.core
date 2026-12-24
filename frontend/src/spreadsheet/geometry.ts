@@ -41,25 +41,23 @@ export class SheetGeometry {
     bottom: number,
     visit: (tr: HTMLTableRowElement, top: number) => void,
   ) {
-    for (let i = 0; i < this.markup.chunks.length; ++i) {
-      const chunkTop = this.markup.chunks[i].offsetTop;
-      if (chunkTop + this.markup.chunks[i].offsetHeight <= top) {
+    for (const chunk of this.markup.chunks) {
+      const chunkTop = chunk.offsetTop;
+      if (chunkTop + chunk.offsetHeight <= top) {
         continue;
       }
       if (chunkTop > bottom) {
         return;
       }
       const rows =
-        this.markup.chunks[i].querySelectorAll<HTMLTableRowElement>(
-          ":scope>tbody>tr",
-        );
-      for (let j = 0; j < rows.length; ++j) {
-        const y = chunkTop + rows[j].offsetTop;
+        chunk.querySelectorAll<HTMLTableRowElement>(":scope>tbody>tr");
+      for (const row of rows) {
+        const y = chunkTop + row.offsetTop;
         if (y > bottom) {
           return;
         }
-        if (y + rows[j].offsetHeight > top) {
-          visit(rows[j], y);
+        if (y + row.offsetHeight > top) {
+          visit(row, y);
         }
       }
     }
@@ -135,7 +133,7 @@ export class SheetGeometry {
     if (column < columns) {
       const cell = this.cells.merged ? null : this.cells.cellAt(column, row);
       const rect = (
-        cell || this.markup.headerRow.cells[column + 1]
+        cell ?? this.markup.headerRow.cells[column + 1]
       ).getBoundingClientRect();
       return { start: rect.left, end: rect.right };
     }

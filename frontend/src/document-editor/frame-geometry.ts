@@ -25,17 +25,17 @@ export function dragged(
     top += dy;
   } else {
     // a frame keeps at least a handle's breadth
-    if (/e/.test(kind)) {
+    if (kind.includes("e")) {
       width = Math.max(8, start.width + dx);
     }
-    if (/w/.test(kind)) {
+    if (kind.includes("w")) {
       width = Math.max(8, start.width - dx);
       left = start.left + start.width - width;
     }
-    if (/s/.test(kind)) {
+    if (kind.includes("s")) {
       height = Math.max(8, start.height + dy);
     }
-    if (/n/.test(kind)) {
+    if (kind.includes("n")) {
       height = Math.max(8, start.height - dy);
       top = start.top + start.height - height;
     }

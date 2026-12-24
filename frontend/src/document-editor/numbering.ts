@@ -17,14 +17,14 @@ export function isOrdered(format: LevelFormat) {
 
 /// `format_list_number` of `common/list_numbering.cpp`.
 function formatNumber(format: LevelFormat, number: number) {
-  const letters = function (base: number) {
+  const letters = (base: number) => {
     let result = "";
     for (let n = number; n > 0; n = Math.floor((n - 1) / 26)) {
       result = String.fromCharCode(base + ((n - 1) % 26)) + result;
     }
     return result;
   };
-  const roman = function () {
+  const roman = () => {
     if (number === 0 || number > 3999) {
       return String(number);
     }
@@ -89,7 +89,7 @@ export class Counter {
         const number = this.numbers[placeholder - 1];
         result += formatNumber(
           this.formats[placeholder - 1] || "decimal",
-          number == null ? 1 : number,
+          number ?? 1,
         );
       }
       i += 2;

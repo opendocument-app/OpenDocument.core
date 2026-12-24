@@ -6,6 +6,10 @@ import { Part } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
 export class Pages extends Part<Viewport> {
+  private get pageList() {
+    return this.owner.pageList;
+  }
+
   currentPage: Element | null = null;
 
   // Where the current page was, to pick its neighbour once it is removed.
@@ -16,13 +20,13 @@ export class Pages extends Part<Viewport> {
   opening: number | null = null;
 
   pageIndex(page: Element | null): number {
-    return Array.prototype.indexOf.call(this.owner.pageList, page);
+    return Array.prototype.indexOf.call(this.pageList, page);
   }
 
   // The 0-based page `#page=N` names, or null for none or one past the last.
   hashedPage(hash: string): number | null {
     const index = hashedIndex(hash);
-    return index !== null && index >= 0 && index < this.owner.pageList.length
+    return index !== null && index >= 0 && index < this.pageList.length
       ? index
       : null;
   }
@@ -30,14 +34,14 @@ export class Pages extends Part<Viewport> {
   // Whether text pagination may still add pages: under `single` a page past
   // them is asked for, and turned to once it is there.
   paginating(): boolean {
-    const state = this.api.pagination && this.api.pagination.getState();
+    const state = this.api.pagination?.getState();
     return !!state && state.enabled && !state.complete;
   }
 
   want(index: number | null) {
     this.wantedPage = index;
     this.context.dispatch("odr-page-wanted", {
-      page: index === null ? -1 : index,
+      page: index ?? -1,
     });
   }
 
@@ -86,7 +90,7 @@ export class Pages extends Part<Viewport> {
   // margin of any page.
   shownTop(): number {
     const port = this.context.port;
-    const page = this.owner.single ? this.currentPage : this.owner.pageList[0];
+    const page = this.owner.single ? this.currentPage : this.pageList[0];
     if (!page || !this.owner.body.hasAttribute("data-odr-page-alone")) {
       return port.top;
     }
@@ -99,7 +103,7 @@ export class Pages extends Part<Viewport> {
   markAlone() {
     const alone = this.owner.single
       ? this.currentPage !== null
-      : this.owner.pageList.length === 1 && !this.paginating();
+      : this.pageList.length === 1 && !this.paginating();
     this.context.setAttribute(
       this.owner.body,
       "data-odr-page-alone",
@@ -126,15 +130,13 @@ export class Pages extends Part<Viewport> {
   // A removed current page hands over to the one now in its place, else the one
   // before. False while a relayout has yet to reach its page again.
   keepCurrent(): boolean {
-    if (this.owner.pageList.length === 0) {
+    if (this.pageList.length === 0) {
       this.currentPage = null;
-    } else if (this.currentPage === null || !this.currentPage.isConnected) {
+    } else if (!this.currentPage?.isConnected) {
       // a relayout has the page again once it reaches it
-      if (this.owner.pageList[this.currentIndex] || !this.paginating()) {
+      if (this.pageList[this.currentIndex] || !this.paginating()) {
         this.mark(
-          this.owner.pageList[
-            Math.min(this.currentIndex, this.owner.pageList.length - 1)
-          ],
+          this.pageList[Math.min(this.currentIndex, this.pageList.length - 1)],
         );
       } else {
         return false;
@@ -149,13 +151,13 @@ export class Pages extends Part<Viewport> {
   // the pixel a webview leaves of the page before after scrolling to one.
   topPage(): Element | null {
     let low = 0;
-    let high = this.owner.pageList.length - 1;
+    let high = this.pageList.length - 1;
     let found: Element | null = null;
     const top = this.context.port.top + 2;
     while (low <= high) {
       const middle = (low + high) >> 1;
-      if (this.owner.boxes.boxOf(this.owner.pageList[middle]).bottom > top) {
-        found = this.owner.pageList[middle];
+      if (this.owner.boxes.boxOf(this.pageList[middle]).bottom > top) {
+        found = this.pageList[middle];
         high = middle - 1;
       } else {
         low = middle + 1;
@@ -172,7 +174,7 @@ export class Pages extends Part<Viewport> {
     });
     if (
       this.owner.picture ||
-      this.owner.pageList.length > 0 ||
+      this.pageList.length > 0 ||
       this.owner.paginationRoot !== null
     ) {
       this.stateHeight();
@@ -186,11 +188,9 @@ export class Pages extends Part<Viewport> {
   // Before the fit is measured, which measures the shown page alone.
   openPage() {
     this.opening =
-      this.owner.pageList.length > 0
-        ? this.hashedPage(this.owner.hash())
-        : null;
-    if (this.owner.pageList.length > 0) {
-      this.mark(this.owner.pageList[this.opening === null ? 0 : this.opening]);
+      this.pageList.length > 0 ? this.hashedPage(this.owner.hash()) : null;
+    if (this.pageList.length > 0) {
+      this.mark(this.pageList[this.opening ?? 0]);
     } else if (this.owner.single && this.paginating()) {
       const asked = hashedIndex(this.owner.hash());
       if (asked !== null && asked > 0) {

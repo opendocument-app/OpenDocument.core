@@ -59,11 +59,11 @@ function objectBeside(run: HTMLElement, direction: number) {
   const breaks = breaksOf(paragraph);
   // one at the paragraph's edge moves along as the boundary goes
   const beside = direction < 0 ? runBefore(run) : runAfter(run);
-  const inside = beside !== null && beside.paragraph === paragraph;
+  const inside = beside?.paragraph === paragraph;
   const objects = addressedIn(paragraph).filter(
     (element) =>
       gap.intersectsNode(element) &&
-      (breaks.indexOf(element) !== -1 ||
+      (breaks.includes(element) ||
         (inside &&
           removableWhole(element) &&
           element.querySelector("img") !== null)),
@@ -114,9 +114,8 @@ export class Deleting extends Part<TextEditor> {
             };
       return takingBreak(end, trailing);
     }
-    const step = (run: Element, offset: number, by: number) => {
-      return this.parts.editing.characterOffset(run.textContent, offset, by);
-    };
+    const step = (run: Element, offset: number, by: number) =>
+      this.parts.editing.characterOffset(run.textContent, offset, by);
     if (direction < 0) {
       if (place.offset > 0) {
         return {

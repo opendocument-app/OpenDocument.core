@@ -22,7 +22,7 @@ export class Live extends Part<Annotations> {
   private scheduled = false;
 
   livePointer(): number | null {
-    const gesture = this.placing || this.erasing || this.adjusting;
+    const gesture = this.placing ?? this.erasing ?? this.adjusting;
     return this.stroke ? this.pointer : gesture ? gesture.pointer : null;
   }
 

@@ -87,7 +87,7 @@ export class Pen extends Part<EditingMode> {
   }
 
   setTool(next: DrawingTool | null) {
-    if ([null, "pen", "eraser"].indexOf(next) === -1) {
+    if (![null, "pen", "eraser"].includes(next)) {
       throw new Error(`odr.editing: no tool ${next}`);
     }
     if (next !== null) {
@@ -138,14 +138,12 @@ export class Pen extends Part<EditingMode> {
       : null;
   }
 
-  readonly getTool = () => {
-    return this.tool;
-  };
+  readonly getTool = () => this.tool;
 
   /// Has the pen draw with @p style, one left out staying. False, and nothing
   /// changed, where it is no colour or no width.
   readonly setPen = (style: Partial<PenStyle>) => {
-    const next = Object.assign({}, this.pen, style);
+    const next = { ...this.pen, ...style };
     if (
       !/^#[0-9a-f]{6}$/i.test(next.color) ||
       !/^(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/.test(next.width) ||
@@ -174,7 +172,7 @@ export class Pen extends Part<EditingMode> {
         }
         try {
           layer.setPointerCapture(event.pointerId);
-        } catch (error) {
+        } catch {
           // a pointer the browser did not report, as a script dispatches one
         }
         if (this.tool === "eraser") {
@@ -224,13 +222,13 @@ export class Pen extends Part<EditingMode> {
     });
 
     this.context.listen(document, "pointermove", (event) => {
-      if (this.drawing !== null && event.pointerId === this.drawing.pointer) {
+      if (event.pointerId === this.drawing?.pointer) {
         this.moveTo(event);
       }
     });
 
     this.context.listen(document, "pointerup", (event) => {
-      if (this.drawing === null || event.pointerId !== this.drawing.pointer) {
+      if (event.pointerId !== this.drawing?.pointer) {
         return;
       }
       this.moveTo(event);
@@ -252,7 +250,7 @@ export class Pen extends Part<EditingMode> {
     });
 
     this.context.listen(document, "pointercancel", (event) => {
-      if (this.drawing !== null && event.pointerId === this.drawing.pointer) {
+      if (event.pointerId === this.drawing?.pointer) {
         this.dropDrawing();
       }
     });

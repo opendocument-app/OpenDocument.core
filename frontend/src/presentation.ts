@@ -39,8 +39,9 @@ function copy(page: Element): HTMLElement {
   clone.classList.remove("odr-page", "odr-page-current", "odr-chunk");
   clone.removeAttribute("data-odr-page");
   const editable = clone.querySelectorAll("[contenteditable]");
-  for (let i = 0; i < editable.length; ++i)
-    editable[i].removeAttribute("contenteditable");
+  for (const element of editable) {
+    element.removeAttribute("contenteditable");
+  }
   clone.style.position = "absolute";
   clone.style.left = "0";
   clone.style.top = "0";
@@ -58,7 +59,7 @@ function copy(page: Element): HTMLElement {
 function transitionOf(page: Element): Transition | null {
   try {
     return JSON.parse(page.getAttribute("data-odr-transition") ?? "null");
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -81,7 +82,7 @@ const wipes = {
 function negate(offset: string): string {
   return offset === "0"
     ? "0"
-    : offset.charAt(0) === "-"
+    : offset.startsWith("-")
       ? offset.slice(1)
       : `-${offset}`;
 }
@@ -97,7 +98,7 @@ function buildsOf(layer: Element): Build[] {
       let list: BuildEffect[] = [];
       try {
         list = JSON.parse(target.getAttribute("data-odr-animation")!);
-      } catch (e) {}
+      } catch {}
       return { target, list };
     },
   );
@@ -113,7 +114,9 @@ const opposite: Record<Direction, Direction> = {
 // Typing would edit the view behind the show, where its caret still is. A
 // composition cannot be stopped, so the editor has to hear of it.
 function onInput(event: InputEvent) {
-  if (event.cancelable) swallow(event);
+  if (event.cancelable) {
+    swallow(event);
+  }
 }
 
 function swallow(event: Event) {
@@ -159,13 +162,14 @@ export class Presentation extends Installed {
 
   // @p playing is how long the builds of the step take, which go first.
   private arm(playing: number) {
-    if (this.advance !== null)
+    if (this.advance !== null) {
       this.timer = this.context.timeout(
         () => {
           this.step(1);
         },
         Math.max(this.advance, playing) * 1000,
       );
+    }
   }
 
   private shows(i: number): boolean {
@@ -178,12 +182,14 @@ export class Presentation extends Installed {
   // The slide a show reaches from @p i going @p direction, @p i itself if it
   // is not hidden; -1 past either end.
   private reach(i: number, direction: number): number {
-    while (this.pages[i] !== undefined && !this.shows(i)) i += direction;
+    while (this.pages[i] !== undefined && !this.shows(i)) {
+      i += direction;
+    }
     return this.pages[i] === undefined ? -1 : i;
   }
 
-  private readonly state = (): PresentationState | null => {
-    return this.overlay === null
+  private readonly state = (): PresentationState | null =>
+    this.overlay === null
       ? null
       : {
           running: true,
@@ -191,17 +197,18 @@ export class Presentation extends Installed {
           step: this.stepped,
           steps: this.steps,
         };
-  };
 
   private changed() {
     this.context.emit(
       "onPresentationChange",
-      this.state() || { running: false },
+      this.state() ?? { running: false },
     );
   }
 
   private readonly fit = () => {
-    if (this.shown === null) return;
+    if (this.shown === null) {
+      return;
+    }
     const width = this.shown.offsetWidth;
     const height = this.shown.offsetHeight;
     const scale = Math.min(
@@ -211,8 +218,9 @@ export class Presentation extends Installed {
     this.screen!.style.width = `${width * scale}px`;
     this.screen!.style.height = `${height * scale}px`;
     const layers = this.screen!.children;
-    for (let i = 0; i < layers.length; ++i)
-      (layers[i].firstChild as HTMLElement).style.transform = `scale(${scale})`;
+    for (const layer of layers) {
+      (layer.firstChild as HTMLElement).style.transform = `scale(${scale})`;
+    }
   };
 
   // Resolves once the animation ends, or is ended.
@@ -226,7 +234,9 @@ export class Presentation extends Installed {
     return new Promise((resolve) => {
       animation.onfinish = animation.oncancel = () => {
         const i = this.playing.indexOf(animation);
-        if (i >= 0) this.playing.splice(i, 1);
+        if (i >= 0) {
+          this.playing.splice(i, 1);
+        }
         resolve();
       };
     });
@@ -291,12 +301,16 @@ export class Presentation extends Installed {
   private settle() {
     this.timer?.();
     this.timer = null;
-    if (this.screen === null) return;
+    if (this.screen === null) {
+      return;
+    }
     this.playing.splice(0).forEach((animation) => {
       animation.finish();
     });
     Array.from(this.screen.children).forEach((layer) => {
-      if (layer !== this.current) layer.remove();
+      if (layer !== this.current) {
+        layer.remove();
+      }
     });
   }
 
@@ -306,9 +320,13 @@ export class Presentation extends Installed {
     this.builds.forEach((build) => {
       let visible: boolean | null = null;
       build.list.forEach((animation) => {
-        if (animation.kind === "emphasis") return;
-        if (visible === null) visible = animation.kind !== "entrance";
-        if (animation.step <= last) visible = animation.kind === "entrance";
+        if (animation.kind === "emphasis") {
+          return;
+        }
+        visible ??= animation.kind !== "entrance";
+        if (animation.step <= last) {
+          visible = animation.kind === "entrance";
+        }
       });
       build.target.style.visibility = visible === false ? "hidden" : "";
     });
@@ -353,10 +371,14 @@ export class Presentation extends Installed {
   private build(n: number): number {
     let seconds = 0;
     this.arrange(n);
-    if (still()) return seconds;
+    if (still()) {
+      return seconds;
+    }
     this.builds.forEach((build) => {
       build.list.forEach((animation) => {
-        if (animation.step !== n || animation.kind === "emphasis") return;
+        if (animation.step !== n || animation.kind === "emphasis") {
+          return;
+        }
         const exit = animation.kind === "exit";
         let keyframes = this.entrance(
           animation.effect,
@@ -369,7 +391,9 @@ export class Presentation extends Installed {
             keyframe.visibility = "visible";
           });
         }
-        if (exit) keyframes.reverse();
+        if (exit) {
+          keyframes.reverse();
+        }
         seconds = Math.max(seconds, animation.delay + animation.duration);
         this.animate(build.target, keyframes, {
           duration: Math.max(animation.duration * 1000, 1),
@@ -392,7 +416,9 @@ export class Presentation extends Installed {
     this.builds = [];
     const page = this.pages[i];
     // the view follows, so stopping leaves it at the slide shown last
-    if (typeof this.api.setPage === "function") this.api.setPage(i);
+    if (typeof this.api.setPage === "function") {
+      this.api.setPage(i);
+    }
     const token = (this.showing = {});
     const ready =
       this.api.chunks && typeof this.api.chunks.load === "function"
@@ -401,7 +427,9 @@ export class Presentation extends Installed {
     return ready
       .catch(() => {})
       .then(() => {
-        if (this.showing !== token || this.overlay === null) return;
+        if (this.showing !== token || this.overlay === null) {
+          return;
+        }
         this.settle();
         const from = this.current;
         const to = (this.current = copy(page));
@@ -423,7 +451,9 @@ export class Presentation extends Installed {
             ? this.play(transition, from, to)
             : Promise.resolve();
         return played.then(() => {
-          if (this.showing !== token || this.overlay === null) return;
+          if (this.showing !== token || this.overlay === null) {
+            return;
+          }
           this.settle();
           this.arm(end ? 0 : this.build(0));
         });
@@ -433,7 +463,9 @@ export class Presentation extends Installed {
   // A build on or back, else the next or the last slide, which going back
   // shows with its builds played.
   private step(direction: number): boolean {
-    if (this.overlay === null) return false;
+    if (this.overlay === null) {
+      return false;
+    }
     const to = this.stepped + direction;
     if (to >= 0 && to <= this.steps) {
       // A transition finishing now must not replay step 0 over this step.
@@ -442,19 +474,29 @@ export class Presentation extends Installed {
       this.stepped = to;
       if (direction > 0) {
         this.arm(this.build(to));
-      } else this.arrange(to);
+      } else {
+        this.arrange(to);
+      }
       this.changed();
       return true;
     }
     const next = this.reach(this.index + direction, direction);
-    if (next < 0) return false;
+    if (next < 0) {
+      return false;
+    }
     this.show(next, direction > 0, direction < 0);
     return true;
   }
 
   private readonly onKey = (event: KeyboardEvent) => {
-    if (this.overlay === null || event.altKey || event.ctrlKey || event.metaKey)
+    if (
+      this.overlay === null ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    ) {
       return;
+    }
     let handled = true;
     switch (event.key) {
       case "ArrowRight":
@@ -471,11 +513,14 @@ export class Presentation extends Installed {
         this.step(-1);
         break;
       case "Home":
-        if (this.reach(0, 1) >= 0) this.show(this.reach(0, 1));
+        if (this.reach(0, 1) >= 0) {
+          this.show(this.reach(0, 1));
+        }
         break;
       case "End":
-        if (this.reach(this.pages.length - 1, -1) >= 0)
+        if (this.reach(this.pages.length - 1, -1) >= 0) {
           this.show(this.reach(this.pages.length - 1, -1));
+        }
         break;
       case "Escape":
         this.api.presentation!.stop();
@@ -483,16 +528,22 @@ export class Presentation extends Installed {
       default:
         handled = false;
     }
-    if (handled) swallow(event);
+    if (handled) {
+      swallow(event);
+    }
   };
 
   private readonly onDown = (event: PointerEvent) => {
-    if (event.button !== 0 || !event.isPrimary) return;
+    if (event.button !== 0 || !event.isPrimary) {
+      return;
+    }
     this.down = { x: event.clientX, y: event.clientY };
   };
 
   private readonly onUp = (event: PointerEvent) => {
-    if (this.down === null) return;
+    if (this.down === null) {
+      return;
+    }
     const dx = event.clientX - this.down.x;
     const dy = event.clientY - this.down.y;
     this.down = null;
@@ -517,11 +568,17 @@ export class Presentation extends Installed {
             : this.api.getPage
               ? this.api.getPage()
               : 0;
-        let first = this.reach(from === null ? 0 : from, 1);
-        if (first < 0) first = this.reach(this.pages.length - 1, -1);
-        if (first < 0) return false;
+        let first = this.reach(from ?? 0, 1);
+        if (first < 0) {
+          first = this.reach(this.pages.length - 1, -1);
+        }
+        if (first < 0) {
+          return false;
+        }
         if (this.overlay === null) {
-          if (running !== null) running.api.presentation!.stop();
+          if (running !== null) {
+            running.api.presentation!.stop();
+          }
           running = this;
           this.overlay = document.createElement("div");
           // the styles of the document, but not its zoom
@@ -556,7 +613,9 @@ export class Presentation extends Installed {
         return true;
       },
       stop: () => {
-        if (this.overlay === null) return false;
+        if (this.overlay === null) {
+          return false;
+        }
         running = null;
         this.settle();
         this.listening.forEach((stop) => stop());
@@ -569,20 +628,19 @@ export class Presentation extends Installed {
             null;
         const page = document.documentElement;
         page.style.overflow = this.overflow;
-        if (page.getAttribute("style") === "") page.removeAttribute("style");
+        if (page.getAttribute("style") === "") {
+          page.removeAttribute("style");
+        }
         this.context.root.removeAttribute("data-odr-presenting");
         // the overlay hid the place from the view, which loses it in a resize
-        if (typeof this.api.setPage === "function")
+        if (typeof this.api.setPage === "function") {
           this.api.setPage(this.index);
+        }
         this.changed();
         return true;
       },
-      next: () => {
-        return this.step(1);
-      },
-      previous: () => {
-        return this.step(-1);
-      },
+      next: () => this.step(1),
+      previous: () => this.step(-1),
       state: this.state,
     };
   }

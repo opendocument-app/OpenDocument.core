@@ -44,8 +44,7 @@ export class Formatting {
     const pin = this.sheet.api.pinned();
     let made = null;
     if (
-      pin !== null &&
-      pin.cell === null &&
+      pin?.cell === null &&
       pin.column !== null &&
       pin.row !== null &&
       this.sheet.mode.isEnabled() &&
@@ -85,7 +84,7 @@ export class Formatting {
 
   /// A mixed selection turns on, as Word does.
   toggle(property: ToggleProperty) {
-    if (TOGGLES.indexOf(property) === -1) {
+    if (!TOGGLES.includes(property)) {
       this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
       return false;
     }
@@ -221,7 +220,7 @@ export class Formatting {
     if (op.from.size === null) {
       op.from.size = "11pt";
     }
-    op.style = Object.assign({}, style);
+    op.style = { ...style };
     return op;
   }
 

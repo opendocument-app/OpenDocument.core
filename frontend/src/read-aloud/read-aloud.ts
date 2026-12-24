@@ -66,8 +66,8 @@ export class ReadAloud extends Installed {
       if (!utterance) {
         return;
       }
-      for (let i = 0; i < records.length; ++i) {
-        const target = records[i].target;
+      for (const record of records) {
+        const target = record.target;
         if (
           utterance.block.owners.some(
             (owner) =>
@@ -94,15 +94,12 @@ export class ReadAloud extends Installed {
   /// Works out what follows the current utterance and sends it, so the
   /// host has it queued before the current one ends.
   private prefetch() {
+    const state = this.state!;
     const token = this.generation;
-    const from = this.state!.current!;
-    this.state!.next = undefined;
-    this.blocks.after(this.state!.root, from).then((next) => {
-      if (
-        token !== this.generation ||
-        this.state === null ||
-        this.state.current !== from
-      ) {
+    const from = state.current!;
+    state.next = undefined;
+    this.blocks.after(state.root, from).then((next) => {
+      if (token !== this.generation || this.state?.current !== from) {
         return;
       }
       if (next !== null && this.breaksSlide(from, next)) {
@@ -114,7 +111,7 @@ export class ReadAloud extends Installed {
         this.send(message(next, false));
       }
       // the host may have stopped it
-      if (this.state !== null && this.state.waiting) {
+      if (this.state?.waiting) {
         this.advance();
       }
     });
@@ -123,11 +120,12 @@ export class ReadAloud extends Installed {
   /// The host speaks @p utterance now; @p flush, in place of what it has
   /// queued.
   private speak(utterance: Spoken, flush: boolean) {
+    const state = this.state!;
     const token = ++this.generation;
-    this.state!.current = utterance;
-    this.state!.next = undefined;
-    this.state!.held = null;
-    this.state!.waiting = false;
+    state.current = utterance;
+    state.next = undefined;
+    state.held = null;
+    state.waiting = false;
     this.send(message(utterance, flush));
     if (token !== this.generation) {
       // the host went elsewhere, or stopped it
@@ -143,30 +141,31 @@ export class ReadAloud extends Installed {
       this.painting.rangesOf(utterance, 0, Math.min(utterance.text.length, 1)),
     );
     // the page turned for it, where the host may have stopped it
-    if (this.state !== null && this.state.current === utterance) {
+    if (this.state?.current === utterance) {
       this.prefetch();
     }
   }
 
   /// The current utterance is done: the next one, sent already, is spoken.
   private advance() {
-    if (this.state!.next === undefined) {
-      this.state!.waiting = true;
+    const state = this.state!;
+    if (state.next === undefined) {
+      state.waiting = true;
       return;
     }
-    this.state!.waiting = false;
-    this.state!.history.push(this.state!.current!);
-    const next = this.state!.next;
+    state.waiting = false;
+    state.history.push(state.current!);
+    const next = state.next;
     if (next !== null) {
-      this.state!.current = next;
-      this.state!.next = undefined;
+      state.current = next;
+      state.next = undefined;
       this.show();
       return;
     }
-    if (this.state!.held !== null) {
+    if (state.held !== null) {
       // the slide is read: the next waits for `next()`
-      this.state!.current = null;
-      this.state!.next = undefined;
+      state.current = null;
+      state.next = undefined;
       this.painting.clear();
       this.send(null);
       return;
@@ -200,7 +199,7 @@ export class ReadAloud extends Installed {
         const root = this.place.rootOf();
         this.state = {
           root,
-          continuous: !!(options && options.continuous),
+          continuous: !!options?.continuous,
           current: null,
           next: undefined,
           held: null,
@@ -217,8 +216,8 @@ export class ReadAloud extends Installed {
         const node =
           from === "start"
             ? null
-            : (from === "selection" ? this.place.selected(root) : null) ||
-              this.place.firstInView(root);
+            : ((from === "selection" ? this.place.selected(root) : null) ??
+              this.place.firstInView(root));
         const found =
           node === null
             ? this.blocks.blockAfter(root, null)
@@ -303,7 +302,7 @@ export class ReadAloud extends Installed {
             });
           return true;
         }
-        const at = this.state.current || this.state.held;
+        const at = this.state.current ?? this.state.held;
         if (at === null) {
           return false;
         }
@@ -353,11 +352,8 @@ export class ReadAloud extends Installed {
 
       /// The host: utterance @p id was spoken to its end.
       done: (id) => {
-        if (
-          this.state === null ||
-          this.state.current === null ||
-          this.state.current.id !== id
-        ) {
+        const utterance = this.state === null ? null : this.state.current;
+        if (utterance === null || utterance.id !== id) {
           return false;
         }
         this.advance();
@@ -365,11 +361,10 @@ export class ReadAloud extends Installed {
       },
 
       /// The utterance spoken, `{id, text}`, or null.
-      current: () => {
-        return this.state === null || this.state.current === null
+      current: () =>
+        this.state === null || this.state.current === null
           ? null
-          : { id: this.state.current.id, text: this.state.current.text };
-      },
+          : { id: this.state.current.id, text: this.state.current.text },
     };
   }
 }

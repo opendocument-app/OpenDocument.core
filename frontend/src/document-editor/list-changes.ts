@@ -50,11 +50,10 @@ function counterOf(top: Element, definition: ListDefinition) {
 
 /// @p level marked with @p label.
 function relabelled<T extends ListLevel>(level: T, label: LevelLabel): T {
-  return Object.assign(
-    {},
-    level,
-    label.bullet !== undefined ? { label: label.bullet } : label,
-  );
+  return {
+    ...level,
+    ...(label.bullet !== undefined ? { label: label.bullet } : label),
+  };
 }
 
 export class ListChanges extends Part<TextEditor> {
@@ -99,7 +98,7 @@ export class ListChanges extends Part<TextEditor> {
   /// Puts @p fields over the count of @p item; a `restart` of false takes
   /// the restart away.
   private updateCount(item: Element, fields: Partial<ListCount>) {
-    const count = Object.assign({}, countOf(item), fields);
+    const count = { ...countOf(item), ...fields };
     if (count.restart === false) {
       delete count.restart;
     }
@@ -133,14 +132,14 @@ export class ListChanges extends Part<TextEditor> {
   /// items and lists it leaves are cut around it.
   private leave(paragraph: HTMLElement) {
     while (isItem(paragraph.parentElement)) {
-      const item = paragraph.parentElement!;
+      const item = paragraph.parentElement;
       const list = item.parentElement!;
       const itemEmptied = item.firstElementChild === paragraph;
       const listEmptied = itemEmptied && list.firstElementChild === item;
       if (paragraph.nextElementSibling !== null) {
         const rest = this.cutAfter(item, paragraph);
         if (rest.hasAttribute("data-odr-count")) {
-          const count = Object.assign({}, countOf(item));
+          const count = { ...countOf(item) };
           delete count.restart;
           this.setCount(rest, count);
         }
@@ -201,13 +200,13 @@ export class ListChanges extends Part<TextEditor> {
         // a redo makes the same list again, which the steps after it join
         let own = definition.made;
         if (own === undefined) {
-          own = Object.assign({}, definition);
+          own = { ...definition };
           own.counter = `new:${++this.newLists}`;
           // a list made afresh has a style of its own, as the core writes it
-          if (own.style.indexOf(":") !== -1) {
+          if (own.style.includes(":")) {
             own.style = own.counter;
           }
-          if (definition.style.indexOf("default:") === 0) {
+          if (definition.style.startsWith("default:")) {
             definition.made = own;
           }
         }
@@ -230,7 +229,7 @@ export class ListChanges extends Part<TextEditor> {
       }
       this.place(item, list, null);
     }
-    const count = Object.assign({}, definition.levels[level]) as ListCount;
+    const count = { ...definition.levels[level] } as ListCount;
     count.counter = counterOf(top, definitionOf(top)!);
     count.level = level;
     if (level > 0) {
@@ -297,14 +296,13 @@ export class ListChanges extends Part<TextEditor> {
     if (list !== null) {
       definition = this.owner.lists.definitionFor(paragraph, list);
       if (
-        definition === null ||
-        definition.levels[list.level] === undefined ||
+        definition?.levels[list.level] === undefined ||
         (list.level > 0 && deepestFor(paragraph, definition.style) < list.level)
       ) {
         return null;
       }
       wire = { type: list.type, level: list.level };
-      if (definition.style.indexOf(":") === -1) {
+      if (!definition.style.includes(":")) {
         wire.style = definition.style;
       } else if (list.indent !== undefined) {
         wire.indent = list.indent;
@@ -376,7 +374,7 @@ export class ListChanges extends Part<TextEditor> {
         }
       }
     }
-    return shared || found;
+    return shared ?? found;
   }
 
   /// Makes the items from @p item on that count with it, and their lists,
@@ -390,27 +388,26 @@ export class ListChanges extends Part<TextEditor> {
       .modelRoot()
       .querySelectorAll("div.odr-list-item[data-odr-count]");
     let after = false;
-    for (let i = 0; i < items.length; ++i) {
-      after = after || items[i] === item;
-      const count = countOf(items[i]);
+    for (const each of items) {
+      after ||= each === item;
+      const count = countOf(each);
       if (!after || count.counter !== from) {
         continue;
       }
-      const adopted = Object.assign(
-        {},
-        definition.levels[count.level],
-      ) as ListCount;
+      const adopted = {
+        ...definition.levels[count.level],
+      } as ListCount;
       adopted.counter = counter;
       adopted.level = count.level;
       if (count.level > 0) {
         adopted.above = definition.levels.slice(0, count.level);
       }
-      if (items[i] !== item && count.restart) {
+      if (each !== item && count.restart) {
         adopted.restart = true;
         adopted.start = count.start;
       }
-      this.setCount(items[i], adopted);
-      const top = topListOf(items[i].firstElementChild || items[i]);
+      this.setCount(each, adopted);
+      const top = topListOf(each.firstElementChild ?? each);
       if (top !== null && styleNameOf(top) !== definition.style) {
         this.setDefinition(top, definition);
       }
@@ -434,7 +431,7 @@ export class ListChanges extends Part<TextEditor> {
       return null;
     }
     const level = count.level;
-    const reaches = function (list: Element) {
+    const reaches = (list: Element) => {
       const each = definitionOf(list)!;
       return definition.family !== undefined
         ? each.family === definition.family
@@ -453,16 +450,15 @@ export class ListChanges extends Part<TextEditor> {
       apply: () => {
         this.listLog = [];
         // a pptx level may hold both kinds; the label is for its own
-        const kind = function (at: ListLevel) {
-          return isOrdered(at.format) === (label.bullet === undefined);
-        };
+        const kind = (at: ListLevel) =>
+          isOrdered(at.format) === (label.bullet === undefined);
         const lists = this.owner.model
           .modelRoot()
           .querySelectorAll("div.odr-list[data-odr-list]");
         Array.from(lists)
           .filter(reaches)
           .forEach((list) => {
-            const own = Object.assign({}, definitionOf(list)!);
+            const own = { ...definitionOf(list)! };
             if (kind(own.levels[level])) {
               own.levels = own.levels.slice();
               own.levels[level] = relabelled(own.levels[level], label);

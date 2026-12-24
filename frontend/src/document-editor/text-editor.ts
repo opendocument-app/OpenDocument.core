@@ -137,11 +137,10 @@ export class TextEditor extends Installed {
         this.frames.markFrames();
         return taken;
       },
-      formats: () => {
-        return (properties as FormatKey[])
+      formats: () =>
+        (properties as FormatKey[])
           .concat(paragraphKeys)
-          .filter((key) => this.model.offers("data-odr-formats", key));
-      },
+          .filter((key) => this.model.offers("data-odr-formats", key)),
       shiftIndent: this.format.shiftIndent,
       strokes: this.strokes.calls,
       supports: (gesture) => {
@@ -198,21 +197,16 @@ export class TextEditor extends Installed {
         this.composition.finishComposition();
         return this.model.withView(() => {
           this.composition.recordWritten();
-          return this.tableGestures.insertTable(request || {});
+          return this.tableGestures.insertTable(request ?? {});
         });
       },
-      insertTableRow: (request) => {
-        return this.tableGestures.tableGesture(true, true, request);
-      },
-      removeTableRow: () => {
-        return this.tableGestures.tableGesture(true, false, {});
-      },
-      insertTableColumn: (request) => {
-        return this.tableGestures.tableGesture(false, true, request);
-      },
-      removeTableColumn: () => {
-        return this.tableGestures.tableGesture(false, false, {});
-      },
+      insertTableRow: (request) =>
+        this.tableGestures.tableGesture(true, true, request),
+      removeTableRow: () => this.tableGestures.tableGesture(true, false, {}),
+      insertTableColumn: (request) =>
+        this.tableGestures.tableGesture(false, true, request),
+      removeTableColumn: () =>
+        this.tableGestures.tableGesture(false, false, {}),
       insertImage: (request) => {
         this.composition.finishComposition();
         return this.model.withView(() => {
@@ -224,7 +218,7 @@ export class TextEditor extends Installed {
         this.composition.finishComposition();
         return this.model.withView(() => {
           this.composition.recordWritten();
-          return this.comments.insertComment(request || {});
+          return this.comments.insertComment(request ?? {});
         });
       },
       format: (style) => {
@@ -241,12 +235,8 @@ export class TextEditor extends Installed {
           return this.format.toggle(property, this.caret.rangeOf({}));
         });
       },
-      canUndo: () => {
-        return this.history.done.length > 0;
-      },
-      canRedo: () => {
-        return this.history.undone.length > 0;
-      },
+      canUndo: () => this.history.done.length > 0,
+      canRedo: () => this.history.undone.length > 0,
       undo: this.history.undo,
       redo: this.history.redo,
       committed: () => {

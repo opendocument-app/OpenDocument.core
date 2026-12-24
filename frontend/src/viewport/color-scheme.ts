@@ -14,7 +14,7 @@ export class ColorScheme extends Part<Viewport> {
       );
       styles.forEach((style) => {
         const media = style.getAttribute("data-odr-media") || style.media;
-        if (media.indexOf(dark) < 0) {
+        if (!media.includes(dark)) {
           return;
         }
         this.context.setAttribute(style, "data-odr-media", media);

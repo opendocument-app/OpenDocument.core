@@ -39,7 +39,7 @@ interface Session {
 const later =
   typeof queueMicrotask === "function"
     ? queueMicrotask
-    : function (task: () => void) {
+    : (task: () => void) => {
         Promise.resolve().then(task);
       };
 
@@ -54,16 +54,17 @@ export class Connection extends Part<EditingMode> {
   session: Session | null = null;
 
   send() {
-    if (this.session!.inFlight !== null || this.session!.queue.length === 0) {
+    const session = this.session!;
+    if (session.inFlight !== null || session.queue.length === 0) {
       return;
     }
-    const transaction = this.session!.queue.shift()!;
-    this.session!.inFlight = transaction;
-    this.session!.submit({
+    const transaction = session.queue.shift()!;
+    session.inFlight = transaction;
+    session.submit({
       type: "transaction",
-      client: this.session!.client,
+      client: session.client,
       id: transaction.id,
-      base: this.session!.revision,
+      base: session.revision,
       version: 3,
       ops: transaction.ops,
     });
@@ -71,9 +72,10 @@ export class Connection extends Part<EditingMode> {
 
   /// The transactions the page has not had answered, oldest first.
   unanswered(): Transaction[] {
-    return (
-      this.session!.inFlight === null ? [] : [this.session!.inFlight]
-    ).concat(this.session!.queue);
+    const session = this.session!;
+    return (session.inFlight === null ? [] : [session.inFlight]).concat(
+      session.queue,
+    );
   }
 
   /// Ends the transaction the running task gathered: a gesture's steps are
@@ -90,43 +92,45 @@ export class Connection extends Part<EditingMode> {
   /// Puts @p ops into the transaction the running task gathers, and answers its
   /// id.
   gather(ops: Op[]) {
-    if (this.session!.outgoing === null) {
-      this.session!.outgoing = { id: this.session!.next++, ops: [] };
+    const session = this.session!;
+    if (session.outgoing === null) {
+      session.outgoing = { id: session.next++, ops: [] };
       later(this.flush);
     }
-    for (let i = 0; i < ops.length; ++i) {
-      this.session!.outgoing.ops.push(ops[i]);
+    for (const op of ops) {
+      session.outgoing.ops.push(op);
     }
-    return this.session!.outgoing.id;
+    return session.outgoing.id;
   }
 
   /// The ops the page applied after revision @p base, in order: what the
   /// session ordered since, then what it has not answered. Null where the
   /// page no longer knows.
   appliedSince(base: number) {
-    const history = this.session!.history;
-    if (base < this.session!.historyFrom) {
+    const session = this.session!;
+    if (base < session.historyFrom) {
       return null;
     }
     let ops: Op[] = [];
-    for (let i = 0; i < history.length; ++i) {
-      if (history[i].revision > base) {
-        ops = ops.concat(history[i].ops);
+    for (const known of session.history) {
+      if (known.revision > base) {
+        ops = ops.concat(known.ops);
       }
     }
     this.unanswered().forEach((transaction) => {
       ops = ops.concat(transaction.ops);
     });
-    if (this.session!.outgoing !== null) {
-      ops = ops.concat(this.session!.outgoing.ops);
+    if (session.outgoing !== null) {
+      ops = ops.concat(session.outgoing.ops);
     }
     return ops;
   }
 
   remember(revision: number, ops: Op[]) {
-    this.session!.history.push({ revision, ops });
-    if (this.session!.history.length > HISTORY) {
-      this.session!.historyFrom = this.session!.history.shift()!.revision;
+    const session = this.session!;
+    session.history.push({ revision, ops });
+    if (session.history.length > HISTORY) {
+      session.historyFrom = session.history.shift()!.revision;
     }
   }
 }

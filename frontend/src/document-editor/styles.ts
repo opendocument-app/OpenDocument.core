@@ -70,16 +70,14 @@ export function alignOf(paragraph: Element): Alignment | null {
   if (align === "end") {
     return rtl ? "left" : "right";
   }
-  return alignments.indexOf(align as Alignment) === -1
-    ? null
-    : (align as Alignment);
+  return !alignments.includes(align as Alignment) ? null : (align as Alignment);
 }
 
 /// Puts @p element's `style` attribute back to @p before.
 function restoreStyle(element: Element, before: string | null) {
   // Chrome serialises a declaration set through `style` into an empty
   // attribute after a bare `removeAttribute`, so it is stated first
-  element.setAttribute("style", before === null ? "" : before);
+  element.setAttribute("style", before ?? "");
   if (before === null) {
     element.removeAttribute("style");
   }
@@ -123,11 +121,10 @@ export function setParagraphStyle(
         paragraph.style.textAlign = style.align;
       }
       if (style.indent !== undefined) {
-        paragraph.style.marginLeft = style.indent === null ? "" : style.indent;
+        paragraph.style.marginLeft = style.indent ?? "";
       }
       if (style.firstLine !== undefined) {
-        paragraph.style.textIndent =
-          style.firstLine === null ? "" : style.firstLine;
+        paragraph.style.textIndent = style.firstLine ?? "";
       }
     },
     revert() {
@@ -153,8 +150,8 @@ export class Styles extends Part<TextEditor> {
       bold: weight === "bold" || weight === "bolder" || Number(weight) >= 600,
       italic:
         computed.fontStyle === "italic" || computed.fontStyle === "oblique",
-      underline: lines.indexOf("underline") !== -1,
-      strikethrough: lines.indexOf("line-through") !== -1,
+      underline: lines.includes("underline"),
+      strikethrough: lines.includes("line-through"),
       highlight: hexOf(computed.backgroundColor),
       color: hexOf(computed.color),
       size: isNaN(px) ? null : `${String(Math.round(px * 75) / 100)}pt`,
@@ -173,7 +170,7 @@ export class Styles extends Part<TextEditor> {
     ) {
       const color = at.style.color;
       if (
-        /^var\(/.test(color) &&
+        color.startsWith("var(") &&
         run.closest("a") !== null &&
         this.parts.editing.automaticColor(run) === "inherit"
       ) {
@@ -197,10 +194,8 @@ export class Styles extends Part<TextEditor> {
     // the dark sheet shows none
     shown.highlight = hexOf(run.style.backgroundColor);
     const from: Partial<ShownTextStyle> = {};
-    for (const key in style) {
-      if (Object.prototype.hasOwnProperty.call(style, key)) {
-        copyKey(from, shown, key as TextKey);
-      }
+    for (const key of Object.keys(style)) {
+      copyKey(from, shown, key as TextKey);
     }
     // the wire has no unsized run
     if (from.size === null) {
@@ -229,12 +224,8 @@ export class Styles extends Part<TextEditor> {
     }
     if (style.underline !== undefined || style.strikethrough !== undefined) {
       const shown = this.styleOf(run);
-      const underline =
-        style.underline !== undefined ? style.underline : shown.underline;
-      const strikethrough =
-        style.strikethrough !== undefined
-          ? style.strikethrough
-          : shown.strikethrough;
+      const underline = style.underline ?? shown.underline;
+      const strikethrough = style.strikethrough ?? shown.strikethrough;
       const lines = [];
       if (underline) {
         lines.push("underline");

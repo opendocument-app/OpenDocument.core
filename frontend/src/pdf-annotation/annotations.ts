@@ -68,9 +68,7 @@ export class Annotations extends Installed {
       /// "stamp", which needs a stamp set, or "eraser", which takes each mark it
       /// touches whole.
       setTool: this.tools.arm,
-      getTool: () => {
-        return this.tools.tool;
-      },
+      getTool: () => this.tools.tool,
       /// A tool button: marks a selection once, else arms @p type or disarms
       /// it. @p style is `{color, width}`. Answers the tool left armed.
       press: (type, style) => {
@@ -109,22 +107,13 @@ export class Annotations extends Installed {
       setStamp: this.tools.setStamp,
       /// Merged into what is set; an unknown key throws.
       setOptions: this.tools.setOptions,
-      getOptions: () => {
-        return snapshot(this.tools.options);
-      },
+      getOptions: () => snapshot(this.tools.options),
       /// Marks the selection with the armed tool, and answers whether anything
       /// was added. The selection is left standing.
-      mark: () => {
-        return this.selection.markSelection(
-          this.tools.tool,
-          this.tools.color,
-          true,
-        );
-      },
+      mark: () =>
+        this.selection.markSelection(this.tools.tool, this.tools.color, true),
       /// Snapshot of pending annotations, newest last, in page-box points.
-      list: () => {
-        return this.history.pending.filter(isMark).map(snapshot<Annotation>);
-      },
+      list: () => this.history.pending.filter(isMark).map(snapshot<Annotation>),
       remove: (id) => {
         const left = this.history.pending.filter((a) => a.id !== id);
         if (left.length < this.history.pending.length) {
@@ -165,25 +154,19 @@ export class Annotations extends Installed {
       getPages: this.payload.keptPages,
       /// Not the last page of the document's own, which `onAnnotationRefused`
       /// tells.
-      removePage: (index) => {
-        return this.pageLayout.arrange({ op: "remove", index });
-      },
+      removePage: (index) => this.pageLayout.arrange({ op: "remove", index }),
       /// @p to is the index the page ends at.
-      movePage: (index, to) => {
-        return this.pageLayout.arrange({ op: "move", index, to });
-      },
+      movePage: (index, to) =>
+        this.pageLayout.arrange({ op: "move", index, to }),
       /// @p degrees clockwise, a multiple of 90; 90 when unstated.
-      rotatePage: (index, degrees) => {
-        return this.pageLayout.arrange({
+      rotatePage: (index, degrees) =>
+        this.pageLayout.arrange({
           op: "rotate",
           index,
-          degrees: degrees === undefined ? 90 : degrees,
-        });
-      },
+          degrees: degrees ?? 90,
+        }),
       /// A blank page at @p index, the shape of the page before it.
-      insertPage: (index) => {
-        return this.pageLayout.arrange({ op: "insert", index });
-      },
+      insertPage: (index) => this.pageLayout.arrange({ op: "insert", index }),
       /// The payload `PdfFile::annotate` takes, in pdf user space.
       /// Version 2, with the pages to keep in order, once a page op has run.
       getAnnotations: this.payload.payload,

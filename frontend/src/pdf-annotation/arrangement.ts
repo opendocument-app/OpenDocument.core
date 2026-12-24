@@ -26,9 +26,8 @@ export function arranged(source: number[], entries: Entry[]): Slot[] {
 /// Whether @p op changes an arrangement of @p count pages. Throws where it
 /// names no page of it, or no quarter turn.
 export function changes(count: number, op: PageChange): boolean {
-  const valid = function (i: unknown, end: number): boolean {
-    return typeof i === "number" && i % 1 === 0 && i >= 0 && i < end;
-  };
+  const valid = (i: unknown, end: number): boolean =>
+    typeof i === "number" && i % 1 === 0 && i >= 0 && i < end;
   if (!valid(op.index, op.op === "insert" ? count + 1 : count)) {
     throw new RangeError(`odr.annotation: no page ${op.index}`);
   }

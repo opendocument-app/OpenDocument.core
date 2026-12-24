@@ -12,7 +12,7 @@ export class Links extends Part<Viewport> {
     if (element === null) {
       try {
         element = this.named(decodeURIComponent(id));
-      } catch (e) {
+      } catch {
         // a `%` that encodes nothing
       }
     }
@@ -31,7 +31,7 @@ export class Links extends Part<Viewport> {
         return;
       }
       // a click places the caret, or selects the cell
-      if (this.api.editing && this.api.editing.isEnabled()) {
+      if (this.api.editing?.isEnabled()) {
         event.preventDefault();
         return;
       }

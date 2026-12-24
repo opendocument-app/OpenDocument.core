@@ -67,11 +67,12 @@ export class Keys extends Part<TextEditor> {
     this.owner.model.withView(() => {
       this.owner.composition.recordWritten();
       if (list !== null) {
-        return this.owner.listGestures.shiftLevels(
+        this.owner.listGestures.shiftLevels(
           paragraphs,
           event.shiftKey ? -1 : 1,
           at!,
         );
+        return;
       }
       this.owner.state.gesture += 1;
       const caret = this.owner.input.typeOver(at!, "\t", at!);

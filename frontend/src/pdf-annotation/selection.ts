@@ -48,8 +48,7 @@ function runBox(
   if (!selection.containsNode(run, false)) {
     left = Infinity;
     right = -Infinity;
-    for (let i = 0; i < rects.length; ++i) {
-      const rect = rects[i];
+    for (const rect of rects) {
       if (
         rect.width < 0.5 ||
         rect.bottom <= box.top ||
@@ -92,7 +91,7 @@ export class TextMarks extends Part<Annotations> {
     const a = toBox(page, left, top);
     const b = toBox(page, right, bottom);
     // a turned page swaps the corners
-    (byPage[index] = byPage[index] || []).push([
+    (byPage[index] ||= []).push([
       Math.min(a[0], b[0]),
       Math.min(a[1], b[1]),
       Math.max(a[0], b[0]),
@@ -105,11 +104,11 @@ export class TextMarks extends Part<Annotations> {
   private glyphRects(): DOMRect[] {
     const out: DOMRect[] = [];
     const glyphs = this.context.findAll(".g");
-    for (let i = 0; i < glyphs.length; ++i) {
-      if (glyphs[i].textContent.length === 0) {
+    for (const glyph of glyphs) {
+      if (glyph.textContent.length === 0) {
         continue;
       }
-      const r = glyphs[i].getBoundingClientRect();
+      const r = glyph.getBoundingClientRect();
       if (r.width >= 0.2 && r.height >= 0.2) {
         out.push(r);
       }
@@ -132,16 +131,16 @@ export class TextMarks extends Part<Annotations> {
       const range = selection.getRangeAt(r);
       const rects = range.getClientRects();
       const runs = selectedRuns(selection, range);
-      for (let i = 0; i < runs.length; ++i) {
-        const box = runBox(runs[i], rects, selection, glyphs);
+      for (const run of runs) {
+        const box = runBox(run, rects, selection, glyphs);
         if (box !== null) {
           boxes.push(box);
         }
       }
       if (runs.length === 0) {
         // no selection layer under it
-        for (let k = 0; k < rects.length; ++k) {
-          boxes.push(rects[k]);
+        for (const rect of rects) {
+          boxes.push(rect);
         }
       }
     }
@@ -189,8 +188,7 @@ export class TextMarks extends Part<Annotations> {
     style?: AnnotationStyle | null,
   ): boolean {
     known(type);
-    const rgb =
-      style && style.color ? rgbOf(style.color) : this.owner.tools.color;
+    const rgb = style?.color ? rgbOf(style.color) : this.owner.tools.color;
     if (!this.markSelection(type, rgb, false)) {
       return false;
     }

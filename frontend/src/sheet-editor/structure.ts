@@ -118,7 +118,7 @@ export class Structure {
     if (axis === "row" ? api.inGrid(0, index) : api.inGrid(index, 0)) {
       return true;
     }
-    return this.moveLines(axis, op.op.indexOf("insert") === 0, [
+    return this.moveLines(axis, op.op.startsWith("insert"), [
       { index, count: op.count },
     ]);
   }

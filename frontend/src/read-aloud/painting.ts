@@ -105,7 +105,7 @@ export class Painting extends Part<ReadAloud> {
       try {
         range.setStart(start[0], start[1]);
         range.setEnd(stop[0], stop[1]);
-      } catch (error) {
+      } catch {
         // an edit took the offset away
         return;
       }
@@ -216,9 +216,7 @@ export class Painting extends Part<ReadAloud> {
   };
 
   schedule() {
-    if (this.frame === null) {
-      this.frame = this.context.frame(this.draw);
-    }
+    this.frame ??= this.context.frame(this.draw);
   }
 
   clear() {
@@ -299,8 +297,7 @@ export class Painting extends Part<ReadAloud> {
         // in text being edited, a key moves the caret, not the view
         const target = event.target as HTMLElement | null;
         const editing =
-          target !== null &&
-          target.nodeType === Node.ELEMENT_NODE &&
+          target?.nodeType === Node.ELEMENT_NODE &&
           (target.isContentEditable ||
             /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName));
         if (

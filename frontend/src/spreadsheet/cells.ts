@@ -48,10 +48,9 @@ export class SheetCells {
     // loads later may bring a merge
     markup.context.listen(table, "odr-chunk-filled", (event) => {
       this.index = null;
-      this.merged =
-        this.merged ||
+      this.merged ||=
         (event.target as Element).querySelector("td[colspan],td[rowspan]") !==
-          null;
+        null;
     });
   }
 
@@ -67,8 +66,7 @@ export class SheetCells {
     const index: SheetIndex = { rows: new Map(), positions: new Map() };
     const covered: Covering<HTMLTableCellElement>[] = [];
     const rows = this.markup.bodyRows();
-    for (let i = 0; i < rows.length; ++i) {
-      const tr = rows[i];
+    for (const tr of rows) {
       const row = rowOf(tr);
       if (!this.merged) {
         index.rows.set(row, { tr, cells: [] });
@@ -85,9 +83,7 @@ export class SheetCells {
   }
 
   private indexed() {
-    if (this.index === null) {
-      this.index = this.build();
-    }
+    this.index ??= this.build();
     return this.index;
   }
 
@@ -105,7 +101,7 @@ export class SheetCells {
       return null;
     }
     const cell = this.merged ? entry.cells[column] : entry.tr.cells[column + 1];
-    return cell === undefined ? null : cell;
+    return cell ?? null;
   }
 
   // The labels as a sort shows them, null while they stand in the file's order.
@@ -130,9 +126,7 @@ export class SheetCells {
   }
   rowAt(place: number) {
     const labels = this.sortedLabels();
-    return labels === null || labels[place] === undefined
-      ? place
-      : labels[place];
+    return labels?.[place] ?? place;
   }
 
   // The row @p by further down than @p row as the sheet shows them.
@@ -143,11 +137,7 @@ export class SheetCells {
   // Where a `td` sits, the way an op names it. Null for anything else - a
   // header, a cell of another table, one an edit took away.
   positionOf(cell: Element | null): CellPosition | null {
-    if (
-      cell === null ||
-      cell.tagName !== "TD" ||
-      !this.markup.table.contains(cell)
-    ) {
+    if (cell?.tagName !== "TD" || !this.markup.table.contains(cell)) {
       return null;
     }
     if (this.merged) {
@@ -164,9 +154,9 @@ export class SheetCells {
 
   lastRow() {
     let last = -1;
-    this.indexed().rows.forEach((entry, row) => {
+    for (const row of this.indexed().rows.keys()) {
       last = Math.max(last, row);
-    });
+    }
     return last;
   }
 
@@ -191,9 +181,9 @@ export class SheetCells {
     }
     const cells =
       this.markup.table.querySelectorAll<HTMLTableCellElement>("td[rowspan]");
-    for (let i = 0; i < cells.length; ++i) {
-      const top = rowOf(cells[i].parentElement as HTMLTableRowElement);
-      if (top < row && top + Number(cells[i].getAttribute("rowspan")) > row) {
+    for (const cell of cells) {
+      const top = rowOf(cell.parentElement as HTMLTableRowElement);
+      if (top < row && top + Number(cell.getAttribute("rowspan")) > row) {
         return true;
       }
     }
@@ -204,11 +194,11 @@ export class SheetCells {
   // there would cut a merge.
   colspanReaches(column: number) {
     const cells = this.markup.table.querySelectorAll("td[colspan]");
-    for (let i = 0; i < cells.length; ++i) {
-      const left = this.positionOf(cells[i])!.column;
+    for (const cell of cells) {
+      const left = this.positionOf(cell)!.column;
       if (
         left < column &&
-        left + Number(cells[i].getAttribute("colspan")) > column
+        left + Number(cell.getAttribute("colspan")) > column
       ) {
         return true;
       }

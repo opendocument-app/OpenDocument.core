@@ -127,12 +127,12 @@ export class Cells {
       if (!this.sheet.api.showValue(column, row, show)) {
         return false;
       }
-      setAttribute(cell!, "data-odr-formula", state.formula);
-      setAttribute(cell!, "data-odr-reads", state.reads);
+      setAttribute(cell, "data-odr-formula", state.formula);
+      setAttribute(cell, "data-odr-reads", state.reads);
       if (result === undefined) {
-        computed.delete(cell!);
+        computed.delete(cell);
       } else {
-        computed.set(cell!, result);
+        computed.set(cell, result);
       }
       return true;
     };

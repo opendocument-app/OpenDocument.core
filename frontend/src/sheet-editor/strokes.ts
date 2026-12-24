@@ -24,7 +24,7 @@ function putBack(taken: ErasedStroke) {
   const next = taken.next;
   taken.layer.insertBefore(
     taken.frame,
-    next !== null && next.parentNode === taken.layer ? next : null,
+    next?.parentNode === taken.layer ? next : null,
   );
 }
 
@@ -39,12 +39,9 @@ export class SheetStrokes extends Part<SheetEditing> {
   private lastMinted = 0;
 
   readonly calls: Strokes = {
-    offered: () => {
-      return (
-        this.api.editing.scope() !== "paragraph" &&
-        this.context.root.getAttribute("data-odr-inserts") === null
-      );
-    },
+    offered: () =>
+      this.api.editing.scope() !== "paragraph" &&
+      this.context.root.getAttribute("data-odr-inserts") === null,
     ready: (detail) => {
       if (!this.api.editing.isEnabled()) {
         return false;

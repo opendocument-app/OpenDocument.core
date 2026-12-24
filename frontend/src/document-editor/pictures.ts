@@ -71,7 +71,7 @@ export class Pictures extends Part<TextEditor> {
     image: Picture,
     given?: ElementId,
   ): ElementStep {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const frame = pictureFrame(
       image,
       id,
@@ -108,7 +108,7 @@ export class Pictures extends Part<TextEditor> {
     image: Picture,
     given?: ElementId,
   ): ElementStep {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const frame = pictureFrame(
       image,
       id,
@@ -138,7 +138,7 @@ export class Pictures extends Part<TextEditor> {
   /// `page`-th or `gesturePage`, at `x` and `y` or in its middle; in text, at
   /// the caret, in place of what it covers.
   insertPicture(request: InsertImageRequest) {
-    const detail = { type: request.type === undefined ? null : request.type };
+    const detail = { type: request.type ?? null };
     if (!this.owner.gestures.structureAllowed(detail, "picture")) {
       return false;
     }
@@ -146,7 +146,7 @@ export class Pictures extends Part<TextEditor> {
       typeof request.data === "string" &&
       request.data !== "" &&
       request.data.length <= IMAGE_DATA_LIMIT &&
-      IMAGE_TYPES.indexOf(request.type) !== -1 &&
+      IMAGE_TYPES.includes(request.type) &&
       [request.width, request.height].every(
         (length) => typeof length === "string" && FIXED_LENGTH.test(length),
       ) &&
@@ -163,23 +163,24 @@ export class Pictures extends Part<TextEditor> {
       height: request.height,
     };
 
-    if (request.page !== undefined || this.owner.model.pages().length > 0) {
+    const index = request.page ?? null;
+    if (index !== null || this.owner.model.pages().length > 0) {
       const page =
-        request.page === undefined
+        index === null
           ? this.owner.gestures.gesturePage()
-          : this.owner.model.pages()[request.page];
+          : this.owner.model.pages()[index];
       if (page === null || page === undefined) {
         this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
       // in the middle of the page by default
-      const centred = function (side: "width" | "height") {
+      const centred = (side: "width" | "height") => {
         const free =
           parseFloat(getComputedStyle(page)[side]) - pixels(image[side], 0);
         return centimetres(Math.max(free / 2, 0));
       };
-      image.x = request.x === undefined ? centred("width") : request.x;
-      image.y = request.y === undefined ? centred("height") : request.y;
+      image.x = request.x ?? centred("width");
+      image.y = request.y ?? centred("height");
       if (
         ![image.x, image.y].every(
           (length) => typeof length === "string" && FIXED_LENGTH.test(length),

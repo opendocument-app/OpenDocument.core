@@ -96,8 +96,8 @@ export function adjustment(
       Math.max(-box[i], Math.min(d, size[i] - box[i + 2])),
     );
   } else {
-    const right = corner.indexOf("e") !== -1;
-    const bottom = corner.indexOf("s") !== -1;
+    const right = corner.includes("e");
+    const bottom = corner.includes("s");
     origin = [right ? box[0] : box[2], bottom ? box[1] : box[3]];
     const side = [
       (right ? box[2] : box[0]) - origin[0],

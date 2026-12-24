@@ -10,6 +10,22 @@ function force(value: string): boolean {
 }
 
 export class Passes extends Part<Pagination> {
+  private get fill() {
+    return this.owner.fill;
+  }
+
+  private get flow() {
+    return this.owner.flow;
+  }
+
+  private get root() {
+    return this.owner.root;
+  }
+
+  private get view() {
+    return this.owner.view;
+  }
+
   private frame: Stop | null = null;
   private timer: Stop | null = null;
   private started = false;
@@ -29,16 +45,18 @@ export class Passes extends Part<Pagination> {
   readonly layOut = this.owner.revealing(() => {
     const first = !this.started;
     this.started = true;
-    if (this.owner.view.isComposing()) {
+    if (this.view.isComposing()) {
       this.restartPending = true;
       this.busy();
       return;
     }
-    if (!first && !this.owner.flow.active) this.leaving();
+    if (!first && !this.flow.active) {
+      this.leaving();
+    }
     this.restartPending = false;
-    const selection = this.owner.view.capture();
+    const selection = this.view.capture();
     // a relayout replaces pages already seen, which fade in only once
-    const shown = this.owner.flow.pages.length;
+    const shown = this.flow.pages.length;
     this.stop();
     if (
       !this.owner.options.enabled ||
@@ -53,13 +71,13 @@ export class Passes extends Part<Pagination> {
       n.setAttribute("data-odr-source-bookmark", n.id);
       n.removeAttribute("id");
     });
-    this.owner.flow.queue = this.owner.source.collect();
-    this.owner.flow.index = 0;
-    this.owner.flow.pendingBreak = false;
-    this.owner.flow.restartKey = "root";
-    this.owner.flow.replacingPages = shown;
-    this.owner.flow.queue.forEach((item) => {
-      item.map = this.owner.view.textMap(item.node);
+    this.flow.queue = this.owner.source.collect();
+    this.flow.index = 0;
+    this.flow.pendingBreak = false;
+    this.flow.restartKey = "root";
+    this.flow.replacingPages = shown;
+    this.flow.queue.forEach((item) => {
+      item.map = this.view.textMap(item.node);
       item.text = item.node.textContent;
       item.offset = 0;
       item.views = [];
@@ -67,15 +85,15 @@ export class Passes extends Part<Pagination> {
       item.after = undefined;
       this.owner.tails.tail(item, 0);
     });
-    this.owner.flow.active = true;
+    this.flow.active = true;
     this.owner.original.hidden = true;
     this.owner.original.setAttribute("contenteditable", "false");
     this.owner.original.setAttribute("aria-hidden", "true");
-    this.owner.root.classList.remove("odr-pages");
-    this.owner.root.classList.add("odr-pagination-active");
+    this.root.classList.remove("odr-pages");
+    this.root.classList.add("odr-pagination-active");
     this.decorations();
-    this.owner.view.discardRecords();
-    this.owner.view.restore(selection);
+    this.view.discardRecords();
+    this.view.restore(selection);
     this.schedule();
     this.owner.report();
   });
@@ -85,23 +103,19 @@ export class Passes extends Part<Pagination> {
   readonly step = this.owner.revealing(
     (restorePosition?: (() => void) | null, required?: Item | null) => {
       this.frame = null;
-      const short = (): boolean => {
-        return (
-          !!required &&
-          this.owner.flow.queue.indexOf(required) >= this.owner.flow.index
-        );
-      };
+      const short = (): boolean =>
+        !!required && this.flow.queue.indexOf(required) >= this.flow.index;
       if (
-        !this.owner.flow.active ||
-        this.owner.view.isComposing() ||
+        !this.flow.active ||
+        this.view.isComposing() ||
         !(this.near() || short())
-      )
+      ) {
         return;
-      const selection = this.owner.view.capture();
+      }
+      const selection = this.view.capture();
       // Without an edit, a step only adds pages at the frontier: text above it
       // stays put, and pending text below it has no anchor.
-      restorePosition =
-        restorePosition || this.owner.place.readingPosition(false);
+      restorePosition ??= this.owner.place.readingPosition(false);
       const deadline =
         performance.now() +
         (this.wantedText || (!this.owner.single && this.wantedPage >= 0)
@@ -110,61 +124,54 @@ export class Passes extends Part<Pagination> {
       // A page keeps its height until it is oversized, so only a new or grown
       // page can carry the frontier away; scroll anchoring moves pages only while
       // the frontier is above the viewport, where it stays near either way.
-      let measured: PageBox | null = null,
-        wasNear = true;
+      let measured: PageBox | null = null;
+      let wasNear = true;
       const stillNear = (): boolean => {
-        if (
-          this.owner.flow.current !== measured ||
-          this.owner.flow.current!.oversized
-        ) {
-          measured = this.owner.flow.current;
+        if (this.flow.current !== measured || this.flow.current!.oversized) {
+          measured = this.flow.current;
           wasNear = this.near();
         }
         return wasNear;
       };
-      if (this.owner.flow.current === null)
-        this.owner.flow.current = this.owner.fill.page(
-          this.owner.flow.restartKey,
-        );
+      this.flow.current ??= this.fill.page(this.flow.restartKey);
       this.owner.column.classList.add("odr-pagination-measuring");
       while (
-        this.owner.flow.index < this.owner.flow.queue.length &&
+        this.flow.index < this.flow.queue.length &&
         (stillNear() || short())
       ) {
-        const item = this.owner.flow.queue[this.owner.flow.index],
-          node = item.node,
-          style = getComputedStyle(node);
-        if (item.after === undefined) item.after = force(style.breakAfter);
+        const item = this.flow.queue[this.flow.index];
+        const node = item.node;
+        const style = getComputedStyle(node);
+        item.after ??= force(style.breakAfter);
         const master =
           !item.offset && node.getAttribute("data-odr-master-page");
         const marker = node.hasAttribute("data-odr-page-break");
         const breaks =
           this.owner.options.explicitBreaks &&
-          (this.owner.flow.pendingBreak ||
+          (this.flow.pendingBreak ||
             node.hasAttribute("data-odr-flow-break") ||
             force(style.breakBefore));
         if (item.needsPage) {
-          this.owner.fill.page(this.owner.flow.current.next);
+          this.fill.page(this.flow.current.next);
           item.needsPage = false;
         } else if (
           !marker &&
-          (master || breaks || this.owner.flow.current.oversized)
+          (master || breaks || this.flow.current.oversized)
         ) {
-          if (this.owner.flow.current.count > 0)
-            this.owner.fill.page(
+          if (this.flow.current.count > 0) {
+            this.fill.page(
               master
-                ? master +
-                    (master === this.owner.flow.current.master ? "" : "-first")
-                : this.owner.flow.current.next,
+                ? master + (master === this.flow.current.master ? "" : "-first")
+                : this.flow.current.next,
             );
-          else if (
+          } else if (
             master &&
-            master !== this.owner.flow.current.master &&
+            master !== this.flow.current.master &&
             this.owner.templates[`${master}-first`]
           ) {
-            this.owner.flow.current.node.remove();
-            this.owner.flow.pages.pop();
-            this.owner.fill.page(`${master}-first`);
+            this.flow.current.node.remove();
+            this.flow.pages.pop();
+            this.fill.page(`${master}-first`);
           }
         }
         const simple =
@@ -175,82 +182,88 @@ export class Passes extends Part<Pagination> {
               'img, svg, table, [data-odr-source-bookmark], [contenteditable="false"], [data-odr-frame]',
             ),
           ).some((n) => !n.closest(".odr-stroke"));
-        if (simple && this.owner.fill.paragraph(item)) {
+        if (simple && this.fill.paragraph(item)) {
           if (item.offset === item.map.length) {
-            this.owner.flow.pendingBreak =
+            this.flow.pendingBreak =
               this.owner.options.explicitBreaks && item.after;
-            ++this.owner.flow.index;
-          } else this.owner.flow.pendingBreak = false;
+            ++this.flow.index;
+          } else {
+            this.flow.pendingBreak = false;
+          }
         } else if (marker) {
           this.owner.tails.dropTail(item);
-          this.owner.flow.pendingBreak = this.owner.options.explicitBreaks;
-          ++this.owner.flow.index;
+          this.flow.pendingBreak = this.owner.options.explicitBreaks;
+          ++this.flow.index;
         } else {
           const clone = this.owner.source.fragment(
             item,
             item.offset,
             item.map.length,
           );
-          this.owner.flow.current.body.appendChild(clone);
+          this.flow.current.body.appendChild(clone);
           const inFlow =
             style.position !== "absolute" && style.position !== "fixed";
-          if (inFlow && !this.owner.fill.fits()) {
-            if (this.owner.flow.current.count > 0) {
+          if (inFlow && !this.fill.fits()) {
+            if (this.flow.current.count > 0) {
               clone.remove();
-              this.owner.fill
-                .page(this.owner.flow.current.next)
-                .body.appendChild(clone);
+              this.fill.page(this.flow.current.next).body.appendChild(clone);
             }
-            if (!this.owner.fill.fits()) {
-              this.owner.flow.current.oversized = true;
-              ++this.owner.flow.oversized;
-              this.owner.flow.current.node.style.minHeight = `${this.owner.flow.current.node.offsetHeight}px`;
-              this.owner.flow.current.node.style.height = "auto";
-              this.owner.flow.current.body.style.flex = "0 0 auto";
-              this.owner.flow.current.node.setAttribute(
-                "data-odr-oversized",
-                "",
-              );
+            if (!this.fill.fits()) {
+              this.flow.current.oversized = true;
+              ++this.flow.oversized;
+              this.flow.current.node.style.minHeight = `${this.flow.current.node.offsetHeight}px`;
+              this.flow.current.node.style.height = "auto";
+              this.flow.current.body.style.flex = "0 0 auto";
+              this.flow.current.node.setAttribute("data-odr-oversized", "");
             }
           }
-          this.owner.fill.accept(item, clone, item.map.length);
-          if (!inFlow) --this.owner.flow.current.count;
-          this.owner.flow.pendingBreak =
+          this.fill.accept(item, clone, item.map.length);
+          if (!inFlow) {
+            --this.flow.current.count;
+          }
+          this.flow.pendingBreak =
             this.owner.options.explicitBreaks && item.after;
-          ++this.owner.flow.index;
+          ++this.flow.index;
         }
-        if (performance.now() >= deadline && !short()) break;
+        if (performance.now() >= deadline && !short()) {
+          break;
+        }
       }
       this.owner.column.classList.remove("odr-pagination-measuring");
-      this.owner.view.restore(selection);
+      this.view.restore(selection);
       restorePosition();
       if (
-        this.owner.flow.index === this.owner.flow.queue.length ||
-        this.owner.place.viewportRect(this.owner.flow.current.node).bottom >=
+        this.flow.index === this.flow.queue.length ||
+        this.owner.place.viewportRect(this.flow.current.node).bottom >=
           this.context.port.bottom
-      )
+      ) {
         this.owner.column.style.removeProperty("min-height");
+      }
       // Shown while `viewport.js` fits the pages, which anchors the scroll on
       // what is visible; hidden again in the same task while the fitted text
       // does not reach the foot of the viewport and layout goes on.
-      if (this.owner.flow.opening)
-        this.owner.root.classList.add("odr-pagination-shown");
+      if (this.flow.opening) {
+        this.root.classList.add("odr-pagination-shown");
+      }
       this.owner.report();
-      if (!this.owner.flow.active) {
+      if (!this.flow.active) {
         // the host stopped it
         return;
       }
-      if (this.owner.flow.opening) {
+      if (this.flow.opening) {
         if (
-          this.owner.flow.index === this.owner.flow.queue.length ||
-          this.owner.fill.written() >= this.context.port.height ||
+          this.flow.index === this.flow.queue.length ||
+          this.fill.written() >= this.context.port.height ||
           !this.near()
-        )
-          this.owner.flow.opening = false;
-        else this.owner.root.classList.remove("odr-pagination-shown");
+        ) {
+          this.flow.opening = false;
+        } else {
+          this.root.classList.remove("odr-pagination-shown");
+        }
       }
-      if (this.owner.flow.index < this.owner.flow.queue.length && this.near())
+      if (this.flow.index < this.flow.queue.length && this.near()) {
         this.schedule();
+      }
     },
   );
 
@@ -258,14 +271,16 @@ export class Passes extends Part<Pagination> {
   // reader or a screenshot can wait for the pages to settle.
   busy() {
     if (this.frame || this.timer || this.restartPending) {
-      this.owner.root.setAttribute("aria-busy", "true");
+      this.root.setAttribute("aria-busy", "true");
     } else {
-      this.owner.root.removeAttribute("aria-busy");
+      this.root.removeAttribute("aria-busy");
     }
   }
 
   restartLater(delay: number) {
-    if (this.timer) this.timer();
+    if (this.timer) {
+      this.timer();
+    }
     this.timer = this.context.timeout(() => {
       this.timer = null;
       this.layOut();
@@ -274,15 +289,21 @@ export class Passes extends Part<Pagination> {
   }
 
   readonly pause = () => {
-    if (this.frame) this.frame();
+    if (this.frame) {
+      this.frame();
+    }
     this.frame = null;
-    if (this.timer) this.timer();
+    if (this.timer) {
+      this.timer();
+    }
     this.timer = null;
     this.busy();
   };
 
   readonly invalidate = () => {
-    if (this.owner.flow.active) this.restartLater(100);
+    if (this.flow.active) {
+      this.restartLater(100);
+    }
   };
 
   /// Says that what shows the text is about to change, for `viewport.js` to
@@ -292,21 +313,25 @@ export class Passes extends Part<Pagination> {
   }
 
   stop() {
-    if (!this.owner.flow.active) return;
+    if (!this.flow.active) {
+      return;
+    }
     this.leaving();
-    if (this.owner.view.finishComposition) this.owner.view.finishComposition();
+    if (this.view.finishComposition) {
+      this.view.finishComposition();
+    }
     this.pause();
-    const selection = this.owner.view.capture();
-    this.owner.flow.active = false;
-    this.owner.flow.pages.forEach((p) => {
+    const selection = this.view.capture();
+    this.flow.active = false;
+    this.flow.pages.forEach((p) => {
       p.node.remove();
     });
-    this.owner.flow.pages = [];
-    this.owner.flow.current = null;
-    this.owner.flow.oversized = 0;
+    this.flow.pages = [];
+    this.flow.current = null;
+    this.flow.oversized = 0;
     this.owner.pending.textContent = "";
     this.owner.column.style.removeProperty("min-height");
-    this.owner.flow.queue.forEach((item) => {
+    this.flow.queue.forEach((item) => {
       item.views = [];
       item.tail = null;
     });
@@ -319,65 +344,71 @@ export class Passes extends Part<Pagination> {
         n.id = n.getAttribute("data-odr-source-bookmark")!;
         n.removeAttribute("data-odr-source-bookmark");
       });
-    this.owner.root.classList.remove("odr-pagination-active");
-    this.owner.root.classList.toggle("odr-pages", this.owner.flow.wasColumn);
-    this.context.root.classList.toggle(
-      "odr-background",
-      this.owner.flow.wasBackdrop,
-    );
-    this.owner.view.discardRecords();
-    this.owner.view.restore(selection);
+    this.root.classList.remove("odr-pagination-active");
+    this.root.classList.toggle("odr-pages", this.flow.wasColumn);
+    this.context.root.classList.toggle("odr-background", this.flow.wasBackdrop);
+    this.view.discardRecords();
+    this.view.restore(selection);
   }
 
   decorations() {
-    this.owner.root.classList.toggle(
+    this.root.classList.toggle(
       "odr-pagination-borders",
       this.owner.options.showPageBorders,
     );
-    this.owner.root.classList.toggle(
+    this.root.classList.toggle(
       "odr-pagination-animate",
       this.owner.options.animate,
     );
-    if (this.owner.flow.active)
+    if (this.flow.active) {
       this.context.root.classList.toggle(
         "odr-background",
         this.owner.options.showPageBorders,
       );
+    }
   }
 
   /// Starts, unless a host did already.
   readonly open = () => {
-    if (!this.started) this.layOut();
+    if (!this.started) {
+      this.layOut();
+    }
   };
 
   private near(): boolean {
-    if (this.owner.flow.current === null) return true;
+    if (this.flow.current === null) {
+      return true;
+    }
     // the page to turn to next is there
     if (
       this.owner.single &&
-      this.owner.flow.pages.length <=
-        Math.max(this.shownPage, this.wantedPage) + 2
-    )
+      this.flow.pages.length <= Math.max(this.shownPage, this.wantedPage) + 2
+    ) {
       return true;
-    if (this.owner.flow.pages.length <= this.wantedPage + 1) return true;
+    }
+    if (this.flow.pages.length <= this.wantedPage + 1) {
+      return true;
+    }
     if (
       this.wantedText &&
       !this.laidOut(this.wantedText.item, this.wantedText.offset)
-    )
+    ) {
       return true;
-    if (this.owner.single) return false;
+    }
+    if (this.owner.single) {
+      return false;
+    }
     const port = this.context.port;
     return (
-      this.owner.place.viewportRect(this.owner.flow.current.node).bottom <
+      this.owner.place.viewportRect(this.flow.current.node).bottom <
       port.top + port.height * 3
     );
   }
 
   private laidOut(item: Item, offset: number): boolean {
-    const at = this.owner.flow.queue.indexOf(item);
+    const at = this.flow.queue.indexOf(item);
     return (
-      at < this.owner.flow.index ||
-      (at === this.owner.flow.index && offset < item.offset)
+      at < this.flow.index || (at === this.flow.index && offset < item.offset)
     );
   }
 
@@ -389,24 +420,28 @@ export class Passes extends Part<Pagination> {
   ): HTMLElement | null => {
     const item = element && this.owner.source.sources.get(element);
     this.wantedText = null;
-    if (!this.owner.flow.active || !item) return null;
+    if (!this.flow.active || !item) {
+      return null;
+    }
     if (!this.laidOut(item, offset!)) {
       this.wantedText = { item, offset: offset! };
       this.schedule();
       return null;
     }
     return (
-      item.views.find(
-        (shown) => this.owner.view.mapping(shown)!.end > offset!,
-      ) ||
-      item.views[item.views.length - 1] ||
+      item.views.find((shown) => this.view.mapping(shown)!.end > offset!) ??
+      item.views[item.views.length - 1] ??
       null
     );
   };
 
   showPage(index: number | null) {
-    if (!this.owner.single) return;
-    if (index !== null) this.shownPage = index;
+    if (!this.owner.single) {
+      return;
+    }
+    if (index !== null) {
+      this.shownPage = index;
+    }
     this.schedule();
   }
 
@@ -417,13 +452,13 @@ export class Passes extends Part<Pagination> {
 
   readonly schedule = () => {
     if (
-      !this.owner.flow.active ||
+      !this.flow.active ||
       this.frame ||
-      this.owner.view.isComposing() ||
-      (this.owner.flow.current !== null &&
-        this.owner.flow.index === this.owner.flow.queue.length)
-    )
+      this.view.isComposing() ||
+      (this.flow.current !== null && this.flow.index === this.flow.queue.length)
+    ) {
       return;
+    }
     this.frame = this.context.frame(() => {
       this.step();
       this.busy();

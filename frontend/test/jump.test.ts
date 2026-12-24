@@ -6,7 +6,7 @@ import type { JumpSheet } from "../src/spreadsheet/jump.ts";
 
 /// A sheet of @p lines, whose rows show in the order @p shown.
 function sheetOf(lines: string[], shown?: number[]): JumpSheet {
-  const order = shown || lines.map((line, row) => row);
+  const order = shown ?? lines.map((_, row) => row);
   return {
     content: { columns: lines[0].length, rows: lines.length },
     edge: { column: 99, row: 999 },

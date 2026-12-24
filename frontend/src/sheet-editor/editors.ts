@@ -32,23 +32,13 @@ export class Editors extends Part<SheetEditing> {
   readonly captureFormulas = this.onEach("captureFormulas");
 
   editorOf(index: number) {
-    for (let i = 0; i < this.all.length; ++i) {
-      if (this.all[i].index() === index) {
-        return this.all[i];
-      }
-    }
-    return null;
+    return this.all.find((editor) => editor.index() === index) ?? null;
   }
 
   /// The editor of the sheet the reader is in, which `odr.sheet` answers for.
   active() {
     const current = this.parts.sheets!.current();
-    for (let i = 0; i < this.all.length; ++i) {
-      if (this.all[i].sheet === current) {
-        return this.all[i];
-      }
-    }
-    return this.all[0];
+    return this.all.find((editor) => editor.sheet === current) ?? this.all[0];
   }
 
   onEach<K extends CallName>(name: K) {
@@ -60,8 +50,7 @@ export class Editors extends Part<SheetEditing> {
   }
 
   onActive<K extends CallName>(name: K) {
-    return (...args: Parameters<SheetEditor[K]>) => {
-      return (this.active() as EditorCalls)[name](...args);
-    };
+    return (...args: Parameters<SheetEditor[K]>) =>
+      (this.active() as EditorCalls)[name](...args);
   }
 }

@@ -19,14 +19,10 @@ interface TableSlot {
 /// or fill grids of different widths.
 export function tableGrid(table: HTMLTableElement) {
   const rows = table.rows;
-  const grid: TableSlot[][] = [];
-  for (let r = 0; r < rows.length; ++r) {
-    grid.push([]);
-  }
+  const grid = Array.from(rows, (): TableSlot[] => []);
   for (let r = 0; r < rows.length; ++r) {
     let column = 0;
-    for (let i = 0; i < rows[r].cells.length; ++i) {
-      const cell = rows[r].cells[i];
+    for (const cell of rows[r].cells) {
       while (grid[r][column] !== undefined) {
         ++column;
       }
@@ -40,10 +36,10 @@ export function tableGrid(table: HTMLTableElement) {
     }
   }
   const width = rows.length > 0 ? grid[0].length : 0;
-  for (let r = 0; r < grid.length; ++r) {
+  for (const line of grid) {
     if (
-      grid[r].length !== width ||
-      (grid[r] as (TableSlot | undefined)[]).indexOf(undefined) >= 0
+      line.length !== width ||
+      (line as (TableSlot | undefined)[]).includes(undefined)
     ) {
       return null;
     }
@@ -64,7 +60,7 @@ function emptyCell(like: Element, columns: number, id: ElementId) {
   const paragraph = cell.appendChild(document.createElement("x-p"));
   const model = like.querySelector("x-p");
   ["class", "style"].forEach((name) => {
-    if (model !== null && model.hasAttribute(name)) {
+    if (model?.hasAttribute(name)) {
       paragraph.setAttribute(name, model.getAttribute(name)!);
     }
   });
@@ -169,7 +165,7 @@ export class Tables extends Part<TextEditor> {
     given?: ElementId,
     paragraphs?: ElementId[],
   ): ElementStep {
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.owner.model.mint();
     const ids: ElementId[] = [];
     const table = document.createElement("table");
     table.setAttribute("cellpadding", "0");

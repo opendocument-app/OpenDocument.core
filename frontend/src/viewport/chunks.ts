@@ -94,10 +94,10 @@ export class Chunks extends Part<Viewport> {
       // takes the implicit one.
       try {
         this.near = new IntersectionObserver(this.observed, {
-          root: this.context.port.scroller || document,
+          root: this.context.port.scroller ?? document,
           rootMargin: "100% 0px",
         });
-      } catch (e) {
+      } catch {
         this.near = new IntersectionObserver(this.observed, {
           rootMargin: "100% 0px",
         });
@@ -108,8 +108,8 @@ export class Chunks extends Part<Viewport> {
         this.near.disconnect();
       }
     });
-    for (let i = 0; i < this.all.length; ++i) {
-      this.observe(this.all[i]);
+    for (const chunk of this.all) {
+      this.observe(chunk);
     }
   }
 }

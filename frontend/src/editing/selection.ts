@@ -54,8 +54,8 @@ export function moved(
   const holders = [selection.frame, selection.slide].filter(
     (id): id is ElementId => id !== undefined,
   );
-  for (let h = 0; h < holders.length; ++h) {
-    if (movePosition({ element: holders[h], offset: 0 }, ops, false) === null) {
+  for (const holder of holders) {
+    if (movePosition({ element: holder, offset: 0 }, ops, false) === null) {
       return null;
     }
   }
@@ -64,17 +64,17 @@ export function moved(
   }
   let sheet = selection.sheet;
   const ranges: SelectionRange<TextPlace | CellPosition>[] = [];
-  for (let i = 0; i < selection.ranges.length; ++i) {
+  for (const each of selection.ranges) {
     if (sheet !== undefined) {
-      const range = selection.ranges[i] as SelectionRange<CellPosition>;
+      const range = each as SelectionRange<CellPosition>;
       // a cell moves with its rows, columns and sheet
       const from = movePosition(
-        Object.assign({ sheet: selection.sheet! }, range.anchor),
+        { sheet: selection.sheet!, ...range.anchor },
         ops,
         false,
       );
       const to = movePosition(
-        Object.assign({ sheet: selection.sheet! }, range.focus),
+        { sheet: selection.sheet!, ...range.focus },
         ops,
         false,
       );
@@ -88,7 +88,7 @@ export function moved(
       });
       continue;
     }
-    const range = selection.ranges[i] as SelectionRange<TextPlace>;
+    const range = each as SelectionRange<TextPlace>;
     const collapsed =
       JSON.stringify(range.anchor) === JSON.stringify(range.focus);
     // an edge does not grow: text typed at the start lands before it
@@ -103,7 +103,7 @@ export function moved(
     }
     ranges.push({ anchor, focus });
   }
-  const result: AnySelection = Object.assign({}, selection, { ranges });
+  const result: AnySelection = { ...selection, ranges };
   if (sheet !== undefined) {
     result.sheet = sheet;
   }

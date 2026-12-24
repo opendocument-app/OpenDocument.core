@@ -60,7 +60,7 @@ function rectOf(caret: Range): DOMRect | null {
   }
   const node = caret.startContainer;
   const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
-  if (element === null || !element.isConnected) {
+  if (!element?.isConnected) {
     return null;
   }
   const box = element.getBoundingClientRect();
@@ -126,9 +126,8 @@ function placeMarker(mark: DrawnMark, away: Away | null, port: Port) {
   marker.style.display = "";
   const width = marker.offsetWidth;
   const height = marker.offsetHeight;
-  const clamp = function (value: number, from: number, to: number) {
-    return Math.max(from + MARGIN, Math.min(value, to - MARGIN));
-  };
+  const clamp = (value: number, from: number, to: number) =>
+    Math.max(from + MARGIN, Math.min(value, to - MARGIN));
   const rect = away.rect;
   const left =
     away.edge === "left"
@@ -207,7 +206,7 @@ class Highlights extends Installed {
       if (rect === null || (rect.width === 0 && rect.height === 0)) {
         return;
       }
-      first = first || rect;
+      first ??= rect;
       let box = mark.boxes[used];
       if (box === undefined) {
         box = document.createElement("div");
@@ -247,7 +246,7 @@ class Highlights extends Installed {
     if (away) {
       return { edge: away, rect: null };
     }
-    if (!target || !target.isConnected) {
+    if (!target?.isConnected) {
       return null;
     }
     const rect = target.getBoundingClientRect();
@@ -268,10 +267,10 @@ class Highlights extends Installed {
   /// its text out anew since. Where none of it is in view, a marker on the
   /// edge of the view says which way it is.
   private readonly place = (mark: DrawnMark, key: string) => {
-    const found: ShownSelection = mark.resolve!() || {};
-    tint(this.nameOf(key), found.ranges || []);
-    const framed = this.outline(mark, found.boxes || []);
-    const caret = found.caret || null;
+    const found: ShownSelection = mark.resolve!() ?? {};
+    tint(this.nameOf(key), found.ranges ?? []);
+    const framed = this.outline(mark, found.boxes ?? []);
+    const caret = found.caret ?? null;
     let rect: CaretBox | null = caret === null ? null : rectOf(caret);
     // a frame's label sits on its top edge, where a caret of no height goes
     if (rect === null && framed !== null) {
@@ -426,7 +425,7 @@ class Highlights extends Installed {
           this.marks.set(key, shown);
         }
         shown.resolve = mark.resolve;
-        shown.reveal = mark.reveal || null;
+        shown.reveal = mark.reveal ?? null;
         if (shown.color !== mark.color) {
           shown.color = mark.color;
           shown.element.style.background = mark.color;
@@ -461,9 +460,7 @@ class Highlights extends Installed {
         this.tintRules();
       },
 
-      keys: () => {
-        return Array.from(this.marks.keys());
-      },
+      keys: () => Array.from(this.marks.keys()),
     };
   }
 }

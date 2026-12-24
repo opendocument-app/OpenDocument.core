@@ -20,8 +20,7 @@ export class Fit extends Part<Viewport> {
   fit = this.measures ? 1 : parseFloat(this.stated) || 1;
 
   private readonly pageFit =
-    this.owner.paginationRoot &&
-    this.owner.paginationRoot.getAttribute("data-odr-page-fit");
+    this.owner.paginationRoot?.getAttribute("data-odr-page-fit");
 
   private fitWidth = 0;
 
@@ -39,7 +38,9 @@ export class Fit extends Part<Viewport> {
   }
 
   paginationFit() {
-    if (!this.pageFit) return;
+    if (!this.pageFit) {
+      return;
+    }
     const paged =
       this.owner.paginationRoot!.classList.contains("odr-pagination-active") ||
       this.owner.paginationRoot!.querySelector(
@@ -55,11 +56,13 @@ export class Fit extends Part<Viewport> {
       !!paged &&
       (this.pageFit === "view" ||
         (this.pageFit === "auto" && (this.framed || this.fitWidth > 0)));
-    if (!this.measures) this.fit = 1;
+    if (!this.measures) {
+      this.fit = 1;
+    }
   }
 
   applied(): number {
-    return this.pinned !== null ? this.pinned : this.fit;
+    return this.pinned ?? this.fit;
   }
 
   private textAdjust(value: string) {

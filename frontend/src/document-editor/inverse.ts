@@ -122,9 +122,9 @@ export function inverseOf(steps: Step[]): Op[] | null {
 /// as rows a delete took for good.
 export function redoOf(steps: Step[]): Op[] | null {
   const ops: Op[] = [];
-  for (let i = 0; i < steps.length; ++i) {
-    for (let j = 0; j < steps[i].ops.length; ++j) {
-      const inverse = invertOp(steps[i].ops[j]);
+  for (const step of steps) {
+    for (const op of step.ops) {
+      const inverse = invertOp(op);
       const again = inverse === null ? null : invertOp(inverse);
       if (again === null) {
         return null;

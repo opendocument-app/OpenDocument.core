@@ -35,11 +35,11 @@ export class RowEdits {
   // Labels every row again, @p move answering where one goes.
   private relabel(move: (label: number) => number) {
     const rows = this.markup.bodyRows();
-    for (let i = 0; i < rows.length; ++i) {
-      const label = rowOf(rows[i]);
+    for (const row of rows) {
+      const label = rowOf(row);
       const moved = move(label);
       if (moved !== label) {
-        rows[i].cells[0].textContent = String(moved + 1);
+        row.cells[0].textContent = String(moved + 1);
       }
     }
     this.cells.invalidate();

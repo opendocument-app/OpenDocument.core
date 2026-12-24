@@ -89,7 +89,7 @@ export class Position extends Part<Viewport> {
   // The elements that show the text from the top of the viewport on: the
   // blocks themselves, or under pagination what it shows of them.
   private shownBlocks(blocks: Element[]): Element[] {
-    if (!this.parts.documentView || !this.parts.documentView.active()) {
+    if (!this.parts.documentView?.active()) {
       return blocks;
     }
     const page = this.owner.single
@@ -120,28 +120,28 @@ export class Position extends Part<Viewport> {
 
   textPosition(blocks: Element[]): Required<TextPosition> {
     const shown = this.shownBlocks(blocks);
-    for (let i = 0; i < shown.length; ++i) {
-      const box = this.owner.boxes.boxOf(shown[i]);
+    for (const element of shown) {
+      const box = this.owner.boxes.boxOf(element);
       if (
         (box.height > 0 && !this.reaches(box)) ||
         // a frame on the page, which is out of the order of the text
-        /^(absolute|fixed)$/.test(getComputedStyle(shown[i]).position)
+        /^(absolute|fixed)$/.test(getComputedStyle(element).position)
       ) {
         continue;
       }
-      const top = this.topLeaf(shown[i]);
+      const top = this.topLeaf(element);
       if (top === null) {
         continue;
       }
       const mapped =
-        blocks === shown ? null : this.parts.documentView!.mapping(shown[i]);
-      const source = mapped ? mapped.source : shown[i];
+        blocks === shown ? null : this.parts.documentView!.mapping(element);
+      const source = mapped ? mapped.source : element;
       let text = (mapped ? mapped.start : 0) + top.offset;
-      eachLeaf(shown[i], (leaf) => {
-        if (leaf === top.leaf) {
-          return true;
+      eachLeaf(element, (leaf) => {
+        if (leaf !== top.leaf) {
+          text += sizeOf(leaf);
         }
-        text += sizeOf(leaf);
+        return leaf === top.leaf;
       });
       for (let j = 0; j < blocks.length && blocks[j] !== source; ++j) {
         text += textLength(blocks[j]);
@@ -185,7 +185,7 @@ export class Position extends Part<Viewport> {
     // same file. `{text, y}` in a text, `{page, x, y}` in a view of pages.
     this.api.getPosition = () => {
       if (this.owner.seeker.seeking !== null) {
-        return Object.assign({}, this.owner.seeker.seeking.position);
+        return { ...this.owner.seeker.seeking.position };
       }
       const blocks = this.owner.leaves.textBlocks();
       if (blocks !== null) {
@@ -197,7 +197,7 @@ export class Position extends Part<Viewport> {
       if (page === null && this.owner.pageList.length > 0) {
         page = this.owner.pageList[this.owner.pageList.length - 1];
       }
-      const box = this.placeBox(page || this.owner.body);
+      const box = this.placeBox(page ?? this.owner.body);
       return {
         page: page === null ? 0 : this.owner.pages.pageIndex(page),
         x: box.width ? (this.context.port.left - box.left) / box.width : 0,

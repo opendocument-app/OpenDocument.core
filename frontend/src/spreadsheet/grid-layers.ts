@@ -244,7 +244,7 @@ export class GridLayers {
     const lines: number[] = [];
     const rowsTop = this.right.offsetTop;
     if (extraColumns > 0) {
-      this.geometry.rowsBetween(at.top, at.bottom, (tr, y) => {
+      this.geometry.rowsBetween(at.top, at.bottom, (_, y) => {
         lines.push(y - rowsTop);
       });
     }

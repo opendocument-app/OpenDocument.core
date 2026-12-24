@@ -35,8 +35,7 @@ export interface Removable extends HTMLElement {
 export function styledLineOf(element: Element) {
   const next = element.nextSibling as Element | null;
   return element.nodeName === "BR" &&
-    next !== null &&
-    next.nodeName === "X-S" &&
+    next?.nodeName === "X-S" &&
     !next.hasAttribute("data-odr-id") &&
     next.firstChild === null
     ? next
@@ -48,7 +47,7 @@ export function leaving(element: Removable) {
   const styled = styledLineOf(element);
   element.odrRemovedFrom = {
     parent: element.parentNode!,
-    next: pastBlanks((styled || element).nextSibling),
+    next: pastBlanks((styled ?? element).nextSibling),
     styled,
   };
 }
@@ -58,28 +57,23 @@ export function leaving(element: Removable) {
 export function putReturning(element: Removable) {
   let from = element.odrRemovedFrom!;
   while (
-    from.next !== null &&
-    from.next.parentNode === null &&
+    from.next?.parentNode === null &&
     from.next.odrRemovedFrom !== undefined
   ) {
     from = from.next.odrRemovedFrom;
   }
   const next = from.next;
-  if (next !== null && next.parentNode === null && !isLineBox(next)) {
+  if (next?.parentNode === null && !isLineBox(next)) {
     throw new Error("what followed the element is gone");
   }
   const parent = next === null ? null : next.parentNode;
-  putBack(parent === null ? from.parent : parent, element, next);
+  putBack(parent ?? from.parent, element, next);
 }
 
 /// @p node or the first after it that is no space between elements, which
 /// stays where it is as an edit moves those.
 function pastBlanks(node: Node | null) {
-  while (
-    node !== null &&
-    node.nodeType === 3 &&
-    !/\S/.test((node as Text).data)
-  ) {
+  while (node?.nodeType === 3 && !/\S/.test((node as Text).data)) {
     node = node.nextSibling;
   }
   return node;

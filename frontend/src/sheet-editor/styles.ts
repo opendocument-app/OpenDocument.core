@@ -145,8 +145,8 @@ function holdersOf(cell: HTMLElement): HTMLElement[] {
 /// hoisted classes give it counts.
 export function styleOf(cell: HTMLElement): CellStyle {
   const text =
-    cell.querySelector<HTMLElement>("x-s") ||
-    cell.querySelector<HTMLElement>("x-p") ||
+    cell.querySelector<HTMLElement>("x-s") ??
+    cell.querySelector<HTMLElement>("x-p") ??
     cell;
   const computed = getComputedStyle(text);
   let lines = "";
@@ -170,8 +170,8 @@ export function styleOf(cell: HTMLElement): CellStyle {
   return {
     bold: weight === "bold" || Number(weight) >= 600,
     italic: computed.fontStyle === "italic" || computed.fontStyle === "oblique",
-    underline: lines.indexOf("underline") !== -1,
-    strikethrough: lines.indexOf("line-through") !== -1,
+    underline: lines.includes("underline"),
+    strikethrough: lines.includes("line-through"),
     color: hexOf(computed.color),
     size: isNaN(px) ? null : `${String(Math.round(px * 75) / 100)}pt`,
     fill:
@@ -216,8 +216,8 @@ export function internedColors(styles: HTMLStyleElement[]) {
 /// computed one is also what a fill or the dark sheet makes of it.
 export function statedColor(cell: HTMLElement, interned: Map<string, string>) {
   let node =
-    cell.querySelector<HTMLElement>("x-s") ||
-    cell.querySelector<HTMLElement>("x-p") ||
+    cell.querySelector<HTMLElement>("x-s") ??
+    cell.querySelector<HTMLElement>("x-p") ??
     cell;
   for (; ; node = node.parentElement!) {
     let color = node.style.color;
@@ -242,11 +242,11 @@ export function snapshot(cell: HTMLElement): StyledNode[] {
 }
 
 export function restore(shot: StyledNode[]) {
-  for (let i = 0; i < shot.length; ++i) {
-    if (shot[i].style === null) {
-      shot[i].node.removeAttribute("style");
+  for (const one of shot) {
+    if (one.style === null) {
+      one.node.removeAttribute("style");
     } else {
-      shot[i].node.setAttribute("style", shot[i].style!);
+      one.node.setAttribute("style", one.style);
     }
   }
 }
@@ -273,8 +273,7 @@ export function paintCell(
       node.style.fontStyle = style.italic ? "italic" : "normal";
     }
     if (style.color !== undefined) {
-      node.style.color =
-        style.color === null ? automaticColor(node) : style.color;
+      node.style.color = style.color ?? automaticColor(node);
     }
     if (style.size !== undefined) {
       node.style.fontSize = style.size;
@@ -282,22 +281,18 @@ export function paintCell(
   });
   if (style.underline !== undefined || style.strikethrough !== undefined) {
     const lines: string[] = [];
-    if (style.underline !== undefined ? style.underline : shown.underline) {
+    if (style.underline ?? shown.underline) {
       lines.push("underline");
     }
-    if (
-      style.strikethrough !== undefined
-        ? style.strikethrough
-        : shown.strikethrough
-    ) {
+    if (style.strikethrough ?? shown.strikethrough) {
       lines.push("line-through");
     }
     holders.forEach((node) => {
       node.style.textDecorationLine =
         lines.length === 0 ? "none" : lines.join(" ");
     });
-    for (let i = 0; i < runs.length; ++i) {
-      runs[i].style.textDecorationLine = "none";
+    for (const run of runs) {
+      run.style.textDecorationLine = "none";
     }
   }
   if (style.align !== undefined) {
@@ -312,7 +307,7 @@ export function paintCell(
     });
   }
   if (style.fill !== undefined) {
-    const fill = style.fill === null ? "transparent" : style.fill;
+    const fill = style.fill ?? "transparent";
     cell.style.backgroundColor = fill;
     if (style.fill === null) {
       cell.style.setProperty("--odr-auto-color", "inherit");
@@ -338,7 +333,7 @@ const SIZE = /^[0-9]*\.?[0-9]+(pt|px|in|cm|mm|pc)$/;
 export function valid(style: FormatStyle) {
   return Object.keys(style).every((key) => {
     const value = style[key as keyof FormatStyle];
-    if (TOGGLES.indexOf(key) !== -1) {
+    if (TOGGLES.includes(key)) {
       return typeof value === "boolean";
     }
     if (key === "color" || key === "fill") {

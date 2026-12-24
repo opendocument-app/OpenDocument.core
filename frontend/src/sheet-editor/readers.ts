@@ -38,8 +38,8 @@ export interface WrittenFormula<Cell = HTMLTableCellElement> {
 export function boxesOf(stated: string, sheetId: number) {
   const boxes: CellBox[] = [];
   const groups = stated === "" ? [] : stated.split(" ");
-  for (let j = 0; j < groups.length; ++j) {
-    const parts = groups[j].split(",");
+  for (const group of groups) {
+    const parts = group.split(",");
     if (parts.length === 5 && Number(parts[0]) === sheetId) {
       boxes.push([
         bound(parts[1]),
@@ -72,8 +72,7 @@ export function movedReaders<Cell>(
   ops.forEach((op) => {
     if (op.op === "setCell") {
       entries = entries.filter((entry) => {
-        entry.marked =
-          entry.marked || readsAny(entry, [op as Op & CellPosition]);
+        entry.marked ||= readsAny(entry, [op as Op & CellPosition]);
         return entry.at.column !== op.column || entry.at.row !== op.row;
       });
       // a formula written into the cell is new, so it computes too

@@ -10,7 +10,7 @@ import type { SheetEvaluator } from "./evaluator.ts";
 import type { SheetLog } from "./log.ts";
 import { arrayOf, positionsOf } from "./ranges.ts";
 import { boxesOf, markDependents, movedReaders } from "./readers.ts";
-import type { MovedReader, Reader } from "./readers.ts";
+import type { Reader } from "./readers.ts";
 
 export class Formulas {
   /// Null where the page carries none, or it does not run.
@@ -34,9 +34,7 @@ export class Formulas {
 
   /// The evaluator once it computes, else null.
   ready() {
-    return this.evaluator !== null && this.evaluator.module !== null
-      ? this.evaluator
-      : null;
+    return this.evaluator?.module ? this.evaluator : null;
   }
 
   /// Loads the evaluator once. Resolves to whether the page computes.
@@ -45,24 +43,22 @@ export class Formulas {
     if (evaluator === null) {
       return Promise.resolve(false);
     }
-    if (this.loading === null) {
-      // one evaluator for every sheet of the page, and for the stream
-      this.loading = this.sheet.editing.module()!.then(
-        (module) => {
-          if (this.sheet.page.context.ended) {
-            return false;
-          }
-          // nothing is computed yet, so the cells show what the file wrote
-          evaluator.loaded(module, this.shownBooleanWords());
-          this.repaint();
-          return true;
-        },
-        () => {
-          this.evaluator = null;
+    // one evaluator for every sheet of the page, and for the stream
+    this.loading ??= this.sheet.editing.module()!.then(
+      (module) => {
+        if (this.sheet.page.context.ended) {
           return false;
-        },
-      );
-    }
+        }
+        // nothing is computed yet, so the cells show what the file wrote
+        evaluator.loaded(module, this.shownBooleanWords());
+        this.repaint();
+        return true;
+      },
+      () => {
+        this.evaluator = null;
+        return false;
+      },
+    );
     return this.loading;
   }
 
@@ -109,8 +105,8 @@ export class Formulas {
     const cells = this.sheet.table.querySelectorAll<HTMLTableCellElement>(
       "td[data-odr-formula]",
     );
-    for (let i = 0; i < cells.length; ++i) {
-      const entry = this.readerOf(cells[i]);
+    for (const cell of cells) {
+      const entry = this.readerOf(cell);
       if (entry !== null) {
         readers.push(entry);
       }
@@ -219,7 +215,7 @@ export class Formulas {
           entries,
           evaluator.namesAfter(ops),
         );
-      } catch (e) {
+      } catch {
         // a trap can leave the module's memory broken, so it computes no more
         this.evaluator = null;
       }

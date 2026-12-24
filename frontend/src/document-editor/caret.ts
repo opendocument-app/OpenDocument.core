@@ -63,8 +63,7 @@ export function isCollapsed(at: Span) {
 export function samePlace(a: Place | null, b: Place | null) {
   return (
     a !== null &&
-    b !== null &&
-    a.run === b.run &&
+    a.run === b?.run &&
     a.offset === b.offset &&
     a.paragraph === b.paragraph
   );
@@ -73,7 +72,7 @@ export function samePlace(a: Place | null, b: Place | null) {
 /// The text node of @p run a range can point into, made where it has none.
 function textNodeOf(run: HTMLElement) {
   let node = run.firstChild;
-  if (node === null || node.nodeType !== 3) {
+  if (node?.nodeType !== 3) {
     node = run.insertBefore(document.createTextNode(""), run.firstChild);
   }
   return node as Text;
@@ -148,13 +147,12 @@ export function placeOf(
   const point = pointAt(container, offset, paragraph);
   let before = null;
   let after = null;
-  for (let i = 0; i < runs.length; ++i) {
-    if (point.comparePoint(runs[i], 0) < 0) {
-      before = runs[i];
-    } else {
-      after = runs[i];
+  for (const each of runs) {
+    if (point.comparePoint(each, 0) >= 0) {
+      after = each;
       break;
     }
+    before = each;
   }
   // between the runs: the end of the run before, else the start of the run
   // after, where nothing but wrappers and the line box lies between; past
@@ -262,8 +260,8 @@ export function boundaryBetween(from: HTMLElement, to: HTMLElement) {
     return null;
   }
   return boundary(
-    { run: last === undefined ? null : last, paragraph: from },
-    { run: first === undefined ? null : first, paragraph: to },
+    { run: last ?? null, paragraph: from },
+    { run: first ?? null, paragraph: to },
   );
 }
 
@@ -308,16 +306,15 @@ export function besideOf(run: HTMLElement, direction: number) {
   const runs = runsOf(paragraph);
   const next = runs[runs.indexOf(run) + direction];
   return direction < 0
-    ? gapOf(paragraph, next === undefined ? null : next, run)
-    : gapOf(paragraph, run, next === undefined ? null : next);
+    ? gapOf(paragraph, next ?? null, run)
+    : gapOf(paragraph, run, next ?? null);
 }
 
 /// @p range's contents, without what matches @p selector.
 export function contentsOf(range: Range, selector: string) {
   const fragment = range.cloneContents();
-  const dropped = fragment.querySelectorAll(selector);
-  for (let i = 0; i < dropped.length; ++i) {
-    dropped[i].parentNode!.removeChild(dropped[i]);
+  for (const dropped of fragment.querySelectorAll(selector)) {
+    dropped.remove();
   }
   return fragment;
 }
@@ -340,8 +337,7 @@ export function holdsContent(range: Range) {
   }
   const paragraph = paragraphOf(range.commonAncestorContainer);
   const breaks = paragraph === null ? [] : paragraph.querySelectorAll("br");
-  for (let i = 0; i < breaks.length; ++i) {
-    const line = breaks[i];
+  for (const line of breaks) {
     if (line !== paragraph!.lastChild && range.intersectsNode(line)) {
       return true;
     }
@@ -369,15 +365,13 @@ export function rangeBetween(start: Edge, end: Edge) {
 /// @p start, or where it lies in text the document hides, the next run that
 /// shows, up to @p end: what is typed there would not show.
 function shownStart(start: Place, end: Place): Place {
-  if (start.run === null || !start.run.hidden) {
+  if (!start.run?.hidden) {
     return start;
   }
   const runs = runsOf(start.paragraph);
   const at = runs.indexOf(start.run);
   if (samePlace(start, end)) {
-    const shows = function (run: HTMLElement) {
-      return !run.hidden;
-    };
+    const shows = (run: HTMLElement) => !run.hidden;
     const next = runs.slice(at).find(shows);
     if (next !== undefined) {
       return { run: next, offset: 0, paragraph: start.paragraph };
@@ -424,9 +418,10 @@ function lineBreakIn(stated: AbstractRange) {
   if (shown.length !== 1 || shown[0].nodeName !== "BR") {
     return null;
   }
-  return breaksOf(paragraph).filter((lineBreak) =>
-    range.intersectsNode(lineBreak),
-  )[0];
+  return (
+    breaksOf(paragraph).find((lineBreak) => range.intersectsNode(lineBreak)) ??
+    null
+  );
 }
 
 // The text a range reaches over: a run, a wrapper around one, a paragraph of
@@ -458,8 +453,8 @@ export function removableWhole(element: Element) {
 export function coversOnlyText(start: Edge, end: Edge) {
   const fragment = rangeBetween(start, end).cloneContents();
   const nodes = fragment.querySelectorAll("*");
-  for (let i = 0; i < nodes.length; ++i) {
-    if (!reaches(nodes[i], fragment)) {
+  for (const node of nodes) {
+    if (!reaches(node, fragment)) {
       return false;
     }
   }
@@ -592,7 +587,9 @@ export class Caret extends Part<TextEditor> {
     const view = this.owner.model.viewAdapter();
     if (view) {
       range = view.inputRange(range);
-      if (!range) return null;
+      if (!range) {
+        return null;
+      }
     }
     const joined = boundaryOf(range);
     if (joined !== null) {
@@ -602,7 +599,7 @@ export class Caret extends Part<TextEditor> {
     const end = placeOf(range.endContainer, range.endOffset, "end");
     const lineBreak = lineBreakIn(range);
     if (lineBreak !== null) {
-      const beside = start !== null ? start : end;
+      const beside = start ?? end;
       return beside === null ? null : takingBreak(beside, lineBreak);
     }
     if (start === null || end === null) {
@@ -648,8 +645,7 @@ export class Caret extends Part<TextEditor> {
     if (
       range.endContainer !== node ||
       range.endOffset !== range.startOffset + 1 ||
-      element === undefined ||
-      element.nodeType !== 1 ||
+      element?.nodeType !== 1 ||
       element.getAttribute("data-odr-id") === null ||
       element.tagName === "X-S" ||
       element.tagName === "X-P" ||
@@ -703,7 +699,7 @@ export class Caret extends Part<TextEditor> {
       const point = view.sourceBoundary(
         view.sourcePoint(node, selection!.anchorOffset),
       );
-      node = point && point[0];
+      node = point?.[0] ?? null;
     }
     const element =
       node === null || node.nodeType === 1

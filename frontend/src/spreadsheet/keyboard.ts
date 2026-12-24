@@ -124,7 +124,7 @@ export class SheetKeyboard {
       }
     } else {
       const step: Step | null =
-        arrows[event.key] ||
+        arrows[event.key] ??
         (event.key === "Tab" ? [event.shiftKey ? -1 : 1, 0] : null);
       if (step === null) {
         return;

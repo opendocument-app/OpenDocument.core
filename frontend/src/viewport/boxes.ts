@@ -55,10 +55,9 @@ export class Boxes extends Part<Viewport> {
   start() {
     // @p element's box in the coordinates `elementFromPoint` takes, for a host
     // hit-testing while a zoom is applied.
-    this.api.getViewportRect = (element) => {
-      return element && typeof element.getBoundingClientRect === "function"
+    this.api.getViewportRect = (element) =>
+      element && typeof element.getBoundingClientRect === "function"
         ? this.boxOf(element)
         : null;
-    };
   }
 }

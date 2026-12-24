@@ -8,19 +8,20 @@ import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 export class PenStrokes extends Part<TextEditor> {
+  private get model() {
+    return this.owner.model;
+  }
+
   readonly calls: Strokes = {
-    offered: () => {
-      return (
-        this.api.editing.scope() !== "paragraph" &&
-        this.owner.model.offers("data-odr-inserts", "stroke") &&
-        (this.owner.model.pages().length > 0 || this.textRoot() !== null)
-      );
-    },
+    offered: () =>
+      this.api.editing.scope() !== "paragraph" &&
+      this.model.offers("data-odr-inserts", "stroke") &&
+      (this.model.pages().length > 0 || this.textRoot() !== null),
     ready: (detail) => {
       if (!this.owner.gestures.structureAllowed(detail, "stroke")) {
         return false;
       }
-      if (this.owner.model.pages().length === 0 && this.textRoot() === null) {
+      if (this.model.pages().length === 0 && this.textRoot() === null) {
         this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
@@ -30,7 +31,7 @@ export class PenStrokes extends Part<TextEditor> {
     layerAt: (event) => {
       const text = this.textRoot();
       if (text !== null) {
-        const shown = this.owner.model.viewAdapter()
+        const shown = this.model.viewAdapter()
           ? (event.target as Element).closest(".odr-pagination-page")
           : text;
         return shown === null || !text.contains(event.target as Element)
@@ -42,12 +43,12 @@ export class PenStrokes extends Part<TextEditor> {
       const page = (event.target as Element).closest<HTMLElement>(
         "[data-odr-page]",
       );
-      return this.owner.model.pages().indexOf(page!) === -1 ? null : page;
+      return !this.model.pages().includes(page!) ? null : page;
     },
     insert: (layer, stroke) => {
-      const model = this.owner.model.modelOf(layer);
+      const model = this.model.modelOf(layer);
       // another participant may have taken it meanwhile
-      if (model === null || !model.isConnected) {
+      if (!model?.isConnected) {
         return;
       }
       this.owner.state.gesture += 1;
@@ -57,8 +58,8 @@ export class PenStrokes extends Part<TextEditor> {
       this.owner.state.gesture += 1;
       // one after the other, or an undo would put one ahead of a neighbour
       // still gone; the view may show others after the first
-      this.owner.model.withView(() => {
-        frames.map(this.owner.model.modelOf).forEach((frame) => {
+      this.model.withView(() => {
+        frames.map(this.model.modelOf).forEach((frame) => {
           this.owner.history.perform(this.owner.removed.removeElement(frame!));
         });
       });
@@ -73,7 +74,7 @@ export class PenStrokes extends Part<TextEditor> {
     given?: ElementId,
   ): ElementStep {
     const onPage = layer.hasAttribute("data-odr-page");
-    const id = given === undefined ? this.owner.model.mint() : given;
+    const id = given ?? this.model.mint();
     const op: Op = {
       op: "insertStroke",
       id,
@@ -99,8 +100,7 @@ export class PenStrokes extends Part<TextEditor> {
         while (
           !onPage &&
           next !== own &&
-          next !== null &&
-          next.nodeType === 1 &&
+          next?.nodeType === 1 &&
           ((next as Element).matches(MARKER) || takesNoRoom(next))
         ) {
           next = next.nextSibling;
@@ -125,7 +125,7 @@ export class PenStrokes extends Part<TextEditor> {
     text: Element,
     event: MouseEvent,
   ): HTMLElement | null {
-    const view = this.owner.model.viewAdapter();
+    const view = this.model.viewAdapter();
     let nearest: HTMLElement | null = null;
     let least = Infinity;
     text

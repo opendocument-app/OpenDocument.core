@@ -50,7 +50,7 @@ export class SheetSelection {
     }
     const shown = this.summary();
     const key = JSON.stringify(shown);
-    if (key === this.lastReported && force !== true) {
+    if (key === this.lastReported && !force) {
       return;
     }
     this.lastReported = key;
@@ -75,10 +75,10 @@ export class SheetSelection {
       range.focus === null
         ? { column: range.columns[0], row: rows[0] }
         : { column: pin!.column!, row: pin!.row! };
-    const focus =
-      range.focus === null
-        ? { column: range.columns[1], row: rows[rows.length - 1] }
-        : range.focus;
+    const focus = range.focus ?? {
+      column: range.columns[1],
+      row: rows[rows.length - 1],
+    };
     return {
       sheet: this.sheet.index,
       ranges: [{ anchor, focus }],
@@ -93,12 +93,11 @@ export class SheetSelection {
     selection.ranges.forEach((range) => {
       const focus = range.focus;
       boxes.push({
-        rect: () => {
-          return this.sheet.api.rectOf(
+        rect: () =>
+          this.sheet.api.rectOf(
             [focus.column, focus.column],
             [focus.row, focus.row],
-          );
-        },
+          ),
         dashed: !selection.editing,
       });
       const columns = [range.anchor.column, focus.column].sort(
@@ -110,9 +109,7 @@ export class SheetSelection {
       ];
       if (columns[0] !== columns[1] || rows[0] !== rows[1]) {
         boxes.push({
-          rect: () => {
-            return this.sheet.api.rectOf(columns, rows);
-          },
+          rect: () => this.sheet.api.rectOf(columns, rows),
           fill: true,
         });
       }
@@ -134,7 +131,7 @@ export class SheetSelection {
       ranges: [],
       caret: null,
       boxes,
-      target: target || this.sheet.table,
+      target: target ?? this.sheet.table,
       away:
         unfilled && this.sheet.table.getBoundingClientRect().height > 0
           ? "bottom"

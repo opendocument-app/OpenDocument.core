@@ -156,22 +156,22 @@ export class Pagination extends Installed {
       this.context.root.classList.contains("odr-background");
   }
 
-  readonly state = (): PaginationState => {
-    return {
-      enabled: this.options.enabled,
-      active: this.flow.active,
-      complete: this.flow.active && this.flow.index === this.flow.queue.length,
-      pageCount: this.flow.pages.length,
-      processedBlocks: this.flow.index,
-      totalBlocks: this.flow.queue.length,
-      oversizedPages: this.flow.oversized,
-    };
-  };
+  readonly state = (): PaginationState => ({
+    enabled: this.options.enabled,
+    active: this.flow.active,
+    complete: this.flow.active && this.flow.index === this.flow.queue.length,
+    pageCount: this.flow.pages.length,
+    processedBlocks: this.flow.index,
+    totalBlocks: this.flow.queue.length,
+    oversizedPages: this.flow.oversized,
+  });
 
   report() {
     const detail = this.state();
     this.context.dispatch("odr-pagination-change", detail);
-    if (this.flow.opening && !this.flow.active) this.reveal();
+    if (this.flow.opening && !this.flow.active) {
+      this.reveal();
+    }
     this.context.emit("onPaginationChange", detail);
   }
 
@@ -189,7 +189,9 @@ export class Pagination extends Installed {
       try {
         return pass(...args);
       } catch (error) {
-        if (this.flow.opening) this.reveal();
+        if (this.flow.opening) {
+          this.reveal();
+        }
         throw error;
       }
     };

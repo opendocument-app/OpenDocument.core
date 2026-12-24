@@ -15,14 +15,7 @@ export const texts = new WeakMap<Op, TextChange>();
 /// A copy of @p op carrying @p text: folding must not write into the
 /// operation its step hands over again after an undo and a redo.
 function withText(op: Op, text: string) {
-  const copy = {} as Op;
-  for (const field in op) {
-    if (Object.prototype.hasOwnProperty.call(op, field)) {
-      copy[field] = op[field];
-    }
-  }
-  copy.text = text;
-  return copy;
+  return { ...op, text };
 }
 
 // the fields an op names an element in
@@ -40,13 +33,13 @@ function foldable(
   kinds: string[],
   skips: string[],
 ) {
-  const places = naming.get(op.id) || [];
+  const places = naming.get(op.id) ?? [];
   for (let i = places.length - 1; i >= 0; --i) {
     const earlier = result[places[i]];
-    if (earlier.id === op.id && kinds.indexOf(earlier.op) !== -1) {
+    if (earlier.id === op.id && kinds.includes(earlier.op)) {
       return places[i];
     }
-    if (earlier.id !== op.id || skips.indexOf(earlier.op) === -1) {
+    if (earlier.id !== op.id || !skips.includes(earlier.op)) {
       return -1;
     }
   }
@@ -55,18 +48,7 @@ function foldable(
 
 /// @p over's keys written over @p base's.
 export function merged<T extends object>(base: T, over: Partial<T>): T {
-  const result = {} as T;
-  for (const key in base) {
-    if (Object.prototype.hasOwnProperty.call(base, key)) {
-      result[key] = base[key];
-    }
-  }
-  for (const key in over) {
-    if (Object.prototype.hasOwnProperty.call(over, key)) {
-      result[key] = over[key] as T[typeof key];
-    }
-  }
-  return result;
+  return { ...base, ...over };
 }
 
 /// @p earlier with @p later's keys written over it: the first value each
@@ -95,10 +77,9 @@ function textBefore(op: Op): string {
 export function coalesce(ops: Op[]) {
   const result: Op[] = [];
   const naming = new Map<ElementId, number[]>();
-  for (let i = 0; i < ops.length; ++i) {
-    const op = ops[i];
+  for (const op of ops) {
     let at = -1;
-    if (TEXT_OPS.indexOf(op.op) !== -1) {
+    if (TEXT_OPS.includes(op.op)) {
       at = foldable(result, naming, op, ["insertRun"].concat(TEXT_OPS), [
         "setTextStyle",
       ]);
@@ -135,7 +116,7 @@ export function coalesce(ops: Op[]) {
       if (op[field] === undefined) {
         return;
       }
-      const places = naming.get(op[field]) || [];
+      const places = naming.get(op[field]) ?? [];
       if (places[places.length - 1] !== result.length) {
         places.push(result.length);
         naming.set(op[field], places);

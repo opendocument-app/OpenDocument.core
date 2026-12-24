@@ -35,9 +35,8 @@ export class History extends Part<SheetEditing> {
 
   /// The op that takes @p op back, null for one that has none, or one in
   /// `partial`, which does not say what it held.
-  readonly invertOp = (op: Op): Op | null => {
-    return this.partial.has(op) ? null : inverseOf(op);
-  };
+  readonly invertOp = (op: Op): Op | null =>
+    this.partial.has(op) ? null : inverseOf(op);
 
   readonly sent: SentLog = this.parts.editing.sentLog(this.invertOp, (ops) =>
     this.owner.remote.applyRemote(ops),

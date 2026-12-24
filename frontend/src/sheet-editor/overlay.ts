@@ -63,27 +63,27 @@ export class CellOverlay {
       top += node.offsetTop;
     }
     const style = getComputedStyle(cell);
-    this.overlay!.style.left = `${left}px`;
-    this.overlay!.style.top = `${top}px`;
-    this.overlay!.style.width = `${cell.offsetWidth}px`;
-    this.overlay!.style.height = `${cell.offsetHeight}px`;
-    this.overlay!.style.textAlign = style.textAlign;
-    this.overlay!.style.color = style.color;
-    this.overlay!.style.fontFamily = style.fontFamily;
-    this.overlay!.style.fontSize = style.fontSize;
-    this.overlay!.style.fontStyle = style.fontStyle;
-    this.overlay!.style.fontWeight = style.fontWeight;
+    const shown = this.overlay!.style;
+    shown.left = `${left}px`;
+    shown.top = `${top}px`;
+    shown.width = `${cell.offsetWidth}px`;
+    shown.height = `${cell.offsetHeight}px`;
+    shown.textAlign = style.textAlign;
+    shown.color = style.color;
+    shown.fontFamily = style.fontFamily;
+    shown.fontSize = style.fontSize;
+    shown.fontStyle = style.fontStyle;
+    shown.fontWeight = style.fontWeight;
     this.grow();
   }
 
   /// A line typed past the cell's height makes the overlay taller.
   private readonly grow = () => {
-    const cell = this.sheet.api.cellAt(
-      this.editingAt!.column,
-      this.editingAt!.row,
-    )!;
-    this.overlay!.style.height = `${cell.offsetHeight}px`;
-    this.overlay!.style.height = `${Math.max(cell.offsetHeight, this.overlay!.scrollHeight)}px`;
+    const at = this.editingAt!;
+    const overlay = this.overlay!;
+    const least = this.sheet.api.cellAt(at.column, at.row)!.offsetHeight;
+    overlay.style.height = `${least}px`;
+    overlay.style.height = `${Math.max(least, overlay.scrollHeight)}px`;
   };
 
   /// Opens the editor over a cell, holding @p typed or the cell's own string.
@@ -126,11 +126,10 @@ export class CellOverlay {
     this.overlay = document.createElement("textarea");
     this.overlay.className = "odr-sheet-editor";
     this.overlay.value =
-      typed !== null
-        ? typed
-        : stated !== null
-          ? `=${this.sheet.page.values.localized(input!)}`
-          : this.sheet.page.values.spell(value!);
+      typed ??
+      (stated !== null
+        ? `=${this.sheet.page.values.localized(input!)}`
+        : this.sheet.page.values.spell(value!));
     this.opened = typed === null ? this.overlay.value : null;
     // in the page first, so `place` can measure the lines it holds
     this.sheet.page.context.root.appendChild(this.overlay);
@@ -215,7 +214,7 @@ export class CellOverlay {
   private typedValue(refused: Refuse): WrittenValue | null {
     const text = this.overlay!.value;
     const at = this.editingAt!;
-    if (text.charAt(0) !== "=") {
+    if (!text.startsWith("=")) {
       return this.sheet.page.values.parse(text);
     }
     if (this.sheet.mode.scope() === "paragraph") {
@@ -246,10 +245,11 @@ export class CellOverlay {
       this.overlay === null || this.untouched()
         ? null
         : this.typedValue(() => {});
-    if (
-      value === null ||
-      this.cells.holds(this.editingAt!.column, this.editingAt!.row, value)
-    ) {
+    if (value === null) {
+      return [];
+    }
+    const at = this.editingAt!;
+    if (this.cells.holds(at.column, at.row, value)) {
       return [];
     }
     this.given = { text: this.overlay!.value, value };
@@ -257,12 +257,9 @@ export class CellOverlay {
       {
         op: "setCell",
         sheet: this.sheet.index,
-        column: this.editingAt!.column,
-        row: this.editingAt!.row,
-        from: this.cells.valueBefore(
-          this.editingAt!.column,
-          this.editingAt!.row,
-        ),
+        column: at.column,
+        row: at.row,
+        from: this.cells.valueBefore(at.column, at.row),
         value,
       },
     ];
@@ -276,14 +273,8 @@ export class CellOverlay {
     const taken = this.given;
     this.given = null;
     this.opened = taken.text;
-    if (
-      this.cells.write(
-        this.editingAt!.column,
-        this.editingAt!.row,
-        taken.value,
-        this.created,
-      )
-    ) {
+    const at = this.editingAt!;
+    if (this.cells.write(at.column, at.row, taken.value, this.created)) {
       this.created = null;
     }
   }
@@ -342,12 +333,8 @@ export class CellOverlay {
       (event.altKey || event.ctrlKey || event.metaKey)
     ) {
       // a line break, as Alt+Enter in Excel and Ctrl+Enter in Calc
-      this.overlay!.setRangeText(
-        "\n",
-        this.overlay!.selectionStart,
-        this.overlay!.selectionEnd,
-        "end",
-      );
+      const input = this.overlay!;
+      input.setRangeText("\n", input.selectionStart, input.selectionEnd, "end");
       this.grow();
     } else if (event.key === "Enter") {
       this.commit(0, event.shiftKey ? -1 : 1);

@@ -77,8 +77,7 @@ function findIn(block: FoldedBlock, needle: string) {
   while (at !== -1) {
     const end = at + needle.length;
     const slices: Slice[] = [];
-    for (let i = 0; i < block.pieces.length; ++i) {
-      const piece = block.pieces[i];
+    for (const piece of block.pieces) {
       if (
         piece.end <= at ||
         piece.begin >= end ||
