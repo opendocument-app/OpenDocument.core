@@ -150,10 +150,10 @@ def test_page_layout_reaches_the_html(ods_path):
 def test_page_borders_reach_the_html(pdf_path):
     config = pyodr.HtmlConfig()
     assert config.page_borders
-    assert "body .odr-page{" not in render(pdf_path, config)
+    assert ".odr-document.odr-document .odr-page{" not in render(pdf_path, config)
 
     config.page_borders = False
-    assert "body .odr-page{" in render(pdf_path, config)
+    assert ".odr-document.odr-document .odr-page{" in render(pdf_path, config)
 
 
 def test_spreadsheet_grid_reaches_the_html(ods_path):

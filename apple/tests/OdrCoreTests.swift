@@ -351,7 +351,7 @@ final class HtmlTests: XCTestCase {
     var resources: NSArray?
     let html = try XCTUnwrap(service.views.first).writeHtml(resources: &resources)
 
-    XCTAssertTrue(html.contains("body .odr-page{"), "the borders did not reach the html")
+    XCTAssertTrue(html.contains(".odr-document.odr-document .odr-page{"), "the borders did not reach the html")
   }
 
   /// The C++ suite covers where the floor lands; this only proves the margin
