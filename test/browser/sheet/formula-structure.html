@@ -55,23 +55,23 @@
       odr.editing.enable();
       odr.editing.loadFormulas().then(function (computes) {
         check("the page computes", computes === true);
-        odr.sheet.pin({ column: 0, row: 0 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         check("insert a row above the references", odr.editing.insertRows());
         check("position-sensitive formulas and their dependent update", shown(0, 1) === "2|2|3|2|2|11", shown(0, 1));
-        check("the reference moved too", odr.sheet.formulaAt(1, 1) === "ROW(A2)");
+        check("the reference moved too", odrFrontend.home.parts.sheets.current().formulaAt(1, 1) === "ROW(A2)");
         odr.editing.undo();
         check("undo restores the original results", shown(0, 0) === "1|1|3|2|1|8");
         odr.editing.redo();
         check("redo recomputes", shown(0, 1) === "2|2|3|2|2|11");
         odr.editing.committed();
-        odr.sheet.pin({ column: 0, row: 1 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
         check("insert a column left of the references", odr.editing.insertColumns());
         check("column positions and the dependent update after a save", shown(1, 1) === "2|2|4|3|2|13", shown(1, 1));
         odr.editing.undo();
         check("undo after a save restores the results", shown(0, 1) === "2|2|3|2|2|11");
         odr.editing.redo();
         odr.editing.committed();
-        odr.sheet.pin({ column: 0, row: 0 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         check("delete the inserted row", odr.editing.deleteRows());
         check("deleting above the references also recomputes", shown(1, 0) === "1|1|4|3|1|10", shown(1, 0));
         check("nothing remains stale", document.querySelectorAll(".odr-sheet-stale").length === 0);

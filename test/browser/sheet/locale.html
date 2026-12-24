@@ -55,7 +55,7 @@
         return document.querySelector(".odr-sheet-editor");
       }
       function type(text) {
-        odr.editing.editAt(0, 0);
+        odrFrontend.home.parts.editing.editAt(0, 0);
         editor().value = text;
         editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
         return JSON.parse(odr.editing.getOperations()).ops[0].value;
@@ -77,13 +77,13 @@
       value = type("2. 1. 2025 18:00");
       check("a date with spaces takes a time", value.type === "date" && value.number === 45659.75);
 
-      odr.editing.editAt(0, 1);
+      odrFrontend.home.parts.editing.editAt(0, 1);
       check("a string that reads as a number here opens quoted", editor().value === "'2,5");
       editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
       odr.sheet.cellAt(0, 2).textContent = "";
-      check("a hidden number reads as its value", odr.sheet.valueAt(0, 2).number === 1234.5);
-      odr.editing.editAt(0, 2);
+      check("a hidden number reads as its value", odrFrontend.home.parts.sheets.current().valueAt(0, 2).number === 1234.5);
+      odrFrontend.home.parts.editing.editAt(0, 2);
       check("and opens on it, in the locale's spelling", editor().value === "1234,5");
       var before = JSON.parse(odr.editing.getOperations()).ops.length;
       editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

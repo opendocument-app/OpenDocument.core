@@ -73,11 +73,11 @@
         return odr.sheet.cellAt(column, row);
       }
 
-      check("two blocks read as two lines", odr.sheet.valueAt(0, 0).text === "one\ntwo");
-      check("a break reads as one", odr.sheet.valueAt(1, 0).text === "three\nfour");
+      check("two blocks read as two lines", odrFrontend.home.parts.sheets.current().valueAt(0, 0).text === "one\ntwo");
+      check("a break reads as one", odrFrontend.home.parts.sheets.current().valueAt(1, 0).text === "three\nfour");
 
       odr.editing.enable();
-      check("a cell of several lines opens", odr.editing.editAt(0, 0) === true);
+      check("a cell of several lines opens", odrFrontend.home.parts.editing.editAt(0, 0) === true);
       check("in a field that holds lines", editor().tagName === "TEXTAREA");
       check("holding its lines", editor().value === "one\ntwo");
       var height = editor().offsetHeight;
@@ -95,13 +95,13 @@
       press("Enter");
       check("enter commits", editor() === null);
       check("the op states the lines", ops().length === 1 && ops()[0].value.text === "a\nb");
-      check("the cell shows them", odr.sheet.valueAt(0, 0).text === "a\nb");
+      check("the cell shows them", odrFrontend.home.parts.sheets.current().valueAt(0, 0).text === "a\nb");
       check("in one block", cell(0, 0).querySelectorAll("x-p").length === 1);
       check("on two lines", cell(0, 0).offsetHeight > cell(0, 1).offsetHeight);
 
-      check("undo puts the lines back", odr.editing.undo() === true && odr.sheet.valueAt(0, 0).text === "one\ntwo");
+      check("undo puts the lines back", odr.editing.undo() === true && odrFrontend.home.parts.sheets.current().valueAt(0, 0).text === "one\ntwo");
 
-      odr.editing.editAt(1, 0);
+      odrFrontend.home.parts.editing.editAt(1, 0);
       check("a cell with a break opens on its lines", editor().value === "three\nfour");
       press("Escape");
     </script>

@@ -81,7 +81,7 @@
           last().column === undefined
       );
 
-      odr.sheet.pin({ column: 0, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
       press(document.body, "ArrowDown");
       check("an arrow past the last row keeps the pin", odr.sheet.pinned().row === 1);
       check(
@@ -89,16 +89,16 @@
         refusals.length === 2 && last().reason === "sheetCut" && last().column === 0 && last().row === 2
       );
 
-      odr.sheet.pin({ column: 1, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
       press(document.body, "ArrowRight", { shift: true });
       check("a shift arrow past the last column too", refusals.length === 3 && last().column === 2 && last().row === 0);
 
-      odr.editing.editAt(1, 1);
+      odrFrontend.home.parts.editing.editAt(1, 1);
       editor().value = "x";
       press(editor(), "Enter");
       check("a commit writes, and the move after it is refused", refusals.length === 4 && last().row === 2);
 
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       press(document.body, "ArrowUp");
       check("the edge of the sheet itself refuses nothing", refusals.length === 4);
     </script>

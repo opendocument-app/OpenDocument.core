@@ -76,7 +76,7 @@
       check("the page takes neither class", odrFrontend.home.takesKeys("navigation") === false && odrFrontend.home.takesKeys("shortcuts") === false);
       check("the mode still turns on", odr.editing.enable() === true);
 
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       press(document.body, "ArrowRight");
       check("an arrow leaves the pin where it is", odr.sheet.pinned().column === 0);
       press(document.body, "Escape");
@@ -87,13 +87,13 @@
       check("and delete writes nothing", ops().length === 0);
 
       // The commands stay: no config takes a host's way in away.
-      check("the host still opens the editor", odr.editing.editAt(1, 0) === true && editor() !== null);
+      check("the host still opens the editor", odrFrontend.home.parts.editing.editAt(1, 0) === true && editor() !== null);
       editor().value = "typed";
       press(editor(), "Enter");
       check("the open editor keeps its own keys", editor() === null && ops().length === 1);
 
       check("undo is still a command", odr.editing.undo() === true && ops().length === 0);
-      odr.editing.editAt(1, 0);
+      odrFrontend.home.parts.editing.editAt(1, 0);
       editor().value = "again";
       press(editor(), "Enter");
       press(document.body, "z", { ctrl: true });

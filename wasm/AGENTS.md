@@ -107,9 +107,9 @@ The page module that the native builds embed targets old app WebViews.
   fails the build on syntax Chrome 74 cannot parse. Emscripten #25880 fixes
   the wrapper only below Firefox 74 or with `LEGACY_VM_SUPPORT`; once one of
   those is set, the babel step can go.
-- Below Chrome 74 the page does not load the module
-  (`odr.editing.hasModule()`), and formula cells are locked and go stale
-  instead of computing. V8 6.9 (WebView 69) cannot run it either way: built
+- Below Chrome 74 the page does not load the module (`hasModule()` in
+  `frontend/src/editing/`), and formula cells are locked and go stale instead of
+  computing. V8 6.9 (WebView 69) cannot run it either way: built
   for 74 it miscomputes sign extension, built for 69 it crashes compiling the
   lowered code. A `-sWASM=0` build would be the way to compute there.
 

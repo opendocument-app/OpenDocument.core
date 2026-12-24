@@ -50,7 +50,7 @@
     <script src="checks.js"></script>
     <script>
       function write(column, row, typed) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = typed;
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

@@ -158,7 +158,7 @@
         .then(function () {
           check("a sheet page connects", connected);
           note("out");
-          odr.sheet.pin({ column: 1, row: 0 });
+          odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
           return frames();
         })
         .then(function () {
@@ -167,7 +167,7 @@
             same(told().selection, cells(cell(1, 0), cell(1, 0), false)) && told().base === 3,
             told()
           );
-          odr.sheet.select({ column: 2, row: 3 });
+          odrFrontend.home.parts.sheets.current().select({ column: 2, row: 3 });
           return frames();
         })
         .then(function () {
@@ -176,7 +176,7 @@
             same(told().selection, cells(cell(1, 0), cell(2, 3), false)),
             told()
           );
-          odr.editing.editAt(0, 4);
+          odrFrontend.home.parts.editing.editAt(0, 4);
           return frames();
         })
         .then(function () {

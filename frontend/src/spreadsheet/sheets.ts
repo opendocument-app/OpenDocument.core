@@ -1,11 +1,26 @@
 // Every sheet of the page gets a `SheetTable` to itself, and `odr.sheet`
 // answers for the one the reader is in (`spreadsheet-editing.md`).
+import type { OdrSheet } from "../../page-api";
 import { Installed } from "../lifecycle.ts";
 import type { Sheet } from "../odr.ts";
 import { SheetTable } from "./sheet.ts";
 
+/// What the host gets of @p sheet.
+function offeredOf(sheet: Sheet): OdrSheet {
+  return {
+    setGrid: sheet.setGrid,
+    hasGrid: sheet.hasGrid,
+    cellAt: sheet.cellAt,
+    positionOf: sheet.positionOf,
+    pinned: sheet.pinned,
+  };
+}
+
 export class Sheets extends Installed {
   private readonly apis: Sheet[] = [];
+  // the same sheets, as the host gets them
+  private readonly offered: OdrSheet[] = [];
+  private readonly offers = new WeakMap<Sheet, OdrSheet>();
   private readonly bound = new WeakMap<Element, Sheet>();
   // the sheet pinned last, else the one shown
   private active: Sheet | null = null;
@@ -28,14 +43,18 @@ export class Sheets extends Installed {
       .findAll<HTMLElement>(".odr-sheet")
       .map((table) => {
         if (!this.bound.has(table)) {
-          this.bound.set(
-            table,
-            new SheetTable(this.context, table, this.activate).api,
-          );
+          const api = new SheetTable(this.context, table, this.activate).api;
+          this.bound.set(table, api);
+          this.offers.set(api, offeredOf(api));
         }
         return this.bound.get(table)!;
       });
     this.apis.splice(0, this.apis.length, ...held);
+    this.offered.splice(
+      0,
+      this.offered.length,
+      ...held.map((api) => this.offers.get(api)!),
+    );
     if (this.apis.indexOf(this.active!) === -1) {
       this.active = this.apis[Math.min(Math.max(at, 0), this.apis.length - 1)];
     }
@@ -64,9 +83,9 @@ export class Sheets extends Installed {
     Object.defineProperty(this.api, "sheet", {
       configurable: true,
       enumerable: true,
-      get: () => this.active,
+      get: () => (this.active ? this.offers.get(this.active) : this.active),
     });
-    this.api.sheets = this.apis;
+    this.api.sheets = this.offered;
     this.parts.sheets = {
       all: this.apis,
       follow: this.followSheets,

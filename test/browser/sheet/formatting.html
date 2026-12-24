@@ -105,11 +105,11 @@
 
       note("the selection");
       odr.editing.enable();
-      odr.sheet.pin({ column: 0, row: 0 });
-      check("a pinned cell is a selection of one", odr.sheet.selectedCells().length === 1);
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
+      check("a pinned cell is a selection of one", odrFrontend.home.parts.sheets.current().selectedCells().length === 1);
       check("and is not washed", document.querySelectorAll(".odr-sheet-selected").length === 0);
-      check("the focus spans a rectangle", odr.sheet.select({ column: 1, row: 2 }) === true);
-      var range = odr.sheet.selection();
+      check("the focus spans a rectangle", odrFrontend.home.parts.sheets.current().select({ column: 1, row: 2 }) === true);
+      var range = odrFrontend.home.parts.sheets.current().selection();
       check(
         "from the pin to the focus",
         range.columns[0] === 0 && range.columns[1] === 1 && range.rows[0] === 0 && range.rows[1] === 2,
@@ -117,8 +117,8 @@
       );
       check(
         "a merge answers once, at its anchor",
-        odr.sheet.selectedCells().length === 5 &&
-          odr.sheet.selectedCells().filter(function (at) {
+        odrFrontend.home.parts.sheets.current().selectedCells().length === 5 &&
+          odrFrontend.home.parts.sheets.current().selectedCells().filter(function (at) {
             return at.row === 1;
           }).length === 1
       );
@@ -128,26 +128,26 @@
       document.querySelector(".odr-sheet").addEventListener("odr-sheet-select", function () {
         ++moves;
       });
-      odr.sheet.select({ column: 1, row: 2 });
+      odrFrontend.home.parts.sheets.current().select({ column: 1, row: 2 });
       check("a focus that stays moves nothing", moves === 0);
-      odr.sheet.pin({ column: 2, row: 0 });
-      check("a new pin drops the rectangle", odr.sheet.selectedCells().length === 1);
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 0 });
+      check("a new pin drops the rectangle", odrFrontend.home.parts.sheets.current().selectedCells().length === 1);
       check("and its wash", document.querySelectorAll(".odr-sheet-selected").length === 0);
 
       click(cell(2, 2), { shift: true });
-      check("a shift click spans from the pin", odr.sheet.selectedCells().length === 3);
+      check("a shift click spans from the pin", odrFrontend.home.parts.sheets.current().selectedCells().length === 3);
       check("and opens no editor", document.querySelector(".odr-sheet-editor") === null);
       press("ArrowRight", { shift: true });
-      range = odr.sheet.selection();
+      range = odrFrontend.home.parts.sheets.current().selection();
       check("a shift arrow moves the focus", range.columns[1] === 3 && range.rows[1] === 2, range);
       check("and the pin stays", odr.sheet.pinned().column === 2 && odr.sheet.pinned().row === 0);
 
       click(document.querySelectorAll(".odr-sheet-column-header")[1]);
-      range = odr.sheet.selection();
+      range = odrFrontend.home.parts.sheets.current().selection();
       check("a column header selects the column", range.columns[0] === 1 && range.rows[1] === 2, range);
 
       note("a fill");
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       reported = [];
       check("a fill is stated", odr.editing.format({ fill: "#ffff00" }) === true);
       check("the cell shows it", computed(cell(0, 0)).backgroundColor === "rgb(255, 255, 0)");
@@ -183,14 +183,14 @@
         ops().length === 1 && ops()[0].style.fill === "#dce6f2"
       );
 
-      odr.sheet.pin({ column: 2, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 0 });
       odr.editing.format({ fill: null });
       check("a fill taken away shows the sheet", computed(cell(2, 0)).backgroundColor === "rgba(0, 0, 0, 0)");
       check("and the op says null", ops()[1].style.fill === null);
 
       note("the text keys");
-      odr.sheet.pin({ column: 0, row: 0 });
-      odr.sheet.select({ column: 1, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().select({ column: 1, row: 0 });
       check("the two cells disagree on bold", last().bold === undefined, last());
       check("a toggle over a mixed selection turns on", odr.editing.toggle("bold") === true);
       check("the plain cell is bold", Number(computed(cell(0, 0)).fontWeight) >= 600);
@@ -237,10 +237,10 @@
           })[0].style.italic === true
       );
 
-      odr.editing.editAt(2, 1);
+      odrFrontend.home.parts.editing.editAt(2, 1);
       document.querySelector(".odr-sheet-editor").value = "y";
       press("Enter");
-      odr.sheet.pin({ column: 2, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 1 });
       odr.editing.format({ bold: true });
       var here = ops().filter(function (op) {
         return op.column === 2 && op.row === 1;
@@ -251,7 +251,7 @@
       );
 
       refusals = [];
-      odr.sheet.pin({ column: 3, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 3, row: 0 });
       check("a formula cell takes a style", odr.editing.format({ fill: "#00ff00" }) === true);
       check("with no refusal", refusals.length === 0);
       check("an unknown key refuses", odr.editing.format({ highlight: "#ffff00" }) === false);
@@ -260,7 +260,7 @@
       check("an empty style refuses", odr.editing.format({}) === false && ops().length === logged);
 
       note("the chords");
-      odr.sheet.pin({ column: 0, row: 2 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 2 });
       press("b", { ctrl: true });
       check("ctrl+b toggles bold", Number(computed(cell(0, 2)).fontWeight) >= 600);
       press("u", { ctrl: true });
@@ -295,11 +295,11 @@
       );
       check("undo takes the column back", odr.editing.undo() === true && styleOps("setColumnStyle").length === 0);
 
-      odr.sheet.pin({ column: 2, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 1 });
       odr.editing.format({ fill: "#0000ff" });
       click(document.querySelectorAll(".odr-sheet-row-header")[1]);
       odr.editing.format({ fill: "#ff0000" });
-      odr.sheet.pin({ column: 2, row: 1 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 1 });
       odr.editing.format({ bold: true });
       var order = ops()
         .filter(function (op) {
@@ -316,8 +316,8 @@
       );
 
       note("align null");
-      odr.sheet.pin({ column: 0, row: 2 });
-      odr.sheet.select({ column: 2, row: 2 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 2 });
+      odrFrontend.home.parts.sheets.current().select({ column: 2, row: 2 });
       odr.editing.format({ align: "center" });
       check("a number cell takes center", computed(cell(0, 2)).textAlign === "center");
       check("null is an alignment the op carries", odr.editing.format({ align: null }) === true);
@@ -365,7 +365,7 @@
       rules.remove();
 
       note("automatic text follows a changed fill");
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       cell(0, 0).style.color = "var(--odr-auto-color,initial)";
       odr.editing.format({ fill: "#000000" });
       check("automatic text is white on a dark fill", computed(cell(0, 0)).color === "rgb(255, 255, 255)");
@@ -383,7 +383,7 @@
 
       note("a colour of null is automatic");
       odr.editing.committed();
-      odr.sheet.pin({ column: 1, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
       var auto = cell(1, 0).querySelector("x-s");
       odr.editing.format({ color: "#cc0000" });
       check("it is taken", odr.editing.format({ color: null }) === true);
@@ -404,7 +404,7 @@
       note("an edit names the colour the cell stated");
       function from(column, row) {
         odr.editing.committed();
-        odr.sheet.pin({ column: column, row: row });
+        odrFrontend.home.parts.sheets.current().pin({ column: column, row: row });
         odr.editing.format({ color: "#00ff00" });
         var color = ops()[0].from.color;
         odr.editing.undo();

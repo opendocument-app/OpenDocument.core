@@ -73,7 +73,7 @@
         return odr.sheet.cellAt(column, row).classList.contains("odr-sheet-stale");
       }
       function type(column, row, typed) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = typed;
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -85,12 +85,12 @@
 
         // as LibreOffice computes the same cells: 2 - 2^-10
         type(3, 0, "1");
-        check("a cycle computes until no cell changes by the difference", odr.sheet.valueAt(0, 0).number === 1.9990234375, JSON.stringify(odr.sheet.valueAt(0, 0)));
-        check("both of its cells", odr.sheet.valueAt(1, 0).number === 1.9990234375);
-        check("and what reads it", odr.sheet.valueAt(2, 0).number === 19.990234375, text(2, 0));
+        check("a cycle computes until no cell changes by the difference", odrFrontend.home.parts.sheets.current().valueAt(0, 0).number === 1.9990234375, JSON.stringify(odrFrontend.home.parts.sheets.current().valueAt(0, 0)));
+        check("both of its cells", odrFrontend.home.parts.sheets.current().valueAt(1, 0).number === 1.9990234375);
+        check("and what reads it", odrFrontend.home.parts.sheets.current().valueAt(2, 0).number === 19.990234375, text(2, 0));
         check("a cycle that does not converge stays stale", stale(0, 1) && !stale(0, 0));
         // it reads itself only as the page states it, so it is no cycle
-        check("a volatile cell computes once", !stale(1, 1) && odr.sheet.valueAt(1, 1).number < 1, text(1, 1));
+        check("a volatile cell computes once", !stale(1, 1) && odrFrontend.home.parts.sheets.current().valueAt(1, 1).number < 1, text(1, 1));
 
         odr.editing.undo();
         check("an undo puts back what the cells showed", text(0, 0) === "" && text(2, 0) === "", text(0, 0));

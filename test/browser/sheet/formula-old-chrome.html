@@ -90,13 +90,13 @@
       }
 
       check("the page carries the module", typeof createOdrPage === "function");
-      check("but says it does not compute with it", odr.editing.hasModule() === false);
+      check("but says it does not compute with it", odrFrontend.home.parts.editing.hasModule() === false);
       check("and offers none", odrFrontend.home.parts.editing.module() === null);
       odr.editing.enable();
       odr.editing.loadFormulas().then(function (computes) {
         check("so the sheet does not compute", computes === false);
 
-        odr.editing.editAt(0, 0);
+        odrFrontend.home.parts.editing.editAt(0, 0);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = "6";
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -115,7 +115,7 @@
         };
         check(
           "and opening it is refused as one",
-          odr.editing.editAt(2, 0) === false && refused.join() === "formula"
+          odrFrontend.home.parts.editing.editAt(2, 0) === false && refused.join() === "formula"
         );
         check("the module was never created", created === 0);
       });

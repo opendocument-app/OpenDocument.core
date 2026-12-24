@@ -50,7 +50,6 @@ export class SheetEditing extends Installed {
     this.parts.editing.refuseAt = this.editors.onActive("refuseAt");
     /// Opens the editor over a cell, as a double click does.
     this.parts.editing.editAt = this.editors.onActive("editAt");
-    this.api.editing.editAt = this.parts.editing.editAt;
 
     this.parts.editing.attach({
       finish: this.editors.onEach("finish"),

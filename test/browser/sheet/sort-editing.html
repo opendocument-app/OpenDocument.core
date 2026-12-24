@@ -22,11 +22,11 @@
         document.querySelectorAll(".odr-sheet-sort")[column].dispatchEvent(new MouseEvent("click", { bubbles: true }));
       }
       function select(from, to) {
-        odr.sheet.pin({ column: 0, row: from });
-        odr.sheet.select({ column: 0, row: to });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: from });
+        odrFrontend.home.parts.sheets.current().select({ column: 0, row: to });
       }
       function selected() {
-        return odr.sheet.selectedCells().map(function (at) {
+        return odrFrontend.home.parts.sheets.current().selectedCells().map(function (at) {
           return at.cell.textContent;
         }).join("");
       }
@@ -39,15 +39,15 @@
       check("holds the rows shown between its ends", selected() === "dbe", selected());
       select(4, 3);
       check("from either end", selected() === "dbe", selected());
-      odr.sheet.pin({ column: 0, row: 3 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 3 });
       pressKey("ArrowDown");
       check("an arrow goes to the row shown next", odr.sheet.pinned().row === 1, odr.sheet.pinned());
       pressKey("ArrowDown", { shiftKey: true });
       check("and widens to the one after", selected() === "be", selected());
-      odr.editing.editAt(0, 1);
+      odrFrontend.home.parts.editing.editAt(0, 1);
       pressKey("Enter");
       check("so does Enter", odr.sheet.pinned().row === 4, odr.sheet.pinned());
-      odr.sheet.pin({ column: 0, row: 0 });
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       pressKey("ArrowDown", { ctrlKey: true });
       check("Ctrl goes to the last row shown", odr.sheet.pinned().row === 2, odr.sheet.pinned());
 

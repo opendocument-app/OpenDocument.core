@@ -121,10 +121,10 @@
       odr.editing.loadFormulas().then(function (loaded) {
         check("the module loads", loaded);
         function formula() {
-          return odr.sheets[0].formulaAt(0, 0);
+          return odrFrontend.home.parts.sheets.all[0].formulaAt(0, 0);
         }
         odr.setPage(1);
-        odr.sheet.pin({ column: 0, row: 0 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         check("insert on the other sheet", odr.editing.insertRows());
         check(
           "only the qualified reference moves",
@@ -144,7 +144,7 @@
           formula(),
         );
         odr.setPage(0);
-        check("open the formula", odr.editing.editAt(0, 0));
+        check("open the formula", odrFrontend.home.parts.editing.editAt(0, 0));
         var input = document.querySelector(".odr-sheet-editor");
         check(
           "the editor opens on the moved formula",
@@ -154,7 +154,7 @@
         input.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
         );
-        odr.editing.editAt(0, 0);
+        odrFrontend.home.parts.editing.editAt(0, 0);
         input = document.querySelector(".odr-sheet-editor");
         input.value = "=two!A2+B1+1";
         input.dispatchEvent(
@@ -186,7 +186,7 @@
           formula(),
         );
         odr.setPage(1);
-        odr.sheet.pin({ column: 0, row: 1 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
         check("insert a column after the save", odr.editing.insertColumns());
         check(
           "only the qualified column moves",
@@ -200,7 +200,7 @@
           formula(),
         );
         odr.setPage(0);
-        check("edit after the foreign row insert", odr.editing.editAt(0, 0));
+        check("edit after the foreign row insert", odrFrontend.home.parts.editing.editAt(0, 0));
         input = document.querySelector(".odr-sheet-editor");
         input.value = "=two!A2+B1+1";
         input.dispatchEvent(
@@ -218,7 +218,7 @@
           ops,
         );
         odr.setPage(1);
-        odr.sheet.pin({ column: 0, row: 1 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
         check("delete the row being read", odr.editing.deleteRows());
         check(
           "the reference becomes REF",
@@ -246,12 +246,12 @@
           formula(),
         );
         odr.setPage(0);
-        odr.sheet.pin({ column: 0, row: 0 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         check("insert on the formula's own sheet", odr.editing.insertRows());
         check(
           "a name with an umlaut still names the own sheet",
-          odr.sheets[0].formulaAt(0, 1) === "two!A2+B2",
-          odr.sheets[0].formulaAt(0, 1),
+          odrFrontend.home.parts.sheets.all[0].formulaAt(0, 1) === "two!A2+B2",
+          odrFrontend.home.parts.sheets.all[0].formulaAt(0, 1),
         );
       });
     </script>

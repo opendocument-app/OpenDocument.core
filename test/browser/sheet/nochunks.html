@@ -40,7 +40,7 @@
     <script src="checks.js"></script>
     <script>
       var cell = odr.sheet.cellAt(0, 0);
-      odr.sheet.showValue(0, 0, "a string far too long for its cell");
+      odrFrontend.home.parts.sheets.current().showValue(0, 0, "a string far too long for its cell");
       check("a write into a sheet with no chunk spills at once", cell.style.overflow === "visible", cell.style.overflow);
     </script>
   </body>

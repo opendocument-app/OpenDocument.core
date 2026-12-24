@@ -152,16 +152,16 @@ Each is a pull request that leaves pages working.
 2. (done) The other bundles: `viewport`, `document-view`, `pagination`,
    `spreadsheet`, `editing`, `sheet-editor`, `document-editor`,
    `pdf-annotation`, `text`, `read-aloud`, `presentation` and `host-bridge`. The
-   internals left `window.odr` for `parts`, but for `editing.editAt`,
-   `editing.hasModule` and `sheet.pin`, which the tests of the apps call.
+   internals left `window.odr` for `parts`, but for the three of step 6.
 3. (done) `create` and `destroy` in `page-api.d.ts`, for one document at a time.
 4. (done) The name suffix, and the scoped styles, which change the reference
    output.
 5. (done) Two documents in one DOM: what the window has once is shared, a
    document scrolls in the part of the page it is in, and `fragment` renders a
    view to put there.
-6. The three internals that are left go off `window.odr`, once the tests of the
-   apps are without them.
+6. (done) The internals the tests of the apps call went off `window.odr`:
+   `goToCell` stands in for `sheet.pin`, a double click on the cell for
+   `editing.editAt`, and `loadFormulas` for `editing.hasModule`.
 
 ## Checks
 

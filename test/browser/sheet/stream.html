@@ -96,7 +96,7 @@
         return texts.join(",");
       }
       function write(column, row, text) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = text;
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -213,7 +213,7 @@
           check("telling the host", refusals.pop() === "unsupportedEdit");
 
           note("a conflict");
-          odr.sheet.pin({ column: 2, row: 4 });
+          odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 4 });
           odr.editing.format({ bold: true });
           return settled();
         })

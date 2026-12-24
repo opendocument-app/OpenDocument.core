@@ -87,7 +87,7 @@
         return odr.sheet.cellAt(column, row).textContent;
       }
       function write(column, row, typed) {
-        odr.editing.editAt(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = typed;
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -113,7 +113,7 @@
           "a result takes the type it is",
           odr.sheet.cellAt(0, 2).getAttribute("data-odr-type") === null &&
             odr.sheet.cellAt(0, 2).classList.contains("odr-value-type-float") &&
-            odr.sheet.valueAt(0, 1).number === 80
+            odrFrontend.home.parts.sheets.current().valueAt(0, 1).number === 80
         );
         check("a formula without an answer stays stale, a cycle too", staleNow() === "2,1 1,2");
         check(
@@ -126,7 +126,7 @@
 
         write(1, 0, "3");
         check("a date shows in the format of its cell", shows("9|90.00|big|0.2|2023-03-18"));
-        check("and states its days", odr.sheet.valueAt(2, 2).number === 45003);
+        check("and states its days", odrFrontend.home.parts.sheets.current().valueAt(2, 2).number === 45003);
 
         odr.editing.undo();
         check("an undo computes again", shows("8|80.00|big|0.2|2023-03-17"));
@@ -152,7 +152,7 @@
         function formulaAt(column, row) {
           return odr.sheet.cellAt(column, row).getAttribute("data-odr-formula");
         }
-        odr.sheet.pin({ column: 0, row: 0 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         odr.editing.insertRows();
         write(0, 1, "7");
         check(
@@ -170,7 +170,7 @@
         odr.editing.undo();
         check("and an undo after the save", text(2, 1) === "9" && text(2, 0) === "18");
 
-        odr.sheet.pin({ column: 0, row: 1 });
+        odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
         odr.editing.deleteRows();
         check("a row delete computes what read it as #REF!", text(2, 0) === "#REF!", text(2, 0));
         odr.editing.undo();

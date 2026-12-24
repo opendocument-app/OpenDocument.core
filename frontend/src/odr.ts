@@ -544,13 +544,6 @@ export interface Sheets {
 
 export type KeyClass = "navigation" | "shortcuts";
 
-/// Not in `page-api.d.ts`, but called by the tests of the apps, as is `pin` of
-/// a sheet.
-interface Undeclared {
-  hasModule: Editing["hasModule"];
-  editAt?: Editing["editAt"];
-}
-
 /// A member of another bundle is there only where the page carries that one.
 /// An editor always has `editing`, whose bundle runs ahead of it.
 export interface Page extends Mutable<
@@ -559,7 +552,7 @@ export interface Page extends Mutable<
   chunks: OdrChunks & Partial<ChunkScripts>;
   /// Of `window.odr` alone.
   create?: OdrPage["create"];
-  editing: OdrEditing & Undeclared;
+  editing: OdrEditing;
   readonly sheet?: OdrSheet;
   /// `HtmlConfig` states these, ahead of the scripts.
   hostOrigin?: string;

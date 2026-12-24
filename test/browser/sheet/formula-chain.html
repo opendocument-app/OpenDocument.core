@@ -58,7 +58,7 @@
       odr.editing.enable();
       odr.editing.loadFormulas().then(function (computes) {
         check("the page computes", computes === true);
-        odr.editing.editAt(0, 1);
+        odrFrontend.home.parts.editing.editAt(0, 1);
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = "11";
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

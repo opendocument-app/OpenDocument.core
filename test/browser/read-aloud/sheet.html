@@ -77,7 +77,7 @@
             JSON.stringify(texts) === JSON.stringify(["5", "r1", "3", "r2", "4", "r3", "c3"]),
             texts
           );
-          odr.sheet.pin({ column: 1, row: 1 });
+          odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 1 });
           host.start("selection");
           return host.spoken();
         })
@@ -99,14 +99,14 @@
         })
         .then(function () {
           check("stop takes the outline", box() === null);
-          odr.sheet.table.querySelectorAll(".odr-sheet-row-header")[1].click();
+          odrFrontend.home.parts.sheets.current().table.querySelectorAll(".odr-sheet-row-header")[1].click();
           host.start("selection");
           return host.spoken();
         })
         .then(function (text) {
           check("a pinned row header starts at its row, and is not read", text === "3", text);
           odr.readAloud.stop();
-          odr.sheet.pin(null);
+          odrFrontend.home.parts.sheets.current().pin(null);
           window.scrollTo(0, 0);
           host.start("view");
           return host.spoken();
