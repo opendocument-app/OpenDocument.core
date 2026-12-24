@@ -1,14 +1,11 @@
 // Formatting cells, rows and columns.
 
 import type { FormatStyle, ToggleProperty } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { Op, SelectedCell } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
-import { noted } from "./log.ts";
 import type { SheetLog } from "./log.ts";
 import type { CellOverlay } from "./overlay.ts";
 import type { SheetSelection } from "./selection.ts";
-import { shared } from "./shared.ts";
 import {
   TOGGLES,
   internedColors,
@@ -20,7 +17,6 @@ import {
   valid,
 } from "./styles.ts";
 import type { CellStyle, SheetToggle, StyledNode } from "./styles.ts";
-import { styles } from "./values.ts";
 
 export class Formatting {
   private readonly sheet: EditedSheet;
@@ -52,8 +48,8 @@ export class Formatting {
       pin.cell === null &&
       pin.column !== null &&
       pin.row !== null &&
-      odr.editing.isEnabled() &&
-      odr.editing.isEditable()
+      this.sheet.editing.isEnabled() &&
+      this.sheet.editing.isEditable()
     ) {
       made = this.sheet.api.materialize(pin.column, pin.row);
       if (made === null) {
@@ -62,11 +58,14 @@ export class Formatting {
       }
       this.sheet.api.pin({ column: pin.column, row: pin.row });
     }
-    const steps = shared.history.length;
+    const steps = this.sheet.page.history.entries.length;
     const done = this.formatCells(style);
     if (made !== null) {
-      if (done && shared.history.length > steps) {
-        const entry = shared.history[shared.history.length - 1];
+      if (done && this.sheet.page.history.entries.length > steps) {
+        const entry =
+          this.sheet.page.history.entries[
+            this.sheet.page.history.entries.length - 1
+          ];
         const undo = entry.undo;
         const redo = entry.redo;
         entry.undo = () => {
@@ -87,7 +86,7 @@ export class Formatting {
   /// A mixed selection turns on, as Word does.
   toggle(property: ToggleProperty) {
     if (TOGGLES.indexOf(property) === -1) {
-      odr.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
+      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
       return false;
     }
     const style: FormatStyle = {};
@@ -98,7 +97,7 @@ export class Formatting {
 
   /// Applies another participant's style @p op; false where it cannot.
   apply(op: Op) {
-    if (!styles || !valid(op.style)) {
+    if (!this.sheet.page.values.styles || !valid(op.style)) {
       return false;
     }
     const api = this.sheet.api;
@@ -111,7 +110,10 @@ export class Formatting {
     }
     this.paint(this.cellsOf(op), op.style, [op]);
     if (made !== null) {
-      const entry = shared.history[shared.history.length - 1];
+      const entry =
+        this.sheet.page.history.entries[
+          this.sheet.page.history.entries.length - 1
+        ];
       const undo = entry.undo;
       entry.undo = () => {
         undo();
@@ -125,15 +127,15 @@ export class Formatting {
   /// a value, not a style.
   private formatCells(style: FormatStyle) {
     this.overlay.finish();
-    if (!odr.editing.isEnabled()) {
+    if (!this.sheet.editing.isEnabled()) {
       return false;
     }
-    if (!odr.editing.isEditable()) {
-      odr.editing.refuse("readOnly", { sheet: this.sheet.index });
+    if (!this.sheet.editing.isEditable()) {
+      this.sheet.editing.refuse("readOnly", { sheet: this.sheet.index });
       return false;
     }
-    if (!styles) {
-      odr.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
+    if (!this.sheet.page.values.styles) {
+      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
       return false;
     }
     const cells = this.sheet.api.selectedCells();
@@ -142,11 +144,14 @@ export class Formatting {
       Object.keys(style).length === 0 ||
       !valid(style)
     ) {
-      odr.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
+      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
       return false;
     }
     const ops: Op[] = [];
-    const interned = style.color === undefined ? null : internedColors();
+    const interned =
+      style.color === undefined
+        ? null
+        : internedColors(this.sheet.page.context.outer);
     const before = (cell: HTMLElement) => {
       const shown = styleOf(cell);
       if (interned !== null) {
@@ -172,7 +177,7 @@ export class Formatting {
           (key) => held[key as keyof CellStyle] === op.from[key],
         );
       });
-      ops.push(noted(op, uniform));
+      ops.push(this.log.noted(op, uniform));
     } else {
       cells.forEach((at) => {
         ops.push(
@@ -250,7 +255,7 @@ export class Formatting {
     const rows = new Set<number>();
     cells.forEach((at) => {
       befores.push(snapshot(at.cell));
-      paintCell(at.cell, style);
+      paintCell(at.cell, style, this.sheet.editing.automaticColor);
       afters.push(snapshot(at.cell));
       rows.add(at.row);
     });
@@ -269,6 +274,6 @@ export class Formatting {
       },
     );
     reflow();
-    odr.editing.changed();
+    this.sheet.editing.changed();
   }
 }

@@ -7,11 +7,9 @@ import type {
   SheetOptions,
   ToggleProperty,
 } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { Op, Sheet } from "../odr.ts";
 import { Cells } from "./cells.ts";
 import { EditedSheet } from "./edited-sheet.ts";
-import { repaintAll } from "./editors.ts";
 import { Formatting } from "./formatting.ts";
 import { Formulas } from "./formulas.ts";
 import { Gestures } from "./gestures.ts";
@@ -20,6 +18,7 @@ import { STRUCTURE_OPS, STYLE_OPS } from "./ops.ts";
 import { CellOverlay } from "./overlay.ts";
 import type { Resume } from "./overlay.ts";
 import { SheetSelection } from "./selection.ts";
+import type { SheetEditing } from "./sheet-editing.ts";
 import { Structure } from "./structure.ts";
 
 export class SheetEditor {
@@ -33,8 +32,8 @@ export class SheetEditor {
   private readonly structure: Structure;
   private readonly gestures: Gestures;
 
-  constructor(table: HTMLElement) {
-    const sheet = new EditedSheet(table);
+  constructor(page: SheetEditing, table: HTMLElement) {
+    const sheet = new EditedSheet(page, table);
     const log = new SheetLog(sheet, (move) => {
       this.replay(move);
     });
@@ -66,13 +65,17 @@ export class SheetEditor {
   private replay(move: () => void) {
     this.overlay.close();
     move();
-    repaintAll();
-    odr.editing.changed();
+    this.edited.page.editors.repaintAll();
+    this.edited.editing.changed();
     this.selection.report(true);
   }
 
   index() {
     return this.edited.index;
+  }
+
+  id() {
+    return this.edited.id;
   }
 
   place(index: number) {
@@ -97,6 +100,12 @@ export class SheetEditor {
 
   close() {
     this.overlay.close();
+  }
+
+  /// Takes the marks of the editor off the page.
+  clearMarks() {
+    this.formulas.clearStale();
+    this.edited.outline(null);
   }
 
   /// Applies another participant's @p op to this sheet; false where it cannot.

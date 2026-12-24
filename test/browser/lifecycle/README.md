@@ -15,3 +15,5 @@ it does so again on the same root.
 - `pagination.html`: `document-view.js` and `pagination.js`.
 - `spreadsheet.html`: `spreadsheet.js`, with the pin, the grid and a sort.
 - `editing.html`: `editing.js`, with an editor of the check, and a session.
+- `sheet-editor.html`: `sheet-editor.js`, with an open cell, edits and two
+  locales.

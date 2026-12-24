@@ -2,7 +2,6 @@
 // file's syntax and the typed one, moved with rows and columns, and values as
 // it reads and answers them.
 
-import { odr } from "../odr.ts";
 import type {
   CellValue,
   FormulaName,
@@ -46,7 +45,7 @@ export class SheetEvaluator {
         sheet: name.sheet,
         expression: name.expression,
       }));
-    this.locale = document.body.getAttribute("data-odr-locale") || "";
+    this.locale = sheet.page.context.root.getAttribute("data-odr-locale") || "";
     this.name = sheet.name().toLowerCase();
   }
 
@@ -183,19 +182,18 @@ export class SheetEvaluator {
 /// The evaluator for @p sheet, null where the page carries none: `<body>`
 /// states the syntax and the settings it computes with.
 export function evaluatorOf(sheet: EditedSheet) {
-  const syntax = document.body.getAttribute("data-odr-formula-syntax");
-  if (syntax === null || !odr.editing.hasModule()) {
+  const body = sheet.page.context.root;
+  const syntax = body.getAttribute("data-odr-formula-syntax");
+  if (syntax === null || !sheet.editing.hasModule()) {
     return null;
   }
   let settings: FormulaSettings = {};
   let names: FormulaName[] = [];
   try {
     settings = JSON.parse(
-      document.body.getAttribute("data-odr-formula-settings") || "{}",
+      body.getAttribute("data-odr-formula-settings") || "{}",
     );
-    names = JSON.parse(
-      document.body.getAttribute("data-odr-formula-names") || "[]",
-    );
+    names = JSON.parse(body.getAttribute("data-odr-formula-names") || "[]");
   } catch (e) {
     return null;
   }

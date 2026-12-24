@@ -2,13 +2,11 @@
 // holds, and how it is committed.
 
 import type { CellPosition, EditRefusedReason } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { MadeCells, Op } from "../odr.ts";
 import type { Cells } from "./cells.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formulas } from "./formulas.ts";
 import { movedPosition } from "./ranges.ts";
-import { delocalized, localized, parse, spell } from "./values.ts";
 import type { WrittenValue } from "./values.ts";
 
 /// Resumes an editor past the ops that ran, null for ones not known.
@@ -34,7 +32,7 @@ export class CellOverlay {
     this.sheet = sheet;
     this.formulas = formulas;
     this.cells = cells;
-    window.addEventListener("resize", () => {
+    sheet.page.context.listen(window, "resize", () => {
       if (this.overlay !== null) {
         this.place(
           sheet.api.cellAt(this.editingAt!.column, this.editingAt!.row)!,
@@ -51,8 +49,8 @@ export class CellOverlay {
   // applies, and the overlay is laid out under that zoom.
   private place(cell: HTMLElement) {
     // a cell in a far chunk has no geometry until the chunk is laid out
-    if (odr.chunks !== undefined) {
-      odr.chunks.show(cell);
+    if (this.sheet.page.api.chunks !== undefined) {
+      this.sheet.page.api.chunks.show(cell);
     }
     let left = 0;
     let top = 0;
@@ -92,7 +90,7 @@ export class CellOverlay {
   /// The raise is put back down: the overlay shows what it would have.
   edit(column: number, row: number, typed: string | null) {
     this.finish();
-    if (!odr.editing.isEnabled() || this.cells.refuseAt(column, row)) {
+    if (!this.sheet.editing.isEnabled() || this.cells.refuseAt(column, row)) {
       return false;
     }
     let cell = this.sheet.api.cellAt(column, row);
@@ -131,11 +129,11 @@ export class CellOverlay {
       typed !== null
         ? typed
         : stated !== null
-          ? `=${localized(input!)}`
-          : spell(value!);
+          ? `=${this.sheet.page.values.localized(input!)}`
+          : this.sheet.page.values.spell(value!);
     this.opened = typed === null ? this.overlay.value : null;
     // in the page first, so `place` can measure the lines it holds
-    document.body.appendChild(this.overlay);
+    this.sheet.page.context.root.appendChild(this.overlay);
     this.place(cell);
     this.overlay.addEventListener("keydown", (event) => {
       this.key(event);
@@ -145,7 +143,7 @@ export class CellOverlay {
       this.finish();
     });
     this.overlay.focus();
-    odr.editing.selectionMoved();
+    this.sheet.editing.selectionMoved();
     if (typed === null) {
       this.overlay.select();
     }
@@ -157,7 +155,7 @@ export class CellOverlay {
     this.given = null;
     this.overlay = null;
     this.editingAt = null;
-    odr.editing.selectionMoved();
+    this.sheet.editing.selectionMoved();
     if (input !== null) {
       input.remove();
     }
@@ -218,9 +216,9 @@ export class CellOverlay {
     const text = this.overlay!.value;
     const at = this.editingAt!;
     if (text.charAt(0) !== "=") {
-      return parse(text);
+      return this.sheet.page.values.parse(text);
     }
-    if (odr.editing.scope() === "paragraph") {
+    if (this.sheet.editing.scope() === "paragraph") {
       refused("outOfScope", at.column, at.row);
       return null;
     }
@@ -229,7 +227,9 @@ export class CellOverlay {
       refused("formulaInput", at.column, at.row);
       return null;
     }
-    const expression = evaluator.toFile(delocalized(text.slice(1)));
+    const expression = evaluator.toFile(
+      this.sheet.page.values.delocalized(text.slice(1)),
+    );
     if (expression === null) {
       refused("formulaInvalid", at.column, at.row);
       return null;

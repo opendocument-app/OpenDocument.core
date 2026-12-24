@@ -1,11 +1,9 @@
 // Writing a value or a formula into a cell, and the locks that refuse one.
 
 import type { EditRefusedReason } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { CellValue, MadeCells, Op, SelectedCell } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formulas } from "./formulas.ts";
-import { noted } from "./log.ts";
 import type { SheetLog, Step } from "./log.ts";
 import { setAttribute } from "./styles.ts";
 import { formulaOf, fromValue, same } from "./values.ts";
@@ -43,7 +41,7 @@ export class Cells {
   /// Whether the cell at (@p column, @p row) refuses a write, which is also
   /// what tells the host.
   refuseAt(column: number, row: number) {
-    if (!odr.editing.isEditable()) {
+    if (!this.sheet.editing.isEditable()) {
       this.sheet.refuse("readOnly", column, row);
       return true;
     }
@@ -142,7 +140,7 @@ export class Cells {
     if (!apply(formula, shown, undefined)) {
       return null;
     }
-    const op = noted(
+    const op = this.log.noted(
       {
         op: "setCell",
         sheet: this.sheet.index,

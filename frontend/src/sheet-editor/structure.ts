@@ -1,9 +1,7 @@
 // Inserting and deleting rows and columns.
 
-import { odr } from "../odr.ts";
 import type { ColumnSlice, Op, Refusal, RowRun, TakenRows } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
-import { captureFormulas } from "./editors.ts";
 import type { Formulas } from "./formulas.ts";
 import type { SheetLog } from "./log.ts";
 import type { Axis } from "./ops.ts";
@@ -35,7 +33,7 @@ export class Structure {
   /// Inserts as many rows as the selection spans, `above` it or `below` it.
   insertRows(where?: "above" | "below") {
     if (where !== undefined && where !== "above" && where !== "below") {
-      odr.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
+      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
       return false;
     }
     return this.edit("row", true, where === "below");
@@ -45,7 +43,7 @@ export class Structure {
   /// of it.
   insertColumns(where?: "left" | "right") {
     if (where !== undefined && where !== "left" && where !== "right") {
-      odr.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
+      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
       return false;
     }
     return this.edit("column", true, where === "right");
@@ -55,11 +53,11 @@ export class Structure {
   /// after the selection. Captures formulas before the first structural edit.
   edit(axis: Axis, insert: boolean, after: boolean) {
     this.overlay.finish();
-    if (!odr.editing.isEnabled()) {
+    if (!this.sheet.editing.isEnabled()) {
       return false;
     }
-    if (!odr.editing.isEditable()) {
-      odr.editing.refuse("readOnly", { sheet: this.sheet.index });
+    if (!this.sheet.editing.isEditable()) {
+      this.sheet.editing.refuse("readOnly", { sheet: this.sheet.index });
       return false;
     }
     this.formulas.readersOf();
@@ -104,7 +102,7 @@ export class Structure {
     ) {
       const detail: Refusal = { sheet: this.sheet.index };
       detail[axis] = index;
-      odr.editing.refuse("unsupportedEdit", detail);
+      this.sheet.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     this.selection.report(true);
@@ -132,7 +130,7 @@ export class Structure {
     runs: RowRun[],
     after?: boolean,
   ) {
-    captureFormulas();
+    this.sheet.page.editors.captureFormulas();
     const index = runs[0].index;
     const count = runs[0].count;
     let taken: ColumnSlice | TakenRows[] | HTMLTableRowElement[] | null;

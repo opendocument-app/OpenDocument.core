@@ -1,27 +1,15 @@
 // The log of one sheet: its steps on the history all sheets share.
 
-import { odr } from "../odr.ts";
 import type { Op } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
-import { repaintAll } from "./editors.ts";
 import { coalesced } from "./ops.ts";
 import type { WrittenFormula } from "./readers.ts";
-import { record, shared } from "./shared.ts";
 
 /// A change already on the page.
 export interface Step {
   op: Op;
   undo(): void;
   redo(): void;
-}
-
-/// @p op, noted as partial unless its `from` is the @p whole of what it
-/// replaced.
-export function noted(op: Op, whole: boolean) {
-  if (!whole) {
-    shared.partial.add(op);
-  }
-  return op;
 }
 
 export class SheetLog {
@@ -36,14 +24,27 @@ export class SheetLog {
     this.replay = replay;
   }
 
+  /// @p op, noted as partial unless its `from` is the @p whole of what it
+  /// replaced.
+  noted(op: Op, whole: boolean) {
+    if (!whole) {
+      this.sheet.page.history.partial.add(op);
+    }
+    return op;
+  }
+
   /// This sheet's operations and the other sheets' reference moves, folded.
   coalesced() {
-    return coalesced(shared.history, this.sheet.table, this.written);
+    return coalesced(
+      this.sheet.page.history.entries,
+      this.sheet.table,
+      this.written,
+    );
   }
 
   /// Joins what is already on the page to the log as one entry.
   add(ops: Op[], undo: () => void, redo: () => void) {
-    record({
+    this.sheet.page.history.record({
       sheet: this.sheet.index,
       table: this.sheet.table,
       replay: this.replay,
@@ -56,8 +57,8 @@ export class SheetLog {
   /// As `add`, for ops a formula may read or move with.
   addOps(ops: Op[], undo: () => void, redo: () => void) {
     this.add(ops, undo, redo);
-    repaintAll();
-    odr.editing.changed();
+    this.sheet.page.editors.repaintAll();
+    this.sheet.editing.changed();
   }
 
   /// Joins @p steps, already on the page, to the log as one.

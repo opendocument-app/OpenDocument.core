@@ -2,7 +2,6 @@
 // theme shows for it.
 
 import type { FormatStyle } from "../../page-api";
-import { odr } from "../odr.ts";
 
 export type SheetToggle = "bold" | "italic" | "underline" | "strikethrough";
 
@@ -194,9 +193,9 @@ export function styleOf(cell: HTMLElement): CellStyle {
 
 /// The colour each interned cell style states, by its class, which
 /// `StyleRegistry` writes as `.c0.c0.c0`.
-export function internedColors() {
+export function internedColors(within: Element) {
   const colors = new Map<string, string>();
-  document.querySelectorAll("style").forEach((element) => {
+  within.querySelectorAll("style").forEach((element) => {
     // old WebViews give some elements no sheet
     if (element.sheet === null) {
       return;
@@ -253,7 +252,11 @@ export function restore(shot: StyledNode[]) {
 /// Writes @p style onto the cell as the renderer would: the cell and every
 /// run in it take the text keys, the blocks take the lines and the
 /// alignment, and a fill carries the colour the dark sheet paints.
-export function paintCell(cell: HTMLElement, style: FormatStyle) {
+export function paintCell(
+  cell: HTMLElement,
+  style: FormatStyle,
+  automaticColor: (node: Element) => string,
+) {
   const texts = [cell].concat(
     Array.from(cell.querySelectorAll<HTMLElement>("x-p,x-s")),
   );
@@ -269,7 +272,7 @@ export function paintCell(cell: HTMLElement, style: FormatStyle) {
     }
     if (style.color !== undefined) {
       node.style.color =
-        style.color === null ? odr.editing.automaticColor(node) : style.color;
+        style.color === null ? automaticColor(node) : style.color;
     }
     if (style.size !== undefined) {
       node.style.fontSize = style.size;

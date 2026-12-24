@@ -2,7 +2,6 @@
 // log, and shown with what they compute, or as stale.
 
 import type { CellPosition } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { CellValue } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import { evaluate } from "./evaluation.ts";
@@ -48,8 +47,11 @@ export class Formulas {
     }
     if (this.loading === null) {
       // one evaluator for every sheet of the page, and for the stream
-      this.loading = odr.editing.module()!.then(
+      this.loading = this.sheet.editing.module()!.then(
         (module) => {
+          if (this.sheet.page.context.ended) {
+            return false;
+          }
           // nothing is computed yet, so the cells show what the file wrote
           evaluator.loaded(module, this.shownBooleanWords());
           this.repaint();
@@ -172,6 +174,11 @@ export class Formulas {
     });
   }
 
+  clearStale() {
+    this.stale.forEach((cell) => cell.classList.remove("odr-sheet-stale"));
+    this.stale = [];
+  }
+
   /// The marks follow the log, not the last write, so an undo takes back what
   /// it made stale and a save clears them with the log. A formula cell
   /// reading a marked one is marked too. Where the page computes, a marked
@@ -181,10 +188,7 @@ export class Formulas {
     const entries = this.moved(ops);
     markDependents(entries);
 
-    for (let j = 0; j < this.stale.length; ++j) {
-      this.stale[j].classList.remove("odr-sheet-stale");
-    }
-    this.stale = [];
+    this.clearStale();
 
     const marked = entries.filter((entry) => entry.marked);
     if (marked.length > 0) {
@@ -201,7 +205,8 @@ export class Formulas {
       }
     });
     // the `paragraph` scope leaves the results to the save
-    const evaluator = odr.editing.scope() !== "paragraph" ? this.ready() : null;
+    const evaluator =
+      this.sheet.editing.scope() !== "paragraph" ? this.ready() : null;
     // the results go in after every cell is computed, so none reads another
     // one's new text
     let answers: ReturnType<typeof evaluate> = new Map();
@@ -250,7 +255,7 @@ export class Formulas {
     const key = cells.map((at) => `${at.column}:${at.row}`).join(" ");
     if (key !== this.staleKey) {
       this.staleKey = key;
-      odr.editing.stale({ sheet: this.sheet.index, cells });
+      this.sheet.editing.stale({ sheet: this.sheet.index, cells });
     }
   }
 }

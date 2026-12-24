@@ -1,7 +1,6 @@
 // The keys and clicks of a sheet, and the policy a host sets for them.
 
 import type { CellPosition, SheetOptions } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { Cells } from "./cells.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formatting } from "./formatting.ts";
@@ -46,15 +45,17 @@ export class Gestures {
     this.overlay = overlay;
     this.formatting = formatting;
     this.structure = structure;
-    const onClick = document.body.getAttribute("data-odr-sheet-edit-on-click");
+    const context = sheet.page.context;
+    const onClick = context.root.getAttribute("data-odr-sheet-edit-on-click");
     this.options = {
       editOnClick: onClick === null ? null : onClick === "true",
       // the empty grid past the content, which `spreadsheet` draws
       grid: sheet.api.hasGrid(),
     };
 
-    if (odr.takesKeys("navigation")) {
-      document.addEventListener(
+    if (context.takesKeys("navigation")) {
+      context.listen(
+        document,
         "keydown",
         (event) => {
           this.pinnedKey(event);
@@ -63,23 +64,26 @@ export class Gestures {
       );
     }
     // `spreadsheet` moves the pin; a move past the cut is refused here
-    sheet.table.addEventListener("odr-sheet-move-refused", (event) => {
-      if (odr.editing.isEnabled()) {
-        const at = (event as CustomEvent<CellPosition>).detail;
+    context.listen(sheet.table, "odr-sheet-move-refused", (event) => {
+      if (this.sheet.editing.isEnabled()) {
+        const at = event.detail;
         sheet.refuseCut(at.column, at.row);
       }
     });
-    sheet.table.addEventListener("dblclick", (event) => {
-      const at = odr.editing.isEnabled() ? this.targetPosition(event) : null;
+    context.listen(sheet.table, "dblclick", (event) => {
+      const at = this.sheet.editing.isEnabled()
+        ? this.targetPosition(event)
+        : null;
       if (at !== null) {
         overlay.edit(at.column, at.row, null);
       }
     });
-    sheet.table.addEventListener("click", (event) => {
+    context.listen(sheet.table, "click", (event) => {
       this.click(event);
     });
-    if (odr.takesKeys("shortcuts")) {
-      document.addEventListener(
+    if (context.takesKeys("shortcuts")) {
+      context.listen(
+        document,
         "keydown",
         (event) => {
           this.chordKey(event);
@@ -118,7 +122,7 @@ export class Gestures {
   /// these never reach the pin and the sort beneath. The chord is `odr.editing`'s.
   private pinnedKey(event: KeyboardEvent) {
     if (
-      !odr.editing.isEnabled() ||
+      !this.sheet.editing.isEnabled() ||
       this.overlay.isOpen() ||
       event.ctrlKey ||
       event.metaKey ||
@@ -136,7 +140,7 @@ export class Gestures {
     // a pinned header names no one cell
     if (
       (at.column === null || at.row === null) &&
-      (!clears || odr.editing.scope() === "paragraph")
+      (!clears || this.sheet.editing.scope() === "paragraph")
     ) {
       return;
     }
@@ -144,7 +148,7 @@ export class Gestures {
     if (event.key === "Enter" || event.key === "F2") {
       this.overlay.edit(at.column!, at.row!, null);
     } else if (clears) {
-      if (odr.editing.scope() === "paragraph") {
+      if (this.sheet.editing.scope() === "paragraph") {
         if (!this.cells.refuseAt(at.column!, at.row!)) {
           this.cells.write(at.column!, at.row!, { type: "empty" });
         }
@@ -163,7 +167,7 @@ export class Gestures {
   /// The formatting chords, where the config gives the scripts the shortcuts.
   private chordKey(event: KeyboardEvent) {
     if (
-      !odr.editing.isEnabled() ||
+      !this.sheet.editing.isEnabled() ||
       this.overlay.isOpen() ||
       event.altKey ||
       !(event.ctrlKey || event.metaKey) ||
@@ -225,7 +229,9 @@ export class Gestures {
   // click spans a selection and opens nothing.
   private click(event: MouseEvent) {
     const at =
-      odr.editing.isEnabled() && !this.overlay.isOpen() && !event.shiftKey
+      this.sheet.editing.isEnabled() &&
+      !this.overlay.isOpen() &&
+      !event.shiftKey
         ? this.targetPosition(event)
         : null;
     if (at === null) {
