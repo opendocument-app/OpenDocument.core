@@ -489,6 +489,7 @@ render(const Document &document, const HtmlConfig &config, const Logger &logger,
   // One prefix, so no name can be read as another's.
   StyleRegistry styles(StyleRegistry::Rank::replaces_inline,
                        StyleRegistry::Digits::base36);
+  styles.set_suffix(config.name_suffix);
   WritingState head_state(out, config, resources, logger, &styles);
   head_state.set_direction(document_direction(document));
   head_state.set_document_editable(document.is_editable());

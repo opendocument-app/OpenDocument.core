@@ -459,7 +459,7 @@ std::string local_font_sources(const std::string_view css_family,
 class SubstituteFontFaces {
 public:
   /// @p suffix ends every face name, as `StyleRegistry::set_suffix` does.
-  explicit SubstituteFontFaces(std::string suffix = {})
+  explicit SubstituteFontFaces(std::string suffix)
       : m_suffix{std::move(suffix)} {}
 
   /// The `font-family:...` (plus weight/style) declaration for `substitute`,
@@ -737,10 +737,12 @@ std::string svg_image_fragment(const pdf::ImageElement &image,
 
 /// Shared bookkeeping for the per-page `<defs>` registries below: a
 /// signature->id cache deduplicating repeated definitions plus the accumulated
-/// `<defs>` markup. Ids are namespaced per page as `<prefix><page>_<n>`.
+/// `<defs>` markup. Ids are namespaced per page as `<prefix><page>_<n>`, with
+/// `HtmlConfig::name_suffix` after.
 class DefsRegistry {
 public:
-  explicit DefsRegistry(const std::uint32_t page) : m_page{page} {}
+  DefsRegistry(const std::uint32_t page, std::string suffix)
+      : m_page{page}, m_suffix{std::move(suffix)} {}
 
   [[nodiscard]] std::string defs() const { return m_defs.str(); }
 
@@ -755,7 +757,7 @@ protected:
     const auto [it, inserted] = m_id_by_signature.try_emplace(signature);
     if (inserted) {
       it->second = std::string(prefix) + std::to_string(m_page) + "_" +
-                   std::to_string(++m_count);
+                   std::to_string(++m_count) + m_suffix;
     }
     return {it->second, inserted};
   }
@@ -764,6 +766,7 @@ protected:
 
 private:
   std::uint32_t m_page;
+  std::string m_suffix;
   std::uint32_t m_count{0};
   std::unordered_map<std::string, std::string> m_id_by_signature;
 };
@@ -777,8 +780,10 @@ public:
   /// The `@font-face` family a font's glyphs are drawn in, "" for none.
   using FontFamily = std::function<std::string(const pdf::Font &)>;
 
-  ClipRegistry(const std::uint32_t page, FontFamily font_family)
-      : DefsRegistry(page), m_font_family{std::move(font_family)} {}
+  ClipRegistry(const std::uint32_t page, std::string suffix,
+               FontFamily font_family)
+      : DefsRegistry(page, std::move(suffix)),
+        m_font_family{std::move(font_family)} {}
 
   /// The clipPath id to reference on a path painted under `clip`, registering
   /// any not-yet-seen regions. Empty when `clip` is empty (unclipped).
@@ -1842,7 +1847,8 @@ public:
     // and one file for the whole service
     const bool loads = !later.empty() || fragment;
     const std::string suffix =
-        fragment ? "_" + std::to_string(first_page_number) : std::string();
+        (fragment ? "_" + std::to_string(first_page_number) : std::string()) +
+        config().name_suffix;
     // a fragment's resources are written by nobody, so it carries its images
     HtmlConfig fragment_config = config();
     fragment_config.resource_locator = [](const odr::HtmlResource &,
@@ -1912,16 +1918,19 @@ public:
 
     // Strips a trailing `wN` (width) token so a merged selection run's width
     // can be re-declared. At most one is ever attached.
-    const auto strip_width_class = [](std::string &classes) {
+    const auto strip_width_class = [&suffix](std::string &classes) {
       const std::size_t pos = classes.rfind(' ');
       if (pos == std::string::npos) {
         return;
       }
-      const std::string_view tail(classes.data() + pos + 1,
-                                  classes.size() - pos - 1);
+      std::string_view tail(classes.data() + pos + 1, classes.size() - pos - 1);
+      if (!tail.ends_with(suffix)) {
+        return;
+      }
+      tail.remove_suffix(suffix.size());
       if (tail.size() > 1 && tail.front() == 'w' &&
           std::ranges::all_of(tail.substr(1), [](const char c) {
-            return std::isdigit(static_cast<unsigned char>(c)) != 0 || c == '_';
+            return std::isdigit(static_cast<unsigned char>(c)) != 0;
           })) {
         classes.resize(pos);
       }
@@ -1950,10 +1959,11 @@ public:
       // are rendered apart, by its number
       const auto defs_page =
           static_cast<std::uint32_t>(loads ? page_index + 1 : pages_out.size());
-      ClipRegistry clips(defs_page, clip_font_family);
-      GradientRegistry gradients(defs_page);
-      PatternRegistry patterns(defs_page);
-      MaskRegistry masks(defs_page);
+      const std::string &name_suffix = config().name_suffix;
+      ClipRegistry clips(defs_page, name_suffix, clip_font_family);
+      GradientRegistry gradients(defs_page, name_suffix);
+      PatternRegistry patterns(defs_page, name_suffix);
+      MaskRegistry masks(defs_page, name_suffix);
 
       /// index of the open VisLineOut in vis_items, -1 = none
       std::int32_t vis_cur_line = -1;
@@ -2613,8 +2623,9 @@ public:
 
     std::uint32_t family_count = 0;
     std::string font_faces;
-    std::string font_styles;              // ".fvN{...}" / ".fnN{...}"
-    SubstituteFontFaces substitute_faces; // metric-overriding `.odr-sN` faces
+    std::string font_styles; // ".fvN{...}" / ".fnN{...}"
+    // metric-overriding `.odr-sN` faces
+    SubstituteFontFaces substitute_faces(config().name_suffix);
     std::vector<const pdf::Font *> accepted_fonts;
     // Per-font, per-uchar, per-glyph occurrence count (pre-pass).
     // Indexed by font_index - 1.
@@ -2640,6 +2651,7 @@ public:
         [&](const pdf::Font &font) { return face_name(font_family(&font)); };
 
     StyleRegistry styles(StyleRegistry::Rank::plain);
+    styles.set_suffix(config().name_suffix);
     const auto add_class = [&styles](std::string &classes,
                                      const std::string &prefix,
                                      std::string declaration) {
@@ -2725,11 +2737,12 @@ public:
       page_out.links =
           collect_page_links(page, to_box, link_resolver, page_href, config());
 
-      ClipRegistry clips(static_cast<std::uint32_t>(pages_out.size()),
-                         clip_font_family);
-      GradientRegistry gradients(static_cast<std::uint32_t>(pages_out.size()));
-      PatternRegistry patterns(static_cast<std::uint32_t>(pages_out.size()));
-      MaskRegistry masks(static_cast<std::uint32_t>(pages_out.size()));
+      const auto defs_page = static_cast<std::uint32_t>(pages_out.size());
+      const std::string &name_suffix = config().name_suffix;
+      ClipRegistry clips(defs_page, name_suffix, clip_font_family);
+      GradientRegistry gradients(defs_page, name_suffix);
+      PatternRegistry patterns(defs_page, name_suffix);
+      MaskRegistry masks(defs_page, name_suffix);
 
       std::int32_t cur_line = -1;
       std::string cur_flow_key;
@@ -3511,16 +3524,16 @@ public:
 
   /// The `fvN`/`fnN` class for `font` (visible/invisible), marking it used in
   /// `font_class_used` so the post-pass emits the corresponding rule.
-  static std::string
-  font_class(std::vector<std::array<bool, 2>> &font_class_used,
-             const std::uint32_t font, const bool inv) {
+  std::string font_class(std::vector<std::array<bool, 2>> &font_class_used,
+                         const std::uint32_t font, const bool inv) const {
     font_class_used[font - 1][inv ? 1 : 0] = true;
-    return (inv ? "fn" : "fv") + std::to_string(font);
+    return (inv ? "fn" : "fv") + std::to_string(font) + config().name_suffix;
   }
 
   /// The `@font-face` family of the 1-based font `index`, "" for 0.
-  static std::string face_name(const std::uint32_t index) {
-    return index == 0 ? std::string() : "odr-f" + std::to_string(index);
+  [[nodiscard]] std::string face_name(const std::uint32_t index) const {
+    return index == 0 ? std::string()
+                      : "odr-f" + std::to_string(index) + config().name_suffix;
   }
 
   /// `font`'s embedded program re-encoded, with `extra_unicode`'s cmap
@@ -3545,17 +3558,17 @@ public:
   /// Appends `font`'s `@font-face` plus the `.fvN`/`.fnN` rules `class_used`
   /// says are needed. The face reads its program from @p file where that is
   /// given, and carries it inline else.
-  static void write_font_face(const pdf::Font &font, const std::uint32_t index,
-                              std::map<char32_t, std::uint16_t> extra_unicode,
-                              const std::array<bool, 2> &class_used,
-                              std::string &font_faces, std::string &font_styles,
-                              const std::optional<std::string> &file = {}) {
+  void write_font_face(const pdf::Font &font, const std::uint32_t index,
+                       std::map<char32_t, std::uint16_t> extra_unicode,
+                       const std::array<bool, 2> &class_used,
+                       std::string &font_faces, std::string &font_styles,
+                       const std::optional<std::string> &file = {}) const {
     const std::string url =
         file.has_value()
             ? *file
             : file_to_url(reencoded_font(font, std::move(extra_unicode)),
                           "font/ttf");
-    const std::string n = std::to_string(index + 1);
+    const std::string n = std::to_string(index + 1) + config().name_suffix;
     // The overrides sum to one em, so `line-height:1` puts the baseline at
     // exactly the `ascent_em` a run's `top` is derived from.
     const double ascent = ascent_em(&font);

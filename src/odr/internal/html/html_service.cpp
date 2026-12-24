@@ -6,11 +6,23 @@
 #include <odr/exceptions.hpp>
 
 #include <algorithm>
+#include <stdexcept>
+#include <string_view>
 
 namespace odr::internal::html {
 
 HtmlService::HtmlService(HtmlConfig config, const Logger &logger)
-    : m_config{std::move(config)}, m_logger{logger} {}
+    : m_config{std::move(config)}, m_logger{logger} {
+  // the `-` keeps `c1` with `11` apart from `c11` with `1`
+  if (const std::string_view suffix = m_config.name_suffix;
+      !suffix.empty() &&
+      (suffix.front() != '-' || !std::ranges::all_of(suffix, [](const char c) {
+         return util::string::is_ascii_letter_or_digit(c) || c == '-' ||
+                c == '_';
+       }))) {
+    throw std::invalid_argument("not a name suffix: " + m_config.name_suffix);
+  }
+}
 
 const HtmlConfig &HtmlService::config() const { return m_config; }
 

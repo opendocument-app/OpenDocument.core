@@ -490,6 +490,14 @@ final class HtmlTests: XCTestCase {
       config.hostMessageHandler, "webkit.messageHandlers.odr.postMessage")
   }
 
+  func testNameSuffixRoundTrips() {
+    let config = HtmlConfig()
+    XCTAssertEqual(config.nameSuffix, "")
+
+    config.nameSuffix = "-a"
+    XCTAssertEqual(config.nameSuffix, "-a")
+  }
+
   func testBringOfflineWritesFiles() throws {
     let output = try temporaryDirectory()
     let html = try service().bringOffline(to: output)

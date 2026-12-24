@@ -251,6 +251,11 @@ NS_SWIFT_NAME(HtmlConfig)
 /// set side raises the inset the view already has, never lowers it.
 @property(nonatomic, strong) ODRDirectionalMeasure *minContentMargin;
 
+/// Ends the class names, the ids and the pdf fonts the renderer makes up, so
+/// that views of several files fit into one page. A `-`, then letters, digits,
+/// `-` and `_`.
+@property(nonatomic, copy) NSString *nameSuffix;
+
 @property(nonatomic) BOOL formatHtml;
 /// Repeated `htmlIndentString` per nesting level; 0 disables indentation.
 @property(nonatomic) uint8_t htmlIndent;

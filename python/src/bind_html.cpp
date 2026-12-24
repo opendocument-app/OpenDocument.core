@@ -172,6 +172,7 @@ void odr_python::bind_html(py::module_ &m) {
       .def_readwrite("lazy_layout", &odr::HtmlConfig::lazy_layout)
       .def_readwrite("lazy_loading", &odr::HtmlConfig::lazy_loading)
       .def_readwrite("min_content_margin", &odr::HtmlConfig::min_content_margin)
+      .def_readwrite("name_suffix", &odr::HtmlConfig::name_suffix)
       .def_readwrite("format_html", &odr::HtmlConfig::format_html)
       .def_readwrite("html_indent", &odr::HtmlConfig::html_indent)
       .def_readwrite("html_indent_string", &odr::HtmlConfig::html_indent_string)
