@@ -8,6 +8,7 @@
       .odr-pagination-body { height: 200px; }
       .odr-page p { margin: 0; line-height: 20px; }
       [hidden] { display: none; }
+      [data-odr-pagination="true"]:not(.odr-pagination-shown) { visibility: hidden; }
     </style>
     <script>
       window.odr = { autoStart: false };
@@ -63,9 +64,13 @@
         var source = restored.querySelector(".odr-pagination-original");
         check("shows the source again", !source.hidden && !source.hasAttribute("aria-hidden") &&
           restored.querySelector(".odr-pagination-column") === null);
+        check("at once", getComputedStyle(source.querySelector("p")).visibility === "visible");
         check("with its ids", source.querySelectorAll("[id]").length === 40);
-        check("and no state left", restored.firstElementChild.className === "" &&
+        check("and no state left", restored.firstElementChild.className === "odr-pagination-shown" &&
           !restored.firstElementChild.hasAttribute("aria-busy"), restored.firstElementChild.className);
+        context = create(restored);
+        check("opens hidden again", getComputedStyle(restored.firstElementChild).visibility === "hidden");
+        context.destroy();
         restored.remove();
 
         var one = text("b");

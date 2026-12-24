@@ -221,12 +221,14 @@ class SourceView extends Installed {
     if (!this.active()) return element;
     const id = element.getAttribute("data-odr-id");
     return (
-      Array.from(this.context.findAll(`[data-odr-source-id="${id}"]`)).find(
-        (n) =>
-          this.mappings.has(n) &&
-          this.mappings.get(n)!.source === element &&
-          !n.closest(".odr-pagination-pending"),
-      ) || null
+      this.context
+        .findAll(`[data-odr-source-id="${id}"]`)
+        .find(
+          (n) =>
+            this.mappings.has(n) &&
+            this.mappings.get(n)!.source === element &&
+            !n.closest(".odr-pagination-pending"),
+        ) || null
     );
   };
 
@@ -350,18 +352,18 @@ class SourceView extends Installed {
     end: number,
   ): boolean => {
     const id = run.getAttribute("data-odr-id");
-    const view = Array.from(
-      this.context.findAll(`x-s[data-odr-source-id="${id}"]`),
-    ).find((n) => {
-      const record = this.mappings.get(n);
-      return (
-        record &&
-        record.source === run &&
-        record.start <= start &&
-        record.end >= end &&
-        !n.closest(".odr-pagination-pending")
-      );
-    });
+    const view = this.context
+      .findAll(`x-s[data-odr-source-id="${id}"]`)
+      .find((n) => {
+        const record = this.mappings.get(n);
+        return (
+          record &&
+          record.source === run &&
+          record.start <= start &&
+          record.end >= end &&
+          !n.closest(".odr-pagination-pending")
+        );
+      });
     if (!view) return false;
     const from = this.mappings.get(view)!.start;
     const r = range(textMap(view), start - from, end - from);

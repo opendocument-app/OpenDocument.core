@@ -128,9 +128,13 @@ export class Pagination extends Installed {
     this.passes.pause();
     this.column.remove();
     this.root.classList.remove(
-      "odr-pagination-shown",
       "odr-pagination-borders",
       "odr-pagination-animate",
+    );
+    // the stylesheet hides a text that is to be paginated until it has this
+    this.root.classList.toggle(
+      "odr-pagination-shown",
+      this.root.getAttribute("data-odr-pagination") === "true",
     );
   }
 
@@ -144,6 +148,7 @@ export class Pagination extends Installed {
     this.pending.className = "odr-pagination-pending";
     this.column.appendChild(this.pending);
     this.root.insertBefore(this.column, this.original);
+    this.root.classList.remove("odr-pagination-shown");
     this.flow.opening = this.options.enabled;
     this.flow.wasColumn = this.root.classList.contains("odr-pages");
     this.flow.wasBackdrop =
@@ -189,6 +194,4 @@ export class Pagination extends Installed {
       }
     };
   }
-
-  // STARTS: calls
 }
