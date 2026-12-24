@@ -191,12 +191,12 @@
       odr.onEditRefused = function (event) {
         refusals.push(event.reason + " " + event.code + " at " + event.column + "," + event.row);
       };
-      check("a locked cell is found through it", odr.editing.lockAt(2, 1) === "formula");
-      check("a plain one carries no lock", odr.editing.lockAt(1, 2) === null);
-      check("editing a locked cell is refused", odr.editing.refuseAt(2, 1) === true);
-      check("a plain cell is not", odr.editing.refuseAt(1, 2) === false);
+      check("a locked cell is found through it", odrFrontend.home.parts.editing.lockAt(2, 1) === "formula");
+      check("a plain one carries no lock", odrFrontend.home.parts.editing.lockAt(1, 2) === null);
+      check("editing a locked cell is refused", odrFrontend.home.parts.editing.refuseAt(2, 1) === true);
+      check("a plain cell is not", odrFrontend.home.parts.editing.refuseAt(1, 2) === false);
       check("the refusal reached the host", refusals.length === 1 && refusals[0] === "formula 1002 at 2,1");
-      odr.editing.refuseAt(2, 1);
+      odrFrontend.home.parts.editing.refuseAt(2, 1);
       check("and the same one again is dropped", refusals.length === 1);
     </script>
   </body>

@@ -198,7 +198,7 @@ export class Turns extends Part<Viewport> {
         return;
       }
       const selection = window.getSelection()!;
-      const at = this.api.documentView!.sourcePoint(
+      const at = this.parts.documentView!.sourcePoint(
         selection.focusNode,
         selection.focusOffset,
       );

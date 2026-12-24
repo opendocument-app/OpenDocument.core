@@ -39,7 +39,7 @@ export class SheetMarkup {
     chunk.appendChild(this.cloneColumns());
     chunk.appendChild(document.createElement("tbody"));
     this.table.insertBefore(chunk, this.below);
-    const chunks = this.context.api.chunks;
+    const chunks = this.context.parts.chunks;
     if (chunks !== undefined) {
       chunks.observe(chunk);
     }

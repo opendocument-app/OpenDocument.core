@@ -48,7 +48,7 @@
           root: text("a"),
           // the ids went away and came back, behind the other attributes
           edited: true,
-          offers: ["documentView", "pagination", "setPage"],
+          offers: ["pagination", "setPage"],
           use: async function (api, root) {
             var state = await laidOut(api);
             check("lays the text out", state.pageCount > 1, state);

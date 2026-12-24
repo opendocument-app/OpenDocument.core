@@ -86,14 +86,14 @@ export class Gestures extends Part<TextEditor> {
       return false;
     }
     if (this.api.editing.scope() === "paragraph") {
-      this.api.editing.refuse("outOfScope", detail);
+      this.parts.editing.refuse("outOfScope", detail);
       return false;
     }
     if (
       insert !== undefined &&
       !this.owner.model.offers("data-odr-inserts", insert)
     ) {
-      this.api.editing.refuse("unsupportedEdit", detail);
+      this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     return true;

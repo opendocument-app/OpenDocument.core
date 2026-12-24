@@ -70,17 +70,21 @@ export class Place extends Part<ReadAloud> {
   /// paginated view, which holds all of the text and never changes for a
   /// relayout; else the page.
   rootOf() {
-    if (this.api.sheet !== undefined && this.api.sheet !== null) {
-      return this.sheetShown()!.table;
+    const sheet = this.sheetShown();
+    if (sheet !== null) {
+      return sheet.table;
     }
-    const view = this.api.documentView;
+    const view = this.parts.documentView;
     return view !== undefined && view.source ? view.source : this.context.root;
   }
 
   /// The sheet pinned, else the first in view, else the one `odr.sheet`
   /// names: in a continuous layout every sheet shows, one under the other.
   private sheetShown() {
-    const sheets = this.api.sheets || [];
+    if (this.parts.sheets === undefined) {
+      return null;
+    }
+    const sheets = this.parts.sheets.all;
     for (let i = 0; i < sheets.length; ++i) {
       if (sheets[i].pinned() !== null) {
         return sheets[i];
@@ -92,14 +96,15 @@ export class Place extends Part<ReadAloud> {
         return sheets[j];
       }
     }
-    return this.api.sheet;
+    return this.parts.sheets.current();
   }
 
   /// The node reading from the selection starts at: a sheet's pinned cell,
   /// or where the selection starts, in the source of a paginated view.
   selected(root: Element): Node | null {
-    if (this.api.sheet !== undefined && this.api.sheet !== null) {
-      const pin = this.sheetShown()!.pinned();
+    const sheet = this.sheetShown();
+    if (sheet !== null) {
+      const pin = sheet.pinned();
       let cell: HTMLElement | null = pin === null ? null : pin.cell;
       if (cell !== null && hidden(cell)) {
         // a header, which is not read: a row's starts at its row, a column's
@@ -119,7 +124,7 @@ export class Place extends Part<ReadAloud> {
   }
 
   private inSource(root: Element, node: Node, offset: number) {
-    const view = this.api.documentView;
+    const view = this.parts.documentView;
     if (view !== undefined && view.active() && !view.source.contains(node)) {
       const point = view.sourceBoundary(view.sourcePoint(node, offset));
       if (point === null) {
@@ -140,7 +145,7 @@ export class Place extends Part<ReadAloud> {
   /// The first text in reading order that shows, or a chunk in view that has
   /// not loaded; else the page shown, else the first text after the view.
   firstInView(root: Element): Node | null {
-    const view = this.api.documentView;
+    const view = this.parts.documentView;
     const paginated =
       view !== undefined && view.active() && view.source === root;
     const port = viewport(root);

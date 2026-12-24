@@ -92,19 +92,19 @@ export class Presence extends Part<EditingMode> {
     return null;
   }
 
-  /// Hands every peer to `odr.highlight`, which asks the editor each time it
+  /// Hands every peer to `highlight.ts`, which asks the editor each time it
   /// draws where the selection shows: `{ranges, caret, boxes}`.
   private readonly drawPeers = () => {
     this.drawFrame = false;
     const editor = this.resolver();
-    if (this.api.highlight === undefined || editor === null) {
+    if (this.parts.highlight === undefined || editor === null) {
       return;
     }
     const keys: Record<string, boolean> = {};
     this.peers.forEach((peer) => {
       const key = `peer-${String(peer.client).replace(/[^0-9A-Za-z_-]/g, "_")}`;
       keys[key] = true;
-      this.api.highlight!.set(key, {
+      this.parts.highlight!.set(key, {
         color: peer.color,
         label: peer.name,
         where: JSON.stringify(peer.selection),
@@ -118,9 +118,9 @@ export class Presence extends Part<EditingMode> {
         },
       });
     });
-    this.api.highlight.keys().forEach((key) => {
+    this.parts.highlight.keys().forEach((key) => {
       if (/^peer-/.test(key) && !keys[key]) {
-        this.api.highlight!.remove(key);
+        this.parts.highlight!.remove(key);
       }
     });
     if (this.followed !== null && this.peers.has(this.followed)) {
@@ -136,8 +136,8 @@ export class Presence extends Part<EditingMode> {
     if (!shown) {
       return;
     }
-    if (shown.target && this.api.chunks !== undefined) {
-      this.api.chunks.show(shown.target);
+    if (shown.target && this.parts.chunks !== undefined) {
+      this.parts.chunks.show(shown.target);
       shown = editor.resolveSelection(peer.selection!)!;
     }
     const box = (shown.boxes || [])[0];

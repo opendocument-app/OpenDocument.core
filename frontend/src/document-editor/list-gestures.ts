@@ -182,7 +182,7 @@ export class ListGestures extends Part<TextEditor> {
       caret.run === null ||
       listOf(paragraph) !== null ||
       runsOf(paragraph)[0] !== caret.run ||
-      !this.api.takesKeys("shortcuts") ||
+      !this.context.takesKeys("shortcuts") ||
       !this.owner.model.offers("data-odr-formats", "list") ||
       this.api.editing.scope() === "paragraph"
     ) {

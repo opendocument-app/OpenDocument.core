@@ -90,7 +90,7 @@ export class TextEditor extends Installed {
   start() {
     this.context.own(() => this.frames.unmarkFrames());
     this.listen();
-    this.api.editing.attach({
+    this.parts.editing.attach({
       enable: () => {
         this.model.root.setAttribute("contenteditable", "true");
         this.frames.markFrames();
@@ -111,7 +111,7 @@ export class TextEditor extends Installed {
         if (this.history.undone.length > 0) {
           this.history.undone.length = 0;
           // a host shows whether there is a redo
-          this.api.editing.changed();
+          this.parts.editing.changed();
         }
       },
       applyRemote: this.remote.applyRemote,

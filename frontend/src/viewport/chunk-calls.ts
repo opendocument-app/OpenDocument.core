@@ -1,4 +1,4 @@
-// `odr.chunks`.
+// `odr.chunks`, and what the other bundles ask of the chunks.
 
 import type { ChunksLoadedDetail } from "../../page-api";
 import { Part } from "../lifecycle.ts";
@@ -27,13 +27,6 @@ export class ChunkCalls extends Part<Viewport> {
           },
         );
       },
-      // Lays out the chunk that holds @p element, so it can be measured and
-      // scrolled to, which no place held before undoes. Under `single`, its page
-      // becomes the one shown.
-      show: (element) => {
-        this.owner.seeker.interrupted();
-        this.owner.turns.showElement(element);
-      },
       // Loads the chunk @p element is, or is in, without showing it. Resolves
       // once its script has filled it, at once where there is nothing to load.
       load: (element) => {
@@ -57,8 +50,13 @@ export class ChunkCalls extends Part<Viewport> {
         );
       },
       text: this.owner.texts.keepTexts,
+    };
+    this.parts.chunks = {
+      show: (element) => {
+        this.owner.seeker.interrupted();
+        this.owner.turns.showElement(element);
+      },
       pending: this.owner.texts.pendingChunks,
-      // Watches a chunk that a script added, as the view writes them.
       observe: this.owner.chunks.observe,
     };
   }

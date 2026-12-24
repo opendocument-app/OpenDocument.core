@@ -438,7 +438,7 @@ class SourceView extends Installed {
 
   start() {
     this.context.own(() => this.observer.disconnect());
-    this.api.documentView = {
+    this.parts.documentView = {
       source: this.source,
       active: this.active,
       textMap,

@@ -115,7 +115,7 @@ export class Deleting extends Part<TextEditor> {
       return takingBreak(end, trailing);
     }
     const step = (run: Element, offset: number, by: number) => {
-      return this.api.editing.characterOffset(run.textContent, offset, by);
+      return this.parts.editing.characterOffset(run.textContent, offset, by);
     };
     if (direction < 0) {
       if (place.offset > 0) {

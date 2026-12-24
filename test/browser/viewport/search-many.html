@@ -13,7 +13,7 @@
       var chunk = document.getElementById("chunk");
       var latest;
       odr.onSearchChange = function (change) { latest = change; };
-      odr.chunks = {
+      odrFrontend.home.parts.chunks = {
         show: function () {},
         pending: function (then) {
           then([{ chunk: chunk, text: "x ".repeat(150000), folded: true }]);

@@ -22,7 +22,7 @@ const { chromium, firefox } = require(
         ([start, end]) => {
           const run = document.querySelector('[data-odr-id="1"]');
           document.body.focus();
-          odr.documentView.restore({
+          odrFrontend.home.parts.documentView.restore({
             anchor: { element: run, offset: start },
             focus: { element: run, offset: end },
           });
@@ -32,7 +32,9 @@ const { chromium, firefox } = require(
     }
     async function text() {
       const state = await page.evaluate(() => ({
-        source: odr.documentView.source.querySelector("x-p").textContent,
+        source:
+          odrFrontend.home.parts.documentView.source.querySelector("x-p")
+            .textContent,
         shown: Array.from(
           document.querySelectorAll('#projection [data-odr-source-id="1"]'),
         )
@@ -66,7 +68,7 @@ const { chromium, firefox } = require(
     assert.equal(await text(), initial);
     assert.deepEqual(
       await page.evaluate(() => {
-        const s = odr.documentView.capture();
+        const s = odrFrontend.home.parts.documentView.capture();
         return [s.anchor.offset, s.focus.offset];
       }),
       [14, 3],
@@ -82,7 +84,9 @@ const { chromium, firefox } = require(
     await page.keyboard.press("Enter");
     assert.equal(
       await page.evaluate(
-        () => odr.documentView.source.querySelectorAll("x-p").length,
+        () =>
+          odrFrontend.home.parts.documentView.source.querySelectorAll("x-p")
+            .length,
       ),
       3,
     );
@@ -114,7 +118,9 @@ const { chromium, firefox } = require(
       await page.evaluate(() => odr.editing.undo());
       assert.equal(await text(), initial);
       assert.equal(
-        await page.evaluate(() => odr.documentView.isComposing()),
+        await page.evaluate(() =>
+          odrFrontend.home.parts.documentView.isComposing(),
+        ),
         false,
       );
       console.log(
@@ -128,7 +134,8 @@ const { chromium, firefox } = require(
       ]) {
         await page.reload();
         await page.evaluate((mode) => {
-          const paragraph = odr.documentView.source.querySelector("x-p");
+          const paragraph =
+            odrFrontend.home.parts.documentView.source.querySelector("x-p");
           if (mode === "empty-run")
             paragraph.querySelector("x-s").textContent = "";
           if (mode === "empty-paragraph") paragraph.innerHTML = "<br>";
@@ -172,7 +179,9 @@ const { chromium, firefox } = require(
       for (const mode of ["whole-run", "whole-run-erased", "emptied-run"]) {
         await page.reload();
         await page.evaluate((mode) => {
-          odr.documentView.source.querySelector("x-p").innerHTML =
+          odrFrontend.home.parts.documentView.source.querySelector(
+            "x-p",
+          ).innerHTML =
             '<x-s data-odr-id="2">one</x-s><x-s data-odr-id="5">' +
             (mode === "emptied-run" ? "" : "two") +
             '</x-s><x-s data-odr-id="6">six</x-s>';
@@ -264,8 +273,9 @@ const { chromium, firefox } = require(
     assert.equal(
       await page.evaluate(
         () =>
-          odr.documentView.source.querySelector('[data-odr-id="4"]')
-            .textContent,
+          odrFrontend.home.parts.documentView.source.querySelector(
+            '[data-odr-id="4"]',
+          ).textContent,
       ),
       "Second paragraph",
     );

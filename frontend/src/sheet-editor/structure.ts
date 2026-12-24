@@ -53,10 +53,10 @@ export class Structure {
   /// after the selection. Captures formulas before the first structural edit.
   edit(axis: Axis, insert: boolean, after: boolean) {
     this.overlay.finish();
-    if (!this.sheet.editing.isEnabled()) {
+    if (!this.sheet.mode.isEnabled()) {
       return false;
     }
-    if (!this.sheet.editing.isEditable()) {
+    if (!this.sheet.mode.isEditable()) {
       this.sheet.editing.refuse("readOnly", { sheet: this.sheet.index });
       return false;
     }

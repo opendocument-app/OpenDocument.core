@@ -48,8 +48,8 @@ export class Formatting {
       pin.cell === null &&
       pin.column !== null &&
       pin.row !== null &&
-      this.sheet.editing.isEnabled() &&
-      this.sheet.editing.isEditable()
+      this.sheet.mode.isEnabled() &&
+      this.sheet.mode.isEditable()
     ) {
       made = this.sheet.api.materialize(pin.column, pin.row);
       if (made === null) {
@@ -127,10 +127,10 @@ export class Formatting {
   /// a value, not a style.
   private formatCells(style: FormatStyle) {
     this.overlay.finish();
-    if (!this.sheet.editing.isEnabled()) {
+    if (!this.sheet.mode.isEnabled()) {
       return false;
     }
-    if (!this.sheet.editing.isEditable()) {
+    if (!this.sheet.mode.isEditable()) {
       this.sheet.editing.refuse("readOnly", { sheet: this.sheet.index });
       return false;
     }

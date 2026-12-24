@@ -14,7 +14,7 @@ export class History extends Part<TextEditor> {
   // taking it back; `done` is what a save reads, `undone` what redo replays
   readonly done: Step[] = [];
   readonly undone: Step[] = [];
-  readonly sent = this.api.editing.sentLog(invertOp, (ops) =>
+  readonly sent = this.parts.editing.sentLog(invertOp, (ops) =>
     this.owner.remote.applyRemote(ops),
   );
 
@@ -32,7 +32,7 @@ export class History extends Part<TextEditor> {
     step.gesture = this.owner.state.gesture;
     this.done.push(step);
     this.undone.length = 0;
-    this.sent.remember(this.api.editing.submit(step.ops), step.ops, () => {
+    this.sent.remember(this.parts.editing.submit(step.ops), step.ops, () => {
       step.revert();
       this.done.splice(this.done.lastIndexOf(step), 1);
     });
@@ -108,7 +108,7 @@ export class History extends Part<TextEditor> {
       }
       const inverse = this.api.editing.isConnected() ? inverseOf(steps) : [];
       if (inverse === null) {
-        this.api.editing.refuse("unsupportedEdit", null);
+        this.parts.editing.refuse("unsupportedEdit", null);
         return false;
       }
       let step!: Step;
@@ -120,7 +120,7 @@ export class History extends Part<TextEditor> {
         this.takeBack(step);
         this.undone.push(step);
       }
-      this.sent.remember(this.api.editing.submit(inverse), inverse, () => {
+      this.sent.remember(this.parts.editing.submit(inverse), inverse, () => {
         for (let i = 0; i < steps.length; ++i) {
           this.applyAgain(steps[i]);
           this.undone.splice(this.undone.lastIndexOf(steps[i]), 1);
@@ -132,7 +132,7 @@ export class History extends Part<TextEditor> {
       } else {
         this.owner.model.restoreSelection(step.selectionBefore);
       }
-      this.api.editing.changed();
+      this.parts.editing.changed();
       this.owner.frames.markFrames();
       return true;
     });
@@ -154,7 +154,7 @@ export class History extends Part<TextEditor> {
       }
       const again = this.api.editing.isConnected() ? redoOf(steps) : [];
       if (again === null) {
-        this.api.editing.refuse("unsupportedEdit", null);
+        this.parts.editing.refuse("unsupportedEdit", null);
         return false;
       }
       let step!: Step;
@@ -166,7 +166,7 @@ export class History extends Part<TextEditor> {
         this.applyAgain(step);
         this.done.push(step);
       }
-      this.sent.remember(this.api.editing.submit(again), again, () => {
+      this.sent.remember(this.parts.editing.submit(again), again, () => {
         for (let i = steps.length - 1; i >= 0; --i) {
           this.takeBack(steps[i]);
           this.done.splice(this.done.lastIndexOf(steps[i]), 1);
@@ -174,7 +174,7 @@ export class History extends Part<TextEditor> {
         }
       });
       this.owner.model.restoreSelection(step.selectionAfter);
-      this.api.editing.changed();
+      this.parts.editing.changed();
       this.owner.frames.markFrames();
       return true;
     });

@@ -134,7 +134,7 @@ export class Streaming extends Part<EditingMode> {
       ahead: new Map(),
     };
     const connected = this.owner.connection.session;
-    const loading = this.api.editing.module();
+    const loading = this.parts.editing.module();
     if (loading !== null) {
       loading.then((instance) => {
         if (typeof instance.transform === "function") {

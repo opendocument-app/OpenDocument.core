@@ -13,9 +13,9 @@ What the renderer writes into its pages, embedded into the library.
 
 A script is modules, and defines a feature that a document installs:
 [`page-lifecycle.md`](../docs/design/page-lifecycle.md). State is in classes, and
-what a class starts it registers with its `Context`, which ends it. A script not
-converted yet ends in `start()` instead. `odr.ts` types `window.odr`, with what
-the bundles share on it beside the API.
+what a class starts it registers with its `Context`, which ends it. What the host
+calls goes on `context.api`, and what only the other bundles call on
+`context.parts`; `odr.ts` types both.
 
 esbuild drops the types without checking them. `npm run check` checks them,
 after `npm ci` here, and so does CI.
@@ -24,8 +24,8 @@ after `npm ci` here, and so does CI.
 later, which runs TypeScript as it is. That is why an import states the `.ts`.
 
 A bundle is one feature, and `src/odr/internal/html/frontend.cpp` decides which
-view gets which. Bundles share nothing but `window.odr`: what two of them import
-is in both.
+view gets which. Bundles share nothing but the `Context`: what two of them
+import is in both.
 
 `cmake/bundles.cmake` lists the scripts and the stylesheets and runs esbuild, a
 single program that needs no Node. It bundles, minifies, and rewrites syntax

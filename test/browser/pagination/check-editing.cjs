@@ -11,7 +11,9 @@ run(async ({ page, isChromium }) => {
     .find((frame) => frame.url().includes("demo-document"));
   await doc.waitForFunction(() => {
     const run = Array.from(
-      odr.documentView.source.querySelectorAll("x-s[data-odr-id]"),
+      odrFrontend.home.parts.documentView.source.querySelectorAll(
+        "x-s[data-odr-id]",
+      ),
     ).find((run) => run.textContent.length > 1000);
     return (
       run &&
@@ -23,7 +25,7 @@ run(async ({ page, isChromium }) => {
     );
   });
   const initial = await doc.evaluate(() => {
-    const view = odr.documentView;
+    const view = odrFrontend.home.parts.documentView;
     const run = Array.from(
       view.source.querySelectorAll("x-s[data-odr-id]"),
     ).find((run) => run.textContent.length > 1000);
@@ -43,7 +45,7 @@ run(async ({ page, isChromium }) => {
     return { text: run.textContent, offset };
   });
   await doc.evaluate(() => {
-    const view = odr.documentView;
+    const view = odrFrontend.home.parts.documentView;
     const fragment = document.querySelectorAll(
       '.odr-pagination-body [data-odr-source-id="' +
         testRun.getAttribute("data-odr-id") +
@@ -58,7 +60,9 @@ run(async ({ page, isChromium }) => {
   });
   await page.keyboard.press("ArrowRight");
   assert.equal(
-    await doc.evaluate(() => odr.documentView.capture().focus.offset),
+    await doc.evaluate(
+      () => odrFrontend.home.parts.documentView.capture().focus.offset,
+    ),
     await doc.evaluate(() => testBoundary),
   );
   await page.keyboard.press("Backspace");
@@ -74,7 +78,7 @@ run(async ({ page, isChromium }) => {
   );
   await doc.evaluate(
     (offset) =>
-      odr.documentView.restore({
+      odrFrontend.home.parts.documentView.restore({
         anchor: { element: testRun, offset },
         focus: { element: testRun, offset },
       }),
@@ -95,7 +99,9 @@ run(async ({ page, isChromium }) => {
   assert.equal(await doc.evaluate(() => testRun.textContent), initial.text);
   await page.click("#redo");
   assert.equal(
-    await doc.evaluate(() => odr.documentView.capture().focus.offset),
+    await doc.evaluate(
+      () => odrFrontend.home.parts.documentView.capture().focus.offset,
+    ),
     initial.offset + 8,
   );
   console.log("PASS native typing on a continuation and toolbar undo/redo");
@@ -104,7 +110,8 @@ run(async ({ page, isChromium }) => {
   if (isChromium) {
     await doc.evaluate(() => {
       window.compositionBefore = testRun.textContent;
-      window.compositionOffset = odr.documentView.capture().focus.offset;
+      window.compositionOffset =
+        odrFrontend.home.parts.documentView.capture().focus.offset;
       window.compositionNode = getSelection().anchorNode.parentElement;
     });
     await doc.locator("body").focus();
@@ -116,7 +123,9 @@ run(async ({ page, isChromium }) => {
     });
     assert.equal(
       await doc.evaluate(
-        () => odr.documentView.isComposing() && compositionNode.isConnected,
+        () =>
+          odrFrontend.home.parts.documentView.isComposing() &&
+          compositionNode.isConnected,
       ),
       true,
     );
@@ -136,14 +145,16 @@ run(async ({ page, isChromium }) => {
     );
     await client.send("Input.insertText", { text: "漢字" });
     assert.equal(
-      await doc.evaluate(() => odr.documentView.isComposing()),
+      await doc.evaluate(() =>
+        odrFrontend.home.parts.documentView.isComposing(),
+      ),
       false,
     );
     console.log(
       "PASS native composition mirrors each update without replacing its fragment",
     );
     const replacement = await doc.evaluate(() => {
-      const view = odr.documentView;
+      const view = odrFrontend.home.parts.documentView;
       const fragments = document.querySelectorAll(
         '.odr-pagination-body [data-odr-source-id="' +
           testRun.getAttribute("data-odr-id") +
@@ -181,7 +192,7 @@ run(async ({ page, isChromium }) => {
 
   await doc.evaluate(() => {
     document.body.focus();
-    odr.documentView.restore({
+    odrFrontend.home.parts.documentView.restore({
       anchor: { element: testRun, offset: 30 },
       focus: { element: testRun, offset: 30 },
     });
@@ -189,10 +200,10 @@ run(async ({ page, isChromium }) => {
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("New opening. ");
   await doc.evaluate(() => {
-    const run = odr.documentView.source.querySelector(
+    const run = odrFrontend.home.parts.documentView.source.querySelector(
       "x-p:nth-child(3) x-s[data-odr-id]",
     );
-    odr.documentView.restore({
+    odrFrontend.home.parts.documentView.restore({
       anchor: { element: run, offset: 0 },
       focus: { element: run, offset: 3 },
     });
@@ -200,11 +211,13 @@ run(async ({ page, isChromium }) => {
   });
   const snapshot = await doc.evaluate(() => ({
     operations: JSON.parse(odr.generateDiff()),
-    paragraphs: Array.from(odr.documentView.source.querySelectorAll("x-p")).map(
-      (p) => p.textContent,
-    ),
+    paragraphs: Array.from(
+      odrFrontend.home.parts.documentView.source.querySelectorAll("x-p"),
+    ).map((p) => p.textContent),
     runs: Array.from(
-      odr.documentView.source.querySelectorAll("x-s[data-odr-id]"),
+      odrFrontend.home.parts.documentView.source.querySelectorAll(
+        "x-s[data-odr-id]",
+      ),
     ).map((run) => ({
       text: run.textContent,
       bold: getComputedStyle(run).fontWeight === "700",
@@ -215,11 +228,14 @@ run(async ({ page, isChromium }) => {
   assert(snapshot.operations.ops.some((op) => op.op === "setTextStyle"));
   if (isChromium) {
     await doc.evaluate(() => {
-      const runs = odr.documentView.source.querySelectorAll("x-s[data-odr-id]");
+      const runs =
+        odrFrontend.home.parts.documentView.source.querySelectorAll(
+          "x-s[data-odr-id]",
+        );
       const run = runs[runs.length - 1],
         offset = run.textContent.length;
       document.body.focus();
-      odr.documentView.restore({
+      odrFrontend.home.parts.documentView.restore({
         anchor: { element: run, offset },
         focus: { element: run, offset },
       });
@@ -235,28 +251,34 @@ run(async ({ page, isChromium }) => {
     assert.equal(
       await doc.evaluate(
         () =>
-          odr.documentView.source.querySelector("x-p:last-child").textContent,
+          odrFrontend.home.parts.documentView.source.querySelector(
+            "x-p:last-child",
+          ).textContent,
       ),
       "空",
     );
     assert.equal(
-      await doc.evaluate(() => odr.documentView.capture().focus.offset),
+      await doc.evaluate(
+        () => odrFrontend.home.parts.documentView.capture().focus.offset,
+      ),
       1,
     );
     await page.click("#undo");
     assert.equal(
       await doc.evaluate(
         () =>
-          odr.documentView.source.querySelector("x-p:last-child").textContent,
+          odrFrontend.home.parts.documentView.source.querySelector(
+            "x-p:last-child",
+          ).textContent,
       ),
       "",
     );
     await page.click("#undo");
     assert.deepEqual(
       await doc.evaluate(() =>
-        Array.from(odr.documentView.source.querySelectorAll("x-p")).map(
-          (p) => p.textContent,
-        ),
+        Array.from(
+          odrFrontend.home.parts.documentView.source.querySelectorAll("x-p"),
+        ).map((p) => p.textContent),
       ),
       snapshot.paragraphs,
     );

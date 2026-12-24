@@ -56,7 +56,7 @@ export class Remote extends Part<SheetEditing> {
       this.owner.history.undone = [];
     }
     this.owner.editors.repaintAll();
-    this.api.editing.changed();
+    this.parts.editing.changed();
     resume(applied ? ops : []);
     return applied;
   };
@@ -67,7 +67,7 @@ export class Remote extends Part<SheetEditing> {
     const resume = this.suspendAll(ops);
     const taken = this.owner.history.sent.rollback(transactions);
     this.owner.editors.repaintAll();
-    this.api.editing.changed();
+    this.parts.editing.changed();
     resume(ops);
     return taken;
   };

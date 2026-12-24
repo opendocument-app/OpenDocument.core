@@ -82,7 +82,7 @@
       check("an editable target keeps its keys", !key("Home", {}, document.getElementById("editable")) && odr.getPage() === 3);
 
       note("following the page");
-      odr.chunks.show(document.getElementById("inside"));
+      odrFrontend.home.parts.chunks.show(document.getElementById("inside"));
       check("showing an element shows its page", odr.getPage() === 1 && shown() === "p1", shown());
 
       note("the hash");

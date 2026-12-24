@@ -101,7 +101,7 @@ map onto the element model.
 
 `odr.editing` owns the mode, the operation log, undo/redo, refusals and the
 host callbacks (`onEditChange`, `onSelectionChange`, `onEditRefused` with
-`odr::ErrorCode` names). Format editors call `odr.editing.attach({...})`;
+`odr::ErrorCode` names). Format editors call `attach({...})` of `parts.editing`;
 their operations are concatenated and undo tries each in turn.
 `odr.editing.supports(name)` says whether the page takes a gesture, so a
 host can hide its control.

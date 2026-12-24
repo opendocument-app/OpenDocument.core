@@ -1,5 +1,5 @@
-// `odr.highlight`: marks drawn over the page that the editor never sees, a
-// tint of ranges and a caret with a label. See
+// Marks drawn over the page that the editor never sees, a tint of ranges and a
+// caret with a label. See
 // `docs/design/collaborative-editing.md`, presence item 5.
 
 import { define } from "../odr.ts";
@@ -384,7 +384,7 @@ class Highlights extends Installed {
 
   start() {
     this.context.own(() => {
-      this.api.highlight!.keys().forEach(this.api.highlight!.remove);
+      this.parts.highlight!.keys().forEach(this.parts.highlight!.remove);
       if (this.layer !== null) {
         this.layer.remove();
         this.rules!.remove();
@@ -409,7 +409,7 @@ class Highlights extends Installed {
 
     this.context.listen(this.context.root, "odr-chunk-filled", this.schedule);
 
-    this.api.highlight = {
+    this.parts.highlight = {
       /// Marks under @p key, a CSS identifier, in @p mark's `color`: what its
       /// `resolve` answers each time the layer draws, `{ranges, caret, boxes}`,
       /// DOM ranges to tint, a collapsed range or null for a caret labelled

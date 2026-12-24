@@ -208,7 +208,7 @@
             });
           });
           return Promise.all([0, 1].map(function (i) {
-            return page(i).odr.editing.module();
+            return page(i).odrFrontend.home.parts.editing.module();
           }));
         })
         .then(settled)

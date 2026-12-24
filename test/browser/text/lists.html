@@ -1018,8 +1018,8 @@
         });
         odr.editing.enable();
         transactions = [];
-        var module = odr.editing.module;
-        odr.editing.module = function () {
+        var module = odrFrontend.home.parts.editing.module;
+        odrFrontend.home.parts.editing.module = function () {
           return Promise.resolve({
             // for edits that leave each other alone
             transform: function (ops) {
@@ -1032,7 +1032,7 @@
             transactions.push(message);
           }
         } });
-        odr.editing.module = module;
+        odrFrontend.home.parts.editing.module = module;
         select(paragraphAt(16), 1, paragraphAt(18), 0);
         input("insertParagraph");
         input("deleteContentBackward");

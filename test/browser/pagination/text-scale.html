@@ -155,7 +155,7 @@
         style = value;
       };
       var run = d.querySelector('[data-odr-id="s3"]');
-      w.odr.documentView.restore({
+      w.odrFrontend.home.parts.documentView.restore({
         anchor: { element: run, offset: 0 },
         focus: { element: run, offset: 9 },
       });
@@ -207,7 +207,7 @@
           d.querySelectorAll(".odr-pagination-body [data-odr-fragment]"),
         ).find(function (n) {
           return (
-            w.odr.documentView.mapping(n).source ===
+            w.odrFrontend.home.parts.documentView.mapping(n).source ===
             d.querySelector('[data-odr-id="' + id + '"]')
           );
         });
@@ -227,7 +227,7 @@
       var shown = lineOf("p8");
       w.scrollTo(0, shown.getBoundingClientRect().top + w.scrollY - 79);
       await delay(100);
-      var view = w.odr.documentView;
+      var view = w.odrFrontend.home.parts.documentView;
       var at = d.caretRangeFromPoint(w.innerWidth / 2, 80);
       var point = view.sourcePoint(at.startContainer, at.startOffset);
       function readTop() {
@@ -265,7 +265,7 @@
       var first = s.document.querySelector(
         ".odr-page-current [data-odr-fragment]",
       );
-      var read = s.odr.documentView.mapping(first).source;
+      var read = s.odrFrontend.home.parts.documentView.mapping(first).source;
       s.odr.setTextScale(2);
       await delay(100);
       var current = s.document.querySelector(".odr-page-current");
@@ -273,7 +273,7 @@
         s.odr.getPage() > 10 &&
           Array.from(current.querySelectorAll("[data-odr-fragment]")).some(
             function (n) {
-              return s.odr.documentView.mapping(n).source === read;
+              return s.odrFrontend.home.parts.documentView.mapping(n).source === read;
             },
           ),
         "one page at a time turns to the text read: page " + s.odr.getPage(),

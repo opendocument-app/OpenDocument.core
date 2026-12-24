@@ -26,7 +26,7 @@ export class EditedSheet {
   constructor(page: SheetEditing, table: HTMLElement) {
     this.page = page;
     this.table = table;
-    this.api = page.api.sheetFor(table)!;
+    this.api = page.parts.sheets!.of(table)!;
     this.index = Number(table.getAttribute("data-odr-sheet") || 0);
     this.id = this.index;
     const stated = table.getAttribute("data-odr-cut");
@@ -39,6 +39,11 @@ export class EditedSheet {
   }
 
   get editing() {
+    return this.page.parts.editing;
+  }
+
+  /// What a host calls too.
+  get mode() {
     return this.page.api.editing;
   }
 
@@ -66,7 +71,7 @@ export class EditedSheet {
     }, 700);
   }
 
-  /// The outline answers every tap; `odr.editing` drops the repeated event.
+  /// The outline answers every tap; `Host.refuse` drops the repeated event.
   refuse(reason: EditRefusedReason, column: number, row: number) {
     this.outline(this.api.cellAt(column, row));
     this.editing.refuse(reason, { sheet: this.index, column, row });

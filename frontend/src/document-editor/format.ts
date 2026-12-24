@@ -550,6 +550,6 @@ export class Format extends Part<TextEditor> {
       return;
     }
     this.lastReported = key;
-    this.api.editing.selectionChanged(summary);
+    this.parts.editing.selectionChanged(summary);
   }
 }

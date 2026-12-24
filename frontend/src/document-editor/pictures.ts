@@ -153,7 +153,7 @@ export class Pictures extends Part<TextEditor> {
       parseFloat(request.width) > 0 &&
       parseFloat(request.height) > 0;
     if (!valid) {
-      this.api.editing.refuse("unsupportedEdit", detail);
+      this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     const image: Picture = {
@@ -169,7 +169,7 @@ export class Pictures extends Part<TextEditor> {
           ? this.owner.gestures.gesturePage()
           : this.owner.model.pages()[request.page];
       if (page === null || page === undefined) {
-        this.api.editing.refuse("unsupportedEdit", detail);
+        this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
       // in the middle of the page by default
@@ -185,7 +185,7 @@ export class Pictures extends Part<TextEditor> {
           (length) => typeof length === "string" && FIXED_LENGTH.test(length),
         )
       ) {
-        this.api.editing.refuse("unsupportedEdit", detail);
+        this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
       this.owner.state.gesture += 1;

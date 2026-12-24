@@ -34,8 +34,7 @@ sheets inserted, moved and removed, what the log names them by, the undo of
 each, and what is refused.
 
 A page holds one `.odr-sheet`, except `sheets.html`, which holds two.
-`editing.js` owns `odr.editing` and `odr.takesKeys`, and the other two scripts
-read them. The page states the frame on `<body>` with `data-odr-editable` and
+`editing.js` owns `odr.editing`, and the other two scripts use it. The page states the frame on `<body>` with `data-odr-editable` and
 `data-odr-keyboard`, where `translate` writes it.
 
 - `tests.html`: raising a cell whose text is cut off. The markup is what

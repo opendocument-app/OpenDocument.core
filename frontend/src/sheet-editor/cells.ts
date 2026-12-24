@@ -41,7 +41,7 @@ export class Cells {
   /// Whether the cell at (@p column, @p row) refuses a write, which is also
   /// what tells the host.
   refuseAt(column: number, row: number) {
-    if (!this.sheet.editing.isEditable()) {
+    if (!this.sheet.mode.isEditable()) {
       this.sheet.refuse("readOnly", column, row);
       return true;
     }

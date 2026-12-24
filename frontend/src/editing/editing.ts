@@ -63,7 +63,7 @@ export class EditingMode extends Installed {
       this.mode.disable();
     });
 
-    this.api.editing = {
+    this.parts.editing = {
       sentLog: (invert, apply) => {
         return sentLog(invert, apply, this.presence.movePeers);
       },
@@ -72,6 +72,57 @@ export class EditingMode extends Installed {
       automaticColor: this.colors.automaticColor,
       textDifference,
       characterOffset,
+      /// Registers an editor; only `operations` is required. Its `supports` says
+      /// which of its gestures this page has no use for.
+      attach: (editor) => {
+        this.editors.all.push(editor);
+        if (this.mode.editing && typeof editor.enable === "function") {
+          editor.enable();
+        }
+      },
+
+      strokeFrame,
+
+      /// The style the selection shows, a key per property the covered runs
+      /// agree on; raised by an editor as the selection moves.
+      selectionChanged: (style) => {
+        this.host.fire("onSelectionChange", style);
+      },
+
+      refuse: this.host.refuse,
+
+      /// The cells the edits so far left computing an old input. Raised
+      /// whenever the set changes, which an undo does too.
+      stale: (detail) => {
+        this.host.fire("onCellsStale", detail);
+      },
+
+      /// The log a host's save button reads; an editor calls it when its log
+      /// moved.
+      changed: this.editors.changed,
+
+      /// Called by an editor whose selection moved where the browser's does
+      /// not follow, as a sheet's pin: a host hears of it as of any other.
+      selectionMoved: () => {
+        this.presence.schedulePresence();
+      },
+
+      /// Whether the page computes with its wasm module: false where it carries
+      /// none, or where the browser is older than Chrome 74.
+      hasModule: runsModule,
+
+      /// The page's wasm module, which holds the formula evaluator and the op
+      /// transform: a promise, loaded on first ask, or null where
+      /// `hasModule()` is false.
+      module: loadModule,
+
+      /// Called by an editor with the ops of a step it applied; answers the id
+      /// of the transaction they travel in, null where nothing is connected.
+      submit: this.streaming.submit,
+    };
+
+    this.api.editing = {
+      hasModule: runsModule,
       enable: this.mode.enable,
       disable: this.mode.disable,
       isEnabled: () => {
@@ -97,15 +148,6 @@ export class EditingMode extends Installed {
         return this.body.getAttribute("data-odr-editing-scope") === "paragraph"
           ? "paragraph"
           : "document";
-      },
-
-      /// Registers an editor; only `operations` is required. Its `supports` says
-      /// which of its gestures this page has no use for.
-      attach: (editor) => {
-        this.editors.all.push(editor);
-        if (this.mode.editing && typeof editor.enable === "function") {
-          editor.enable();
-        }
       },
 
       documentColors: this.colors.documentColors,
@@ -209,7 +251,6 @@ export class EditingMode extends Installed {
       /// a CSS length in a fixed unit (`2pt`); one left out stays. False, and
       /// nothing changed, where it is neither.
       setPen: this.pen.setPen,
-      strokeFrame,
 
       /// Inserts a comment holding `text`, one line without tabs, by `author`,
       /// dated now, at the caret of a text page, or after what is selected.
@@ -325,25 +366,6 @@ export class EditingMode extends Installed {
         return this.editors.delegate("deleteColumns");
       },
 
-      /// The style the selection shows, a key per property the covered runs
-
-      /// agree on; raised by an editor as the selection moves.
-      selectionChanged: (style) => {
-        this.host.fire("onSelectionChange", style);
-      },
-
-      refuse: this.host.refuse,
-
-      /// The cells the edits so far left computing an old input. Raised
-      /// whenever the set changes, which an undo does too.
-      stale: (detail) => {
-        this.host.fire("onCellsStale", detail);
-      },
-
-      /// The log a host's save button reads; an editor calls it when its log
-      /// moved.
-      changed: this.editors.changed,
-
       /// The envelope a host hands to `Document::edit` before saving. The
       /// version is what the library takes; a check page asserts it, because
       /// nothing else here would notice the two drifting apart.
@@ -368,7 +390,7 @@ export class EditingMode extends Installed {
       /// The host saved: every editor's log resets and undo starts over.
       committed: () => {
         this.editors.tell("committed");
-        this.api.editing.changed();
+        this.parts.editing.changed();
       },
 
       /// Streams every local transaction to @p host's `submit` as the page
@@ -379,27 +401,12 @@ export class EditingMode extends Installed {
       /// `revision` is the session's revision the page was rendered at.
       connect: this.streaming.connect,
 
-      /// Called by an editor whose selection moved where the browser's does
-      /// not follow, as a sheet's pin: a host hears of it as of any other.
-      selectionMoved: () => {
-        this.presence.schedulePresence();
-      },
-
       /// The other participants a host told of, `{client, name, color,
       /// selection}`, their selections where this page shows them now.
       peers: this.presence.listPeers,
 
       /// Keeps @p client's selection in view as it moves; null stops.
       follow: this.presence.follow,
-
-      /// Whether the page computes with its wasm module: false where it carries
-      /// none, or where the browser is older than Chrome 74.
-      hasModule: runsModule,
-
-      /// The page's wasm module, which holds the formula evaluator and the op
-      /// transform: a promise, loaded on first ask, or null where
-      /// `hasModule()` is false.
-      module: loadModule,
 
       /// Goes back to recording only; what is still unanswered stays applied.
       disconnect: this.streaming.disconnect,
@@ -414,10 +421,6 @@ export class EditingMode extends Installed {
           ? null
           : this.connection.session.revision;
       },
-
-      /// Called by an editor with the ops of a step it applied; answers the id
-      /// of the transaction they travel in, null where nothing is connected.
-      submit: this.streaming.submit,
 
       /// What the host pushes, as an object or its JSON: `ack` of the
       /// transaction in flight with the session's revision, `refuse` of it, or

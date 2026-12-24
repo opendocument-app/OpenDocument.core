@@ -1,5 +1,5 @@
-// `window.odr`: what a page offers its host, `page-api.d.ts`, and what the
-// bundles share on it beside that, which is no API.
+// `window.odr`: what a page offers its host, `page-api.d.ts`, and `Parts`: what
+// the bundles share beside it, which is no API.
 
 import type {
   CellPosition,
@@ -40,12 +40,20 @@ export interface PendingChunk {
   folded: boolean;
 }
 
-export interface Chunks extends OdrChunks {
+export interface Chunks {
+  /// Lays out the chunk that holds @p element, so it can be measured and
+  /// scrolled to, which no place held before undoes. Under `single`, its page
+  /// becomes the one shown.
   show(element: Element): void;
+  pending(then: (chunks: PendingChunk[]) => void): void;
+  /// Watches a chunk that a script added, as the view writes them.
+  observe(chunk: HTMLElement): void;
+}
+
+/// What the script of a chunk calls, which core writes.
+export interface ChunkScripts {
   fill(index: number | string, html: string): void;
   text(byKey: Record<string, string>): void;
-  pending(then: (chunks: PendingChunk[]) => void): void;
-  observe(chunk: HTMLElement): void;
 }
 
 // ----------------------------------------------------------------- search
@@ -254,7 +262,7 @@ type Gestures = {
   [K in Exclude<EditGesture, "setTool">]?: OdrEditing[K];
 };
 
-/// What a format's editor hands to `odr.editing.attach`.
+/// What a format's editor hands to `Editing.attach`.
 export interface Editor extends Gestures {
   operations(): Op[];
   /// The edit still open, which a save takes too.
@@ -393,7 +401,7 @@ export interface PageModule {
   ): any;
 }
 
-export interface Editing extends OdrEditing {
+export interface Editing {
   attach(editor: Editor): void;
   sentLog(
     invert: (op: Op) => Op | null,
@@ -413,7 +421,6 @@ export interface Editing extends OdrEditing {
   hasModule(): boolean;
   module(): Promise<PageModule> | null;
   submit(ops: Op[]): number | null;
-  getTool(): DrawingTool | null;
   /// These are the sheet editor's.
   lockAt?(column: number, row: number): EditRefusedReason | null;
   refuseAt?(column: number, row: number): boolean;
@@ -519,25 +526,37 @@ export interface Sheet extends OdrSheet {
   rematerialize(made: MadeCells): void;
 }
 
+export interface Sheets {
+  /// In the order of the page.
+  readonly all: Sheet[];
+  /// Takes the sheets the page holds now, and binds a new one.
+  follow(): void;
+  of(table: Element): Sheet | null;
+  /// The one `odr.sheet` answers for, null on a page without any.
+  current(): Sheet | null;
+  /// Makes the sheet @p table is the current one.
+  activate(table: Element): void;
+}
+
 // ------------------------------------------------------------------- page
 
 export type KeyClass = "navigation" | "shortcuts";
 
+/// Not in `page-api.d.ts`, but called by the tests of the apps, as is `pin` of
+/// a sheet.
+interface Undeclared {
+  hasModule: Editing["hasModule"];
+  editAt?: Editing["editAt"];
+}
+
 /// A member of another bundle is there only where the page carries that one.
 /// An editor always has `editing`, whose bundle runs ahead of it.
 export interface Page extends Mutable<
-  Omit<Odr, "chunks" | "editing" | "sheet" | "sheets">
+  Omit<Odr, "chunks" | "editing" | "sheet">
 > {
-  chunks: Chunks;
-  editing: Editing;
-  readonly sheet?: Sheet;
-  sheets?: Sheet[];
-  followSheets(): void;
-  sheetFor(table: Element): Sheet | null;
-  activateSheet(table: Element): void;
-  highlight?: Highlight;
-  documentView?: DocumentView;
-  takesKeys(name: KeyClass): boolean;
+  chunks: OdrChunks & ChunkScripts;
+  editing: OdrEditing & Undeclared;
+  readonly sheet?: OdrSheet;
   /// False where a host creates the documents. Set ahead of the scripts.
   autoStart?: boolean;
   /// `HtmlConfig` states these, ahead of the scripts.
@@ -551,6 +570,11 @@ export interface Page extends Mutable<
 export interface Parts {
   /// Folds a text as a search does.
   fold?(text: string): string;
+  chunks?: Chunks;
+  documentView?: DocumentView;
+  editing: Editing;
+  highlight?: Highlight;
+  sheets?: Sheets;
 }
 
 /// What the features tell each other, on the root or on an element in it.

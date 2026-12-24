@@ -486,7 +486,7 @@
       );
       press(editor(), "Escape");
 
-      check("the locked cell is the one this uses", odr.editing.lockAt(1, 2) === "formula");
+      check("the locked cell is the one this uses", odrFrontend.home.parts.editing.lockAt(1, 2) === "formula");
       click(cell(1, 2));
       check("a locked cell refuses the tap rather than opening", editor() === null);
 

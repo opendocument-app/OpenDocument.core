@@ -78,11 +78,11 @@
         return Array.from(
           d.querySelectorAll(".odr-pagination-body > [data-odr-fragment]"),
         ).find(function (n) {
-          return w.odr.documentView.mapping(n).source === node;
+          return w.odrFrontend.home.parts.documentView.mapping(n).source === node;
         });
       }
       function select(run, start, end) {
-        w.odr.documentView.restore({
+        w.odrFrontend.home.parts.documentView.restore({
           anchor: { element: run, offset: start },
           focus: { element: run, offset: end },
         });
@@ -139,7 +139,7 @@
         var at = Array.from(
           d.querySelectorAll(".odr-pagination-pending [data-odr-fragment]"),
         ).map(function (n) {
-          return blocks.indexOf(w.odr.documentView.mapping(n).source);
+          return blocks.indexOf(w.odrFrontend.home.parts.documentView.mapping(n).source);
         });
         var state = api.getState();
         return (
@@ -354,7 +354,7 @@
       );
       check(
         paragraph.isConnected &&
-          w.odr.documentView.source.hidden &&
+          w.odrFrontend.home.parts.documentView.source.hidden &&
           paragraph.lastChild.firstChild === originalTextNode,
         "authoritative paragraph remains intact",
       );
@@ -394,7 +394,7 @@
         "editing preserves the original split paragraph and text nodes",
       );
       check(
-        w.odr.documentView
+        w.odrFrontend.home.parts.documentView
           .inputRange(w.getSelection().getRangeAt(0))
           .toString() === expected,
         "cross-page selection maps back to the original paragraph",
@@ -453,7 +453,7 @@
         return api.getState().active;
       });
       w.odr.editing.enable();
-      var adapter = w.odr.documentView;
+      var adapter = w.odrFrontend.home.parts.documentView;
       function input(type, data) {
         var event = new w.InputEvent("beforeinput", {
           bubbles: true,

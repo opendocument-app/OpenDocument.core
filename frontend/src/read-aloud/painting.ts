@@ -63,7 +63,7 @@ export class Painting extends Part<ReadAloud> {
   /// Where the pages a paginated view projects show a point of its source,
   /// null where they do not yet.
   private shown(node: Node, offset: number): Boundary | null {
-    const view = this.api.documentView;
+    const view = this.parts.documentView;
     if (view === undefined || !view.active() || !view.source.contains(node)) {
       return [node, offset];
     }
@@ -264,11 +264,8 @@ export class Painting extends Part<ReadAloud> {
       return;
     }
     // a page a single-page layout hides, or a chunk not laid out
-    if (
-      this.api.chunks !== undefined &&
-      typeof this.api.chunks.show === "function"
-    ) {
-      this.api.chunks.show(element as Element);
+    if (this.parts.chunks !== undefined) {
+      this.parts.chunks.show(element as Element);
     }
     if (!inView(range)) {
       (element as Element).scrollIntoView({

@@ -91,7 +91,7 @@
 
       check("the page carries the module", typeof createOdrPage === "function");
       check("but says it does not compute with it", odr.editing.hasModule() === false);
-      check("and offers none", odr.editing.module() === null);
+      check("and offers none", odrFrontend.home.parts.editing.module() === null);
       odr.editing.enable();
       odr.editing.loadFormulas().then(function (computes) {
         check("so the sheet does not compute", computes === false);
@@ -107,7 +107,7 @@
         );
         check(
           "a formula cell is locked, as in a page without the module",
-          odr.editing.lockAt(2, 0) === "formula" && odr.editing.lockAt(0, 0) === null
+          odrFrontend.home.parts.editing.lockAt(2, 0) === "formula" && odrFrontend.home.parts.editing.lockAt(0, 0) === null
         );
         var refused = [];
         odr.onEditRefused = function (event) {

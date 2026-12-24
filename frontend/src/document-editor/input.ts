@@ -23,8 +23,8 @@ export class Input extends Part<TextEditor> {
   // Every edit is one of two shapes: a range replaced by some text, or a
   // paragraph split where the caret sits. `text` reads what to put in.
   private readonly replacing: Record<string, (event: InputEvent) => string> = {
-    insertText: this.api.editing.insertedText,
-    insertReplacementText: this.api.editing.insertedText,
+    insertText: this.parts.editing.insertedText,
+    insertReplacementText: this.parts.editing.insertedText,
     deleteContent: empty,
     deleteContentBackward: empty,
     deleteContentForward: empty,
@@ -208,7 +208,7 @@ export class Input extends Part<TextEditor> {
       // the browser's own mark is never taken
       event.preventDefault();
       // a chord is the shortcuts class, and a host may keep it
-      if (!this.api.takesKeys("shortcuts")) {
+      if (!this.context.takesKeys("shortcuts")) {
         return;
       }
       // The host draws no button for a key, so it cannot offer less here.
@@ -224,7 +224,7 @@ export class Input extends Part<TextEditor> {
     const alignment = aligning[type];
     if (alignment !== undefined) {
       event.preventDefault();
-      if (!this.api.takesKeys("shortcuts")) {
+      if (!this.context.takesKeys("shortcuts")) {
         return;
       }
       if (this.api.editing.scope() === "paragraph") {
@@ -342,8 +342,8 @@ export class Input extends Part<TextEditor> {
   }
 
   listenToInput() {
-    if (this.api.documentView)
-      this.api.documentView.finishComposition =
+    if (this.parts.documentView)
+      this.parts.documentView.finishComposition =
         this.owner.composition.finishComposition;
     this.context.listen(
       this.owner.model.root,

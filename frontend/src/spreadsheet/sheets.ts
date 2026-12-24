@@ -67,12 +67,15 @@ export class Sheets extends Installed {
       get: () => this.active,
     });
     this.api.sheets = this.apis;
-    this.api.followSheets = this.followSheets;
-    /// Makes the sheet @p table is the one `odr.sheet` answers for.
-    this.api.activateSheet = (table) => {
-      this.activate(this.sheetFor(table)!);
+    this.parts.sheets = {
+      all: this.apis,
+      follow: this.followSheets,
+      of: this.sheetFor,
+      current: () => this.active || null,
+      activate: (table) => {
+        this.activate(this.sheetFor(table)!);
+      },
     };
-    this.api.sheetFor = this.sheetFor;
     this.api.goToCell = (column, row) => {
       return this.active!.goToCell(column, row);
     };

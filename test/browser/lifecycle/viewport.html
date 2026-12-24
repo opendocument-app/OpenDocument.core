@@ -77,9 +77,9 @@
           // what was near stays laid out
           edited: true,
           offers: ["chunks"],
-          use: async function (api, root) {
+          use: async function (api, root, context) {
             var far = root.lastElementChild;
-            api.chunks.show(far);
+            context.parts.chunks.show(far);
             check("lays out a chunk", far.classList.contains("odr-chunk-near"));
           },
         });

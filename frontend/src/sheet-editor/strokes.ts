@@ -57,7 +57,7 @@ export class SheetStrokes extends Part<SheetEditing> {
             ? "unsupportedEdit"
             : null;
       if (reason !== null) {
-        this.api.editing.refuse(reason, detail);
+        this.parts.editing.refuse(reason, detail);
         return false;
       }
       this.owner.editors.onEach("finish")();
@@ -96,19 +96,19 @@ export class SheetStrokes extends Part<SheetEditing> {
       table,
       replay: (move) => {
         move();
-        this.api.editing.changed();
+        this.parts.editing.changed();
       },
       ops,
       undo: revert,
       redo: apply,
     });
-    this.api.editing.changed();
+    this.parts.editing.changed();
   }
 
   /// Draws @p stroke in @p layer as the element @p id.
   private insertStroke(layer: HTMLElement, stroke: Stroke, id: string) {
     const table = layer.closest<HTMLElement>(".odr-sheet")!;
-    const frame = this.api.editing.strokeFrame(stroke);
+    const frame = this.parts.editing.strokeFrame(stroke);
     frame.setAttribute("data-odr-id", id);
     this.strokeStep(
       table,

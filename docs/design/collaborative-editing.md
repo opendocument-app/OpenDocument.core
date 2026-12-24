@@ -234,7 +234,7 @@ presentation.
    `seq` drops a late update so the caret never jumps back.
 5. **Drawn on a layer the editor never sees.** Ranges use the CSS Custom
    Highlight API; carets, labels, frame outlines and sheet boxes sit in one
-   overlay outside every editable root (`odr.highlight`). **Why:** nothing
+   overlay outside every editable root (`highlight.ts`). **Why:** nothing
    touches the DOM, so input, selection, search marks and recording are
    undisturbed. A selection out of view is a marker on the edge of the view;
    clicking it scrolls there. Layout is read once per frame for all peers.
