@@ -1,38 +1,9 @@
 // The pages on screen, and points on them.
 
-import { odr } from "../odr.ts";
 import { unturned } from "./geometry.ts";
 import type { Point, Size } from "./types.ts";
-
-export function pages(): HTMLElement[] {
-  return Array.from(document.querySelectorAll<HTMLElement>("[data-odr-space]"));
-}
-
-export function pageOf(index: number): HTMLElement | null {
-  const all = pages();
-  for (let i = 0; i < all.length; ++i) {
-    if (+all[i].getAttribute("data-odr-page")! === index) {
-      return all[i];
-    }
-  }
-  return null;
-}
-
-export function pageAt(x: number, y: number): HTMLElement | null {
-  const all = pages();
-  for (let i = 0; i < all.length; ++i) {
-    const rect = all[i].getBoundingClientRect();
-    if (
-      x >= rect.left &&
-      x <= rect.right &&
-      y >= rect.top &&
-      y <= rect.bottom
-    ) {
-      return all[i];
-    }
-  }
-  return null;
-}
+import { Part } from "../lifecycle.ts";
+import type { Annotations } from "./annotations.ts";
 
 /// The layout size of @p element, read off its style where `single` hides
 /// it.
@@ -65,24 +36,6 @@ export function frameSize(page: HTMLElement): Size {
   return turnOf(page) % 2 === 1 ? (size.reverse() as Size) : size;
 }
 
-/// Any page that shows, for `layoutScale`.
-export function shownPage(): HTMLElement | undefined {
-  return pages().filter((page) => page.offsetWidth > 0)[0];
-}
-
-/// What an event's point is scaled by to reach the space the rects report,
-/// which is the space `toBox` takes. A webkit view leaves the fit's zoom out
-/// of a rect while an event carries it; a chromium one reports both alike.
-/// Read once per event, not per sample: each call costs two layouts.
-export function layoutScale(page: HTMLElement | undefined): number {
-  if (!page || !odr.getViewportRect) {
-    return 1;
-  }
-  const drawn = odr.getViewportRect(page);
-  const raw = page.getBoundingClientRect();
-  return drawn && drawn.width && raw.width ? raw.width / drawn.width : 1;
-}
-
 /// A layout point to page-box points of the page as shown. The page box is
 /// laid out in inches, so its own layout width in css pixels gives the
 /// scale a zoom transform is applied on top of.
@@ -107,4 +60,54 @@ export function toBox(page: HTMLElement, x: number, y: number): Point {
 export function toUserSpace(page: HTMLElement, x: number, y: number): Point {
   const m = page.getAttribute("data-odr-space")!.split(",").map(Number);
   return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+}
+
+export class PageBoxes extends Part<Annotations> {
+  pages(): HTMLElement[] {
+    return this.context.findAll<HTMLElement>("[data-odr-space]");
+  }
+
+  pageOf(index: number): HTMLElement | null {
+    const all = this.pages();
+    for (let i = 0; i < all.length; ++i) {
+      if (+all[i].getAttribute("data-odr-page")! === index) {
+        return all[i];
+      }
+    }
+    return null;
+  }
+
+  pageAt(x: number, y: number): HTMLElement | null {
+    const all = this.pages();
+    for (let i = 0; i < all.length; ++i) {
+      const rect = all[i].getBoundingClientRect();
+      if (
+        x >= rect.left &&
+        x <= rect.right &&
+        y >= rect.top &&
+        y <= rect.bottom
+      ) {
+        return all[i];
+      }
+    }
+    return null;
+  }
+
+  /// Any page that shows, for `layoutScale`.
+  shownPage(): HTMLElement | undefined {
+    return this.pages().filter((page) => page.offsetWidth > 0)[0];
+  }
+
+  /// What an event's point is scaled by to reach the space the rects report,
+  /// which is the space `toBox` takes. A webkit view leaves the fit's zoom out
+  /// of a rect while an event carries it; a chromium one reports both alike.
+  /// Read once per event, not per sample: each call costs two layouts.
+  layoutScale(page: HTMLElement | undefined): number {
+    if (!page || !this.api.getViewportRect) {
+      return 1;
+    }
+    const drawn = this.api.getViewportRect(page);
+    const raw = page.getBoundingClientRect();
+    return drawn && drawn.width && raw.width ? raw.width / drawn.width : 1;
+  }
 }

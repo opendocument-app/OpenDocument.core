@@ -1,154 +1,167 @@
 // The pointer gestures and the selection, handed to the armed tool.
 
-import {
-  endErasing,
-  endStroke,
-  inkTakes,
-  moveEraser,
-  moveStroke,
-  startErasing,
-  startStroke,
-} from "./drawing.ts";
-import { live, livePointer } from "./live.ts";
-import { layoutScale, pageAt, shownPage, toBox } from "./page-boxes.ts";
-import { markSelection } from "./selection.ts";
-import {
-  adjust,
-  endAdjusting,
-  endStamp,
-  moveStamp,
-  selectAt,
-  startAdjusting,
-  startStamp,
-} from "./stamps.ts";
-import { color, options, takesPointer, tool } from "./tools.ts";
+import { toBox } from "./page-boxes.ts";
+import { takesPointer } from "./tools.ts";
+import { Part } from "../lifecycle.ts";
+import type { Stop } from "../lifecycle.ts";
+import type { Annotations } from "./annotations.ts";
 
-let pointerDown = false;
-let settle = 0;
-// where a pointer went down with no tool armed: `{pointer, x, y}`
-let tap: { pointer: number; x: number; y: number } | null = null;
+export class Pointer extends Part<Annotations> {
+  private pointerDown = false;
+  private settle: Stop | null = null;
 
-/// A link would take a dragged selection's end to the page's end.
-let dragging = false;
-let handles = false;
+  // where a pointer went down with no tool armed: `{pointer, x, y}`
+  private tap: { pointer: number; x: number; y: number } | null = null;
 
-/// A drag fires `selectionchange` on every character it covers, so the mark
-/// waits for the gesture that makes it to end rather than taking the first
-/// character and tearing the selection out from under the pointer.
-function scheduleMark() {
-  if (!options.markOnSelection || !tool || takesPointer(tool) || pointerDown) {
-    return;
-  }
-  window.clearTimeout(settle);
-  settle = window.setTimeout(() => {
-    markSelection(tool, color, false);
-  }, 50);
-}
+  /// A link would take a dragged selection's end to the page's end.
+  private dragging = false;
+  private handles = false;
 
-function updateSelecting() {
-  const selection = window.getSelection();
-  document.documentElement.classList.toggle(
-    "odr-selecting",
-    dragging || (handles && selection !== null && !selection.isCollapsed),
-  );
-}
+  /// A drag fires `selectionchange` on every character it covers, so the mark
+  /// waits for the gesture that makes it to end rather than taking the first
+  /// character and tearing the selection out from under the pointer.
+  private scheduleMark() {
+    if (
+      !this.owner.tools.options.markOnSelection ||
+      !this.owner.tools.tool ||
+      takesPointer(this.owner.tools.tool) ||
+      this.pointerDown
+    ) {
+      return;
+    }
+    this.settle?.();
+    this.settle = this.context.timeout(() => {
+      this.owner.selection.markSelection(
+        this.owner.tools.tool,
+        this.owner.tools.color,
+        false,
+      );
+    }, 50);
+  }
 
-export function onPointerDown(event: PointerEvent) {
-  // another pointer cannot take over a stroke; the same one going down again
-  // lost its pointerup and starts afresh
-  if (livePointer() !== null && event.pointerId !== livePointer()) {
-    return;
+  private updateSelecting() {
+    const selection = window.getSelection();
+    this.context.outer.classList.toggle(
+      "odr-selecting",
+      this.dragging ||
+        (this.handles && selection !== null && !selection.isCollapsed),
+    );
   }
-  if (event.button === 0 && startAdjusting(event)) {
-    return;
-  }
-  tap =
-    tool === null && event.button === 0
-      ? { pointer: event.pointerId, x: event.clientX, y: event.clientY }
-      : null;
-  pointerDown = true;
-  // a new gesture supersedes a mark the previous one had queued
-  window.clearTimeout(settle);
-  const target = event.target as Element;
-  dragging = !(target.closest && target.closest(".lk"));
-  // handles move without pointer events
-  handles = event.pointerType !== "mouse";
-  updateSelecting();
-  if (tool === "stamp" && event.button === 0) {
-    startStamp(event);
-    return;
-  }
-  if (
-    (tool !== "ink" && tool !== "eraser") ||
-    event.button !== 0 ||
-    !inkTakes(event)
-  ) {
-    return;
-  }
-  const scale = layoutScale(shownPage());
-  const x = event.clientX * scale;
-  const y = event.clientY * scale;
-  const page = pageAt(x, y);
-  if (!page) {
-    return;
-  }
-  event.preventDefault();
-  const p = toBox(page, x, y);
-  if (tool === "eraser") {
-    startErasing(page, p, event.pointerId);
-    return;
-  }
-  startStroke(page, p, event.pointerId);
-}
 
-export function onPointerMove(event: PointerEvent) {
-  if (live.placing && event.pointerId === live.placing.pointer) {
-    moveStamp(event);
-    return;
-  }
-  if (live.adjusting && event.pointerId === live.adjusting.pointer) {
-    adjust(event);
-    return;
-  }
-  if (live.erasing && event.pointerId === live.erasing.pointer) {
-    moveEraser(event);
-    return;
-  }
-  moveStroke(event);
-}
+  readonly onPointerDown = (event: PointerEvent) => {
+    // another pointer cannot take over a stroke; the same one going down again
+    // lost its pointerup and starts afresh
+    if (
+      this.owner.live.livePointer() !== null &&
+      event.pointerId !== this.owner.live.livePointer()
+    ) {
+      return;
+    }
+    if (event.button === 0 && this.owner.stamps.startAdjusting(event)) {
+      return;
+    }
+    this.tap =
+      this.owner.tools.tool === null && event.button === 0
+        ? { pointer: event.pointerId, x: event.clientX, y: event.clientY }
+        : null;
+    this.pointerDown = true;
+    // a new gesture supersedes a mark the previous one had queued
+    this.settle?.();
+    const target = event.target as Element;
+    this.dragging = !(target.closest && target.closest(".lk"));
+    // handles move without pointer events
+    this.handles = event.pointerType !== "mouse";
+    this.updateSelecting();
+    if (this.owner.tools.tool === "stamp" && event.button === 0) {
+      this.owner.stamps.startStamp(event);
+      return;
+    }
+    if (
+      (this.owner.tools.tool !== "ink" && this.owner.tools.tool !== "eraser") ||
+      event.button !== 0 ||
+      !this.owner.drawing.inkTakes(event)
+    ) {
+      return;
+    }
+    const scale = this.owner.pageBoxes.layoutScale(
+      this.owner.pageBoxes.shownPage(),
+    );
+    const x = event.clientX * scale;
+    const y = event.clientY * scale;
+    const page = this.owner.pageBoxes.pageAt(x, y);
+    if (!page) {
+      return;
+    }
+    event.preventDefault();
+    const p = toBox(page, x, y);
+    if (this.owner.tools.tool === "eraser") {
+      this.owner.drawing.startErasing(page, p, event.pointerId);
+      return;
+    }
+    this.owner.drawing.startStroke(page, p, event.pointerId);
+  };
 
-export function onPointerUp(event: PointerEvent) {
-  if (livePointer() !== null && event.pointerId !== livePointer()) {
-    return;
-  }
-  if (live.adjusting) {
-    endAdjusting(event);
-    return;
-  }
-  if (
-    tap &&
-    event.type === "pointerup" &&
-    event.pointerId === tap.pointer &&
-    Math.hypot(event.clientX - tap.x, event.clientY - tap.y) <= 5
-  ) {
-    selectAt(event);
-  }
-  pointerDown = false;
-  dragging = false;
-  updateSelecting();
-  scheduleMark();
-  if (live.placing) {
-    endStamp(event);
-    return;
-  }
-  if (live.erasing) {
-    endErasing(event);
-    return;
-  }
-  endStroke(event);
-}
+  readonly onPointerMove = (event: PointerEvent) => {
+    if (
+      this.owner.live.placing &&
+      event.pointerId === this.owner.live.placing.pointer
+    ) {
+      this.owner.stamps.moveStamp(event);
+      return;
+    }
+    if (
+      this.owner.live.adjusting &&
+      event.pointerId === this.owner.live.adjusting.pointer
+    ) {
+      this.owner.stamps.adjust(event);
+      return;
+    }
+    if (
+      this.owner.live.erasing &&
+      event.pointerId === this.owner.live.erasing.pointer
+    ) {
+      this.owner.drawing.moveEraser(event);
+      return;
+    }
+    this.owner.drawing.moveStroke(event);
+  };
 
-export function onSelectionChange() {
-  updateSelecting();
-  scheduleMark();
+  readonly onPointerUp = (event: PointerEvent) => {
+    if (
+      this.owner.live.livePointer() !== null &&
+      event.pointerId !== this.owner.live.livePointer()
+    ) {
+      return;
+    }
+    if (this.owner.live.adjusting) {
+      this.owner.stamps.endAdjusting(event);
+      return;
+    }
+    if (
+      this.tap &&
+      event.type === "pointerup" &&
+      event.pointerId === this.tap.pointer &&
+      Math.hypot(event.clientX - this.tap.x, event.clientY - this.tap.y) <= 5
+    ) {
+      this.owner.stamps.selectAt(event);
+    }
+    this.pointerDown = false;
+    this.dragging = false;
+    this.updateSelecting();
+    this.scheduleMark();
+    if (this.owner.live.placing) {
+      this.owner.stamps.endStamp(event);
+      return;
+    }
+    if (this.owner.live.erasing) {
+      this.owner.drawing.endErasing(event);
+      return;
+    }
+    this.owner.drawing.endStroke(event);
+  };
+
+  readonly onSelectionChange = () => {
+    this.updateSelecting();
+    this.scheduleMark();
+  };
 }
