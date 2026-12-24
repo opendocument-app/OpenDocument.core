@@ -70,7 +70,8 @@ TEST(FontFileTest, specimen_page_embeds_font_and_glyph_grid) {
   const odr::FontFile font_file(std::make_shared<font::FontFile>(
       std::make_shared<MemoryFile>(sample_ttf()), FileType::truetype_font));
 
-  const HtmlConfig config;
+  HtmlConfig config;
+  config.name_suffix = "-a";
   const HtmlService service = html::translate(font_file, config);
 
   const HtmlViews &views = service.list_views();
@@ -82,7 +83,9 @@ TEST(FontFileTest, specimen_page_embeds_font_and_glyph_grid) {
   const std::string html = out.str();
 
   EXPECT_NE(html.find("@font-face"), std::string::npos);
-  EXPECT_NE(html.find("odr-specimen"), std::string::npos);
+  EXPECT_NE(html.find("{font-family:'odr-specimen-a';src:"), std::string::npos);
+  EXPECT_NE(html.find(".glyph{font-family:'odr-specimen-a';"),
+            std::string::npos);
   EXPECT_NE(html.find("TestFont"), std::string::npos);
   // Glyph 1 ('A') is shown at its PUA code point with its recovered Unicode.
   EXPECT_NE(html.find("&#xe001;"), std::string::npos);

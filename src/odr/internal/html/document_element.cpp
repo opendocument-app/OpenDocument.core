@@ -361,11 +361,10 @@ std::string page_bitmap_class(const BitmapFill &bitmap,
     state.resources().emplace_back(std::move(resource), std::move(location));
   }
   // more specific than the page box's own `background`
-  state.out().write_element_begin("style");
-  state.out().write_raw(".odr-document .odr-page-outer." + it->second +
-                            "{background-image:" + html::css_url(url) + "}",
-                        false);
-  state.out().write_element_end("style");
+  state.out().write_header_style_begin();
+  state.out().out() << ".odr-document .odr-page-outer." << it->second
+                    << "{background-image:" << html::css_url(url) << "}";
+  state.out().write_header_style_end();
   return it->second;
 }
 
