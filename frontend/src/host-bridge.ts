@@ -3,10 +3,31 @@
 // `HtmlConfig::host_origin`: the same to the page around this frame, which
 // also calls the API of this page (`editing.md` decision 2).
 
-import { odr } from "./odr.ts";
+import type { Odr } from "../page-api";
+import { Installed } from "./lifecycle.ts";
+import { define } from "./odr.ts";
 import type { Page } from "./odr.ts";
 
 type Methods = Record<string, (...args: unknown[]) => unknown>;
+
+/// The names of the functions of `T`, after `Prefix`.
+type FunctionsOf<T, Prefix extends string> = {
+  [K in keyof T & string]: K extends `on${Capitalize<string>}`
+    ? never
+    : NonNullable<T[K]> extends (...args: never[]) => unknown
+      ? `${Prefix}${K}`
+      : never;
+}[keyof T & string];
+
+type Call =
+  | FunctionsOf<Odr, "">
+  | {
+      [K in keyof Odr & string]: NonNullable<Odr[K]> extends (
+        ...args: never[]
+      ) => unknown
+        ? never
+        : FunctionsOf<NonNullable<Odr[K]>, `${K}.`>;
+    }[keyof Odr & string];
 
 interface HostMessage {
   type: string;
@@ -25,49 +46,9 @@ interface Answer {
   error?: string;
 }
 
-// The origin the page around this frame must have, null for none. `*` and
-// `null` are no origin: either would answer any page.
-function statedOrigin() {
-  if (typeof odr.hostOrigin !== "string" || window.parent === window) {
-    return null;
-  }
-  try {
-    const origin = new URL(odr.hostOrigin).origin;
-    return origin === "null" ? null : origin;
-  } catch (e) {
-    return null;
-  }
-}
-let origin: string | null;
-
-function post(message: HostMessage) {
-  window.parent.postMessage(JSON.stringify(message), origin!);
-}
-
-function handler() {
-  if (typeof odr.hostMessageHandler !== "string") {
-    return null;
-  }
-  // called on its parent: a WebKit `postMessage` throws without its handler
-  const path = odr.hostMessageHandler.split(".");
-  const method = path.pop()!;
-  let target: unknown = window;
-  for (let i = 0; i < path.length && target; ++i) {
-    target = (target as Record<string, unknown>)[path[i]];
-  }
-  if (!target || typeof (target as Methods)[method] !== "function") {
-    return null;
-  }
-  // a string, because an Android `addJavascriptInterface` method takes no
-  // object
-  return function (message: HostMessage) {
-    (target as Methods)[method](JSON.stringify(message));
-  };
-}
-
 // What the host may call: what takes and answers JSON. Not what takes a
 // function or an element, nor what the scripts of the page share.
-const calls = [
+const calls: Call[] = [
   "getCapabilities",
   "getZoom",
   "isZoomFitted",
@@ -187,104 +168,175 @@ const calls = [
   "editing.follow",
 ];
 
-function run(call: string, args: unknown) {
-  if (calls.indexOf(call) < 0) {
-    throw new Error(`no such call: ${call}`);
-  }
-  const path = call.split(".");
-  const method = path.pop()!;
-  const owner: unknown = path.length === 0 ? odr : odr[path[0] as keyof Page];
-  if (!owner || typeof (owner as Methods)[method] !== "function") {
-    throw new Error(`not in this page: ${call}`);
-  }
-  return (owner as Methods)[method].apply(
-    owner,
-    Array.isArray(args) ? args : [],
-  );
-}
+/// Of the page's own document only, as a page has one host.
+class HostBridge extends Installed {
+  // null for none
+  private origin: string | null = null;
+  // a page opened outside the host keeps the callbacks it has
+  private send: ((message: HostMessage) => void) | null = null;
 
-// `{call, args, id}` in, and for one with an `id`, an `answer` out with the
-// `value` or the `error`.
-function called(event: MessageEvent) {
-  if (event.source !== window.parent || event.origin !== origin) {
-    return;
-  }
-  const message: HostCall | null = event.data;
-  if (!message || typeof message.call !== "string") {
-    return;
-  }
-  function answer(detail: Answer) {
-    if (message!.id !== undefined) {
-      detail.id = message!.id;
-      post({ type: "answer", detail });
+  start() {
+    this.origin = this.statedOrigin();
+    if (this.origin !== null) {
+      this.context.listen(window, "message", this.called);
+    } else if (
+      typeof this.api.hostOrigin === "string" &&
+      window.parent !== window
+    ) {
+      console.warn(`odr: not an origin, so no calls: ${this.api.hostOrigin}`);
+    }
+    this.send = this.handler() || (this.origin !== null ? this.post : null);
+    if (this.send !== null) {
+      this.forwardAll();
     }
   }
-  new Promise((resolve) => {
-    resolve(run(message.call, message.args));
-  })
-    .then((value) => {
-      answer({ value: value === undefined ? null : value });
-    })
-    .catch((error) => {
-      const text = String((error && error.message) || error);
-      if (message.id === undefined) {
-        console.warn(`odr: ${message.call}: ${text}`);
+
+  // The origin the page around this frame must have. `*` and `null` are no
+  // origin: either would answer any page.
+  private statedOrigin() {
+    if (typeof this.api.hostOrigin !== "string" || window.parent === window) {
+      return null;
+    }
+    try {
+      const origin = new URL(this.api.hostOrigin).origin;
+      return origin === "null" ? null : origin;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  private readonly post = (message: HostMessage) => {
+    window.parent.postMessage(JSON.stringify(message), this.origin!);
+  };
+
+  private handler() {
+    if (typeof this.api.hostMessageHandler !== "string") {
+      return null;
+    }
+    // called on its parent: a WebKit `postMessage` throws without its handler
+    const path = this.api.hostMessageHandler.split(".");
+    const method = path.pop()!;
+    let target: unknown = window;
+    for (let i = 0; i < path.length && target; ++i) {
+      target = (target as Record<string, unknown>)[path[i]];
+    }
+    if (!target || typeof (target as Methods)[method] !== "function") {
+      return null;
+    }
+    // a string, because an Android `addJavascriptInterface` method takes no
+    // object
+    return function (message: HostMessage) {
+      (target as Methods)[method](JSON.stringify(message));
+    };
+  }
+
+  private run(call: string, args: unknown) {
+    if (calls.indexOf(call as Call) < 0) {
+      throw new Error(`no such call: ${call}`);
+    }
+    const path = call.split(".");
+    const method = path.pop()!;
+    const owner: unknown =
+      path.length === 0 ? this.api : this.api[path[0] as keyof Odr];
+    if (!owner || typeof (owner as Methods)[method] !== "function") {
+      throw new Error(`not in this page: ${call}`);
+    }
+    return (owner as Methods)[method].apply(
+      owner,
+      Array.isArray(args) ? args : [],
+    );
+  }
+
+  // `{call, args, id}` in, and for one with an `id`, an `answer` out with the
+  // `value` or the `error`.
+  private readonly called = (event: MessageEvent) => {
+    if (event.source !== window.parent || event.origin !== this.origin) {
+      return;
+    }
+    const message: HostCall | null = event.data;
+    if (!message || typeof message.call !== "string") {
+      return;
+    }
+    const answer = (detail: Answer) => {
+      if (message.id !== undefined) {
+        detail.id = message.id;
+        this.post({ type: "answer", detail });
       }
-      answer({ error: text });
+    };
+    new Promise((resolve) => {
+      resolve(this.run(message.call, message.args));
+    })
+      .then((value) => {
+        answer({ value: value === undefined ? null : value });
+      })
+      .catch((error) => {
+        const text = String((error && error.message) || error);
+        if (message.id === undefined) {
+          console.warn(`odr: ${message.call}: ${text}`);
+        }
+        answer({ error: text });
+      });
+  };
+
+  /// Replaces every callback until the document ends.
+  private forwardAll() {
+    const send = this.send!;
+    const odr = this.api;
+    const before = Object.assign({}, odr);
+    function forward(type: string) {
+      return function (detail: unknown) {
+        send({ type, detail: detail === undefined ? null : detail });
+      };
+    }
+
+    odr.onEditModeChange = forward("editModeChange");
+    odr.onEditChange = forward("editChange");
+    odr.onEditRefused = forward("editRefused");
+    odr.onCellsStale = forward("cellsStale");
+    odr.onSelectionChange = forward("selectionChange");
+    odr.onAnnotationChange = forward("annotationChange");
+    odr.onAnnotationRefused = forward("annotationRefused");
+    odr.onAnnotationToolChange = forward("annotationToolChange");
+    odr.onSearchChange = forward("searchChange");
+    odr.onPageChange = forward("pageChange");
+    odr.onPaginationChange = forward("paginationChange");
+    odr.onTextScaleChange = forward("textScaleChange");
+    odr.onChunksLoaded = forward("chunksLoaded");
+    odr.onPrintReady = forward("printReady");
+    odr.onPositionReached = forward("positionReached");
+    odr.onReady = forward("ready");
+    odr.onTransaction = forward("transaction");
+    odr.onPresence = forward("presence");
+    odr.onReadAloud = forward("readAloud");
+    odr.onPresentationChange = forward("presentationChange");
+    odr.onError = function (code, message) {
+      send({ type: "error", detail: { code, message } });
+    };
+    odr.onZoomChange = function (zoom, followsFit) {
+      send({
+        type: "zoomChange",
+        detail: { zoom, followsFit },
+      });
+    };
+
+    const forwarded = Object.assign({}, odr);
+    this.context.own(() => {
+      (Object.keys(forwarded) as (keyof Page)[]).forEach((name) => {
+        const replaced = forwarded[name] !== before[name];
+        // one the host set since stays
+        if (replaced && odr[name] === forwarded[name]) {
+          Object.assign(odr, { [name]: before[name] });
+        }
+      });
     });
-}
-
-// a page opened outside the host keeps the callbacks it has
-let send: ((message: HostMessage) => void) | null;
-
-function forward(type: string) {
-  return function (detail: unknown) {
-    send!({ type, detail: detail === undefined ? null : detail });
-  };
-}
-
-function start() {
-  origin = statedOrigin();
-
-  if (origin !== null) {
-    window.addEventListener("message", called);
-  } else if (typeof odr.hostOrigin === "string" && window.parent !== window) {
-    console.warn(`odr: not an origin, so no calls: ${odr.hostOrigin}`);
   }
-  send = handler() || (origin !== null ? post : null);
-  if (send === null) {
-    return;
-  }
-
-  odr.onEditModeChange = forward("editModeChange");
-  odr.onEditChange = forward("editChange");
-  odr.onEditRefused = forward("editRefused");
-  odr.onCellsStale = forward("cellsStale");
-  odr.onSelectionChange = forward("selectionChange");
-  odr.onAnnotationChange = forward("annotationChange");
-  odr.onAnnotationRefused = forward("annotationRefused");
-  odr.onAnnotationToolChange = forward("annotationToolChange");
-  odr.onSearchChange = forward("searchChange");
-  odr.onPageChange = forward("pageChange");
-  odr.onPaginationChange = forward("paginationChange");
-  odr.onTextScaleChange = forward("textScaleChange");
-  odr.onChunksLoaded = forward("chunksLoaded");
-  odr.onPrintReady = forward("printReady");
-  odr.onPositionReached = forward("positionReached");
-  odr.onReady = forward("ready");
-  odr.onTransaction = forward("transaction");
-  odr.onPresence = forward("presence");
-  odr.onReadAloud = forward("readAloud");
-  odr.onPresentationChange = forward("presentationChange");
-  odr.onError = function (code, message) {
-    send!({ type: "error", detail: { code, message } });
-  };
-  odr.onZoomChange = function (zoom, followsFit) {
-    send!({
-      type: "zoomChange",
-      detail: { zoom, followsFit },
-    });
-  };
 }
 
-start();
+define({
+  name: "host-bridge",
+  install(context) {
+    if (context.whole) {
+      new HostBridge(context).start();
+    }
+  },
+});
