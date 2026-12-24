@@ -27,7 +27,22 @@ export class SheetBounds {
       extent !== null && (cutAt === null || cutAt[0] <= extent[0]);
     this.growsDown =
       extent !== null && (cutAt === null || cutAt[1] <= extent[1]);
-    this.contentRows = extent === null ? 0 : extent[1];
+    const statedRows = extent === null ? 0 : extent[1];
+    this.contentRows = statedRows;
+    markup.context.own(() => this.moveRows(this.contentRows - statedRows));
+  }
+
+  /// States the @p count rows the edits added, which stay in the document.
+  private moveRows(count: number) {
+    ["data-odr-sheet-extent", "data-odr-cut"].forEach((name) => {
+      const stated = this.pairOf(name);
+      if (count !== 0 && stated !== null) {
+        this.markup.table.setAttribute(
+          name,
+          `${stated[0]},${stated[1] + count}`,
+        );
+      }
+    });
   }
 
   private pairOf(name: string): [number, number] | null {
