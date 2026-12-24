@@ -102,7 +102,7 @@ export class Pen extends Part<EditingMode> {
     }
     this.dropDrawing();
     this.tool = next;
-    this.context.outer.classList.toggle("odr-drawing", this.tool !== null);
+    this.context.root.classList.toggle("odr-drawing", this.tool !== null);
     return true;
   }
 

@@ -157,7 +157,7 @@ HtmlWriter::HtmlWriter(std::ostream &out, const HtmlConfig &config)
 
 void HtmlWriter::write_begin(const HtmlElementOptions &options) {
   out() << "<!DOCTYPE html>\n";
-  out() << "<html";
+  out() << R"(<html class="odr-root")";
   write_element_options(out(), options);
   out() << ">";
 }
@@ -262,7 +262,10 @@ void HtmlWriter::write_script_end() {
   out() << "</script>";
 }
 
-void HtmlWriter::write_body_begin(const HtmlElementOptions &options) {
+void HtmlWriter::write_body_begin(const std::string &clazz,
+                                  HtmlElementOptions options) {
+  options.set_class(clazz.empty() ? "odr-document" : "odr-document " + clazz);
+
   write_new_line();
   ++m_current_indent;
 

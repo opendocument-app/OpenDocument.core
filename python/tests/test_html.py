@@ -150,10 +150,10 @@ def test_page_layout_reaches_the_html(ods_path):
 def test_page_borders_reach_the_html(pdf_path):
     config = pyodr.HtmlConfig()
     assert config.page_borders
-    assert "body .odr-page{" not in render(pdf_path, config)
+    assert ".odr-document.odr-document .odr-page{" not in render(pdf_path, config)
 
     config.page_borders = False
-    assert "body .odr-page{" in render(pdf_path, config)
+    assert ".odr-document.odr-document .odr-page{" in render(pdf_path, config)
 
 
 def test_spreadsheet_grid_reaches_the_html(ods_path):
@@ -191,13 +191,13 @@ def test_min_content_margin_reaches_the_html(odt_path):
     # the binding, unset sides and all.
     default = pyodr.HtmlConfig()
     assert default.min_content_margin.top is None
-    assert ":root{--odr-min-margin" not in render(odt_path, default)
+    assert ".odr-document{--odr-min-margin" not in render(odt_path, default)
 
     config = pyodr.HtmlConfig()
     config.min_content_margin.top = pyodr.Measure("12px")
     config.min_content_margin.left = pyodr.Measure("1cm")
     html = render(odt_path, config)
-    assert ":root{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}" in html
+    assert ".odr-document{--odr-min-margin-top:12px;--odr-min-margin-left:1cm;}" in html
     assert "--odr-min-margin-right:" not in html
 
 

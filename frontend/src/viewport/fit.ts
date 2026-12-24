@@ -35,7 +35,7 @@ export class Fit extends Part<Viewport> {
   private adjusted = "";
 
   private declared(name: string): string {
-    return getComputedStyle(this.context.outer).getPropertyValue(name).trim();
+    return getComputedStyle(this.context.root).getPropertyValue(name).trim();
   }
 
   paginationFit() {
@@ -64,9 +64,9 @@ export class Fit extends Part<Viewport> {
 
   private textAdjust(value: string) {
     this.adjusted = value;
-    const outer = this.context.outer;
-    this.context.setStyle(outer, "-webkit-text-size-adjust", value);
-    this.context.setStyle(outer, "text-size-adjust", value);
+    const root = this.context.root;
+    this.context.setStyle(root, "-webkit-text-size-adjust", value);
+    this.context.setStyle(root, "text-size-adjust", value);
   }
 
   // A run against a stated length, so no rect convention enters. True in webkit
@@ -114,7 +114,7 @@ export class Fit extends Part<Viewport> {
 
   zoomBody(zoom: number) {
     this.context.setStyle(this.owner.body, "zoom", String(zoom));
-    this.context.setStyle(this.context.outer, "--odr-zoom", String(zoom));
+    this.context.setStyle(this.context.root, "--odr-zoom", String(zoom));
     if (this.adjustsText) {
       this.textAdjust(`${zoom * 100}%`);
     }

@@ -41,7 +41,7 @@ export class Pointer extends Part<Annotations> {
 
   private updateSelecting() {
     const selection = this.context.selection();
-    this.context.outer.classList.toggle(
+    this.context.root.classList.toggle(
       "odr-selecting",
       this.dragging ||
         (this.handles && selection !== null && !selection.isCollapsed),

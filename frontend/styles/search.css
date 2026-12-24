@@ -1,6 +1,8 @@
-mark {
-  background: #ff0;
-}
-mark.current {
-  background: orange;
+.odr-document {
+  mark {
+    background: #ff0;
+  }
+  mark.current {
+    background: orange;
+  }
 }

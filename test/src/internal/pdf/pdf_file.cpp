@@ -721,7 +721,7 @@ TEST(PdfFile, revision_2_permissions_stand_for_the_later_bits) {
 TEST(PdfFile, permissions_are_ignored_unless_enforced) {
   const std::string html =
       render_html(permissions_mini_pdf(-64), PdfTextMode::dual_layer);
-  EXPECT_FALSE(contains(html, "@media print{body{display:none"));
+  EXPECT_FALSE(contains(html, "@media print{.odr-document{display:none"));
   EXPECT_FALSE(contains(html, R"(addEventListener("copy")"));
 }
 
@@ -734,13 +734,13 @@ TEST(PdfFile, enforced_permissions_refuse_what_the_file_refuses) {
 
     const std::string none = render_path(
         make_service(permissions_mini_pdf(-64), config), "document.html");
-    EXPECT_TRUE(contains(none, "@media print{body{display:none"));
+    EXPECT_TRUE(contains(none, "@media print{.odr-document{display:none"));
     EXPECT_TRUE(contains(none, R"(addEventListener("copy")"));
 
     // -44 sets bits 3 and 5: print and copy
     const std::string all = render_path(
         make_service(permissions_mini_pdf(-44), config), "document.html");
-    EXPECT_FALSE(contains(all, "@media print{body{display:none"));
+    EXPECT_FALSE(contains(all, "@media print{.odr-document{display:none"));
     EXPECT_FALSE(contains(all, R"(addEventListener("copy")"));
   }
 }

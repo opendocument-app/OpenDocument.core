@@ -227,16 +227,17 @@ LinkResolver build_link_resolver(pdf::DocumentParser &parser,
 /// then cannot be arranged.
 void write_pdf_body_begin(HtmlWriter &out, const HtmlConfig &config,
                           const bool partial) {
-  out.write_body_begin(HtmlElementOptions().set_attributes(
-      [&](const HtmlAttributeWriterCallback &clb) {
-        if (config.pdf_annotation_mark_on_selection) {
-          clb("data-odr-annotation-mark-on-selection", "true");
-        }
-        if (partial) {
-          clb("data-odr-partial", "true");
-        }
-        write_page_layout_attribute(config, clb);
-      }));
+  out.write_body_begin({}, HtmlElementOptions().set_attributes(
+                               [&](const HtmlAttributeWriterCallback &clb) {
+                                 if (config.pdf_annotation_mark_on_selection) {
+                                   clb("data-odr-annotation-mark-on-selection",
+                                       "true");
+                                 }
+                                 if (partial) {
+                                   clb("data-odr-partial", "true");
+                                 }
+                                 write_page_layout_attribute(config, clb);
+                               }));
 }
 
 /// A page's `/Link` annotations (ISO 32000-1 12.5.6.5) as positioned overlays.
@@ -3353,7 +3354,7 @@ public:
     write_zoom_style(out, config(), width_fit(config(), true), content);
     write_content_margin_style(out, config());
     out.write_header_style_begin();
-    out.out() << "body{margin:0;background:#525659}";
+    out.out() << ".odr-document{margin:0;background:#525659}";
     // `.d`: the page column, sized to the widest page so pages of differing
     // width centre against each other rather than against the viewport. Their
     // side margin is part of that width, so a phone screen keeps a gutter.
@@ -3362,10 +3363,10 @@ public:
                  "max(16px,var(--odr-min-margin-bottom,0px));"
                  "width:max-content;min-width:100%}";
     // See `data-odr-page-alone` in `document.css`.
-    out.out() << "@media screen{body[data-odr-page-alone] .d{"
+    out.out() << "@media screen{.odr-document[data-odr-page-alone] .d{"
                  "box-sizing:border-box;min-height:calc("
                  "var(--odr-view-height,100vh)/var(--odr-zoom,1))}"
-                 "body[data-odr-page-alone] .d>.p{"
+                 ".odr-document[data-odr-page-alone] .d>.p{"
                  "margin-top:auto;margin-bottom:auto}}";
     // `overflow:hidden` clips to the crop box, as a viewer does: content may
     // sit outside it (a bleed, or an InDesign spread's other page).
@@ -3377,7 +3378,7 @@ public:
                  "overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.5)}";
     out.out() << ".pc{position:relative;width:100%;height:100%}";
     // One page to a sheet.
-    out.out() << "@media print{body{background:none}"
+    out.out() << "@media print{.odr-document{background:none}"
                  ".d{display:block;padding:0;width:auto;min-width:0}"
                  ".p{margin:0;box-shadow:none;"
                  "height:var(--odr-pdf-print-height)!important;"
@@ -3408,7 +3409,7 @@ public:
     out.out() << ".lk{position:absolute;transform-origin:0 0}";
     // A search hit marks the text layer over the page: the browser's own `mark`
     // colour would paint invisible text, an opaque highlight hide the glyphs.
-    out.out() << "mark{color:inherit;mix-blend-mode:multiply}";
+    out.out() << ".odr-document mark{color:inherit;mix-blend-mode:multiply}";
     out.out() << font_faces;
     out.out() << font_styles;
     styles.write_rules(out.out());
@@ -3431,7 +3432,7 @@ public:
     const PdfPermissions permissions = m_pdf_file.permissions();
     if (!permissions.print && !permissions.print_high_quality) {
       out.write_header_style_begin();
-      out.out() << "@media print{body{display:none!important}}";
+      out.out() << "@media print{.odr-document{display:none!important}}";
       out.write_header_style_end();
     }
     if (!permissions.copy) {

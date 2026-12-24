@@ -48,12 +48,13 @@ const std::string &StyleRegistry::intern(const std::string_view prefix,
 void StyleRegistry::write_rules(std::ostream &out) const {
   for (const auto *entry : m_order) {
     const std::string &name = entry->second;
-    out << "\n." << name;
+    out << '\n';
     if (m_rank == Rank::replaces_inline) {
       // The specificity the inline `style` it stands in for had. Still under
       // `!important`, which the dark sheet needs.
-      out << '.' << name << '.' << name;
+      out << ".odr-document ." << name << '.' << name;
     }
+    out << '.' << name;
     const std::string_view block = entry->first;
     out << '{'
         << (block.back() == ';' ? block.substr(0, block.size() - 1) : block)

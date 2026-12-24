@@ -28,14 +28,17 @@ function read(options) {
   return JSON.parse(readFileSync(json, "utf8"));
 }
 
-// a link can name the signature of a function instead of the function
+// a link can name the signature of a function instead of the function, or the
+// copy of a member that another type inherits
 let owners;
 const ownersOf = (api) =>
   new Map(
     api.children.flatMap(({ children = [] }) =>
-      children.flatMap(({ id, signatures = [] }) =>
-        signatures.map((s) => [s.id, id]),
-      ),
+      children.flatMap(({ id, inheritedFrom, signatures = [] }) => {
+        const owner = inheritedFrom?.target;
+        const own = typeof owner === "number" ? owner : id;
+        return [id, ...signatures.map((s) => s.id)].map((from) => [from, own]);
+      }),
     ),
   );
 

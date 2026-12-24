@@ -5,6 +5,9 @@ import type { Odr } from "../page-api";
 import type { KeyClass, Page, PageEvents, Parts } from "./odr.ts";
 import { Port } from "./port.ts";
 
+/// The class of a document's root, which the shipped rules hang on.
+export const ROOT = "odr-document";
+
 /// Ends what it was answered for. A second call does nothing.
 export type Stop = () => void;
 
@@ -50,6 +53,11 @@ export class Context {
     this.registry = registry;
     this.root = root;
     this.api = api;
+    // a render states it, so that a page without scripts is styled
+    if (!root.classList.contains(ROOT)) {
+      root.classList.add(ROOT);
+      this.own(() => root.classList.remove(ROOT));
+    }
     api.destroy = () => this.destroy();
     this.given = Object.keys(api);
   }
@@ -71,17 +79,17 @@ export class Context {
     return taken.split(" ").indexOf(name) !== -1;
   }
 
-  /// A selector of what is in the document, for the rules a script writes; empty
-  /// where that is the whole page.
+  /// A selector of what is in the document, for the rules a script writes. It
+  /// weighs what the one of the shipped rules does.
   scope(): string {
     if (this.whole) {
-      return "";
+      return `.${ROOT} `;
     }
     this.setAttribute(this.root, "data-odr-document", String(this.id));
     return `[data-odr-document="${this.id}"] `;
   }
 
-  /// What carries the css variables of the document.
+  /// What stands for the canvas around the document.
   get outer(): HTMLElement {
     return this.whole ? document.documentElement : this.root;
   }

@@ -44,11 +44,6 @@ const GLIDE = "transform 80ms linear";
 const LABEL_SHOWN = 3000;
 const tints = typeof CSS !== "undefined" && CSS.highlights !== undefined;
 
-/// Important, as `document-dark.css` clears the background of every `div`.
-function paint(element: HTMLElement, background: string) {
-  element.style.setProperty("background", background, "important");
-}
-
 function reducedMotion() {
   return (
     typeof window.matchMedia === "function" &&
@@ -127,7 +122,7 @@ function placeMarker(mark: DrawnMark, away: Away | null, port: Port) {
   marker.textContent =
     ARROWS[away.edge] +
     (mark.label.textContent ? ` ${mark.label.textContent}` : "");
-  paint(marker, mark.color!);
+  marker.style.background = mark.color!;
   marker.style.display = "";
   const width = marker.offsetWidth;
   const height = marker.offsetHeight;
@@ -226,12 +221,10 @@ class Highlights extends Installed {
         !element && (given as OutlineBox).fill
           ? "none"
           : `2px ${(given as OutlineBox).dashed ? "dashed " : "solid "}${mark.color}`;
-      paint(
-        box,
+      box.style.background =
         !element && (given as OutlineBox).fill
           ? `color-mix(in srgb,${mark.color} 18%,transparent)`
-          : "none",
-      );
+          : "none";
       box.style.width = `${rect.width}px`;
       box.style.height = `${rect.height}px`;
       box.style.transform = `translate(${rect.left}px,${rect.top}px)`;
@@ -436,8 +429,8 @@ class Highlights extends Installed {
         shown.reveal = mark.reveal || null;
         if (shown.color !== mark.color) {
           shown.color = mark.color;
-          paint(shown.element, mark.color);
-          paint(shown.label, mark.color);
+          shown.element.style.background = mark.color;
+          shown.label.style.background = mark.color;
           this.tintRules();
         }
         shown.label.textContent = mark.label || "";

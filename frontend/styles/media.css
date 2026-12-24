@@ -1,19 +1,19 @@
-body {
+.odr-document {
   margin: 0;
   background: #000;
-}
-.odr-media {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-}
-.odr-media video {
-  max-width: 100%;
-  max-height: 100vh;
-}
-.odr-media audio {
-  width: 100%;
-  max-width: 40rem;
-  margin: 0 1rem;
+  &.odr-media {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  &.odr-media video {
+    max-width: 100%;
+    max-height: 100vh;
+  }
+  &.odr-media audio {
+    width: 100%;
+    max-width: 40rem;
+    margin: 0 1rem;
+  }
 }

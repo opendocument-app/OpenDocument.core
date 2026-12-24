@@ -124,8 +124,12 @@ names, `@font-face` families, and ids of bookmarks and shared images.
 A shadow root would isolate all but the fonts, but Safari before 17 cannot read
 a selection inside one, which editing, copying and marking need.
 
-- Shipped rules move from `body` and `:root` to `.odr-document`, which the
-  renderer writes on `<body>`.
+- Every rule, shipped or generated, starts at `.odr-document`, the class of a
+  document's root. The renderer writes it on `<body>`, and `create` on a root
+  without it. `<html>` has `.odr-root`, for the colour scheme of the canvas and
+  the overscroll. The variables (`--odr-*`) are the root's too, so a host that
+  overrides one on `:root` has to name `.odr-document` instead. The class names a
+  pdf page repeats by the thousand (`.t`, `.p`, ...) stay bare.
 - `HtmlConfig::name_suffix` ends the names the renderer makes up: classes, ids
   and pdf fonts. Empty by default. The ids of bookmarks need none, as a link is
   followed inside its document. A font a file embeds keeps its name, which
@@ -147,8 +151,8 @@ Each is a pull request that leaves pages working.
    internals left `window.odr` for `parts`, but for `editing.editAt`,
    `editing.hasModule` and `sheet.pin`, which the tests of the apps call.
 3. (done) `create` and `destroy` in `page-api.d.ts`, for one document at a time.
-4. (suffix done) The name suffix, and the scoped styles, which change the
-   reference output.
+4. (done) The name suffix, and the scoped styles, which change the reference
+   output.
 5. Two documents in one DOM, supported.
 
 ## Checks

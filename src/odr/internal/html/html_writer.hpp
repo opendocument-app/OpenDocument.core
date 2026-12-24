@@ -60,6 +60,7 @@ public:
              std::uint32_t current_indent = 0);
   HtmlWriter(std::ostream &out, const HtmlConfig &config);
 
+  /// The class `odr-root` is given, so @p options states none.
   void write_begin(const HtmlElementOptions &options = {});
   void write_end();
 
@@ -78,7 +79,10 @@ public:
   void write_script_begin();
   void write_script_end();
 
-  void write_body_begin(const HtmlElementOptions &options = {});
+  /// The document's root: `odr-document`, which every rule of ours hangs on,
+  /// and @p clazz.
+  void write_body_begin(const std::string &clazz = {},
+                        HtmlElementOptions options = {});
   void write_body_end();
 
   void write_element_begin(const std::string &name,

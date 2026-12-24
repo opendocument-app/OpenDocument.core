@@ -260,15 +260,16 @@ public:
 
     out.write_header_end();
 
-    out.write_body_begin(HtmlElementOptions().set_attributes(
-        [&](const HtmlAttributeWriterCallback &clb) {
-          // what `enable()` answers, stated only by a render that edits
-          if (config().editable) {
-            clb("data-odr-editable",
-                m_text_file.is_savable() ? "true" : "readOnly");
-          }
-          clb("data-odr-keyboard", keyboard_classes(config()));
-        }));
+    out.write_body_begin(
+        {}, HtmlElementOptions().set_attributes(
+                [&](const HtmlAttributeWriterCallback &clb) {
+                  // what `enable()` answers, stated only by a render that edits
+                  if (config().editable) {
+                    clb("data-odr-editable",
+                        m_text_file.is_savable() ? "true" : "readOnly");
+                  }
+                  clb("data-odr-keyboard", keyboard_classes(config()));
+                }));
 
     const auto line_count = static_cast<std::uint32_t>(all.count);
 

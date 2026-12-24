@@ -744,12 +744,12 @@ std::string page_layout_document(const std::string &properties) {
 TEST(FlatOpenDocumentFile, the_page_direction_becomes_the_root_direction) {
   EXPECT_EQ(1U,
             count(render(page_layout_document(R"(style:writing-mode="rl-tb")")),
-                  R"(<html dir="rtl">)"));
+                  R"(<html class="odr-root" dir="rtl">)"));
   EXPECT_EQ(1U,
             count(render(page_layout_document(R"(style:writing-mode="lr-tb")")),
-                  R"(<html dir="ltr">)"));
+                  R"(<html class="odr-root" dir="ltr">)"));
   EXPECT_EQ(1U, count(render(page_layout_document(R"(fo:page-width="21cm")")),
-                      R"(<html dir="ltr">)"));
+                      R"(<html class="odr-root" dir="ltr">)"));
 }
 
 /// Absolute here, unlike `w:jc`'s.

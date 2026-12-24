@@ -61,7 +61,7 @@ export class Pages extends Part<Viewport> {
         : this.context.port.height;
     if (height > 0) {
       this.context.setStyle(
-        this.context.outer,
+        this.context.root,
         "--odr-view-height",
         `${height}px`,
       );

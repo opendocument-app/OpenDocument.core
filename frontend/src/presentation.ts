@@ -3,7 +3,7 @@
 // zoom, edits and selection stay as they are.
 
 import type { PresentationState } from "../page-api";
-import { Installed } from "./lifecycle.ts";
+import { Installed, ROOT } from "./lifecycle.ts";
 import type { Stop } from "./lifecycle.ts";
 import { define } from "./odr.ts";
 
@@ -524,11 +524,12 @@ export class Presentation extends Installed {
           if (running !== null) running.api.presentation!.stop();
           running = this;
           this.overlay = document.createElement("div");
-          this.overlay.className = "odr-presentation";
+          // the styles of the document, but not its zoom
+          this.overlay.className = `odr-presentation ${ROOT}`;
           this.overlay.setAttribute(
             "style",
             "position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;" +
-              "overflow:hidden;" +
+              "overflow:hidden;zoom:1;" +
               "background:#000!important;user-select:none;-webkit-user-select:none;" +
               "touch-action:none",
           );

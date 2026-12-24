@@ -168,12 +168,7 @@ export class Painting extends Part<ReadAloud> {
         this.boxes.push(box);
       }
       box.style.border = given.outline ? "2px solid rgb(255,170,0)" : "none";
-      // important, as `document-dark.css` clears the background of every `div`
-      box.style.setProperty(
-        "background",
-        given.outline ? "none" : "rgba(255,213,0,.25)",
-        "important",
-      );
+      box.style.background = given.outline ? "none" : "rgba(255,213,0,.25)";
       box.style.width = `${rect.width}px`;
       box.style.height = `${rect.height}px`;
       box.style.transform = `translate(${rect.left}px,${rect.top}px)`;
