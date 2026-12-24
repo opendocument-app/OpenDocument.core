@@ -33,7 +33,7 @@ export interface Odr {
    * called again, and every other member of it is gone. The markup stays as
    * last edited, for the host to remove, and can be created anew. What was not
    * saved is lost, so read `editing.getOperations()` first. A second call does
-   * nothing. */
+   * nothing. Not to be called from inside a callback, whose caller goes on. */
   destroy(): void;
 
   /** Tells what this page offers, so a host can hide the controls it has no use
