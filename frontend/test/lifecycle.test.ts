@@ -109,3 +109,17 @@ test("a feature that fails leaves no document behind", () => {
   fail = false;
   registry.create(element, api());
 });
+
+test("a cleanup that throws does not hide why a feature failed", () => {
+  const registry = new Registry();
+  registry.define({
+    name: "a",
+    install(context) {
+      context.own(() => {
+        throw new Error("cleanup");
+      });
+      throw new Error("install");
+    },
+  });
+  assert.throws(() => registry.create(root(), api()), /install/);
+});

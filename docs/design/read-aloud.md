@@ -28,8 +28,8 @@ page -> host  {type: "readAloud", detail: {id, text, lang, flush}}  // speak thi
   utterance as soon as the current one starts, so there is no gap.
 - An utterance id is page-local; a host never parses it.
 - One utterance is one block (paragraph, heading, list item, table cell,
-  text box) from `odr.blocks`, the walk search uses too. Lines of a pdf or a
-  text file are joined up to the end of a sentence; an empty line, page or
+  text box) from `search/blocks.ts`, the walk search uses too. Lines of a pdf
+  or a text file are joined up to the end of a sentence; an empty line, page or
   chunk ends the run.
 - A block over 1000 UTF-16 units is cut at a sentence (`Intl.Segmenter`),
   else a word: under every engine's limit, so the host never splits and its

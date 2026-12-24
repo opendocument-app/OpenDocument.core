@@ -217,7 +217,11 @@ export class Registry {
     try {
       this.features.forEach((feature) => feature.install(context));
     } catch (error) {
-      context.destroy();
+      try {
+        context.destroy();
+      } catch {
+        // what failed first is what the caller hears of
+      }
       throw error;
     }
     return context;
