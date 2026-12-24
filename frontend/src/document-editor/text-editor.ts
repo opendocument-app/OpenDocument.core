@@ -1,0 +1,260 @@
+// What the editor offers `odr.editing`.
+
+import type { ShownSelection } from "../odr.ts";
+import type { EditGesture, EditSelection, FormatKey } from "../../page-api";
+import { paragraphKeys, properties } from "./format.ts";
+import { Installed } from "../lifecycle.ts";
+import { Caret } from "./caret.ts";
+import { Comments } from "./comments.ts";
+import { Composition } from "./composition.ts";
+import { Deleting } from "./deleting.ts";
+import { Edits } from "./edits.ts";
+import { Format } from "./format.ts";
+import { Frames } from "./frames.ts";
+import { Gestures } from "./gestures.ts";
+import { History } from "./history.ts";
+import { Input } from "./input.ts";
+import { Keys } from "./keys.ts";
+import { ListChanges } from "./list-changes.ts";
+import { ListGestures } from "./list-gestures.ts";
+import { Lists } from "./lists.ts";
+import { Marks } from "./marks.ts";
+import { Model } from "./model.ts";
+import { Paragraphs } from "./paragraphs.ts";
+import { Pictures } from "./pictures.ts";
+import { Presence } from "./presence.ts";
+import { Remote } from "./remote.ts";
+import { Removed } from "./removed.ts";
+import { Slides } from "./slides.ts";
+import { State } from "./state.ts";
+import { Steps } from "./steps.ts";
+import { PenStrokes } from "./strokes.ts";
+import { Styles } from "./styles.ts";
+import { TableGestures } from "./table-gestures.ts";
+import { Tables } from "./tables.ts";
+
+export class TextEditor extends Installed {
+  readonly caret = new Caret(this);
+  readonly comments = new Comments(this);
+  readonly composition = new Composition(this);
+  readonly deleting = new Deleting(this);
+  readonly edits = new Edits(this);
+  readonly format = new Format(this);
+  readonly frames = new Frames(this);
+  readonly gestures = new Gestures(this);
+  readonly history = new History(this);
+  readonly input = new Input(this);
+  readonly keys = new Keys(this);
+  readonly listChanges = new ListChanges(this);
+  readonly listGestures = new ListGestures(this);
+  readonly lists = new Lists(this);
+  readonly marks = new Marks(this);
+  readonly model = new Model(this);
+  readonly paragraphs = new Paragraphs(this);
+  readonly pictures = new Pictures(this);
+  readonly presence = new Presence(this);
+  readonly remote = new Remote(this);
+  readonly removed = new Removed(this);
+  readonly slides = new Slides(this);
+  readonly state = new State(this);
+  readonly steps = new Steps(this);
+  readonly strokes = new PenStrokes(this);
+  readonly styles = new Styles(this);
+  readonly tableGestures = new TableGestures(this);
+  readonly tables = new Tables(this);
+
+  private readonly onSelectionChange = () => {
+    this.format.reportSelection(false);
+    this.frames.markActiveFrame();
+    this.frames.markSelectedFrame();
+  };
+
+  private listen() {
+    this.context.listen(document, "selectionchange", this.onSelectionChange);
+    this.context.listen(
+      this.model.root,
+      "pointerdown",
+      this.frames.onHandleDown,
+    );
+    this.context.listen(document, "keydown", this.keys.onEscape);
+    this.context.listen(this.model.root, "mousedown", this.frames.onFrameDown);
+    this.context.listen(document, "keydown", this.keys.onTab);
+    this.context.listen(
+      this.context.root,
+      "odr-chunk-filled",
+      this.frames.onChunkFilled,
+    );
+    this.input.listenToInput();
+  }
+
+  start() {
+    this.context.own(() => this.frames.unmarkFrames());
+    this.listen();
+    this.api.editing.attach({
+      enable: () => {
+        this.model.root.setAttribute("contenteditable", "true");
+        this.frames.markFrames();
+        this.frames.markActiveFrame();
+      },
+      disable: () => {
+        this.composition.finishComposition();
+        this.marks.dropPending();
+        this.model.root.removeAttribute("contenteditable");
+        this.frames.markActiveFrame();
+        this.frames.markSelectedFrame();
+      },
+      operations: this.history.operations,
+      connect: (id: number) => {
+        this.state.client = id;
+        this.model.mintPastShown();
+        this.history.sent.clear();
+        if (this.history.undone.length > 0) {
+          this.history.undone.length = 0;
+          // a host shows whether there is a redo
+          this.api.editing.changed();
+        }
+      },
+      applyRemote: this.remote.applyRemote,
+      presence: this.presence.presence,
+      precedes: this.presence.precedes,
+      resolveSelection: this.presence.shownSelection as (
+        selection: EditSelection,
+      ) => ShownSelection,
+      /// Records what an open composition wrote, so it is a step of its own
+      /// before the page takes an answer or another participant's edit.
+      settle: () => {
+        this.composition.finishComposition();
+        this.composition.recordWritten();
+      },
+      disconnect: () => {
+        this.history.sent.clear();
+      },
+      acknowledged: this.history.sent.acknowledged,
+      rebase: this.history.sent.rebase,
+      rollback: (transactions) => {
+        this.marks.dropPending();
+        const taken = this.history.sent.rollback(transactions);
+        this.frames.markFrames();
+        return taken;
+      },
+      formats: () => {
+        return (properties as FormatKey[])
+          .concat(paragraphKeys)
+          .filter((key) => this.model.offers("data-odr-formats", key));
+      },
+      shiftIndent: this.format.shiftIndent,
+      strokes: this.strokes.calls,
+      supports: (gesture) => {
+        if (gesture === "shiftIndent") {
+          return (
+            this.model.offers("data-odr-formats", "indent") ||
+            this.model.offers("data-odr-formats", "level")
+          );
+        }
+        const needs = (
+          {
+            insertTextBox: "template.odr-text-box-template",
+            insertSlide: "template.odr-slide-template",
+            removeSlide: "template.odr-slide-template",
+            moveSlide: "template.odr-slide-template",
+          } as Partial<Record<EditGesture, string>>
+        )[gesture];
+        // what `data-odr-inserts` names it, null where every file takes it
+        const inserts = (
+          {
+            insertTable: "table",
+            insertTableRow: "table",
+            removeTableRow: "table",
+            insertTableColumn: "table",
+            removeTableColumn: "table",
+            insertComment: "comment",
+            insertImage: "picture",
+            removeTable: null,
+          } as Partial<Record<EditGesture, string | null>>
+        )[gesture];
+        if (needs === undefined && inserts === undefined) {
+          return true;
+        }
+        if (this.api.editing.scope() === "paragraph") {
+          return false;
+        }
+        if (needs !== undefined) {
+          return this.context.find(needs) !== null;
+        }
+        // of these, a slide takes a picture only
+        return (
+          inserts === null ||
+          (this.model.offers("data-odr-inserts", inserts!) &&
+            (inserts === "picture" || this.model.pages().length === 0))
+        );
+      },
+      insertSlide: this.slides.insertSlide,
+      insertTextBox: this.slides.insertTextBox,
+      removeSlide: this.slides.removeSlide,
+      moveSlide: this.slides.moveSlide,
+      currentSlide: this.slides.currentSlide,
+      removeTable: this.tableGestures.removeTable,
+      insertTable: (request) => {
+        this.composition.finishComposition();
+        return this.model.withView(() => {
+          this.composition.recordWritten();
+          return this.tableGestures.insertTable(request || {});
+        });
+      },
+      insertTableRow: (request) => {
+        return this.tableGestures.tableGesture(true, true, request);
+      },
+      removeTableRow: () => {
+        return this.tableGestures.tableGesture(true, false, {});
+      },
+      insertTableColumn: (request) => {
+        return this.tableGestures.tableGesture(false, true, request);
+      },
+      removeTableColumn: () => {
+        return this.tableGestures.tableGesture(false, false, {});
+      },
+      insertImage: (request) => {
+        this.composition.finishComposition();
+        return this.model.withView(() => {
+          this.composition.recordWritten();
+          return this.pictures.insertPicture(request || {});
+        });
+      },
+      insertComment: (request) => {
+        this.composition.finishComposition();
+        return this.model.withView(() => {
+          this.composition.recordWritten();
+          return this.comments.insertComment(request || {});
+        });
+      },
+      format: (style) => {
+        this.composition.finishComposition();
+        return this.model.withView(() => {
+          this.composition.recordWritten();
+          return this.format.format(style, this.caret.rangeOf({}));
+        });
+      },
+      toggle: (property) => {
+        this.composition.finishComposition();
+        return this.model.withView(() => {
+          this.composition.recordWritten();
+          return this.format.toggle(property, this.caret.rangeOf({}));
+        });
+      },
+      canUndo: () => {
+        return this.history.done.length > 0;
+      },
+      canRedo: () => {
+        return this.history.undone.length > 0;
+      },
+      undo: this.history.undo,
+      redo: this.history.redo,
+      committed: () => {
+        this.composition.finishComposition();
+        this.marks.dropPending();
+        this.history.done.length = 0;
+        this.history.undone.length = 0;
+      },
+    });
+  }
+}

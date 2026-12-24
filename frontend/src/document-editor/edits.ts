@@ -7,14 +7,12 @@ import {
   coversOnlyText,
   holdsField,
   paragraphsBetween,
-  placeCaret,
   rangeBetween,
   removableWhole,
   runAfter,
   showsNothing,
 } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
-import { perform } from "./history.ts";
 import {
   FIELD,
   isListBox,
@@ -22,112 +20,11 @@ import {
   paragraphAfter,
   paragraphOf,
   runsOf,
-  selectSource,
 } from "./model.ts";
-import {
-  insertParagraph,
-  mergeParagraph,
-  splitParagraph,
-} from "./paragraphs.ts";
-import { removeElement, styledLineOf } from "./removed.ts";
-import { appendRun, insertLineBreak, insertRun, setRunText } from "./steps.ts";
+import { styledLineOf } from "./removed.ts";
 import type { ElementStep, Where } from "./steps.ts";
-
-/// Replaces what @p at covers with @p text, and answers where the caret
-/// then sits. One run, several runs, or several paragraphs - the last case
-/// merges what is left of the two ends into one paragraph.
-export function replaceRange(at: Span, text: string): Place | null {
-  const start = at.start;
-  const end = at.end;
-
-  if (at.lineBreak !== undefined) {
-    perform(removeElement(at.lineBreak));
-    return text === "" ? start : replaceRange({ start, end: start }, text);
-  }
-
-  // the boundary alone goes, so what either paragraph holds moves with it
-  if (at.boundary === true) {
-    perform(mergeParagraph(start.paragraph));
-    // an empty paragraph took the runs of the next, so the caret opens them
-    const opened = runsOf(start.paragraph)[0];
-    const joined: Place =
-      start.run === null && opened !== undefined
-        ? { run: opened, offset: 0, paragraph: start.paragraph }
-        : start;
-    return text === ""
-      ? joined
-      : replaceRange({ start: joined, end: joined }, text);
-  }
-
-  // Everything the range covers has to be expressible before any of it is
-  // applied, or a refusal would leave half an edit on the page.
-  const between =
-    start.paragraph === end.paragraph
-      ? []
-      : paragraphsBetween(start.paragraph, end.paragraph);
-  if (between === null) {
-    return null;
-  }
-  if (start.run !== end.run || start.paragraph !== end.paragraph) {
-    // an end has to be a run or an empty paragraph, and what lies between
-    // has to be text
-    if (!isEndOf(start, end) || !isEndOf(end, start)) {
-      return null;
-    }
-    if (!coversOnlyText(start, end)) {
-      return null;
-    }
-    // a field would stay while the text around it goes; the boundary alone
-    // merges, and a field beside it moves with its paragraph
-    if (
-      holdsField(rangeBetween(start, end)) &&
-      !(text === "" && onlyBoundary(start, end))
-    ) {
-      return null;
-    }
-  }
-
-  if (start.paragraph !== end.paragraph) {
-    return joinOver(start, end, between, text);
-  }
-
-  if (start.run === null) {
-    if (text === "") {
-      return start;
-    }
-    // a paragraph holding no run at all: the text opens one
-    const opened = perform(appendRun(start.paragraph, text));
-    return {
-      run: opened.run,
-      offset: text.length,
-      paragraph: start.paragraph,
-    };
-  }
-
-  const head = start.run.textContent.slice(0, start.offset);
-  const caret: Place = {
-    run: start.run,
-    offset: head.length + text.length,
-    paragraph: start.paragraph,
-  };
-
-  if (start.run === end.run) {
-    perform(
-      setRunText(
-        start.run,
-        head + text + end.run.textContent.slice(end.offset),
-      ),
-    );
-    return caret;
-  }
-
-  const tail = end.run!.textContent.slice(end.offset);
-  perform(setRunText(start.run, head + text));
-
-  removeRunsBetween(start.paragraph, start.run, end.run);
-  perform(setRunText(end.run!, tail));
-  return caret;
-}
+import { Part } from "../lifecycle.ts";
+import type { TextEditor } from "./text-editor.ts";
 
 /// Whether @p place can end a range that reaches to @p other.
 function isEndOf(place: Place, other: Place) {
@@ -135,52 +32,6 @@ function isEndOf(place: Place, other: Place) {
     place.run !== null ||
     (place.paragraph !== other.paragraph && showsNothing(place.paragraph))
   );
-}
-
-/// `replaceRange` over several paragraphs: what is left of each end joins,
-/// and what lies @p between goes whole.
-function joinOver(
-  start: Place,
-  end: Place,
-  between: HTMLElement[],
-  text: string,
-): Place | null {
-  if (start.run !== null) {
-    const head = start.run.textContent.slice(0, start.offset);
-    perform(setRunText(start.run, head + text));
-    removeRunsBetween(start.paragraph, start.run, null);
-  }
-  if (end.run !== null) {
-    const tail = end.run.textContent.slice(end.offset);
-    removeRunsBetween(end.paragraph, null, end.run);
-    perform(setRunText(end.run, tail));
-  }
-
-  // one in a list empties and merges, which takes its item along
-  for (let i = 0; i < between.length; ++i) {
-    if (isListBox(between[i].parentElement)) {
-      removeRunsBetween(between[i], null, null);
-      perform(mergeParagraph(start.paragraph));
-    } else {
-      perform(removeElement(between[i]));
-    }
-  }
-  perform(mergeParagraph(start.paragraph));
-
-  if (start.run !== null) {
-    return {
-      run: start.run,
-      offset: start.offset + text.length,
-      paragraph: start.paragraph,
-    };
-  }
-  // the empty paragraph took what was left of the end
-  const caret = {
-    run: end.run,
-    offset: 0,
-    paragraph: start.paragraph,
-  } as Place;
-  return text === "" ? caret : replaceRange({ start: caret, end: caret }, text);
 }
 
 /// Whether @p start is the end of a paragraph and @p end the start of the
@@ -224,21 +75,6 @@ export function addressedIn(paragraph: Element) {
   );
 }
 
-/// Removes what @p paragraph holds strictly between @p after and @p before;
-/// a null end means from the first, or to the last.
-function removeRunsBetween(
-  paragraph: Element,
-  after: HTMLElement | null,
-  before: HTMLElement | null,
-) {
-  const held = addressedIn(paragraph);
-  const from = after === null ? 0 : held.indexOf(after) + 1;
-  const to = before === null ? held.length : held.indexOf(before);
-  for (let i = from; i < to; ++i) {
-    perform(removeElement(held[i]));
-  }
-}
-
 /// Whether a field sits right before @p place. A paragraph splits after a
 /// run, so a split there would move the field.
 export function followsField(place: Place) {
@@ -258,102 +94,299 @@ export function precedesField(place: Place) {
   );
 }
 
-/// Enter: what the caret covers goes, and the paragraph splits where it
-/// then sits. Answers where the caret lands, which is the head of the new
-/// paragraph.
-export function splitAt(at: Span): Place | null {
-  // refused before anything changes
-  if (followsField(at.start)) {
-    return null;
-  }
-  const caret = replaceRange(at, "");
-  if (caret === null) {
-    return null;
-  }
-  const paragraph = caret.paragraph;
+export class Edits extends Part<TextEditor> {
+  /// Replaces what @p at covers with @p text, and answers where the caret
+  /// then sits. One run, several runs, or several paragraphs - the last case
+  /// merges what is left of the two ends into one paragraph.
+  replaceRange(at: Span, text: string): Place | null {
+    const start = at.start;
+    const end = at.end;
 
-  if (caret.run === null) {
-    const empty = perform(insertParagraph(paragraph));
-    return { paragraph: empty.paragraph, run: null, offset: 0 };
-  }
+    if (at.lineBreak !== undefined) {
+      this.owner.history.perform(
+        this.owner.removed.removeElement(at.lineBreak),
+      );
+      return text === ""
+        ? start
+        : this.replaceRange({ start, end: start }, text);
+    }
 
-  let after: HTMLElement | null = caret.run;
-  if (caret.offset >= caret.run.textContent.length) {
-    // the caret is at the end of its run: nothing has to be cut
-  } else if (caret.offset === 0) {
-    const runs = runsOf(paragraph);
-    const before = runs.indexOf(caret.run) - 1;
-    after = before < 0 ? null : runs[before];
-  } else {
-    const whole = caret.run.textContent;
-    perform(setRunText(caret.run, whole.slice(0, caret.offset)));
-    perform(insertRun(caret.run, "after", whole.slice(caret.offset)));
-  }
+    // the boundary alone goes, so what either paragraph holds moves with it
+    if (at.boundary === true) {
+      this.owner.history.perform(
+        this.owner.paragraphs.mergeParagraph(start.paragraph),
+      );
+      // an empty paragraph took the runs of the next, so the caret opens them
+      const opened = runsOf(start.paragraph)[0];
+      const joined: Place =
+        start.run === null && opened !== undefined
+          ? { run: opened, offset: 0, paragraph: start.paragraph }
+          : start;
+      return text === ""
+        ? joined
+        : this.replaceRange({ start: joined, end: joined }, text);
+    }
 
-  const split = perform(splitParagraph(paragraph, after));
-  const tailRuns = runsOf(split.tail!);
-  return {
-    paragraph: split.tail!,
-    run: tailRuns.length === 0 ? null : tailRuns[0],
-    offset: 0,
-  };
-}
+    // Everything the range covers has to be expressible before any of it is
+    // applied, or a refusal would leave half an edit on the page.
+    const between =
+      start.paragraph === end.paragraph
+        ? []
+        : paragraphsBetween(start.paragraph, end.paragraph);
+    if (between === null) {
+      return null;
+    }
+    if (start.run !== end.run || start.paragraph !== end.paragraph) {
+      // an end has to be a run or an empty paragraph, and what lies between
+      // has to be text
+      if (!isEndOf(start, end) || !isEndOf(end, start)) {
+        return null;
+      }
+      if (!coversOnlyText(start, end)) {
+        return null;
+      }
+      // a field would stay while the text around it goes; the boundary alone
+      // merges, and a field beside it moves with its paragraph
+      if (
+        holdsField(rangeBetween(start, end)) &&
+        !(text === "" && onlyBoundary(start, end))
+      ) {
+        return null;
+      }
+    }
 
-/// What the caret covers goes, and what `make(anchor, where)` makes goes
-/// where it then sits, cutting the run there. Answers where the caret
-/// lands: past it, which `after` names where no run follows.
-export function insertAt(
-  at: Span,
-  make: (anchor: HTMLElement, where: Where) => ElementStep,
-): Place | null {
-  const caret = replaceRange(at, "");
-  if (caret === null) {
-    return null;
-  }
-  const run = caret.run;
-  const paragraph = caret.paragraph;
-  const past = function (element: HTMLElement): Place {
-    return { run: null, offset: 0, paragraph, after: element };
-  };
-  if (run === null) {
-    return past(perform(make(paragraph, "parent")).element);
-  }
-  if (caret.offset === 0) {
-    perform(make(run, "before"));
+    if (start.paragraph !== end.paragraph) {
+      return this.joinOver(start, end, between, text);
+    }
+
+    if (start.run === null) {
+      if (text === "") {
+        return start;
+      }
+      // a paragraph holding no run at all: the text opens one
+      const opened = this.owner.history.perform(
+        this.owner.steps.appendRun(start.paragraph, text),
+      );
+      return {
+        run: opened.run,
+        offset: text.length,
+        paragraph: start.paragraph,
+      };
+    }
+
+    const head = start.run.textContent.slice(0, start.offset);
+    const caret: Place = {
+      run: start.run,
+      offset: head.length + text.length,
+      paragraph: start.paragraph,
+    };
+
+    if (start.run === end.run) {
+      this.owner.history.perform(
+        this.owner.steps.setRunText(
+          start.run,
+          head + text + end.run.textContent.slice(end.offset),
+        ),
+      );
+      return caret;
+    }
+
+    const tail = end.run!.textContent.slice(end.offset);
+    this.owner.history.perform(
+      this.owner.steps.setRunText(start.run, head + text),
+    );
+
+    this.removeRunsBetween(start.paragraph, start.run, end.run);
+    this.owner.history.perform(this.owner.steps.setRunText(end.run!, tail));
     return caret;
   }
-  const text = run.textContent;
-  if (caret.offset < text.length) {
-    perform(setRunText(run, text.slice(0, caret.offset)));
-    const tail = perform(insertRun(run, "after", text.slice(caret.offset)));
-    perform(make(run, "after"));
-    return { run: tail.run, offset: 0, paragraph };
-  }
-  const made = perform(make(run, "after"));
-  const next = runAfter(run);
-  return next !== null && next.paragraph === paragraph
-    ? { run: next.run, offset: 0, paragraph }
-    : past(made.element);
-}
 
-/// Shift+Enter: a line break at the caret.
-export function breakLineAt(at: Span) {
-  return insertAt(at, insertLineBreak);
-}
+  /// `replaceRange` over several paragraphs: what is left of each end joins,
+  /// and what lies @p between goes whole.
+  private joinOver(
+    start: Place,
+    end: Place,
+    between: HTMLElement[],
+    text: string,
+  ): Place | null {
+    if (start.run !== null) {
+      const head = start.run.textContent.slice(0, start.offset);
+      this.owner.history.perform(
+        this.owner.steps.setRunText(start.run, head + text),
+      );
+      this.removeRunsBetween(start.paragraph, start.run, null);
+    }
+    if (end.run !== null) {
+      const tail = end.run.textContent.slice(end.offset);
+      this.removeRunsBetween(end.paragraph, null, end.run);
+      this.owner.history.perform(this.owner.steps.setRunText(end.run, tail));
+    }
 
-/// Puts the caret where an edit left it: in a run, past a line break, or in
-/// a paragraph holding no run, which has nowhere but itself.
-export function restore(caret: Place) {
-  if (caret.run !== null) {
-    placeCaret(caret.run, caret.offset);
-    return;
+    // one in a list empties and merges, which takes its item along
+    for (let i = 0; i < between.length; ++i) {
+      if (isListBox(between[i].parentElement)) {
+        this.removeRunsBetween(between[i], null, null);
+        this.owner.history.perform(
+          this.owner.paragraphs.mergeParagraph(start.paragraph),
+        );
+      } else {
+        this.owner.history.perform(
+          this.owner.removed.removeElement(between[i]),
+        );
+      }
+    }
+    this.owner.history.perform(
+      this.owner.paragraphs.mergeParagraph(start.paragraph),
+    );
+
+    if (start.run !== null) {
+      return {
+        run: start.run,
+        offset: start.offset + text.length,
+        paragraph: start.paragraph,
+      };
+    }
+    // the empty paragraph took what was left of the end
+    const caret = {
+      run: end.run,
+      offset: 0,
+      paragraph: start.paragraph,
+    } as Place;
+    return text === ""
+      ? caret
+      : this.replaceRange({ start: caret, end: caret }, text);
   }
-  const range = document.createRange();
-  if (caret.after !== undefined) {
-    range.setStartAfter(styledLineOf(caret.after) || caret.after);
-  } else {
-    range.setStart(caret.paragraph, 0);
+
+  /// Removes what @p paragraph holds strictly between @p after and @p before;
+  /// a null end means from the first, or to the last.
+  private removeRunsBetween(
+    paragraph: Element,
+    after: HTMLElement | null,
+    before: HTMLElement | null,
+  ) {
+    const held = addressedIn(paragraph);
+    const from = after === null ? 0 : held.indexOf(after) + 1;
+    const to = before === null ? held.length : held.indexOf(before);
+    for (let i = from; i < to; ++i) {
+      this.owner.history.perform(this.owner.removed.removeElement(held[i]));
+    }
   }
-  range.collapse(true);
-  selectSource(range);
+
+  /// Enter: what the caret covers goes, and the paragraph splits where it
+  /// then sits. Answers where the caret lands, which is the head of the new
+  /// paragraph.
+  splitAt(at: Span): Place | null {
+    // refused before anything changes
+    if (followsField(at.start)) {
+      return null;
+    }
+    const caret = this.replaceRange(at, "");
+    if (caret === null) {
+      return null;
+    }
+    const paragraph = caret.paragraph;
+
+    if (caret.run === null) {
+      const empty = this.owner.history.perform(
+        this.owner.paragraphs.insertParagraph(paragraph),
+      );
+      return { paragraph: empty.paragraph, run: null, offset: 0 };
+    }
+
+    let after: HTMLElement | null = caret.run;
+    if (caret.offset >= caret.run.textContent.length) {
+      // the caret is at the end of its run: nothing has to be cut
+    } else if (caret.offset === 0) {
+      const runs = runsOf(paragraph);
+      const before = runs.indexOf(caret.run) - 1;
+      after = before < 0 ? null : runs[before];
+    } else {
+      const whole = caret.run.textContent;
+      this.owner.history.perform(
+        this.owner.steps.setRunText(caret.run, whole.slice(0, caret.offset)),
+      );
+      this.owner.history.perform(
+        this.owner.steps.insertRun(
+          caret.run,
+          "after",
+          whole.slice(caret.offset),
+        ),
+      );
+    }
+
+    const split = this.owner.history.perform(
+      this.owner.paragraphs.splitParagraph(paragraph, after),
+    );
+    const tailRuns = runsOf(split.tail!);
+    return {
+      paragraph: split.tail!,
+      run: tailRuns.length === 0 ? null : tailRuns[0],
+      offset: 0,
+    };
+  }
+
+  /// What the caret covers goes, and what `make(anchor, where)` makes goes
+  /// where it then sits, cutting the run there. Answers where the caret
+  /// lands: past it, which `after` names where no run follows.
+  insertAt(
+    at: Span,
+    make: (anchor: HTMLElement, where: Where) => ElementStep,
+  ): Place | null {
+    const caret = this.replaceRange(at, "");
+    if (caret === null) {
+      return null;
+    }
+    const run = caret.run;
+    const paragraph = caret.paragraph;
+    const past = function (element: HTMLElement): Place {
+      return { run: null, offset: 0, paragraph, after: element };
+    };
+    if (run === null) {
+      return past(
+        this.owner.history.perform(make(paragraph, "parent")).element,
+      );
+    }
+    if (caret.offset === 0) {
+      this.owner.history.perform(make(run, "before"));
+      return caret;
+    }
+    const text = run.textContent;
+    if (caret.offset < text.length) {
+      this.owner.history.perform(
+        this.owner.steps.setRunText(run, text.slice(0, caret.offset)),
+      );
+      const tail = this.owner.history.perform(
+        this.owner.steps.insertRun(run, "after", text.slice(caret.offset)),
+      );
+      this.owner.history.perform(make(run, "after"));
+      return { run: tail.run, offset: 0, paragraph };
+    }
+    const made = this.owner.history.perform(make(run, "after"));
+    const next = runAfter(run);
+    return next !== null && next.paragraph === paragraph
+      ? { run: next.run, offset: 0, paragraph }
+      : past(made.element);
+  }
+
+  /// Shift+Enter: a line break at the caret.
+  breakLineAt(at: Span) {
+    return this.insertAt(at, this.owner.steps.insertLineBreak);
+  }
+
+  /// Puts the caret where an edit left it: in a run, past a line break, or in
+  /// a paragraph holding no run, which has nowhere but itself.
+  restore(caret: Place) {
+    if (caret.run !== null) {
+      this.owner.caret.placeCaret(caret.run, caret.offset);
+      return;
+    }
+    const range = document.createRange();
+    if (caret.after !== undefined) {
+      range.setStartAfter(styledLineOf(caret.after) || caret.after);
+    } else {
+      range.setStart(caret.paragraph, 0);
+    }
+    range.collapse(true);
+    this.owner.model.selectSource(range);
+  }
 }

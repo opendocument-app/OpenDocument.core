@@ -3,7 +3,6 @@
 
 import type { Boundary } from "../odr.ts";
 import {
-  addressed,
   breaksOf,
   FIELD,
   fieldOf,
@@ -12,13 +11,11 @@ import {
   MARKER,
   paragraphAfter,
   paragraphOf,
-  root,
   runOf,
   runsOf,
-  selectSource,
-  viewAdapter,
 } from "./model.ts";
-import { state } from "./state.ts";
+import { Part } from "../lifecycle.ts";
+import type { TextEditor } from "./text-editor.ts";
 
 /// A run and the paragraph it is in; without a run, the paragraph's edge.
 interface Edge {
@@ -86,30 +83,6 @@ function textNodeOf(run: HTMLElement) {
 export function pointIn(place: Pick<RunPlace, "run" | "offset">): Boundary {
   const node = textNodeOf(place.run);
   return [node, Math.max(0, Math.min(place.offset, node.data.length))];
-}
-
-export function placeCaret(run: HTMLElement, offset: number) {
-  const range = document.createRange();
-  range.setStart(...pointIn({ run, offset }));
-  range.collapse(true);
-  selectSource(range);
-}
-
-/// Selects from the start of @p marked's first run to the end of its last.
-export function selectRange(marked: Span) {
-  const range = document.createRange();
-  if (marked.start.run === null) {
-    range.setStart(marked.start.paragraph, 0);
-  } else {
-    range.setStart(textNodeOf(marked.start.run), 0);
-  }
-  if (marked.end.run === null) {
-    range.setEnd(marked.end.paragraph, 0);
-  } else {
-    const end = textNodeOf(marked.end.run);
-    range.setEnd(end, end.data.length);
-  }
-  selectSource(range);
 }
 
 /// The offset into @p run's text that (@p container, @p offset) names. The
@@ -393,43 +366,6 @@ export function rangeBetween(start: Edge, end: Edge) {
   return between;
 }
 
-/// The range an event states, or the selection where it states none - which
-/// is what a browser lacking `getTargetRanges` leaves us.
-export function rangeOf(event: RangeSource): Span | null {
-  const ranges =
-    typeof event.getTargetRanges === "function" ? event.getTargetRanges() : [];
-  let range: Range | StaticRange | null | undefined =
-    ranges.length === 1 ? ranges[0] : undefined;
-  if (range === undefined) {
-    const selection = window.getSelection();
-    if (selection === null || selection.rangeCount === 0) {
-      return null;
-    }
-    range = selection.getRangeAt(0);
-  }
-  const view = viewAdapter();
-  if (view) {
-    range = view.inputRange(range);
-    if (!range) return null;
-  }
-  const joined = boundaryOf(range);
-  if (joined !== null) {
-    return joined;
-  }
-  const start = placeOf(range.startContainer, range.startOffset, "start");
-  const end = placeOf(range.endContainer, range.endOffset, "end");
-  const lineBreak = lineBreakIn(range);
-  if (lineBreak !== null) {
-    const beside = start !== null ? start : end;
-    return beside === null ? null : takingBreak(beside, lineBreak);
-  }
-  if (start === null || end === null) {
-    return null;
-  }
-  const shown = shownStart(start, end);
-  return { start: shown, end: samePlace(start, end) ? shown : end };
-}
-
 /// @p start, or where it lies in text the document hides, the next run that
 /// shows, up to @p end: what is typed there would not show.
 function shownStart(start: Place, end: Place): Place {
@@ -597,106 +533,6 @@ export function boundary(from: Edge, to: Edge): Span {
   };
 }
 
-/// The picture or drawing @p range covers whole, with no text beside it;
-/// null for any other range.
-function frameOf(range: Range) {
-  const fragment = range.cloneContents();
-  if (fragment.textContent !== "") {
-    return null;
-  }
-  // the edges of the runs and paragraphs around it are cloned too
-  const whole = Array.from(fragment.querySelectorAll("[data-odr-id]")).filter(
-    (element) => element.tagName !== "X-S" && element.tagName !== "X-P",
-  );
-  if (
-    whole.length === 0 ||
-    !whole.every((element) => whole[0].contains(element))
-  ) {
-    return null;
-  }
-  const frame = addressed(whole[0].getAttribute("data-odr-id"));
-  return frame !== null && removableWhole(frame) ? frame : null;
-}
-
-/// The object @p range holds and nothing else: a picture, a frame on a
-/// slide or a table, which takes along the frame it is all of, as
-/// `Document::remove` does; null for any other range.
-export function wholeIn(range: Range): HTMLElement | null {
-  const picture = frameOf(range);
-  if (picture !== null) {
-    return picture;
-  }
-  const node = range.startContainer;
-  const element = node.childNodes[range.startOffset] as HTMLElement;
-  if (
-    range.endContainer !== node ||
-    range.endOffset !== range.startOffset + 1 ||
-    element === undefined ||
-    element.nodeType !== 1 ||
-    element.getAttribute("data-odr-id") === null ||
-    element.tagName === "X-S" ||
-    element.tagName === "X-P" ||
-    (element.tagName === "A" && element.querySelector("x-s") !== null)
-  ) {
-    return null;
-  }
-  const frame = element.parentElement!;
-  const held = Array.from(frame.children).filter(
-    (child) => child !== state.handles,
-  );
-  return frame.getAttribute("data-odr-id") !== null &&
-    frame.tagName !== "X-P" &&
-    held.length === 1
-    ? frame
-    : element;
-}
-
-/// What the local selection holds whole, null for none.
-export function selectedWhole() {
-  const selection = window.getSelection();
-  if (selection === null || selection.isCollapsed) {
-    return null;
-  }
-  const view = viewAdapter();
-  let range: Range | null = selection.getRangeAt(0);
-  range = view ? view.inputRange(range) : range;
-  return range ? wholeIn(range) : null;
-}
-
-/// Selects @p element whole, so Delete takes it away.
-export function selectWhole(element: Element) {
-  const view = viewAdapter();
-  if (view) {
-    view.selectWhole(element);
-    return;
-  }
-  const range = document.createRange();
-  range.selectNode(element);
-  window.getSelection()!.removeAllRanges();
-  window.getSelection()!.addRange(range);
-}
-
-/// The element the selection starts in that matches @p selector, null for
-/// none in the document.
-export function selectedIn(selector: string) {
-  const selection = window.getSelection();
-  let node = selection === null ? null : selection.anchorNode;
-  const view = viewAdapter();
-  if (view && node !== null) {
-    const point = view.sourceBoundary(
-      view.sourcePoint(node, selection!.anchorOffset),
-    );
-    node = point && point[0];
-  }
-  const element =
-    node === null || node.nodeType === 1
-      ? (node as Element | null)
-      : node.parentElement;
-  const found =
-    element === null ? null : element.closest<HTMLElement>(selector);
-  return found !== null && root.contains(found) ? found : null;
-}
-
 /// The paragraphs @p at reaches, in document order; null where one between
 /// its ends cannot be named.
 export function paragraphsAt(at: Span): HTMLElement[] | null {
@@ -710,4 +546,173 @@ export function paragraphsAt(at: Span): HTMLElement[] | null {
   }
   const between = paragraphsBetween(first, last);
   return between === null ? null : [first].concat(between, [last]);
+}
+
+export class Caret extends Part<TextEditor> {
+  placeCaret(run: HTMLElement, offset: number) {
+    const range = document.createRange();
+    range.setStart(...pointIn({ run, offset }));
+    range.collapse(true);
+    this.owner.model.selectSource(range);
+  }
+
+  /// Selects from the start of @p marked's first run to the end of its last.
+  selectRange(marked: Span) {
+    const range = document.createRange();
+    if (marked.start.run === null) {
+      range.setStart(marked.start.paragraph, 0);
+    } else {
+      range.setStart(textNodeOf(marked.start.run), 0);
+    }
+    if (marked.end.run === null) {
+      range.setEnd(marked.end.paragraph, 0);
+    } else {
+      const end = textNodeOf(marked.end.run);
+      range.setEnd(end, end.data.length);
+    }
+    this.owner.model.selectSource(range);
+  }
+
+  /// The range an event states, or the selection where it states none - which
+  /// is what a browser lacking `getTargetRanges` leaves us.
+  rangeOf(event: RangeSource): Span | null {
+    const ranges =
+      typeof event.getTargetRanges === "function"
+        ? event.getTargetRanges()
+        : [];
+    let range: Range | StaticRange | null | undefined =
+      ranges.length === 1 ? ranges[0] : undefined;
+    if (range === undefined) {
+      const selection = window.getSelection();
+      if (selection === null || selection.rangeCount === 0) {
+        return null;
+      }
+      range = selection.getRangeAt(0);
+    }
+    const view = this.owner.model.viewAdapter();
+    if (view) {
+      range = view.inputRange(range);
+      if (!range) return null;
+    }
+    const joined = boundaryOf(range);
+    if (joined !== null) {
+      return joined;
+    }
+    const start = placeOf(range.startContainer, range.startOffset, "start");
+    const end = placeOf(range.endContainer, range.endOffset, "end");
+    const lineBreak = lineBreakIn(range);
+    if (lineBreak !== null) {
+      const beside = start !== null ? start : end;
+      return beside === null ? null : takingBreak(beside, lineBreak);
+    }
+    if (start === null || end === null) {
+      return null;
+    }
+    const shown = shownStart(start, end);
+    return { start: shown, end: samePlace(start, end) ? shown : end };
+  }
+
+  /// The picture or drawing @p range covers whole, with no text beside it;
+  /// null for any other range.
+  private frameOf(range: Range) {
+    const fragment = range.cloneContents();
+    if (fragment.textContent !== "") {
+      return null;
+    }
+    // the edges of the runs and paragraphs around it are cloned too
+    const whole = Array.from(fragment.querySelectorAll("[data-odr-id]")).filter(
+      (element) => element.tagName !== "X-S" && element.tagName !== "X-P",
+    );
+    if (
+      whole.length === 0 ||
+      !whole.every((element) => whole[0].contains(element))
+    ) {
+      return null;
+    }
+    const frame = this.owner.model.addressed(
+      whole[0].getAttribute("data-odr-id"),
+    );
+    return frame !== null && removableWhole(frame) ? frame : null;
+  }
+
+  /// The object @p range holds and nothing else: a picture, a frame on a
+  /// slide or a table, which takes along the frame it is all of, as
+  /// `Document::remove` does; null for any other range.
+  wholeIn(range: Range): HTMLElement | null {
+    const picture = this.frameOf(range);
+    if (picture !== null) {
+      return picture;
+    }
+    const node = range.startContainer;
+    const element = node.childNodes[range.startOffset] as HTMLElement;
+    if (
+      range.endContainer !== node ||
+      range.endOffset !== range.startOffset + 1 ||
+      element === undefined ||
+      element.nodeType !== 1 ||
+      element.getAttribute("data-odr-id") === null ||
+      element.tagName === "X-S" ||
+      element.tagName === "X-P" ||
+      (element.tagName === "A" && element.querySelector("x-s") !== null)
+    ) {
+      return null;
+    }
+    const frame = element.parentElement!;
+    const held = Array.from(frame.children).filter(
+      (child) => child !== this.owner.state.handles,
+    );
+    return frame.getAttribute("data-odr-id") !== null &&
+      frame.tagName !== "X-P" &&
+      held.length === 1
+      ? frame
+      : element;
+  }
+
+  /// What the local selection holds whole, null for none.
+  selectedWhole() {
+    const selection = window.getSelection();
+    if (selection === null || selection.isCollapsed) {
+      return null;
+    }
+    const view = this.owner.model.viewAdapter();
+    let range: Range | null = selection.getRangeAt(0);
+    range = view ? view.inputRange(range) : range;
+    return range ? this.wholeIn(range) : null;
+  }
+
+  /// Selects @p element whole, so Delete takes it away.
+  selectWhole(element: Element) {
+    const view = this.owner.model.viewAdapter();
+    if (view) {
+      view.selectWhole(element);
+      return;
+    }
+    const range = document.createRange();
+    range.selectNode(element);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+  }
+
+  /// The element the selection starts in that matches @p selector, null for
+  /// none in the document.
+  selectedIn(selector: string) {
+    const selection = window.getSelection();
+    let node = selection === null ? null : selection.anchorNode;
+    const view = this.owner.model.viewAdapter();
+    if (view && node !== null) {
+      const point = view.sourceBoundary(
+        view.sourcePoint(node, selection!.anchorOffset),
+      );
+      node = point && point[0];
+    }
+    const element =
+      node === null || node.nodeType === 1
+        ? (node as Element | null)
+        : node.parentElement;
+    const found =
+      element === null ? null : element.closest<HTMLElement>(selector);
+    return found !== null && this.owner.model.root.contains(found)
+      ? found
+      : null;
+  }
 }

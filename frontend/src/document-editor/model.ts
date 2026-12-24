@@ -6,15 +6,13 @@
 // This part is the document in the page: its runs, paragraphs and pages, and
 // the ids that name them.
 
-import { odr } from "../odr.ts";
 import type { Boundary, SourceSelection } from "../odr.ts";
 import type { EditRefusedReason, ElementId } from "../../page-api";
 import { placeOf, pointIn } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
-import { markFrames } from "./frames.ts";
-import { done } from "./history.ts";
-import { state } from "./state.ts";
 import { pixels } from "./values.ts";
+import { Part } from "../lifecycle.ts";
+import type { TextEditor } from "./text-editor.ts";
 
 /// A selection between places of the document's own elements.
 interface PlaceSelection {
@@ -33,124 +31,8 @@ export interface SelectionView {
   restore(selection?: StepSelection | null): void;
 }
 
-export const root = document.body;
-
-/// What holds the document's elements: the page, or the source a view
-/// projects.
-export function modelRoot() {
-  return viewAdapter() ? odr.documentView!.source : root;
-}
-
-export function viewAdapter() {
-  return odr.documentView && odr.documentView.active()
-    ? odr.documentView
-    : null;
-}
-
-export function withView<T>(action: () => T): T {
-  let view: SelectionView | null = viewAdapter();
-  view = view || plainView;
-  const before = view.capture(),
-    first = done.length;
-  ++held;
-  view.begin();
-  try {
-    return action();
-  } finally {
-    const after = view.capture();
-    for (let i = first; i < done.length; ++i) {
-      if (!done[i].selectionBefore) {
-        done[i].selectionBefore = before;
-        done[i].selectionAfter = after;
-      }
-    }
-    view.end();
-    --held;
-    if (held === 0 && unheard) {
-      logChanged();
-    }
-  }
-}
-
-// gestures under way, and whether one changed the log: a host hears of a
-// gesture once, as reading the log takes in all of it
-let held = 0;
-let unheard = false;
-
-export function logChanged() {
-  unheard = held > 0;
-  if (!unheard) {
-    odr.editing.changed();
-    markFrames(selectedPage());
-  }
-}
-
-// the selection in the document's own elements, where no view projects them
-export const plainView: SelectionView = {
-  begin() {},
-  end() {},
-  capture() {
-    const at = window.getSelection();
-    if (at === null || at.anchorNode === null) return null;
-    const anchor = placeOf(at.anchorNode, at.anchorOffset, "start");
-    const focus = placeOf(at.focusNode!, at.focusOffset, "end");
-    return anchor && focus ? { anchor, focus } : null;
-  },
-  restore(at: PlaceSelection | null | undefined) {
-    if (!at) return;
-    const point = function (place: Place): Boundary {
-      return place.run === null ? [place.paragraph, 0] : pointIn(place);
-    };
-    const a = point(at.anchor);
-    const f = point(at.focus);
-    window.getSelection()!.setBaseAndExtent(a[0], a[1], f[0], f[1]);
-  },
-};
-
 function sourcePointOf(place: Place) {
   return { element: place.run ?? place.paragraph, offset: place.offset };
-}
-
-/// Puts the selection back to @p at. The page may have been paginated or
-/// not when it was taken, whatever it is now.
-export function restoreSelection(at: StepSelection | null | undefined) {
-  if (!at) return;
-  if (!("run" in at.anchor)) {
-    odr.documentView!.restore(at as SourceSelection);
-    return;
-  }
-  const places = at as PlaceSelection;
-  const view = viewAdapter();
-  if (view) {
-    view.restore({
-      anchor: sourcePointOf(places.anchor),
-      focus: sourcePointOf(places.focus),
-    });
-  } else {
-    plainView.restore(places);
-  }
-}
-
-export function selectSource(range: Range) {
-  const view = viewAdapter();
-  if (view) {
-    view.select(range);
-    return;
-  }
-  const selection = window.getSelection()!;
-  selection.removeAllRanges();
-  selection.addRange(range);
-}
-
-// ---------------------------------------------------------------- address
-
-// ids for the elements this page creates, `<client>:<n>`; the render wrote
-// numbers, and replay tells the two apart by the type. A page that is not
-// connected draws its client, as the document remembers every id it created.
-let lastMinted = 0;
-
-export function mint() {
-  return `${state.client}:${++lastMinted}`;
 }
 
 /// The id @p text spells: a number the render wrote, else a created id.
@@ -159,7 +41,9 @@ function idFrom(text: string): ElementId {
 }
 
 export function idOf(element: Element): ElementId;
+
 export function idOf(element: Element | null): ElementId | null;
+
 export function idOf(element: Element | null) {
   return element === null ? null : idFrom(element.getAttribute("data-odr-id")!);
 }
@@ -349,14 +233,6 @@ export function paragraphBefore(paragraph: Element) {
   return paragraphBeside(paragraph, -1, true);
 }
 
-/// The element @p id names in the model, the page or the source a view
-/// projects; null where there is none.
-export function addressed(id: ElementId | null) {
-  return modelRoot().querySelector<HTMLElement>(
-    `[data-odr-id="${String(id)}"]`,
-  );
-}
-
 /// Puts @p element back into @p parent before @p at, or ahead of the line
 /// box where @p at went: a merge in the same gesture replaces the box.
 export function putBack(parent: Node, element: Node, at: Node | null) {
@@ -376,43 +252,6 @@ export function indentOf(paragraph: Element) {
   return pixels(window.getComputedStyle(paragraph).marginLeft, 0);
 }
 
-/// Whether the file can hold @p name, a `format` key of
-/// `data-odr-formats` or an insert of `data-odr-inserts`; an attribute
-/// that is not there allows all.
-export function offers(attribute: string, name: string) {
-  const listed = document.body.getAttribute(attribute);
-  return listed === null || listed.split(" ").indexOf(name) !== -1;
-}
-
-/// In scope `paragraph` an edit starts and ends in one paragraph.
-export function outOfScope(at: Span) {
-  return (
-    odr.editing.scope() === "paragraph" &&
-    at.start.paragraph !== at.end.paragraph
-  );
-}
-
-export function refuse(
-  event: Event | null,
-  reason: EditRefusedReason,
-  at: Span | null,
-) {
-  if (event !== null && event.cancelable) {
-    event.preventDefault();
-  }
-  // the id keeps two refusals apart, so the same key in one run and then in
-  // another is heard twice
-  odr.editing.refuse(reason, {
-    id: at === null || at.start.run === null ? null : idOf(at.start.run),
-  });
-}
-
-export function pages() {
-  return Array.from(
-    document.querySelectorAll<HTMLElement>(".odr-pages > [data-odr-page]"),
-  );
-}
-
 /// The page the selection starts in, or null.
 export function selectedPage() {
   const selection = window.getSelection();
@@ -426,20 +265,192 @@ export function selectedPage() {
     : element.closest<HTMLElement>("[data-odr-page]");
 }
 
-/// What shows @p element of the model, itself outside a view's pages.
-export function shownOf(element: Element): HTMLElement | null {
-  const view = viewAdapter();
-  return (view ? view.shown(element) : element) as HTMLElement | null;
-}
+export class Model extends Part<TextEditor> {
+  readonly root = this.context.root;
 
-/// The element of the model @p element shows; null for none, as in the
-/// header of a page.
-export function modelOf(element: HTMLElement): HTMLElement | null {
-  const view = viewAdapter();
-  if (!view) {
-    return element;
+  // gestures under way, and whether one changed the log: a host hears of a
+  // gesture once, as reading the log takes in all of it
+  private held = 0;
+  private unheard = false;
+
+  // the selection in the document's own elements, where no view projects them
+  readonly plainView: SelectionView = {
+    begin() {},
+    end() {},
+    capture() {
+      const at = window.getSelection();
+      if (at === null || at.anchorNode === null) return null;
+      const anchor = placeOf(at.anchorNode, at.anchorOffset, "start");
+      const focus = placeOf(at.focusNode!, at.focusOffset, "end");
+      return anchor && focus ? { anchor, focus } : null;
+    },
+    restore(at: PlaceSelection | null | undefined) {
+      if (!at) return;
+      const point = function (place: Place): Boundary {
+        return place.run === null ? [place.paragraph, 0] : pointIn(place);
+      };
+      const a = point(at.anchor);
+      const f = point(at.focus);
+      window.getSelection()!.setBaseAndExtent(a[0], a[1], f[0], f[1]);
+    },
+  };
+
+  // ---------------------------------------------------------------- address
+
+  // ids for the elements this page creates, `<client>:<n>`; the render wrote
+  // numbers, and replay tells the two apart by the type. A page that is not
+  // connected draws its client, as the document remembers every id it created.
+  private lastMinted = 0;
+
+  /// What holds the document's elements: the page, or the source a view
+  /// projects.
+  modelRoot() {
+    return this.viewAdapter() ? this.api.documentView!.source : this.root;
   }
-  const shown = element.closest("[data-odr-source-id]");
-  const record = shown === null ? undefined : view.mapping(shown);
-  return record === undefined ? null : (record.source as HTMLElement);
+
+  viewAdapter() {
+    return this.api.documentView && this.api.documentView.active()
+      ? this.api.documentView
+      : null;
+  }
+
+  withView<T>(action: () => T): T {
+    let view: SelectionView | null = this.viewAdapter();
+    view = view || this.plainView;
+    const before = view.capture(),
+      first = this.owner.history.done.length;
+    ++this.held;
+    view.begin();
+    try {
+      return action();
+    } finally {
+      const after = view.capture();
+      for (let i = first; i < this.owner.history.done.length; ++i) {
+        if (!this.owner.history.done[i].selectionBefore) {
+          this.owner.history.done[i].selectionBefore = before;
+          this.owner.history.done[i].selectionAfter = after;
+        }
+      }
+      view.end();
+      --this.held;
+      if (this.held === 0 && this.unheard) {
+        this.logChanged();
+      }
+    }
+  }
+
+  logChanged() {
+    this.unheard = this.held > 0;
+    if (!this.unheard) {
+      this.api.editing.changed();
+      this.owner.frames.markFrames(selectedPage());
+    }
+  }
+
+  /// Puts the selection back to @p at. The page may have been paginated or
+  /// not when it was taken, whatever it is now.
+  restoreSelection(at: StepSelection | null | undefined) {
+    if (!at) return;
+    if (!("run" in at.anchor)) {
+      this.api.documentView!.restore(at as SourceSelection);
+      return;
+    }
+    const places = at as PlaceSelection;
+    const view = this.viewAdapter();
+    if (view) {
+      view.restore({
+        anchor: sourcePointOf(places.anchor),
+        focus: sourcePointOf(places.focus),
+      });
+    } else {
+      this.plainView.restore(places);
+    }
+  }
+
+  selectSource(range: Range) {
+    const view = this.viewAdapter();
+    if (view) {
+      view.select(range);
+      return;
+    }
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  /// Has the ids this page mints go on after those of its client on the page.
+  mintPastShown() {
+    const prefix = `${this.owner.state.client}:`;
+    ["data-odr-id", "data-odr-page"].forEach((name) => {
+      this.modelRoot()
+        .querySelectorAll(`[${name}^="${prefix}"]`)
+        .forEach((element) => {
+          const minted = Number(
+            element.getAttribute(name)!.slice(prefix.length),
+          );
+          this.lastMinted = Math.max(this.lastMinted, minted);
+        });
+    });
+  }
+
+  mint() {
+    return `${this.owner.state.client}:${++this.lastMinted}`;
+  }
+
+  /// The element @p id names in the model, the page or the source a view
+  /// projects; null where there is none.
+  addressed(id: ElementId | null) {
+    return this.modelRoot().querySelector<HTMLElement>(
+      `[data-odr-id="${String(id)}"]`,
+    );
+  }
+
+  /// Whether the file can hold @p name, a `format` key of
+  /// `data-odr-formats` or an insert of `data-odr-inserts`; an attribute
+  /// that is not there allows all.
+  offers(attribute: string, name: string) {
+    const listed = this.context.root.getAttribute(attribute);
+    return listed === null || listed.split(" ").indexOf(name) !== -1;
+  }
+
+  /// In scope `paragraph` an edit starts and ends in one paragraph.
+  outOfScope(at: Span) {
+    return (
+      this.api.editing.scope() === "paragraph" &&
+      at.start.paragraph !== at.end.paragraph
+    );
+  }
+
+  refuse(event: Event | null, reason: EditRefusedReason, at: Span | null) {
+    if (event !== null && event.cancelable) {
+      event.preventDefault();
+    }
+    // the id keeps two refusals apart, so the same key in one run and then in
+    // another is heard twice
+    this.api.editing.refuse(reason, {
+      id: at === null || at.start.run === null ? null : idOf(at.start.run),
+    });
+  }
+
+  pages() {
+    return this.context.findAll<HTMLElement>(".odr-pages > [data-odr-page]");
+  }
+
+  /// What shows @p element of the model, itself outside a view's pages.
+  shownOf(element: Element): HTMLElement | null {
+    const view = this.viewAdapter();
+    return (view ? view.shown(element) : element) as HTMLElement | null;
+  }
+
+  /// The element of the model @p element shows; null for none, as in the
+  /// header of a page.
+  readonly modelOf = (element: HTMLElement): HTMLElement | null => {
+    const view = this.viewAdapter();
+    if (!view) {
+      return element;
+    }
+    const shown = element.closest("[data-odr-source-id]");
+    const record = shown === null ? undefined : view.mapping(shown);
+    return record === undefined ? null : (record.source as HTMLElement);
+  };
 }
