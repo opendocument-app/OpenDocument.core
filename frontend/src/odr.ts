@@ -595,6 +595,3 @@ const frontend = (window.odrFrontend = window.odrFrontend || open());
 export function define(feature: Feature) {
   frontend.registry.define(feature);
 }
-
-/// The parts of the page's own document, for a script that is no feature yet.
-export const parts: Parts = frontend.home === null ? {} : frontend.home.parts;
