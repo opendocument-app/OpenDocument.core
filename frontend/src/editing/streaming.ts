@@ -95,7 +95,7 @@ export class Streaming extends Part<EditingMode> {
     if (!streams || this.owner.editors.operations().length > 0) {
       return false;
     }
-    this.owner.connection.setSession({
+    this.owner.connection.session = {
       submit:
         typeof host.submit === "function"
           ? host.submit
@@ -132,8 +132,8 @@ export class Streaming extends Part<EditingMode> {
       // includes departures, so a delayed update cannot bring a peer back
       presenceSeen: new Map(),
       ahead: new Map(),
-    });
-    const connected = this.owner.connection.session!;
+    };
+    const connected = this.owner.connection.session;
     const loading = this.api.editing.module();
     if (loading !== null) {
       loading.then((instance) => {
@@ -165,7 +165,7 @@ export class Streaming extends Part<EditingMode> {
   /// Goes back to recording only; what is still unanswered stays applied.
   readonly disconnect = () => {
     if (this.owner.connection.session !== null) {
-      this.owner.connection.setSession(null);
+      this.owner.connection.session = null;
       this.owner.presence.clearPeers();
       this.owner.editors.tell("disconnect");
     }

@@ -24,9 +24,9 @@ function setOrRemove(element: Element, name: string, value: string | null) {
   }
 }
 
-/// One document. A feature registers here what must not outlive it.
 let contexts = 0;
 
+/// One document. A feature registers here what must not outlive it.
 export class Context {
   /// Tells the document apart in what a page has one of, such as the names of
   /// its highlights.

@@ -53,10 +53,6 @@ export class Connection extends Part<EditingMode> {
   /// the running task gathers.
   session: Session | null = null;
 
-  setSession(next: Session | null) {
-    this.session = next;
-  }
-
   send() {
     if (this.session!.inFlight !== null || this.session!.queue.length === 0) {
       return;
