@@ -221,27 +221,30 @@ export class Formulas {
     }
     const shown = new Set<HTMLTableCellElement>();
     const cells: CellPosition[] = [];
-    marked.forEach((entry) => {
-      const results = answers.get(entry);
-      positionsOf(entry).forEach((at, i) => {
-        const cell = this.sheet.api.cellAt(at.column, at.row);
-        if (cell === null) {
-          return;
-        }
-        const element = results?.[i] ?? null;
-        const value =
-          element === null ? null : evaluator!.toShown(cell, element);
-        if (value !== null) {
-          this.showResult({ cell, at }, value);
-          shown.add(cell);
-          return;
-        }
-        cell.classList.add("odr-sheet-stale");
-        this.stale.push(cell);
-        cells.push({ column: at.column, row: at.row });
+    // one layout for all of them, not one each
+    this.sheet.api.together(() => {
+      marked.forEach((entry) => {
+        const results = answers.get(entry);
+        positionsOf(entry).forEach((at, i) => {
+          const cell = this.sheet.api.cellAt(at.column, at.row);
+          if (cell === null) {
+            return;
+          }
+          const element = results?.[i] ?? null;
+          const value =
+            element === null ? null : evaluator!.toShown(cell, element);
+          if (value !== null) {
+            this.showResult({ cell, at }, value);
+            shown.add(cell);
+            return;
+          }
+          cell.classList.add("odr-sheet-stale");
+          this.stale.push(cell);
+          cells.push({ column: at.column, row: at.row });
+        });
       });
+      this.restoreComputed(shown);
     });
-    this.restoreComputed(shown);
 
     // A host hears when the set moved, not on every keystroke.
     const key = cells.map((at) => `${at.column}:${at.row}`).join(" ");
