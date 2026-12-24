@@ -21,6 +21,7 @@ node test/browser/run.cjs [dir...]  # runs them headless, as CI does
 | [`corpus`](corpus/README.md) | 8737 | recorded gestures, replayed through core |
 | [`read-aloud`](read-aloud/README.md) | 8738 | `read-aloud.js` |
 | [`plaintext`](plaintext/README.md) | 8739 | the `.txt` editor |
+| [`lifecycle`](lifecycle/README.md) | 8740 | documents created and destroyed by a host |
 | [`document-view`](document-view/README.md) | 8756 | `document-view.js` with a projection |
 
 `page-api.cjs` needs no browser: it holds `page-api.d.ts`, which declares the API

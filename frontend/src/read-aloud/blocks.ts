@@ -2,6 +2,7 @@
 
 import { odr } from "../odr.ts";
 import type { WalkerOptions } from "../odr.ts";
+import { blockOf, hidden, textOf, walker } from "../search/blocks.ts";
 import { LIMIT, part, SENTENCE_END } from "./parts.ts";
 import type { Part, ReadBlock } from "./parts.ts";
 
@@ -14,8 +15,6 @@ const PLACEHOLDERS: Record<string, boolean> = {
 };
 const MARGINALS =
   ".odr-page-header, .odr-page-footer, .odr-pagination-header, .odr-pagination-footer";
-
-export const blocks = odr.blocks;
 
 // Headers and footers are left out, and a list's markers: a voice
 // spells a bullet's glyph, and runs a number into the item's first word.
@@ -86,7 +85,7 @@ function step(walk: TreeWalker, forward: boolean): Promise<Node | null> {
     walk.currentNode = node;
     if (!forward && !pending(node)) {
       // into it from its end
-      const inner = blocks.walker(node, options);
+      const inner = walker(node, options);
       let last: Node | null = null;
       for (
         let each = inner.nextNode();
@@ -114,7 +113,7 @@ export function readable(root: Element, node: Node) {
     element !== null && element !== root;
     element = element.parentElement
   ) {
-    if (blocks.hidden(element) || reject(element)) {
+    if (hidden(element) || reject(element)) {
       return false;
     }
   }
@@ -130,7 +129,7 @@ function visited(node: Node) {
 /// The block @p first begins, @p walk standing on it: the nodes after it
 /// that flow in the same box.
 function blockFrom(walk: TreeWalker, first: Node) {
-  const owner = blocks.blockOf(first);
+  const owner = blockOf(first);
   const block: ReadBlock = {
     owners: [owner],
     text: "",
@@ -139,7 +138,7 @@ function blockFrom(walk: TreeWalker, first: Node) {
     last: first,
   };
   function add(node: Node) {
-    const text = blocks.textOf(node, options);
+    const text = textOf(node, options);
     block.pieces.push({
       node,
       begin: block.text.length,
@@ -151,7 +150,7 @@ function blockFrom(walk: TreeWalker, first: Node) {
   add(first);
   function more(): Promise<ReadBlock> {
     return step(walk, true).then((node) => {
-      if (node === null || blocks.blockOf(node) !== owner) {
+      if (node === null || blockOf(node) !== owner) {
         return block;
       }
       add(node);
@@ -167,7 +166,7 @@ export function blockAfter(
   root: Element,
   after: Node | null,
 ): Promise<ReadBlock | null> {
-  const walk = blocks.walker(root, options);
+  const walk = walker(root, options);
   if (after !== null) {
     walk.currentNode = after;
   }
@@ -188,7 +187,7 @@ export function blockAt(
   node: Node,
   empty?: boolean,
 ): Promise<ReadBlock | null> {
-  const walk = blocks.walker(root, options);
+  const walk = walker(root, options);
   walk.currentNode = node;
   // a chunk that has not loaded is walked into once it has
   const found =
@@ -204,11 +203,11 @@ export function blockAt(
     if (first === null) {
       return null;
     }
-    const owner = blocks.blockOf(first);
+    const owner = blockOf(first);
     walk.currentNode = first;
     for (
       let back = walk.previousNode();
-      back !== null && !pending(back) && blocks.blockOf(back) === owner;
+      back !== null && !pending(back) && blockOf(back) === owner;
       back = walk.previousNode()
     ) {
       first = back;
@@ -222,7 +221,7 @@ export function blockAt(
 
 /// The block with words before the one @p first begins.
 export function blockBefore(root: Element, first: Node) {
-  const walk = blocks.walker(root, options);
+  const walk = walker(root, options);
   walk.currentNode = first;
   function back(): Promise<ReadBlock | null> {
     return step(walk, false).then((node) => {
@@ -299,11 +298,11 @@ export function grow(
 /// edit may have split further since.
 function tailOf(root: Element, block: ReadBlock) {
   let last = block.last;
-  const owner = blocks.blockOf(last);
-  const walk = blocks.walker(root, options);
+  const owner = blockOf(last);
+  const walk = walker(root, options);
   walk.currentNode = last;
   for (let next = walk.nextNode(); next !== null; next = walk.nextNode()) {
-    if (pending(next) || blocks.blockOf(next) !== owner) {
+    if (pending(next) || blockOf(next) !== owner) {
       break;
     }
     last = next;

@@ -1,6 +1,6 @@
 // Marking a keyword in the page.
 
-import { odr } from "../odr.ts";
+import { collect, textOf } from "./blocks.ts";
 import type { BlockPiece, WalkerOptions } from "../odr.ts";
 import { find, fold } from "./fold.ts";
 
@@ -37,13 +37,13 @@ const options: WalkerOptions = {
   },
 };
 
-// One folded string per block (`odr.blocks`), each piece of it mapped back
+// One folded string per block (`blocks.ts`), each piece of it mapped back
 // onto the text node it came from.
 function blocks(root: Node) {
-  return odr.blocks.collect(root, options).map((block) => {
+  return collect(root, options).map((block) => {
     const folded: FoldedBlock = { text: "", pieces: [] };
     block.pieces.forEach((piece) => {
-      const text = fold(odr.blocks.textOf(piece.node, options));
+      const text = fold(textOf(piece.node, options));
       folded.pieces.push({
         node: piece.node,
         begin: folded.text.length,

@@ -21,6 +21,8 @@ import type {
   PinnedCell,
   SelectionStyle,
 } from "../page-api";
+import { Registry } from "./lifecycle.ts";
+import type { Context, Feature } from "./lifecycle.ts";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -62,14 +64,6 @@ export interface BlockPiece {
 export interface Block {
   text: string;
   pieces: BlockPiece[];
-}
-
-export interface Blocks {
-  blockOf(node: Node): Element | null;
-  hidden(element: Element): boolean;
-  walker(root: Node, options?: WalkerOptions | null): TreeWalker;
-  textOf(node: Node, options?: WalkerOptions | null): string;
-  collect(root: Node, options?: WalkerOptions | null): Block[];
 }
 
 // ---------------------------------------------------------- document view
@@ -541,31 +535,66 @@ export interface Page extends Mutable<
   followSheets(): void;
   sheetFor(table: Element): Sheet | null;
   activateSheet(table: Element): void;
-  blocks: Blocks;
   highlight?: Highlight;
   documentView?: DocumentView;
-  foldSearchText?(text: string): string;
-  firstFontFamily?(value: string | null | undefined): string;
   takesKeys(name: KeyClass): boolean;
+  /// False where a host creates the documents. Set ahead of the scripts.
+  autoStart?: boolean;
   /// `HtmlConfig` states these, ahead of the scripts.
   hostOrigin?: string;
   hostMessageHandler?: string;
   errorCodes: Record<string, number>;
 }
 
+/// What the features share beside the API. A member is there only where the
+/// page carries its feature.
+export interface Parts {
+  /// Folds a text as a search does.
+  fold?(text: string): string;
+}
+
+/// What the features tell each other, on the root or on an element in it.
+export interface PageEvents {
+  "odr-chunk-filled": CustomEvent<null>;
+  "odr-chunk-near": CustomEvent<null>;
+  "odr-page-change": CustomEvent<PageChangeDetail>;
+  /// The page to turn to once it is laid out, -1 for none.
+  "odr-page-wanted": CustomEvent<{ page: number }>;
+  "odr-pages-change": CustomEvent<null>;
+  "odr-pagination-change": CustomEvent<PaginationState>;
+  "odr-pagination-leave": CustomEvent<null>;
+  "odr-search-state": CustomEvent<{ active: boolean }>;
+}
+
 declare global {
-  /// What the bundles tell each other on the document.
-  interface DocumentEventMap {
-    "odr-chunk-filled": CustomEvent<null>;
-    "odr-chunk-near": CustomEvent<null>;
-    "odr-page-change": CustomEvent<PageChangeDetail>;
-    /// The page to turn to once it is laid out, -1 for none.
-    "odr-page-wanted": CustomEvent<{ page: number }>;
-    "odr-pages-change": CustomEvent<null>;
-    "odr-pagination-change": CustomEvent<PaginationState>;
-    "odr-pagination-leave": CustomEvent<null>;
-    "odr-search-state": CustomEvent<{ active: boolean }>;
+  interface DocumentEventMap extends PageEvents {}
+  interface HTMLElementEventMap extends PageEvents {}
+
+  interface Window {
+    /// Every bundle carries `lifecycle.ts`; the first one's is the page's.
+    odrFrontend?: Frontend;
   }
 }
 
+interface Frontend {
+  registry: Registry;
+  /// The document of a page core wrote, null where `autoStart` is off.
+  home: Context | null;
+}
+
 export const odr = (window.odr = window.odr || {}) as unknown as Page;
+
+function open(): Frontend {
+  const registry = new Registry();
+  const home =
+    odr.autoStart === false ? null : registry.create(document.body, odr);
+  return { registry, home };
+}
+const frontend = (window.odrFrontend = window.odrFrontend || open());
+
+export function define(feature: Feature) {
+  frontend.registry.define(feature);
+}
+
+/// The parts of the page's own document, for a script that is no feature yet.
+export const parts: Parts = frontend.home === null ? {} : frontend.home.parts;

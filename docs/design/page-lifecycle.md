@@ -1,0 +1,152 @@
+# Page lifecycle
+
+Status: in progress, see [Steps](#steps). A bundle that is no feature yet starts
+itself when its script runs, keeps its state in module variables, and never
+stops.
+
+Goal: a document in a DOM is an object that is created and destroyed, and a DOM
+holds any number of them. `window.odr` stays, as the shorthand for the document
+of a page the renderer wrote.
+
+Related: [editing](editing.md) decision 2 (the host bridge),
+[lazy loading](lazy-loading.md), [single-page layout](single-page-layout.md).
+
+## API
+
+```ts
+const view: Odr = window.odr.create(root, options); // everything `Odr` offers
+view.onEditChange = (detail) => { ... };            // callbacks are its own
+view.destroy();
+```
+
+- `create` takes the element that holds the markup of one view. It throws on a
+  root that is in use, or that is inside or around one.
+- `onReady` fires once per document, after `create` returned.
+- `destroy` may be called twice. After it the document calls no callback, any
+  other call on it throws, and its root can be created again.
+- A page the renderer wrote creates its document on `<body>` by itself, and
+  `window.odr` is that document. Hosts change nothing. A host that loads the
+  scripts for documents of its own sets `window.odr = {autoStart: false}` ahead
+  of them, and `window.odr` then only has `create`.
+
+## Decisions
+
+### 1. A bundle defines a feature; a document installs it
+
+Loading a script has one effect: `define(feature)`. Nothing else at the top
+level of a module touches the DOM, adds a listener or holds state.
+
+```ts
+define({ name: "search", install(context) { ... } });
+```
+
+`install` returns nothing where the markup has no use for the feature, which is
+the early return of today's `start()`. `create` installs what is defined, in the
+order it was defined. On a page with its own document `define` installs at once,
+so an API appears when it does today.
+
+Bundles share no modules, so the registry lives on `window`, under a name that
+is no API.
+
+### 2. A document owns what it starts
+
+`install` gets a `Context`, and registers through it what has to end:
+
+| Member | What |
+|---|---|
+| `root`, `find`, `findAll` | the element, and lookups inside it only |
+| `listen` | a listener, removed on destroy |
+| `timeout`, `frame` | a timer or a frame, cancelled on destroy |
+| `own(cleanup)` | anything else: an observer, an overlay, a connection |
+| `dispatch`, `emit` | an event for the other features, a callback of the host |
+| `api` | the public object |
+| `parts` | what the features share, typed, and not on `api` |
+
+`listen`, `timeout`, `frame` and `own` answer a function that ends it earlier.
+
+`destroy` runs the cleanups last first, each even where another throws. It keeps
+a list itself: `AbortSignal` on a listener needs Chrome 90, and the bundles
+target Chrome 58 and Safari 11.
+
+### 3. Destroy removes behaviour, not the document
+
+It closes the edit connection, settles open promises, and removes the overlays,
+classes and attributes the scripts added. The markup stays as last edited, and
+the host removes it. Operations that were not saved are lost, so a host reads
+`getOperations()` first.
+
+### 4. State belongs to an instance
+
+A module variable that changes becomes a field of a class, as `SheetTable`
+already is for a sheet. `install` makes the one of the bundle, an `Installed`,
+which makes the others, each a `Part` that reaches them through it.
+
+```ts
+class Search extends Installed {
+  private hits: Hit[] = [];
+}
+class Pointer extends Part<PdfAnnotation> {
+  // this.context, this.api, this.owner.selection
+}
+```
+
+- One class for each piece of state with its own rules (a history, a selection,
+  a zoom), not one for each bundle.
+- What holds no state stays a function, and takes what it reads as arguments.
+- Module level keeps constants, those functions, and the wasm module, which is
+  loaded once for the window.
+
+### 5. What the window has once is shared by rule
+
+| What | Who gets it |
+|---|---|
+| Selection, copy, input | the document that holds the selection |
+| Keys | the document that holds the focus, else the one last used |
+| Scrolling | the scroller of the root; the window for `<body>` |
+| Zoom, text size, dark mode | the root |
+| URL hash, page height | only the document on `<body>` |
+| Host bridge | only the document on `<body>`; others are called directly |
+| Printing | the host picks one; the rest is hidden |
+| Presentation | one at a time; a second one stops the first |
+
+The events between bundles (`odr-page-change`, ...) are dispatched on the root
+instead of `document`.
+
+### 6. The markup is scoped by a prefix, not a shadow root
+
+Two views collide in one DOM: rules on `body` and `:root`, generated class
+names, `@font-face` families, and ids of bookmarks and shared images.
+
+A shadow root would isolate all but the fonts, but Safari before 17 cannot read
+a selection inside one, which editing, copying and marking need.
+
+- Shipped rules move from `body` and `:root` to `.odr-document`, which the
+  renderer writes on `<body>`.
+- `HtmlConfig` takes a prefix for generated names and ids, empty by default.
+- `HtmlConfig` can ask for a view without `<html>` and `<head>`, for a host to
+  put into a root.
+
+Frames stay the recommendation for a file that is not trusted.
+
+## Steps
+
+Each is a pull request that leaves pages working.
+
+1. (done) `define`, `Context`, `create` and `destroy`, with `search`, `fonts`
+   and `text-scale` on them. The rest starts as before, and `create` is not
+   public.
+2. The other bundles: `viewport`; `document-view` and `pagination`;
+   `spreadsheet` and `sheet-editor`; `editing` and `document-editor`;
+   `pdf-annotation`; `text`; `read-aloud` and `presentation`; `host-bridge`.
+   The internals leave `window.odr` for `parts` here.
+3. `create` and `destroy` in `page-api.d.ts`, for one document at a time.
+4. The scoped styles and the prefix, which changes the reference output.
+5. Two documents in one DOM, supported.
+
+## Checks
+
+- For each converted bundle, a browser check creates and destroys a document and
+  finds no listener, observer, timer or added node left; a second `create` on
+  the same root works.
+- After step 5, two documents of each kind side by side: an edit, a search, an
+  undo and a zoom in one leave the other as it was.

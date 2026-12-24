@@ -1,0 +1,106 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>lifecycle checks</title>
+    <script>
+      window.odr = { autoStart: false };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="search.js"></script>
+    <script src="fonts.js"></script>
+    <script src="text-scale.js"></script>
+    <script>
+      var markup =
+        '<div data-odr-pagination="false" style="--odr-text-scale: 1;">' +
+        '<div class="odr-pagination-original">' +
+        '<x-p><x-s style="font-size: 12pt;">one two one</x-s></x-p>' +
+        "</div></div>";
+
+      window.addEventListener("load", async function () {
+        check("nothing starts by itself", Object.keys(odr).join() === "autoStart", Object.keys(odr));
+
+        await lifecycle("search", {
+          root: rootOf(markup),
+          offers: ["search", "searchDone", "fonts", "setTextScale"],
+          use: async function (api, root) {
+            check("finds the keyword", api.search("one") === 2);
+            check("marks it", root.querySelectorAll("mark").length === 2);
+          },
+        });
+
+        var waiting = rootOf(markup);
+        var context = create(waiting);
+        // a chunk whose text never comes
+        context.api.chunks = { show: function () {}, pending: function () {} };
+        context.api.search("one");
+        var done = context.api.searchDone();
+        context.destroy();
+        check("a search that waits is given up", (await done) === null);
+        waiting.remove();
+
+        await lifecycle("text scale", {
+          root: rootOf(markup),
+          // the sizes stay in terms of the scale, which is what it was
+          edited: true,
+          // the viewport's, which keeps the place
+          api: {
+            getViewportRect: function (range) { return range.getBoundingClientRect(); },
+          },
+          offers: ["setTextScale"],
+          use: async function (api, root) {
+            var run = root.querySelector("x-s");
+            check("scales", api.setTextScale(2) === 2 && getComputedStyle(run).fontSize === "32px");
+          },
+        });
+        check("the size is what it was", getComputedStyle(document.body.lastElementChild.querySelector("x-s")).fontSize === "16px");
+
+        await lifecycle("fonts", {
+          root: rootOf(markup),
+          offers: ["fonts"],
+          use: async function (api) {
+            var before = document.fonts.size;
+            check("a font that does not load is refused", (await api.fonts.add("odr-none", "none.woff2")) === false);
+            check("and removed", document.fonts.size === before);
+            api.fonts.add("odr-late", "late.woff2");
+          },
+        });
+        check("a font goes with its document", !Array.from(document.fonts).some(function (face) {
+          return face.family === "odr-late";
+        }));
+
+        var one = rootOf(markup);
+        var two = rootOf(markup);
+        var first = create(one).api;
+        var second = create(two, {
+          getViewportRect: function (range) { return range.getBoundingClientRect(); },
+        });
+        var heard = [];
+        first.onSearchChange = function () { heard.push("first"); };
+        second.api.onSearchChange = function () { heard.push("second"); };
+        first.search("one");
+        check("a search stays in its document", two.querySelector("mark") === null && one.querySelectorAll("mark").length === 2);
+        check("and tells its host", heard.join() === "first", heard);
+        second.api.setTextScale(2);
+        check("so does a text scale", first.getTextScale() === 1 && getComputedStyle(one.querySelector("x-s")).fontSize === "16px");
+        second.destroy();
+        check("one outlives the other", first.searchNext("two") === 1 && one.querySelectorAll("mark").length === 1);
+
+        var refused = 0;
+        [one, one.firstChild, document.body].forEach(function (root) {
+          try {
+            create(root);
+          } catch (e) {
+            ++refused;
+          }
+        });
+        check("a root in a document, or around one, is refused", refused === 3);
+      });
+    </script>
+  </body>
+</html>
