@@ -1,6 +1,7 @@
 // The place the reader is at, held while the scale or the width changes.
 
 import { Part } from "../lifecycle.ts";
+import { Room } from "../port.ts";
 import type { Viewport } from "./viewport.ts";
 
 interface ViewportPoint {
@@ -35,7 +36,10 @@ export function point(
 export class Hold extends Part<Viewport> {
   // The width the anchor below was taken at: a scroll arriving after the
   // viewport changed is the browser's doing, not the reader's.
-  private width = 0;
+  private readonly room = new Room(
+    this.context.port,
+    () => this.context.port.room,
+  );
 
   // Where the reader is, kept current: by the time a resize arrives the browser
   // has relaid out and moved the scroll.
@@ -76,7 +80,7 @@ export class Hold extends Part<Viewport> {
     if (this.restoring) {
       return;
     }
-    if (this.context.port.room !== this.width) {
+    if (this.room.changed) {
       // The viewport changed without a resize event. What is on screen is the
       // browser's guess, not the reader's position, so fit from here instead.
       this.resized();
@@ -146,14 +150,14 @@ export class Hold extends Part<Viewport> {
   }
 
   private readonly resized = () => {
-    if (this.context.port.room === this.width) {
+    if (!this.room.changed) {
       // Nothing that changes the scale: a height-only change, or a pinch,
       // where restoring would fight the reader.
       return;
     }
 
     const target = this.held;
-    this.width = this.context.port.room;
+    this.room.take();
 
     if (this.owner.fit.pinned !== null || !this.owner.fit.measures) {
       // The scale does not follow the viewport; the reader's place still does.
@@ -172,7 +176,7 @@ export class Hold extends Part<Viewport> {
   }
 
   startHold() {
-    this.width = this.context.port.room;
+    this.room.take();
     this.owner.fit.startFit();
     this.remember();
 

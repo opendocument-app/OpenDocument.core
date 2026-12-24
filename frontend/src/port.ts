@@ -16,6 +16,33 @@ function scrollerAround(root: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/// The width there is, as what is laid out to it last took it.
+export class Room {
+  private readonly port: Pick<Port, "bar">;
+  private readonly read: () => number;
+  private width = 0;
+  private bar = 0;
+
+  constructor(port: Pick<Port, "bar">, read: () => number) {
+    this.port = port;
+    this.read = read;
+    this.take();
+  }
+
+  take() {
+    this.width = this.read();
+    this.bar = this.port.bar;
+  }
+
+  /// Whether it is another by now. What a scroll bar leaves as it goes does not
+  /// count: laid out to it, the document would bring the bar back, and so on.
+  get changed() {
+    const more = this.read() - this.width;
+    const freed = this.bar - this.port.bar;
+    return more !== 0 && !(freed > 0 && Math.abs(more - freed) < 2);
+  }
+}
+
 export class Port {
   /// Null for the window.
   readonly scroller: HTMLElement | null;
@@ -56,6 +83,13 @@ export class Port {
 
   get bottom() {
     return this.top + this.height;
+  }
+
+  /// What the scroll bar of the scroller takes, with its borders.
+  get bar() {
+    return this.scroller === null
+      ? 0
+      : this.scroller.offsetWidth - this.scroller.clientWidth;
   }
 
   /// The width there is for the document, without a scroll bar.
@@ -143,7 +177,17 @@ export class Port {
       parent !== null &&
       typeof ResizeObserver === "function"
     ) {
-      const observer = new ResizeObserver(listener);
+      // in a frame, as a listener that changes the size again is an error
+      let waiting = false;
+      const observer = new ResizeObserver(() => {
+        if (!waiting) {
+          waiting = true;
+          this.context.frame(() => {
+            waiting = false;
+            listener();
+          });
+        }
+      });
       observer.observe(parent);
       if (this.scroller !== null && this.scroller !== parent) {
         observer.observe(this.scroller);
