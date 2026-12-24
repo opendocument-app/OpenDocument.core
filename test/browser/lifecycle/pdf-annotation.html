@@ -7,6 +7,7 @@
     <style>
       .p { position: relative; width: 300pt; height: 200pt; background: #fff; }
       .pc { position: relative; width: 100%; height: 100%; }
+      .sr { display: inline-block; width: 100px; }
     </style>
     <script>
       window.odr = { autoStart: false };
@@ -64,6 +65,19 @@
             var a = api.annotation;
             check("arranges", a.rotatePage(0) && a.removePage(1) && a.insertPage(1) && a.movePage(2, 0));
             check("shows it", root.querySelector("[data-odr-blank]") !== null && root.querySelector("[data-odr-turn]") !== null);
+          },
+        });
+
+        // what is off the page at destroy is put back as it was, too
+        var away = pdf();
+        await lifecycle("a removed page", {
+          root: away,
+          offers: ["annotation"],
+          use: async function (api, root) {
+            await wait(20);
+            check("fits the runs", root.querySelectorAll(".sr")[1].style.letterSpacing !== "");
+            api.annotation.setTool("ink");
+            check("takes the page out", api.annotation.removePage(1) && root.querySelectorAll(".p").length === 2);
           },
         });
 

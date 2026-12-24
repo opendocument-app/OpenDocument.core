@@ -49,6 +49,9 @@ export class FitRuns extends Part<Annotations> {
       return;
     }
     const root = this.context.root;
+    this.context.own(() => {
+      this.context.findAll(".sel .sr[style]").forEach(unfit);
+    });
     document.fonts.ready.then(() => {
       if (this.context.ended) {
         return;
@@ -63,9 +66,6 @@ export class FitRuns extends Part<Annotations> {
         if (page !== undefined) {
           fitRuns(page);
         }
-      });
-      this.context.own(() => {
-        this.context.findAll(".sel .sr[style]").forEach(unfit);
       });
     });
   }

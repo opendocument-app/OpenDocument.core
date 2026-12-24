@@ -40,25 +40,20 @@ export class Annotations extends Installed {
 
   start() {
     this.events.start();
-    this.context.own(() => this.restore());
+    // ahead of `restore`, which on destroy puts the removed pages back first
     this.fitRuns.startFitRuns();
+    this.context.own(() => this.restore());
 
     this.context.listen(document, "pointerdown", this.pointer.onPointerDown);
-
     this.context.listen(document, "pointermove", this.pointer.onPointerMove);
-
     this.context.listen(document, "pointerup", this.pointer.onPointerUp);
-
     this.context.listen(document, "pointercancel", this.pointer.onPointerUp);
-
     this.context.listen(
       document,
       "selectionchange",
       this.pointer.onSelectionChange,
     );
-
     this.context.listen(window, "resize", this.redraw.redraw);
-
     // a page that loads replaces what its empty box held, the marks too
     this.context.listen(
       this.context.root,
@@ -200,8 +195,8 @@ export class Annotations extends Installed {
     this.live.drop();
     this.handles.select(null);
     this.history.forget();
-    this.tools.arm(null);
     this.redraw.redraw();
+    this.tools.arm(null);
     this.pageLayout.clear();
     this.context.findAll("svg.an").forEach((svg) => svg.remove());
     this.context.outer.classList.remove("odr-selecting");

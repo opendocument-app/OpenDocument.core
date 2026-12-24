@@ -64,7 +64,7 @@ export function toUserSpace(page: HTMLElement, x: number, y: number): Point {
 
 export class PageBoxes extends Part<Annotations> {
   pages(): HTMLElement[] {
-    return Array.from(this.context.findAll<HTMLElement>("[data-odr-space]"));
+    return this.context.findAll<HTMLElement>("[data-odr-space]");
   }
 
   pageOf(index: number): HTMLElement | null {
