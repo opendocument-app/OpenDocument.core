@@ -100,7 +100,5 @@ export class Host extends Part<EditingMode> {
     Object.keys(callbacks).forEach((name) => {
       api[name] = api[name] || callbacks[name as keyof Odr];
     });
-
-    this.api.takesKeys = (name) => this.context.takesKeys(name);
   }
 }

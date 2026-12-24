@@ -35,7 +35,7 @@ export class Context {
   /// What the host calls.
   readonly api: Page;
   /// What the features share beside it.
-  readonly parts: Parts = {};
+  readonly parts = {} as Parts;
 
   private readonly given: string[];
   private readonly cleanups = new Set<Stop>();
@@ -262,6 +262,10 @@ export class Installed {
 
   get api(): Page {
     return this.context.api;
+  }
+
+  get parts(): Parts {
+    return this.context.parts;
   }
 }
 

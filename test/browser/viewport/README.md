@@ -9,7 +9,7 @@ Zoom, page layout, chunks, search and printing. Run with
 `pages.html` is a view under `HtmlPageLayout::single`: four pages, the rule
 `write_page_layout_style` writes, and `#page=2` set before the script runs,
 as a host opens the view. It turns pages by `setPage`, the keys, the hash and
-`odr.chunks.show`, and removes and inserts pages under the current one.
+`show` of the chunks, and removes and inserts pages under the current one.
 `pages-continuous.html` is the default layout: every page shows, and
 `#page=N` scrolls rather than hides.
 
@@ -40,7 +40,7 @@ back as `text-size-adjust`, by a factor its cluster heuristics decide, and it
 draws no text below 9px. The oracle is a document served to a real webkit.
 
 `chunks.html` checks that `viewport.js` loads a chunk that names its source
-once the chunk is near, and one that `odr.chunks.show` shows, as
+once the chunk is near, and one that `show` lays out, as
 `HtmlConfig::lazy_loading` writes them (`lazy-loading.md` decision 2).
 `chunk-1.js` and `chunk-2.js` are those chunks.
 

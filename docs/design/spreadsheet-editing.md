@@ -218,7 +218,7 @@ A whole-document view holds every sheet in one page.
   history first, is in `sheet-editor/shared.ts`.
 - `odr.sheet` is the sheet the reader is in (pinned last, or shown under the
   single-page layout); `odr.sheets` lists all. One pin on the page. A sheet's
-  editor works on its own sheet's interface (`odr.sheetFor(table)`), so a
+  editor works on its own sheet's interface (`Sheets.of(table)`), so a
   write cannot land on another sheet because the reader turned the page.
 - **One history for every sheet, replayed in order.** A row insert on one
   sheet rewrites `=two!A5` on another; replaying sheet by sheet would move a

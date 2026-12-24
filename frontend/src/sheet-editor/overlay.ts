@@ -49,8 +49,8 @@ export class CellOverlay {
   // applies, and the overlay is laid out under that zoom.
   private place(cell: HTMLElement) {
     // a cell in a far chunk has no geometry until the chunk is laid out
-    if (this.sheet.page.api.chunks !== undefined) {
-      this.sheet.page.api.chunks.show(cell);
+    if (this.sheet.page.parts.chunks !== undefined) {
+      this.sheet.page.parts.chunks.show(cell);
     }
     let left = 0;
     let top = 0;
@@ -90,7 +90,7 @@ export class CellOverlay {
   /// The raise is put back down: the overlay shows what it would have.
   edit(column: number, row: number, typed: string | null) {
     this.finish();
-    if (!this.sheet.editing.isEnabled() || this.cells.refuseAt(column, row)) {
+    if (!this.sheet.mode.isEnabled() || this.cells.refuseAt(column, row)) {
       return false;
     }
     let cell = this.sheet.api.cellAt(column, row);
@@ -218,7 +218,7 @@ export class CellOverlay {
     if (text.charAt(0) !== "=") {
       return this.sheet.page.values.parse(text);
     }
-    if (this.sheet.editing.scope() === "paragraph") {
+    if (this.sheet.mode.scope() === "paragraph") {
       refused("outOfScope", at.column, at.row);
       return null;
     }

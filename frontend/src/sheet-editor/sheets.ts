@@ -56,8 +56,8 @@ export class Sheets extends Part<SheetEditing> {
   /// Takes the sheets as the page holds them now: an op names a sheet by its
   /// position at that time.
   private followSheets() {
-    this.api.followSheets();
-    this.owner.editors.all = this.api.sheets!.map((api, index) => {
+    this.parts.sheets!.follow();
+    this.owner.editors.all = this.parts.sheets!.all.map((api, index) => {
       let editor = this.owner.editors.ofTable.get(api.table);
       if (editor === undefined) {
         editor = new SheetEditor(this.owner, api.table);
@@ -73,7 +73,7 @@ export class Sheets extends Part<SheetEditing> {
   }
 
   private takeSheet(table: HTMLElement) {
-    this.api.sheetFor(table)!.pin(null);
+    this.parts.sheets!.of(table)!.pin(null);
     table.remove();
     this.followSheets();
   }
@@ -102,13 +102,13 @@ export class Sheets extends Part<SheetEditing> {
           editor.close();
         });
         move();
-        this.api.editing.changed();
+        this.parts.editing.changed();
       },
       ops: [op],
       undo: revert,
       redo: apply,
     });
-    this.api.editing.changed();
+    this.parts.editing.changed();
   }
 
   /// @p name where a new sheet can take it, as `Spreadsheet::insert_sheet`
@@ -161,10 +161,11 @@ export class Sheets extends Part<SheetEditing> {
           this.takeSheet(table);
         },
       );
-      if (this.api.chunks !== undefined) {
-        table.querySelectorAll<HTMLElement>(".odr-chunk").forEach((chunk) => {
-          this.api.chunks.observe(chunk);
-        });
+      const chunks = this.parts.chunks;
+      if (chunks !== undefined) {
+        table
+          .querySelectorAll<HTMLElement>(".odr-chunk")
+          .forEach(chunks.observe);
       }
       return table;
     }
@@ -232,16 +233,16 @@ export class Sheets extends Part<SheetEditing> {
       }
       const table = this.runSheetOp(op);
       if (table === null) {
-        this.api.editing.refuse("unsupportedEdit", {
+        this.parts.editing.refuse("unsupportedEdit", {
           sheet: op.sheet === undefined ? null : op.sheet,
         });
         return false;
       }
       if (kind !== "removeSheet") {
-        this.api.activateSheet(table);
+        this.parts.sheets!.activate(table);
         // under a single-page layout, the sheet becomes the one shown
-        if (this.api.chunks !== undefined) {
-          this.api.chunks.show(table);
+        if (this.parts.chunks !== undefined) {
+          this.parts.chunks.show(table);
         }
         table.scrollIntoView({ block: "nearest" });
       }

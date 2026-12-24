@@ -61,7 +61,7 @@ run(
         const wide = document.createElement("x-p");
         wide.setAttribute("data-odr-master-page", "wide");
         wide.textContent = "Wider layout";
-        odr.documentView.source
+        odrFrontend.home.parts.documentView.source
           .querySelector(".odr-text-flow")
           .appendChild(wide);
         odr.pagination.refresh();

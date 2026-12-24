@@ -65,9 +65,8 @@ constexpr std::uint32_t chunks_per_index = 64;
 bool writes_dark_style(const HtmlConfig &config);
 std::string_view dark_style_media(const HtmlConfig &config);
 
-/// `odr.editing`, `odr.onError`, `odr.takesKeys` and `odr.generateDiff`.
-/// Written by every document view, and **first**: the scripts below read
-/// `odr.takesKeys`.
+/// `odr.editing`, `odr.onError` and `odr.generateDiff`. Written by every
+/// document view, and **first**: the editors below attach to it.
 void write_editing_script(const WritingState &state);
 /// Source/view mapping for text renderers.
 void write_document_view_script(const WritingState &state);

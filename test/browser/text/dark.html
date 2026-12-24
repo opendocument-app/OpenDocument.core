@@ -40,7 +40,7 @@
         return text.getBoundingClientRect();
       }
 
-      odr.highlight.set("near", {
+      odrFrontend.home.parts.highlight.set("near", {
         color: "#1a73e8",
         label: "Ada",
         where: "1",
@@ -50,7 +50,7 @@
           return { caret: range, boxes: [{ rect: box, fill: true }] };
         },
       });
-      odr.highlight.set("far", {
+      odrFrontend.home.parts.highlight.set("far", {
         color: "#1a73e8",
         label: "Bob",
         where: "1",

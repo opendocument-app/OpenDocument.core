@@ -153,7 +153,7 @@ export class Comments extends Part<TextEditor> {
       /[\r\n\t]/.test(text) ||
       selectedPage() !== null
     ) {
-      this.api.editing.refuse("unsupportedEdit", detail);
+      this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     const at = this.owner.caret.rangeOf({});

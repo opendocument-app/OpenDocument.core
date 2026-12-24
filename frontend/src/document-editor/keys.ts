@@ -11,7 +11,7 @@ export class Keys extends Part<TextEditor> {
     if (
       event.key !== "Escape" ||
       !this.api.editing.isEnabled() ||
-      !this.api.takesKeys("shortcuts")
+      !this.context.takesKeys("shortcuts")
     ) {
       return;
     }
@@ -33,7 +33,7 @@ export class Keys extends Part<TextEditor> {
       event.metaKey ||
       event.altKey ||
       !this.api.editing.isEnabled() ||
-      !this.api.takesKeys("shortcuts")
+      !this.context.takesKeys("shortcuts")
     ) {
       return;
     }

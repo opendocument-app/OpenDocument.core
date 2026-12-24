@@ -1,8 +1,6 @@
 # Page lifecycle
 
-Status: in progress, see [Steps](#steps). A bundle that is no feature yet starts
-itself when its script runs, keeps its state in module variables, and never
-stops.
+Status: in progress, see [Steps](#steps).
 
 Goal: a document in a DOM is an object that is created and destroyed, and a DOM
 holds any number of them. `window.odr` stays, as the shorthand for the document
@@ -136,10 +134,11 @@ Each is a pull request that leaves pages working.
 1. (done) `define`, `Context`, `create` and `destroy`, with `search`, `fonts`
    and `text-scale` on them. The rest starts as before, and `create` is not
    public.
-2. (done, but for the last sentence) The other bundles: `viewport`,
-   `document-view`, `pagination`, `spreadsheet`, `editing`, `sheet-editor`,
-   `document-editor`, `pdf-annotation`, `text`, `read-aloud`, `presentation`
-   and `host-bridge`. The internals leave `window.odr` for `parts` here.
+2. (done) The other bundles: `viewport`, `document-view`, `pagination`,
+   `spreadsheet`, `editing`, `sheet-editor`, `document-editor`,
+   `pdf-annotation`, `text`, `read-aloud`, `presentation` and `host-bridge`. The
+   internals left `window.odr` for `parts`, but for `editing.editAt`,
+   `editing.hasModule` and `sheet.pin`, which the tests of the apps call.
 3. `create` and `destroy` in `page-api.d.ts`, for one document at a time.
 4. The scoped styles and the prefix, which changes the reference output.
 5. Two documents in one DOM, supported.

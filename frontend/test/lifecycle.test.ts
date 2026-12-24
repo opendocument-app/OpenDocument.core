@@ -36,7 +36,7 @@ test("destroy ends what a feature started, the last first", () => {
       given.timeout(() => log.push("timeout"), 0);
       given.own(() => log.push("first"));
       given.own(() => log.push("second"));
-      given.api.takesKeys = () => true;
+      given.api.setPage = () => true;
     },
   });
   const element = root();

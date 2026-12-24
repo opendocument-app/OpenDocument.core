@@ -206,7 +206,7 @@ export class Formulas {
     });
     // the `paragraph` scope leaves the results to the save
     const evaluator =
-      this.sheet.editing.scope() !== "paragraph" ? this.ready() : null;
+      this.sheet.mode.scope() !== "paragraph" ? this.ready() : null;
     // the results go in after every cell is computed, so none reads another
     // one's new text
     let answers: ReturnType<typeof evaluate> = new Map();

@@ -40,7 +40,7 @@ export class Links extends Part<Viewport> {
       this.owner.seeker.endSeek();
       let pending = false;
       if (target !== null) {
-        this.api.chunks.show(target);
+        this.parts.chunks!.show(target);
         pending = this.owner.seeker.seekPending(target);
       }
       // An `about:srcdoc` frame resolves the link against the page that embeds

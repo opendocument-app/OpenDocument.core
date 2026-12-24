@@ -138,7 +138,7 @@ export class Presence extends Part<TextEditor> {
   }
 
   /// The ranges, caret and outlined boxes @p selection shows now, for
-  /// `odr.highlight`.
+  /// `highlight.ts`.
   readonly shownSelection = (
     selection: Partial<SlideSelection>,
   ): ShownSelection => {

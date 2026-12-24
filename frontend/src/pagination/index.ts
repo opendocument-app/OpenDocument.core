@@ -4,7 +4,7 @@ import { Pagination } from "./pagination.ts";
 define({
   name: "pagination",
   install(context) {
-    if (context.api.documentView && context.find("[data-odr-pagination]")) {
+    if (context.parts.documentView && context.find("[data-odr-pagination]")) {
       new Pagination(context).start();
     }
   },

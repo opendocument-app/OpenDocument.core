@@ -256,7 +256,7 @@ export class Slides extends Part<TextEditor> {
       index > all.length ||
       index !== Math.floor(index)
     ) {
-      this.api.editing.refuse("unsupportedEdit", detail);
+      this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
 
@@ -265,8 +265,8 @@ export class Slides extends Part<TextEditor> {
       this.slideInsertion(index, layout),
     ).slide;
     // under a single-page layout, the slide becomes the one shown
-    if (this.api.chunks !== undefined) {
-      this.api.chunks.show(slide);
+    if (this.parts.chunks !== undefined) {
+      this.parts.chunks.show(slide);
     }
     slide.scrollIntoView({ block: "nearest" });
     this.owner.gestures.caretInto(slide);
@@ -295,11 +295,11 @@ export class Slides extends Part<TextEditor> {
     }
     const slide = this.slideOf(request);
     if (slide === null) {
-      this.api.editing.refuse("unsupportedEdit", detail);
+      this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     if (this.owner.model.pages().length === 1) {
-      this.api.editing.refuse("lastPage", detail);
+      this.parts.editing.refuse("lastPage", detail);
       return false;
     }
 
@@ -343,7 +343,7 @@ export class Slides extends Part<TextEditor> {
       index >= all.length ||
       index !== Math.floor(index)
     ) {
-      this.api.editing.refuse("unsupportedEdit", detail);
+      this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     if (from === index) {
@@ -353,8 +353,8 @@ export class Slides extends Part<TextEditor> {
     this.owner.state.gesture += 1;
     this.owner.history.perform(this.slideMove(slide, index));
     // under a single-page layout, the slide becomes the one shown
-    if (this.api.chunks !== undefined) {
-      this.api.chunks.show(slide);
+    if (this.parts.chunks !== undefined) {
+      this.parts.chunks.show(slide);
     }
     slide.scrollIntoView({ block: "nearest" });
     // the next gesture is the same slide's, also where it has no text
@@ -391,7 +391,7 @@ export class Slides extends Part<TextEditor> {
       parseFloat(box.width!) > 0 &&
       parseFloat(box.height!) > 0;
     if (!valid) {
-      this.api.editing.refuse("unsupportedEdit", detail);
+      this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
 

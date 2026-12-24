@@ -65,13 +65,13 @@ export class Gestures {
     }
     // `spreadsheet` moves the pin; a move past the cut is refused here
     context.listen(sheet.table, "odr-sheet-move-refused", (event) => {
-      if (this.sheet.editing.isEnabled()) {
+      if (this.sheet.mode.isEnabled()) {
         const at = event.detail;
         sheet.refuseCut(at.column, at.row);
       }
     });
     context.listen(sheet.table, "dblclick", (event) => {
-      const at = this.sheet.editing.isEnabled()
+      const at = this.sheet.mode.isEnabled()
         ? this.targetPosition(event)
         : null;
       if (at !== null) {
@@ -122,7 +122,7 @@ export class Gestures {
   /// these never reach the pin and the sort beneath. The chord is `odr.editing`'s.
   private pinnedKey(event: KeyboardEvent) {
     if (
-      !this.sheet.editing.isEnabled() ||
+      !this.sheet.mode.isEnabled() ||
       this.overlay.isOpen() ||
       event.ctrlKey ||
       event.metaKey ||
@@ -140,7 +140,7 @@ export class Gestures {
     // a pinned header names no one cell
     if (
       (at.column === null || at.row === null) &&
-      (!clears || this.sheet.editing.scope() === "paragraph")
+      (!clears || this.sheet.mode.scope() === "paragraph")
     ) {
       return;
     }
@@ -148,7 +148,7 @@ export class Gestures {
     if (event.key === "Enter" || event.key === "F2") {
       this.overlay.edit(at.column!, at.row!, null);
     } else if (clears) {
-      if (this.sheet.editing.scope() === "paragraph") {
+      if (this.sheet.mode.scope() === "paragraph") {
         if (!this.cells.refuseAt(at.column!, at.row!)) {
           this.cells.write(at.column!, at.row!, { type: "empty" });
         }
@@ -167,7 +167,7 @@ export class Gestures {
   /// The formatting chords, where the config gives the scripts the shortcuts.
   private chordKey(event: KeyboardEvent) {
     if (
-      !this.sheet.editing.isEnabled() ||
+      !this.sheet.mode.isEnabled() ||
       this.overlay.isOpen() ||
       event.altKey ||
       !(event.ctrlKey || event.metaKey) ||
@@ -229,9 +229,7 @@ export class Gestures {
   // click spans a selection and opens nothing.
   private click(event: MouseEvent) {
     const at =
-      this.sheet.editing.isEnabled() &&
-      !this.overlay.isOpen() &&
-      !event.shiftKey
+      this.sheet.mode.isEnabled() && !this.overlay.isOpen() && !event.shiftKey
         ? this.targetPosition(event)
         : null;
     if (at === null) {

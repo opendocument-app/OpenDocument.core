@@ -69,7 +69,7 @@ interface Flow {
 
 export class Pagination extends Installed {
   // What the view is made of.
-  readonly view: DocumentView = this.api.documentView!;
+  readonly view: DocumentView = this.parts.documentView!;
 
   readonly root: HTMLElement = this.context.find<HTMLElement>(
     "[data-odr-pagination]",

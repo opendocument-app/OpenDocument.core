@@ -272,7 +272,7 @@ run(
           });
         };
         window.waiting = [];
-        await odr.editing.module();
+        await odrFrontend.home.parts.editing.module();
         odr.editing.connect({
           client: 2,
           revision: 0,

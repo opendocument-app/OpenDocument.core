@@ -45,7 +45,7 @@ export class SheetSelection {
   /// Tells the host what the selected cells agree on, where that changed or
   /// @p force is set.
   report(force: boolean) {
-    if (!this.sheet.editing.isEnabled()) {
+    if (!this.sheet.mode.isEnabled()) {
       return;
     }
     const shown = this.summary();

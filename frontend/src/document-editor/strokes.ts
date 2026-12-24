@@ -21,7 +21,7 @@ export class PenStrokes extends Part<TextEditor> {
         return false;
       }
       if (this.owner.model.pages().length === 0 && this.textRoot() === null) {
-        this.api.editing.refuse("unsupportedEdit", detail);
+        this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
       this.owner.composition.finishComposition();
@@ -86,7 +86,7 @@ export class PenStrokes extends Part<TextEditor> {
     } else {
       op.paragraph = idOf(layer);
     }
-    const frame = this.api.editing.strokeFrame(stroke);
+    const frame = this.parts.editing.strokeFrame(stroke);
     frame.setAttribute("data-odr-id", String(id));
     return {
       element: frame,

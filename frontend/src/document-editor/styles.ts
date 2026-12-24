@@ -175,7 +175,7 @@ export class Styles extends Part<TextEditor> {
       if (
         /^var\(/.test(color) &&
         run.closest("a") !== null &&
-        this.api.editing.automaticColor(run) === "inherit"
+        this.parts.editing.automaticColor(run) === "inherit"
       ) {
         const shown =
           getComputedStyle(run).getPropertyValue("--odr-auto-color");
@@ -249,7 +249,7 @@ export class Styles extends Part<TextEditor> {
       }
     }
     if (style.color === null) {
-      css.color = this.api.editing.automaticColor(run);
+      css.color = this.parts.editing.automaticColor(run);
     } else if (style.color !== undefined) {
       css.color = style.color;
     }

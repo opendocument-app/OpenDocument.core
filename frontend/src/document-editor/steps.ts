@@ -55,7 +55,7 @@ export class Steps extends Part<TextEditor> {
   /// run @p id.
   textOps(id: ElementId, before: string, after: string) {
     const ops: Op[] = [];
-    const difference = this.api.editing.textDifference(before, after);
+    const difference = this.parts.editing.textDifference(before, after);
     const offset = difference.offset;
     if (difference.deleted !== "") {
       ops.push({

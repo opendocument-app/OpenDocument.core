@@ -89,7 +89,7 @@ export class Position extends Part<Viewport> {
   // The elements that show the text from the top of the viewport on: the
   // blocks themselves, or under pagination what it shows of them.
   private shownBlocks(blocks: Element[]): Element[] {
-    if (!this.api.documentView || !this.api.documentView.active()) {
+    if (!this.parts.documentView || !this.parts.documentView.active()) {
       return blocks;
     }
     const page = this.owner.single
@@ -134,7 +134,7 @@ export class Position extends Part<Viewport> {
         continue;
       }
       const mapped =
-        blocks === shown ? null : this.api.documentView!.mapping(shown[i]);
+        blocks === shown ? null : this.parts.documentView!.mapping(shown[i]);
       const source = mapped ? mapped.source : shown[i];
       let text = (mapped ? mapped.start : 0) + top.offset;
       eachLeaf(shown[i], (leaf) => {

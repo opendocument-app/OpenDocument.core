@@ -41,7 +41,7 @@ export class TableGestures extends Part<TextEditor> {
       listOf(paragraph) !== null ||
       paragraph.closest("td, [data-odr-page], .odr-text-frame") !== null
     ) {
-      this.api.editing.refuse("unsupportedEdit", detail);
+      this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
     this.owner.state.gesture += 1;
@@ -106,7 +106,7 @@ export class TableGestures extends Part<TextEditor> {
         count < 1 ||
         (inserts && count > limit - (rows ? grid.length : grid[0].length))
       ) {
-        this.api.editing.refuse("unsupportedEdit", detail);
+        this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
       let row = null as number | null;
@@ -131,7 +131,7 @@ export class TableGestures extends Part<TextEditor> {
           )
         : deleteCellsAt(table!, rows, start, span);
       if (step === null) {
-        this.api.editing.refuse("unsupportedEdit", detail);
+        this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
       this.owner.state.gesture += 1;

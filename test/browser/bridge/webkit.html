@@ -57,7 +57,7 @@
         check("every gesture is among them", named.join() === calls.join(), [named, calls]);
       });
 
-      odr.editing.changed();
+      odrFrontend.home.parts.editing.changed();
       check(
         "an edit change is posted",
         last().type === "editChange" &&
@@ -66,7 +66,7 @@
         last()
       );
 
-      odr.editing.refuse("readOnly", { sheet: 0, column: 1, row: 2 });
+      odrFrontend.home.parts.editing.refuse("readOnly", { sheet: 0, column: 1, row: 2 });
       check(
         "a refusal carries its code and its detail",
         last().type === "editRefused" &&
@@ -76,14 +76,14 @@
         last()
       );
 
-      odr.editing.stale({ sheet: 0, cells: [[1, 2]] });
+      odrFrontend.home.parts.editing.stale({ sheet: 0, cells: [[1, 2]] });
       check(
         "stale cells are posted",
         last().type === "cellsStale" && last().detail.cells.length === 1,
         last()
       );
 
-      odr.editing.selectionChanged({ bold: true });
+      odrFrontend.home.parts.editing.selectionChanged({ bold: true });
       check(
         "a selection change is posted",
         last().type === "selectionChange" && last().detail.bold === true,
@@ -135,7 +135,7 @@
 
       var count = posted.length;
       odr.onEditChange = function () {};
-      odr.editing.changed();
+      odrFrontend.home.parts.editing.changed();
       check("a host can still replace a callback", posted.length === count);
     </script>
   </body>

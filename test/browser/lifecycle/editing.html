@@ -49,10 +49,10 @@
         await lifecycle("editing", {
           root: text(true),
           api: { onEditModeChange: function (event) { modes.push(event.editing); } },
-          offers: ["editing", "highlight", "generateDiff"],
-          use: async function (api, root) {
+          offers: ["editing", "generateDiff"],
+          use: async function (api, root, context) {
             var told = [];
-            api.editing.attach(editor(told, root));
+            context.parts.editing.attach(editor(told, root));
             modes.length = 0;
             check("turns on", api.editing.enable() && root.classList.contains("odr-editing") && modes[0] === true);
             check("arms the pen", api.editing.setTool("pen") && root.classList.contains("odr-drawing"));
@@ -66,11 +66,11 @@
         await lifecycle("a session", {
           root: text(true),
           offers: ["editing"],
-          use: async function (api, root) {
+          use: async function (api, root, context) {
             var told = [];
             var attached = editor(told, root);
             attached.operations = function () { return []; };
-            api.editing.attach(attached);
+            context.parts.editing.attach(attached);
             check("connects", api.editing.connect({ client: 1, submit: function () {} }));
             api.editing.receive({ type: "presence", client: 2, seq: 1, base: 0, name: "Two", color: "#ff0000",
               selection: { ranges: [] } });
@@ -82,13 +82,14 @@
 
         var one = text(true);
         var two = text(false);
-        var first = create(one).api;
+        var context = create(one);
+        var first = context.api;
         var refusedWith = null;
         var second = create(two, { onEditModeChange: function (event) { refusedWith = event.code; } }).api;
         first.editing.enable();
         check("one edits", first.editing.isEnabled() && !second.editing.isEnabled());
         check("the other refuses, with the page's code", !second.editing.enable() && refusedWith === 7, refusedWith);
-        first.editing.attach(editor([], one));
+        context.parts.editing.attach(editor([], one));
         check("a log stays in its document", JSON.parse(first.generateDiff()).ops.length === 1 &&
           JSON.parse(second.generateDiff()).ops.length === 0);
       });

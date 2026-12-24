@@ -21,7 +21,7 @@ run(
       await page.waitForTimeout(600);
       await page.click("#edit");
       const before = await doc.evaluate((scenario) => {
-        const view = odr.documentView;
+        const view = odrFrontend.home.parts.documentView;
         const run = Array.from(
           view.source.querySelectorAll("x-s[data-odr-id]"),
         ).find((run) => run.textContent.length > 1000);

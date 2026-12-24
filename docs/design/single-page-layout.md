@@ -75,7 +75,7 @@ The page reads `#page=N` at load and on `hashchange`, and keeps it current.
 
 ### 5. What follows the current page
 
-- A search hit on another page turns to it (through `odr.chunks.show`).
+- A search hit on another page turns to it (through `show` of `Chunks`).
 - A selection cannot span a hidden page.
 - An inserted slide becomes current; removing the current one makes the
   next (else the previous) current; a moved one stays current. The current

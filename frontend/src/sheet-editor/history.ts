@@ -39,7 +39,7 @@ export class History extends Part<SheetEditing> {
     return this.partial.has(op) ? null : inverseOf(op);
   };
 
-  readonly sent: SentLog = this.api.editing.sentLog(this.invertOp, (ops) =>
+  readonly sent: SentLog = this.parts.editing.sentLog(this.invertOp, (ops) =>
     this.owner.remote.applyRemote(ops),
   );
 
@@ -48,10 +48,14 @@ export class History extends Part<SheetEditing> {
     this.entries.push(entry);
     this.undone = [];
     if (!this.remote) {
-      this.sent.remember(this.api.editing.submit(entry.ops), entry.ops, () => {
-        entry.undo();
-        this.entries.splice(this.entries.lastIndexOf(entry), 1);
-      });
+      this.sent.remember(
+        this.parts.editing.submit(entry.ops),
+        entry.ops,
+        () => {
+          entry.undo();
+          this.entries.splice(this.entries.lastIndexOf(entry), 1);
+        },
+      );
     }
   }
 }

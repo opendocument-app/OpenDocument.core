@@ -37,7 +37,7 @@
         var waiting = rootOf(markup);
         var context = create(waiting);
         // a chunk whose text never comes
-        context.api.chunks = { show: function () {}, pending: function () {} };
+        context.parts.chunks = { show: function () {}, pending: function () {} };
         context.api.search("one");
         var done = context.api.searchDone();
         context.destroy();

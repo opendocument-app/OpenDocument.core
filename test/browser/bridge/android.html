@@ -24,7 +24,7 @@
     <script src="host-bridge.js"></script>
     <script src="checks.js"></script>
     <script>
-      odr.editing.changed();
+      odrFrontend.home.parts.editing.changed();
       check("a message is posted as a string", typeof posted[0] === "string", posted);
       var message = JSON.parse(posted[0]);
       check(

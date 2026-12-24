@@ -137,7 +137,7 @@ export class Search extends Installed {
     const hit = this.currentEntry;
     if (hit.marks === undefined) {
       // selected once its chunk loads
-      this.api.chunks.show(hit.chunk);
+      this.parts.chunks!.show(hit.chunk);
       hit.chunk.scrollIntoView({ block: "center", inline: "center" });
       return;
     }
@@ -155,8 +155,8 @@ export class Search extends Installed {
         (element as HTMLDetailsElement).open = true;
       }
     }
-    if (this.api.chunks !== undefined) {
-      this.api.chunks.show(hit.marks[0]);
+    if (this.parts.chunks !== undefined) {
+      this.parts.chunks.show(hit.marks[0]);
     }
     hit.marks[0].scrollIntoView({ block: "center", inline: "center" });
   }
@@ -294,11 +294,8 @@ export class Search extends Installed {
           this.finish(pending);
         }
       };
-      if (
-        this.api.chunks !== undefined &&
-        typeof this.api.chunks.pending === "function"
-      ) {
-        this.api.chunks.pending(finishing);
+      if (this.parts.chunks !== undefined) {
+        this.parts.chunks.pending(finishing);
       } else {
         finishing([]);
       }

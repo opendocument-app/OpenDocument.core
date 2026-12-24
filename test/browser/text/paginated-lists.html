@@ -61,7 +61,7 @@
       function caret(id, offset) {
         var range = document.createRange();
         range.setStart(source.querySelector('[data-odr-id="' + id + '"]').firstChild, offset);
-        odr.documentView.select(range);
+        odrFrontend.home.parts.documentView.select(range);
       }
       var changes = 0;
       function text(id) {
@@ -81,8 +81,8 @@
       wait(500)
         .then(function () {
           odr.editing.enable();
-          source = odr.documentView.source;
-          check("the page is paginated", odr.documentView.active() === true);
+          source = odrFrontend.home.parts.documentView.source;
+          check("the page is paginated", odrFrontend.home.parts.documentView.active() === true);
           check("the lists as written", marks() === "1.a 2.b 3.c 1.x 2.y", marks());
           caret(31, 1);
           input("insertParagraph");
@@ -128,7 +128,7 @@
         })
         .then(function () {
           check("an undo with pages", odr.editing.undo() === true && text(11) === "intro!", text(11));
-          var at = odr.documentView.capture();
+          var at = odrFrontend.home.parts.documentView.capture();
           check("puts the caret back there", at !== null && at.anchor.element === source.querySelector('[data-odr-id="11"]') && at.anchor.offset === 6, at && at.anchor.offset);
         });
     </script>

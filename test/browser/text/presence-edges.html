@@ -89,7 +89,7 @@
 
       odr.editing.enable();
       var connected = odr.editing.connect({ client: 5, revision: 0, submit: function () {} });
-      odr.editing
+      odrFrontend.home.parts.editing
         .module()
         .then(frames)
         .then(function () {

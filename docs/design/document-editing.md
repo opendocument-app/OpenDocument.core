@@ -226,7 +226,7 @@ op would move, `text:list-header`.
 
 A paginated or reflowed renderer shows fragments of the source, which stays
 connected in `.odr-pagination-original` and remains the model.
-`document-view.js` (`odr.documentView`) maps between them; it is inactive
+`document-view.ts` maps between them, for the other bundles; it is inactive
 until a renderer connects.
 
 - A logical point is a source run or paragraph, a UTF-16 offset and an

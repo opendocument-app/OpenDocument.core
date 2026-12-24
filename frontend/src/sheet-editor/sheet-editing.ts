@@ -44,14 +44,15 @@ export class SheetEditing extends Installed {
     this.api.editing.setSheetOptions = this.sheets.setSheetOptions;
     this.api.editing.getSheetOptions = this.editors.onActive("getOptions");
     /// The lock on the cell at (@p column, @p row), or null where it has none.
-    this.api.editing.lockAt = this.editors.onActive("lockAt");
+    this.parts.editing.lockAt = this.editors.onActive("lockAt");
     /// Whether the cell at (@p column, @p row) refuses a write, which is also
     /// what tells the host.
-    this.api.editing.refuseAt = this.editors.onActive("refuseAt");
+    this.parts.editing.refuseAt = this.editors.onActive("refuseAt");
     /// Opens the editor over a cell, as a double click does.
-    this.api.editing.editAt = this.editors.onActive("editAt");
+    this.parts.editing.editAt = this.editors.onActive("editAt");
+    this.api.editing.editAt = this.parts.editing.editAt;
 
-    this.api.editing.attach({
+    this.parts.editing.attach({
       finish: this.editors.onEach("finish"),
       /// What an open editor holds, which the log takes once it closes.
       pending: () => {
@@ -78,17 +79,17 @@ export class SheetEditing extends Installed {
         }
         const entry = this.history.entries[this.history.entries.length - 1];
         const inverse = this.history.connected
-          ? this.api.editing.inverseOf(entry.ops, this.history.invertOp)
+          ? this.parts.editing.inverseOf(entry.ops, this.history.invertOp)
           : [];
         if (inverse === null) {
-          this.api.editing.refuse("unsupportedEdit", { sheet: entry.sheet });
+          this.parts.editing.refuse("unsupportedEdit", { sheet: entry.sheet });
           return false;
         }
         this.history.entries.pop();
         this.history.undone.push(entry);
         entry.replay(entry.undo);
         this.history.sent.remember(
-          this.api.editing.submit(inverse),
+          this.parts.editing.submit(inverse),
           inverse,
           () => {
             this.history.undone.splice(
@@ -109,7 +110,7 @@ export class SheetEditing extends Installed {
         this.history.entries.push(entry);
         entry.replay(entry.redo);
         this.history.sent.remember(
-          this.api.editing.submit(entry.ops),
+          this.parts.editing.submit(entry.ops),
           entry.ops,
           () => {
             this.history.entries.splice(
@@ -129,7 +130,7 @@ export class SheetEditing extends Installed {
         if (this.history.undone.length > 0) {
           // what they drew has another client's id
           this.history.undone = [];
-          this.api.editing.changed();
+          this.parts.editing.changed();
         }
         this.history.sent.clear();
       },

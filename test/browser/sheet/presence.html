@@ -152,7 +152,7 @@
       odr.editing
         .loadFormulas()
         .then(function () {
-          return odr.editing.module();
+          return odrFrontend.home.parts.editing.module();
         })
         .then(frames)
         .then(function () {
@@ -259,7 +259,7 @@
           odr.editing.receive({
             type: "presence", client: 8, seq: 1, base: 5, selection: multiple
           });
-          odr.editing.submit([
+          odrFrontend.home.parts.editing.submit([
             { op: "insertSheet", index: 0, name: "new", id: "5:1" },
             { op: "insertRows", sheet: 3, row: 0, count: 1 }
           ]);

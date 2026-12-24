@@ -42,7 +42,7 @@
       window.addEventListener("load", async function () {
         await lifecycle("sheets", {
           root: sheets("a"),
-          offers: ["sheet", "sheets", "sheetFor", "goToCell"],
+          offers: ["sheet", "sheets", "goToCell"],
           use: async function (api, root) {
             check("has its sheets", api.sheets.length === 2 && api.sheets[1].table === root.children[1]);
             check("draws the grid", root.querySelector(".odr-sheet-grid-below") !== null);
@@ -95,13 +95,14 @@
 
         var one = sheets("d");
         var two = sheets("e");
-        var first = create(one).api;
+        var context = create(one);
+        var first = context.api;
         var second = create(two).api;
         second.sheets[0].pin({ column: 0, row: 0 });
         check("a pin stays in its document", first.sheet.pinned() === null && second.sheet.pinned() !== null);
         check("a wash stays in its document", getComputedStyle(one.querySelector("td")).backgroundImage === "none" &&
           getComputedStyle(two.querySelector("td")).backgroundImage !== "none");
-        check("each answers for its sheets", first.sheetFor(two.firstElementChild) === null);
+        check("each answers for its sheets", context.parts.sheets.of(two.firstElementChild) === null);
       });
     </script>
   </body>

@@ -55,7 +55,7 @@
           check("and its script is gone", document.querySelector('script[src="chunk-1.js"]') === null);
           check("the far chunk still waits", far.childElementCount === 0);
 
-          odr.chunks.show(far);
+          odrFrontend.home.parts.chunks.show(far);
           once(
             function () {
               return far.childElementCount > 0;

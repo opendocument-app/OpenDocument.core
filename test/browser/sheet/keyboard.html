@@ -73,7 +73,7 @@
         return JSON.parse(odr.editing.getOperations()).ops;
       }
 
-      check("the page takes neither class", odr.takesKeys("navigation") === false && odr.takesKeys("shortcuts") === false);
+      check("the page takes neither class", odrFrontend.home.takesKeys("navigation") === false && odrFrontend.home.takesKeys("shortcuts") === false);
       check("the mode still turns on", odr.editing.enable() === true);
 
       odr.sheet.pin({ column: 0, row: 0 });

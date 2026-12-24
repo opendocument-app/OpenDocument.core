@@ -355,7 +355,7 @@ export class Composition extends Part<TextEditor> {
     this.owner.history.record({
       selectionBefore: before,
       selectionAfter: this.owner.model.viewAdapter()
-        ? this.api.documentView!.capture()
+        ? this.parts.documentView!.capture()
         : null,
       ops: changes.reduce<Op[]>(
         (ops, change) =>
@@ -479,7 +479,7 @@ export class Composition extends Part<TextEditor> {
       event.cancelable
     ) {
       event.preventDefault();
-      this.commitComposition(this.api.editing.insertedText(event));
+      this.commitComposition(this.parts.editing.insertedText(event));
       return;
     }
     this.watchSelection();

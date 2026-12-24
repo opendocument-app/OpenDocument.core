@@ -44,12 +44,12 @@ export class Seeker extends Part<Viewport> {
     y: number,
   ): Anchor | null | undefined {
     let element: Element | null = block;
-    if (this.api.documentView && this.api.documentView.active()) {
-      element = this.api.documentView.reach(block, offset);
+    if (this.parts.documentView && this.parts.documentView.active()) {
+      element = this.parts.documentView.reach(block, offset);
       if (element === null) {
         return null;
       }
-      offset -= this.api.documentView.mapping(element)!.start;
+      offset -= this.parts.documentView.mapping(element)!.start;
     }
     const at = leafAt(element, offset);
     if (at === null) {
@@ -192,10 +192,10 @@ export class Seeker extends Part<Viewport> {
     }
     if (
       ended.place &&
-      this.api.documentView &&
-      this.api.documentView.active()
+      this.parts.documentView &&
+      this.parts.documentView.active()
     ) {
-      this.api.documentView.reach(null);
+      this.parts.documentView.reach(null);
     }
     if (ended.resolve === null) {
       return;
@@ -261,11 +261,11 @@ export class Seeker extends Part<Viewport> {
     if (shown === null) {
       return false;
     }
-    const mapped = this.api.documentView!.mapping(shown)!;
+    const mapped = this.parts.documentView!.mapping(shown)!;
     const blocks = this.owner.leaves.textBlocks()!;
     const index = blocks.indexOf(mapped.source);
     const offset =
-      mapped.start + this.api.documentView!.offsetIn(shown, target, 0);
+      mapped.start + this.parts.documentView!.offsetIn(shown, target, 0);
     let text = offset;
     for (let i = 0; i < index; ++i) {
       text += textLength(blocks[i]);

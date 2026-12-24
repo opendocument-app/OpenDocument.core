@@ -18,7 +18,7 @@ export class TextEditor extends Installed {
   future: Change[] = [];
   // the text before what the browser is writing itself, null while it is not
   unrecorded: string | null = null;
-  readonly sent: SentLog = this.api.editing.sentLog(invertOp, (ops) =>
+  readonly sent: SentLog = this.parts.editing.sentLog(invertOp, (ops) =>
     this.applyOps(ops),
   );
 
@@ -35,7 +35,7 @@ export class TextEditor extends Installed {
 
   start() {
     this.listen();
-    this.api.editing.attach({
+    this.parts.editing.attach({
       enable: () => {
         if (this.base === null) {
           this.base = this.lines.text();
@@ -95,7 +95,7 @@ export class TextEditor extends Installed {
       rebase: this.sent.rebase,
       rollback: (transactions) => {
         const taken = this.sent.rollback(transactions);
-        this.api.editing.changed();
+        this.parts.editing.changed();
         return taken;
       },
     });
@@ -121,7 +121,7 @@ export class TextEditor extends Installed {
 
     this.context.listen(this.textBody, "input", () => {
       if (this.composing) {
-        this.api.editing.changed();
+        this.parts.editing.changed();
       } else {
         this.recordWritten();
       }
@@ -140,7 +140,7 @@ export class TextEditor extends Installed {
       event.preventDefault();
 
       if (!this.api.editing.isEnabled()) {
-        this.api.editing.refuse("readOnly", null);
+        this.parts.editing.refuse("readOnly", null);
         return;
       }
 
@@ -161,7 +161,7 @@ export class TextEditor extends Installed {
           window.getSelection()!.removeAllRanges();
           window.getSelection()!.addRange(range);
         }
-        this.insertTextAction(this.api.editing.insertedText(event));
+        this.insertTextAction(this.parts.editing.insertedText(event));
       } else if (event.inputType === "insertParagraph") {
         this.insertTextAction("\n");
       } else if (event.inputType === "deleteContentBackward") {
@@ -171,14 +171,14 @@ export class TextEditor extends Installed {
       } else {
         // a closed list, as the document editor's is: what we cannot record
         // is refused rather than swallowed
-        this.api.editing.refuse("unsupportedEdit", null);
+        this.parts.editing.refuse("unsupportedEdit", null);
       }
     });
 
     this.context.listen(this.textBody, "paste", (event) => {
       event.preventDefault();
       if (!this.api.editing.isEnabled()) {
-        this.api.editing.refuse("readOnly", null);
+        this.parts.editing.refuse("readOnly", null);
         return;
       }
       this.endComposition();
@@ -296,7 +296,10 @@ export class TextEditor extends Installed {
       chunk.appendChild(document.createElement("div"));
       this.textBody.appendChild(chunk);
     }
-    const written = this.api.editing.textDifference(before, this.lines.text());
+    const written = this.parts.editing.textDifference(
+      before,
+      this.lines.text(),
+    );
     if (written.deleted === "" && written.inserted === "") {
       return;
     }
@@ -341,7 +344,7 @@ export class TextEditor extends Installed {
       this.takeBack(invertChange(change));
       this.past.splice(this.past.lastIndexOf(change), 1);
     });
-    this.api.editing.changed();
+    this.parts.editing.changed();
   }
 
   undo() {
@@ -357,7 +360,7 @@ export class TextEditor extends Installed {
       this.future.splice(this.future.lastIndexOf(change), 1);
       this.past.push(change);
     });
-    this.api.editing.changed();
+    this.parts.editing.changed();
     return true;
   }
 
@@ -374,7 +377,7 @@ export class TextEditor extends Installed {
       this.past.splice(this.past.lastIndexOf(change), 1);
       this.future.push(change);
     });
-    this.api.editing.changed();
+    this.parts.editing.changed();
     return true;
   }
 
@@ -385,7 +388,7 @@ export class TextEditor extends Installed {
     if (this.unrecorded === null) {
       return offset;
     }
-    const written = this.api.editing.textDifference(
+    const written = this.parts.editing.textDifference(
       this.unrecorded,
       this.lines.text(),
     );
@@ -424,7 +427,7 @@ export class TextEditor extends Installed {
     };
   }
 
-  /// Where @p selection shows now, for `odr.highlight`.
+  /// Where @p selection shows now, for `highlight.ts`.
   shownSelection(selection: FileTextSelection): ShownSelection {
     const ranges: Range[] = [];
     let caret: Range | null = null;
@@ -468,7 +471,7 @@ export class TextEditor extends Installed {
   /// Sends @p change while connected, with how to take it back.
   send(change: Change, takeBack: () => void) {
     const op = this.opOf(change);
-    this.sent.remember(this.api.editing.submit([op]), [op], takeBack);
+    this.sent.remember(this.parts.editing.submit([op]), [op], takeBack);
   }
 
   /// Applies another participant's @p ops, whole or not at all, keeping the
@@ -505,14 +508,14 @@ export class TextEditor extends Installed {
     this.past = [];
     this.future = [];
     this.moveCaret(caret);
-    this.api.editing.changed();
+    this.parts.editing.changed();
     return true;
   }
 
   insertTextAction(text: string) {
     const selection = window.getSelection()!;
     if (selection.rangeCount !== 1) {
-      this.api.editing.refuse("range", null);
+      this.parts.editing.refuse("range", null);
       return;
     }
     const range = selection.getRangeAt(0);
@@ -535,7 +538,7 @@ export class TextEditor extends Installed {
 
   adjacentCharacter(position: LinePosition, direction: number): LinePosition {
     const text = this.lines.getLineText(this.lines.getLine(position.line)!);
-    const next = this.api.editing.characterOffset(
+    const next = this.parts.editing.characterOffset(
       text,
       position.offset,
       direction,
@@ -548,7 +551,7 @@ export class TextEditor extends Installed {
   removeTextAction(mode: Direction) {
     const selection = window.getSelection()!;
     if (selection.rangeCount !== 1) {
-      this.api.editing.refuse("range", null);
+      this.parts.editing.refuse("range", null);
       return;
     }
     const range = selection.getRangeAt(0);

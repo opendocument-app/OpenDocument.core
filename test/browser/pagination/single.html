@@ -97,7 +97,7 @@
 
       // the caret on a page that is not shown, as typing or an undo puts it
       var paragraph = d.querySelectorAll(".odr-pagination-original x-p")[21];
-      w.odr.documentView.restore({
+      w.odrFrontend.home.parts.documentView.restore({
         anchor: { element: paragraph, offset: 1 },
         focus: { element: paragraph, offset: 1 },
       });

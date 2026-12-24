@@ -70,7 +70,7 @@ host**: the Android script repeated, with less, what the page already knows
 - A block in an unloaded chunk loads it first (up to ten seconds); a chunk
   that fails is skipped.
 - A paginated view is read from its source, which stays put while pages
-  relayout; the highlight maps onto pages through `odr.documentView`.
+  relayout; the highlight maps onto pages through `document-view.ts`.
 - A sheet: only the shown sheet, cell by cell, row by row, skipping empty
   cells, the cell outlined; `selection` starts at the pinned cell.
 - A presentation reads one slide, then waits for `next()` unless

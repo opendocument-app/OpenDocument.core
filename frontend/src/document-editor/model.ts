@@ -305,12 +305,12 @@ export class Model extends Part<TextEditor> {
   /// What holds the document's elements: the page, or the source a view
   /// projects.
   modelRoot() {
-    return this.viewAdapter() ? this.api.documentView!.source : this.root;
+    return this.viewAdapter() ? this.parts.documentView!.source : this.root;
   }
 
   viewAdapter() {
-    return this.api.documentView && this.api.documentView.active()
-      ? this.api.documentView
+    return this.parts.documentView && this.parts.documentView.active()
+      ? this.parts.documentView
       : null;
   }
 
@@ -342,7 +342,7 @@ export class Model extends Part<TextEditor> {
   logChanged() {
     this.unheard = this.held > 0;
     if (!this.unheard) {
-      this.api.editing.changed();
+      this.parts.editing.changed();
       this.owner.frames.markFrames(selectedPage());
     }
   }
@@ -352,7 +352,7 @@ export class Model extends Part<TextEditor> {
   restoreSelection(at: StepSelection | null | undefined) {
     if (!at) return;
     if (!("run" in at.anchor)) {
-      this.api.documentView!.restore(at as SourceSelection);
+      this.parts.documentView!.restore(at as SourceSelection);
       return;
     }
     const places = at as PlaceSelection;
@@ -427,7 +427,7 @@ export class Model extends Part<TextEditor> {
     }
     // the id keeps two refusals apart, so the same key in one run and then in
     // another is heard twice
-    this.api.editing.refuse(reason, {
+    this.parts.editing.refuse(reason, {
       id: at === null || at.start.run === null ? null : idOf(at.start.run),
     });
   }
