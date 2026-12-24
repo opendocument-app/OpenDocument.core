@@ -337,6 +337,8 @@
       // an interned cell style, what dark mode shows instead, a page's own rule
       rules.textContent =
         ".c1.c1.c1{color:#123456;background-color:#abcdef;--odr-dark-fill:#222222}" +
+        // of a render with a `name_suffix`
+        ".c1-a.c1-a.c1-a{color:#654321}" +
         "td{color:#e6edf3!important}.odr-own{color:#010203}";
       document.head.appendChild(rules);
       var sheetless = document.createElement("style");
@@ -348,7 +350,7 @@
       var colors = odr.editing.documentColors();
       check(
         "are those of a cell and of an interned style",
-        ["#123456", "#abcdef", "#fedcba"].every(function (color) {
+        ["#123456", "#654321", "#abcdef", "#fedcba"].every(function (color) {
           return colors.indexOf(color) !== -1;
         }),
         colors
@@ -415,13 +417,15 @@
         computed(cell(0, 2)).color === "rgb(255, 255, 255)" && from(0, 2) === null);
       var stated = document.createElement("style");
       stated.textContent =
-        ".c7.c7.c7{color:#123456}.c8.c8.c8{color:var(--odr-auto-color,initial)}" +
+        ".c7.c7.c7{color:#123456}.c7-a.c7-a.c7-a{color:#654321}.c8.c8.c8{color:var(--odr-auto-color,initial)}" +
         "td,x-p,x-s{color:#e6edf3!important}";
       document.head.appendChild(stated);
       cell(0, 2).style.cssText = "";
       cell(0, 2).classList.add("c7");
       check("the one of an interned style, also in dark mode", from(0, 2) === "#123456");
-      cell(0, 2).classList.replace("c7", "c8");
+      cell(0, 2).classList.replace("c7", "c7-a");
+      check("with a suffix too", from(0, 2) === "#654321");
+      cell(0, 2).classList.replace("c7-a", "c8");
       check("and null for an automatic one", from(0, 2) === null);
       cell(0, 2).classList.remove("c8");
       cell(1, 0).querySelector("x-s").style.color = "#cc0000";

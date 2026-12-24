@@ -201,7 +201,7 @@ export function internedColors(within: Element) {
       return;
     }
     (Array.from(element.sheet.cssRules) as CSSStyleRule[]).forEach((rule) => {
-      const name = /^\.(\w+)\.\1\.\1$/.exec(rule.selectorText || "");
+      const name = /^\.([\w-]+)\.\1\.\1$/.exec(rule.selectorText || "");
       if (name !== null && rule.style.color !== "") {
         colors.set(name[1], rule.style.color);
       }
