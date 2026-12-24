@@ -1,16 +1,12 @@
 // Lists: what is in one, as the core sees it, and their labels and numbers.
 
 import type { ListNumberFormat, ListType } from "../../page-api";
-import {
-  isListBox,
-  modelRoot,
-  paragraphBeside,
-  runsOf,
-  shellCopy,
-} from "./model.ts";
+import { isListBox, paragraphBeside, runsOf, shellCopy } from "./model.ts";
 import { Counter, isOrdered } from "./numbering.ts";
 import type { ListLevel } from "./numbering.ts";
 import type { Undo } from "./steps.ts";
+import { Part } from "../lifecycle.ts";
+import type { TextEditor } from "./text-editor.ts";
 
 /// How an item is counted, its `data-odr-count`.
 export interface ListCount extends ListLevel {
@@ -68,78 +64,6 @@ export function countOf(item: Element) {
     counts.set(item, JSON.parse(item.getAttribute("data-odr-count")!));
   }
   return counts.get(item)!;
-}
-
-/// Writes every list marker again, counted as the core counts: an item
-/// that holds a paragraph of its own advances the counter it names.
-export function renumber() {
-  const counters: Record<string, Counter> = {};
-  const items = modelRoot().querySelectorAll(
-    "div.odr-list-item[data-odr-count]",
-  );
-  for (let i = 0; i < items.length; ++i) {
-    const paragraph = items[i].firstElementChild;
-    if (paragraph === null || paragraph.tagName !== "X-P") {
-      continue;
-    }
-    const count = countOf(items[i]);
-    let counter = counters[count.counter];
-    if (counter === undefined) {
-      counter = counters[count.counter] = new Counter();
-    }
-    if (count.restart) {
-      counter.numbers[count.level] = null;
-      counter.numbers.length = count.level + 1;
-    }
-    (count.above || []).forEach((level, at) => {
-      counter.start(at, level);
-    });
-    const text = counter.advance(count.level, count);
-    const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
-    if (marker !== null) {
-      marker.textContent = `${text}\t`;
-    }
-  }
-}
-
-/// Puts @p tail, cut from @p paragraph, into an item of its own after the
-/// one @p paragraph opens, with what followed it there; answers how to
-/// take that back.
-export function splitItem(
-  paragraph: HTMLElement,
-  tail: HTMLElement,
-): Undo | null {
-  const item = itemOf(paragraph);
-  if (item === null) {
-    return null;
-  }
-  const copy = shellCopy(item, null);
-  const count = Object.assign({}, countOf(item));
-  delete count.restart;
-  copy.setAttribute("data-odr-count", JSON.stringify(count));
-  item.parentNode!.insertBefore(copy, item.nextSibling);
-  const moved: Node[] = [];
-  for (let node: Node | null = tail; node !== null;) {
-    const next: Node | null = node.nextSibling;
-    moved.push(node);
-    copy.appendChild(node);
-    node = next;
-  }
-  const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
-  if (marker !== null) {
-    tail.insertBefore(marker.cloneNode(true), tail.firstChild);
-  }
-  renumber();
-  return function () {
-    if (marker !== null) {
-      tail.removeChild(tail.firstChild!);
-    }
-    moved.forEach((node) => {
-      item.appendChild(node);
-    });
-    copy.parentNode!.removeChild(copy);
-    renumber();
-  };
 }
 
 export function isList(element: Element | null): element is HTMLDivElement {
@@ -222,36 +146,6 @@ export function isBare(paragraph: HTMLElement) {
   );
 }
 
-// the levels of the list style the core writes where no neighbour has one,
-// as `default_list_style` and `default_numbering` do
-function defaultDefinition(type: ListType): ListDefinition {
-  const stated = document.body.getAttribute("data-odr-list-defaults");
-  const defaults =
-    stated === null
-      ? {
-          numbers: ["decimal", "letter_lower", "roman_lower"],
-          bullets: ["•", "◦", "▪"],
-        }
-      : JSON.parse(stated);
-  const levels: ListLevel[] = [];
-  for (let level = 0; level < 9; ++level) {
-    levels.push(
-      type === "ordered"
-        ? {
-            format: defaults.numbers[level % defaults.numbers.length],
-            label: `\u0001${String.fromCharCode(level + 1)}.`,
-            start: 1,
-          }
-        : {
-            format: "bullet",
-            label: defaults.bullets[level % defaults.bullets.length],
-            start: 1,
-          },
-    );
-  }
-  return { style: `default:${type}`, levels };
-}
-
 /// Whether @p definition marks @p type at @p level.
 function marks(definition: ListDefinition, type: ListType, level: number) {
   const at = definition.levels[level];
@@ -265,42 +159,6 @@ function joinable(definition: ListDefinition, level: number) {
   return (
     at.format !== "none" && at.label !== "" && definition.headings !== true
   );
-}
-
-/// The definition @p paragraph takes for @p list, as the core picks a
-/// style: the one stated, else its own list's of the kind, else a joinable
-/// neighbour's, else the default.
-export function definitionFor(
-  paragraph: Element,
-  list: ParagraphList,
-): ListDefinition | null {
-  const candidates = [paragraph, paragraphBeside(paragraph, -1, false)];
-  candidates.push(paragraphBeside(paragraph, 1, false));
-  for (let i = 0; i < candidates.length; ++i) {
-    const near = candidates[i];
-    const definition =
-      near !== null && itemOf(near) !== null
-        ? definitionOf(topListOf(near))
-        : null;
-    if (definition === null) {
-      continue;
-    }
-    if (
-      list.style !== undefined
-        ? definition.style === list.style
-        : marks(definition, list.type, list.level) &&
-          (i === 0 || joinable(definition, list.level))
-    ) {
-      return definition;
-    }
-  }
-  if (list.style === undefined) {
-    return defaultDefinition(list.type);
-  }
-  const named = Array.from(
-    modelRoot().querySelectorAll("div.odr-list[data-odr-list]"),
-  ).find((each) => styleNameOf(each) === list.style);
-  return named === undefined ? null : definitionOf(named);
 }
 
 /// The deepest level @p paragraph may take in a list of @p style, as the
@@ -366,4 +224,143 @@ export function listLabelOf(paragraph: Element): LevelLabel | undefined {
   return count.format === "bullet"
     ? { bullet: count.label }
     : { format: count.format };
+}
+
+export class Lists extends Part<TextEditor> {
+  /// Writes every list marker again, counted as the core counts: an item
+  /// that holds a paragraph of its own advances the counter it names.
+  renumber() {
+    const counters: Record<string, Counter> = {};
+    const items = this.owner.model
+      .modelRoot()
+      .querySelectorAll("div.odr-list-item[data-odr-count]");
+    for (let i = 0; i < items.length; ++i) {
+      const paragraph = items[i].firstElementChild;
+      if (paragraph === null || paragraph.tagName !== "X-P") {
+        continue;
+      }
+      const count = countOf(items[i]);
+      let counter = counters[count.counter];
+      if (counter === undefined) {
+        counter = counters[count.counter] = new Counter();
+      }
+      if (count.restart) {
+        counter.numbers[count.level] = null;
+        counter.numbers.length = count.level + 1;
+      }
+      (count.above || []).forEach((level, at) => {
+        counter.start(at, level);
+      });
+      const text = counter.advance(count.level, count);
+      const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
+      if (marker !== null) {
+        marker.textContent = `${text}\t`;
+      }
+    }
+  }
+
+  /// Puts @p tail, cut from @p paragraph, into an item of its own after the
+  /// one @p paragraph opens, with what followed it there; answers how to
+  /// take that back.
+  splitItem(paragraph: HTMLElement, tail: HTMLElement): Undo | null {
+    const item = itemOf(paragraph);
+    if (item === null) {
+      return null;
+    }
+    const copy = shellCopy(item, null);
+    const count = Object.assign({}, countOf(item));
+    delete count.restart;
+    copy.setAttribute("data-odr-count", JSON.stringify(count));
+    item.parentNode!.insertBefore(copy, item.nextSibling);
+    const moved: Node[] = [];
+    for (let node: Node | null = tail; node !== null;) {
+      const next: Node | null = node.nextSibling;
+      moved.push(node);
+      copy.appendChild(node);
+      node = next;
+    }
+    const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
+    if (marker !== null) {
+      tail.insertBefore(marker.cloneNode(true), tail.firstChild);
+    }
+    this.renumber();
+    return () => {
+      if (marker !== null) {
+        tail.removeChild(tail.firstChild!);
+      }
+      moved.forEach((node) => {
+        item.appendChild(node);
+      });
+      copy.parentNode!.removeChild(copy);
+      this.renumber();
+    };
+  }
+
+  // the levels of the list style the core writes where no neighbour has one,
+  // as `default_list_style` and `default_numbering` do
+  private defaultDefinition(type: ListType): ListDefinition {
+    const stated = this.context.root.getAttribute("data-odr-list-defaults");
+    const defaults =
+      stated === null
+        ? {
+            numbers: ["decimal", "letter_lower", "roman_lower"],
+            bullets: ["•", "◦", "▪"],
+          }
+        : JSON.parse(stated);
+    const levels: ListLevel[] = [];
+    for (let level = 0; level < 9; ++level) {
+      levels.push(
+        type === "ordered"
+          ? {
+              format: defaults.numbers[level % defaults.numbers.length],
+              label: `\u0001${String.fromCharCode(level + 1)}.`,
+              start: 1,
+            }
+          : {
+              format: "bullet",
+              label: defaults.bullets[level % defaults.bullets.length],
+              start: 1,
+            },
+      );
+    }
+    return { style: `default:${type}`, levels };
+  }
+
+  /// The definition @p paragraph takes for @p list, as the core picks a
+  /// style: the one stated, else its own list's of the kind, else a joinable
+  /// neighbour's, else the default.
+  definitionFor(
+    paragraph: Element,
+    list: ParagraphList,
+  ): ListDefinition | null {
+    const candidates = [paragraph, paragraphBeside(paragraph, -1, false)];
+    candidates.push(paragraphBeside(paragraph, 1, false));
+    for (let i = 0; i < candidates.length; ++i) {
+      const near = candidates[i];
+      const definition =
+        near !== null && itemOf(near) !== null
+          ? definitionOf(topListOf(near))
+          : null;
+      if (definition === null) {
+        continue;
+      }
+      if (
+        list.style !== undefined
+          ? definition.style === list.style
+          : marks(definition, list.type, list.level) &&
+            (i === 0 || joinable(definition, list.level))
+      ) {
+        return definition;
+      }
+    }
+    if (list.style === undefined) {
+      return this.defaultDefinition(list.type);
+    }
+    const named = Array.from(
+      this.owner.model
+        .modelRoot()
+        .querySelectorAll("div.odr-list[data-odr-list]"),
+    ).find((each) => styleNameOf(each) === list.style);
+    return named === undefined ? null : definitionOf(named);
+  }
 }

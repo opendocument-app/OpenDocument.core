@@ -2,7 +2,6 @@
 
 import type { ElementId } from "../../page-api";
 import {
-  addressed,
   idOf,
   isLineBox,
   paragraphOf,
@@ -10,6 +9,8 @@ import {
   refreshLineBox,
 } from "./model.ts";
 import type { Step, Undo } from "./steps.ts";
+import { Part } from "../lifecycle.ts";
+import type { TextEditor } from "./text-editor.ts";
 
 /// Where an element sat when the page took it away.
 export interface RemovedFrom {
@@ -29,28 +30,6 @@ export interface Removable extends HTMLElement {
   odrRemovedFrom?: RemovedFrom;
 }
 
-// what the page took away, by id: a restore puts that back, not a copy
-export const removed = new Map<string, Removable>();
-
-/// The element @p id names in the model, or in what the page took away: the
-/// session may have ordered an edit there first. Throws where there is none.
-export function byId(id: ElementId) {
-  let found = addressed(id);
-  removed.forEach((element) => {
-    // what a merge left of a paragraph holds nothing the session knows
-    if (found === null && element.odrRemovedFrom!.moved === undefined) {
-      found =
-        element.getAttribute("data-odr-id") === String(id)
-          ? element
-          : element.querySelector<HTMLElement>(`[data-odr-id="${String(id)}"]`);
-    }
-  });
-  if (found === null) {
-    throw new Error(`no element ${id}`);
-  }
-  return found;
-}
-
 /// The empty, unaddressed `x-s` the renderer writes after line break
 /// @p element, or null.
 export function styledLineOf(element: Element) {
@@ -62,37 +41,6 @@ export function styledLineOf(element: Element) {
     next.firstChild === null
     ? next
     : null;
-}
-
-export function removeElement(element: HTMLElement): Step {
-  const parent = element.parentNode!;
-  const styled = styledLineOf(element);
-  const at = styled === null ? element.nextSibling : styled.nextSibling;
-  const paragraph = element.nodeName === "BR" ? paragraphOf(element) : null;
-  return {
-    ops: [{ op: "removeElement", id: idOf(element) }],
-    apply() {
-      leaving(element);
-      removed.set(String(idOf(element)), element);
-      parent.removeChild(element);
-      if (styled !== null) {
-        parent.removeChild(styled);
-      }
-      if (paragraph !== null) {
-        refreshLineBox(paragraph);
-      }
-    },
-    revert() {
-      removed.delete(String(idOf(element)));
-      putBack(parent, element, at);
-      if (styled !== null) {
-        parent.insertBefore(styled, element.nextSibling);
-      }
-      if (paragraph !== null) {
-        refreshLineBox(paragraph);
-      }
-    },
-  };
 }
 
 /// Notes where @p element sits, for a restore the session sends.
@@ -137,50 +85,107 @@ function pastBlanks(node: Node | null) {
   return node;
 }
 
-/// Puts back what the page took away, the element @p id names or one that
-/// holds it.
-export function restoreStep(id: ElementId): Step {
-  let key = String(id);
-  let found = removed.get(key);
-  if (found === undefined) {
-    removed.forEach((candidate, candidateKey) => {
-      if (
-        found === undefined &&
-        candidate.querySelector(`[data-odr-id="${key}"]`) !== null
-      ) {
-        found = candidate;
-        key = candidateKey;
+export class Removed extends Part<TextEditor> {
+  // what the page took away, by id: a restore puts that back, not a copy
+  readonly removed = new Map<string, Removable>();
+
+  /// The element @p id names in the model, or in what the page took away: the
+  /// session may have ordered an edit there first. Throws where there is none.
+  byId(id: ElementId) {
+    let found = this.owner.model.addressed(id);
+    this.removed.forEach((element) => {
+      // what a merge left of a paragraph holds nothing the session knows
+      if (found === null && element.odrRemovedFrom!.moved === undefined) {
+        found =
+          element.getAttribute("data-odr-id") === String(id)
+            ? element
+            : element.querySelector<HTMLElement>(
+                `[data-odr-id="${String(id)}"]`,
+              );
       }
     });
+    if (found === null) {
+      throw new Error(`no element ${id}`);
+    }
+    return found;
   }
-  if (found === undefined) {
-    throw new Error(`no removed element ${id}`);
+
+  removeElement(element: HTMLElement): Step {
+    const parent = element.parentNode!;
+    const styled = styledLineOf(element);
+    const at = styled === null ? element.nextSibling : styled.nextSibling;
+    const paragraph = element.nodeName === "BR" ? paragraphOf(element) : null;
+    return {
+      ops: [{ op: "removeElement", id: idOf(element) }],
+      apply: () => {
+        leaving(element);
+        this.removed.set(String(idOf(element)), element);
+        parent.removeChild(element);
+        if (styled !== null) {
+          parent.removeChild(styled);
+        }
+        if (paragraph !== null) {
+          refreshLineBox(paragraph);
+        }
+      },
+      revert: () => {
+        this.removed.delete(String(idOf(element)));
+        putBack(parent, element, at);
+        if (styled !== null) {
+          parent.insertBefore(styled, element.nextSibling);
+        }
+        if (paragraph !== null) {
+          refreshLineBox(paragraph);
+        }
+      },
+    };
   }
-  const element = found;
-  const styled = element.odrRemovedFrom!.styled;
-  let paragraph: HTMLElement | null = null;
-  return {
-    ops: [],
-    apply() {
-      putReturning(element);
-      paragraph = element.nodeName === "X-P" ? null : paragraphOf(element);
-      if (styled !== null) {
-        element.parentNode!.insertBefore(styled, element.nextSibling);
-      }
-      if (paragraph !== null) {
-        refreshLineBox(paragraph);
-      }
-      removed.delete(key);
-    },
-    revert() {
-      element.parentNode!.removeChild(element);
-      if (styled !== null) {
-        styled.parentNode!.removeChild(styled);
-      }
-      if (paragraph !== null) {
-        refreshLineBox(paragraph);
-      }
-      removed.set(key, element);
-    },
-  };
+
+  /// Puts back what the page took away, the element @p id names or one that
+  /// holds it.
+  restoreStep(id: ElementId): Step {
+    let key = String(id);
+    let found = this.removed.get(key);
+    if (found === undefined) {
+      this.removed.forEach((candidate, candidateKey) => {
+        if (
+          found === undefined &&
+          candidate.querySelector(`[data-odr-id="${key}"]`) !== null
+        ) {
+          found = candidate;
+          key = candidateKey;
+        }
+      });
+    }
+    if (found === undefined) {
+      throw new Error(`no removed element ${id}`);
+    }
+    const element = found;
+    const styled = element.odrRemovedFrom!.styled;
+    let paragraph: HTMLElement | null = null;
+    return {
+      ops: [],
+      apply: () => {
+        putReturning(element);
+        paragraph = element.nodeName === "X-P" ? null : paragraphOf(element);
+        if (styled !== null) {
+          element.parentNode!.insertBefore(styled, element.nextSibling);
+        }
+        if (paragraph !== null) {
+          refreshLineBox(paragraph);
+        }
+        this.removed.delete(key);
+      },
+      revert: () => {
+        element.parentNode!.removeChild(element);
+        if (styled !== null) {
+          styled.parentNode!.removeChild(styled);
+        }
+        if (paragraph !== null) {
+          refreshLineBox(paragraph);
+        }
+        this.removed.set(key, element);
+      },
+    };
+  }
 }

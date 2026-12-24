@@ -137,7 +137,7 @@ Each is a pull request that leaves pages working.
    and `text-scale` on them. The rest starts as before, and `create` is not
    public.
 2. The other bundles: `viewport`, `document-view`, `pagination`,
-   `spreadsheet`, `editing` and `sheet-editor` (done); `document-editor`;
+   `spreadsheet`, `editing`, `sheet-editor` and `document-editor` (done);
    `pdf-annotation`; `text`; `read-aloud` and `presentation`; `host-bridge`.
    The internals leave `window.odr` for `parts` here.
 3. `create` and `destroy` in `page-api.d.ts`, for one document at a time.

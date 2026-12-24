@@ -1,5 +1,7 @@
 import type { RunPlace } from "./caret.ts";
 import type { TextStyle } from "./styles.ts";
+import { Part } from "../lifecycle.ts";
+import type { TextEditor } from "./text-editor.ts";
 
 /// The mark for composed text, which starts at `start`.
 interface ComposedMark {
@@ -8,16 +10,16 @@ interface ComposedMark {
 }
 
 /// What more than one part of the text editor writes.
-export const state = {
+export class State extends Part<TextEditor> {
   /// A mark a toggle set on a collapsed caret, waiting for the next typed
   /// text, or null.
-  pending: null as TextStyle | null,
+  pending: TextStyle | null = null;
   /// The handles on the frame the selection holds whole, or null.
-  handles: null as HTMLElement | null,
+  handles: HTMLElement | null = null;
   /// The pending mark for composed text and where that starts, or null.
-  composedMark: null as ComposedMark | null,
+  composedMark: ComposedMark | null = null;
   /// Undo and redo take all steps of one gesture together.
-  gesture: 0,
+  gesture = 0;
   /// The first half of the ids this page mints.
-  client: Math.floor(Math.random() * 0x7fffffff),
-};
+  client = Math.floor(Math.random() * 0x7fffffff);
+}

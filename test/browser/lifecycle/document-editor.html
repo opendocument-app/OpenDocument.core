@@ -1,0 +1,100 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editor lifecycle checks</title>
+    <link rel="stylesheet" href="document.css" />
+    <script>
+      window.odr = { autoStart: false, errorCodes: {} };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document-editor.js"></script>
+    <script>
+      // a text, then a slide with a text box; the ids are of each document
+      function text(name) {
+        var root = rootOf(
+          '<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">' + name + "</x-s><wbr></x-p></div>" +
+            '<div class="odr-pages"><div class="odr-page-outer" style="position:relative;width:14cm;height:6cm;" data-odr-page="11">' +
+            '<div class="odr-text-frame" style="position:absolute;left:2cm;top:1cm;width:8cm;height:3cm;" data-odr-id="12">' +
+            '<x-p style="display:block;" data-odr-id="13"><x-s data-odr-id="14">box</x-s><wbr></x-p></div></div></div>',
+        );
+        root.setAttribute("data-odr-editable", "true");
+        root.setAttribute("data-odr-keyboard", "navigation shortcuts");
+        return root;
+      }
+      function select(node, from, to) {
+        window.getSelection().setBaseAndExtent(node, from, node, to === undefined ? from : to);
+      }
+      function run(root) {
+        return root.querySelector('[data-odr-id="3"]');
+      }
+      function type(root, text) {
+        root.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true }));
+      }
+      function ops(api) {
+        return JSON.parse(api.generateDiff()).ops;
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("the mode", {
+          root: text("some"),
+          offers: ["editing", "generateDiff"],
+          use: async function (api, root) {
+            check("offers the gestures", api.editing.formats().length > 0);
+            api.editing.enable();
+            check("edits in place", root.isContentEditable);
+            select(root.querySelector('[data-odr-id="14"]').firstChild, 1);
+            await wait(20);
+            check("marks the frame of the caret", root.querySelector(".odr-text-frame-active") !== null);
+          },
+        });
+
+        await lifecycle("edits", {
+          root: text("more"),
+          edited: true,
+          offers: ["editing"],
+          use: async function (api, root) {
+            api.editing.enable();
+            select(run(root).firstChild, 1);
+            type(root, "X");
+            check("logs what is typed", ops(api).length === 1, ops(api));
+            check("shows it", /X/.test(run(root).textContent), run(root).textContent);
+            select(run(root).firstChild, 0, 1);
+            api.editing.format({ bold: true });
+            api.editing.undo();
+            check("takes a format back", ops(api).length === 1, ops(api));
+          },
+        });
+
+        var gone = text("gone");
+        var context = create(gone);
+        context.api.editing.enable();
+        context.destroy();
+        select(run(gone).firstChild, 0);
+        type(gone, "X");
+        check("types nothing after destroy", run(gone).textContent === "gone");
+        gone.remove();
+
+        var one = text("one");
+        var two = text("two");
+        var first = create(one).api;
+        var second = create(two).api;
+        first.editing.enable();
+        second.editing.enable();
+        select(run(two).firstChild, 3);
+        type(two, "!");
+        check("types where the caret is", run(two).textContent === "two!" && run(one).textContent === "one");
+        check("and logs it there", ops(first).length === 0 && ops(second).length === 1);
+        first.editing.undo();
+        check("an undo is of its document", run(two).textContent === "two!");
+      });
+    </script>
+  </body>
+</html>

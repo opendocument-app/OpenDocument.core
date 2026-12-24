@@ -1,26 +1,18 @@
 // Pictures, in the text and on a page.
 
-import { odr } from "../odr.ts";
 import type { Op } from "../odr.ts";
 import type { ElementId, InsertImageRequest } from "../../page-api";
-import { rangeOf, selectWhole } from "./caret.ts";
-import { insertAt, restore } from "./edits.ts";
-import { gesturePage, structureAllowed } from "./gestures.ts";
-import { perform, unordered } from "./history.ts";
 import {
   idOf,
   lineBoxOf,
-  mint,
-  outOfScope,
   pageIdOf,
-  pages,
   paragraphOf,
   refreshLineBox,
-  refuse,
 } from "./model.ts";
-import { state } from "./state.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { centimetres, FIXED_LENGTH, pixels } from "./values.ts";
+import { Part } from "../lifecycle.ts";
+import type { TextEditor } from "./text-editor.ts";
 
 /// A picture file, `data` in base64, and its size as CSS lengths.
 export interface Picture {
@@ -65,149 +57,157 @@ function imageOp(image: Picture, id: ElementId): Op {
   };
 }
 
-/// A picture of @p image (`{data, type, width, height}`) as a character,
-/// placed as `insertLineBreak` places a line break.
-export function insertImage(
-  anchor: HTMLElement,
-  where: Where,
-  image: Picture,
-  given?: ElementId,
-): ElementStep {
-  const id = given === undefined ? mint() : given;
-  const frame = pictureFrame(
-    image,
-    id,
-    "position:relative;display:inline-block;",
-  );
-  const paragraph = where === "parent" ? anchor : paragraphOf(anchor)!;
-  const op = imageOp(image, id);
-  op[where] = idOf(anchor);
-  return {
-    element: frame,
-    ops: [op],
-    apply() {
-      const parent = where === "parent" ? anchor : anchor.parentNode!;
-      const before =
-        where === "parent"
-          ? lineBoxOf(anchor)
-          : where === "after"
-            ? anchor.nextSibling
-            : anchor;
-      parent.insertBefore(frame, before);
-      refreshLineBox(paragraph);
-    },
-    revert() {
-      frame.parentNode!.removeChild(frame);
-      refreshLineBox(paragraph);
-    },
-  };
-}
-
-/// A picture of @p image on the slide or drawing page @p page, at
-/// `image.x` and `image.y`.
-export function placeImage(
-  page: HTMLElement,
-  image: Picture,
-  given?: ElementId,
-): ElementStep {
-  const id = given === undefined ? mint() : given;
-  const frame = pictureFrame(
-    image,
-    id,
-    `display:block;position:absolute;left:${image.x};top:${image.y};`,
-  );
-  const op = imageOp(image, id);
-  op.page = pageIdOf(page);
-  op.x = image.x;
-  op.y = image.y;
-  return {
-    element: frame,
-    ops: [op],
-    apply() {
-      page.insertBefore(frame, given === undefined ? null : unordered(page));
-    },
-    revert() {
-      page.removeChild(frame);
-    },
-  };
-}
-
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
+
 /// 10 MiB, base64-encoded, as core takes it
 const IMAGE_DATA_LIMIT = Math.floor((10 * 1024 * 1024) / 3) * 4;
 
-/// A picture of @p request `{data, type, width, height}`, `data` base64 and
-/// the lengths CSS in a fixed unit: in a document of pages, on the
-/// `page`-th or `gesturePage`, at `x` and `y` or in its middle; in text, at
-/// the caret, in place of what it covers.
-export function insertPicture(request: InsertImageRequest) {
-  const detail = { type: request.type === undefined ? null : request.type };
-  if (!structureAllowed(detail, "picture")) {
-    return false;
-  }
-  const valid =
-    typeof request.data === "string" &&
-    request.data !== "" &&
-    request.data.length <= IMAGE_DATA_LIMIT &&
-    IMAGE_TYPES.indexOf(request.type) !== -1 &&
-    [request.width, request.height].every(
-      (length) => typeof length === "string" && FIXED_LENGTH.test(length),
-    ) &&
-    parseFloat(request.width) > 0 &&
-    parseFloat(request.height) > 0;
-  if (!valid) {
-    odr.editing.refuse("unsupportedEdit", detail);
-    return false;
-  }
-  const image: Picture = {
-    data: request.data,
-    type: request.type,
-    width: request.width,
-    height: request.height,
-  };
-
-  if (request.page !== undefined || pages().length > 0) {
-    const page =
-      request.page === undefined ? gesturePage() : pages()[request.page];
-    if (page === null || page === undefined) {
-      odr.editing.refuse("unsupportedEdit", detail);
-      return false;
-    }
-    // in the middle of the page by default
-    const centred = function (side: "width" | "height") {
-      const free =
-        parseFloat(getComputedStyle(page)[side]) - pixels(image[side], 0);
-      return centimetres(Math.max(free / 2, 0));
+export class Pictures extends Part<TextEditor> {
+  /// A picture of @p image (`{data, type, width, height}`) as a character,
+  /// placed as `insertLineBreak` places a line break.
+  insertImage(
+    anchor: HTMLElement,
+    where: Where,
+    image: Picture,
+    given?: ElementId,
+  ): ElementStep {
+    const id = given === undefined ? this.owner.model.mint() : given;
+    const frame = pictureFrame(
+      image,
+      id,
+      "position:relative;display:inline-block;",
+    );
+    const paragraph = where === "parent" ? anchor : paragraphOf(anchor)!;
+    const op = imageOp(image, id);
+    op[where] = idOf(anchor);
+    return {
+      element: frame,
+      ops: [op],
+      apply() {
+        const parent = where === "parent" ? anchor : anchor.parentNode!;
+        const before =
+          where === "parent"
+            ? lineBoxOf(anchor)
+            : where === "after"
+              ? anchor.nextSibling
+              : anchor;
+        parent.insertBefore(frame, before);
+        refreshLineBox(paragraph);
+      },
+      revert() {
+        frame.parentNode!.removeChild(frame);
+        refreshLineBox(paragraph);
+      },
     };
-    image.x = request.x === undefined ? centred("width") : request.x;
-    image.y = request.y === undefined ? centred("height") : request.y;
-    if (
-      ![image.x, image.y].every(
-        (length) => typeof length === "string" && FIXED_LENGTH.test(length),
-      )
-    ) {
-      odr.editing.refuse("unsupportedEdit", detail);
+  }
+
+  /// A picture of @p image on the slide or drawing page @p page, at
+  /// `image.x` and `image.y`.
+  placeImage(
+    page: HTMLElement,
+    image: Picture,
+    given?: ElementId,
+  ): ElementStep {
+    const id = given === undefined ? this.owner.model.mint() : given;
+    const frame = pictureFrame(
+      image,
+      id,
+      `display:block;position:absolute;left:${image.x};top:${image.y};`,
+    );
+    const op = imageOp(image, id);
+    op.page = pageIdOf(page);
+    op.x = image.x;
+    op.y = image.y;
+    return {
+      element: frame,
+      ops: [op],
+      apply: () => {
+        page.insertBefore(
+          frame,
+          given === undefined ? null : this.owner.history.unordered(page),
+        );
+      },
+      revert() {
+        page.removeChild(frame);
+      },
+    };
+  }
+
+  /// A picture of @p request `{data, type, width, height}`, `data` base64 and
+  /// the lengths CSS in a fixed unit: in a document of pages, on the
+  /// `page`-th or `gesturePage`, at `x` and `y` or in its middle; in text, at
+  /// the caret, in place of what it covers.
+  insertPicture(request: InsertImageRequest) {
+    const detail = { type: request.type === undefined ? null : request.type };
+    if (!this.owner.gestures.structureAllowed(detail, "picture")) {
       return false;
     }
-    state.gesture += 1;
-    const placed = perform(placeImage(page, image));
-    selectWhole(placed.element);
+    const valid =
+      typeof request.data === "string" &&
+      request.data !== "" &&
+      request.data.length <= IMAGE_DATA_LIMIT &&
+      IMAGE_TYPES.indexOf(request.type) !== -1 &&
+      [request.width, request.height].every(
+        (length) => typeof length === "string" && FIXED_LENGTH.test(length),
+      ) &&
+      parseFloat(request.width) > 0 &&
+      parseFloat(request.height) > 0;
+    if (!valid) {
+      this.api.editing.refuse("unsupportedEdit", detail);
+      return false;
+    }
+    const image: Picture = {
+      data: request.data,
+      type: request.type,
+      width: request.width,
+      height: request.height,
+    };
+
+    if (request.page !== undefined || this.owner.model.pages().length > 0) {
+      const page =
+        request.page === undefined
+          ? this.owner.gestures.gesturePage()
+          : this.owner.model.pages()[request.page];
+      if (page === null || page === undefined) {
+        this.api.editing.refuse("unsupportedEdit", detail);
+        return false;
+      }
+      // in the middle of the page by default
+      const centred = function (side: "width" | "height") {
+        const free =
+          parseFloat(getComputedStyle(page)[side]) - pixels(image[side], 0);
+        return centimetres(Math.max(free / 2, 0));
+      };
+      image.x = request.x === undefined ? centred("width") : request.x;
+      image.y = request.y === undefined ? centred("height") : request.y;
+      if (
+        ![image.x, image.y].every(
+          (length) => typeof length === "string" && FIXED_LENGTH.test(length),
+        )
+      ) {
+        this.api.editing.refuse("unsupportedEdit", detail);
+        return false;
+      }
+      this.owner.state.gesture += 1;
+      const placed = this.owner.history.perform(this.placeImage(page, image));
+      this.owner.caret.selectWhole(placed.element);
+      return true;
+    }
+
+    const at = this.owner.caret.rangeOf({});
+    if (at === null || this.owner.model.outOfScope(at)) {
+      this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
+      return false;
+    }
+    this.owner.state.gesture += 1;
+    const caret = this.owner.edits.insertAt(at, (anchor, where) =>
+      this.insertImage(anchor, where, image),
+    );
+    if (caret === null) {
+      this.owner.model.refuse(null, "range", at);
+      return false;
+    }
+    this.owner.edits.restore(caret);
     return true;
   }
-
-  const at = rangeOf({});
-  if (at === null || outOfScope(at)) {
-    refuse(null, at === null ? "range" : "outOfScope", at);
-    return false;
-  }
-  state.gesture += 1;
-  const caret = insertAt(at, (anchor, where) =>
-    insertImage(anchor, where, image),
-  );
-  if (caret === null) {
-    refuse(null, "range", at);
-    return false;
-  }
-  restore(caret);
-  return true;
 }
