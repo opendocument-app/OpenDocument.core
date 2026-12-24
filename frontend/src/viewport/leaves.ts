@@ -1,6 +1,9 @@
 // Text counted by its leaves: its characters, what counts as one, and the
 // unloaded chunks, which state how many they hold.
 
+import { Part } from "../lifecycle.ts";
+import type { Viewport } from "./viewport.ts";
+
 /// What a text is counted by: a text node, an atom or an unloaded chunk.
 export type Leaf = Text | Element;
 
@@ -86,32 +89,6 @@ export function textLength(element: Element): number {
   return length;
 }
 
-// The blocks of the text this view shows, in order, or null in a view of
-// pages. Those of a text document are the ones `pagination.js` lays out.
-export function textBlocks(): Element[] | null {
-  const original = document.querySelector(".odr-pagination-original");
-  if (original === null) {
-    const plain = document.querySelector(".odr-text-body, .odr-xml");
-    return plain === null ? null : [plain];
-  }
-  const blocks: Element[] = [];
-  original
-    .querySelectorAll(".odr-text-flow, .odr-page-inner")
-    .forEach((container) => {
-      const content =
-        container.querySelector(":scope > .odr-page-body") || container;
-      Array.from(content.children).forEach((child) => {
-        if (
-          !skips(child) &&
-          !child.matches(".odr-page-header, .odr-page-footer")
-        ) {
-          blocks.push(child);
-        }
-      });
-    });
-  return blocks;
-}
-
 // The leaf under @p element the character @p offset is in, the last one for
 // an offset past the end.
 export function leafAt(element: Element, offset: number): LeafPoint | null {
@@ -139,4 +116,32 @@ export function blockAt(blocks: Element[], text: number): TextPlace | null {
     text -= length;
   }
   return last;
+}
+
+export class Leaves extends Part<Viewport> {
+  // The blocks of the text this view shows, in order, or null in a view of
+  // pages. Those of a text document are the ones `pagination.js` lays out.
+  textBlocks(): Element[] | null {
+    const original = this.context.find(".odr-pagination-original");
+    if (original === null) {
+      const plain = this.context.find(".odr-text-body, .odr-xml");
+      return plain === null ? null : [plain];
+    }
+    const blocks: Element[] = [];
+    original
+      .querySelectorAll(".odr-text-flow, .odr-page-inner")
+      .forEach((container) => {
+        const content =
+          container.querySelector(":scope > .odr-page-body") || container;
+        Array.from(content.children).forEach((child) => {
+          if (
+            !skips(child) &&
+            !child.matches(".odr-page-header, .odr-page-footer")
+          ) {
+            blocks.push(child);
+          }
+        });
+      });
+    return blocks;
+  }
 }

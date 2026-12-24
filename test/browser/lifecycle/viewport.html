@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>viewport lifecycle checks</title>
+    <style media="screen and (prefers-color-scheme: dark)">.none { color: red }</style>
+    <script>
+      window.odr = { autoStart: false };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="search.js"></script>
+    <script src="viewport.js"></script>
+    <script>
+      function pages(layout) {
+        var root = rootOf(
+          [1, 2, 3].map(function (n) {
+            return '<div class="odr-page" style="width: 200px; height: 300px;"><a href="#t' + n + '">to</a>' +
+              '<p id="t' + n + '">Page ' + n + "</p></div>";
+          }).join("") + '<div style="height: 2000px;"></div>',
+        );
+        if (layout) {
+          root.setAttribute("data-odr-page-layout", layout);
+          root.setAttribute("data-odr-keyboard", "navigation");
+        }
+        return root;
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("pages", {
+          root: pages(),
+          offers: ["setZoom", "setPage", "getPosition", "chunks", "preparePrint"],
+          use: async function (api, root) {
+            var ready = 0;
+            api.onReady = function () { ++ready; };
+            check("counts its pages", api.getPageCount() === 3);
+            check("turns", api.setPage(1) && api.getPage() === 1);
+            check("zooms", api.setZoom(2) === 2 && root.style.zoom === "2" && document.body.style.zoom === "");
+            api.setColorScheme("dark");
+            await wait(20);
+            check("is ready", ready === 1);
+            check("leaves the URL alone", location.hash === "");
+          },
+        });
+
+        await lifecycle("one page at a time", {
+          root: pages("single"),
+          offers: ["setPage"],
+          use: async function (api, root) {
+            check("turns to a page", api.setPage(2) && root.querySelector(".odr-page-current").textContent.indexOf("Page 3") > 0);
+          },
+        });
+
+        var root = pages();
+        var context = create(root);
+        // a page that never comes
+        context.api.pagination = { getState: function () { return { enabled: true, complete: false }; } };
+        var reached = context.api.setPosition({ page: 9 });
+        var image = document.createElement("img");
+        image.src = "never.png";
+        image.loading = "lazy";
+        var printed = context.api.preparePrint({ timeout: 60000 });
+        context.destroy();
+        check("a position that waits is given up", (await reached) === false);
+        check("and a print", (await printed).complete === false);
+        root.remove();
+
+        await lifecycle("chunks", {
+          root: rootOf(
+            '<div class="odr-chunk odr-chunk-near">near</div>' +
+            '<div style="height: 4000px;"></div><div class="odr-chunk">far</div>',
+          ),
+          // what was near stays laid out
+          edited: true,
+          offers: ["chunks"],
+          use: async function (api, root) {
+            var far = root.lastElementChild;
+            api.chunks.show(far);
+            check("lays out a chunk", far.classList.contains("odr-chunk-near"));
+          },
+        });
+
+        var one = pages("single");
+        var two = pages("single");
+        var first = create(one).api;
+        var second = create(two).api;
+        second.setPage(2);
+        check("a page turns in its document", first.getPage() === 0 && second.getPage() === 2);
+        first.setZoom(0.5);
+        check("a zoom stays in its document", second.getZoom() === 1 && two.style.zoom === "");
+        check("each knows its pages", first.getPageCount() === 3 && second.getPageCount() === 3);
+      });
+    </script>
+  </body>
+</html>

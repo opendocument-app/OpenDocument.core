@@ -71,7 +71,9 @@ export function invalidate() {
 /// Says that what shows the text is about to change, for `viewport.js` to
 /// hold the reader's place over it.
 export function leaving() {
-  document.dispatchEvent(new CustomEvent("odr-pagination-leave"));
+  document.body.dispatchEvent(
+    new CustomEvent("odr-pagination-leave", { bubbles: true }),
+  );
 }
 
 export function stop() {

@@ -11,3 +11,4 @@ it does so again on the same root.
 
 - `text.html`: `search.js`, `fonts.js` and `text-scale.js`, and two documents
   side by side.
+- `viewport.html`: `viewport.js`, with pages, one page at a time, and chunks.

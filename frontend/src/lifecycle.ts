@@ -16,6 +16,14 @@ export interface Feature {
   install(context: Context): void;
 }
 
+function setOrRemove(element: Element, name: string, value: string | null) {
+  if (value === null) {
+    element.removeAttribute(name);
+  } else {
+    element.setAttribute(name, value);
+  }
+}
+
 /// One document. A feature registers here what must not outlive it.
 export class Context {
   readonly root: HTMLElement;
@@ -26,6 +34,7 @@ export class Context {
 
   private readonly given: string[];
   private readonly cleanups = new Set<Stop>();
+  private readonly kept = new WeakMap<Element, Set<string>>();
   private ended = false;
 
   constructor(root: HTMLElement, api: Page) {
@@ -34,8 +43,19 @@ export class Context {
     this.given = Object.keys(api);
   }
 
-  get destroyed() {
-    return this.ended;
+  /// Whether this is the document of the whole page, which has the hash and the
+  /// height of the window to itself.
+  get whole() {
+    return this.root === document.body;
+  }
+
+  /// What carries the css variables of the document.
+  get outer(): HTMLElement {
+    return this.whole ? document.documentElement : this.root;
+  }
+
+  has(node: Node | null) {
+    return this.root.contains(node);
   }
 
   find<T extends Element = HTMLElement>(selector: string): T | null {
@@ -81,6 +101,11 @@ export class Context {
     options?: AddEventListenerOptions | boolean,
   ): Stop;
   listen(
+    target: VisualViewport | FontFaceSet,
+    type: string,
+    listener: () => void,
+  ): Stop;
+  listen(
     target: EventTarget,
     type: string,
     listener: (event: any) => void,
@@ -117,6 +142,45 @@ export class Context {
     });
     const stop = this.own(() => cancelAnimationFrame(id));
     return stop;
+  }
+
+  /// States @p property inline on @p element; destroy puts back what was there.
+  setStyle(element: HTMLElement, property: string, value: string) {
+    this.keep(element, property, () => {
+      const stated = element.style.getPropertyValue(property);
+      const priority = element.style.getPropertyPriority(property);
+      return () => {
+        element.style.setProperty(property, stated, priority);
+        if (element.getAttribute("style") === "") {
+          element.removeAttribute("style");
+        }
+      };
+    });
+    element.style.setProperty(property, value);
+  }
+
+  /// Sets @p name on @p element, or removes it for null; destroy puts back what
+  /// was there.
+  setAttribute(element: Element, name: string, value: string | null) {
+    this.keep(element, `[${name}]`, () => {
+      const stated = element.getAttribute(name);
+      return () => {
+        setOrRemove(element, name, stated);
+      };
+    });
+    setOrRemove(element, name, value);
+  }
+
+  /// Owns what @p read answers, the first time for @p key of @p element.
+  private keep(element: Element, key: string, read: () => Stop) {
+    let keys = this.kept.get(element);
+    if (keys === undefined) {
+      this.kept.set(element, (keys = new Set()));
+    }
+    if (!keys.has(key)) {
+      keys.add(key);
+      this.own(read());
+    }
   }
 
   /// Tells the other features, from the root up.
