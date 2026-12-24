@@ -2,7 +2,6 @@
 // log, and shown with what they compute, or as stale.
 
 import type { CellPosition } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { CellValue } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import { evaluate } from "./evaluation.ts";
@@ -48,7 +47,7 @@ export class Formulas {
     }
     if (this.loading === null) {
       // one evaluator for every sheet of the page, and for the stream
-      this.loading = odr.editing.module()!.then(
+      this.loading = this.sheet.editing.module()!.then(
         (module) => {
           // nothing is computed yet, so the cells show what the file wrote
           evaluator.loaded(module, this.shownBooleanWords());
@@ -201,7 +200,8 @@ export class Formulas {
       }
     });
     // the `paragraph` scope leaves the results to the save
-    const evaluator = odr.editing.scope() !== "paragraph" ? this.ready() : null;
+    const evaluator =
+      this.sheet.editing.scope() !== "paragraph" ? this.ready() : null;
     // the results go in after every cell is computed, so none reads another
     // one's new text
     let answers: ReturnType<typeof evaluate> = new Map();
@@ -250,7 +250,7 @@ export class Formulas {
     const key = cells.map((at) => `${at.column}:${at.row}`).join(" ");
     if (key !== this.staleKey) {
       this.staleKey = key;
-      odr.editing.stale({ sheet: this.sheet.index, cells });
+      this.sheet.editing.stale({ sheet: this.sheet.index, cells });
     }
   }
 }

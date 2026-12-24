@@ -2,6 +2,8 @@
 // reader's own spelling, and as the document writes them.
 
 import type { CellValue } from "../odr.ts";
+import { Part } from "../lifecycle.ts";
+import type { SheetEditing } from "./sheet-editing.ts";
 
 /// What `setCell` writes into a cell.
 export type WrittenValue = CellValue | { type: "formula"; formula: string };
@@ -19,8 +21,7 @@ interface Moment {
 }
 
 /// The document's decimal separator, defaulting to `.`.
-const DECIMAL = (function () {
-  const locale = document.body.getAttribute("data-odr-locale");
+function decimalOf(locale: string | null) {
   try {
     const parts = new Intl.NumberFormat(locale || "en").formatToParts(1.5);
     for (let i = 0; i < parts.length; ++i) {
@@ -32,18 +33,21 @@ const DECIMAL = (function () {
     // a tag the browser does not know
   }
   return ".";
-})();
-const NUMBER = new RegExp(
-  "^[+-]?([0-9]+(D[0-9]*)?|D[0-9]+)([eE][+-]?[0-9]+)?$".replace(
-    /D/g,
-    DECIMAL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-  ),
-);
+}
+
+function numberOf(decimal: string) {
+  return new RegExp(
+    "^[+-]?([0-9]+(D[0-9]*)?|D[0-9]+)([eE][+-]?[0-9]+)?$".replace(
+      /D/g,
+      decimal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    ),
+  );
+}
 
 // A date is typed in the document's order, else the reader's: a file that
 // states no locale has no order of its own. Gregorian and Latin digits, so
 // what `spell` writes `parse` reads back.
-const DATE_FORMAT = (function () {
+function dateFormatOf(stated: string | null) {
   const options: Intl.DateTimeFormatOptions = {
     year: "numeric",
     month: "numeric",
@@ -52,22 +56,19 @@ const DATE_FORMAT = (function () {
     calendar: "gregory",
     numberingSystem: "latn",
   };
-  const locale =
-    document.body.getAttribute("data-odr-locale") ||
-    navigator.language ||
-    "en-US";
+  const locale = stated || navigator.language || "en-US";
   try {
     return new Intl.DateTimeFormat(locale, options);
   } catch (e) {
     return new Intl.DateTimeFormat("en-US", options);
   }
-})();
+}
 
 /// The order of day, month and year, as `dmy`, and the sign between them.
-const DATE_ORDER = (function () {
+function dateOrderOf(format: Intl.DateTimeFormat) {
   let order = "";
   let separator: string | null = null;
-  DATE_FORMAT.formatToParts(Date.UTC(2025, 10, 22)).forEach((part) => {
+  format.formatToParts(Date.UTC(2025, 10, 22)).forEach((part) => {
     if (part.type === "day" || part.type === "month" || part.type === "year") {
       order += part.type.charAt(0);
     } else if (part.type === "literal" && separator === null) {
@@ -77,19 +78,23 @@ const DATE_ORDER = (function () {
   return order.length === 3 && separator !== null
     ? { order, separator }
     : { order: "mdy", separator: "/" };
-})();
+}
 
 function escaped(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 const ISO_DATE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
-const LOCAL_DATE = new RegExp(
-  "^(\\d{1,4})\\s*S\\s*(\\d{1,2})\\s*S\\s*(\\d{1,4})\\s*S?$".replace(
-    /S/g,
-    escaped(DATE_ORDER.separator),
-  ),
-);
+
+function localDateOf(separator: string) {
+  return new RegExp(
+    "^(\\d{1,4})\\s*S\\s*(\\d{1,2})\\s*S\\s*(\\d{1,4})\\s*S?$".replace(
+      /S/g,
+      escaped(separator),
+    ),
+  );
+}
+
 const TIME =
   /^(-?)(\d{1,4}):(\d{2})(?::(\d{2})(?:[.,](\d{1,3}))?)?(?:\s*([ap])\.?m?\.?)?$/i;
 
@@ -105,28 +110,6 @@ function civilDays(year: number, month: number, day: number) {
     return null;
   }
   return date.getTime() / 86400000 + 25569;
-}
-
-/// A typed date as days since 1899-12-30; a two-digit year below 30 is 20xx,
-/// as Excel reads one.
-function readDate(text: string) {
-  const iso = ISO_DATE.exec(text);
-  if (iso !== null) {
-    return civilDays(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  }
-  const local = LOCAL_DATE.exec(text);
-  if (local === null) {
-    return null;
-  }
-  const parts: Record<string, string> = {};
-  for (let i = 0; i < 3; ++i) {
-    parts[DATE_ORDER.order.charAt(i)] = local[i + 1];
-  }
-  let year = Number(parts.y);
-  if (parts.y.length <= 2) {
-    year += year < 30 ? 2000 : 1900;
-  }
-  return civilDays(year, Number(parts.m), Number(parts.d));
 }
 
 /// A typed time as days; an hour past 23 or a sign is a duration, without
@@ -152,53 +135,6 @@ function readTime(text: string) {
   return time[1] !== "" ? -result : result;
 }
 
-/// A date, a time, or a date and a time, or null.
-function readMoment(text: string): Moment | null {
-  let date = readDate(text);
-  if (date !== null) {
-    return { type: "date", number: date };
-  }
-  let time = readTime(text);
-  if (time !== null) {
-    return { type: "time", number: time };
-  }
-
-  // a date can hold spaces, `2. 1. 2025`, and so can a time, `6:00 PM`
-  for (let split = text.search(/\s/); split > 0;) {
-    date = readDate(text.slice(0, split));
-    time = readTime(text.slice(split).trim());
-    if (date !== null && time !== null && time >= 0 && time < 1) {
-      return { type: "date", number: date + time };
-    }
-    const next = text.slice(split + 1).search(/\s/);
-    split = next < 0 ? -1 : split + 1 + next;
-  }
-  return null;
-}
-
-/// Parses numbers and, on styled sheets, locale dates/times. Other input
-/// stays text; a leading apostrophe forces text.
-export function parse(text: string): CellValue {
-  const quoted = text.charAt(0) === "'";
-  const content = quoted ? text.slice(1) : text;
-  if (content === "") {
-    return { type: "empty" };
-  }
-  const number = Number(content.replace(DECIMAL, "."));
-  if (!quoted && NUMBER.test(content) && Number.isFinite(number)) {
-    return {
-      type: "number",
-      number,
-      text: content,
-    };
-  }
-  const moment = quoted || !styles ? null : readMoment(content);
-  if (moment !== null) {
-    return Object.assign(moment, { text: content });
-  }
-  return { type: "string", text: content };
-}
-
 function twoDigits(value: number) {
   return (value < 10 ? "0" : "") + value;
 }
@@ -212,44 +148,6 @@ function spellTime(seconds: number) {
   return magnitude % 60 !== 0
     ? `${result}:${twoDigits(magnitude % 60)}`
     : result;
-}
-
-/// A date or a time as the locale writes one, which `parse` reads back.
-function spellMoment(value: Moment) {
-  // rounded as a whole, so 23:59:59.6 is the next day
-  const seconds = Math.round(value.number * 86400);
-  if (value.type === "time") {
-    return spellTime(seconds);
-  }
-  const days = Math.floor(seconds / 86400);
-  const date = DATE_FORMAT.format(new Date((days - 25569) * 86400000));
-  const time = seconds - days * 86400;
-  return time > 0 ? `${date} ${spellTime(time)}` : date;
-}
-
-/// What the editor opens on: a formatted number its value, and a string
-/// that would not read back as itself the `'` that keeps it one.
-export function spell(value: CellValue) {
-  if (value.type === "empty") {
-    return "";
-  }
-  const text = value.text;
-  if (value.type === "number" && !same(parse(text), value)) {
-    return String(value.number).replace(".", DECIMAL);
-  }
-  if (
-    (value.type === "date" || value.type === "time") &&
-    !same(parse(text), value)
-  ) {
-    return spellMoment(value as Moment);
-  }
-  if (
-    value.type === "string" &&
-    (text.charAt(0) === "=" || !same(parse(text), value))
-  ) {
-    return `'${text}`;
-  }
-  return text;
 }
 
 /// Replaces the characters @p swaps names outside a quoted string, a quoted
@@ -282,20 +180,6 @@ function swapped(
     result += c;
   }
   return result;
-}
-
-/// A formula as an `<f>` spells it, the way the locale types it: where the
-/// decimal sign is `,`, a `;` goes between the arguments.
-export function localized(input: string) {
-  return DECIMAL === "," ? swapped(input, { ",": ";", ".": "," }, ".") : input;
-}
-
-/// What @p typed spells as an `<f>` does. `;` between arguments is taken in
-/// every locale.
-export function delocalized(typed: string) {
-  return DECIMAL === ","
-    ? swapped(typed, { ";": ",", ",": "." }, ",")
-    : swapped(typed, { ";": "," }, null);
 }
 
 /// Two numbers are the same where their values are, whatever the text, and
@@ -346,6 +230,138 @@ export function formulaOf(cell: Element): CellFormula {
   };
 }
 
-// A csv states no style.
-export const styles =
-  document.body.getAttribute("data-odr-sheet-styles") !== "false";
+export class Values extends Part<SheetEditing> {
+  private readonly locale = this.context.root.getAttribute("data-odr-locale");
+  private readonly decimal = decimalOf(this.locale);
+  private readonly number = numberOf(this.decimal);
+  private readonly dateFormat = dateFormatOf(this.locale);
+  private readonly dateOrder = dateOrderOf(this.dateFormat);
+  private readonly localDate = localDateOf(this.dateOrder.separator);
+
+  // A csv states no style.
+  readonly styles =
+    this.context.root.getAttribute("data-odr-sheet-styles") !== "false";
+
+  /// A typed date as days since 1899-12-30; a two-digit year below 30 is 20xx,
+  /// as Excel reads one.
+  private readDate(text: string) {
+    const iso = ISO_DATE.exec(text);
+    if (iso !== null) {
+      return civilDays(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+    }
+    const local = this.localDate.exec(text);
+    if (local === null) {
+      return null;
+    }
+    const parts: Record<string, string> = {};
+    for (let i = 0; i < 3; ++i) {
+      parts[this.dateOrder.order.charAt(i)] = local[i + 1];
+    }
+    let year = Number(parts.y);
+    if (parts.y.length <= 2) {
+      year += year < 30 ? 2000 : 1900;
+    }
+    return civilDays(year, Number(parts.m), Number(parts.d));
+  }
+
+  /// A date, a time, or a date and a time, or null.
+  private readMoment(text: string): Moment | null {
+    let date = this.readDate(text);
+    if (date !== null) {
+      return { type: "date", number: date };
+    }
+    let time = readTime(text);
+    if (time !== null) {
+      return { type: "time", number: time };
+    }
+
+    // a date can hold spaces, `2. 1. 2025`, and so can a time, `6:00 PM`
+    for (let split = text.search(/\s/); split > 0;) {
+      date = this.readDate(text.slice(0, split));
+      time = readTime(text.slice(split).trim());
+      if (date !== null && time !== null && time >= 0 && time < 1) {
+        return { type: "date", number: date + time };
+      }
+      const next = text.slice(split + 1).search(/\s/);
+      split = next < 0 ? -1 : split + 1 + next;
+    }
+    return null;
+  }
+
+  /// Parses numbers and, on styled sheets, locale dates/times. Other input
+  /// stays text; a leading apostrophe forces text.
+  parse(text: string): CellValue {
+    const quoted = text.charAt(0) === "'";
+    const content = quoted ? text.slice(1) : text;
+    if (content === "") {
+      return { type: "empty" };
+    }
+    const number = Number(content.replace(this.decimal, "."));
+    if (!quoted && this.number.test(content) && Number.isFinite(number)) {
+      return {
+        type: "number",
+        number,
+        text: content,
+      };
+    }
+    const moment = quoted || !this.styles ? null : this.readMoment(content);
+    if (moment !== null) {
+      return Object.assign(moment, { text: content });
+    }
+    return { type: "string", text: content };
+  }
+
+  /// A date or a time as the locale writes one, which `parse` reads back.
+  private spellMoment(value: Moment) {
+    // rounded as a whole, so 23:59:59.6 is the next day
+    const seconds = Math.round(value.number * 86400);
+    if (value.type === "time") {
+      return spellTime(seconds);
+    }
+    const days = Math.floor(seconds / 86400);
+    const date = this.dateFormat.format(new Date((days - 25569) * 86400000));
+    const time = seconds - days * 86400;
+    return time > 0 ? `${date} ${spellTime(time)}` : date;
+  }
+
+  /// What the editor opens on: a formatted number its value, and a string
+  /// that would not read back as itself the `'` that keeps it one.
+  spell(value: CellValue) {
+    if (value.type === "empty") {
+      return "";
+    }
+    const text = value.text;
+    if (value.type === "number" && !same(this.parse(text), value)) {
+      return String(value.number).replace(".", this.decimal);
+    }
+    if (
+      (value.type === "date" || value.type === "time") &&
+      !same(this.parse(text), value)
+    ) {
+      return this.spellMoment(value as Moment);
+    }
+    if (
+      value.type === "string" &&
+      (text.charAt(0) === "=" || !same(this.parse(text), value))
+    ) {
+      return `'${text}`;
+    }
+    return text;
+  }
+
+  /// A formula as an `<f>` spells it, the way the locale types it: where the
+  /// decimal sign is `,`, a `;` goes between the arguments.
+  localized(input: string) {
+    return this.decimal === ","
+      ? swapped(input, { ",": ";", ".": "," }, ".")
+      : input;
+  }
+
+  /// What @p typed spells as an `<f>` does. `;` between arguments is taken in
+  /// every locale.
+  delocalized(typed: string) {
+    return this.decimal === ","
+      ? swapped(typed, { ";": ",", ",": "." }, ",")
+      : swapped(typed, { ";": "," }, null);
+  }
+}

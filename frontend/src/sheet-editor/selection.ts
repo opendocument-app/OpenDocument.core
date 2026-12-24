@@ -2,7 +2,6 @@
 // how one of theirs shows here.
 
 import type { CellSelection } from "../../page-api";
-import { odr } from "../odr.ts";
 import type { OutlineBox, ShownSelection } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { CellOverlay } from "./overlay.ts";
@@ -17,9 +16,9 @@ export class SheetSelection {
   constructor(sheet: EditedSheet, overlay: CellOverlay) {
     this.sheet = sheet;
     this.overlay = overlay;
-    sheet.table.addEventListener("odr-sheet-select", () => {
+    sheet.page.context.listen(sheet.table, "odr-sheet-select", () => {
       this.report(false);
-      odr.editing.selectionMoved();
+      this.sheet.editing.selectionMoved();
     });
   }
 
@@ -46,7 +45,7 @@ export class SheetSelection {
   /// Tells the host what the selected cells agree on, where that changed or
   /// @p force is set.
   report(force: boolean) {
-    if (!odr.editing.isEnabled()) {
+    if (!this.sheet.editing.isEnabled()) {
       return;
     }
     const shown = this.summary();
@@ -55,7 +54,7 @@ export class SheetSelection {
       return;
     }
     this.lastReported = key;
-    odr.editing.selectionChanged(shown);
+    this.sheet.editing.selectionChanged(shown);
   }
 
   /// The pin and the focus as `collaborative-editing.md` presence item 2

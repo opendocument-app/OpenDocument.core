@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>sheet editor lifecycle checks</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <script>
+      window.odr = { autoStart: false, errorCodes: {} };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="sheet-editor.js"></script>
+    <script>
+      function sheet(index, name) {
+        var cols = '<col class="odr-sheet-gutter"><col style="width: 80px"><col style="width: 80px">';
+        var rows = [3, 1, 2]
+          .map(function (value, i) {
+            return '<tr><th class="odr-sheet-row-header">' + (i + 1) + '</th><td class="odr-value-type-float">' + value +
+              "</td><td>" + name + value + "</td></tr>";
+          })
+          .join("");
+        return '<div class="odr-sheet" data-odr-sheet="' + index + '" data-odr-sheet-extent="2,3" data-odr-sheet-max="6,2000"' +
+          ' data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter: 14px; --odr-sheet-width: 174px;">' +
+          '<table class="odr-sheet-head">' + cols + '<thead><tr><th class="odr-sheet-corner"></th>' +
+          '<th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead></table>' +
+          '<table class="odr-sheet-rows odr-chunk odr-chunk-near">' + cols + "<tbody>" + rows + "</tbody></table></div>";
+      }
+      function sheets(name) {
+        var root = rootOf(sheet(0, name) + sheet(1, name));
+        root.setAttribute("data-odr-keyboard", "navigation shortcuts");
+        root.setAttribute("data-odr-editable", "true");
+        return root;
+      }
+      function key(name) {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      }
+
+      function typed(api, text) {
+        api.editing.editAt(0, 0);
+        document.querySelector(".odr-sheet-editor").value = text;
+      }
+      function ops(api) {
+        return JSON.parse(api.generateDiff()).ops;
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("the mode", {
+          root: sheets("a"),
+          offers: ["editing", "sheet"],
+          use: async function (api, root) {
+            check("offers the gestures", api.editing.supports("insertRows") && api.editing.formats().length > 0);
+            api.editing.enable();
+            api.sheet.pin({ column: 0, row: 0 });
+            typed(api, "3");
+            check("opens over a cell, in the document", root.querySelector(".odr-sheet-editor") !== null);
+          },
+        });
+
+        await lifecycle("edits", {
+          root: sheets("b"),
+          edited: true,
+          offers: ["editing"],
+          use: async function (api, root) {
+            api.editing.enable();
+            typed(api, "8");
+            root.querySelector(".odr-sheet-editor").blur();
+            api.editing.format({ bold: true });
+            check("logs them", ops(api).length > 0, ops(api));
+            check("shows them", root.querySelector("td").textContent === "8");
+            api.editing.undo();
+          },
+        });
+
+        var open = sheets("c");
+        var context = create(open);
+        context.api.editing.enable();
+        typed(context.api, "9");
+        context.destroy();
+        check("destroy takes what is typed", open.querySelector("td").textContent === "9", open.querySelector("td").textContent);
+        check("and closes the editor", document.querySelector(".odr-sheet-editor") === null);
+        open.remove();
+
+        var english = sheets("d");
+        var german = sheets("e");
+        german.setAttribute("data-odr-locale", "de");
+        var first = create(english).api;
+        var second = create(german).api;
+        first.editing.enable();
+        second.editing.enable();
+        typed(second, "1,5");
+        second.editing.getOperations();
+        second.editing.disable();
+        check("each reads numbers in its locale", ops(second)[0].number === 1.5 || JSON.stringify(ops(second)).indexOf("1.5") > 0, ops(second));
+        check("a log stays in its document", ops(first).length === 0 && ops(second).length === 1);
+        first.editing.undo();
+        check("and an undo", ops(second).length === 1);
+      });
+    </script>
+  </body>
+</html>

@@ -564,6 +564,9 @@ export interface PageEvents {
   "odr-pagination-change": CustomEvent<PaginationState>;
   "odr-pagination-leave": CustomEvent<null>;
   "odr-search-state": CustomEvent<{ active: boolean }>;
+  /// On the table of the sheet: a move of the pin past what the page renders.
+  "odr-sheet-move-refused": CustomEvent<CellPosition>;
+  "odr-sheet-select": CustomEvent<null>;
 }
 
 declare global {
