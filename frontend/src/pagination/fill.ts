@@ -1,153 +1,158 @@
 // Adds a page and fills it, splitting a paragraph at a rendered line.
 
 import type { TextMap } from "../odr.ts";
-import { dropTail } from "./pending.ts";
-import { viewportRect } from "./place.ts";
-import { fragment } from "./source.ts";
-import {
-  type Item,
-  type PageBox,
-  column,
-  flow,
-  pending,
-  root,
-  templates,
-  view,
-} from "./state.ts";
+import { type Item, type PageBox } from "./pagination.ts";
+import { Part } from "../lifecycle.ts";
+import type { Pagination } from "./pagination.ts";
 
-export function page(key: string): PageBox {
-  const template = templates[key] || templates.root;
-  const node = template.content.firstElementChild!.cloneNode(
-    true,
-  ) as HTMLElement;
-  if (flow.opening || flow.replacingPages > 0) {
-    node.style.animation = "none";
-    if (flow.replacingPages > 0) --flow.replacingPages;
-  }
-  node.querySelectorAll("[data-odr-marginal]").forEach((placeholder) => {
-    const marginal = root.querySelector<HTMLTemplateElement>(
-      `template[data-odr-marginal-template="${placeholder.getAttribute(
-        "data-odr-marginal",
-      )}"]`,
-    );
-    if (marginal) placeholder.replaceWith(marginal.content.cloneNode(true));
-  });
-  node
-    .querySelectorAll(".odr-pagination-header, .odr-pagination-footer")
-    .forEach((margin) => {
-      margin.setAttribute("contenteditable", "false");
+export class Fill extends Part<Pagination> {
+  page(key: string): PageBox {
+    const template = this.owner.templates[key] || this.owner.templates.root;
+    const node = template.content.firstElementChild!.cloneNode(
+      true,
+    ) as HTMLElement;
+    if (this.owner.flow.opening || this.owner.flow.replacingPages > 0) {
+      node.style.animation = "none";
+      if (this.owner.flow.replacingPages > 0) --this.owner.flow.replacingPages;
+    }
+    node.querySelectorAll("[data-odr-marginal]").forEach((placeholder) => {
+      const marginal = this.owner.root.querySelector<HTMLTemplateElement>(
+        `template[data-odr-marginal-template="${placeholder.getAttribute(
+          "data-odr-marginal",
+        )}"]`,
+      );
+      if (marginal) placeholder.replaceWith(marginal.content.cloneNode(true));
     });
-  node.querySelectorAll("[id]").forEach((n) => {
-    n.removeAttribute("id");
-  });
-  column.insertBefore(node, pending);
-  flow.current = {
-    node,
-    body: node.querySelector<HTMLElement>(".odr-pagination-body")!,
-    layout: template.getAttribute("data-odr-page-template")!,
-    next: template.getAttribute("data-odr-next-layout")!,
-    master: template.getAttribute("data-odr-master-page")!,
-    count: 0,
-    oversized: false,
-    checkpoint: {
-      item: flow.queue[flow.index],
-      offset: flow.queue[flow.index] ? flow.queue[flow.index].offset : 0,
-      pendingBreak: flow.pendingBreak,
-    },
-  };
-  flow.pages.push(flow.current);
-  pending.style.width = `${flow.current.body.offsetWidth}px`;
-  return flow.current;
-}
-
-export function accept(item: Item, clone: HTMLElement, end: number) {
-  item.views.push(clone);
-  if (end === item.map.length) {
-    dropTail(item);
-  } else if (item.tail) {
-    view.range(view.textMap(item.tail), 0, end - item.offset).deleteContents();
-    view.bind(item.tail, item.node, end, item.map.length);
-    item.tail.style.marginTop = "0";
-    item.tail.style.textIndent = "0";
+    node
+      .querySelectorAll(".odr-pagination-header, .odr-pagination-footer")
+      .forEach((margin) => {
+        margin.setAttribute("contenteditable", "false");
+      });
+    node.querySelectorAll("[id]").forEach((n) => {
+      n.removeAttribute("id");
+    });
+    this.owner.column.insertBefore(node, this.owner.pending);
+    this.owner.flow.current = {
+      node,
+      body: node.querySelector<HTMLElement>(".odr-pagination-body")!,
+      layout: template.getAttribute("data-odr-page-template")!,
+      next: template.getAttribute("data-odr-next-layout")!,
+      master: template.getAttribute("data-odr-master-page")!,
+      count: 0,
+      oversized: false,
+      checkpoint: {
+        item: this.owner.flow.queue[this.owner.flow.index],
+        offset: this.owner.flow.queue[this.owner.flow.index]
+          ? this.owner.flow.queue[this.owner.flow.index].offset
+          : 0,
+        pendingBreak: this.owner.flow.pendingBreak,
+      },
+    };
+    this.owner.flow.pages.push(this.owner.flow.current);
+    this.owner.pending.style.width = `${this.owner.flow.current.body.offsetWidth}px`;
+    return this.owner.flow.current;
   }
-  item.offset = end;
-  ++flow.current!.count;
-  item.needsPage = end < item.map.length;
-}
 
-export function fits(): boolean {
-  return flow.current!.body.scrollHeight <= flow.current!.body.clientHeight + 1;
-}
-
-/// The first offset in @p map whose glyph ends below @p limit.
-function firstAfter(map: TextMap, limit: number): number {
-  let low = 0,
-    high = map.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    const rect = view.range(map, 0, middle + 1).getBoundingClientRect();
-    if (rect.bottom <= limit + 0.1) low = middle + 1;
-    else high = middle;
+  accept(item: Item, clone: HTMLElement, end: number) {
+    item.views.push(clone);
+    if (end === item.map.length) {
+      this.owner.tails.dropTail(item);
+    } else if (item.tail) {
+      this.owner.view
+        .range(this.owner.view.textMap(item.tail), 0, end - item.offset)
+        .deleteContents();
+      this.owner.view.bind(item.tail, item.node, end, item.map.length);
+      item.tail.style.marginTop = "0";
+      item.tail.style.textIndent = "0";
+    }
+    item.offset = end;
+    ++this.owner.flow.current!.count;
+    item.needsPage = end < item.map.length;
   }
-  return low;
-}
 
-export function paragraph(item: Item): boolean {
-  if (!item.map.length) return false;
-  let start = item.offset,
-    end = Math.min(item.map.length, start + 512),
-    shown: HTMLElement;
-  while (true) {
-    shown = fragment(item, start, end);
-    flow.current!.body.appendChild(shown);
-    if (!fits() || end === item.map.length) break;
-    shown.remove();
-    end = Math.min(item.map.length, start + (end - start) * 2);
-  }
-  if (!fits()) {
-    const map = view.textMap(shown);
-    let cut = firstAfter(
-      map,
-      flow.current!.body.getBoundingClientRect().bottom,
+  fits(): boolean {
+    return (
+      this.owner.flow.current!.body.scrollHeight <=
+      this.owner.flow.current!.body.clientHeight + 1
     );
-    if (cut < map.length) {
-      // Different fonts can have different glyph bottoms on the same line.
-      const overflowing = view.range(map, cut, cut + 1).getBoundingClientRect();
-      cut = firstAfter(map, overflowing.top);
-    }
-    // A glyph can fit while its line box does not. Retain only whole lines.
-    while (cut > 0) {
-      const last = view.range(map, cut - 1, cut).getBoundingClientRect();
-      const candidate = fragment(item, start, start + cut);
-      shown.replaceWith(candidate);
-      if (fits()) {
-        shown = candidate;
-        end = start + cut;
-        break;
-      }
-      candidate.replaceWith(shown);
-      const earlier = firstAfter(map, last.top);
-      // Zero-height glyphs may offer no earlier line boundary.
-      cut = earlier < cut ? earlier : 0;
-    }
-    if (cut === 0 || end === start) {
-      shown.remove();
-      if (flow.current!.count > 0) {
-        item.needsPage = true;
-        return true;
-      }
-      // Even one line, or the paragraph's fixed box, is taller than a page.
-      return false;
-    }
   }
-  accept(item, shown, end);
-  return true;
-}
 
-/// Where the text laid out so far ends, in the viewport.
-export function written(): number {
-  const last = flow.current!.body.lastElementChild;
-  return last
-    ? viewportRect(last).bottom
-    : viewportRect(flow.current!.body).top;
+  /// The first offset in @p map whose glyph ends below @p limit.
+  private firstAfter(map: TextMap, limit: number): number {
+    let low = 0,
+      high = map.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      const rect = this.owner.view
+        .range(map, 0, middle + 1)
+        .getBoundingClientRect();
+      if (rect.bottom <= limit + 0.1) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+
+  paragraph(item: Item): boolean {
+    if (!item.map.length) return false;
+    let start = item.offset,
+      end = Math.min(item.map.length, start + 512),
+      shown: HTMLElement;
+    while (true) {
+      shown = this.owner.source.fragment(item, start, end);
+      this.owner.flow.current!.body.appendChild(shown);
+      if (!this.fits() || end === item.map.length) break;
+      shown.remove();
+      end = Math.min(item.map.length, start + (end - start) * 2);
+    }
+    if (!this.fits()) {
+      const map = this.owner.view.textMap(shown);
+      let cut = this.firstAfter(
+        map,
+        this.owner.flow.current!.body.getBoundingClientRect().bottom,
+      );
+      if (cut < map.length) {
+        // Different fonts can have different glyph bottoms on the same line.
+        const overflowing = this.owner.view
+          .range(map, cut, cut + 1)
+          .getBoundingClientRect();
+        cut = this.firstAfter(map, overflowing.top);
+      }
+      // A glyph can fit while its line box does not. Retain only whole lines.
+      while (cut > 0) {
+        const last = this.owner.view
+          .range(map, cut - 1, cut)
+          .getBoundingClientRect();
+        const candidate = this.owner.source.fragment(item, start, start + cut);
+        shown.replaceWith(candidate);
+        if (this.fits()) {
+          shown = candidate;
+          end = start + cut;
+          break;
+        }
+        candidate.replaceWith(shown);
+        const earlier = this.firstAfter(map, last.top);
+        // Zero-height glyphs may offer no earlier line boundary.
+        cut = earlier < cut ? earlier : 0;
+      }
+      if (cut === 0 || end === start) {
+        shown.remove();
+        if (this.owner.flow.current!.count > 0) {
+          item.needsPage = true;
+          return true;
+        }
+        // Even one line, or the paragraph's fixed box, is taller than a page.
+        return false;
+      }
+    }
+    this.accept(item, shown, end);
+    return true;
+  }
+
+  /// Where the text laid out so far ends, in the viewport.
+  written(): number {
+    const last = this.owner.flow.current!.body.lastElementChild;
+    return last
+      ? this.owner.place.viewportRect(last).bottom
+      : this.owner.place.viewportRect(this.owner.flow.current!.body).top;
+  }
 }
