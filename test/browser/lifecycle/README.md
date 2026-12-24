@@ -20,3 +20,4 @@ it does so again on the same root.
 - `document-editor.html`: `document-editor.js`, with typing and a text box.
 - `pdf-annotation.html`: `pdf-annotation.js`, with marks, page ops and a stroke
   under way.
+- `plaintext.html`: `text.js`, and two documents side by side.

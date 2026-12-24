@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>plain-text lifecycle checks</title>
+    <link rel="stylesheet" href="text.css" />
+    <script>
+      window.odr = { autoStart: false, errorCodes: {} };
+    </script>
+    <script src="leaks.js"></script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="editing.js"></script>
+    <script src="text.js"></script>
+    <script>
+      function text(line) {
+        var root = rootOf(
+          '<div class="odr-text"><div class="odr-text-body"><div class="odr-text-lines">' +
+            '<div style="counter-reset:odr-line 0">' + line + "</div></div></div></div>",
+        );
+        root.setAttribute("data-odr-editable", "true");
+        return root;
+      }
+      function type(root, data) {
+        var line = root.querySelector(".odr-text-lines > div").firstChild;
+        window.getSelection().collapse(line, line.length);
+        root.querySelector(".odr-text-body").dispatchEvent(
+          new InputEvent("beforeinput", { inputType: "insertText", data: data, bubbles: true, cancelable: true }),
+        );
+      }
+      function ops(api) {
+        return JSON.parse(api.editing.getOperations()).ops;
+      }
+      function shown(root) {
+        return root.querySelector(".odr-text-body").textContent;
+      }
+
+      window.addEventListener("load", async function () {
+        await lifecycle("the mode", {
+          root: text("some"),
+          offers: ["editing"],
+          use: async function (api, root) {
+            api.editing.enable();
+            check("edits in place", root.querySelector(".odr-text-body").isContentEditable);
+          },
+        });
+
+        await lifecycle("edits", {
+          root: text("more"),
+          edited: true,
+          offers: ["editing"],
+          use: async function (api, root) {
+            api.editing.enable();
+            type(root, "!");
+            check("logs what is typed", ops(api).length === 1, ops(api));
+            api.editing.undo();
+            check("and undoes it", ops(api).length === 0 && shown(root) === "more");
+          },
+        });
+
+        var one = text("one");
+        var two = text("two");
+        var first = create(one);
+        var second = create(two);
+        first.api.editing.enable();
+        second.api.editing.enable();
+        type(two, "!");
+        check("types in its own document", shown(two) === "two!" && shown(one) === "one");
+        check("and logs it there", ops(first.api).length === 0 && ops(second.api)[0].text === "two!");
+        second.destroy();
+        type(two, "?");
+        check("types nothing after destroy", shown(two) === "two!");
+        type(one, "?");
+        check("while the other goes on", shown(one) === "one?");
+      });
+    </script>
+  </body>
+</html>
