@@ -75,8 +75,9 @@ export class TextScale extends Installed {
 
   // Keeps the text at the top of the viewport there, in a flow.
   private keepPlace(): () => void {
-    const x = window.innerWidth / 2,
-      y = Math.min(80, window.innerHeight / 4);
+    const port = this.context.port;
+    const x = port.left + port.width / 2,
+      y = port.top + Math.min(80, port.height / 4);
     let range: Range | null = null;
     if (document.caretPositionFromPoint) {
       const caret = document.caretPositionFromPoint(x, y);
@@ -90,7 +91,7 @@ export class TextScale extends Installed {
     const before = range && this.api.getViewportRect(range)!.top;
     return () => {
       if (!range || !range.startContainer.isConnected) return;
-      window.scrollBy(0, this.api.getViewportRect(range)!.top - before!);
+      port.scrollBy(0, this.api.getViewportRect(range)!.top - before!);
     };
   }
 

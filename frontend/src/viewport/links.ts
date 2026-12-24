@@ -61,7 +61,7 @@ export class Links extends Part<Viewport> {
         return;
       }
       if (target !== null) {
-        target.scrollIntoView({ block: "start", inline: "nearest" });
+        this.context.port.reveal(target, { block: "start", inline: "nearest" });
         this.owner.hold.remember();
       } else if (index !== null) {
         this.api.setPage(index);

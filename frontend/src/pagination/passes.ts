@@ -227,7 +227,7 @@ export class Passes extends Part<Pagination> {
       if (
         this.owner.flow.index === this.owner.flow.queue.length ||
         this.owner.place.viewportRect(this.owner.flow.current.node).bottom >=
-          window.innerHeight
+          this.context.port.bottom
       )
         this.owner.column.style.removeProperty("min-height");
       // Shown while `viewport.js` fits the pages, which anchors the scroll on
@@ -239,7 +239,7 @@ export class Passes extends Part<Pagination> {
       if (this.owner.flow.opening) {
         if (
           this.owner.flow.index === this.owner.flow.queue.length ||
-          this.owner.fill.written() >= window.innerHeight ||
+          this.owner.fill.written() >= this.context.port.height ||
           !this.near()
         )
           this.owner.flow.opening = false;
@@ -362,9 +362,10 @@ export class Passes extends Part<Pagination> {
     )
       return true;
     if (this.owner.single) return false;
+    const port = this.context.port;
     return (
       this.owner.place.viewportRect(this.owner.flow.current.node).bottom <
-      window.innerHeight * 3
+      port.top + port.height * 3
     );
   }
 

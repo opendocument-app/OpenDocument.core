@@ -73,14 +73,25 @@ export class Input extends Part<TextEditor> {
       : measured.getBoundingClientRect();
     // an on-screen keyboard shrinks only the visual viewport
     const shown = window.visualViewport;
-    const top = shown ? shown.offsetTop : 0;
-    const left = shown ? shown.offsetLeft : 0;
-    const bottom = top + (shown ? shown.height : window.innerHeight);
-    const right = left + (shown ? shown.width : window.innerWidth);
+    let top = shown ? shown.offsetTop : 0;
+    let left = shown ? shown.offsetLeft : 0;
+    let bottom = top + (shown ? shown.height : window.innerHeight);
+    let right = left + (shown ? shown.width : window.innerWidth);
+    const port = this.context.port;
+    if (port.scroller !== null) {
+      top = Math.max(top, port.top);
+      left = Math.max(left, port.left);
+      bottom = Math.min(bottom, port.bottom);
+      right = Math.min(right, port.right);
+    }
     const x = past(rect.left, rect.right, left, right);
     const y = past(rect.top, rect.bottom, top, bottom);
     if (x !== 0 || y !== 0) {
-      window.scrollBy({ left: x, top: y, behavior: "instant" });
+      (port.scroller || window).scrollBy({
+        left: x,
+        top: y,
+        behavior: "instant",
+      });
     }
   }
 

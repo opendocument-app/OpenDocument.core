@@ -138,7 +138,10 @@ export class Search extends Installed {
     if (hit.marks === undefined) {
       // selected once its chunk loads
       this.parts.chunks!.show(hit.chunk);
-      hit.chunk.scrollIntoView({ block: "center", inline: "center" });
+      this.context.port.reveal(hit.chunk, {
+        block: "center",
+        inline: "center",
+      });
       return;
     }
     hit.marks.forEach((mark) => {
@@ -158,7 +161,10 @@ export class Search extends Installed {
     if (this.parts.chunks !== undefined) {
       this.parts.chunks.show(hit.marks[0]);
     }
-    hit.marks[0].scrollIntoView({ block: "center", inline: "center" });
+    this.context.port.reveal(hit.marks[0], {
+      block: "center",
+      inline: "center",
+    });
   }
 
   private step(delta: number, next?: string | null) {

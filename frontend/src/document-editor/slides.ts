@@ -268,7 +268,7 @@ export class Slides extends Part<TextEditor> {
     if (this.parts.chunks !== undefined) {
       this.parts.chunks.show(slide);
     }
-    slide.scrollIntoView({ block: "nearest" });
+    this.context.port.reveal(slide, { block: "nearest" });
     this.owner.gestures.caretInto(slide);
     return true;
   };
@@ -356,7 +356,7 @@ export class Slides extends Part<TextEditor> {
     if (this.parts.chunks !== undefined) {
       this.parts.chunks.show(slide);
     }
-    slide.scrollIntoView({ block: "nearest" });
+    this.context.port.reveal(slide, { block: "nearest" });
     // the next gesture is the same slide's, also where it has no text
     window.getSelection()!.collapse(slide, 0);
     this.owner.gestures.caretInto(slide);

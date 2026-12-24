@@ -3,6 +3,7 @@
 
 import type { Odr } from "../page-api";
 import type { KeyClass, Page, PageEvents, Parts } from "./odr.ts";
+import { Port } from "./port.ts";
 
 /// Ends what it was answered for. A second call does nothing.
 export type Stop = () => void;
@@ -43,6 +44,7 @@ export class Context {
   private readonly kept = new WeakMap<Element, Set<string>>();
   /// Whether `destroy` ran, for what a promise still brings.
   ended = false;
+  private shownIn: Port | null = null;
 
   constructor(root: HTMLElement, api: Page, registry: Registry) {
     this.registry = registry;
@@ -50,6 +52,11 @@ export class Context {
     this.api = api;
     api.destroy = () => this.destroy();
     this.given = Object.keys(api);
+  }
+
+  /// What it shows in and scrolls with.
+  get port(): Port {
+    return this.shownIn || (this.shownIn = new Port(this));
   }
 
   /// Whether this is the document of the whole page, which has the hash and the

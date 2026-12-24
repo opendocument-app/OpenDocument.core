@@ -32,7 +32,7 @@ export class CellOverlay {
     this.sheet = sheet;
     this.formulas = formulas;
     this.cells = cells;
-    sheet.page.context.listen(window, "resize", () => {
+    sheet.page.context.port.onResize(() => {
       if (this.overlay !== null) {
         this.place(
           sheet.api.cellAt(this.editingAt!.column, this.editingAt!.row)!,

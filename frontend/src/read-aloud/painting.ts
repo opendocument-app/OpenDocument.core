@@ -4,6 +4,7 @@ import type { Boundary } from "../odr.ts";
 import type { PartPiece, Spoken } from "./parts.ts";
 import { Part } from "../lifecycle.ts";
 import type { Stop } from "../lifecycle.ts";
+import type { Port } from "../port.ts";
 import type { ReadAloud } from "./read-aloud.ts";
 
 interface PlacedRect {
@@ -33,7 +34,7 @@ function paint(name: string, ranges: Range[]) {
   CSS.highlights.set(name, highlight);
 }
 
-function inView(range: Range) {
+function inView(range: Range, port: Port) {
   const rects = range.getClientRects();
   if (rects.length === 0) {
     return false;
@@ -41,10 +42,10 @@ function inView(range: Range) {
   const rect = rects[0];
   return (
     (rect.width > 0 || rect.height > 0) &&
-    rect.top >= 0 &&
-    rect.bottom <= window.innerHeight &&
-    rect.left >= 0 &&
-    rect.right <= window.innerWidth
+    rect.top >= port.top &&
+    rect.bottom <= port.bottom &&
+    rect.left >= port.left &&
+    rect.right <= port.right
   );
 }
 
@@ -152,6 +153,7 @@ export class Painting extends Part<ReadAloud> {
   /// Boxes over @p rects: a sheet's cell, outlined as a selection is, and
   /// the block where the browser paints no highlight.
   private place(rects: PlacedRect[]) {
+    this.context.port.clip(this.layer!);
     let used = 0;
     rects.forEach((given) => {
       const rect = given.rect;
@@ -251,7 +253,7 @@ export class Painting extends Part<ReadAloud> {
     if (range === null || Date.now() - this.scrolledAt < SCROLLED_AWAY) {
       return;
     }
-    if (inView(range)) {
+    if (inView(range, this.context.port)) {
       return;
     }
     const node = range.startContainer;
@@ -269,8 +271,8 @@ export class Painting extends Part<ReadAloud> {
     if (this.parts.chunks !== undefined) {
       this.parts.chunks.show(element as Element);
     }
-    if (!inView(range)) {
-      (element as Element).scrollIntoView({
+    if (!inView(range, this.context.port)) {
+      this.context.port.reveal(element as Element, {
         block: "center",
         inline: "nearest",
       });
@@ -328,7 +330,7 @@ export class Painting extends Part<ReadAloud> {
       { capture: true, passive: true },
     );
 
-    this.context.listen(window, "resize", this.moved);
+    this.context.port.onResize(this.moved);
 
     this.context.listen(this.context.root, "odr-pagination-change", this.moved);
 

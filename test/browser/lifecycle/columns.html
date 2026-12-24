@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>documents that scroll in a part of the page</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+    <style>
+      body {
+        margin: 0;
+        height: 3000px;
+      }
+      .column {
+        position: absolute;
+        top: 120px;
+        width: 300px;
+        height: 200px;
+        overflow: auto;
+      }
+    </style>
+    <script>
+      window.odr = { autoStart: false, errorCodes: {} };
+    </script>
+  </head>
+  <body>
+    <div id="report"></div>
+    <div class="column" id="left" style="left: 40px"></div>
+    <div class="column" id="right" style="left: 380px"></div>
+    <script src="checks.js"></script>
+    <script src="lifecycle.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="viewport.js"></script>
+    <script src="read-aloud.js"></script>
+    <script>
+      var left = document.getElementById("left");
+      var right = document.getElementById("right");
+
+      function made(column, markup) {
+        var root = document.createElement("div");
+        root.setAttribute("data-odr-keyboard", "");
+        root.innerHTML = markup;
+        column.appendChild(root);
+        return { root: root, api: odr.create(root) };
+      }
+      function pages(column, width) {
+        var markup = "";
+        for (var i = 0; i < 10; ++i) {
+          markup += '<div class="odr-page" style="width:' + width + 'px;height:150px;margin:0 0 10px;"><p style="margin:0">' + column.id + " " + (i + 1) + "</p></div>";
+        }
+        return made(column, '<div class="odr-pages" style="margin:0;padding:0;display:block;">' + markup + "</div>");
+      }
+      function chunks(column) {
+        var markup = "";
+        for (var i = 0; i < 10; ++i) {
+          markup += '<div class="odr-chunk" style="contain-intrinsic-size:auto 200px;"><p style="margin:0;height:200px;">' + i + "</p></div>";
+        }
+        return made(column, markup);
+      }
+      function near(at) {
+        return at.root.querySelectorAll(".odr-chunk-near").length;
+      }
+      function sheet(column) {
+        return made(
+          column,
+          '<div class="odr-sheet" data-odr-sheet-extent="1,1" data-odr-sheet-max="1000,100000" data-odr-sheet-default-size="64,20"><table class="odr-sheet-head"><colgroup><col><col></colgroup><thead><tr><th></th><th>A</th></tr></thead></table>' +
+            '<table class="odr-sheet-rows"><colgroup><col><col></colgroup><tbody><tr data-odr-row="0"><th>1</th><td>a</td></tr></tbody></table></div>',
+        );
+      }
+      function drop() {
+        Array.prototype.forEach.call(arguments, function (at) {
+          at.api.destroy();
+          at.root.remove();
+        });
+      }
+      function close(a, b) {
+        return Math.abs(a - b) < 2;
+      }
+      function pause(ms) {
+        return new Promise(function (done) {
+          setTimeout(done, ms);
+        });
+      }
+
+      window.addEventListener("load", async function () {
+        var one = pages(left, 200);
+        var two = pages(right, 200);
+        await pause(700);
+        left.scrollTop = 330;
+        await pause(300);
+        check("a scroll turns the pages of its document", one.api.getPage() === 2 && two.api.getPage() === 0,
+          [one.api.getPage(), two.api.getPage()]);
+        var at = one.api.getPosition();
+        check("the position is from the top of the column", at.page === 2 && close(at.y * 150, 10), at);
+        check("a call scrolls the column", two.api.setPage(4) !== false && close(right.scrollTop, 640) && close(left.scrollTop, 330),
+          [right.scrollTop, left.scrollTop]);
+        check("and not the window", window.scrollY === 0, window.scrollY);
+        var reached = await two.api.setPosition(at);
+        check("a position is gone to in the column", reached && close(right.scrollTop, 330), [reached, right.scrollTop]);
+        drop(one, two);
+
+        left.scrollTop = 0;
+        one = pages(left, 600);
+        var root = one.root;
+        one.api.destroy();
+        root.style.setProperty("--odr-fit", "view");
+        one = { root: root, api: odr.create(root) };
+        await pause(700);
+        check("the fit is to the width of the column", close(one.api.getZoom() * 600, left.clientWidth), one.api.getZoom());
+        left.scrollTop = 200;
+        await pause(100);
+        var held = one.api.getPosition();
+        left.style.width = "200px";
+        await pause(900);
+        check("and follows it", close(one.api.getZoom() * 600, left.clientWidth), one.api.getZoom());
+        var now = one.api.getPosition();
+        check("with the place held", now.page === held.page && Math.abs(now.y - held.y) < 0.05, [held, now]);
+        left.style.width = "";
+        drop(one);
+
+        left.scrollTop = 0;
+        right.scrollTop = 0;
+        one = chunks(left);
+        two = chunks(right);
+        await pause(300);
+        check("the chunks near the column are laid out", near(one) === 3 && near(two) === 3, [near(one), near(two)]);
+        left.scrollTop = 1000;
+        await pause(300);
+        check("and those scrolled to", one.root.querySelectorAll(".odr-chunk")[5].classList.contains("odr-chunk-near") && near(one) === 5 && near(two) === 3,
+          [near(one), near(two)]);
+        drop(one, two);
+
+        left.scrollTop = 0;
+        one = sheet(left);
+        await pause(300);
+        var height = one.root.querySelector(".odr-sheet").offsetHeight;
+        check("the grid grows by screens of the column", height >= 400 && height < 1000, height);
+        left.scrollTop = 300;
+        await pause(300);
+        check("and as it scrolls", one.root.querySelector(".odr-sheet").offsetHeight >= height + 200, one.root.querySelector(".odr-sheet").offsetHeight);
+        drop(one);
+
+        left.scrollTop = 0;
+        one = pages(left, 200);
+        var parts = null;
+        window.odrFrontend.registry.define({ name: "check", install: function (context) { parts = context.parts; } });
+        one.api.destroy();
+        one.api = odr.create(one.root);
+        parts.highlight.set("mark", {
+          color: "red",
+          label: "far",
+          resolve: function () {
+            return { target: one.root.querySelectorAll(".odr-page")[8] };
+          },
+        });
+        await pause(100);
+        var marker = document.querySelector(".odr-highlight-marker").getBoundingClientRect();
+        var box = left.getBoundingClientRect();
+        check("a marker is on the edge of the column", marker.left >= box.left && marker.right <= box.right && marker.bottom <= box.bottom &&
+          marker.bottom > box.bottom - 40, [marker.left, marker.bottom]);
+        drop(one);
+      });
+    </script>
+  </body>
+</html>

@@ -52,7 +52,8 @@ export class Gestures extends Part<TextEditor> {
     const box = this.api.getViewportRect
       ? this.api.getViewportRect(page)!
       : page.getBoundingClientRect();
-    return box.bottom > 0 && box.top < window.innerHeight;
+    const port = this.context.port;
+    return box.bottom > port.top && box.top < port.bottom;
   }
 
   /// The page a gesture without one takes: the selected one, else the current

@@ -22,12 +22,13 @@ export class Place extends Part<Pagination> {
   /// Restores the scroll position after layout. With @p anchored, it follows
   /// the text at the top of the viewport; otherwise it keeps the offset.
   readingPosition(anchored: boolean): ReadingPosition {
-    const scrollLeft = window.scrollX,
-      scrollTop = window.scrollY;
+    const port = this.context.port;
+    const scrollLeft = port.scrollX,
+      scrollTop = port.scrollY;
     let point: SourcePoint | null = null;
     if (anchored) {
-      const x = window.innerWidth / 2,
-        y = Math.min(80, window.innerHeight / 4);
+      const x = port.left + port.width / 2,
+        y = port.top + Math.min(80, port.height / 4);
       const caret = document.caretPositionFromPoint
         ? document.caretPositionFromPoint(x, y)
         : null;
@@ -53,13 +54,10 @@ export class Place extends Part<Pagination> {
       const after = top();
       const targetTop =
         before !== null && after !== null
-          ? window.scrollY + after - before
+          ? port.scrollY + after - before
           : scrollTop;
-      if (
-        Math.abs(window.scrollY - targetTop) > 1 ||
-        window.scrollX !== scrollLeft
-      )
-        window.scrollTo({
+      if (Math.abs(port.scrollY - targetTop) > 1 || port.scrollX !== scrollLeft)
+        port.scrollTo({
           left: scrollLeft,
           top: targetTop,
           behavior: "instant",

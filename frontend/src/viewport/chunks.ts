@@ -94,7 +94,7 @@ export class Chunks extends Part<Viewport> {
       // takes the implicit one.
       try {
         this.near = new IntersectionObserver(this.observed, {
-          root: document,
+          root: this.context.port.scroller || document,
           rootMargin: "100% 0px",
         });
       } catch (e) {

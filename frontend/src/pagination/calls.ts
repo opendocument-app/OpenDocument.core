@@ -94,14 +94,14 @@ export class Calls extends Part<Pagination> {
         }),
       );
     });
-    this.context.listen(window, "scroll", this.owner.passes.schedule, {
-      passive: true,
-    });
-    let width = window.innerWidth;
-    this.context.listen(window, "resize", () => {
+    const port = this.context.port;
+    port.onScroll(this.owner.passes.schedule);
+    const widthNow = () => (this.context.whole ? port.width : port.room);
+    let width = widthNow();
+    port.onResize(() => {
       // A soft keyboard changes only the height, which no page depends on.
-      if (window.innerWidth === width) return this.owner.passes.schedule();
-      width = window.innerWidth;
+      if (widthNow() === width) return this.owner.passes.schedule();
+      width = widthNow();
       this.owner.passes.invalidate();
     });
     this.context.listen(
