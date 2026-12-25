@@ -11,3 +11,5 @@
   where products and the sums over them became `#VALUE!`.
 - Spaces beside a tab, a line break or the edge of a paragraph are kept when an
   odt is saved.
+- A tab or spaces at the start of a Markdown paragraph are kept when it is
+  saved.

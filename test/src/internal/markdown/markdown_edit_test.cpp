@@ -499,6 +499,32 @@ TEST(MarkdownEdit, a_list_starts_again_where_it_is_cut) {
   EXPECT_EQ(saved(doc), "1. a\n2. b\n");
 }
 
+TEST(MarkdownEdit, white_space_markdown_drops_is_kept) {
+  const auto reopened = [](const std::string &markdown, const std::size_t run,
+                           const std::string &text) {
+    const Document doc = document(markdown);
+    doc.element_by_id(runs(doc).at(run)).as_text().set_content(text);
+    const Document again = document(saved(doc));
+    std::string result;
+    for (const ElementIdentifier id : runs(again)) {
+      result += again.element_by_id(id).as_text().content() + "|";
+    }
+    return result;
+  };
+
+  EXPECT_EQ(reopened("a\n", 0, "\ta"), "\ta|");
+  EXPECT_EQ(reopened("a\n", 0, "    a"), "    a|");
+  EXPECT_EQ(reopened("a\n", 0, "\t- a"), "\t- a|");
+  EXPECT_EQ(reopened("a\n", 0, "a\tb"), "a\tb|");
+  EXPECT_EQ(reopened("- a\n- b\n", 1, "\tb"), "a|\tb|");
+  EXPECT_EQ(reopened("a **b** c\n", 1, "\tb"), "a \t|b| c|");
+  EXPECT_EQ(reopened("a\\\nb\n", 1, "  b"), "a|  b|");
+  EXPECT_EQ(reopened("# a\n", 0, "\ta"), "\ta|");
+  EXPECT_EQ(reopened("| a |\n|---|\n| b |\n", 1, "\tb"), "a|\tb|");
+  EXPECT_EQ(reopened("x `a` b\n", 2, "\tb"), "x |a|\tb|");
+  EXPECT_EQ(reopened("a\n", 0, "www.example.com\tb"), "www.example.com\tb|");
+}
+
 TEST(MarkdownEdit, a_list_in_a_table_cell_is_refused) {
   const Document doc = document("| a |\n|---|\n| b |\n");
   EditReplay replay(doc);
