@@ -540,6 +540,22 @@ class DocumentTest {
   }
 
   @Test
+  void setStyleIndentsTheFirstLine() throws IOException {
+    Document document = openDocument();
+
+    ParagraphStyle style = new ParagraphStyle();
+    style.textIndent = new Measure(-0.5, "in");
+    firstParagraph(document.rootElement()).setStyle(style);
+
+    Path path = tempDir.resolve("indented.odt");
+    Files.write(path, document.saveToMemory());
+    Document reloaded = Odr.open(path.toString()).asDocumentFile().document();
+
+    ParagraphStyle indented = firstParagraph(reloaded.rootElement()).style();
+    assertEquals("-0.5in", indented.textIndent.toString());
+  }
+
+  @Test
   void anIndentedParagraphMakesAnIndentedList() throws IOException {
     Document document = openDocument();
     Paragraph paragraph = firstParagraph(document.rootElement());

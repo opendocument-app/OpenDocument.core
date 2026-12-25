@@ -846,6 +846,27 @@ final class DocumentSaveTests: XCTestCase {
     XCTAssertEqual(aligned.textAlign?.intValue, TextAlign.center.rawValue)
   }
 
+  func testSetStyleIndentsTheFirstLine() throws {
+    let document = try self.document()
+    let root = try XCTUnwrap(try document.rootElement())
+    let paragraph = try XCTUnwrap(root.firstDescendant(ofType: Paragraph.self))
+
+    let style = ParagraphStyle()
+    style.textIndent = Measure(string: "-0.5in")
+    try paragraph.setStyle(style)
+
+    let saved = try XCTUnwrap(try document.saveToMemory())
+    let path = URL(fileURLWithPath: try temporaryDirectory())
+      .appendingPathComponent("indented.odt")
+    try saved.write(to: path)
+
+    let reloaded = try DecodedFile.decode(path: path.path)
+      .asDocumentFile().document()
+    let reloadedRoot = try XCTUnwrap(try reloaded.rootElement())
+    let indented = try XCTUnwrap(reloadedRoot.firstDescendant(ofType: Paragraph.self)).style
+    XCTAssertEqual(indented.textIndent?.stringValue, "-0.5in")
+  }
+
   func testSetListPutsAParagraphIntoAListAndOut() throws {
     let document = try self.document()
     let root = try XCTUnwrap(try document.rootElement())

@@ -601,7 +601,6 @@ odr::ParagraphStyle paragraph_style_from_java(JNIEnv *env,
   for (const auto &[name, signature] :
        {std::pair{"direction", "Lapp/opendocument/core/TextDirection;"},
         std::pair{"lineHeight", "Lapp/opendocument/core/Measure;"},
-        std::pair{"textIndent", "Lapp/opendocument/core/Measure;"},
         std::pair{"breakBefore", "Lapp/opendocument/core/BreakType;"},
         std::pair{"breakAfter", "Lapp/opendocument/core/BreakType;"}}) {
     if (const jobject value = field(name, signature); value != nullptr) {
@@ -623,6 +622,12 @@ odr::ParagraphStyle paragraph_style_from_java(JNIEnv *env,
     throw odr::UnsupportedOperation();
   }
   result.margin.left = sides.left;
+  const jobject text_indent =
+      field("textIndent", "Lapp/opendocument/core/Measure;");
+  result.text_indent = measure_from_java(env, text_indent);
+  if (text_indent != nullptr) {
+    env->DeleteLocalRef(text_indent);
+  }
   const jobject text_align =
       field("textAlign", "Lapp/opendocument/core/TextAlign;");
   result.text_align = enum_from_java<odr::TextAlign>(env, text_align);
