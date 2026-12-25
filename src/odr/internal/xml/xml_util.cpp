@@ -76,8 +76,14 @@ std::string escape(const std::string_view text, const bool attribute) {
 
 // `parse_ws_pcdata_single` keeps whitespace that is the only child, as in a
 // `w:t` of one space, and drops the indentation between two siblings
-constexpr unsigned int parse_options =
+constexpr unsigned int lone_options =
     pugi::parse_default | pugi::parse_ws_pcdata_single;
+constexpr unsigned int all_options =
+    pugi::parse_default | pugi::parse_ws_pcdata;
+
+unsigned int parse_options(const xml::WhiteSpace white_space) {
+  return white_space == xml::WhiteSpace::all ? all_options : lone_options;
+}
 
 /// The whitespace `parse_ws_pcdata_single` keeps where it holds a line break:
 /// the indentation of an element with no content, such as
@@ -108,6 +114,14 @@ void drop_line_indentation(pugi::xml_document &document) {
   }
 }
 
+void finish_parse(pugi::xml_document &document,
+                  const xml::WhiteSpace white_space) {
+  xml::check_depth(document);
+  if (white_space == xml::WhiteSpace::lone) {
+    drop_line_indentation(document);
+  }
+}
+
 } // namespace
 
 std::string xml::escape_text(const std::string_view text) {
@@ -126,28 +140,28 @@ void xml::check_depth(pugi::xml_document &document) {
   }
 }
 
-pugi::xml_document xml::parse(const std::string &in) {
+pugi::xml_document xml::parse(const std::string &in,
+                              const WhiteSpace white_space) {
   pugi::xml_document result;
-  if (const auto success = result.load_buffer(
-          in.data(), in.size(), parse_options, pugi::encoding_utf8);
+  if (const auto success =
+          result.load_buffer(in.data(), in.size(), parse_options(white_space),
+                             pugi::encoding_utf8);
       !success) {
     throw NoXmlFile();
   }
-  check_depth(result);
-  drop_line_indentation(result);
+  finish_parse(result, white_space);
   return result;
 }
 
-pugi::xml_document xml::parse(std::istream &in) {
+pugi::xml_document xml::parse(std::istream &in, const WhiteSpace white_space) {
   const std::string bytes = util::stream::read(in);
   pugi::xml_document result;
-  if (const auto success =
-          result.load_buffer(bytes.data(), bytes.size(), parse_options);
+  if (const auto success = result.load_buffer(bytes.data(), bytes.size(),
+                                              parse_options(white_space));
       !success) {
     throw NoXmlFile();
   }
-  check_depth(result);
-  drop_line_indentation(result);
+  finish_parse(result, white_space);
   return result;
 }
 
@@ -228,7 +242,8 @@ std::string xml::read_declared_encoding(std::istream &in) {
 
 /// Reads @p file once; pugixml's stream loader buffers it twice. The buffer is
 /// `malloc`ed because pugixml takes it over and frees it, parse or no parse.
-pugi::xml_document xml::parse(const abstract::File &file) {
+pugi::xml_document xml::parse(const abstract::File &file,
+                              const WhiteSpace white_space) {
   const std::size_t size = file.size();
   if (size == 0 || size > static_cast<std::size_t>(
                               std::numeric_limits<std::streamsize>::max())) {
@@ -250,23 +265,23 @@ pugi::xml_document xml::parse(const abstract::File &file) {
   }
 
   pugi::xml_document result;
-  if (const auto success =
-          result.load_buffer_inplace_own(buffer.release(), size, parse_options);
+  if (const auto success = result.load_buffer_inplace_own(
+          buffer.release(), size, parse_options(white_space));
       !success) {
     throw NoXmlFile();
   }
-  check_depth(result);
-  drop_line_indentation(result);
+  finish_parse(result, white_space);
   return result;
 }
 
 pugi::xml_document xml::parse(const abstract::ReadableFilesystem &filesystem,
-                              const AbsPath &path) {
+                              const AbsPath &path,
+                              const WhiteSpace white_space) {
   const std::shared_ptr<abstract::File> file = filesystem.open(path);
   if (!file) {
     throw FileNotFound();
   }
-  return parse(*file);
+  return parse(*file, white_space);
 }
 
 xml::StringToken::StringToken(const Type type, std::string string)

@@ -312,6 +312,7 @@ set(ODR_SOURCE_FILES
         "src/odr/internal/odf/odf_slide_layout.cpp"
         "src/odr/internal/odf/odf_style.cpp"
         "src/odr/internal/odf/odf_table.cpp"
+        "src/odr/internal/odf/odf_white_space.cpp"
 
         "src/odr/internal/oldms/text/doc_crypto.cpp"
         "src/odr/internal/oldms/text/doc_document.cpp"

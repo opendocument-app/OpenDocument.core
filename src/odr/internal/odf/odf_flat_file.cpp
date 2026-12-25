@@ -4,9 +4,9 @@
 
 #include <odr/internal/odf/odf_document.hpp>
 #include <odr/internal/odf/odf_meta.hpp>
+#include <odr/internal/odf/odf_white_space.hpp>
 #include <odr/internal/text/text_file.hpp>
 #include <odr/internal/xml/xml_file.hpp>
-#include <odr/internal/xml/xml_util.hpp>
 
 #include <pugixml.hpp>
 
@@ -63,7 +63,7 @@ std::shared_ptr<abstract::Document> FlatOpenDocumentFile::document() const {
   // the recogniser's tree is parsed for a source view; the document model
   // needs its own parse
   return std::make_shared<Document>(m_file_meta.type, m_file_meta.document_type,
-                                    xml::parse(m_file->text()));
+                                    parse_xml(m_file->text()));
 }
 
 } // namespace odr::internal::odf

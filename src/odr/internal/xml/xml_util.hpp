@@ -28,14 +28,24 @@ namespace odr::internal::xml {
 /// As @ref escape_text, plus the `"` that would end an attribute value.
 [[nodiscard]] std::string escape_attribute(std::string_view value);
 
+/// Which text of nothing but white space a parse keeps.
+enum class WhiteSpace {
+  lone, ///< what is an element's only child and holds no line break
+  all,
+};
+
 /// Parses UTF-8 text, whatever encoding its declaration still names.
-pugi::xml_document parse(const std::string &);
+pugi::xml_document parse(const std::string &,
+                         WhiteSpace white_space = WhiteSpace::lone);
 /// Detects the encoding of the bytes. Buffers @p in twice on the way in; prefer
 /// the @ref abstract::File overload, which reads once against the size the file
 /// knows.
-pugi::xml_document parse(std::istream &);
-pugi::xml_document parse(const abstract::File &);
-pugi::xml_document parse(const abstract::ReadableFilesystem &, const AbsPath &);
+pugi::xml_document parse(std::istream &,
+                         WhiteSpace white_space = WhiteSpace::lone);
+pugi::xml_document parse(const abstract::File &,
+                         WhiteSpace white_space = WhiteSpace::lone);
+pugi::xml_document parse(const abstract::ReadableFilesystem &, const AbsPath &,
+                         WhiteSpace white_space = WhiteSpace::lone);
 
 /// Throws NoXmlFile above 1024 nested elements, before recursive consumers run.
 void check_depth(pugi::xml_document &document);
