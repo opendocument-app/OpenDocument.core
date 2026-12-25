@@ -21,7 +21,7 @@ OpenDocumentFile::OpenDocumentFile(
     std::shared_ptr<abstract::File> source)
     : m_filesystem{std::move(filesystem)}, m_archive{std::move(archive)},
       m_source{std::move(source)} {
-  if (m_filesystem->exists(AbsPath("/META-INF/manifest.xml"))) {
+  if (m_filesystem->is_file(AbsPath("/META-INF/manifest.xml"))) {
     const pugi::xml_document manifest =
         read_manifest(*m_filesystem->open(AbsPath("/META-INF/manifest.xml")));
 

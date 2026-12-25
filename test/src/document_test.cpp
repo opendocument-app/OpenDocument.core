@@ -959,6 +959,27 @@ TEST(Document, a_decrypted_document_saves_over_its_source) {
   }
 }
 
+TEST(Document, a_directory_in_place_of_the_manifest_is_none) {
+  using namespace odr::internal;
+  zip::ZipArchive archive;
+  archive.insert_file(
+      archive.end(), RelPath("mimetype"),
+      std::make_shared<MemoryFile>("application/vnd.oasis.opendocument.text"),
+      0);
+  archive.insert_file(archive.end(), RelPath("content.xml"),
+                      std::make_shared<MemoryFile>(
+                          "<office:document-content><office:body><office:text/>"
+                          "</office:body></office:document-content>"));
+  archive.insert_directory(archive.end(), RelPath("META-INF/manifest.xml"));
+  std::ostringstream out;
+  archive.save(out);
+
+  EXPECT_TRUE(odr::open(odr::File::from_memory(out.str()))
+                  .as_document_file()
+                  .document()
+                  .root_element());
+}
+
 TEST(Document, a_password_that_cannot_open_the_file_is_refused) {
   const std::string path =
       (std::filesystem::current_path() / "refused_password").string();
