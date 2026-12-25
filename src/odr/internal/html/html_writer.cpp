@@ -212,9 +212,9 @@ void HtmlWriter::write_header_begin() {
           << m_suffix
           << "{color-scheme:light;color:initial;font:initial;"
              "letter-spacing:initial;word-spacing:initial;"
-             "text-align:initial;text-indent:initial;"
+             "text-align:initial;text-align-last:initial;text-indent:initial;"
              "text-transform:initial;text-shadow:initial;"
-             "white-space:initial;word-break:initial;"
+             "white-space:initial;text-wrap:initial;word-break:initial;"
              "overflow-wrap:initial;line-break:initial;hyphens:initial;"
              "tab-size:initial;list-style:initial;quotes:initial;"
              "border-collapse:initial;border-spacing:initial;"
