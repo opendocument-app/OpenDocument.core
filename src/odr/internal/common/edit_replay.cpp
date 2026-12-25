@@ -102,19 +102,6 @@ CellValue parse_cell_value(const nlohmann::json &json) {
   throw std::invalid_argument("unknown cell value type " + type);
 }
 
-/// `#rrggbb`, as the page spells one.
-Color parse_color(const std::string &text) {
-  const auto is_hex = [](const char c) {
-    return util::string::hex_digit(c).has_value();
-  };
-  if (text.size() != 7 || text[0] != '#' ||
-      !std::ranges::all_of(text.substr(1), is_hex)) {
-    throw std::invalid_argument("not a color: " + text);
-  }
-  return Color::from_rgb(
-      static_cast<std::uint32_t>(std::strtoul(text.c_str() + 1, nullptr, 16)));
-}
-
 /// A length with a fixed size, as `Measure` spells it (`14pt`).
 Measure parse_font_size(const std::string &text) {
   const Measure size(text);
@@ -1194,6 +1181,18 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
 } // namespace odr::internal
 
 namespace odr {
+
+Color internal::parse_color(const std::string &text) {
+  const auto is_hex = [](const char c) {
+    return util::string::hex_digit(c).has_value();
+  };
+  if (text.size() != 7 || text[0] != '#' ||
+      !std::ranges::all_of(text.substr(1), is_hex)) {
+    throw std::invalid_argument("not a color: " + text);
+  }
+  return Color::from_rgb(
+      static_cast<std::uint32_t>(std::strtoul(text.c_str() + 1, nullptr, 16)));
+}
 
 TextStyle internal::parse_text_style(const nlohmann::json &json) {
   TextStyle style;

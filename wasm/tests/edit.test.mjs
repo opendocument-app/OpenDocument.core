@@ -26,6 +26,10 @@ function firstEditableParagraphId(html) {
   return Number(match[1]);
 }
 
+function firstPageId(html) {
+  return Number(html.match(/data-odr-page="(\d+)"/)[1]);
+}
+
 describe("edit", () => {
   let odr;
   before(async () => {
@@ -353,6 +357,26 @@ describe("edit", () => {
     }
   });
 
+  it("indents a first line by id and saves the indent", () => {
+    const doc = odr.open(minimalOdt("hello"), { editable: true });
+    try {
+      const id = firstEditableParagraphId(doc.render(0).html);
+      doc.setParagraphStyle(id, { firstLine: "-0.5in" });
+
+      const reopened = odr.open(doc.save());
+      try {
+        assert.match(reopened.render(0).html, /text-indent:-0\.5in/);
+      } finally {
+        reopened.close();
+      }
+
+      doc.setParagraphStyle(id, { firstLine: null });
+      assert.doesNotMatch(doc.render(0).html, /text-indent:-0\.5in/);
+    } finally {
+      doc.close();
+    }
+  });
+
   it("puts a paragraph into a list and out of it", () => {
     const doc = odr.open(minimalOdt("hello"), { editable: true });
     try {
@@ -660,6 +684,51 @@ describe("edit", () => {
       doc.close();
     }
   });
+
+  for (const [type, as, target] of [
+    ["odt", "asTextDocument", firstEditableParagraphId],
+    ["docx", "asTextDocument", firstEditableParagraphId],
+    ["ods", "asSpreadsheet", () => 0],
+    ["xlsx", "asSpreadsheet", () => 0],
+    ["odp", "asPresentation", firstPageId],
+    ["pptx", "asPresentation", firstPageId],
+    ["odg", "asDrawing", firstPageId],
+  ]) {
+    it(`draws a stroke in a new ${type}`, () => {
+      const doc = odr
+        .create(odr.enums.FileType[type], { editable: true })
+        [as]();
+      try {
+        const at = target(doc.render(0).html);
+        const points = [72, 72, 144, 90];
+        const stroke = { points, color: "#ff0000", width: "2pt" };
+        const id = doc.insertStroke(at, stroke);
+        assert.throws(
+          () => doc.insertStroke(at, { ...stroke, points: [72] }),
+          OdrError,
+        );
+        assert.throws(
+          () => doc.insertStroke(at, { ...stroke, points: undefined }),
+          OdrError,
+        );
+        assert.throws(
+          () => doc.insertStroke(at, { ...stroke, color: "red" }),
+          OdrError,
+        );
+
+        const reopened = odr.open(doc.save());
+        try {
+          assert.match(reopened.render(0).html, /stroke[:=]"?#ff0000/i);
+        } finally {
+          reopened.close();
+        }
+        doc.removeElement(id);
+        assert.doesNotMatch(doc.render(0).html, /stroke[:=]"?#ff0000/i);
+      } finally {
+        doc.close();
+      }
+    });
+  }
 
   it("inserts a sheet and lists it as a view", () => {
     const doc = odr.create(odr.enums.FileType.xlsx).asSpreadsheet();

@@ -11,6 +11,7 @@
 #include <nlohmann/json_fwd.hpp>
 
 namespace odr {
+struct Color;
 struct ParagraphStyle;
 struct TableCellStyle;
 struct TextStyle;
@@ -23,6 +24,8 @@ struct EditRollbackFailed final : std::invalid_argument {
   using std::invalid_argument::invalid_argument;
 };
 
+/// The `#rrggbb` of an op.
+Color parse_color(const std::string &text);
 /// The `style` of a `setTextStyle` op: a toggle as a bool, a colour as
 /// `#rrggbb`, `null` for no highlight (`docs/design/document-editing.md`).
 TextStyle parse_text_style(const nlohmann::json &json);
