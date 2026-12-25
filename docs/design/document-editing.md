@@ -27,7 +27,8 @@ frames and comments are in [object editing](object-editing.md).
 | `list-changes`, `list-gestures` | the steps on lists; making one and moving in one |
 | `removed` | what the page took away, which a restore puts back |
 | `edits`, `deleting` | a range replaced, a split, an object at the caret; what a delete key takes |
-| `input`, `composition`, `keys` | typing and pasting; what the browser writes itself; Escape and Tab |
+| `input`, `composition`, `keys` | typing; what the browser writes itself; Escape and Tab |
+| `pasting`, `clipboard-html`, `image-size` | a paste; reading the HTML of a clipboard, and how large a picture in it is |
 | `format`, `marks` | the style of the selection; marks on a range, and the one that waits at the caret |
 | `table-gestures`, `gestures` | inserting and removing tables, rows and columns; what such gestures share |
 | `history`, `inverse`, `coalesce` | the log and undo; what takes an op back; what a save carries |
@@ -62,7 +63,7 @@ browser writes beside the run.
 
 ### 2. Every edit is one of three shapes
 
-- A range replaced by text: typing, every delete, each line of a paste.
+- A range replaced by text: typing, every delete, each line of pasted text.
   `deleteText`/`insertText` on the ends, `removeElement` between, and
   `mergeParagraph` across paragraphs.
 - A split at the caret: Enter. The run is cut first unless the caret is at a
@@ -229,6 +230,34 @@ make a list (a `shortcuts` key class).
 
 Refused: headings in an ODF outline list, an item holding a table or frame the
 op would move, `text:list-header`.
+
+## Pasting
+
+### 16. Pasted HTML is read as paragraphs, then typed
+
+A paste takes the clipboard's HTML where there is any, and its text with Shift
+held, in scope `paragraph`, in a comment, or beside a field it would have to
+split. `clipboard-html` reads the HTML into paragraphs and tables, `pasting`
+writes those with the steps of the gestures above, so no op is new.
+
+A copy of the HTML, of known elements, attributes and properties only, is laid
+out in a closed shadow root and read through `getComputedStyle`: Word and
+LibreOffice state much of the style in a sheet. What could load a file is taken
+out of the sheets first, and nothing in it runs. Values no source states mark
+what is unstated, which keeps the style of the place.
+
+- Bold, italic, underline, strike-out, position and highlight follow the
+  source, on or off. Size, font and colour do where the source states them.
+- The first paragraph joins the one of the caret, and what followed the caret
+  joins the last; each keeps its own alignment and list there.
+- A paragraph becomes an item by its `li`, Word's `mso-list` or our own
+  `odr-list-item`. Further paragraphs of one item are lines of it.
+- A merged cell fills its first cell. Where no table can go, a row is a
+  paragraph with tabs. Borders, widths and cell colours are dropped.
+- A link is its text. A picture has to be in the clipboard, as a `data:` address.
+  A slide takes none in its text.
+
+**Why not let the browser insert it:** see [editing](editing.md) decision 8.
 
 ## Editing through projected fragments
 

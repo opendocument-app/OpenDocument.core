@@ -21,6 +21,7 @@ import { Lists } from "./lists.ts";
 import { Marks } from "./marks.ts";
 import { Model } from "./model.ts";
 import { Paragraphs } from "./paragraphs.ts";
+import { Pasting } from "./pasting.ts";
 import { Pictures } from "./pictures.ts";
 import { Presence } from "./presence.ts";
 import { Remote } from "./remote.ts";
@@ -51,6 +52,7 @@ export class TextEditor extends Installed {
   readonly marks = new Marks(this);
   readonly model = new Model(this);
   readonly paragraphs = new Paragraphs(this);
+  readonly pasting = new Pasting(this);
   readonly pictures = new Pictures(this);
   readonly presence = new Presence(this);
   readonly remote = new Remote(this);
@@ -188,6 +190,7 @@ export class TextEditor extends Installed {
             (inserts === "picture" || this.model.pages().length === 0))
         );
       },
+      paste: this.pasting.pasteRequest,
       insertSlide: this.slides.insertSlide,
       insertTextBox: this.slides.insertTextBox,
       removeSlide: this.slides.removeSlide,

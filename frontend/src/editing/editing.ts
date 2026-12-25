@@ -212,6 +212,10 @@ export class EditingMode extends Installed {
       insertTextBox: (request) =>
         this.editors.delegate("insertTextBox", request ?? {}),
 
+      /// Puts `text` in place of the selection, or `html`, the same with its
+      /// formatting, where the page can show it. False where refused.
+      paste: (request) => this.editors.delegate("paste", request ?? {}),
+
       /// Inserts a picture: `data` base64 of at most 10 MiB, `type`
       /// `image/png`, `image/jpeg` or `image/gif`, `width` and `height` as
       /// `insertTextBox` takes them. On a slide or drawing page it goes on the

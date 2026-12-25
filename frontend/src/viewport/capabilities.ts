@@ -12,6 +12,7 @@ const gestures: EditGesture[] = [
   "format",
   "toggle",
   "shiftIndent",
+  "paste",
   "insertTextBox",
   "insertImage",
   "setTool",

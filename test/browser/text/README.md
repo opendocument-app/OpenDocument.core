@@ -33,6 +33,10 @@ refused.
 table frame: a press selects a picture, Escape a text box, and Delete,
 Backspace or `removeTable` takes the object away with one `removeElement`.
 
+`paste.html` pastes what Word, LibreOffice, Google Docs and a page of ours put on
+a clipboard, tables and pictures, in a text and on a slide, and sees that none
+of it runs or loads anything.
+
 `hidden.html` holds a paragraph and a run the document hides: neither takes
 room, and no edit starts in one, so what is typed shows.
 

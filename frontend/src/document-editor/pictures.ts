@@ -57,10 +57,10 @@ function imageOp(image: Picture, id: ElementId): Op {
   };
 }
 
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
 
 /// 10 MiB, base64-encoded, as core takes it
-const IMAGE_DATA_LIMIT = Math.floor((10 * 1024 * 1024) / 3) * 4;
+export const IMAGE_DATA_LIMIT = Math.floor((10 * 1024 * 1024) / 3) * 4;
 
 export class Pictures extends Part<TextEditor> {
   /// A picture of @p image (`{data, type, width, height}`) as a character,
