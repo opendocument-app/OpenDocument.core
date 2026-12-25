@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -349,27 +350,32 @@ Object annotation_appearance(const ObjectReference &appearance) {
 std::set<ObjectReference>
 with_dependents(const Page &page,
                 const std::span<const ObjectReference> erased) {
-  std::set<ObjectReference> result(erased.begin(), erased.end());
-  // a reply to a reply may come before it
-  for (bool grew = !result.empty(); grew;) {
-    grew = false;
-    for (const Annotation *annotation : page.annotations) {
-      const Dictionary &dictionary = annotation->object.as_dictionary();
-      if (result.contains(annotation->object_reference)) {
-        if (const Object &popup = dictionary.get("Popup");
-            popup.is_reference()) {
-          grew |= result.insert(popup.as_reference()).second;
-        }
-        continue;
+  std::multimap<ObjectReference, ObjectReference> dependents;
+  for (const Annotation *annotation : page.annotations) {
+    const ObjectReference &self = annotation->object_reference;
+    if (self.id == 0) {
+      continue;
+    }
+    const Dictionary &dictionary = annotation->object.as_dictionary();
+    if (const Object &popup = dictionary.get("Popup"); popup.is_reference()) {
+      dependents.emplace(self, popup.as_reference());
+    }
+    for (const char *key : {"Parent", "IRT"}) {
+      if (const Object &target = dictionary.get(key); target.is_reference()) {
+        dependents.emplace(target.as_reference(), self);
       }
-      const bool depends = std::ranges::any_of(
-          std::array{"Parent", "IRT"}, [&](const char *key) {
-            const Object &target = dictionary.get(key);
-            return target.is_reference() &&
-                   result.contains(target.as_reference());
-          });
-      if (depends && annotation->object_reference.id != 0) {
-        grew |= result.insert(annotation->object_reference).second;
+    }
+  }
+
+  std::set<ObjectReference> result(erased.begin(), erased.end());
+  std::vector<ObjectReference> pending(result.begin(), result.end());
+  while (!pending.empty()) {
+    const ObjectReference next = pending.back();
+    pending.pop_back();
+    const auto [begin, end] = dependents.equal_range(next);
+    for (auto it = begin; it != end; ++it) {
+      if (result.insert(it->second).second) {
+        pending.push_back(it->second);
       }
     }
   }

@@ -449,3 +449,33 @@ TEST(PdfAnnotation, reads_only_a_mark_it_may_erase) {
   EXPECT_FALSE(mark("Link", 4, quad).has_value());
   EXPECT_FALSE(mark("Ink", 4, quad).has_value()) << "no /InkList";
 }
+// Each reply comes before what it replies to.
+TEST(PdfAnnotation, erases_a_long_chain_of_replies) {
+  constexpr std::size_t count = 5000;
+  std::string annotations;
+  for (std::size_t i = count; i > 0; --i) {
+    annotations += std::to_string(3 + i) + " 0 R ";
+  }
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Resources << >> /Annots [" +
+              annotations + "] >>");
+  for (std::size_t i = 1; i <= count; ++i) {
+    builder.object("<< /Type /Annot /Subtype /Text /Rect [0 0 1 1] /IRT " +
+                   std::to_string(2 + i) + " 0 R >>");
+  }
+  builder.trailer("/Root 1 0 R /ID [<0102> <0304>]");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  IncrementalWriter writer(parser);
+  update_page_annotations(writer, *first_page(*document), {},
+                          std::array{ObjectReference{4, 0}});
+
+  const Object *page = writer.written(ObjectReference{3, 0});
+  ASSERT_NE(page, nullptr);
+  EXPECT_EQ(page->as_dictionary().get("Annots").as_array().size(), 0);
+}
