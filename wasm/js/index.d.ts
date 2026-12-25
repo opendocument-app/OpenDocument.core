@@ -253,7 +253,7 @@ export interface Stroke {
   points: number[];
   /** As `#rrggbb`. */
   color: string;
-  /** A positive length in a fixed unit, such as `2pt`. */
+  /** A length from 1/12700pt to 1584pt, such as `2pt`. */
   width: string;
 }
 
