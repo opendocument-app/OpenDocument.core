@@ -401,6 +401,11 @@ void write_body_begin(const Document &document, const WritingState &state) {
             // not an editing fact: a read-only sheet has a pin to clear
             clb("data-odr-keyboard", keyboard_classes(state.config()));
             write_page_layout_attribute(state.config(), clb);
+            // beside other fragments, the page has the slide show's script
+            if (state.config().fragment &&
+                document.document_type() == DocumentType::drawing) {
+              clb("data-odr-drawing", "");
+            }
           }));
 
   if (document.document_type() == DocumentType::text) {

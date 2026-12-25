@@ -650,6 +650,10 @@ export class Presentation extends Installed {
 define({
   name: "presentation",
   install(context) {
-    new Presentation(context).start();
+    // the column of slides, which a text and a drawing have too
+    const slides = context.find(":scope>.odr-pages:not([data-odr-pagination])");
+    if (slides !== null && !context.root.hasAttribute("data-odr-drawing")) {
+      new Presentation(context).start();
+    }
   },
 });

@@ -17,6 +17,7 @@
     <script src="fonts.js"></script>
     <script src="read-aloud.js"></script>
     <script src="presentation.js"></script>
+    <script src="pdf-annotation.js"></script>
     <script src="host-bridge.js"></script>
   </head>
   <body>
@@ -81,6 +82,23 @@
         check("as is what is no element", thrown(function () { odr.create("#root"); }) instanceof TypeError);
         check("which leaves no document", thrown(function () { odr.create(root).destroy(); }) === null);
         root.remove();
+
+        [
+          ["a text", '<div class="odr-pages" data-odr-pagination="false"><div class="odr-page-outer"></div></div>', false, false],
+          ["a sheet", '<div class="odr-sheet odr-page"></div>', false, false],
+          ["a presentation", '<div class="odr-pages"><div class="odr-page-outer odr-page"></div></div>', true, false],
+          ["a pdf", '<div class="d"></div>', false, true],
+          ["a drawing", '<div class="odr-pages"><div class="odr-page-outer odr-page"></div></div>', false, false],
+        ].forEach(function (kind) {
+          var made = rootOf(kind[1]);
+          made.toggleAttribute("data-odr-drawing", kind[0] === "a drawing");
+          var api = odr.create(made);
+          var can = api.getCapabilities();
+          check(kind[0] + " offers what is of its kind", can.presentation === kind[2] && can.annotation === kind[3] &&
+            (api.presentation !== undefined) === kind[2] && (api.annotation !== undefined) === kind[3], can);
+          api.destroy();
+          made.remove();
+        });
 
         root = text(chunk());
         view = odr.create(root);

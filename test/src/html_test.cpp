@@ -1947,6 +1947,21 @@ TEST(html, a_fragment_leaves_the_paper_to_its_host) {
   }
 }
 
+// Beside a presentation, whose script shows whatever has slides.
+TEST(html, a_fragment_of_a_drawing_says_so) {
+  const DecodedFile file =
+      open(TestData::test_file_path("odr-public/odg/sample.odg"), {},
+           Logger::null());
+  HtmlConfig config;
+  for (const bool fragment : {false, true}) {
+    config.fragment = fragment;
+    std::ostringstream out;
+    html::translate(file, config).list_views().at(0).write_html(out);
+    EXPECT_EQ(out.str().find("data-odr-drawing") != std::string::npos,
+              fragment);
+  }
+}
+
 TEST(html, a_name_suffix_is_part_of_a_name) {
   for (const std::string suffix : {"-a{}", "a", "1"}) {
     HtmlConfig config;
