@@ -579,6 +579,7 @@ describe("edit", () => {
   it("saves with a password, which the saved file then asks for", () => {
     const doc = odr.open(minimalOdt());
     try {
+      assert.throws(() => doc.save(""), { name: "OdrError" });
       const saved = odr.open(doc.save("secret"));
       try {
         assert.equal(saved.isPasswordEncrypted(), true);

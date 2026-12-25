@@ -5,7 +5,8 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/odf/odf_crypto.hpp>
 #include <odr/internal/odf/odf_document.hpp>
-#include <odr/internal/xml/xml_util.hpp>
+
+#include <pugixml.hpp>
 
 namespace odr::internal::abstract {
 class Document;
@@ -20,9 +21,9 @@ OpenDocumentFile::OpenDocumentFile(
     std::shared_ptr<abstract::File> source)
     : m_filesystem{std::move(filesystem)}, m_archive{std::move(archive)},
       m_source{std::move(source)} {
-  if (m_filesystem->exists(AbsPath("/META-INF/manifest.xml"))) {
+  if (m_filesystem->is_file(AbsPath("/META-INF/manifest.xml"))) {
     const pugi::xml_document manifest =
-        xml::parse(*m_filesystem, AbsPath("/META-INF/manifest.xml"));
+        read_manifest(*m_filesystem->open(AbsPath("/META-INF/manifest.xml")));
 
     m_file_meta = parse_file_meta(*m_filesystem, &manifest, false);
     m_manifest = parse_manifest(manifest);
@@ -80,7 +81,6 @@ OpenDocumentFile::decrypt(const std::string &password) const {
   auto decrypted_filesystem = odf::decrypt(m_filesystem, m_manifest, password);
   auto decrypted_file = std::make_shared<OpenDocumentFile>(*this);
   decrypted_file->m_filesystem = std::move(decrypted_filesystem);
-  decrypted_file->m_archive = nullptr;
   decrypted_file->m_file_meta =
       parse_file_meta(*decrypted_file->m_filesystem, nullptr, true);
   decrypted_file->m_encryption_state = EncryptionState::decrypted;

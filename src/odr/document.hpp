@@ -91,6 +91,8 @@ public:
 
   /// Replaces the destination only after writing and closing successfully.
   void save(const std::string &path) const;
+  /// Encrypts the file, as every overload that takes a password does.
+  /// @throws std::invalid_argument for a password that is empty or holds a NUL.
   void save(const std::string &path, const std::string &password) const;
 
   void save(std::ostream &out) const;

@@ -8,6 +8,7 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/common/temporary_file.hpp>
+#include <odr/internal/odf/odf_crypto.hpp>
 #include <odr/internal/odf/odf_file.hpp>
 #include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
@@ -31,6 +32,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -903,4 +905,96 @@ TEST(Document, a_released_source_reads_from_its_own_copy) {
   std::ofstream(path.string(), std::ios::binary | std::ios::trunc) << "x";
 
   EXPECT_EQ(util::stream::read(*resource->stream()), payload);
+}
+
+TEST(Document, a_decrypted_document_saves_over_its_source) {
+  using namespace odr::internal;
+  const std::string payload = incompressible_payload();
+  const TemporaryDiskFile clear = odt_with(payload);
+
+  std::ostringstream by_file;
+  odr::open(clear.disk_path()->string())
+      .as_document_file()
+      .document()
+      .save(by_file, "secret");
+
+  zip::ZipArchive wrapper;
+  wrapper.insert_file(
+      wrapper.end(), RelPath("mimetype"),
+      std::make_shared<MemoryFile>("application/vnd.oasis.opendocument.text"),
+      0);
+  wrapper.insert_file(
+      wrapper.end(), RelPath("encrypted-package"),
+      std::make_shared<MemoryFile>(util::stream::read(*clear.stream())));
+  std::ostringstream whole;
+  odf::encrypt(wrapper, "secret").save(whole);
+
+  for (const std::string &data : {by_file.str(), whole.str()}) {
+    std::istringstream bytes(data);
+    const TemporaryDiskFile source =
+        TemporaryDiskFileFactory::system_default().copy(bytes);
+    const AbsPath path = source.disk_path().value();
+    const zip::ZipFile zip_file(std::make_shared<DiskFile>(path));
+    const auto document =
+        std::dynamic_pointer_cast<odf::OpenDocumentFile>(
+            odf::OpenDocumentFile(zip_file.archive()->as_filesystem(),
+                                  zip_file.zip())
+                .decrypt("secret"))
+            ->document();
+
+    // truncated in place, as a pooled stream would keep replaced bytes readable
+    document->release_source(path);
+    std::ofstream(path.string(), std::ios::binary | std::ios::trunc) << "x";
+
+    EXPECT_EQ(util::stream::read(*document->as_filesystem()
+                                      ->open(AbsPath("/Pictures/data.bin"))
+                                      ->stream()),
+              payload);
+    std::ostringstream again;
+    ASSERT_NO_THROW(document->save(again, "secret"));
+    EXPECT_NO_THROW(std::ignore = odr::open(odr::File::from_memory(again.str()))
+                                      .as_document_file()
+                                      .decrypt("secret")
+                                      .document());
+  }
+}
+
+TEST(Document, a_directory_in_place_of_the_manifest_is_none) {
+  using namespace odr::internal;
+  zip::ZipArchive archive;
+  archive.insert_file(
+      archive.end(), RelPath("mimetype"),
+      std::make_shared<MemoryFile>("application/vnd.oasis.opendocument.text"),
+      0);
+  archive.insert_file(archive.end(), RelPath("content.xml"),
+                      std::make_shared<MemoryFile>(
+                          "<office:document-content><office:body><office:text/>"
+                          "</office:body></office:document-content>"));
+  archive.insert_directory(archive.end(), RelPath("META-INF/manifest.xml"));
+  std::ostringstream out;
+  archive.save(out);
+
+  EXPECT_TRUE(odr::open(odr::File::from_memory(out.str()))
+                  .as_document_file()
+                  .document()
+                  .root_element());
+}
+
+TEST(Document, a_password_that_cannot_open_the_file_is_refused) {
+  const std::string path =
+      (std::filesystem::current_path() / "refused_password").string();
+  for (const FileType type :
+       {FileType::opendocument_text, FileType::office_open_xml_document}) {
+    const Document document = create_document(type);
+    for (const std::string &password :
+         {std::string(), std::string("a\0b", 3)}) {
+      std::ostringstream out;
+      EXPECT_THROW(document.save(out, password), std::invalid_argument);
+      EXPECT_TRUE(out.str().empty());
+      EXPECT_THROW(document.save(path, password), std::invalid_argument);
+      EXPECT_THROW(std::ignore = document.save_to_memory(password),
+                   std::invalid_argument);
+    }
+  }
+  EXPECT_FALSE(std::filesystem::exists(path));
 }

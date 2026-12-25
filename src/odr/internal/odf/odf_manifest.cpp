@@ -2,7 +2,13 @@
 
 #include <odr/internal/crypto/crypto_util.hpp>
 #include <odr/internal/util/map_util.hpp>
+#include <odr/internal/xml/xml_util.hpp>
 
+#include <functional>
+#include <map>
+#include <ranges>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 
 #include <pugixml.hpp>
@@ -66,6 +72,57 @@ bool lookup_start_key_types(const std::string &checksum,
 
 const Manifest::Entry &Manifest::smallest_file_entry() const {
   return entries.at(smallest_file_path);
+}
+
+pugi::xml_document read_manifest(const abstract::File &file) {
+  constexpr std::string_view uri =
+      "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0";
+  pugi::xml_document result = xml::parse(file);
+  pugi::xml_node root = result.document_element();
+
+  // the default namespace is the empty prefix
+  std::map<std::string, pugi::xml_attribute, std::less<>> prefixes;
+  for (const pugi::xml_attribute attribute : root.attributes()) {
+    const std::string_view name = attribute.name();
+    if (attribute.value() != uri || name == "xmlns:manifest") {
+      continue;
+    }
+    if (name == "xmlns") {
+      prefixes.emplace("", attribute);
+    } else if (name.starts_with("xmlns:")) {
+      prefixes.emplace(name.substr(6), attribute);
+    }
+  }
+  if (prefixes.empty()) {
+    return result;
+  }
+  for (const pugi::xml_attribute declaration : prefixes | std::views::values) {
+    root.remove_attribute(declaration);
+  }
+  xml::set_attribute(root, "xmlns:manifest", std::string(uri).c_str());
+
+  for (const pugi::xpath_node &found : result.select_nodes("//*")) {
+    pugi::xml_node node = found.node();
+    const std::string_view name = node.name();
+    const std::size_t colon = name.find(':');
+    const bool prefixed = colon != std::string_view::npos;
+    if (prefixes.contains(prefixed ? name.substr(0, colon) : "")) {
+      node.set_name(
+          ("manifest:" + std::string(name.substr(prefixed ? colon + 1 : 0)))
+              .c_str());
+    }
+    for (pugi::xml_attribute attribute : node.attributes()) {
+      const std::string_view key = attribute.name();
+      // an attribute without a prefix is in no namespace
+      if (const std::size_t end = key.find(':');
+          end != std::string_view::npos &&
+          prefixes.contains(key.substr(0, end))) {
+        attribute.set_name(
+            ("manifest:" + std::string(key.substr(end + 1))).c_str());
+      }
+    }
+  }
+  return result;
 }
 
 Manifest parse_manifest(const pugi::xml_document &manifest) {
