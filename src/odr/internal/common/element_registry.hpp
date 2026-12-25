@@ -8,10 +8,12 @@
 #include <cstdint>
 #include <deque>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace odr::internal {
 
@@ -100,6 +102,14 @@ private:
   std::deque<Entry> m_entries;
 };
 
+/// The siblings a removed element goes back between, null at either end.
+struct ParkedPlace final {
+  ElementIdentifier previous_id{null_element_id};
+  ElementIdentifier next_id{null_element_id};
+  /// Whether these are the siblings it had.
+  bool exact{true};
+};
+
 /// Append-only element store with index-plus-one IDs and stable references.
 /// @p ElementT derives from @ref ElementNode.
 template <typename ElementT, typename Id = ElementIdentifier>
@@ -180,53 +190,203 @@ public:
                                             : null_element_id;
   }
 
-  /// Links the parked @p id back between the siblings it sat between.
-  /// @throws std::invalid_argument where its parent is gone or those siblings
-  /// are no longer side by side, as after a restore out of order.
-  void unpark(this auto &self, const ElementIdentifier id) {
+  [[nodiscard]] std::vector<ElementIdentifier>
+  children_of(this const auto &self, const ElementIdentifier id) {
+    std::vector<ElementIdentifier> result;
+    for (ElementIdentifier child_id = self.element_at(id).first_child_id;
+         child_id != null_element_id;
+         child_id = self.element_at(child_id).next_sibling_id) {
+      result.push_back(child_id);
+    }
+    return result;
+  }
+
+  /// Notes the children a merge took out of the parked @p id, and into what.
+  void note_merged(this auto &self, const ElementIdentifier id,
+                   const ElementIdentifier into_id,
+                   std::vector<ElementIdentifier> children) {
+    Parked &parked = self.m_parked.at(self.resolve_id(id));
+    parked.merged_into = static_cast<Id>(self.resolve_id(into_id));
+    parked.merged = std::move(children);
+  }
+
+  /// Whether a merge into @p into_id is what parked @p id.
+  [[nodiscard]] bool is_merged_into(this const auto &self,
+                                    const ElementIdentifier id,
+                                    const ElementIdentifier into_id) {
+    const auto entry = self.m_parked.find(self.resolve_id(id));
+    return entry != std::end(self.m_parked) &&
+           entry->second.merged_into == self.resolve_id(into_id);
+  }
+
+  /// Where to cut @p element_id to give back what a merge took from the parked
+  /// @p next_id: @p after_id, or the last after it that no edit names, as a
+  /// span whose runs are gone, and the merge did not bring. Null cuts before
+  /// every child.
+  [[nodiscard]] ElementIdentifier
+  unmerge_cut(this const auto &self, const ElementIdentifier element_id,
+              const ElementIdentifier after_id,
+              const ElementIdentifier next_id) {
+    const auto entry = self.m_parked.find(self.resolve_id(next_id));
+    if (entry == std::end(self.m_parked)) {
+      return after_id;
+    }
+    const auto advance = [&](ElementIdentifier stays_id,
+                             ElementIdentifier at_id) {
+      while (at_id != null_element_id &&
+             !std::ranges::contains(entry->second.merged, at_id) &&
+             self.is_bare_(at_id)) {
+        stays_id = at_id;
+        at_id = self.element_at(at_id).next_sibling_id;
+      }
+      return stays_id;
+    };
+    if (after_id == null_element_id) {
+      return advance(null_element_id,
+                     self.element_at(element_id).first_child_id);
+    }
+    const ElementIdentifier top_id = self.resolve_id(element_id);
+    ElementIdentifier stays_id = self.resolve_id(after_id);
+    while (true) {
+      stays_id = advance(stays_id, self.element_at(stays_id).next_sibling_id);
+      const auto &stays = self.element_at(stays_id);
+      if (stays.parent_id == top_id ||
+          stays.next_sibling_id != null_element_id) {
+        return stays_id;
+      }
+      stays_id = stays.parent_id;
+    }
+  }
+
+  /// Where the parked @p id goes back between the siblings it sat between, or
+  /// the lists they are in by now; null where its parent is gone or those are
+  /// no longer side by side, as after a restore out of order.
+  [[nodiscard]] std::optional<ParkedPlace>
+  parked_place(this auto &self, const ElementIdentifier id) {
+    const auto entry = self.m_parked.find(self.resolve_id(id));
+    if (entry == std::end(self.m_parked)) {
+      return std::nullopt;
+    }
+    const Parked &parked = entry->second;
+    const auto next_of = [&](const ElementIdentifier at_id) {
+      return ElementIdentifier{self.m_elements[at_id - 1].next_sibling_id};
+    };
+    if (!self.is_live_(parked.parent_id)) {
+      // a list change puts the paragraphs of an item into another
+      if (self.parked_type(parked.parent_id) == ElementType::list_item &&
+          self.is_live_(parked.previous_sibling_id) &&
+          self.element_at(parked.previous_sibling_id).type ==
+              ElementType::paragraph &&
+          (parked.next_sibling_id == null_element_id ||
+           self.is_live_(parked.next_sibling_id) ||
+           self.is_gone_list_(parked.next_sibling_id))) {
+        return ParkedPlace{.previous_id = parked.previous_sibling_id,
+                           .next_id = next_of(parked.previous_sibling_id),
+                           .exact = false};
+      }
+      return std::nullopt;
+    }
+    const ElementIdentifier first_id = self.child_chain(parked.parent_id).first;
+    const ElementIdentifier previous_id =
+        self.child_holding_(parked.parent_id, parked.previous_sibling_id);
+    const ElementIdentifier next_id =
+        self.child_holding_(parked.parent_id, parked.next_sibling_id);
+    if (previous_id != null_element_id ||
+        parked.previous_sibling_id == null_element_id) {
+      const ElementIdentifier follows_id =
+          previous_id != null_element_id ? next_of(previous_id) : first_id;
+      // an undone split may have left an empty span behind
+      ElementIdentifier at_id = follows_id;
+      while (at_id != null_element_id && at_id != next_id &&
+             self.is_bare_(at_id)) {
+        at_id = next_of(at_id);
+      }
+      if (at_id == next_id && (next_id != null_element_id ||
+                               parked.next_sibling_id == null_element_id)) {
+        return ParkedPlace{.previous_id = previous_id,
+                           .next_id = follows_id,
+                           .exact = previous_id == parked.previous_sibling_id &&
+                                    follows_id == parked.next_sibling_id};
+      }
+      // a list goes once its last item leaves it, and a split takes the end of
+      // a span into another, which no op takes back
+      if (next_id == null_element_id &&
+          (self.is_gone_list_(parked.next_sibling_id) ||
+           (follows_id == null_element_id &&
+            self.is_wrapper_(parked.parent_id) &&
+            self.is_live_(parked.next_sibling_id)))) {
+        return ParkedPlace{
+            .previous_id = previous_id, .next_id = follows_id, .exact = false};
+      }
+      return std::nullopt;
+    }
+    if (next_id == null_element_id ||
+        !self.is_gone_list_(parked.previous_sibling_id)) {
+      return std::nullopt;
+    }
+    return ParkedPlace{.previous_id =
+                           self.m_elements[next_id - 1].previous_sibling_id,
+                       .next_id = next_id,
+                       .exact = false};
+  }
+
+  /// The holders that went with the parked @p id, each left empty by the one
+  /// before it, innermost first; null where the outermost of them has no
+  /// @ref parked_place.
+  [[nodiscard]] std::optional<std::vector<ElementIdentifier>>
+  parked_holders(this auto &self, const ElementIdentifier id) {
+    std::vector<ElementIdentifier> result;
+    ElementIdentifier at_id = self.resolve_id(id);
+    for (auto entry = self.m_parked.find(at_id);
+         entry != std::end(self.m_parked) &&
+         self.m_parked.contains(entry->second.parent_id);
+         entry = self.m_parked.find(at_id)) {
+      if (entry->second.previous_sibling_id != null_element_id ||
+          entry->second.next_sibling_id != null_element_id) {
+        return std::nullopt;
+      }
+      at_id = entry->second.parent_id;
+      result.push_back(at_id);
+    }
+    if (!self.parked_place(at_id).has_value()) {
+      return std::nullopt;
+    }
+    return result;
+  }
+
+  /// Links the parked @p id back at its @ref parked_place, and returns that.
+  /// @throws std::invalid_argument where it has none.
+  ParkedPlace unpark(this auto &self, const ElementIdentifier id) {
     const ElementIdentifier index = self.resolve_id(id);
     const auto entry = self.m_parked.find(index);
     if (entry == std::end(self.m_parked)) {
       throw std::invalid_argument("ElementRegistry::unpark: not parked");
     }
-    const Parked parked = entry->second;
-    const auto live = [&](const ElementIdentifier at) {
-      try {
-        self.check_element_id(at);
-        return true;
-      } catch (const std::out_of_range &) {
-        return false;
-      }
-    };
-    const auto gone = [] {
+    const std::optional<ParkedPlace> place = self.parked_place(index);
+    if (!place.has_value()) {
       throw std::invalid_argument(
           "ElementRegistry::unpark: where it sat is gone");
-    };
-    if (!live(parked.parent_id)) {
-      gone();
     }
-    if (parked.previous_sibling_id != null_element_id) {
-      if (!live(parked.previous_sibling_id)) {
-        gone();
-      }
-      const auto &previous = self.m_elements[parked.previous_sibling_id - 1];
-      if (previous.parent_id != parked.parent_id ||
-          previous.next_sibling_id != parked.next_sibling_id) {
-        gone();
-      }
-    } else if (self.child_chain(parked.parent_id).first !=
-               parked.next_sibling_id) {
-      gone();
-    }
+    const ElementIdentifier parent_id = entry->second.parent_id;
+    self.m_elements[index - 1].type = entry->second.type;
     self.m_parked.erase(entry);
-    self.m_elements[index - 1].type = parked.type;
-    if (parked.previous_sibling_id != null_element_id) {
-      self.insert_sibling_after(parked.previous_sibling_id, index);
-    } else if (parked.next_sibling_id != null_element_id) {
-      self.insert_sibling_before(parked.next_sibling_id, index);
+    if (place->previous_id != null_element_id) {
+      self.insert_sibling_after(place->previous_id, index);
+    } else if (place->next_id != null_element_id) {
+      self.insert_sibling_before(place->next_id, index);
     } else {
-      self.append_child(parked.parent_id, index);
+      self.append_child(parent_id, index);
     }
+    return *place;
+  }
+
+  /// Links the parked @p id back after @p anchor_id, wherever it sat.
+  void unpark_after(this auto &self, const ElementIdentifier id,
+                    const ElementIdentifier anchor_id) {
+    const ElementIdentifier index = self.resolve_id(id);
+    self.m_elements[index - 1].type = self.m_parked.at(index).type;
+    self.m_parked.erase(index);
+    self.insert_sibling_after(self.resolve_id(anchor_id), index);
   }
 
   void invalidate_children(this auto &self, const ElementIdentifier id) {
@@ -383,6 +543,58 @@ protected:
     }
   }
 
+  /// Whether @p id is a wrapper of text, or a mark in it, that holds nothing
+  /// an edit names.
+  [[nodiscard]] bool is_bare_(const ElementIdentifier id) const {
+    const Element &element = m_elements[id - 1];
+    if (!is_wrapper_(id) && element.type != ElementType::bookmark) {
+      return false;
+    }
+    for (ElementIdentifier child_id = element.first_child_id;
+         child_id != null_element_id;
+         child_id = m_elements[child_id - 1].next_sibling_id) {
+      if (!is_bare_(child_id)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  [[nodiscard]] bool is_live_(const ElementIdentifier id) const {
+    try {
+      check_element_id(id);
+      return true;
+    } catch (const std::out_of_range &) {
+      return false;
+    }
+  }
+
+  [[nodiscard]] bool is_wrapper_(const ElementIdentifier id) const {
+    const ElementType type = m_elements[id - 1].type;
+    return type == ElementType::span || type == ElementType::link;
+  }
+
+  /// The child of @p parent_id that is @p id or holds it, null for none.
+  [[nodiscard]] ElementIdentifier
+  child_holding_(const ElementIdentifier parent_id,
+                 const ElementIdentifier id) const {
+    if (!is_live_(id)) {
+      return null_element_id;
+    }
+    ElementIdentifier at_id = id;
+    while (at_id != null_element_id &&
+           m_elements[at_id - 1].parent_id != parent_id) {
+      at_id = m_elements[at_id - 1].parent_id;
+    }
+    return at_id;
+  }
+
+  [[nodiscard]] bool is_gone_list_(const ElementIdentifier id) const {
+    const auto entry = m_parked.find(id);
+    return entry != std::end(m_parked) &&
+           entry->second.type == ElementType::list;
+  }
+
   void check_element_id(const ElementIdentifier id) const {
     if (id == null_element_id) {
       throw std::out_of_range(
@@ -410,6 +622,8 @@ private:
     Id parent_id{null_element_id};
     Id previous_sibling_id{null_element_id};
     Id next_sibling_id{null_element_id};
+    Id merged_into{null_element_id};
+    std::vector<ElementIdentifier> merged{};
   };
 
   bool m_has_removed{false};

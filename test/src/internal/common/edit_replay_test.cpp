@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -82,6 +83,63 @@ ElementIdentifier run_id(const Document &document, const std::size_t paragraph,
 ElementIdentifier paragraph_id(const Document &document,
                                const std::size_t paragraph) {
   return paragraphs(document)[paragraph].identifier();
+}
+
+/// `a` and `d` numbered, with `b` and `c` as bullets below `a`.
+Document nested_list_document() {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text">)"
+      R"(<office:automatic-styles><text:list-style style:name="L">)"
+      R"(<text:list-level-style-number text:level="1" style:num-format="1"/>)"
+      R"(<text:list-level-style-bullet text:level="2" text:bullet-char="-"/>)"
+      R"(</text:list-style></office:automatic-styles>)"
+      R"(<office:body><office:text><text:list text:style-name="L">)"
+      R"(<text:list-item><text:p>a</text:p><text:list>)"
+      R"(<text:list-item><text:p>b</text:p></text:list-item>)"
+      R"(<text:list-item><text:p>c</text:p></text:list-item>)"
+      R"(</text:list></text:list-item>)"
+      R"(<text:list-item><text:p>d</text:p></text:list-item>)"
+      R"(</text:list></office:text></office:body></office:document>)";
+  return open(File::from_memory(source)).as_document_file().document();
+}
+
+/// @ref nested_list_document in Markdown.
+Document nested_markdown_list_document() {
+  DecodeOptions options;
+  options.as_file_type = FileType::markdown;
+  return open(File::from_memory("1. a\n   - b\n   - c\n2. d\n"), options)
+      .as_markdown_file()
+      .document();
+}
+
+std::vector<Paragraph> all_paragraphs(const Element &element) {
+  std::vector<Paragraph> result;
+  for (const Element child : element.children()) {
+    if (child.type() == ElementType::paragraph) {
+      result.push_back(child.as_paragraph());
+    }
+    for (const Paragraph &paragraph : all_paragraphs(child)) {
+      result.push_back(paragraph);
+    }
+  }
+  return result;
+}
+
+/// The text of each paragraph with the kind and the level of its list.
+std::vector<std::string> listed(const Document &document) {
+  std::vector<std::string> result;
+  for (const Paragraph &paragraph : all_paragraphs(document.root_element())) {
+    std::string line = text_of(paragraph);
+    if (const std::optional<ParagraphList> list = paragraph.list();
+        list.has_value()) {
+      line += list->type() == ListType::ordered ? ": ordered " : ": unordered ";
+      line += std::to_string(list->level());
+    }
+    result.push_back(std::move(line));
+  }
+  return result;
 }
 
 } // namespace
@@ -460,6 +518,52 @@ TEST(EditReplay, a_merge_taken_back_keeps_a_removed_run_in_place) {
   EXPECT_EQ(texts(saved), (std::vector<std::string>{"head", "onetwo"}));
 }
 
+TEST(EditReplay, a_deletion_across_paragraphs_puts_every_run_back) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text">)"
+      R"(<office:body><office:text>)"
+      R"(<text:p>a<text:span text:style-name="s">b</text:span>c</text:p>)"
+      R"(<text:p><text:a xlink:href="x">d</text:a>e</text:p>)"
+      R"(</office:text></office:body></office:document>)";
+  const Document document =
+      open(File::from_memory(source)).as_document_file().document();
+  const ElementIdentifier first = paragraph_id(document, 0);
+  const ElementIdentifier second = paragraph_id(document, 1);
+  const ElementIdentifier a = run_id(document, 0, 0);
+  const ElementIdentifier b = run_id(document, 0, 1);
+  const ElementIdentifier c = run_id(document, 0, 2);
+  const ElementIdentifier d = run_id(document, 1, 0);
+  EditReplay replay(document);
+
+  const nlohmann::json removal = envelope(
+      {{{"op", "removeElement"}, {"id", b}},
+       {{"op", "removeElement"}, {"id", c}},
+       {{"op", "removeElement"}, {"id", d}},
+       {{"op", "mergeParagraph"}, {"paragraph", first}, {"next", second}}});
+  // the page names the run it ends with, not the span or link left empty
+  const nlohmann::json undo = envelope({{{"op", "splitParagraph"},
+                                         {"paragraph", first},
+                                         {"after", a},
+                                         {"id", second}},
+                                        {{"op", "restoreElement"}, {"id", d}},
+                                        {{"op", "restoreElement"}, {"id", c}},
+                                        {{"op", "restoreElement"}, {"id", b}}});
+  for (std::size_t i = 0; i < 2; ++i) {
+    replay.apply(removal);
+    ASSERT_EQ(texts(document), (std::vector<std::string>{"ae"}));
+    replay.apply(undo);
+    ASSERT_EQ(texts(document), (std::vector<std::string>{"abc", "de"}));
+  }
+
+  const Document saved =
+      open(document.save_to_memory()).as_document_file().document();
+  EXPECT_EQ(texts(saved), (std::vector<std::string>{"abc", "de"}));
+  EXPECT_EQ(runs(paragraphs(saved)[0])[1].parent().type(), ElementType::span);
+  EXPECT_EQ(runs(paragraphs(saved)[1])[0].parent().type(), ElementType::link);
+}
+
 TEST(EditReplay, an_op_missing_a_field_refuses_as_an_invalid_argument) {
   const Document document = text_document();
   EditReplay replay(document);
@@ -723,6 +827,180 @@ TEST(EditReplay, a_list_change_takes_back_the_style_it_resolved) {
                               {"from", nullptr},
                               {"list", {{"type", "roman"}, {"level", 0}}}}})),
                std::invalid_argument);
+}
+
+TEST(EditReplay, a_list_change_over_a_nested_list_is_taken_back) {
+  const Document document = nested_list_document();
+  const std::vector<std::string> before = listed(document);
+  ASSERT_EQ(before,
+            (std::vector<std::string>{"a: ordered 0", "b: unordered 1",
+                                      "c: unordered 1", "d: ordered 0"}));
+
+  EditReplay replay(document);
+  for (const nlohmann::json &list :
+       {nlohmann::json(nullptr),
+        nlohmann::json{{"type", "unordered"}, {"level", 0}}}) {
+    nlohmann::json ops = nlohmann::json::array();
+    for (const Paragraph &paragraph : all_paragraphs(document.root_element())) {
+      ops.push_back({{"op", "setParagraphList"},
+                     {"id", paragraph.identifier()},
+                     {"from", nullptr},
+                     {"list", list}});
+    }
+    const nlohmann::json result = replay.apply(envelope(ops));
+    EXPECT_NE(listed(document), before);
+    replay.apply(envelope(result.at("inverse")));
+    EXPECT_EQ(listed(document), before);
+
+    ops.push_back({{"op", "unknown"}});
+    EXPECT_THROW(replay.apply(envelope(ops)), std::invalid_argument);
+    EXPECT_EQ(listed(document), before);
+  }
+}
+
+TEST(EditReplay, list_changes_up_the_document_are_taken_back) {
+  for (const auto &open_document :
+       {nested_list_document, nested_markdown_list_document}) {
+    const Document document = open_document();
+    const std::vector<std::string> before = listed(document);
+    nlohmann::json ops = nlohmann::json::array();
+    for (const Paragraph &paragraph : all_paragraphs(document.root_element())) {
+      const nlohmann::json op = {{"op", "setParagraphList"},
+                                 {"id", paragraph.identifier()},
+                                 {"from", nullptr},
+                                 {"list", nullptr}};
+      ops.insert(ops.begin(), op);
+    }
+    EditReplay replay(document);
+    const nlohmann::json result = replay.apply(envelope(ops));
+    EXPECT_NE(listed(document), before);
+    replay.apply(envelope(result.at("inverse")));
+    EXPECT_EQ(listed(document), before);
+
+    ops.push_back({{"op", "unknown"}});
+    EXPECT_THROW(replay.apply(envelope(ops)), std::invalid_argument);
+    EXPECT_EQ(listed(document), before);
+  }
+}
+
+TEST(EditReplay, a_split_is_made_again_beside_a_list_change) {
+  const nlohmann::json bullets = {{"type", "unordered"}, {"level", 0}};
+  for (const auto &open_document :
+       {nested_list_document, nested_markdown_list_document}) {
+    for (std::size_t i = 0; i < 64; ++i) {
+      const std::size_t changed = i % 4;
+      const std::size_t split = i / 4 % 4;
+      const Document document = open_document();
+      const std::vector<Paragraph> items =
+          all_paragraphs(document.root_element());
+      const nlohmann::json change = {
+          {"op", "setParagraphList"},
+          {"id", items[changed].identifier()},
+          {"from", nullptr},
+          {"list", i / 16 % 2 == 0 ? nlohmann::json(nullptr) : bullets}};
+      const nlohmann::json cut = {{"op", "splitParagraph"},
+                                  {"paragraph", items[split].identifier()},
+                                  {"id", "0:1"}};
+      const bool change_first = i / 32 == 0;
+      const nlohmann::json first = change_first ? change : cut;
+      const nlohmann::json second = change_first ? cut : change;
+      SCOPED_TRACE(first.dump() + second.dump());
+
+      EditReplay replay(document);
+      const std::vector<std::string> before = listed(document);
+      const nlohmann::json undo_first =
+          replay.apply(envelope({first})).at("inverse");
+      const nlohmann::json undo_second =
+          replay.apply(envelope({second})).at("inverse");
+      const std::vector<std::string> after = listed(document);
+
+      replay.apply(envelope(undo_second));
+      replay.apply(envelope(undo_first));
+      EXPECT_EQ(listed(document), before);
+      replay.apply(envelope({first}));
+      replay.apply(envelope({second}));
+      EXPECT_EQ(listed(document), after);
+      if (document.file_type() == FileType::opendocument_text) {
+        EXPECT_EQ(
+            listed(
+                open(document.save_to_memory()).as_document_file().document()),
+            after);
+      }
+    }
+  }
+}
+
+TEST(EditReplay, a_paragraph_added_to_an_item_comes_back_after_a_list_change) {
+  const Document document = nested_list_document();
+  const ElementIdentifier item =
+      all_paragraphs(document.root_element())[1].identifier();
+  EditReplay replay(document);
+  const auto change = [&](const nlohmann::json &list) {
+    return envelope({{{"op", "setParagraphList"},
+                      {"id", item},
+                      {"from", nullptr},
+                      {"list", list}}});
+  };
+  const nlohmann::json top = {{"type", "ordered"}, {"level", 0}};
+
+  const nlohmann::json undo_change = replay.apply(change(top)).at("inverse");
+  const nlohmann::json undo_insert =
+      replay
+          .apply(envelope(
+              {{{"op", "insertParagraph"}, {"after", item}, {"id", "0:1"}},
+               {{"op", "insertRun"},
+                {"parent", "0:1"},
+                {"text", "x"},
+                {"id", "0:2"}}}))
+          .at("inverse");
+  replay.apply(envelope(undo_insert));
+  replay.apply(envelope(undo_change));
+  replay.apply(change(top));
+  replay.apply(envelope({{{"op", "restoreElement"}, {"id", "0:1"}},
+                         {{"op", "restoreElement"}, {"id", "0:2"}}}));
+
+  std::string saved;
+  for (const Paragraph &paragraph :
+       all_paragraphs(open(document.save_to_memory())
+                          .as_document_file()
+                          .document()
+                          .root_element())) {
+    saved += text_of(paragraph);
+  }
+  EXPECT_EQ(saved, "abxcd");
+}
+
+TEST(EditReplay, a_run_comes_back_into_a_span_a_split_cut) {
+  const std::string source =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document office:mimetype=")"
+      R"(application/vnd.oasis.opendocument.text">)"
+      R"(<office:body><office:text>)"
+      R"(<text:p><text:span>a<text:line-break/>b</text:span></text:p>)"
+      R"(</office:text></office:body></office:document>)";
+  const Document document =
+      open(File::from_memory(source)).as_document_file().document();
+  const ElementIdentifier first = paragraph_id(document, 0);
+  const ElementIdentifier a = run_id(document, 0, 0);
+  const Element line_break = runs(document.root_element())[0].next_sibling();
+  ASSERT_EQ(line_break.type(), ElementType::line_break);
+  EditReplay replay(document);
+
+  const nlohmann::json undo =
+      replay
+          .apply(envelope(
+              {{{"op", "removeElement"}, {"id", line_break.identifier()}},
+               {{"op", "splitParagraph"},
+                {"paragraph", first},
+                {"after", a},
+                {"id", "0:1"}}}))
+          .at("inverse");
+  ASSERT_EQ(texts(document), (std::vector<std::string>{"a", "b"}));
+  replay.apply(envelope(undo));
+
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"ab"}));
+  EXPECT_EQ(document.element_by_id(a).next_sibling().type(),
+            ElementType::line_break);
 }
 
 TEST(EditReplay, a_paragraph_loses_its_indents_and_gets_them_back) {

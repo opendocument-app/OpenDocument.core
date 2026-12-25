@@ -14,11 +14,11 @@
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
-#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -187,8 +187,10 @@ void check_same_keys(const nlohmann::json &style, const nlohmann::json &from) {
 /// One envelope, applied op by op.
 class Replay final {
 public:
-  Replay(const Document &document, abstract::CreatedNames &created)
-      : m_document{&document}, m_created{&created} {}
+  Replay(const Document &document, abstract::CreatedNames &created,
+         EditReplay::MergedLists &merged_lists)
+      : m_document{&document}, m_created{&created},
+        m_merged_lists{&merged_lists} {}
 
   /// Applies @p op, and answers its inverse, or nothing for an op that has
   /// none.
@@ -304,6 +306,7 @@ public:
 private:
   const Document *m_document{nullptr};
   abstract::CreatedNames *m_created{nullptr};
+  EditReplay::MergedLists *m_merged_lists{nullptr};
   std::vector<std::string> m_names;
 
   /// The id @p value names: a number the page wrote, or a created id.
@@ -542,8 +545,19 @@ private:
       next_id = m_document->split_paragraph(paragraph, after).identifier();
       mint(name, next_id);
     } else {
-      next_id = m_document->unmerge_paragraph(paragraph, after, id_of(id))
-                    .identifier();
+      const Paragraph next =
+          m_document->unmerge_paragraph(paragraph, after, id_of(id));
+      next_id = next.identifier();
+      // one whose place was gone is not back in its list yet
+      if (const auto entry = m_merged_lists->find(next_id);
+          entry != std::end(*m_merged_lists)) {
+        const nlohmann::json list = entry->second.has_value()
+                                        ? *entry->second
+                                        : paragraph_list_json(paragraph);
+        if (list != paragraph_list_json(next)) {
+          set_list(next, parse_paragraph_list(list));
+        }
+      }
     }
     return {{"op", "mergeParagraph"},
             {"paragraph", paragraph.identifier()},
@@ -562,7 +576,15 @@ private:
     for (const Element child : paragraph.children()) {
       last = child;
     }
+    const nlohmann::json into_list = paragraph_list_json(paragraph);
+    nlohmann::json list;
+    if (const Paragraph removed = next.as_paragraph()) {
+      list = paragraph_list_json(removed);
+    }
     m_document->merge_paragraph_with_next(paragraph);
+    m_merged_lists->insert_or_assign(
+        next.identifier(),
+        into_list == list ? std::nullopt : std::optional(std::move(list)));
     nlohmann::json inverse = {{"op", "splitParagraph"},
                               {"paragraph", paragraph.identifier()},
                               {"id", next.identifier()}};
@@ -661,19 +683,22 @@ private:
             {"box", op.at("from")}};
   }
 
+  static void set_list(const Paragraph &paragraph,
+                       const std::optional<ParagraphList> &list) {
+    if (list.has_value()) {
+      paragraph.set_list(*list);
+    } else {
+      paragraph.remove_list();
+    }
+  }
+
   /// The inverse states what the document resolved, a style the op left out
   /// among it, so that it takes back exactly this.
   nlohmann::json set_paragraph_list(const nlohmann::json &op) const {
     const Paragraph paragraph = paragraph_of(op, "id");
     std::ignore = parse_paragraph_list(op.at("from"));
     const nlohmann::json before = paragraph_list_json(paragraph);
-    if (const std::optional<ParagraphList> list =
-            parse_paragraph_list(op.at("list"));
-        list.has_value()) {
-      paragraph.set_list(*list);
-    } else {
-      paragraph.remove_list();
-    }
+    set_list(paragraph, parse_paragraph_list(op.at("list")));
     return {{"op", "setParagraphList"},
             {"id", paragraph.identifier()},
             {"from", paragraph_list_json(paragraph)},
@@ -1099,6 +1124,46 @@ private:
       std::size_t{10} * 1024 * 1024 / 3 * 4;
 };
 
+/// Numbers what is under @p element in the order of the document.
+void number_elements(const Element &element,
+                     std::unordered_map<ElementIdentifier, std::size_t> &out) {
+  for (const Element child : element.children()) {
+    out.emplace(child.identifier(), out.size());
+    number_elements(child, out);
+  }
+}
+
+/// @p inverses, one per op, in the order that takes the ops back: last first,
+/// but list changes side by side in the order of @p document, as an item goes
+/// in below the one before it.
+std::vector<nlohmann::json> taking_back(std::vector<nlohmann::json> inverses,
+                                        const Document &document) {
+  std::unordered_map<ElementIdentifier, std::size_t> order;
+  std::ranges::reverse(inverses);
+  for (auto begin = std::begin(inverses); begin != std::end(inverses);) {
+    auto end = begin;
+    while (end != std::end(inverses) && end->at("op") == "setParagraphList" &&
+           std::none_of(begin, end, [&](const nlohmann::json &op) {
+             return op.at("id") == end->at("id");
+           })) {
+      ++end;
+    }
+    std::reverse(begin, end);
+    if (end - begin > 1) {
+      if (order.empty()) {
+        number_elements(document.root_element(), order);
+      }
+      // one removed since has no place, and stays ahead of the others
+      std::ranges::stable_sort(begin, end, {}, [&](const nlohmann::json &op) {
+        const auto entry = order.find(op.at("id").get<ElementIdentifier>());
+        return entry != std::end(order) ? entry->second : 0;
+      });
+    }
+    begin = end == begin ? std::next(begin) : end;
+  }
+  return inverses;
+}
+
 nlohmann::json list_level_json(const ListLevel &level) {
   return {{"format", list_number_format_name(level.format())},
           {"label", level.label()},
@@ -1120,7 +1185,7 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
     throw std::invalid_argument("edit operations must be an array");
   }
 
-  Replay replay(m_document, *m_created);
+  Replay replay(m_document, *m_created, m_merged_lists);
   std::vector<nlohmann::json> inverses;
   bool irreversible = false;
   try {
@@ -1142,11 +1207,12 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
       }
     }
   } catch (const std::exception &error) {
-    // what the ops did is taken back in reverse; a failed take-back, or an op
-    // without an inverse, leaves the document changed
-    Replay rollback(m_document, *m_created);
+    // a failed take-back, or an op without an inverse, leaves the document
+    // changed
+    Replay rollback(m_document, *m_created, m_merged_lists);
     bool restored = !irreversible;
-    for (const nlohmann::json &inverse : std::ranges::reverse_view(inverses)) {
+    for (const nlohmann::json &inverse :
+         taking_back(std::move(inverses), m_document)) {
       try {
         std::ignore = rollback.apply(inverse);
       } catch (const std::exception &) {
@@ -1171,7 +1237,7 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   nlohmann::json inverse = nullptr;
   if (!irreversible) {
     inverse = nlohmann::json::array();
-    for (nlohmann::json &op : std::ranges::reverse_view(inverses)) {
+    for (nlohmann::json &op : taking_back(std::move(inverses), m_document)) {
       inverse.push_back(std::move(op));
     }
   }

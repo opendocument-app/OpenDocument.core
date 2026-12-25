@@ -75,7 +75,7 @@ TEST(OdfSheetWrite, a_cleared_cell_states_nothing) {
   sheet.clear_cell(0, 0);
 
   const CellValue value = sheet.cell(0, 0).value();
-  EXPECT_EQ(value.type(), ValueType::string); // no `office:value-type` left
+  EXPECT_EQ(value.type(), ValueType::unknown);
   EXPECT_FALSE(value.has_number());
   EXPECT_EQ(sheet.cell(0, 0).value().text(), "");
 }

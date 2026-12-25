@@ -4,13 +4,17 @@
 #include <odr/document_element.hpp>
 #include <odr/exceptions.hpp>
 
+#include <odr/internal/common/element_registry.hpp>
+
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <pugixml.hpp>
@@ -145,30 +149,24 @@ public:
       throw std::invalid_argument("element " + std::to_string(element_id) +
                                   " has not been removed");
     }
-    m_registry->unpark(root_id);
-    const pugi::xml_node marker = m_registry->parked_markers().at(root_id);
-    m_registry->parked_markers().erase(root_id);
-    const NodeSpan span = node_span(root_id);
-    // the parking holds removed spans one after another, so the span is read
-    // out before any of it moves
-    std::vector<pugi::xml_node> nodes;
-    for (pugi::xml_node node = span.first;; node = node.next_sibling()) {
-      nodes.push_back(node);
-      if (node == span.last) {
-        break;
-      }
+    const internal::ParkedPlace place = m_registry->unpark(root_id);
+    pugi::xml_node at = m_registry->parked_markers().at(root_id);
+    pugi::xml_node parent = at.parent();
+    if (!place.exact || !is_between_(at, place, root_id)) {
+      const bool ahead = place.next_id != null_element_id;
+      const NodeSpan span =
+          node_span(ahead ? place.next_id : place.previous_id);
+      at = ahead ? span.first : span.last.next_sibling();
+      parent = span.first.parent();
     }
-    pugi::xml_node parent = marker.parent();
-    for (const pugi::xml_node node : nodes) {
-      parent.insert_move_before(node, marker);
-    }
-    parent.remove_child(marker);
+    move_parked_(root_id, at, parent);
     return root_id;
   }
 
   /// Undoes @ref merge: puts back @p next_id, the element the merge removed,
   /// with the list items and lists it emptied, and moves everything after
-  /// @p after_id into it, splitting as @ref split does.
+  /// @p after_id into it, splitting as @ref split does. Where a list change
+  /// took its place away it goes in as the copy a split makes would.
   void unmerge(const ElementIdentifier element_id,
                const ElementIdentifier after_id,
                const ElementIdentifier next_id) const {
@@ -180,30 +178,26 @@ public:
     if (m_registry->parked_type(next_id) != ElementType::paragraph) {
       throw std::invalid_argument("TreeEditor::unmerge: not a paragraph");
     }
-    // the outermost first: each is linked back into the one before
-    std::vector<ElementIdentifier> holders;
-    for (ElementIdentifier holder_id = m_registry->parked_parent(next_id);
-         holder_id != null_element_id &&
-         m_registry->parked_root(holder_id) == holder_id;
-         holder_id = m_registry->parked_parent(holder_id)) {
-      holders.push_back(holder_id);
-    }
-    for (const ElementIdentifier holder_id : holders | std::views::reverse) {
-      restore_holder_(holder_id);
-    }
-    static_cast<void>(restore(next_id));
-    if (next_across_lists(element_id) != m_registry->resolve_id(next_id)) {
-      const ElementIdentifier holder_id =
-          m_registry->element_at(next_id).parent_id;
-      remove_(next_id);
-      remove_emptied_(holder_id);
-      throw std::invalid_argument(
-          "TreeEditor::unmerge: the removed element did not follow");
+    const ElementIdentifier cut_id =
+        m_registry->unmerge_cut(element_id, after_id, next_id);
+    const bool merged = m_registry->is_merged_into(next_id, element_id);
+    const bool in_place = restore_following_(next_id, element_id, merged);
+    if (!in_place) {
+      const pugi::xml_node after = node_span(element_id).last;
+      m_registry->unpark_after(next_id, element_id);
+      move_parked_(m_registry->resolve_id(next_id), after.next_sibling(),
+                   after.parent());
     }
     const std::vector<pugi::xml_node> trailing =
-        drop_edges_(next_id, element_id, after_id);
-    static_cast<void>(split_(element_id, after_id, next_id));
+        drop_edges_(next_id, element_id, cut_id);
+    static_cast<void>(split_(element_id, cut_id, next_id));
     move_behind_(trailing, next_id);
+    if (const ElementIdentifier item_id =
+            m_registry->element_at(element_id).parent_id;
+        !in_place &&
+        m_registry->element_at(item_id).type == ElementType::list_item) {
+      static_cast<void>(split(item_id, element_id));
+    }
   }
 
   /// Splits @p element_id after @p after_id - one of its descendants, or null
@@ -267,10 +261,12 @@ public:
     }
     require_owned_node_(element_id, true);
     require_owned_node_(next_id, true);
+    std::vector<ElementIdentifier> children = m_registry->children_of(next_id);
     move_content_(next_id, element_id);
     const ElementIdentifier holder_id =
         m_registry->element_at(next_id).parent_id;
     remove_(next_id);
+    m_registry->note_merged(next_id, element_id, std::move(children));
     remove_emptied_(holder_id);
   }
 
@@ -360,6 +356,103 @@ private:
         span.first.parent().insert_child_before(pugi::node_pcdata, span.first));
     m_registry->park(element_id);
     move_nodes(span, parking_of(span.first));
+  }
+
+  /// Whether @p marker, of @p element_id, is still between the siblings
+  /// @p place names: it does not go along where a list change moves them.
+  [[nodiscard]] bool is_between_(const pugi::xml_node marker,
+                                 const internal::ParkedPlace &place,
+                                 const ElementIdentifier element_id) const {
+    if (place.previous_id == null_element_id &&
+        place.next_id == null_element_id) {
+      return true;
+    }
+    if (is_parked_(marker)) {
+      return false;
+    }
+    const pugi::xml_node previous = place.previous_id != null_element_id
+                                        ? node_span(place.previous_id).last
+                                        : pugi::xml_node();
+    const pugi::xml_node next = place.next_id != null_element_id
+                                    ? node_span(place.next_id).first
+                                    : pugi::xml_node();
+    if (previous.parent() == marker.parent()) {
+      pugi::xml_node at = previous.next_sibling();
+      while (at && at != next && at != marker) {
+        at = at.next_sibling();
+      }
+      return at == marker;
+    }
+    if (next.parent() == marker.parent()) {
+      pugi::xml_node at = next.previous_sibling();
+      while (at && at != marker) {
+        at = at.previous_sibling();
+      }
+      return at == marker;
+    }
+    // text may sit in wrappers the registry does not know
+    return m_registry->element_at(element_id).type != ElementType::list_item;
+  }
+
+  /// Moves the parked nodes of @p element_id before @p at, at the end of
+  /// @p parent where that is null, and drops their marker.
+  void move_parked_(const ElementIdentifier element_id, const pugi::xml_node at,
+                    pugi::xml_node parent) const {
+    const NodeSpan span = node_span(element_id);
+    // the parking holds removed spans one after another, so the span is read
+    // out before any of it moves
+    std::vector<pugi::xml_node> nodes;
+    for (pugi::xml_node node = span.first;; node = node.next_sibling()) {
+      nodes.push_back(node);
+      if (node == span.last) {
+        break;
+      }
+    }
+    for (const pugi::xml_node node : nodes) {
+      if (at) {
+        parent.insert_move_before(node, at);
+      } else {
+        parent.append_move(node);
+      }
+    }
+    const pugi::xml_node marker = m_registry->parked_markers().at(element_id);
+    m_registry->parked_markers().erase(element_id);
+    marker.parent().remove_child(marker);
+  }
+
+  /// Puts the merged away @p next_id back where it was, with what held it,
+  /// and answers whether it could, as it cannot once its place is gone or no
+  /// longer follows @p element_id.
+  /// @throws std::invalid_argument instead unless @p may_fail.
+  [[nodiscard]] bool restore_following_(const ElementIdentifier next_id,
+                                        const ElementIdentifier element_id,
+                                        const bool may_fail) const {
+    const std::optional<std::vector<ElementIdentifier>> holders =
+        m_registry->parked_holders(next_id);
+    if (!holders.has_value()) {
+      if (!may_fail) {
+        throw std::invalid_argument(
+            "TreeEditor::unmerge: where the removed element sat is gone");
+      }
+      return false;
+    }
+    // the outermost first: each is linked back into the one before
+    for (const ElementIdentifier holder_id : *holders | std::views::reverse) {
+      restore_holder_(holder_id);
+    }
+    static_cast<void>(restore(next_id));
+    if (next_across_lists(element_id) == m_registry->resolve_id(next_id)) {
+      return true;
+    }
+    const ElementIdentifier holder_id =
+        m_registry->element_at(next_id).parent_id;
+    remove_(next_id);
+    remove_emptied_(holder_id);
+    if (!may_fail) {
+      throw std::invalid_argument(
+          "TreeEditor::unmerge: the removed element did not follow");
+    }
+    return false;
   }
 
   [[nodiscard]] bool is_list_(const ElementIdentifier element_id) const {

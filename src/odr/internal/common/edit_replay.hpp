@@ -5,10 +5,12 @@
 #include <odr/internal/abstract/document.hpp>
 
 #include <memory>
+#include <optional>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
 
-#include <nlohmann/json_fwd.hpp>
+#include <nlohmann/json.hpp>
 
 namespace odr {
 struct Color;
@@ -64,6 +66,11 @@ nlohmann::json list_label_json(const ListLabel &label);
 /// nameable by later ones.
 class EditReplay final {
 public:
+  /// The list of each paragraph a merge removed, null where that was the one
+  /// of the paragraph it went into.
+  using MergedLists =
+      std::unordered_map<ElementIdentifier, std::optional<nlohmann::json>>;
+
   /// Keeps the ids it creates in @p created, which may hold earlier ones.
   explicit EditReplay(Document document,
                       std::shared_ptr<abstract::CreatedNames> created =
@@ -80,6 +87,7 @@ public:
 private:
   Document m_document;
   std::shared_ptr<abstract::CreatedNames> m_created;
+  MergedLists m_merged_lists;
 };
 
 } // namespace odr::internal

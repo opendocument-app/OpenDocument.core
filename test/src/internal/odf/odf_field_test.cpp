@@ -235,8 +235,9 @@ TEST(OdfField, a_field_survives_a_merge_a_split_and_a_save) {
       merged_paragraph.as_paragraph(), merged_paragraph.first_child());
   EXPECT_EQ(text_under(second), "5");
   const std::string saved(merged.save_to_memory().memory_data().value());
-  EXPECT_NE(saved.find(R"(<text:p>onePage </text:p><text:p>)"
-                       R"(<text:page-count>5</text:page-count>)"
-                       R"(<text:variable-set text:name="v")"),
-            std::string::npos);
+  const std::string expected =
+      R"(<text:p>onePage<text:s text:c="1"/></text:p><text:p>)"
+      R"(<text:page-count>5</text:page-count>)"
+      R"(<text:variable-set text:name="v")";
+  EXPECT_NE(saved.find(expected), std::string::npos);
 }

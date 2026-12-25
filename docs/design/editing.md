@@ -72,7 +72,9 @@ by core when a later op of its envelope fails, and by a collaborating page
 not carry the removed payload: core keeps the removed element, and
 `restoreElement` brings it back under its ids. Core checks the old value
 where the model states it exactly, the text of a run, and refuses a
-mismatch. Persistent change tracking still belongs to
+mismatch. Ops are taken back last first, but neighbouring `setParagraphList`
+in document order: an item goes in below the one before it.
+Persistent change tracking still belongs to
 `<text:tracked-changes>`, `w:ins` and `w:del`.
 
 ### 7. Core validates and rolls back

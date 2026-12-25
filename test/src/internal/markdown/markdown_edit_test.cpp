@@ -407,6 +407,21 @@ TEST(MarkdownEdit, an_item_goes_a_level_down_and_up) {
   EXPECT_EQ(saved(doc), "- a\n- b\n- c\n");
 }
 
+TEST(MarkdownEdit, an_item_goes_back_into_a_list_of_the_other_kind) {
+  const std::string markdown = "1. a\n   - b\n   - c\n2. d\n";
+  const Document doc = document(markdown);
+  EditReplay replay(doc);
+  nlohmann::json ops = nlohmann::json::array();
+  for (const ElementIdentifier id : paragraphs(doc)) {
+    ops.push_back(set_list(id, nullptr, list_of("unordered", 0)));
+  }
+  const nlohmann::json result = replay.apply(envelope(ops));
+  EXPECT_EQ(saved(doc), "- a\n- b\n- c\n- d\n");
+
+  replay.apply(envelope(result.at("inverse")));
+  EXPECT_EQ(saved(doc), markdown);
+}
+
 TEST(MarkdownEdit, a_level_needs_an_item_above) {
   const Document doc = document("- a\n- b\n");
   EditReplay replay(doc);
@@ -484,6 +499,32 @@ TEST(MarkdownEdit, a_list_starts_again_where_it_is_cut) {
   EXPECT_EQ(saved(doc), "1. a\n2. b\n");
 }
 
+TEST(MarkdownEdit, white_space_markdown_drops_is_kept) {
+  const auto reopened = [](const std::string &markdown, const std::size_t run,
+                           const std::string &text) {
+    const Document doc = document(markdown);
+    doc.element_by_id(runs(doc).at(run)).as_text().set_content(text);
+    const Document again = document(saved(doc));
+    std::string result;
+    for (const ElementIdentifier id : runs(again)) {
+      result += again.element_by_id(id).as_text().content() + "|";
+    }
+    return result;
+  };
+
+  EXPECT_EQ(reopened("a\n", 0, "\ta"), "\ta|");
+  EXPECT_EQ(reopened("a\n", 0, "    a"), "    a|");
+  EXPECT_EQ(reopened("a\n", 0, "\t- a"), "\t- a|");
+  EXPECT_EQ(reopened("a\n", 0, "a\tb"), "a\tb|");
+  EXPECT_EQ(reopened("- a\n- b\n", 1, "\tb"), "a|\tb|");
+  EXPECT_EQ(reopened("a **b** c\n", 1, "\tb"), "a \t|b| c|");
+  EXPECT_EQ(reopened("a\\\nb\n", 1, "  b"), "a|  b|");
+  EXPECT_EQ(reopened("# a\n", 0, "\ta"), "\ta|");
+  EXPECT_EQ(reopened("| a |\n|---|\n| b |\n", 1, "\tb"), "a|\tb|");
+  EXPECT_EQ(reopened("x `a` b\n", 2, "\tb"), "x |a|\tb|");
+  EXPECT_EQ(reopened("a\n", 0, "www.example.com\tb"), "www.example.com\tb|");
+}
+
 TEST(MarkdownEdit, a_list_in_a_table_cell_is_refused) {
   const Document doc = document("| a |\n|---|\n| b |\n");
   EditReplay replay(doc);
@@ -555,6 +596,29 @@ TEST(MarkdownEdit, a_merge_passes_an_item_a_removal_left_empty) {
   replay.apply(envelope(removed.at("inverse")));
   EXPECT_EQ(paragraphs(doc), ids);
   EXPECT_EQ(saved(doc), markdown);
+}
+
+TEST(MarkdownEdit, a_deletion_across_paragraphs_puts_every_run_back) {
+  const Document doc = document("a **b** c\n\n**d** e\n");
+  const std::vector<ElementIdentifier> run = runs(doc);
+  const std::vector<ElementIdentifier> paragraph = paragraphs(doc);
+  EditReplay replay(doc);
+
+  replay.apply(envelope({{{"op", "removeElement"}, {"id", run[1]}},
+                         {{"op", "removeElement"}, {"id", run[2]}},
+                         {{"op", "removeElement"}, {"id", run[3]}},
+                         {{"op", "mergeParagraph"},
+                          {"paragraph", paragraph[0]},
+                          {"next", paragraph[1]}}}));
+  replay.apply(envelope({{{"op", "splitParagraph"},
+                          {"paragraph", paragraph[0]},
+                          {"after", run[0]},
+                          {"id", paragraph[1]}},
+                         {{"op", "restoreElement"}, {"id", run[3]}},
+                         {{"op", "restoreElement"}, {"id", run[2]}},
+                         {{"op", "restoreElement"}, {"id", run[1]}}}));
+
+  EXPECT_EQ(saved(doc), "a **b** c\n\n**d** e\n");
 }
 
 TEST(MarkdownEdit, unmerge_refuses_a_removed_table) {

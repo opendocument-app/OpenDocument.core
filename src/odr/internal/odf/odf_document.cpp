@@ -845,7 +845,13 @@ ValueType value_type_of(const pugi::xml_node node) {
   if (std::strcmp("time", value_type) == 0) {
     return ValueType::time;
   }
-  if (*value_type == '\0' && !node.first_child()) {
+  // a comment and a drawing hang on the cell and are no value of it
+  if (*value_type == '\0' &&
+      std::ranges::none_of(node.children(), [](const pugi::xml_node child) {
+        const std::string_view name = child.name();
+        return child.type() == pugi::node_element &&
+               name != "office:annotation" && !name.starts_with("draw:");
+      })) {
     return ValueType::unknown;
   }
   return ValueType::string;
@@ -1034,19 +1040,37 @@ NodeSpan write_text_nodes(pugi::xml_node parent, const pugi::xml_node before,
     return track(before ? parent.insert_child_before(name, before)
                         : parent.append_child(name));
   };
+  const auto insert_spaces = [&](const std::size_t count) {
+    insert_named("text:s").append_attribute("text:c").set_value(count);
+  };
 
   for (const xml::StringToken &token : xml::tokenize_text(text)) {
     switch (token.type) {
     case xml::StringToken::Type::none:
       break;
     case xml::StringToken::Type::string: {
-      auto text_node = insert(pugi::xml_node_type::node_pcdata);
-      text_node.text().set(token.string.c_str());
+      // [ODF 1.2] 6.1.2: a space beside a tab, a break or the end of a
+      // paragraph is white space a reader may drop
+      const std::string_view string = token.string;
+      const bool leading = string.starts_with(' ');
+      const bool trailing = string.size() > 1 && string.ends_with(' ');
+      if (leading) {
+        insert_spaces(1);
+      }
+      if (const std::string_view inner =
+              string.substr(leading, string.size() - leading - trailing);
+          !inner.empty()) {
+        insert(pugi::xml_node_type::node_pcdata)
+            .text()
+            .set(std::string(inner).c_str());
+      }
+      if (trailing) {
+        insert_spaces(1);
+      }
     } break;
-    case xml::StringToken::Type::spaces: {
-      auto space_node = insert_named("text:s");
-      space_node.prepend_attribute("text:c").set_value(token.string.size());
-    } break;
+    case xml::StringToken::Type::spaces:
+      insert_spaces(token.string.size());
+      break;
     case xml::StringToken::Type::tabs: {
       for (std::size_t i = 0; i < token.string.size(); ++i) {
         insert_named("text:tab");
@@ -1485,9 +1509,8 @@ public:
       throw UnsupportedOperation(); // `writable` refused it above
     }
 
-    // a formula without a result states none, not an empty one
-    if (value.has_formula() && value.type() == ValueType::unknown &&
-        !value.has_text()) {
+    // an empty `text:p` is an empty text, not nothing
+    if (value.type() == ValueType::unknown && !value.has_text()) {
       drop_cell_result(
           *m_registry->sheet_element_at(element_id).cell(column, row));
     }
@@ -2562,6 +2585,8 @@ public:
       copy.remove_attribute("xml:id");
       m_document->renumber_lists();
     }
+    keep_spaces(element_id);
+    keep_spaces(next_id);
     return next_id;
   }
 
@@ -2573,6 +2598,7 @@ public:
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
     editor.merge(element_id, next_id);
+    keep_spaces(element_id);
     m_document->renumber_lists();
   }
 
@@ -2580,6 +2606,8 @@ public:
                          const ElementIdentifier after_id,
                          const ElementIdentifier next_id) override {
     TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
+    keep_spaces(element_id);
+    keep_spaces(next_id);
     m_document->renumber_lists();
   }
 
@@ -2793,6 +2821,14 @@ public:
   }
   void text_set_content(const ElementIdentifier element_id,
                         const std::string &text) override {
+    rewrite_run(element_id, text);
+    if (text.empty()) {
+      keep_spaces(paragraph_of(element_id));
+    }
+  }
+
+  void rewrite_run(const ElementIdentifier element_id,
+                   const std::string &text) {
     ElementRegistry::Element &element = m_registry->element_at(element_id);
     ElementRegistry::Text &text_element =
         m_registry->text_element_at(element_id);
@@ -2805,6 +2841,97 @@ public:
     text_element.last = new_span.last;
 
     xml::remove_nodes(old_span);
+  }
+
+  /// The paragraph the inline @p element_id sits in, null where in none.
+  [[nodiscard]] ElementIdentifier
+  paragraph_of(const ElementIdentifier element_id) const {
+    ElementIdentifier at_id = element_parent(element_id);
+    while (at_id != null_element_id &&
+           (element_type(at_id) == ElementType::span ||
+            element_type(at_id) == ElementType::link)) {
+      at_id = element_parent(at_id);
+    }
+    return at_id != null_element_id &&
+                   element_type(at_id) == ElementType::paragraph
+               ? at_id
+               : null_element_id;
+  }
+
+  /// The runs under @p parent_id in order, null for what is no text.
+  [[nodiscard]] std::vector<ElementIdentifier>
+  runs_of(const ElementIdentifier parent_id) const {
+    std::vector<ElementIdentifier> result;
+    for (ElementIdentifier child_id = element_first_child(parent_id);
+         child_id != null_element_id;
+         child_id = element_next_sibling(child_id)) {
+      switch (element_type(child_id)) {
+      case ElementType::text:
+        result.push_back(child_id);
+        break;
+      case ElementType::span:
+      case ElementType::link: {
+        const std::vector<ElementIdentifier> inner = runs_of(child_id);
+        result.insert(result.end(), inner.begin(), inner.end());
+      } break;
+      case ElementType::bookmark:
+        break;
+      default:
+        result.push_back(null_element_id);
+        break;
+      }
+    }
+    return result;
+  }
+
+  /// Writes as `text:s` the spaces an edit of @p paragraph_id left where
+  /// [ODF 1.2] 6.1.2 drops them: at its ends, after another space and beside
+  /// what is no text.
+  void keep_spaces(const ElementIdentifier paragraph_id) {
+    if (paragraph_id == null_element_id) {
+      return;
+    }
+    struct Run final {
+      ElementIdentifier id{null_element_id};
+      std::string text;
+    };
+    // the ends of the paragraph count as what is no text
+    std::vector<Run> runs{Run{}};
+    for (const ElementIdentifier run_id : runs_of(paragraph_id)) {
+      Run run{run_id,
+              run_id == null_element_id ? std::string() : text_content(run_id)};
+      if (run_id == null_element_id || !run.text.empty()) {
+        runs.push_back(std::move(run));
+      }
+    }
+    runs.emplace_back();
+
+    // several spaces in one text node are the layout of the file
+    const auto is_blank = [](const char c) {
+      return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+    };
+    const auto is_plain = [](const pugi::xml_node node) {
+      return node.type() == pugi::node_pcdata;
+    };
+    for (std::size_t i = 1; i + 1 < runs.size(); ++i) {
+      const auto &[run_id, text] = runs[i];
+      if (run_id == null_element_id) {
+        continue;
+      }
+      const Run &previous = runs[i - 1];
+      const bool leading =
+          text.front() == ' ' && is_plain(get_node(run_id)) &&
+          (text.size() == 1 || !is_blank(text[1])) &&
+          (previous.id == null_element_id || previous.text.back() == ' ');
+      const bool trailing =
+          text.back() == ' ' &&
+          is_plain(m_registry->text_element_at(run_id).last) &&
+          (text.size() == 1 || !is_blank(text[text.size() - 2])) &&
+          runs[i + 1].id == null_element_id;
+      if (leading || trailing) {
+        rewrite_run(run_id, text);
+      }
+    }
   }
 
   [[nodiscard]] ElementIdentifier
@@ -2832,9 +2959,12 @@ public:
   [[nodiscard]] ElementIdentifier
   text_insert_line_break(const ElementIdentifier element_id,
                          const Placement where) override {
-    return TreeEditor(*m_registry)
-        .insert_beside(element_id, where, "text:line-break",
-                       ElementType::line_break);
+    const ElementIdentifier new_id =
+        TreeEditor(*m_registry)
+            .insert_beside(element_id, where, "text:line-break",
+                           ElementType::line_break);
+    keep_spaces(paragraph_of(new_id));
+    return new_id;
   }
 
   [[nodiscard]] ElementIdentifier
@@ -2843,6 +2973,7 @@ public:
         ElementType::line_break,
         get_node(element_id).append_child("text:line-break"));
     m_registry->append_child(element_id, new_id);
+    keep_spaces(paragraph_of(new_id));
     return new_id;
   }
 
@@ -2861,6 +2992,7 @@ public:
     } else {
       m_registry->insert_sibling_before(element_id, frame_id);
     }
+    keep_spaces(paragraph_of(frame_id));
     return frame_id;
   }
 
@@ -2870,6 +3002,7 @@ public:
     const ElementIdentifier frame_id = write_character_picture_(
         get_node(element_id).append_child("draw:frame"), image);
     m_registry->append_child(element_id, frame_id);
+    keep_spaces(paragraph_of(frame_id));
     return frame_id;
   }
 
@@ -2891,6 +3024,7 @@ public:
     } else {
       m_registry->insert_sibling_before(element_id, annotation_id);
     }
+    keep_spaces(paragraph_of(annotation_id));
     return annotation_id;
   }
 
@@ -2900,6 +3034,7 @@ public:
     const ElementIdentifier annotation_id = write_annotation_(
         get_node(element_id).append_child("office:annotation"), annotation);
     m_registry->append_child(element_id, annotation_id);
+    keep_spaces(paragraph_of(annotation_id));
     return annotation_id;
   }
 
@@ -3199,7 +3334,9 @@ public:
   /// keeps naming a removed slide, which LibreOffice passes over.
   void element_remove(const ElementIdentifier element_id) override {
     const bool sheet = element_type(element_id) == ElementType::sheet;
+    const ElementIdentifier paragraph_id = paragraph_of(element_id);
     TreeEditor(*m_registry).remove(element_id);
+    keep_spaces(paragraph_id);
     if (sheet) {
       m_edits.note_moved();
     }
@@ -3222,6 +3359,7 @@ public:
       }
       m_edits.note_moved();
     }
+    keep_spaces(paragraph_of(restored_id));
     return restored_id;
   }
 

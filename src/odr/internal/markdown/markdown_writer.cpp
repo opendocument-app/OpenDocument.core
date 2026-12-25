@@ -131,9 +131,8 @@ std::string escape(const std::string_view text, const bool line_start,
   std::string result;
   std::size_t i = 0;
   if (line_start) {
-    // markdown drops the whitespace a line starts with, or reads it as code
     while (i < text.size() && is_space(text[i])) {
-      ++i;
+      result += text[i++];
     }
     if (i < text.size() && std::string_view("#>-+=").contains(text[i])) {
       result += '\\';
@@ -217,6 +216,41 @@ std::string destination(const std::string_view href) {
     result += c;
   }
   return plain ? result : result + ">";
+}
+
+/// @p text, written inline, with a character reference for each tab, and for
+/// each space at the start of a line: markdown drops those or reads code.
+std::string keep_spaces(const std::string_view text) {
+  std::string result;
+  bool line_start = true;
+  for (std::size_t i = 0; i < text.size();) {
+    std::size_t end = i + 1;
+    if (text[i] == '\\') {
+      end = std::min(i + 2, text.size());
+    } else if (text[i] == '`') {
+      // a code span holds no reference
+      end = std::min(text.find_first_not_of('`', i), text.size());
+      const std::string_view fence = text.substr(i, end - i);
+      for (std::size_t at = end; at < text.size();) {
+        const std::size_t from = std::min(text.find('`', at), text.size());
+        at = std::min(text.find_first_not_of('`', from), text.size());
+        if (at - from == fence.size()) {
+          end = at;
+          break;
+        }
+      }
+    }
+    if (text[i] == '\t') {
+      result += "&#9;";
+    } else if (text[i] == ' ' && line_start) {
+      result += "&#32;";
+    } else {
+      result += text.substr(i, end - i);
+      line_start = text[end - 1] == '\n';
+    }
+    i = end;
+  }
+  return result;
 }
 
 /// @p text on one line, as a heading or a table cell has to be: a hard break
@@ -349,7 +383,7 @@ private:
       }
       std::string result(*level, '#');
       if (!text.empty()) {
-        result += ' ' + text;
+        result += ' ' + keep_spaces(text);
       }
       return {result};
     }
@@ -358,7 +392,7 @@ private:
     while (text.ends_with("\\\n")) {
       text.resize(text.size() - 2);
     }
-    return split_lines(text);
+    return split_lines(keep_spaces(text));
   }
 
   [[nodiscard]] Lines code_block(const ElementIdentifier id) const {
@@ -514,7 +548,7 @@ private:
              child != null_element_id; child = next(child)) {
           text += (text.empty() ? "" : " ") + inline_text(child, head, false);
         }
-        line += ' ' + one_line(text) + " |";
+        line += ' ' + keep_spaces(one_line(text)) + " |";
         const std::optional<HorizontalAlign> align =
             m_registry->table_cell_element_at(cell).horizontal_align;
         rule += align == HorizontalAlign::center  ? " :---: |"
