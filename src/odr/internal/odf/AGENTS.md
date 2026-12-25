@@ -133,6 +133,7 @@ blob, or lazy per-file decryption that checks the password up front against
 the smallest encrypted file. Algorithms, key derivations and start keys are
 those of ODF 1.2 plus LibreOffice's Argon2id and AES-GCM; an unknown one
 throws. An encrypted save writes ODF 1.2 encryption (AES-256-CBC, PBKDF2).
+Parse a manifest with `read_manifest`, which settles its namespace prefix.
 
 **Fail fast on structure, tolerate content.** Registry violations, unknown
 crypto, a wrong password, and a missing `content.xml`, manifest or mimetype

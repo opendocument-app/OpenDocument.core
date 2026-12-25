@@ -23,6 +23,7 @@
 #include <odr/internal/odf/odf_element_registry.hpp>
 #include <odr/internal/odf/odf_geometry.hpp>
 #include <odr/internal/odf/odf_list.hpp>
+#include <odr/internal/odf/odf_manifest.hpp>
 #include <odr/internal/odf/odf_number_format.hpp>
 #include <odr/internal/odf/odf_parser.hpp>
 #include <odr/internal/odf/odf_sheet_references.hpp>
@@ -669,7 +670,9 @@ pugi::xml_node Document::part(const AbsPath &path) {
   if (const auto parsed = m_parts.find(path); parsed != m_parts.end()) {
     return parsed->second.document_element();
   }
-  pugi::xml_document document = xml::parse(*m_files, path);
+  pugi::xml_document document = path == Path("/META-INF/manifest.xml")
+                                    ? read_manifest(*m_files->open(path))
+                                    : xml::parse(*m_files, path);
   return m_parts.emplace(path, std::move(document))
       .first->second.document_element();
 }

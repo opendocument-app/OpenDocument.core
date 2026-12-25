@@ -11,6 +11,10 @@ namespace pugi {
 class xml_document;
 }
 
+namespace odr::internal::abstract {
+class File;
+} // namespace odr::internal::abstract
+
 namespace odr::internal::odf {
 
 enum class ChecksumType { UNKNOWN, SHA256, SHA1, SHA256_1K, SHA1_1K };
@@ -63,6 +67,10 @@ struct Manifest {
 
   [[nodiscard]] const Entry &smallest_file_entry() const;
 };
+
+/// Parses a manifest and gives its names the prefix `manifest`, whichever one
+/// the root element binds to the namespace.
+[[nodiscard]] pugi::xml_document read_manifest(const abstract::File &file);
 
 Manifest parse_manifest(const pugi::xml_document &manifest);
 

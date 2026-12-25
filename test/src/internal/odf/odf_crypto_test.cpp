@@ -93,3 +93,54 @@ TEST(OdfCrypto, a_decrypted_package_no_longer_states_its_encryption) {
   EXPECT_EQ(manifest.find("encryption-data"), std::string::npos);
   EXPECT_EQ(manifest.find("manifest:size"), std::string::npos);
 }
+
+TEST(OdfCrypto, a_manifest_with_another_prefix_is_read_and_encrypted) {
+  // a copy of @p data whose manifest binds the namespace to `ns0`
+  const auto renamed = [](const std::string &data) {
+    const auto source =
+        zip::ZipFile(std::make_shared<MemoryFile>(data)).archive();
+    const auto files = source->as_filesystem();
+    zip::ZipArchive result;
+    for (auto walker = files->file_walker(AbsPath("/")); !walker->end();
+         walker->next()) {
+      if (walker->is_directory()) {
+        continue;
+      }
+      std::string content =
+          util::stream::read(*files->open(walker->path())->stream());
+      if (walker->path() == AbsPath("/META-INF/manifest.xml")) {
+        // the urn, which holds `manifest:` too, stays
+        for (const std::string before : {"<", "</", " ", "xmlns:"}) {
+          const std::string end = before == "xmlns:" ? "=" : ":";
+          const std::string from = before + "manifest" + end;
+          for (std::size_t at = content.find(from); at != std::string::npos;
+               at = content.find(from, at)) {
+            content.replace(at, from.size(), before + "ns0" + end);
+          }
+        }
+      }
+      result.insert_file(result.end(), walker->path().rebase(AbsPath("/")),
+                         std::make_shared<MemoryFile>(std::move(content)));
+    }
+    std::ostringstream out;
+    result.save(out);
+    return out.str();
+  };
+  const auto decrypts = [](const std::string &data) {
+    const DocumentFile file = open(File::from_memory(data)).as_document_file();
+    return file.password_encrypted() &&
+           file.decrypt("secret").document().root_element();
+  };
+
+  const std::string clear =
+      renamed(std::string(create_document(FileType::opendocument_text)
+                              .save_to_memory()
+                              .memory_data()
+                              .value()));
+  ASSERT_NE(clear.size(), 0u);
+  const std::string encrypted = saved(
+      open(File::from_memory(clear)).as_document_file().document(), "secret");
+
+  EXPECT_TRUE(decrypts(encrypted));
+  EXPECT_TRUE(decrypts(renamed(encrypted)));
+}

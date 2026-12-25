@@ -5,7 +5,8 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/odf/odf_crypto.hpp>
 #include <odr/internal/odf/odf_document.hpp>
-#include <odr/internal/xml/xml_util.hpp>
+
+#include <pugixml.hpp>
 
 namespace odr::internal::abstract {
 class Document;
@@ -22,7 +23,7 @@ OpenDocumentFile::OpenDocumentFile(
       m_source{std::move(source)} {
   if (m_filesystem->exists(AbsPath("/META-INF/manifest.xml"))) {
     const pugi::xml_document manifest =
-        xml::parse(*m_filesystem, AbsPath("/META-INF/manifest.xml"));
+        read_manifest(*m_filesystem->open(AbsPath("/META-INF/manifest.xml")));
 
     m_file_meta = parse_file_meta(*m_filesystem, &manifest, false);
     m_manifest = parse_manifest(manifest);

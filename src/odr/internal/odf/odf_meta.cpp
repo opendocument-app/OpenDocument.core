@@ -7,6 +7,7 @@
 #include <odr/internal/abstract/file.hpp>
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/path.hpp>
+#include <odr/internal/odf/odf_manifest.hpp>
 #include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
@@ -127,7 +128,8 @@ FileMeta parse_file_meta(const abstract::ReadableFilesystem &filesystem,
   pugi::xml_document manifest_xml;
   if (manifest == nullptr &&
       filesystem.is_file(AbsPath("/META-INF/manifest.xml"))) {
-    manifest_xml = xml::parse(filesystem, AbsPath("/META-INF/manifest.xml"));
+    manifest_xml =
+        read_manifest(*filesystem.open(AbsPath("/META-INF/manifest.xml")));
     manifest = &manifest_xml;
   }
 

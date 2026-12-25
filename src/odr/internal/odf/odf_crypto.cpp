@@ -137,7 +137,7 @@ std::string print_manifest(const pugi::xml_document &manifest) {
 
 /// The manifest as it reads once its files are decrypted.
 std::string decrypted_manifest(const abstract::File &file) {
-  const pugi::xml_document manifest = xml::parse(file);
+  const pugi::xml_document manifest = read_manifest(file);
   for (pugi::xml_node entry :
        manifest.document_element().children("manifest:file-entry")) {
     if (entry.remove_child("manifest:encryption-data")) {
@@ -302,10 +302,10 @@ pugi::xml_node append_file_entry(pugi::xml_node manifest,
   return entry;
 }
 
-pugi::xml_document read_manifest(const zip::ZipArchive &package) {
+pugi::xml_document manifest_of(const zip::ZipArchive &package) {
   if (const auto it = package.find(RelPath(manifest_path));
       it != package.end()) {
-    return xml::parse(util::stream::read(*it->file()->stream()));
+    return read_manifest(*it->file());
   }
   pugi::xml_document result;
   pugi::xml_node manifest = result.append_child("manifest:manifest");
@@ -366,7 +366,7 @@ std::string encrypt_file(const std::string &input, const std::string &key,
 zip::ZipArchive odf::encrypt(const zip::ZipArchive &package,
                              const std::string &password) {
   const RelPath manifest_file(manifest_path);
-  pugi::xml_document manifest_xml = read_manifest(package);
+  pugi::xml_document manifest_xml = manifest_of(package);
   pugi::xml_node manifest = manifest_xml.document_element();
   std::unordered_map<std::string, pugi::xml_node> entries =
       file_entries(manifest);
