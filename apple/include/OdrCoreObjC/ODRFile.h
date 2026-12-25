@@ -499,6 +499,12 @@ NS_SWIFT_NAME(PdfFile)
 /// `odr.annotation.getAnnotations()` collects — and returns the annotated pdf.
 - (nullable NSData *)annotate:(NSString *)annotations
                         error:(NSError **)error NS_SWIFT_NAME(annotate(_:));
+/// A new pdf, without encryption, of the pages `annotations` arranges, all of
+/// them without `pages`, with its marks. Takes the payload of `annotate`, and
+/// also works where `isAnnotatable` is `NO`.
+- (nullable NSData *)exportPages:(NSString *)annotations
+                           error:(NSError **)error
+    NS_SWIFT_NAME(exportPages(_:));
 - (nullable ODRPdfFile *)decryptWithPassword:(NSString *)password
                                        error:(NSError **)error;
 /// Parses the file again, for a read-only view of its pages and objects.

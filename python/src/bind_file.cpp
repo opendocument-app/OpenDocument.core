@@ -423,6 +423,21 @@ void odr_python::bind_file(py::module_ &m) {
           },
           py::arg("annotations"),
           "Apply markup annotations and return the annotated pdf.")
+      .def(
+          "export_pages",
+          [](const odr::PdfFile &file, const std::string &annotations) {
+            std::ostringstream out;
+            {
+              // scoped as in `annotate`
+              const py::gil_scoped_release release;
+              file.export_pages(annotations, out);
+            }
+            return py::bytes(std::move(out).str());
+          },
+          py::arg("annotations"),
+          "Return a new pdf, without encryption, of the pages that "
+          "`annotations` arranges, with its marks. Also for a file that is "
+          "not annotatable.")
       .def("decrypt", &odr::PdfFile::decrypt, py::arg("password"),
            py::call_guard<py::gil_scoped_release>())
       .def("document", &odr::PdfFile::document,

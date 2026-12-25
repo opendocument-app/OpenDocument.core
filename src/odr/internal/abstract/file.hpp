@@ -168,6 +168,10 @@ public:
   /// @throws std::runtime_error when `annotatable()` is false.
   virtual void annotate(std::string_view annotations, std::ostream &out,
                         const Logger &logger) const = 0;
+  /// Write a new file of the pages `annotations` arranges, with its marks.
+  /// @throws FileEncryptedError before a decrypt.
+  virtual void export_pages(std::string_view annotations, std::ostream &out,
+                            const Logger &logger) const = 0;
 
   /// Empty without an `/Encrypt` that states `/P`.
   [[nodiscard]] virtual std::optional<PdfPermissions>

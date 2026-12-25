@@ -1,6 +1,7 @@
 package app.opendocument.core;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,6 +49,25 @@ class PdfFileTest {
       PdfFile pdfFile = file.asPdfFile();
       assertThrows(OdrException.class, () -> pdfFile.annotate("{\"version\": 3}"));
       assertThrows(OdrException.class, () -> pdfFile.annotate("not json"));
+    }
+  }
+
+  @Test
+  void exportPagesWritesANewFile() throws IOException {
+    Path pdf = TestFiles.pdfFile(tempDir);
+    Path copy = tempDir.resolve("copy.pdf");
+    try (DecodedFile file = Odr.open(pdf.toString())) {
+      PdfFile pdfFile = file.asPdfFile();
+      Files.write(
+          copy,
+          pdfFile.exportPages("{\"version\": 2, \"pages\": [{\"page\": 0}, {\"page\": 0}]}"));
+      assertThrows(
+          OdrException.class,
+          () -> pdfFile.exportPages("{\"version\": 2, \"pages\": [{\"page\": 9}]}"));
+    }
+    try (DecodedFile file = Odr.open(copy.toString());
+        PdfDocument document = file.asPdfFile().document()) {
+      assertEquals(2, document.pageCount());
     }
   }
 }

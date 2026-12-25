@@ -607,6 +607,20 @@ public:
   void annotate(std::string_view annotations, std::ostream &out,
                 const Logger &logger = Logger::null()) const;
 
+  /// Writes a new pdf of the pages @p annotations arranges, all of them where
+  /// it states no `pages`, with the marks it holds. Takes what @ref annotate
+  /// takes, and also works where @ref is_annotatable is false; the new file has
+  /// no encryption. Each page brings what it uses, layers included. A page may
+  /// be there twice. Form fields keep their look but cannot be filled, and
+  /// links to a page left out go, as do the outline and the document's scripts.
+  /// @ref permissions are the caller's to respect.
+  /// Writes as it goes, so @p out is incomplete after an exception.
+  /// @throws std::invalid_argument if @p annotations is malformed.
+  /// @throws FileEncryptedError before @ref decrypt for a file with a user
+  /// password.
+  void export_pages(std::string_view annotations, std::ostream &out,
+                    const Logger &logger = Logger::null()) const;
+
   /// A parse of its own: the page tree, and the objects as asked for.
   /// @throws FileEncryptedError before @ref decrypt for a file with a user
   /// password.

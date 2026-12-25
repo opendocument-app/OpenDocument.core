@@ -32,6 +32,16 @@ public final class PdfFile extends DecodedFile {
     return annotateNative(handle(), annotations);
   }
 
+  /**
+   * A new pdf, without encryption, of the pages {@code annotations} arranges, with its marks. Also
+   * works where {@link #isAnnotatable} is false.
+   *
+   * @param annotations the payload {@link #annotate} takes; without {@code pages}, all of them.
+   */
+  public byte[] exportPages(String annotations) {
+    return exportPagesNative(handle(), annotations);
+  }
+
   /** Parses the file again, for a read-only view of its pages and objects. */
   public PdfDocument document() {
     return new PdfDocument(documentNative(handle(), 0));
@@ -50,6 +60,8 @@ public final class PdfFile extends DecodedFile {
   private native long decryptPdfFileNative(long handle, String password);
 
   private native byte[] annotateNative(long handle, String annotations);
+
+  private native byte[] exportPagesNative(long handle, String annotations);
 
   private native boolean isAnnotatableNative(long handle);
 

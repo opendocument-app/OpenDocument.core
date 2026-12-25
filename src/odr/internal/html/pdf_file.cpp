@@ -20,6 +20,7 @@
 #include <odr/internal/html/html_service.hpp>
 #include <odr/internal/html/html_writer.hpp>
 #include <odr/internal/html/style_registry.hpp>
+#include <odr/internal/pdf/pdf_destination.hpp>
 #include <odr/internal/pdf/pdf_document.hpp>
 #include <odr/internal/pdf/pdf_document_element.hpp>
 #include <odr/internal/pdf/pdf_document_parser.hpp>
@@ -119,105 +120,33 @@ struct LinkOut {
 /// to drop the link (target page not rendered).
 using PageHref = std::function<std::string(std::size_t)>;
 
-/// Resolves a link annotation's destination to a page index, via the catalog's
-/// named-destination tables (ISO 32000-1 12.3.2.3).
+/// Resolves a link annotation's destination to a page index.
 struct LinkResolver {
-  pdf::DocumentParser &parser;
+  pdf::DocumentParser *parser{nullptr};
+  pdf::Destinations destinations;
   std::map<pdf::ObjectReference, std::size_t> page_index;
-  std::map<std::string, pdf::Object> named_dests; ///< name -> raw dest value
 
-  /// A destination (a name/string, a `[page …]` array, or a dict with `/D`)
-  /// to its target page index, if it resolves to a known page.
-  [[nodiscard]] std::optional<std::size_t> resolve_dest_page(pdf::Object dest) {
-    dest = parser.resolve_object_copy(std::move(dest));
-    if (dest.is_string() || dest.is_name()) {
-      const std::string name =
-          dest.is_string() ? dest.as_string() : dest.as_name();
-      const auto it = named_dests.find(name);
-      if (it == named_dests.end()) {
-        return std::nullopt;
-      }
-      dest = parser.resolve_object_copy(it->second);
-    }
-    if (dest.is_dictionary() && dest.as_dictionary().has_value("D")) {
-      dest = parser.resolve_object_copy(dest.as_dictionary().get("D"));
-    }
-    if (!dest.is_array() || dest.as_array().empty()) {
+  [[nodiscard]] std::optional<std::size_t>
+  resolve_dest_page(const pdf::Object &dest) const {
+    const std::optional<pdf::Array> resolved = destinations.resolve(dest);
+    if (!resolved.has_value()) {
       return std::nullopt;
     }
-    const pdf::Object &target = dest.as_array()[0];
-    if (!target.is_reference()) {
-      return std::nullopt;
-    }
-    const auto it = page_index.find(target.as_reference());
+    const auto it = page_index.find((*resolved)[0].as_reference());
     return it != page_index.end() ? std::optional<std::size_t>(it->second)
                                   : std::nullopt;
   }
 };
 
-/// Walk a destination name tree (`Names` leaf pairs, `Kids` intermediates),
-/// depth-guarded, collecting `name -> dest` into `out`.
-void collect_dest_name_tree(pdf::DocumentParser &parser,
-                            const pdf::Object &node_ref,
-                            std::map<std::string, pdf::Object> &out,
-                            const int depth) {
-  if (depth > 50) {
-    return;
-  }
-  const pdf::Object node = parser.resolve_object_copy(node_ref);
-  if (!node.is_dictionary()) {
-    return;
-  }
-  const pdf::Dictionary &dictionary = node.as_dictionary();
-  if (dictionary.has_value("Names")) {
-    const pdf::Array names =
-        parser.resolve_object_copy(dictionary.get("Names")).as_array();
-    for (std::size_t i = 0; i + 1 < names.size(); i += 2) {
-      const pdf::Object key = parser.resolve_object_copy(names[i]);
-      if (key.is_string()) {
-        out.emplace(key.as_string(), names[i + 1]);
-      }
-    }
-  }
-  if (dictionary.has_value("Kids")) {
-    const pdf::Array kids =
-        parser.resolve_object_copy(dictionary.get("Kids")).as_array();
-    for (const pdf::Object &kid : kids) {
-      collect_dest_name_tree(parser, kid, out, depth + 1);
-    }
-  }
-}
-
-/// Build the link resolver once per document: the page-index map and the
-/// catalog's named destinations.
+/// Build the link resolver once per document.
 LinkResolver build_link_resolver(pdf::DocumentParser &parser,
                                  const pdf::Document &document,
                                  const std::span<pdf::Page *const> pages) {
-  LinkResolver resolver{parser, {}, {}};
+  LinkResolver resolver{&parser, pdf::Destinations(parser, document), {}};
   for (std::size_t i = 0; i < pages.size(); ++i) {
     // a page written into /Kids has no object a link could name
     if (pages[i]->object_reference.id != 0) {
       resolver.page_index.emplace(pages[i]->object_reference, i);
-    }
-  }
-  if (document.catalog != nullptr && document.catalog->object.is_dictionary()) {
-    const pdf::Dictionary &catalog = document.catalog->object.as_dictionary();
-    if (catalog.has_value("Dests")) {
-      const pdf::Object dests =
-          parser.resolve_object_copy(catalog.get("Dests"));
-      if (dests.is_dictionary()) {
-        for (const auto &[key, value] : dests.as_dictionary()) {
-          resolver.named_dests.emplace(key, value);
-        }
-      }
-    }
-    if (catalog.has_value("Names")) {
-      const pdf::Object names =
-          parser.resolve_object_copy(catalog.get("Names"));
-      if (names.is_dictionary() && names.as_dictionary().has_value("Dests")) {
-        collect_dest_name_tree(parser, names.as_dictionary().get("Dests"),
-                               resolver.named_dests, 0);
-      }
     }
   }
   return resolver;
@@ -252,7 +181,7 @@ std::vector<LinkOut> collect_page_links(const pdf::Page &page,
                                         const PageHref &page_href,
                                         const HtmlConfig &config) {
   std::vector<LinkOut> links;
-  pdf::DocumentParser &parser = resolver.parser;
+  pdf::DocumentParser &parser = *resolver.parser;
   for (const pdf::Annotation *annotation : page.annotations) {
     if (annotation == nullptr || !annotation->object.is_dictionary()) {
       continue;

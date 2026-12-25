@@ -115,8 +115,11 @@ SourceExtent measure(std::istream &in) {
 
 } // namespace
 
+ObjectUpdate::ObjectUpdate(DocumentParser &parser)
+    : m_parser{&parser}, m_next_id{parser.highest_object_id() + 1} {}
+
 IncrementalWriter::IncrementalWriter(DocumentParser &parser)
-    : m_parser{&parser} {
+    : ObjectUpdate(parser) {
   if (parser.is_recovered()) {
     throw std::runtime_error(
         "cannot append to a file whose cross-reference table was recovered");
@@ -131,34 +134,47 @@ IncrementalWriter::IncrementalWriter(DocumentParser &parser)
   }
   m_previous_xref_position = *position;
   m_xref_kind = *kind;
-  m_next_id = parser.highest_object_id() + 1;
 }
 
-ObjectReference IncrementalWriter::mint_object() {
+ObjectReference ObjectUpdate::mint_object() {
   checked_file_index(m_next_id, UINT32_MAX - 1);
   return ObjectReference(static_cast<std::uint32_t>(m_next_id++), 0);
 }
 
-const Object *
-IncrementalWriter::written(const ObjectReference &reference) const {
+const Object *ObjectUpdate::written(const ObjectReference &reference) const {
   const auto it = m_entries.find(reference);
   return it == m_entries.end() ? nullptr : &it->second.object;
 }
 
-void IncrementalWriter::set_object(const ObjectReference &reference,
-                                   Object object) {
+const Object &ObjectUpdate::read(const ObjectReference &reference) const {
+  const Object *object = written(reference);
+  return object != nullptr ? *object : m_parser->read_object(reference).object;
+}
+
+std::optional<std::string>
+ObjectUpdate::read_stream(const ObjectReference &reference) const {
+  if (const auto it = m_entries.find(reference); it != m_entries.end()) {
+    return it->second.stream;
+  }
+  const IndirectObject &object = m_parser->read_object(reference);
+  if (!object.has_stream) {
+    return std::nullopt;
+  }
+  return m_parser->read_object_stream(object);
+}
+
+void ObjectUpdate::set_object(const ObjectReference &reference, Object object) {
   set_entry(reference, Entry{std::move(object), std::nullopt});
 }
 
-void IncrementalWriter::set_stream_object(const ObjectReference &reference,
-                                          Dictionary dictionary,
-                                          std::string stream) {
+void ObjectUpdate::set_stream_object(const ObjectReference &reference,
+                                     Dictionary dictionary,
+                                     std::string stream) {
   dictionary["Length"] = Object(Integer{checked_file_index(stream.size())});
   set_entry(reference, Entry{Object(std::move(dictionary)), std::move(stream)});
 }
 
-void IncrementalWriter::set_entry(const ObjectReference &reference,
-                                  Entry entry) {
+void ObjectUpdate::set_entry(const ObjectReference &reference, Entry entry) {
   checked_file_index(reference.id, UINT32_MAX - 1);
   if (reference.id == 0) {
     throw std::runtime_error("PDF object zero is reserved");
@@ -175,7 +191,7 @@ void IncrementalWriter::set_entry(const ObjectReference &reference,
 Dictionary
 IncrementalWriter::build_trailer(const std::uint64_t size,
                                  const std::string_view revision_seed) const {
-  const Dictionary &source = m_parser->trailer();
+  const Dictionary &source = parser().trailer();
 
   Dictionary result;
   result["Size"] = Object(Integer{checked_file_index(size)});
@@ -201,7 +217,7 @@ IncrementalWriter::build_trailer(const std::uint64_t size,
 }
 
 void IncrementalWriter::write(std::ostream &out) const {
-  std::istream &in = m_parser->in();
+  std::istream &in = parser().in();
   InputPosition resume(in);
 
   const SourceExtent source = measure(in);
@@ -215,7 +231,7 @@ void IncrementalWriter::write(std::ostream &out) const {
   };
 
   Placements placements;
-  for (const auto &[reference, entry] : m_entries) {
+  for (const auto &[reference, entry] : entries()) {
     placements[reference.id] =
         Placement{position(), static_cast<std::uint32_t>(reference.generation)};
     update += fmt::format("{} {} obj\n", reference.id, reference.generation);
@@ -229,7 +245,7 @@ void IncrementalWriter::write(std::ostream &out) const {
   }
 
   const std::uint32_t xref_position = position();
-  std::uint64_t trailer_size = m_parser->highest_object_id() + 1;
+  std::uint64_t trailer_size = parser().highest_object_id() + 1;
   for (const auto &[id, placement] : placements) {
     trailer_size = std::max(trailer_size, id + 1);
   }
@@ -296,6 +312,80 @@ void IncrementalWriter::write(std::ostream &out) const {
     throw std::ios_base::failure("cannot write PDF update");
   }
   resume.restore();
+}
+
+FileWriter::FileWriter(std::ostream &out) : m_out{&out} {
+  // 7.5.2: four bytes above 127 mark the file as binary
+  put("%PDF-1.7\n%\xE2\xE3\xCF\xD3\n");
+}
+
+void FileWriter::put(const std::string_view bytes) {
+  m_out->write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+  if (!*m_out) {
+    throw std::ios_base::failure("cannot write PDF");
+  }
+  m_position += bytes.size();
+}
+
+ObjectReference FileWriter::mint_object() {
+  m_offsets.emplace_back();
+  return ObjectReference(checked_file_index(m_offsets.size()), 0);
+}
+
+void FileWriter::set_object(const ObjectReference &reference, Object object) {
+  write_object(reference, object, nullptr);
+}
+
+void FileWriter::set_stream_object(const ObjectReference &reference,
+                                   Dictionary dictionary, std::string stream) {
+  dictionary["Length"] = Object(Integer{checked_file_index(stream.size())});
+  write_object(reference, Object(std::move(dictionary)), &stream);
+}
+
+void FileWriter::write_object(const ObjectReference &reference,
+                              const Object &object, const std::string *stream) {
+  if (reference.id == 0 || reference.id > m_offsets.size() ||
+      reference.generation != 0 || m_offsets[reference.id - 1].has_value()) {
+    throw std::logic_error("PDF object is not one to write");
+  }
+  m_offsets[reference.id - 1] = checked_file_index(m_position);
+  const std::string text = object.to_string();
+  put(fmt::format("{} 0 obj\n", reference.id));
+  put(text);
+  m_digest += crypto::util::md5(text);
+  if (stream != nullptr) {
+    put("\nstream\n");
+    put(*stream);
+    put("\nendstream");
+    m_digest += crypto::util::md5(*stream);
+  }
+  put("\nendobj\n");
+  m_digest = crypto::util::md5(m_digest);
+}
+
+void FileWriter::finish(const ObjectReference &root,
+                        const std::optional<ObjectReference> &info) {
+  const std::uint32_t xref_position = checked_file_index(m_position);
+  put(fmt::format("xref\n0 {}\n0000000000 65535 f \n", m_offsets.size() + 1));
+  for (const std::optional<std::uint32_t> &offset : m_offsets) {
+    // 7.5.4: exactly 20 bytes; a free entry may point back at object zero
+    put(offset.has_value() ? fmt::format("{:010} 00000 n \n", *offset)
+                           : std::string("0000000000 65535 f \n"));
+  }
+  Dictionary trailer;
+  trailer["Size"] = Object(static_cast<Integer>(m_offsets.size() + 1));
+  trailer["Root"] = Object(root);
+  if (info.has_value()) {
+    trailer["Info"] = Object(*info);
+  }
+  Array id;
+  id.holder().emplace_back(HexString{m_digest});
+  id.holder().emplace_back(HexString{m_digest});
+  trailer["ID"] = Object(std::move(id));
+  put("trailer\n");
+  put(trailer.to_string());
+  put(fmt::format("\nstartxref\n{}\n%%EOF\n", xref_position));
+  (void)checked_file_index(m_position);
 }
 
 } // namespace odr::internal::pdf

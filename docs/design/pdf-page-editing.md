@@ -35,11 +35,30 @@ count cover both. A blank page has no `data-odr-space`, so no tool marks it.
 A point on a turned page is turned back before it is stored, so a mark made
 before a turn still lands where it was made.
 
+### 4. Pages as a new file
+
+`PdfFile::export_pages` takes the same payload and writes a file of its own.
+`FileWriter` writes each object as soon as it is copied, so a large file does
+not have to fit in memory. `PageCopier` starts at a page and follows its
+references; streams go over as they are stored, decrypted.
+
+- What names another part of the document is not followed: other pages, the
+  page tree, the structure tree. Page keys are a list of what is taken, so the
+  outline, scripts, article threads and private data stay behind.
+- A form field needs the form of its document. It becomes a locked stamp with
+  the same appearance; one without an appearance showed nothing and goes.
+- Links between copied pages are rewritten to a direct destination, since the
+  table of names stays behind. Any other link into the document goes.
+- Layers come with the part of the default configuration that names them.
+- It reads what the parser reads, so an encrypted or repaired source works,
+  where the incremental update of `annotate` does not.
+
 ## API
 
 `odr.annotation.getPages`, `removePage`, `movePage`, `rotatePage` and
 `insertPage`. `removePage`, `movePage` and `rotatePage` also take a list of
 pages, as one undo step; moved pages land together, in their order. Each op
 answers whether it changed anything and throws a `RangeError` out of range;
-the last page of the document's own cannot go.
-The viewport re-reads the pages on `odr-pages-change`.
+the last page of the document's own cannot go. `getAnnotations` takes the pages
+to state, for `export_pages`. The viewport re-reads the pages on
+`odr-pages-change`.

@@ -8,7 +8,8 @@ the page tree, execute content streams, and emit HTML: text spans placed by the
 full text transform, vector graphics, images, shadings, patterns and
 transparency as inline SVG per page, embedded fonts via `@font-face`,
 non-embedded fonts substituted to CSS stacks. Incremental updates (7.5.6) add
-markup and ink annotations and arrange pages. There is no native renderer and
+markup and ink annotations and arrange pages. Pages can be written as a new
+file. There is no native renderer and
 no raster output.
 
 ## Design decisions
@@ -57,7 +58,8 @@ no raster output.
   cross-reference layer triggers a forward scan that rebuilds a synthetic xref
   (the last definition of an id wins; direct definitions beat compressed
   copies); a missing `/Root` takes the first catalog in id order. The
-  incremental writer refuses recovered and encrypted files.
+  incremental writer refuses recovered and encrypted files; `export_pages`
+  reads both.
 - **The derived key is never retained.** The empty password is tried first
   (user, then owner), so an owner-locked file opens transparently. After
   authentication the key lives only in the `Decryptor`, which `PdfFile`
@@ -126,6 +128,7 @@ is ours:
   `pdf_shading`: content-stream execution into placed elements.
 - `pdf_text`: plain text of a page. `pdf_writer`, `pdf_annotation`,
   `pdf_pages`: incremental save, annotations, page arrangement.
+  `pdf_page_copier`: pages into another file.
 - Outside the module: `html/pdf_file.cpp` (the HTML service, font
   re-encode, dual glyph and selection layers) and `odr/pdf.cpp` (the public
   handles, see [`pdf-inspection.md`](../../../../docs/design/pdf-inspection.md)).

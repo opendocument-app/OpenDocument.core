@@ -343,9 +343,8 @@ ObjectReference read_erased(const nlohmann::json &value, const Page &page) {
   return result;
 }
 
-/// @throws std::invalid_argument for a payload this build cannot write.
-void write_annotations(DocumentParser &parser, const nlohmann::json &json,
-                       std::ostream &out) {
+/// @throws std::invalid_argument for a payload this build does not read.
+void check_version(const nlohmann::json &json) {
   // the guard against a payload from a frontend this build does not know;
   // version 2 arranges the pages, which version 1 cannot state
   const auto &version = at(json, "version");
@@ -355,19 +354,14 @@ void write_annotations(DocumentParser &parser, const nlohmann::json &json,
   if (version == 1 && json.contains("pages")) {
     throw std::invalid_argument("pages are arranged from version 2");
   }
+}
 
+void write_annotations(ObjectUpdate &update, const nlohmann::json &json,
+                       const std::vector<Page *> &pages) {
   const nlohmann::json annotations =
       json.value("annotations", nlohmann::json::array());
   if (!annotations.is_array()) {
     throw std::invalid_argument("annotations must be an array");
-  }
-  const std::unique_ptr<Document> document = parser.parse_document();
-  const std::vector<Page *> pages = document->collect_pages();
-
-  IncrementalWriter writer(parser);
-  // first, so an annotation lands on the page as it is arranged
-  if (json.contains("pages")) {
-    arrange_pages(writer, *document, read_page_slots(json.at("pages")));
   }
   // one page rewrite per page, however many annotations land on it
   struct PageUpdate {
@@ -390,31 +384,70 @@ void write_annotations(DocumentParser &parser, const nlohmann::json &json,
     }
     by_page[index].added.push_back(
         type == "ink"
-            ? write_ink(writer, read_ink(value))
-            : write_text_markup(writer, read_text_markup(value, type)));
+            ? write_ink(update, read_ink(value))
+            : write_text_markup(update, read_text_markup(value, type)));
   }
 
-  for (const auto &[index, update] : by_page) {
-    update_page_annotations(writer, *pages[index], update.added, update.erased);
+  for (const auto &[index, page_update] : by_page) {
+    update_page_annotations(update, *pages[index], page_update.added,
+                            page_update.erased);
   }
-
-  writer.write(out);
 }
 
-} // namespace
-
-void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
-                       const Logger &logger) const {
+/// Has @p write take the payload apart.
+/// @throws std::invalid_argument for one that is malformed.
+template <typename Write>
+void with_payload(const std::string_view annotations, const Write &write) {
   try {
     const nlohmann::json json = nlohmann::json::parse(annotations);
-    DocumentParser parser = create_parser(logger);
-    write_annotations(parser, json, out);
+    check_version(json);
+    write(json);
   } catch (const nlohmann::json::exception &e) {
     // nlohmann reports a member of the wrong type in a hierarchy of its own,
     // and that is a malformed payload like any other
     throw std::invalid_argument(std::string("annotations are malformed: ") +
                                 e.what());
   }
+}
+
+} // namespace
+
+void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
+                       const Logger &logger) const {
+  with_payload(annotations, [&](const nlohmann::json &json) {
+    DocumentParser parser = create_parser(logger);
+    const std::unique_ptr<Document> document = parser.parse_document();
+    IncrementalWriter writer(parser);
+    // first, so an annotation lands on the page as it is arranged
+    if (json.contains("pages")) {
+      arrange_pages(writer, *document, read_page_slots(json.at("pages")));
+    }
+    write_annotations(writer, json, document->collect_pages());
+    writer.write(out);
+  });
+}
+
+void PdfFile::export_pages(const std::string_view annotations,
+                           std::ostream &out, const Logger &logger) const {
+  if (!is_decodable()) {
+    throw FileEncryptedError();
+  }
+  with_payload(annotations, [&](const nlohmann::json &json) {
+    DocumentParser parser = create_parser(logger);
+    const std::unique_ptr<Document> document = parser.parse_document();
+    const std::vector<Page *> pages = document->collect_pages();
+    std::vector<PageSlot> slots;
+    if (json.contains("pages")) {
+      slots = read_page_slots(json.at("pages"));
+    } else {
+      for (std::size_t i = 0; i < pages.size(); ++i) {
+        slots.push_back(PageSlot{.source = i});
+      }
+    }
+    ObjectUpdate update(parser);
+    write_annotations(update, json, pages);
+    pdf::export_pages(update, *document, slots, out);
+  });
 }
 
 } // namespace odr::internal::pdf

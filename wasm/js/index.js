@@ -314,6 +314,11 @@ export class Document {
     return unwrap(this.#core.annotate(this.#handle, annotations));
   }
 
+  // A new pdf's bytes, of the pages the same payload arranges.
+  exportPages(annotations) {
+    return unwrap(this.#core.exportPages(this.#handle, annotations));
+  }
+
   // A read-only view of a pdf's pages and objects. It shares this session:
   // closing the document closes the view.
   pdfDocument() {

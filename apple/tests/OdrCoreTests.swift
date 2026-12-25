@@ -1250,6 +1250,20 @@ final class PdfAnnotationTests: XCTestCase {
     XCTAssertThrowsError(try file.annotate("{\"version\": 3}"))
     XCTAssertThrowsError(try file.annotate("not json"))
   }
+
+  func testExportPagesWritesANewFile() throws {
+    let file = try DecodedFile.decode(path: try Fixture.twoPagePdf()).asPdfFile()
+    let result = try file.exportPages("{\"version\": 2, \"pages\": [{\"page\": 1}]}")
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("\(UUID().uuidString).pdf")
+    try result.write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    let copy = try DecodedFile.decode(path: url.path).asPdfFile()
+    XCTAssertEqual(try copy.document().pageCount, 1)
+    XCTAssertThrowsError(
+      try file.exportPages("{\"version\": 2, \"pages\": [{\"page\": 9}]}"))
+  }
 }
 
 final class PdfDocumentTests: XCTestCase {

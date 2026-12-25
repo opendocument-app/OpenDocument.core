@@ -13,7 +13,7 @@
 namespace odr::internal::pdf {
 
 class DocumentParser;
-class IncrementalWriter;
+class ObjectUpdate;
 struct Page;
 
 /// A text markup quadrilateral in user space: upper-left, upper-right,
@@ -84,15 +84,15 @@ private:
 /// Write the annotation together with the appearance stream it paints through,
 /// so no viewer has to synthesize one.
 /// @throws std::invalid_argument on empty or malformed geometry.
-ObjectReference write_text_markup(IncrementalWriter &writer,
+ObjectReference write_text_markup(ObjectUpdate &writer,
                                   const TextMarkup &markup);
-ObjectReference write_ink(IncrementalWriter &writer, const Ink &ink);
+ObjectReference write_ink(ObjectUpdate &writer, const Ink &ink);
 
 /// Take `erased` out of `page`'s `/Annots`, with their popups and replies, and
 /// append `added`. Rewrites whichever object holds it — the page dictionary, or
 /// the array itself where `/Annots` is indirect. Reads the page as this update
 /// writes it, else as the source file has it; call it once per page.
-void update_page_annotations(IncrementalWriter &writer, const Page &page,
+void update_page_annotations(ObjectUpdate &writer, const Page &page,
                              std::span<const ObjectReference> added,
                              std::span<const ObjectReference> erased = {});
 

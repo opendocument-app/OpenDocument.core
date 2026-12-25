@@ -508,6 +508,11 @@ void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
   m_impl->annotate(annotations, out, logger);
 }
 
+void PdfFile::export_pages(const std::string_view annotations,
+                           std::ostream &out, const Logger &logger) const {
+  m_impl->export_pages(annotations, out, logger);
+}
+
 PdfDocument PdfFile::document(const Logger &logger) const {
   return PdfDocument(m_impl->parse(logger));
 }

@@ -72,3 +72,21 @@ def test_annotate_refuses_a_payload_it_does_not_understand(pdf_path):
             pdf_path,
             {"version": 1, "annotations": [{"page": 9, "type": "ink"}]},
         )
+
+
+def test_export_pages_writes_a_new_file(pdf_path):
+    result = (
+        pyodr.open(str(pdf_path))
+        .as_pdf_file()
+        .export_pages('{"version": 2, "pages": [{"page": 0}, {"page": 0}]}')
+    )
+    assert isinstance(result, bytes)
+    file = pyodr.open(pyodr.File.from_memory(result)).as_pdf_file()
+    assert file.document().page_count() == 2
+
+
+def test_export_pages_refuses_a_page_that_is_not_there(pdf_path):
+    with pytest.raises(ValueError):
+        pyodr.open(str(pdf_path)).as_pdf_file().export_pages(
+            '{"version": 2, "pages": [{"page": 9}]}'
+        )

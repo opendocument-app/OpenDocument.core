@@ -941,6 +941,15 @@ export declare class Document {
   annotate(annotations: string): Uint8Array;
 
   /**
+   * A new pdf, without encryption, of the pages `annotations` arranges, with
+   * its marks. Also works where `isAnnotatable()` is false.
+   *
+   * @param annotations the payload `annotate` takes; without `pages`, all of
+   *   them.
+   */
+  exportPages(annotations: string): Uint8Array;
+
+  /**
    * A read-only view of a pdf's pages and objects, sharing this session.
    * @throws OdrError `NoPdfFile` for another file
    */
