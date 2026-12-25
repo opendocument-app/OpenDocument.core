@@ -7,3 +7,5 @@
   redone, and undoing a list change over nested items no longer fails.
 - In Markdown, an item can go back into a list nested in one of the other
   kind.
+- An emptied cell of an ods counts as empty in the formulas a save computes,
+  where products and the sums over them became `#VALUE!`.

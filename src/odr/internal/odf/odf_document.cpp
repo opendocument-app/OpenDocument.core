@@ -845,7 +845,13 @@ ValueType value_type_of(const pugi::xml_node node) {
   if (std::strcmp("time", value_type) == 0) {
     return ValueType::time;
   }
-  if (*value_type == '\0' && !node.first_child()) {
+  // a comment and a drawing hang on the cell and are no value of it
+  if (*value_type == '\0' &&
+      std::ranges::none_of(node.children(), [](const pugi::xml_node child) {
+        const std::string_view name = child.name();
+        return child.type() == pugi::node_element &&
+               name != "office:annotation" && !name.starts_with("draw:");
+      })) {
     return ValueType::unknown;
   }
   return ValueType::string;
@@ -1485,9 +1491,8 @@ public:
       throw UnsupportedOperation(); // `writable` refused it above
     }
 
-    // a formula without a result states none, not an empty one
-    if (value.has_formula() && value.type() == ValueType::unknown &&
-        !value.has_text()) {
+    // an empty `text:p` is an empty text, not nothing
+    if (value.type() == ValueType::unknown && !value.has_text()) {
       drop_cell_result(
           *m_registry->sheet_element_at(element_id).cell(column, row));
     }

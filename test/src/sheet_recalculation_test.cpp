@@ -19,6 +19,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace odr;
@@ -239,6 +240,59 @@ TEST(SheetRecalculation, a_save_recalculates_an_edit) {
   const Document saved = reloaded(document);
 
   EXPECT_EQ(value_at(saved, 1, 0).number(), 42);
+}
+
+TEST(SheetRecalculation, an_emptied_cell_computes_as_nothing) {
+  const Document document =
+      ods(row(number("3") + number("4") + computed("of:=[.A1]*[.B1]", "12") +
+              computed("of:=SUM([.A1:.C1])", "19") +
+              uncomputed("of:=ISBLANK([.B1])") + uncomputed("of:=[.B1]=0")));
+  first_sheet(document).set_cell(1, 0, CellValue());
+
+  const Document saved = reloaded(document);
+
+  EXPECT_EQ(value_at(saved, 1, 0).type(), ValueType::unknown);
+  EXPECT_EQ(value_at(saved, 2, 0).type(), ValueType::float_number);
+  EXPECT_EQ(value_at(saved, 2, 0).number(), 0);
+  EXPECT_EQ(value_at(saved, 3, 0).number(), 3);
+  EXPECT_EQ(value_at(saved, 4, 0).number(), 1);
+  EXPECT_EQ(value_at(saved, 5, 0).number(), 1);
+}
+
+TEST(SheetRecalculation, an_empty_text_stays_a_text) {
+  const Document document = ods(row(number("4") + computed("of:=[.A1]*2", "8") +
+                                    uncomputed("of:=ISBLANK([.A1])")));
+  first_sheet(document).set_cell(0, 0, CellValue(std::string()));
+
+  const Document saved = reloaded(document);
+
+  EXPECT_EQ(value_at(saved, 0, 0).type(), ValueType::string);
+  EXPECT_EQ(value_at(saved, 1, 0).type(), ValueType::error);
+  EXPECT_EQ(value_at(saved, 2, 0).number(), 0);
+}
+
+TEST(SheetRecalculation, a_cell_of_a_comment_alone_is_empty) {
+  const Document document =
+      ods(row(R"(<table:table-cell><office:annotation><text:p>note</text:p>)"
+              R"(</office:annotation></table:table-cell>)" +
+              uncomputed("of:=[.A1]*2")));
+
+  std::ignore = document.as_spreadsheet().recalculate();
+
+  EXPECT_EQ(value_at(document, 0, 0).type(), ValueType::unknown);
+  EXPECT_EQ(value_at(document, 1, 0).number(), 0);
+}
+
+TEST(SheetRecalculation, an_emptied_xlsx_cell_computes_as_nothing) {
+  const Document document = decode(test::ooxml::workbook(
+      R"(<row r="1"><c r="A1"><v>3</v></c><c r="B1"><v>4</v></c>)"
+      R"(<c r="C1"><f>A1*B1</f><v>12</v></c></row>)"));
+  first_sheet(document).set_cell(1, 0, CellValue());
+
+  const Document saved = reloaded(document);
+
+  EXPECT_EQ(value_at(saved, 1, 0).type(), ValueType::unknown);
+  EXPECT_EQ(value_at(saved, 2, 0).number(), 0);
 }
 
 TEST(SheetRecalculation, a_render_recalculates_an_edit) {
