@@ -24,7 +24,7 @@ const byName = [
   ],
   [/^Edit|^Inserted|^Content$/, "Documents"],
   [/^Slide|^ListElement$|^TableAddress$/, "Elements"],
-  [/^Directional|^CellStyle$|^TextBoxPlacement$/, "Styles"],
+  [/^Directional|^CellStyle$|^TextBoxPlacement$|^Stroke$/, "Styles"],
   [/Error$|Exception$|^SourceLocation$|^LogSink$/, "Errors and logging"],
   [
     /^(Odr|PlainText|TextTranslator|Capabilities|Detection|FileTypeInfo|OpenOptions|EnumTables)$|NativeResource$/,
