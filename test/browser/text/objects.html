@@ -402,6 +402,16 @@
             window.getSelection().anchorNode === byId(ops()[1].paragraphs[0]),
           ops()
         );
+        window.getSelection().anchorNode.setAttribute("data-odr-first-line", "1in");
+        odr.editing.insertTableRow({});
+        check(
+          "a cell takes along the first line its page does not show",
+          byId(ops()[2].paragraphs[0]).getAttribute("data-odr-first-line") === "1in" &&
+            !byId(ops()[2].paragraphs[1]).hasAttribute("data-odr-first-line"),
+          table.outerHTML
+        );
+        odr.editing.undo();
+        caret(byId(ops()[1].paragraphs[0]), 0);
         check(
           "a column left of it, with a col of its own",
           odr.editing.insertTableColumn({}) === true &&

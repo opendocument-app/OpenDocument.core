@@ -1735,6 +1735,12 @@ TEST(DocumentEdit, a_line_moves_with_the_indent_of_its_paragraph) {
     style.margin.left = Measure("3cm");
     one.set_style(style);
     EXPECT_NEAR(x(), 1, 2e-3);
+    ParagraphStyle hanging;
+    hanging.text_indent = Measure("-1cm");
+    one.set_style(hanging);
+    EXPECT_NEAR(x(), 1, 2e-3);
+    one.remove_text_indent();
+    EXPECT_NEAR(x(), 1, 2e-3);
     one.remove_indent();
     EXPECT_NEAR(x(), 1, 2e-3);
     one.set_list(
@@ -1743,6 +1749,63 @@ TEST(DocumentEdit, a_line_moves_with_the_indent_of_its_paragraph) {
     one.remove_list();
     EXPECT_NEAR(x(), 1, 2e-3);
   }
+}
+
+TEST(DocumentEdit, docx_a_first_line_indent_comes_back_from_a_list) {
+  for (const std::string indent :
+       {R"(<w:ind w:left="720" w:firstLine="567"/>)",
+        R"(<w:ind w:left="720" w:hanging="360"/>)",
+        R"(<w:ind w:left="720" w:firstLine="0"/>)"}) {
+    const Document document = docx_of(
+        "<w:p><w:pPr>" + indent + "</w:pPr><w:r><w:t>one</w:t></w:r></w:p>");
+    const ElementIdentifier id = nth_paragraph(document, 0).identifier();
+    const nlohmann::json style = {
+        {"op", "setParagraphStyle"},
+        {"id", id},
+        {"from", {{"indent", "1.27cm"}, {"firstLine", nullptr}}},
+        {"style", {{"indent", nullptr}, {"firstLine", nullptr}}}};
+    const nlohmann::json list = {
+        {"op", "setParagraphList"},
+        {"id", id},
+        {"from", nullptr},
+        {"list", {{"type", "unordered"}, {"level", 0}, {"indent", "1.27cm"}}}};
+    EditReplay replay(document);
+
+    const nlohmann::json result =
+        replay.apply({{"version", 3}, {"ops", {style, list}}});
+    EXPECT_EQ(part_of(document, "word/document.xml").find("<w:ind"),
+              std::string::npos);
+    std::ignore = replay.apply({{"version", 3}, {"ops", result.at("inverse")}});
+    EXPECT_NE(part_of(document, "word/document.xml").find(indent),
+              std::string::npos);
+
+    EXPECT_THROW(
+        std::ignore = replay.apply(
+            {{"version", 3}, {"ops", {style, list, {{"op", "unknown"}}}}}),
+        std::invalid_argument);
+    EXPECT_NE(part_of(document, "word/document.xml").find(indent),
+              std::string::npos);
+  }
+}
+
+TEST(DocumentEdit, docx_a_page_is_told_the_first_line_it_does_not_show) {
+  const Document document =
+      docx_of(R"(<w:p><w:pPr><w:ind w:firstLine="720"/></w:pPr></w:p><w:p/>)");
+  const auto page = [&document](const bool editable) {
+    HtmlConfig config;
+    config.editable = editable;
+    std::ostringstream out;
+    html::translate(document, config, Logger::null())
+        .list_views()
+        .back()
+        .write_html(out);
+    return out.str();
+  };
+  const std::string stated = R"(data-odr-first-line="0.5in")";
+  const std::string edited = page(true);
+  EXPECT_NE(edited.find(stated), std::string::npos);
+  EXPECT_EQ(edited.find(stated), edited.rfind(R"(data-odr-first-line=")"));
+  EXPECT_EQ(page(false).find(stated), std::string::npos);
 }
 
 TEST(DocumentEdit, pptx_an_item_taken_out_goes_back) {
@@ -2005,6 +2068,75 @@ TEST(DocumentEdit, a_later_stroke_of_a_paragraph_lies_over_the_earlier) {
   }
 }
 
+TEST(DocumentEdit, docx_a_stroke_lies_above_every_drawing) {
+  const auto anchor = [](const std::string &height) {
+    return R"(<w:p><w:r><w:drawing><wp:anchor relativeHeight=")" + height +
+           R"("><wp:docPr id="1"/></wp:anchor></w:drawing></w:r></w:p>)";
+  };
+  const std::string legacy =
+      R"(<w:p><w:r><w:pict><v:shape style="position:absolute;z-index:251670528"/></w:pict></w:r></w:p>)";
+  const auto heights_after_strokes = [](const std::string &paragraphs) {
+    const Document document = docx_of(paragraphs);
+    for (int i = 0; i < 2; ++i) {
+      std::ignore = document.insert_stroke(
+          nth_paragraph(document, 0).as_paragraph(),
+          std::vector<double>{1, 1, 9, 9}, Color(255, 0, 0), Measure("2pt"));
+    }
+    const std::string xml = part_of(document, "word/document.xml");
+    const std::string name = "relativeHeight=\"";
+    std::vector<std::uint64_t> result;
+    for (std::size_t at = xml.find(name); at != std::string::npos;
+         at = xml.find(name, at + 1)) {
+      result.push_back(std::stoull(xml.substr(at + name.size())));
+    }
+    return result;
+  };
+  const std::string first = "<w:p/>";
+  using Heights = std::vector<std::uint64_t>;
+
+  EXPECT_EQ(heights_after_strokes(first), (Heights{251658240, 251658241}));
+  EXPECT_EQ(heights_after_strokes(first + anchor("251660288") + anchor("7")),
+            (Heights{251660289, 251660290, 251660288, 7}));
+  EXPECT_EQ(heights_after_strokes(first + legacy),
+            (Heights{251670529, 251670530}));
+
+  // at the end of the range the others move down in their order
+  const Heights crowded = heights_after_strokes(
+      first + anchor("4294967295") + anchor("7") + anchor("4294967294"));
+  ASSERT_EQ(crowded.size(), 5U);
+  EXPECT_LT(crowded[3], crowded[4]);
+  EXPECT_LT(crowded[4], crowded[2]);
+  EXPECT_LT(crowded[2], crowded[0]);
+  EXPECT_LT(crowded[0], crowded[1]);
+  EXPECT_LE(crowded[1], 4294967295U);
+}
+
+TEST(DocumentEdit, odt_a_line_at_a_relative_place_keeps_it) {
+  for (const std::string x : {"5%", "2em"}) {
+    const Document document =
+        odr::open(
+            File::from_memory(
+                R"(<?xml version="1.0"?><office:document )"
+                R"(office:mimetype="application/vnd.oasis.opendocument.text">)"
+                R"(<office:automatic-styles>)"
+                R"(<style:style style:name="P" style:family="paragraph">)"
+                R"(<style:paragraph-properties fo:text-indent="-1cm"/></style:style>)"
+                R"(<style:style style:name="G" style:family="graphic">)"
+                R"(<style:graphic-properties style:horizontal-rel="paragraph-content"/>)"
+                R"(</style:style></office:automatic-styles>)"
+                R"(<office:body><office:text><text:p text:style-name="P">)"
+                R"(<draw:rect draw:style-name="G" text:anchor-type="paragraph" svg:x=")" +
+                x +
+                R"(" svg:y="0cm" svg:width="1cm" svg:height="1cm"/></text:p>)"
+                R"(</office:text></office:body></office:document>)"))
+            .as_document_file()
+            .document();
+    const Frame frame = nth_of_type(document, ElementType::frame, 0).as_frame();
+    ASSERT_TRUE(frame.x().has_value());
+    EXPECT_EQ(frame.x()->to_string(), x);
+  }
+}
+
 TEST(DocumentEdit, xlsx_a_removed_sheet_takes_its_drawing_along_and_back) {
   const Document document = create_document(FileType::office_open_xml_workbook);
   document.edit(
@@ -2048,6 +2180,11 @@ TEST(DocumentEdit, a_stroke_that_cannot_be_drawn_refuses) {
   EXPECT_THROW(insert({1, 2}, Color(0, 0, 0, 9), "2pt"), std::invalid_argument);
   EXPECT_THROW(insert({1, 2}, Color(), "0pt"), std::invalid_argument);
   EXPECT_THROW(insert({1, 2}, Color(), "2%"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(), "1e30pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(), "1584.1pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(), "0.00001pt"), std::invalid_argument);
+  EXPECT_NO_THROW(insert({1, 2}, Color(), "22in"));
+  EXPECT_NO_THROW(insert({1, 2}, Color(), "0.0001pt"));
 }
 
 TEST(DocumentEdit, pptx_a_freeform_reads_its_own_scale_and_theme_colours) {

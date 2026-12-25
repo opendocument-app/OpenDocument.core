@@ -167,9 +167,10 @@ moves every level in, and means nothing where a list is joined. A list made by a
 change of kind takes the shift of the one before it. Unlike LibreOffice we keep
 the right indent. The HTML shows only this shift (`indent` of `data-odr-list`,
 told by the names `odrNumbers` and `odrBullets`), not the indents other lists
-state. The page knows no docx first-line indent, so where it takes a list change
-back in a shared session, that indent stays lost. On a slide `setParagraphList`
-writes the indents itself, so it conflicts with a change of them.
+state. Nor does it show a docx first-line indent: `data-odr-first-line` states
+it for the ops alone, so that taking a list change back restores it. On a slide
+`setParagraphList` writes the indents itself, so it conflicts with a change of
+them.
 
 ### 12. Core and page build one shape
 

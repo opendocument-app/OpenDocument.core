@@ -87,6 +87,8 @@ Justified is `both` ([ECMA-376] 17.18.44); the reader also accepts `justify`.
 - Lists: a `w:numPr` inherited through `w:pStyle`; picture bullets
   (`w:lvlPicBulletId`); `w:lvlOverride` beyond `w:startOverride` and a
   replacement `w:lvl`. Symbol-font bullets map through a small table.
+- A first-line indent (`w:firstLine`, `w:hanging`) is not rendered; the page
+  has it in `data-odr-first-line`, for undo.
 - Fonts: East Asian and complex-script theme faces, supplemental script
   fonts, `w:themeFontLang`.
 - Paragraph spacing: `w:beforeLines`/`w:afterLines`, autospacing.

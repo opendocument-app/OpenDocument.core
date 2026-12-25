@@ -424,6 +424,12 @@ bool order_matters(const nlohmann::json &op, const nlohmann::json &other,
       same_field(op, "parent", other, "paragraph", aliases)) {
     return true;
   }
+  // a stroke leads the paragraph, whose start either may move
+  if (name == "insertStroke" &&
+      (over == "splitParagraph" || over == "mergeParagraph") &&
+      same_field(op, "paragraph", other, "paragraph", aliases)) {
+    return true;
+  }
   // a new paragraph copies the one before it, and lands next to it
   if (name == "insertParagraph" &&
       (over == "splitParagraph" || over == "mergeParagraph") &&

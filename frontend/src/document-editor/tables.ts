@@ -4,6 +4,7 @@ import type { Op } from "../odr.ts";
 import type { ElementId } from "../../page-api";
 import { idOf } from "./model.ts";
 import type { ElementStep, NodePlace, Step } from "./steps.ts";
+import { FIRST_LINE } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
 
@@ -59,7 +60,7 @@ function emptyCell(like: Element, columns: number, id: ElementId) {
   }
   const paragraph = cell.appendChild(document.createElement("x-p"));
   const model = like.querySelector("x-p");
-  ["class", "style"].forEach((name) => {
+  ["class", "style", FIRST_LINE].forEach((name) => {
     if (model?.hasAttribute(name)) {
       paragraph.setAttribute(name, model.getAttribute(name)!);
     }

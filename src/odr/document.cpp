@@ -395,8 +395,12 @@ internal::abstract::NewStroke new_stroke(const std::span<const double> points,
     throw std::invalid_argument("a stroke needs an opaque color");
   }
   internal::util::document::check_fixed_lengths({width});
-  if (width.magnitude() <= 0) {
-    throw std::invalid_argument("a stroke needs a positive width");
+  // [ECMA-376] 20.1.10.35, `ST_LineWidth`, in EMUs
+  if (const double emus =
+          std::round(width.magnitude_in(KnownUnit::inch) * 914400);
+      !(emus >= 1 && emus <= 20116800)) {
+    throw std::invalid_argument("a stroke is 1/12700pt to 1584pt wide, not " +
+                                width.to_string());
   }
   return {
       .points = {points.begin(), points.end()}, .color = color, .width = width};

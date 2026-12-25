@@ -691,6 +691,16 @@ TEST(EditTransform, what_the_order_decides_conflicts_either_way_round) {
   const nlohmann::json rows = {
       {"op", "insertRows"}, {"sheet", 0}, {"row", 2}, {"count", 3}};
 
+  const nlohmann::json stroke = {{"op", "insertStroke"},
+                                 {"paragraph", 1},
+                                 {"id", "0:1"},
+                                 {"points", {1, 2}}};
+  for (const nlohmann::json &op : {indent, list, stroke}) {
+    EXPECT_NO_THROW(std::ignore = transform(nlohmann::json::array({stroke}),
+                                            nlohmann::json::array({op})))
+        << op;
+  }
+
   // the split names the run only to cut after it
   const nlohmann::json bold = {{"op", "setTextStyle"},
                                {"id", 2},
@@ -704,6 +714,7 @@ TEST(EditTransform, what_the_order_decides_conflicts_either_way_round) {
         std::pair(insert_paragraph, merge), std::pair(append_text, merge),
         std::pair(align, split), std::pair(align, insert_paragraph),
         std::pair(indent, list), std::pair(label, other_label),
+        std::pair(stroke, split), std::pair(stroke, merge),
         std::pair(formula, rows)}) {
     for (const auto &[op, applied] : {std::pair(a, b), std::pair(b, a)}) {
       EXPECT_THROW(std::ignore = transform(nlohmann::json::array({op}),

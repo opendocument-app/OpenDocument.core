@@ -186,7 +186,7 @@ public:
   /// @p color is opaque and @p width wide. One pair is a dot.
   /// @throws std::invalid_argument for no or half a pair, a coordinate that is
   /// not finite or beyond 100000, a color that is not opaque, or a width that
-  /// is not positive or has no fixed size.
+  /// has no fixed size or is not from 1/12700pt to 1584pt.
   [[nodiscard]] Frame insert_stroke(const Paragraph &paragraph,
                                     std::span<const double> points,
                                     const Color &color,
@@ -418,7 +418,7 @@ public:
   /// @p color and @p width wide. One pair is a dot.
   /// @throws std::invalid_argument for no or half a pair, a coordinate that is
   /// not finite or beyond 100000, a color that is not opaque, or a width that
-  /// is not positive or has no fixed size.
+  /// has no fixed size or is not from 1/12700pt to 1584pt.
   [[nodiscard]] Frame insert_stroke(const Element &page,
                                     std::span<const double> points,
                                     const Color &color,

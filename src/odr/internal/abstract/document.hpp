@@ -533,6 +533,12 @@ public:
   paragraph_style(ElementIdentifier element_id) const = 0;
   [[nodiscard]] virtual TextStyle
   paragraph_text_style(ElementIdentifier element_id) const = 0;
+  /// The first-line indent the paragraph states itself where
+  /// `paragraph_style` leaves it out; none where it states none.
+  [[nodiscard]] virtual std::optional<Measure> paragraph_unshown_first_line(
+      [[maybe_unused]] const ElementIdentifier element_id) const {
+    return std::nullopt;
+  }
   /// A heading's number in a numbered outline, "1.2"; else empty.
   [[nodiscard]] virtual std::string
   paragraph_marker([[maybe_unused]] const ElementIdentifier element_id) const {

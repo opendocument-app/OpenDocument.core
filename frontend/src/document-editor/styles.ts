@@ -73,6 +73,20 @@ export function alignOf(paragraph: Element): Alignment | null {
   return !alignments.includes(align as Alignment) ? null : (align as Alignment);
 }
 
+// the first-line indent of a paragraph whose style does not show it, empty for
+// none; the renderer writes it for the ops alone
+export const FIRST_LINE = "data-odr-first-line";
+
+/// The first-line indent @p paragraph states, null for none.
+function firstLineOf(paragraph: HTMLElement) {
+  if (paragraph.hasAttribute(FIRST_LINE)) {
+    return paragraph.getAttribute(FIRST_LINE) || null;
+  }
+  return paragraph.style.textIndent === ""
+    ? null
+    : centimetres(pixels(window.getComputedStyle(paragraph).textIndent, 0));
+}
+
 /// Puts @p element's `style` attribute back to @p before.
 function restoreStyle(element: Element, before: string | null) {
   // Chrome serialises a declaration set through `style` into an empty
@@ -91,6 +105,7 @@ export function setParagraphStyle(
   style: ParagraphStyle,
 ): Step {
   const before = paragraph.getAttribute("style");
+  const unshown = paragraph.getAttribute(FIRST_LINE);
   const from: ParagraphStyle = {};
   if (style.align !== undefined) {
     from.align = alignOf(paragraph) || "left";
@@ -102,10 +117,7 @@ export function setParagraphStyle(
         : centimetres(indentOf(paragraph));
   }
   if (style.firstLine !== undefined) {
-    from.firstLine =
-      paragraph.style.textIndent === ""
-        ? null
-        : centimetres(pixels(window.getComputedStyle(paragraph).textIndent, 0));
+    from.firstLine = firstLineOf(paragraph);
   }
   return {
     ops: [
@@ -124,11 +136,18 @@ export function setParagraphStyle(
         paragraph.style.marginLeft = style.indent ?? "";
       }
       if (style.firstLine !== undefined) {
-        paragraph.style.textIndent = style.firstLine ?? "";
+        if (unshown === null) {
+          paragraph.style.textIndent = style.firstLine ?? "";
+        } else {
+          paragraph.setAttribute(FIRST_LINE, style.firstLine ?? "");
+        }
       }
     },
     revert() {
       restoreStyle(paragraph, before);
+      if (unshown !== null) {
+        paragraph.setAttribute(FIRST_LINE, unshown);
+      }
     },
   };
 }
