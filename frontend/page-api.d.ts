@@ -545,7 +545,7 @@ export interface OdrEditing {
    * a presentation. */
   currentSlide(): number | null;
   insertSlide(request?: InsertSlideRequest | null): boolean;
-  /** Removes a slide. The last one stays. */
+  /** Removes a slide, or several at once. The last one stays. */
   removeSlide(request?: RemoveSlideRequest | null): boolean;
   moveSlide(request: MoveSlideRequest): boolean;
   /** Inserts an empty text box on a slide or a drawing page. Without a place it
@@ -780,17 +780,19 @@ export interface InsertSlideRequest {
 }
 
 export interface RemoveSlideRequest {
-  /** The index of the slide, the current one when unstated. */
-  page?: number;
+  /** The index of the slide, or of several. The current one when unstated. */
+  page?: number | number[];
 }
 
 /** Exactly one of `index` and `by` is needed. */
 export interface MoveSlideRequest {
-  /** The index of the slide, the current one when unstated. */
-  page?: number;
-  /** The index it ends at. */
+  /** The index of the slide, or of several, which land together in the order
+   * they are in. The current one when unstated. */
+  page?: number | number[];
+  /** The index it ends at, or the first of several. */
   index?: number;
-  /** How many places to move it, negative towards the first. */
+  /** How many places to move it, or the first of several, negative towards the
+   * first slide. */
   by?: number;
 }
 
@@ -927,7 +929,8 @@ export interface EditRefusedDetail {
   count?: number;
   /** The layout requested. */
   layout?: number;
-  /** The slide or page requested, null for the current one. */
+  /** The slide or page requested, the lowest of several, null for the current
+   * one. */
   page?: number | null;
   /** The index requested for a slide. */
   index?: number | null;
@@ -1171,17 +1174,18 @@ export interface OdrAnnotation {
   clear(): void;
   /** The pages of the document as they are to be saved, in order. */
   getPages(): (KeptPage | BlankPage)[];
-  /** Removes a page, by its index in `getPages`. False where the page refuses,
-   * see {@link Odr.onAnnotationRefused}. Throws a `RangeError` for no such
-   * page. */
-  removePage(index: number): boolean;
-  /** Moves a page to the index `to`. False where it is there already, or the
-   * page refuses. Throws a `RangeError` for no such page. */
-  movePage(index: number, to: number): boolean;
-  /** Turns a page clockwise, by 90 degrees when unstated. False for a full
-   * turn, or where the page refuses. Throws a `RangeError` for no such page, or
-   * degrees that are no multiple of 90. */
-  rotatePage(index: number, degrees?: number): boolean;
+  /** Removes a page, or several at once, by index in `getPages`. False where
+   * the page refuses, see {@link Odr.onAnnotationRefused}. Throws a
+   * `RangeError` for no such page. */
+  removePage(index: number | number[]): boolean;
+  /** Moves a page to the index `to`. Several land together, in the order they
+   * are in, the first of them at `to`. False where they are there already, or
+   * the page refuses. Throws a `RangeError` for no such page or place. */
+  movePage(index: number | number[], to: number): boolean;
+  /** Turns a page, or several, clockwise, by 90 degrees when unstated. False
+   * for a full turn, or where the page refuses. Throws a `RangeError` for no
+   * such page, or degrees that are no multiple of 90. */
+  rotatePage(index: number | number[], degrees?: number): boolean;
   /** Inserts a blank page at an index, in the size of the page before. False
    * where the page refuses. Throws a `RangeError` past the end. */
   insertPage(index: number): boolean;
@@ -1280,7 +1284,7 @@ export interface AnnotationRefusedDetail {
   /** `lastPage`: the last page of the file stays. `partialDocument`: the view
    * shows only some pages of the file. */
   reason: "lastPage" | "partialDocument";
-  /** The index passed. */
+  /** The index passed, the lowest of several. */
   page: number;
 }
 

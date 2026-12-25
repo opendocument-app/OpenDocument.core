@@ -4,6 +4,7 @@ import type { Annotation } from "../../page-api";
 import { snapshot } from "./copy.ts";
 import { isMark } from "./history.ts";
 import { Installed } from "../lifecycle.ts";
+import { named } from "../several.ts";
 import { Drawing } from "./drawing.ts";
 import { Events } from "./events.ts";
 import { FitRuns } from "./fit-runs.ts";
@@ -148,20 +149,23 @@ export class Annotations extends Installed {
       /// The pages in order: `{page, rotate}` for a page of the document, its
       /// `data-odr-page`, or `{blank: true, rotate}`; `rotate` is the degrees
       /// clockwise turned here. The page ops take an index into this list,
-      /// count in `onAnnotationChange` and undo like a mark; each answers
-      /// whether it changed anything.
+      /// all but `insertPage` also a list of them, count in
+      /// `onAnnotationChange` and undo like a mark; each answers whether it
+      /// changed anything.
       getPages: this.payload.keptPages,
       /// Not the last page of the document's own, which `onAnnotationRefused`
       /// tells.
-      removePage: (index) => this.pageLayout.arrange({ op: "remove", index }),
-      /// @p to is the index the page ends at.
+      removePage: (index) =>
+        this.pageLayout.arrange({ op: "remove", pages: named(index) }),
+      /// @p to is the index the page ends at, or the first of several, which
+      /// land together in the order they are in.
       movePage: (index, to) =>
-        this.pageLayout.arrange({ op: "move", index, to }),
+        this.pageLayout.arrange({ op: "move", pages: named(index), to }),
       /// @p degrees clockwise, a multiple of 90; 90 when unstated.
       rotatePage: (index, degrees) =>
         this.pageLayout.arrange({
           op: "rotate",
-          index,
+          pages: named(index),
           degrees: degrees ?? 90,
         }),
       /// A blank page at @p index, the shape of the page before it.

@@ -6,6 +6,7 @@ import {
   changes,
   takesLast,
 } from "../src/pdf-annotation/arrangement.ts";
+import { named } from "../src/several.ts";
 import type { Entry, PageChange } from "../src/pdf-annotation/types.ts";
 
 function ops(...list: PageChange[]): Entry[] {
@@ -16,11 +17,11 @@ test("each op counts on what the ones before it left", () => {
   const slots = arranged(
     [0, 1, 2],
     ops(
-      { op: "remove", index: 0 },
+      { op: "remove", pages: [0] },
       { op: "insert", index: 1 },
-      { op: "move", index: 0, to: 2 },
-      { op: "rotate", index: 2, degrees: 90 },
-      { op: "rotate", index: 2, degrees: 90 },
+      { op: "move", pages: [0], to: 2 },
+      { op: "rotate", pages: [2], degrees: 90 },
+      { op: "rotate", pages: [2], degrees: 90 },
     ),
   );
   assert.deepEqual(slots, [
@@ -33,27 +34,77 @@ test("each op counts on what the ones before it left", () => {
 test("a page is inserted past the last one, but not removed there", () => {
   assert.ok(changes(2, { op: "insert", index: 2 }));
   assert.throws(() => changes(2, { op: "insert", index: 3 }), RangeError);
-  assert.throws(() => changes(2, { op: "remove", index: 2 }), RangeError);
-  assert.throws(() => changes(2, { op: "move", index: 0, to: 2 }), RangeError);
-  assert.throws(() => changes(2, { op: "remove", index: 0.5 }), RangeError);
+  assert.throws(() => changes(2, { op: "remove", pages: [2] }), RangeError);
+  assert.throws(
+    () => changes(2, { op: "move", pages: [0], to: 2 }),
+    RangeError,
+  );
+  assert.throws(() => changes(2, { op: "remove", pages: [0.5] }), RangeError);
 });
 
 test("a page turns by quarters, and a full turn is no change", () => {
-  assert.ok(changes(1, { op: "rotate", index: 0, degrees: -90 }));
-  assert.ok(!changes(1, { op: "rotate", index: 0, degrees: 360 }));
+  assert.ok(changes(1, { op: "rotate", pages: [0], degrees: -90 }));
+  assert.ok(!changes(1, { op: "rotate", pages: [0], degrees: 360 }));
   assert.throws(
-    () => changes(1, { op: "rotate", index: 0, degrees: 45 }),
+    () => changes(1, { op: "rotate", pages: [0], degrees: 45 }),
     RangeError,
   );
 });
 
 test("a move to where the page is changes nothing", () => {
-  assert.ok(!changes(2, { op: "move", index: 1, to: 1 }));
+  assert.ok(!changes(2, { op: "move", pages: [1], to: 1 }));
 });
 
 test("the last page of the document stays, a blank one goes", () => {
   const slots = arranged([0], ops({ op: "insert", index: 1 }));
-  assert.ok(takesLast(slots, { op: "remove", index: 0 }));
-  assert.ok(!takesLast(slots, { op: "remove", index: 1 }));
-  assert.ok(!takesLast(slots, { op: "rotate", index: 0, degrees: 90 }));
+  assert.ok(takesLast(slots, { op: "remove", pages: [0] }));
+  assert.ok(!takesLast(slots, { op: "remove", pages: [1] }));
+  assert.ok(!takesLast(slots, { op: "rotate", pages: [0], degrees: 90 }));
+});
+
+test("several pages go, turn and move as one op", () => {
+  const all = [0, 1, 2, 3, 4];
+  const pages = (op: PageChange) =>
+    arranged(all, ops(op)).map((slot) => slot.page);
+  assert.deepEqual(pages({ op: "remove", pages: [1, 3] }), [0, 2, 4]);
+  assert.deepEqual(
+    pages({ op: "move", pages: [1, 3], to: 0 }),
+    [1, 3, 0, 2, 4],
+  );
+  assert.deepEqual(
+    pages({ op: "move", pages: [0, 3], to: 3 }),
+    [1, 2, 4, 0, 3],
+  );
+  assert.deepEqual(
+    arranged([0, 1, 2], ops({ op: "rotate", pages: [0, 2], degrees: 90 })).map(
+      (slot) => slot.rotate,
+    ),
+    [90, 0, 90],
+  );
+});
+
+test("several pages end at the last place at most", () => {
+  assert.ok(changes(4, { op: "move", pages: [0, 1], to: 2 }));
+  assert.throws(
+    () => changes(4, { op: "move", pages: [0, 1], to: 3 }),
+    RangeError,
+  );
+  assert.throws(() => changes(2, { op: "remove", pages: [0, 2] }), RangeError);
+});
+
+test("no page, or several already there, is no change", () => {
+  assert.ok(!changes(4, { op: "remove", pages: [] }));
+  assert.ok(!changes(4, { op: "move", pages: [1, 2], to: 1 }));
+  assert.ok(changes(4, { op: "move", pages: [1, 3], to: 1 }));
+});
+
+test("one page of the document stays when several go", () => {
+  const slots = arranged([0, 1], ops({ op: "insert", index: 1 }));
+  assert.ok(takesLast(slots, { op: "remove", pages: [0, 2] }));
+  assert.ok(!takesLast(slots, { op: "remove", pages: [0, 1] }));
+});
+
+test("a call names one or a list, each once and in order", () => {
+  assert.deepEqual(named(2), [2]);
+  assert.deepEqual(named([10, 9, 10]), [9, 10]);
 });

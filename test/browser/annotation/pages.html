@@ -191,6 +191,36 @@
     check("a blank page still goes", api.removePage(0) === true);
     api.clear();
 
+    // --- several at once: one call, one undo step ---------------------------
+    changes = [];
+    check(
+      "several pages move together",
+      api.movePage([2, 0], 1) === true && ids().join() === "p2,p1,p3",
+      ids()
+    );
+    check("as one change", changes.join() === "1", changes);
+    api.undo();
+    check("and one undo", ids().join() === "p1,p2,p3", ids());
+    api.rotatePage([0, 2]);
+    check(
+      "several turn",
+      payload().pages.map((s) => s.rotate).join() === "90,0,90",
+      payload().pages
+    );
+    api.undo();
+    api.removePage([0, 2]);
+    check("several go", ids().join() === "p2", ids());
+    api.undo();
+    refused.length = 0;
+    check(
+      "but not all of them",
+      api.removePage([1, 0, 2]) === false && ids().join() === "p1,p2,p3" &&
+        refused.length === 1 && refused[0].reason === "lastPage" && refused[0].page === 0,
+      refused
+    );
+    check("none of them changes nothing", api.removePage([]) === false);
+    api.clear();
+
     let threw = 0;
     for (const call of [
       () => api.removePage(3),

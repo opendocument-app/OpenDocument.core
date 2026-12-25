@@ -51,7 +51,8 @@ Gestures: `slideLayouts`, `insertSlide`, `insertTextBox`, `removeSlide`,
 `moveSlide` and `currentSlide` on a presentation or drawing view;
 `sheetNames`, `insertSheet`, `removeSheet` and `moveSheet` on a workbook
 view. A call without a target takes the selected or current slide or sheet,
-and one call is one undo step. Scope `paragraph` refuses them all. A view of
+and one call is one undo step. `removeSlide` and `moveSlide` also take a
+list of slides, sent as one op each. Scope `paragraph` refuses them all. A view of
 one slide or one sheet carries no templates and refuses them.
 
 ## Undo and identity
