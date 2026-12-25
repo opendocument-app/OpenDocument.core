@@ -327,7 +327,7 @@ with_dependents(const Page &page,
 namespace odr::internal {
 
 pdf::MarkReader::MarkReader(DocumentParser &parser) : m_parser{&parser} {
-  // a number that is spelled once takes a byte or more, even compressed
+  // more than the numbers a file spells out, unless it compresses very well
   constexpr std::size_t minimum = 1'000'000;
   std::istream &in = parser.in();
   in.clear();
