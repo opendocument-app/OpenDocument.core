@@ -438,7 +438,7 @@ TEST(PdfAnnotation, reads_only_a_mark_it_may_erase) {
       points.holder().emplace_back(Real{v});
     }
     dictionary["QuadPoints"] = Object(std::move(points));
-    return read_mark(parser, dictionary);
+    return MarkReader(parser).read(dictionary);
   };
   const std::vector<double> quad{0, 10, 10, 10, 0, 0, 10, 0};
 
@@ -448,4 +448,110 @@ TEST(PdfAnnotation, reads_only_a_mark_it_may_erase) {
   EXPECT_FALSE(mark("Highlight", 4, {0, 1, 2}).has_value());
   EXPECT_FALSE(mark("Link", 4, quad).has_value());
   EXPECT_FALSE(mark("Ink", 4, quad).has_value()) << "no /InkList";
+}
+
+namespace {
+
+/// Two annotations of `first`, which may name `shared` as object 5, and a plain
+/// stroke.
+std::string pdf_with_marks(const std::string &shared,
+                           const std::string &first) {
+  const auto annotation = [](const std::string &rest) {
+    return "<< /Type /Annot /Rect [0 0 10 10] /AP << /N 4 0 R >> " + rest +
+           " >>";
+  };
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Resources << >> /Annots [6 0 R 7 0 R 8 0 R] >>")
+      .stream_object("/Type /XObject /Subtype /Form /BBox [0 0 10 10]",
+                     "0 0 10 10 re f")
+      .object(shared)
+      .object(annotation(first))
+      .object(annotation(first))
+      .object(annotation("/Subtype /Ink /InkList [[1 2 3 4]]"))
+      .trailer("/Root 1 0 R /ID [<0102> <0304>]");
+  return builder.build_classic();
+}
+
+/// Whether each annotation of the first page has a mark, all being drawn.
+std::vector<bool> marks_of(const std::string &pdf) {
+  DocumentParser parser(std::make_unique<std::istringstream>(pdf));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  std::vector<bool> result;
+  for (const Annotation *annotation : first_page(*document)->annotations) {
+    EXPECT_NE(annotation->appearance, nullptr);
+    result.push_back(annotation->mark.has_value());
+  }
+  return result;
+}
+
+std::string repeated(const std::string &text, const std::size_t count) {
+  std::string result;
+  for (std::size_t i = 0; i < count; ++i) {
+    result += text;
+  }
+  return result;
+}
+
+} // namespace
+
+TEST(PdfAnnotation, strokes_that_share_an_array_are_bounded) {
+  const std::string pdf = pdf_with_marks("[" + repeated("1 ", 10'000) + "]",
+                                         "/Subtype /Ink /InkList [" +
+                                             repeated("5 0 R ", 200) + "]");
+
+  EXPECT_EQ(marks_of(pdf), (std::vector{false, false, true}));
+}
+
+TEST(PdfAnnotation, annotations_that_share_an_array_are_bounded) {
+  // one is within the bound, the second no longer
+  const std::string pdf =
+      pdf_with_marks("[" + repeated("1 ", 10'000) + "]",
+                     "/Subtype /Ink /InkList [" + repeated("5 0 R ", 80) + "]");
+
+  EXPECT_EQ(marks_of(pdf), (std::vector{true, false, true}));
+}
+
+TEST(PdfAnnotation, a_damaged_mark_costs_only_the_mark) {
+  const std::string damaged = "[[1 2 3 4 <<";
+
+  EXPECT_EQ(marks_of(pdf_with_marks(damaged, "/Subtype /Ink /InkList 5 0 R")),
+            (std::vector{false, false, true}));
+  EXPECT_EQ(marks_of(pdf_with_marks(
+                damaged,
+                "/Subtype /Highlight /QuadPoints [0 1 1 1 0 0 1 0] /C 5 0 R")),
+            (std::vector{false, false, true}));
+}
+
+// Each reply comes before what it replies to.
+TEST(PdfAnnotation, erases_a_long_chain_of_replies) {
+  constexpr std::size_t count = 5000;
+  std::string annotations;
+  for (std::size_t i = count; i > 0; --i) {
+    annotations += std::to_string(3 + i) + " 0 R ";
+  }
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Resources << >> /Annots [" +
+              annotations + "] >>");
+  for (std::size_t i = 1; i <= count; ++i) {
+    builder.object("<< /Type /Annot /Subtype /Text /Rect [0 0 1 1] /IRT " +
+                   std::to_string(2 + i) + " 0 R >>");
+  }
+  builder.trailer("/Root 1 0 R /ID [<0102> <0304>]");
+
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  IncrementalWriter writer(parser);
+  update_page_annotations(writer, *first_page(*document), {},
+                          std::array{ObjectReference{4, 0}});
+
+  const Object *page = writer.written(ObjectReference{3, 0});
+  ASSERT_NE(page, nullptr);
+  EXPECT_EQ(page->as_dictionary().get("Annots").as_array().size(), 0);
 }

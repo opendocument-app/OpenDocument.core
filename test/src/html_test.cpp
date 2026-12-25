@@ -1575,6 +1575,9 @@ DecodedFile fods_file(const std::string &rows, const std::string &columns = "",
       R"(<style:table-cell-properties style:vertical-align="top")"
       R"( fo:wrap-option="wrap"/>)"
       R"(</style:style>)"
+      R"(<style:style style:name="ro1" style:family="table-row">)"
+      R"(<style:table-row-properties style:row-height="0.2in"/>)"
+      R"(</style:style>)"
       R"(</office:automatic-styles>)"
       R"(<office:body><office:spreadsheet><table:table table:name="Sheet1">)" +
       columns + rows + R"(</table:table>)" + sheets +
@@ -2979,6 +2982,27 @@ TEST(html, wrapped_text_takes_the_height_of_a_merged_cell) {
       HtmlConfig());
 
   EXPECT_NE(page.find("--odr-text-height:auto"), std::string::npos);
+}
+
+TEST(html, a_merge_far_past_the_rendered_rows_sums_no_heights) {
+  const auto page = [](const std::string &rows) {
+    HtmlConfig config;
+    config.spreadsheet_limit = TableDimensions(2, 1);
+    return render_sheet(
+        fods_file(R"(<table:table-row table:style-name="ro1">)"
+                  R"(<table:table-cell table:style-name="ce2")"
+                  R"( table:number-rows-spanned=")" +
+                  rows +
+                  R"(" office:value-type="string"><text:p>one</text:p>)"
+                  R"(</table:table-cell></table:table-row>)"
+                  R"(<table:table-row table:style-name="ro1")"
+                  R"( table:number-rows-repeated="1048575">)"
+                  R"(<table:covered-table-cell/></table:table-row>)"),
+        config);
+  };
+
+  EXPECT_NE(page("3").find("--odr-text-max-height:"), std::string::npos);
+  EXPECT_EQ(page("1048576").find("--odr-text-max-height:"), std::string::npos);
 }
 
 // #822: what a spreadsheet does with a line too long for its cell — over the

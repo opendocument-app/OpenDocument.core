@@ -589,14 +589,23 @@ struct RowCursor final {
   }
 };
 
+/// Merges do not overlap within the rendered rows, but every column may state
+/// one that runs past them, so a longer one there bounds no text.
+constexpr std::uint64_t merged_rows_past_end = 1024;
+
 /// Lets the text of a cell merged over @p count rows from @p row_index on take
 /// the height of all of them, and no more, which would push the rows apart.
-std::string merged_height_css(const Sheet &sheet, const std::uint32_t row_index,
+std::string merged_height_css(const SheetRows &rows,
+                              const std::uint32_t row_index,
                               const std::uint32_t count) {
+  const std::uint64_t end = std::uint64_t{row_index} + count;
+  if (end > rows.end_row + merged_rows_past_end) {
+    return "--odr-text-height:auto;";
+  }
   double pixels = 0;
-  for (std::uint32_t row = row_index; row < row_index + count; ++row) {
-    const std::optional<double> height =
-        css_pixels(sheet.row_style(row).height);
+  for (std::uint64_t row = row_index; row < end; ++row) {
+    const std::optional<double> height = css_pixels(
+        rows.sheet.row_style(static_cast<std::uint32_t>(row)).height);
     if (!height.has_value()) {
       return "--odr-text-height:auto;";
     }
@@ -675,7 +684,7 @@ void write_row(const SheetRows &rows, RowCursor &at, const WritingState &state,
       // the bottom and would paint over the row below.
       cell_css += "overflow:hidden;overflow-wrap:break-word;";
       if (cell_span.rows > 1) {
-        cell_css += merged_height_css(sheet, row_index, cell_span.rows);
+        cell_css += merged_height_css(rows, row_index, cell_span.rows);
       }
     }
     // Only nonblank cells spill, so each blank span is scanned once.
