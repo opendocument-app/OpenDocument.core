@@ -52,7 +52,7 @@ interface Commit {
 interface Held {
   element: HTMLElement;
   href: string | null;
-  style: string;
+  style: string | null;
 }
 
 export class Composition extends Part<TextEditor> {
@@ -212,7 +212,7 @@ export class Composition extends Part<TextEditor> {
           } else {
             child.style.setProperty("-webkit-user-modify", "read-only");
           }
-          this.held.push({ element: child, href: null, style: "" });
+          this.held.push({ element: child, href: null, style: null });
         }
       }
     };
@@ -223,7 +223,7 @@ export class Composition extends Part<TextEditor> {
     this.held.push({
       element: link,
       href: link.getAttribute("href"),
-      style: link.style.cssText,
+      style: link.getAttribute("style"),
     });
     const shown = window.getComputedStyle(link);
     const color = shown.color;
@@ -233,16 +233,21 @@ export class Composition extends Part<TextEditor> {
     link.style.textDecorationLine = line;
   }
 
-  private release() {
+  release() {
     this.held.forEach((held) => {
       const style = held.element.style;
+      if (held.href !== null) {
+        held.element.setAttribute("href", held.href);
+        style.cssText = held.style ?? "";
+        // read first: Chrome else writes an empty one later
+        if (held.element.getAttribute("style") === "") {
+          held.element.removeAttribute("style");
+        }
+        return;
+      }
       style.removeProperty("-webkit-user-modify");
       if (held.element.matches("x-s:empty")) {
         style.removeProperty("display");
-      }
-      if (held.href !== null) {
-        held.element.setAttribute("href", held.href);
-        style.cssText = held.style;
       }
       if (style.length === 0) {
         held.element.removeAttribute("style");

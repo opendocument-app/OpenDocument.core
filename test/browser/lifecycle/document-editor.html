@@ -108,6 +108,18 @@
         check("types nothing after destroy", run(gone).textContent === "gone");
         gone.remove();
 
+        var linked = text("linked");
+        linked.querySelector("x-p").innerHTML = '<a href="#there" data-odr-id="4"><x-s data-odr-id="3">linked</x-s></a><x-s data-odr-id="5">beside</x-s><wbr>';
+        var before = linked.querySelector("x-p").cloneNode(true);
+        context = create(linked);
+        context.api.editing.enable();
+        select(run(linked).firstChild, 6);
+        linked.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+        check("holds the link while composing", !linked.querySelector("a").hasAttribute("href"));
+        context.destroy();
+        check("gives its target back on destroy", linked.querySelector("x-p").isEqualNode(before), linked.innerHTML);
+        linked.remove();
+
         // a participant who comes back names no element as one still there
         var joined = text("joined");
         for (var round = 1; round <= 2; ++round) {
