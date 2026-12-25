@@ -376,9 +376,11 @@ Array PageCopier::copied_layers(const Object &object, const int depth) const {
   }
   for (const Object &entry : entries.as_array()) {
     if (entry.is_reference()) {
-      if (const auto it = m_objects.find(entry.as_reference());
-          it != m_objects.end() && it->second.has_value()) {
-        result.holder().emplace_back(*it->second);
+      const auto it = m_objects.find(entry.as_reference());
+      if (const std::optional<ObjectReference> copied =
+              it != m_objects.end() ? it->second : std::nullopt;
+          copied.has_value()) {
+        result.holder().emplace_back(*copied);
         continue;
       }
     }
