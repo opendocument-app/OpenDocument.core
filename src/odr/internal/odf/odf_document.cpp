@@ -29,6 +29,7 @@
 #include <odr/internal/odf/odf_sheet_references.hpp>
 #include <odr/internal/odf/odf_slide_layout.hpp>
 #include <odr/internal/odf/odf_table.hpp>
+#include <odr/internal/odf/odf_white_space.hpp>
 #include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/number_util.hpp>
 #include <odr/internal/util/stream_util.hpp>
@@ -92,10 +93,10 @@ Document::Document(const FileType file_type, const DocumentType document_type,
                    std::shared_ptr<zip::util::Archive> archive)
     : internal::Document(file_type, document_type, std::move(files),
                          encryption_state, std::move(archive)) {
-  m_content_xml = xml::parse(*m_files, AbsPath("/content.xml"));
+  m_content_xml = parse_xml(*m_files, AbsPath("/content.xml"));
 
   if (m_files->exists(AbsPath("/styles.xml"))) {
-    m_styles_xml = xml::parse(*m_files, AbsPath("/styles.xml"));
+    m_styles_xml = parse_xml(*m_files, AbsPath("/styles.xml"));
   }
 
   init_(m_content_xml.document_element(), m_styles_xml.document_element());
@@ -672,7 +673,7 @@ pugi::xml_node Document::part(const AbsPath &path) {
   }
   pugi::xml_document document = path == Path("/META-INF/manifest.xml")
                                     ? read_manifest(*m_files->open(path))
-                                    : xml::parse(*m_files, path);
+                                    : parse_xml(*m_files, path);
   return m_parts.emplace(path, std::move(document))
       .first->second.document_element();
 }
@@ -4743,7 +4744,7 @@ private:
         path.has_value()) {
       try {
         const pugi::xml_document content =
-            xml::parse(*m_document->as_filesystem()->open(*path));
+            parse_xml(*m_document->as_filesystem()->open(*path));
         result = render_chart(content.document_element());
       } catch (...) { // NOLINT(bugprone-empty-catch): no chart we can read
       }

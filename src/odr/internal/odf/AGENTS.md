@@ -39,6 +39,12 @@ its base text, read-only like a field: a split cannot pass through it.
 `text:s`, `text:tab`) is one `text` element. `text:line-break` is its own
 element and ends the run.
 
+**White space between inline elements is text, any other is layout.**
+`parse_xml` keeps one space between two inline elements of a paragraph and
+collapses a run across elements, with the ends of a run where LibreOffice puts
+them ([OpenDocument] 6.1.2). A space at the end stays, as LibreOffice keeps it,
+but not a line break. White space inside a text node stays as it is.
+
 ## Sheets
 
 **Modelled sparsely, off-tree.** A repeated column, row or cell is stored

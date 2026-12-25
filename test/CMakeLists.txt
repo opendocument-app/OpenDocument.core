@@ -141,6 +141,7 @@ add_executable(odr_test
         "src/internal/odf/odf_sheet_style_test.cpp"
         "src/internal/odf/odf_sheet_write_test.cpp"
         "src/internal/odf/odf_stroke_test.cpp"
+        "src/internal/odf/odf_white_space_test.cpp"
         "src/internal/odf/odf_table_test.cpp"
         "src/internal/odf/odf_text_spaces_test.cpp"
 

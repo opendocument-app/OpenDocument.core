@@ -28,7 +28,9 @@ Two sets of flags, each in one place:
 - `xml::parse`, for documents, keeps whitespace-only text that is an
   element's only child (`parse_ws_pcdata_single`, for a `w:t` of one space)
   and then drops such text where it holds a line break, which is indentation
-  of an empty element a reader would take for content.
+  of an empty element a reader would take for content. `WhiteSpace::all` keeps
+  all of it, for a format with mixed content: odf sorts it out itself
+  (`odf_white_space.cpp`).
 - `parse_source` (`xml_file.cpp`), for the source view, adds `parse_full`:
   comments, processing instructions, the declaration and the doctype.
 
