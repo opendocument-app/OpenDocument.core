@@ -140,6 +140,7 @@ a selection inside one, which editing, copying and marking need.
   resources name. Its rules name `.odr-document<suffix>`, so a dark view stands
   beside a light one, and the bare classes of a pdf page get that prefix too:
   `.t` of one file would else outrank the generated classes of an earlier one.
+  The root states the text styles it would inherit from the host.
 - The scripts and fonts a fragment loads later have the same names for every file
   of a kind, so `HtmlConfig::resource_locator` says where each is.
 

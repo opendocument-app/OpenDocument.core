@@ -1901,6 +1901,33 @@ TEST(html, a_fragment_loads_from_where_the_locator_says) {
   }
 }
 
+TEST(html, a_fragment_states_the_text_styles_of_its_root) {
+  const auto render = [](const std::string &name, const FileType type,
+                         const bool fragment) {
+    HtmlConfig config;
+    config.fragment = fragment;
+    config.name_suffix = "-qq";
+    std::ostringstream out;
+    html::translate(open(File::from_memory(name), DecodeOptions::as(type)),
+                    config, Logger::null())
+        .list_views()
+        .at(0)
+        .write_html(out);
+    return std::move(out).str();
+  };
+  for (const FileType type : {FileType::text_file, FileType::markdown,
+                              FileType::comma_separated_values}) {
+    const std::string html = render("a,b\nc,d\n", type, true);
+    const std::size_t root =
+        html.find(".odr-document-qq{color-scheme:light;color:initial;");
+    EXPECT_NE(root, std::string::npos);
+    // ahead of the rules of the view
+    EXPECT_LT(root, html.find("margin:0"));
+    EXPECT_EQ(render("a,b\nc,d\n", type, false).find("font:initial"),
+              std::string::npos);
+  }
+}
+
 TEST(html, a_name_suffix_is_part_of_a_name) {
   for (const std::string suffix : {"-a{}", "a", "1"}) {
     HtmlConfig config;

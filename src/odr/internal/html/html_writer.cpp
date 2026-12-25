@@ -205,6 +205,23 @@ void HtmlWriter::write_end() {
 
 void HtmlWriter::write_header_begin() {
   if (m_fragment) {
+    // first, for the rules of the view to override; what a page would inherit
+    // from the browser, and not from its host
+    write_new_line();
+    out() << "<style>.odr-fragment:not([dir]){direction:ltr}.odr-document"
+          << m_suffix
+          << "{color-scheme:light;color:initial;font:initial;"
+             "letter-spacing:initial;word-spacing:initial;"
+             "text-align:initial;text-indent:initial;"
+             "text-transform:initial;text-shadow:initial;"
+             "white-space:initial;word-break:initial;"
+             "overflow-wrap:initial;line-break:initial;hyphens:initial;"
+             "tab-size:initial;list-style:initial;quotes:initial;"
+             "border-collapse:initial;border-spacing:initial;"
+             "writing-mode:initial;text-orientation:initial;"
+             "text-rendering:initial;orphans:initial;widows:initial;"
+             "-webkit-text-fill-color:initial;"
+             "-webkit-text-stroke:initial}</style>";
     return;
   }
   write_new_line();
