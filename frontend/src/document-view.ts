@@ -240,6 +240,48 @@ class SourceView extends Installed {
       : null;
   }
 
+  /// See `odr.ts`. The point is as many nodes past an element that is mapped
+  /// in the source as it is in the page.
+  private readonly caretBeside = (r: Range): Range | null => {
+    const parent = r.startContainer;
+    if (
+      !this.active() ||
+      !r.collapsed ||
+      parent.nodeType !== 1 ||
+      !(parent as Element).closest("x-p") ||
+      (parent as Element).closest("x-s[data-odr-source-id]")
+    ) {
+      return null;
+    }
+    let first = r.startOffset;
+    while (first > 0 && !this.mappings.has(parent.childNodes[first - 1])) {
+      --first;
+    }
+    const own = this.mappings.get(parent);
+    const mapped =
+      first > 0 ? this.mappings.get(parent.childNodes[first - 1])! : null;
+    if (mapped && mapped.end < textMap(mapped.source).length) {
+      // the rest of it is on the next page
+      return null;
+    }
+    const before = mapped?.source;
+    const home = before
+      ? before.parentNode
+      : own?.start === 0
+        ? own.source
+        : null;
+    if (!home) {
+      return null;
+    }
+    const nodes = Array.from(home.childNodes);
+    const at =
+      (before ? nodes.indexOf(before as ChildNode) + 1 : 0) +
+      (r.startOffset - first);
+    const result = document.createRange();
+    result.setStart(home, Math.min(at, nodes.length));
+    return result;
+  };
+
   /// What shows the source's @p element in a page, null for nothing yet.
   private readonly shown = (
     element: Element | null | undefined,
@@ -376,8 +418,8 @@ class SourceView extends Installed {
     return view;
   };
 
-  /// The run of @p paragraph with text that is nearest before @p run, else
-  /// after it.
+  /// The run of @p paragraph whose text meets @p run, the one before it if
+  /// both do. One in a link does not count: a browser writes beside that.
   private besideIn(
     paragraph: Element,
     run: Element,
@@ -388,9 +430,22 @@ class SourceView extends Installed {
       (n) => n === run || (this.mappings.has(n) && n.textContent !== ""),
     );
     const at = runs.indexOf(run);
-    const before = at > 0;
-    const found = runs[before ? at - 1 : at + 1];
-    return found ? { run: found, before } : null;
+    const meets = (other: Element | undefined, before: boolean) => {
+      if (!other || other.closest("a")) {
+        return false;
+      }
+      const gap = document.createRange();
+      gap.setStartAfter(before ? other : run);
+      gap.setEndBefore(before ? run : other);
+      const held = gap.cloneContents();
+      return held.textContent === "" && !held.querySelector("br,img,svg");
+    };
+    if (meets(runs[at - 1], true)) {
+      return { run: runs[at - 1], before: true };
+    }
+    return meets(runs[at + 1], false)
+      ? { run: runs[at + 1], before: false }
+      : null;
   }
 
   /// Selects @p start to @p end of the source's @p run where one fragment shows
@@ -445,13 +500,12 @@ class SourceView extends Installed {
     if (empty && paragraph && paragraph.textContent !== "") {
       // the browser writes into the text beside an empty run
       const beside = this.besideIn(paragraph, run);
-      if (beside === null) {
-        return false;
+      if (beside !== null) {
+        run = beside.run;
+        record = this.mappings.get(run)!;
+        empty = false;
+        s!.collapse(run, beside.before ? run.childNodes.length : 0);
       }
-      run = beside.run;
-      record = this.mappings.get(run)!;
-      empty = false;
-      s!.collapse(run, beside.before ? run.childNodes.length : 0);
     }
     let filler: HTMLBRElement | null = null;
     if (empty) {
@@ -584,6 +638,7 @@ class SourceView extends Installed {
         result.setEnd(b[0], b[1]);
         return result;
       },
+      caretBeside: this.caretBeside,
       selectInFragment: this.selectInFragment,
       compositionStart: this.compositionStart,
       compositionSync: this.compositionSync,

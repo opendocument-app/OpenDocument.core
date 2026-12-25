@@ -155,6 +155,9 @@ export interface DocumentView {
   shown(element: Element | null | undefined): Element | null;
   reach(element: Element | null, offset?: number): Element | null;
   inputRange<T extends Range | StaticRange>(range: T): T | Range | null;
+  /// The source's point for a caret in a page beside the runs, null for any
+  /// other range.
+  caretBeside(range: Range): Range | null;
   selectInFragment(run: Element, start: number, end: number): boolean;
   compositionStart(): boolean;
   compositionSync(): void;
