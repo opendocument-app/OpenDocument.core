@@ -54,6 +54,11 @@ public class Document extends NativeResource {
     saveNative(handle(), path);
   }
 
+  /**
+   * Encrypts the file.
+   *
+   * @throws OdrException for a password that is empty or holds a NUL
+   */
   public void save(String path, String password) {
     saveEncryptedNative(handle(), path, password);
   }

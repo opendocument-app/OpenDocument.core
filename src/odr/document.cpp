@@ -38,6 +38,18 @@
 
 namespace odr {
 
+namespace {
+
+/// The engines take a terminated string, and LibreOffice refuses a file with an
+/// empty password.
+void check_password(const std::string &password) {
+  if (password.empty() || password.contains('\0')) {
+    throw std::invalid_argument("a password is not empty and holds no NUL");
+  }
+}
+
+} // namespace
+
 Document::Document(std::shared_ptr<internal::abstract::Document> impl)
     : m_impl{std::move(impl)} {
   if (m_impl == nullptr) {
@@ -100,6 +112,7 @@ void Document::save(const std::string &path) const {
 
 void Document::save(const std::string &path,
                     const std::string &password) const {
+  check_password(password);
   save_file_(path, password.c_str());
 }
 
@@ -127,6 +140,7 @@ void Document::save(std::ostream &out) const {
 }
 
 void Document::save(std::ostream &out, const std::string &password) const {
+  check_password(password);
   if (!m_impl->is_savable(true)) {
     throw UnsupportedOperation();
   }

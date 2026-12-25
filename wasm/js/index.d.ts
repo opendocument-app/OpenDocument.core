@@ -947,7 +947,8 @@ export declare class Document {
   pdfDocument(): PdfDocument;
   /** The document's bytes, not the rendered html. A plain text file saves as
    * UTF-8, whatever its source encoding.
-   * @throws OdrError `UnsupportedOperation` where the format cannot be saved */
+   * @throws OdrError `UnsupportedOperation` where the format cannot be saved,
+   *   and for a password that is empty or holds a NUL */
   save(password?: string): Uint8Array;
 
   /** Idempotent; returns whether it released anything. */

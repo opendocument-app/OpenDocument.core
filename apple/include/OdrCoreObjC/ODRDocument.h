@@ -99,6 +99,7 @@ NS_SWIFT_NAME(Document)
     NS_SWIFT_NAME(recalculate());
 
 - (BOOL)saveTo:(NSString *)path error:(NSError **)error;
+/// Encrypts the file. Fails for a password that is empty or holds a NUL.
 - (BOOL)saveTo:(NSString *)path
       password:(NSString *)password
          error:(NSError **)error;

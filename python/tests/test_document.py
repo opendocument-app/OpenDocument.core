@@ -147,6 +147,12 @@ def test_a_password_is_kept_until_it_is_removed(odt_path, tmp_path):
     assert not pyodr.open(path).password_encrypted()
 
 
+def test_an_empty_password_is_refused(odt_path, tmp_path):
+    document = pyodr.open(str(odt_path)).as_document_file().document()
+    with pytest.raises(ValueError):
+        document.save(str(tmp_path / "saved.odt"), "")
+
+
 def test_save_to_memory_round_trips(odt_path, tmp_path):
     document = pyodr.open(str(odt_path)).as_document_file().document()
     assert document.is_savable()

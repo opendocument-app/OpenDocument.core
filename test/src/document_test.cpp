@@ -958,3 +958,22 @@ TEST(Document, a_decrypted_document_saves_over_its_source) {
                                       .document());
   }
 }
+
+TEST(Document, a_password_that_cannot_open_the_file_is_refused) {
+  const std::string path =
+      (std::filesystem::current_path() / "refused_password").string();
+  for (const FileType type :
+       {FileType::opendocument_text, FileType::office_open_xml_document}) {
+    const Document document = create_document(type);
+    for (const std::string &password :
+         {std::string(), std::string("a\0b", 3)}) {
+      std::ostringstream out;
+      EXPECT_THROW(document.save(out, password), std::invalid_argument);
+      EXPECT_TRUE(out.str().empty());
+      EXPECT_THROW(document.save(path, password), std::invalid_argument);
+      EXPECT_THROW(std::ignore = document.save_to_memory(password),
+                   std::invalid_argument);
+    }
+  }
+  EXPECT_FALSE(std::filesystem::exists(path));
+}
