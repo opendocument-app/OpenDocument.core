@@ -110,7 +110,7 @@ class Pointer extends Part<PdfAnnotation> {
 | Zoom, text size, dark mode | the root |
 | URL hash, page height | only the document on `<body>` |
 | Host bridge | only the document on `<body>`; others are called directly |
-| Printing | the host picks one; the rest is hidden |
+| Printing | the host picks one and states the paper; the rest is hidden |
 | Presentation | one at a time; a second one stops the first |
 
 The events between bundles (`odr-page-change`, ...) are dispatched on the root,

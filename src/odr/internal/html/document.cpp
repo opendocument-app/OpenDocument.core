@@ -198,11 +198,39 @@ viewport_mode_override(const Document &document, const HtmlConfig &config) {
              : std::nullopt;
 }
 
+/// The `@page` rule for @p page_layout; its margins unless @p fixed.
+void write_page_rule(std::ostream &out, const PageLayout &page_layout,
+                     const bool fixed) {
+  out << "@page{";
+  if (page_layout.width.has_value() && page_layout.height.has_value()) {
+    out << "size:" << css_length(*page_layout.width) << " "
+        << css_length(*page_layout.height) << ";";
+  }
+  if (fixed) {
+    out << "margin:0}";
+    return;
+  }
+  const auto write_margin = [&](const std::string_view side,
+                                const std::optional<Measure> &margin) {
+    if (margin.has_value()) {
+      out << "margin-" << side << ":" << css_length(*margin) << ";";
+    }
+  };
+  write_margin("top", page_layout.margin.top);
+  write_margin("right", page_layout.margin.right);
+  write_margin("bottom", page_layout.margin.bottom);
+  write_margin("left", page_layout.margin.left);
+  out << "}";
+}
+
 /// The sheet a page box prints on, sized by the first page. A text page puts
 /// its margins on the sheet instead, so text that runs past a sheet keeps them.
 /// A frame placed on the page stands off the page edge, not the margin, so a
 /// text page holding one prints whole like a slide.
-void write_print_page_style(HtmlWriter &out, const Document &document) {
+/// The sheet of a fragment is its host's.
+void write_print_page_style(const WritingState &state,
+                            const Document &document) {
+  HtmlWriter &out = state.out();
   const Element root = document.root_element();
   const bool text = document.document_type() == DocumentType::text;
   const bool fixed =
@@ -223,33 +251,17 @@ void write_print_page_style(HtmlWriter &out, const Document &document) {
   }
 
   out.write_header_style_begin();
-  out.out() << "@page{";
-  if (page_layout.width.has_value() && page_layout.height.has_value()) {
-    out.out() << "size:" << css_length(*page_layout.width) << " "
-              << css_length(*page_layout.height) << ";";
+  if (!state.config().fragment) {
+    write_page_rule(out.out(), page_layout, fixed);
   }
-  if (fixed) {
-    out.out() << "margin:0}";
-    if (text) {
-      out.out() << "@media print{.odr-document .odr-page-outer{"
-                   "min-height:0!important}}";
-    }
-    out.write_header_style_end();
-    return;
+  if (!fixed) {
+    out.out() << "@media print{.odr-document .odr-page-outer{"
+                 "width:auto!important;min-height:0!important}"
+                 ".odr-document .odr-page-inner{margin:0!important}}";
+  } else if (text) {
+    out.out() << "@media print{.odr-document .odr-page-outer{"
+                 "min-height:0!important}}";
   }
-  const auto write_margin = [&](const std::string_view side,
-                                const std::optional<Measure> &margin) {
-    if (margin.has_value()) {
-      out.out() << "margin-" << side << ":" << css_length(*margin) << ";";
-    }
-  };
-  write_margin("top", page_layout.margin.top);
-  write_margin("right", page_layout.margin.right);
-  write_margin("bottom", page_layout.margin.bottom);
-  write_margin("left", page_layout.margin.left);
-  out.out() << "}@media print{.odr-document .odr-page-outer{"
-               "width:auto!important;min-height:0!important}"
-               ".odr-document .odr-page-inner{margin:0!important}}";
   out.write_header_style_end();
 }
 
@@ -289,7 +301,7 @@ void write_head(const Document &document, const WritingState &state,
   write_document_dark_style(state);
   write_font_faces(document, state);
   if (paged_content) {
-    write_print_page_style(out, document);
+    write_print_page_style(state, document);
   }
   write_page_layout_style(state);
   // a text document's pages have borders of their own

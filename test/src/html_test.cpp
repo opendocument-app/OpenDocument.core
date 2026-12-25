@@ -1928,6 +1928,25 @@ TEST(html, a_fragment_states_the_text_styles_of_its_root) {
   }
 }
 
+TEST(html, a_fragment_leaves_the_paper_to_its_host) {
+  for (const FileType type :
+       {FileType::opendocument_text, FileType::opendocument_presentation}) {
+    HtmlConfig config;
+    config.text_document_margin = true;
+    const auto render = [&] {
+      std::ostringstream out;
+      html::translate(create_document(type), config)
+          .list_views()
+          .at(0)
+          .write_html(out);
+      return std::move(out).str();
+    };
+    EXPECT_NE(render().find("@page"), std::string::npos);
+    config.fragment = true;
+    EXPECT_EQ(render().find("@page"), std::string::npos);
+  }
+}
+
 TEST(html, a_name_suffix_is_part_of_a_name) {
   for (const std::string suffix : {"-a{}", "a", "1"}) {
     HtmlConfig config;

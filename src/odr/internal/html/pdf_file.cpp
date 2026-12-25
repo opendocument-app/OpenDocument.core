@@ -3351,6 +3351,21 @@ public:
            std::to_string(std::lround(height * 100));
   }
 
+  /// One page to a sheet of its own size.
+  template <typename PageOut>
+  static void write_print_pages(HtmlWriter &out,
+                                const std::vector<PageOut> &pages) {
+    out.out() << "@page{margin:0}";
+    std::set<std::string> names;
+    for (const PageOut &page : pages) {
+      if (std::string name = print_page_name(page.width, page.height);
+          names.insert(name).second) {
+        out.out() << "@page " << name << "{size:" << page.width * pt_to_in
+                  << "in " << page.height * pt_to_in << "in}";
+      }
+    }
+  }
+
   /// The document/head prologue shared by both modes, with `write_mode_css()`
   /// slotted between the constant rules. Leaves the writer after `</head>`.
   template <typename PageOut, typename WriteModeCss>
@@ -3406,15 +3421,10 @@ public:
                  "break-after:page}.p:last-child{break-after:auto}"
                  ".pc,.p>svg.an{height:var(--odr-pdf-height)}"
                  ".pc,.p>svg.an{transform:scale(var(--odr-pdf-print-scale));"
-                 "transform-origin:0 0}}"
-                 "@page{margin:0}";
-    std::set<std::string> print_pages;
-    for (const PageOut &page : pages) {
-      if (std::string name = print_page_name(page.width, page.height);
-          print_pages.insert(name).second) {
-        out.out() << "@page " << name << "{size:" << page.width * pt_to_in
-                  << "in " << page.height * pt_to_in << "in}";
-      }
+                 "transform-origin:0 0}}";
+    // the paper is the host's, which a fragment would change for all its page
+    if (!config().fragment) {
+      write_print_pages(out, pages);
     }
     // `.t`: shared base for all absolutely-positioned line blocks.
     // `font-size:0` collapses its strut, which outranks the run it holds and
