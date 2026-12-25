@@ -14,6 +14,268 @@ generated list already. A breaking change says **Breaking** first.
 The release run writes these entries here under the version and deletes the
 files. A release with no entries is refused.
 
+## v7.17.0 - 2026-12-25
+
+### PDF
+
+- The `"eraser"` tool of `odr.annotation` takes each mark not yet saved that
+  it touches, whole. One drag is one undo; `eraserWidth` sets its reach.
+- `odr.annotation.undo` takes back a `remove` as well, not only the last
+  mark. `onAnnotationChange` says `canUndo`, which a host reads instead of
+  `count`: after an erase nothing may be pending and still be undone.
+  `clear` drops the history with the marks.
+- The eraser takes highlight, underline, strike-out, squiggly and ink
+  annotations a pdf already has, those of other programs too, with their popup
+  and replies. One the file locks stays. The save is an incremental update, so
+  the bytes of an erased annotation remain in the file: it is no redaction.
+- A stamp placed on a pdf page can be moved and sized after the file is saved
+  and opened again. `PdfFile::annotate` marks it with the subject `Stamp`.
+- A page can be turned before it has loaded, and one that loads late keeps its
+  size as it is turned.
+- A turned page and an added blank one print on a sheet of their own shape.
+- Under a single-page layout, marks on a page not shown stay, and a stroke
+  begins under the pen in WebKit.
+- A selection over text of mixed sizes makes one box per line.
+- `odr.annotation` throws on an unknown tool, and on a colour or a width that
+  is no number, which made a save fail.
+- A stamp placed on a pdf page, such as a signature, can be moved and sized
+  until the save. It shows handles once placed, and a tap on it brings them
+  back. A corner keeps its proportions, and each drag is one undo.
+
+### Editing
+
+- Composed text (an input method, or a phone's keyboard) is saved wherever the
+  caret stands: in an empty list item, after a line break, beside a picture, or
+  at an end of a link. It showed on the page and was missing from the file.
+- One undo takes back all of a composition.
+- A selection that starts or ends in an empty paragraph can be deleted, typed
+  over and formatted.
+- Under pagination, lists are numbered as they are without it.
+- A session takes another participant's slides and text boxes instead of
+  disconnecting, and a refused deletion comes back after another's edit.
+- Backspace and Delete beside a picture in a text no longer take a character
+  too, in browsers that state no range.
+- A mark set on the caret applies to composed text.
+- A gesture reports one `onEditChange`. Formatting a long selection no longer
+  slows down with its length squared.
+- A frame an odf transform turns offers no move, which a save refused. Dragging
+  the side of a frame without a height saves.
+- A refused paste deletes nothing.
+- Undo and redo bring back what was typed or pasted after a new paragraph, and
+  no longer fail after a list was ended with Enter.
+- Another participant's undo of a deletion across links, bold text or lists
+  puts everything back where it was.
+- Text documents (odt, docx) take the pen and the eraser too. A line hangs on
+  the paragraph it starts at and moves with it.
+- `Document::insert_stroke` adds a freehand line to a paragraph, also in the
+  bindings.
+- Slides and drawing pages (odp, odg, pptx) take a pen and an eraser:
+  `odr.editing.setTool("pen")` or `("eraser")`, `setPen({color, width})` and
+  `getTool()`. The eraser removes each line it touches whole, also one that
+  was in the file.
+- `Presentation::insert_stroke` and `Drawing::insert_stroke` add a freehand
+  line, also in the bindings.
+- A drawing without text can be edited, so a blank one takes a picture.
+- Sheets (ods, xlsx) take the pen and the eraser too.
+- `Spreadsheet::insert_stroke` adds a freehand line to a sheet, also in the
+  bindings.
+- Tab in an edited text paragraph outside a list or a table types a tab instead
+  of moving the focus to the next control.
+- Undo and redo work after pagination was switched on or off since the edit.
+  They changed the text, then threw and reported no edit, or lost the caret.
+- An empty text box's prompt keeps to one line, and is cut short where the box
+  is too narrow for it. In a large font it ran onto the box below.
+- An optional value of an editing call, such as the `page` of `removeSlide`,
+  may be `null` and counts as unstated. The call was refused.
+- Adding a row or a column to a table whose rows leave a hole is refused. It
+  threw.
+- An indented paragraph of an odt or docx that becomes a list item in the page
+  loses its left and first-line indent, which won over the level's. A new list
+  is moved in by the left one, so the item stays where it was.
+- `Paragraph::remove_indent` and `remove_text_indent` take a paragraph's own
+  indents away, `ParagraphList::with_indent` moves a new list in, and
+  `ListDefinition::indent` states by how much, also in the bindings.
+- `Paragraph::set_style` writes `text_indent`, also in the bindings.
+- A line drawn on a docx paragraph moves with its indent in the file too.
+- A save of Markdown keeps blocks side by side in a list item apart. A quote ran
+  into a quote or a paragraph below it, and a table into what follows.
+- In Markdown, a list level that is refused behind an empty list item no longer
+  changes the document. A paragraph after a code block in an item can go a level
+  below that item.
+- Saving Markdown no longer crashes where a nested list starts with a quote
+  whose text was removed.
+- A refused edit no longer disconnects a page where taking it back leaves a list
+  item empty.
+- In odt and Markdown, Delete at the end of a paragraph and Backspace at the
+  start of one reach past list items that hold nothing.
+- Paragraphs of odt, docx and pptx can be indented:
+  `odr.editing.shiftIndent()` moves the selection half an inch in,
+  `shiftIndent(true)` out, and list items by a level. `format` takes the left
+  margin as `indent`, and `onSelectionChange` reports it.
+- `Paragraph::set_style` writes `margin.left`, also in the bindings.
+- Text composed in a plain-text file, as with a Chinese or Japanese keyboard and
+  most Android keyboards, is saved. It showed on the page and was in no
+  operation.
+- Undo and redo in a plain-text file leave the caret at the edit instead of at
+  the start of the line.
+- `Document::save` with a password writes an encrypted file: OpenDocument with
+  the encryption of ODF 1.2 and docx, xlsx and pptx with the agile encryption
+  of Office. `is_savable(true)` and `FileTypeCapabilities::encrypt` are true
+  for them. A flat OpenDocument file cannot be encrypted. A password that is
+  empty or holds a NUL throws `std::invalid_argument`.
+- An xlsx or pptx that was opened with a password no longer saves without one.
+  `is_savable()` was true for it, and the save wrote it in the clear.
+- `Document::remove_password` lets a document that was opened with a password
+  be saved without one. It is `removePassword` in Java, Swift and JavaScript.
+- In a session, undoing a deletion across paragraphs that took whole runs of
+  bold text, links or list items no longer fails or puts them into the wrong
+  paragraph.
+- In a session, a split can be redone after a list change was undone and
+  redone, and undoing a list change over nested items no longer fails.
+- In Markdown, an item can go back into a list nested in one of the other
+  kind.
+- An emptied cell of an ods counts as empty in the formulas a save computes,
+  where products and the sums over them became `#VALUE!`.
+- Spaces beside a tab, a line break or the edge of a paragraph are kept when an
+  odt is saved.
+- A tab or spaces at the start of a Markdown paragraph are kept when it is
+  saved.
+- A drawing on a sheet no longer locks the cell A1. The reason `shapes` is not
+  given any more.
+- An element of an OpenDocument master page has the same id on every platform.
+  It followed the order of a hash map, so a session between platforms could
+  address another element.
+
+### Documentation
+
+- The documentation is at [docs.opendocument.app](https://docs.opendocument.app/),
+  with guides and a reference of the C++, Python, Java, Swift and JavaScript
+  APIs. It follows the latest release.
+- The formats table of the readme groups the formats by family, and says what
+  Read and Edit mean.
+- The API a rendered page offers on `window.odr` has a
+  [reference](https://docs.opendocument.app/page/): every call, callback and
+  type. It is generated from the TypeScript declarations in
+  `frontend/page-api.d.ts`.
+- The design docs on the site are shorter and fewer: each keeps the decisions
+  and their reasons, and related ones are merged. The formats table lists jp2,
+  psd, wmf and emf, which open but do not render.
+
+### Formats and rendering
+
+- docx freeform shapes with an explicit colour are drawn.
+- A floating docx picture in an indented paragraph stands where Word puts it,
+  no longer one indent too far right.
+- pptx freeform shapes and their outlines are drawn.
+- Lines keep their round or square caps.
+- xlsx freeform shapes with an explicit colour are drawn.
+- Cells of an OpenDocument spreadsheet that are set to wrap show their text on
+  several lines, as far as the height of the row allows.
+- In every spreadsheet, a cell that wraps breaks a word longer than the column,
+  shows all of its text when merged over several rows, and keeps a number on one
+  line.
+- `HtmlConfig::fragment` writes a view as an element to put into another page:
+  its styles and its content, without `<html>`, `<head>` and scripts. With a
+  `name_suffix` of its own for each, a page holds any number of views, created
+  with `odr.create`.
+- Every style rule starts at `.odr-document`, the class of `<body>`, instead of
+  `body`, `:root` or a bare element. The `--odr-*` variables are stated there
+  too: an override on `:root` no longer wins, one on `.odr-document` does.
+- `HtmlConfig::name_suffix` ends the class names, the ids and the pdf fonts the
+  renderer makes up, so that views of several files do not clash in one page.
+  Empty by default.
+- An encrypted OpenDocument file whose manifest names its namespace with
+  another prefix than `manifest` is recognised as encrypted and opens.
+- Pictures, charts and drawings on a sheet are no longer cut off after the
+  first rows.
+- An editable sheet no longer carries the text editor's scripts, which did
+  nothing there. Its page is about 260 KB smaller.
+- A pdf and a formula are computed the same on every platform. On arm64 a
+  coordinate could differ in the last digit, and on x86-64 `MOD(3,0.1)` of an
+  xlsx was 0 where it has no certain answer.
+
+### Spreadsheets
+
+- An edit that many formulas read shows their results in one layout. The first
+  row of a 5,000-row balance took twice as long to edit, and 42 seconds in a
+  page without lazy layout.
+- A cell that states an error without its text, as `t="e"` without a value in
+  xlsx, reads as empty. The page stopped computing the sheet's formulas, and a
+  save computed none that reads the cell.
+- A read-only sheet selects a range of cells: a drag, or Shift with a click or
+  an arrow. The arrows, Tab and the Ctrl jumps move the pinned cell there too.
+  A drag across cells no longer selects their text as well, and a click on the
+  pinned cell collapses the range.
+- Copying a selected range of cells writes it tab-separated, as spreadsheets
+  paste it.
+- The page computes a chain of formulas the file states no results for, however
+  long it is. Past 16 cells it showed no result.
+- A computed result no longer lands in another cell after its row or column was
+  deleted.
+- Under a sort, a selection, a copy, a format and a row edit reach the rows as
+  shown, not the rows between the two numbers.
+- `getOperations()` takes in what an open cell editor holds, and
+  `disable()` commits it.
+- Delete and Backspace clear the whole selection, a selected row or column too.
+- Another participant's edit no longer closes an open cell editor. An undo a
+  session cannot be told exactly, as of an overwritten boolean, is refused.
+- Enter that ends a composition no longer commits the cell.
+- The arrows, Tab and Enter scroll to the cell they reach, and a click in the
+  cell editor keeps the selection.
+- Every row deleted and undone stands above the empty grid again.
+
+### Build and packaging
+
+- The scripts and stylesheets of the pages are bundled and minified, the scripts
+  to less than half their size. Configuring downloads esbuild for it, about
+  4 MB, pinned by hash. A build without a network names one with `ODR_ESBUILD`.
+  `ODR_FRONTEND_MINIFY=OFF` leaves both readable.
+- With `HtmlConfig::embed_shipped_resources` off, the text editor is
+  `document-editor.js`, which was `document.js`, and the sheet editor
+  `sheet-editor.js`, which was `sheet-editing.js`. `blocks.js` is part of
+  `search.js`, and `highlight.js` of `editing.js`.
+- `@opendocument/odr-core/page` gives TypeScript the types of `window.odr` on a
+  rendered page.
+- The npm and Maven packages name [opendocument.app](https://opendocument.app/)
+  as their homepage, as the Python and Conan packages do.
+
+### Fixes
+
+- `capabilities_by_file_type` and `DecodedFile::capabilities` say that Pages,
+  Numbers and Keynote files can be decrypted, as they can.
+
+### Host page API
+
+- A page can create and destroy its document. `odr.destroy()` ends the one of a
+  rendered page: its listeners, timers and overlays go, and the markup stays. A
+  host that sets `window.odr = {autoStart: false}` ahead of the scripts creates
+  it with `odr.create(root, callbacks)` on an element of its choice, one at a
+  time.
+- A host can call `destroy()` from inside any callback. What called it threw a
+  `TypeError` before.
+- `destroy()` calls no callback. It called `onEditModeChange` on a document that
+  was being edited.
+- `odr.sheet`, `odr.sheets` and `odr.editing` offer what `page-api.d.ts`
+  declares. The calls beside it are gone, such as `odr.sheet.valueAt` and
+  `formulaAt`. A double click on the cell stands in for `odr.editing.editAt`.
+- `odr.sheet.pin(position)` is removed. `odr.goToCell(column, row)` selects a
+  cell of the current sheet and scrolls to it. No call stands in for
+  `pin(null)`: Escape or a click outside the sheet clears the selection.
+- `odr.editing.hasModule()` is removed. `odr.editing.loadFormulas()` tells
+  whether the page computes formulas, as a promise and no longer a boolean, and
+  loads the module for it. Only an editable spreadsheet has it.
+- A search finds no hit inside a Hangul syllable or a voiced kana, and takes a
+  line break as a space.
+- Read-aloud no longer repeats the end of a paragraph that a search has marked.
+- `setZoom(null)` and `setTextScale(null)` change nothing.
+
+### Text documents and presentations
+
+- A space that stands alone between two formatted words, links or fields is
+  shown and saved. LibreOffice writes one between a bold and an italic word; the
+  words ran together, and a save without any edit took the space out of the
+  file.
+
 ## v7.16.1 - 2026-12-19
 
 ### Editing
