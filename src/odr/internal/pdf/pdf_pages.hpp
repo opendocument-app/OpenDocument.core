@@ -17,11 +17,11 @@ struct Document;
 struct PageSlot {
   /// The page's index. None for a blank page, which takes the size and rotation
   /// of the page before it, or of the first that is not blank.
-  std::optional<std::size_t> page;
+  std::optional<std::size_t> page{};
   /// Degrees clockwise added to the page's rotation, a multiple of 90.
   Integer rotate{0};
   /// The index of the other file the page is of. None for the file's own.
-  std::optional<std::size_t> source;
+  std::optional<std::size_t> source{};
 };
 
 /// A file that pages are taken from.
