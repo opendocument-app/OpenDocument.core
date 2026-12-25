@@ -1063,7 +1063,47 @@
           outline(flow)
         );
         odr.editing.disconnect();
+
+        note("a first line the page does not show, as of a docx");
+        reset();
+        run(19).parentNode.setAttribute("data-odr-first-line", "0.39375in");
+        transactions = [];
+        odr.editing.connect({ client: 1, revision: 1, submit: function (message) {
+          if (message.type === "transaction") {
+            transactions.push(message);
+          }
+        } });
+        select(run(19).firstChild, 0);
+        odr.editing.format({ list: "ordered" });
+        check("a list takes it away", firstLine() === "|", firstLine());
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }).then(function () {
+        check("and says what it was",
+          transactions[0].ops[0].from.firstLine === "0.39375in", transactions);
+        odr.editing.receive({ type: "ack", id: transactions[0].id, revision: 2 });
+        odr.editing.undo();
+        check("undo brings it back unshown", firstLine() === "0.39375in|", firstLine());
+        return new Promise(function (resolve) {
+          setTimeout(resolve, 0);
+        });
+      }).then(function () {
+        check("and in the session",
+          transactions[1].ops[1].style.firstLine === "0.39375in", transactions);
+        odr.editing.receive({ type: "ack", id: transactions[1].id, revision: 3 });
+        odr.editing.receive({ type: "transaction", revision: 4, ops: [
+          { op: "setParagraphStyle", id: 18, from: { firstLine: "0.39375in" },
+            style: { firstLine: "1in" } },
+        ] });
+        check("another participant's change of it stays unshown", firstLine() === "1in|", firstLine());
+        odr.editing.disconnect();
       });
+
+      function firstLine() {
+        var paragraph = run(19).parentNode;
+        return paragraph.getAttribute("data-odr-first-line") + "|" + paragraph.style.textIndent;
+      }
     </script>
   </body>
 </html>

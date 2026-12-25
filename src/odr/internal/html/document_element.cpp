@@ -278,6 +278,27 @@ void write_edit_address(const Element &element, const html::WritingState &state,
   }
 }
 
+/// The first-line indent of @p element that the page does not show, which the
+/// editor takes away with a list and has to put back.
+void write_unshown_first_line(const Element &element,
+                              const html::WritingState &state,
+                              const html::HtmlAttributeWriterCallback &clb) {
+  if (state.document() == nullptr ||
+      !html::writes_edit_markup(element, state)) {
+    return;
+  }
+  const abstract::ParagraphView *view =
+      state.document()->element_view()->paragraph_view(element.identifier());
+  if (view == nullptr) {
+    return;
+  }
+  if (const std::optional<Measure> indent =
+          view->paragraph_unshown_first_line(element.identifier());
+      indent.has_value()) {
+    clb("data-odr-first-line", indent->to_string());
+  }
+}
+
 /// The builds a slide show plays on @p element.
 void write_animations(const Element &element, const html::WritingState &state,
                       const html::HtmlAttributeWriterCallback &clb) {
@@ -702,6 +723,7 @@ void html::translate_paragraph(const Element &element,
           .set_inline(true)
           .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
             write_edit_address(element, state, clb);
+            write_unshown_first_line(element, state, clb);
             write_animations(element, state, clb);
             // as in LibreOffice and Word, it takes no line
             if (const Shown shown = shown_of(paragraph.children());

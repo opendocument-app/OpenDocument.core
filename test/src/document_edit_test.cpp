@@ -1745,6 +1745,63 @@ TEST(DocumentEdit, a_line_moves_with_the_indent_of_its_paragraph) {
   }
 }
 
+TEST(DocumentEdit, docx_a_first_line_indent_comes_back_from_a_list) {
+  for (const std::string indent :
+       {R"(<w:ind w:left="720" w:firstLine="567"/>)",
+        R"(<w:ind w:left="720" w:hanging="360"/>)",
+        R"(<w:ind w:left="720" w:firstLine="0"/>)"}) {
+    const Document document = docx_of(
+        "<w:p><w:pPr>" + indent + "</w:pPr><w:r><w:t>one</w:t></w:r></w:p>");
+    const ElementIdentifier id = nth_paragraph(document, 0).identifier();
+    const nlohmann::json style = {
+        {"op", "setParagraphStyle"},
+        {"id", id},
+        {"from", {{"indent", "1.27cm"}, {"firstLine", nullptr}}},
+        {"style", {{"indent", nullptr}, {"firstLine", nullptr}}}};
+    const nlohmann::json list = {
+        {"op", "setParagraphList"},
+        {"id", id},
+        {"from", nullptr},
+        {"list", {{"type", "unordered"}, {"level", 0}, {"indent", "1.27cm"}}}};
+    EditReplay replay(document);
+
+    const nlohmann::json result =
+        replay.apply({{"version", 3}, {"ops", {style, list}}});
+    EXPECT_EQ(part_of(document, "word/document.xml").find("<w:ind"),
+              std::string::npos);
+    std::ignore = replay.apply({{"version", 3}, {"ops", result.at("inverse")}});
+    EXPECT_NE(part_of(document, "word/document.xml").find(indent),
+              std::string::npos);
+
+    EXPECT_THROW(
+        std::ignore = replay.apply(
+            {{"version", 3}, {"ops", {style, list, {{"op", "unknown"}}}}}),
+        std::invalid_argument);
+    EXPECT_NE(part_of(document, "word/document.xml").find(indent),
+              std::string::npos);
+  }
+}
+
+TEST(DocumentEdit, docx_a_page_is_told_the_first_line_it_does_not_show) {
+  const Document document =
+      docx_of(R"(<w:p><w:pPr><w:ind w:firstLine="720"/></w:pPr></w:p><w:p/>)");
+  const auto page = [&document](const bool editable) {
+    HtmlConfig config;
+    config.editable = editable;
+    std::ostringstream out;
+    html::translate(document, config, Logger::null())
+        .list_views()
+        .back()
+        .write_html(out);
+    return out.str();
+  };
+  const std::string stated = R"(data-odr-first-line="0.5in")";
+  const std::string edited = page(true);
+  EXPECT_NE(edited.find(stated), std::string::npos);
+  EXPECT_EQ(edited.find(stated), edited.rfind(R"(data-odr-first-line=")"));
+  EXPECT_EQ(page(false).find(stated), std::string::npos);
+}
+
 TEST(DocumentEdit, pptx_an_item_taken_out_goes_back) {
   const Document document = pptx_of(pptx_paragraphs);
   const Paragraph one = nth_paragraph(document, 0).as_paragraph();

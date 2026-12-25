@@ -608,11 +608,23 @@ private:
     const Paragraph paragraph = paragraph_of(op, "id");
     check_same_keys(op.at("style"), op.at("from"));
     std::ignore = parse_paragraph_style(op.at("from"));
+    nlohmann::json before = op.at("from");
+    if (before.contains("firstLine")) {
+      // what no style shows `from` may not know
+      if (const std::optional<Measure> indent =
+              m_document->impl()
+                  ->element_view()
+                  ->paragraph_view(paragraph.identifier())
+                  ->paragraph_unshown_first_line(paragraph.identifier());
+          indent.has_value()) {
+        before["firstLine"] = indent->to_string();
+      }
+    }
     internal::set_paragraph_style(paragraph, op.at("style"));
     return {{"op", "setParagraphStyle"},
             {"id", paragraph.identifier()},
             {"from", op.at("style")},
-            {"style", op.at("from")}};
+            {"style", std::move(before)}};
   }
 
   /// `box` and `from` hold `x` with `y` and `width` with `height`, lengths

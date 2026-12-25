@@ -1191,6 +1191,18 @@ public:
   paragraph_text_style(const ElementIdentifier element_id) const override {
     return get_intermediate_style(element_id).text_style;
   }
+  [[nodiscard]] std::optional<Measure> paragraph_unshown_first_line(
+      const ElementIdentifier element_id) const override {
+    const pugi::xml_node indent =
+        get_node(element_id).child("w:pPr").child("w:ind");
+    // [ECMA-376] 17.3.1.12: `w:hanging` wins
+    if (const std::optional<Measure> hanging =
+            read_twips_attribute(indent.attribute("w:hanging"));
+        hanging.has_value()) {
+      return Measure(-hanging->magnitude(), hanging->unit());
+    }
+    return read_twips_attribute(indent.attribute("w:firstLine"));
+  }
   void paragraph_set_style(const ElementIdentifier element_id,
                            const ParagraphStyle &style) override {
     const std::int64_t column_indent = column_indent_(element_id);
