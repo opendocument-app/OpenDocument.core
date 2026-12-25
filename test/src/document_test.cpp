@@ -8,6 +8,7 @@
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/common/temporary_file.hpp>
+#include <odr/internal/odf/odf_crypto.hpp>
 #include <odr/internal/odf/odf_file.hpp>
 #include <odr/internal/util/stream_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
@@ -31,6 +32,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -903,4 +905,56 @@ TEST(Document, a_released_source_reads_from_its_own_copy) {
   std::ofstream(path.string(), std::ios::binary | std::ios::trunc) << "x";
 
   EXPECT_EQ(util::stream::read(*resource->stream()), payload);
+}
+
+TEST(Document, a_decrypted_document_saves_over_its_source) {
+  using namespace odr::internal;
+  const std::string payload = incompressible_payload();
+  const TemporaryDiskFile clear = odt_with(payload);
+
+  std::ostringstream by_file;
+  odr::open(clear.disk_path()->string())
+      .as_document_file()
+      .document()
+      .save(by_file, "secret");
+
+  zip::ZipArchive wrapper;
+  wrapper.insert_file(
+      wrapper.end(), RelPath("mimetype"),
+      std::make_shared<MemoryFile>("application/vnd.oasis.opendocument.text"),
+      0);
+  wrapper.insert_file(
+      wrapper.end(), RelPath("encrypted-package"),
+      std::make_shared<MemoryFile>(util::stream::read(*clear.stream())));
+  std::ostringstream whole;
+  odf::encrypt(wrapper, "secret").save(whole);
+
+  for (const std::string &data : {by_file.str(), whole.str()}) {
+    std::istringstream bytes(data);
+    const TemporaryDiskFile source =
+        TemporaryDiskFileFactory::system_default().copy(bytes);
+    const AbsPath path = source.disk_path().value();
+    const zip::ZipFile zip_file(std::make_shared<DiskFile>(path));
+    const auto document =
+        std::dynamic_pointer_cast<odf::OpenDocumentFile>(
+            odf::OpenDocumentFile(zip_file.archive()->as_filesystem(),
+                                  zip_file.zip())
+                .decrypt("secret"))
+            ->document();
+
+    // truncated in place, as a pooled stream would keep replaced bytes readable
+    document->release_source(path);
+    std::ofstream(path.string(), std::ios::binary | std::ios::trunc) << "x";
+
+    EXPECT_EQ(util::stream::read(*document->as_filesystem()
+                                      ->open(AbsPath("/Pictures/data.bin"))
+                                      ->stream()),
+              payload);
+    std::ostringstream again;
+    ASSERT_NO_THROW(document->save(again, "secret"));
+    EXPECT_NO_THROW(std::ignore = odr::open(odr::File::from_memory(again.str()))
+                                      .as_document_file()
+                                      .decrypt("secret")
+                                      .document());
+  }
 }
