@@ -75,7 +75,7 @@ export function alignOf(paragraph: Element): Alignment | null {
 
 // the first-line indent of a paragraph whose style does not show it, empty for
 // none; the renderer writes it for the ops alone
-const FIRST_LINE = "data-odr-first-line";
+export const FIRST_LINE = "data-odr-first-line";
 
 /// The first-line indent @p paragraph states, null for none.
 function firstLineOf(paragraph: HTMLElement) {
