@@ -5,7 +5,7 @@
 - `Document::insert_stroke` adds a freehand line to a paragraph, also in the
   bindings.
 
-### Rendering
+### Formats and rendering
 
 - docx freeform shapes with an explicit colour are drawn.
 - A floating docx picture in an indented paragraph stands where Word puts it,

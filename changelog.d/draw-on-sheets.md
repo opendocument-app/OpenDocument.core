@@ -4,6 +4,6 @@
 - `Spreadsheet::insert_stroke` adds a freehand line to a sheet, also in the
   bindings.
 
-### Rendering
+### Formats and rendering
 
 - xlsx freeform shapes with an explicit colour are drawn.
