@@ -69,6 +69,7 @@ public:
 private:
   /// @p object itself, or what it refers to: a copy may be a large one.
   [[nodiscard]] const Object &resolve(const Object &object) const;
+  const Object &resolve(Object &&object) const = delete;
   /// An array of finite numbers within the bound; none for anything else.
   [[nodiscard]] std::optional<std::vector<double>>
   read_numbers(const Object &object);
