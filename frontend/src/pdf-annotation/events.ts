@@ -12,6 +12,7 @@ export class Events extends Part<Annotations> {
       return;
     }
     this.reported = this.owner.history.pending;
+    this.owner.addedPages.mirror();
     this.context.emit("onAnnotationChange", {
       count: this.owner.history.pending.length,
       canUndo: this.owner.history.past.length > 0,

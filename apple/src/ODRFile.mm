@@ -780,6 +780,19 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
 
 @end
 
+namespace {
+
+std::vector<odr::PdfFile> pdf_files(NSArray<ODRPdfFile *> *files) {
+  std::vector<odr::PdfFile> result;
+  result.reserve(files.count);
+  for (ODRPdfFile *const file in files) {
+    result.push_back(file.handle.as_pdf_file());
+  }
+  return result;
+}
+
+} // namespace
+
 @implementation ODRPdfFile
 
 - (BOOL)isAnnotatable {
@@ -799,17 +812,31 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
 }
 
 - (nullable NSData *)annotate:(NSString *)annotations error:(NSError **)error {
+  return [self annotate:annotations sources:@[] error:error];
+}
+
+- (nullable NSData *)annotate:(NSString *)annotations
+                      sources:(NSArray<ODRPdfFile *> *)sources
+                        error:(NSError **)error {
   return guarded(error, [&]() -> NSData * {
     std::ostringstream out;
-    self.handle.as_pdf_file().annotate(to_string(annotations), out);
+    self.handle.as_pdf_file().annotate(to_string(annotations),
+                                       pdf_files(sources), out);
     return to_nsdata(std::move(out).str());
   });
 }
 
 - (nullable NSData *)exportPages:(NSString *)edits error:(NSError **)error {
+  return [self exportPages:edits sources:@[] error:error];
+}
+
+- (nullable NSData *)exportPages:(NSString *)edits
+                         sources:(NSArray<ODRPdfFile *> *)sources
+                           error:(NSError **)error {
   return guarded(error, [&]() -> NSData * {
     std::ostringstream out;
-    self.handle.as_pdf_file().export_pages(to_string(edits), out);
+    self.handle.as_pdf_file().export_pages(to_string(edits), pdf_files(sources),
+                                           out);
     return to_nsdata(std::move(out).str());
   });
 }

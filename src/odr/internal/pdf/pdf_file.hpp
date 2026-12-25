@@ -6,6 +6,7 @@
 #include <odr/internal/pdf/pdf_encryption.hpp>
 
 #include <memory>
+#include <span>
 #include <string>
 
 namespace odr::internal::pdf {
@@ -32,10 +33,12 @@ public:
   [[nodiscard]] std::optional<PdfPermissions>
   permissions() const noexcept override;
 
-  void annotate(std::string_view annotations, std::ostream &out,
-                const Logger &logger) const override;
-  void export_pages(std::string_view edits, std::ostream &out,
-                    const Logger &logger) const override;
+  void annotate(std::string_view annotations,
+                std::span<const std::shared_ptr<abstract::PdfFile>> sources,
+                std::ostream &out, const Logger &logger) const override;
+  void export_pages(std::string_view edits,
+                    std::span<const std::shared_ptr<abstract::PdfFile>> sources,
+                    std::ostream &out, const Logger &logger) const override;
 
   [[nodiscard]] std::shared_ptr<ParsedFile>
   parse(const Logger &logger) const override;

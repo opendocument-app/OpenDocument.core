@@ -46,9 +46,35 @@ describe("annotate", () => {
   it("refuses a payload it does not understand", () => {
     const doc = odr.open(minimalPdf());
     try {
-      assert.throws(() => doc.annotate('{"version": 3}'), OdrError);
+      assert.throws(() => doc.annotate('{"version": 4}'), OdrError);
       assert.throws(() => doc.annotate("not json"), OdrError);
     } finally {
+      doc.close();
+    }
+  });
+
+  it("takes pages of another pdf", () => {
+    const doc = odr.open(minimalPdf());
+    const other = odr.open(minimalPdf());
+    try {
+      const payload = JSON.stringify({
+        version: 3,
+        pages: [{ page: 0 }, { source: 0, page: 0 }],
+      });
+      for (const result of [
+        doc.annotate(payload, [other]),
+        doc.exportPages(payload, [other]),
+      ]) {
+        const copy = odr.open(result);
+        try {
+          assert.equal(copy.pdfDocument().pageCount(), 2);
+        } finally {
+          copy.close();
+        }
+      }
+      assert.throws(() => doc.annotate(payload), OdrError);
+    } finally {
+      other.close();
       doc.close();
     }
   });

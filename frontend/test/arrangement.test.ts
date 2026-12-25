@@ -108,3 +108,37 @@ test("a call names one or a list, each once and in order", () => {
   assert.deepEqual(named(2), [2]);
   assert.deepEqual(named([10, 9, 10]), [9, 10]);
 });
+
+test("a copy is the page as it is turned, and a blank one is a new one", () => {
+  const slots = arranged(
+    [0, 1],
+    ops(
+      { op: "rotate", pages: [1], degrees: 90 },
+      { op: "insert", index: 0 },
+      { op: "copy", pages: [0, 2], to: 3 },
+      { op: "rotate", pages: [4], degrees: 90 },
+    ),
+  );
+  assert.deepEqual(slots, [
+    { blank: 2, rotate: 0 },
+    { page: 0, rotate: 0 },
+    { page: 1, rotate: 90 },
+    { blank: "3.0", rotate: 0 },
+    { page: 1, rotate: 180 },
+  ]);
+  assert.ok(changes(2, { op: "copy", pages: [1], to: 2 }));
+  assert.ok(!changes(2, { op: "copy", pages: [], to: 0 }));
+  assert.throws(
+    () => changes(2, { op: "copy", pages: [1], to: 3 }),
+    RangeError,
+  );
+});
+
+test("a page of another pdf does not stand in for the document's own", () => {
+  const from = [{ source: 0, page: 4 }];
+  const slots = arranged([0], ops({ op: "insert", index: 1, from }));
+  assert.deepEqual(slots[1], { source: 0, page: 4, rotate: 0 });
+  assert.ok(takesLast(slots, { op: "remove", pages: [0] }));
+  assert.ok(!takesLast(slots, { op: "remove", pages: [1] }));
+  assert.ok(!changes(1, { op: "insert", index: 0, from: [] }));
+});

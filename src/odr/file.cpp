@@ -21,6 +21,7 @@
 #include <fstream>
 #include <optional>
 #include <ostream>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 
@@ -503,14 +504,40 @@ PdfPermissions PdfFile::permissions() const {
   return *permissions;
 }
 
+namespace {
+
+std::vector<std::shared_ptr<internal::abstract::PdfFile>>
+impls(const std::span<const PdfFile> files) {
+  std::vector<std::shared_ptr<internal::abstract::PdfFile>> result;
+  result.reserve(files.size());
+  for (const PdfFile &file : files) {
+    result.push_back(file.impl());
+  }
+  return result;
+}
+
+} // namespace
+
 void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
                        const Logger &logger) const {
-  m_impl->annotate(annotations, out, logger);
+  annotate(annotations, {}, out, logger);
+}
+
+void PdfFile::annotate(const std::string_view annotations,
+                       const std::span<const PdfFile> sources,
+                       std::ostream &out, const Logger &logger) const {
+  m_impl->annotate(annotations, impls(sources), out, logger);
 }
 
 void PdfFile::export_pages(const std::string_view edits, std::ostream &out,
                            const Logger &logger) const {
-  m_impl->export_pages(edits, out, logger);
+  export_pages(edits, {}, out, logger);
+}
+
+void PdfFile::export_pages(const std::string_view edits,
+                           const std::span<const PdfFile> sources,
+                           std::ostream &out, const Logger &logger) const {
+  m_impl->export_pages(edits, impls(sources), out, logger);
 }
 
 PdfDocument PdfFile::document(const Logger &logger) const {

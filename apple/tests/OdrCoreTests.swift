@@ -1247,8 +1247,26 @@ final class PdfAnnotationTests: XCTestCase {
 
   func testAnnotateRefusesAPayloadItDoesNotUnderstand() throws {
     let file = try DecodedFile.decode(path: try Fixture.pdf()).asPdfFile()
-    XCTAssertThrowsError(try file.annotate("{\"version\": 3}"))
+    XCTAssertThrowsError(try file.annotate("{\"version\": 4}"))
     XCTAssertThrowsError(try file.annotate("not json"))
+  }
+
+  func testTakesPagesOfAnotherPdf() throws {
+    let file = try DecodedFile.decode(path: try Fixture.pdf()).asPdfFile()
+    let other = try DecodedFile.decode(path: try Fixture.twoPagePdf()).asPdfFile()
+    let payload = "{\"version\": 3, \"pages\": [{\"page\": 0}, {\"source\": 0, \"page\": 1}]}"
+    for result in [
+      try file.annotate(payload, sources: [other]),
+      try file.exportPages(payload, sources: [other]),
+    ] {
+      let url = FileManager.default.temporaryDirectory
+        .appendingPathComponent("\(UUID().uuidString).pdf")
+      try result.write(to: url)
+      defer { try? FileManager.default.removeItem(at: url) }
+      let copy = try DecodedFile.decode(path: url.path).asPdfFile()
+      XCTAssertEqual(try copy.document().pageCount, 2)
+    }
+    XCTAssertThrowsError(try file.annotate(payload))
   }
 
   func testExportPagesWritesANewFile() throws {

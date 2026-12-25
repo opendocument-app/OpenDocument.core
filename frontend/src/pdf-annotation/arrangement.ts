@@ -3,8 +3,9 @@
 import { moved } from "../several.ts";
 import type { Entry, PageChange, Slot } from "./types.ts";
 
-/// `[{page, rotate}]` for a page of @p source, `[{blank, rotate}]` for one
-/// that an op of @p entries added, `blank` its id.
+/// `{page, rotate}` for a page of @p source, with `source` for one of another
+/// pdf, and `{blank, rotate}` for one that an op of @p entries added, `blank`
+/// its id.
 export function arranged(source: number[], entries: Entry[]): Slot[] {
   let slots: Slot[] = source.map((page) => ({ page, rotate: 0 }));
   entries.forEach((e) => {
@@ -19,6 +20,15 @@ export function arranged(source: number[], entries: Entry[]): Slot[] {
       e.pages.forEach((i) => {
         slots[i].rotate += e.degrees;
       });
+    } else if (e.op === "copy") {
+      const copies = e.pages.map((i, n) =>
+        slots[i].blank === undefined
+          ? { ...slots[i] }
+          : { ...slots[i], blank: `${e.id}.${n}` },
+      );
+      slots.splice(e.to, 0, ...copies);
+    } else if (e.from) {
+      slots.splice(e.index, 0, ...e.from.map((p) => ({ ...p, rotate: 0 })));
     } else {
       slots.splice(e.index, 0, { blank: e.id, rotate: 0 });
     }
@@ -38,8 +48,12 @@ export function changes(count: number, op: PageChange): boolean {
       throw new RangeError(`odr.annotation: no page ${page}`);
     }
   });
-  if (op.op === "move" && !valid(op.to, count - pages.length + 1)) {
-    throw new RangeError(`odr.annotation: no place ${op.to} for the pages`);
+  const places =
+    op.op === "move" ? count - pages.length : op.op === "copy" ? count : null;
+  if (places !== null && !valid((op as { to: number }).to, places + 1)) {
+    throw new RangeError(
+      `odr.annotation: no place ${(op as { to: number }).to} for the pages`,
+    );
   }
   if (
     op.op === "rotate" &&
@@ -49,16 +63,22 @@ export function changes(count: number, op: PageChange): boolean {
   }
   return !(
     pages.length === 0 ||
+    (insert && op.from?.length === 0) ||
     (op.op === "move" && pages.every((page, i) => page === op.to + i)) ||
     (op.op === "rotate" && op.degrees % 360 === 0)
   );
+}
+
+/// Whether @p slot is a page of the document's own.
+export function isOwn(slot: Slot): boolean {
+  return slot.blank === undefined && slot.source === undefined;
 }
 
 /// Whether @p op leaves no page of the document's own.
 export function takesLast(slots: Slot[], op: PageChange): boolean {
   return (
     op.op === "remove" &&
-    op.pages.some((i) => slots[i].blank === undefined) &&
-    slots.every((slot, i) => slot.blank !== undefined || op.pages.includes(i))
+    op.pages.some((i) => isOwn(slots[i])) &&
+    slots.every((slot, i) => !isOwn(slot) || op.pages.includes(i))
   );
 }

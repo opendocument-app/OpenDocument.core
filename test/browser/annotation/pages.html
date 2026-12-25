@@ -237,6 +237,180 @@
     api.clear();
     check("which arranges nothing", payload().version === 1);
 
+    // --- a page again: as it is marked, and no page to mark ----------------
+    api.setTool("ink");
+    api.setColor([1, 0, 0]);
+    drag(p1, [
+      [50, 100],
+      [150, 100],
+    ]);
+    check("a page is copied", api.copyPage(0) === true && ids().join() === "p1,blank,p2,p3", ids());
+    const copy = document.querySelector("[data-odr-copy]");
+    check(
+      "with what it shows and its marks",
+      copy.textContent === "one" &&
+        copy.offsetWidth === p1.offsetWidth &&
+        copy.querySelectorAll("svg.an path").length === 1,
+      copy.outerHTML
+    );
+    drag(p1, [
+      [50, 200],
+      [150, 200],
+    ]);
+    check(
+      "the marks to come too",
+      copy.querySelectorAll("svg.an path").length === 2 &&
+        document.querySelectorAll("[data-odr-annotation]").length === 2
+    );
+    drag(copy, [
+      [50, 100],
+      [150, 100],
+    ]);
+    check("but takes none itself", api.list().length === 2, api.list());
+    api.rotatePage(1);
+    check(
+      "a copy turns alone",
+      copy.offsetWidth === p1.offsetHeight && !p1.hasAttribute("data-odr-turn"),
+      [copy.offsetWidth, p1.offsetHeight]
+    );
+    check(
+      "and the payload names its page twice",
+      payload().version === 2 &&
+        JSON.stringify(payload().pages.slice(0, 2)) ===
+          '[{"page":0,"rotate":0},{"page":0,"rotate":90}]',
+      payload().pages
+    );
+    api.removePage(0);
+    check(
+      "the page takes the place of its last copy",
+      ids().join() === "p1,p2,p3" &&
+        p1.getAttribute("data-odr-turn") === "1" && payload().annotations.length === 2,
+      ids()
+    );
+    api.setTool(null);
+    api.clear();
+    check(
+      "clear takes the copies away",
+      ids().join() === "p1,p2,p3" && !p1.hasAttribute("data-odr-turn"),
+      ids()
+    );
+
+    // a page that has not loaded, as `lazy_loading` writes it
+    const content = p2.innerHTML;
+    p2.innerHTML = "";
+    p2.setAttribute("data-odr-chunk-src", "p2.js");
+    api.rotatePage(1);
+    api.copyPage(1);
+    const later = document.querySelector("[data-odr-copy]");
+    check("a page that has not loaded is copied empty", later.textContent === "");
+    p2.innerHTML = content;
+    p2.removeAttribute("data-odr-chunk-src");
+    p2.dispatchEvent(new CustomEvent("odr-chunk-filled", { bubbles: true }));
+    check(
+      "and filled with its page, turned alike",
+      later.textContent === "two" &&
+        later.querySelector(".pc").style.transform ===
+          p2.querySelector(".pc").style.transform &&
+        later.offsetWidth === p2.offsetWidth,
+      later.outerHTML
+    );
+    api.clear();
+
+    // --- pages of another pdf ----------------------------------------------
+    const html =
+      '<div class="odr-fragment"><style>.odr-document-x .x0-x{width:200pt}' +
+      ".odr-document-x .y0-x{height:100pt}.odr-document-x .c-x{color:rgb(1,2,3)}" +
+      '</style><div class="odr-document odr-document-x"><div class="d">' +
+      [0, 1]
+        .map(
+          (i) =>
+            `<div class="p odr-page x0-x y0-x" id="p${i + 1}" data-odr-page="${i}" ` +
+            'data-odr-space="1,0,0,-1,0,100"><div class="pc"><b class="c-x" id="t">' +
+            `other ${i}</b><i style="fill:url(#t)"></i><a class="lk" href="#p1">x</a>` +
+            '<a class="lk" href="https://a.b">y</a></div></div>'
+        )
+        .join("") +
+      "</div></div></div>";
+    check(
+      "pages of another pdf go in",
+      api.insertPages(1, { source: 0, html, pages: [1, 0] }) === true &&
+        ids().join() === "p1,blank,blank,p2,p3",
+      ids()
+    );
+    const [second, first] = document.querySelectorAll("[data-odr-copy]");
+    check(
+      "in their order, size and style",
+      second.textContent.startsWith("other 1") &&
+        near(second.offsetWidth, 200 / 0.75, 1) &&
+        near(second.offsetHeight, 100 / 0.75, 1) &&
+        getComputedStyle(second.querySelector("b")).color === "rgb(1, 2, 3)",
+      [second.textContent, second.offsetWidth, second.offsetHeight]
+    );
+    check(
+      "with ids of their own and no link into a document not here",
+      second.querySelector("b").id !== first.querySelector("b").id &&
+        second.querySelector("i").getAttribute("style") ===
+          `fill:url(#${second.querySelector("b").id})` &&
+        second.querySelectorAll("a").length === 1,
+      second.outerHTML
+    );
+    api.insertPages(0, { source: 0, pages: [1] });
+    check(
+      "a page of it again needs no html",
+      ids().join() === "blank,p1,blank,blank,p2,p3",
+      ids()
+    );
+    check(
+      "the payload names the pdf",
+      payload().version === 3 &&
+        JSON.stringify(payload().pages[0]) === '{"source":0,"page":1,"rotate":0}',
+      payload()
+    );
+    check(
+      "but not for pages without one",
+      JSON.parse(api.getAnnotations([1])).version === 2
+    );
+    api.rotatePage(0);
+    check(
+      "it turns",
+      near(document.querySelector("[data-odr-copy]").offsetWidth, 100 / 0.75, 1)
+    );
+    api.removePage([4, 5]);
+    refused.length = 0;
+    check(
+      "but does not stand in for the document's own",
+      api.removePage(1) === false && refused[0].reason === "lastPage",
+      refused
+    );
+    check("all pages when unstated", api.insertPages(0, { source: 0 }) && ids().length === 6, ids());
+    const styles = () =>
+      Array.from(document.head.querySelectorAll("style")).filter((s) =>
+        s.textContent.includes(".x0-x")
+      ).length;
+    check("the styles go in once", styles() === 1, styles());
+    api.clear();
+    check(
+      "and with the pages",
+      styles() === 0 && ids().join() === "p1,p2,p3",
+      ids()
+    );
+    let failed = 0;
+    for (const from of [
+      { source: 0 },
+      { source: 0, html: "<p>text</p>" },
+      { source: 0, html: html.replace('data-odr-page="1"', 'data-odr-page="1" data-odr-chunk-src="a.js"') },
+      { source: 0, html, pages: [2] },
+      { source: -1, html },
+    ]) {
+      try {
+        api.insertPages(0, from);
+      } catch (e) {
+        ++failed;
+      }
+    }
+    check("what it cannot show throws", failed === 5 && ids().join() === "p1,p2,p3", failed);
+    api.clear();
+
     let threw = 0;
     for (const call of [
       () => api.removePage(3),
@@ -245,6 +419,8 @@
       () => api.rotatePage(0, 45),
       () => api.insertPage(1.5),
       () => api.getAnnotations([0, 3]),
+      () => api.copyPage(3),
+      () => api.copyPage(0, 4),
     ]) {
       try {
         call();
@@ -252,7 +428,7 @@
         threw += e instanceof RangeError ? 1 : 0;
       }
     }
-    check("an index or turn out of range throws", threw === 6, threw);
+    check("an index or turn out of range throws", threw === 8, threw);
 
     // --- a turned page: shown on its side, marked where it is shown ---------
     const tall = [p1.offsetWidth, p1.offsetHeight];

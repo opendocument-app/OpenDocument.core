@@ -1,6 +1,7 @@
 // Annotations and page edits of a pdf view: `odr.annotation`.
 
 import type { Annotation } from "../../page-api";
+import { AddedPages } from "./added-pages.ts";
 import { snapshot } from "./copy.ts";
 import { isMark } from "./history.ts";
 import { Installed } from "../lifecycle.ts";
@@ -24,6 +25,7 @@ import { Tools } from "./tools.ts";
 export class Annotations extends Installed {
   // first, as `events` starts from what it holds
   readonly history = new History(this);
+  readonly addedPages = new AddedPages(this);
   readonly drawing = new Drawing(this);
   readonly events = new Events(this);
   readonly fitRuns = new FitRuns(this);
@@ -142,14 +144,16 @@ export class Annotations extends Installed {
         this.live.drop();
         const forgot = this.history.forget();
         this.redraw.redraw();
+        this.addedPages.forget();
         if (forgot) {
           this.events.changed();
         }
       },
       /// The pages in order: `{page, rotate}` for a page of the document, its
-      /// `data-odr-page`, or `{blank: true, rotate}`; `rotate` is the degrees
-      /// clockwise turned here. The page ops take an index into this list,
-      /// all but `insertPage` also a list of them, count in
+      /// `data-odr-page`, with `source` for one of another pdf, or
+      /// `{blank: true, rotate}`; `rotate` is the degrees clockwise turned here.
+      /// The page ops take an index into this list, all but the inserts also a
+      /// list of them, count in
       /// `onAnnotationChange` and undo like a mark; each answers whether it
       /// changed anything.
       getPages: this.payload.keptPages,
@@ -170,9 +174,27 @@ export class Annotations extends Installed {
         }),
       /// A blank page at @p index, the shape of the page before it.
       insertPage: (index) => this.pageLayout.arrange({ op: "insert", index }),
+      /// A page again, behind the last of @p index when @p to is unstated. It
+      /// shows the marks of the page and takes none of its own.
+      copyPage: (index, to) => {
+        const pages = named(index);
+        return this.pageLayout.arrange({
+          op: "copy",
+          pages,
+          to: to ?? (pages.length > 0 ? pages[pages.length - 1] + 1 : 0),
+        });
+      },
+      /// The pages of another pdf, out of the fragment it was rendered as.
+      insertPages: (index, other) =>
+        this.pageLayout.arrange({
+          op: "insert",
+          index,
+          from: this.addedPages.take(other),
+        }),
       /// The payload `PdfFile::annotate` takes, in pdf user space.
       /// Version 2, with the pages to keep in order, once a page op has run or
       /// where only some pages are asked for, an index or a list of them.
+      /// Version 3 with pages of other pdfs.
       getAnnotations: this.payload.payload,
     };
   }
@@ -185,6 +207,7 @@ export class Annotations extends Installed {
     this.redraw.redraw();
     this.tools.arm(null);
     this.pageLayout.clear();
+    this.addedPages.forget();
     this.context.findAll("svg.an").forEach((svg) => svg.remove());
     this.context.root.classList.remove("odr-selecting");
   }

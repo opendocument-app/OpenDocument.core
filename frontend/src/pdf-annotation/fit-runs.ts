@@ -44,6 +44,20 @@ function fitChunk(event: Event) {
 }
 
 export class FitRuns extends Part<Annotations> {
+  // whether the browser needs it, once the fonts are there
+  private fitting = false;
+
+  /// Fits @p page, which was not in the document as it opened, once it is.
+  fit(page: Element) {
+    if (this.fitting) {
+      document.fonts.ready.then(() => {
+        if (!this.context.ended && page.isConnected) {
+          fitRuns(page);
+        }
+      });
+    }
+  }
+
   startFitRuns() {
     if (CSS.supports("text-justify", "inter-character")) {
       return;
@@ -56,6 +70,7 @@ export class FitRuns extends Part<Annotations> {
       if (this.context.ended) {
         return;
       }
+      this.fitting = true;
       this.context
         .findAll(".p:not(.odr-chunk), .odr-chunk-near")
         .forEach(fitRuns);

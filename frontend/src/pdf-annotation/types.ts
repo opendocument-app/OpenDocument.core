@@ -51,17 +51,26 @@ export type PageChange =
   /// `to` is the index the first of the pages ends at.
   | { op: "move"; pages: number[]; to: number }
   | { op: "rotate"; pages: number[]; degrees: number }
-  | { op: "insert"; index: number };
+  /// `to` is the index the first of the copies gets.
+  | { op: "copy"; pages: number[]; to: number }
+  /// A blank page, or those of `from`.
+  | { op: "insert"; index: number; from?: OtherPage[] };
+
+/// A page of another pdf, both by index.
+export interface OtherPage {
+  source: number;
+  page: number;
+}
 
 export type PageOp = PageChange & { id: number; type: "page" };
 
 export type Entry = PendingMark | Erasure | PageOp;
 
-/// A page of the arrangement: one of the source, or a blank one, by the id of
-/// the op that added it.
+/// A page of the arrangement: one of the document or, with `source`, of another
+/// pdf, else a blank one, by the id of the op that added it.
 export type Slot =
-  | { page: number; blank?: undefined; rotate: number }
-  | { blank: number; page?: undefined; rotate: number };
+  | { page: number; source?: number; blank?: undefined; rotate: number }
+  | { blank: number | string; page?: undefined; rotate: number };
 
 export interface StampShape {
   strokes: number[][];

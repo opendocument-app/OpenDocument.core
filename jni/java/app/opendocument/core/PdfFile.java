@@ -1,5 +1,8 @@
 package app.opendocument.core;
 
+import java.util.Collections;
+import java.util.List;
+
 /** A decoded PDF file. Mirrors {@code odr::PdfFile}. */
 public final class PdfFile extends DecodedFile {
   PdfFile(long handle) {
@@ -29,7 +32,20 @@ public final class PdfFile extends DecodedFile {
    *     odr.annotation.getAnnotations()} collects.
    */
   public byte[] annotate(String annotations) {
-    return annotateNative(handle(), annotations);
+    return annotate(annotations, Collections.<PdfFile>emptyList());
+  }
+
+  /**
+   * As {@link #annotate(String)}, with pages of other pdfs.
+   *
+   * @param sources the pdfs whose pages {@code annotations} names by index.
+   */
+  public byte[] annotate(String annotations, List<PdfFile> sources) {
+    try {
+      return annotateNative(handle(), annotations, handles(sources));
+    } finally {
+      keepAlive(sources);
+    }
   }
 
   /**
@@ -41,7 +57,16 @@ public final class PdfFile extends DecodedFile {
    *     rotate} degrees; without it, all are written.
    */
   public byte[] exportPages(String edits) {
-    return exportPagesNative(handle(), edits);
+    return exportPages(edits, Collections.<PdfFile>emptyList());
+  }
+
+  /** As {@link #exportPages(String)}, with pages of other pdfs. */
+  public byte[] exportPages(String edits, List<PdfFile> sources) {
+    try {
+      return exportPagesNative(handle(), edits, handles(sources));
+    } finally {
+      keepAlive(sources);
+    }
   }
 
   /** Parses the file again, for a read-only view of its pages and objects. */
@@ -57,13 +82,27 @@ public final class PdfFile extends DecodedFile {
     }
   }
 
+  private static long[] handles(List<PdfFile> files) {
+    long[] result = new long[files.size()];
+    for (int i = 0; i < result.length; i++) {
+      result[i] = files.get(i).handle();
+    }
+    return result;
+  }
+
+  private static void keepAlive(List<PdfFile> files) {
+    for (PdfFile file : files) {
+      file.keepAlive();
+    }
+  }
+
   private native long documentNative(long handle, long logger);
 
   private native long decryptPdfFileNative(long handle, String password);
 
-  private native byte[] annotateNative(long handle, String annotations);
+  private native byte[] annotateNative(long handle, String annotations, long[] sources);
 
-  private native byte[] exportPagesNative(long handle, String edits);
+  private native byte[] exportPagesNative(long handle, String edits, long[] sources);
 
   private native boolean isAnnotatableNative(long handle);
 

@@ -20,9 +20,11 @@ struct Page;
 /// Copies pages with all they use into another file. What belongs to the
 /// document stays behind: its forms, scripts, outline and structure. A form
 /// field becomes a stamp with its look, and a link to a page that is not
-/// copied goes.
+/// copied goes. Within one file a copy shares what the page uses, and its links
+/// lead where those of the page do.
 class PageCopier final {
 public:
+  /// @p target may be @p source.
   PageCopier(ObjectUpdate &source, const Document &document,
              ObjectSink &target);
 
@@ -80,6 +82,8 @@ private:
   const Document *m_document{nullptr};
   ObjectSink *m_target{nullptr};
   Destinations m_destinations;
+  /// Whether `m_target` is the file of `m_source`.
+  bool m_shares{false};
 
   /// The pages of the source, null for one that is not copied.
   std::map<ObjectReference, std::optional<ObjectReference>> m_pages;

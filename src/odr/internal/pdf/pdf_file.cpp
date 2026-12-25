@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -303,7 +304,9 @@ Ink read_ink(const nlohmann::json &value) {
   return result;
 }
 
-std::vector<PageSlot> read_page_slots(const nlohmann::json &value) {
+/// Those of `pages` in @p json.
+std::vector<PageSlot> read_page_slots(const nlohmann::json &json) {
+  const nlohmann::json &value = json.at("pages");
   if (!value.is_array()) {
     throw std::invalid_argument("pages must be an array");
   }
@@ -315,7 +318,18 @@ std::vector<PageSlot> read_page_slots(const nlohmann::json &value) {
       if (!page.is_number_integer() || page < 0) {
         throw std::invalid_argument("arranged page is not a valid index");
       }
-      page_slot.source = page.get<std::size_t>();
+      page_slot.page = page.get<std::size_t>();
+      if (slot.contains("source")) {
+        const nlohmann::json &source = slot.at("source");
+        if (!source.is_number_integer() || source < 0) {
+          throw std::invalid_argument("arranged source is not a valid index");
+        }
+        if (json.at("version") < 3) {
+          throw std::invalid_argument(
+              "pages of other files are arranged from version 3");
+        }
+        page_slot.source = source.get<std::size_t>();
+      }
     }
     const nlohmann::json rotate = slot.value("rotate", nlohmann::json(0));
     if (!rotate.is_number_integer()) {
@@ -346,9 +360,9 @@ ObjectReference read_erased(const nlohmann::json &value, const Page &page) {
 /// @throws std::invalid_argument for a payload this build does not read.
 void check_version(const nlohmann::json &json) {
   // the guard against a payload from a frontend this build does not know;
-  // version 2 arranges the pages, which version 1 cannot state
+  // version 2 arranges the pages, version 3 those of other files too
   const auto &version = at(json, "version");
-  if (!version.is_number_integer() || (version != 1 && version != 2)) {
+  if (!version.is_number_integer() || (version < 1 || version > 3)) {
     throw std::invalid_argument("unsupported annotation format version");
   }
   if (version == 1 && json.contains("pages")) {
@@ -394,6 +408,30 @@ void write_annotations(ObjectUpdate &update, const nlohmann::json &json,
   }
 }
 
+/// The other files a payload takes pages from.
+class OpenSources {
+public:
+  /// @throws FileEncryptedError for a file before its decrypt.
+  OpenSources(const std::span<const std::shared_ptr<abstract::PdfFile>> files,
+              const Logger &logger) {
+    for (const std::shared_ptr<abstract::PdfFile> &file : files) {
+      const ParsedFile &parsed = *m_files.emplace_back(file->parse(logger));
+      const std::unique_ptr<ObjectUpdate> &update = m_updates.emplace_back(
+          std::make_unique<ObjectUpdate>(*parsed.parser));
+      m_sources.push_back(PageSource{update.get(), parsed.document.get()});
+    }
+  }
+
+  [[nodiscard]] std::span<const PageSource> sources() const {
+    return m_sources;
+  }
+
+private:
+  std::vector<std::shared_ptr<ParsedFile>> m_files;
+  std::vector<std::unique_ptr<ObjectUpdate>> m_updates;
+  std::vector<PageSource> m_sources;
+};
+
 /// Has @p write take the payload apart.
 /// @throws std::invalid_argument for one that is malformed.
 template <typename Write>
@@ -412,23 +450,28 @@ void with_payload(const std::string_view annotations, const Write &write) {
 
 } // namespace
 
-void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
-                       const Logger &logger) const {
+void PdfFile::annotate(
+    const std::string_view annotations,
+    const std::span<const std::shared_ptr<abstract::PdfFile>> sources,
+    std::ostream &out, const Logger &logger) const {
   with_payload(annotations, [&](const nlohmann::json &json) {
     DocumentParser parser = create_parser(logger);
     const std::unique_ptr<Document> document = parser.parse_document();
     IncrementalWriter writer(parser);
-    // first, so an annotation lands on the page as it is arranged
-    if (json.contains("pages")) {
-      arrange_pages(writer, *document, read_page_slots(json.at("pages")));
-    }
+    // first, so that a copy of a page has its marks too
     write_annotations(writer, json, document->collect_pages());
+    if (json.contains("pages")) {
+      const OpenSources opened(sources, logger);
+      arrange_pages(writer, *document, opened.sources(), read_page_slots(json));
+    }
     writer.write(out);
   });
 }
 
-void PdfFile::export_pages(const std::string_view edits, std::ostream &out,
-                           const Logger &logger) const {
+void PdfFile::export_pages(
+    const std::string_view edits,
+    const std::span<const std::shared_ptr<abstract::PdfFile>> sources,
+    std::ostream &out, const Logger &logger) const {
   if (!is_decodable()) {
     throw FileEncryptedError();
   }
@@ -438,15 +481,17 @@ void PdfFile::export_pages(const std::string_view edits, std::ostream &out,
     const std::vector<Page *> pages = document->collect_pages();
     std::vector<PageSlot> slots;
     if (json.contains("pages")) {
-      slots = read_page_slots(json.at("pages"));
+      slots = read_page_slots(json);
     } else {
       for (std::size_t i = 0; i < pages.size(); ++i) {
-        slots.push_back(PageSlot{.source = i});
+        slots.push_back(PageSlot{.page = i});
       }
     }
     ObjectUpdate update(parser);
     write_annotations(update, json, pages);
-    pdf::export_pages(update, *document, slots, out);
+    const OpenSources opened(sources, logger);
+    pdf::export_pages(PageSource{&update, document.get()}, opened.sources(),
+                      slots, out);
   });
 }
 

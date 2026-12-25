@@ -12,6 +12,7 @@
 
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace py = pybind11;
 
@@ -411,30 +412,34 @@ void odr_python::bind_file(py::module_ &m) {
           "The permissions `/P` states, or `None` without an `/Encrypt`.")
       .def(
           "annotate",
-          [](const odr::PdfFile &file, const std::string &annotations) {
+          [](const odr::PdfFile &file, const std::string &annotations,
+             const std::vector<odr::PdfFile> &sources) {
             std::ostringstream out;
             {
               // scoped rather than a `call_guard`: the `py::bytes` below needs
               // the GIL back
               const py::gil_scoped_release release;
-              file.annotate(annotations, out);
+              file.annotate(annotations, sources, out);
             }
             return py::bytes(std::move(out).str());
           },
           py::arg("annotations"),
-          "Apply markup annotations and return the annotated pdf.")
+          py::arg("sources") = std::vector<odr::PdfFile>(),
+          "Apply markup annotations and return the annotated pdf. `sources` "
+          "are the other pdfs whose pages `annotations` names by index.")
       .def(
           "export_pages",
-          [](const odr::PdfFile &file, const std::string &edits) {
+          [](const odr::PdfFile &file, const std::string &edits,
+             const std::vector<odr::PdfFile> &sources) {
             std::ostringstream out;
             {
               // scoped as in `annotate`
               const py::gil_scoped_release release;
-              file.export_pages(edits, out);
+              file.export_pages(edits, sources, out);
             }
             return py::bytes(std::move(out).str());
           },
-          py::arg("edits"),
+          py::arg("edits"), py::arg("sources") = std::vector<odr::PdfFile>(),
           "Return a new pdf, without encryption, of the picked pages with "
           "their marks. `edits` is the JSON `annotate` takes: its `pages` "
           "lists the pages in order, each `{\"page\": index}` or "

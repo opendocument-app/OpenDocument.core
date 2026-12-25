@@ -66,7 +66,7 @@ def test_annotate_writes_ink(pdf_path):
 
 def test_annotate_refuses_a_payload_it_does_not_understand(pdf_path):
     with pytest.raises(ValueError):
-        annotate(pdf_path, {"version": 3, "annotations": []})
+        annotate(pdf_path, {"version": 4, "annotations": []})
     with pytest.raises(ValueError):
         annotate(
             pdf_path,
@@ -90,3 +90,16 @@ def test_export_pages_refuses_a_page_that_is_not_there(pdf_path):
         pyodr.open(str(pdf_path)).as_pdf_file().export_pages(
             '{"version": 2, "pages": [{"page": 9}]}'
         )
+
+
+def test_pages_of_another_pdf(pdf_path):
+    file = pyodr.open(str(pdf_path)).as_pdf_file()
+    payload = '{"version": 3, "pages": [{"page": 0}, {"source": 0, "page": 0}]}'
+    for result in (
+        file.annotate(payload, [file]),
+        file.export_pages(payload, sources=[file]),
+    ):
+        copy = pyodr.open(pyodr.File.from_memory(result)).as_pdf_file()
+        assert copy.document().page_count() == 2
+    with pytest.raises(ValueError):
+        file.annotate(payload)

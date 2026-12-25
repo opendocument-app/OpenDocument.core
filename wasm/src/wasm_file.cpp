@@ -11,6 +11,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace odr::wasm {
 
@@ -158,22 +159,35 @@ emscripten::val permissions(const Handle handle) {
   });
 }
 
-/// Returns annotated PDF bytes from the browser annotation payload.
-emscripten::val annotate(const Handle handle, const std::string &payload) {
+std::vector<PdfFile> pdf_files(const emscripten::val &handles) {
+  std::vector<PdfFile> result;
+  for (const Handle handle :
+       emscripten::convertJSArrayToNumberVector<Handle>(handles)) {
+    result.push_back(session(handle).file.as_pdf_file());
+  }
+  return result;
+}
+
+/// Returns annotated PDF bytes from the browser annotation payload. @p sources
+/// are the handles of the files it names pages of.
+emscripten::val annotate(const Handle handle, const std::string &payload,
+                         const emscripten::val &sources) {
   return guarded([&] {
     Session &s = session(handle);
     std::ostringstream out;
-    s.file.as_pdf_file().annotate(payload, out, s.logger);
+    s.file.as_pdf_file().annotate(payload, pdf_files(sources), out, s.logger);
     return ok(to_uint8_array(std::move(out).str()));
   });
 }
 
 /// Returns the bytes of a new PDF of the pages the payload arranges.
-emscripten::val export_pages(const Handle handle, const std::string &payload) {
+emscripten::val export_pages(const Handle handle, const std::string &payload,
+                             const emscripten::val &sources) {
   return guarded([&] {
     Session &s = session(handle);
     std::ostringstream out;
-    s.file.as_pdf_file().export_pages(payload, out, s.logger);
+    s.file.as_pdf_file().export_pages(payload, pdf_files(sources), out,
+                                      s.logger);
     return ok(to_uint8_array(std::move(out).str()));
   });
 }

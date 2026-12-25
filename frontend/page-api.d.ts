@@ -1189,6 +1189,15 @@ export interface OdrAnnotation {
   /** Inserts a blank page at an index, in the size of the page before. False
    * where the page refuses. Throws a `RangeError` past the end. */
   insertPage(index: number): boolean;
+  /** Puts a copy of a page, or of several, at the index `to`, behind the last
+   * of them when unstated. A copy shows the marks of its page, and cannot be
+   * marked itself before it is saved. False where the page refuses. Throws a
+   * `RangeError` for no such page or place. */
+  copyPage(index: number | number[], to?: number): boolean;
+  /** Inserts pages of another pdf at an index. They cannot be marked before
+   * they are saved. False where the page refuses. Throws a `RangeError` past
+   * the end or for no such page, and an `Error` for html it cannot show. */
+  insertPages(index: number, from: OtherPdf): boolean;
   /** All that is pending, as the JSON text that `PdfFile.annotate` and
    * `PdfFile.exportPages` take. With an index in `getPages`, or several, only
    * those pages with their marks, for `exportPages` to write as a new file.
@@ -1261,8 +1270,23 @@ export interface InkAnnotation {
   width: number;
 }
 
-/** A page of the file. */
+/** Another pdf, to insert pages of. */
+export interface OtherPdf {
+  /** Its index in the `sources` that the host passes to `PdfFile.annotate` or
+   * `PdfFile.exportPages` along with the text of `getAnnotations`. */
+  source: number;
+  /** The pdf as core renders it with `HtmlConfig.fragment`, a `nameSuffix` of
+   * its own and without `lazyLoading`. Can be left out once it was given for
+   * this `source`, until `clear`. */
+  html?: string;
+  /** The pages to insert, by index in that pdf. All when unstated. */
+  pages?: number[];
+}
+
+/** A page of the file, or with `source` of another. */
 export interface KeptPage {
+  /** The index of the other pdf, as given to `insertPages`. */
+  source?: number;
   /** Its index in the file. */
   page: number;
   /** The degrees it was turned by here, clockwise. Not reduced to one turn. */

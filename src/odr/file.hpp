@@ -5,6 +5,7 @@
 #include <iosfwd>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -601,11 +602,18 @@ public:
   /// page, using the browser annotator schema. The update is incremental, so
   /// the bytes of an erased annotation stay in the file. Its version 2 also
   /// states the pages to keep, in order: `pages`, each `{"page": index}` or
-  /// `{"blank": true}`, with `rotate` degrees.
+  /// `{"blank": true}`, with `rotate` degrees. A page that is there again is a
+  /// copy, with the marks of the page and form fields that cannot be filled.
   /// @throws std::invalid_argument if @p annotations is malformed.
   /// @throws std::runtime_error if @ref is_annotatable is false.
   void annotate(std::string_view annotations, std::ostream &out,
                 const Logger &logger = Logger::null()) const;
+  /// Version 3 also adds pages of @p sources, which a page names by its index
+  /// there: `{"source": index, "page": index}`. They bring what they use, as in
+  /// @ref export_pages.
+  /// @throws FileEncryptedError for a source before @ref decrypt.
+  void annotate(std::string_view annotations, std::span<const PdfFile> sources,
+                std::ostream &out, const Logger &logger = Logger::null()) const;
 
   /// Writes picked pages, with their pending marks, as a new pdf.
   ///
@@ -637,6 +645,10 @@ public:
   /// @throws FileEncryptedError before @ref decrypt for a file with a user
   /// password.
   void export_pages(std::string_view edits, std::ostream &out,
+                    const Logger &logger = Logger::null()) const;
+  /// With pages of @p sources, as @ref annotate takes them.
+  void export_pages(std::string_view annotations,
+                    std::span<const PdfFile> sources, std::ostream &out,
                     const Logger &logger = Logger::null()) const;
 
   /// A parse of its own: the page tree, and the objects as asked for.

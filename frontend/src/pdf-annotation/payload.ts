@@ -2,6 +2,7 @@
 
 import type { BlankPage, KeptPage } from "../../page-api";
 import { named } from "../several.ts";
+import { isOwn } from "./arrangement.ts";
 import { isPageOp } from "./history.ts";
 import { toUserSpace } from "./page-boxes.ts";
 import type { Erasure, PendingMark } from "./types.ts";
@@ -17,13 +18,13 @@ interface Annotated {
 
 export class Payload extends Part<Annotations> {
   readonly keptPages = (): (KeptPage | BlankPage)[] =>
-    this.owner.pageLayout
-      .arrangement()
-      .map((slot) =>
-        slot.blank === undefined
-          ? { page: slot.page, rotate: slot.rotate }
-          : { blank: true, rotate: slot.rotate },
-      );
+    this.owner.pageLayout.arrangement().map((slot) => {
+      if (slot.blank !== undefined) {
+        return { blank: true, rotate: slot.rotate };
+      }
+      const own = { page: slot.page, rotate: slot.rotate };
+      return isOwn(slot) ? own : { source: slot.source, ...own };
+    });
 
   readonly payload = (only?: number | number[] | null): string => {
     const picked = only ?? null;
@@ -39,9 +40,12 @@ export class Payload extends Part<Annotations> {
         return all[index];
       });
     }
-    const shown = kept.map((slot: Partial<KeptPage>) => slot.page);
+    const other = kept.some((slot) => "source" in slot);
+    const shown = kept.map((slot: Partial<KeptPage>) =>
+      slot.source === undefined ? slot.page : undefined,
+    );
     const result: Annotated = {
-      version: arranged ? 2 : 1,
+      version: other ? 3 : arranged ? 2 : 1,
       annotations: this.owner.history.pending
         .filter(
           (a): a is PendingMark | Erasure =>

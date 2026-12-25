@@ -101,7 +101,8 @@ saves as UTF-8.
 
 A pdf takes markup annotations through `doc.isAnnotatable()` and
 `doc.annotate(annotations)`. `doc.exportPages(edits)` takes the same JSON and
-writes the pages it picks as a new file.
+writes the pages it picks as a new file. Both take the open pdfs whose pages it
+names as a second argument.
 
 Encrypted documents:
 

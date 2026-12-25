@@ -5,6 +5,7 @@
 #include <iosfwd>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -164,14 +165,17 @@ public:
     return "application/pdf";
   }
 
-  /// Apply `annotations` and write the result to `out`.
+  /// Apply `annotations`, which may name pages of `sources`, and write the
+  /// result to `out`.
   /// @throws std::runtime_error when `annotatable()` is false.
-  virtual void annotate(std::string_view annotations, std::ostream &out,
-                        const Logger &logger) const = 0;
+  virtual void annotate(std::string_view annotations,
+                        std::span<const std::shared_ptr<PdfFile>> sources,
+                        std::ostream &out, const Logger &logger) const = 0;
   /// Write the pages `edits` picks as a new file, see `odr::PdfFile`.
   /// @throws FileEncryptedError while the file still needs a password.
-  virtual void export_pages(std::string_view edits, std::ostream &out,
-                            const Logger &logger) const = 0;
+  virtual void export_pages(std::string_view edits,
+                            std::span<const std::shared_ptr<PdfFile>> sources,
+                            std::ostream &out, const Logger &logger) const = 0;
 
   /// Empty without an `/Encrypt` that states `/P`.
   [[nodiscard]] virtual std::optional<PdfPermissions>

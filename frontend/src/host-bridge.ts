@@ -112,6 +112,8 @@ const calls: Call[] = [
   "annotation.movePage",
   "annotation.rotatePage",
   "annotation.insertPage",
+  "annotation.copyPage",
+  "annotation.insertPages",
   "annotation.getAnnotations",
   "editing.enable",
   "editing.disable",

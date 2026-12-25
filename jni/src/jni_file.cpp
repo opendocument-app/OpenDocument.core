@@ -9,6 +9,8 @@
 
 #include <optional>
 #include <sstream>
+#include <stdexcept>
+#include <vector>
 
 namespace {
 
@@ -23,6 +25,24 @@ using odr_jni::to_string_lossy;
 
 odr::DecodedFile &decoded(jlong handle) {
   return *from_handle<odr::DecodedFile>(handle);
+}
+
+std::vector<odr::PdfFile> pdf_files(JNIEnv *env, jlongArray files) {
+  std::vector<jlong> handles(
+      static_cast<std::size_t>(env->GetArrayLength(files)));
+  if (!handles.empty()) {
+    env->GetLongArrayRegion(files, 0, static_cast<jsize>(handles.size()),
+                            handles.data());
+  }
+  if (env->ExceptionCheck()) {
+    throw std::runtime_error("could not read PDF file handles");
+  }
+  std::vector<odr::PdfFile> result;
+  result.reserve(handles.size());
+  for (const jlong handle : handles) {
+    result.push_back(decoded(handle).as_pdf_file());
+  }
+  return result;
 }
 
 } // namespace
@@ -511,10 +531,12 @@ Java_app_opendocument_core_PdfFile_permissionsNative(JNIEnv *env, jobject,
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_app_opendocument_core_PdfFile_annotateNative(JNIEnv *env, jobject,
                                                   jlong handle,
-                                                  jstring annotations) {
+                                                  jstring annotations,
+                                                  jlongArray sources) {
   return guarded(env, [&] {
     std::ostringstream out;
-    decoded(handle).as_pdf_file().annotate(to_string(env, annotations), out);
+    decoded(handle).as_pdf_file().annotate(to_string(env, annotations),
+                                           pdf_files(env, sources), out);
     return to_jbytes(env, std::move(out).str());
   });
 }
@@ -522,10 +544,12 @@ Java_app_opendocument_core_PdfFile_annotateNative(JNIEnv *env, jobject,
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_app_opendocument_core_PdfFile_exportPagesNative(JNIEnv *env, jobject,
                                                      jlong handle,
-                                                     jstring edits) {
+                                                     jstring edits,
+                                                     jlongArray sources) {
   return guarded(env, [&] {
     std::ostringstream out;
-    decoded(handle).as_pdf_file().export_pages(to_string(env, edits), out);
+    decoded(handle).as_pdf_file().export_pages(to_string(env, edits),
+                                               pdf_files(env, sources), out);
     return to_jbytes(env, std::move(out).str());
   });
 }

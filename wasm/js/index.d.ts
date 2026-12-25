@@ -937,8 +937,9 @@ export declare class Document {
    *
    * @param annotations what the rendered page's
    *   `odr.annotation.getAnnotations()` collected.
+   * @param sources the open pdfs whose pages it names, by index.
    */
-  annotate(annotations: string): Uint8Array;
+  annotate(annotations: string, sources?: Document[]): Uint8Array;
 
   /**
    * A new pdf, without encryption, of the picked pages with their marks. Also
@@ -947,8 +948,9 @@ export declare class Document {
    * @param edits the JSON `annotate` takes. Its `pages` lists the pages in
    *   order, each `{"page": index}` or `{"blank": true}`, optionally with
    *   `rotate` degrees; without it, all are written.
+   * @param sources as `annotate` takes them.
    */
-  exportPages(edits: string): Uint8Array;
+  exportPages(edits: string, sources?: Document[]): Uint8Array;
 
   /**
    * A read-only view of a pdf's pages and objects, sharing this session.
