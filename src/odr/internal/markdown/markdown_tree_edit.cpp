@@ -8,6 +8,7 @@
 #include <ranges>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace odr::internal::markdown {
@@ -69,9 +70,11 @@ void TreeEditor::merge(const ElementIdentifier element_id,
   }
   m_registry->mark_edited(element_id);
   m_registry->mark_edited(next_id);
+  std::vector<ElementIdentifier> children = m_registry->children_of(next_id);
   move_children_(next_id, null_element_id, element_id);
   const ElementIdentifier holder_id = m_registry->element_at(next_id).parent_id;
   m_registry->park(next_id);
+  m_registry->note_merged(next_id, element_id, std::move(children));
   remove_emptied_(holder_id);
   renumber(element_id);
 }
@@ -88,29 +91,21 @@ void TreeEditor::unmerge(const ElementIdentifier element_id,
     throw std::invalid_argument(
         "markdown::TreeEditor::unmerge: not a paragraph");
   }
-  // the outermost first: each is linked back into the one before
-  std::vector<ElementIdentifier> holders;
-  for (ElementIdentifier holder_id = m_registry->parked_parent(next_id);
-       holder_id != null_element_id &&
-       m_registry->parked_root(holder_id) == holder_id;
-       holder_id = m_registry->parked_parent(holder_id)) {
-    holders.push_back(holder_id);
-  }
-  for (const ElementIdentifier holder_id : holders | std::views::reverse) {
-    m_registry->unpark(holder_id);
-  }
-  m_registry->unpark(next_id);
-  if (next_across_lists(element_id) != next_id) {
-    const ElementIdentifier holder_id =
-        m_registry->element_at(next_id).parent_id;
-    m_registry->park(next_id);
-    remove_emptied_(holder_id);
-    throw std::invalid_argument(
-        "markdown::TreeEditor::unmerge: the removed element did not follow");
+  const ElementIdentifier cut_id =
+      m_registry->unmerge_cut(element_id, after_id, next_id);
+  const bool merged = m_registry->is_merged_into(next_id, element_id);
+  const bool in_place = unpark_following_(next_id, element_id, merged);
+  if (!in_place) {
+    m_registry->unpark_after(next_id, element_id);
   }
   m_registry->mark_edited(element_id);
   m_registry->mark_edited(next_id);
-  static_cast<void>(split_(element_id, after_id, next_id));
+  static_cast<void>(split_(element_id, cut_id, next_id));
+  if (const ElementIdentifier item_id =
+          m_registry->element_at(element_id).parent_id;
+      !in_place && is_item(*m_registry, item_id)) {
+    static_cast<void>(split_level_(item_id, element_id));
+  }
   renumber(element_id);
   renumber(next_id);
 }
@@ -204,22 +199,6 @@ void TreeEditor::renumber(const ElementIdentifier element_id) const {
   }
 }
 
-bool TreeEditor::is_in_lists_of_(const ElementIdentifier item_id,
-                                 const ListType type,
-                                 const std::uint32_t level) const {
-  ElementIdentifier at_id = item_id;
-  for (std::uint32_t depth = depth_(item_id);; --depth) {
-    const ElementIdentifier list_id = m_registry->element_at(at_id).parent_id;
-    if (depth < level && m_registry->list_element_at(list_id).type != type) {
-      return false;
-    }
-    if (depth == 0) {
-      return true;
-    }
-    at_id = m_registry->element_at(list_id).parent_id;
-  }
-}
-
 void TreeEditor::set_list(const ElementIdentifier paragraph_id,
                           const std::optional<ParagraphList> &list) const {
   if (m_registry->element_at(paragraph_id).type != ElementType::paragraph) {
@@ -241,7 +220,7 @@ void TreeEditor::set_list(const ElementIdentifier paragraph_id,
     return;
   }
   if (list.has_value() && list->level() > 0) {
-    // the item before it is at most one level higher, in a list of the kind
+    // the item before it is at most one level higher, in lists of any kind
     const ElementIdentifier item_id = item_before_(paragraph_id);
     // and in the list right before it, once it is out of its own
     const ElementIdentifier top_id = top_list_(item_id);
@@ -249,13 +228,14 @@ void TreeEditor::set_list(const ElementIdentifier paragraph_id,
         top_list_(m_registry->element_at(paragraph_id).parent_id);
     // an item that holds nothing takes no list: taking that back would drop
     // the item, and with it the place of a paragraph removed from it
-    if (!is_list_of_(top_id, list->type()) ||
-        depth_(item_id) + 1 < list->level() ||
+    if (item_id == null_element_id || depth_(item_id) + 1 < list->level() ||
         (depth_(item_id) < list->level() &&
          m_registry->element_at(item_id).first_child_id == null_element_id) ||
-        !is_in_lists_of_(item_id, list->type(), list->level()) ||
         (top_id != own_id &&
-         top_id != m_registry->element_at(paragraph_id).previous_sibling_id)) {
+         top_id !=
+             m_registry
+                 ->element_at(own_id != null_element_id ? own_id : paragraph_id)
+                 .previous_sibling_id)) {
       throw UnsupportedOperation();
     }
   }
@@ -445,6 +425,36 @@ void TreeEditor::move_children_(const ElementIdentifier element_id,
   }
 }
 
+bool TreeEditor::unpark_following_(const ElementIdentifier next_id,
+                                   const ElementIdentifier element_id,
+                                   const bool may_fail) const {
+  const std::optional<std::vector<ElementIdentifier>> holders =
+      m_registry->parked_holders(next_id);
+  if (!holders.has_value()) {
+    if (!may_fail) {
+      throw std::invalid_argument(
+          "TreeEditor::unmerge: where the removed element sat is gone");
+    }
+    return false;
+  }
+  // the outermost first: each is linked back into the one before
+  for (const ElementIdentifier holder_id : *holders | std::views::reverse) {
+    m_registry->unpark(holder_id);
+  }
+  m_registry->unpark(next_id);
+  if (next_across_lists(element_id) == next_id) {
+    return true;
+  }
+  const ElementIdentifier holder_id = m_registry->element_at(next_id).parent_id;
+  m_registry->park(next_id);
+  remove_emptied_(holder_id);
+  if (!may_fail) {
+    throw std::invalid_argument(
+        "markdown::TreeEditor::unmerge: the removed element did not follow");
+  }
+  return false;
+}
+
 void TreeEditor::remove_emptied_(ElementIdentifier holder_id) const {
   while (holder_id != null_element_id && is_list_(holder_id) &&
          m_registry->element_at(holder_id).first_child_id == null_element_id) {
@@ -596,7 +606,7 @@ void TreeEditor::join_(const ElementIdentifier paragraph_id,
     move_into_(paragraph_id, item_id);
     return;
   }
-  if (!is_list_of_(previous_id, type)) {
+  if (level == 0 && !is_list_of_(previous_id, type)) {
     list_id = new_list_(type);
     m_registry->insert_sibling_before(paragraph_id, list_id);
   }
@@ -605,7 +615,7 @@ void TreeEditor::join_(const ElementIdentifier paragraph_id,
         m_registry->element_at(list_id).last_child_id;
     const ElementIdentifier last_id =
         m_registry->element_at(item_id).last_child_id;
-    if (is_list_of_(last_id, type)) {
+    if (depth + 1 < level || is_list_of_(last_id, type)) {
       list_id = last_id;
     } else {
       list_id = new_list_(type);

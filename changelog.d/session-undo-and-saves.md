@@ -1,0 +1,9 @@
+### Editing
+
+- In a session, undoing a deletion across paragraphs that took whole runs of
+  bold text, links or list items no longer fails or puts them into the wrong
+  paragraph.
+- In a session, a split can be redone after a list change was undone and
+  redone, and undoing a list change over nested items no longer fails.
+- In Markdown, an item can go back into a list nested in one of the other
+  kind.

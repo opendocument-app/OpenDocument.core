@@ -177,7 +177,8 @@ them.
 - one paragraph per item; an item of level n+1 sits in a list at the end of
   the level-n item before it, so a target deeper than that refuses;
 - a paragraph joins the list before it if kind and level match, else the one
-  after, else a new list with a default style of its own;
+  after, else a new list with a default style of its own; in Markdown the lists
+  above its level may be of either kind;
 - leaving the middle of a list splits it, and the rest continues the
   numbering (ODF `text:continue-numbering`, docx a shared abstract
   numbering); parts of one style that meet again join.

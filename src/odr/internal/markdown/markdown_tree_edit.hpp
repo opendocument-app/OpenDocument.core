@@ -89,15 +89,16 @@ private:
   ElementIdentifier clone_shell_after_(ElementIdentifier element_id) const;
   void move_children_(ElementIdentifier element_id, ElementIdentifier after_id,
                       ElementIdentifier target_id) const;
+  /// Links the merged away @p next_id back where it was, with what held it,
+  /// and answers whether it could; throws instead unless @p may_fail.
+  [[nodiscard]] bool unpark_following_(ElementIdentifier next_id,
+                                       ElementIdentifier element_id,
+                                       bool may_fail) const;
   void remove_emptied_(ElementIdentifier holder_id) const;
   void renumber_list_(ElementIdentifier list_id) const;
   [[nodiscard]] bool is_item_(ElementIdentifier element_id) const;
   [[nodiscard]] bool is_list_of_(ElementIdentifier element_id,
                                  ListType type) const;
-  /// Whether the lists around @p item_id from the top to above @p level are
-  /// all of @p type.
-  [[nodiscard]] bool is_in_lists_of_(ElementIdentifier item_id, ListType type,
-                                     std::uint32_t level) const;
   [[nodiscard]] std::uint32_t depth_(ElementIdentifier item_id) const;
   /// The item that holds what sits right before @p paragraph_id, or is there
   /// itself where it is empty; null where that is in no list.

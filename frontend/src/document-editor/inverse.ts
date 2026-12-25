@@ -102,19 +102,31 @@ export function invertOp(op: Op): Op | null {
   }
 }
 
-/// The ops that take @p steps back, last first; null where one has none.
+/// The ops that take @p steps back, last first; null where one has none. List
+/// changes side by side keep their order, as in the core: an item goes in
+/// below the one before it.
 export function inverseOf(steps: Step[]): Op[] | null {
   const ops: Op[] = [];
-  for (let i = steps.length - 1; i >= 0; --i) {
-    for (let j = steps[i].ops.length - 1; j >= 0; --j) {
-      const inverse = invertOp(steps[i].ops[j]);
-      if (inverse === null) {
-        return null;
-      }
+  let listed: Op[] = [];
+  for (const op of steps.flatMap((step) => step.ops).reverse()) {
+    const inverse = invertOp(op);
+    if (inverse === null) {
+      return null;
+    }
+    if (
+      inverse.op !== "setParagraphList" ||
+      listed.some((other) => other.id === inverse.id)
+    ) {
+      ops.push(...listed);
+      listed = [];
+    }
+    if (inverse.op === "setParagraphList") {
+      listed.unshift(inverse);
+    } else {
       ops.push(inverse);
     }
   }
-  return ops;
+  return ops.concat(listed);
 }
 
 /// The ops that do @p steps again after their inverse, which brings back

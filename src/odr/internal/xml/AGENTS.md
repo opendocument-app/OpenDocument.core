@@ -13,7 +13,9 @@ xml does differently, and why, and its open work.
   `odr:parked` element beside the document root, an empty text node marks
   where they sat, and `restore` moves both back under the same ids. It
   refuses where the remembered siblings are no longer side by side, so
-  removals come back in reverse order. Every writer prints through
+  removals come back in reverse order. A list change may have moved those into
+  other lists: `parked_place` looks for them there, and `unmerge` splits
+  afresh where it finds none. Every writer prints through
   `print_document`, which leaves the parking out. `discard` frees, for a
   rewrite no edit takes back.
 - `xml_file` is the format: xml opened as a file of its own and rendered as a

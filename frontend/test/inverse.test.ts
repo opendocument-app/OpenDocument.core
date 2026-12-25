@@ -59,6 +59,30 @@ test("steps are taken back last first, and not where one op has no inverse", () 
   assert.equal(inverseOf([...steps, step(joins)]), null);
 });
 
+test("list changes side by side are taken back in their order", () => {
+  const listing = (id: number, list: object | null, from: object | null) => ({
+    op: "setParagraphList",
+    id,
+    from,
+    list,
+  });
+  const outer = { type: "ordered", level: 0 };
+  const nested = { type: "ordered", level: 1 };
+  assert.deepEqual(
+    inverseOf([
+      step({ op: "insertText", id: 9, offset: 0, text: "a" }),
+      step(listing(1, null, outer), listing(2, null, nested)),
+      step(listing(2, outer, null)),
+    ]),
+    [
+      listing(2, null, outer),
+      listing(1, outer, null),
+      listing(2, nested, null),
+      { op: "deleteText", id: 9, offset: 0, text: "a" },
+    ],
+  );
+});
+
 test("a redo brings back what a step made, but no rows a delete took", () => {
   assert.deepEqual(
     redoOf([step({ op: "insertParagraph", after: 1, id: "7:1" })]),
