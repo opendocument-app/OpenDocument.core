@@ -2561,20 +2561,20 @@ public:
         text_attribute = R"( data-odr-chunk-text=")" +
                          xml::escape_attribute(*resources.back().second) + '"';
       }
+      std::string extra = R"(id="p)" + std::to_string(number);
+      extra += R"(" data-odr-chunk="p)" + std::to_string(number);
+      extra += R"(" data-odr-chunk-src=")" + source + '"';
+      extra += text_attribute;
+      extra += page_attributes(number - 1, box.to_box);
       std::ostringstream size;
       size << "width:" << box.width * pt_to_in << "in;"
            << page_height_style(box.height)
            << ";page:" << print_page_name(box.width, box.height);
       out.write_element_begin(
-          "div",
-          HtmlElementOptions()
-              .set_class("p odr-page" + chunk_classes(config(), false))
-              .set_style(std::move(size).str())
-              .set_extra(R"(id="p)" + std::to_string(number) +
-                         R"(" data-odr-chunk="p)" + std::to_string(number) +
-                         R"(" data-odr-chunk-src=")" + source + '"' +
-                         text_attribute +
-                         page_attributes(number - 1, box.to_box)));
+          "div", HtmlElementOptions()
+                     .set_class("p odr-page" + chunk_classes(config(), false))
+                     .set_style(std::move(size).str())
+                     .set_extra(std::move(extra)));
       out.write_element_end("div");
     }
     out.write_element_end("div"); // .d

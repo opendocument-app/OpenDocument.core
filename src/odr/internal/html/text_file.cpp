@@ -306,17 +306,17 @@ public:
         HtmlAttributesVector attributes{
             {"data-odr-chunk-length", std::to_string(all.lengths[index])},
             {"data-odr-chunk", std::to_string(index)}};
-        const auto &[chunk_script, chunk_location] =
-            resources.emplace_back(script(chunk_path(index)));
+        auto chunk_script = script(chunk_path(index));
         attributes.emplace_back("data-odr-chunk-src",
-                                xml::escape_attribute(*chunk_location));
+                                xml::escape_attribute(chunk_script.second));
+        resources.push_back(std::move(chunk_script));
         // the first chunk of a group that loads names the script of its text,
         // which holds the text of the group
         if (index == 1 || index % chunks_per_index == 0) {
-          const auto &[text, text_location] = resources.emplace_back(
-              script(index_path(index / chunks_per_index)));
+          auto text_script = script(index_path(index / chunks_per_index));
           attributes.emplace_back("data-odr-chunk-text",
-                                  xml::escape_attribute(*text_location));
+                                  xml::escape_attribute(text_script.second));
+          resources.push_back(std::move(text_script));
         }
         chunk.set_attributes(std::move(attributes));
       }
@@ -348,7 +348,7 @@ public:
   }
 
   /// The script at @p path, and where the page loads it from.
-  [[nodiscard]] std::pair<odr::HtmlResource, HtmlResourceLocation>
+  [[nodiscard]] std::pair<odr::HtmlResource, std::string>
   script(std::string path) const {
     odr::HtmlResource resource(
         std::make_shared<ScriptResource>(*this, std::move(path)));
@@ -378,8 +378,9 @@ public:
     if (const std::optional<std::size_t> chunk = chunk_of(path);
         chunk.has_value()) {
       write_chunk(*chunk, out);
-    } else {
-      write_index(index_of(path).value(), out);
+    } else if (const std::optional<std::size_t> group = index_of(path);
+               group.has_value()) {
+      write_index(*group, out);
     }
   }
 
