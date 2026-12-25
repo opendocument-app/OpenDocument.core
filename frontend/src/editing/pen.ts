@@ -17,6 +17,7 @@ import {
 } from "./strokes.ts";
 import type { ErasableLine, ScreenPoint } from "./strokes.ts";
 import { Part } from "../lifecycle.ts";
+import { pixels } from "../document-editor/values.ts";
 import type { EditingMode } from "./editing.ts";
 
 interface PenDrawing extends Stroke {
@@ -65,6 +66,17 @@ function drawTo(line: PenDrawing, event: PointerEvent) {
     }
   });
   line.path.setAttribute("d", strokePath(line.points));
+}
+
+/// Whether the core writes a line of @p width: 1 to 20116800 EMUs, the most a
+/// line of a docx, pptx or xlsx can be.
+export function isPenWidth(width: string) {
+  const emus = Math.round(pixels(width, 0) * 9525);
+  return (
+    /^(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/.test(width) &&
+    emus >= 1 &&
+    emus <= 20116800
+  );
 }
 
 export class Pen extends Part<EditingMode> {
@@ -144,11 +156,7 @@ export class Pen extends Part<EditingMode> {
   /// changed, where it is no colour or no width.
   readonly setPen = (style: Partial<PenStyle>) => {
     const next = { ...this.pen, ...style };
-    if (
-      !/^#[0-9a-f]{6}$/i.test(next.color) ||
-      !/^(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/.test(next.width) ||
-      !(parseFloat(next.width) > 0)
-    ) {
+    if (!/^#[0-9a-f]{6}$/i.test(next.color) || !isPenWidth(next.width)) {
       return false;
     }
     this.pen = { color: next.color, width: next.width };

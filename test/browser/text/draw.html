@@ -81,7 +81,8 @@
       check("a page takes the tools", odr.editing.supports("setTool"));
       check("the pen arms", odr.editing.setTool("pen") === true && odr.editing.getTool() === "pen");
       check("a pen it cannot draw with is refused",
-        odr.editing.setPen({ color: "red" }) === false && odr.editing.setPen({ width: "0pt" }) === false);
+        odr.editing.setPen({ color: "red" }) === false && odr.editing.setPen({ width: "0pt" }) === false &&
+          odr.editing.setPen({ width: "1585pt" }) === false);
       check("one it can is taken", odr.editing.setPen({ color: "#00aa00", width: "3pt" }) === true);
 
       check("a press over text draws and places no caret",

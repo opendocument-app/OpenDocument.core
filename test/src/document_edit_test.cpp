@@ -2180,6 +2180,11 @@ TEST(DocumentEdit, a_stroke_that_cannot_be_drawn_refuses) {
   EXPECT_THROW(insert({1, 2}, Color(0, 0, 0, 9), "2pt"), std::invalid_argument);
   EXPECT_THROW(insert({1, 2}, Color(), "0pt"), std::invalid_argument);
   EXPECT_THROW(insert({1, 2}, Color(), "2%"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(), "1e30pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(), "1584.1pt"), std::invalid_argument);
+  EXPECT_THROW(insert({1, 2}, Color(), "0.00001pt"), std::invalid_argument);
+  EXPECT_NO_THROW(insert({1, 2}, Color(), "22in"));
+  EXPECT_NO_THROW(insert({1, 2}, Color(), "0.0001pt"));
 }
 
 TEST(DocumentEdit, pptx_a_freeform_reads_its_own_scale_and_theme_colours) {

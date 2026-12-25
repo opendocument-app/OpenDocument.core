@@ -825,7 +825,7 @@ export type DrawingTool = "pen" | "eraser";
 export interface PenStyle {
   /** As `#rrggbb`. */
   color: string;
-  /** A length above 0, such as `2pt`. */
+  /** A length from 1/12700pt to 1584pt, such as `2pt`. */
   width: string;
 }
 
