@@ -272,7 +272,8 @@ struct HtmlConfig {
   /// `bring_offline` writes them beside the page, and the HTTP server serves
   /// them. Needs @ref lazy_layout. An editable render, a text file the page
   /// cannot spell in UTF-8, and a pdf in the single layer write everything
-  /// into the page.
+  /// into the page. A @ref fragment loads these files, and the fonts of a pdf,
+  /// from where @ref resource_locator says, which tells two fragments apart.
   bool lazy_loading{false};
 
   /// The least distance the generated content keeps from the view's border. A

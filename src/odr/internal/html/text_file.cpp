@@ -13,13 +13,16 @@
 #include <odr/internal/html/html_writer.hpp>
 #include <odr/internal/util/lazy.hpp>
 #include <odr/internal/util/stream_util.hpp>
+#include <odr/internal/xml/xml_util.hpp>
 
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace odr::internal::html {
@@ -156,7 +159,8 @@ public:
 
   [[nodiscard]] const HtmlViews &list_views() const override { return m_views; }
 
-  [[nodiscard]] bool exists(const std::string &path) const override {
+  [[nodiscard]] bool exists(const std::string &location) const override {
+    const std::string path = script_path(location);
     if (const std::optional<std::size_t> chunk = chunk_of(path);
         chunk.has_value()) {
       return loads_chunks() && *chunk > 0 && *chunk < lines().offsets.size();
@@ -176,7 +180,8 @@ public:
     if (path == "text.html") {
       return "text/html";
     }
-    if ((chunk_of(path).has_value() || index_of(path).has_value()) &&
+    if (const std::string script = script_path(path);
+        (chunk_of(script).has_value() || index_of(script).has_value()) &&
         exists(path)) {
       return "text/javascript";
     }
@@ -194,14 +199,10 @@ public:
       write_text(writer);
       return;
     }
-    if (const std::optional<std::size_t> chunk = chunk_of(path);
-        chunk.has_value() && exists(path)) {
-      write_chunk(*chunk, out);
-      return;
-    }
-    if (const std::optional<std::size_t> group = index_of(path);
-        group.has_value() && exists(path)) {
-      write_index(*group, out);
+    if (const std::string script = script_path(path);
+        (chunk_of(script).has_value() || index_of(script).has_value()) &&
+        exists(path)) {
+      write_script(script, out);
       return;
     }
     if (const odr::HtmlResource *resource = resource_at(m_resources, path);
@@ -304,20 +305,18 @@ public:
       if (placeholder) {
         HtmlAttributesVector attributes{
             {"data-odr-chunk-length", std::to_string(all.lengths[index])},
-            {"data-odr-chunk", std::to_string(index)},
-            {"data-odr-chunk-src", chunk_path(index)}};
-        resources.emplace_back(
-            odr::HtmlResource(
-                std::make_shared<ScriptResource>(*this, chunk_path(index))),
-            chunk_path(index));
+            {"data-odr-chunk", std::to_string(index)}};
+        const auto &[chunk_script, chunk_location] =
+            resources.emplace_back(script(chunk_path(index)));
+        attributes.emplace_back("data-odr-chunk-src",
+                                xml::escape_attribute(*chunk_location));
         // the first chunk of a group that loads names the script of its text,
         // which holds the text of the group
         if (index == 1 || index % chunks_per_index == 0) {
-          const std::string text = index_path(index / chunks_per_index);
-          attributes.emplace_back("data-odr-chunk-text", text);
-          resources.emplace_back(
-              odr::HtmlResource(std::make_shared<ScriptResource>(*this, text)),
-              text);
+          const auto &[text, text_location] = resources.emplace_back(
+              script(index_path(index / chunks_per_index)));
+          attributes.emplace_back("data-odr-chunk-text",
+                                  xml::escape_attribute(*text_location));
         }
         chunk.set_attributes(std::move(attributes));
       }
@@ -346,6 +345,42 @@ public:
     out.write_end();
 
     return resources;
+  }
+
+  /// The script at @p path, and where the page loads it from.
+  [[nodiscard]] std::pair<odr::HtmlResource, HtmlResourceLocation>
+  script(std::string path) const {
+    odr::HtmlResource resource(
+        std::make_shared<ScriptResource>(*this, std::move(path)));
+    std::string location = linked_location(resource, config());
+    return {std::move(resource), std::move(location)};
+  }
+
+  /// The path of the script a fragment loads from @p location, else that.
+  [[nodiscard]] std::string script_path(const std::string &location) const {
+    if (!config().fragment || !loads_chunks()) {
+      return location;
+    }
+    const std::size_t chunks = lines().offsets.size();
+    for (std::size_t index = 1; index < chunks; ++index) {
+      for (const std::string &path :
+           {chunk_path(index), index_path(index / chunks_per_index)}) {
+        if (script(path).second == location) {
+          return path;
+        }
+      }
+    }
+    return location;
+  }
+
+  /// The chunk or the part of the index at @p path, which has to exist.
+  void write_script(const std::string &path, std::ostream &out) const {
+    if (const std::optional<std::size_t> chunk = chunk_of(path);
+        chunk.has_value()) {
+      write_chunk(*chunk, out);
+    } else {
+      write_index(index_of(path).value(), out);
+    }
   }
 
   /// Chunk @p index as the script that puts its lines into the page.
@@ -459,7 +494,7 @@ protected:
 };
 
 void ScriptResource::write_resource(std::ostream &os) const {
-  m_service->write(m_path, os);
+  m_service->write_script(m_path, os);
 }
 
 } // namespace

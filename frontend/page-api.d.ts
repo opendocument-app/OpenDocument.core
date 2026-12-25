@@ -18,10 +18,11 @@ export interface OdrPage extends Odr {
    * `HtmlConfig::fragment` the element of class `odr-document`. It offers what
    * `window.odr` offers for a page, with callbacks of its own, and
    * {@link Odr.onReady} is called after this returned. A page holds any number
-   * of them, each rendered with a `name_suffix` of its own. It scrolls with the
-   * window, or the nearest element around `root` that does, so `root` itself
-   * must not. Throws for a `root` that is in a document or around one, and for a
-   * name in `callbacks` that is none. */
+   * of them, each rendered with a `name_suffix` of its own, and with
+   * `lazy_loading` a `resource_locator` that keeps the files of each apart. It
+   * scrolls with the window, or the nearest element around `root` that does, so
+   * `root` itself must not. Throws for a `root` that is in a document or around
+   * one, and for a name in `callbacks` that is none. */
   create(root: HTMLElement, callbacks?: OdrCallbacks | null): Odr;
 }
 

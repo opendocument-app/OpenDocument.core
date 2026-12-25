@@ -117,6 +117,14 @@ bool html::resource_location_taken(const HtmlResources &resources,
   });
 }
 
+std::string html::linked_location(const odr::HtmlResource &resource,
+                                  const HtmlConfig &config) {
+  if (!config.fragment) {
+    return resource.path();
+  }
+  return config.resource_locator(resource, config).value_or(resource.path());
+}
+
 const odr::HtmlResource *html::resource_at(const HtmlResources &resources,
                                            const std::string &path) {
   for (const auto &[resource, location] : resources) {

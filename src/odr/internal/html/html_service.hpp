@@ -5,6 +5,7 @@
 
 #include <odr/internal/abstract/html_service.hpp>
 
+#include <string>
 #include <string_view>
 
 namespace odr::internal::html {
@@ -55,6 +56,11 @@ private:
 /// has no location and so is never served.
 const odr::HtmlResource *resource_at(const HtmlResources &resources,
                                      const std::string &path);
+
+/// Where a page loads @p resource from, which is never embedded. The files of
+/// a page that is no fragment lie beside it, whatever the locator says.
+std::string linked_location(const odr::HtmlResource &resource,
+                            const HtmlConfig &config);
 
 /// Whether a location is already used, including case-insensitive filesystems.
 bool resource_location_taken(const HtmlResources &resources,

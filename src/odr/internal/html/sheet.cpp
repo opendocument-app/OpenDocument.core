@@ -887,11 +887,13 @@ class SheetChunkResource final : public abstract::HtmlResource {
 public:
   SheetChunkResource(std::shared_ptr<const SheetRows> rows,
                      std::shared_ptr<const HtmlConfig> config, std::string key,
-                     std::string path, const std::uint32_t first_row,
-                     const std::uint32_t end_row)
+                     std::string path, const std::uint32_t first_row)
       : m_rows{std::move(rows)}, m_config{std::move(config)},
         m_key{std::move(key)}, m_path{std::move(path)}, m_first_row{first_row},
-        m_end_row{end_row} {}
+        m_end_row{first_row} {}
+
+  /// Stated once the writer knows where the chunk ends.
+  void set_end_row(const std::uint32_t end_row) { m_end_row = end_row; }
 
   [[nodiscard]] HtmlResourceType type() const override {
     return HtmlResourceType::js;
@@ -1250,7 +1252,10 @@ void html::translate_sheet(const Sheet &sheet, const WritingState &state) {
   bool placeholder = false;
   // the chunks of the group of the search index the open chunk is in
   std::shared_ptr<std::vector<IndexedChunk>> indexed;
-  std::string index_path;
+  std::string index_location;
+  // the script of the open chunk, where it loads
+  std::shared_ptr<SheetChunkResource> chunk;
+  std::string chunk_location;
   const auto chunk_key = [&] {
     return std::to_string(rows->ordinal) + "-" + std::to_string(chunk_index);
   };
@@ -1266,12 +1271,19 @@ void html::translate_sheet(const Sheet &sheet, const WritingState &state) {
         (chunk_index == 1 || chunk_index % chunks_per_index == 0);
     if (begins_index) {
       indexed = std::make_shared<std::vector<IndexedChunk>>();
-      index_path = "sheet" + std::to_string(rows->ordinal) + "-search/" +
-                   std::to_string(chunk_index / chunks_per_index) + ".js";
-      state.resources().emplace_back(
-          odr::HtmlResource(
-              std::make_shared<SheetIndexResource>(rows, index_path, indexed)),
-          index_path);
+      const odr::HtmlResource index(std::make_shared<SheetIndexResource>(
+          rows,
+          "sheet" + std::to_string(rows->ordinal) + "-search/" +
+              std::to_string(chunk_index / chunks_per_index) + ".js",
+          indexed));
+      index_location = linked_location(index, state.config());
+      state.resources().emplace_back(index, index_location);
+    }
+    if (placeholder) {
+      chunk = std::make_shared<SheetChunkResource>(
+          rows, chunk_config, chunk_key(), chunk_path(), first_row);
+      chunk_location =
+          linked_location(odr::HtmlResource(chunk), state.config());
     }
     double height = 0;
     for (std::uint32_t row_index = first_row;
@@ -1289,10 +1301,12 @@ void html::translate_sheet(const Sheet &sheet, const WritingState &state) {
             .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
               if (placeholder) {
                 clb("data-odr-chunk", chunk_key());
-                clb("data-odr-chunk-src", chunk_path());
+                clb("data-odr-chunk-src",
+                    xml::escape_attribute(chunk_location));
               }
               if (begins_index) {
-                clb("data-odr-chunk-text", index_path);
+                clb("data-odr-chunk-text",
+                    xml::escape_attribute(index_location));
               }
             })
             // a browser before Chrome 95 drops the `auto` declaration and
@@ -1314,11 +1328,8 @@ void html::translate_sheet(const Sheet &sheet, const WritingState &state) {
     state.out().write_element_end("tbody");
     state.out().write_element_end("table");
     if (placeholder) {
-      state.resources().emplace_back(
-          odr::HtmlResource(std::make_shared<SheetChunkResource>(
-              rows, chunk_config, chunk_key(), chunk_path(), chunk_first_row,
-              end)),
-          chunk_path());
+      chunk->set_end_row(end);
+      state.resources().emplace_back(odr::HtmlResource(chunk), chunk_location);
       indexed->push_back(IndexedChunk{chunk_key(), chunk_first_row, end});
     }
     chunk_open = false;
