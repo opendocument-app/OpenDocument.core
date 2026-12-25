@@ -514,6 +514,17 @@ TEST(PdfAnnotation, annotations_that_share_an_array_are_bounded) {
   EXPECT_EQ(marks_of(pdf), (std::vector{true, false, true}));
 }
 
+TEST(PdfAnnotation, a_damaged_mark_costs_only_the_mark) {
+  const std::string damaged = "[[1 2 3 4 <<";
+
+  EXPECT_EQ(marks_of(pdf_with_marks(damaged, "/Subtype /Ink /InkList 5 0 R")),
+            (std::vector{false, false, true}));
+  EXPECT_EQ(marks_of(pdf_with_marks(
+                damaged,
+                "/Subtype /Highlight /QuadPoints [0 1 1 1 0 0 1 0] /C 5 0 R")),
+            (std::vector{false, false, true}));
+}
+
 // Each reply comes before what it replies to.
 TEST(PdfAnnotation, erases_a_long_chain_of_replies) {
   constexpr std::size_t count = 5000;
