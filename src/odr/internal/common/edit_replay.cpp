@@ -683,8 +683,6 @@ private:
             {"box", op.at("from")}};
   }
 
-  /// The inverse states what the document resolved, a style the op left out
-  /// among it, so that it takes back exactly this.
   static void set_list(const Paragraph &paragraph,
                        const std::optional<ParagraphList> &list) {
     if (list.has_value()) {
@@ -694,6 +692,8 @@ private:
     }
   }
 
+  /// The inverse states what the document resolved, a style the op left out
+  /// among it, so that it takes back exactly this.
   nlohmann::json set_paragraph_list(const nlohmann::json &op) const {
     const Paragraph paragraph = paragraph_of(op, "id");
     std::ignore = parse_paragraph_list(op.at("from"));
@@ -1124,10 +1124,21 @@ private:
       std::size_t{10} * 1024 * 1024 / 3 * 4;
 };
 
+/// Numbers what is under @p element in the order of the document.
+void number_elements(const Element &element,
+                     std::unordered_map<ElementIdentifier, std::size_t> &out) {
+  for (const Element child : element.children()) {
+    out.emplace(child.identifier(), out.size());
+    number_elements(child, out);
+  }
+}
+
 /// @p inverses, one per op, in the order that takes the ops back: last first,
-/// but list changes side by side in the order they were made, as an item goes
+/// but list changes side by side in the order of @p document, as an item goes
 /// in below the one before it.
-std::vector<nlohmann::json> taking_back(std::vector<nlohmann::json> inverses) {
+std::vector<nlohmann::json> taking_back(std::vector<nlohmann::json> inverses,
+                                        const Document &document) {
+  std::unordered_map<ElementIdentifier, std::size_t> order;
   std::ranges::reverse(inverses);
   for (auto begin = std::begin(inverses); begin != std::end(inverses);) {
     auto end = begin;
@@ -1138,6 +1149,16 @@ std::vector<nlohmann::json> taking_back(std::vector<nlohmann::json> inverses) {
       ++end;
     }
     std::reverse(begin, end);
+    if (end - begin > 1) {
+      if (order.empty()) {
+        number_elements(document.root_element(), order);
+      }
+      // one removed since has no place, and stays ahead of the others
+      std::ranges::stable_sort(begin, end, {}, [&](const nlohmann::json &op) {
+        const auto entry = order.find(op.at("id").get<ElementIdentifier>());
+        return entry != std::end(order) ? entry->second : 0;
+      });
+    }
     begin = end == begin ? std::next(begin) : end;
   }
   return inverses;
@@ -1190,7 +1211,8 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
     // changed
     Replay rollback(m_document, *m_created, m_merged_lists);
     bool restored = !irreversible;
-    for (const nlohmann::json &inverse : taking_back(std::move(inverses))) {
+    for (const nlohmann::json &inverse :
+         taking_back(std::move(inverses), m_document)) {
       try {
         std::ignore = rollback.apply(inverse);
       } catch (const std::exception &) {
@@ -1215,7 +1237,7 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   nlohmann::json inverse = nullptr;
   if (!irreversible) {
     inverse = nlohmann::json::array();
-    for (nlohmann::json &op : taking_back(std::move(inverses))) {
+    for (nlohmann::json &op : taking_back(std::move(inverses), m_document)) {
       inverse.push_back(std::move(op));
     }
   }

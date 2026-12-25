@@ -103,8 +103,8 @@ export function invertOp(op: Op): Op | null {
 }
 
 /// The ops that take @p steps back, last first; null where one has none. List
-/// changes side by side keep their order, as in the core: an item goes in
-/// below the one before it.
+/// changes side by side keep their order, which is down the document: an item
+/// goes in below the one before it.
 export function inverseOf(steps: Step[]): Op[] | null {
   const ops: Op[] = [];
   let listed: Op[] = [];

@@ -858,6 +858,31 @@ TEST(EditReplay, a_list_change_over_a_nested_list_is_taken_back) {
   }
 }
 
+TEST(EditReplay, list_changes_up_the_document_are_taken_back) {
+  for (const auto &open_document :
+       {nested_list_document, nested_markdown_list_document}) {
+    const Document document = open_document();
+    const std::vector<std::string> before = listed(document);
+    nlohmann::json ops = nlohmann::json::array();
+    for (const Paragraph &paragraph : all_paragraphs(document.root_element())) {
+      const nlohmann::json op = {{"op", "setParagraphList"},
+                                 {"id", paragraph.identifier()},
+                                 {"from", nullptr},
+                                 {"list", nullptr}};
+      ops.insert(ops.begin(), op);
+    }
+    EditReplay replay(document);
+    const nlohmann::json result = replay.apply(envelope(ops));
+    EXPECT_NE(listed(document), before);
+    replay.apply(envelope(result.at("inverse")));
+    EXPECT_EQ(listed(document), before);
+
+    ops.push_back({{"op", "unknown"}});
+    EXPECT_THROW(replay.apply(envelope(ops)), std::invalid_argument);
+    EXPECT_EQ(listed(document), before);
+  }
+}
+
 TEST(EditReplay, a_split_is_made_again_beside_a_list_change) {
   const nlohmann::json bullets = {{"type", "unordered"}, {"level", 0}};
   for (const auto &open_document :

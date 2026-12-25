@@ -73,7 +73,7 @@ not carry the removed payload: core keeps the removed element, and
 `restoreElement` brings it back under its ids. Core checks the old value
 where the model states it exactly, the text of a run, and refuses a
 mismatch. Ops are taken back last first, but neighbouring `setParagraphList`
-in the order they were made: an item goes in below the one before it.
+in document order: an item goes in below the one before it.
 Persistent change tracking still belongs to
 `<text:tracked-changes>`, `w:ins` and `w:del`.
 
