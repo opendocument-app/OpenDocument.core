@@ -1735,6 +1735,12 @@ TEST(DocumentEdit, a_line_moves_with_the_indent_of_its_paragraph) {
     style.margin.left = Measure("3cm");
     one.set_style(style);
     EXPECT_NEAR(x(), 1, 2e-3);
+    ParagraphStyle hanging;
+    hanging.text_indent = Measure("-1cm");
+    one.set_style(hanging);
+    EXPECT_NEAR(x(), 1, 2e-3);
+    one.remove_text_indent();
+    EXPECT_NEAR(x(), 1, 2e-3);
     one.remove_indent();
     EXPECT_NEAR(x(), 1, 2e-3);
     one.set_list(

@@ -2741,6 +2741,7 @@ public:
   }
   void paragraph_set_style(const ElementIdentifier element_id,
                            const ParagraphStyle &style) override {
+    const double hang = paragraph_hang_(element_id, KnownUnit::centimetre);
     pugi::xml_node node = get_node(element_id);
     const std::string name =
         m_document->style_registry().create_paragraph_style(
@@ -2751,10 +2752,12 @@ public:
       attribute = node.prepend_attribute("text:style-name");
     }
     attribute.set_value(name.c_str());
+    keep_drawings_(element_id, hang);
   }
   void paragraph_remove_indents(const ElementIdentifier element_id,
                                 const bool left,
                                 const bool first_line) override {
+    const double hang = paragraph_hang_(element_id, KnownUnit::centimetre);
     const pugi::xml_node node = get_node(element_id);
     if (pugi::xml_attribute style = node.attribute("text:style-name")) {
       style.set_value(m_document->style_registry()
@@ -2763,6 +2766,7 @@ public:
                                                    first_line)
                           .c_str());
     }
+    keep_drawings_(element_id, hang);
   }
 
   [[nodiscard]] TextStyle
@@ -4107,17 +4111,47 @@ private:
   /// starts `paragraph-content` at the first line, the renderer at the others.
   [[nodiscard]] double
   content_hang_cm_(const ElementIdentifier element_id) const {
-    const ElementIdentifier parent_id = element_parent(element_id);
-    if (frame_anchor_type(element_id) != AnchorType::at_paragraph ||
-        element_type(parent_id) != ElementType::paragraph ||
-        std::strcmp(m_document->style_registry()
-                        .graphic_attribute(get_style_name(element_id),
-                                           "style:horizontal-rel")
-                        .value(),
-                    "paragraph-content") != 0) {
-      return 0;
+    return counts_from_hang_(element_id)
+               ? paragraph_hang_(element_parent(element_id),
+                                 KnownUnit::centimetre)
+               : 0;
+  }
+
+  [[nodiscard]] bool
+  counts_from_hang_(const ElementIdentifier element_id) const {
+    return frame_anchor_type(element_id) == AnchorType::at_paragraph &&
+           element_type(element_parent(element_id)) == ElementType::paragraph &&
+           std::strcmp(m_document->style_registry()
+                           .graphic_attribute(get_style_name(element_id),
+                                              "style:horizontal-rel")
+                           .value(),
+                       "paragraph-content") == 0;
+  }
+
+  /// Keeps the drawings of the paragraph @p element_id where they are to its
+  /// text, its first line having hung @p before centimetres out of it.
+  void keep_drawings_(const ElementIdentifier element_id,
+                      const double before) const {
+    const double offset =
+        paragraph_hang_(element_id, KnownUnit::centimetre) - before;
+    if (offset == 0) {
+      return;
     }
-    return paragraph_hang_(parent_id, KnownUnit::centimetre);
+    for (ElementIdentifier id = element_first_child(element_id);
+         id != null_element_id; id = element_next_sibling(id)) {
+      if (element_type(id) != ElementType::frame || !counts_from_hang_(id)) {
+        continue;
+      }
+      pugi::xml_attribute x = get_node(id).attribute("svg:x");
+      if (const std::optional<Measure> at = read_measure(x);
+          at.has_value() && at->unit().dimension() == Dimension::length) {
+        x.set_value(
+            length_string(
+                Measure(at->magnitude_in(KnownUnit::centimetre) + offset,
+                        DynamicUnit("cm")))
+                .c_str());
+      }
+    }
   }
 
   [[nodiscard]] std::optional<TextWrap>
