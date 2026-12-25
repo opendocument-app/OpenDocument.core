@@ -3,6 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <title>lifecycle checks</title>
+    <style>
+      body { font-family: "Host None", sans-serif; }
+    </style>
     <script>
       window.odr = { autoStart: false };
     </script>
@@ -70,6 +73,14 @@
             api.fonts.add("odr-late", "late.woff2");
           },
         });
+        var named = rootOf('<style>.odr-of-one{font-family:"One None"}</style>' + markup);
+        var other = rootOf('<style>.odr-of-two{font-family:"Two None"}</style>' + markup);
+        var naming = create(named);
+        var missing = await naming.api.fonts.missing();
+        check("only the fonts of the document are missing", missing.join() === "One None", missing);
+        naming.destroy();
+        named.remove();
+        other.remove();
         check("a font goes with its document", !Array.from(document.fonts).some(function (face) {
           return face.family === "odr-late";
         }));

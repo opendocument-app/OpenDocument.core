@@ -1822,6 +1822,146 @@ TEST(html, a_fragment_has_its_styles_and_no_scripts) {
   }
 }
 
+// The names of a fragment's files are the same for every file of a kind, so its
+// host has a say in where the page finds them.
+TEST(html, a_fragment_loads_from_where_the_locator_says) {
+  std::string text;
+  std::string csv;
+  for (std::uint32_t line = 0; line < 5000; ++line) {
+    text += "line\n";
+    csv += "a,b\n";
+  }
+  const std::vector<std::pair<DecodedFile, std::string>> files{
+      {open(File::from_memory(text), DecodeOptions::as(FileType::text_file)),
+       "text-chunks/2.js"},
+      {open(File::from_memory(csv), DecodeOptions::as_csv({})),
+       "sheet0-chunks/2.js"},
+      {open(TestData::test_file_path(
+                "odr-public/pdf/opendocument-app-website.pdf"),
+            {}, Logger::null()),
+       "pdf-pages/2.js"}};
+  const auto count = [](const std::string &in, const std::string &what) {
+    std::size_t result = 0;
+    for (std::size_t at = in.find(what); at != std::string::npos;
+         at = in.find(what, at + 1)) {
+      ++result;
+    }
+    return result;
+  };
+  for (const auto &[file, script] : files) {
+    HtmlConfig config;
+    config.fragment = true;
+    config.name_suffix = "-qq";
+    config.lazy_loading = true;
+    config.resource_locator =
+        [](const HtmlResource &resource,
+           const HtmlConfig &options) -> HtmlResourceLocation {
+      return resource.is_shipped()
+                 ? html::standard_resource_locator()(resource, options)
+                 : "/a?x=1&f=" + resource.path();
+    };
+    const HtmlService service = html::translate(file, config, Logger::null());
+    std::ostringstream out;
+    const HtmlResources resources = service.list_views().at(0).write_html(out);
+    const std::string page = std::move(out).str();
+    const std::string source = R"(data-odr-chunk-src=")";
+    EXPECT_GT(count(page, source), 1u) << script;
+    EXPECT_EQ(count(page, source), count(page, source + "/a?x=1&amp;f="))
+        << script;
+    const std::string index = R"(data-odr-chunk-text=")";
+    EXPECT_GT(count(page, index), 0u) << script;
+    EXPECT_EQ(count(page, index), count(page, index + "/a?x=1&amp;f="))
+        << script;
+    EXPECT_EQ(page.find("url(pdf-fonts/"), std::string::npos);
+
+    std::size_t loaded = 0;
+    for (const auto &[resource, location] : resources) {
+      if (resource.is_shipped()) {
+        continue;
+      }
+      ++loaded;
+      ASSERT_EQ(location, "/a?x=1&f=" + resource.path());
+      EXPECT_TRUE(service.exists(*location)) << *location;
+      EXPECT_EQ(service.mimetype(*location), resource.mime_type());
+    }
+    EXPECT_GT(loaded, 2u) << script;
+    std::ostringstream served;
+    service.write("/a?x=1&f=" + script, served);
+    EXPECT_TRUE(served.str().starts_with("odr.chunks.fill(")) << script;
+    EXPECT_EQ(served.str().find("url(pdf-fonts/"), std::string::npos);
+
+    // where the host has no say, and in a page of its own
+    config.resource_locator = html::standard_resource_locator();
+    std::ostringstream beside;
+    html::translate(file, config, Logger::null())
+        .list_views()
+        .at(0)
+        .write_html(beside);
+    EXPECT_NE(beside.str().find(source + script), std::string::npos) << script;
+  }
+}
+
+TEST(html, a_fragment_states_the_text_styles_of_its_root) {
+  const auto render = [](const std::string &name, const FileType type,
+                         const bool fragment) {
+    HtmlConfig config;
+    config.fragment = fragment;
+    config.name_suffix = "-qq";
+    std::ostringstream out;
+    html::translate(open(File::from_memory(name), DecodeOptions::as(type)),
+                    config, Logger::null())
+        .list_views()
+        .at(0)
+        .write_html(out);
+    return std::move(out).str();
+  };
+  for (const FileType type : {FileType::text_file, FileType::markdown,
+                              FileType::comma_separated_values}) {
+    const std::string html = render("a,b\nc,d\n", type, true);
+    const std::size_t root =
+        html.find(".odr-document-qq{color-scheme:light;color:initial;");
+    EXPECT_NE(root, std::string::npos);
+    // ahead of the rules of the view
+    EXPECT_LT(root, html.find("margin:0"));
+    EXPECT_EQ(render("a,b\nc,d\n", type, false).find("font:initial"),
+              std::string::npos);
+  }
+}
+
+TEST(html, a_fragment_leaves_the_paper_to_its_host) {
+  for (const FileType type :
+       {FileType::opendocument_text, FileType::opendocument_presentation}) {
+    HtmlConfig config;
+    config.text_document_margin = true;
+    const auto render = [&] {
+      std::ostringstream out;
+      html::translate(create_document(type), config)
+          .list_views()
+          .at(0)
+          .write_html(out);
+      return std::move(out).str();
+    };
+    EXPECT_NE(render().find("@page"), std::string::npos);
+    config.fragment = true;
+    EXPECT_EQ(render().find("@page"), std::string::npos);
+  }
+}
+
+// Beside a presentation, whose script shows whatever has slides.
+TEST(html, a_fragment_of_a_drawing_says_so) {
+  const DecodedFile file =
+      open(TestData::test_file_path("odr-public/odg/sample.odg"), {},
+           Logger::null());
+  HtmlConfig config;
+  for (const bool fragment : {false, true}) {
+    config.fragment = fragment;
+    std::ostringstream out;
+    html::translate(file, config).list_views().at(0).write_html(out);
+    EXPECT_EQ(out.str().find("data-odr-drawing") != std::string::npos,
+              fragment);
+  }
+}
+
 TEST(html, a_name_suffix_is_part_of_a_name) {
   for (const std::string suffix : {"-a{}", "a", "1"}) {
     HtmlConfig config;

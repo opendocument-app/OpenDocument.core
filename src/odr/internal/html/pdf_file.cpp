@@ -1577,12 +1577,9 @@ public:
                                  std::span(m_render.pages).subspan(1))
               .resources;
       for (const pdf::Font *font : fonts) {
-        if (const std::optional<std::string> file = shared_font_file(font);
+        if (std::optional<LinkedResource> file = shared_font_file(font);
             file.has_value()) {
-          resources.emplace_back(
-              odr::HtmlResource(
-                  std::make_shared<FontFileResource>(*this, *font, *file)),
-              *file);
+          resources.push_back(*std::move(file));
         }
       }
       return resources;
@@ -1687,14 +1684,26 @@ public:
     return it->second;
   }
 
+  using LinkedResource = HtmlResources::value_type;
+
+  /// @p resource with where the page loads it from.
+  [[nodiscard]] LinkedResource
+  linked(std::shared_ptr<abstract::HtmlResource> resource) const {
+    odr::HtmlResource handle(std::move(resource));
+    std::string location = linked_location(handle, config());
+    return {std::move(handle), std::move(location)};
+  }
+
   /// The file a font's face reads, nothing where it has none: one that no
   /// page states in its resources, which a page then carries itself.
-  [[nodiscard]] std::optional<std::string>
+  [[nodiscard]] std::optional<LinkedResource>
   shared_font_file(const pdf::Font *font) const {
     if (!m_render.font_files.contains(font)) {
       return std::nullopt;
     }
-    return "pdf-fonts/" + std::to_string(shared_font_id(font)) + ".ttf";
+    return linked(std::make_shared<FontFileResource>(
+        *this, *font,
+        "pdf-fonts/" + std::to_string(shared_font_id(font)) + ".ttf"));
   }
 
   /// The usable fonts the rendered pages state in their resources and in the
@@ -2356,10 +2365,11 @@ public:
     // Post-pass: re-encode accepted fonts PUA-only.
     for (std::uint32_t i = 0; i < accepted_fonts.size(); ++i) {
       if (accepted_fonts[i] != nullptr) {
+        const std::optional<LinkedResource> file =
+            loads ? shared_font_file(accepted_fonts[i]) : std::nullopt;
         write_font_face(*accepted_fonts[i], i, {}, font_class_used[i],
                         font_faces, font_styles,
-                        loads ? shared_font_file(accepted_fonts[i])
-                              : std::nullopt);
+                        file.has_value() ? file->second : std::nullopt);
       }
     }
     substitute_faces.append_faces(font_faces);
@@ -2540,35 +2550,32 @@ public:
       // the first page of a group that loads names the script of its text;
       // `later` starts at the second page
       const std::size_t group = (i + 1) / chunks_per_index;
-      const std::string text_attribute =
-          i == 0 || (i + 1) % chunks_per_index == 0
-              ? R"( data-odr-chunk-text=")" + index_script_path(group) + '"'
-              : std::string();
+      resources.push_back(
+          linked(std::make_shared<PageScriptResource>(*this, number)));
+      const std::string source =
+          xml::escape_attribute(*resources.back().second);
+      std::string text_attribute;
+      if (i == 0 || (i + 1) % chunks_per_index == 0) {
+        resources.push_back(linked(std::make_shared<PageIndexResource>(
+            *this, index_script_path(group), group)));
+        text_attribute = R"( data-odr-chunk-text=")" +
+                         xml::escape_attribute(*resources.back().second) + '"';
+      }
+      std::string extra = R"(id="p)" + std::to_string(number);
+      extra += R"(" data-odr-chunk="p)" + std::to_string(number);
+      extra += R"(" data-odr-chunk-src=")" + source + '"';
+      extra += text_attribute;
+      extra += page_attributes(number - 1, box.to_box);
       std::ostringstream size;
       size << "width:" << box.width * pt_to_in << "in;"
            << page_height_style(box.height)
            << ";page:" << print_page_name(box.width, box.height);
       out.write_element_begin(
-          "div",
-          HtmlElementOptions()
-              .set_class("p odr-page" + chunk_classes(config(), false))
-              .set_style(std::move(size).str())
-              .set_extra(R"(id="p)" + std::to_string(number) +
-                         R"(" data-odr-chunk="p)" + std::to_string(number) +
-                         R"(" data-odr-chunk-src=")" +
-                         page_script_path(number) + '"' + text_attribute +
-                         page_attributes(number - 1, box.to_box)));
+          "div", HtmlElementOptions()
+                     .set_class("p odr-page" + chunk_classes(config(), false))
+                     .set_style(std::move(size).str())
+                     .set_extra(std::move(extra)));
       out.write_element_end("div");
-      resources.emplace_back(
-          odr::HtmlResource(
-              std::make_shared<PageScriptResource>(*this, number)),
-          page_script_path(number));
-      if (!text_attribute.empty()) {
-        resources.emplace_back(
-            odr::HtmlResource(std::make_shared<PageIndexResource>(
-                *this, index_script_path(group), group)),
-            index_script_path(group));
-      }
     }
     out.write_element_end("div"); // .d
     write_search_script(state);
@@ -3344,6 +3351,21 @@ public:
            std::to_string(std::lround(height * 100));
   }
 
+  /// One page to a sheet of its own size.
+  template <typename PageOut>
+  static void write_print_pages(HtmlWriter &out,
+                                const std::vector<PageOut> &pages) {
+    out.out() << "@page{margin:0}";
+    std::set<std::string> names;
+    for (const PageOut &page : pages) {
+      if (std::string name = print_page_name(page.width, page.height);
+          names.insert(name).second) {
+        out.out() << "@page " << name << "{size:" << page.width * pt_to_in
+                  << "in " << page.height * pt_to_in << "in}";
+      }
+    }
+  }
+
   /// The document/head prologue shared by both modes, with `write_mode_css()`
   /// slotted between the constant rules. Leaves the writer after `</head>`.
   template <typename PageOut, typename WriteModeCss>
@@ -3399,15 +3421,10 @@ public:
                  "break-after:page}.p:last-child{break-after:auto}"
                  ".pc,.p>svg.an{height:var(--odr-pdf-height)}"
                  ".pc,.p>svg.an{transform:scale(var(--odr-pdf-print-scale));"
-                 "transform-origin:0 0}}"
-                 "@page{margin:0}";
-    std::set<std::string> print_pages;
-    for (const PageOut &page : pages) {
-      if (std::string name = print_page_name(page.width, page.height);
-          print_pages.insert(name).second) {
-        out.out() << "@page " << name << "{size:" << page.width * pt_to_in
-                  << "in " << page.height * pt_to_in << "in}";
-      }
+                 "transform-origin:0 0}}";
+    // the paper is the host's, which a fragment would change for all its page
+    if (!config().fragment) {
+      write_print_pages(out, pages);
     }
     // `.t`: shared base for all absolutely-positioned line blocks.
     // `font-size:0` collapses its strut, which outranks the run it holds and
@@ -3585,25 +3602,29 @@ public:
   }
 
   /// Appends `font`'s `@font-face` plus the `.fvN`/`.fnN` rules `class_used`
-  /// says are needed. The face reads its program from @p file where that is
-  /// given, and carries it inline else.
+  /// says are needed. The face reads its program from the location @p file
+  /// where that is given, and carries it inline else.
   void write_font_face(const pdf::Font &font, const std::uint32_t index,
                        std::map<char32_t, std::uint16_t> extra_unicode,
                        const std::array<bool, 2> &class_used,
                        std::string &font_faces, std::string &font_styles,
                        const std::optional<std::string> &file = {}) const {
+    // only a fragment's file is where a host says, which may need quotes
     const std::string url =
-        file.has_value()
-            ? *file
-            : file_to_url(reencoded_font(font, std::move(extra_unicode)),
-                          "font/ttf");
+        !file.has_value()
+            ? "url(" +
+                  file_to_url(reencoded_font(font, std::move(extra_unicode)),
+                              "font/ttf") +
+                  ")"
+        : config().fragment ? css_url(*file)
+                            : "url(" + *file + ")";
     const std::string n = std::to_string(index + 1) + config().name_suffix;
     // The overrides sum to one em, so `line-height:1` puts the baseline at
     // exactly the `ascent_em` a run's `top` is derived from.
     const double ascent = ascent_em(&font);
     std::ostringstream face;
-    face << "@font-face{font-family:'odr-f" << n << "';src:url(" << url
-         << ");ascent-override:" << round2(ascent * 100.0)
+    face << "@font-face{font-family:'odr-f" << n << "';src:" << url
+         << ";ascent-override:" << round2(ascent * 100.0)
          << "%;descent-override:" << round2((1.0 - ascent) * 100.0)
          << "%;line-gap-override:0%}";
     font_faces += std::move(face).str();

@@ -664,6 +664,12 @@ TEST(PdfFile, each_page_prints_on_a_sheet_of_its_own_size) {
     EXPECT_EQ(count(html, "{page:odr-61200x79200}"), 1);
     EXPECT_EQ(count(html, "{page:odr-79200x61200}"), 1);
     EXPECT_TRUE(contains(html, "break-after:page"));
+
+    HtmlConfig config;
+    config.pdf_text_mode = mode;
+    config.fragment = true;
+    EXPECT_FALSE(contains(
+        render_path(make_service(bytes, config), "document.html"), "@page"));
   }
 }
 

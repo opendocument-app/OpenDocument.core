@@ -135,101 +135,105 @@ export class Passes extends Part<Pagination> {
       };
       this.flow.current ??= this.fill.page(this.flow.restartKey);
       this.owner.column.classList.add("odr-pagination-measuring");
-      while (
-        this.flow.index < this.flow.queue.length &&
-        (stillNear() || short())
-      ) {
-        const item = this.flow.queue[this.flow.index];
-        const node = item.node;
-        const style = getComputedStyle(node);
-        item.after ??= force(style.breakAfter);
-        const master =
-          !item.offset && node.getAttribute("data-odr-master-page");
-        const marker = node.hasAttribute("data-odr-page-break");
-        const breaks =
-          this.owner.options.explicitBreaks &&
-          (this.flow.pendingBreak ||
-            node.hasAttribute("data-odr-flow-break") ||
-            force(style.breakBefore));
-        if (item.needsPage) {
-          this.fill.page(this.flow.current.next);
-          item.needsPage = false;
-        } else if (
-          !marker &&
-          (master || breaks || this.flow.current.oversized)
+      try {
+        while (
+          this.flow.index < this.flow.queue.length &&
+          (stillNear() || short())
         ) {
-          if (this.flow.current.count > 0) {
-            this.fill.page(
-              master
-                ? master + (master === this.flow.current.master ? "" : "-first")
-                : this.flow.current.next,
-            );
+          const item = this.flow.queue[this.flow.index];
+          const node = item.node;
+          const style = getComputedStyle(node);
+          item.after ??= force(style.breakAfter);
+          const master =
+            !item.offset && node.getAttribute("data-odr-master-page");
+          const marker = node.hasAttribute("data-odr-page-break");
+          const breaks =
+            this.owner.options.explicitBreaks &&
+            (this.flow.pendingBreak ||
+              node.hasAttribute("data-odr-flow-break") ||
+              force(style.breakBefore));
+          if (item.needsPage) {
+            this.fill.page(this.flow.current.next);
+            item.needsPage = false;
           } else if (
-            master &&
-            master !== this.flow.current.master &&
-            this.owner.templates[`${master}-first`]
+            !marker &&
+            (master || breaks || this.flow.current.oversized)
           ) {
-            this.flow.current.node.remove();
-            this.flow.pages.pop();
-            this.fill.page(`${master}-first`);
+            if (this.flow.current.count > 0) {
+              this.fill.page(
+                master
+                  ? master +
+                      (master === this.flow.current.master ? "" : "-first")
+                  : this.flow.current.next,
+              );
+            } else if (
+              master &&
+              master !== this.flow.current.master &&
+              this.owner.templates[`${master}-first`]
+            ) {
+              this.flow.current.node.remove();
+              this.flow.pages.pop();
+              this.fill.page(`${master}-first`);
+            }
           }
-        }
-        const simple =
-          node.nodeName === "X-P" &&
-          !node.hasAttribute("data-odr-source-bookmark") &&
-          !Array.from(
-            node.querySelectorAll(
-              'img, svg, table, [data-odr-source-bookmark], [contenteditable="false"], [data-odr-frame]',
-            ),
-          ).some((n) => !n.closest(".odr-stroke"));
-        if (simple && this.fill.paragraph(item)) {
-          if (item.offset === item.map.length) {
+          const simple =
+            node.nodeName === "X-P" &&
+            !node.hasAttribute("data-odr-source-bookmark") &&
+            !Array.from(
+              node.querySelectorAll(
+                'img, svg, table, [data-odr-source-bookmark], [contenteditable="false"], [data-odr-frame]',
+              ),
+            ).some((n) => !n.closest(".odr-stroke"));
+          if (simple && this.fill.paragraph(item)) {
+            if (item.offset === item.map.length) {
+              this.flow.pendingBreak =
+                this.owner.options.explicitBreaks && item.after;
+              ++this.flow.index;
+            } else {
+              this.flow.pendingBreak = false;
+            }
+          } else if (marker) {
+            this.owner.tails.dropTail(item);
+            this.flow.pendingBreak = this.owner.options.explicitBreaks;
+            ++this.flow.index;
+          } else {
+            const clone = this.owner.source.fragment(
+              item,
+              item.offset,
+              item.map.length,
+            );
+            this.flow.current.body.appendChild(clone);
+            const inFlow =
+              style.position !== "absolute" && style.position !== "fixed";
+            if (inFlow && !this.fill.fits()) {
+              if (this.flow.current.count > 0) {
+                clone.remove();
+                this.fill.page(this.flow.current.next).body.appendChild(clone);
+              }
+              if (!this.fill.fits()) {
+                this.flow.current.oversized = true;
+                ++this.flow.oversized;
+                this.flow.current.node.style.minHeight = `${this.flow.current.node.offsetHeight}px`;
+                this.flow.current.node.style.height = "auto";
+                this.flow.current.body.style.flex = "0 0 auto";
+                this.flow.current.node.setAttribute("data-odr-oversized", "");
+              }
+            }
+            this.fill.accept(item, clone, item.map.length);
+            if (!inFlow) {
+              --this.flow.current.count;
+            }
             this.flow.pendingBreak =
               this.owner.options.explicitBreaks && item.after;
             ++this.flow.index;
-          } else {
-            this.flow.pendingBreak = false;
           }
-        } else if (marker) {
-          this.owner.tails.dropTail(item);
-          this.flow.pendingBreak = this.owner.options.explicitBreaks;
-          ++this.flow.index;
-        } else {
-          const clone = this.owner.source.fragment(
-            item,
-            item.offset,
-            item.map.length,
-          );
-          this.flow.current.body.appendChild(clone);
-          const inFlow =
-            style.position !== "absolute" && style.position !== "fixed";
-          if (inFlow && !this.fill.fits()) {
-            if (this.flow.current.count > 0) {
-              clone.remove();
-              this.fill.page(this.flow.current.next).body.appendChild(clone);
-            }
-            if (!this.fill.fits()) {
-              this.flow.current.oversized = true;
-              ++this.flow.oversized;
-              this.flow.current.node.style.minHeight = `${this.flow.current.node.offsetHeight}px`;
-              this.flow.current.node.style.height = "auto";
-              this.flow.current.body.style.flex = "0 0 auto";
-              this.flow.current.node.setAttribute("data-odr-oversized", "");
-            }
+          if (performance.now() >= deadline && !short()) {
+            break;
           }
-          this.fill.accept(item, clone, item.map.length);
-          if (!inFlow) {
-            --this.flow.current.count;
-          }
-          this.flow.pendingBreak =
-            this.owner.options.explicitBreaks && item.after;
-          ++this.flow.index;
         }
-        if (performance.now() >= deadline && !short()) {
-          break;
-        }
+      } finally {
+        this.owner.column.classList.remove("odr-pagination-measuring");
       }
-      this.owner.column.classList.remove("odr-pagination-measuring");
       this.view.restore(selection);
       restorePosition();
       if (

@@ -272,7 +272,8 @@ struct HtmlConfig {
   /// `bring_offline` writes them beside the page, and the HTTP server serves
   /// them. Needs @ref lazy_layout. An editable render, a text file the page
   /// cannot spell in UTF-8, and a pdf in the single layer write everything
-  /// into the page.
+  /// into the page. A @ref fragment loads these files, and the fonts of a pdf,
+  /// from where @ref resource_locator says, which tells two fragments apart.
   bool lazy_loading{false};
 
   /// The least distance the generated content keeps from the view's border. A
@@ -292,7 +293,8 @@ struct HtmlConfig {
   /// shipped scripts among the resources of the view, in their order, and hands
   /// the element of class `odr-document` to `odr.create`. The styles are
   /// written into it even where @ref embed_shipped_resources is off, and with a
-  /// @ref name_suffix hold for this view alone.
+  /// @ref name_suffix hold for this view alone. The page states the size of the
+  /// paper for a print, such as @ref HtmlView::page_size.
   bool fragment{false};
 
   /// Indent and break the output into lines rather than writing one stream.

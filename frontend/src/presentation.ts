@@ -632,8 +632,9 @@ export class Presentation extends Installed {
           page.removeAttribute("style");
         }
         this.context.root.removeAttribute("data-odr-presenting");
-        // the overlay hid the place from the view, which loses it in a resize
-        if (typeof this.api.setPage === "function") {
+        // the overlay hid the place from the view, which loses it in a resize;
+        // on destroy the view ended first
+        if (!this.context.ended && typeof this.api.setPage === "function") {
           this.api.setPage(this.index);
         }
         this.changed();
@@ -649,6 +650,10 @@ export class Presentation extends Installed {
 define({
   name: "presentation",
   install(context) {
-    new Presentation(context).start();
+    // the column of slides, which a text and a drawing have too
+    const slides = context.find(":scope>.odr-pages:not([data-odr-pagination])");
+    if (slides !== null && !context.root.hasAttribute("data-odr-drawing")) {
+      new Presentation(context).start();
+    }
   },
 });

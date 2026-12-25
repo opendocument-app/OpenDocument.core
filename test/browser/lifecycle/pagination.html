@@ -12,6 +12,12 @@
     </style>
     <script>
       window.odr = { autoStart: false };
+      // ahead of `checks.js`, which would report the one thrown on purpose
+      window.addEventListener("error", function (event) {
+        if (/a pass that fails/.test(event.message)) {
+          event.stopImmediatePropagation();
+        }
+      });
     </script>
     <script src="leaks.js"></script>
   </head>
@@ -72,6 +78,22 @@
         check("opens hidden again", getComputedStyle(restored.firstElementChild).visibility === "hidden");
         context.destroy();
         restored.remove();
+
+        var broken = text("e");
+        var measured = window.getComputedStyle;
+        window.getComputedStyle = function (element) {
+          if (element.id === "" && element.getAttribute("data-odr-id") === "e3") {
+            throw new Error("a pass that fails");
+          }
+          return measured.apply(window, arguments);
+        };
+        context = create(broken);
+        await wait(50);
+        window.getComputedStyle = measured;
+        check("a pass that fails measures no more", broken.querySelector(".odr-pagination-column") !== null &&
+          broken.querySelector(".odr-pagination-measuring") === null);
+        context.destroy();
+        broken.remove();
 
         var one = text("b");
         var two = text("c");

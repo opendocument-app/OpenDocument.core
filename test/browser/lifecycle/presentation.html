@@ -12,8 +12,9 @@
     <div id="report"></div>
     <script src="checks.js"></script>
     <script src="lifecycle.js"></script>
-    <script src="viewport.js"></script>
+    <!-- as core writes them, so the viewport ends first -->
     <script src="presentation.js"></script>
+    <script src="viewport.js"></script>
     <script>
       function slides(name) {
         return rootOf(
@@ -43,6 +44,29 @@
           },
         });
         check("destroy ends the show", shows() === 0);
+
+        var single = slides("single");
+        single.setAttribute("data-odr-page-layout", "single");
+        single.querySelectorAll(".odr-page").forEach(function (page) {
+          page.classList.add("odr-chunk", "odr-chunk-near");
+        });
+        function current() {
+          return single.querySelectorAll(".odr-page-current").length;
+        }
+        await lifecycle("a show over one page at a time", {
+          root: single,
+          offers: ["presentation", "setPage"],
+          use: async function (api) {
+            api.presentation.start(1);
+            await wait(50);
+            check("the view follows", current() === 1 && api.getPage() === 1);
+          },
+        });
+        check("no page stays the current one", current() === 0);
+        var again = create(single);
+        again.api.setPage(1);
+        check("and the next document shows one", current() === 1);
+        again.destroy();
 
         await lifecycle("a show that stopped", {
           root: slides("other"),
