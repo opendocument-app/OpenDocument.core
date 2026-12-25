@@ -2105,6 +2105,32 @@ TEST(DocumentEdit, docx_a_stroke_lies_above_every_drawing) {
   EXPECT_LE(crowded[1], 4294967295U);
 }
 
+TEST(DocumentEdit, odt_a_line_at_a_relative_place_keeps_it) {
+  for (const std::string x : {"5%", "2em"}) {
+    const Document document =
+        odr::open(
+            File::from_memory(
+                R"(<?xml version="1.0"?><office:document )"
+                R"(office:mimetype="application/vnd.oasis.opendocument.text">)"
+                R"(<office:automatic-styles>)"
+                R"(<style:style style:name="P" style:family="paragraph">)"
+                R"(<style:paragraph-properties fo:text-indent="-1cm"/></style:style>)"
+                R"(<style:style style:name="G" style:family="graphic">)"
+                R"(<style:graphic-properties style:horizontal-rel="paragraph-content"/>)"
+                R"(</style:style></office:automatic-styles>)"
+                R"(<office:body><office:text><text:p text:style-name="P">)"
+                R"(<draw:rect draw:style-name="G" text:anchor-type="paragraph" svg:x=")" +
+                x +
+                R"(" svg:y="0cm" svg:width="1cm" svg:height="1cm"/></text:p>)"
+                R"(</office:text></office:body></office:document>)"))
+            .as_document_file()
+            .document();
+    const Frame frame = nth_of_type(document, ElementType::frame, 0).as_frame();
+    ASSERT_TRUE(frame.x().has_value());
+    EXPECT_EQ(frame.x()->to_string(), x);
+  }
+}
+
 TEST(DocumentEdit, xlsx_a_removed_sheet_takes_its_drawing_along_and_back) {
   const Document document = create_document(FileType::office_open_xml_workbook);
   document.edit(

@@ -3763,7 +3763,7 @@ public:
             read_measure(node.attribute("svg:x"));
         measure.has_value()) {
       const double hang = content_hang_cm_(element_id);
-      return hang == 0
+      return hang == 0 || measure->unit().dimension() != Dimension::length
                  ? measure
                  : Measure(measure->magnitude_in(KnownUnit::centimetre) - hang,
                            DynamicUnit("cm"));
