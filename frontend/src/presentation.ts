@@ -632,8 +632,9 @@ export class Presentation extends Installed {
           page.removeAttribute("style");
         }
         this.context.root.removeAttribute("data-odr-presenting");
-        // the overlay hid the place from the view, which loses it in a resize
-        if (typeof this.api.setPage === "function") {
+        // the overlay hid the place from the view, which loses it in a resize;
+        // on destroy the view ended first
+        if (!this.context.ended && typeof this.api.setPage === "function") {
           this.api.setPage(this.index);
         }
         this.changed();

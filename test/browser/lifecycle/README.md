@@ -22,7 +22,8 @@ it does so again on the same root.
   under way.
 - `plaintext.html`: `text.js`, and two documents side by side.
 - `read-aloud.html`: `read-aloud.js`, with two documents read at once.
-- `presentation.html`: `presentation.js`, with a show that runs on destroy.
+- `presentation.html`: `presentation.js`, with a show that runs on destroy, also
+  over the viewport of one page at a time.
 - `host-bridge.html`: `host-bridge.js`, which only the document on `<body>` has.
 - `create.html`: `odr.create` and `destroy` as a host calls them, with every script
   of a text and with a chunk that loads.
