@@ -138,8 +138,7 @@ export class Annotations extends Installed {
       },
       /// Drops what is pending and the history with it.
       clear: () => {
-        this.live.placing = null;
-        this.live.erasing = null;
+        this.live.drop();
         const forgot = this.history.forget();
         this.redraw.redraw();
         if (forgot) {

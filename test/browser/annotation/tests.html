@@ -1061,6 +1061,19 @@
         .querySelector(".an-handles")
         .dispatchEvent(new PointerEvent("pointerdown", at(350, 525)));
       document.dispatchEvent(new PointerEvent("pointermove", at(360, 535)));
+      api.clear();
+      document.dispatchEvent(new PointerEvent("pointermove", at(370, 545)));
+      document.dispatchEvent(new PointerEvent("pointerup", at(370, 545)));
+      check(
+        "a clear under the drag drops the move",
+        shown().join() === "true,true,true" && payload().annotations.length === 0,
+        payload().annotations
+      );
+      gesture([350, 525]);
+      document
+        .querySelector(".an-handles")
+        .dispatchEvent(new PointerEvent("pointerdown", at(350, 525)));
+      document.dispatchEvent(new PointerEvent("pointermove", at(360, 535)));
       window.dispatchEvent(new Event("resize"));
       check(
         "a redraw under the drag keeps the one that follows",
