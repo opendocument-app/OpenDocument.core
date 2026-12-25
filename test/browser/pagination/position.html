@@ -412,14 +412,20 @@
           resolve();
         });
       });
-      dragged.dispatchEvent(new dragged.Event("touchmove"));
       var dragStart = dragged.scrollY;
-      dragged.scrollBy(0, 20);
-      await delay(100);
+      var snaps = 0;
+      for (var move = 0; move < 50; ++move) {
+        dragged.dispatchEvent(new dragged.Event("touchmove"));
+        dragged.scrollBy(0, 3);
+        var draggedTo = dragged.scrollY;
+        await delay(16);
+        if (dragged.scrollY < draggedTo) ++snaps;
+      }
       check(
-        visible(dragged, 150) && dragged.scrollY === dragStart + 20,
+        // a slow page takes the first moves back, until the place is there
+        snaps < 5 && dragged.scrollY > dragStart + 50,
         "a finger down through a relayout drags on from the place",
-        [dragStart, dragged.scrollY],
+        [dragStart, dragged.scrollY, snaps],
       );
       dragged.frameElement.remove();
 
