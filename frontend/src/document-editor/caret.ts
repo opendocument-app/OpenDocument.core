@@ -200,6 +200,63 @@ function pointAt(container: Node, offset: number, paragraph: Element) {
   return point;
 }
 
+/// Where text goes in at a point beside the runs of @p paragraph.
+export interface Opening {
+  /// What an operation can name that ends last before the point, null for
+  /// nothing.
+  after: HTMLElement | null;
+  /// Whether nothing shows past the point.
+  last: boolean;
+  /// Whether nothing shows between `after` and the point.
+  exact: boolean;
+}
+
+/// Where text at (@p container, @p offset) in @p paragraph goes in.
+export function openingAt(
+  container: Node,
+  offset: number,
+  paragraph: HTMLElement,
+): Opening {
+  const point = pointAt(container, offset, paragraph);
+  const named = Array.from(
+    paragraph.querySelectorAll<HTMLElement>("[data-odr-id]"),
+  ).filter(
+    (element) =>
+      // what a drawing holds goes with it
+      element.parentElement!.closest("[data-odr-id]:not(a):not(x-s)") ===
+        paragraph &&
+      point.comparePoint(
+        element.parentNode!,
+        Array.from(element.parentNode!.childNodes).indexOf(element) + 1,
+      ) <= 0,
+  );
+  const after = named.pop() ?? null;
+  const gap = gapOf(paragraph, after, null);
+  gap.setEnd(point.startContainer, point.startOffset);
+  const rest = gapOf(paragraph, after, null);
+  rest.setStart(point.startContainer, point.startOffset);
+  return { after, last: !shows(rest), exact: !shows(gap) };
+}
+
+/// Whether a browser writes into the text beside @p run, which holds none.
+export function besideText(run: HTMLElement) {
+  const paragraph = paragraphOf(run)!;
+  const runs = runsOf(paragraph);
+  const at = runs.indexOf(run);
+  const holds = (each: HTMLElement) => each.textContent !== "";
+  const before = runs.slice(0, at).filter(holds).pop();
+  const after = runs.slice(at).find(holds);
+  // not into a link from outside
+  return (
+    (before !== undefined &&
+      before.closest("a") === null &&
+      !shows(gapOf(paragraph, before, run))) ||
+    (after !== undefined &&
+      after.closest("a") === null &&
+      !shows(gapOf(paragraph, run, after)))
+  );
+}
+
 /// @p range as the paragraph boundary it alone covers: from past all one
 /// paragraph holds to before all the next holds, as Chrome states a delete
 /// key there. Null for any other range.
@@ -224,12 +281,16 @@ function boundaryOf(range: AbstractRange) {
   return boundaryBetween(from, to);
 }
 
+/// Whether @p range holds content or a picture, which may have no address.
+function shows(range: Range) {
+  return (
+    holdsContent(range) || range.cloneContents().querySelector("img") !== null
+  );
+}
+
 /// Whether @p paragraph shows nothing but its marker and line box.
 export function showsNothing(paragraph: Element) {
-  const all = gapOf(paragraph, null, null);
-  return (
-    !holdsContent(all) && all.cloneContents().querySelector("img") === null
-  );
+  return !shows(gapOf(paragraph, null, null));
 }
 
 /// Whether nothing shows in @p paragraph ahead of the caret, which is in it
@@ -242,9 +303,7 @@ export function leadsNothing(paragraph: Element) {
   const ahead = document.createRange();
   ahead.setStart(paragraph, 0);
   ahead.setEnd(selection.focusNode!, selection.focusOffset);
-  return (
-    !holdsContent(ahead) && ahead.cloneContents().querySelector("img") === null
-  );
+  return !shows(ahead);
 }
 
 /// The boundary between the paragraph @p from and the next, @p to. Either
@@ -674,6 +733,18 @@ export class Caret extends Part<TextEditor> {
     let range: Range | null = selection.getRangeAt(0);
     range = view ? view.inputRange(range) : range;
     return range ? this.wholeIn(range) : null;
+  }
+
+  /// The object the selection holds whole where @p at, what it covers, names no
+  /// run: alone in its paragraph it has none beside it.
+  objectAt(at: Span | null) {
+    return at === null ||
+      (at.lineBreak === undefined &&
+        at.boundary !== true &&
+        at.start.run === null &&
+        samePlace(at.start, at.end))
+      ? this.selectedWhole()
+      : null;
   }
 
   /// Selects @p element whole, so Delete takes it away.

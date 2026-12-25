@@ -1,6 +1,6 @@
 // What the reader types, deletes and pastes, turned into steps.
 
-import { gapOf, holdsContent, isCollapsed, samePlace } from "./caret.ts";
+import { gapOf, holdsContent, isCollapsed } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import { extending } from "./deleting.ts";
 import { followsField, precedesField } from "./edits.ts";
@@ -131,16 +131,10 @@ export class Input extends Part<TextEditor> {
       this.owner.composition.beforeComposed(event, at);
       return;
     }
+    this.owner.composition.release();
 
-    // a selected object goes with a delete and takes no text; alone in its
-    // paragraph it has no run to name it by
-    const alone =
-      at === null ||
-      (at.lineBreak === undefined &&
-        at.boundary !== true &&
-        at.start.run === null &&
-        samePlace(at.start, at.end));
-    const whole = alone ? this.owner.caret.selectedWhole() : null;
+    // a selected object goes with a delete and takes no text
+    const whole = this.owner.caret.objectAt(at);
     if (at === null || whole !== null) {
       if (whole !== null) {
         event.preventDefault();

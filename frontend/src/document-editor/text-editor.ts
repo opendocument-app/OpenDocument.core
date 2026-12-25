@@ -89,6 +89,7 @@ export class TextEditor extends Installed {
 
   start() {
     this.context.own(() => this.frames.unmarkFrames());
+    this.context.own(() => this.composition.release());
     this.listen();
     this.parts.editing.attach({
       enable: () => {

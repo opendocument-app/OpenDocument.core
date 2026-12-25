@@ -91,7 +91,9 @@ Rules the checks follow:
 another's landed. `comes-back.html` checks that an undo, a redo and a refusal
 put everything back where it was. `slide-stream.html` takes another participant's slides and
 text boxes. `paginated-lists.html` counts lists whose elements a view projects.
-`check-composition.cjs` composes at a caret with a mark set.
+`check-composition.cjs` composes at a caret with a mark set, and wherever a
+caret can stand outside a run, plain and in `paginated-composition.html`; what
+it composed is then replayed on a fresh page.
 `check-loading.cjs` uses a page before its last script is there.
 
 `fonts.html` checks missing-font discovery for quoted family names and names

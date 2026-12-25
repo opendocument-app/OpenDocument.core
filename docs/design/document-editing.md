@@ -52,7 +52,13 @@ it carries undo and redo; one `beforeinput` is one undo step.
 A composition cannot be cancelled, so there the browser writes inside a run.
 The editor reads the run back after every `input`, not once at
 `compositionend`, because an Android keyboard holds a composition open on the
-word under the caret.
+word under the caret. One undo takes all of it back.
+
+The browser needs a run to write into. A caret that stands in none gets one:
+last in the paragraph, or between two objects by a `splitParagraph` there, an
+`insertRun` and a `mergeParagraph`. What stands beside that run is read-only
+and a link around it loses its `href` while composing, because at an edge the
+browser writes beside the run.
 
 ### 2. Every edit is one of three shapes
 

@@ -70,6 +70,14 @@
         write(1, 0, "1");
         odr.editing.undo();
         check("the cell is empty again after an undo", text(1, 0) === "" && text(2, 0) === "16", text(2, 0));
+        write(1, 0, "=SQRT(-1)");
+        check(
+          "a formula without an answer is stale, and what reads it",
+          text(1, 0) === "" &&
+            Array.from(document.querySelectorAll(".odr-sheet-stale"), function (cell) {
+              return odr.sheet.positionOf(cell).column;
+            }).join() === "1,2"
+        );
       });
     </script>
   </body>

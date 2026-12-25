@@ -56,7 +56,11 @@ export class Keys extends Part<TextEditor> {
       this.owner.tableGestures.moveToCell(cell, event.shiftKey);
       return;
     }
-    if (list === null && event.shiftKey) {
+    // a selected object takes no text
+    if (
+      list === null &&
+      (event.shiftKey || this.owner.caret.objectAt(at) !== null)
+    ) {
       return;
     }
     if (this.owner.model.outOfScope(at!)) {

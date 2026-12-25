@@ -1383,14 +1383,13 @@
 
       check("undo takes back the split", odr.editing.undo() && texts() === "first run a link and a tail|bold|thirdxy!|", texts());
       check("then the insert", odr.editing.undo() && run(31).textContent === "thirdxy");
-      check("then each change the browser wrote", odr.editing.undo() && run(31).textContent === "thirdx");
-      check("back to the text before it", odr.editing.undo() && run(31).textContent === "third");
+      check("then all of the composition", odr.editing.undo() && run(31).textContent === "third");
       check(
         "and the caret before it",
         document.getSelection().anchorNode === run(31).firstChild && document.getSelection().anchorOffset === 5,
         document.getSelection().anchorOffset
       );
-      check("and redo writes it again", odr.editing.redo() && run(31).textContent === "thirdx");
+      check("and redo writes it again", odr.editing.redo() && run(31).textContent === "thirdxy");
 
       // a browser that ends a composition without an `input` for what it wrote
       reset();
@@ -1446,9 +1445,7 @@
       check("and its run in the line, for the caret", line.contains(opened) && caretRun() === opened, line.innerHTML);
       composition("compositionend");
       odr.editing.undo();
-      check("undo brings the text back", line.textContent === "H", line.innerHTML);
-      odr.editing.undo();
-      check("and the next takes the run with it", line.querySelector("x-s") === null, line.innerHTML);
+      check("undo takes the run with it", line.querySelector("x-s") === null, line.innerHTML);
 
       reset();
       select(run(31).firstChild, 5);
@@ -1547,7 +1544,7 @@
       composition("compositionend");
       check("and goes where the composed was", run(31).textContent === "qux" && ops().length === 1 && ops()[0].text === "qux", ops());
       odr.editing.undo();
-      check("one undo takes both steps back", run(31).textContent === "qu", run(31).textContent);
+      check("one undo takes all of it back", run(31).textContent === "third", run(31).textContent);
 
       // a script that moves the caret ends a composition in WebKit
       reset();

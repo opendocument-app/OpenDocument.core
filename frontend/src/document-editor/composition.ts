@@ -5,7 +5,13 @@
 // on the word under the caret for as long as the caret stays there.
 
 import type { Op } from "../odr.ts";
-import { isCollapsed, pointIn } from "./caret.ts";
+import {
+  besideText,
+  isCollapsed,
+  openingAt,
+  placeOf,
+  pointIn,
+} from "./caret.ts";
 import type { Place, RunPlace, Span } from "./caret.ts";
 import type { TextChange } from "./coalesce.ts";
 import {
@@ -13,6 +19,7 @@ import {
   isLineBox,
   paragraphOf,
   refreshLineBox,
+  runOf,
   runsOf,
 } from "./model.ts";
 import type { StepSelection } from "./model.ts";
@@ -40,6 +47,14 @@ interface Commit {
   gesture: number;
 }
 
+/// An element changed for as long as a composition lasts, and for a link that
+/// lost its target what it stated.
+interface Held {
+  element: HTMLElement;
+  href: string | null;
+  style: string | null;
+}
+
 export class Composition extends Part<TextEditor> {
   private get edits() {
     return this.owner.edits;
@@ -64,6 +79,8 @@ export class Composition extends Part<TextEditor> {
   // where WebKit took composed text away to put the final text in
   private committing: Commit | null = null;
 
+  private held: Held[] = [];
+
   /// Puts the caret into @p run, which holds no text. The browser keeps none in
   /// an empty run and would write beside it; it takes the `<br>` away as it
   /// writes.
@@ -76,30 +93,169 @@ export class Composition extends Part<TextEditor> {
     this.model.selectSource(range);
   }
 
-  /// Gives the browser a run to write into where the caret's line is empty: no
+  /// The caret as a point in the document's own elements, null for none.
+  private caretPoint() {
+    const selection = this.context.selection();
+    if (selection === null || selection.rangeCount === 0) {
+      return null;
+    }
+    const range = selection.getRangeAt(0);
+    const view = this.model.viewAdapter();
+    return view ? (view.caretBeside(range) ?? view.inputRange(range)) : range;
+  }
+
+  /// What the selection covers. A caret a view shows beside the runs is taken
+  /// from there, as offsets do not tell the sides of a picture apart.
+  private covered(): Span | null {
+    const selection = this.context.selection();
+    const beside = selection?.rangeCount
+      ? this.model.viewAdapter()?.caretBeside(selection.getRangeAt(0))
+      : null;
+    if (!beside) {
+      return this.owner.caret.rangeOf({});
+    }
+    const place = placeOf(beside.startContainer, beside.startOffset, "start");
+    return place === null ? null : { start: place, end: place };
+  }
+
+  /// Makes a run at the caret, or at the end of @p paragraph where that is
+  /// given. An operation inserts between two objects only by a split there.
+  private makeRun(paragraph: HTMLElement | null): RunPlace | null {
+    const point = paragraph === null ? this.caretPoint() : null;
+    const home = paragraph ?? paragraphOf(point?.startContainer);
+    if (home === null) {
+      return null;
+    }
+    const opening =
+      point === null
+        ? null
+        : openingAt(point.startContainer, point.startOffset, home);
+    // the text goes with it in one undo
+    this.compositionGesture ??= this.state.gesture + 1;
+    this.state.gesture = this.compositionGesture;
+    const append = () =>
+      this.owner.history.perform(this.owner.steps.appendRun(home, "")).run;
+    const split = opening !== null && !opening.last;
+    // a log of that scope holds no paragraph operation
+    const refused = split && this.api.editing.scope() === "paragraph";
+    if (refused) {
+      this.model.refuse(null, "outOfScope", null);
+    }
+    if (!split || refused) {
+      return { run: append(), offset: 0, paragraph: home };
+    }
+    if (!opening.exact) {
+      this.model.refuse(null, "range", null);
+    }
+    const paragraphs = this.owner.paragraphs;
+    this.owner.history.perform(paragraphs.splitParagraph(home, opening.after));
+    const run = append();
+    this.owner.history.perform(paragraphs.mergeParagraph(home));
+    return { run, offset: 0, paragraph: home };
+  }
+
+  /// Gives the browser a run to write into where the caret stands in none: no
   /// operation can name text beside the runs.
   private openRun() {
     const at = this.owner.caret.rangeOf({});
-    if (!at || !isCollapsed(at)) {
+    if (at !== null && !isCollapsed(at)) {
       return;
     }
-    const paragraph = at.start.paragraph;
-    let run = at.start.run;
-    if (
-      paragraph.textContent !== "" ||
-      paragraph.querySelector("img,br[data-odr-id]")
-    ) {
+    const place = at?.start.run ? at.start : this.makeRun(null);
+    if (place === null) {
       return;
     }
-    if (run === null) {
-      this.state.gesture += 1;
-      run = this.owner.history.perform(
-        this.owner.steps.appendRun(paragraph, ""),
-      ).run;
-      // the first text goes with it in one undo
-      this.compositionGesture = this.state.gesture;
+    if (place.run!.textContent === "") {
+      if (!besideText(place.run!)) {
+        this.caretInEmpty(place.run!);
+      }
+    } else if (runOf(this.caretPoint()!.startContainer) === null) {
+      this.edits.restore(place);
     }
-    this.caretInEmpty(run);
+  }
+
+  /// Keeps the browser in the run the caret is in, for as long as it composes:
+  /// at an edge of the run it would write into what stands beside it, and at
+  /// an edge of a link past the link.
+  private holdBeside() {
+    const node = this.context.selection()?.anchorNode;
+    const element =
+      node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+    const run = element?.closest("x-s[data-odr-id],x-s[data-odr-source-id]");
+    const paragraph = run?.closest("x-p");
+    if (this.held.length > 0 || !run || !paragraph) {
+      return;
+    }
+    // a view records only what goes into the one run
+    const others =
+      this.model.viewAdapter() === null &&
+      ((element: Element) =>
+        element.matches("x-s") &&
+        (runOf(element) === element ||
+          element.querySelector("x-s[data-odr-id]") !== null));
+    const walk = (parent: Element) => {
+      for (const each of Array.from(parent.children)) {
+        const child = each as HTMLElement;
+        if (child === run) {
+          continue;
+        }
+        const around: boolean = child.contains(run);
+        if (around && child.matches("a[href]")) {
+          this.holdLink(child);
+        }
+        if (around || (others && others(child))) {
+          walk(child);
+        } else if (!/^W?BR$/.test(child.nodeName)) {
+          if (child.childNodes.length === 0 && child.matches("x-s")) {
+            // the browser finds a caret in an empty one even so
+            child.style.setProperty("display", "none");
+          } else {
+            child.style.setProperty("-webkit-user-modify", "read-only");
+          }
+          this.held.push({ element: child, href: null, style: null });
+        }
+      }
+    };
+    walk(paragraph);
+  }
+
+  private holdLink(link: HTMLElement) {
+    this.held.push({
+      element: link,
+      href: link.getAttribute("href"),
+      style: link.getAttribute("style"),
+    });
+    const shown = window.getComputedStyle(link);
+    const color = shown.color;
+    const line = shown.textDecorationLine;
+    link.removeAttribute("href");
+    link.style.color = color;
+    link.style.textDecorationLine = line;
+  }
+
+  /// Puts the page back as it was, which another edit has to find: it would
+  /// copy a link without its target.
+  release() {
+    this.held.forEach((held) => {
+      const style = held.element.style;
+      if (held.href !== null) {
+        held.element.setAttribute("href", held.href);
+        style.cssText = held.style ?? "";
+        // read first: Chrome else writes an empty one later
+        if (held.element.getAttribute("style") === "") {
+          held.element.removeAttribute("style");
+        }
+        return;
+      }
+      style.removeProperty("-webkit-user-modify");
+      if (held.element.matches("x-s:empty")) {
+        style.removeProperty("display");
+      }
+      if (style.length === 0) {
+        held.element.removeAttribute("style");
+      }
+    });
+    this.held = [];
   }
 
   /// Takes what the selection covers past its first run, so the browser writes
@@ -142,18 +298,33 @@ export class Composition extends Part<TextEditor> {
     const view = this.model.viewAdapter();
     if (!view) {
       if (this.composing) {
+        // another edit may have released it
+        this.holdBeside();
         return true;
       }
       this.model.withView(() => {
         this.narrowToRun();
         this.openRun();
       });
+      this.holdBeside();
       return true;
     }
     if (view.isComposing()) {
       return true;
     }
-    const at = this.owner.caret.rangeOf({});
+    const at = this.covered();
+    if (!at && this.caretPoint()?.collapsed) {
+      const opened = this.model.withView(() => {
+        const place = this.makeRun(null);
+        if (place !== null) {
+          this.edits.restore(place);
+        }
+        return place;
+      });
+      if (opened !== null) {
+        return this.composeIn(opened);
+      }
+    }
     if (!at || this.model.outOfScope(at)) {
       this.model.refuse(null, at ? "outOfScope" : "range", at);
       return false;
@@ -173,10 +344,7 @@ export class Composition extends Part<TextEditor> {
         // the browser writes over what is left selected, in its run
         caret = this.edits.replaceRange(at, kept);
         if (caret?.run === null) {
-          const inserted = this.owner.history.perform(
-            this.owner.steps.appendRun(caret.paragraph, ""),
-          );
-          caret = { ...caret, run: inserted.run } as RunPlace;
+          caret = this.makeRun(isCollapsed(at) ? null : caret.paragraph);
         }
         if (caret) {
           this.edits.restore(caret);
@@ -201,11 +369,17 @@ export class Composition extends Part<TextEditor> {
         });
       }
     }
+    return this.composeIn(caret ?? at.start);
+  }
+
+  /// Has the view compose at @p place, where the selection is.
+  private composeIn(place: Place) {
+    const view = this.model.viewAdapter()!;
     if (view.compositionStart()) {
+      this.holdBeside();
       return true;
     }
     // A native caret may sit beside a run, at the paragraph's edge.
-    const place = caret ?? at.start;
     if (place.run === null) {
       return false;
     }
@@ -216,7 +390,11 @@ export class Composition extends Part<TextEditor> {
       affinity: selection?.focus!.affinity || undefined,
     };
     view.restore({ anchor: point, focus: point });
-    return view.compositionStart();
+    const started = view.compositionStart();
+    if (started) {
+      this.holdBeside();
+    }
+    return started;
   }
 
   private abortComposition(event: Event) {
@@ -230,6 +408,7 @@ export class Composition extends Part<TextEditor> {
   readonly finishComposition = () => {
     const view = this.model.viewAdapter();
     if (!view?.isComposing()) {
+      this.release();
       return;
     }
     this.model.root.blur();
@@ -240,6 +419,7 @@ export class Composition extends Part<TextEditor> {
       view.compositionEnd();
       this.compositionGesture = null;
     }
+    this.release();
   };
 
   private readonly watch = (run: HTMLElement) => {
@@ -354,6 +534,14 @@ export class Composition extends Part<TextEditor> {
     }
     for (const entry of this.unrecorded) {
       const after = entry.run.textContent;
+      if (after !== "") {
+        // Chrome leaves it where more follows on the line
+        Array.from(entry.run.childNodes)
+          .filter(isLineBox)
+          .forEach((box) => {
+            box.remove();
+          });
+      }
       if (after === entry.before) {
         continue;
       }
@@ -373,6 +561,7 @@ export class Composition extends Part<TextEditor> {
     }
     if (this.compositionGesture === null) {
       this.state.gesture += 1;
+      this.compositionGesture = this.state.gesture;
     } else {
       this.state.gesture = this.compositionGesture;
     }
@@ -403,12 +592,13 @@ export class Composition extends Part<TextEditor> {
         });
       },
     });
-    if (!this.model.viewAdapter()) {
+    if (!this.model.viewAdapter() && !this.composing) {
       this.compositionGesture = null;
     }
   };
 
   readonly onCompositionStart = (event: Event) => {
+    this.release();
     this.composing = false;
     this.committing = null;
     this.state.composedMark = null;
@@ -445,12 +635,16 @@ export class Composition extends Part<TextEditor> {
         view.compositionEnd();
         this.compositionGesture = null;
       }
+      if (!this.composing) {
+        this.release();
+      }
     }
   };
 
   // for a browser that writes a composition without an `input` for it
   readonly onCompositionEnd = () => {
     this.composing = false;
+    this.release();
     if (this.api.editing.isEnabled()) {
       const view = this.model.viewAdapter();
       // taken away, and nothing put in

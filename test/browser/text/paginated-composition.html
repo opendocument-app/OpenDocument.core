@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text fixture: a composition under pagination</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- `check-composition.cjs` drives it. -->
+    <div data-odr-pagination="true" data-odr-page-animation="false">
+      <div class="odr-pagination-original"><div class="odr-text-flow"><x-p data-odr-id="20"><br></x-p></div></div>
+      <template data-odr-page-template="root" data-odr-next-layout="root" data-odr-master-page=""><div class="odr-page-outer odr-pagination-page odr-page" style="width:600px;height:800px"><div class="odr-pagination-inner" style="margin:20px"><div class="odr-pagination-body"></div></div></div></template>
+    </div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document-view.js"></script>
+    <script src="document-editor.js"></script>
+    <script src="pagination.js"></script>
+  </body>
+</html>
