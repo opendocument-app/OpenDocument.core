@@ -137,6 +137,38 @@ const places = [
   ],
 ];
 
+/// An edit that is no composition finds the page as it was before one, and
+/// leaves it so.
+async function checkEditWhileComposing(page, cdp, name, edit) {
+  await page.goto("http://127.0.0.1:8734/composition.html");
+  await page.evaluate(
+    (html) => {
+      document.getElementById("flow").innerHTML = html;
+      odr.editing.committed();
+      odr.editing.enable();
+      document.body.focus();
+      window.getSelection().collapse(byId(21).firstChild, 2);
+    },
+    paragraph(
+      `${link(text(21, "ab") + picture(22) + text(23, "cd"))}${text(24, "e")}<wbr>`,
+    ),
+  );
+  await cdp.send("Input.imeSetComposition", {
+    text: "n",
+    selectionStart: 1,
+    selectionEnd: 1,
+  });
+  const held = () =>
+    page.evaluate(
+      () =>
+        document.querySelectorAll("a:not([href]),[style*=user-modify]").length,
+    );
+  assert.equal(await held(), 2, `${name}: held`);
+  await page.evaluate(edit);
+  assert.equal(await held(), 0, `${name}: released`);
+  console.log(`PASS ${name} during a composition`);
+}
+
 async function checkPlace(page, cdp, paginated, place) {
   const [name, html, from, to, expected, key] = place;
   const load = async () => {
@@ -334,6 +366,19 @@ run(
       "ni",
     );
     console.log("PASS a mark on text composed across a save");
+
+    await checkEditWhileComposing(page, cdp, "a split", () => {
+      byId(21).dispatchEvent(
+        new InputEvent("beforeinput", {
+          inputType: "insertParagraph",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await checkEditWhileComposing(page, cdp, "an undo", () => {
+      odr.editing.undo();
+    });
 
     for (const paginated of [false, true]) {
       for (const place of places) {

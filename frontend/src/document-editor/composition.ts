@@ -233,6 +233,8 @@ export class Composition extends Part<TextEditor> {
     link.style.textDecorationLine = line;
   }
 
+  /// Puts the page back as it was, which another edit has to find: it would
+  /// copy a link without its target.
   release() {
     this.held.forEach((held) => {
       const style = held.element.style;
@@ -296,6 +298,8 @@ export class Composition extends Part<TextEditor> {
     const view = this.model.viewAdapter();
     if (!view) {
       if (this.composing) {
+        // another edit may have released it
+        this.holdBeside();
         return true;
       }
       this.model.withView(() => {
@@ -404,6 +408,7 @@ export class Composition extends Part<TextEditor> {
   readonly finishComposition = () => {
     const view = this.model.viewAdapter();
     if (!view?.isComposing()) {
+      this.release();
       return;
     }
     this.model.root.blur();

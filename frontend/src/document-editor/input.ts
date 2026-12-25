@@ -131,6 +131,7 @@ export class Input extends Part<TextEditor> {
       this.owner.composition.beforeComposed(event, at);
       return;
     }
+    this.owner.composition.release();
 
     // a selected object goes with a delete and takes no text
     const whole = this.owner.caret.objectAt(at);
