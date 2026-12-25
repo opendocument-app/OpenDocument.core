@@ -856,6 +856,8 @@
 
       show(paragraph(20, run(21, "a")) + paragraph(22, picture(23) + "<wbr>") + paragraph(24, run(25, "b")));
       byId(23).firstChild.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+      key("Tab");
+      check("a selected picture takes no tab", ops().length === 0, ops());
       input("deleteContentBackward");
       check("a picture alone in its paragraph goes too", byId(23) === null && removed(23), ops());
 

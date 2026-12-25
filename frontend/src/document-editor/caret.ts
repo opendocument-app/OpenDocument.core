@@ -676,6 +676,18 @@ export class Caret extends Part<TextEditor> {
     return range ? this.wholeIn(range) : null;
   }
 
+  /// The object the selection holds whole where @p at, what it covers, names no
+  /// run: alone in its paragraph it has none beside it.
+  objectAt(at: Span | null) {
+    return at === null ||
+      (at.lineBreak === undefined &&
+        at.boundary !== true &&
+        at.start.run === null &&
+        samePlace(at.start, at.end))
+      ? this.selectedWhole()
+      : null;
+  }
+
   /// Selects @p element whole, so Delete takes it away.
   selectWhole(element: Element) {
     const view = this.owner.model.viewAdapter();
