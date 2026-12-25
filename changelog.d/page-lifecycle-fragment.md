@@ -1,4 +1,4 @@
-### Rendering
+### Formats and rendering
 
 - `HtmlConfig::fragment` writes a view as an element to put into another page:
   its styles and its content, without `<html>`, `<head>` and scripts. With a

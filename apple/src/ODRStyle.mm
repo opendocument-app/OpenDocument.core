@@ -298,8 +298,8 @@ odr::Color unbox_color(NSValue *const value) {
 
 - (odr::ParagraphStyle)handle {
   if (_direction != nil || _margin.right != nil || _margin.top != nil ||
-      _margin.bottom != nil || _lineHeight != nil || _textIndent != nil ||
-      _breakBefore != nil || _breakAfter != nil) {
+      _margin.bottom != nil || _lineHeight != nil || _breakBefore != nil ||
+      _breakAfter != nil) {
     throw odr::UnsupportedOperation();
   }
   odr::ParagraphStyle result;
@@ -308,6 +308,9 @@ odr::Color unbox_color(NSValue *const value) {
   }
   if (_margin.left != nil) {
     result.margin.left = _margin.left.handle;
+  }
+  if (_textIndent != nil) {
+    result.text_indent = _textIndent.handle;
   }
   return result;
 }

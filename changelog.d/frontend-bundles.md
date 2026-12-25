@@ -1,4 +1,4 @@
-### Build
+### Build and packaging
 
 - The scripts and stylesheets of the pages are bundled and minified, the scripts
   to less than half their size. Configuring downloads esbuild for it, about

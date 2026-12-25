@@ -1,4 +1,4 @@
-### Rendering
+### Formats and rendering
 
 - Cells of an OpenDocument spreadsheet that are set to wrap show their text on
   several lines, as far as the height of the row allows.

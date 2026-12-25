@@ -8,7 +8,7 @@
   line, also in the bindings.
 - A drawing without text can be edited, so a blank one takes a picture.
 
-### Rendering
+### Formats and rendering
 
 - pptx freeform shapes and their outlines are drawn.
 - Lines keep their round or square caps.

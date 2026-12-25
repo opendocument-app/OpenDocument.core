@@ -511,7 +511,13 @@ export class PdfAnnotation {
   }
 }
 
-export class TextDocument extends Document {}
+export class TextDocument extends Document {
+  insertStroke(paragraphId, { points, color, width }) {
+    return unwrap(
+      coreOf(this).insertStroke(this.handle, paragraphId, points, color, width),
+    );
+  }
+}
 
 export class Spreadsheet extends Document {
   // An empty sheet at `index`; an empty name takes the first free `SheetN`.
@@ -528,6 +534,12 @@ export class Spreadsheet extends Document {
   moveSheet(sheet, index) {
     unwrap(coreOf(this).moveSheet(this.handle, sheet, index));
     return this;
+  }
+
+  insertStroke(sheet, { points, color, width }) {
+    return unwrap(
+      coreOf(this).insertStroke(this.handle, sheet, points, color, width),
+    );
   }
 }
 
@@ -550,12 +562,24 @@ export class Presentation extends Document {
       coreOf(this).insertTextBox(this.handle, pageId, x, y, width, height),
     );
   }
+
+  insertStroke(pageId, { points, color, width }) {
+    return unwrap(
+      coreOf(this).insertStroke(this.handle, pageId, points, color, width),
+    );
+  }
 }
 
 export class Drawing extends Document {
   insertTextBox(pageId, { x, y, width, height }) {
     return unwrap(
       coreOf(this).insertTextBox(this.handle, pageId, x, y, width, height),
+    );
+  }
+
+  insertStroke(pageId, { points, color, width }) {
+    return unwrap(
+      coreOf(this).insertStroke(this.handle, pageId, points, color, width),
     );
   }
 }

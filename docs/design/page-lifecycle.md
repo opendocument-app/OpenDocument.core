@@ -161,7 +161,8 @@ Each is a pull request that leaves pages working.
    view to put there.
 6. (done) The internals the tests of the apps call went off `window.odr`:
    `goToCell` stands in for `sheet.pin`, a double click on the cell for
-   `editing.editAt`, and `loadFormulas` for `editing.hasModule`.
+   `editing.editAt`, and `loadFormulas`, a promise, for `editing.hasModule`.
+   Nothing stands in for `sheet.pin(null)`.
 
 ## Checks
 

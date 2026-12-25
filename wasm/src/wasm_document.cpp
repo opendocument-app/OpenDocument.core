@@ -548,6 +548,42 @@ emscripten::val insert_text_box(const Handle handle, const double page,
   });
 }
 
+/// @p target is a sheet's ordinal in a spreadsheet, else the id of the
+/// paragraph or the page that takes the stroke.
+emscripten::val insert_stroke(const Handle handle, const double target,
+                              const emscripten::val points,
+                              const std::string &color,
+                              const std::string &width) {
+  return guarded([&] {
+    if (points.isUndefined() || points.isNull()) {
+      throw std::invalid_argument("a stroke takes points");
+    }
+    Session &s = session(handle);
+    const Document &document = document_of(s);
+    const std::vector<double> coordinates =
+        emscripten::convertJSArrayToNumberVector<double>(points);
+    const Color ink = internal::parse_color(color);
+    const Measure wide(width);
+    const auto insert = [&] {
+      switch (document.document_type()) {
+      case DocumentType::spreadsheet:
+        return document.as_spreadsheet().insert_stroke(sheet_at(s, target),
+                                                       coordinates, ink, wide);
+      case DocumentType::presentation:
+        return document.as_presentation().insert_stroke(element_of(s, target),
+                                                        coordinates, ink, wide);
+      case DocumentType::drawing:
+        return document.as_drawing().insert_stroke(element_of(s, target),
+                                                   coordinates, ink, wide);
+      default:
+        return document.insert_stroke(element_of(s, target).as_paragraph(),
+                                      coordinates, ink, wide);
+      }
+    };
+    return ok(emscripten::val(id_of(insert())));
+  });
+}
+
 /// The document's bytes; there is no filesystem to save to.
 emscripten::val save(const Handle handle) {
   return guarded([&] {
@@ -629,6 +665,7 @@ EMSCRIPTEN_BINDINGS(odr_document) {
   emscripten::function("slideLayouts", &odr::wasm::slide_layouts);
   emscripten::function("insertSlide", &odr::wasm::insert_slide);
   emscripten::function("insertTextBox", &odr::wasm::insert_text_box);
+  emscripten::function("insertStroke", &odr::wasm::insert_stroke);
   emscripten::function("save", &odr::wasm::save);
   emscripten::function("saveEncrypted", &odr::wasm::save_encrypted);
 }

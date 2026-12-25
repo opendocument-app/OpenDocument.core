@@ -246,6 +246,17 @@ export interface TextBoxPlacement {
   height: string;
 }
 
+/** A freehand line for `insertStroke`. */
+export interface Stroke {
+  /** `x0, y0, x1, y1, ...` in points, y down, from the top left of the
+   * paragraph's text area, the page or cell A1. One pair is a dot. */
+  points: number[];
+  /** As `#rrggbb`. */
+  color: string;
+  /** A length from 1/12700pt to 1584pt, such as `2pt`. */
+  width: string;
+}
+
 /** Why a rendered page refused an edit: `reason` of `odr.onEditRefused`.
  * `odr.onAnnotationRefused` has `lastPage` too, and `partialDocument` where the
  * view shows only some pages of a pdf, which then cannot be arranged. */
@@ -944,7 +955,11 @@ export declare class Document {
   [Symbol.dispose](): void;
 }
 
-export declare class TextDocument extends Document {}
+export declare class TextDocument extends Document {
+  /** A freehand line that hangs on a paragraph and moves with it. Answers its
+   * id. */
+  insertStroke(paragraphId: number, stroke: Stroke): number;
+}
 
 export declare class Spreadsheet extends Document {
   /**
@@ -962,6 +977,9 @@ export declare class Spreadsheet extends Document {
   /** Puts the `sheet`-th sheet at `index` among the sheets, counted after the
    * move. */
   moveSheet(sheet: number, index: number): this;
+  /** A freehand line on the `sheet`-th sheet, which stays where it is as rows
+   * and columns come and go. Answers its id. */
+  insertStroke(sheet: number, stroke: Stroke): number;
 }
 
 export declare class Presentation extends Document {
@@ -979,11 +997,15 @@ export declare class Presentation extends Document {
   moveSlide(slideId: number, index: number): this;
   /** An empty text box on a slide, drawing no fill and no outline. */
   insertTextBox(pageId: number, placement: TextBoxPlacement): InsertedTextBox;
+  /** A freehand line on a page, above what is there. Answers its id. */
+  insertStroke(pageId: number, stroke: Stroke): number;
 }
 
 export declare class Drawing extends Document {
   /** An empty text box on a drawing page, drawing no fill and no outline. */
   insertTextBox(pageId: number, placement: TextBoxPlacement): InsertedTextBox;
+  /** A freehand line on a page, above what is there. Answers its id. */
+  insertStroke(pageId: number, stroke: Stroke): number;
 }
 
 export declare class Odr {

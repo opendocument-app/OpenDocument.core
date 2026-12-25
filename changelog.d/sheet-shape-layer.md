@@ -1,4 +1,4 @@
-### Rendering
+### Formats and rendering
 
 - Pictures, charts and drawings on a sheet are no longer cut off after the
   first rows.
