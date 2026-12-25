@@ -12,7 +12,8 @@ it does so again on the same root.
 - `text.html`: `search.js`, `fonts.js` and `text-scale.js`, and two documents
   side by side.
 - `viewport.html`: `viewport.js`, with pages, one page at a time, and chunks.
-- `pagination.html`: `document-view.js` and `pagination.js`.
+- `pagination.html`: `document-view.js` and `pagination.js`, with a pass that
+  throws.
 - `spreadsheet.html`: `spreadsheet.js`, with the pin, the grid and a sort.
 - `editing.html`: `editing.js`, with an editor of the check, and a session.
 - `sheet-editor.html`: `sheet-editor.js`, with an open cell, edits and two
