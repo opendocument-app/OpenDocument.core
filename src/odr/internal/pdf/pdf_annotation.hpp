@@ -3,6 +3,7 @@
 #include <odr/internal/pdf/pdf_object.hpp>
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <string>
@@ -53,10 +54,31 @@ struct Ink {
 
 using AnnotationMark = std::variant<TextMarkup, Ink>;
 
-/// The mark an annotation is, its geometry and colour only. None for any other
-/// subtype, malformed geometry, or a `/F` (12.5.3) that locks it.
-[[nodiscard]] std::optional<AnnotationMark>
-read_mark(DocumentParser &parser, const Dictionary &dictionary);
+/// Reads the marks of one document. Strokes and annotations may share an array,
+/// so the size of the file bounds the coordinates of all of them.
+class MarkReader final {
+public:
+  explicit MarkReader(DocumentParser &parser);
+
+  /// The mark an annotation is, its geometry and colour only. None for any
+  /// other subtype, malformed or too much geometry, or a `/F` (12.5.3) that
+  /// locks it.
+  [[nodiscard]] std::optional<AnnotationMark>
+  read(const Dictionary &dictionary);
+
+private:
+  /// @p object itself, or what it refers to: a copy may be a large one.
+  [[nodiscard]] const Object &resolve(const Object &object) const;
+  /// An array of finite numbers within the bound; none for anything else.
+  [[nodiscard]] std::optional<std::vector<double>>
+  read_numbers(const Object &object);
+  [[nodiscard]] std::optional<TextMarkup>
+  read_text_markup(const Dictionary &dictionary, TextMarkupKind kind);
+  [[nodiscard]] std::optional<Ink> read_ink(const Dictionary &dictionary);
+
+  DocumentParser *m_parser{nullptr};
+  std::size_t m_numbers_left{0};
+};
 
 /// Write the annotation together with the appearance stream it paints through,
 /// so no viewer has to synthesize one.

@@ -44,7 +44,7 @@ using EmbeddedFonts = std::map<std::pair<std::string_view, std::string>,
 
 struct State {
   State(DocumentParser &parser, Document &document)
-      : m_parser(&parser), m_document(&document) {}
+      : m_parser(&parser), m_document(&document), m_mark_reader(parser) {}
 
   DocumentParser &parser() const { return *m_parser; }
   Document &document() const { return *m_document; }
@@ -66,6 +66,7 @@ struct State {
   }
 
   [[nodiscard]] EmbeddedFonts &embedded_fonts() { return m_embedded_fonts; }
+  [[nodiscard]] MarkReader &mark_reader() { return m_mark_reader; }
 
   [[nodiscard]] Pattern *find_pattern(const ObjectReference &reference) const {
     const auto it = m_patterns.find(reference);
@@ -102,6 +103,7 @@ private:
   std::map<ObjectReference, Font *> m_fonts;
 
   EmbeddedFonts m_embedded_fonts;
+  MarkReader m_mark_reader;
 
   /// Memoized Pattern elements; register-before-parse as for `m_x_objects`,
   /// since a tiling pattern's `/Resources` may name patterns (even itself).
@@ -1479,7 +1481,7 @@ Annotation *parse_annotation(State &state, const ObjectReference &reference) {
       parse_annotation(state, object.object.as_dictionary());
   annotation->object_reference = reference;
   annotation->mark =
-      read_mark(state.parser(), annotation->object.as_dictionary());
+      state.mark_reader().read(annotation->object.as_dictionary());
   return annotation;
 }
 
