@@ -2005,6 +2005,49 @@ TEST(DocumentEdit, a_later_stroke_of_a_paragraph_lies_over_the_earlier) {
   }
 }
 
+TEST(DocumentEdit, docx_a_stroke_lies_above_every_drawing) {
+  const auto anchor = [](const std::string &height) {
+    return R"(<w:p><w:r><w:drawing><wp:anchor relativeHeight=")" + height +
+           R"("><wp:docPr id="1"/></wp:anchor></w:drawing></w:r></w:p>)";
+  };
+  const std::string legacy =
+      R"(<w:p><w:r><w:pict><v:shape style="position:absolute;z-index:251670528"/></w:pict></w:r></w:p>)";
+  const auto heights_after_strokes = [](const std::string &paragraphs) {
+    const Document document = docx_of(paragraphs);
+    for (int i = 0; i < 2; ++i) {
+      std::ignore = document.insert_stroke(
+          nth_paragraph(document, 0).as_paragraph(),
+          std::vector<double>{1, 1, 9, 9}, Color(255, 0, 0), Measure("2pt"));
+    }
+    const std::string xml = part_of(document, "word/document.xml");
+    const std::string name = "relativeHeight=\"";
+    std::vector<std::uint64_t> result;
+    for (std::size_t at = xml.find(name); at != std::string::npos;
+         at = xml.find(name, at + 1)) {
+      result.push_back(std::stoull(xml.substr(at + name.size())));
+    }
+    return result;
+  };
+  const std::string first = "<w:p/>";
+  using Heights = std::vector<std::uint64_t>;
+
+  EXPECT_EQ(heights_after_strokes(first), (Heights{251658240, 251658241}));
+  EXPECT_EQ(heights_after_strokes(first + anchor("251660288") + anchor("7")),
+            (Heights{251660289, 251660290, 251660288, 7}));
+  EXPECT_EQ(heights_after_strokes(first + legacy),
+            (Heights{251670529, 251670530}));
+
+  // at the end of the range the others move down in their order
+  const Heights crowded = heights_after_strokes(
+      first + anchor("4294967295") + anchor("7") + anchor("4294967294"));
+  ASSERT_EQ(crowded.size(), 5U);
+  EXPECT_LT(crowded[3], crowded[4]);
+  EXPECT_LT(crowded[4], crowded[2]);
+  EXPECT_LT(crowded[2], crowded[0]);
+  EXPECT_LT(crowded[0], crowded[1]);
+  EXPECT_LE(crowded[1], 4294967295U);
+}
+
 TEST(DocumentEdit, xlsx_a_removed_sheet_takes_its_drawing_along_and_back) {
   const Document document = create_document(FileType::office_open_xml_workbook);
   document.edit(

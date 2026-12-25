@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstring>
 #include <iterator>
@@ -740,6 +741,19 @@ constexpr std::array<std::string_view, 36> paragraph_property_order{
     "w:sectPr",
     "w:pPrChange"};
 
+/// The `z-index` in the `style` of a vml shape ([ECMA-376] part 4, 19.1.2.19),
+/// zero where it states none or lies behind the text.
+std::uint64_t vml_z_index(const std::string_view style) {
+  constexpr std::string_view name = "z-index:";
+  const std::size_t at = style.find(name);
+  std::uint32_t result = 0;
+  if (at != std::string_view::npos) {
+    const std::string_view value = style.substr(at + name.size());
+    std::from_chars(value.data(), value.data() + value.size(), result);
+  }
+  return result;
+}
+
 /// [ECMA-376] 17.18.44 `ST_Jc`; justified is `both`.
 const char *jc_value(const TextAlign align) {
   switch (align) {
@@ -924,6 +938,7 @@ public:
                           const abstract::NewStroke &stroke) override {
     require_main_part_(element_id);
     const std::uint64_t id = next_drawing_id_();
+    const std::uint32_t height = next_drawing_height_();
     const std::int64_t indent = column_indent_(element_id);
 
     pugi::xml_node paragraph = get_node(element_id);
@@ -961,8 +976,7 @@ public:
     }
     anchor.append_attribute("layoutInCell").set_value("1");
     anchor.append_attribute("allowOverlap").set_value("1");
-    // the later one lies above
-    anchor.append_attribute("relativeHeight").set_value(251658240 + id);
+    anchor.append_attribute("relativeHeight").set_value(height);
 
     const StrokeOutline outline = stroke_outline(stroke.points, emus_per_point);
     pugi::xml_node origin = anchor.append_child("wp:simplePos");
@@ -2331,6 +2345,35 @@ private:
                                 properties.node().attribute("id").as_ullong()));
     }
     return last_id + 1;
+  }
+
+  /// A `relativeHeight` above every drawing of the main part; Word stacks
+  /// those of headers and footers apart.
+  [[nodiscard]] std::uint32_t next_drawing_height_() const {
+    // where Word starts counting
+    constexpr std::uint32_t lowest = 251658240;
+    const pugi::xml_node root = get_node(m_document->root_element()).root();
+    std::uint64_t next = lowest;
+    std::vector<pugi::xml_attribute> heights;
+    for (const pugi::xpath_node &anchor :
+         root.select_nodes("//wp:anchor/@relativeHeight")) {
+      heights.push_back(anchor.attribute());
+      next = std::max<std::uint64_t>(next, heights.back().as_ullong() + 1);
+    }
+    // the `z-index` of a vml shape is on the same scale
+    for (const pugi::xpath_node &shape : root.select_nodes("//v:*/@style")) {
+      next = std::max(next, vml_z_index(shape.attribute().value()) + 1);
+    }
+    if (next > std::numeric_limits<std::uint32_t>::max()) {
+      std::ranges::stable_sort(heights, {}, [](const pugi::xml_attribute at) {
+        return at.as_ullong();
+      });
+      next = lowest;
+      for (pugi::xml_attribute height : heights) {
+        height.set_value(next++);
+      }
+    }
+    return static_cast<std::uint32_t>(next);
   }
 
   /// Fills @p drawing as an inline picture of @p image ([ECMA-376]
