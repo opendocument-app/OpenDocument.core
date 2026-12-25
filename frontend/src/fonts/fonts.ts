@@ -30,12 +30,15 @@ export class Fonts extends Installed {
     this.context
       .findAll('[style*="font-family"]')
       .forEach((element) => take(element.style.fontFamily));
-    for (const styleSheet of document.styleSheets) {
+    const styles = this.context.styles<HTMLStyleElement | HTMLLinkElement>(
+      "style,link",
+    );
+    for (const element of styles) {
       let rules: CSSRuleList;
       try {
-        rules = styleSheet.cssRules;
+        rules = element.sheet!.cssRules;
       } catch {
-        continue; // another origin's sheet
+        continue; // another origin's sheet, or none
       }
       for (const rule of rules) {
         const style = (rule as CSSStyleRule).style;
