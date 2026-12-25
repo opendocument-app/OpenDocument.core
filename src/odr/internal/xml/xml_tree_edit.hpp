@@ -149,15 +149,13 @@ public:
       throw std::invalid_argument("element " + std::to_string(element_id) +
                                   " has not been removed");
     }
-    const std::optional<internal::ParkedPlace> place =
-        m_registry->parked_place(root_id);
-    m_registry->unpark(root_id);
+    const internal::ParkedPlace place = m_registry->unpark(root_id);
     pugi::xml_node at = m_registry->parked_markers().at(root_id);
     pugi::xml_node parent = at.parent();
-    if (!place->exact || !is_between_(at, *place, root_id)) {
-      const bool ahead = place->next_id != null_element_id;
+    if (!place.exact || !is_between_(at, place, root_id)) {
+      const bool ahead = place.next_id != null_element_id;
       const NodeSpan span =
-          node_span(ahead ? place->next_id : place->previous_id);
+          node_span(ahead ? place.next_id : place.previous_id);
       at = ahead ? span.first : span.last.next_sibling();
       parent = span.first.parent();
     }

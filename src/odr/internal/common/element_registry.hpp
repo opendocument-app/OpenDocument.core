@@ -354,9 +354,9 @@ public:
     return result;
   }
 
-  /// Links the parked @p id back at its @ref parked_place.
+  /// Links the parked @p id back at its @ref parked_place, and returns that.
   /// @throws std::invalid_argument where it has none.
-  void unpark(this auto &self, const ElementIdentifier id) {
+  ParkedPlace unpark(this auto &self, const ElementIdentifier id) {
     const ElementIdentifier index = self.resolve_id(id);
     const auto entry = self.m_parked.find(index);
     if (entry == std::end(self.m_parked)) {
@@ -377,6 +377,7 @@ public:
     } else {
       self.append_child(parent_id, index);
     }
+    return *place;
   }
 
   /// Links the parked @p id back after @p anchor_id, wherever it sat.
