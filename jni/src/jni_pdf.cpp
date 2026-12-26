@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <variant>
@@ -400,6 +401,32 @@ Java_app_opendocument_core_PdfObject_resolveNative(JNIEnv *env, jobject,
                                                    jlong handle) {
   return odr_jni::guarded(
       env, [&] { return wrap(env, object_class, object(handle).resolve()); });
+}
+
+// app.opendocument.core.Odr
+
+/// A blank page has no handle.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_app_opendocument_core_Odr_writePdfNative(JNIEnv *env, jclass,
+                                              jlongArray pages,
+                                              jintArray rotations) {
+  return odr_jni::guarded(env, [&] {
+    const jsize count = env->GetArrayLength(pages);
+    std::vector<jlong> handles(static_cast<std::size_t>(count));
+    std::vector<jint> degrees(handles.size());
+    env->GetLongArrayRegion(pages, 0, count, handles.data());
+    env->GetIntArrayRegion(rotations, 0, count, degrees.data());
+    std::vector<odr::PdfPageEdit> edits;
+    edits.reserve(handles.size());
+    for (std::size_t i = 0; i < handles.size(); ++i) {
+      edits.push_back((handles[i] == 0 ? odr::PdfPageEdit::blank()
+                                       : odr::PdfPageEdit::of(page(handles[i])))
+                          .rotated(degrees[i]));
+    }
+    std::ostringstream out;
+    odr::write_pdf(edits, out);
+    return to_jbytes(env, std::move(out).str());
+  });
 }
 
 // app.opendocument.core.PdfPage

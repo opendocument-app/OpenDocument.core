@@ -1,6 +1,7 @@
 # PDF inspection design
 
-`<odr/pdf.hpp>` is a public, read-only view of a pdf: `PdfFile::document()`
+`<odr/pdf.hpp>` is a public, read-only view of a pdf, whose pages `write_pdf`
+puts into a new one ([page editing](pdf-page-editing.md)): `PdfFile::document()`
 gives a `PdfDocument` with its pages, annotations, fonts and images, the
 executed content of a page, and the raw objects beneath them. The header and
 its API reference say what each getter returns.

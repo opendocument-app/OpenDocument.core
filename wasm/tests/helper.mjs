@@ -17,7 +17,7 @@ export const dist = process.env.ODR_WASM_DIST ?? join(here, "..", "..", "dist");
 // location is only known at run time, so the module is loaded once up front.
 const pkg = await import(`${dist}/index.js`);
 
-export const { OdrError, Document } = pkg;
+export const { OdrError, Document, PdfPageEdit } = pkg;
 
 export async function Odr() {
   return pkg.Odr.load();

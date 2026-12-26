@@ -305,3 +305,65 @@ TEST(PdfDocument, every_corpus_pdf_lists_its_pages) {
     }
   }
 }
+
+TEST(PdfDocument, writes_pages_of_several_documents) {
+  std::vector<PdfPageEdit> pages;
+  {
+    const PdfDocument first = open_document(two_pages());
+    const PdfDocument second = open_document(two_pages());
+    pages = {PdfPageEdit::of(first.page(1)), PdfPageEdit::blank().rotated(90),
+             PdfPageEdit::of(second.page(0)).rotated(-90),
+             PdfPageEdit::of(second.page(0)),
+             PdfPageEdit::of(first.page(0)).rotated(90).rotated(270)};
+  }
+  std::ostringstream out;
+  write_pdf(pages, out);
+
+  const PdfDocument written = open_document(out.str());
+  ASSERT_EQ(written.page_count(), 5);
+  EXPECT_EQ(written.page(0).media_box(), (PdfRect{0, 0, 100, 100}));
+  EXPECT_EQ(written.page(1).media_box(), (PdfRect{0, 0, 100, 100}));
+  EXPECT_EQ(written.page(1).rotation(), 90);
+  EXPECT_TRUE(written.page(1).content().empty());
+  EXPECT_EQ(written.page(2).rotation(), 0);
+  EXPECT_EQ(written.page(3).rotation(), 90);
+  EXPECT_EQ(written.page(4).rotation(), 90);
+  EXPECT_EQ(written.page(2).fonts()[0].reference(),
+            written.page(3).fonts()[0].reference());
+  for (const std::size_t i : {2, 3, 4}) {
+    const std::vector<PdfText> text =
+        content_of<PdfText>(written.page(i).content());
+    ASSERT_EQ(text.size(), 1);
+    EXPECT_EQ(text[0].text(), "Hello");
+    EXPECT_EQ(written.page(i).annotations().at(0).contents(), "Note");
+  }
+}
+
+TEST(PdfDocument, writing_leaves_the_source_as_it_was) {
+  const PdfFile locked = open(File::from_memory(locked_page())).as_pdf_file();
+  const PdfDocument document = locked.decrypt("secret").document();
+  const std::vector pages{PdfPageEdit::of(document.page(0)).rotated(90)};
+  std::ostringstream once;
+  write_pdf(pages, once);
+  std::ostringstream again;
+  write_pdf(pages, again);
+
+  EXPECT_EQ(once.str(), again.str());
+  EXPECT_EQ(document.page_count(), 1);
+  EXPECT_EQ(document.page(0).rotation(), 0);
+  EXPECT_EQ(open_document(once.str()).page(0).rotation(), 90);
+}
+
+TEST(PdfDocument, refuses_pages_it_cannot_write) {
+  const PdfDocument document = open_document(two_pages());
+  const PdfPageEdit page = PdfPageEdit::of(document.page(0));
+  EXPECT_EQ(page.page(), document.page(0));
+  EXPECT_THROW(std::ignore = PdfPageEdit::blank().page(), ValueNotStated);
+  std::ostringstream out;
+  EXPECT_THROW(write_pdf({}, out), std::invalid_argument);
+  EXPECT_THROW(write_pdf(std::vector{PdfPageEdit::blank()}, out),
+               std::invalid_argument);
+  EXPECT_THROW(write_pdf(std::vector{page.rotated(45)}, out),
+               std::invalid_argument);
+  EXPECT_TRUE(out.str().empty());
+}

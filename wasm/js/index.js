@@ -393,10 +393,22 @@ export class PdfDocument {
   }
 }
 
+// How `core` addresses a `PdfPage` of one of its documents.
+let addressOf;
+
 export class PdfPage {
   #core;
   #handle;
   #info;
+
+  static {
+    addressOf = (page, core) => {
+      if (page.#core !== core) {
+        throw new TypeError("a page of another Odr");
+      }
+      return { handle: page.#handle, index: page.#info.index };
+    };
+  }
 
   constructor(core, handle, info) {
     this.#core = core;
@@ -462,6 +474,40 @@ export class PdfPage {
       other.#handle === this.#handle &&
       other.#info.index === this.#info.index
     );
+  }
+}
+
+// A page for `Odr.writePdf`.
+export class PdfPageEdit {
+  #page;
+  #rotation;
+
+  constructor(page, rotation) {
+    this.#page = page;
+    this.#rotation = rotation;
+  }
+
+  static of(page) {
+    if (!(page instanceof PdfPage)) {
+      throw new TypeError("not a PdfPage");
+    }
+    return new PdfPageEdit(page, 0);
+  }
+
+  static blank() {
+    return new PdfPageEdit(null, 0);
+  }
+
+  rotated(degrees) {
+    return new PdfPageEdit(this.#page, (this.#rotation + degrees) % 360);
+  }
+
+  page() {
+    return this.#page;
+  }
+
+  rotation() {
+    return this.#rotation;
   }
 }
 
@@ -640,6 +686,18 @@ export class Odr {
     return new Document(
       this.#core,
       unwrap(this.#core.create(fileType, config)),
+    );
+  }
+
+  // A new pdf's bytes, of the pages in order.
+  writePdf(pages) {
+    return unwrap(
+      this.#core.writePdf(
+        pages.map((edit) => ({
+          ...(edit.page() && addressOf(edit.page(), this.#core)),
+          rotation: edit.rotation(),
+        })),
+      ),
     );
   }
 

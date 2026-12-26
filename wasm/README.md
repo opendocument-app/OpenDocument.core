@@ -102,7 +102,8 @@ saves as UTF-8.
 A pdf takes markup annotations through `doc.isAnnotatable()` and
 `doc.annotate(annotations)`. `doc.exportPages(edits)` takes the same JSON and
 writes the pages it picks as a new file. A second argument holds other open
-pdfs to take pages of, by the name the JSON calls them.
+pdfs to take pages of, by the name the JSON calls them. Without marks to save,
+`odr.writePdf(pages)` takes the pages of open pdfs themselves.
 
 Encrypted documents:
 

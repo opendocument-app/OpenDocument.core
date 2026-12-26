@@ -6,7 +6,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iosfwd>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -31,6 +34,7 @@ class PdfAnnotation;
 class PdfFont;
 class PdfImage;
 class PdfPage;
+class PdfPageEdit;
 
 /// An indirect object's number and generation (ISO 32000-1 7.3.10).
 struct PdfObjectReference final {
@@ -460,6 +464,8 @@ public:
 private:
   std::shared_ptr<internal::pdf::ParsedFile> m_file;
   std::size_t m_index{0};
+
+  friend void write_pdf(std::span<const PdfPageEdit> pages, std::ostream &out);
 };
 
 /// @brief A parsed pdf, read-only.
@@ -483,6 +489,47 @@ public:
 private:
   std::shared_ptr<internal::pdf::ParsedFile> m_file;
 };
+
+/// A page for @ref write_pdf to write.
+class PdfPageEdit final {
+public:
+  [[nodiscard]] static PdfPageEdit of(PdfPage page);
+  /// It takes the size and rotation of the page before it, or of the first that
+  /// is not blank.
+  [[nodiscard]] static PdfPageEdit blank();
+
+  /// Turned clockwise by @p degrees more, a multiple of 90.
+  [[nodiscard]] PdfPageEdit rotated(std::int32_t degrees) const;
+
+  [[nodiscard]] bool is_blank() const noexcept;
+  /// @throws ValueNotStated if @ref is_blank.
+  [[nodiscard]] const PdfPage &page() const;
+  /// What is added to the rotation of the page, less than a full turn.
+  [[nodiscard]] std::int32_t rotation() const noexcept;
+
+private:
+  PdfPageEdit() = default;
+
+  std::optional<PdfPage> m_page;
+  std::int32_t m_rotation{0};
+};
+
+/// Writes @p pages, in order, as a new pdf without encryption:
+/// ```cpp
+/// const std::vector pages{PdfPageEdit::of(a.page(0)), PdfPageEdit::blank(),
+///                         PdfPageEdit::of(b.page(4)).rotated(90)};
+/// write_pdf(pages, out);
+/// ```
+/// They may be of several documents, and a page may be there twice. Each brings
+/// what it uses, as in @ref PdfFile::export_pages. The document information and
+/// the language are those of the first page's document. Pages of one
+/// @ref PdfDocument share what they have in common and keep the links between
+/// them; two documents of the same file do not. @ref PdfFile::permissions are
+/// the caller's to respect.
+/// Writes as it goes, so @p out is incomplete after an exception.
+/// @throws std::invalid_argument without a page that is not blank, or for a
+/// rotation that is no multiple of 90.
+void write_pdf(std::span<const PdfPageEdit> pages, std::ostream &out);
 
 } // namespace odr
 

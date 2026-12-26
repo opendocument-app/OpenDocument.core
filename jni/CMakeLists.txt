@@ -178,6 +178,7 @@ add_jar(odr_java
         "java/app/opendocument/core/PdfObjectReference.java"
         "java/app/opendocument/core/PdfObjectType.java"
         "java/app/opendocument/core/PdfPage.java"
+        "java/app/opendocument/core/PdfPageEdit.java"
         "java/app/opendocument/core/PdfPath.java"
         "java/app/opendocument/core/PdfPathSegment.java"
         "java/app/opendocument/core/PdfPathSegmentType.java"

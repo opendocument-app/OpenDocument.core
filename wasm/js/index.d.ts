@@ -609,6 +609,21 @@ export declare class PdfPage {
   equals(other: unknown): boolean;
 }
 
+/** A page for `Odr.writePdf` to write. */
+export declare class PdfPageEdit {
+  private constructor();
+  static of(page: PdfPage): PdfPageEdit;
+  /** In the size and rotation of the page before it, or of the first that is
+   * not blank. */
+  static blank(): PdfPageEdit;
+  /** Turned clockwise by `degrees` more, a multiple of 90. */
+  rotated(degrees: number): PdfPageEdit;
+  /** `null` for a blank page. */
+  page(): PdfPage | null;
+  /** What is added to the rotation of the page, less than a full turn. */
+  rotation(): number;
+}
+
 export declare class PdfAnnotation {
   /** `null` for an annotation written directly into the page's `/Annots`. */
   reference(): PdfObjectReference | null;
@@ -1040,6 +1055,10 @@ export declare class Odr {
   /** A new document of `fileType`, with one empty paragraph or one empty
    * sheet. Throws `UnsupportedFileType` for a type that cannot be created. */
   create(fileType: number, config?: HtmlConfig): Document;
+  /** A new pdf, without encryption, of `pages` in order. They may be of several
+   * documents, all still open and of this `Odr`. The document information is
+   * that of the first page's document. */
+  writePdf(pages: PdfPageEdit[]): Uint8Array;
   /** Applies to documents opened after the call. Null silences it again. */
   setLogger(
     sink: ((level: number, message: string) => void) | null,

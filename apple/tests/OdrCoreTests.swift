@@ -1407,6 +1407,24 @@ final class PdfDocumentTests: XCTestCase {
     XCTAssertEqual(try page.fonts()[0].name, "\u{FFFD}\u{FFFD}abc")
   }
 
+  func testWritesPagesOfSeveralDocuments() throws {
+    let document = try open()
+    let turned = PdfPageEdit.of(try document.page(0)).rotated(90)
+    XCTAssertEqual(turned.page, try document.page(0))
+    XCTAssertNil(PdfPageEdit.blank().page)
+
+    let data = try Odr.writePdf([.of(try open().page(1)), .blank(), turned])
+    let path = FileManager.default.temporaryDirectory
+      .appendingPathComponent("\(UUID().uuidString).pdf")
+    try data.write(to: path)
+    defer { try? FileManager.default.removeItem(at: path) }
+    let written = try DecodedFile.decode(path: path.path).asPdfFile().document()
+    XCTAssertEqual(written.pageCount, 3)
+    XCTAssertEqual(try written.page(2).rotation, 180)
+    XCTAssertThrowsError(try Odr.writePdf([.blank()]))
+    XCTAssertThrowsError(try Odr.writePdf([turned.rotated(45)]))
+  }
+
   func testReadsPageContent() throws {
     let page = try open().page(0)
     let content = try page.content()

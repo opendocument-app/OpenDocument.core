@@ -4,13 +4,17 @@
 #import "ODRPrivate.h"
 
 #include <odr/odr.hpp>
+#include <odr/pdf.hpp>
 
 #include <span>
+#include <sstream>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using odr::apple::guarded;
 using odr::apple::guarded_value;
+using odr::apple::to_nsdata;
 using odr::apple::to_nsstring;
 using odr::apple::to_string;
 
@@ -225,6 +229,20 @@ NSArray<NSString *> *to_nsarray(std::span<const std::string_view> strings) {
             odr::document_type_to_string(static_cast<odr::DocumentType>(type)));
       },
       @"");
+}
+
++ (nullable NSData *)writePdf:(NSArray<ODRPdfPageEdit *> *)pages
+                        error:(NSError **)error {
+  return guarded(error, [&]() -> NSData * {
+    std::vector<odr::PdfPageEdit> edits;
+    edits.reserve(pages.count);
+    for (ODRPdfPageEdit *const page in pages) {
+      edits.push_back(page.handle);
+    }
+    std::ostringstream out;
+    odr::write_pdf(edits, out);
+    return to_nsdata(std::move(out).str());
+  });
 }
 
 @end

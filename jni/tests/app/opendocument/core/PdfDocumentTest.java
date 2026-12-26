@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -176,5 +177,27 @@ class PdfDocumentTest {
       annotations = document.page(0).annotations();
     }
     assertEquals("Note", annotations.get(0).contents());
+  }
+
+  @Test
+  void writesPagesOfSeveralDocuments() throws IOException {
+    Path path = tempDir.resolve("written.pdf");
+    PdfPageEdit blank = PdfPageEdit.blank();
+    PdfPageEdit turned;
+    try (PdfDocument document = open();
+        PdfDocument other = open()) {
+      turned = PdfPageEdit.of(document.page(0)).rotated(90);
+      assertEquals(document.page(0), turned.page());
+      assertNull(blank.page());
+      Files.write(
+          path, Odr.writePdf(Arrays.asList(PdfPageEdit.of(other.page(1)), blank, turned)));
+    }
+    try (DecodedFile file = Odr.open(path.toString());
+        PdfDocument written = file.asPdfFile().document()) {
+      assertEquals(3, written.pageCount());
+      assertEquals(180, written.page(2).rotation());
+    }
+    assertThrows(OdrException.class, () -> Odr.writePdf(Arrays.asList(blank)));
+    assertThrows(OdrException.class, () -> Odr.writePdf(Arrays.asList(turned.rotated(45))));
   }
 }

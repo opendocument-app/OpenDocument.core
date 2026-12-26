@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { Odr, OdrError, twoPagePdf } from "./helper.mjs";
+import { Odr, OdrError, PdfPageEdit, twoPagePdf } from "./helper.mjs";
 
 describe("pdf document", () => {
   let odr;
@@ -166,6 +166,37 @@ describe("pdf document", () => {
     });
     assert.deepEqual(draw.image, page.images()[0]);
     assert.deepEqual(draw.data, page.images()[0].data);
+  });
+
+  it("refuses what is no page of this Odr", async () => {
+    assert.throws(() => PdfPageEdit.of(undefined), TypeError);
+    const foreign = (await Odr()).open(twoPagePdf());
+    const edit = PdfPageEdit.of(foreign.pdfDocument().page(0));
+    assert.throws(() => odr.writePdf([edit]), TypeError);
+    foreign.close();
+  });
+
+  it("writes pages of several documents", () => {
+    const other = odr.open(twoPagePdf());
+    const turned = PdfPageEdit.of(pdf.page(0)).rotated(90);
+    assert.ok(turned.page().equals(pdf.page(0)));
+    assert.equal(PdfPageEdit.blank().page(), null);
+    try {
+      const written = odr.open(
+        odr.writePdf([
+          PdfPageEdit.of(other.pdfDocument().page(1)),
+          PdfPageEdit.blank(),
+          turned,
+        ]),
+      );
+      assert.equal(written.pdfDocument().pageCount(), 3);
+      assert.equal(written.pdfDocument().page(2).rotation(), 180);
+      written.close();
+    } finally {
+      other.close();
+    }
+    assert.throws(() => odr.writePdf([PdfPageEdit.blank()]), OdrError);
+    assert.throws(() => odr.writePdf([turned.rotated(45)]), OdrError);
   });
 
   it("crosses structured cloning", () => {

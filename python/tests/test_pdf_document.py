@@ -147,3 +147,21 @@ def test_handles_outlive_the_file_and_document(two_page_pdf_path):
 
     annotations = first_page_annotations()
     assert annotations[0].contents() == "Note"
+
+
+def test_writes_pages_of_several_documents(document, pdf_path):
+    other = pyodr.open(str(pdf_path)).as_pdf_file().document()
+    turned = pyodr.PdfPageEdit.of(document.page(0)).rotated(90)
+    assert turned.page() == document.page(0)
+    assert turned.rotation() == 90
+    blank = pyodr.PdfPageEdit.blank()
+    assert blank.page() is None
+
+    result = pyodr.write_pdf([pyodr.PdfPageEdit.of(other.page(0)), blank, turned])
+    pages = pyodr.open(pyodr.File.from_memory(result)).as_pdf_file().document().pages()
+    assert [page.rotation() for page in pages] == [0, 0, 180]
+    assert pages[1].media_box() == pages[0].crop_box()
+    with pytest.raises(ValueError):
+        pyodr.write_pdf([blank])
+    with pytest.raises(ValueError):
+        pyodr.write_pdf([turned.rotated(45)])

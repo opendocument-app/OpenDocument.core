@@ -10,7 +10,9 @@
 #include <odr/internal/pdf/pdf_object.hpp>
 #include <odr/internal/pdf/pdf_page_element.hpp>
 #include <odr/internal/pdf/pdf_page_extractor.hpp>
+#include <odr/internal/pdf/pdf_pages.hpp>
 #include <odr/internal/pdf/pdf_parsed_file.hpp>
+#include <odr/internal/pdf/pdf_writer.hpp>
 #include <odr/internal/util/hash_util.hpp>
 #include <odr/internal/util/math_util.hpp>
 
@@ -18,7 +20,10 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <optional>
+#include <ostream>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <unordered_map>
@@ -730,7 +735,67 @@ PdfObject PdfDocument::object(const PdfObjectReference reference) const {
   return copied_object(m_file, resolved(*m_file, pdf::Object(reference)));
 }
 
+PdfPageEdit PdfPageEdit::of(PdfPage page) {
+  PdfPageEdit result;
+  result.m_page = std::move(page);
+  return result;
+}
+
+PdfPageEdit PdfPageEdit::blank() { return {}; }
+
+PdfPageEdit PdfPageEdit::rotated(const std::int32_t degrees) const {
+  PdfPageEdit result = *this;
+  result.m_rotation = (m_rotation + degrees % 360) % 360;
+  return result;
+}
+
+bool PdfPageEdit::is_blank() const noexcept { return !m_page.has_value(); }
+
+const PdfPage &PdfPageEdit::page() const {
+  if (!m_page.has_value()) {
+    throw ValueNotStated();
+  }
+  return *m_page;
+}
+
+std::int32_t PdfPageEdit::rotation() const noexcept { return m_rotation; }
+
 } // namespace odr
+
+void odr::write_pdf(const std::span<const PdfPageEdit> pages,
+                    std::ostream &out) {
+  std::vector<const pdf::ParsedFile *> files;
+  std::vector<pdf::PageSlot> slots;
+  for (const PdfPageEdit &edit : pages) {
+    pdf::PageSlot &slot = slots.emplace_back();
+    slot.rotate = edit.rotation();
+    if (edit.is_blank()) {
+      continue;
+    }
+    const PdfPage &page = edit.page();
+    const auto file = std::ranges::find(files, page.m_file.get());
+    const auto index = static_cast<std::size_t>(file - files.begin());
+    if (file == files.end()) {
+      files.push_back(page.m_file.get());
+    }
+    slot.page = page.index();
+    if (index > 0) {
+      slot.source = index - 1;
+    }
+  }
+  if (files.empty()) {
+    throw std::invalid_argument("a pdf needs a page that is not blank");
+  }
+
+  std::vector<std::unique_ptr<pdf::ObjectUpdate>> updates;
+  std::vector<pdf::PageSource> sources;
+  for (const pdf::ParsedFile *file : files) {
+    const std::unique_ptr<pdf::ObjectUpdate> &update = updates.emplace_back(
+        std::make_unique<pdf::ObjectUpdate>(*file->parser));
+    sources.push_back(pdf::PageSource{update.get(), file->document.get()});
+  }
+  pdf::export_pages(sources.front(), std::span(sources).subspan(1), slots, out);
+}
 
 std::size_t std::hash<odr::PdfObjectReference>::operator()(
     const odr::PdfObjectReference &k) const noexcept {

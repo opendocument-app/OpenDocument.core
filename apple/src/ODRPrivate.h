@@ -54,6 +54,10 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)documentWithHandle:(odr::PdfDocument)handle;
 @end
 
+@interface ODRPdfPageEdit (Private)
+- (const odr::PdfPageEdit &)handle;
+@end
+
 @interface ODRLogger (Private)
 + (instancetype)loggerWithHandle:(odr::Logger)handle;
 - (const odr::Logger &)handle;
