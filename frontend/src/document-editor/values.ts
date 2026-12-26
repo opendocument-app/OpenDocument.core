@@ -22,6 +22,15 @@ export function hexOf(computed: string) {
   return hex;
 }
 
+/// How light `#rrggbb` is, from 0 for black to 1 for white, as WCAG counts it.
+export function luminance(hex: string) {
+  const linear = (at: number) => {
+    const value = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5);
+}
+
 // CSS pixels per unit of the lengths the renderer writes
 const pixelsPer: Record<string, number> = {
   px: 1,

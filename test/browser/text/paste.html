@@ -276,6 +276,36 @@
       );
       check("a page of ours: spaces and lists", shape(flow).endsWith("|a  b|1i"), shape(flow));
 
+      reset();
+      put(8, 0);
+      paste(
+        '<meta charset="utf-8"><div style="color:#d4d4d4;background-color:#1e1e1e;font-family:Menlo;white-space:pre"><div>' +
+          '<span style="color:#569cd6">let</span> x; <span style="color:#6a9955;background-color:#444444">// y</span></div></div>' +
+          '<p style="color:#eeeeee">pale</p><div style="background-color:#ffffee;color:#cc0000">light</div>'
+      );
+      check(
+        "code of a dark editor keeps the fill it is read on",
+        look("let").backgroundColor === "rgb(30, 30, 30)" &&
+          look(" x; ").backgroundColor === "rgb(30, 30, 30)" &&
+          look("// y").backgroundColor === "rgb(68, 68, 68)",
+        flow.innerHTML
+      );
+      const none = (text) => look(text).backgroundColor === "rgba(0, 0, 0, 0)";
+      check("a light fill goes, and one nobody states is none", none("light") && none("pale"));
+      reset();
+      put(2, 4);
+      paste(
+        '<table><tr style="background:#1f3864"><th style="color:#fff">head</th><th>auto</th></tr>' +
+          '<tr><td style="background:#1f3864"><p style="color:#fff">deep</p></td><td>plain</td></tr></table>'
+      );
+      check(
+        "white text of a dark cell too",
+        look("head").backgroundColor === "rgb(31, 56, 100)" &&
+          look("deep").backgroundColor === "rgb(31, 56, 100)" &&
+          none("auto") && none("plain"),
+        flow.innerHTML
+      );
+
       // ------------------------------------------------------------- tables
       const cells =
         "<table><thead><tr><th>h</th><th colspan=2>wide</th></tr></thead>" +

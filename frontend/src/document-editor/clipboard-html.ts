@@ -8,7 +8,7 @@ import { isOrdered } from "./numbering.ts";
 import { IMAGE_DATA_LIMIT, IMAGE_TYPES } from "./pictures.ts";
 import type { Picture } from "./pictures.ts";
 import type { TextStyle } from "./styles.ts";
-import { centimetres, hexOf, storable } from "./values.ts";
+import { centimetres, hexOf, luminance, storable } from "./values.ts";
 
 export type PastedInline =
   | { kind: "text"; text: string; style: TextStyle }
@@ -155,6 +155,8 @@ interface Around {
   /// for being that.
   size: string | null;
   highlight: string | null;
+  /// The fill of the block or the cell it is in.
+  fill: string | null;
   link: boolean;
   item: Item | null;
 }
@@ -165,9 +167,26 @@ const NOTHING_AROUND: Around = {
   position: "normal",
   size: null,
   highlight: null,
+  fill: null,
   link: false,
   item: null,
 };
+
+/// White text on a fill at most this light reads better than black.
+const DARK = 0.18;
+
+/// The fill @p element shows, its own or that of what it is in.
+function fillOf(element: Element) {
+  let fill: string | null = null;
+  for (
+    let at: Element | null = element;
+    at !== null && fill === null;
+    at = at.parentElement
+  ) {
+    fill = hexOf(getComputedStyle(at).backgroundColor);
+  }
+  return fill;
+}
 
 function sameStyle(a: TextStyle, b: TextStyle) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -242,7 +261,7 @@ class Reader {
   }
 
   read(element: Element) {
-    this.children(element, NOTHING_AROUND);
+    this.children(element, { ...NOTHING_AROUND, fill: fillOf(element) });
     this.close();
     return this.blocks;
   }
@@ -292,6 +311,9 @@ class Reader {
       highlight: inline
         ? (hexOf(style.backgroundColor) ?? around.highlight)
         : null,
+      fill: inline
+        ? around.fill
+        : (hexOf(style.backgroundColor) ?? around.fill),
     };
     if (
       inline &&
@@ -449,6 +471,14 @@ class Reader {
 
   private styleOf(style: CSSStyleDeclaration, around: Around): TextStyle {
     const weight = style.fontWeight;
+    const color = hexOf(style.color);
+    const colored = color !== null && color !== UNSTATED.color && !around.link;
+    // a paragraph takes no fill, without which light text cannot be read
+    const onDark =
+      colored &&
+      around.fill !== null &&
+      luminance(around.fill) < Math.min(DARK, luminance(color));
+    const highlight = around.highlight ?? (onDark ? around.fill : null);
     const result: TextStyle = {
       bold: weight === "bold" || Number(weight) >= 600,
       italic: /^(italic|oblique)/.test(style.fontStyle),
@@ -456,10 +486,9 @@ class Reader {
       strikethrough: around.strikethrough,
       position: around.position,
       // white is what browsers state for none
-      highlight: around.highlight === "#ffffff" ? null : around.highlight,
+      highlight: highlight === "#ffffff" ? null : highlight,
     };
-    const color = hexOf(style.color);
-    if (color !== null && color !== UNSTATED.color && !around.link) {
+    if (colored) {
       result.color = color;
     }
     const size = parseFloat(around.size ?? style.fontSize);
@@ -521,7 +550,8 @@ class Reader {
     );
     // a spreadsheet puts one cell so
     if (rows.length === 1 && rows[0].cells.length === 1) {
-      this.children(rows[0].cells[0], around);
+      const cell = rows[0].cells[0];
+      this.children(cell, { ...around, fill: fillOf(cell) });
       this.close();
       return;
     }

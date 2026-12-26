@@ -5,6 +5,7 @@ import { dragged } from "../src/document-editor/frame-geometry.ts";
 import {
   centimetres,
   hexOf,
+  luminance,
   pixels,
   storable,
 } from "../src/document-editor/values.ts";
@@ -14,6 +15,12 @@ test("a transparent colour is none", () => {
   assert.equal(hexOf("rgba(1, 2, 3, 0.5)"), "#010203");
   assert.equal(hexOf("rgba(0, 0, 0, 0)"), null);
   assert.equal(hexOf("red"), null);
+});
+
+test("white is lightest, and green lighter than blue", () => {
+  assert.equal(luminance("#000000"), 0);
+  assert.equal(Math.round(luminance("#ffffff") * 1000), 1000);
+  assert.ok(luminance("#00ff00") > luminance("#0000ff"));
 });
 
 test("a fixed length goes to pixels and back, no other does", () => {
