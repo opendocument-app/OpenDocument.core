@@ -736,7 +736,13 @@ Table Document::insert_table_before(const Paragraph &paragraph,
   ElementIdentifier paragraph_id{};
   std::ignore = paragraphs_(paragraph, paragraph_id);
   const internal::abstract::ElementView *view = m_impl->element_view();
-  if (view->element_parent(paragraph_id) != m_impl->root_element()) {
+  // a section, an index or a content control takes one as the body does
+  ElementIdentifier parent = view->element_parent(paragraph_id);
+  while (parent != null_element_id &&
+         view->element_type(parent) == ElementType::group) {
+    parent = view->element_parent(parent);
+  }
+  if (parent != m_impl->root_element()) {
     throw UnsupportedOperation();
   }
   const ElementIdentifier identifier =

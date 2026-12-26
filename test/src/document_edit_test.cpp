@@ -2708,6 +2708,45 @@ TEST(DocumentEdit, a_table_goes_before_a_paragraph_of_the_body) {
                UnsupportedOperation);
 }
 
+TEST(DocumentEdit, a_table_goes_into_an_index_a_section_and_a_control) {
+  const auto fodt_of = [](const std::string &body) {
+    return DecodedFile(
+               open_strategy::open_file(
+                   std::make_shared<MemoryFile>(
+                       R"(<?xml version="1.0" encoding="UTF-8"?>)"
+                       R"(<office:document office:mimetype=")"
+                       R"(application/vnd.oasis.opendocument.text">)"
+                       R"(<office:body><office:text>)" +
+                       body +
+                       R"(</office:text></office:body></office:document>)"),
+                   {}, Logger::null()))
+        .as_document_file()
+        .document();
+  };
+  for (const Document &document :
+       {fodt_of("<text:table-of-content><text:index-body><text:index-title>"
+                "<text:p>ab</text:p></text:index-title></text:index-body>"
+                "</text:table-of-content>"),
+        fodt_of("<text:section><text:p>ab</text:p></text:section>"),
+        docx_of("<w:sdt><w:sdtContent><w:p><w:r><w:t>ab</w:t></w:r></w:p>"
+                "</w:sdtContent></w:sdt>")}) {
+    const Paragraph paragraph = nth_paragraph(document, 0).as_paragraph();
+    const Table table = document.insert_table_before(paragraph, 1, 2);
+    EXPECT_EQ(table.next_sibling(), paragraph);
+    const Document read = reopened(document);
+    EXPECT_EQ(count_of(read, ElementType::table), 1);
+    EXPECT_EQ(nth_of_type(read, ElementType::table, 0).parent().type(),
+              ElementType::group);
+  }
+
+  const Document frame = fodt_of(
+      "<text:p><draw:frame><draw:text-box><text:p>ab</text:p></draw:text-box>"
+      "</draw:frame></text:p>");
+  EXPECT_THROW(std::ignore = frame.insert_table_before(
+                   nth_paragraph(frame, 1).as_paragraph(), 1, 1),
+               UnsupportedOperation);
+}
+
 TEST(DocumentEdit, unmerge_refuses_a_removed_table_without_restoring_it) {
   for (const Document &document :
        {two_paragraph_text(),
