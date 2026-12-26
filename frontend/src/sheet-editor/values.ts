@@ -23,16 +23,13 @@ interface Moment {
 /// The document's decimal separator, defaulting to `.`.
 function decimalOf(locale: string | null) {
   try {
-    const parts = new Intl.NumberFormat(locale || "en").formatToParts(1.5);
-    for (const part of parts) {
-      if (part.type === "decimal") {
-        return part.value;
-      }
-    }
+    // between two digits, some of which take two units
+    const spelled = new Intl.NumberFormat(locale || "en").format(1.5);
+    return Array.from(spelled).slice(1, -1).join("");
   } catch {
     // a tag the browser does not know
+    return ".";
   }
-  return ".";
 }
 
 function numberOf(decimal: string) {
@@ -53,12 +50,12 @@ function dateFormatOf(stated: string | null) {
     month: "numeric",
     day: "numeric",
     timeZone: "UTC",
-    calendar: "gregory",
-    numberingSystem: "latn",
   };
-  const locale = stated || navigator.language || "en-US";
+  // without extensions of its own, which the ones below would repeat
+  const locale = (stated || navigator.language || "en-US").split(/-[ux]-/)[0];
   try {
-    return new Intl.DateTimeFormat(locale, options);
+    // the options of the same meaning came with Chrome 80
+    return new Intl.DateTimeFormat(`${locale}-u-ca-gregory-nu-latn`, options);
   } catch {
     return new Intl.DateTimeFormat("en-US", options);
   }

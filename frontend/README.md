@@ -29,7 +29,9 @@ import is in both.
 
 `cmake/bundles.cmake` lists the scripts and the stylesheets and runs esbuild, a
 single program that needs no Node. It bundles, minifies, and rewrites syntax
-that an old WebView does not know. It adds no missing browser API, and refuses
-destructuring, which it cannot rewrite; `npm run check` does not notice that.
+that an old WebView does not know. It refuses destructuring, which it cannot
+rewrite; `npm run check` does not notice that. It adds no missing browser API
+either: `lib` in `tsconfig.json` leaves out what JavaScript got after Chrome 58,
+so `npm run check` refuses that, but not a newer DOM call or selector.
 
 The checks that run the scripts are in [`test/browser`](../test/browser/README.md).

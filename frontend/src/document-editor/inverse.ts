@@ -108,7 +108,9 @@ export function invertOp(op: Op): Op | null {
 export function inverseOf(steps: Step[]): Op[] | null {
   const ops: Op[] = [];
   let listed: Op[] = [];
-  for (const op of steps.flatMap((step) => step.ops).reverse()) {
+  const taken: Op[] = [];
+  steps.forEach((step) => taken.push(...step.ops));
+  for (const op of taken.reverse()) {
     const inverse = invertOp(op);
     if (inverse === null) {
       return null;
