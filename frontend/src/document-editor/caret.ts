@@ -390,7 +390,10 @@ export function holdsContent(range: Range) {
   const fragment = contentsOf(range, `${MARKER},${LINE}`);
   if (
     /\S/.test(fragment.textContent) ||
-    fragment.querySelector(`${FIELD},[data-odr-id]:not(x-s:empty)`) !== null
+    // chromium before 88 takes one simple selector in `:not`
+    fragment.querySelector(
+      `${FIELD},x-s[data-odr-id]:not(:empty),[data-odr-id]:not(x-s)`,
+    ) !== null
   ) {
     return true;
   }
