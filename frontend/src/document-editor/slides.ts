@@ -10,6 +10,7 @@ import type {
   RemoveSlideRequest,
 } from "../../page-api";
 import type { Box } from "./frames.ts";
+import { moved, named } from "../several.ts";
 import { pageIdOf } from "./model.ts";
 import { leaving } from "./removed.ts";
 import type { Step } from "./steps.ts";
@@ -49,6 +50,11 @@ function defaultBox(page: Element): Box {
     width: cm(boxWidth),
     height: cm(boxHeight),
   };
+}
+
+/// The lowest page @p request names, for a refusal; null for none.
+function lowest(request: RemoveSlideRequest): number | null {
+  return request.page == null ? null : (named(request.page)[0] ?? null);
 }
 
 export class Slides extends Part<TextEditor> {
@@ -278,55 +284,64 @@ export class Slides extends Part<TextEditor> {
     return true;
   };
 
-  /// The slide a removal or a move takes: the @p page -th, else `gesturePage`.
-  /// Null on a page without slide templates, which is no presentation or a view
-  /// of one slide.
-  private slideOf(request: RemoveSlideRequest) {
+  /// The slides a removal or a move takes, in order: the @p page -th, or each
+  /// of a list, else `gesturePage`. Empty where one is missing, and on a page
+  /// without slide templates, which is no presentation or a view of one slide.
+  private slidesOf(request: RemoveSlideRequest): HTMLElement[] {
     if (this.slideTemplates().length === 0) {
-      return null;
+      return [];
     }
     const page = request.page ?? null;
-    const slide =
-      page === null ? this.gestures.gesturePage() : this.model.pages()[page];
-    return slide ?? null;
+    if (page === null) {
+      const slide = this.gestures.gesturePage();
+      return slide === null ? [] : [slide];
+    }
+    const all = this.model.pages();
+    const indices = named(page);
+    return indices.every((i) => all[i] !== undefined)
+      ? indices.map((i) => all[i])
+      : [];
   }
 
-  /// Removes the @p page -th slide, else `gesturePage`.
+  /// Removes the @p page -th slide, or each of a list, else `gesturePage`.
   readonly removeSlide = (request: RemoveSlideRequest) => {
-    const detail = { page: request.page ?? null };
+    const detail = { page: lowest(request) };
     if (!this.gestures.structureAllowed(detail)) {
       return false;
     }
-    const slide = this.slideOf(request);
-    if (slide === null) {
+    const slides = this.slidesOf(request);
+    if (slides.length === 0) {
       this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
-    if (this.model.pages().length === 1) {
+    const all = this.model.pages();
+    const left = all.filter((page) => !slides.includes(page));
+    if (left.length === 0) {
       this.parts.editing.refuse("lastPage", detail);
       return false;
     }
 
     this.owner.state.gesture += 1;
-    const neighbour = slide.nextElementSibling ?? slide.previousElementSibling;
-    this.owner.history.perform(this.slideRemoval(slide));
-    if (neighbour?.hasAttribute("data-odr-page")) {
-      this.gestures.caretInto(neighbour);
-    }
+    const after = all.indexOf(slides[slides.length - 1]) + 1;
+    slides.forEach((slide) => {
+      this.owner.history.perform(this.slideRemoval(slide));
+    });
+    this.gestures.caretInto(all[after] ?? left[left.length - 1]);
     return true;
   };
 
   /// The index of the slide a gesture without one takes; null for none.
   readonly currentSlide = () => {
-    const slide = this.slideOf({});
-    return slide === null ? null : this.model.pages().indexOf(slide);
+    const slide = this.slidesOf({})[0];
+    return slide === undefined ? null : this.model.pages().indexOf(slide);
   };
 
   /// Puts the @p page -th slide, else `gesturePage`, at @p index among the
-  /// slides, counted after the move, or @p by places from where it is.
+  /// slides, counted after the move, or @p by places from where it is. Those of
+  /// a list land together, and the place is the first one's.
   readonly moveSlide = (request: MoveSlideRequest) => {
     const detail: Refusal = {
-      page: request.page ?? null,
+      page: lowest(request),
       index: request.index ?? null,
     };
     const by = request.by ?? null;
@@ -336,27 +351,41 @@ export class Slides extends Part<TextEditor> {
     if (!this.gestures.structureAllowed(detail)) {
       return false;
     }
-    const slide = this.slideOf(request);
-    const all: (HTMLElement | null)[] = this.model.pages();
-    const from = all.indexOf(slide);
-    const index = by === null ? request.index : from + by;
+    const slides = this.slidesOf(request);
+    const all = this.model.pages();
+    const index = by === null ? request.index : all.indexOf(slides[0]) + by;
     if (
-      slide === null ||
+      slides.length === 0 ||
       (by !== null && detail.index !== null) ||
       typeof index !== "number" ||
       index < 0 ||
-      index >= all.length ||
+      index > all.length - slides.length ||
       index !== Math.floor(index)
     ) {
       this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
-    if (from === index) {
+    const target = moved(
+      all,
+      slides.map((slide) => all.indexOf(slide)),
+      index,
+    );
+    if (target.every((page, i) => page === all[i])) {
       return true;
     }
 
     this.owner.state.gesture += 1;
-    this.owner.history.perform(this.slideMove(slide, index));
+    // last first, so each lands in front of the one that follows it
+    [...slides].reverse().forEach((slide) => {
+      const pages = this.model.pages();
+      const next = target[target.indexOf(slide) + 1];
+      const others = pages.filter((page) => page !== slide);
+      const to = next === undefined ? others.length : others.indexOf(next);
+      if (pages.indexOf(slide) !== to) {
+        this.owner.history.perform(this.slideMove(slide, to));
+      }
+    });
+    const slide = slides[0];
     // under a single-page layout, the slide becomes the one shown
     if (this.parts.chunks !== undefined) {
       this.parts.chunks.show(slide);

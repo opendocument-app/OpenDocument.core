@@ -292,6 +292,36 @@
       check("but not past it",
         odr.editing.moveSlide({ page: 0, by: -1 }) === false && ops().length === count);
 
+      note("several at once");
+      order = slides();
+      count = ops().length;
+      check("they land together, in order",
+        odr.editing.moveSlide({ page: [2, 0], index: 1 }) === true &&
+          [1, 0, 2, 3].every(function (from, to) { return slides()[to] === order[from]; }), ops());
+      odr.editing.undo();
+      check("one undo puts them back",
+        slides().every(function (slide, i) { return slide === order[i]; }) && ops().length === count);
+      check("a distance is the first one's",
+        odr.editing.moveSlide({ page: [0, 1], by: 2 }) === true &&
+          [2, 3, 0, 1].every(function (from, to) { return slides()[to] === order[from]; }));
+      odr.editing.undo();
+      check("where they are, nothing is logged",
+        odr.editing.moveSlide({ page: [1, 2], index: 1 }) === true && ops().length === count);
+      check("they do not fit past the end",
+        odr.editing.moveSlide({ page: [0, 1], index: 3 }) === false && ops().length === count);
+      check("they go together",
+        odr.editing.removeSlide({ page: [0, 2] }) === true && slides().length === 2 &&
+          slides()[0] === order[1] && slides()[1] === order[3] && ops().length === count + 2);
+      odr.editing.undo();
+      check("and come back in place",
+        slides().length === 4 && slides().every(function (slide, i) { return slide === order[i]; }) &&
+          ops().length === count);
+      check("not all of them",
+        odr.editing.removeSlide({ page: [0, 1, 2, 3] }) === false && slides().length === 4);
+      check("nor none, or one that is not there",
+        odr.editing.removeSlide({ page: [] }) === false &&
+          odr.editing.removeSlide({ page: [0, 9] }) === false && slides().length === 4);
+
       note("a removal");
       order = slides();
       check("is taken", odr.editing.removeSlide({ page: 1 }) === true, refusals);

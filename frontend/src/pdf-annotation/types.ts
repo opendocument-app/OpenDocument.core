@@ -47,9 +47,10 @@ export interface Erasure {
 }
 
 export type PageChange =
-  | { op: "remove"; index: number }
-  | { op: "move"; index: number; to: number }
-  | { op: "rotate"; index: number; degrees: number }
+  | { op: "remove"; pages: number[] }
+  /// `to` is the index the first of the pages ends at.
+  | { op: "move"; pages: number[]; to: number }
+  | { op: "rotate"; pages: number[]; degrees: number }
   | { op: "insert"; index: number };
 
 export type PageOp = PageChange & { id: number; type: "page" };

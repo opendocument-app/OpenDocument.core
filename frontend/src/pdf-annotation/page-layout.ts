@@ -188,14 +188,15 @@ export class PageLayout extends Part<Annotations> {
     if (!changes(slots.length, op)) {
       return false;
     }
+    const first = op.op === "insert" ? op.index : op.pages[0];
     if (takesLast(slots, op)) {
-      this.owner.events.refused("lastPage", op.index);
+      this.owner.events.refused("lastPage", first);
       return false;
     }
     // the arrangement names every page the document keeps, and this view does
     // not know them all
     if (this.context.root.hasAttribute("data-odr-partial")) {
-      this.owner.events.refused("partialDocument", op.index);
+      this.owner.events.refused("partialDocument", first);
       return false;
     }
     this.owner.history.add(

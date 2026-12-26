@@ -263,14 +263,15 @@ export class EditingMode extends Installed {
       /// `removeTableRow` for columns.
       removeTableColumn: () => this.editors.delegate("removeTableColumn"),
 
-      /// Removes the `page`-th slide, else the selected one, else the current
-      /// one. False where refused.
+      /// Removes the `page`-th slide, or each of a list, else the selected one,
+      /// else the current one. False where refused.
       removeSlide: (request) =>
         this.editors.delegate("removeSlide", request ?? {}),
 
       /// Puts the `page`-th slide, else the selected one, else the current one,
       /// at `index` among the slides, counted after the move, or `by` places
-      /// from where it is, negative towards the first. False where refused.
+      /// from where it is, negative towards the first. A list of pages lands
+      /// together, its first slide there. False where refused.
       moveSlide: (request) => this.editors.delegate("moveSlide", request || {}),
 
       /// The index of the slide that `removeSlide`, `moveSlide` and
