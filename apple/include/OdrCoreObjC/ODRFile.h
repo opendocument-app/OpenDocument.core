@@ -499,6 +499,13 @@ NS_SWIFT_NAME(PdfFile)
 /// `odr.annotation.getAnnotations()` collects — and returns the annotated pdf.
 - (nullable NSData *)annotate:(NSString *)annotations
                         error:(NSError **)error NS_SWIFT_NAME(annotate(_:));
+/// With pages of other pdfs, from version 3 on:
+/// `{"source": "invoice", "page": 4}` in `pages` is page 4 of
+/// `sources["invoice"]`.
+- (nullable NSData *)annotate:(NSString *)annotations
+                      sources:(NSDictionary<NSString *, ODRPdfFile *> *)sources
+                        error:(NSError **)error
+    NS_SWIFT_NAME(annotate(_:sources:));
 /// A new pdf, without encryption, of the picked pages with their marks. Also
 /// works where `isAnnotatable` is `NO`.
 /// @param edits The JSON `annotate` takes. Its `pages` lists the pages in
@@ -507,6 +514,12 @@ NS_SWIFT_NAME(PdfFile)
 - (nullable NSData *)exportPages:(NSString *)edits
                            error:(NSError **)error
     NS_SWIFT_NAME(exportPages(_:));
+/// With pages of other pdfs, which `edits` names as in `annotate`.
+- (nullable NSData *)exportPages:(NSString *)edits
+                         sources:
+                             (NSDictionary<NSString *, ODRPdfFile *> *)sources
+                           error:(NSError **)error
+    NS_SWIFT_NAME(exportPages(_:sources:));
 - (nullable ODRPdfFile *)decryptWithPassword:(NSString *)password
                                        error:(NSError **)error;
 /// Parses the file again, for a read-only view of its pages and objects.

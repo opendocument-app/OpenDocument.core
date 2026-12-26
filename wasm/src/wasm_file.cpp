@@ -8,9 +8,11 @@
 #include <emscripten/bind.h>
 
 #include <cstdint>
+#include <map>
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace odr::wasm {
 
@@ -158,22 +160,43 @@ emscripten::val permissions(const Handle handle) {
   });
 }
 
-/// Returns annotated PDF bytes from the browser annotation payload.
-emscripten::val annotate(const Handle handle, const std::string &payload) {
+/// The files of @p handles, each under its name in @p names.
+std::map<std::string, PdfFile> pdf_files(const emscripten::val &names,
+                                         const emscripten::val &handles) {
+  const std::vector<std::string> keys =
+      emscripten::vecFromJSArray<std::string>(names);
+  const std::vector<Handle> values =
+      emscripten::convertJSArrayToNumberVector<Handle>(handles);
+  std::map<std::string, PdfFile> result;
+  for (std::size_t i = 0; i < keys.size(); ++i) {
+    result.emplace(keys[i], session(values.at(i)).file.as_pdf_file());
+  }
+  return result;
+}
+
+/// Returns annotated PDF bytes from the browser annotation payload. @p sources
+/// are the handles of the files it takes pages of, by @p names.
+emscripten::val annotate(const Handle handle, const std::string &payload,
+                         const emscripten::val &names,
+                         const emscripten::val &sources) {
   return guarded([&] {
     Session &s = session(handle);
     std::ostringstream out;
-    s.file.as_pdf_file().annotate(payload, out, s.logger);
+    s.file.as_pdf_file().annotate(payload, pdf_files(names, sources), out,
+                                  s.logger);
     return ok(to_uint8_array(std::move(out).str()));
   });
 }
 
 /// Returns the bytes of a new PDF of the pages the payload arranges.
-emscripten::val export_pages(const Handle handle, const std::string &payload) {
+emscripten::val export_pages(const Handle handle, const std::string &payload,
+                             const emscripten::val &names,
+                             const emscripten::val &sources) {
   return guarded([&] {
     Session &s = session(handle);
     std::ostringstream out;
-    s.file.as_pdf_file().export_pages(payload, out, s.logger);
+    s.file.as_pdf_file().export_pages(payload, pdf_files(names, sources), out,
+                                      s.logger);
     return ok(to_uint8_array(std::move(out).str()));
   });
 }

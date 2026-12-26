@@ -3,6 +3,7 @@
 #include <odr/logger.hpp>
 
 #include <iosfwd>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -601,11 +602,21 @@ public:
   /// page, using the browser annotator schema. The update is incremental, so
   /// the bytes of an erased annotation stay in the file. Its version 2 also
   /// states the pages to keep, in order: `pages`, each `{"page": index}` or
-  /// `{"blank": true}`, with `rotate` degrees.
+  /// `{"blank": true}`, with `rotate` degrees. A page that is there again is a
+  /// copy, with the marks of the page and form fields that cannot be filled.
   /// @throws std::invalid_argument if @p annotations is malformed.
   /// @throws std::runtime_error if @ref is_annotatable is false.
   void annotate(std::string_view annotations, std::ostream &out,
                 const Logger &logger = Logger::null()) const;
+  /// `pages` can also name pages of other pdfs, from version 3 on:
+  /// `{"source": "invoice", "page": 4}` is page 4 of the file @p sources has
+  /// under `invoice`. Such a page brings what it uses, as in
+  /// @ref export_pages. A file that no page names is not read.
+  /// @throws std::invalid_argument for a name @p sources does not have.
+  /// @throws FileEncryptedError for a named file before its @ref decrypt.
+  void annotate(std::string_view annotations,
+                const std::map<std::string, PdfFile> &sources,
+                std::ostream &out, const Logger &logger = Logger::null()) const;
 
   /// Writes picked pages, with their pending marks, as a new pdf.
   ///
@@ -637,6 +648,15 @@ public:
   /// @throws FileEncryptedError before @ref decrypt for a file with a user
   /// password.
   void export_pages(std::string_view edits, std::ostream &out,
+                    const Logger &logger = Logger::null()) const;
+  /// `pages` can also name pages of other pdfs, from version 3 on:
+  /// `{"source": "invoice", "page": 4}` is page 4 of the file @p sources has
+  /// under `invoice`.
+  /// @throws std::invalid_argument for a name @p sources does not have.
+  /// @throws FileEncryptedError for a named file before its @ref decrypt.
+  void export_pages(std::string_view edits,
+                    const std::map<std::string, PdfFile> &sources,
+                    std::ostream &out,
                     const Logger &logger = Logger::null()) const;
 
   /// A parse of its own: the page tree, and the objects as asked for.

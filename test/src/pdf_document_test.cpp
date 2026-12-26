@@ -10,6 +10,8 @@
 #include <test_util.hpp>
 
 #include <algorithm>
+#include <map>
+#include <sstream>
 #include <string>
 #include <variant>
 #include <vector>
@@ -243,6 +245,19 @@ TEST(PdfDocument, a_locked_file_parses_once_decrypted) {
   ASSERT_TRUE(file.password_encrypted());
   EXPECT_THROW(std::ignore = file.document(), FileEncryptedError);
   EXPECT_EQ(file.decrypt("secret").document().page_count(), 1);
+}
+
+TEST(PdfDocument, only_a_file_that_a_page_names_is_read) {
+  const PdfFile file = open(File::from_memory(two_pages())).as_pdf_file();
+  const std::map<std::string, PdfFile> sources{
+      {"locked", open(File::from_memory(locked_page())).as_pdf_file()}};
+  std::ostringstream out;
+  EXPECT_NO_THROW(
+      file.annotate(R"({"version": 3, "pages": [{"page": 0}]})", sources, out));
+  EXPECT_THROW(file.annotate(R"({"version": 3, "pages": [
+                   {"page": 0}, {"source": "locked", "page": 0}]})",
+                             sources, out),
+               FileEncryptedError);
 }
 
 TEST(PdfDocument, handles_outlive_the_file_and_document) {

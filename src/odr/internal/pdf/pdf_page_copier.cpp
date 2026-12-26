@@ -55,9 +55,12 @@ bool belongs_to_document(const Object &object) {
 PageCopier::PageCopier(ObjectUpdate &source, const Document &document,
                        ObjectSink &target)
     : m_source{&source}, m_document{&document}, m_target{&target},
-      m_destinations{source.parser(), document} {
+      m_destinations{source.parser(), document},
+      m_shares{static_cast<ObjectSink *>(&source) == &target} {
   for (const Page *page : document.collect_pages()) {
-    m_pages.emplace(page->object_reference, std::nullopt);
+    m_pages.emplace(page->object_reference,
+                    m_shares ? std::optional(page->object_reference)
+                             : std::nullopt);
   }
 }
 
@@ -154,6 +157,9 @@ Object PageCopier::convert_reference(const ObjectReference &reference,
   }
   if (const auto it = m_objects.find(reference); it != m_objects.end()) {
     return known(it->second);
+  }
+  if (m_shares) {
+    return Object(reference);
   }
   // left out until it reads, which also ends a chain that leads back here
   m_objects.emplace(reference, std::nullopt);

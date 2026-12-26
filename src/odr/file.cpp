@@ -19,6 +19,7 @@
 #include <nlohmann/json.hpp>
 
 #include <fstream>
+#include <map>
 #include <optional>
 #include <ostream>
 #include <sstream>
@@ -503,14 +504,39 @@ PdfPermissions PdfFile::permissions() const {
   return *permissions;
 }
 
+namespace {
+
+internal::abstract::PdfSources
+impls(const std::map<std::string, PdfFile> &files) {
+  internal::abstract::PdfSources result;
+  for (const auto &[name, file] : files) {
+    result.emplace(name, file.impl());
+  }
+  return result;
+}
+
+} // namespace
+
 void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
                        const Logger &logger) const {
-  m_impl->annotate(annotations, out, logger);
+  annotate(annotations, {}, out, logger);
+}
+
+void PdfFile::annotate(const std::string_view annotations,
+                       const std::map<std::string, PdfFile> &sources,
+                       std::ostream &out, const Logger &logger) const {
+  m_impl->annotate(annotations, impls(sources), out, logger);
 }
 
 void PdfFile::export_pages(const std::string_view edits, std::ostream &out,
                            const Logger &logger) const {
-  m_impl->export_pages(edits, out, logger);
+  export_pages(edits, {}, out, logger);
+}
+
+void PdfFile::export_pages(const std::string_view edits,
+                           const std::map<std::string, PdfFile> &sources,
+                           std::ostream &out, const Logger &logger) const {
+  m_impl->export_pages(edits, impls(sources), out, logger);
 }
 
 PdfDocument PdfFile::document(const Logger &logger) const {

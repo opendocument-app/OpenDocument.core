@@ -7,8 +7,12 @@
 #include <odr/filesystem.hpp>
 #include <odr/odr.hpp>
 
+#include <map>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -23,6 +27,26 @@ using odr_jni::to_string_lossy;
 
 odr::DecodedFile &decoded(jlong handle) {
   return *from_handle<odr::DecodedFile>(handle);
+}
+
+/// The files in `files`, each under its name in `names`.
+std::map<std::string, odr::PdfFile> pdf_files(JNIEnv *env, jobjectArray names,
+                                              jlongArray files) {
+  std::vector<jlong> handles(
+      static_cast<std::size_t>(env->GetArrayLength(files)));
+  env->GetLongArrayRegion(files, 0, static_cast<jsize>(handles.size()),
+                          handles.data());
+  std::map<std::string, odr::PdfFile> result;
+  for (std::size_t i = 0; i < handles.size(); ++i) {
+    auto *const name = static_cast<jstring>(
+        env->GetObjectArrayElement(names, static_cast<jsize>(i)));
+    if (env->ExceptionCheck()) {
+      throw std::runtime_error("could not read PDF sources");
+    }
+    result.emplace(to_string(env, name), decoded(handles[i]).as_pdf_file());
+    env->DeleteLocalRef(name);
+  }
+  return result;
 }
 
 } // namespace
@@ -511,10 +535,13 @@ Java_app_opendocument_core_PdfFile_permissionsNative(JNIEnv *env, jobject,
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_app_opendocument_core_PdfFile_annotateNative(JNIEnv *env, jobject,
                                                   jlong handle,
-                                                  jstring annotations) {
+                                                  jstring annotations,
+                                                  jobjectArray names,
+                                                  jlongArray sources) {
   return guarded(env, [&] {
     std::ostringstream out;
-    decoded(handle).as_pdf_file().annotate(to_string(env, annotations), out);
+    decoded(handle).as_pdf_file().annotate(to_string(env, annotations),
+                                           pdf_files(env, names, sources), out);
     return to_jbytes(env, std::move(out).str());
   });
 }
@@ -522,10 +549,13 @@ Java_app_opendocument_core_PdfFile_annotateNative(JNIEnv *env, jobject,
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_app_opendocument_core_PdfFile_exportPagesNative(JNIEnv *env, jobject,
                                                      jlong handle,
-                                                     jstring edits) {
+                                                     jstring edits,
+                                                     jobjectArray names,
+                                                     jlongArray sources) {
   return guarded(env, [&] {
     std::ostringstream out;
-    decoded(handle).as_pdf_file().export_pages(to_string(env, edits), out);
+    decoded(handle).as_pdf_file().export_pages(
+        to_string(env, edits), pdf_files(env, names, sources), out);
     return to_jbytes(env, std::move(out).str());
   });
 }

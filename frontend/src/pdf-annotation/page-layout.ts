@@ -48,7 +48,7 @@ export class PageLayout extends Part<Annotations> {
   }
 
   /// Sizes a page box, and the sheet it prints on, in css pixels.
-  private shape(page: HTMLElement, width: number, height: number) {
+  shape(page: HTMLElement, width: number, height: number) {
     const name = `odr-shaped-${Math.round(width * 100)}x${Math.round(height * 100)}`;
     if (!this.sheets[name]) {
       this.sheets[name] = document.createElement("style");
@@ -61,6 +61,57 @@ export class PageLayout extends Part<Annotations> {
     page.style.setProperty("page", name);
     // whole pixels, as core writes it
     page.style.setProperty("--odr-pdf-print-height", `${Math.floor(height)}px`);
+  }
+
+  /// Gives @p element, @p page or a clone of it, the shape @p page was rendered
+  /// in.
+  unturn(element: HTMLElement, page: HTMLElement) {
+    this.shapes.get(page)?.forEach((value, i) => {
+      element.style.setProperty(SHAPE[i], value);
+    });
+    const frame = frameOf(element);
+    if (frame !== element) {
+      frame.style.width = frame.style.height = "";
+      frame.style.transform = frame.style.transformOrigin = "";
+    }
+    element.removeAttribute("data-odr-turn");
+  }
+
+  /// What shows each of @p slots. The first slot with a page of the document
+  /// has the page itself, which can be marked, and any other a copy.
+  private elementsOf(slots: Slot[]): HTMLElement[] {
+    const byPage: Record<number, HTMLElement> = {};
+    this.sourcePages().forEach((s) => {
+      byPage[s.page] = s.element;
+    });
+    const seen: Record<string, number> = {};
+    return slots.map((slot) => {
+      if (slot.blank !== undefined) {
+        return this.blankOf(slot.blank);
+      }
+      const key = `${slot.source ?? ""}:${slot.page}`;
+      const nth = seen[key] ?? 0;
+      seen[key] = nth + 1;
+      if (slot.source !== undefined) {
+        return this.owner.addedPages.placeOf(
+          { source: slot.source, page: slot.page },
+          nth,
+        );
+      }
+      const page = byPage[slot.page];
+      return nth === 0
+        ? page
+        : this.owner.addedPages.copyOf(page, slot.page, nth - 1);
+    });
+  }
+
+  private blankOf(id: number | string): HTMLElement {
+    if (!this.blanks[id]) {
+      this.blanks[id] = document.createElement("div");
+      this.blanks[id].className = "p odr-page";
+      this.blanks[id].setAttribute("data-odr-blank", "");
+    }
+    return this.blanks[id];
   }
 
   /// Turns a rendered page's content in its frame, the page box swapping its
@@ -82,14 +133,7 @@ export class PageLayout extends Part<Annotations> {
         SHAPE.map((name) => page.style.getPropertyValue(name)),
       );
     }
-    this.shapes.get(page)!.forEach((value, i) => {
-      page.style.setProperty(SHAPE[i], value);
-    });
-    if (framed) {
-      frame.style.width = frame.style.height = "";
-      frame.style.transform = frame.style.transformOrigin = "";
-    }
-    page.removeAttribute("data-odr-turn");
+    this.unturn(page, page);
     if (q === 0) {
       return;
     }
@@ -122,13 +166,10 @@ export class PageLayout extends Part<Annotations> {
     }
     const parent = this.anchor.parentNode!;
     const slots = this.arrangement();
-    const byPage: Record<number, HTMLElement> = {};
-    all.forEach((s) => {
-      byPage[s.page] = s.element;
-    });
-    slots.forEach((slot) => {
+    const shown = this.elementsOf(slots);
+    slots.forEach((slot, i) => {
       if (slot.blank === undefined) {
-        this.turn(byPage[slot.page], slot.rotate);
+        this.turn(shown[i], slot.rotate);
       }
     });
     const key = JSON.stringify(slots);
@@ -136,17 +177,6 @@ export class PageLayout extends Part<Annotations> {
       return;
     }
     this.laidOut = key;
-    const shown = slots.map((slot) => {
-      if (slot.blank === undefined) {
-        return byPage[slot.page];
-      }
-      if (!this.blanks[slot.blank]) {
-        this.blanks[slot.blank] = document.createElement("div");
-        this.blanks[slot.blank].className = "p odr-page";
-        this.blanks[slot.blank].setAttribute("data-odr-blank", "");
-      }
-      return this.blanks[slot.blank];
-    });
     let next: ChildNode = this.anchor;
     for (let i = shown.length - 1; i >= 0; --i) {
       if (shown[i].nextSibling !== next || shown[i].parentNode !== parent) {
@@ -157,6 +187,7 @@ export class PageLayout extends Part<Annotations> {
     all
       .map((s) => s.element)
       .concat(Object.keys(this.blanks).map((id) => this.blanks[id]))
+      .concat(this.owner.addedPages.elements())
       .forEach((element) => {
         if (element.parentNode && !shown.includes(element)) {
           element.remove();

@@ -32,10 +32,11 @@ public:
   [[nodiscard]] std::optional<PdfPermissions>
   permissions() const noexcept override;
 
-  void annotate(std::string_view annotations, std::ostream &out,
+  void annotate(std::string_view annotations,
+                const abstract::PdfSources &sources, std::ostream &out,
                 const Logger &logger) const override;
-  void export_pages(std::string_view edits, std::ostream &out,
-                    const Logger &logger) const override;
+  void export_pages(std::string_view edits, const abstract::PdfSources &sources,
+                    std::ostream &out, const Logger &logger) const override;
 
   [[nodiscard]] std::shared_ptr<ParsedFile>
   parse(const Logger &logger) const override;

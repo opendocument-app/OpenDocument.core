@@ -36,7 +36,10 @@ const groups = Object.keys(byFile);
 
 // what a rendered page offers, which has no namesakes elsewhere
 const inPage = [
-  [/^(OdrAnnotation|Annotation|Markup|Ink|Stamp$|KeptPage$|BlankPage$)/, "PDF"],
+  [
+    /^(OdrAnnotation|Annotation|Markup|Ink|Stamp$|KeptPage$|BlankPage$|OtherPdf$)/,
+    "PDF",
+  ],
   [
     /^(EditHost|EditOperation|ElementPoint|TextOffset)$|Message$|^Peer$|^SelectionRange$|Selection$/,
     "Working together",

@@ -1,16 +1,22 @@
 #include <odr/internal/pdf/pdf_document.hpp>
 #include <odr/internal/pdf/pdf_document_element.hpp>
 #include <odr/internal/pdf/pdf_document_parser.hpp>
+#include <odr/internal/pdf/pdf_parsed_file.hpp>
+
+#include <odr/internal/abstract/file.hpp>
 
 #include <odr/file.hpp>
 #include <odr/odr.hpp>
 
 #include <internal/pdf/pdf_test_file_builder.hpp>
 
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#include <test_util.hpp>
 
 #include <gtest/gtest.h>
 
@@ -37,13 +43,37 @@ std::string nested_pdf() {
   return builder.build_classic();
 }
 
-std::string saved(const std::string &pdf, const std::string &json) {
+odr::PdfFile opened(const std::string &pdf) {
+  return odr::open(odr::File::from_memory(pdf), odr::DecodeOptions{},
+                   odr::Logger::null())
+      .as_pdf_file();
+}
+
+std::string saved(const std::string &pdf, const std::string &json,
+                  const std::map<std::string, odr::PdfFile> &sources = {}) {
   std::ostringstream out;
-  odr::open(odr::File::from_memory(pdf), odr::DecodeOptions{},
-            odr::Logger::null())
-      .as_pdf_file()
-      .annotate(json, out);
+  opened(pdf).annotate(json, sources, out);
   return std::move(out).str();
+}
+
+/// A page with two layers, the first hidden: by the base state where
+/// @p base_state is `/OFF`, else by name.
+std::string layered_pdf(const std::string &base_state) {
+  PdfFileBuilder builder;
+  builder
+      .object("<< /Type /Catalog /Pages 2 0 R /OCProperties << "
+              "/OCGs [4 0 R 5 0 R] /D << /BaseState " +
+              base_state +
+              (base_state == "/OFF" ? " /ON [5 0 R]" : " /OFF [4 0 R]") +
+              " /Order [4 0 R 5 0 R] >> >> >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 "
+              "/MediaBox [0 0 100 200] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Resources << /Properties << "
+              "/a 4 0 R /b 5 0 R >> >> >>")
+      .object("<< /Type /OCG /Name (hidden) >>")
+      .object("<< /Type /OCG /Name (shown) >>")
+      .trailer("/Root 1 0 R");
+  return builder.build_classic();
 }
 
 struct Reopened {
@@ -135,7 +165,7 @@ TEST(PdfPages, without_pages_the_tree_stays) {
 TEST(PdfPages, a_bad_arrangement_is_refused) {
   for (const std::string pages :
        {R"([])", R"([{"blank": true}])", R"([{"page": 3}])",
-        R"([{"page": 0}, {"page": 0}])", R"([{"page": 0, "rotate": 45}])",
+        R"([{"page": 0, "rotate": 45}])", R"([{"page": 0, "source": "a"}])",
         R"([{"page": -1}])", R"([{"page": 0, "rotate": 1.5}])",
         R"({"page": 0})", R"([{}])"}) {
     EXPECT_THROW(pages_saved(pages), std::invalid_argument) << pages;
@@ -200,4 +230,161 @@ TEST(PdfPages, two_pages_that_share_their_annots_keep_both_annotations) {
        "color": [0, 0, 0], "width": 1}]})"));
   ASSERT_EQ(result.pages.size(), 2);
   EXPECT_EQ(result.pages[0]->annotations.size(), 2);
+}
+
+TEST(PdfPages, a_page_again_is_a_copy_that_shares_what_it_uses) {
+  const std::string source = nested_pdf();
+  const std::string result = saved(source, R"({
+    "version": 2,
+    "annotations": [{"page": 0, "type": "ink", "strokes": [[10, 10, 20, 20]],
+                     "color": [0, 0, 0]}],
+    "pages": [{"page": 0}, {"page": 2}, {"page": 0, "rotate": 90}]
+  })");
+  EXPECT_TRUE(result.starts_with(source));
+  const Reopened reopened = reopen(result);
+  ASSERT_EQ(reopened.pages.size(), 3);
+  const Page &page = *reopened.pages[0];
+  const Page &copy = *reopened.pages[2];
+  EXPECT_EQ(page.object_reference.id, 4);
+  EXPECT_GT(copy.object_reference.id, 7);
+  EXPECT_EQ(copy.contents_reference, page.contents_reference);
+  EXPECT_EQ(copy.media_box, page.media_box);
+  EXPECT_EQ(copy.rotate, 180);
+  ASSERT_EQ(page.annotations.size(), 1);
+  ASSERT_EQ(copy.annotations.size(), 1);
+  EXPECT_NE(copy.annotations[0]->object_reference,
+            page.annotations[0]->object_reference);
+}
+
+TEST(PdfPages, a_field_and_a_link_on_a_copy) {
+  PdfFileBuilder builder;
+  builder
+      .object("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> "
+              ">>")
+      .object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 "
+              "/MediaBox [0 0 100 200] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Annots [5 0 R << /Type /Annot "
+              "/Subtype /Link /Rect [0 0 9 9] /Dest [4 0 R /Fit] >>] >>")
+      .object("<< /Type /Page /Parent 2 0 R >>")
+      .object("<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) "
+              "/Rect [0 0 9 9] /AP << /N 6 0 R >> >>")
+      .stream_object("/Type /XObject /Subtype /Form /BBox [0 0 9 9]", "")
+      .trailer("/Root 1 0 R");
+  const Reopened result = reopen(saved(
+      builder.build_classic(),
+      R"({"version": 2, "pages": [{"page": 0}, {"page": 0}, {"page": 1}]})"));
+  ASSERT_EQ(result.pages.size(), 3);
+  EXPECT_EQ(result.pages[0]->annotations.at(0)->object_reference.id, 5);
+  const Dictionary &field =
+      result.pages[1]->annotations.at(0)->object.as_dictionary();
+  EXPECT_EQ(field["Subtype"].as_name(), "Stamp");
+  EXPECT_EQ(field["AP"].as_dictionary()["N"].as_reference().id, 6);
+  const Dictionary &link =
+      result.pages[1]->annotations.at(1)->object.as_dictionary();
+  EXPECT_EQ(link["Dest"].as_array()[0].as_reference().id, 4);
+}
+
+TEST(PdfPages, a_page_of_another_file_brings_what_it_uses) {
+  const std::string source = nested_pdf();
+  const std::string json = R"({"version": 3, "annotations": [], "pages": [
+    {"source": "b", "page": 0}, {"page": 2}, {"source": "a", "page": 0},
+    {"source": "b", "page": 0, "rotate": 90}, {"blank": true}]})";
+  const std::string result = saved(
+      source, json, {{"b", opened(layered_pdf("/ON"))}, {"a", opened(source)}});
+  EXPECT_TRUE(result.starts_with(source));
+  const Reopened reopened = reopen(result);
+  ASSERT_EQ(reopened.pages.size(), 5);
+  EXPECT_EQ(reopened.pages[0]->media_box, (odr::PdfRect{0, 0, 100, 200}));
+  EXPECT_EQ(reopened.pages[1]->object_reference.id, 6);
+  EXPECT_EQ(reopened.pages[2]->media_box, (odr::PdfRect{0, 0, 300, 400}));
+  EXPECT_EQ(reopened.pages[2]->rotate, 90);
+  EXPECT_EQ(read_page_content(*reopened.parser, *reopened.pages[2]), "BT ET\n");
+  EXPECT_EQ(reopened.pages[3]->rotate, 90);
+  EXPECT_EQ(reopened.pages[4]->media_box, reopened.pages[3]->media_box);
+}
+
+TEST(PdfPages, the_layers_of_another_file_show_as_they_did) {
+  for (const std::string own : {"/ON", "/OFF"}) {
+    for (const std::string other : {"/ON", "/OFF"}) {
+      const std::string json =
+          R"({"version": 3, "pages": [{"page": 0}, {"source": "a", "page": 0}]})";
+      std::ostringstream exported;
+      opened(layered_pdf(own))
+          .export_pages(json, {{"a", opened(layered_pdf(other))}}, exported);
+      for (const std::string &result :
+           {saved(layered_pdf(own), json, {{"a", opened(layered_pdf(other))}}),
+            exported.str()}) {
+        const Reopened reopened = reopen(result);
+        const Dictionary properties =
+            reopened.parser
+                ->resolve_object_copy(reopened.document->catalog->object
+                                          .as_dictionary()["OCProperties"])
+                .as_dictionary();
+        ASSERT_EQ(properties["OCGs"].as_array().size(), 4);
+        const Dictionary &config = properties["D"].as_dictionary();
+        EXPECT_EQ(config["Order"].as_array().size(), 4);
+        const auto states = [&](const std::string &key, const std::size_t i) {
+          const std::string group =
+              properties["OCGs"].as_array()[i].to_string();
+          return config.get(key).to_string().find(group) != std::string::npos;
+        };
+        EXPECT_TRUE(states("OFF", 2)) << own << other;
+        EXPECT_FALSE(states("ON", 2)) << own << other;
+        EXPECT_TRUE(states("ON", 3)) << own << other;
+        EXPECT_FALSE(states("OFF", 3)) << own << other;
+      }
+    }
+  }
+}
+
+TEST(PdfPages, a_file_without_layers_gets_those_of_another) {
+  const Reopened reopened = reopen(saved(
+      nested_pdf(),
+      R"({"version": 3, "pages": [{"page": 0}, {"source": "a", "page": 0}]})",
+      {{"a", opened(layered_pdf("/OFF"))}}));
+  const Dictionary &properties =
+      reopened.document->catalog->object.as_dictionary()["OCProperties"]
+          .as_dictionary();
+  EXPECT_EQ(properties["OCGs"].as_array().size(), 2);
+  EXPECT_EQ(properties["D"].as_dictionary()["OFF"].as_array().size(), 1);
+}
+
+TEST(PdfPages, an_encrypted_file_gives_its_pages) {
+  const odr::PdfFile source =
+      odr::open(odr::test::TestData::test_file_path(
+                    "odr-public/pdf/Casio_WVA-M650-7AJF.pdf"),
+                odr::DecodeOptions{}, odr::Logger::null())
+          .as_pdf_file();
+  ASSERT_FALSE(source.is_annotatable());
+  const Reopened reopened = reopen(saved(
+      nested_pdf(),
+      R"({"version": 3, "pages": [{"page": 0}, {"source": "a", "page": 0}]})",
+      {{"a", source}}));
+  ASSERT_EQ(reopened.pages.size(), 2);
+  const odr::internal::pdf::Page &page = *reopened.pages[1];
+  EXPECT_EQ(read_page_content(*reopened.parser, page), [&source] {
+    const std::shared_ptr<ParsedFile> parsed =
+        source.impl()->parse(odr::Logger::null());
+    return read_page_content(*parsed->parser, *parsed->pages.at(0));
+  }());
+}
+
+TEST(PdfPages, a_page_of_another_file_needs_that_file_and_version_3) {
+  EXPECT_THROW(
+      saved(
+          nested_pdf(),
+          R"({"version": 2, "pages": [{"page": 0}, {"source": "a", "page": 0}]})",
+          {{"a", opened(nested_pdf())}}),
+      std::invalid_argument);
+  for (const std::string pages :
+       {R"([{"page": 0}, {"source": "b", "page": 0}])",
+        R"([{"page": 0}, {"source": "a", "page": 3}])",
+        R"([{"page": 0}, {"source": 0, "page": 0}])",
+        R"([{"source": "a", "page": 0}])"}) {
+    EXPECT_THROW(saved(nested_pdf(),
+                       R"({"version": 3, "pages": )" + pages + "}",
+                       {{"a", opened(nested_pdf())}}),
+                 std::invalid_argument)
+        << pages;
+  }
 }

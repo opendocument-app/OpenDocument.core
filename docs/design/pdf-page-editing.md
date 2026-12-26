@@ -16,14 +16,15 @@ replays nothing.
 **Why:** a pdf has no edit session to replay ops into, and no identity for a
 page but its index in the source. Annotations keep naming source pages, so
 the order of ops and marks does not matter. Version 2 makes an older build
-refuse the payload rather than drop the arrangement and save the marks alone.
+refuse the payload rather than drop the arrangement and save the marks alone;
+version 3, with pages of other files, does the same for a build of version 2.
 
 ### 2. One flat root, in the same incremental update
 
 `arrange_pages` rewrites the root `/Pages` to hold the kept pages. A page
 moved from under another node takes its inherited attributes as its own. A
 blank page copies the box and rotation of the page before it. The marks go on
-afterwards, onto the arranged pages.
+first, so that a copy of a page has them too.
 
 Outlines, links, named destinations and page labels that name a removed or
 moved page stay as they are, as a viewer's own page deletion leaves them.
@@ -53,12 +54,34 @@ references; streams go over as they are stored, decrypted.
 - It reads what the parser reads, so an encrypted or repaired source works,
   where the incremental update of `annotate` does not.
 
+### 5. Pages again, and pages of other files
+
+A payload that names a page twice asks for a copy: the first slot is the page
+itself, any other a new page object. The copy shares contents, resources and
+appearances with its page. Its annotations are its own, as a form field or a
+reply cannot be on two pages.
+
+A slot with `source` is a page of another file, by a name the host picks in
+`insertPages` and passes the file under to `annotate` or `export_pages`. A name
+and not an index, so that the two calls need not agree on an order. `PageCopier` brings it, as in a new file. Its
+layers are added to the catalog, each named under `/ON` or `/OFF`, since the
+two files may differ in `/BaseState`.
+
+The view shows both before the save:
+
+- A copy is a clone with ids of its own. It mirrors the marks of its page and
+  has no `data-odr-space`, so no tool marks it: a mark names a page, and
+  a copy has no index until it is saved.
+- A page of another file comes from the fragment core renders of that file. It
+  keeps its scoped styles, so its `name_suffix` has to differ from that of any
+  other view. Links into its document go.
+
 ## API
 
-`odr.annotation.getPages`, `removePage`, `movePage`, `rotatePage` and
-`insertPage`. `removePage`, `movePage` and `rotatePage` also take a list of
-pages, as one undo step; moved pages land together, in their order. Each op
-answers whether it changed anything and throws a `RangeError` out of range;
-the last page of the document's own cannot go. `getAnnotations` takes the pages
-to state, for `export_pages`. The viewport re-reads the pages on
-`odr-pages-change`.
+`odr.annotation.getPages`, `removePage`, `movePage`, `rotatePage`, `copyPage`,
+`insertPage` and `insertPages`. `removePage`, `movePage`, `rotatePage` and
+`copyPage` also take a list of pages, as one undo step; moved pages land
+together, in their order. Each op answers whether it changed anything and throws
+a `RangeError` out of range; the last page of the document's own cannot go.
+`getAnnotations` takes the pages to state, for `export_pages`. The viewport
+re-reads the pages on `odr-pages-change`.

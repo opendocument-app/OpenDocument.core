@@ -37,6 +37,7 @@ export class Redraw extends Part<Annotations> {
       this.live.placing?.annotation ??
       this.live.adjusting?.mark;
     this.live.node = mark ? this.owner.overlay.nodeOf(mark) : null;
+    this.owner.addedPages.mirror();
     this.owner.handles.drawHandles();
   };
 }

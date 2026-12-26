@@ -6,9 +6,11 @@
 #include <odr/file.hpp>
 #include <odr/odr.hpp>
 
+#include <map>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 using odr::apple::guarded;
@@ -780,6 +782,19 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
 
 @end
 
+namespace {
+
+std::map<std::string, odr::PdfFile>
+pdf_files(NSDictionary<NSString *, ODRPdfFile *> *files) {
+  std::map<std::string, odr::PdfFile> result;
+  for (NSString *const name in files) {
+    result.emplace(to_string(name), files[name].handle.as_pdf_file());
+  }
+  return result;
+}
+
+} // namespace
+
 @implementation ODRPdfFile
 
 - (BOOL)isAnnotatable {
@@ -799,17 +814,32 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
 }
 
 - (nullable NSData *)annotate:(NSString *)annotations error:(NSError **)error {
+  return [self annotate:annotations sources:@{} error:error];
+}
+
+- (nullable NSData *)annotate:(NSString *)annotations
+                      sources:(NSDictionary<NSString *, ODRPdfFile *> *)sources
+                        error:(NSError **)error {
   return guarded(error, [&]() -> NSData * {
     std::ostringstream out;
-    self.handle.as_pdf_file().annotate(to_string(annotations), out);
+    self.handle.as_pdf_file().annotate(to_string(annotations),
+                                       pdf_files(sources), out);
     return to_nsdata(std::move(out).str());
   });
 }
 
 - (nullable NSData *)exportPages:(NSString *)edits error:(NSError **)error {
+  return [self exportPages:edits sources:@{} error:error];
+}
+
+- (nullable NSData *)exportPages:(NSString *)edits
+                         sources:
+                             (NSDictionary<NSString *, ODRPdfFile *> *)sources
+                           error:(NSError **)error {
   return guarded(error, [&]() -> NSData * {
     std::ostringstream out;
-    self.handle.as_pdf_file().export_pages(to_string(edits), out);
+    self.handle.as_pdf_file().export_pages(to_string(edits), pdf_files(sources),
+                                           out);
     return to_nsdata(std::move(out).str());
   });
 }

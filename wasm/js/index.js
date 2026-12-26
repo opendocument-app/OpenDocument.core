@@ -309,14 +309,20 @@ export class Document {
   }
 
   // The annotated pdf's bytes; what `odr.annotation.getAnnotations()` collected
-  // goes in.
-  annotate(annotations) {
-    return unwrap(this.#core.annotate(this.#handle, annotations));
+  // goes in, and by name the open pdfs whose pages it takes.
+  annotate(annotations, sources = {}) {
+    const names = Object.keys(sources);
+    const handles = names.map((name) => sources[name].#handle);
+    return unwrap(
+      this.#core.annotate(this.#handle, annotations, names, handles),
+    );
   }
 
   // A new pdf's bytes, of the pages the same payload arranges.
-  exportPages(edits) {
-    return unwrap(this.#core.exportPages(this.#handle, edits));
+  exportPages(edits, sources = {}) {
+    const names = Object.keys(sources);
+    const handles = names.map((name) => sources[name].#handle);
+    return unwrap(this.#core.exportPages(this.#handle, edits, names, handles));
   }
 
   // A read-only view of a pdf's pages and objects. It shares this session:
