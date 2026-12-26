@@ -221,6 +221,22 @@
     check("none of them changes nothing", api.removePage([]) === false);
     api.clear();
 
+    // --- some pages, to write as a file of their own ------------------------
+    check(
+      "some pages are stated in order",
+      JSON.stringify(JSON.parse(api.getAnnotations([2, 0]))) ===
+        '{"version":2,"annotations":[],"pages":[{"page":0,"rotate":0},{"page":2,"rotate":0}]}',
+      api.getAnnotations([2, 0])
+    );
+    api.movePage(2, 0);
+    check(
+      "as they are arranged",
+      JSON.parse(api.getAnnotations(0)).pages[0].page === 2,
+      api.getAnnotations(0)
+    );
+    api.clear();
+    check("which arranges nothing", payload().version === 1);
+
     let threw = 0;
     for (const call of [
       () => api.removePage(3),
@@ -228,6 +244,7 @@
       () => api.movePage(0, 3),
       () => api.rotatePage(0, 45),
       () => api.insertPage(1.5),
+      () => api.getAnnotations([0, 3]),
     ]) {
       try {
         call();
@@ -235,7 +252,7 @@
         threw += e instanceof RangeError ? 1 : 0;
       }
     }
-    check("an index or turn out of range throws", threw === 5, threw);
+    check("an index or turn out of range throws", threw === 6, threw);
 
     // --- a turned page: shown on its side, marked where it is shown ---------
     const tall = [p1.offsetWidth, p1.offsetHeight];

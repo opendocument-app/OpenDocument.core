@@ -519,6 +519,17 @@ Java_app_opendocument_core_PdfFile_annotateNative(JNIEnv *env, jobject,
   });
 }
 
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_app_opendocument_core_PdfFile_exportPagesNative(JNIEnv *env, jobject,
+                                                     jlong handle,
+                                                     jstring edits) {
+  return guarded(env, [&] {
+    std::ostringstream out;
+    decoded(handle).as_pdf_file().export_pages(to_string(env, edits), out);
+    return to_jbytes(env, std::move(out).str());
+  });
+}
+
 // app.opendocument.core.FontFile
 
 extern "C" JNIEXPORT jbyteArray JNICALL

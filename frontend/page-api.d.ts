@@ -1189,8 +1189,11 @@ export interface OdrAnnotation {
   /** Inserts a blank page at an index, in the size of the page before. False
    * where the page refuses. Throws a `RangeError` past the end. */
   insertPage(index: number): boolean;
-  /** All that is pending, as the JSON text that `PdfFile.annotate` takes. */
-  getAnnotations(): string;
+  /** All that is pending, as the JSON text that `PdfFile.annotate` and
+   * `PdfFile.exportPages` take. With an index in `getPages`, or several, only
+   * those pages with their marks, for `exportPages` to write as a new file.
+   * Throws a `RangeError` for no such page. */
+  getAnnotations(pages?: number | number[] | null): string;
 }
 
 /** What marks selected text. */

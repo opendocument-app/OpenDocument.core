@@ -439,7 +439,7 @@ pdf::MarkReader::read(const Dictionary &dictionary) {
   return result;
 }
 
-pdf::ObjectReference pdf::write_text_markup(IncrementalWriter &writer,
+pdf::ObjectReference pdf::write_text_markup(ObjectUpdate &writer,
                                             const TextMarkup &markup) {
   if (markup.quads.empty()) {
     throw std::invalid_argument("text markup has no quads");
@@ -476,7 +476,7 @@ pdf::ObjectReference pdf::write_text_markup(IncrementalWriter &writer,
   return annotation;
 }
 
-pdf::ObjectReference pdf::write_ink(IncrementalWriter &writer, const Ink &ink) {
+pdf::ObjectReference pdf::write_ink(ObjectUpdate &writer, const Ink &ink) {
   if (!std::isfinite(ink.width) || ink.width < 0) {
     throw std::invalid_argument("ink width must be finite and nonnegative");
   }
@@ -525,7 +525,7 @@ pdf::ObjectReference pdf::write_ink(IncrementalWriter &writer, const Ink &ink) {
 }
 
 void pdf::update_page_annotations(
-    IncrementalWriter &writer, const Page &page,
+    ObjectUpdate &writer, const Page &page,
     const std::span<const ObjectReference> added,
     const std::span<const ObjectReference> erased) {
   if (added.empty() && erased.empty()) {

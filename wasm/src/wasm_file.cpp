@@ -168,6 +168,16 @@ emscripten::val annotate(const Handle handle, const std::string &payload) {
   });
 }
 
+/// Returns the bytes of a new PDF of the pages the payload arranges.
+emscripten::val export_pages(const Handle handle, const std::string &payload) {
+  return guarded([&] {
+    Session &s = session(handle);
+    std::ostringstream out;
+    s.file.as_pdf_file().export_pages(payload, out, s.logger);
+    return ok(to_uint8_array(std::move(out).str()));
+  });
+}
+
 emscripten::val close(const Handle handle) {
   return guarded([&] { return ok(emscripten::val(remove_session(handle))); });
 }
@@ -198,6 +208,7 @@ EMSCRIPTEN_BINDINGS(odr_file) {
   emscripten::function("isAnnotatable", &odr::wasm::is_annotatable);
   emscripten::function("permissions", &odr::wasm::permissions);
   emscripten::function("annotate", &odr::wasm::annotate);
+  emscripten::function("exportPages", &odr::wasm::export_pages);
   emscripten::function("close", &odr::wasm::close);
   emscripten::function("closeAll", &odr::wasm::close_all);
 }

@@ -171,7 +171,8 @@ export class Annotations extends Installed {
       /// A blank page at @p index, the shape of the page before it.
       insertPage: (index) => this.pageLayout.arrange({ op: "insert", index }),
       /// The payload `PdfFile::annotate` takes, in pdf user space.
-      /// Version 2, with the pages to keep in order, once a page op has run.
+      /// Version 2, with the pages to keep in order, once a page op has run or
+      /// where only some pages are asked for, an index or a list of them.
       getAnnotations: this.payload.payload,
     };
   }

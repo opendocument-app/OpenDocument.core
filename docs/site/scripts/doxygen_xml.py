@@ -77,8 +77,11 @@ def markdown(node: Element, reference: Reference) -> str:
             title = {"return": "Returns ", "note": "Note: "}.get(child.get("kind"), "")
             parts.append(f"\n\n{title}{markdown(child, reference).strip()}\n\n")
         elif child.tag == "programlisting":
+            for space in child.iter("sp"):
+                space.text = " "
             lines = [text_of(line) for line in child]
-            parts.append("\n\n```cpp\n" + "\n".join(lines) + "\n```\n\n")
+            language = child.get("filename", ".cpp").removeprefix(".")
+            parts.append(f"\n\n```{language}\n" + "\n".join(lines) + "\n```\n\n")
         else:
             parts.append(markdown(child, reference))
         parts.append(escape(child.tail or ""))

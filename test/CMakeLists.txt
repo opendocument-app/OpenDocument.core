@@ -169,6 +169,7 @@ add_executable(odr_test
         "src/internal/ooxml/ooxml_presentation_style_test.cpp"
 
         "src/internal/pdf/pdf_annotation.cpp"
+        "src/internal/pdf/pdf_page_copier.cpp"
         "src/internal/pdf/pdf_pages.cpp"
         "src/internal/pdf/pdf_ccitt.cpp"
         "src/internal/pdf/pdf_cid.cpp"

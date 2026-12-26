@@ -52,4 +52,21 @@ describe("annotate", () => {
       doc.close();
     }
   });
+
+  it("writes pages as a new file", () => {
+    const doc = odr.open(minimalPdf());
+    try {
+      const pages = (list) => JSON.stringify({ version: 2, pages: list });
+      const result = doc.exportPages(pages([{ page: 0 }, { page: 0 }]));
+      const copy = odr.open(result);
+      try {
+        assert.equal(copy.pdfDocument().pageCount(), 2);
+      } finally {
+        copy.close();
+      }
+      assert.throws(() => doc.exportPages(pages([{ page: 9 }])), OdrError);
+    } finally {
+      doc.close();
+    }
+  });
 });

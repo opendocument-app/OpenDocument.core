@@ -1,6 +1,7 @@
 // What is pending, as `PdfFile::annotate` takes it.
 
 import type { BlankPage, KeptPage } from "../../page-api";
+import { named } from "../several.ts";
 import { isPageOp } from "./history.ts";
 import { toUserSpace } from "./page-boxes.ts";
 import type { Erasure, PendingMark } from "./types.ts";
@@ -24,9 +25,20 @@ export class Payload extends Part<Annotations> {
           : { blank: true, rotate: slot.rotate },
       );
 
-  readonly payload = (): string => {
-    const arranged = this.owner.history.pending.some(isPageOp);
-    const kept = this.keptPages();
+  readonly payload = (only?: number | number[] | null): string => {
+    const picked = only ?? null;
+    const arranged =
+      picked !== null || this.owner.history.pending.some(isPageOp);
+    let kept = this.keptPages();
+    if (picked !== null) {
+      const all = kept;
+      kept = named(picked).map((index) => {
+        if (all[index] === undefined) {
+          throw new RangeError(`odr.annotation: no page ${index}`);
+        }
+        return all[index];
+      });
+    }
     const shown = kept.map((slot: Partial<KeptPage>) => slot.page);
     const result: Annotated = {
       version: arranged ? 2 : 1,
