@@ -1056,8 +1056,8 @@ export declare class Odr {
    * sheet. Throws `UnsupportedFileType` for a type that cannot be created. */
   create(fileType: number, config?: HtmlConfig): Document;
   /** A new pdf, without encryption, of `pages` in order. They may be of several
-   * documents, all still open. The document information is that of the first
-   * page's document. */
+   * documents, all still open and of this `Odr`. The document information is
+   * that of the first page's document. */
   writePdf(pages: PdfPageEdit[]): Uint8Array;
   /** Applies to documents opened after the call. Null silences it again. */
   setLogger(

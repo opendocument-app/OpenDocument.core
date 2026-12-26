@@ -393,7 +393,7 @@ export class PdfDocument {
   }
 }
 
-// How the core addresses a `PdfPage`.
+// How `core` addresses a `PdfPage` of one of its documents.
 let addressOf;
 
 export class PdfPage {
@@ -402,7 +402,12 @@ export class PdfPage {
   #info;
 
   static {
-    addressOf = (page) => ({ handle: page.#handle, index: page.#info.index });
+    addressOf = (page, core) => {
+      if (page.#core !== core) {
+        throw new TypeError("a page of another Odr");
+      }
+      return { handle: page.#handle, index: page.#info.index };
+    };
   }
 
   constructor(core, handle, info) {
@@ -483,6 +488,9 @@ export class PdfPageEdit {
   }
 
   static of(page) {
+    if (!(page instanceof PdfPage)) {
+      throw new TypeError("not a PdfPage");
+    }
     return new PdfPageEdit(page, 0);
   }
 
@@ -686,7 +694,7 @@ export class Odr {
     return unwrap(
       this.#core.writePdf(
         pages.map((edit) => ({
-          ...(edit.page() && addressOf(edit.page())),
+          ...(edit.page() && addressOf(edit.page(), this.#core)),
           rotation: edit.rotation(),
         })),
       ),

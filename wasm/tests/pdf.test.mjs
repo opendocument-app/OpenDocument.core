@@ -168,6 +168,14 @@ describe("pdf document", () => {
     assert.deepEqual(draw.data, page.images()[0].data);
   });
 
+  it("refuses what is no page of this Odr", async () => {
+    assert.throws(() => PdfPageEdit.of(undefined), TypeError);
+    const foreign = (await Odr()).open(twoPagePdf());
+    const edit = PdfPageEdit.of(foreign.pdfDocument().page(0));
+    assert.throws(() => odr.writePdf([edit]), TypeError);
+    foreign.close();
+  });
+
   it("writes pages of several documents", () => {
     const other = odr.open(twoPagePdf());
     const turned = PdfPageEdit.of(pdf.page(0)).rotated(90);
