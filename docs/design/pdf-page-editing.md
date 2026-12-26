@@ -38,7 +38,8 @@ before a turn still lands where it was made.
 ## API
 
 `odr.annotation.getPages`, `removePage`, `movePage`, `rotatePage` and
-`insertPage`. All but the last also take a list of pages, as one undo step;
-moved pages land together, in their order. Each answers whether it changed anything and throws a
-`RangeError` out of range; the last page of the document's own cannot go.
+`insertPage`. `removePage`, `movePage` and `rotatePage` also take a list of
+pages, as one undo step; moved pages land together, in their order. Each op
+answers whether it changed anything and throws a `RangeError` out of range;
+the last page of the document's own cannot go.
 The viewport re-reads the pages on `odr-pages-change`.
