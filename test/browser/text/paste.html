@@ -159,6 +159,19 @@
       paste("<b>X</b>", "x");
       check("so it is with Shift", shape(flow).startsWith("onex two|") && ops().length === 1, ops());
 
+      reset();
+      put(2, 3);
+      check(
+        "a form that hides its own style is pasted as text",
+        paste('<form><b>x</b><input name="style"></form>', "x") && shape(flow).startsWith("onex two|") && ops().length === 1,
+        ops()
+      );
+
+      reset();
+      put(2, 3);
+      paste("<pre>a&#12;b&#xFFFE;c</pre>");
+      check("no character a file cannot hold", shape(flow).startsWith("onea bc two|"), shape(flow));
+
       // ---------------------------------------------------- several of them
       reset();
       put(2, 4);

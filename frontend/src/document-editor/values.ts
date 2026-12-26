@@ -1,4 +1,11 @@
-// CSS values as the wire spells them.
+// Values as the wire spells them.
+
+/// @p text without the characters XML cannot hold.
+export function storable(text: string) {
+  return text
+    .replace(/[\v\f]/g, " ")
+    .replace(/[\0-\x08\x0e-\x1f\u{d800}-\u{dfff}\u{fffe}\u{ffff}]/gu, "");
+}
 
 /// `#rrggbb` for a computed `rgb(…)`, null for a transparent one.
 export function hexOf(computed: string) {

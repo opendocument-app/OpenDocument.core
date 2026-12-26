@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { dragged } from "../src/document-editor/frame-geometry.ts";
-import { centimetres, hexOf, pixels } from "../src/document-editor/values.ts";
+import {
+  centimetres,
+  hexOf,
+  pixels,
+  storable,
+} from "../src/document-editor/values.ts";
 
 test("a transparent colour is none", () => {
   assert.equal(hexOf("rgb(1, 2, 255)"), "#0102ff");
@@ -17,6 +22,11 @@ test("a fixed length goes to pixels and back, no other does", () => {
   assert.equal(pixels("50%", 7), 7);
   assert.equal(pixels("auto", 7), 7);
   assert.equal(centimetres(96), "2.54cm");
+});
+
+test("a character XML cannot hold goes, a pair of surrogates stays", () => {
+  assert.equal(storable("a\fb\0c\u{d83d}d\u{fffe}"), "a bcd");
+  assert.equal(storable("\t\n\r\u{1f600}"), "\t\n\r\u{1f600}");
 });
 
 const start = { left: 100, top: 50, width: 40, height: 30 };

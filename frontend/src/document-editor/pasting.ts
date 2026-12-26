@@ -21,7 +21,7 @@ import type { Picture } from "./pictures.ts";
 import type { ElementStep } from "./steps.ts";
 import { alignOf, copyKey, setParagraphStyle } from "./styles.ts";
 import type { TextKey, TextStyle } from "./styles.ts";
-import { centimetres, hexOf, pixels } from "./values.ts";
+import { centimetres, hexOf, pixels, storable } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
 
@@ -113,7 +113,7 @@ export class Pasting extends Part<TextEditor> {
   /// A paste is its lines: the first replaces the selection, each one after
   /// it opens a paragraph.
   private pasteText(at: Span, pasted: string) {
-    const lines = pasted.split(/\r\n|\r|\n/);
+    const lines = storable(pasted).split(/\r\n|\r|\n/);
     // refused before anything changes
     if (
       lines.length > 1 &&

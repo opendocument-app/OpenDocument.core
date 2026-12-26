@@ -8,7 +8,7 @@ import { isOrdered } from "./numbering.ts";
 import { IMAGE_DATA_LIMIT, IMAGE_TYPES } from "./pictures.ts";
 import type { Picture } from "./pictures.ts";
 import type { TextStyle } from "./styles.ts";
-import { centimetres, hexOf } from "./values.ts";
+import { centimetres, hexOf, storable } from "./values.ts";
 
 export type PastedInline =
   | { kind: "text"; text: string; style: TextStyle }
@@ -410,7 +410,7 @@ class Reader {
   }
 
   private text(data: string, style: CSSStyleDeclaration, around: Around) {
-    const text = data.replace(/[\0-\x08\x0b\x0e-\x1f]/g, "");
+    const text = storable(data);
     if (/^(pre|break-spaces)/.test(style.whiteSpace)) {
       text.split(/\r\n|\r|\n/).forEach((line, index) => {
         if (index > 0) {
@@ -671,8 +671,17 @@ function trimFragment(body: Element) {
 }
 
 /// The paragraphs and tables of @p html. The browser lays a safe copy of it
-/// out of sight, which is what resolves its style sheets.
+/// out of sight, which is what resolves its style sheets. Nothing where it
+/// cannot be read: a field named `style` hides that property of its form.
 export function readHtml(html: string): PastedBlock[] {
+  try {
+    return read(html);
+  } catch {
+    return [];
+  }
+}
+
+function read(html: string): PastedBlock[] {
   const source = new DOMParser().parseFromString(html, "text/html");
   const host = document.createElement("div");
   if (typeof host.attachShadow !== "function") {
