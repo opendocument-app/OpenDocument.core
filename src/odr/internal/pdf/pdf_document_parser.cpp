@@ -1534,9 +1534,11 @@ Page *parse_page(State &state, const ObjectReference &reference,
     }
   }
 
-  if (const Object annotations =
-          parser.resolve_object_copy(dictionary.get("Annots"));
-      !annotations.is_null() && !annotations.is_array()) {
+  Object annotations;
+  read_part(parser, "/Annots of page " + reference.to_string(), [&] {
+    annotations = parser.resolve_object_copy(dictionary.get("Annots"));
+  });
+  if (!annotations.is_null() && !annotations.is_array()) {
     ODR_WARNING(parser.logger(), "pdf: page "
                                      << reference
                                      << " has an /Annots that is no array");

@@ -1,5 +1,7 @@
 #include <odr/internal/pdf/pdf_annotation.hpp>
 
+#include <odr/logger.hpp>
+
 #include <odr/internal/pdf/pdf_document_element.hpp>
 #include <odr/internal/pdf/pdf_document_parser.hpp>
 #include <odr/internal/pdf/pdf_encoding.hpp>
@@ -8,8 +10,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <exception>
 #include <istream>
 #include <map>
+#include <new>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -558,9 +562,21 @@ void pdf::update_page_annotations(
     const ObjectReference reference = existing.as_reference();
     // another page that shares it may have extended it already
     const Object *extended = writer.written(reference);
-    const Object array = extended != nullptr
-                             ? *extended
-                             : writer.parser().read_object(reference).object;
+    Object array;
+    if (extended != nullptr) {
+      array = *extended;
+    } else {
+      // the parser shows a page whose list does not read as one without
+      try {
+        array = writer.parser().read_object(reference).object;
+      } catch (const std::bad_alloc &) {
+        throw;
+      } catch (const std::exception &e) {
+        ODR_WARNING(writer.parser().logger(),
+                    "pdf: /Annots " << reference
+                                    << " is replaced: " << e.what());
+      }
+    }
     writer.set_object(
         reference,
         Object(update(array.is_array() ? array.as_array() : Array{})));

@@ -1354,6 +1354,23 @@ TEST(DocumentParser, a_damaged_annotation_costs_only_itself) {
   EXPECT_FALSE(parser.is_recovered());
 }
 
+TEST(DocumentParser, a_page_stays_where_its_annotations_do_not_read) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] "
+              "/Annots 4 0 R >>")
+      .object("[5 0 R")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+
+  const std::unique_ptr<Document> document = parser.parse_document();
+  ASSERT_EQ(document->collect_pages().size(), 1);
+  EXPECT_TRUE(document->collect_pages()[0]->annotations.empty());
+  EXPECT_FALSE(parser.is_recovered());
+}
+
 TEST(DocumentParser, a_stream_reads_without_endobj_or_a_length) {
   for (const std::string length : {"/Length 5", "/Length 99 0 R", ""}) {
     const std::string pdf = "%PDF-1.4\n"

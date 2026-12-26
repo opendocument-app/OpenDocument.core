@@ -232,6 +232,23 @@ TEST(PdfPages, two_pages_that_share_their_annots_keep_both_annotations) {
   EXPECT_EQ(result.pages[0]->annotations.size(), 2);
 }
 
+TEST(PdfPages, a_mark_replaces_annotations_that_do_not_read) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 "
+              "/MediaBox [0 0 100 200] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Annots 4 0 R >>")
+      .object("[5 0 R")
+      .trailer("/Root 1 0 R");
+  const Reopened result = reopen(saved(builder.build_classic(), R"({
+    "version": 2,
+    "annotations": [
+      {"page": 0, "type": "ink", "strokes": [[10, 10, 20, 20]],
+       "color": [0, 0, 0], "width": 1}]})"));
+  ASSERT_EQ(result.pages.size(), 1);
+  EXPECT_EQ(result.pages[0]->annotations.size(), 1);
+}
+
 TEST(PdfPages, a_page_again_is_a_copy_that_shares_what_it_uses) {
   const std::string source = nested_pdf();
   const std::string result = saved(source, R"({
