@@ -14,7 +14,7 @@ export class State extends Part<TextEditor> {
   /// A mark a toggle set on a collapsed caret, waiting for the next typed
   /// text, or null.
   pending: TextStyle | null = null;
-  /// The handles on the frame the selection holds whole, or null.
+  /// The handles on the frame held whole or the caret is in, or null.
   handles: HTMLElement | null = null;
   /// The pending mark for composed text and where that starts, or null.
   composedMark: ComposedMark | null = null;

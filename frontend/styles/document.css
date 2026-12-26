@@ -99,25 +99,54 @@
       color: rgba(128, 128, 128, 0.9);
       pointer-events: none;
     }
-    /* The handles of a frame selected whole: its edges resize it, and on a frame
-   the page places, a layer over it moves it. */
+    /* The handles of a frame selected whole or the caret is in: its edges resize
+   it, and on a frame the page places, a layer over it or its border moves it.
+   They keep their size on screen under any zoom. A finger hits past what is
+   drawn, outside the frame, whose text stays in reach. */
     .odr-frame-handles {
+      --odr-handle-unit: calc(1px / var(--odr-zoom, 1) / var(--odr-pinch, 1));
+      --odr-handle-reach: 4;
       position: absolute;
+      z-index: 1;
       inset: 0;
-      outline: 1px solid #1a73e8;
+      outline: var(--odr-handle-unit) solid #1a73e8;
       pointer-events: none;
       user-select: none;
     }
+    .odr-frame-handles-touch {
+      --odr-handle-reach: 20;
+    }
     .odr-frame-handle {
       position: absolute;
-      width: 9px;
-      height: 9px;
-      margin: -5px;
+      width: calc(9 * var(--odr-handle-unit));
+      height: calc(9 * var(--odr-handle-unit));
+      margin: calc(-4.5 * var(--odr-handle-unit));
       box-sizing: border-box;
       background: #fff;
-      border: 1px solid #1a73e8;
+      border: var(--odr-handle-unit) solid #1a73e8;
       pointer-events: auto;
       touch-action: none;
+    }
+    .odr-frame-handles-touch .odr-frame-handle::after {
+      content: "";
+      position: absolute;
+      inset: calc(-8 * var(--odr-handle-unit));
+    }
+    .odr-frame-handles-touch .odr-frame-handle[data-odr-handle*="n"]::after {
+      top: calc(-20 * var(--odr-handle-unit));
+      bottom: 0;
+    }
+    .odr-frame-handles-touch .odr-frame-handle[data-odr-handle*="s"]::after {
+      top: 0;
+      bottom: calc(-20 * var(--odr-handle-unit));
+    }
+    .odr-frame-handles-touch .odr-frame-handle[data-odr-handle$="w"]::after {
+      left: calc(-20 * var(--odr-handle-unit));
+      right: 0;
+    }
+    .odr-frame-handles-touch .odr-frame-handle[data-odr-handle$="e"]::after {
+      left: 0;
+      right: calc(-20 * var(--odr-handle-unit));
     }
     .odr-frame-handle[data-odr-handle="move"] {
       inset: 0;
@@ -127,6 +156,24 @@
       background: none;
       border: 0;
       cursor: move;
+    }
+    .odr-frame-handle[data-odr-handle="move"]::after {
+      content: none;
+    }
+    .odr-frame-handle[data-odr-side] {
+      inset: calc(-1 * var(--odr-handle-reach) * var(--odr-handle-unit));
+    }
+    .odr-frame-handle[data-odr-side="n"] {
+      bottom: calc(100% - 3 * var(--odr-handle-unit));
+    }
+    .odr-frame-handle[data-odr-side="e"] {
+      left: calc(100% - 3 * var(--odr-handle-unit));
+    }
+    .odr-frame-handle[data-odr-side="s"] {
+      top: calc(100% - 3 * var(--odr-handle-unit));
+    }
+    .odr-frame-handle[data-odr-side="w"] {
+      right: calc(100% - 3 * var(--odr-handle-unit));
     }
     .odr-frame-handle[data-odr-handle="nw"] {
       left: 0;
