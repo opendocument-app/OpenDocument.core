@@ -608,10 +608,11 @@ public:
   /// @throws std::runtime_error if @ref is_annotatable is false.
   void annotate(std::string_view annotations, std::ostream &out,
                 const Logger &logger = Logger::null()) const;
-  /// Version 3 also adds pages of @p sources, which a page names by its index
-  /// there: `{"source": index, "page": index}`. They bring what they use, as in
-  /// @ref export_pages.
-  /// @throws FileEncryptedError for a source before @ref decrypt.
+  /// `pages` can also name pages of other pdfs, from version 3 on:
+  /// `{"source": 0, "page": 4}` is page 4 of `sources[0]`. Such a page brings
+  /// what it uses, as in @ref export_pages.
+  /// @throws FileEncryptedError for one of @p sources before its
+  /// @ref decrypt.
   void annotate(std::string_view annotations, std::span<const PdfFile> sources,
                 std::ostream &out, const Logger &logger = Logger::null()) const;
 
@@ -646,9 +647,12 @@ public:
   /// password.
   void export_pages(std::string_view edits, std::ostream &out,
                     const Logger &logger = Logger::null()) const;
-  /// With pages of @p sources, as @ref annotate takes them.
-  void export_pages(std::string_view annotations,
-                    std::span<const PdfFile> sources, std::ostream &out,
+  /// `pages` can also name pages of other pdfs, from version 3 on:
+  /// `{"source": 0, "page": 4}` is page 4 of `sources[0]`.
+  /// @throws FileEncryptedError for one of @p sources before its
+  /// @ref decrypt.
+  void export_pages(std::string_view edits, std::span<const PdfFile> sources,
+                    std::ostream &out,
                     const Logger &logger = Logger::null()) const;
 
   /// A parse of its own: the page tree, and the objects as asked for.

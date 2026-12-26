@@ -937,7 +937,8 @@ export declare class Document {
    *
    * @param annotations what the rendered page's
    *   `odr.annotation.getAnnotations()` collected.
-   * @param sources the open pdfs whose pages it names, by index.
+   * @param sources other open pdfs, to take pages of from version 3 on:
+   *   `{"source": 0, "page": 4}` in `pages` is page 4 of `sources[0]`.
    */
   annotate(annotations: string, sources?: Document[]): Uint8Array;
 

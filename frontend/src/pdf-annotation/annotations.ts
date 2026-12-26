@@ -153,9 +153,8 @@ export class Annotations extends Installed {
       /// `data-odr-page`, with `source` for one of another pdf, or
       /// `{blank: true, rotate}`; `rotate` is the degrees clockwise turned here.
       /// The page ops take an index into this list, all but the inserts also a
-      /// list of them, count in
-      /// `onAnnotationChange` and undo like a mark; each answers whether it
-      /// changed anything.
+      /// list of them, count in `onAnnotationChange` and undo like a mark; each
+      /// answers whether it changed anything.
       getPages: this.payload.keptPages,
       /// Not the last page of the document's own, which `onAnnotationRefused`
       /// tells.

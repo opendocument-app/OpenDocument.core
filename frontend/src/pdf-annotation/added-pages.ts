@@ -64,9 +64,13 @@ export class AddedPages extends Part<Annotations> {
 
   /// All that were ever shown.
   elements(): HTMLElement[] {
-    return Object.keys(this.copies)
-      .flatMap((page) => this.copies[+page].map((copy) => copy.element))
-      .concat(Object.keys(this.placed).flatMap((key) => this.placed[key]));
+    // no `flatMap`, which Chrome has from 69 on
+    const all: HTMLElement[] = [];
+    Object.keys(this.copies).forEach((page) => {
+      all.push(...this.copies[+page].map((copy) => copy.element));
+    });
+    Object.keys(this.placed).forEach((key) => all.push(...this.placed[key]));
+    return all;
   }
 
   /// Drops them, once none is shown.

@@ -425,8 +425,9 @@ void odr_python::bind_file(py::module_ &m) {
           },
           py::arg("annotations"),
           py::arg("sources") = std::vector<odr::PdfFile>(),
-          "Apply markup annotations and return the annotated pdf. `sources` "
-          "are the other pdfs whose pages `annotations` names by index.")
+          "Apply markup annotations and return the annotated pdf. `pages` can "
+          "also name pages of the other pdfs in `sources`, from version 3 on: "
+          "`{\"source\": 0, \"page\": 4}` is page 4 of `sources[0]`.")
       .def(
           "export_pages",
           [](const odr::PdfFile &file, const std::string &edits,
@@ -444,7 +445,8 @@ void odr_python::bind_file(py::module_ &m) {
           "their marks. `edits` is the JSON `annotate` takes: its `pages` "
           "lists the pages in order, each `{\"page\": index}` or "
           "`{\"blank\": true}`, optionally with `rotate` degrees; without it, "
-          "all are written. Also for a file that is not annotatable.")
+          "all are written. Also for a file that is not annotatable. `sources` "
+          "is as in `annotate`.")
       .def("decrypt", &odr::PdfFile::decrypt, py::arg("password"),
            py::call_guard<py::gil_scoped_release>())
       .def("document", &odr::PdfFile::document,

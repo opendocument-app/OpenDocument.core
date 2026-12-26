@@ -48,12 +48,11 @@ export function changes(count: number, op: PageChange): boolean {
       throw new RangeError(`odr.annotation: no page ${page}`);
     }
   });
-  const places =
-    op.op === "move" ? count - pages.length : op.op === "copy" ? count : null;
-  if (places !== null && !valid((op as { to: number }).to, places + 1)) {
-    throw new RangeError(
-      `odr.annotation: no place ${(op as { to: number }).to} for the pages`,
-    );
+  if (op.op === "move" || op.op === "copy") {
+    const others = op.op === "move" ? count - pages.length : count;
+    if (!valid(op.to, others + 1)) {
+      throw new RangeError(`odr.annotation: no place ${op.to} for the pages`);
+    }
   }
   if (
     op.op === "rotate" &&

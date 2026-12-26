@@ -36,9 +36,10 @@ public final class PdfFile extends DecodedFile {
   }
 
   /**
-   * As {@link #annotate(String)}, with pages of other pdfs.
+   * As {@link #annotate(String)}, with pages of other pdfs, from version 3 on.
    *
-   * @param sources the pdfs whose pages {@code annotations} names by index.
+   * @param sources the other pdfs. <code>{"source": 0, "page": 4}</code> in {@code pages} is page 4
+   *     of the first.
    */
   public byte[] annotate(String annotations, List<PdfFile> sources) {
     try {
@@ -60,7 +61,10 @@ public final class PdfFile extends DecodedFile {
     return exportPages(edits, Collections.<PdfFile>emptyList());
   }
 
-  /** As {@link #exportPages(String)}, with pages of other pdfs. */
+  /**
+   * As {@link #exportPages(String)}, with pages of other pdfs, which {@code edits} names as in
+   * {@link #annotate(String, List)}.
+   */
   public byte[] exportPages(String edits, List<PdfFile> sources) {
     try {
       return exportPagesNative(handle(), edits, handles(sources));
