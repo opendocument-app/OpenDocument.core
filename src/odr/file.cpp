@@ -19,9 +19,9 @@
 #include <nlohmann/json.hpp>
 
 #include <fstream>
+#include <map>
 #include <optional>
 #include <ostream>
-#include <span>
 #include <sstream>
 #include <stdexcept>
 
@@ -506,12 +506,11 @@ PdfPermissions PdfFile::permissions() const {
 
 namespace {
 
-std::vector<std::shared_ptr<internal::abstract::PdfFile>>
-impls(const std::span<const PdfFile> files) {
-  std::vector<std::shared_ptr<internal::abstract::PdfFile>> result;
-  result.reserve(files.size());
-  for (const PdfFile &file : files) {
-    result.push_back(file.impl());
+internal::abstract::PdfSources
+impls(const std::map<std::string, PdfFile> &files) {
+  internal::abstract::PdfSources result;
+  for (const auto &[name, file] : files) {
+    result.emplace(name, file.impl());
   }
   return result;
 }
@@ -524,7 +523,7 @@ void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
 }
 
 void PdfFile::annotate(const std::string_view annotations,
-                       const std::span<const PdfFile> sources,
+                       const std::map<std::string, PdfFile> &sources,
                        std::ostream &out, const Logger &logger) const {
   m_impl->annotate(annotations, impls(sources), out, logger);
 }
@@ -535,7 +534,7 @@ void PdfFile::export_pages(const std::string_view edits, std::ostream &out,
 }
 
 void PdfFile::export_pages(const std::string_view edits,
-                           const std::span<const PdfFile> sources,
+                           const std::map<std::string, PdfFile> &sources,
                            std::ostream &out, const Logger &logger) const {
   m_impl->export_pages(edits, impls(sources), out, logger);
 }

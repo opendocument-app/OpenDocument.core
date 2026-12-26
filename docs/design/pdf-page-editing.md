@@ -61,8 +61,9 @@ itself, any other a new page object. The copy shares contents, resources and
 appearances with its page. Its annotations are its own, as a form field or a
 reply cannot be on two pages.
 
-A slot with `source` is a page of another file, which the host passes to
-`annotate` or `export_pages`. `PageCopier` brings it, as in a new file. Its
+A slot with `source` is a page of another file, by a name the host picks in
+`insertPages` and passes the file under to `annotate` or `export_pages`. A name
+and not an index, so that the two calls need not agree on an order. `PageCopier` brings it, as in a new file. Its
 layers are added to the catalog, each named under `/ON` or `/OFF`, since the
 two files may differ in `/BaseState`.
 

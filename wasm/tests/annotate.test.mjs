@@ -59,11 +59,11 @@ describe("annotate", () => {
     try {
       const payload = JSON.stringify({
         version: 3,
-        pages: [{ page: 0 }, { source: 0, page: 0 }],
+        pages: [{ page: 0 }, { source: "a", page: 0 }],
       });
       for (const result of [
-        doc.annotate(payload, [other]),
-        doc.exportPages(payload, [other]),
+        doc.annotate(payload, { a: other }),
+        doc.exportPages(payload, { a: other }),
       ]) {
         const copy = odr.open(result);
         try {

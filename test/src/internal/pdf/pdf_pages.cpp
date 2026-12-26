@@ -10,6 +10,7 @@
 
 #include <internal/pdf/pdf_test_file_builder.hpp>
 
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -49,7 +50,7 @@ odr::PdfFile opened(const std::string &pdf) {
 }
 
 std::string saved(const std::string &pdf, const std::string &json,
-                  const std::vector<odr::PdfFile> &sources = {}) {
+                  const std::map<std::string, odr::PdfFile> &sources = {}) {
   std::ostringstream out;
   opened(pdf).annotate(json, sources, out);
   return std::move(out).str();
@@ -164,7 +165,7 @@ TEST(PdfPages, without_pages_the_tree_stays) {
 TEST(PdfPages, a_bad_arrangement_is_refused) {
   for (const std::string pages :
        {R"([])", R"([{"blank": true}])", R"([{"page": 3}])",
-        R"([{"page": 0, "rotate": 45}])", R"([{"page": 0, "source": 0}])",
+        R"([{"page": 0, "rotate": 45}])", R"([{"page": 0, "source": "a"}])",
         R"([{"page": -1}])", R"([{"page": 0, "rotate": 1.5}])",
         R"({"page": 0})", R"([{}])"}) {
     EXPECT_THROW(pages_saved(pages), std::invalid_argument) << pages;
@@ -286,10 +287,10 @@ TEST(PdfPages, a_field_and_a_link_on_a_copy) {
 TEST(PdfPages, a_page_of_another_file_brings_what_it_uses) {
   const std::string source = nested_pdf();
   const std::string json = R"({"version": 3, "annotations": [], "pages": [
-    {"source": 1, "page": 0}, {"page": 2}, {"source": 0, "page": 0},
-    {"source": 1, "page": 0, "rotate": 90}, {"blank": true}]})";
-  const std::string result =
-      saved(source, json, {opened(source), opened(layered_pdf("/ON"))});
+    {"source": "b", "page": 0}, {"page": 2}, {"source": "a", "page": 0},
+    {"source": "b", "page": 0, "rotate": 90}, {"blank": true}]})";
+  const std::string result = saved(
+      source, json, {{"b", opened(layered_pdf("/ON"))}, {"a", opened(source)}});
   EXPECT_TRUE(result.starts_with(source));
   const Reopened reopened = reopen(result);
   ASSERT_EQ(reopened.pages.size(), 5);
@@ -306,13 +307,12 @@ TEST(PdfPages, the_layers_of_another_file_show_as_they_did) {
   for (const std::string own : {"/ON", "/OFF"}) {
     for (const std::string other : {"/ON", "/OFF"}) {
       const std::string json =
-          R"({"version": 3, "pages": [{"page": 0}, {"source": 0, "page": 0}]})";
+          R"({"version": 3, "pages": [{"page": 0}, {"source": "a", "page": 0}]})";
       std::ostringstream exported;
       opened(layered_pdf(own))
-          .export_pages(json, std::vector{opened(layered_pdf(other))},
-                        exported);
+          .export_pages(json, {{"a", opened(layered_pdf(other))}}, exported);
       for (const std::string &result :
-           {saved(layered_pdf(own), json, {opened(layered_pdf(other))}),
+           {saved(layered_pdf(own), json, {{"a", opened(layered_pdf(other))}}),
             exported.str()}) {
         const Reopened reopened = reopen(result);
         const Dictionary properties =
@@ -340,8 +340,8 @@ TEST(PdfPages, the_layers_of_another_file_show_as_they_did) {
 TEST(PdfPages, a_file_without_layers_gets_those_of_another) {
   const Reopened reopened = reopen(saved(
       nested_pdf(),
-      R"({"version": 3, "pages": [{"page": 0}, {"source": 0, "page": 0}]})",
-      {opened(layered_pdf("/OFF"))}));
+      R"({"version": 3, "pages": [{"page": 0}, {"source": "a", "page": 0}]})",
+      {{"a", opened(layered_pdf("/OFF"))}}));
   const Dictionary &properties =
       reopened.document->catalog->object.as_dictionary()["OCProperties"]
           .as_dictionary();
@@ -358,8 +358,8 @@ TEST(PdfPages, an_encrypted_file_gives_its_pages) {
   ASSERT_FALSE(source.is_annotatable());
   const Reopened reopened = reopen(saved(
       nested_pdf(),
-      R"({"version": 3, "pages": [{"page": 0}, {"source": 0, "page": 0}]})",
-      {source}));
+      R"({"version": 3, "pages": [{"page": 0}, {"source": "a", "page": 0}]})",
+      {{"a", source}}));
   ASSERT_EQ(reopened.pages.size(), 2);
   const odr::internal::pdf::Page &page = *reopened.pages[1];
   EXPECT_EQ(read_page_content(*reopened.parser, page), [&source] {
@@ -373,16 +373,17 @@ TEST(PdfPages, a_page_of_another_file_needs_that_file_and_version_3) {
   EXPECT_THROW(
       saved(
           nested_pdf(),
-          R"({"version": 2, "pages": [{"page": 0}, {"source": 0, "page": 0}]})",
-          {opened(nested_pdf())}),
+          R"({"version": 2, "pages": [{"page": 0}, {"source": "a", "page": 0}]})",
+          {{"a", opened(nested_pdf())}}),
       std::invalid_argument);
-  for (const std::string pages : {R"([{"page": 0}, {"source": 1, "page": 0}])",
-                                  R"([{"page": 0}, {"source": 0, "page": 3}])",
-                                  R"([{"page": 0}, {"source": -1, "page": 0}])",
-                                  R"([{"source": 0, "page": 0}])"}) {
+  for (const std::string pages :
+       {R"([{"page": 0}, {"source": "b", "page": 0}])",
+        R"([{"page": 0}, {"source": "a", "page": 3}])",
+        R"([{"page": 0}, {"source": 0, "page": 0}])",
+        R"([{"source": "a", "page": 0}])"}) {
     EXPECT_THROW(saved(nested_pdf(),
                        R"({"version": 3, "pages": )" + pages + "}",
-                       {opened(nested_pdf())}),
+                       {{"a", opened(nested_pdf())}}),
                  std::invalid_argument)
         << pages;
   }

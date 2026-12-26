@@ -1272,9 +1272,10 @@ export interface InkAnnotation {
 
 /** Another pdf, to insert pages of. */
 export interface OtherPdf {
-  /** Its index in the `sources` that the host passes to `PdfFile.annotate` or
-   * `PdfFile.exportPages` along with the text of `getAnnotations`. */
-  source: number;
+  /** A name the host picks. It passes the pdf under this name, in the `sources`
+   * of `PdfFile.annotate` or `PdfFile.exportPages`, along with the text of
+   * `getAnnotations`. */
+  source: string;
   /** The pdf as core renders it with `HtmlConfig.fragment`, a `nameSuffix` of
    * its own and without `lazyLoading`. Can be left out once it was given for
    * this `source`, until `clear`. */
@@ -1285,8 +1286,8 @@ export interface OtherPdf {
 
 /** A page of the file, or with `source` of another. */
 export interface KeptPage {
-  /** The index of the other pdf, as given to `insertPages`. */
-  source?: number;
+  /** The name of the other pdf, as given to `insertPages`. */
+  source?: string;
   /** Its index in the file. */
   page: number;
   /** The degrees it was turned by here, clockwise. Not reduced to one turn. */

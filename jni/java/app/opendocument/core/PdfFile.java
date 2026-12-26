@@ -1,7 +1,7 @@
 package app.opendocument.core;
 
 import java.util.Collections;
-import java.util.List;
+import java.util.Map;
 
 /** A decoded PDF file. Mirrors {@code odr::PdfFile}. */
 public final class PdfFile extends DecodedFile {
@@ -32,18 +32,18 @@ public final class PdfFile extends DecodedFile {
    *     odr.annotation.getAnnotations()} collects.
    */
   public byte[] annotate(String annotations) {
-    return annotate(annotations, Collections.<PdfFile>emptyList());
+    return annotate(annotations, Collections.<String, PdfFile>emptyMap());
   }
 
   /**
    * As {@link #annotate(String)}, with pages of other pdfs, from version 3 on.
    *
-   * @param sources the other pdfs. <code>{"source": 0, "page": 4}</code> in {@code pages} is page 4
-   *     of the first.
+   * @param sources the other pdfs by name. <code>{"source": "invoice", "page": 4}</code> in {@code
+   *     pages} is page 4 of the one called {@code invoice}.
    */
-  public byte[] annotate(String annotations, List<PdfFile> sources) {
+  public byte[] annotate(String annotations, Map<String, PdfFile> sources) {
     try {
-      return annotateNative(handle(), annotations, handles(sources));
+      return annotateNative(handle(), annotations, names(sources), handles(sources));
     } finally {
       keepAlive(sources);
     }
@@ -58,16 +58,16 @@ public final class PdfFile extends DecodedFile {
    *     rotate} degrees; without it, all are written.
    */
   public byte[] exportPages(String edits) {
-    return exportPages(edits, Collections.<PdfFile>emptyList());
+    return exportPages(edits, Collections.<String, PdfFile>emptyMap());
   }
 
   /**
    * As {@link #exportPages(String)}, with pages of other pdfs, which {@code edits} names as in
-   * {@link #annotate(String, List)}.
+   * {@link #annotate(String, Map)}.
    */
-  public byte[] exportPages(String edits, List<PdfFile> sources) {
+  public byte[] exportPages(String edits, Map<String, PdfFile> sources) {
     try {
-      return exportPagesNative(handle(), edits, handles(sources));
+      return exportPagesNative(handle(), edits, names(sources), handles(sources));
     } finally {
       keepAlive(sources);
     }
@@ -86,16 +86,22 @@ public final class PdfFile extends DecodedFile {
     }
   }
 
-  private static long[] handles(List<PdfFile> files) {
+  private static String[] names(Map<String, PdfFile> files) {
+    return files.keySet().toArray(new String[0]);
+  }
+
+  /** In the order of {@link #names}. */
+  private static long[] handles(Map<String, PdfFile> files) {
     long[] result = new long[files.size()];
-    for (int i = 0; i < result.length; i++) {
-      result[i] = files.get(i).handle();
+    int i = 0;
+    for (PdfFile file : files.values()) {
+      result[i++] = file.handle();
     }
     return result;
   }
 
-  private static void keepAlive(List<PdfFile> files) {
-    for (PdfFile file : files) {
+  private static void keepAlive(Map<String, PdfFile> files) {
+    for (PdfFile file : files.values()) {
       file.keepAlive();
     }
   }
@@ -104,9 +110,11 @@ public final class PdfFile extends DecodedFile {
 
   private native long decryptPdfFileNative(long handle, String password);
 
-  private native byte[] annotateNative(long handle, String annotations, long[] sources);
+  private native byte[] annotateNative(
+      long handle, String annotations, String[] names, long[] sources);
 
-  private native byte[] exportPagesNative(long handle, String edits, long[] sources);
+  private native byte[] exportPagesNative(
+      long handle, String edits, String[] names, long[] sources);
 
   private native boolean isAnnotatableNative(long handle);
 

@@ -56,9 +56,9 @@ export type PageChange =
   /// A blank page, or those of `from`.
   | { op: "insert"; index: number; from?: OtherPage[] };
 
-/// A page of another pdf, both by index.
+/// A page, by index, of the pdf the host calls `source`.
 export interface OtherPage {
-  source: number;
+  source: string;
   page: number;
 }
 
@@ -69,7 +69,7 @@ export type Entry = PendingMark | Erasure | PageOp;
 /// A page of the arrangement: one of the document or, with `source`, of another
 /// pdf, else a blank one, by the id of the op that added it.
 export type Slot =
-  | { page: number; source?: number; blank?: undefined; rotate: number }
+  | { page: number; source?: string; blank?: undefined; rotate: number }
   | { blank: number | string; page?: undefined; rotate: number };
 
 export interface StampShape {

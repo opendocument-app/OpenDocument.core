@@ -54,7 +54,7 @@ function renameIds(root: Element, suffix: string) {
 export class AddedPages extends Part<Annotations> {
   // by what is shown, and then in the order it is shown again
   private copies: Record<number, Copy[]> = {};
-  private others: Record<number, Other> = {};
+  private others = new Map<string, Other>();
   private placed: Record<string, HTMLElement[]> = {};
   private count = 0;
 
@@ -75,11 +75,11 @@ export class AddedPages extends Part<Annotations> {
 
   /// Drops them, once none is shown.
   forget() {
-    Object.keys(this.others).forEach((source) => {
-      this.others[+source].styles.forEach((style) => style.remove());
+    this.others.forEach((other) => {
+      other.styles.forEach((style) => style.remove());
     });
     this.copies = {};
-    this.others = {};
+    this.others.clear();
     this.placed = {};
   }
 
@@ -161,11 +161,12 @@ export class AddedPages extends Part<Annotations> {
   /// Answers the pages asked for.
   take(other: OtherPdf): OtherPage[] {
     const source = other.source;
-    if (typeof source !== "number" || source % 1 !== 0 || source < 0) {
-      throw new RangeError(`odr.annotation: no source ${source}`);
+    if (typeof source !== "string" || source === "") {
+      throw new Error("odr.annotation: a source is called by a name");
     }
-    this.others[source] ??= this.read(other.html);
-    const has = this.others[source].pages;
+    const known = this.others.get(source) ?? this.read(other.html);
+    this.others.set(source, known);
+    const has = known.pages;
     const picked = other.pages ?? Object.keys(has).map(Number);
     return picked.map((page) => {
       if (!has[page]) {
@@ -203,7 +204,10 @@ export class AddedPages extends Part<Annotations> {
   placeOf(slot: OtherPage, nth: number): HTMLElement {
     const key = `${slot.source}:${slot.page}`;
     this.placed[key] ??= [];
-    this.placed[key][nth] ??= this.place(this.others[slot.source], slot.page);
+    this.placed[key][nth] ??= this.place(
+      this.others.get(slot.source)!,
+      slot.page,
+    );
     return this.placed[key][nth];
   }
 

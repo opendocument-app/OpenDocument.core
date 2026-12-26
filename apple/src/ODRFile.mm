@@ -6,9 +6,11 @@
 #include <odr/file.hpp>
 #include <odr/odr.hpp>
 
+#include <map>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 using odr::apple::guarded;
@@ -782,11 +784,11 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
 
 namespace {
 
-std::vector<odr::PdfFile> pdf_files(NSArray<ODRPdfFile *> *files) {
-  std::vector<odr::PdfFile> result;
-  result.reserve(files.count);
-  for (ODRPdfFile *const file in files) {
-    result.push_back(file.handle.as_pdf_file());
+std::map<std::string, odr::PdfFile>
+pdf_files(NSDictionary<NSString *, ODRPdfFile *> *files) {
+  std::map<std::string, odr::PdfFile> result;
+  for (NSString *const name in files) {
+    result.emplace(to_string(name), files[name].handle.as_pdf_file());
   }
   return result;
 }
@@ -812,11 +814,11 @@ std::vector<odr::PdfFile> pdf_files(NSArray<ODRPdfFile *> *files) {
 }
 
 - (nullable NSData *)annotate:(NSString *)annotations error:(NSError **)error {
-  return [self annotate:annotations sources:@[] error:error];
+  return [self annotate:annotations sources:@{} error:error];
 }
 
 - (nullable NSData *)annotate:(NSString *)annotations
-                      sources:(NSArray<ODRPdfFile *> *)sources
+                      sources:(NSDictionary<NSString *, ODRPdfFile *> *)sources
                         error:(NSError **)error {
   return guarded(error, [&]() -> NSData * {
     std::ostringstream out;
@@ -827,11 +829,12 @@ std::vector<odr::PdfFile> pdf_files(NSArray<ODRPdfFile *> *files) {
 }
 
 - (nullable NSData *)exportPages:(NSString *)edits error:(NSError **)error {
-  return [self exportPages:edits sources:@[] error:error];
+  return [self exportPages:edits sources:@{} error:error];
 }
 
 - (nullable NSData *)exportPages:(NSString *)edits
-                         sources:(NSArray<ODRPdfFile *> *)sources
+                         sources:
+                             (NSDictionary<NSString *, ODRPdfFile *> *)sources
                            error:(NSError **)error {
   return guarded(error, [&]() -> NSData * {
     std::ostringstream out;

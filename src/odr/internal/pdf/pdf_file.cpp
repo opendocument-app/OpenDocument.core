@@ -304,8 +304,48 @@ Ink read_ink(const nlohmann::json &value) {
   return result;
 }
 
-/// Those of `pages` in @p json.
-std::vector<PageSlot> read_page_slots(const nlohmann::json &json) {
+/// The other files a payload takes pages from, each parsed once it is named.
+class OpenSources {
+public:
+  OpenSources(const abstract::PdfSources &files, const Logger &logger)
+      : m_files{&files}, m_logger{&logger} {}
+
+  /// The index in `sources` of the file called @p name.
+  /// @throws std::invalid_argument for a name that no file has.
+  /// @throws FileEncryptedError for a file before its decrypt.
+  std::size_t index_of(const std::string &name) {
+    if (const auto it = m_indices.find(name); it != m_indices.end()) {
+      return it->second;
+    }
+    const auto file = m_files->find(name);
+    if (file == m_files->end()) {
+      throw std::invalid_argument("no source is called " + name);
+    }
+    const ParsedFile &parsed =
+        *m_parsed.emplace_back(file->second->parse(*m_logger));
+    const std::unique_ptr<ObjectUpdate> &update =
+        m_updates.emplace_back(std::make_unique<ObjectUpdate>(*parsed.parser));
+    m_sources.push_back(PageSource{update.get(), parsed.document.get()});
+    m_indices.emplace(name, m_sources.size() - 1);
+    return m_sources.size() - 1;
+  }
+
+  [[nodiscard]] std::span<const PageSource> sources() const {
+    return m_sources;
+  }
+
+private:
+  const abstract::PdfSources *m_files{nullptr};
+  const Logger *m_logger{nullptr};
+  std::map<std::string, std::size_t> m_indices;
+  std::vector<std::shared_ptr<ParsedFile>> m_parsed;
+  std::vector<std::unique_ptr<ObjectUpdate>> m_updates;
+  std::vector<PageSource> m_sources;
+};
+
+/// Those of `pages` in @p json, whose files @p sources opens.
+std::vector<PageSlot> read_page_slots(const nlohmann::json &json,
+                                      OpenSources &sources) {
   const nlohmann::json &value = json.at("pages");
   if (!value.is_array()) {
     throw std::invalid_argument("pages must be an array");
@@ -321,14 +361,14 @@ std::vector<PageSlot> read_page_slots(const nlohmann::json &json) {
       page_slot.page = page.get<std::size_t>();
       if (slot.contains("source")) {
         const nlohmann::json &source = slot.at("source");
-        if (!source.is_number_integer() || source < 0) {
-          throw std::invalid_argument("arranged source is not a valid index");
+        if (!source.is_string()) {
+          throw std::invalid_argument("arranged source is not a name");
         }
         if (json.at("version") < 3) {
           throw std::invalid_argument(
               "pages of other files are arranged from version 3");
         }
-        page_slot.source = source.get<std::size_t>();
+        page_slot.source = sources.index_of(source.get<std::string>());
       }
     }
     const nlohmann::json rotate = slot.value("rotate", nlohmann::json(0));
@@ -408,30 +448,6 @@ void write_annotations(ObjectUpdate &update, const nlohmann::json &json,
   }
 }
 
-/// The other files a payload takes pages from.
-class OpenSources {
-public:
-  /// @throws FileEncryptedError for a file before its decrypt.
-  OpenSources(const std::span<const std::shared_ptr<abstract::PdfFile>> files,
-              const Logger &logger) {
-    for (const std::shared_ptr<abstract::PdfFile> &file : files) {
-      const ParsedFile &parsed = *m_files.emplace_back(file->parse(logger));
-      const std::unique_ptr<ObjectUpdate> &update = m_updates.emplace_back(
-          std::make_unique<ObjectUpdate>(*parsed.parser));
-      m_sources.push_back(PageSource{update.get(), parsed.document.get()});
-    }
-  }
-
-  [[nodiscard]] std::span<const PageSource> sources() const {
-    return m_sources;
-  }
-
-private:
-  std::vector<std::shared_ptr<ParsedFile>> m_files;
-  std::vector<std::unique_ptr<ObjectUpdate>> m_updates;
-  std::vector<PageSource> m_sources;
-};
-
 /// Has @p write take the payload apart.
 /// @throws std::invalid_argument for one that is malformed.
 template <typename Write>
@@ -450,10 +466,9 @@ void with_payload(const std::string_view annotations, const Write &write) {
 
 } // namespace
 
-void PdfFile::annotate(
-    const std::string_view annotations,
-    const std::span<const std::shared_ptr<abstract::PdfFile>> sources,
-    std::ostream &out, const Logger &logger) const {
+void PdfFile::annotate(const std::string_view annotations,
+                       const abstract::PdfSources &sources, std::ostream &out,
+                       const Logger &logger) const {
   with_payload(annotations, [&](const nlohmann::json &json) {
     DocumentParser parser = create_parser(logger);
     const std::unique_ptr<Document> document = parser.parse_document();
@@ -461,17 +476,17 @@ void PdfFile::annotate(
     // first, so that a copy of a page has its marks too
     write_annotations(writer, json, document->collect_pages());
     if (json.contains("pages")) {
-      const OpenSources opened(sources, logger);
-      arrange_pages(writer, *document, opened.sources(), read_page_slots(json));
+      OpenSources opened(sources, logger);
+      const std::vector<PageSlot> slots = read_page_slots(json, opened);
+      arrange_pages(writer, *document, opened.sources(), slots);
     }
     writer.write(out);
   });
 }
 
-void PdfFile::export_pages(
-    const std::string_view edits,
-    const std::span<const std::shared_ptr<abstract::PdfFile>> sources,
-    std::ostream &out, const Logger &logger) const {
+void PdfFile::export_pages(const std::string_view edits,
+                           const abstract::PdfSources &sources,
+                           std::ostream &out, const Logger &logger) const {
   if (!is_decodable()) {
     throw FileEncryptedError();
   }
@@ -479,9 +494,10 @@ void PdfFile::export_pages(
     DocumentParser parser = create_parser(logger);
     const std::unique_ptr<Document> document = parser.parse_document();
     const std::vector<Page *> pages = document->collect_pages();
+    OpenSources opened(sources, logger);
     std::vector<PageSlot> slots;
     if (json.contains("pages")) {
-      slots = read_page_slots(json);
+      slots = read_page_slots(json, opened);
     } else {
       for (std::size_t i = 0; i < pages.size(); ++i) {
         slots.push_back(PageSlot{.page = i});
@@ -489,7 +505,6 @@ void PdfFile::export_pages(
     }
     ObjectUpdate update(parser);
     write_annotations(update, json, pages);
-    const OpenSources opened(sources, logger);
     pdf::export_pages(PageSource{&update, document.get()}, opened.sources(),
                       slots, out);
   });

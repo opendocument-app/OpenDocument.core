@@ -12,7 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -59,11 +59,12 @@ class PdfFileTest {
     Path pdf = TestFiles.pdfFile(tempDir);
     Path annotated = tempDir.resolve("annotated.pdf");
     Path exported = tempDir.resolve("exported.pdf");
-    String payload = "{\"version\": 3, \"pages\": [{\"page\": 0}, {\"source\": 0, \"page\": 0}]}";
+    String payload =
+        "{\"version\": 3, \"pages\": [{\"page\": 0}, {\"source\": \"a\", \"page\": 0}]}";
     try (DecodedFile file = Odr.open(pdf.toString());
         DecodedFile other = Odr.open(pdf.toString())) {
       PdfFile pdfFile = file.asPdfFile();
-      List<PdfFile> sources = Collections.singletonList(other.asPdfFile());
+      Map<String, PdfFile> sources = Collections.singletonMap("a", other.asPdfFile());
       Files.write(annotated, pdfFile.annotate(payload, sources));
       Files.write(exported, pdfFile.exportPages(payload, sources));
       assertThrows(OdrException.class, () -> pdfFile.annotate(payload));

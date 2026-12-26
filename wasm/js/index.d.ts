@@ -938,9 +938,10 @@ export declare class Document {
    * @param annotations what the rendered page's
    *   `odr.annotation.getAnnotations()` collected.
    * @param sources other open pdfs, to take pages of from version 3 on:
-   *   `{"source": 0, "page": 4}` in `pages` is page 4 of `sources[0]`.
+   *   `{"source": "invoice", "page": 4}` in `pages` is page 4 of
+   *   `sources.invoice`.
    */
-  annotate(annotations: string, sources?: Document[]): Uint8Array;
+  annotate(annotations: string, sources?: Record<string, Document>): Uint8Array;
 
   /**
    * A new pdf, without encryption, of the picked pages with their marks. Also
@@ -951,7 +952,7 @@ export declare class Document {
    *   `rotate` degrees; without it, all are written.
    * @param sources as `annotate` takes them.
    */
-  exportPages(edits: string, sources?: Document[]): Uint8Array;
+  exportPages(edits: string, sources?: Record<string, Document>): Uint8Array;
 
   /**
    * A read-only view of a pdf's pages and objects, sharing this session.

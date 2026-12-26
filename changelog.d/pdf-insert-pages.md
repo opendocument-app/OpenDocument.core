@@ -6,5 +6,6 @@
 
 ### PDF
 
-- `PdfFile::annotate` and `export_pages` take the pdfs whose pages the payload
-  names (version 3), and a page twice. Older builds refuse such a payload.
+- `PdfFile::annotate` and `export_pages` take other pdfs by name, whose pages
+  the payload states as `{"source": name, "page": index}` (version 3), and a
+  page twice. Older builds refuse such a payload.

@@ -1254,10 +1254,10 @@ final class PdfAnnotationTests: XCTestCase {
   func testTakesPagesOfAnotherPdf() throws {
     let file = try DecodedFile.decode(path: try Fixture.pdf()).asPdfFile()
     let other = try DecodedFile.decode(path: try Fixture.twoPagePdf()).asPdfFile()
-    let payload = "{\"version\": 3, \"pages\": [{\"page\": 0}, {\"source\": 0, \"page\": 1}]}"
+    let payload = "{\"version\": 3, \"pages\": [{\"page\": 0}, {\"source\": \"a\", \"page\": 1}]}"
     for result in [
-      try file.annotate(payload, sources: [other]),
-      try file.exportPages(payload, sources: [other]),
+      try file.annotate(payload, sources: ["a": other]),
+      try file.exportPages(payload, sources: ["a": other]),
     ] {
       let url = FileManager.default.temporaryDirectory
         .appendingPathComponent("\(UUID().uuidString).pdf")

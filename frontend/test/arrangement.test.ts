@@ -135,9 +135,9 @@ test("a copy is the page as it is turned, and a blank one is a new one", () => {
 });
 
 test("a page of another pdf does not stand in for the document's own", () => {
-  const from = [{ source: 0, page: 4 }];
+  const from = [{ source: "a", page: 4 }];
   const slots = arranged([0], ops({ op: "insert", index: 1, from }));
-  assert.deepEqual(slots[1], { source: 0, page: 4, rotate: 0 });
+  assert.deepEqual(slots[1], { source: "a", page: 4, rotate: 0 });
   assert.ok(takesLast(slots, { op: "remove", pages: [0] }));
   assert.ok(!takesLast(slots, { op: "remove", pages: [1] }));
   assert.ok(!changes(1, { op: "insert", index: 0, from: [] }));

@@ -3,9 +3,9 @@
 #include <odr/logger.hpp>
 
 #include <iosfwd>
+#include <map>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -609,11 +609,13 @@ public:
   void annotate(std::string_view annotations, std::ostream &out,
                 const Logger &logger = Logger::null()) const;
   /// `pages` can also name pages of other pdfs, from version 3 on:
-  /// `{"source": 0, "page": 4}` is page 4 of `sources[0]`. Such a page brings
-  /// what it uses, as in @ref export_pages.
-  /// @throws FileEncryptedError for one of @p sources before its
-  /// @ref decrypt.
-  void annotate(std::string_view annotations, std::span<const PdfFile> sources,
+  /// `{"source": "invoice", "page": 4}` is page 4 of the file @p sources has
+  /// under `invoice`. Such a page brings what it uses, as in
+  /// @ref export_pages. A file that no page names is not read.
+  /// @throws std::invalid_argument for a name @p sources does not have.
+  /// @throws FileEncryptedError for a named file before its @ref decrypt.
+  void annotate(std::string_view annotations,
+                const std::map<std::string, PdfFile> &sources,
                 std::ostream &out, const Logger &logger = Logger::null()) const;
 
   /// Writes picked pages, with their pending marks, as a new pdf.
@@ -648,10 +650,12 @@ public:
   void export_pages(std::string_view edits, std::ostream &out,
                     const Logger &logger = Logger::null()) const;
   /// `pages` can also name pages of other pdfs, from version 3 on:
-  /// `{"source": 0, "page": 4}` is page 4 of `sources[0]`.
-  /// @throws FileEncryptedError for one of @p sources before its
-  /// @ref decrypt.
-  void export_pages(std::string_view edits, std::span<const PdfFile> sources,
+  /// `{"source": "invoice", "page": 4}` is page 4 of the file @p sources has
+  /// under `invoice`.
+  /// @throws std::invalid_argument for a name @p sources does not have.
+  /// @throws FileEncryptedError for a named file before its @ref decrypt.
+  void export_pages(std::string_view edits,
+                    const std::map<std::string, PdfFile> &sources,
                     std::ostream &out,
                     const Logger &logger = Logger::null()) const;
 

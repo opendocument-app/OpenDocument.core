@@ -333,7 +333,7 @@
       "</div></div></div>";
     check(
       "pages of another pdf go in",
-      api.insertPages(1, { source: 0, html, pages: [1, 0] }) === true &&
+      api.insertPages(1, { source: "constructor", html, pages: [1, 0] }) === true &&
         ids().join() === "p1,blank,blank,p2,p3",
       ids()
     );
@@ -354,7 +354,7 @@
         second.querySelectorAll("a").length === 1,
       second.outerHTML
     );
-    api.insertPages(0, { source: 0, pages: [1] });
+    api.insertPages(0, { source: "constructor", pages: [1] });
     check(
       "a page of it again needs no html",
       ids().join() === "blank,p1,blank,blank,p2,p3",
@@ -363,7 +363,7 @@
     check(
       "the payload names the pdf",
       payload().version === 3 &&
-        JSON.stringify(payload().pages[0]) === '{"source":0,"page":1,"rotate":0}',
+        JSON.stringify(payload().pages[0]) === '{"source":"constructor","page":1,"rotate":0}',
       payload()
     );
     check(
@@ -382,7 +382,7 @@
       api.removePage(1) === false && refused[0].reason === "lastPage",
       refused
     );
-    check("all pages when unstated", api.insertPages(0, { source: 0 }) && ids().length === 6, ids());
+    check("all pages when unstated", api.insertPages(0, { source: "constructor" }) && ids().length === 6, ids());
     const styles = () =>
       Array.from(document.head.querySelectorAll("style")).filter((s) =>
         s.textContent.includes(".x0-x")
@@ -396,11 +396,11 @@
     );
     let failed = 0;
     for (const from of [
-      { source: 0 },
-      { source: 0, html: "<p>text</p>" },
-      { source: 0, html: html.replace('data-odr-page="1"', 'data-odr-page="1" data-odr-chunk-src="a.js"') },
-      { source: 0, html, pages: [2] },
-      { source: -1, html },
+      { source: "constructor" },
+      { source: "constructor", html: "<p>text</p>" },
+      { source: "constructor", html: html.replace('data-odr-page="1"', 'data-odr-page="1" data-odr-chunk-src="a.js"') },
+      { source: "constructor", html, pages: [2] },
+      { source: 0, html },
     ]) {
       try {
         api.insertPages(0, from);

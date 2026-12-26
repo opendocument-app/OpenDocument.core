@@ -10,6 +10,7 @@
 
 #include <pybind11/stl.h>
 
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -413,7 +414,7 @@ void odr_python::bind_file(py::module_ &m) {
       .def(
           "annotate",
           [](const odr::PdfFile &file, const std::string &annotations,
-             const std::vector<odr::PdfFile> &sources) {
+             const std::map<std::string, odr::PdfFile> &sources) {
             std::ostringstream out;
             {
               // scoped rather than a `call_guard`: the `py::bytes` below needs
@@ -424,14 +425,15 @@ void odr_python::bind_file(py::module_ &m) {
             return py::bytes(std::move(out).str());
           },
           py::arg("annotations"),
-          py::arg("sources") = std::vector<odr::PdfFile>(),
+          py::arg("sources") = std::map<std::string, odr::PdfFile>(),
           "Apply markup annotations and return the annotated pdf. `pages` can "
           "also name pages of the other pdfs in `sources`, from version 3 on: "
-          "`{\"source\": 0, \"page\": 4}` is page 4 of `sources[0]`.")
+          "`{\"source\": \"invoice\", \"page\": 4}` is page 4 of "
+          "`sources[\"invoice\"]`.")
       .def(
           "export_pages",
           [](const odr::PdfFile &file, const std::string &edits,
-             const std::vector<odr::PdfFile> &sources) {
+             const std::map<std::string, odr::PdfFile> &sources) {
             std::ostringstream out;
             {
               // scoped as in `annotate`
@@ -440,7 +442,8 @@ void odr_python::bind_file(py::module_ &m) {
             }
             return py::bytes(std::move(out).str());
           },
-          py::arg("edits"), py::arg("sources") = std::vector<odr::PdfFile>(),
+          py::arg("edits"),
+          py::arg("sources") = std::map<std::string, odr::PdfFile>(),
           "Return a new pdf, without encryption, of the picked pages with "
           "their marks. `edits` is the JSON `annotate` takes: its `pages` "
           "lists the pages in order, each `{\"page\": index}` or "

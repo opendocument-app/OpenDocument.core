@@ -3,9 +3,9 @@
 #include <odr/file.hpp>
 
 #include <iosfwd>
+#include <map>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 
@@ -153,6 +153,11 @@ public:
   [[nodiscard]] virtual std::shared_ptr<Document> document() const = 0;
 };
 
+class PdfFile;
+
+/// Other pdfs, by the name a payload calls them.
+using PdfSources = std::map<std::string, std::shared_ptr<PdfFile>>;
+
 class PdfFile : public DecodedFile {
 public:
   [[nodiscard]] FileType file_type() const noexcept final {
@@ -165,16 +170,14 @@ public:
     return "application/pdf";
   }
 
-  /// Apply `annotations`, which may name pages of `sources`, and write the
-  /// result to `out`.
+  /// Apply `annotations`, which may name pages of those in `sources`, and write
+  /// the result to `out`.
   /// @throws std::runtime_error when `annotatable()` is false.
-  virtual void annotate(std::string_view annotations,
-                        std::span<const std::shared_ptr<PdfFile>> sources,
+  virtual void annotate(std::string_view annotations, const PdfSources &sources,
                         std::ostream &out, const Logger &logger) const = 0;
   /// Write the pages `edits` picks as a new file, see `odr::PdfFile`.
   /// @throws FileEncryptedError while the file still needs a password.
-  virtual void export_pages(std::string_view edits,
-                            std::span<const std::shared_ptr<PdfFile>> sources,
+  virtual void export_pages(std::string_view edits, const PdfSources &sources,
                             std::ostream &out, const Logger &logger) const = 0;
 
   /// Empty without an `/Encrypt` that states `/P`.
