@@ -238,8 +238,9 @@ public:
   insert_paragraph_after(const Paragraph &paragraph) const;
 
   /// A table of @p rows by @p columns before @p paragraph, a paragraph of the
-  /// body: as wide as the page's text, in columns of one width, with plain
-  /// borders, each cell holding one empty paragraph.
+  /// body or of a section or an index in it: as wide as the page's text, in
+  /// columns of one width, with plain borders, each cell holding one empty
+  /// paragraph.
   /// @throws std::invalid_argument for no rows or columns, more than 1000
   /// rows or more than 63 columns.
   /// @throws UnsupportedOperation for a paragraph outside the body, as in a
