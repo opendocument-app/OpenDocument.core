@@ -100,8 +100,8 @@ md and txt save. Anything else throws `UnsupportedOperation`. A csv, md or txt
 saves as UTF-8.
 
 A pdf takes markup annotations through `doc.isAnnotatable()` and
-`doc.annotate(annotations)`. `doc.exportPages(annotations)` writes the pages it
-arranges as a new file.
+`doc.annotate(annotations)`. `doc.exportPages(edits)` takes the same JSON and
+writes the pages it picks as a new file.
 
 Encrypted documents:
 

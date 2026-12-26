@@ -806,11 +806,10 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
   });
 }
 
-- (nullable NSData *)exportPages:(NSString *)annotations
-                           error:(NSError **)error {
+- (nullable NSData *)exportPages:(NSString *)edits error:(NSError **)error {
   return guarded(error, [&]() -> NSData * {
     std::ostringstream out;
-    self.handle.as_pdf_file().export_pages(to_string(annotations), out);
+    self.handle.as_pdf_file().export_pages(to_string(edits), out);
     return to_nsdata(std::move(out).str());
   });
 }

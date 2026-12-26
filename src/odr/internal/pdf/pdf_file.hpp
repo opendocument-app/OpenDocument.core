@@ -34,7 +34,7 @@ public:
 
   void annotate(std::string_view annotations, std::ostream &out,
                 const Logger &logger) const override;
-  void export_pages(std::string_view annotations, std::ostream &out,
+  void export_pages(std::string_view edits, std::ostream &out,
                     const Logger &logger) const override;
 
   [[nodiscard]] std::shared_ptr<ParsedFile>

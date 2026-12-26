@@ -941,13 +941,14 @@ export declare class Document {
   annotate(annotations: string): Uint8Array;
 
   /**
-   * A new pdf, without encryption, of the pages `annotations` arranges, with
-   * its marks. Also works where `isAnnotatable()` is false.
+   * A new pdf, without encryption, of the picked pages with their marks. Also
+   * works where `isAnnotatable()` is false.
    *
-   * @param annotations the payload `annotate` takes; without `pages`, all of
-   *   them.
+   * @param edits the JSON `annotate` takes. Its `pages` lists the pages in
+   *   order, each `{"page": index}` or `{"blank": true}`, optionally with
+   *   `rotate` degrees; without it, all are written.
    */
-  exportPages(annotations: string): Uint8Array;
+  exportPages(edits: string): Uint8Array;
 
   /**
    * A read-only view of a pdf's pages and objects, sharing this session.

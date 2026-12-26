@@ -33,13 +33,15 @@ public final class PdfFile extends DecodedFile {
   }
 
   /**
-   * A new pdf, without encryption, of the pages {@code annotations} arranges, with its marks. Also
-   * works where {@link #isAnnotatable} is false.
+   * A new pdf, without encryption, of the picked pages with their marks. Also works where {@link
+   * #isAnnotatable} is false.
    *
-   * @param annotations the payload {@link #annotate} takes; without {@code pages}, all of them.
+   * @param edits the JSON {@link #annotate} takes. Its {@code pages} lists the pages in order, each
+   *     <code>{"page": index}</code> or <code>{"blank": true}</code>, optionally with {@code
+   *     rotate} degrees; without it, all are written.
    */
-  public byte[] exportPages(String annotations) {
-    return exportPagesNative(handle(), annotations);
+  public byte[] exportPages(String edits) {
+    return exportPagesNative(handle(), edits);
   }
 
   /** Parses the file again, for a read-only view of its pages and objects. */
@@ -61,7 +63,7 @@ public final class PdfFile extends DecodedFile {
 
   private native byte[] annotateNative(long handle, String annotations);
 
-  private native byte[] exportPagesNative(long handle, String annotations);
+  private native byte[] exportPagesNative(long handle, String edits);
 
   private native boolean isAnnotatableNative(long handle);
 

@@ -427,12 +427,12 @@ void PdfFile::annotate(const std::string_view annotations, std::ostream &out,
   });
 }
 
-void PdfFile::export_pages(const std::string_view annotations,
-                           std::ostream &out, const Logger &logger) const {
+void PdfFile::export_pages(const std::string_view edits, std::ostream &out,
+                           const Logger &logger) const {
   if (!is_decodable()) {
     throw FileEncryptedError();
   }
-  with_payload(annotations, [&](const nlohmann::json &json) {
+  with_payload(edits, [&](const nlohmann::json &json) {
     DocumentParser parser = create_parser(logger);
     const std::unique_ptr<Document> document = parser.parse_document();
     const std::vector<Page *> pages = document->collect_pages();

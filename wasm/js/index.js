@@ -315,8 +315,8 @@ export class Document {
   }
 
   // A new pdf's bytes, of the pages the same payload arranges.
-  exportPages(annotations) {
-    return unwrap(this.#core.exportPages(this.#handle, annotations));
+  exportPages(edits) {
+    return unwrap(this.#core.exportPages(this.#handle, edits));
   }
 
   // A read-only view of a pdf's pages and objects. It shares this session:
