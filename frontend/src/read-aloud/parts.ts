@@ -41,6 +41,12 @@ export const LIMIT = 1000;
 
 export const SENTENCE_END = /[.!?…。！？]["'”’»)\]]*\s*$/;
 
+/// `Intl.Segmenter`, which Chrome has from 87 on.
+type SentenceSegmenter = new (
+  locale: undefined,
+  options: { granularity: "sentence" },
+) => { segment(text: string): Iterable<{ index: number }> };
+
 /// Where a part of @p text from @p from ends: all of it where it fits,
 /// else the end of the last sentence that does, else of the last word.
 function partEnd(text: string, from: number) {
@@ -49,8 +55,12 @@ function partEnd(text: string, from: number) {
   }
   const window_ = text.slice(from, from + LIMIT);
   let cut = 0;
-  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
-    const segments = new Intl.Segmenter(undefined, {
+  const Segmenter =
+    typeof Intl === "undefined"
+      ? undefined
+      : (Intl as { Segmenter?: SentenceSegmenter }).Segmenter;
+  if (Segmenter !== undefined) {
+    const segments = new Segmenter(undefined, {
       granularity: "sentence",
     }).segment(window_);
     for (const each of segments) {

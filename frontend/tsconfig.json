@@ -10,7 +10,8 @@
     "target": "es2022",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "lib": ["es2023", "dom", "dom.iterable"],
+    // what chrome 58 has
+    "lib": ["es2017", "dom", "dom.iterable"],
     "types": [],
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,

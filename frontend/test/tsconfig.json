@@ -1,5 +1,8 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": { "types": ["node"] },
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["es2023", "dom", "dom.iterable"]
+  },
   "include": [".", "../page-api.d.ts"]
 }
