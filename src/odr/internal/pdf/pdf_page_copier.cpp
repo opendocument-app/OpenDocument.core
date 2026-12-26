@@ -212,8 +212,17 @@ void PageCopier::write_queued() {
 }
 
 Object PageCopier::resolve(Object object) const {
-  for (int i = 0; i < max_nesting && object.is_reference(); ++i) {
-    object = m_source->read(object.as_reference());
+  try {
+    for (int i = 0; i < max_nesting && object.is_reference(); ++i) {
+      object = m_source->read(object.as_reference());
+    }
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const std::exception &e) {
+    ODR_WARNING(m_source->parser().logger(),
+                "pdf: object " << object.as_reference()
+                               << " is left out: " << e.what());
+    return Object();
   }
   return object;
 }
@@ -368,8 +377,17 @@ Dictionary PageCopier::convert_target(const Dictionary &annotation) {
   return result;
 }
 
-Array PageCopier::copied_layers(const Object &object, const int depth) const {
+Array PageCopier::copied_layers(const Object &object) const {
+  std::set<ObjectReference> lists;
+  return copied_layers(object, 0, lists);
+}
+
+Array PageCopier::copied_layers(const Object &object, const int depth,
+                                std::set<ObjectReference> &lists) const {
   Array result;
+  if (object.is_reference() && !lists.insert(object.as_reference()).second) {
+    return result;
+  }
   const Object entries = resolve(object);
   if (!entries.is_array() || depth > max_nesting) {
     return result;
@@ -388,7 +406,7 @@ Array PageCopier::copied_layers(const Object &object, const int depth) const {
     if (value.is_string()) {
       result.holder().push_back(value); // the label of a list
     } else if (value.is_array()) {
-      Array nested = copied_layers(value, depth + 1);
+      Array nested = copied_layers(entry, depth + 1, lists);
       if (!nested.empty()) {
         result.holder().emplace_back(std::move(nested));
       }
@@ -408,7 +426,7 @@ std::optional<Dictionary> PageCopier::layers() {
   if (!properties.is_dictionary()) {
     return std::nullopt;
   }
-  Array groups = copied_layers(properties.as_dictionary().get("OCGs"), 0);
+  Array groups = copied_layers(properties.as_dictionary().get("OCGs"));
   if (groups.empty()) {
     return std::nullopt;
   }
@@ -418,7 +436,7 @@ std::optional<Dictionary> PageCopier::layers() {
   if (source.is_dictionary()) {
     const Dictionary &from = source.as_dictionary();
     for (const std::string key : {"Order", "ON", "OFF", "RBGroups", "Locked"}) {
-      if (Array kept = copied_layers(from.get(key), 0); !kept.empty()) {
+      if (Array kept = copied_layers(from.get(key)); !kept.empty()) {
         config[key] = Object(std::move(kept));
       }
     }
@@ -437,7 +455,7 @@ std::optional<Dictionary> PageCopier::layers() {
           continue;
         }
         Dictionary usage = application.as_dictionary();
-        Array kept = copied_layers(usage.get("OCGs"), 0);
+        Array kept = copied_layers(usage.get("OCGs"));
         if (kept.empty()) {
           continue;
         }

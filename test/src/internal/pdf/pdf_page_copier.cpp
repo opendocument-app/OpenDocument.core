@@ -9,6 +9,8 @@
 #include <internal/pdf/pdf_test_file_builder.hpp>
 #include <test_util.hpp>
 
+#include <array>
+#include <initializer_list>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -281,6 +283,59 @@ TEST(PdfPageCopier, a_long_chain_of_references_is_left_out) {
   const Reopened reopened(
       exported_pages(builder.build_classic(), R"([{"page": 0}])"));
   EXPECT_FALSE(reopened.pages.at(0)->object.as_dictionary().has_value("Trans"));
+}
+
+TEST(PdfPageCopier, a_part_that_does_not_read_is_left_out) {
+  for (const auto &[catalog, page, trailer] :
+       std::initializer_list<std::array<std::string, 3>>{
+           {"/OCProperties 4 0 R", "", ""},
+           {"/OCProperties << /OCGs 4 0 R >>", "", ""},
+           {"/Names 4 0 R", "", ""},
+           {"/Dests 4 0 R", "", ""},
+           {"/Names << /Dests << /Kids [4 0 R] >> >>", "", ""},
+           {"/OutputIntents 4 0 R", "", ""},
+           {"", "/Annots [4 0 R]", ""},
+           {"", "/Trans 4 0 R", ""},
+           {"", "", "/Info 4 0 R"}}) {
+    PdfFileBuilder builder;
+    builder.object("<< /Type /Catalog /Pages 2 0 R " + catalog + " >>")
+        .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 200] " + page +
+                " >>")
+        .object("<< /A ]")
+        .trailer("/Root 1 0 R " + trailer);
+    SCOPED_TRACE(catalog + page + trailer);
+    EXPECT_EQ(
+        Reopened(exported_pages(builder.build_classic(), R"([{"page": 0}])"))
+            .pages.size(),
+        1);
+  }
+}
+
+TEST(PdfPageCopier, lists_that_share_their_entries_are_walked_once) {
+  constexpr int last = 34;
+  PdfFileBuilder builder;
+  builder
+      .object("<< /Type /Catalog /Pages 2 0 R /Names << /Dests 35 0 R >> "
+              "/OCProperties << /OCGs [4 0 R] /D << /Order 5 0 R >> >> >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 200] "
+              "/Resources << /Properties << /a 4 0 R >> >> >>")
+      .object("<< /Type /OCG /Name (one) >>");
+  for (int id = 5; id < last; ++id) {
+    const std::string next = std::to_string(id + 1) + " 0 R";
+    builder.object("[" + next + " " + next + "]");
+  }
+  builder.object("[4 0 R]");
+  for (int id = last + 1; id < last + 30; ++id) {
+    const std::string next = std::to_string(id + 1) + " 0 R";
+    builder.object("<< /Kids [" + next + " " + next + "] >>");
+  }
+  builder.object("<< /Names [(a) [3 0 R /Fit]] >>").trailer("/Root 1 0 R");
+  const Reopened reopened(
+      exported_pages(builder.build_classic(), R"([{"page": 0}])"));
+  EXPECT_TRUE(reopened.document->catalog->object.as_dictionary().has_key(
+      "OCProperties"));
 }
 
 TEST(PdfPageCopier, a_bad_arrangement_is_refused_before_anything_is_written) {

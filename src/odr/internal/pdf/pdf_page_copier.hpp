@@ -59,6 +59,7 @@ private:
   [[nodiscard]] Dictionary convert(const Dictionary &dictionary);
   void write_queued();
 
+  /// Null for what does not read.
   [[nodiscard]] Object resolve(Object object) const;
   [[nodiscard]] Array copy_annotations(const Object &annotations,
                                        const ObjectReference &page);
@@ -70,7 +71,10 @@ private:
   /// Its `/A` or `/Dest`, where that works without the document around it.
   [[nodiscard]] Dictionary convert_target(const Dictionary &annotation);
   /// The groups of @p object that are copied, in its nesting.
-  [[nodiscard]] Array copied_layers(const Object &object, int depth) const;
+  [[nodiscard]] Array copied_layers(const Object &object) const;
+  /// @p lists are the lists met so far, each walked once.
+  [[nodiscard]] Array copied_layers(const Object &object, int depth,
+                                    std::set<ObjectReference> &lists) const;
 
   ObjectUpdate *m_source{nullptr};
   const Document *m_document{nullptr};

@@ -195,15 +195,13 @@ void pdf::export_pages(ObjectUpdate &update, const Document &document,
   }
   writer.set_object(root, Object(std::move(catalog)));
 
-  std::optional<ObjectReference> info;
-  if (const Object source = update.parser().resolve_object_copy(
-          update.parser().trailer().get("Info"));
-      source.is_dictionary()) {
-    Object copied = copier.copy(source);
-    info = writer.mint_object();
-    writer.set_object(*info, std::move(copied));
+  Object info = copier.copy(update.parser().trailer().get("Info"));
+  if (info.is_dictionary()) {
+    const ObjectReference reference = writer.mint_object();
+    writer.set_object(reference, std::move(info));
+    info = Object(reference);
   }
-  writer.finish(root, info);
+  writer.finish(root, info.as_reference_opt());
 }
 
 } // namespace odr::internal

@@ -9,8 +9,7 @@ full text transform, vector graphics, images, shadings, patterns and
 transparency as inline SVG per page, embedded fonts via `@font-face`,
 non-embedded fonts substituted to CSS stacks. Incremental updates (7.5.6) add
 markup and ink annotations and arrange pages. Pages can be written as a new
-file. There is no native renderer and
-no raster output.
+file. There is no native renderer and no raster output.
 
 ## Design decisions
 
