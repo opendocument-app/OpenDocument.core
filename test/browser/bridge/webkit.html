@@ -54,7 +54,7 @@
         var named = odr.getCapabilities().editing.gestures.slice().sort();
         odr.editing.supports = supports;
         var calls = Object.keys(odr.editing).filter(function (name) {
-          return /^((insert|remove|move|delete)[A-Z]|(format|toggle|shiftIndent|setTool)$)/.test(name);
+          return /^((insert|remove|move|delete)[A-Z]|(format|toggle|shiftIndent|paste|setTool)$)/.test(name);
         }).sort();
         check("every gesture is among them", named.join() === calls.join(), [named, calls]);
       });

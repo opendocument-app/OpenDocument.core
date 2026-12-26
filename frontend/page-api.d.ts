@@ -552,6 +552,10 @@ export interface OdrEditing {
    * goes in the middle. */
   insertTextBox(request?: InsertTextBoxRequest | null): boolean;
 
+  /** Puts the content of a clipboard in place of the selection, as a paste
+   * does. Without `html` it is text alone. Only in a document that is no
+   * spreadsheet. */
+  paste(request: PasteRequest): boolean;
   /** Inserts a picture, on a slide or a drawing page, or in a text at the
    * caret. */
   insertImage(request: InsertImageRequest): boolean;
@@ -608,6 +612,7 @@ export type EditGesture =
   | "format"
   | "toggle"
   | "shiftIndent"
+  | "paste"
   | "insertTextBox"
   | "insertImage"
   | "setTool"
@@ -804,6 +809,14 @@ export interface InsertTextBoxRequest {
   y?: string;
   width?: string;
   height?: string;
+}
+
+export interface PasteRequest {
+  /** Its lines become paragraphs. */
+  text: string;
+  /** The same with its formatting. A text document takes tables and pictures
+   * too, but no picture that is only a web address: nothing is loaded. */
+  html?: string;
 }
 
 export interface InsertImageRequest {

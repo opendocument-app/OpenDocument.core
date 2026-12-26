@@ -24,6 +24,7 @@ serve(
         "stream.html",
         "lists.html",
         "objects.html",
+        "paste.html",
         "hidden.html",
         "concurrent.html",
         "presence.html",

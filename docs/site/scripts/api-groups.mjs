@@ -45,7 +45,7 @@ const inPage = [
     "Working together",
   ],
   [
-    /^(OdrEditing|Edit|Format|Toggle|SelectionStyle|TextPlacement|Alignment|List|SheetOptions|Drawing|Pen|CellsStale|ElementId)|^(Insert|Remove|Move).*Request$/,
+    /^(OdrEditing|Edit|Format|Toggle|SelectionStyle|TextPlacement|Alignment|List|SheetOptions|Drawing|Pen|CellsStale|ElementId|PasteRequest)|^(Insert|Remove|Move).*Request$/,
     "Editing",
   ],
   [/^(OdrSheet|CellPosition|PinnedCell)$/, "Sheets"],

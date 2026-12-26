@@ -148,6 +148,7 @@ const calls: Call[] = [
   "editing.removeSlide",
   "editing.moveSlide",
   "editing.insertTextBox",
+  "editing.paste",
   "editing.insertImage",
   "editing.setTool",
   "editing.getTool",

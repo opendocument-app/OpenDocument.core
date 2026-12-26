@@ -1,0 +1,399 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: pasting with formatting</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body
+    class="odr-body"
+    data-odr-editable="true"
+    data-odr-keyboard="navigation shortcuts"
+  >
+    <div class="odr-text-flow" id="flow"></div>
+    <div class="odr-pages" id="pages"></div>
+
+    <script>
+      // there before the editor, which looks for something to edit as it loads
+      const source =
+        '<x-p style="display:block;" data-odr-id="1"><x-s data-odr-id="2">one two</x-s><wbr></x-p>' +
+        '<x-p style="display:block;text-align:center;" data-odr-id="3"><br></x-p>' +
+        '<x-p style="display:block;" data-odr-id="4"><x-s style="font-weight:bold;color:#ff0000;" data-odr-id="5">loud</x-s><wbr></x-p>' +
+        '<table data-odr-id="6"><tr><td><x-p style="display:block;" data-odr-id="7"><br></x-p></td></tr></table>' +
+        '<x-p style="display:block;" data-odr-id="8"><br></x-p>';
+      const slide =
+        '<div class="odr-page-outer" style="position:relative;width:28cm;height:15cm;" data-odr-page="20">' +
+        '<div class="odr-text-frame" style="position:absolute;left:2cm;top:2cm;width:20cm;height:9cm;" data-odr-id="21">' +
+        '<x-p style="display:block;" data-odr-id="22"><br></x-p></div></div>';
+      document.getElementById("flow").innerHTML = source;
+    </script>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document-editor.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      const flow = document.getElementById("flow");
+      const pages = document.getElementById("pages");
+      let refusals = [];
+      odr.onEditRefused = (event) => refusals.push(event.reason);
+
+      function reset(withSlide) {
+        odr.editing.disable();
+        flow.innerHTML = withSlide ? "" : source;
+        pages.innerHTML = withSlide ? slide : "";
+        odr.editing.committed();
+        odr.editing.enable();
+        refusals = [];
+      }
+      const byId = (id) => document.querySelector(`[data-odr-id="${id}"]`);
+      const ops = () => JSON.parse(odr.editing.getOperations()).ops;
+      function put(id, offset, end) {
+        const element = byId(id);
+        const node = element.firstChild;
+        const text = node !== null && node.nodeType === 3 ? node : element;
+        getSelection().setBaseAndExtent(text, offset, text, end ?? offset);
+      }
+      function paste(html, text) {
+        const data = new DataTransfer();
+        data.setData("text/plain", text ?? "plain");
+        if (html) {
+          data.setData("text/html", html);
+        }
+        const event = new InputEvent("beforeinput", {
+          inputType: "insertFromPaste",
+          dataTransfer: data,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+      /// Each paragraph as its text, a `/` per line break and a `#` per
+      /// picture, after `*` or `1` for its list and a `>` per level.
+      function shape(root) {
+        return Array.from(root.children)
+          .map((block) => {
+            if (block.tagName === "TABLE") {
+              return Array.from(
+                block.rows,
+                (row) =>
+                  "[" + Array.from(row.cells, (cell) => shape(cell)).join(",") + "]"
+              ).join("");
+            }
+            if (block.tagName !== "X-P") {
+              return shape(block);
+            }
+            const item = block.parentElement.closest(".odr-list-item");
+            let mark = "";
+            if (item !== null) {
+              const count = JSON.parse(item.dataset.odrCount);
+              mark = ">".repeat(count.level) + (count.format === "bullet" ? "*" : "1");
+            }
+            const copy = block.cloneNode(true);
+            copy.querySelectorAll(".odr-list-marker").forEach((each) => each.remove());
+            copy.querySelectorAll("br[data-odr-id]").forEach((each) => each.replaceWith("/"));
+            copy.querySelectorAll("img").forEach((each) => each.replaceWith("#"));
+            return mark + copy.textContent;
+          })
+          .join("|");
+      }
+      const run = (text) =>
+        Array.from(document.querySelectorAll("x-s[data-odr-id]")).find(
+          (each) => each.textContent === text
+        );
+      const look = (text) => getComputedStyle(run(text));
+      const undone = () => {
+        const before = flow.innerHTML;
+        const did = odr.editing.undo() && !odr.editing.undo();
+        const back = shape(flow) === "one two||loud|[]|";
+        return did && back && odr.editing.redo() && flow.innerHTML === before;
+      };
+
+      // ------------------------------------------------------- one paragraph
+      reset();
+      put(2, 4);
+      check(
+        "a styled word is taken",
+        paste(
+          '<html><body>\n<!--StartFragment--><meta charset="utf-8"><b>big </b><i style="color:#00f">blue </i><!--EndFragment-->\n</body></html>'
+        )
+      );
+      check("where the caret was", shape(flow) === "one big blue two||loud|[]|", shape(flow));
+      check(
+        "in its style",
+        look("big ").fontWeight >= 600 &&
+          look("blue ").fontStyle === "italic" &&
+          look("blue ").color === "rgb(0, 0, 255)" &&
+          look("two").fontWeight < 600 &&
+          look("one ").fontWeight < 600
+      );
+      check("and undo takes it back at once", undone());
+
+      reset();
+      put(5, 2);
+      paste("<p>soft</p>");
+      check(
+        "plain text stays so in bold and coloured text",
+        look("soft").fontWeight < 600 && look("soft").color !== "rgb(255, 0, 0)" &&
+          look("lo").fontWeight >= 600 && look("ud").color === "rgb(255, 0, 0)"
+      );
+
+      reset();
+      put(2, 0, 3);
+      paste("<div>1</div>");
+      check("a selection goes", shape(flow).startsWith("1 two|"), shape(flow));
+
+      reset();
+      put(2, 3);
+      paste("", "a\nb");
+      check("text alone is pasted as before", shape(flow).startsWith("onea|b two|"), shape(flow));
+
+      reset();
+      put(2, 3);
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "V", ctrlKey: true, shiftKey: true, bubbles: true })
+      );
+      paste("<b>X</b>", "x");
+      check("so it is with Shift", shape(flow).startsWith("onex two|") && ops().length === 1, ops());
+
+      reset();
+      put(2, 3);
+      check(
+        "a form that hides its own style is pasted as text",
+        paste('<form><b>x</b><input name="style"></form>', "x") && shape(flow).startsWith("onex two|") && ops().length === 1,
+        ops()
+      );
+
+      reset();
+      put(2, 3);
+      paste("<pre>a&#12;b&#xFFFE;c</pre>");
+      check("no character a file cannot hold", shape(flow).startsWith("onea bc two|"), shape(flow));
+
+      // ---------------------------------------------------- several of them
+      reset();
+      put(2, 4);
+      paste('<p style="text-align:right">a</p><p style="text-align:right">b</p><p>c</p>');
+      check("paragraphs split the one of the caret", shape(flow).startsWith("one a|b|ctwo|"), shape(flow));
+      const aligned = Array.from(flow.children, (each) => getComputedStyle(each).textAlign);
+      check(
+        "only the ones between take their own alignment",
+        aligned[0] !== "right" && aligned[1] === "right" && aligned[2] !== "right",
+        aligned
+      );
+      check("undone at once", undone());
+
+      reset();
+      put(3, 0);
+      paste('<p align="left">left</p><p style="text-align:justify">even</p><p><br></p><p>x<br>y</p>');
+      check(
+        "an empty paragraph takes the first whole",
+        shape(flow) === "one two|left|even||x/y|loud|[]|" &&
+          getComputedStyle(flow.children[1]).textAlign === "left" &&
+          getComputedStyle(flow.children[2]).textAlign === "justify",
+        shape(flow)
+      );
+
+      // ------------------------------------------------------------ sources
+      const word =
+        '<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><style><!--\n' +
+        "@font-face {font-family:Calibri; panose-1:2 15 5 2 2 2 4 3 2 4;}\n" +
+        'p.MsoNormal, li.MsoNormal {margin:0cm; font-size:11.0pt; font-family:"Calibri",sans-serif;}\n' +
+        "h1 {font-size:16.0pt; font-family:\"Calibri Light\",sans-serif; color:#2F5496; font-weight:normal;}\n" +
+        "@list l0:level1 {mso-level-text:\\F0B7; font-family:Symbol;}\n--></style></head><body lang=EN>" +
+        "<!--StartFragment--><h1>Title<o:p></o:p></h1>" +
+        "<p class=MsoNormal>Some <b>bold</b>\ntext<span style='mso-tab-count:1'>&nbsp;&nbsp; </span>tab<o:p></o:p></p>" +
+        "<p class=MsoNormal><o:p>&nbsp;</o:p></p>" +
+        "<p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]>" +
+        "<span style='font-family:Symbol;mso-list:Ignore'>·<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span><![endif]>dot<o:p></o:p></p>" +
+        "<p class=MsoListParagraphCxSpLast style='mso-list:l1 level2 lfo1'><span style='mso-list:Ignore'>o<span>&nbsp; </span></span>deeper</p>" +
+        "<p class=MsoListParagraph style='mso-list:l2 level1 lfo2'><span style='mso-list:Ignore'>1.<span>&nbsp; </span></span>first</p>" +
+        "<!--EndFragment--></body></html>";
+      reset();
+      put(8, 0);
+      paste(word);
+      check(
+        "Word: headings, tabs, empty paragraphs and lists",
+        shape(flow) === "one two||loud|[]|Title|Some bold text\ttab||*dot|>*deeper|1first",
+        shape(flow)
+      );
+      check(
+        "Word: the styles of its sheet",
+        look("Title").fontSize === `${(16 * 4) / 3}px`.slice(0, look("Title").fontSize.length - 2) + "px" &&
+          look("Title").color === "rgb(47, 84, 150)" &&
+          look("bold").fontFamily.includes("Calibri"),
+        [look("Title").fontSize, look("bold").fontFamily]
+      );
+      check("Word: undone at once", undone());
+
+      reset();
+      put(8, 0);
+      paste(
+        '<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1">' +
+          '<p dir="ltr" style="line-height:1.38;"><span style="font-size:11pt;font-family:Arial,sans-serif;color:#000000;background-color:transparent;font-weight:700;white-space:pre-wrap;">Bold  and</span>' +
+          '<a href="https://a.b" style="text-decoration:none;"><span style="font-size:11pt;color:#1155cc;text-decoration:underline;white-space:pre-wrap;">link</span></a></p><br>' +
+          '<ol style="margin-top:0"><li dir="ltr" style="list-style-type:decimal;" aria-level="1"><p role="presentation"><span>1a</span></p></li>' +
+          '<ol><li style="list-style-type:lower-alpha;" aria-level="2"><p><span>2a</span></p></li></ol></ol></b>'
+      );
+      check(
+        "Google Docs: spaces, an empty line and nested lists",
+        shape(flow).endsWith("|Bold  andlink||11a|>12a"),
+        shape(flow)
+      );
+      check(
+        "a link is text",
+        flow.querySelector("a") === null &&
+          !look("link").textDecorationLine.includes("underline") &&
+          look("link").color !== "rgb(17, 85, 204)"
+      );
+
+      reset();
+      put(8, 0);
+      paste(
+        '<html><head><style type="text/css">p { line-height: 115%; background: transparent }</style></head><body dir="ltr">' +
+          '<p align="center" style="line-height:100%">\n<font face="Liberation Serif"><font size="4" style="font-size: 14pt"><u>Mid</u></font></font> H<sub>2</sub>O</p>\n' +
+          "<ul>\n<li><p>i</p></li>\n<ul>\n<li><p>ii</p><p>more</p></li>\n</ul>\n</ul>\n</body></html>"
+      );
+      check("LibreOffice: lists", shape(flow).endsWith("|Mid H2O|*i|>*ii/more"), shape(flow));
+      check(
+        "LibreOffice: old markup",
+        look("Mid").fontFamily.includes("Liberation Serif") &&
+          Math.abs(parseFloat(look("Mid").fontSize) - 18.67) < 0.1 &&
+          look("Mid").textDecorationLine.includes("underline") &&
+          look("2").verticalAlign === "sub" &&
+          !ops().some((op) => op.id === run("2").dataset.odrId && op.style?.size) &&
+          getComputedStyle(run("Mid").closest("x-p")).textAlign === "center"
+      );
+
+      reset();
+      put(8, 0);
+      paste(
+        '<x-p style="display:block;white-space:normal"><x-s style="white-space-collapse:preserve">a  b</x-s><wbr></x-p>' +
+          '<div class="odr-list"><div class="odr-list-item"><div class="odr-list"><div class="odr-list-item" data-odr-count=\'{"format":"decimal"}\'>' +
+          '<x-p style="display:block"><x-s class="odr-list-marker">1.</x-s><x-s>i</x-s><wbr></x-p></div></div></div></div>'
+      );
+      check("a page of ours: spaces and lists", shape(flow).endsWith("|a  b|1i"), shape(flow));
+
+      // ------------------------------------------------------------- tables
+      const cells =
+        "<table><thead><tr><th>h</th><th colspan=2>wide</th></tr></thead>" +
+        "<tbody><tr><td rowspan=2>tall</td><td>a<br>b</td><td><ul><li>x</li></ul></td></tr>" +
+        "<tr><td><table><tr><td>in</td><td>ner</td></tr></table></td><td></td></tr></tbody></table>";
+      reset();
+      put(2, 4);
+      paste(`<p>t</p>${cells}<p>end</p>`);
+      check(
+        "a table goes in, its merged cells split",
+        shape(flow).startsWith("one t|[h,wide,][tall,a/b,*x][,in\tner,]|endtwo|"),
+        shape(flow)
+      );
+      check("a head is bold", look("h").fontWeight >= 600);
+      check("undone at once", undone());
+      reset();
+      put(7, 0);
+      paste(cells);
+      check(
+        "in a table it is rows of text",
+        shape(byId(6).rows[0].cells[0]) === "h\twide\t|tall\ta/b\tx|\tin\tner\t",
+        shape(byId(6).rows[0].cells[0])
+      );
+      reset();
+      put(2, 3);
+      paste("<table><tr><td>one cell</td></tr></table>");
+      check("one cell is its text", shape(flow).startsWith("oneone cell two|"), shape(flow));
+
+      reset();
+      put(8, 0);
+      paste(
+        `<table>${`<tr>${"<td colspan=1000 rowspan=60000>x</td>".repeat(200)}</tr>`.repeat(50)}</table>`
+      );
+      check(
+        "one of more columns than a file takes is text",
+        flow.querySelectorAll("table").length === 1 && flow.querySelectorAll("x-p").length === 54,
+        flow.querySelectorAll("x-p").length
+      );
+
+      // ----------------------------------------------------------- pictures
+      const gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+      const asked = [];
+      new PerformanceObserver((list) =>
+        list.getEntries().forEach((each) => asked.push(each.name))
+      ).observe({ entryTypes: ["resource"] });
+      reset();
+      put(2, 4);
+      window.ran = false;
+      paste(
+        "<style>@import url(/no-1.css); b{background:u\\72l(/no-2.png)} b{background:image-set('/no-3.png' 1x)}</style>" +
+          `<b onclick="ran=true" style="background-image:url(/no-4.png)">p</b><img src="${gif}" width="40" height="20">` +
+          '<img src="/no-5.png" onerror="ran=true"><svg onload="ran=true"><image href="/no-6.png"/></svg>' +
+          '<script>ran=true<\/script><iframe src="/no-7.html"></iframe><video poster="/no-8.png"></video>'
+      );
+      const image = flow.querySelector("img");
+      check("a picture in the clipboard goes in", shape(flow).startsWith("one p#two|"), shape(flow));
+      check(
+        "in its size",
+        image && Math.abs(image.parentNode.offsetWidth - 40) < 1 && Math.abs(image.parentNode.offsetHeight - 20) < 1
+      );
+      reset();
+      put(2, 3);
+      paste(`<img src="${gif}" width="4000" height="2000">`);
+      const wide = flow.querySelector("img").parentNode;
+      check(
+        "a wide one fits the text",
+        wide.offsetWidth <= flow.offsetWidth + 1 && Math.abs(wide.offsetWidth / wide.offsetHeight - 2) < 0.05
+      );
+      reset();
+      put(2, 3);
+      check("only an address is refused", paste('<img src="https://a.b/c.png">', "") && refusals.join() === "unsupportedEdit", refusals);
+      check("and changes nothing", ops().length === 0);
+
+      // ------------------------------------------------------ where it goes
+      reset(true);
+      put(22, 0);
+      paste(`<p><b>s</b></p><ul><li>i</li></ul><img src="${gif}">${cells}`);
+      check(
+        "on a slide text and lists go in, a table as rows, no picture",
+        shape(byId(21)) === "s|*i|h\twide\t|tall\ta/b\tx|\tin\tner\t",
+        shape(byId(21))
+      );
+
+      reset();
+      document.body.setAttribute("data-odr-formats", "bold list level");
+      document.body.setAttribute("data-odr-inserts", "");
+      put(8, 0);
+      paste(`<p align=center style="color:red"><b>b</b></p><ol><li>i</li></ol>${cells}<img src="${gif}">`);
+      check(
+        "a file takes what it can hold",
+        ops().every((op) => op.op !== "insertTable" && op.op !== "insertImage" && !(op.style && (op.style.color || op.style.align))) &&
+          look("b").fontWeight >= 600,
+        ops()
+      );
+      document.body.removeAttribute("data-odr-formats");
+      document.body.removeAttribute("data-odr-inserts");
+
+      reset();
+      document.body.setAttribute("data-odr-editing-scope", "paragraph");
+      put(2, 3);
+      paste("<b>x</b>", "x");
+      check("in one paragraph it is text", shape(flow).startsWith("onex two") && ops().length === 1, ops());
+      paste("<p>x</p><p>y</p>", "x\ny");
+      check("and several lines are refused", refusals.join() === "outOfScope", refusals);
+      document.body.removeAttribute("data-odr-editing-scope");
+
+      // ----------------------------------------------------------- the call
+      reset();
+      put(2, 3);
+      check("a host may paste", odr.editing.supports("paste") && odr.editing.paste({ text: "x", html: "<b>X</b>" }));
+      check("with its formatting", look("X").fontWeight >= 600);
+      check("or text alone", odr.editing.paste({ text: "y\nz" }) && shape(flow).startsWith("oneXy|z two|"), shape(flow));
+      check("each its own step", odr.editing.undo() && shape(flow).startsWith("oneX two|"));
+      check("not without text", !odr.editing.paste({}) && refusals.join() === "unsupportedEdit", refusals);
+
+      setTimeout(() => {
+        check("nothing pasted ran or was loaded", !window.ran && asked.every((each) => !each.includes("no-")), asked);
+      }, 300);
+    </script>
+  </body>
+</html>

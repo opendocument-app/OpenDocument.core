@@ -3,7 +3,6 @@
 import { gapOf, holdsContent, isCollapsed } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import { extending } from "./deleting.ts";
-import { followsField, precedesField } from "./edits.ts";
 import { aligning, toggling } from "./format.ts";
 import { isBare, listOf } from "./lists.ts";
 import { runsOf } from "./model.ts";
@@ -44,6 +43,16 @@ export class Input extends Part<TextEditor> {
     deleteHardLineBackward: empty,
     deleteHardLineForward: empty,
     deleteEntireSoftLine: empty,
+  };
+
+  // whether the key pressed last pastes text alone
+  private plainPaste = false;
+
+  private readonly onKey = (event: KeyboardEvent) => {
+    this.plainPaste =
+      event.shiftKey &&
+      (event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === "v";
   };
 
   private readonly onBeforeInput = (event: InputEvent) => {
@@ -193,23 +202,18 @@ export class Input extends Part<TextEditor> {
     }
 
     if (type === "insertFromPaste") {
-      const pasted = event.dataTransfer
-        ? event.dataTransfer.getData("text/plain")
-        : null;
-      if (pasted === null) {
-        this.model.refuse(event, "unsupportedEdit", at);
-        return;
-      }
-      // several lines open paragraphs
-      if (
-        this.model.outOfScope(at) ||
-        (this.api.editing.scope() === "paragraph" && /[\r\n]/.test(pasted))
-      ) {
-        this.model.refuse(event, "outOfScope", at);
-        return;
-      }
-      if (!this.paste(at, pasted)) {
-        this.model.refuse(event, "range", at);
+      const data = event.dataTransfer;
+      const plain = this.plainPaste;
+      this.plainPaste = false;
+      const refused =
+        data === null
+          ? "unsupportedEdit"
+          : this.owner.pasting.paste(at, {
+              text: data.getData("text/plain"),
+              html: plain ? "" : data.getData("text/html"),
+            });
+      if (refused !== null) {
+        this.model.refuse(event, refused, at);
         return;
       }
       event.preventDefault();
@@ -320,37 +324,6 @@ export class Input extends Part<TextEditor> {
     return this.owner.marks.applyPending(caret, typed);
   }
 
-  /// A paste is its lines: the first replaces the selection, each one after
-  /// it opens a paragraph.
-  private paste(at: Span, pasted: string) {
-    const lines = pasted.split(/\r\n|\r|\n/);
-    // refused before anything changes
-    if (
-      lines.length > 1 &&
-      ((lines[0] === "" && followsField(at.start)) ||
-        // the first split puts the field at the head of the next line
-        (lines.slice(1, -1).includes("") && precedesField(at.end)))
-    ) {
-      return false;
-    }
-    let caret = this.edits.replaceRange(at, lines[0]);
-    if (caret === null) {
-      return false;
-    }
-    for (let i = 1; i < lines.length; ++i) {
-      caret = this.edits.splitAt({ start: caret, end: caret });
-      if (caret !== null && lines[i] !== "") {
-        caret = this.edits.replaceRange({ start: caret, end: caret }, lines[i]);
-      }
-      if (caret === null) {
-        // the lines before this one stand; a host replays onto a fresh decode
-        return false;
-      }
-    }
-    this.edits.restore(caret);
-    return true;
-  }
-
   listenToInput() {
     if (this.parts.documentView) {
       this.parts.documentView.finishComposition =
@@ -372,5 +345,6 @@ export class Input extends Part<TextEditor> {
       this.owner.composition.onCompositionEnd,
     );
     this.context.listen(this.model.root, "beforeinput", this.onBeforeInput);
+    this.context.listenToKeys(this.onKey);
   }
 }
