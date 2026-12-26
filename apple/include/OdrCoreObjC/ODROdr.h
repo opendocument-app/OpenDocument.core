@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 
 #import <OdrCoreObjC/ODRFile.h>
+#import <OdrCoreObjC/ODRPdf.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -86,6 +87,11 @@ NS_SWIFT_NAME(Odr)
     NS_SWIFT_NAME(string(fileCategory:));
 + (NSString *)stringForDocumentType:(ODRDocumentType)type
     NS_SWIFT_NAME(string(documentType:));
+
+/// A new pdf, without encryption, of `pages` in order. They may be of several
+/// documents. The document information is that of the first page's document.
++ (nullable NSData *)writePdf:(NSArray<ODRPdfPageEdit *> *)pages
+                        error:(NSError **)error NS_SWIFT_NAME(writePdf(_:));
 
 - (instancetype)init NS_UNAVAILABLE;
 + (instancetype)new NS_UNAVAILABLE;

@@ -26,6 +26,29 @@ public final class Odr {
   /** Whether the native library was built with the HTTP server. */
   public static native boolean hasHttpServer();
 
+  /**
+   * A new pdf, without encryption, of {@code pages} in order. They may be of several documents. The
+   * document information is that of the first page's document. Mirrors {@code odr::write_pdf}.
+   */
+  public static byte[] writePdf(List<PdfPageEdit> pages) {
+    long[] handles = new long[pages.size()];
+    int[] rotations = new int[handles.length];
+    for (int i = 0; i < handles.length; i++) {
+      PdfPageEdit edit = pages.get(i);
+      handles[i] = edit.page() == null ? 0 : edit.page().handle();
+      rotations[i] = edit.rotation();
+    }
+    try {
+      return writePdfNative(handles, rotations);
+    } finally {
+      for (PdfPageEdit edit : pages) {
+        if (edit.page() != null) {
+          edit.page().keepAlive();
+        }
+      }
+    }
+  }
+
   /** Every file type this library knows about. */
   public static List<FileType> allFileTypes() {
     List<FileType> result = new ArrayList<>();
@@ -164,6 +187,8 @@ public final class Odr {
   private static native int documentTypeByFileTypeNative(int type);
 
   private static native String fileTypeToStringNative(int type);
+
+  private static native byte[] writePdfNative(long[] pages, int[] rotations);
 
   private static native String fileCategoryToStringNative(int category);
 

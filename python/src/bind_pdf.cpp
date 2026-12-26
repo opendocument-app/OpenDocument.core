@@ -7,6 +7,7 @@
 
 #include <iterator>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -277,4 +278,36 @@ void odr_python::bind_pdf(py::module_ &m) {
       .def("catalog", &odr::PdfDocument::catalog)
       .def("object", &odr::PdfDocument::object, py::arg("reference"),
            "A null object for a free or absent reference.");
+
+  py::class_<odr::PdfPageEdit>(m, "PdfPageEdit", "A page for `write_pdf`.")
+      .def_static("of", &odr::PdfPageEdit::of, py::arg("page"))
+      .def_static("blank", &odr::PdfPageEdit::blank,
+                  "In the size and rotation of the page before it, or of the "
+                  "first that is not blank.")
+      .def("rotated", &odr::PdfPageEdit::rotated, py::arg("degrees"),
+           "Turned clockwise by `degrees` more, a multiple of 90.")
+      .def(
+          "page",
+          [](const odr::PdfPageEdit &edit) -> std::optional<odr::PdfPage> {
+            return edit.is_blank() ? std::nullopt : std::optional(edit.page());
+          },
+          "`None` for a blank page.")
+      .def("rotation", &odr::PdfPageEdit::rotation);
+
+  m.def(
+      "write_pdf",
+      [](const std::vector<odr::PdfPageEdit> &pages) {
+        std::ostringstream out;
+        {
+          // scoped rather than a `call_guard`: the `py::bytes` below needs the
+          // GIL back
+          const py::gil_scoped_release release;
+          odr::write_pdf(pages, out);
+        }
+        return py::bytes(std::move(out).str());
+      },
+      py::arg("pages"),
+      "Return a new pdf, without encryption, of `pages` in order. They may be "
+      "of several documents. The document information is that of the first "
+      "page's document.");
 }

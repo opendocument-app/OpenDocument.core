@@ -76,6 +76,11 @@ ODR_SAME_ENUM(ODRPdfPathSegmentTypeCubic, odr::PdfPathSegmentType::cubic);
 
 @interface ODRPdfPage ()
 + (instancetype)pageWithHandle:(odr::PdfPage)handle;
+- (const odr::PdfPage &)handle;
+@end
+
+@interface ODRPdfPageEdit ()
++ (instancetype)editWithHandle:(odr::PdfPageEdit)handle;
 @end
 
 namespace {
@@ -644,6 +649,10 @@ NSArray<ODRPdfContent *> *wrap_contents(std::vector<odr::PdfContent> content) {
   return result;
 }
 
+- (const odr::PdfPage &)handle {
+  return *_handle;
+}
+
 - (BOOL)isEqual:(id)other {
   return [other isKindOfClass:[ODRPdfPage class]] &&
          *_handle == *static_cast<ODRPdfPage *>(other)->_handle;
@@ -771,6 +780,45 @@ NSArray<ODRPdfContent *> *wrap_contents(std::vector<odr::PdfContent> content) {
         objectWithHandle:_handle->object(odr::PdfObjectReference(
                              reference.objectId, reference.generation))];
   });
+}
+
+@end
+
+#pragma mark - ODRPdfPageEdit
+
+@implementation ODRPdfPageEdit {
+  std::optional<odr::PdfPageEdit> _handle;
+}
+
++ (instancetype)editWithHandle:(odr::PdfPageEdit)handle {
+  ODRPdfPageEdit *const result = [[ODRPdfPageEdit alloc] init];
+  result->_handle = std::move(handle);
+  return result;
+}
+
++ (instancetype)editWithPage:(ODRPdfPage *)page {
+  return [ODRPdfPageEdit editWithHandle:odr::PdfPageEdit::of(page.handle)];
+}
+
++ (instancetype)blank {
+  return [ODRPdfPageEdit editWithHandle:odr::PdfPageEdit::blank()];
+}
+
+- (const odr::PdfPageEdit &)handle {
+  return *_handle;
+}
+
+- (instancetype)rotated:(int32_t)degrees {
+  return [ODRPdfPageEdit editWithHandle:_handle->rotated(degrees)];
+}
+
+- (nullable ODRPdfPage *)page {
+  return _handle->is_blank() ? nil
+                             : [ODRPdfPage pageWithHandle:_handle->page()];
+}
+
+- (int32_t)rotation {
+  return _handle->rotation();
 }
 
 @end

@@ -6,7 +6,9 @@
 #include <emscripten/bind.h>
 
 #include <cstdint>
+#include <sstream>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -352,6 +354,26 @@ val pdf_annotation_object(const Handle handle, const double page,
       [&] { return ok(to_val(annotation_of(handle, page, index).object())); });
 }
 
+/// Each of @p pages is `{handle, index, rotation}`, a blank one without the
+/// first two.
+val write_pdf(const val &pages) {
+  return guarded([&] {
+    std::vector<PdfPageEdit> edits;
+    for (const val &page : emscripten::vecFromJSArray<val>(pages)) {
+      const PdfPageEdit edit =
+          page["handle"].isUndefined()
+              ? PdfPageEdit::blank()
+              : PdfPageEdit::of(page_of(page["handle"].as<Handle>(),
+                                        page["index"].as<double>()));
+      edits.push_back(edit.rotated(
+          checked_integer<std::int32_t>(page["rotation"].as<double>())));
+    }
+    std::ostringstream out;
+    odr::write_pdf(edits, out);
+    return ok(to_uint8_array(std::move(out).str()));
+  });
+}
+
 } // namespace
 
 } // namespace odr::wasm
@@ -371,4 +393,5 @@ EMSCRIPTEN_BINDINGS(odr_pdf) {
                        &odr::wasm::pdf_annotation_content);
   emscripten::function("pdfAnnotationObject",
                        &odr::wasm::pdf_annotation_object);
+  emscripten::function("writePdf", &odr::wasm::write_pdf);
 }

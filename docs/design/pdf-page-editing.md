@@ -63,9 +63,10 @@ reply cannot be on two pages.
 
 A slot with `source` is a page of another file, by a name the host picks in
 `insertPages` and passes the file under to `annotate` or `export_pages`. A name
-and not an index, so that the two calls need not agree on an order. `PageCopier` brings it, as in a new file. Its
-layers are added to the catalog, each named under `/ON` or `/OFF`, since the
-two files may differ in `/BaseState`.
+and not an index, so that the two calls need not agree on an order.
+`PageCopier` brings it, as in a new file. Its layers are added to the catalog,
+each named under `/ON` or `/OFF`, since the two files may differ in
+`/BaseState`.
 
 The view shows both before the save:
 
@@ -75,6 +76,16 @@ The view shows both before the save:
 - A page of another file comes from the fragment core renders of that file. It
   keeps its scoped styles, so its `name_suffix` has to differ from that of any
   other view. Links into its document go.
+
+### 6. Two ways to name a page
+
+The JSON is for what comes out of a browser, which cannot hold a page: it names
+the page by index, and another file by the name the host picked. A host that has
+the documents open names pages by their `PdfPage` handles in `write_pdf`, where
+there is no index or name to get wrong. Both end in the same writer.
+
+`write_pdf` takes no marks, as those come from the browser, and has no page of
+its "own" document: the first page's document gives the document information.
 
 ## API
 

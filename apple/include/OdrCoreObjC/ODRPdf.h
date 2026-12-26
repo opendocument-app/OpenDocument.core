@@ -346,4 +346,21 @@ NS_SWIFT_NAME(PdfDocument)
 + (instancetype)new NS_UNAVAILABLE;
 @end
 
+/// A page for `Odr.writePdf` to write — `odr::PdfPageEdit`.
+NS_SWIFT_NAME(PdfPageEdit)
+@interface ODRPdfPageEdit : NSObject
++ (instancetype)editWithPage:(ODRPdfPage *)page NS_SWIFT_NAME(of(_:));
+/// In the size and rotation of the page before it, or of the first that is not
+/// blank.
++ (instancetype)blank;
+/// Turned clockwise by `degrees` more, a multiple of 90.
+- (instancetype)rotated:(int32_t)degrees;
+/// `nil` for a blank page.
+@property(nonatomic, readonly, nullable) ODRPdfPage *page;
+/// What is added to the rotation of the page, less than a full turn.
+@property(nonatomic, readonly) int32_t rotation;
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+@end
+
 NS_ASSUME_NONNULL_END
