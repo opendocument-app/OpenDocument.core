@@ -254,6 +254,10 @@ what is unstated, which keeps the style of the place.
   `odr-list-item`. Further paragraphs of one item are lines of it.
 - A merged cell fills its first cell. Where no table can go, a row is a
   paragraph with tabs. Borders, widths and cell colours are dropped.
+- The fill of a block or a cell is dropped too, but light text on a dark one
+  takes it as its highlight: code of a dark editor could not be read without.
+  So does text that contrasts more with its fill than with a white page. A
+  translucent fill counts as what it shows.
 - A link is its text. A picture has to be in the clipboard, as a `data:` address.
   A slide takes none in its text.
 

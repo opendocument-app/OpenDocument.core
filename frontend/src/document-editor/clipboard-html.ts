@@ -8,7 +8,7 @@ import { isOrdered } from "./numbering.ts";
 import { IMAGE_DATA_LIMIT, IMAGE_TYPES } from "./pictures.ts";
 import type { Picture } from "./pictures.ts";
 import type { TextStyle } from "./styles.ts";
-import { centimetres, hexOf, storable } from "./values.ts";
+import { centimetres, hexOf, hexOver, luminance, storable } from "./values.ts";
 
 export type PastedInline =
   | { kind: "text"; text: string; style: TextStyle }
@@ -155,6 +155,8 @@ interface Around {
   /// for being that.
   size: string | null;
   highlight: string | null;
+  /// What shows behind it, null for the page.
+  fill: string | null;
   link: boolean;
   item: Item | null;
 }
@@ -165,9 +167,35 @@ const NOTHING_AROUND: Around = {
   position: "normal",
   size: null,
   highlight: null,
+  fill: null,
   link: false,
   item: null,
 };
+
+/// White text on a fill at most this light reads better than black.
+const DARK = 0.18;
+
+const PAGE = "#ffffff";
+
+/// What shows behind the text of @p element, null for the page.
+function fillOf(element: Element): string | null {
+  const parent = element.parentElement;
+  const under = parent === null ? null : fillOf(parent);
+  const own = getComputedStyle(element).backgroundColor;
+  return hexOver(own, under ?? PAGE) ?? under;
+}
+
+/// Whether text of @p color needs @p fill behind it. A paragraph takes none,
+/// and light text cannot be read without.
+function needsFill(color: string, fill: string) {
+  const text = luminance(color);
+  const behind = luminance(fill);
+  // or the contrast, as WCAG counts it, is higher there than on the page
+  return (
+    behind < text &&
+    (behind < DARK || (text + 0.05) ** 2 > 1.05 * (behind + 0.05))
+  );
+}
 
 function sameStyle(a: TextStyle, b: TextStyle) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -242,7 +270,7 @@ class Reader {
   }
 
   read(element: Element) {
-    this.children(element, NOTHING_AROUND);
+    this.children(element, { ...NOTHING_AROUND, fill: fillOf(element) });
     this.close();
     return this.blocks;
   }
@@ -283,15 +311,15 @@ class Reader {
     }
     const inline = /^(inline|contents|ruby)/.test(style.display);
     const lines = style.textDecorationLine || style.textDecoration;
+    const fill = hexOver(style.backgroundColor, around.fill ?? PAGE);
     const inner: Around = {
       ...around,
       underline: around.underline || lines.includes("underline"),
       strikethrough: around.strikethrough || lines.includes("line-through"),
       link: around.link || element.dataset.link !== undefined,
       // a block's own is not that of its text
-      highlight: inline
-        ? (hexOf(style.backgroundColor) ?? around.highlight)
-        : null,
+      highlight: inline ? (fill ?? around.highlight) : null,
+      fill: fill ?? around.fill,
     };
     if (
       inline &&
@@ -449,6 +477,12 @@ class Reader {
 
   private styleOf(style: CSSStyleDeclaration, around: Around): TextStyle {
     const weight = style.fontWeight;
+    const color = hexOf(style.color);
+    const colored = color !== null && color !== UNSTATED.color && !around.link;
+    const fill = around.fill;
+    const highlight =
+      around.highlight ??
+      (colored && fill !== null && needsFill(color, fill) ? fill : null);
     const result: TextStyle = {
       bold: weight === "bold" || Number(weight) >= 600,
       italic: /^(italic|oblique)/.test(style.fontStyle),
@@ -456,10 +490,9 @@ class Reader {
       strikethrough: around.strikethrough,
       position: around.position,
       // white is what browsers state for none
-      highlight: around.highlight === "#ffffff" ? null : around.highlight,
+      highlight: highlight === "#ffffff" ? null : highlight,
     };
-    const color = hexOf(style.color);
-    if (color !== null && color !== UNSTATED.color && !around.link) {
+    if (colored) {
       result.color = color;
     }
     const size = parseFloat(around.size ?? style.fontSize);
@@ -514,14 +547,18 @@ class Reader {
 
   private table(table: HTMLTableElement, around: Around) {
     if (table.caption !== null) {
-      this.element(table.caption, NOTHING_AROUND);
+      this.element(table.caption, {
+        ...NOTHING_AROUND,
+        fill: fillOf(table),
+      });
     }
     const rows = Array.from(table.rows).filter(
       (row) => getComputedStyle(row).display !== "none",
     );
     // a spreadsheet puts one cell so
     if (rows.length === 1 && rows[0].cells.length === 1) {
-      this.children(rows[0].cells[0], around);
+      const cell = rows[0].cells[0];
+      this.children(cell, { ...around, fill: fillOf(cell) });
       this.close();
       return;
     }
