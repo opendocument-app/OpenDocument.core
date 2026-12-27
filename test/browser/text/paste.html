@@ -376,6 +376,25 @@
         flow.querySelectorAll("x-p").length
       );
 
+      reset();
+      put(8, 0);
+      const createRange = document.createRange;
+      let ranges = 0;
+      document.createRange = function () {
+        ++ranges;
+        return createRange.call(document);
+      };
+      paste(`<table>${`<tr>${"<td>x</td>".repeat(10)}</tr>`.repeat(20)}</table>`);
+      check("a cell makes no range, which each removal then updates", ranges < 50, ranges);
+      reset();
+      put(8, 0);
+      ranges = 0;
+      paste(`<table>${`<tr>${"<td>x<br>y</td>".repeat(10)}</tr>`.repeat(20)}</table>`);
+      odr.editing.undo();
+      odr.editing.redo();
+      delete document.createRange;
+      check("nor does one of two lines, nor its undo", ranges < 50, ranges);
+
       // ----------------------------------------------------------- pictures
       const gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
       const asked = [];

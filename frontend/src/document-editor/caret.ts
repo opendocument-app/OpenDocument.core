@@ -8,6 +8,7 @@ import {
   fieldOf,
   isListBox,
   LINE,
+  lineBoxOf,
   MARKER,
   paragraphAfter,
   paragraphOf,
@@ -290,6 +291,10 @@ function shows(range: Range) {
 
 /// Whether @p paragraph shows nothing but its marker and line box.
 export function showsNothing(paragraph: Element) {
+  // without a range, for the reason `trailingBreakOf` has
+  if (paragraph.childNodes.length === 1 && lineBoxOf(paragraph) !== null) {
+    return true;
+  }
   return !shows(gapOf(paragraph, null, null));
 }
 
