@@ -90,8 +90,9 @@ ObjectReference write_ink(ObjectUpdate &writer, const Ink &ink);
 
 /// Take `erased` out of `page`'s `/Annots`, with their popups and replies, and
 /// append `added`. Rewrites whichever object holds it — the page dictionary, or
-/// the array itself where `/Annots` is indirect. Reads the page as this update
-/// writes it, else as the source file has it; call it once per page.
+/// the array itself where `/Annots` is indirect and reads as one. Reads the
+/// page as this update writes it, else as the source file has it; call it once
+/// per page.
 void update_page_annotations(ObjectUpdate &writer, const Page &page,
                              std::span<const ObjectReference> added,
                              std::span<const ObjectReference> erased = {});
