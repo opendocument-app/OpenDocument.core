@@ -140,19 +140,30 @@ export function breaksOf(paragraph: Element) {
 /// The last line break of @p paragraph where nothing a reader sees follows
 /// it, else null.
 export function trailingBreakOf(paragraph: Element) {
-  const breaks = breaksOf(paragraph);
-  if (breaks.length === 0) {
+  const last = breaksOf(paragraph).pop();
+  if (last === undefined) {
     return null;
   }
-  const last = breaks[breaks.length - 1];
-  const tail = document.createRange();
-  tail.setStartAfter(last);
-  tail.setEnd(paragraph, paragraph.childNodes.length);
-  const fragment = tail.cloneContents();
-  return fragment.textContent === "" &&
-    fragment.querySelector(`[data-odr-id],img,${FIELD}`) === null
-    ? last
-    : null;
+  const seen = `[data-odr-id],img,${FIELD}`;
+  // no range: Chromium updates each on every removal until it is collected,
+  // which adds up over the cells of a table
+  for (let at: Element = last; at !== paragraph; at = at.parentElement!) {
+    if (at !== last && at.matches(seen)) {
+      return null;
+    }
+    for (let next = at.nextSibling; next !== null; next = next.nextSibling) {
+      if (next.nodeType === 1) {
+        const element = next as Element;
+        if (element.matches(seen) || element.querySelector(seen) !== null) {
+          return null;
+        }
+      }
+      if (next.nodeType !== 8 && next.textContent !== "") {
+        return null;
+      }
+    }
+  }
+  return last;
 }
 
 /// The renderer ends a paragraph with `<br>` where its last line holds

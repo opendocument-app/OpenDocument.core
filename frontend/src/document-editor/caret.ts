@@ -291,8 +291,7 @@ function shows(range: Range) {
 
 /// Whether @p paragraph shows nothing but its marker and line box.
 export function showsNothing(paragraph: Element) {
-  // Chromium updates every range not yet collected on each removal, which adds
-  // up over the cells of a pasted table
+  // without a range, for the reason `trailingBreakOf` has
   if (paragraph.childNodes.length === 1 && lineBoxOf(paragraph) !== null) {
     return true;
   }
