@@ -118,12 +118,13 @@ private:
   [[nodiscard]] std::pair<Xref, Dictionary> read_trailer_chain();
 
   void recover_xref();
-  /// `document` read again from a rebuilt cross-reference table, where one of
-  /// `lists` is an array then and no page, nor what is on one, is lost. Else
-  /// null, and the parser is as it was, so the file still takes an update.
+  /// `document` read again from a rebuilt cross-reference table, for the
+  /// annotations and lists of them in `unread`. Null where that finds no
+  /// annotation or loses a page or what is on one; the parser is as it was
+  /// then, so the file still takes an update.
   [[nodiscard]] std::unique_ptr<Document>
   parse_rebuilt(const Document &document,
-                std::span<const ObjectReference> lists);
+                std::span<const ObjectReference> unread);
   /// Index the members of every recovered `/Type /ObjStm` object as compressed
   /// cross-reference entries (additive; an existing direct entry wins).
   void index_object_streams();

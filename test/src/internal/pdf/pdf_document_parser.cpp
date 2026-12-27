@@ -1447,6 +1447,56 @@ TEST(DocumentParser, annotations_at_a_wrong_offset_have_the_file_rebuilt) {
   EXPECT_EQ(document->collect_pages()[0]->annotations.size(), 1);
 }
 
+TEST(DocumentParser, an_annotation_at_a_wrong_offset_has_the_file_rebuilt) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] "
+              "/Annots [4 0 R 5 0 R] >>")
+      .object("<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>")
+      .object("<< /Type /Annot /Subtype /Link /Rect [0 0 2 2] >>")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(std::make_unique<std::istringstream>(
+      with_wrong_offset(builder.build_classic(), 4)));
+
+  const std::unique_ptr<Document> document = parser.parse_document();
+  EXPECT_TRUE(parser.is_recovered());
+  ASSERT_EQ(document->collect_pages().size(), 1);
+  EXPECT_EQ(document->collect_pages()[0]->annotations.size(), 2);
+}
+
+// a file whose table was rebuilt takes no mark
+TEST(DocumentParser, a_rebuild_that_brings_no_annotation_is_dropped) {
+  // damaged, at a wrong offset but no annotation, and an empty list
+  for (const auto &[annots, four, wrong] :
+       {std::tuple<std::string, std::string, bool>{
+            "[4 0 R 5 0 R]", "<< /Type /Annot /Subtype", false},
+        {"[4 0 R 5 0 R]", "7", true},
+        {"4 0 R", "[]", true}}) {
+    PdfFileBuilder builder;
+    builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+        .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] "
+                "/Annots " +
+                annots + " >>")
+        .object(four)
+        .object("<< /Type /Annot /Subtype /Link /Rect [0 0 2 2] >>")
+        .trailer("/Root 1 0 R");
+    std::string pdf = builder.build_classic();
+    if (wrong) {
+      pdf = with_wrong_offset(pdf, 4);
+    }
+    DocumentParser parser(std::make_unique<std::istringstream>(pdf));
+
+    const std::unique_ptr<Document> document = parser.parse_document();
+    EXPECT_FALSE(parser.is_recovered()) << four;
+    ASSERT_EQ(document->collect_pages().size(), 1) << four;
+    EXPECT_EQ(document->collect_pages()[0]->annotations.size(),
+              annots == "4 0 R" ? 0 : 1)
+        << four;
+  }
+}
+
 // what looks like an object in the string takes the place of the page
 TEST(DocumentParser, a_rebuild_for_annotations_that_loses_a_page_is_dropped) {
   PdfFileBuilder builder;
