@@ -89,12 +89,12 @@ struct State {
   }
   void leave_pages() { --m_pages_depth; }
 
-  /// The `/Annots` arrays that did not read.
-  [[nodiscard]] const std::vector<ObjectReference> &unread_lists() const {
-    return m_unread_lists;
+  /// The `/Annots` arrays and the annotations that did not read.
+  [[nodiscard]] const std::vector<ObjectReference> &unread_annotations() const {
+    return m_unread_annotations;
   }
-  void add_unread_list(const ObjectReference &reference) {
-    m_unread_lists.push_back(reference);
+  void add_unread_annotation(const ObjectReference &reference) {
+    m_unread_annotations.push_back(reference);
   }
 
 private:
@@ -120,7 +120,7 @@ private:
   std::set<ObjectReference> m_pages;
   std::size_t m_pages_depth{0};
 
-  std::vector<ObjectReference> m_unread_lists;
+  std::vector<ObjectReference> m_unread_annotations;
 };
 
 /// RAII counterpart of `State::enter_pages` / `State::leave_pages`.
@@ -171,6 +171,16 @@ void read_part_or_rebuild(const DocumentParser &parser, const std::string &what,
     read_part(parser, what, std::forward<Read>(read));
   } else {
     std::forward<Read>(read)();
+  }
+}
+
+bool reads(DocumentParser &parser, const ObjectReference &reference) {
+  try {
+    return !parser.read_object(reference).object.is_null();
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const std::exception &) {
+    return false;
   }
 }
 
@@ -1567,7 +1577,7 @@ Page *parse_page(State &state, const ObjectReference &reference,
   if (!read_part(parser, "/Annots of page " + reference.to_string(),
                  [&] { annotations = parser.resolve_object_copy(list); })) {
     // only a reference is read, so nothing else fails
-    state.add_unread_list(list.as_reference());
+    state.add_unread_annotation(list.as_reference());
   }
   if (!annotations.is_null() && !annotations.is_array()) {
     ODR_WARNING(parser.logger(), "pdf: page "
@@ -1577,7 +1587,7 @@ Page *parse_page(State &state, const ObjectReference &reference,
     for (const Object &annotation : annotations.as_array()) {
       // entries are usually indirect references, but inline annotation
       // dictionaries are equally valid (12.5.2)
-      read_part(parser, "an annotation of page " + reference.to_string(), [&] {
+      const auto read = [&] {
         if (annotation.is_reference()) {
           if (Annotation *parsed =
                   parse_annotation(state, annotation.as_reference());
@@ -1588,7 +1598,14 @@ Page *parse_page(State &state, const ObjectReference &reference,
           page->annotations.push_back(
               parse_annotation(state, annotation.as_dictionary()));
         }
-      });
+      };
+      // one that reads but makes no sense is no reason to scan the file
+      if (!read_part(parser, "an annotation of page " + reference.to_string(),
+                     read) &&
+          annotation.is_reference() &&
+          !reads(parser, annotation.as_reference())) {
+        state.add_unread_annotation(annotation.as_reference());
+      }
     }
   }
 
@@ -1717,21 +1734,12 @@ bool root_is_a_catalog(DocumentParser &parser, const Dictionary &trailer) {
   }
 }
 
-bool reads_as_array(DocumentParser &parser, const ObjectReference &reference) {
-  try {
-    return parser.read_object(reference).object.is_array();
-  } catch (const std::bad_alloc &) {
-    throw;
-  } catch (const std::exception &) {
-    return false;
-  }
-}
-
-/// Whether each page of @p before is in @p after, in the same order and with no
-/// fewer contents and annotations.
-bool keeps_pages(const Document &before, const Document &after) {
+/// Whether @p after has more annotations than @p before, and each of its pages,
+/// in the same order and with no fewer contents and annotations.
+bool gains_annotations(const Document &before, const Document &after) {
   const std::vector<Page *> pages = after.collect_pages();
   auto it = pages.begin();
+  bool gains = false;
   for (const Page *page : before.collect_pages()) {
     it = std::find_if(it, pages.end(), [&](const Page *other) {
       return other->object_reference == page->object_reference &&
@@ -1742,15 +1750,16 @@ bool keeps_pages(const Document &before, const Document &after) {
     if (it == pages.end()) {
       return false;
     }
+    gains |= (*it)->annotations.size() > page->annotations.size();
     ++it;
   }
-  return true;
+  return gains;
 }
 
 struct ParsedDocument {
   std::unique_ptr<Document> document;
-  /// See `State::unread_lists`.
-  std::vector<ObjectReference> unread_lists;
+  /// See `State::unread_annotations`.
+  std::vector<ObjectReference> unread_annotations;
 };
 
 ParsedDocument parse_document_impl(DocumentParser &parser,
@@ -1761,7 +1770,7 @@ ParsedDocument parse_document_impl(DocumentParser &parser,
 
   document->catalog = parse_catalog(state, trailer["Root"].as_reference());
 
-  return {std::move(document), state.unread_lists()};
+  return {std::move(document), state.unread_annotations()};
 }
 
 } // namespace
@@ -2320,9 +2329,9 @@ std::unique_ptr<Document> DocumentParser::parse_document() {
     return parse_document_impl(*this, m_trailer).document;
   }
 
-  if (!m_recovered && !parsed.unread_lists.empty()) {
+  if (!m_recovered && !parsed.unread_annotations.empty()) {
     if (std::unique_ptr<Document> rebuilt =
-            parse_rebuilt(*parsed.document, parsed.unread_lists);
+            parse_rebuilt(*parsed.document, parsed.unread_annotations);
         rebuilt != nullptr) {
       return rebuilt;
     }
@@ -2332,7 +2341,7 @@ std::unique_ptr<Document> DocumentParser::parse_document() {
 
 std::unique_ptr<Document>
 DocumentParser::parse_rebuilt(const Document &document,
-                              const std::span<const ObjectReference> lists) {
+                              const std::span<const ObjectReference> unread) {
   Xref xref = std::move(m_xref);
   Dictionary trailer = std::move(m_trailer);
   const std::optional<std::uint32_t> start_xref_position =
@@ -2345,12 +2354,12 @@ DocumentParser::parse_rebuilt(const Document &document,
   ODR_WARNING(m_logger, "pdf: scanning the file for annotations");
   try {
     recover_xref();
-    if (std::ranges::any_of(lists, [&](const ObjectReference &list) {
-          return reads_as_array(*this, list);
+    if (std::ranges::any_of(unread, [&](const ObjectReference &reference) {
+          return reads(*this, reference);
         })) {
       std::unique_ptr<Document> rebuilt =
           parse_document_impl(*this, m_trailer).document;
-      if (keeps_pages(document, *rebuilt)) {
+      if (gains_annotations(document, *rebuilt)) {
         return rebuilt;
       }
     }
