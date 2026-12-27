@@ -414,6 +414,36 @@
       check("and redone", numbers() === all, numbers());
       check("once for each of them, not for each item", counted <= 3, counted);
 
+      // a list cut in two and joined again for each item moves all of them
+      const insert = Node.prototype.insertBefore;
+      let moves = 0;
+      Node.prototype.insertBefore = function (node, before) {
+        ++moves;
+        return insert.call(this, node, before);
+      };
+      const tab = (shiftKey) => {
+        const items = flow.querySelectorAll(".odr-list-item x-p");
+        getSelection().setBaseAndExtent(items[1], 0, items[items.length - 1], 1);
+        moves = 0;
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true }));
+      };
+      reset();
+      put(8, 0);
+      paste(`<ol>${"<li>x</li>".repeat(60)}</ol>`);
+      const flat = numbers();
+      tab(false);
+      check("Tab nests the items", numbers().startsWith("1.a.b.c.") && numbers().length > 60, numbers());
+      check("moving each once", moves < 60 * 10, moves);
+      tab(true);
+      check("Shift+Tab takes them back", numbers() === flat, numbers());
+      check("moving each once, too", moves < 60 * 10, moves);
+      tab(true);
+      check("and out of the list", numbers() === "1.", numbers());
+      check("moving each once again", moves < 60 * 10, moves);
+      odr.editing.undo();
+      check("undone", numbers() === flat, numbers());
+      Node.prototype.insertBefore = insert;
+
       // ----------------------------------------------------------- pictures
       const gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
       const asked = [];
