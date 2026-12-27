@@ -59,7 +59,7 @@ file. There is no native renderer and no raster output.
   copies); a missing `/Root` takes the first catalog in id order. The
   incremental writer refuses recovered and encrypted files; `export_pages`
   reads both. So a scan for an `/Annots` that does not read is dropped again
-  unless it finds the list.
+  unless it finds the list and every page keeps what it had.
 - **The derived key is never retained.** The empty password is tried first
   (user, then owner), so an owner-locked file opens transparently. After
   authentication the key lives only in the `Decryptor`, which `PdfFile`

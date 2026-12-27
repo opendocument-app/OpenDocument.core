@@ -1727,6 +1727,26 @@ bool reads_as_array(DocumentParser &parser, const ObjectReference &reference) {
   }
 }
 
+/// Whether each page of @p before is in @p after, in the same order and with no
+/// fewer contents and annotations.
+bool keeps_pages(const Document &before, const Document &after) {
+  const std::vector<Page *> pages = after.collect_pages();
+  auto it = pages.begin();
+  for (const Page *page : before.collect_pages()) {
+    it = std::find_if(it, pages.end(), [&](const Page *other) {
+      return other->object_reference == page->object_reference &&
+             other->contents_reference.size() >=
+                 page->contents_reference.size() &&
+             other->annotations.size() >= page->annotations.size();
+    });
+    if (it == pages.end()) {
+      return false;
+    }
+    ++it;
+  }
+  return true;
+}
+
 struct ParsedDocument {
   std::unique_ptr<Document> document;
   /// See `State::unread_lists`.
@@ -2330,7 +2350,7 @@ DocumentParser::parse_rebuilt(const Document &document,
         })) {
       std::unique_ptr<Document> rebuilt =
           parse_document_impl(*this, m_trailer).document;
-      if (rebuilt->collect_pages().size() >= document.collect_pages().size()) {
+      if (keeps_pages(document, *rebuilt)) {
         return rebuilt;
       }
     }

@@ -119,8 +119,8 @@ private:
 
   void recover_xref();
   /// `document` read again from a rebuilt cross-reference table, where one of
-  /// `lists` is an array then and no page is lost. Else null, and the parser is
-  /// as it was, so the file still takes an update.
+  /// `lists` is an array then and no page, nor what is on one, is lost. Else
+  /// null, and the parser is as it was, so the file still takes an update.
   [[nodiscard]] std::unique_ptr<Document>
   parse_rebuilt(const Document &document,
                 std::span<const ObjectReference> lists);

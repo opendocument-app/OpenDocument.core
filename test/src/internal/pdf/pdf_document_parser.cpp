@@ -1469,6 +1469,33 @@ TEST(DocumentParser, a_rebuild_for_annotations_that_loses_a_page_is_dropped) {
   EXPECT_TRUE(parser.read_object(ObjectReference(3, 0)).object.is_dictionary());
 }
 
+// as above, in place of what a page shows
+TEST(DocumentParser, a_rebuild_for_annotations_that_empties_a_page_is_dropped) {
+  for (const std::string lost : {"5", "7"}) {
+    PdfFileBuilder builder;
+    builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+        .object("<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 "
+                "/MediaBox [0 0 10 20] >>")
+        .object("<< /Type /Page /Parent 2 0 R /Annots 4 0 R >>")
+        .object("[<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>]")
+        .stream_object("", "BT ET")
+        .object("<< /Type /Page /Parent 2 0 R /Contents 5 0 R "
+                "/Annots 7 0 R >>")
+        .object("[<< /Type /Annot /Subtype /Link /Rect [0 0 1 1] >>]")
+        .object("(\n" + lost + " 0 obj\nnull\nendobj\n)")
+        .trailer("/Root 1 0 R");
+    DocumentParser parser(std::make_unique<std::istringstream>(
+        with_wrong_offset(builder.build_classic(), 4)));
+
+    const std::unique_ptr<Document> document = parser.parse_document();
+    EXPECT_FALSE(parser.is_recovered()) << lost;
+    const std::vector<Page *> pages = document->collect_pages();
+    ASSERT_EQ(pages.size(), 2) << lost;
+    EXPECT_EQ(pages[1]->contents_reference.size(), 1) << lost;
+    EXPECT_EQ(pages[1]->annotations.size(), 1) << lost;
+  }
+}
+
 TEST(DocumentParser, a_stream_reads_without_endobj_or_a_length) {
   for (const std::string length : {"/Length 5", "/Length 99 0 R", ""}) {
     const std::string pdf = "%PDF-1.4\n"
