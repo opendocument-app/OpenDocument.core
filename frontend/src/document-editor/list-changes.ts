@@ -56,6 +56,18 @@ function relabelled<T extends ListLevel>(level: T, label: LevelLabel): T {
   };
 }
 
+/// Whether an item after @p item holds no paragraph of its own: joining lists
+/// puts it into the one before it.
+function takesInAfter(item: Element) {
+  for (let next = item.nextElementSibling; next !== null;) {
+    if (isList(next.firstElementChild)) {
+      return true;
+    }
+    next = next.nextElementSibling;
+  }
+  return false;
+}
+
 /// Whether fewer nodes stand before @p node than after it.
 function isNearerStart(node: Node) {
   let before = node.previousSibling;
@@ -145,9 +157,9 @@ export class ListChanges extends Part<TextEditor> {
   }
 
   /// Cuts @p list after its item @p item, moving the fewer items, and answers
-  /// the two parts.
+  /// the two parts. One that starts a page stays the first part.
   private cutList(list: HTMLElement, item: Element) {
-    if (!isNearerStart(item)) {
+    if (list.hasAttribute("data-odr-flow-break") || !isNearerStart(item)) {
       return { head: list, tail: this.cutAfter(list, item) as HTMLElement };
     }
     const head = shellCopy(list, null);
@@ -238,9 +250,14 @@ export class ListChanges extends Part<TextEditor> {
     // each list around it ends its item, and counts as one
     let outer: Element = item;
     for (; outer.parentElement !== top; outer = outer.parentElement!) {
-      if (isList(outer) && outer.nextElementSibling !== null) {
+      if (
+        isList(outer) ? outer.nextElementSibling !== null : takesInAfter(outer)
+      ) {
         return false;
       }
+    }
+    if (takesInAfter(outer)) {
+      return false;
     }
     if (
       ![item, item.nextElementSibling, outer, outer.nextElementSibling].every(

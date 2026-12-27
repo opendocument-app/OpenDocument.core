@@ -443,6 +443,17 @@
       odr.editing.undo();
       check("undone", numbers() === flat, numbers());
       Node.prototype.insertBefore = insert;
+      const list = flow.querySelector(".odr-list");
+      list.setAttribute("data-odr-flow-break", "");
+      const second = list.querySelectorAll("x-p")[1];
+      getSelection().setBaseAndExtent(second, 0, second, 0);
+      odr.editing.format({ list: null });
+      check(
+        "a list that starts a page still does where it is cut",
+        second.previousElementSibling?.hasAttribute("data-odr-flow-break") &&
+          !second.nextElementSibling.hasAttribute("data-odr-flow-break"),
+        flow.innerHTML.slice(0, 300)
+      );
 
       // ----------------------------------------------------------- pictures
       const gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";

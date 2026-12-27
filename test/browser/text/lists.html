@@ -1064,6 +1064,19 @@
         );
         odr.editing.disconnect();
 
+        note("an item without a paragraph of its own");
+        reset();
+        var bare = run(17).closest(".odr-list-item").cloneNode(false);
+        bare.appendChild(run(11).closest(".odr-list"));
+        flow.querySelector(".odr-list").appendChild(bare);
+        select(run(14).firstChild, 0);
+        odr.editing.format({ level: 1 });
+        check(
+          "goes into the one before it as the core joins the list",
+          outline(flow) === "before (1.{a (a){b})} 2.{c (a){x})}) after",
+          outline(flow)
+        );
+
         note("a first line the page does not show, as of a docx");
         reset();
         run(19).parentNode.setAttribute("data-odr-first-line", "0.39375in");
