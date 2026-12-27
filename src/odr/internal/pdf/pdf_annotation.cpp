@@ -560,27 +560,21 @@ void pdf::update_page_annotations(
   // untouched
   if (existing.is_reference()) {
     const ObjectReference reference = existing.as_reference();
-    // another page that shares it may have extended it already
-    const Object *extended = writer.written(reference);
-    Object array;
-    if (extended != nullptr) {
-      array = *extended;
-    } else {
-      // the parser shows a page whose list does not read as one without
-      try {
-        array = writer.parser().read_object(reference).object;
-      } catch (const std::bad_alloc &) {
-        throw;
-      } catch (const std::exception &e) {
-        ODR_WARNING(writer.parser().logger(),
-                    "pdf: /Annots " << reference
-                                    << " is replaced: " << e.what());
-      }
+    Object list;
+    try {
+      // another page that shares it may have extended it already
+      list = writer.read(reference);
+    } catch (const std::bad_alloc &) {
+      throw;
+    } catch (const std::exception &e) {
+      ODR_WARNING(writer.parser().logger(),
+                  "pdf: /Annots " << reference << " is replaced: " << e.what());
     }
-    writer.set_object(
-        reference,
-        Object(update(array.is_array() ? array.as_array() : Array{})));
-    return;
+    if (list.is_array()) {
+      writer.set_object(reference, Object(update(list.as_array())));
+      return;
+    }
+    // the page gets a list of its own: the object may be in use elsewhere
   }
 
   dictionary["Annots"] =

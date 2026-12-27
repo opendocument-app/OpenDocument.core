@@ -249,6 +249,41 @@ TEST(PdfPages, a_mark_replaces_annotations_that_do_not_read) {
   EXPECT_EQ(result.pages[0]->annotations.size(), 1);
 }
 
+TEST(PdfPages, a_mark_leaves_what_annots_names_by_mistake) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 "
+              "/MediaBox [0 0 100 200] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Annots 3 0 R >>")
+      .trailer("/Root 1 0 R");
+  const Reopened result = reopen(saved(builder.build_classic(), R"({
+    "version": 2,
+    "annotations": [
+      {"page": 0, "type": "ink", "strokes": [[10, 10, 20, 20]],
+       "color": [0, 0, 0], "width": 1}]})"));
+  ASSERT_EQ(result.pages.size(), 1);
+  EXPECT_EQ(result.pages[0]->annotations.size(), 1);
+}
+
+TEST(PdfPages, a_mark_on_a_shared_list_that_does_not_read_stays_on_its_page) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 "
+              "/MediaBox [0 0 100 200] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Annots 5 0 R >>")
+      .object("<< /Type /Page /Parent 2 0 R /Annots 5 0 R >>")
+      .object("[6 0 R")
+      .trailer("/Root 1 0 R");
+  const Reopened result = reopen(saved(builder.build_classic(), R"({
+    "version": 2,
+    "annotations": [
+      {"page": 0, "type": "ink", "strokes": [[10, 10, 20, 20]],
+       "color": [0, 0, 0], "width": 1}]})"));
+  ASSERT_EQ(result.pages.size(), 2);
+  EXPECT_EQ(result.pages[0]->annotations.size(), 1);
+  EXPECT_TRUE(result.pages[1]->annotations.empty());
+}
+
 TEST(PdfPages, a_page_again_is_a_copy_that_shares_what_it_uses) {
   const std::string source = nested_pdf();
   const std::string result = saved(source, R"({
