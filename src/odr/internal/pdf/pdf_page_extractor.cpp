@@ -587,8 +587,8 @@ resolve_inline_color_space(const Object &color_space,
 /// as an image XObject; an unsupported codec or colour space yields nothing.
 void emit_inline_image(const GraphicsOperator &op, const Resources &resources,
                        GraphicsState &state, std::vector<PageElement> &out) {
-  if (op.arguments.size() < 2 || !op.arguments[0].is_dictionary() ||
-      !op.arguments[1].is_string()) {
+  if (state.text_only || op.arguments.size() < 2 ||
+      !op.arguments[0].is_dictionary() || !op.arguments[1].is_string()) {
     return;
   }
   const Dictionary dictionary =
@@ -719,29 +719,33 @@ void invoke_x_object(const std::string &name, const Resources &resources,
 
   const XObject *x_object = it->second;
   if (x_object->subtype == XObject::Subtype::image) {
+    if (state.text_only) {
+      return;
+    }
+    const ImageContent &content = x_object->image();
     // An image is placed by the CTM in effect (its unit square maps to user
     // space), under the current clip.
     ImageElement image;
     image.transform = state.current().general.transform_matrix;
     image.clip = state.current().clip;
-    if (x_object->stencil_mask) {
+    if (content.stencil_mask) {
       // A 1-bpc stencil painted in the current fill colour (resolved here, not
       // at parse time, since the colour lives in the graphics state).
       std::string png = encode_stencil_png(
-          x_object->stencil_samples, x_object->stencil_width,
-          x_object->stencil_height, color_to_rgb(state.current().other_color),
-          x_object->stencil_decode);
+          content.stencil_samples, content.stencil_width,
+          content.stencil_height, color_to_rgb(state.current().other_color),
+          content.stencil_decode);
       if (png.empty()) {
         return;
       }
       image.data = std::move(png);
       image.mime = "image/png";
-    } else if (!x_object->image_data.empty()) {
+    } else if (!content.data.empty()) {
       // A normal image: bytes ready for the browser (JPEG pass-through or a
       // PNG-encoded raster). Codecs we cannot hand off carry none, so skip.
-      image.data = x_object->image_data;
-      image.mime = x_object->image_mime;
-      image.alpha_mask = x_object->image_alpha;
+      image.data = content.data;
+      image.mime = content.mime;
+      image.alpha_mask = content.alpha;
       // memoized per document, so its address identifies a repeat
       image.source = x_object;
     } else {
@@ -868,6 +872,7 @@ build_soft_mask(const SoftMaskDef &def, const Resources &resources,
   // not inherit the caller's colours/alpha/mask (11.6.5.2).
   GraphicsState sub;
   sub.soft_mask_depth = state.soft_mask_depth + 1;
+  sub.text_only = state.text_only;
   sub.current().general.transform_matrix =
       state.current().general.transform_matrix;
   sub.concat_matrix(def.group->matrix);
@@ -1121,13 +1126,15 @@ namespace odr::internal {
 
 std::vector<pdf::PageElement> pdf::extract_page(const std::string &content,
                                                 const Resources &resources,
-                                                const Logger &logger) {
+                                                const Logger &logger,
+                                                const bool text_only) {
   std::vector<PageElement> result;
   std::set<std::string> warned;
   ActiveForms active;
   MarkedContentStack marked;
   std::optional<Pen> pen;
   GraphicsState state;
+  state.text_only = text_only;
 
   run_content(content, resources, state, result, logger, warned, active, marked,
               pen);
@@ -1136,7 +1143,8 @@ std::vector<pdf::PageElement> pdf::extract_page(const std::string &content,
 }
 
 std::vector<pdf::PageElement>
-pdf::extract_annotation(const Annotation &annotation, const Logger &logger) {
+pdf::extract_annotation(const Annotation &annotation, const Logger &logger,
+                        const bool text_only) {
   if (annotation.appearance == nullptr) {
     return {};
   }
@@ -1148,6 +1156,7 @@ pdf::extract_annotation(const Annotation &annotation, const Logger &logger) {
   MarkedContentStack marked;
   std::optional<Pen> pen;
   GraphicsState state;
+  state.text_only = text_only;
 
   // A form invocation with no enclosing content: the fit-to-`/Rect` matrix,
   // then the form's own `/Matrix`, then its `/BBox` clip. The appearance joins
@@ -1198,7 +1207,8 @@ pdf::text_elements(std::vector<PageElement> elements) {
 std::vector<pdf::TextElement> pdf::extract_text(const std::string &content,
                                                 const Resources &resources,
                                                 const Logger &logger) {
-  return text_elements(extract_page(content, resources, logger));
+  return text_elements(
+      extract_page(content, resources, logger, /*text_only=*/true));
 }
 
 } // namespace odr::internal

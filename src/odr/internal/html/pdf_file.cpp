@@ -570,15 +570,10 @@ std::string svg_path_fragment(const pdf::PathElement &path,
 /// and a host may render them into one directory.
 class ImageRegistry {
 public:
-  /// @p drops for a render that keeps only its text: no image is read.
-  ImageRegistry(const HtmlConfig &config, HtmlResources &resources,
-                const bool drops = false)
-      : m_config{&config}, m_resources{&resources}, m_drops{drops} {}
+  ImageRegistry(const HtmlConfig &config, HtmlResources &resources)
+      : m_config{&config}, m_resources{&resources} {}
 
   std::string url(const pdf::ImageElement &image) {
-    if (m_drops) {
-      return {};
-    }
     if (image.source != nullptr) {
       if (const auto it = m_url_by_source.find(image.source);
           it != std::end(m_url_by_source)) {
@@ -595,9 +590,6 @@ public:
   /// Keyed on the bytes: a stencil, an inline image and an alpha mask carry no
   /// object to key on, so identical bytes reach us as separate elements.
   std::string url(const std::string &data, const std::string &mime) {
-    if (m_drops) {
-      return {};
-    }
     const std::string name =
         "image" +
         crypto::util::hex_encode(crypto::util::sha256(data)).substr(0, 16) +
@@ -626,7 +618,6 @@ private:
 
   const HtmlConfig *m_config{nullptr};
   HtmlResources *m_resources{nullptr};
-  bool m_drops{false};
   std::unordered_map<const pdf::XObject *, std::string> m_url_by_source;
   std::unordered_map<std::string, std::string> m_url_by_name;
 };
@@ -1234,15 +1225,16 @@ HtmlPageSize shown_size(const pdf::Page &page) {
 }
 
 /// A page's content stream, then the annotation appearances painting on top of
-/// it (ISO 32000-1 12.5.5).
+/// it (ISO 32000-1 12.5.5). @p text_only leaves out the images, undecoded.
 std::vector<pdf::PageElement> page_elements(const pdf::Page &page,
                                             const std::string &content,
-                                            const Logger &logger) {
-  std::vector<pdf::PageElement> elements =
-      lift_group_text(pdf::extract_page(content, *page.resources, logger));
+                                            const Logger &logger,
+                                            const bool text_only = false) {
+  std::vector<pdf::PageElement> elements = lift_group_text(
+      pdf::extract_page(content, *page.resources, logger, text_only));
   for (const pdf::Annotation *annotation : page.annotations) {
-    std::vector<pdf::PageElement> appearance =
-        lift_group_text(pdf::extract_annotation(*annotation, logger));
+    std::vector<pdf::PageElement> appearance = lift_group_text(
+        pdf::extract_annotation(*annotation, logger, text_only));
     // text goes to the HTML layers, where erasing would not reach it
     if (annotation->mark.has_value() && !appearance.empty() &&
         std::ranges::none_of(appearance, [](const pdf::PageElement &element) {
@@ -1779,7 +1771,7 @@ public:
   enum class DualRender {
     document, ///< pages, and the pages that load as empty ones
     fragment, ///< the one page of a page script
-    text,     ///< a fragment for its text alone, with no image read
+    text,     ///< a fragment for its text alone, with no graphics
   };
 
   /// @p pages rendered, and @p later as empty pages that load as scripts
@@ -1807,8 +1799,7 @@ public:
     };
 
     HtmlResources resources;
-    ImageRegistry images(fragment ? fragment_config : config(), resources,
-                         render == DualRender::text);
+    ImageRegistry images(fragment ? fragment_config : config(), resources);
     const WritingState state(out, config(), resources, logger());
 
     pdf::DocumentParser &parser = *m_render.parser;
@@ -1968,7 +1959,11 @@ public:
       };
 
       for (const pdf::PageElement &element :
-           page_elements(*page, stream, m_logger)) {
+           page_elements(*page, stream, m_logger, render == DualRender::text)) {
+        if (render == DualRender::text &&
+            !std::holds_alternative<pdf::TextElement>(element)) {
+          continue;
+        }
         if (handle_graphic_element(
                 element, to_box, width, height, clips, gradients, patterns,
                 masks, images, m_logger, [&] { vis_close_line(); },
@@ -2626,7 +2621,8 @@ public:
     for (std::size_t pi = 0; pi < pages.size(); ++pi) {
       const pdf::Page &page = *pages[pi];
       for (const pdf::PageElement &element :
-           page_elements(page, page_streams[pi], m_logger)) {
+           page_elements(page, page_streams[pi], m_logger,
+                         /*text_only=*/true)) {
         const auto *text = std::get_if<pdf::TextElement>(&element);
         if (text == nullptr || text->text.empty() || text->font == nullptr) {
           continue;

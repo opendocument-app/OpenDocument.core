@@ -247,9 +247,10 @@ public:
   /// A browser-readable JPEG (converted to RGB where needed), without its
   /// soft mask, or a PNG with its mask applied. Empty for a
   /// stencil mask and where the image cannot be decoded.
-  [[nodiscard]] const std::string &data() const noexcept;
+  /// The first call decodes the image.
+  [[nodiscard]] const std::string &data() const;
   /// `image/jpeg` or `image/png`; empty with @ref data.
-  [[nodiscard]] const std::string &mime_type() const noexcept;
+  [[nodiscard]] const std::string &mime_type() const;
   [[nodiscard]] PdfObject object() const;
 
 private:

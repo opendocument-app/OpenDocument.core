@@ -6,11 +6,13 @@
 #include <odr/internal/pdf/pdf_encoding.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
 #include <odr/internal/pdf/pdf_shading.hpp>
+#include <odr/internal/util/lazy.hpp>
 #include <odr/internal/util/math_util.hpp>
 
 #include <array>
 #include <concepts>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -146,6 +148,26 @@ struct Type3Data {
   Resources *resources{nullptr};
 };
 
+/// A decoded image XObject.
+struct ImageContent {
+  /// Browser-ready bytes: a `DCTDecode` JPEG passed through, or a raster
+  /// re-encoded as PNG (with any `/SMask`/`/Mask` composited into RGBA). Empty
+  /// for an undecodable image and for a stencil, so `Do` skips it.
+  std::string data;
+  std::string mime;
+  /// The alpha of a JPEG `data` as an RGBA png; empty for none.
+  std::string alpha;
+
+  /// `/ImageMask true` (8.9.6.2): a 1-bpc stencil painted in the current fill
+  /// colour, which is known only at `Do` time — so the bitmap is carried raw
+  /// for the extractor to recolour and `data` stays empty.
+  bool stencil_mask{false};
+  std::string stencil_samples;        ///< 1-bpc bitmap, rows byte-aligned
+  std::int32_t stencil_width{0};      ///< `/Width`
+  std::int32_t stencil_height{0};     ///< `/Height`
+  std::vector<double> stencil_decode; ///< `/Decode`, empty = default `[0 1]`
+};
+
 /// An external object invoked by `Do` (ISO 32000-1 8.8): a reusable content
 /// stream (form) or raster data (image).
 struct XObject final : Element {
@@ -171,22 +193,17 @@ struct XObject final : Element {
   std::string content; ///< decoded content stream, read eagerly
 
   // --- image (`/Subtype /Image`) ---
-  /// Browser-ready bytes: a `DCTDecode` JPEG passed through, or a raster
-  /// re-encoded as PNG (with any `/SMask`/`/Mask` composited into RGBA). Empty
-  /// for an undecodable image and for a stencil, so `Do` skips it.
-  std::string image_data;
-  std::string image_mime;
-  /// The alpha of a JPEG `image_data` as an RGBA png; empty for none.
-  std::string image_alpha;
+  /// Decodes the image, through the parser the document came from.
+  std::function<ImageContent()> decode_image;
 
-  /// `/ImageMask true` (8.9.6.2): a 1-bpc stencil painted in the current fill
-  /// colour, which is known only at `Do` time — so the bitmap is carried raw
-  /// for the extractor to recolour and `image_data` stays empty.
-  bool stencil_mask{false};
-  std::string stencil_samples;        ///< 1-bpc bitmap, rows byte-aligned
-  std::int32_t stencil_width{0};      ///< `/Width`
-  std::int32_t stencil_height{0};     ///< `/Height`
-  std::vector<double> stencil_decode; ///< `/Decode`, empty = default `[0 1]`
+  /// The decoded image, empty without one; the first call decodes it.
+  [[nodiscard]] const ImageContent &image() const {
+    return m_image.get(
+        [this] { return decode_image ? decode_image() : ImageContent{}; });
+  }
+
+private:
+  util::Lazy<ImageContent> m_image;
 };
 
 /// A `/Pattern` resource (ISO 32000-1 8.7.3), selected as a colour by

@@ -1,4 +1,5 @@
 #include <odr/exceptions.hpp>
+#include <odr/logger.hpp>
 
 #include <odr/internal/common/file.hpp>
 #include <odr/internal/pdf/pdf_color.hpp>
@@ -18,7 +19,9 @@
 #include <memory>
 #include <optional>
 #include <sstream>
+#include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -626,8 +629,8 @@ TEST(DocumentParser, image_named_colorspace_resolves_and_encodes) {
   const XObject *image = page->resources->x_object.at("Im0");
   ASSERT_NE(image, nullptr);
   EXPECT_EQ(image->subtype, XObject::Subtype::image);
-  EXPECT_FALSE(image->image_data.empty());
-  EXPECT_EQ(image->image_mime, "image/png");
+  EXPECT_FALSE(image->image().data.empty());
+  EXPECT_EQ(image->image().mime, "image/png");
 }
 
 TEST(DocumentParser, shared_form_xobject_is_parsed_once) {
@@ -1160,8 +1163,8 @@ TEST(DocumentParser, skips_images_with_invalid_parameters) {
     const std::unique_ptr<Document> document = parser.parse_document();
     const XObject *image = first_page(*document)->resources->x_object.at("Im0");
     ASSERT_NE(image, nullptr);
-    EXPECT_TRUE(image->image_data.empty());
-    EXPECT_FALSE(image->stencil_mask);
+    EXPECT_TRUE(image->image().data.empty());
+    EXPECT_FALSE(image->image().stencil_mask);
   }
 }
 
@@ -1178,13 +1181,22 @@ TEST(DocumentParser, an_undecodable_image_is_left_out) {
                      "/BitsPerComponent 8 /ColorSpace /DeviceRGB "
                      "/Filter /FlateDecode",
                      "not zlib");
-  DocumentParser parser(std::make_unique<std::istringstream>(
-      builder.trailer("/Root 1 0 R").build_classic()));
+  auto output = std::make_unique<std::ostringstream>();
+  const std::ostringstream &log = *output;
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(
+          builder.trailer("/Root 1 0 R").build_classic()),
+      std::nullopt,
+      odr::Logger::create_stdio("test", odr::LogLevel::warning,
+                                odr::LogFormat(), std::move(output)));
   const std::unique_ptr<Document> document = parser.parse_document();
   const XObject *image = first_page(*document)->resources->x_object.at("Im0");
   ASSERT_NE(image, nullptr);
   EXPECT_EQ(image->subtype, XObject::Subtype::image);
-  EXPECT_TRUE(image->image_data.empty());
+  // read when it is asked for, not with the page
+  EXPECT_EQ(log.str(), "");
+  EXPECT_TRUE(image->image().data.empty());
+  EXPECT_NE(log.str().find("does not decode"), std::string::npos);
 }
 
 // A content stream that does not decode is left out of the page's content.
@@ -1232,7 +1244,7 @@ TEST(DocumentParser, ignores_an_invalid_smask_in_data) {
   const std::unique_ptr<Document> document = parser.parse_document();
   const XObject *image = first_page(*document)->resources->x_object.at("Im0");
   ASSERT_NE(image, nullptr);
-  EXPECT_FALSE(image->image_data.empty());
+  EXPECT_FALSE(image->image().data.empty());
 }
 
 // Equal programs under the same `/FontFile` key are read once; equal bytes

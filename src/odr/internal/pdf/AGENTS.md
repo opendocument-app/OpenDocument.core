@@ -49,7 +49,9 @@ file. There is no native renderer and no raster output.
 - **Stream-based, lazy objects.** An object parses when referenced and is
   cached. Positions are `std::uint32_t`: files of 4 GiB or more are out of
   scope. Parsers live for one render. File indices are range-checked before
-  narrowing, and decoded sizes bound counts before allocation.
+  narrowing, and decoded sizes bound counts before allocation. An image
+  XObject decodes when it is first painted, through the parser, which has to
+  outlive the `Document`; text extraction decodes none.
 - **Recover producer errors, keep diagnostics.** Missing `endobj`, wrong
   stream lengths, untyped page-tree nodes, undecodable images or content
   streams, unknown operators and dangling references are accepted with a

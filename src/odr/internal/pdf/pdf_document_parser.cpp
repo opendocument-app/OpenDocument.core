@@ -914,13 +914,14 @@ DecodeOptions jbig2_decode_options(DocumentParser &parser,
   return options;
 }
 
-/// Decode an `/ImageMask true` stencil onto `x_object` (ISO 32000-1 8.9.6.2).
+/// Decode an `/ImageMask true` stencil (ISO 32000-1 8.9.6.2).
 /// Only decoded, not coloured: the fill colour is known only at `Do` time. An
 /// undecodable codec leaves `stencil_mask` false, so `Do` skips it.
-void parse_stencil_mask(DocumentParser &parser, const Dictionary &dictionary,
-                        const IndirectObject &object, XObject &x_object) {
+ImageContent decode_stencil_mask(DocumentParser &parser,
+                                 const Dictionary &dictionary,
+                                 const IndirectObject &object) {
   if (image_int(parser, dictionary, "BitsPerComponent", 1) != 1) {
-    return; // a stencil mask has one bit per sample (8.9.6.2)
+    return {}; // a stencil mask has one bit per sample (8.9.6.2)
   }
   Object filter;
   if (dictionary.has_key("Filter")) {
@@ -935,26 +936,29 @@ void parse_stencil_mask(DocumentParser &parser, const Dictionary &dictionary,
              jbig2_decode_options(parser, dictionary.get("DecodeParms")),
              parser.logger());
   if (result.stopped_at_filter.has_value()) {
-    return; // an image codec past its decoder's reach
+    return {}; // an image codec past its decoder's reach
   }
   const std::int32_t width = image_int(parser, dictionary, "Width", 0);
   const std::int32_t height = image_int(parser, dictionary, "Height", 0);
   if (width <= 0 || height <= 0) {
-    return;
+    return {};
   }
-  x_object.stencil_mask = true;
-  x_object.stencil_samples = std::move(result.data);
-  x_object.stencil_width = width;
-  x_object.stencil_height = height;
-  x_object.stencil_decode = image_decode(parser, dictionary);
+  ImageContent content;
+  content.stencil_mask = true;
+  content.stencil_samples = std::move(result.data);
+  content.stencil_width = width;
+  content.stencil_height = height;
+  content.stencil_decode = image_decode(parser, dictionary);
+  return content;
 }
 
 /// Builds image bytes: JPEG passthrough or PNG/RGBA (ISO 32000-1 8.9).
 /// Resolves named colours through resources; unsupported images return no
 /// bytes. A JPEG keeps its alpha apart and drops a colour key.
-void parse_image_data(DocumentParser &parser, const Dictionary &dictionary,
-                      const IndirectObject &object, XObject &x_object,
-                      const Resources *resources) {
+ImageContent decode_image_data(DocumentParser &parser,
+                               const Dictionary &dictionary,
+                               const IndirectObject &object,
+                               const Resources *resources) {
   Object filter;
   if (dictionary.has_key("Filter")) {
     filter = parser.deep_resolve_object_copy(dictionary["Filter"]);
@@ -1004,6 +1008,7 @@ void parse_image_data(DocumentParser &parser, const Dictionary &dictionary,
   const std::int32_t smask_in_data =
       image_int(parser, dictionary, "SMaskInData", 0);
 
+  ImageContent content;
   if (std::optional<EncodedImage> encoded = encode_image(
           parser.read_object_stream(object), filter, decode_parms, width,
           height, bits_per_component, color_space.get(), decode_array, alpha,
@@ -1011,10 +1016,11 @@ void parse_image_data(DocumentParser &parser, const Dictionary &dictionary,
           jbig2_decode_options(parser, dictionary.get("DecodeParms")),
           parser.logger());
       encoded.has_value()) {
-    x_object.image_data = std::move(encoded->data);
-    x_object.image_mime = std::move(encoded->mime);
-    x_object.image_alpha = std::move(encoded->alpha_png);
+    content.data = std::move(encoded->data);
+    content.mime = std::move(encoded->mime);
+    content.alpha = std::move(encoded->alpha_png);
   }
+  return content;
 }
 
 /// A content stream's decoded bytes; empty, with a warning, if it does not
@@ -1066,20 +1072,20 @@ XObject *parse_x_object(State &state, const ObjectReference &reference,
                                   : "";
   if (subtype == "Image") {
     x_object->subtype = XObject::Subtype::image;
-    // An `/ImageMask true` stencil is painted in the current fill colour (known
-    // only at `Do` time), so its bitmap is stashed for the page extractor to
-    // recolour; everything else is encoded to JPEG/PNG bytes here (with any
-    // `/SMask`/`/Mask` transparency), or skipped.
-    const bool image_mask =
-        dictionary.get("ImageMask").as_bool_opt().value_or(false);
-    // an image that does not decode is left out, not the page
-    read_part(parser, "image " + reference.to_string(), [&] {
-      if (image_mask) {
-        parse_stencil_mask(parser, dictionary, object, *x_object);
-      } else {
-        parse_image_data(parser, dictionary, object, *x_object, resources);
-      }
-    });
+    // decoded when it is drawn: a scan carries one image per page
+    x_object->decode_image = [parser = &parser, reference, resources] {
+      ImageContent content;
+      // an image that does not decode is left out, not the page
+      read_part(*parser, "image " + reference.to_string(), [&] {
+        const IndirectObject &object = parser->read_object(reference);
+        const Dictionary &dictionary = object.object.as_dictionary();
+        content =
+            dictionary.get("ImageMask").as_bool_opt().value_or(false)
+                ? decode_stencil_mask(*parser, dictionary, object)
+                : decode_image_data(*parser, dictionary, object, resources);
+      });
+      return content;
+    };
     return x_object;
   }
   if (subtype != "Form") {

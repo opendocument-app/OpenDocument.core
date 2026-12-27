@@ -150,6 +150,9 @@ struct GraphicsState {
   std::int32_t type3_depth{0};
   std::int32_t soft_mask_depth{0};
 
+  /// Leaves images out, which are then not decoded.
+  bool text_only{false};
+
   GraphicsState();
 
   State &current();
