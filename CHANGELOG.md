@@ -14,6 +14,75 @@ generated list already. A breaking change says **Breaking** first.
 The release run writes these entries here under the version and deletes the
 files. A release with no entries is refused.
 
+## v7.18.0 - 2026-12-27
+
+### Editing
+
+- A paste keeps its formatting in text documents and in text on slides: styles,
+  lists, alignment, and in a text document tables and pictures. Shift with the
+  paste chord takes the text alone. A picture that is only a web address is
+  left out: nothing is loaded.
+- `odr.editing.paste({text, html})` does the same for a host's own menu, and
+  text alone without `html`.
+- In an older WebView, undo in a session no longer throws (before Chrome 69),
+  and a cell takes numbers with the decimal separator of the document (before
+  64) and dates in Gregorian years and Latin digits (before 80).
+- Tab, Shift+Tab and leaving a list are fast with many items selected: with
+  2,000 of them each took several seconds.
+- Editing a text works again in browsers before Chrome 88, such as the WebView
+  of an Android phone that is not updated. Some edits threw an error there.
+- Light text pasted from a dark block or table cell, such as code from a dark
+  editor, takes that colour as its highlight, so it can be read. So does white text on
+  any other fill.
+- A translucent highlight is pasted as light as it looks.
+- Making a long list, or undoing that, no longer hangs: 900 paragraphs took over
+  a second, and twice as many four times that.
+- A table goes into a table of contents, a section or a content control. The
+  page took one there, and the save failed.
+- A slide's text box shows its handles while the caret is in it, and its border
+  moves it, so both work by touch. A press on the border selects the box.
+- The handles of a box or a picture keep their size on screen under any zoom,
+  and a finger hits them from farther away.
+
+### Host page API
+
+- `odr.annotation.movePage`, `rotatePage` and `removePage`, and
+  `odr.editing.moveSlide` and `removeSlide`, also take a list of pages, as
+  one undo step. Moved pages land together, in the order they are in.
+- `odr.annotation.copyPage` puts a page in again, and `insertPages` pages of
+  another pdf, from the fragment core renders of it. Both show at once and can
+  be marked after a save.
+
+### PDF
+
+- An annotation is found again where only the cross-reference table is wrong
+  about it.
+- The annotations of a page are found again where only the cross-reference
+  table is wrong about their list.
+- `PdfFile::export_pages` writes picked pages as a new pdf, with all they use
+  and their pending marks, also from an encrypted or repaired file. The new
+  file has no encryption, and its form fields cannot be filled.
+- `odr.annotation.getAnnotations` takes the pages to state, for that.
+- A pdf opens where its table of link names is damaged, or where a small file
+  names the same part of it over and over, which took forever.
+- A pdf opens without decoding its images. Each is decoded when it is first
+  drawn, or read through `PdfImage`, and none for text extraction or a search
+  of pages not loaded yet: a scan of 250 pages took up to a minute to open.
+- `PdfFile::annotate` and `export_pages` take other pdfs by name, whose pages
+  the payload states as `{"source": name, "page": index}` (version 3), and a
+  page twice. Older builds refuse such a payload.
+- Scans in JBIG2 decode about 2.5 times as fast.
+- A page whose list of annotations is damaged shows without them, and can be
+  marked. It was left out before.
+- A mark on a page whose list of annotations names another object by mistake no
+  longer overwrites that object.
+- A page whose contents are damaged stays in the document, with what of them
+  still reads, also in an export of its pages. It was left out before.
+- `write_pdf` in `<odr/pdf.hpp>` writes pages of one or several open pdfs as a
+  new one, from `PdfPage` handles and without JSON. Python, Java, Swift and npm
+  have it too. Marks not yet saved still go through `PdfFile::export_pages`.
+- Images written as png compress about twice as fast, and are about 4 % larger.
+
 ## v7.17.0 - 2026-12-25
 
 ### PDF
