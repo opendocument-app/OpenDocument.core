@@ -78,6 +78,13 @@ export class TextEditor extends Installed {
       "pointerdown",
       this.frames.onHandleDown,
     );
+    if (window.visualViewport) {
+      this.context.listen(
+        window.visualViewport,
+        "resize",
+        this.frames.sizeHandles,
+      );
+    }
     this.context.listenToKeys(this.keys.onEscape);
     this.context.listen(this.model.root, "mousedown", this.frames.onFrameDown);
     this.context.listenToKeys(this.keys.onTab);
@@ -98,6 +105,7 @@ export class TextEditor extends Installed {
         this.model.root.setAttribute("contenteditable", "true");
         this.frames.markFrames();
         this.frames.markActiveFrame();
+        this.frames.markSelectedFrame();
       },
       disable: () => {
         this.composition.finishComposition();

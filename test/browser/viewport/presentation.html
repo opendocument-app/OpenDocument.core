@@ -15,7 +15,7 @@
       <div class="odr-page-outer odr-page" style="width:400px;height:300px" id="s0"><span>one</span></div>
       <div class="odr-page-outer odr-page" style="width:400px;height:300px" id="s1" data-odr-hidden><span>hidden</span></div>
       <div class="odr-page-outer odr-page" style="width:400px;height:300px" id="s2"><span>three</span></div>
-      <div class="odr-page-outer odr-page" style="width:400px;height:300px" id="s3"><span contenteditable="true">four</span></div>
+      <div class="odr-page-outer odr-page" style="width:400px;height:300px" id="s3"><span contenteditable="true">four</span><div class="odr-frame-handles"></div></div>
     </div>
 
     <div id="report"></div>
@@ -99,7 +99,10 @@
           check("Space goes on", key(" "));
           after(function () {
             check("to the last slide", shownText() === "four", shownText());
-            check("copied without its edit", overlay().querySelector("[contenteditable]") === null);
+            check(
+              "copied without its edit",
+              overlay().querySelector("[contenteditable], .odr-frame-handles") === null,
+            );
             check("past the last, next is refused", odr.presentation.next() === false);
             check("Backspace goes back", key("Backspace"));
             after(function () {

@@ -42,6 +42,9 @@ function copy(page: Element): HTMLElement {
   for (const element of editable) {
     element.removeAttribute("contenteditable");
   }
+  for (const handles of clone.querySelectorAll(".odr-frame-handles")) {
+    handles.remove();
+  }
   clone.style.position = "absolute";
   clone.style.left = "0";
   clone.style.top = "0";

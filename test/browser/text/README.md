@@ -30,8 +30,9 @@ through, and underline, alignment, a list label, a table and a comment are
 refused.
 
 `objects.html` holds a picture, a table and a slide with a text box and a
-table frame: a press selects a picture, Escape a text box, and Delete,
-Backspace or `removeTable` takes the object away with one `removeElement`.
+table frame: a press selects a picture, Escape or a press on its border a text
+box, and Delete, Backspace or `removeTable` takes the object away with one
+`removeElement`.
 
 `paste.html` pastes what Word, LibreOffice, Google Docs and a page of ours put on
 a clipboard, tables and pictures, in a text and on a slide, and sees that none

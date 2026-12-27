@@ -33,10 +33,47 @@ function isPlaced(frame: HTMLElement) {
   );
 }
 
+/// The handles of a frame: the edges resize it. Moving takes a layer over the
+/// frame where it is held `whole`, and else its border, so that a press inside
+/// still places the caret.
+function drawHandles(frame: HTMLElement, whole: boolean) {
+  const handles = document.createElement("div");
+  handles.className = "odr-frame-handles";
+  handles.setAttribute("contenteditable", "false");
+  const add = (kind: string, side?: string) => {
+    const handle = document.createElement("div");
+    handle.className = "odr-frame-handle";
+    handle.setAttribute("data-odr-handle", kind);
+    if (side !== undefined) {
+      handle.setAttribute("data-odr-side", side);
+    }
+    handles.appendChild(handle);
+  };
+  if (!isPlaced(frame)) {
+    add("se");
+    return handles;
+  }
+  if (whole) {
+    add("move");
+  } else {
+    ["n", "e", "s", "w"].forEach((side) => add("move", side));
+  }
+  ["n", "e", "s", "w", "nw", "ne", "se", "sw"].forEach((kind) => add(kind));
+  return handles;
+}
+
+/// How far a finger strays in a tap, in pixels on screen.
+const tapSlop = 8;
+
 export class Frames extends Part<TextEditor> {
   private get state() {
     return this.owner.state;
   }
+
+  /// Whether the handles are for a frame held whole.
+  private whole = false;
+  /// Whether a finger is what presses, as far as the page has seen.
+  private touch = navigator.maxTouchPoints > 0;
 
   private activePage: HTMLElement | null = null;
 
@@ -74,17 +111,31 @@ export class Frames extends Part<TextEditor> {
     };
   }
 
-  /// Draws handles on the frame the selection holds whole, and takes them
-  /// off any other.
+  /// The frame the caret is in, null where its box cannot be edited.
+  private enteredFrame() {
+    return this.activeFrame !== null &&
+      this.activeFrame.hasAttribute("data-odr-id") &&
+      this.api.editing.scope() !== "paragraph"
+      ? this.activeFrame
+      : null;
+  }
+
+  /// Draws handles on the frame the selection holds whole or the caret is in,
+  /// and takes them off any other.
   markSelectedFrame() {
-    const whole = this.api.editing.isEnabled()
+    const held = this.api.editing.isEnabled()
       ? this.owner.caret.selectedWhole()
       : null;
-    const frame =
-      whole !== null && whole.tagName !== "BR" && whole.tagName !== "TABLE"
-        ? this.owner.model.shownOf(whole)
+    const whole = held !== null;
+    const frame = !whole
+      ? this.enteredFrame()
+      : held.tagName !== "BR" && held.tagName !== "TABLE"
+        ? this.owner.model.shownOf(held)
         : null;
-    if (this.state.handles?.parentNode === frame) {
+    if (
+      (this.state.handles?.parentNode ?? null) === frame &&
+      this.whole === whole
+    ) {
       return;
     }
     if (this.state.handles !== null) {
@@ -94,26 +145,34 @@ export class Frames extends Part<TextEditor> {
     if (frame === null) {
       return;
     }
-    this.state.handles = document.createElement("div");
-    this.state.handles.className = "odr-frame-handles";
-    this.state.handles.setAttribute("contenteditable", "false");
-    const kinds = isPlaced(frame)
-      ? ["move", "nw", "n", "ne", "e", "se", "s", "sw", "w"]
-      : ["se"];
-    kinds.forEach((kind) => {
-      const handle = document.createElement("div");
-      handle.className = "odr-frame-handle";
-      handle.setAttribute("data-odr-handle", kind);
-      this.state.handles!.appendChild(handle);
-    });
+    this.whole = whole;
+    this.state.handles = drawHandles(frame, whole);
+    this.sizeHandles();
     frame.appendChild(this.state.handles);
   }
 
-  // A handle resizes the frame from its edge, the move layer of a placed
-  // frame moves it; the frame follows the pointer and the box is one edit,
-  // on release. A press on the move layer that does not move puts the caret
-  // where it was.
+  /// Has the handles keep their size on screen, as `document.css` draws them.
+  readonly sizeHandles = () => {
+    const handles = this.state.handles;
+    if (handles !== null) {
+      handles.classList.toggle("odr-frame-handles-touch", this.touch);
+      handles.style.setProperty(
+        "--odr-pinch",
+        String(window.visualViewport?.scale ?? 1),
+      );
+    }
+  };
+
+  // A handle resizes the frame from its edge, the move layer or the border of
+  // a placed frame moves it; the frame follows the pointer and the box is one
+  // edit, on release. A press that does not move puts the caret where it was
+  // on the move layer, and selects the frame whole on the border.
   readonly onHandleDown = (event: PointerEvent) => {
+    const touch = event.pointerType === "touch";
+    if (touch !== this.touch) {
+      this.touch = touch;
+      this.sizeHandles();
+    }
     const kind =
       this.state.handles !== null && event.button === 0
         ? (event.target as Element).getAttribute("data-odr-handle")
@@ -148,7 +207,15 @@ export class Frames extends Part<TextEditor> {
       // a pointer the browser did not report, as a script dispatches one
     }
 
+    const slop = touch ? tapSlop / (window.visualViewport?.scale ?? 1) : 0;
     const follow = (moved: PointerEvent) => {
+      const strayed = Math.hypot(
+        moved.clientX - start.x,
+        moved.clientY - start.y,
+      );
+      if (box === null && strayed < slop) {
+        return;
+      }
       const dx = (moved.clientX - start.x) / zoom;
       const dy = (moved.clientY - start.y) / zoom;
       const to = dragged(start, kind, dx, dy);
@@ -188,6 +255,10 @@ export class Frames extends Part<TextEditor> {
             this.setFrameBox(this.owner.model.modelOf(frame)!, box!),
           );
         });
+        return;
+      }
+      if (ended.type === "pointerup" && target.hasAttribute("data-odr-side")) {
+        this.owner.caret.selectWhole(this.owner.model.modelOf(frame)!);
         return;
       }
       if (ended.type === "pointerup" && kind === "move") {
@@ -231,7 +302,7 @@ export class Frames extends Part<TextEditor> {
   // one, are marked for `document.css`. A text document's frames are left
   // alone: its pages may be a projection that watches the source's attributes.
 
-  private activeFrame: Element | null = null;
+  private activeFrame: HTMLElement | null = null;
 
   markActiveFrame() {
     const page = this.api.editing.isEnabled()
@@ -245,7 +316,9 @@ export class Frames extends Part<TextEditor> {
     const node = page === null ? null : window.getSelection()!.anchorNode;
     const element =
       node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
-    const frame = element ? element.closest(".odr-text-frame") : null;
+    const frame = element
+      ? element.closest<HTMLElement>(".odr-text-frame")
+      : null;
     if (frame === this.activeFrame) {
       return;
     }

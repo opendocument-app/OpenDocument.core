@@ -170,14 +170,14 @@
           setTimeout(resolve, 0);
         });
       }
-      function drag(handle, dx, dy) {
+      function drag(handle, dx, dy, type) {
         var rect = handle.getBoundingClientRect();
         var x = rect.left + 1;
         var y = rect.top + 1;
-        var event = function (type, ex, ey) {
-          handle.dispatchEvent(new PointerEvent(type, {
+        var event = function (name, ex, ey) {
+          handle.dispatchEvent(new PointerEvent(name, {
             bubbles: true, cancelable: true, button: 0, pointerId: 7,
-            clientX: ex, clientY: ey,
+            pointerType: type || "mouse", clientX: ex, clientY: ey,
           }));
         };
         event("pointerdown", x, y);
@@ -224,9 +224,104 @@
         drag(handle("move"), 0, 0);
         await tick();
         check(
-          "a press on the move layer that does not move takes the handles off",
-          document.querySelector(".odr-frame-handles") === null && ops().length === 0
+          "a press on the move layer that does not move enters the box",
+          handle("move").hasAttribute("data-odr-side") && ops().length === 0 &&
+            window.getSelection().isCollapsed
         );
+
+        reset();
+        caret(byId(14).firstChild, 1);
+        await tick();
+        check(
+          "the box the caret is in has handles too, and its border moves it",
+          byId(12).querySelectorAll('.odr-frame-handle[data-odr-side]').length === 4 &&
+            byId(12).querySelectorAll(".odr-frame-handle").length === 12
+        );
+        var box = byId(12).getBoundingClientRect();
+        check(
+          "the text in it stays in reach",
+          byId(12).contains(document.elementFromPoint(box.left + 9, box.top + 9)) &&
+            document.elementFromPoint(box.left + 9, box.top + 9)
+              .closest(".odr-frame-handles") === null
+        );
+        input("insertText", "x");
+        check("and takes typing", byId(12).textContent.trim() === "bxox", byId(12).textContent);
+        odr.editing.undo();
+        drag(handle("move"), 38, 0);
+        op = ops()[0];
+        check(
+          "a drag of the border moves it, and the caret stays",
+          ops().length === 1 && op.op === "setFrameBox" && op.box.x === "3.005cm" &&
+            op.box.width === undefined &&
+            byId(12).contains(window.getSelection().anchorNode),
+          ops()
+        );
+        odr.editing.undo();
+        drag(handle("move"), 0, 0);
+        await tick();
+        range = window.getSelection().getRangeAt(0);
+        check(
+          "a press on it selects the box whole",
+          range.startContainer.childNodes[range.startOffset] === byId(12) &&
+            byId(12).querySelectorAll(".odr-frame-handle").length === 9
+        );
+
+        reset();
+        caret(byId(14).firstChild, 1);
+        await tick();
+        drag(handle("move"), 4, 3, "touch");
+        await tick();
+        check(
+          "a finger that shakes on it selects the box too",
+          ops().length === 0 && byId(12).querySelectorAll(".odr-frame-handle").length === 9,
+          ops()
+        );
+        reset();
+        caret(byId(14).firstChild, 1);
+        await tick();
+        drag(handle("move"), 38, 0, "touch");
+        check(
+          "and one that goes farther moves it all the way",
+          ops().length === 1 && ops()[0].box.x === "3.005cm",
+          ops()
+        );
+
+        caret(byId(10).firstChild, 1);
+        await tick();
+        check(
+          "the caret elsewhere takes the handles off",
+          document.querySelector(".odr-frame-handles") === null
+        );
+        document.body.setAttribute("data-odr-editing-scope", "paragraph");
+        caret(byId(14).firstChild, 1);
+        await tick();
+        check(
+          "scope paragraph has none",
+          document.querySelector(".odr-frame-handles") === null
+        );
+        document.body.removeAttribute("data-odr-editing-scope");
+
+        function reach(kind, type) {
+          handle(kind).dispatchEvent(new PointerEvent("pointerdown", {
+            bubbles: true, cancelable: true, button: 0, pointerType: type,
+          }));
+          handle(kind).dispatchEvent(new PointerEvent("pointercancel", { bubbles: true }));
+          var corner = byId(12).getBoundingClientRect();
+          var hit = document.elementFromPoint(corner.right + 15, corner.bottom + 15);
+          return hit === handle(kind);
+        }
+        reset();
+        caret(byId(14).firstChild, 1);
+        await tick();
+        check("a finger hits a corner from farther than a mouse",
+          reach("se", "touch") && !reach("se", "mouse"));
+        document.body.style.setProperty("--odr-zoom", "0.5");
+        pages.style.zoom = "0.5";
+        check("a handle keeps its size under a zoom",
+          Math.abs(handle("se").getBoundingClientRect().width - 9) < 0.6,
+          handle("se").getBoundingClientRect().width);
+        document.body.style.removeProperty("--odr-zoom");
+        pages.style.zoom = "";
 
         reset();
         byId(4).firstChild.dispatchEvent(

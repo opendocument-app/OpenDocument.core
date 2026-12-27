@@ -12,17 +12,20 @@ edited and removed in core, the bindings and the page. The op envelope is in
 `Document::remove` of a picture or a table that is all its frame holds
 removes the frame and the groups between (a docx `w:drawing`, a pptx
 `p:graphicFrame`, an odf `draw:frame`); a restore by the inner id brings it
-back. On the page a press on a picture, or Escape in a slide's text box,
-selects it whole, and Delete removes it with one `removeElement`.
+back. On the page a press on a picture, or Escape in a slide's text box or a
+press on its border, selects it whole, and Delete removes it with one
+`removeElement`.
 
 ### 2. A frame's box is one op
 
 `setFrameBox {id, from, box}` carries `x`/`y`, `width`/`height`, or both,
 in a fixed unit (`Frame::move_to`, `Frame::resize`). The page drags handles
-and sends one op on release. A placeholder that states no `a:xfrm` gets a copy
-of its layout's first; a docx anchored drawing is placed as the renderer
-places it. A frame in the text as a character, a rotated odf frame, a line or
-a connector cannot move; a frame that states no box refuses both.
+and sends one op on release. A picture has them once selected, a slide's text
+box also while the caret is in it, because a phone has no Escape. A
+placeholder that states no `a:xfrm` gets a copy of its layout's first; a docx
+anchored drawing is placed as the renderer places it. A frame in the text as a
+character, a rotated odf frame, a line or a connector cannot move; a frame that
+states no box refuses both.
 
 ### 3. Picture bytes travel in the op
 
