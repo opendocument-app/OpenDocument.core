@@ -320,13 +320,9 @@ std::int64_t PdfImage::height() const {
   return entry(*m_file, *m_image, "Height").as_integer_opt().value_or(0);
 }
 
-const std::string &PdfImage::data() const noexcept {
-  return m_image->image_data;
-}
+const std::string &PdfImage::data() const { return m_image->image().data; }
 
-const std::string &PdfImage::mime_type() const noexcept {
-  return m_image->image_mime;
-}
+const std::string &PdfImage::mime_type() const { return m_image->image().mime; }
 
 PdfObject PdfImage::object() const {
   return owned_object(m_file, m_image->object);

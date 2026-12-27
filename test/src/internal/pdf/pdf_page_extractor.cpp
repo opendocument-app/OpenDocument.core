@@ -421,10 +421,14 @@ TEST(PdfPageExtractor, image_xobject_ignored) {
 TEST(PdfPageExtractor, stencil_image_xobject_recoloured) {
   XObject mask;
   mask.subtype = XObject::Subtype::image;
-  mask.stencil_mask = true;
-  mask.stencil_width = 2;
-  mask.stencil_height = 1;
-  mask.stencil_samples = std::string(1, '\x40'); // 1 bpc, bits 0,1 (padded)
+  mask.decode_image = [] {
+    ImageContent content;
+    content.stencil_mask = true;
+    content.stencil_width = 2;
+    content.stencil_height = 1;
+    content.stencil_samples = "\x40"; // 1 bpc, bits 0,1 (padded)
+    return content;
+  };
   Resources res;
   res.x_object["Im0"] = &mask;
 
@@ -1506,15 +1510,40 @@ TEST(PdfPageExtractor, sh_unknown_shading_emits_nothing) {
 
 namespace {
 
+ImageContent jpeg_content(std::string data) {
+  ImageContent content;
+  content.data = std::move(data);
+  content.mime = "image/jpeg";
+  return content;
+}
+
 XObject jpeg_x_object(std::string data) {
   XObject x_object;
   x_object.subtype = XObject::Subtype::image;
-  x_object.image_data = std::move(data);
-  x_object.image_mime = "image/jpeg";
+  x_object.decode_image = [data = std::move(data)] {
+    return jpeg_content(data);
+  };
   return x_object;
 }
 
 } // namespace
+
+TEST(PdfPageExtractor, an_image_decodes_once_and_not_for_the_text) {
+  int decoded = 0;
+  XObject image;
+  image.subtype = XObject::Subtype::image;
+  image.decode_image = [&decoded] {
+    ++decoded;
+    return jpeg_content("JFIF-bytes");
+  };
+  Resources res;
+  res.x_object["Im0"] = &image;
+
+  EXPECT_TRUE(extract_text("/Im0 Do", res, Logger::null()).empty());
+  EXPECT_EQ(decoded, 0);
+  EXPECT_EQ(extract_page("/Im0 Do /Im0 Do", res, Logger::null()).size(), 2);
+  EXPECT_EQ(decoded, 1);
+}
 
 TEST(PdfPageExtractor, image_xobject_emitted_at_ctm) {
   XObject image = jpeg_x_object("JFIF-bytes");

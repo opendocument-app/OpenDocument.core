@@ -65,7 +65,8 @@ std::string pdf::page_text(DocumentParser &parser, const Page &page,
     texts = extract_text(content, *page.resources, logger);
   }
   for (const Annotation *annotation : page.annotations) {
-    std::ranges::move(text_elements(extract_annotation(*annotation, logger)),
+    std::ranges::move(text_elements(extract_annotation(*annotation, logger,
+                                                       /*text_only=*/true)),
                       std::back_inserter(texts));
   }
 
