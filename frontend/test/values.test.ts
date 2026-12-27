@@ -5,6 +5,7 @@ import { dragged } from "../src/document-editor/frame-geometry.ts";
 import {
   centimetres,
   hexOf,
+  hexOver,
   luminance,
   pixels,
   storable,
@@ -15,6 +16,13 @@ test("a transparent colour is none", () => {
   assert.equal(hexOf("rgba(1, 2, 3, 0.5)"), "#010203");
   assert.equal(hexOf("rgba(0, 0, 0, 0)"), null);
   assert.equal(hexOf("red"), null);
+});
+
+test("a translucent colour is mixed with what is under it", () => {
+  assert.equal(hexOver("rgba(0, 0, 0, 0)", "#1e1e1e"), null);
+  assert.equal(hexOver("rgb(1, 2, 3)", "#1e1e1e"), "#010203");
+  assert.equal(hexOver("rgba(0, 0, 0, 0.05)", "#ffffff"), "#f2f2f2");
+  assert.equal(hexOver("rgba(255, 255, 255, 0.1)", "#1e1e1e"), "#353535");
 });
 
 test("white is lightest, and green lighter than blue", () => {

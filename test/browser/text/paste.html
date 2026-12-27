@@ -306,6 +306,37 @@
         flow.innerHTML
       );
 
+      reset();
+      put(8, 0);
+      paste(
+        '<pre style="background-color:rgba(0,0,0,0.05);color:#24292f">faint</pre>' +
+          '<div style="background-color:#1e1e1e"><div style="background-color:rgba(255,255,255,0.1);color:#ffffff">veiled' +
+          '<span style="background-color:rgba(255,255,255,0.1)">twice</span></div></div>' +
+          '<p>a <code style="background-color:rgba(0,0,0,0.1);color:#24292f">inline</code></p>' +
+          '<code style="background-color:#1e1e1e;color:#ffffff"><div>inside</div></code>' +
+          '<div style="background-color:#4caf50;color:#ffffff">middling</div>' +
+          '<div style="background-color:#4caf50;color:#c00000">red</div>'
+      );
+      check("a faint fill is no dark one", none("faint"), look("faint").backgroundColor);
+      check(
+        "a translucent fill is what it shows",
+        look("veiled").backgroundColor === "rgb(53, 53, 53)" &&
+          look("twice").backgroundColor === "rgb(73, 73, 73)" &&
+          look("inline").backgroundColor === "rgb(230, 230, 230)",
+        ["veiled", "twice", "inline"].map((text) => look(text).backgroundColor)
+      );
+      check("the fill of an inline element reaches the blocks in it", look("inside").backgroundColor === "rgb(30, 30, 30)");
+      check(
+        "white text takes any fill it is read on, dark text none",
+        look("middling").backgroundColor === "rgb(76, 175, 80)" && none("red")
+      );
+      reset();
+      put(8, 0);
+      paste(
+        '<table style="background-color:#1f3864;color:#ffffff"><caption>over</caption><tr><td>a1</td><td>b1</td></tr></table>'
+      );
+      check("a caption is on the fill of its table", look("over").backgroundColor === "rgb(31, 56, 100)");
+
       // ------------------------------------------------------------- tables
       const cells =
         "<table><thead><tr><th>h</th><th colspan=2>wide</th></tr></thead>" +

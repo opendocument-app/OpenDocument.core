@@ -22,6 +22,24 @@ export function hexOf(computed: string) {
   return hex;
 }
 
+/// `#rrggbb` for what a computed fill shows over @p under, null for a
+/// transparent one.
+export function hexOver(computed: string, under: string) {
+  const hex = hexOf(computed);
+  const alpha = /^rgba\(.*,\s*([\d.]+)\)$/.exec(computed);
+  if (hex === null || alpha === null) {
+    return hex;
+  }
+  let shown = "#";
+  for (let at = 1; at < 7; at += 2) {
+    const below = parseInt(under.slice(at, at + 2), 16);
+    const above = parseInt(hex.slice(at, at + 2), 16);
+    const mixed = Math.round(below + (above - below) * Number(alpha[1]));
+    shown += `0${mixed.toString(16)}`.slice(-2);
+  }
+  return shown;
+}
+
 /// How light `#rrggbb` is, from 0 for black to 1 for white, as WCAG counts it.
 export function luminance(hex: string) {
   const linear = (at: number) => {
