@@ -336,6 +336,33 @@ TEST(PdfPages, a_field_and_a_link_on_a_copy) {
   EXPECT_EQ(link["Dest"].as_array()[0].as_reference().id, 4);
 }
 
+// Ghostscript draws none of a page whose contents hold a null
+TEST(PdfPages, a_page_is_written_without_contents_that_do_not_read) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 "
+              "/MediaBox [0 0 100 200] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Contents [5 0 R 6 0 R 7 0 R] >>")
+      .object("<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>")
+      .object("[6 0 R")
+      .stream_object("", "BT")
+      .stream_object("", "ET")
+      .trailer("/Root 1 0 R");
+  std::ostringstream out;
+  opened(builder.build_classic())
+      .export_pages(
+          R"({"version": 2, "annotations": [], "pages": [{"page": 0}, {"page": 1}]})",
+          out);
+
+  const Reopened result = reopen(std::move(out).str());
+  ASSERT_EQ(result.pages.size(), 2);
+  const Object &parts = result.pages[0]->object.as_dictionary().get("Contents");
+  ASSERT_TRUE(parts.is_array());
+  EXPECT_EQ(parts.as_array().size(), 2);
+  EXPECT_EQ(result.pages[0]->contents_reference.size(), 2);
+  EXPECT_FALSE(result.pages[1]->object.as_dictionary().has_key("Contents"));
+}
+
 TEST(PdfPages, a_page_of_another_file_brings_what_it_uses) {
   const std::string source = nested_pdf();
   const std::string json = R"({"version": 3, "annotations": [], "pages": [

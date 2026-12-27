@@ -20,9 +20,10 @@ namespace odr::internal::pdf {
 namespace {
 
 /// Table 30, without what names other parts of the document. Boxes, resources
-/// and rotation come from the page, which may inherit them.
-constexpr std::array<std::string_view, 11> page_keys = {
-    "ArtBox", "BleedBox", "BoxColorInfo", "Contents", "Dur", "Group",
+/// and rotation come from the page, which may inherit them, and the contents
+/// too, without the parts that do not read.
+constexpr std::array<std::string_view, 10> page_keys = {
+    "ArtBox", "BleedBox", "BoxColorInfo", "Dur",      "Group",
     "Tabs",   "Trans",    "TrimBox",      "UserUnit", "VP"};
 
 /// What an annotation holds of the document, or gets anew.
@@ -88,6 +89,17 @@ void PageCopier::copy_page(const Page &page, const ObjectReference &reference,
     if (std::ranges::find(page_keys, key) != page_keys.end()) {
       result[key] = convert(value);
     }
+  }
+  Array contents;
+  for (const ObjectReference &part : page.contents_reference) {
+    if (Object copied = convert(Object(part)); !copied.is_null()) {
+      contents.holder().push_back(std::move(copied));
+    }
+  }
+  if (contents.size() == 1) {
+    result["Contents"] = contents[0];
+  } else if (!contents.empty()) {
+    result["Contents"] = Object(std::move(contents));
   }
   result["Type"] = Object(Name{"Page"});
   result["Parent"] = Object(parent);
