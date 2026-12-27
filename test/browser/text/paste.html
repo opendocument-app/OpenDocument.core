@@ -412,7 +412,6 @@
       check("undone", numbers() === "", numbers());
       odr.editing.redo();
       check("and redone", numbers() === all, numbers());
-      Element.prototype.querySelectorAll = queryAll;
       check("once for each of them, not for each item", counted <= 3, counted);
 
       // ----------------------------------------------------------- pictures
@@ -491,7 +490,22 @@
       check("each its own step", odr.editing.undo() && shape(flow).startsWith("oneX two|"));
       check("not without text", !odr.editing.paste({}) && refusals.join() === "unsupportedEdit", refusals);
 
+      // last, as the page sends a transaction once the script has run
+      reset();
+      while (odr.editing.undo());
+      put(8, 0);
+      const sent = [];
+      odr.editing.connect({ client: 7, revision: 1, submit: (message) => sent.push(message) });
+      paste(`<ol>${"<li>x</li>".repeat(30)}</ol>`);
+      check("a list in a session is numbered", numbers() === all, numbers());
+
       setTimeout(() => {
+        counted = 0;
+        odr.editing.receive({ type: "refuse", id: sent.find((message) => message.type === "transaction").id });
+        check("a list the session refuses is taken back", numbers() === "", numbers());
+        check("numbered once too", counted === 1, counted);
+        Element.prototype.querySelectorAll = queryAll;
+
         check("nothing pasted ran or was loaded", !window.ran && asked.every((each) => !each.includes("no-")), asked);
       }, 300);
     </script>
