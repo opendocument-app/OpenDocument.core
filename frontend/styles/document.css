@@ -130,7 +130,10 @@
     .odr-frame-handles-touch .odr-frame-handle::after {
       content: "";
       position: absolute;
-      inset: calc(-8 * var(--odr-handle-unit));
+      top: calc(-8 * var(--odr-handle-unit));
+      right: calc(-8 * var(--odr-handle-unit));
+      bottom: calc(-8 * var(--odr-handle-unit));
+      left: calc(-8 * var(--odr-handle-unit));
     }
     .odr-frame-handles-touch .odr-frame-handle[data-odr-handle*="n"]::after {
       top: calc(-20 * var(--odr-handle-unit));
@@ -160,8 +163,12 @@
     .odr-frame-handle[data-odr-handle="move"]::after {
       content: none;
     }
+    /* no `inset`: with a `var()` it is not lowered for chrome before 87 */
     .odr-frame-handle[data-odr-side] {
-      inset: calc(-1 * var(--odr-handle-reach) * var(--odr-handle-unit));
+      top: calc(-1 * var(--odr-handle-reach) * var(--odr-handle-unit));
+      right: calc(-1 * var(--odr-handle-reach) * var(--odr-handle-unit));
+      bottom: calc(-1 * var(--odr-handle-reach) * var(--odr-handle-unit));
+      left: calc(-1 * var(--odr-handle-reach) * var(--odr-handle-unit));
     }
     .odr-frame-handle[data-odr-side="n"] {
       bottom: calc(100% - 3 * var(--odr-handle-unit));

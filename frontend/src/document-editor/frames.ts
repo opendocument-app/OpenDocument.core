@@ -62,6 +62,9 @@ function drawHandles(frame: HTMLElement, whole: boolean) {
   return handles;
 }
 
+/// How far a finger strays in a tap, in pixels on screen.
+const tapSlop = 8;
+
 export class Frames extends Part<TextEditor> {
   private get state() {
     return this.owner.state;
@@ -204,7 +207,15 @@ export class Frames extends Part<TextEditor> {
       // a pointer the browser did not report, as a script dispatches one
     }
 
+    const slop = touch ? tapSlop / (window.visualViewport?.scale ?? 1) : 0;
     const follow = (moved: PointerEvent) => {
+      const strayed = Math.hypot(
+        moved.clientX - start.x,
+        moved.clientY - start.y,
+      );
+      if (box === null && strayed < slop) {
+        return;
+      }
       const dx = (moved.clientX - start.x) / zoom;
       const dy = (moved.clientY - start.y) / zoom;
       const to = dragged(start, kind, dx, dy);

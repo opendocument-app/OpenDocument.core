@@ -170,14 +170,14 @@
           setTimeout(resolve, 0);
         });
       }
-      function drag(handle, dx, dy) {
+      function drag(handle, dx, dy, type) {
         var rect = handle.getBoundingClientRect();
         var x = rect.left + 1;
         var y = rect.top + 1;
-        var event = function (type, ex, ey) {
-          handle.dispatchEvent(new PointerEvent(type, {
+        var event = function (name, ex, ey) {
+          handle.dispatchEvent(new PointerEvent(name, {
             bubbles: true, cancelable: true, button: 0, pointerId: 7,
-            clientX: ex, clientY: ey,
+            pointerType: type || "mouse", clientX: ex, clientY: ey,
           }));
         };
         event("pointerdown", x, y);
@@ -264,6 +264,26 @@
           "a press on it selects the box whole",
           range.startContainer.childNodes[range.startOffset] === byId(12) &&
             byId(12).querySelectorAll(".odr-frame-handle").length === 9
+        );
+
+        reset();
+        caret(byId(14).firstChild, 1);
+        await tick();
+        drag(handle("move"), 4, 3, "touch");
+        await tick();
+        check(
+          "a finger that shakes on it selects the box too",
+          ops().length === 0 && byId(12).querySelectorAll(".odr-frame-handle").length === 9,
+          ops()
+        );
+        reset();
+        caret(byId(14).firstChild, 1);
+        await tick();
+        drag(handle("move"), 38, 0, "touch");
+        check(
+          "and one that goes farther moves it all the way",
+          ops().length === 1 && ops()[0].box.x === "3.005cm",
+          ops()
         );
 
         caret(byId(10).firstChild, 1);

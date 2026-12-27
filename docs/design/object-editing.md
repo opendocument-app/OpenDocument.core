@@ -23,8 +23,9 @@ in a fixed unit (`Frame::move_to`, `Frame::resize`). The page drags handles
 and sends one op on release. A picture has them once selected, a slide's text
 box also while the caret is in it, because a phone has no Escape. A
 placeholder that states no `a:xfrm` gets a copy of its layout's first; a docx
-anchored drawing is placed as the renderer places it. A frame in the text as a character, a rotated odf frame, a line or
-a connector cannot move; a frame that states no box refuses both.
+anchored drawing is placed as the renderer places it. A frame in the text as a
+character, a rotated odf frame, a line or a connector cannot move; a frame that
+states no box refuses both.
 
 ### 3. Picture bytes travel in the op
 
