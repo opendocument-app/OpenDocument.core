@@ -376,6 +376,18 @@
         flow.querySelectorAll("x-p").length
       );
 
+      reset();
+      put(8, 0);
+      const createRange = document.createRange;
+      let ranges = 0;
+      document.createRange = function () {
+        ++ranges;
+        return createRange.call(document);
+      };
+      paste(`<table>${`<tr>${"<td>x</td>".repeat(10)}</tr>`.repeat(20)}</table>`);
+      delete document.createRange;
+      check("a cell makes no range, which each removal then updates", ranges < 50, ranges);
+
       // ----------------------------------------------------------- pictures
       const gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
       const asked = [];
