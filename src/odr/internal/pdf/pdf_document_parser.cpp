@@ -89,6 +89,14 @@ struct State {
   }
   void leave_pages() { --m_pages_depth; }
 
+  /// The `/Annots` arrays that did not read.
+  [[nodiscard]] const std::vector<ObjectReference> &unread_lists() const {
+    return m_unread_lists;
+  }
+  void add_unread_list(const ObjectReference &reference) {
+    m_unread_lists.push_back(reference);
+  }
+
 private:
   DocumentParser *m_parser{};
   Document *m_document{};
@@ -111,6 +119,8 @@ private:
 
   std::set<ObjectReference> m_pages;
   std::size_t m_pages_depth{0};
+
+  std::vector<ObjectReference> m_unread_lists;
 };
 
 /// RAII counterpart of `State::enter_pages` / `State::leave_pages`.
@@ -134,12 +144,13 @@ private:
 };
 
 /// Runs @p read. What fails there costs only that, with a warning that @p what
-/// does not decode.
+/// does not decode. False where it failed.
 template <typename Read>
-void read_part(const DocumentParser &parser, const std::string &what,
+bool read_part(const DocumentParser &parser, const std::string &what,
                Read &&read) {
   try {
     std::forward<Read>(read)();
+    return true;
   } catch (const std::bad_alloc &) {
     throw;
   } catch (const UnauthenticatedReadError &) {
@@ -147,6 +158,7 @@ void read_part(const DocumentParser &parser, const std::string &what,
   } catch (const std::exception &e) {
     ODR_WARNING(parser.logger(),
                 "pdf: " << what << " does not decode: " << e.what());
+    return false;
   }
 }
 
@@ -1551,9 +1563,12 @@ Page *parse_page(State &state, const ObjectReference &reference,
   }
 
   Object annotations;
-  read_part(parser, "/Annots of page " + reference.to_string(), [&] {
-    annotations = parser.resolve_object_copy(dictionary.get("Annots"));
-  });
+  const Object &list = dictionary.get("Annots");
+  if (!read_part(parser, "/Annots of page " + reference.to_string(),
+                 [&] { annotations = parser.resolve_object_copy(list); })) {
+    // only a reference is read, so nothing else fails
+    state.add_unread_list(list.as_reference());
+  }
   if (!annotations.is_null() && !annotations.is_array()) {
     ODR_WARNING(parser.logger(), "pdf: page "
                                      << reference
@@ -1702,15 +1717,51 @@ bool root_is_a_catalog(DocumentParser &parser, const Dictionary &trailer) {
   }
 }
 
-std::unique_ptr<Document> parse_document_impl(DocumentParser &parser,
-                                              const Dictionary &trailer) {
+bool reads_as_array(DocumentParser &parser, const ObjectReference &reference) {
+  try {
+    return parser.read_object(reference).object.is_array();
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const std::exception &) {
+    return false;
+  }
+}
+
+/// Whether each page of @p before is in @p after, in the same order and with no
+/// fewer contents and annotations.
+bool keeps_pages(const Document &before, const Document &after) {
+  const std::vector<Page *> pages = after.collect_pages();
+  auto it = pages.begin();
+  for (const Page *page : before.collect_pages()) {
+    it = std::find_if(it, pages.end(), [&](const Page *other) {
+      return other->object_reference == page->object_reference &&
+             other->contents_reference.size() >=
+                 page->contents_reference.size() &&
+             other->annotations.size() >= page->annotations.size();
+    });
+    if (it == pages.end()) {
+      return false;
+    }
+    ++it;
+  }
+  return true;
+}
+
+struct ParsedDocument {
+  std::unique_ptr<Document> document;
+  /// See `State::unread_lists`.
+  std::vector<ObjectReference> unread_lists;
+};
+
+ParsedDocument parse_document_impl(DocumentParser &parser,
+                                   const Dictionary &trailer) {
   auto document = std::make_unique<Document>();
 
   State state(parser, *document);
 
   document->catalog = parse_catalog(state, trailer["Root"].as_reference());
 
-  return document;
+  return {std::move(document), state.unread_lists()};
 }
 
 } // namespace
@@ -2253,8 +2304,9 @@ void DocumentParser::recover_root() {
 }
 
 std::unique_ptr<Document> DocumentParser::parse_document() {
+  ParsedDocument parsed;
   try {
-    return parse_document_impl(*this, m_trailer);
+    parsed = parse_document_impl(*this, m_trailer);
   } catch (const std::exception &e) {
     // The cross-reference table parsed cleanly but does not describe a usable
     // document (no `/Root`, offsets pointing at the wrong objects, …). Scan the
@@ -2265,8 +2317,57 @@ std::unique_ptr<Document> DocumentParser::parse_document() {
     ODR_WARNING(m_logger, "pdf: building the document failed ("
                               << e.what() << "), scanning the file to recover");
     recover_xref();
-    return parse_document_impl(*this, m_trailer);
+    return parse_document_impl(*this, m_trailer).document;
   }
+
+  if (!m_recovered && !parsed.unread_lists.empty()) {
+    if (std::unique_ptr<Document> rebuilt =
+            parse_rebuilt(*parsed.document, parsed.unread_lists);
+        rebuilt != nullptr) {
+      return rebuilt;
+    }
+  }
+  return std::move(parsed.document);
+}
+
+std::unique_ptr<Document>
+DocumentParser::parse_rebuilt(const Document &document,
+                              const std::span<const ObjectReference> lists) {
+  Xref xref = std::move(m_xref);
+  Dictionary trailer = std::move(m_trailer);
+  const std::optional<std::uint32_t> start_xref_position =
+      m_start_xref_position;
+  const std::optional<XrefKind> xref_kind = m_xref_kind;
+  std::map<ObjectReference, IndirectObject> objects = std::move(m_objects);
+  std::map<ObjectReference, ObjectStream> object_streams =
+      std::move(m_object_streams);
+
+  ODR_WARNING(m_logger, "pdf: scanning the file for annotations");
+  try {
+    recover_xref();
+    if (std::ranges::any_of(lists, [&](const ObjectReference &list) {
+          return reads_as_array(*this, list);
+        })) {
+      std::unique_ptr<Document> rebuilt =
+          parse_document_impl(*this, m_trailer).document;
+      if (keeps_pages(document, *rebuilt)) {
+        return rebuilt;
+      }
+    }
+  } catch (const std::bad_alloc &) {
+    throw;
+  } catch (const std::exception &e) {
+    ODR_WARNING(m_logger, "pdf: the scan found no document: " << e.what());
+  }
+
+  m_xref = std::move(xref);
+  m_trailer = std::move(trailer);
+  m_recovered = false;
+  m_start_xref_position = start_xref_position;
+  m_xref_kind = xref_kind;
+  m_objects = std::move(objects);
+  m_object_streams = std::move(object_streams);
+  return nullptr;
 }
 
 } // namespace odr::internal::pdf
