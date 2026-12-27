@@ -1,5 +1,6 @@
 #include <odr/internal/pdf/pdf_jbig2.hpp>
 
+#include <odr/internal/crypto/crypto_util.hpp>
 #include <odr/internal/util/byte_string.hpp>
 
 #include <gtest/gtest.h>
@@ -7,12 +8,14 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 using namespace odr::internal::pdf;
 
 namespace {
 
 namespace bs = odr::internal::util::byte_string;
+namespace crypto = odr::internal::crypto::util;
 
 /// One segment of an embedded-format stream (ITU-T T.88 7.2), with the short
 /// header form: no referred-to segments, one-byte page association.
@@ -223,4 +226,41 @@ TEST(PdfJbig2, rejects_impossible_symbol_exports) {
                                 segment(1, 0, dictionary),
                             "")
                    .has_value());
+}
+
+// Every template, with its adaptive pixels where they lengthen a row, where
+// they stand apart, and where they reach past both sides.
+TEST(PdfJbig2, decodes_generic_regions) {
+  struct Case {
+    std::uint8_t flags;
+    std::string adaptive;
+    std::string digest;
+  };
+  const std::vector<Case> cases{
+      {0x00, "\x03\xff\xfd\xff\x02\xfe\xfe\xfe", "6dda47f5149a16c7"},
+      {0x08, "\x03\xff\xfd\xff\x02\xfe\xfe\xfe", "87d906a2b5e9864b"},
+      {0x00, "\x14\xfd\xec\xfe\x05\xff\xf8\xff", "2b44d10c25112148"},
+      {0x02, "\x03\xff", "bed69b1624071a3e"},
+      {0x04, "\x02\xff", "1d7dda3dfe56117e"},
+      {0x06, "\x02\xff", "4b3e3d3b8ebe047a"},
+      {0x06, "\xf6\xfb", "6c2f83699fe1435d"},
+  };
+  for (const auto &[flags, adaptive, digest] : cases) {
+    std::string region;
+    bs::put_u32_be(region, 61);
+    bs::put_u32_be(region, 40);
+    bs::put_u32_be(region, 2);
+    bs::put_u32_be(region, 1);
+    region += '\x02'; // xor
+    region += static_cast<char>(flags);
+    region += adaptive;
+    for (std::uint32_t i = 0; i < 400; ++i) {
+      region += static_cast<char>(i * i * 73 + 5);
+    }
+    const auto image = decode_jbig2(
+        segment(0, 48, page_info(64, 42, 0)) + segment(1, 38, region), "");
+    ASSERT_TRUE(image.has_value());
+    EXPECT_EQ(crypto::hex_encode(crypto::sha256(image->samples)).substr(0, 16),
+              digest);
+  }
 }
