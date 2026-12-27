@@ -190,6 +190,7 @@ add_executable(odr_test
         "src/internal/pdf/pdf_jpx.cpp"
         "src/internal/util/boxed_test.cpp"
         "src/internal/util/color_util_test.cpp"
+        "src/internal/util/lazy_test.cpp"
         "src/internal/util/locale_util_test.cpp"
         "src/internal/util/math_util_test.cpp"
         "src/internal/pdf/pdf_object.cpp"

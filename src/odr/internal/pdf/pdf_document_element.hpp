@@ -6,6 +6,7 @@
 #include <odr/internal/pdf/pdf_encoding.hpp>
 #include <odr/internal/pdf/pdf_object.hpp>
 #include <odr/internal/pdf/pdf_shading.hpp>
+#include <odr/internal/util/lazy.hpp>
 #include <odr/internal/util/math_util.hpp>
 
 #include <array>
@@ -197,14 +198,12 @@ struct XObject final : Element {
 
   /// The decoded image, empty without one; the first call decodes it.
   [[nodiscard]] const ImageContent &image() const {
-    if (!m_image.has_value()) {
-      m_image = decode_image ? decode_image() : ImageContent{};
-    }
-    return *m_image;
+    return m_image.get(
+        [this] { return decode_image ? decode_image() : ImageContent{}; });
   }
 
 private:
-  mutable std::optional<ImageContent> m_image;
+  util::Lazy<ImageContent> m_image;
 };
 
 /// A `/Pattern` resource (ISO 32000-1 8.7.3), selected as a colour by
