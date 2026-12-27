@@ -429,7 +429,7 @@ Bitmap decode_generic_region(const std::int32_t width,
   if (width == 0 || height == 0) {
     return bitmap;
   }
-  std::vector<std::uint16_t> above(static_cast<std::size_t>(width));
+  std::vector<std::uint16_t> from_above(static_cast<std::size_t>(width));
   bool ltp = false;
   for (std::int32_t y = 0; y < height; ++y) {
     if (tpgdon) {
@@ -466,7 +466,7 @@ Bitmap decode_generic_region(const std::int32_t width,
       continue;
     }
     // what the lines above add to the context of the next pixel
-    std::ranges::fill(above, 0);
+    std::ranges::fill(from_above, 0);
     for (const Row &row : rows) {
       if (y + row.dy < 0) {
         continue;
@@ -476,13 +476,14 @@ Bitmap decode_generic_region(const std::int32_t width,
           line + static_cast<std::ptrdiff_t>(row.dy) * width;
       const std::int32_t end = std::min(width, width - offset);
       for (std::int32_t x = std::max(0, -offset); x < end; ++x) {
-        above[x] |= static_cast<std::uint16_t>(pixels[x + offset] << row.shift);
+        from_above[x] |=
+            static_cast<std::uint16_t>(pixels[x + offset] << row.shift);
       }
     }
     std::uint32_t context = context_at(0);
     for (std::int32_t x = 0; x < width; ++x) {
       line[x] = decoder.decode(contexts, context);
-      context = ((context << 1) & kept) | above[x] | line[x];
+      context = ((context << 1) & kept) | from_above[x] | line[x];
     }
   }
   return bitmap;
