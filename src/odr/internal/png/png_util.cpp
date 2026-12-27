@@ -57,7 +57,7 @@ std::string assemble(const std::string &rows, const std::size_t stride,
   if (!palette.empty()) {
     write_chunk(out, "PLTE", palette);
   }
-  // over twice as fast as the default on a scan, for up to 5 % more bytes
+  // about twice as fast as the default, for about 4 % more bytes
   constexpr std::int32_t level = 4;
   const std::string compressed =
       deflate::deflate(raw, deflate::Format::zlib, level);

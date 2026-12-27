@@ -1,4 +1,3 @@
 ### PDF
 
-- Images written as png compress more than twice as fast, and are up to 5 %
-  larger.
+- Images written as png compress about twice as fast, and are about 4 % larger.
