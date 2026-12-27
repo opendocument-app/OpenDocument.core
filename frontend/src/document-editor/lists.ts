@@ -227,9 +227,29 @@ export function listLabelOf(paragraph: Element): LevelLabel | undefined {
 }
 
 export class Lists extends Part<TextEditor> {
-  /// Writes every list marker again, counted as the core counts: an item
-  /// that holds a paragraph of its own advances the counter it names.
+  private due = false;
+
+  /// Writes every list marker again: once a gesture under way ends, as each of
+  /// its steps may ask for it.
   renumber() {
+    if (this.owner.model.inGesture()) {
+      this.due = true;
+    } else {
+      this.writeMarkers();
+    }
+  }
+
+  /// Writes the markers a gesture left to its end.
+  settle() {
+    if (this.due) {
+      this.due = false;
+      this.writeMarkers();
+    }
+  }
+
+  /// Counts as the core does: an item that holds a paragraph of its own
+  /// advances the counter it names.
+  private writeMarkers() {
     const counters: Record<string, Counter> = {};
     const items = this.owner.model
       .modelRoot()
@@ -248,10 +268,10 @@ export class Lists extends Part<TextEditor> {
       (count.above ?? []).forEach((level, at) => {
         counter.start(at, level);
       });
-      const text = counter.advance(count.level, count);
+      const text = `${counter.advance(count.level, count)}\t`;
       const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
-      if (marker !== null) {
-        marker.textContent = `${text}\t`;
+      if (marker !== null && marker.textContent !== text) {
+        marker.textContent = text;
       }
     }
   }

@@ -395,6 +395,26 @@
       delete document.createRange;
       check("nor does one of two lines, nor its undo", ranges < 50, ranges);
 
+      reset();
+      put(8, 0);
+      const queryAll = Element.prototype.querySelectorAll;
+      let counted = 0;
+      Element.prototype.querySelectorAll = function (selector) {
+        counted += selector.includes("data-odr-count") ? 1 : 0;
+        return queryAll.call(this, selector);
+      };
+      paste(`<ol>${"<li>x</li>".repeat(30)}</ol>`);
+      const numbers = () =>
+        Array.from(flow.querySelectorAll(".odr-list-marker"), (each) => each.textContent.trim()).join("");
+      const all = Array.from({ length: 30 }, (_, at) => `${at + 1}.`).join("");
+      check("a list is numbered", numbers() === all, numbers());
+      odr.editing.undo();
+      check("undone", numbers() === "", numbers());
+      odr.editing.redo();
+      check("and redone", numbers() === all, numbers());
+      Element.prototype.querySelectorAll = queryAll;
+      check("once for each of them, not for each item", counted <= 3, counted);
+
       // ----------------------------------------------------------- pictures
       const gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
       const asked = [];

@@ -270,6 +270,10 @@ export class Model extends Part<TextEditor> {
   private held = 0;
   private unheard = false;
 
+  inGesture() {
+    return this.held > 0;
+  }
+
   // the selection in the document's own elements, where no view projects them
   readonly plainView: SelectionView = {
     begin() {},
@@ -322,6 +326,9 @@ export class Model extends Part<TextEditor> {
     try {
       return action();
     } finally {
+      if (this.held === 1) {
+        this.owner.lists.settle();
+      }
       const after = view.capture();
       for (let i = first; i < this.owner.history.done.length; ++i) {
         if (!this.owner.history.done[i].selectionBefore) {

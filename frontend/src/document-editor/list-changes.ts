@@ -243,6 +243,8 @@ export class ListChanges extends Part<TextEditor> {
     this.place(paragraph, item, null);
     const marker = document.createElement("x-s");
     marker.className = "odr-list-marker";
+    // until it is numbered: an empty one would count as nothing in its line
+    marker.textContent = "\t";
     this.place(marker, paragraph, paragraph.firstChild);
 
     // a list after it that counts on joins, as the core joins one that
