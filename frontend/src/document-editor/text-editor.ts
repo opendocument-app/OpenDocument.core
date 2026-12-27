@@ -144,7 +144,9 @@ export class TextEditor extends Installed {
       rebase: this.history.sent.rebase,
       rollback: (transactions) => {
         this.marks.dropPending();
-        const taken = this.history.sent.rollback(transactions);
+        const taken = this.model.withView(() =>
+          this.history.sent.rollback(transactions),
+        );
         this.frames.markFrames();
         return taken;
       },
