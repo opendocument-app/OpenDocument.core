@@ -1371,6 +1371,65 @@ TEST(DocumentParser, a_page_stays_where_its_annotations_do_not_read) {
   EXPECT_FALSE(parser.is_recovered());
 }
 
+namespace {
+
+/// @p pdf with the cross-reference entry of object @p id a byte too far.
+std::string with_wrong_offset(std::string pdf, const std::uint32_t id) {
+  const auto stated = [](const std::size_t offset) {
+    const std::string digits = std::to_string(offset);
+    return std::string(10 - digits.size(), '0') + digits;
+  };
+  const std::size_t offset = pdf.find("\n" + std::to_string(id) + " 0 obj") + 1;
+  return pdf.replace(pdf.find(stated(offset) + " 00000 n"), 10,
+                     stated(offset + 1));
+}
+
+} // namespace
+
+TEST(DocumentParser, a_page_stays_where_its_contents_do_not_read) {
+  for (const auto &[contents, count] :
+       {std::pair<std::string, std::size_t>{"4 0 R", 0},
+        {"[4 0 R 5 0 R]", 1}}) {
+    PdfFileBuilder builder;
+    builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+        .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] "
+                "/Contents " +
+                contents + " >>")
+        .object("[5 0 R")
+        .stream_object("", "BT ET")
+        .trailer("/Root 1 0 R");
+    DocumentParser parser(
+        std::make_unique<std::istringstream>(builder.build_classic()));
+
+    const std::unique_ptr<Document> document = parser.parse_document();
+    const std::vector<Page *> pages = document->collect_pages();
+    ASSERT_EQ(pages.size(), 1) << contents;
+    EXPECT_EQ(pages[0]->contents_reference.size(), count) << contents;
+  }
+}
+
+// a page that shows nothing would hide that the table is wrong
+TEST(DocumentParser, contents_at_a_wrong_offset_have_the_file_rebuilt) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 20] "
+              "/Contents 4 0 R >>")
+      .stream_object("", "BT ET")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(std::make_unique<std::istringstream>(
+      with_wrong_offset(builder.build_classic(), 4)));
+
+  const std::unique_ptr<Document> document = parser.parse_document();
+  EXPECT_TRUE(parser.is_recovered());
+  const std::vector<Page *> pages = document->collect_pages();
+  ASSERT_EQ(pages.size(), 1);
+  ASSERT_EQ(pages[0]->contents_reference.size(), 1);
+  EXPECT_EQ(parser.read_decoded_stream(pages[0]->contents_reference[0]),
+            "BT ET");
+}
+
 TEST(DocumentParser, a_stream_reads_without_endobj_or_a_length) {
   for (const std::string length : {"/Length 5", "/Length 99 0 R", ""}) {
     const std::string pdf = "%PDF-1.4\n"

@@ -150,6 +150,18 @@ void read_part(const DocumentParser &parser, const std::string &what,
   }
 }
 
+/// As `read_part`, but a failure first has the file rebuilt, which finds what a
+/// wrong cross-reference table hides.
+template <typename Read>
+void read_part_or_rebuild(const DocumentParser &parser, const std::string &what,
+                          Read &&read) {
+  if (parser.is_recovered()) {
+    read_part(parser, what, std::forward<Read>(read));
+  } else {
+    std::forward<Read>(read)();
+  }
+}
+
 /// Normalize /Rotate to {0, 90, 180, 270}: the spec requires a multiple of 90,
 /// but real files carry 360 and negatives.
 Integer normalize_rotate(Integer rotate) {
@@ -1523,15 +1535,19 @@ Page *parse_page(State &state, const ObjectReference &reference,
                                                  "that is not a stream");
   };
   if (dictionary.has_key("Contents")) {
-    const Object &contents = dictionary["Contents"];
-    const Object resolved_contents = parser.resolve_object_copy(contents);
-    if (resolved_contents.is_array()) {
-      for (const Object &e : resolved_contents.as_array()) {
-        add_contents(e);
+    const std::string what = "/Contents of page " + reference.to_string();
+    read_part_or_rebuild(parser, what, [&] {
+      const Object &contents = dictionary["Contents"];
+      const Object resolved_contents = parser.resolve_object_copy(contents);
+      if (resolved_contents.is_array()) {
+        for (const Object &e : resolved_contents.as_array()) {
+          read_part_or_rebuild(parser, "a part of " + what,
+                               [&] { add_contents(e); });
+        }
+      } else {
+        add_contents(contents);
       }
-    } else {
-      add_contents(contents);
-    }
+    });
   }
 
   Object annotations;
