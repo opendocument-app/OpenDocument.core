@@ -1239,6 +1239,39 @@ TEST(html, a_pdf_writes_a_search_index) {
   EXPECT_EQ(index.str().find("&amp;"), std::string::npos);
 }
 
+TEST(html, a_pdf_search_index_decodes_no_image) {
+  const std::string pdf =
+      test::pdf::PdfFileBuilder()
+          .object("<< /Type /Catalog /Pages 2 0 R >>")
+          .object("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 "
+                  "/MediaBox [0 0 100 100] >>")
+          .object("<< /Type /Page /Parent 2 0 R >>")
+          .object("<< /Type /Page /Parent 2 0 R /Contents 5 0 R "
+                  "/Resources << /XObject << /Im0 6 0 R >> >> >>")
+          .stream_object("", "/Im0 Do")
+          .stream_object("/Type /XObject /Subtype /Image /Width 2 /Height 2 "
+                         "/BitsPerComponent 8 /ColorSpace /DeviceRGB "
+                         "/Filter /FlateDecode",
+                         "not zlib")
+          .trailer("/Root 1 0 R")
+          .build_classic();
+  auto output = std::make_unique<std::ostringstream>();
+  const std::ostringstream &log = *output;
+  const Logger logger = Logger::create_stdio("test", LogLevel::warning,
+                                             LogFormat(), std::move(output));
+  HtmlConfig config;
+  config.lazy_loading = true;
+  const HtmlService service =
+      html::translate(open(File::from_memory(pdf, "scan.pdf")), config, logger);
+
+  std::ostringstream out;
+  service.write("document.html", out);
+  service.write("pdf-search/0.js", out);
+  EXPECT_EQ(log.str().find("does not decode"), std::string::npos);
+  service.write("pdf-pages/2.js", out);
+  EXPECT_NE(log.str().find("does not decode"), std::string::npos);
+}
+
 // Without lazy layout the browser lays out everything, so no view writes a
 // chunk, nor the style that hides one.
 TEST(html, lazy_layout_off_writes_no_chunk) {
