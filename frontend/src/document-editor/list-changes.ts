@@ -56,6 +56,29 @@ function relabelled<T extends ListLevel>(level: T, label: LevelLabel): T {
   };
 }
 
+/// Whether an item after @p item holds no paragraph of its own: joining lists
+/// puts it into the one before it.
+function takesInAfter(item: Element) {
+  for (let next = item.nextElementSibling; next !== null;) {
+    if (isList(next.firstElementChild)) {
+      return true;
+    }
+    next = next.nextElementSibling;
+  }
+  return false;
+}
+
+/// Whether fewer nodes stand before @p node than after it.
+function isNearerStart(node: Node) {
+  let before = node.previousSibling;
+  let after = node.nextSibling;
+  while (before !== null && after !== null) {
+    before = before.previousSibling;
+    after = after.nextSibling;
+  }
+  return after !== null;
+}
+
 export class ListChanges extends Part<TextEditor> {
   // the moves of the list change being made, each with how to take it back
   private listLog: Undo[] | null = null;
@@ -115,17 +138,56 @@ export class ListChanges extends Part<TextEditor> {
     });
   }
 
+  /// Moves the nodes from @p first up to @p end into @p parent, at its end.
+  private placeAll(first: Node | null, end: Node | null, parent: Node) {
+    for (let node = first; node !== end;) {
+      const next: Node | null = node!.nextSibling;
+      this.place(node!, parent, null);
+      node = next;
+    }
+  }
+
   /// Moves what follows @p after in @p box into a copy of it after it, and
   /// answers the copy.
   private cutAfter(box: Element, after: Node) {
     const copy = shellCopy(box, null);
     this.place(copy, box.parentNode!, box.nextSibling);
-    for (let node = after.nextSibling; node !== null;) {
-      const next: ChildNode | null = node.nextSibling;
-      this.place(node, copy, null);
-      node = next;
-    }
+    this.placeAll(after.nextSibling, null, copy);
     return copy;
+  }
+
+  /// Cuts @p list after its item @p item, moving the fewer items, and answers
+  /// the two parts. One that starts a page stays the first part.
+  private cutList(list: HTMLElement, item: Element) {
+    if (list.hasAttribute("data-odr-flow-break") || !isNearerStart(item)) {
+      return { head: list, tail: this.cutAfter(list, item) as HTMLElement };
+    }
+    const head = shellCopy(list, null);
+    this.place(head, list.parentNode!, list);
+    this.placeAll(list.firstChild, item.nextSibling, head);
+    return { head, tail: list };
+  }
+
+  /// Leaves the restart of @p item, which goes, to @p next: it stays with the
+  /// numbering.
+  private passRestart(item: Element, next: Element | null) {
+    if (restarts(item) && itemCounted(next)) {
+      this.updateCount(next, { restart: true, start: countOf(item).start });
+    }
+  }
+
+  /// Takes what follows @p paragraph in its item @p item into an item of its
+  /// own after it.
+  private splitRest(item: Element, paragraph: Element) {
+    if (paragraph.nextElementSibling === null) {
+      return;
+    }
+    const rest = this.cutAfter(item, paragraph);
+    if (rest.hasAttribute("data-odr-count")) {
+      const count = { ...countOf(item) };
+      delete count.restart;
+      this.setCount(rest, count);
+    }
   }
 
   /// Takes @p paragraph out of every list around it, as the core does: the
@@ -133,23 +195,15 @@ export class ListChanges extends Part<TextEditor> {
   private leave(paragraph: HTMLElement) {
     while (isItem(paragraph.parentElement)) {
       const item = paragraph.parentElement;
-      const list = item.parentElement!;
+      let list = item.parentElement!;
       const itemEmptied = item.firstElementChild === paragraph;
       const listEmptied = itemEmptied && list.firstElementChild === item;
-      if (paragraph.nextElementSibling !== null) {
-        const rest = this.cutAfter(item, paragraph);
-        if (rest.hasAttribute("data-odr-count")) {
-          const count = { ...countOf(item) };
-          delete count.restart;
-          this.setCount(rest, count);
-        }
-      }
+      this.splitRest(item, paragraph);
       if (item.nextElementSibling !== null) {
-        const after = this.cutAfter(list, item);
-        // a restart stays with the numbering
-        const next = after.firstElementChild;
-        if (itemEmptied && restarts(item) && itemCounted(next)) {
-          this.updateCount(next, { restart: true, start: countOf(item).start });
+        const parts = this.cutList(list, item);
+        list = parts.head;
+        if (itemEmptied) {
+          this.passRestart(item, parts.tail.firstElementChild);
         }
       }
       this.place(paragraph, list.parentNode!, list.nextSibling);
@@ -160,10 +214,132 @@ export class ListChanges extends Part<TextEditor> {
         this.drop(list);
       }
     }
+    this.dropMarker(paragraph);
+  }
+
+  private dropMarker(paragraph: Element) {
     const marker = paragraph.querySelector(":scope > x-s.odr-list-marker");
     if (marker !== null) {
       this.drop(marker);
     }
+  }
+
+  /// What `leave` and `join` come to where @p paragraph goes one level down or
+  /// up in its list, without cutting that in two: moving a list costs as much
+  /// as all it holds. False, with nothing done, where it is not that simple.
+  private shift(
+    paragraph: HTMLElement,
+    definition: ListDefinition,
+    level: number,
+  ) {
+    const item = itemOf(paragraph);
+    const top = topListOf(paragraph);
+    if (
+      item === null ||
+      top === null ||
+      item.firstElementChild !== paragraph ||
+      styleNameOf(top) !== definition.style ||
+      styleNameOf(top.nextElementSibling) === definition.style
+    ) {
+      return false;
+    }
+    const list = item.parentElement!;
+    const counter = counterOf(top, definitionOf(top)!);
+    const countsAlong = (each: Element | null) =>
+      each === null || (itemCounted(each) && countOf(each).counter === counter);
+    // each list around it ends its item, and counts as one
+    let outer: Element = item;
+    for (; outer.parentElement !== top; outer = outer.parentElement!) {
+      if (
+        isList(outer) ? outer.nextElementSibling !== null : takesInAfter(outer)
+      ) {
+        return false;
+      }
+    }
+    if (takesInAfter(outer)) {
+      return false;
+    }
+    if (
+      ![item, item.nextElementSibling, outer, outer.nextElementSibling].every(
+        countsAlong,
+      )
+    ) {
+      return false;
+    }
+
+    const depth = depthOf(paragraph);
+    const previous = item.previousElementSibling;
+    const parent = list.parentElement;
+    const moved = newBox("odr-list-item", "listitem");
+    if (level === depth + 1 && isItem(previous)) {
+      this.splitRest(item, paragraph);
+      const next = item.nextElementSibling;
+      this.passRestart(item, next);
+      let sub = previous.lastElementChild;
+      if (!isList(sub)) {
+        sub = newBox("odr-list", "list");
+        this.place(sub, previous, null);
+      }
+      this.place(moved, sub!, null);
+      this.fill(moved, paragraph, definition, level, counter, null);
+      this.drop(item);
+      if (next !== null && isList(next.firstElementChild)) {
+        this.joinItem(previous, next);
+      }
+      return true;
+    }
+    if (
+      level === depth - 1 &&
+      isItem(parent) &&
+      list.previousElementSibling !== null
+    ) {
+      this.splitRest(item, paragraph);
+      const next = item.nextElementSibling;
+      this.passRestart(item, next);
+      this.place(moved, parent.parentElement!, parent.nextSibling);
+      let head = list;
+      if (next !== null) {
+        const parts = this.cutList(list, item);
+        head = parts.head;
+        this.place(parts.tail, moved, null);
+      }
+      this.fill(moved, paragraph, definition, level, counter, null);
+      this.drop(item);
+      if (previous === null) {
+        this.drop(head);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /// Puts @p paragraph first into @p item, a new one at @p level.
+  private fill(
+    item: Element,
+    paragraph: HTMLElement,
+    definition: ListDefinition,
+    level: number,
+    counter: string,
+    restart: number | null,
+  ) {
+    const count = { ...definition.levels[level] } as ListCount;
+    count.counter = counter;
+    count.level = level;
+    if (level > 0) {
+      count.above = definition.levels.slice(0, level);
+    }
+    if (restart !== null) {
+      count.restart = true;
+      count.start = restart;
+    }
+    this.setCount(item, count);
+    this.dropMarker(paragraph);
+    this.place(paragraph, item, item.firstChild);
+    const marker = document.createElement("x-s");
+    marker.className = "odr-list-marker";
+    // until it is numbered: an empty one would count as nothing in its line
+    marker.textContent = "\t";
+    this.place(marker, paragraph, paragraph.firstChild);
   }
 
   /// Puts @p paragraph, in no list, into an item at @p level of the list of
@@ -229,30 +405,15 @@ export class ListChanges extends Part<TextEditor> {
       }
       this.place(item, list, null);
     }
-    const count = { ...definition.levels[level] } as ListCount;
-    count.counter = counterOf(top, definitionOf(top)!);
-    count.level = level;
-    if (level > 0) {
-      count.above = definition.levels.slice(0, level);
-    }
-    if (restart !== null) {
-      count.restart = true;
-      count.start = restart;
-    }
-    this.setCount(item, count);
-    this.place(paragraph, item, null);
-    const marker = document.createElement("x-s");
-    marker.className = "odr-list-marker";
-    // until it is numbered: an empty one would count as nothing in its line
-    marker.textContent = "\t";
-    this.place(marker, paragraph, paragraph.firstChild);
+    const counter = counterOf(top, definitionOf(top)!);
+    this.fill(item, paragraph, definition, level, counter, restart);
 
     // a list after it that counts on joins, as the core joins one that
     // continues the numbering or, in a docx, has the same `w:numId`
     const following = top.nextElementSibling;
     if (
       styleNameOf(following) === definition.style &&
-      counterOf(following!, definitionOf(following)!) === count.counter
+      counterOf(following!, definitionOf(following)!) === counter
     ) {
       this.joinLists(top, following!);
     }
@@ -265,25 +426,31 @@ export class ListChanges extends Part<TextEditor> {
     for (let item = next.firstElementChild; item !== null;) {
       const following: Element | null = item.nextElementSibling;
       const last = list.lastElementChild;
-      const first = item.firstElementChild;
-      if (isItem(last) && isList(first)) {
-        for (let child: Element | null = first; child !== null;) {
-          const sibling: Element | null = child.nextElementSibling;
-          const tail = last.lastElementChild;
-          if (child === first && isList(tail)) {
-            this.joinLists(tail, child);
-          } else {
-            this.place(child, last, null);
-          }
-          child = sibling;
-        }
-        this.drop(item);
+      if (isItem(last) && isList(item.firstElementChild)) {
+        this.joinItem(last, item);
       } else {
         this.place(item, list, null);
       }
       item = following;
     }
     this.drop(next);
+  }
+
+  /// Moves what @p item, with no paragraph of its own, holds into the item
+  /// @p last before it and takes it away.
+  private joinItem(last: Element, item: Element) {
+    const first = item.firstElementChild;
+    for (let child = first; child !== null;) {
+      const sibling: Element | null = child.nextElementSibling;
+      const tail = last.lastElementChild;
+      if (child === first && isList(tail)) {
+        this.joinLists(tail, child);
+      } else {
+        this.place(child, last, null);
+      }
+      child = sibling;
+    }
+    this.drop(item);
   }
 
   /// Puts @p paragraph into @p list, `{type, level, style, indent}` as the wire
@@ -332,9 +499,14 @@ export class ListChanges extends Part<TextEditor> {
       ],
       apply: () => {
         this.listLog = [];
-        this.leave(paragraph);
-        if (definition !== null) {
-          this.join(paragraph, definition, list!.level);
+        if (
+          definition === null ||
+          !this.shift(paragraph, definition, list!.level)
+        ) {
+          this.leave(paragraph);
+          if (definition !== null) {
+            this.join(paragraph, definition, list!.level);
+          }
         }
         log = this.listLog;
         this.listLog = null;
