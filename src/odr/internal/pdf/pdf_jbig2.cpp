@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
@@ -71,16 +72,14 @@ constexpr std::array<QeEntry, 47> qe_table{{
 /// The spec's `CX` array: `(I << 1) | MPS` per context.
 using ContextSet = std::vector<std::uint8_t>;
 
-/// Software-conventions decoder (T.88 E.3.2). `C` is two 16-bit halves so the
-/// shifts stay inside 32 bits.
+/// Software-conventions decoder (T.88 E.3.2).
 class MqDecoder final {
 public:
   MqDecoder(const std::string_view data, const std::size_t start)
       : m_data{data}, m_bp{start} {
-    m_c_high = byte_at(m_bp);
+    m_c = byte_at(m_bp) << 16;
     byte_in();
-    m_c_high = ((m_c_high << 7) & 0xffff) | ((m_c_low >> 9) & 0x7f);
-    m_c_low = (m_c_low << 7) & 0xffff;
+    m_c <<= 7;
     m_ct -= 7;
     m_a = 0x8000;
   }
@@ -96,7 +95,7 @@ public:
 
     std::uint32_t a = m_a - entry.qe;
     std::uint8_t d = 0;
-    if (m_c_high < entry.qe) {
+    if ((m_c >> 16) < entry.qe) {
       // LPS exchange (E.3.2, figure E.20).
       if (a < entry.qe) {
         d = mps;
@@ -110,7 +109,7 @@ public:
       }
       a = entry.qe;
     } else {
-      m_c_high -= entry.qe;
+      m_c -= std::uint32_t{entry.qe} << 16;
       if ((a & 0x8000) != 0) {
         m_a = a;
         return mps;
@@ -133,8 +132,7 @@ public:
         byte_in();
       }
       a <<= 1;
-      m_c_high = ((m_c_high << 1) & 0xffff) | ((m_c_low >> 15) & 1);
-      m_c_low = (m_c_low << 1) & 0xffff;
+      m_c <<= 1;
       --m_ct;
     } while ((a & 0x8000) == 0);
 
@@ -153,28 +151,23 @@ private:
   void byte_in() { // BYTEIN (figure E.17)
     if (byte_at(m_bp) == 0xff) {
       if (byte_at(m_bp + 1) > 0x8f) {
-        m_c_low += 0xff00; // a marker: feed 1-bits and stop consuming
+        m_c += 0xff00; // a marker: feed 1-bits and stop consuming
         m_ct = 8;
       } else {
         ++m_bp;
-        m_c_low += byte_at(m_bp) << 9;
+        m_c += byte_at(m_bp) << 9;
         m_ct = 7;
       }
     } else {
       ++m_bp;
-      m_c_low += byte_at(m_bp) << 8;
+      m_c += byte_at(m_bp) << 8;
       m_ct = 8;
-    }
-    if (m_c_low > 0xffff) {
-      m_c_high += m_c_low >> 16;
-      m_c_low &= 0xffff;
     }
   }
 
   std::string_view m_data;
   std::size_t m_bp{0};
-  std::uint32_t m_c_high{0};
-  std::uint32_t m_c_low{0};
+  std::uint32_t m_c{0};
   std::uint32_t m_a{0};
   std::int32_t m_ct{0};
 };
@@ -270,14 +263,6 @@ struct Bitmap {
     }
     return pixels[static_cast<std::size_t>(y) * width + x];
   }
-
-  void set(const std::int32_t x, const std::int32_t y,
-           const std::uint8_t value) {
-    if (x < 0 || y < 0 || x >= width || y >= height) {
-      return;
-    }
-    pixels[static_cast<std::size_t>(y) * width + x] = value;
-  }
 };
 
 /// The external combination operators (7.4.1.5 / 6.2.2).
@@ -302,32 +287,34 @@ void compose(Bitmap &page, const Bitmap &region, const std::int64_t x0,
       std::min<std::int64_t>(region.width, page.width - x0));
   const auto bottom = static_cast<std::int32_t>(
       std::min<std::int64_t>(region.height, page.height - y0));
-  for (std::int32_t y = top; y < bottom; ++y) {
-    for (std::int32_t x = left; x < right; ++x) {
-      const auto px = static_cast<std::int32_t>(x0 + x);
-      const auto py = static_cast<std::int32_t>(y0 + y);
-      const std::uint8_t s =
-          region.pixels[static_cast<std::size_t>(y) * region.width + x];
-      const std::uint8_t d = page.get(px, py);
-      std::uint8_t value = s;
-      switch (op) {
-      case CombOp::or_:
-        value = d | s;
-        break;
-      case CombOp::and_:
-        value = d & s;
-        break;
-      case CombOp::xor_:
-        value = d ^ s;
-        break;
-      case CombOp::xnor_:
-        value = static_cast<std::uint8_t>((d ^ s) ^ 1);
-        break;
-      case CombOp::replace:
-        break;
-      }
-      page.set(px, py, value);
+  const auto combine = [&](const auto &pixel) {
+    for (std::int32_t y = top; y < bottom; ++y) {
+      const std::uint8_t *source =
+          region.pixels.data() + static_cast<std::size_t>(y) * region.width;
+      std::uint8_t *target = page.pixels.data() +
+                             static_cast<std::size_t>(y0 + y) * page.width +
+                             static_cast<std::size_t>(x0 + left);
+      std::transform(source + left, source + right, target, target, pixel);
     }
+  };
+  switch (op) {
+  case CombOp::or_:
+    combine(std::bit_or<std::uint8_t>());
+    break;
+  case CombOp::and_:
+    combine(std::bit_and<std::uint8_t>());
+    break;
+  case CombOp::xor_:
+    combine(std::bit_xor<std::uint8_t>());
+    break;
+  case CombOp::xnor_:
+    combine([](const std::uint8_t s, const std::uint8_t d) {
+      return static_cast<std::uint8_t>(s ^ d ^ 1);
+    });
+    break;
+  case CombOp::replace:
+    combine([](const std::uint8_t s, std::uint8_t) { return s; });
+    break;
   }
 }
 
@@ -396,8 +383,7 @@ Bitmap decode_generic_region(const std::int32_t width,
                              const std::int32_t height,
                              const std::uint8_t template_index,
                              const std::vector<Point> &at, const bool tpgdon,
-                             MqDecoder &decoder, ContextSet &contexts,
-                             const Bitmap *skip) {
+                             MqDecoder &decoder, ContextSet &contexts) {
   if (template_index > 3) {
     fail("jbig2: unknown generic region template");
   }
@@ -411,30 +397,39 @@ Bitmap decode_generic_region(const std::int32_t width,
     fail("jbig2: oversized generic region template");
   }
 
-  // With every template row a contiguous run of decoded pixels, a shift
-  // register per row carries it from one x to the next.
+  // With every template row a contiguous run of decoded pixels, the context is
+  // a shift register: each step takes in one pixel per row.
   struct Row {
-    std::int8_t dy;
-    std::int8_t dx_min;
-    std::int8_t dx_max;
-    std::uint32_t bits;
+    std::int8_t dy{0};
+    std::int8_t dx_max{0};
+    std::uint32_t shift{0}; ///< of the row's last pixel in the context
   };
   std::vector<Row> rows;
   bool contiguous = true;
-  for (const Point &p : tmpl) {
-    contiguous = contiguous && (p.y != 0 || p.x < 0);
-    if (!rows.empty() && rows.back().dy == p.y) {
-      contiguous = contiguous && p.x == rows.back().dx_max + 1;
-      rows.back().dx_max = p.x;
+  for (std::size_t i = 0; i < tmpl.size(); ++i) {
+    const Point &p = tmpl[i];
+    contiguous = contiguous && (p.y < 0 || (p.y == 0 && p.x < 0));
+    if (rows.empty() || rows.back().dy != p.y) {
+      rows.push_back({.dy = p.y});
     } else {
-      rows.push_back({p.y, p.x, p.x, 0});
+      contiguous = contiguous && p.x == rows.back().dx_max + 1;
     }
+    rows.back().dx_max = p.x;
+    rows.back().shift = static_cast<std::uint32_t>(tmpl.size() - 1 - i);
+  }
+  std::uint32_t kept = (1U << tmpl.size()) - 1;
+  for (const Row &row : rows) {
+    kept &= ~(1U << row.shift);
+  }
+  if (contiguous) {
+    rows.pop_back(); // the line itself, whose last pixel is the one decoded
   }
 
   Bitmap bitmap(width, height);
   if (width == 0 || height == 0) {
     return bitmap;
   }
+  std::vector<std::uint16_t> from_above(static_cast<std::size_t>(width));
   bool ltp = false;
   for (std::int32_t y = 0; y < height; ++y) {
     if (tpgdon) {
@@ -455,42 +450,40 @@ Bitmap decode_generic_region(const std::int32_t width,
         continue;
       }
     }
-    if (contiguous) {
-      for (Row &row : rows) {
-        row.bits = 0;
-        for (std::int32_t i = 0; i <= row.dx_max - row.dx_min; ++i) {
-          row.bits = (row.bits << 1) | bitmap.get(row.dx_min + i, y + row.dy);
-        }
-      }
-      for (std::int32_t x = 0; x < width; ++x) {
-        std::uint32_t context = 0;
-        for (const Row &row : rows) {
-          context = (context << (row.dx_max - row.dx_min + 1)) | row.bits;
-        }
-        if (skip != nullptr && skip->get(x, y) != 0) {
-          bitmap.set(x, y, 0);
-        } else {
-          bitmap.set(x, y, decoder.decode(contexts, context));
-        }
-        for (Row &row : rows) {
-          const std::uint32_t mask = (1U << (row.dx_max - row.dx_min + 1)) - 1;
-          row.bits =
-              ((row.bits << 1) | bitmap.get(x + 1 + row.dx_max, y + row.dy)) &
-              mask;
-        }
-      }
-      continue;
-    }
-    for (std::int32_t x = 0; x < width; ++x) {
-      if (skip != nullptr && skip->get(x, y) != 0) {
-        bitmap.set(x, y, 0);
-        continue;
-      }
+    const auto context_at = [&](const std::int32_t x) {
       std::uint32_t context = 0;
       for (const Point &p : tmpl) {
         context = (context << 1) | bitmap.get(x + p.x, y + p.y);
       }
-      bitmap.set(x, y, decoder.decode(contexts, context));
+      return context;
+    };
+    std::uint8_t *line =
+        bitmap.pixels.data() + static_cast<std::size_t>(y) * width;
+    if (!contiguous) {
+      for (std::int32_t x = 0; x < width; ++x) {
+        line[x] = decoder.decode(contexts, context_at(x));
+      }
+      continue;
+    }
+    // what the lines above add to the context of the next pixel
+    std::ranges::fill(from_above, 0);
+    for (const Row &row : rows) {
+      if (y + row.dy < 0) {
+        continue;
+      }
+      const std::int32_t offset = row.dx_max + 1;
+      const std::uint8_t *pixels =
+          line + static_cast<std::ptrdiff_t>(row.dy) * width;
+      const std::int32_t end = std::min(width, width - offset);
+      for (std::int32_t x = std::max(0, -offset); x < end; ++x) {
+        from_above[x] |=
+            static_cast<std::uint16_t>(pixels[x + offset] << row.shift);
+      }
+    }
+    std::uint32_t context = context_at(0);
+    for (std::int32_t x = 0; x < width; ++x) {
+      line[x] = decoder.decode(contexts, context);
+      context = ((context << 1) & kept) | from_above[x] | line[x];
     }
   }
   return bitmap;
@@ -711,8 +704,7 @@ SymbolDictionary decode_symbol_dictionary(const std::string_view data,
       used_pixels += pixels;
       new_symbols.push_back(std::make_shared<const Bitmap>(
           decode_generic_region(width, height, template_index, at,
-                                /*tpgdon=*/false, decoder, generic_contexts,
-                                nullptr)));
+                                /*tpgdon=*/false, decoder, generic_contexts)));
     }
     if (new_symbols.size() == previous_count) {
       fail("jbig2: empty symbol height class");
@@ -878,11 +870,17 @@ std::string pack_samples(const Bitmap &page) {
                       '\xff');
   for (std::int32_t y = 0; y < page.height; ++y) {
     const std::size_t row = static_cast<std::size_t>(y) * row_bytes;
-    for (std::int32_t x = 0; x < page.width; ++x) {
-      if (page.pixels[static_cast<std::size_t>(y) * page.width + x] != 0) {
-        samples[row + static_cast<std::size_t>(x) / 8] &=
-            static_cast<char>(~(0x80 >> (x % 8)));
+    const std::uint8_t *pixels =
+        page.pixels.data() + static_cast<std::size_t>(y) * page.width;
+    for (std::size_t i = 0; i < row_bytes; ++i) {
+      const std::size_t first = i * 8;
+      const std::size_t count = std::min<std::size_t>(
+          8, static_cast<std::size_t>(page.width) - first);
+      std::uint32_t black = 0;
+      for (std::size_t bit = 0; bit < count; ++bit) {
+        black |= std::uint32_t{pixels[first + bit]} << (7 - bit);
       }
+      samples[row + i] = static_cast<char>(~black);
     }
   }
   return samples;
@@ -953,7 +951,7 @@ pdf::Jbig2Image decode_stream(const std::string_view data,
         ContextSet contexts(1 << 16, 0);
         const Bitmap region =
             decode_generic_region(info.width, info.height, template_index, at,
-                                  tpgdon, decoder, contexts, nullptr);
+                                  tpgdon, decoder, contexts);
         if (page == nullptr) {
           fail("jbig2: region before the page information segment");
         }
