@@ -30,6 +30,13 @@ argument: NDK clang crashes on a recursive `this auto self` lambda.
 layout per text root; `w:body/w:sectPr` describes the last section, not the
 one the document opens with.
 
+**Headers and footers are the first section's**, in one master page that is its
+own next. The model measures a margin to the header, Word to the body, so
+`w:top` splits into `w:header` and a least height. A title page without a
+header of its own gets an empty one ([ECMA-376] 17.10.6), and `PAGE` results
+are cleared, as one header stands for every page. The parts are not saved, so
+their elements are not editable.
+
 **Styles**: the `w:basedOn` chain is flattened once per style; the element
 cascade (`docDefaults` → style → direct properties, plus the paragraph-mark
 `w:rPr`) is computed on demand. A `w:tblStyle` contributes its whole resolved
@@ -76,7 +83,8 @@ Justified is `both` ([ECMA-376] 17.18.44); the reader also accepts `justify`.
   `w:bidi`, indentation, margins, line height, `w:contextualSpacing`
 - [x] tables: width, `w:tblLayout`, vertical alignment, borders, row height
   (as a minimum), `w:tblStyle`
-- [x] page layout (`w:sectPr`: size, orientation, margins)
+- [x] page layout (`w:sectPr`: size, orientation, margins), headers and footers
+  with `w:titlePg`
 - [x] floating drawings: offsets, `wp:align` side, wrap modes, `behindDoc`
 - [x] edit: text, text and paragraph style, lists, insert text, split and
   merge paragraphs, remove elements, comment insert/remove/edit
@@ -97,7 +105,7 @@ Justified is `both` ([ECMA-376] 17.18.44); the reader also accepts `justify`.
 - Styles: `w:default="1"`; `w:tcW` (read and dropped, it fights the column
   width); `w:tblStylePr` conditional formats; `w:hRule="exact"`; Word's
   heavier-border rule.
-- One page layout per section.
+- One page layout, header and footer per section; `w:evenAndOddHeaders`.
 - Drawings: page-relative origin, `wp:positionV` alignment,
   `relativeHeight` stacking; shapes other than freeforms in an RGB color
   without text.

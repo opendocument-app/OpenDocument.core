@@ -226,6 +226,8 @@ parse_any_element_tree(ElementRegistry &registry,
 
   static std::unordered_map<std::string, TreeParser> parser_table{
       {"w:body", create_default_tree_parser(ElementType::root)},
+      {"w:hdr", create_default_tree_parser(ElementType::group)},
+      {"w:ftr", create_default_tree_parser(ElementType::group)},
       {"w:t", parse_text_element},
       {"w:tab", parse_text_element},
       {"w:p", create_default_tree_parser(ElementType::paragraph)},

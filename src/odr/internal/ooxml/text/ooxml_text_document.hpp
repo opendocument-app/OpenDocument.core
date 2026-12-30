@@ -10,6 +10,7 @@
 #include <odr/internal/ooxml/text/ooxml_text_list.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_style.hpp>
 
+#include <deque>
 #include <map>
 #include <memory>
 #include <string>
@@ -22,6 +23,16 @@ namespace odr::internal::ooxml::text {
 
 class Document final : public internal::Document {
 public:
+  /// The one master page of the document and what it shows; all null where
+  /// the document has no header and no footer.
+  struct MasterPage final {
+    ElementIdentifier id{null_element_id};
+    ElementIdentifier header{null_element_id};
+    ElementIdentifier footer{null_element_id};
+    ElementIdentifier first_header{null_element_id};
+    ElementIdentifier first_footer{null_element_id};
+  };
+
   Document(std::shared_ptr<abstract::ReadableFilesystem> files,
            EncryptionState encryption_state,
            std::shared_ptr<zip::util::Archive> archive = nullptr);
@@ -31,8 +42,14 @@ public:
 
   [[nodiscard]] const ElementRegistry &element_registry() const;
   [[nodiscard]] const StyleRegistry &style_registry() const;
-  [[nodiscard]] const Relations &document_relations() const;
+  /// The path of the part that holds @p node.
+  [[nodiscard]] const AbsPath &part_path(pugi::xml_node node) const;
+  /// The relationships of the part that holds @p node.
+  [[nodiscard]] const Relations &part_relations(pugi::xml_node node) const;
+  /// Whether @p node is of a header or footer, which `save` does not write.
+  [[nodiscard]] bool is_marginal(pugi::xml_node node) const;
   [[nodiscard]] const PageLayout &page_layout() const;
+  [[nodiscard]] const MasterPage &master_page() const;
   [[nodiscard]] const NumberingRegistry &numbering_registry() const;
   /// The `w:numId` of a new numbering of @p type: bullets `•`, `◦`, `▪` or
   /// numbers `1.`, `a.`, `i.` by level, with the numbering part where there is
@@ -67,6 +84,19 @@ public:
   void save(std::ostream &out, const char *password) const override;
 
 private:
+  /// A header or footer part.
+  struct MarginalPart final {
+    AbsPath path;
+    pugi::xml_document xml;
+    Relations relations;
+  };
+
+  /// Reads the headers and footers @p section refers to.
+  void load_master_page_(pugi::xml_node section);
+  /// Null where @p reference leads to no part.
+  ElementIdentifier load_marginal_(pugi::xml_node reference);
+  [[nodiscard]] const MarginalPart *marginal_part_(pugi::xml_node node) const;
+
   void write_package_(std::ostream &out) const;
 
   pugi::xml_document m_document_xml;
@@ -77,7 +107,10 @@ private:
 
   Relations m_document_relations;
 
+  std::deque<MarginalPart> m_marginal_parts;
+
   PageLayout m_page_layout;
+  MasterPage m_master_page;
 
   ElementRegistry m_element_registry;
   StyleRegistry m_style_registry;

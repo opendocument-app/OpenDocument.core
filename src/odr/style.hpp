@@ -362,6 +362,8 @@ struct PageLayout final {
   std::optional<Measure> footer_min_height;
   /// The space between the body and the footer.
   std::optional<Measure> footer_spacing;
+  /// Whether the footer stands at the foot of its least height, not the head.
+  bool footer_at_bottom{false};
 };
 
 /// How a list level numbers its items.

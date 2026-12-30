@@ -13,6 +13,7 @@
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
 #include <odr/internal/util/document_util.hpp>
 #include <odr/internal/util/stream_util.hpp>
+#include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_tree_edit.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 #include <odr/internal/zip/zip_archive.hpp>
@@ -81,10 +82,11 @@ pugi::xml_document live_comments(const pugi::xml_document &document,
 
 /// [ECMA-376] 17.6.17 `w:sectPr`. The body's own are the *last* section's, so
 /// the first in document order is the one the document opens with.
-PageLayout read_page_layout(const pugi::xml_node body) {
-  const pugi::xml_node section_properties =
-      body.select_node(".//w:sectPr").node();
+pugi::xml_node first_section(const pugi::xml_node body) {
+  return body.select_node(".//w:sectPr").node();
+}
 
+PageLayout read_page_layout(const pugi::xml_node section_properties) {
   PageLayout result;
 
   const pugi::xml_node page_size = section_properties.child("w:pgSz");
@@ -107,6 +109,67 @@ PageLayout read_page_layout(const pugi::xml_node body) {
   result.margin.bottom = read_page_margin(page_margin.attribute("w:bottom"));
 
   return result;
+}
+
+/// Moves @p margin, up to the body, to the header or footer @p distance from
+/// the edge ([ECMA-376] 17.6.11), and gives the rest to its @p min_height.
+void make_room_for_marginal(std::optional<Measure> &margin,
+                            std::optional<Measure> &min_height,
+                            const pugi::xml_attribute distance) {
+  const std::optional<Measure> edge = read_page_margin(distance);
+  if (!margin.has_value() || !edge.has_value()) {
+    return;
+  }
+  min_height = Measure(std::max(0.0, margin->magnitude() - edge->magnitude()),
+                       margin->unit());
+  margin = edge;
+}
+
+/// Whether @p instruction is a `PAGE` field ([ECMA-376] 17.16.5.44).
+bool is_page_field(const std::string_view instruction) {
+  const std::string_view trimmed = util::string::trim_view(instruction);
+  return util::string::to_lower(trimmed.substr(0, trimmed.find(' '))) == "page";
+}
+
+/// Empties the saved results of the `PAGE` fields under @p part, which is
+/// shown on every page.
+void clear_page_numbers(const pugi::xml_node part) {
+  struct Field final {
+    std::string instruction;
+    bool in_result{false};
+  };
+  std::vector<Field> open;
+  pugi::xpath_node_set nodes = part.select_nodes(
+      ".//w:fldSimple | .//w:fldChar | .//w:instrText | .//w:t");
+  nodes.sort();
+  for (const pugi::xpath_node &found : nodes) {
+    const pugi::xml_node node = found.node();
+    const std::string_view name = node.name();
+    if (name == "w:fldSimple") {
+      if (is_page_field(node.attribute("w:instr").value())) {
+        for (const pugi::xpath_node &text : node.select_nodes(".//w:t")) {
+          text.node().text().set("");
+        }
+      }
+    } else if (name == "w:fldChar") {
+      const std::string_view type = node.attribute("w:fldCharType").value();
+      if (type == "begin") {
+        open.emplace_back();
+      } else if (type == "separate" && !open.empty()) {
+        open.back().in_result = true;
+      } else if (type == "end" && !open.empty()) {
+        open.pop_back();
+      }
+    } else if (name == "w:instrText") {
+      if (!open.empty()) {
+        open.back().instruction += node.text().get();
+      }
+    } else if (std::ranges::any_of(open, [](const Field &field) {
+                 return field.in_result && is_page_field(field.instruction);
+               })) {
+      node.text().set("");
+    }
+  }
 }
 
 /// [ECMA-376] 17.9.6 `CT_Lvl`: a sequence.
@@ -161,8 +224,9 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
   m_document_relations =
       parse_relationships(*m_files, AbsPath("/word/document.xml"));
 
-  m_page_layout =
-      read_page_layout(m_document_xml.document_element().child("w:body"));
+  const pugi::xml_node section =
+      first_section(m_document_xml.document_element().child("w:body"));
+  m_page_layout = read_page_layout(section);
 
   if (const auto path = parse_relationship_target(
           *m_files, AbsPath("/word/document.xml"), "comments");
@@ -189,8 +253,85 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
 
   resolve_list_numbering(m_element_registry, m_numbering_registry,
                          m_root_element);
+  load_master_page_(section);
 
   set_adapters_(create_adapters(*this, m_element_registry));
+}
+
+void Document::load_master_page_(const pugi::xml_node section) {
+  const auto load = [&](const char *name, const char *type) {
+    return load_marginal_(
+        section.find_child_by_attribute(name, "w:type", type));
+  };
+  MasterPage page{.header = load("w:headerReference", "default"),
+                  .footer = load("w:footerReference", "default")};
+  if (read_on_off_attribute(section.child("w:titlePg"))) {
+    page.first_header = load("w:headerReference", "first");
+    page.first_footer = load("w:footerReference", "first");
+    // [ECMA-376] 17.10.6: of the two, one that is not there is blank
+    for (const auto &[any, first] :
+         {std::pair{&page.header, &page.first_header},
+          std::pair{&page.footer, &page.first_footer}}) {
+      if (*any == *first) {
+        continue; // neither is there
+      }
+      for (ElementIdentifier *id : {any, first}) {
+        if (*id == null_element_id) {
+          *id = std::get<0>(
+              m_element_registry.create_element(ElementType::group, {}));
+        }
+      }
+    }
+  }
+
+  const pugi::xml_node margins = section.child("w:pgMar");
+  if (page.header != null_element_id) {
+    make_room_for_marginal(m_page_layout.margin.top,
+                           m_page_layout.header_min_height,
+                           margins.attribute("w:header"));
+  }
+  if (page.footer != null_element_id) {
+    make_room_for_marginal(m_page_layout.margin.bottom,
+                           m_page_layout.footer_min_height,
+                           margins.attribute("w:footer"));
+    m_page_layout.footer_at_bottom = true;
+  }
+  if (page.header != null_element_id || page.footer != null_element_id) {
+    page.id = std::get<0>(
+        m_element_registry.create_element(ElementType::master_page, {}));
+  }
+  m_master_page = page;
+}
+
+ElementIdentifier Document::load_marginal_(const pugi::xml_node reference) {
+  const auto target =
+      m_document_relations.find(reference.attribute("r:id").value());
+  if (target == m_document_relations.end() || target->second.empty()) {
+    return null_element_id;
+  }
+  const AbsPath path =
+      resolve_part_path(AbsPath("/word/document.xml"), target->second);
+  if (!m_files->is_file(path)) {
+    return null_element_id;
+  }
+  const MarginalPart &part = m_marginal_parts.emplace_back(
+      MarginalPart{.path = path,
+                   .xml = xml::parse(*m_files, path),
+                   .relations = parse_relationships(*m_files, path)});
+  clear_page_numbers(part.xml);
+  const ElementIdentifier id = parse_tree(
+      m_element_registry, m_numbering_registry, part.xml.document_element());
+  resolve_list_numbering(m_element_registry, m_numbering_registry, id);
+  return id;
+}
+
+const Document::MarginalPart *
+Document::marginal_part_(const pugi::xml_node node) const {
+  const auto it =
+      std::ranges::find_if(m_marginal_parts, [&](const MarginalPart &part) {
+        return node.root() == part.xml;
+      });
+  return it == m_marginal_parts.end() ? nullptr : &*it;
 }
 
 ElementRegistry &Document::element_registry() { return m_element_registry; }
@@ -209,11 +350,26 @@ const StyleRegistry &Document::style_registry() const {
   return m_style_registry;
 }
 
-const Relations &Document::document_relations() const {
-  return m_document_relations;
+const AbsPath &Document::part_path(const pugi::xml_node node) const {
+  static const AbsPath document_path("/word/document.xml");
+  const MarginalPart *part = marginal_part_(node);
+  return part != nullptr ? part->path : document_path;
+}
+
+const Relations &Document::part_relations(const pugi::xml_node node) const {
+  const MarginalPart *part = marginal_part_(node);
+  return part != nullptr ? part->relations : m_document_relations;
+}
+
+bool Document::is_marginal(const pugi::xml_node node) const {
+  return marginal_part_(node) != nullptr;
 }
 
 const PageLayout &Document::page_layout() const { return m_page_layout; }
+
+const Document::MasterPage &Document::master_page() const {
+  return m_master_page;
+}
 
 bool Document::is_editable() const noexcept { return true; }
 
@@ -642,13 +798,14 @@ std::string Document::restart_numbering(const std::string &num_id,
 namespace {
 
 using AdapterBase = internal::RegistryElementAdapter<
-    ElementRegistry, abstract::TextRootView, abstract::LineBreakView,
-    abstract::ParagraphView, abstract::SpanView, abstract::TextView,
-    abstract::LinkView, abstract::BookmarkView, abstract::AnnotationView,
-    abstract::ListView, abstract::ListItemView, abstract::TableView,
-    abstract::TableColumnView, abstract::TableRowView, abstract::TableCellView,
-    abstract::FrameView, abstract::ImageView, abstract::ParagraphEditor,
-    abstract::TextEditor, abstract::TableEditor, abstract::FrameEditor>;
+    ElementRegistry, abstract::TextRootView, abstract::MasterPageView,
+    abstract::LineBreakView, abstract::ParagraphView, abstract::SpanView,
+    abstract::TextView, abstract::LinkView, abstract::BookmarkView,
+    abstract::AnnotationView, abstract::ListView, abstract::ListItemView,
+    abstract::TableView, abstract::TableColumnView, abstract::TableRowView,
+    abstract::TableCellView, abstract::FrameView, abstract::ImageView,
+    abstract::ParagraphEditor, abstract::TextEditor, abstract::TableEditor,
+    abstract::FrameEditor>;
 
 using TreeEditor = xml::TreeEditor<ElementRegistry>;
 
@@ -867,9 +1024,9 @@ public:
   ElementAdapter(Document &document, ElementRegistry &registry)
       : AdapterBase(registry), m_document(&document) {}
 
-  [[nodiscard]] bool element_is_editable(
-      [[maybe_unused]] const ElementIdentifier element_id) const override {
-    return true;
+  [[nodiscard]] bool
+  element_is_editable(const ElementIdentifier element_id) const override {
+    return !m_document->is_marginal(get_node(element_id));
   }
 
   [[nodiscard]] PageLayout text_root_page_layout(
@@ -878,7 +1035,32 @@ public:
   }
   [[nodiscard]] ElementIdentifier text_root_first_master_page(
       [[maybe_unused]] const ElementIdentifier element_id) const override {
-    return {};
+    return m_document->master_page().id;
+  }
+
+  [[nodiscard]] PageLayout master_page_page_layout(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return m_document->page_layout();
+  }
+  [[nodiscard]] ElementIdentifier master_page_header(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return m_document->master_page().header;
+  }
+  [[nodiscard]] ElementIdentifier master_page_footer(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return m_document->master_page().footer;
+  }
+  [[nodiscard]] ElementIdentifier master_page_first_header(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return m_document->master_page().first_header;
+  }
+  [[nodiscard]] ElementIdentifier master_page_first_footer(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return m_document->master_page().first_footer;
+  }
+  [[nodiscard]] ElementIdentifier master_page_next(
+      [[maybe_unused]] const ElementIdentifier element_id) const override {
+    return null_element_id;
   }
 
   [[nodiscard]] TextStyle
@@ -1480,7 +1662,7 @@ public:
       return std::string("#") + anchor.value();
     }
     if (const pugi::xml_attribute ref = node.attribute("r:id"); ref) {
-      const Relations &relations = m_document->document_relations();
+      const Relations &relations = m_document->part_relations(node);
       if (const auto rel = relations.find(ref.value());
           rel != std::end(relations)) {
         return rel->second;
@@ -1983,10 +2165,10 @@ public:
                                             .child("pic:blipFill")
                                             .child("a:blip")
                                             .attribute("r:embed")) {
-      const Relations &relations = m_document->document_relations();
+      const Relations &relations = m_document->part_relations(node);
       if (const auto rel = relations.find(ref.value());
           rel != std::end(relations)) {
-        return resolve_part_path(AbsPath("/word/document.xml"), rel->second)
+        return resolve_part_path(m_document->part_path(node), rel->second)
             .string();
       }
     }
