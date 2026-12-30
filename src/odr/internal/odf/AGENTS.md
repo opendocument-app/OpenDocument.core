@@ -235,8 +235,8 @@ Gaps are listed; what is not listed is read and rendered.
   - [ ] editing a formula cell, or a cell of richer markup than one paragraph
 - **Presentation (`.odp`) and drawing (`.odg`).** Pages and names, master
   pages, hidden slides, transitions (fade, pushWipe, barWipe, slideWipe,
-  barnDoorWipe, zoom, irisWipe, ellipseWipe, pinWheelWipe, fanWipe from the
-  center top; any other fades), builds (entrance and exit; emphasis
+  barnDoorWipe, zoom, irisWipe, ellipseWipe, pinWheelWipe, fanWipe; any
+  other fades; a subtype not played falls back on SMIL's default), builds (entrance and exit; emphasis
   and motion paths do nothing).
 
 ## References

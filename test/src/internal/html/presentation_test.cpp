@@ -257,7 +257,10 @@ TEST(HtmlPresentation, a_slide_comes_in_through_a_shape) {
   EXPECT_EQ(of("ellipseWipe", "circle").effect(),
             SlideTransitionEffect::circle);
   EXPECT_EQ(of("fanWipe", "centerTop").effect(), SlideTransitionEffect::wedge);
-  EXPECT_EQ(of("fanWipe", "left").effect(), SlideTransitionEffect::fade);
+  // SMIL's default subtype stands in for one that is not stated or not played
+  EXPECT_EQ(of("fanWipe", "left").effect(), SlideTransitionEffect::wedge);
+  EXPECT_EQ(second_transition(odp(R"(smil:type="pinWheelWipe")"))->blades(),
+            2U);
   EXPECT_EQ(of("pinWheelWipe", "oneBlade").effect(),
             SlideTransitionEffect::wheel);
   EXPECT_EQ(of("pinWheelWipe", "oneBlade").blades(), 1U);

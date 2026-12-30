@@ -260,13 +260,14 @@ std::optional<double> iso_seconds(std::string_view value) {
   return result;
 }
 
-/// The blades of a `pinWheelWipe` of the `smil:subtype` @p subtype.
+/// The blades of a `pinWheelWipe` of the `smil:subtype` @p subtype; SMIL's
+/// default, `twoBladeVertical`, for what is not stated or not played.
 std::uint32_t wheel_blades(const std::string_view subtype) {
-  return subtype.starts_with("two")     ? 2
+  return subtype.starts_with("one")     ? 1
          : subtype.starts_with("three") ? 3
          : subtype.starts_with("four")  ? 4
          : subtype.starts_with("eight") ? 8
-                                        : 1;
+                                        : 2;
 }
 
 /// What the drawing page style @p properties and the page's
@@ -309,7 +310,7 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
       effect = SlideTransitionEffect::circle;
     } else if (type == "pinWheelWipe") {
       effect = SlideTransitionEffect::wheel;
-    } else if (type == "fanWipe" && subtype == "centerTop") {
+    } else if (type == "fanWipe") {
       effect = SlideTransitionEffect::wedge;
     } else {
       // a fade, and every effect a browser is not asked to draw
