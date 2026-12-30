@@ -66,6 +66,8 @@ enum class ErrorCode : std::int32_t {
   server_socket_denied = 53,
   wrong_document_type = 54,
   edit_conflict = 55, ///< Two concurrent edits that cannot both be kept.
+  /// A refused edit left the document changed.
+  edit_rollback_failed = 56,
 
   /// The editing scripts report these through `odr.onEditRefused` and
   /// `odr.onError`.

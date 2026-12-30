@@ -128,11 +128,11 @@ TEST(HtmlEditSession, a_failed_rollback_invalidates_the_session) {
       std::ignore = session.apply(envelope(
           {{{"op", "deleteRows"}, {"id", "0:1"}, {"row", 1}, {"count", 1}},
            {{"op", "unknown"}}})),
-      std::invalid_argument);
+      EditRollbackFailed);
   EXPECT_EQ(table.dimensions().rows, 1);
   EXPECT_EQ(session.revision(), 1);
   EXPECT_THROW(std::ignore = session.apply(envelope(nlohmann::json::array())),
-               std::invalid_argument);
+               EditRollbackFailed);
 }
 
 TEST(HtmlEditSession,

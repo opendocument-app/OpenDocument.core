@@ -93,6 +93,9 @@ MsUnsupportedCryptoAlgorithm::MsUnsupportedCryptoAlgorithm()
 EditConflict::EditConflict(const std::string &message)
     : CodedException(message) {}
 
+EditRollbackFailed::EditRollbackFailed(const std::string &message)
+    : CodedException(message) {}
+
 UnknownDocumentType::UnknownDocumentType()
     : CodedException("unknown document type") {}
 

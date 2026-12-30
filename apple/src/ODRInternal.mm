@@ -102,6 +102,7 @@ ODR_SAME_CODE(file_encrypted, ODRErrorFileEncrypted);
 ODR_SAME_CODE(document_copy_protected, ODRErrorDocumentCopyProtected);
 ODR_SAME_CODE(value_not_stated, ODRErrorValueNotStated);
 ODR_SAME_CODE(edit_conflict, ODRErrorEditConflict);
+ODR_SAME_CODE(edit_rollback_failed, ODRErrorEditRollbackFailed);
 
 #undef ODR_SAME_CODE
 
@@ -114,7 +115,8 @@ ODRError error_code() {
     const odr::ErrorCode code = odr::error_code(e);
     return code <= odr::ErrorCode::document_copy_protected ||
                    code == odr::ErrorCode::value_not_stated ||
-                   code == odr::ErrorCode::edit_conflict
+                   code == odr::ErrorCode::edit_conflict ||
+                   code == odr::ErrorCode::edit_rollback_failed
                ? static_cast<ODRError>(code)
                : ODRErrorUnknown;
   } catch (...) {

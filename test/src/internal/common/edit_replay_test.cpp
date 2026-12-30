@@ -2,6 +2,7 @@
 
 #include <odr/document.hpp>
 #include <odr/document_element.hpp>
+#include <odr/exceptions.hpp>
 #include <odr/file.hpp>
 #include <odr/odr.hpp>
 
@@ -440,20 +441,16 @@ TEST(EditReplay, a_refusal_after_a_row_delete_says_it_cannot_take_it_back) {
   const Document document = one_sheet();
   EditReplay replay(document);
 
-  try {
-    replay.apply(envelope(
-        {{{"op", "deleteRows"}, {"sheet", 0}, {"row", 0}, {"count", 1}},
-         {{"op", "setCell"},
-          {"sheet", 9},
-          {"column", 0},
-          {"row", 0},
-          {"from", {{"type", "empty"}}},
-          {"value", {{"type", "empty"}}}}}));
-    FAIL();
-  } catch (const std::invalid_argument &error) {
-    EXPECT_NE(std::string(error.what()).find("could not be taken back"),
-              std::string::npos);
-  }
+  EXPECT_THROW(
+      replay.apply(envelope(
+          {{{"op", "deleteRows"}, {"sheet", 0}, {"row", 0}, {"count", 1}},
+           {{"op", "setCell"},
+            {"sheet", 9},
+            {"column", 0},
+            {"row", 0},
+            {"from", {{"type", "empty"}}},
+            {"value", {{"type", "empty"}}}}})),
+      EditRollbackFailed);
 }
 
 TEST(EditReplay, an_envelope_with_an_op_of_no_inverse_answers_none) {

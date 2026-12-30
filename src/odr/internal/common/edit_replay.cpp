@@ -1,6 +1,7 @@
 #include <odr/internal/common/edit_replay.hpp>
 
 #include <odr/document_element.hpp>
+#include <odr/exceptions.hpp>
 #include <odr/quantity.hpp>
 #include <odr/style.hpp>
 
