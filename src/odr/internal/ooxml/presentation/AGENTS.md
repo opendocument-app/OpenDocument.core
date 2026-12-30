@@ -64,7 +64,8 @@ repairs sections that are out of slide order.
 ## Features
 
 - [x] slides: shapes and text bodies, size, names, hidden slides
-- [x] transitions (fade, push, wipe, cover, pull, split, zoom; others fade)
+- [x] transitions (fade, push, wipe, cover, pull, split, zoom, circle,
+  diamond, wheel, wedge; others fade)
 - [x] builds (`p:timing` main sequence: entrance and exit of shapes and
   paragraphs; emphasis and motion paths play as nothing)
 - [x] background (`p:bg`, inherited) and shape fill (`a:solidFill`)

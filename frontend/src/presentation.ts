@@ -15,6 +15,8 @@ interface Transition {
   effect: string;
   duration: number;
   direction?: Direction;
+  blades?: number;
+  reverse?: boolean;
   after?: number;
 }
 
@@ -81,6 +83,46 @@ const wipes = {
   up: "inset(100% 0 0 0)",
   down: "inset(0 0 100% 0)",
 };
+
+// what grows from the middle, closed and open over the whole slide
+const irises: { [effect: string]: [string, string] } = {
+  box: ["inset(50%)", "inset(0)"],
+  diamond: [
+    "polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)",
+    "polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%)",
+  ],
+  circle: ["circle(0 at 50% 50%)", "circle(71% at 50% 50%)"],
+};
+
+// Clips @p layer to @p blades opening around its middle, clockwise from the
+// top; a wedge opens to both sides.
+function turning(
+  layer: HTMLElement,
+  blades: number,
+  wedge: boolean,
+  reverse: boolean,
+): Keyframe[] {
+  const x = layer.offsetWidth / 2;
+  const y = layer.offsetHeight / 2;
+  // a quarter turn between two points still passes outside the corners
+  const radius = 2 * Math.hypot(x, y);
+  const blade = (2 * Math.PI) / blades;
+  const frames = 24;
+  return Array.from({ length: frames + 1 }, (_, frame) => {
+    const points: string[] = [];
+    for (let i = 0; i < blades; ++i) {
+      points.push(`${x}px ${y}px`);
+      for (let j = 0; j <= 4; ++j) {
+        const angle =
+          blade * i + ((blade * frame) / frames) * (j / 4 - (wedge ? 0.5 : 0));
+        const right = radius * Math.sin(angle) * (reverse && !wedge ? -1 : 1);
+        const up = radius * Math.cos(angle) * (reverse && wedge ? -1 : 1);
+        points.push(`${x + right}px ${y - up}px`);
+      }
+    }
+    return { clipPath: `polygon(${points.join()})` };
+  });
+}
 
 function negate(offset: string): string {
   return offset === "0"
@@ -294,6 +336,31 @@ export class Presentation extends Installed {
           { transform: "scale(0)", opacity: 0 },
           { transform: "none", opacity: 1 },
         ]);
+        break;
+      case "box":
+      case "diamond":
+      case "circle": {
+        const closed = { clipPath: irises[transition.effect][0] };
+        const open = { clipPath: irises[transition.effect][1] };
+        if (transition.reverse) {
+          this.screen!.appendChild(from);
+          move(from, [open, closed]);
+        } else {
+          move(to, [closed, open]);
+        }
+        break;
+      }
+      case "wheel":
+      case "wedge":
+        move(
+          to,
+          turning(
+            to,
+            transition.blades || 1,
+            transition.effect === "wedge",
+            transition.reverse === true,
+          ),
+        );
         break;
     }
     return Promise.all(ends);

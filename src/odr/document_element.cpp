@@ -402,6 +402,18 @@ SlideTransition::with_direction(const MotionDirection direction) const {
   return result;
 }
 
+SlideTransition SlideTransition::with_blades(const std::uint32_t blades) const {
+  SlideTransition result = *this;
+  result.m_blades = blades;
+  return result;
+}
+
+SlideTransition SlideTransition::with_reverse() const {
+  SlideTransition result = *this;
+  result.m_reversed = true;
+  return result;
+}
+
 SlideTransition
 SlideTransition::with_advance_after(const double seconds) const {
   SlideTransition result = *this;
@@ -425,6 +437,10 @@ MotionDirection SlideTransition::direction() const {
   }
   return *m_direction;
 }
+
+std::uint32_t SlideTransition::blades() const noexcept { return m_blades; }
+
+bool SlideTransition::is_reversed() const noexcept { return m_reversed; }
 
 bool SlideTransition::has_advance_after() const noexcept {
   return m_advance_after.has_value();
