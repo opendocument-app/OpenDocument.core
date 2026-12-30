@@ -136,7 +136,8 @@ TEST(OdfPresentation, a_placeholder_emptied_again_stays_one) {
 }
 
 TEST(OdfPresentation, a_percent_line_height_is_of_the_fonts_own) {
-  const auto deck = [](const std::string &line_height) {
+  const auto deck = [](const std::string &line_height,
+                       const std::string &text = "Agenda") {
     return R"(<?xml version="1.0" encoding="UTF-8"?>)"
            R"(<office:document office:mimetype=")"
            R"(application/vnd.oasis.opendocument.presentation">)"
@@ -148,12 +149,22 @@ TEST(OdfPresentation, a_percent_line_height_is_of_the_fonts_own) {
            R"(<office:presentation><draw:page draw:name="page1">)"
            R"(<draw:frame svg:x="1cm" svg:y="1cm" svg:width="20cm")"
            R"( svg:height="2cm"><draw:text-box><text:p text:style-name="P1">)"
-           R"(Agenda</text:p></draw:text-box></draw:frame></draw:page>)"
+           R"(<text:span>)" +
+           text +
+           R"(</text:span></text:p></draw:text-box></draw:frame></draw:page>)"
            R"(</office:presentation></office:body></office:document>)";
   };
   EXPECT_EQ(count(render(deck("100%")), "line-height:normal;"), 1U);
   EXPECT_EQ(count(render(deck("150%")), "line-height:1.725;"), 1U);
   EXPECT_EQ(count(render(deck("18pt")), "line-height:18pt;"), 1U);
+
+  // Devanagari fonts are taller, the Latin run beside it keeps its own
+  const std::string mixed =
+      render(deck("120%", "Agenda</text:span><text:span>हिन्दी"));
+  EXPECT_EQ(count(mixed, "line-height:1.38;"), 1U);
+  EXPECT_EQ(count(mixed, "line-height:1.68;"), 1U);
+  EXPECT_EQ(count(render(deck("18pt", "हिन्दी")), "line-height:"),
+            count(render(deck("18pt")), "line-height:"));
 }
 
 TEST(OdfPresentation, a_master_page_keeps_no_placeholder) {

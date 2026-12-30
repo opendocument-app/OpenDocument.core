@@ -9,6 +9,7 @@
 #include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <string>
@@ -21,10 +22,6 @@
 namespace odr::internal {
 
 namespace {
-
-/// Ascent and descent of a font over its size, as Arial, Times New Roman and
-/// their metric-compatible stand-ins have it.
-constexpr double font_line_height = 1.15;
 
 /// Whether @p word is in @p family and no letter follows it: "Liberation Mono"
 /// and "RobotoMono-Regular", not "Monotype Corsiva".
@@ -468,6 +465,47 @@ std::string html::translate_block_font_style(const TextStyle &text_style) {
   return result;
 }
 
+double html::font_line_height(std::string_view text) {
+  // Arial, Times New Roman and their metric-compatible stand-ins
+  double result = 1.15;
+  const bool may_be_tall = std::ranges::any_of(text, [](const char c) {
+    return static_cast<unsigned char>(c) >= 0xe0; // from U+0800 on
+  });
+  if (!may_be_tall || !util::string::is_valid_utf8(text)) {
+    return result;
+  }
+  // The browser picks the font: values between those of Apple's and of Noto.
+  while (!text.empty()) {
+    const char32_t c = util::string::next_utf8(text);
+    if (c >= 0x1000 && c <= 0x109f) { // Myanmar
+      result = std::max(result, 2.15);
+    } else if (c >= 0x1780 && c <= 0x17ff) { // Khmer
+      result = std::max(result, 1.65);
+    } else if ((c >= 0x0900 && c <= 0x0fff) || // Devanagari to Tibetan
+               (c >= 0x2e80 && c <= 0xd7ff) || // Chinese, Japanese, Korean
+               (c >= 0xf900 && c <= 0xfaff) || (c >= 0xff00 && c <= 0xffef) ||
+               (c >= 0x20000 && c <= 0x3ffff)) {
+      result = std::max(result, 1.4);
+    }
+  }
+  return result;
+}
+
+std::string html::translate_line_height(const Measure &line_height,
+                                        const double font_line_height) {
+  if (line_height.unit().known() != KnownUnit::percent) {
+    return "line-height:" + css_length(line_height) + ";";
+  }
+  // a ratio and `normal` inherit per element, so they follow the nested text
+  // spans, which carry the font
+  const double ratio = line_height.magnitude_in(KnownUnit::none);
+  return "line-height:" +
+         (ratio == 1 ? "normal"
+                     : util::number::to_string_significant(
+                           ratio * font_line_height, 4)) +
+         ";";
+}
+
 std::string
 html::translate_paragraph_style(const ParagraphStyle &paragraph_style,
                                 const TextDirection base) {
@@ -510,21 +548,7 @@ html::translate_paragraph_style(const ParagraphStyle &paragraph_style,
   }
   if (const std::optional<Measure> line_height = paragraph_style.line_height;
       line_height.has_value()) {
-    // a percent line height is of the font's own, a css ratio of the font
-    // size; a ratio and `normal` inherit per element, so they follow the
-    // nested text spans, which carry the font
-    if (line_height->unit().known() == KnownUnit::percent) {
-      const double ratio = line_height->magnitude_in(KnownUnit::none);
-      result.append("line-height:")
-          .append(ratio == 1 ? "normal"
-                             : util::number::to_string_significant(
-                                   ratio * font_line_height, 4))
-          .append(";");
-    } else {
-      result.append("line-height:")
-          .append(css_length(*line_height))
-          .append(";");
-    }
+    result += translate_line_height(*line_height, font_line_height({}));
   }
   if (const std::optional<Measure> text_indent = paragraph_style.text_indent;
       text_indent.has_value()) {

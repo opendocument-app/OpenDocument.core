@@ -613,9 +613,33 @@ void html::translate_master_page(const MasterPage &masterPage,
   }
 }
 
+namespace {
+
+/// The line height of a run in a script taller than its paragraph is written
+/// for.
+std::string tall_line_height(const Element &run, const std::string &content) {
+  const double font = html::font_line_height(content);
+  if (font == html::font_line_height({})) {
+    return {};
+  }
+  Element paragraph = run.parent();
+  while (paragraph && paragraph.type() != ElementType::paragraph) {
+    paragraph = paragraph.parent();
+  }
+  const std::optional<Measure> line_height =
+      paragraph ? paragraph.as_paragraph().style().line_height : std::nullopt;
+  return line_height.has_value() &&
+                 line_height->unit().known() == KnownUnit::percent
+             ? html::translate_line_height(*line_height, font)
+             : std::string();
+}
+
+} // namespace
+
 void html::translate_text(const Element &element, const WritingState &state) {
   const Text text = element.as_text();
   const TextStyle style = text.style();
+  const std::string content = text.content();
 
   state.out().write_element_begin(
       "x-s", HtmlElementOptions()
@@ -626,9 +650,11 @@ void html::translate_text(const Element &element, const WritingState &state) {
                      clb("hidden", "");
                    }
                  })
-                 .set_style(translate_text_style(style), state.styles()));
+                 .set_style(translate_text_style(style) +
+                                tall_line_height(element, content),
+                            state.styles()));
   // the editor reads the run's text back, so it is written as is
-  state.out().out() << xml::escape_text(text.content());
+  state.out().out() << xml::escape_text(content);
   state.out().write_element_end("x-s");
 }
 

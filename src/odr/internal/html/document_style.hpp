@@ -55,6 +55,12 @@ std::string translate_automatic_color(const Color &background);
 std::string translate_text_style(const TextStyle &text_style);
 /// The part of a text style a block may carry: what paints belongs on the run.
 std::string translate_block_font_style(const TextStyle &text_style);
+/// Ascent and descent of a font over its size, of the tallest script in
+/// @p text.
+double font_line_height(std::string_view text);
+/// Where @p line_height is a percentage, it is of @p font_line_height.
+std::string translate_line_height(const Measure &line_height,
+                                  double font_line_height);
 /// A direction equal to @p base is left unwritten.
 std::string translate_paragraph_style(const ParagraphStyle &paragraph_style,
                                       TextDirection base);
