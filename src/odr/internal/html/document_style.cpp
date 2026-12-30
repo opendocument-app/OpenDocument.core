@@ -338,8 +338,12 @@ std::string html::translate_page_header_style(const PageLayout &page_layout) {
 }
 
 std::string html::translate_page_footer_style(const PageLayout &page_layout) {
-  return page_marginal_style(page_layout.footer_min_height, "padding-top",
-                             page_layout.footer_spacing);
+  std::string result = page_marginal_style(
+      page_layout.footer_min_height, "padding-top", page_layout.footer_spacing);
+  if (page_layout.footer_at_bottom) {
+    result += "align-content:end;";
+  }
+  return result;
 }
 
 std::string html::translate_inner_page_style(const PageLayout &page_layout) {

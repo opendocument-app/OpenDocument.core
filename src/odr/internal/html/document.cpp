@@ -210,16 +210,22 @@ void write_page_rule(std::ostream &out, const PageLayout &page_layout,
     out << "margin:0}";
     return;
   }
+  // up to the body, as a header is on the first sheet of a box only
   const auto write_margin = [&](const std::string_view side,
-                                const std::optional<Measure> &margin) {
-    if (margin.has_value()) {
+                                const std::optional<Measure> &margin,
+                                const std::optional<Measure> &marginal) {
+    if (margin.has_value() && marginal.has_value()) {
+      out << "margin-" << side << ":calc(" << css_length(*margin) << " + "
+          << css_length(*marginal) << ");";
+    } else if (margin.has_value()) {
       out << "margin-" << side << ":" << css_length(*margin) << ";";
     }
   };
-  write_margin("top", page_layout.margin.top);
-  write_margin("right", page_layout.margin.right);
-  write_margin("bottom", page_layout.margin.bottom);
-  write_margin("left", page_layout.margin.left);
+  write_margin("top", page_layout.margin.top, page_layout.header_min_height);
+  write_margin("right", page_layout.margin.right, {});
+  write_margin("bottom", page_layout.margin.bottom,
+               page_layout.footer_min_height);
+  write_margin("left", page_layout.margin.left, {});
   out << "}";
 }
 
@@ -257,7 +263,13 @@ void write_print_page_style(const WritingState &state,
   if (!fixed) {
     out.out() << "@media print{.odr-document .odr-page-outer{"
                  "width:auto!important;min-height:0!important}"
-                 ".odr-document .odr-page-inner{margin:0!important}}";
+                 ".odr-document .odr-page-inner{margin:0!important}";
+    if (page_layout.header_min_height.has_value() ||
+        page_layout.footer_min_height.has_value()) {
+      out.out() << ".odr-document .odr-page-header,.odr-document "
+                   ".odr-page-footer{min-height:0!important}";
+    }
+    out.out() << "}";
   } else if (text) {
     out.out() << "@media print{.odr-document .odr-page-outer{"
                  "min-height:0!important}}";
