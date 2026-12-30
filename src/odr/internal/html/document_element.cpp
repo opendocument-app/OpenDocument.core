@@ -628,10 +628,13 @@ std::string tall_line_height(const Element &run, const std::string &content) {
   }
   const std::optional<Measure> line_height =
       paragraph ? paragraph.as_paragraph().style().line_height : std::nullopt;
-  return line_height.has_value() &&
-                 line_height->unit().known() == KnownUnit::percent
-             ? html::translate_line_height(*line_height, font)
-             : std::string();
+  // `normal` inherits, and follows the font by itself
+  if (!line_height.has_value() ||
+      line_height->unit().known() != KnownUnit::percent ||
+      line_height->magnitude_in(KnownUnit::none) == 1) {
+    return {};
+  }
+  return html::translate_line_height(*line_height, font);
 }
 
 } // namespace

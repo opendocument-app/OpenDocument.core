@@ -165,6 +165,8 @@ TEST(OdfPresentation, a_percent_line_height_is_of_the_fonts_own) {
   EXPECT_EQ(count(mixed, "line-height:1.68;"), 1U);
   EXPECT_EQ(count(render(deck("120%", "한국어")), "line-height:1.56;"), 1U);
   EXPECT_EQ(count(render(deck("120%", "தமிழ்")), "line-height:1.5;"), 1U);
+  // the run inherits it
+  EXPECT_EQ(count(render(deck("100%", "हिन्दी")), "line-height:normal;"), 1U);
   // a word in a long Latin run does not open up all its lines
   EXPECT_EQ(count(render(deck("120%", std::string(100, 'a') + " 中文")),
                   "line-height:"),
