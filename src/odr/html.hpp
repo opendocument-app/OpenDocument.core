@@ -437,7 +437,8 @@ public:
   /// run after what was applied since, std::invalid_argument for any other
   /// it refuses, both leaving the revision where it was;
   /// `UnsupportedOperation` where the engine cannot write an op.
-  /// A failed rollback leaves the document changed and invalidates the session;
+  /// @throws EditRollbackFailed where the rollback failed, which leaves the
+  /// document changed and invalidates the session, and for every later call;
   /// reload the document and reconnect participants before applying more edits.
   /// Not safe beside a render of the same service: the two read and write
   /// one document, so a host serialises them.

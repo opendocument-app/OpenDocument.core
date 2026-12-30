@@ -74,6 +74,7 @@ std::vector<std::pair<ErrorCode, const char *>> thrown_codes() {
       {of(WrongDocumentType(DocumentType::spreadsheet, DocumentType::text)),
        "WrongDocumentType"},
       {of(EditConflict("c")), "EditConflict"},
+      {of(EditRollbackFailed("r")), "EditRollbackFailed"},
   };
 }
 

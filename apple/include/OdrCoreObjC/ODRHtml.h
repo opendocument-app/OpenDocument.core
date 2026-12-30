@@ -389,8 +389,9 @@ NS_SWIFT_NAME(HtmlEditSession)
 @interface ODRHtmlEditSession : NSObject
 
 /// Applies what `odr.onTransaction` reported, rolling back reversible edits on
-/// failure. A failed rollback invalidates the session; reload the document.
-/// Answers JSON with the `revision` for the page's `ack`. Fails with
+/// failure. A failed rollback invalidates the session: this and every later
+/// call fail with `ODRErrorEditRollbackFailed`; reload the document. Answers
+/// JSON with the `revision` for the page's `ack`. Fails with
 /// `ODRErrorEditConflict` if it cannot run after what was applied since its
 /// base.
 - (nullable NSString *)applyTransaction:(NSString *)transaction

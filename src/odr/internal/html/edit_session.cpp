@@ -1,5 +1,7 @@
 #include <odr/internal/html/edit_session.hpp>
 
+#include <odr/exceptions.hpp>
+
 #include <odr/internal/common/edit_transform.hpp>
 #include <odr/internal/util/string_util.hpp>
 

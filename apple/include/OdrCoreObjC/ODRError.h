@@ -29,6 +29,8 @@ typedef NS_ERROR_ENUM(ODRErrorDomain, ODRError){
     ODRErrorValueNotStated = 41,
     /// A transaction that cannot run after what was applied since its base.
     ODRErrorEditConflict = 55,
+    /// A refused edit that left the document changed.
+    ODRErrorEditRollbackFailed = 56,
 };
 
 NS_ASSUME_NONNULL_END

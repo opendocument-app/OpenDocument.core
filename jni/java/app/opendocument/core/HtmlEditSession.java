@@ -17,6 +17,7 @@ public final class HtmlEditSession extends NativeResource {
    *
    * @return what it did as JSON, with the {@code revision} for the page's {@code ack}
    * @throws OdrException.EditConflict if it cannot run after what was applied since its base
+   * @throws OdrException.EditRollbackFailed if the rollback failed, and on every later call
    */
   public String apply(String transaction) {
     return applyNative(handle(), transaction);

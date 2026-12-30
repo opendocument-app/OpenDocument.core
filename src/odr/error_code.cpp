@@ -13,7 +13,7 @@ struct Row final {
 
 using odr::ErrorCode;
 
-constexpr std::array<Row, 69> rows{{
+constexpr std::array<Row, 70> rows{{
     {ErrorCode::unknown, "Unknown"},
     {ErrorCode::unsupported_operation, "UnsupportedOperation"},
     {ErrorCode::file_not_found, "FileNotFound"},
@@ -70,6 +70,7 @@ constexpr std::array<Row, 69> rows{{
     {ErrorCode::server_socket_denied, "ServerSocketDenied"},
     {ErrorCode::wrong_document_type, "WrongDocumentType"},
     {ErrorCode::edit_conflict, "EditConflict"},
+    {ErrorCode::edit_rollback_failed, "EditRollbackFailed"},
 
     {ErrorCode::edit_new_line, "newLine"},
     {ErrorCode::edit_formula, "formula"},

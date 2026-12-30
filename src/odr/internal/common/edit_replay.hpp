@@ -6,7 +6,6 @@
 
 #include <memory>
 #include <optional>
-#include <stdexcept>
 #include <unordered_map>
 #include <utility>
 
@@ -20,11 +19,6 @@ struct TextStyle;
 } // namespace odr
 
 namespace odr::internal {
-
-/// Replay failed after a change that could not be rolled back.
-struct EditRollbackFailed final : std::invalid_argument {
-  using std::invalid_argument::invalid_argument;
-};
 
 /// The `#rrggbb` of an op.
 Color parse_color(const std::string &text);
@@ -80,8 +74,8 @@ public:
   /// Answers `{"ids": {"<client>:<n>": id}, "inverse": [op]}`: the ids it
   /// created and the ops that take it back, in the order they apply; `inverse`
   /// is null where an op has none.
-  /// @throws std::invalid_argument for an envelope or an op it refuses; the
-  /// document is as it was unless the message says otherwise.
+  /// @throws std::invalid_argument for an envelope or an op it refuses, which
+  /// leaves the document as it was; EditRollbackFailed where that failed.
   nlohmann::json apply(const nlohmann::json &envelope);
 
 private:

@@ -240,6 +240,23 @@ final class HtmlTests: XCTestCase {
     XCTAssertEqual(session.revision, 2)
   }
 
+  /// A table row has no way back, so the refused operation after it leaves the document changed.
+  func testAFailedRollbackHasACodeOfItsOwn() throws {
+    let document = try DecodedFile.decode(path: try Fixture.odt()).asDocumentFile().document()
+    let session = try HtmlTranslator.translate(document: document, config: HtmlConfig()).editSession()
+    let first = try XCTUnwrap(try document.rootElement()?.firstChild)
+    let table =
+      #"{"op":"insertTable","before":\#(first.identifier),"rows":2,"columns":1,"id":"0:1","paragraphs":["0:2","0:3"]}"#
+    _ = try session.apply(#"{"version":3,"ops":[\#(table)]}"#)
+
+    let half = #"{"op":"deleteRows","id":"0:1","row":1,"count":1},{"op":"unknown"}"#
+    for operations in [half, ""] {
+      XCTAssertThrowsError(try session.apply(#"{"version":3,"ops":[\#(operations)]}"#)) {
+        XCTAssertEqual(($0 as NSError).code, ODRError.editRollbackFailed.rawValue)
+      }
+    }
+  }
+
   /// The renderer's css and js are part of the library, so a document renders
   /// with nothing configured and carries its own styles.
   func testRenderedHtmlCarriesItsOwnStyles() throws {

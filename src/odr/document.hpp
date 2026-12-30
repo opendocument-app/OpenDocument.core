@@ -112,8 +112,8 @@ public:
   /// on failure; see `docs/design/editing.md` and
   /// `docs/design/spreadsheet-editing.md`.
   /// @throws std::invalid_argument for an envelope or an operation it
-  /// refuses. The document is as it was, unless the message says the edits
-  /// before the refusal could not be taken back.
+  /// refuses, which leaves the document as it was; EditRollbackFailed where
+  /// the edits before the refusal could not be taken back.
   void edit(std::string_view operations,
             const Logger &logger = Logger::null()) const;
 

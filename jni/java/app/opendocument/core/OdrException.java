@@ -223,4 +223,17 @@ public class OdrException extends RuntimeException {
       super(message, code);
     }
   }
+
+  /** An edit refused after a part of it that could not be taken back: the document stays changed. */
+  public static final class EditRollbackFailed extends OdrException {
+    private static final long serialVersionUID = 1L;
+
+    public EditRollbackFailed(String message) {
+      super(message);
+    }
+
+    public EditRollbackFailed(String message, int code) {
+      super(message, code);
+    }
+  }
 }
