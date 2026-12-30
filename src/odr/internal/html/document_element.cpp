@@ -477,6 +477,16 @@ const char *transition_effect_name(const SlideTransitionEffect effect) {
     return "split";
   case SlideTransitionEffect::zoom:
     return "zoom";
+  case SlideTransitionEffect::box:
+    return "box";
+  case SlideTransitionEffect::diamond:
+    return "diamond";
+  case SlideTransitionEffect::circle:
+    return "circle";
+  case SlideTransitionEffect::wheel:
+    return "wheel";
+  case SlideTransitionEffect::wedge:
+    return "wedge";
   }
   return "cut";
 }
@@ -560,6 +570,12 @@ std::string transition_json(const SlideTransition &transition) {
     result += R"(,"direction":")";
     result += motion_direction_name(transition.direction());
     result += '"';
+  }
+  if (transition.effect() == SlideTransitionEffect::wheel) {
+    result += R"(,"blades":)" + std::to_string(transition.blades());
+  }
+  if (transition.is_reversed()) {
+    result += R"(,"reverse":true)";
   }
   if (transition.has_advance_after()) {
     result += R"(,"after":)" + number(transition.advance_after());

@@ -245,6 +245,48 @@ TEST(HtmlPresentation, an_odp_slide_tells_how_it_comes_in) {
   EXPECT_EQ(uncover->duration(), 0.75);
 }
 
+TEST(HtmlPresentation, a_slide_comes_in_through_a_shape) {
+  const auto of = [](const std::string &type, const std::string &subtype,
+                     const bool reverse = false) {
+    return *second_transition(
+        odp("smil:type=\"" + type + "\" smil:subtype=\"" + subtype + "\"" +
+            (reverse ? R"( smil:direction="reverse")" : "")));
+  };
+  EXPECT_EQ(of("irisWipe", "rectangle").effect(), SlideTransitionEffect::box);
+  EXPECT_EQ(of("irisWipe", "diamond").effect(), SlideTransitionEffect::diamond);
+  EXPECT_EQ(of("ellipseWipe", "circle").effect(),
+            SlideTransitionEffect::circle);
+  EXPECT_EQ(of("fanWipe", "centerTop").effect(), SlideTransitionEffect::wedge);
+  // SMIL's default subtype stands in for one that is not stated or not played
+  EXPECT_EQ(of("fanWipe", "left").effect(), SlideTransitionEffect::wedge);
+  EXPECT_EQ(second_transition(odp(R"(smil:type="pinWheelWipe")"))->blades(),
+            2U);
+  EXPECT_EQ(of("pinWheelWipe", "oneBlade").effect(),
+            SlideTransitionEffect::wheel);
+  EXPECT_EQ(of("pinWheelWipe", "oneBlade").blades(), 1U);
+  EXPECT_EQ(of("pinWheelWipe", "twoBladeVertical").blades(), 2U);
+  EXPECT_EQ(of("pinWheelWipe", "eightBlade").blades(), 8U);
+  EXPECT_FALSE(of("irisWipe", "diamond").is_reversed());
+  EXPECT_TRUE(of("irisWipe", "diamond", true).is_reversed());
+
+  const SlideTransition wheel = *second_transition(
+      pptx({}, {"", R"(<p:transition><p:wheel/></p:transition>)"}));
+  EXPECT_EQ(wheel.effect(), SlideTransitionEffect::wheel);
+  EXPECT_EQ(wheel.blades(), 4U);
+  EXPECT_EQ(second_transition(
+                pptx({}, {"", R"(<p:transition><p:wheel spokes="4000000000"/>)"
+                              R"(</p:transition>)"}))
+                ->blades(),
+            8U);
+
+  EXPECT_NE(render(odp(R"(smil:type="pinWheelWipe" smil:subtype="threeBlade" )"
+                       R"(smil:direction="reverse")"))
+                .find(R"(&quot;effect&quot;:&quot;wheel&quot;,)"
+                      R"(&quot;duration&quot;:0.75,&quot;blades&quot;:3,)"
+                      R"(&quot;reverse&quot;:true})"),
+            std::string::npos);
+}
+
 TEST(HtmlPresentation, the_view_tells_the_page_each_transition) {
   const std::string html = render(pptx(
       {},

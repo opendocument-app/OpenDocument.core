@@ -139,6 +139,11 @@ enum class SlideTransitionEffect {
   uncover, ///< the last one slides out from over it
   split,   ///< it opens from the middle
   zoom,    ///< it grows from the middle
+  box,     ///< a rectangle growing from the middle uncovers it
+  diamond, ///< a diamond growing from the middle uncovers it
+  circle,  ///< a circle growing from the middle uncovers it
+  wheel,   ///< blades turning clockwise around the middle uncover it
+  wedge,   ///< a wedge opening from the top around the middle uncovers it
 };
 
 /// The way something moves across the screen.
@@ -157,6 +162,12 @@ public:
 
   /// This transition, its motion going @p direction.
   [[nodiscard]] SlideTransition with_direction(MotionDirection direction) const;
+  /// This `wheel`, with @p blades of them.
+  [[nodiscard]] SlideTransition with_blades(std::uint32_t blades) const;
+  /// This transition the other way: a `box`, `diamond` or `circle` closes over
+  /// the last slide, a `wheel` turns counter-clockwise, a `wedge` opens from
+  /// the bottom.
+  [[nodiscard]] SlideTransition with_reverse() const;
   /// This transition, the show going on by itself after @p seconds.
   [[nodiscard]] SlideTransition with_advance_after(double seconds) const;
 
@@ -167,6 +178,9 @@ public:
   [[nodiscard]] bool has_direction() const noexcept;
   /// @throws ValueNotStated where it moves no one way.
   [[nodiscard]] MotionDirection direction() const;
+  /// The blades of a `wheel`.
+  [[nodiscard]] std::uint32_t blades() const noexcept;
+  [[nodiscard]] bool is_reversed() const noexcept;
   /// Whether the show goes on by itself; else it waits for a click.
   [[nodiscard]] bool has_advance_after() const noexcept;
   /// In seconds. @throws ValueNotStated where it waits for a click.
@@ -176,6 +190,8 @@ private:
   SlideTransitionEffect m_effect{SlideTransitionEffect::cut};
   double m_duration{0};
   std::optional<MotionDirection> m_direction;
+  std::uint32_t m_blades{1};
+  bool m_reversed{false};
   std::optional<double> m_advance_after;
 };
 

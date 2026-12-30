@@ -400,6 +400,14 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node slide) {
       kind = SlideTransitionEffect::split;
     } else if (name == "p:zoom") {
       kind = SlideTransitionEffect::zoom;
+    } else if (name == "p:circle") {
+      kind = SlideTransitionEffect::circle;
+    } else if (name == "p:diamond") {
+      kind = SlideTransitionEffect::diamond;
+    } else if (name == "p:wheel") {
+      kind = SlideTransitionEffect::wheel;
+    } else if (name == "p:wedge") {
+      kind = SlideTransitionEffect::wedge;
     } else {
       // a fade, and every effect a browser is not asked to draw
       kind = SlideTransitionEffect::fade;
@@ -407,6 +415,11 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node slide) {
   }
 
   SlideTransition result(kind, duration);
+  if (kind == SlideTransitionEffect::wheel) {
+    // four where it states none; PowerPoint offers up to eight
+    result = result.with_blades(
+        std::clamp(effect.attribute("spokes").as_uint(4), 1U, 8U));
+  }
   if (const pugi::xml_attribute after = transition.attribute("advTm")) {
     result = result.with_advance_after(after.as_double() / 1000);
   }

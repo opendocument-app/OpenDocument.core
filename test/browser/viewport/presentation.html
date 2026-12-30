@@ -174,10 +174,74 @@
                   check("the slide goes on after its time", odr.presentation.state().slide === 2, odr.presentation.state());
                   odr.presentation.stop();
                   document.getElementById("s0").removeAttribute("data-odr-transition");
-                  builds();
+                  shapes(0);
                 }, 600);
               });
             });
+          });
+        });
+      }
+
+      // Where the slide coming in shows, a fraction into its transition: just
+      // below the middle, the top right and left of it, the bottom right and left, and
+      // the corner.
+      var shown = [
+        ['{"effect":"box"', 0.3, "middle"],
+        ['{"effect":"diamond"', 0.3, "middle"],
+        ['{"effect":"circle"', 0.3, "middle"],
+        ['{"effect":"box","reverse":true', 0.7, "topRight topLeft bottomRight bottomLeft corner"],
+        ['{"effect":"diamond","reverse":true', 0.7, "topRight topLeft bottomRight bottomLeft corner"],
+        ['{"effect":"circle","reverse":true', 0.7, "topRight topLeft bottomRight bottomLeft corner"],
+        ['{"effect":"wheel","blades":1', 0.25, "topRight"],
+        ['{"effect":"wheel","blades":1,"reverse":true', 0.25, "topLeft corner"],
+        ['{"effect":"wheel","blades":2', 0.5, "topRight bottomLeft"],
+        ['{"effect":"wedge"', 0.25, "topRight topLeft"],
+        ['{"effect":"wedge","reverse":true', 0.25, "middle bottomRight bottomLeft"],
+        ['{"effect":"wheel","blades":4', 1, "middle topRight topLeft bottomRight bottomLeft corner"],
+        ['{"effect":"wedge"', 1, "middle topRight topLeft bottomRight bottomLeft corner"],
+        ['{"effect":"diamond"', 1, "middle topRight topLeft bottomRight bottomLeft corner"],
+        ['{"effect":"circle"', 1, "middle topRight topLeft bottomRight bottomLeft corner"],
+      ];
+      function shapes(i) {
+        if (i === 0) {
+          note("coming in through a shape");
+        }
+        if (i === shown.length) {
+          document.getElementById("s2").setAttribute("data-odr-transition", '{"effect":"push","duration":0.4,"direction":"left"}');
+          builds();
+          return;
+        }
+        var points = {
+          middle: [0.52, 0.55],
+          topRight: [0.55, 0.05],
+          topLeft: [0.45, 0.05],
+          bottomRight: [0.55, 0.95],
+          bottomLeft: [0.45, 0.95],
+          corner: [0.01, 0.01],
+        };
+        document.getElementById("s2").setAttribute("data-odr-transition", shown[i][0] + ',"duration":10}');
+        odr.presentation.start(0);
+        after(function () {
+          odr.presentation.next();
+          after(function () {
+            var animation = animationsIn(overlay())[0];
+            animation.pause();
+            animation.effect.updateTiming({ easing: "linear" });
+            // the end itself would finish it
+            animation.currentTime = Math.min(shown[i][1] * 10000, 9999.9);
+            var box = overlay().firstChild.getBoundingClientRect();
+            var seen = Object.keys(points)
+              .filter(function (name) {
+                var hit = document.elementFromPoint(box.left + points[name][0] * box.width, box.top + points[name][1] * box.height);
+                while (hit !== null && hit.parentNode !== overlay().firstChild) {
+                  hit = hit.parentNode;
+                }
+                return hit !== null && hit.textContent === "three";
+              })
+              .join(" ");
+            check(shown[i][0].slice(1) + " at " + shown[i][1], seen === shown[i][2], seen);
+            odr.presentation.stop();
+            shapes(i + 1);
           });
         });
       }

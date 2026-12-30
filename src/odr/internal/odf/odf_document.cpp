@@ -260,6 +260,16 @@ std::optional<double> iso_seconds(std::string_view value) {
   return result;
 }
 
+/// The blades of a `pinWheelWipe` of the `smil:subtype` @p subtype; SMIL's
+/// default, `twoBladeVertical`, for what is not stated or not played.
+std::uint32_t wheel_blades(const std::string_view subtype) {
+  return subtype.starts_with("one")     ? 1
+         : subtype.starts_with("three") ? 3
+         : subtype.starts_with("four")  ? 4
+         : subtype.starts_with("eight") ? 8
+                                        : 2;
+}
+
 /// What the drawing page style @p properties and the page's
 /// `anim:transitionFilter` @p filter, which states the exact duration, say.
 std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
@@ -280,6 +290,7 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
                                         : speed == "fast" ? 0.5
                                                           : 0.75);
 
+  const std::string_view subtype = properties.attribute("smil:subtype").value();
   SlideTransitionEffect effect = SlideTransitionEffect::cut;
   if (!type.empty()) {
     if (type == "pushWipe") {
@@ -292,6 +303,15 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
       effect = SlideTransitionEffect::split;
     } else if (type == "zoom") {
       effect = SlideTransitionEffect::zoom;
+    } else if (type == "irisWipe") {
+      effect = subtype == "diamond" ? SlideTransitionEffect::diamond
+                                    : SlideTransitionEffect::box;
+    } else if (type == "ellipseWipe") {
+      effect = SlideTransitionEffect::circle;
+    } else if (type == "pinWheelWipe") {
+      effect = SlideTransitionEffect::wheel;
+    } else if (type == "fanWipe") {
+      effect = SlideTransitionEffect::wedge;
     } else {
       // a fade, and every effect a browser is not asked to draw
       effect = SlideTransitionEffect::fade;
@@ -306,6 +326,9 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
   }
 
   SlideTransition result(effect, duration);
+  if (effect == SlideTransitionEffect::wheel) {
+    result = result.with_blades(wheel_blades(subtype));
+  }
   if (automatic) {
     result = result.with_advance_after(
         iso_seconds(properties.attribute("presentation:duration").value())
@@ -316,13 +339,12 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
       effect == SlideTransitionEffect::cover ||
       effect == SlideTransitionEffect::uncover) {
     // the subtype names where the motion comes from; reversed, where it goes
-    const std::string_view from = properties.attribute("smil:subtype").value();
     MotionDirection direction = MotionDirection::left;
-    if (from == "fromLeft" || from == "leftToRight") {
+    if (subtype == "fromLeft" || subtype == "leftToRight") {
       direction = MotionDirection::right;
-    } else if (from == "fromTop" || from == "topToBottom") {
+    } else if (subtype == "fromTop" || subtype == "topToBottom") {
       direction = MotionDirection::down;
-    } else if (from == "fromBottom") {
+    } else if (subtype == "fromBottom") {
       direction = MotionDirection::up;
     }
     if (reverse) {
@@ -332,6 +354,8 @@ std::optional<SlideTransition> read_transition(const pugi::xml_node properties,
       direction = opposite[static_cast<std::size_t>(direction)];
     }
     result = result.with_direction(direction);
+  } else if (reverse) {
+    result = result.with_reverse();
   }
   return result;
 }
