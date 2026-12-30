@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -466,29 +467,48 @@ std::string html::translate_block_font_style(const TextStyle &text_style) {
 }
 
 double html::font_line_height(std::string_view text) {
+  struct Script final {
+    char32_t first;
+    char32_t last;
+    double line_height;
+  };
+  // The browser picks the font: values between those of Apple's and of Noto.
+  static constexpr std::array scripts{
+      Script{0x0b80, 0x0bff, 1.25},   // Tamil, before the range around it
+      Script{0x0900, 0x0fff, 1.4},    // Devanagari to Tibetan
+      Script{0x1000, 0x109f, 2.15},   // Myanmar
+      Script{0x1780, 0x17ff, 1.65},   // Khmer
+      Script{0xac00, 0xd7ff, 1.3},    // Hangul
+      Script{0x2e80, 0xabff, 1.4},    // Chinese and Japanese
+      Script{0xf900, 0xfaff, 1.4},    // Chinese and Japanese
+      Script{0xff00, 0xffef, 1.4},    // fullwidth forms
+      Script{0x20000, 0x3ffff, 1.4}}; // Chinese and Japanese
   // Arial, Times New Roman and their metric-compatible stand-ins
-  double result = 1.15;
+  constexpr double latin = 1.15;
+
   const bool may_be_tall = std::ranges::any_of(text, [](const char c) {
     return static_cast<unsigned char>(c) >= 0xe0; // from U+0800 on
   });
   if (!may_be_tall || !util::string::is_valid_utf8(text)) {
-    return result;
+    return latin;
   }
-  // The browser picks the font: values between those of Apple's and of Noto.
+  double tallest = latin;
+  std::size_t tall = 0;
+  std::size_t all = 0;
   while (!text.empty()) {
     const char32_t c = util::string::next_utf8(text);
-    if (c >= 0x1000 && c <= 0x109f) { // Myanmar
-      result = std::max(result, 2.15);
-    } else if (c >= 0x1780 && c <= 0x17ff) { // Khmer
-      result = std::max(result, 1.65);
-    } else if ((c >= 0x0900 && c <= 0x0fff) || // Devanagari to Tibetan
-               (c >= 0x2e80 && c <= 0xd7ff) || // Chinese, Japanese, Korean
-               (c >= 0xf900 && c <= 0xfaff) || (c >= 0xff00 && c <= 0xffef) ||
-               (c >= 0x20000 && c <= 0x3ffff)) {
-      result = std::max(result, 1.4);
+    ++all;
+    const auto script =
+        std::ranges::find_if(scripts, [c](const Script &candidate) {
+          return c >= candidate.first && c <= candidate.last;
+        });
+    if (script != scripts.end()) {
+      tallest = std::max(tallest, script->line_height);
+      ++tall;
     }
   }
-  return result;
+  // a word in a long Latin text is on few of its lines
+  return tall * 10 >= all ? tallest : latin;
 }
 
 std::string html::translate_line_height(const Measure &line_height,

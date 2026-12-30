@@ -56,7 +56,7 @@ std::string translate_text_style(const TextStyle &text_style);
 /// The part of a text style a block may carry: what paints belongs on the run.
 std::string translate_block_font_style(const TextStyle &text_style);
 /// Ascent and descent of a font over its size, of the tallest script in
-/// @p text.
+/// @p text where that is a notable part of it.
 double font_line_height(std::string_view text);
 /// Where @p line_height is a percentage, it is of @p font_line_height.
 std::string translate_line_height(const Measure &line_height,
