@@ -1043,7 +1043,9 @@ public:
 
   [[nodiscard]] bool
   element_is_editable(const ElementIdentifier element_id) const override {
-    return !m_document->is_marginal(get_node(element_id));
+    // the master page and a blank header or footer have no node
+    const pugi::xml_node node = get_node(element_id);
+    return node && !m_document->is_marginal(node);
   }
 
   [[nodiscard]] PageLayout text_root_page_layout(

@@ -132,6 +132,8 @@ TEST(OoxmlTextMasterPage, a_title_page_without_a_header_is_blank) {
   EXPECT_EQ(text_of(only_default.header()), "head");
   ASSERT_TRUE(only_default.first_header());
   EXPECT_EQ(text_of(only_default.first_header()), "");
+  EXPECT_FALSE(only_default.first_header().is_editable());
+  EXPECT_FALSE(only_default.is_editable());
   EXPECT_FALSE(only_default.first_footer());
 
   const Document with_first =
