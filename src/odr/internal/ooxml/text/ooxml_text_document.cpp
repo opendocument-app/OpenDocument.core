@@ -128,14 +128,16 @@ void make_room_for_marginal(std::optional<Measure> &margin,
 /// Whether @p instruction is a `PAGE` field ([ECMA-376] 17.16.5.44).
 bool is_page_field(const std::string_view instruction) {
   const std::string_view trimmed = util::string::trim_view(instruction);
-  return util::string::to_lower(trimmed.substr(0, trimmed.find(' '))) == "page";
+  return util::string::to_lower(
+             trimmed.substr(0, trimmed.find_first_of(" \t\r\n\\"))) == "page";
 }
 
-/// Empties the saved results of the `PAGE` fields under @p part, which is
-/// shown on every page.
+/// Empties the saved results under @p part that depend on a `PAGE` field, as
+/// the part is shown on every page.
 void clear_page_numbers(const pugi::xml_node part) {
   struct Field final {
     std::string instruction;
+    bool shows_page{false};
     bool in_result{false};
   };
   std::vector<Field> open;
@@ -151,23 +153,31 @@ void clear_page_numbers(const pugi::xml_node part) {
           text.node().text().set("");
         }
       }
-    } else if (name == "w:fldChar") {
-      const std::string_view type = node.attribute("w:fldCharType").value();
-      if (type == "begin") {
-        open.emplace_back();
-      } else if (type == "separate" && !open.empty()) {
-        open.back().in_result = true;
-      } else if (type == "end" && !open.empty()) {
-        open.pop_back();
+    } else if (name == "w:t") {
+      if (std::ranges::any_of(open, [](const Field &field) {
+            return field.in_result && field.shows_page;
+          })) {
+        node.text().set("");
       }
+    } else if (std::string_view(node.attribute("w:fldCharType").value()) ==
+               "begin") {
+      open.emplace_back();
+    } else if (open.empty()) {
+      continue;
     } else if (name == "w:instrText") {
-      if (!open.empty()) {
-        open.back().instruction += node.text().get();
+      open.back().instruction += node.text().get();
+    } else if (std::string_view(node.attribute("w:fldCharType").value()) ==
+               "separate") {
+      Field &field = open.back();
+      field.in_result = true;
+      field.shows_page = field.shows_page || is_page_field(field.instruction);
+    } else {
+      const bool shows_page = open.back().shows_page;
+      open.pop_back();
+      // an instruction computes with the field nested in it
+      if (shows_page && !open.empty() && !open.back().in_result) {
+        open.back().shows_page = true;
       }
-    } else if (std::ranges::any_of(open, [](const Field &field) {
-                 return field.in_result && is_page_field(field.instruction);
-               })) {
-      node.text().set("");
     }
   }
 }
@@ -306,19 +316,26 @@ void Document::load_master_page_(const pugi::xml_node section) {
 ElementIdentifier Document::load_marginal_(const pugi::xml_node reference) {
   const auto target =
       m_document_relations.find(reference.attribute("r:id").value());
-  if (target == m_document_relations.end() || target->second.empty()) {
+  if (target == m_document_relations.end()) {
     return null_element_id;
   }
-  const AbsPath path =
-      resolve_part_path(AbsPath("/word/document.xml"), target->second);
-  if (!m_files->is_file(path)) {
+  try {
+    const AbsPath path =
+        resolve_part_path(AbsPath("/word/document.xml"), target->second);
+    m_marginal_parts.push_back(
+        MarginalPart{.path = path,
+                     .xml = xml::parse(*m_files, path),
+                     .relations = parse_relationships(*m_files, path)});
+  } catch (const std::exception &) {
+    // the document is worth showing without it
     return null_element_id;
   }
-  const MarginalPart &part = m_marginal_parts.emplace_back(
-      MarginalPart{.path = path,
-                   .xml = xml::parse(*m_files, path),
-                   .relations = parse_relationships(*m_files, path)});
+  const MarginalPart &part = m_marginal_parts.back();
   clear_page_numbers(part.xml);
+  // an alignment tab, which the parser does not know
+  for (const pugi::xpath_node &tab : part.xml.select_nodes("//w:ptab")) {
+    tab.node().set_name("w:tab");
+  }
   const ElementIdentifier id = parse_tree(
       m_element_registry, m_numbering_registry, part.xml.document_element());
   resolve_list_numbering(m_element_registry, m_numbering_registry, id);

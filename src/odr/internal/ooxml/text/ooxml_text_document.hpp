@@ -93,7 +93,7 @@ private:
 
   /// Reads the headers and footers @p section refers to.
   void load_master_page_(pugi::xml_node section);
-  /// Null where @p reference leads to no part.
+  /// Null where @p reference leads to no part that reads.
   ElementIdentifier load_marginal_(pugi::xml_node reference);
   [[nodiscard]] const MarginalPart *marginal_part_(pugi::xml_node node) const;
 

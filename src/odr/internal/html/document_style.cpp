@@ -341,7 +341,7 @@ std::string html::translate_page_footer_style(const PageLayout &page_layout) {
   std::string result = page_marginal_style(
       page_layout.footer_min_height, "padding-top", page_layout.footer_spacing);
   if (page_layout.footer_at_bottom) {
-    result += "display:flex;flex-direction:column;justify-content:flex-end;";
+    result += "align-content:end;";
   }
   return result;
 }

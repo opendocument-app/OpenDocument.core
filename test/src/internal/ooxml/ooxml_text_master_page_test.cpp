@@ -204,6 +204,30 @@ TEST(OoxmlTextMasterPage, a_header_shows_no_saved_page_number) {
             "-");
 }
 
+TEST(OoxmlTextMasterPage, a_field_that_computes_with_the_page_is_empty_too) {
+  const std::string begin = R"(<w:r><w:fldChar w:fldCharType="begin"/></w:r>)";
+  const std::string separate =
+      R"(<w:r><w:fldChar w:fldCharType="separate"/></w:r>)";
+  const std::string end = R"(<w:r><w:fldChar w:fldCharType="end"/></w:r>)";
+  const auto instruction = [](const std::string &text) {
+    return "<w:r><w:instrText>" + text + "</w:instrText></w:r>";
+  };
+  const auto text = [](const std::string &content) {
+    return "<w:r><w:t>" + content + "</w:t></w:r>";
+  };
+  EXPECT_EQ(header_text("<w:p>" + begin + instruction("= ") + begin +
+                        instruction(R"(PAGE\* MERGEFORMAT)") + separate +
+                        text("7") + end + instruction(" - 1") + separate +
+                        text("6") + end + text("-") + "</w:p>"),
+            "-");
+}
+
+TEST(OoxmlTextMasterPage, an_alignment_tab_is_a_tab) {
+  EXPECT_EQ(header_text(R"(<w:p><w:r><w:t>a</w:t><w:ptab/><w:t>b</w:t></w:r>)"
+                        "</w:p>"),
+            "a\tb");
+}
+
 TEST(OoxmlTextMasterPage, a_header_is_read_only_and_saved_as_it_was) {
   const std::string part =
       R"(<w:hdr><w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p></w:hdr>)";
@@ -232,4 +256,26 @@ TEST(OoxmlTextMasterPage, a_missing_part_is_no_header) {
                 .margin.top->to_string(),
             "1in");
   EXPECT_EQ(html_of(document).find("odr-page-header"), std::string::npos);
+}
+
+TEST(OoxmlTextMasterPage, a_part_that_does_not_read_is_no_header) {
+  EXPECT_FALSE(master_page_of(
+      document_of(default_header, {{"/word/header1.xml", "<w:hdr>"}})));
+  EXPECT_FALSE(master_page_of(document_of(
+      default_header,
+      {{"/word/_rels/document.xml.rels",
+        R"(<Relationships><Relationship Id="h" Target="../../h.xml"/>)"
+        R"(</Relationships>)"}})));
+}
+
+TEST(OoxmlTextMasterPage, a_printed_sheet_has_the_margin_up_to_the_body) {
+  HtmlConfig config;
+  config.text_document_margin = true;
+  std::ostringstream out;
+  html::translate(document_of(default_header), config)
+      .list_views()
+      .at(0)
+      .write_html(out);
+  EXPECT_NE(out.str().find("margin-top:calc(0.5in + 0.5in);"),
+            std::string::npos);
 }
