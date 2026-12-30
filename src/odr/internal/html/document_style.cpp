@@ -9,8 +9,10 @@
 #include <odr/internal/util/string_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,10 +23,6 @@
 namespace odr::internal {
 
 namespace {
-
-/// Ascent and descent of a font over its size, as Arial, Times New Roman and
-/// their metric-compatible stand-ins have it.
-constexpr double font_line_height = 1.15;
 
 /// Whether @p word is in @p family and no letter follows it: "Liberation Mono"
 /// and "RobotoMono-Regular", not "Monotype Corsiva".
@@ -472,6 +470,66 @@ std::string html::translate_block_font_style(const TextStyle &text_style) {
   return result;
 }
 
+double html::font_line_height(std::string_view text) {
+  struct Script final {
+    char32_t first;
+    char32_t last;
+    double line_height;
+  };
+  // The browser picks the font: values between those of Apple's and of Noto.
+  static constexpr std::array scripts{
+      Script{0x0b80, 0x0bff, 1.25},   // Tamil, before the range around it
+      Script{0x0900, 0x0fff, 1.4},    // Devanagari to Tibetan
+      Script{0x1000, 0x109f, 2.15},   // Myanmar
+      Script{0x1780, 0x17ff, 1.65},   // Khmer
+      Script{0xac00, 0xd7ff, 1.3},    // Hangul
+      Script{0x2e80, 0xabff, 1.4},    // Chinese and Japanese
+      Script{0xf900, 0xfaff, 1.4},    // Chinese and Japanese
+      Script{0xff00, 0xffef, 1.4},    // fullwidth forms
+      Script{0x20000, 0x3ffff, 1.4}}; // Chinese and Japanese
+  // Arial, Times New Roman and their metric-compatible stand-ins
+  constexpr double latin = 1.15;
+
+  const bool may_be_tall = std::ranges::any_of(text, [](const char c) {
+    return static_cast<unsigned char>(c) >= 0xe0; // from U+0800 on
+  });
+  if (!may_be_tall || !util::string::is_valid_utf8(text)) {
+    return latin;
+  }
+  double tallest = latin;
+  std::size_t tall = 0;
+  std::size_t all = 0;
+  while (!text.empty()) {
+    const char32_t c = util::string::next_utf8(text);
+    ++all;
+    const auto script =
+        std::ranges::find_if(scripts, [c](const Script &candidate) {
+          return c >= candidate.first && c <= candidate.last;
+        });
+    if (script != scripts.end()) {
+      tallest = std::max(tallest, script->line_height);
+      ++tall;
+    }
+  }
+  // a word in a long Latin text is on few of its lines
+  return tall * 10 >= all ? tallest : latin;
+}
+
+std::string html::translate_line_height(const Measure &line_height,
+                                        const double font_line_height) {
+  if (line_height.unit().known() != KnownUnit::percent) {
+    return "line-height:" + css_length(line_height) + ";";
+  }
+  // a ratio and `normal` inherit per element, so they follow the nested text
+  // spans, which carry the font
+  const double ratio = line_height.magnitude_in(KnownUnit::none);
+  return "line-height:" +
+         (ratio == 1 ? "normal"
+                     : util::number::to_string_significant(
+                           ratio * font_line_height, 4)) +
+         ";";
+}
+
 std::string
 html::translate_paragraph_style(const ParagraphStyle &paragraph_style,
                                 const TextDirection base) {
@@ -514,21 +572,7 @@ html::translate_paragraph_style(const ParagraphStyle &paragraph_style,
   }
   if (const std::optional<Measure> line_height = paragraph_style.line_height;
       line_height.has_value()) {
-    // a percent line height is of the font's own, a css ratio of the font
-    // size; a ratio and `normal` inherit per element, so they follow the
-    // nested text spans, which carry the font
-    if (line_height->unit().known() == KnownUnit::percent) {
-      const double ratio = line_height->magnitude_in(KnownUnit::none);
-      result.append("line-height:")
-          .append(ratio == 1 ? "normal"
-                             : util::number::to_string_significant(
-                                   ratio * font_line_height, 4))
-          .append(";");
-    } else {
-      result.append("line-height:")
-          .append(css_length(*line_height))
-          .append(";");
-    }
+    result += translate_line_height(*line_height, font_line_height({}));
   }
   if (const std::optional<Measure> text_indent = paragraph_style.text_indent;
       text_indent.has_value()) {
