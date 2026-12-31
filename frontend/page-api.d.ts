@@ -79,7 +79,7 @@ export interface Odr {
   getPage(): number | null;
   /** Goes to a page, counted from 0. False for an index that names none. A page
    * that pagination has not reached answers true and is shown once it is
-   * there. */
+   * there. A cell open for editing is finished where its sheet goes. */
   setPage(index: number): boolean;
   /** Where the reader is, to keep and hand to `setPosition` in another render
    * of the same file. */

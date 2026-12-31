@@ -82,6 +82,10 @@ export class SheetEditor {
     this.edited.index = index;
   }
 
+  isOpen() {
+    return this.overlay.isOpen();
+  }
+
   finish() {
     this.overlay.finish();
   }

@@ -131,6 +131,27 @@
       odr.editing.undo();
       odr.editing.setSheetOptions({ grid: true });
 
+      note("a cell open while the sheet turns");
+      odr.setPage(0);
+      var before = ops().length;
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
+      press(document.body, "q");
+      document.querySelector(".odr-sheet-editor").value = "left open";
+      odr.setPage(1);
+      check(
+        "is finished on its own sheet",
+        document.querySelector(".odr-sheet-editor") === null &&
+          odr.sheets[0].cellAt(0, 0).textContent === "left open" &&
+          ops().length === before + 1 && odr.sheet === odr.sheets[1],
+        ops()
+      );
+      odr.editing.undo();
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
+      press(document.body, "q");
+      odr.setPage(1);
+      check("and stays open where its sheet does", document.querySelector(".odr-sheet-editor") !== null);
+      press(document.querySelector(".odr-sheet-editor"), "Escape");
+
       note("what is refused");
       refused = [];
       check(
