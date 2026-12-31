@@ -68,13 +68,12 @@ const page = iframe.contentWindow.odr;
 // The mode starts off. `enable()` refuses where the document cannot be edited.
 page.editing.enable();
 // ... the reader edits the page in the iframe ...
-// `getOperations()` returns the JSON string `edit` accepts.
-doc.edit(page.editing.getOperations());
+// `takeOperations()` returns the JSON string `edit` accepts, and starts the
+// page's log and its undo history over.
+doc.edit(page.editing.takeOperations());
 
 const saved = doc.save();   // the document, not the html
 download(new Blob([saved]));
-// The page and the file agree now, so the log resets and undo starts over.
-page.editing.committed();
 ```
 
 The package types `window.odr` of a rendered page too. This import is for the

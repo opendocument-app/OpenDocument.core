@@ -46,6 +46,16 @@
       pressKey("Escape");
       check("and can be dropped", sheetOps().length === 0 && odr.sheet.cellAt(0, 0).textContent === "saved");
 
+      ["taken", "saved"].forEach(function (text) {
+        odrFrontend.home.parts.editing.editAt(0, 0);
+        sheetEditor().value = text;
+        ops = JSON.parse(odr.editing.takeOperations()).ops;
+        check("one call takes it too", ops.length === 1 && ops[0].value.text === text &&
+          sheetOps().length === 0 && odr.sheet.cellAt(0, 0).textContent === text, ops);
+        pressKey("Escape");
+      });
+      check("and leaves no undo", odr.editing.undo() === false);
+
       note("leaving the mode");
       odrFrontend.home.parts.editing.editAt(1, 0);
       sheetEditor().value = "kept";

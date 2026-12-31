@@ -511,6 +511,11 @@ export interface OdrEditing {
   /** Tells that the edits are saved. It empties the list of edits and the undo
    * history. */
   committed(): void;
+  /** `getOperations()` and `committed()` in one call, so that nothing the user
+   * types in between is lost. The page does not have the edits any more:
+   * hand them to `Document.edit` first, and where only the save fails, repeat
+   * just the save. */
+  takeOperations(): string;
 
   /** Loads what computes formulas. Resolves to whether the page computes them.
    * Only in an editable spreadsheet. */

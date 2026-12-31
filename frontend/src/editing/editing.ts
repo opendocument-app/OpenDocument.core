@@ -349,6 +349,16 @@ export class EditingMode extends Installed {
         this.parts.editing.changed();
       },
 
+      /// `getOperations()` and `committed()` in one, so that nothing typed in
+      /// between is dropped.
+      takeOperations: () => {
+        // an open composition would be recorded between the two
+        this.editors.tell("settle");
+        const operations = this.api.editing.getOperations();
+        this.api.editing.committed();
+        return operations;
+      },
+
       /// Streams every local transaction to @p host's `submit` as the page
       /// applies it, instead of only recording it. Without a `submit` it goes
       /// to `odr.onTransaction`, and a presence update to `odr.onPresence`,
