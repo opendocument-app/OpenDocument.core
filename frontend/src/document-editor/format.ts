@@ -531,6 +531,7 @@ export class Format extends Part<TextEditor> {
     ) {
       this.owner.marks.dropPending();
     }
+    this.owner.caret.keep(at);
     const summary = this.shownAt(at);
     const key = JSON.stringify(summary);
     if (key === this.lastReported && !force) {

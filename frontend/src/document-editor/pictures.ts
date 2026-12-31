@@ -195,7 +195,7 @@ export class Pictures extends Part<TextEditor> {
       return true;
     }
 
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.insertRange();
     if (at === null || this.owner.model.outOfScope(at)) {
       this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
       return false;

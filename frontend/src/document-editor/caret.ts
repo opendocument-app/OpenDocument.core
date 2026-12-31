@@ -611,6 +611,37 @@ export function paragraphsAt(at: Span): HTMLElement[] | null {
 }
 
 export class Caret extends Part<TextEditor> {
+  // in the document, whose changes move it
+  private last: Range | null = null;
+
+  /// Remembers the end of @p at for when nothing is selected any more.
+  keep(at: Span | null) {
+    if (at === null) {
+      return;
+    }
+    const run = at.end.run;
+    const node = run?.firstChild ?? run ?? at.end.paragraph;
+    this.last = document.createRange();
+    this.last.setStart(
+      node,
+      node.nodeType === 3 ? Math.min(at.end.offset, (node as Text).length) : 0,
+    );
+  }
+
+  /// Where the host inserts: the selection, or the last one's end where a
+  /// control of the host took the selection away.
+  insertRange(): Span | null {
+    const selection = this.context.selection();
+    if (selection !== null && selection.rangeCount > 0) {
+      return this.rangeOf({});
+    }
+    const last = this.last;
+    if (last === null || !this.owner.model.root.contains(last.startContainer)) {
+      return null;
+    }
+    const place = placeOf(last.startContainer, last.startOffset, "start");
+    return place === null ? null : { start: place, end: place };
+  }
   placeCaret(run: HTMLElement, offset: number) {
     const range = document.createRange();
     range.setStart(...pointIn({ run, offset }));

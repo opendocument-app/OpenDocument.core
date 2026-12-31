@@ -150,7 +150,7 @@ export class Comments extends Part<TextEditor> {
     }
     // one run, as the page names it
     text = text.replace(/[\r\n\t]+/g, " ").trim();
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.insertRange();
     if (at === null || this.owner.model.outOfScope(at)) {
       this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
       return false;

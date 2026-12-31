@@ -624,6 +624,27 @@
           ops()
         );
 
+        // a dialog of the host takes the selection away
+        reset();
+        caret(byId(10).firstChild, 2);
+        document.dispatchEvent(new Event("selectionchange"));
+        window.getSelection().removeAllRanges();
+        document.dispatchEvent(new Event("selectionchange"));
+        check("the last caret is kept", odr.editing.hasCaret() === true);
+        check("an insert goes there", odr.editing.insertComment({ text: "kept" }) === true &&
+          byId(10).textContent === "af" && ops()[ops().length - 1].op === "insertAnnotation", ops());
+        reset();
+        caret(byId(10).firstChild, 2);
+        document.dispatchEvent(new Event("selectionchange"));
+        window.getSelection().removeAllRanges();
+        byId(10).firstChild.insertData(0, "xy");
+        check("and follows what is written before it", odr.editing.insertTable({}) === true &&
+          byId(10).textContent === "xyaf", byId(9).outerHTML);
+        reset();
+        window.getSelection().removeAllRanges();
+        check("a caret whose text is gone is none", odr.editing.hasCaret() === false &&
+          odr.editing.insertComment({ text: "note" }) === false);
+
         reset();
         caret(byId(3).firstChild, 1);
         check(

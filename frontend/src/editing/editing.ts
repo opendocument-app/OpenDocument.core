@@ -124,6 +124,7 @@ export class EditingMode extends Installed {
       enable: this.mode.enable,
       disable: this.mode.disable,
       isEnabled: () => this.mode.editing,
+      hasCaret: () => this.mode.editing && this.editors.ask("hasCaret"),
       /// Whether `enable` would succeed.
       isEditable: () => this.mode.editable,
       /// What an empty frame on a slide or drawing page shows while editing,
