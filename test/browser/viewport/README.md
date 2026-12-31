@@ -11,7 +11,7 @@ Zoom, page layout, chunks, search and printing. Run with
 as a host opens the view. It turns pages by `setPage`, the keys, the hash and
 `show` of the chunks, and removes and inserts pages under the current one.
 `pages-continuous.html` is the default layout: every page shows, and
-`#page=N` scrolls rather than hides.
+`#page=N` scrolls rather than hides. `activity.html` is `odr.getActivity()`.
 
 Rules the checks follow:
 

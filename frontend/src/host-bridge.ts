@@ -50,6 +50,7 @@ interface Answer {
 // function or an element, nor what the scripts of the page share.
 const calls: Call[] = [
   "getCapabilities",
+  "getActivity",
   "getZoom",
   "isZoomFitted",
   "setZoom",

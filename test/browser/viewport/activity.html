@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>what the user is in the middle of</title>
+  </head>
+  <body>
+    <p id="text" contenteditable="true">some text</p>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script src="viewport.js"></script>
+    <script>
+      var text = document.getElementById("text");
+      function state() {
+        var now = odr.getActivity();
+        return ["composing", "pressed", "swipeable"].filter(function (name) { return now[name]; }).join();
+      }
+      function send(event, target) {
+        (target || text).dispatchEvent(event);
+        return state();
+      }
+      function pointer(type, buttons) {
+        return new PointerEvent(type, { buttons: buttons, bubbles: true });
+      }
+      function composition(type) {
+        return new CompositionEvent(type, { bubbles: true });
+      }
+
+      check("at rest a swipe may turn the page", state() === "swipeable", state());
+
+      check("a composition", send(composition("compositionstart")) === "composing", state());
+      check("goes on with its text", send(new InputEvent("input", { isComposing: true, bubbles: true })) === "composing", state());
+      check("and ends", send(composition("compositionend")) === "swipeable", state());
+      send(composition("compositionstart"));
+      check("one that does not tell ends with the next key",
+        send(new KeyboardEvent("keydown", { key: "a", bubbles: true })) === "swipeable", state());
+      send(composition("compositionstart"));
+      check("or with the focus", send(new FocusEvent("focusout", { bubbles: true })) === "swipeable", state());
+
+      check("a press", send(pointer("pointerdown", 1)) === "pressed,swipeable", state());
+      check("held while it moves", send(pointer("pointermove", 1)) === "pressed,swipeable", state());
+      check("ends with its release", send(pointer("pointerup", 0), document.body) === "swipeable", state());
+      send(pointer("pointerdown", 1));
+      check("and where the release came to nobody", send(pointer("pointermove", 0)) === "swipeable", state());
+      send(pointer("pointerdown", 1));
+      check("and as the web view takes it for a scroll", send(pointer("pointercancel", 0)) === "swipeable", state());
+
+      window.getSelection().selectAllChildren(text);
+      check("selected text keeps the swipe", state() === "", state());
+      window.getSelection().collapse(text.firstChild, 2);
+      check("a caret does not", state() === "swipeable", state());
+      ["editing", "annotation"].forEach(function (part) {
+        odr[part] = { getTool: function () { return "pen"; } };
+        check("a tool of odr." + part + " does", state() === "", state());
+        delete odr[part];
+      });
+    </script>
+  </body>
+</html>
