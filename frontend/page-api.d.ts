@@ -169,6 +169,9 @@ export interface Odr {
   /** Called while editing when the selection shows another style: a key for
    * each property on which all that is selected agrees. */
   onSelectionChange?: (detail: SelectionStyle) => void;
+  /** Called when `editing.setTool` armed another tool or none, and when
+   * leaving the edit mode puts the tool down. */
+  onDrawingToolChange?: (detail: DrawingToolChangeDetail) => void;
   /** Called when other formula cells show an outdated result. */
   onCellsStale?: (detail: CellsStaleDetail) => void;
   /** Called with an edit to send to the session, where `connect` got no
@@ -837,6 +840,11 @@ export interface InsertImageRequest {
 
 /** The pen draws on the page. The eraser takes each line it touches whole. */
 export type DrawingTool = "pen" | "eraser";
+
+export interface DrawingToolChangeDetail {
+  /** Null for none. */
+  tool: DrawingTool | null;
+}
 
 export interface PenStyle {
   /** As `#rrggbb`. */

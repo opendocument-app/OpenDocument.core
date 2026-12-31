@@ -92,6 +92,7 @@ export class Host extends Part<EditingMode> {
       onEditChange() {},
       onCellsStale() {},
       onSelectionChange() {},
+      onDrawingToolChange() {},
     };
     const api = this.api as unknown as Record<string, unknown>;
     Object.keys(callbacks).forEach((name) => {

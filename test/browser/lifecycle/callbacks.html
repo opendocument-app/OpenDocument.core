@@ -302,6 +302,11 @@
         ];
         await inside("onEditChange of a sheet", "onEditChange", sheet, cells);
         await inside("onSelectionChange of a sheet", "onSelectionChange", sheet, cells);
+        await inside("onDrawingToolChange", "onDrawingToolChange", sheet, [
+          function (view) { view.editing.enable(); },
+          function (view) { view.editing.setTool("pen"); },
+          function (view) { view.editing.disable(); },
+        ]);
         await inside("onCellsStale", "onCellsStale", sheet, cells);
         await inside("onEditRefused of a sheet", "onEditRefused", sheet, [
           enable,

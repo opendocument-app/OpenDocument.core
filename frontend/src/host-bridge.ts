@@ -297,6 +297,7 @@ class HostBridge extends Installed {
     odr.onEditRefused = forward("editRefused");
     odr.onCellsStale = forward("cellsStale");
     odr.onSelectionChange = forward("selectionChange");
+    odr.onDrawingToolChange = forward("drawingToolChange");
     odr.onAnnotationChange = forward("annotationChange");
     odr.onAnnotationRefused = forward("annotationRefused");
     odr.onAnnotationToolChange = forward("annotationToolChange");
