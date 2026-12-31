@@ -59,5 +59,10 @@ export class Boxes extends Part<Viewport> {
       element && typeof element.getBoundingClientRect === "function"
         ? this.boxOf(element)
         : null;
+
+    this.api.getPageRect = (index) => {
+      const page = this.owner.pageList[index];
+      return page && page.getClientRects().length > 0 ? this.boxOf(page) : null;
+    };
   }
 }
