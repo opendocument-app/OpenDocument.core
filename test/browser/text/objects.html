@@ -162,6 +162,10 @@
       input("deleteContentBackward");
       check("scope paragraph keeps it", byId(12) !== null &&
         refusals.pop() === "outOfScope" && ops().length === 0);
+      var inScope = odrFrontend.home.parts.editing.supportsIn;
+      check("while the scope of the whole document takes a picture",
+        !odr.editing.supports("insertImage") && inScope("insertImage", "document") &&
+          !inScope("insertImage", "paragraph"));
       document.body.removeAttribute("data-odr-editing-scope");
 
       note("frame boxes");

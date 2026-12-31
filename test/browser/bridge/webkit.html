@@ -45,7 +45,8 @@
         check(
           "the page tells what it offers once its scripts ran",
           last().type === "ready" && offered.editing.editable === true &&
-            offered.editing.gestures.length === 0 && offered.search === true &&
+            offered.editing.gestures.length === 0 &&
+            offered.editing.documentGestures.length === 0 && offered.search === true &&
             offered.annotation === true && offered.pages === false,
           last()
         );

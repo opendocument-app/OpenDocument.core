@@ -1,6 +1,7 @@
 // `odr.editing`: the editing mode, generic over the formats. A format's editor
 // attaches to it. See `docs/design/editing.md` decisions 9 to 12.
 
+import type { EditGesture, EditingScope } from "../../page-api";
 import { loadModule, runsModule } from "./module.ts";
 import { inverseOf, sentLog } from "./sent-log.ts";
 import { strokeFrame } from "./strokes.ts";
@@ -25,6 +26,22 @@ export class EditingMode extends Installed {
   readonly pen = new Pen(this);
   readonly presence = new Presence(this);
   readonly streaming = new Streaming(this);
+
+  private readonly supportsIn = (gesture: EditGesture, scope: EditingScope) => {
+    if (!this.mode.editable) {
+      return false;
+    }
+    if (gesture === "setTool") {
+      return this.pen.strokes()?.offered(scope) ?? false;
+    }
+    for (let i = this.editors.all.length - 1; i >= 0; --i) {
+      const editor = this.editors.all[i];
+      if (typeof editor[gesture] === "function") {
+        return editor.supports?.(gesture, scope) ?? true;
+      }
+    }
+    return false;
+  };
 
   /// The undo chord. A form field keeps its own text undo, and a key no editor
   /// took is left to the browser.
@@ -71,6 +88,7 @@ export class EditingMode extends Installed {
       automaticColor: this.colors.automaticColor,
       textDifference,
       characterOffset,
+      supportsIn: this.supportsIn,
       /// Registers an editor; only `operations` is required. Its `supports` says
       /// which of its gestures this page has no use for.
       attach: (editor) => {
@@ -148,23 +166,7 @@ export class EditingMode extends Installed {
 
       /// Whether this page takes @p gesture, the name of a call below, such as
       /// `"format"` or `"insertTextBox"`. What is selected can still refuse it.
-      supports: (gesture) => {
-        if (!this.mode.editable) {
-          return false;
-        }
-        if (gesture === "setTool") {
-          return this.pen.strokes()?.offered() ?? false;
-        }
-        for (let i = this.editors.all.length - 1; i >= 0; --i) {
-          if (typeof this.editors.all[i][gesture] === "function") {
-            return (
-              !this.editors.all[i].supports ||
-              this.editors.all[i].supports!(gesture)
-            );
-          }
-        }
-        return false;
-      },
+      supports: (gesture) => this.supportsIn(gesture, this.api.editing.scope()),
 
       /// The keys `format` takes here; empty where none.
       formats: () => {

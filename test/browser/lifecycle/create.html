@@ -100,6 +100,16 @@
           made.remove();
         });
 
+        root = text("some");
+        root.setAttribute("data-odr-editing-scope", "paragraph");
+        view = odr.create(root);
+        var stated = view.getCapabilities().editing;
+        check("a narrow scope tells what a wider one adds",
+          stated.gestures.indexOf("format") >= 0 && stated.gestures.indexOf("insertTable") < 0 &&
+            stated.documentGestures.indexOf("format") >= 0 && stated.documentGestures.indexOf("insertTable") >= 0, stated);
+        view.destroy();
+        root.remove();
+
         root = text(chunk());
         view = odr.create(root);
         await view.chunks.loadAll();
