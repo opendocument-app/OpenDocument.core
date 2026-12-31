@@ -56,6 +56,10 @@ export interface Odr {
   adjustZoom(factor: number, focus?: ZoomFocus | null): number;
   /** Goes back to the zoom that fits the window, and answers it. */
   resetZoom(focus?: ZoomFocus | null): number;
+  /** Whether Ctrl with the wheel and the pinch of a trackpad zoom the document
+   * around the pointer, instead of the web view. Off until a host asks for it.
+   * Fingers on a screen stay the web view's. */
+  setPointerZoom(enabled: boolean): void;
   /** The box of an element in CSS pixels of the window, at any zoom: the
    * coordinates `document.elementFromPoint` takes. Null without an element. */
   getViewportRect(element: Element | Range | null): ViewportRect | null;

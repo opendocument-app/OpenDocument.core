@@ -1,18 +1,79 @@
 // The zoom calls of a host.
 
+import type { PinchEvent } from "../odr.ts";
 import { point } from "./hold.ts";
-import { Part } from "../lifecycle.ts";
+import { Part, type Stop } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
 const minZoom = 0.1;
 const maxZoom = 10;
 
 export class Zoom extends Part<Viewport> {
+  private stops: Stop[] = [];
+  // of the pinch under way
+  private pinched = 1;
+
   private get fit() {
     return this.owner.fit;
   }
 
+  private zoomBy(factor: number, event: MouseEvent) {
+    // a running show fills the screen
+    if (event.defaultPrevented || this.api.presentation?.state()) {
+      return;
+    }
+    event.preventDefault();
+    this.api.adjustZoom(factor, event);
+  }
+
+  // Ctrl with the wheel, which is also what a trackpad's pinch sends.
+  private readonly onWheel = (event: WheelEvent) => {
+    if (!event.ctrlKey) {
+      return;
+    }
+    // a line of a wheel is about 40 pixels of a trackpad, and a notch of one
+    // some 100, which is one step; a pinch sends many small deltas
+    const delta =
+      event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? event.deltaY * 40
+        : event.deltaY;
+    this.zoomBy(Math.exp(-Math.max(-60, Math.min(60, delta)) / 250), event);
+  };
+
+  // WebKit on a Mac sends its own events for the pinch.
+  private readonly onPinchStart = (event: PinchEvent) => {
+    event.preventDefault();
+    this.pinched = 1;
+  };
+
+  private readonly onPinch = (event: PinchEvent) => {
+    if (event.scale > 0) {
+      this.zoomBy(event.scale / this.pinched, event);
+      this.pinched = event.scale;
+    }
+  };
+
   start() {
+    this.api.setPointerZoom = (enabled) => {
+      this.stops.splice(0).forEach((stop) => {
+        stop();
+      });
+      if (!enabled) {
+        return;
+      }
+      const target = this.context.outer;
+      const active = { passive: false };
+      this.stops.push(
+        this.context.listen(target, "wheel", this.onWheel, active),
+      );
+      // fingers on a screen are the web view's
+      if (navigator.maxTouchPoints === 0) {
+        this.stops.push(
+          this.context.listen(target, "gesturestart", this.onPinchStart),
+          this.context.listen(target, "gesturechange", this.onPinch),
+        );
+      }
+    };
     // `1` is actual size. Excludes the browser's own page and pinch zoom.
     this.api.getZoom = () => this.fit.applied();
 

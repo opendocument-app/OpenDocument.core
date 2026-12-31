@@ -55,6 +55,7 @@ const calls: Call[] = [
   "setZoom",
   "adjustZoom",
   "resetZoom",
+  "setPointerZoom",
   "setColorScheme",
   "getTextScale",
   "setTextScale",

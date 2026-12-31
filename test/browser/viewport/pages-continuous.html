@@ -65,6 +65,33 @@
       check("setPage scrolls to the page", odr.setPage(0) === true && Math.abs(topOf("p0")) < 2, topOf("p0"));
       check("and reports it", changes.length === 1 && changes[0].page === 0, changes);
 
+      function wheel(init) {
+        return !document.body.dispatchEvent(new WheelEvent("wheel",
+          Object.assign({ deltaY: -100, ctrlKey: true, clientX: 50, clientY: 300, bubbles: true, cancelable: true }, init)));
+      }
+      check("Ctrl with the wheel is the web view's", !wheel() && odr.getZoom() === 1, odr.getZoom());
+      odr.setPointerZoom(true);
+      odr.setPointerZoom(true);
+      var under = topOf("p0") - 300;
+      check("until the host asks for it", wheel() && Math.abs(odr.getZoom() - Math.exp(60 / 250)) < 0.001, odr.getZoom());
+      check("around the pointer", Math.abs((topOf("p0") - 300) / under - odr.getZoom()) < 0.02, [topOf("p0"), under]);
+      check("lines count more than pixels", wheel({ deltaY: 1, deltaMode: 1 }) && Math.abs(odr.getZoom() - Math.exp(20 / 250)) < 0.001, odr.getZoom());
+      check("the wheel alone scrolls", !wheel({ ctrlKey: false }));
+      if (navigator.maxTouchPoints === 0) {
+        odr.setZoom(1);
+        [["gesturestart", 1], ["gesturechange", 1.5], ["gesturechange", 2]].forEach(function (step) {
+          var pinch = new MouseEvent(step[0], { clientX: 50, clientY: 300, bubbles: true, cancelable: true });
+          pinch.scale = step[1];
+          document.body.dispatchEvent(pinch);
+        });
+        check("a pinch of WebKit zooms by its scale", Math.abs(odr.getZoom() - 2) < 0.001, odr.getZoom());
+      }
+      odr.setPointerZoom(false);
+      check("and it can be turned off", !wheel());
+      odr.resetZoom();
+      odr.setPage(0);
+      changes = changes.slice(0, 1);
+
       window.scrollTo(0, window.scrollY + topOf("p3") + 10);
       once(
         function () {
