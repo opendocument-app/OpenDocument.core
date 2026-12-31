@@ -841,10 +841,13 @@ export interface InsertImageRequest {
   /** The file as base64, at most 10 MiB of it decoded. */
   data: string;
   type: "image/png" | "image/jpeg" | "image/gif";
-  /** A length such as `2.5cm`. */
-  width: string;
-  /** A length such as `2.5cm`. */
-  height: string;
+  /** A length such as `2.5cm`. Without it and `height`, the picture has the
+   * size of the file at 96 pixels to an inch, no wider than the text and no
+   * larger than the page. With only one of them, the other follows from the
+   * proportions of the file. */
+  width?: string;
+  /** A length such as `2.5cm`, see `width`. */
+  height?: string;
   /** The index of the slide or drawing page, the current one when unstated. */
   page?: number;
   /** A length on the page. In the middle when unstated. */

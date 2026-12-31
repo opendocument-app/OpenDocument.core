@@ -219,9 +219,9 @@ export class EditingMode extends Installed {
 
       /// Inserts a picture: `data` base64 of at most 10 MiB, `type`
       /// `image/png`, `image/jpeg` or `image/gif`, `width` and `height` as
-      /// `insertTextBox` takes them. On a slide or drawing page it goes on the
-      /// `page`-th page, else the selected one, at `x` and `y`, else in the
-      /// middle; in text, at the caret. False where refused.
+      /// `insertTextBox` takes them, or left out. On a slide or drawing page it
+      /// goes on the `page`-th page, else the selected one, at `x` and `y`,
+      /// else in the middle; in text, at the caret. False where refused.
       insertImage: (request) =>
         this.editors.delegate("insertImage", request || {}),
 

@@ -400,6 +400,32 @@
             refusals.join() === "unsupportedEdit,unsupportedEdit",
           refusals
         );
+        // 96 by 48 and 9600 by 4800 pixels
+        var small = "R0lGODlhYAAwAAAAACw=", large = "R0lGODlhgCXAEgAAACw=";
+        function sizeFor(request) {
+          reset();
+          pages.innerHTML = request.page === 0 ? saved : "";
+          caret(byId(10).firstChild, 2);
+          request.type = "image/gif";
+          if (!odr.editing.insertImage(request)) {
+            return null;
+          }
+          var made = ops()[ops().length - 1];
+          return made.width + " " + made.height;
+        }
+        check("without a size it takes the file's", sizeFor({ data: small }) === "2.54cm 1.27cm", sizeFor({ data: small }));
+        check("one side gives the other", sizeFor({ data: small, width: "5cm" }) === "5cm 2.5cm" &&
+          sizeFor({ data: large, height: "1in" }) === "5.08cm 1in", ops());
+        var wide = parseFloat(sizeFor({ data: large }));
+        check("a large one is as wide as the text",
+          Math.abs(wide * 96 / 2.54 - parseFloat(getComputedStyle(byId(9)).width)) < 1, wide);
+        var whole = sizeFor({ page: 0, data: large }).split(" ");
+        var sheet = getComputedStyle(byId(12).closest("[data-odr-page]"));
+        check("and on a page within it",
+          parseFloat(whole[0]) * 96 / 2.54 <= parseFloat(sheet.width) + 1 &&
+            parseFloat(whole[1]) * 96 / 2.54 <= parseFloat(sheet.height) + 1 &&
+            Math.abs(whole[0].slice(0, -2) / whole[1].slice(0, -2) - 2) < 0.01, whole);
+        check("a file that states no size needs one", sizeFor({ data: "AAAA" }) === null);
         pages.innerHTML = saved;
 
         reset();
