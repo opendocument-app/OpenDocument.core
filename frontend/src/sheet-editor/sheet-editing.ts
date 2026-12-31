@@ -30,6 +30,20 @@ export class SheetEditing extends Installed {
       this.editors.onEach("finish")();
       this.editors.onEach("clearMarks")();
     });
+    // under a single-page layout the editor would stay over the sheet turned to
+    this.context.listen(this.context.root, "odr-page-change", () => {
+      const shown = this.context.find<HTMLElement>(
+        ".odr-sheet.odr-page-current",
+      );
+      const left = this.editors.all.find(
+        (editor) => editor.isOpen() && editor.sheet.table !== shown,
+      );
+      if (shown !== null && left !== undefined) {
+        left.finish();
+        // the commit selects its cell, and with it the sheet left
+        this.parts.sheets!.activate(shown);
+      }
+    });
     const tables = this.context.findAll<HTMLElement>(".odr-sheet");
     this.sheets.bindSheets(tables);
 
