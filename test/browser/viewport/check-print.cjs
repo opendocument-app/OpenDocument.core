@@ -56,6 +56,85 @@ run(
     assert.equal(await style("body", "backgroundColor"), none);
     assert.equal(await style("textarea", "display"), "none");
 
+    await page.setContent(
+      html(
+        ["document.css", "spreadsheet.css"],
+        `<div class="odr-sheet"><table class="odr-sheet-rows"><tbody><tr>
+          <td class="odr-sheet-raised"><x-p>all of a long text</x-p></td>
+        </tr></tbody></table></div>`,
+      ),
+    );
+    assert.deepEqual(await both("td x-p", "position"), [
+      "absolute",
+      "relative",
+    ]);
+
+    // as `pdf_file.cpp` writes the glyphs and the text over them
+    await page.setContent(
+      html(
+        ["search.css"],
+        `<style>.gl:has(+.ov mark){background:#ff0}.gl:has(+.ov mark.current){background:orange}</style>
+        <span class="gl">x</span><span class="ov"><mark class="highlight current">x</mark></span>`,
+      ),
+    );
+    assert.deepEqual(await both(".gl", "backgroundColor"), [
+      "rgb(255, 165, 0)",
+      none,
+    ]);
+
+    await page.setContent(
+      html(
+        ["document.css"],
+        '<x-p id="read">Read aloud.</x-p><x-p id="peer">Selected.</x-p>',
+        ["editing.js", "search.js", "read-aloud.js", "viewport.js"],
+      ),
+    );
+    await page.evaluate(() => {
+      odr.readAloud.start("start");
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector("#peer"));
+      odrFrontend.home.parts.highlight.set("peer", {
+        color: "red",
+        label: "Peer",
+        resolve: () => ({ target: range }),
+      });
+    });
+    for (const [selector, name] of [
+      ["#read", "odr-read-block"],
+      ["#peer", "odr-peer"],
+    ]) {
+      await page.waitForFunction((name) => CSS.highlights.has(name), name);
+      const tint = () =>
+        page.evaluate(
+          ([selector, name]) =>
+            getComputedStyle(
+              document.querySelector(selector),
+              `::highlight(${name})`,
+            ).backgroundColor,
+          [selector, name],
+        );
+      await page.emulateMedia({ media: "screen" });
+      assert.notEqual(await tint(), none);
+      await page.emulateMedia({ media: "print" });
+      assert.equal(await tint(), none);
+    }
+    assert.deepEqual(await both(".odr-highlight-layer", "display"), [
+      "block",
+      "none",
+    ]);
+    // which the reader only makes for a cell, or without `CSS.highlights`
+    await page.evaluate(() => {
+      const layer = document.createElement("div");
+      layer.className = "odr-read-layer";
+      document.documentElement.appendChild(layer);
+    });
+    assert.deepEqual(await both(".odr-read-layer", "display"), [
+      "block",
+      "none",
+    ]);
+
+    // `setContent` keeps the scripts of the page before
+    await page.goto("about:blank");
     const slide =
       '<div class="odr-page-outer odr-page" style="width:400px;height:300px">slide</div>';
     await page.setContent(
