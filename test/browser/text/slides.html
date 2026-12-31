@@ -96,6 +96,11 @@
         JSON.stringify(odr.editing.slideLayouts()) ===
           JSON.stringify(["Title Slide", "Blank"]),
         odr.editing.slideLayouts());
+      check("no layout is the usual one", odr.editing.usualSlideLayout() === null);
+      document.querySelectorAll("template.odr-slide-template")[1]
+        .setAttribute("data-odr-usual", "");
+      check("the usual one is told by its index",
+        odr.editing.usualSlideLayout() === 1);
 
       note("frames");
       function frame(id) {

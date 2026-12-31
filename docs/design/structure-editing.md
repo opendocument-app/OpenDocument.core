@@ -32,6 +32,9 @@ and text boxes on slides and drawing pages. The op envelope is in
   its `p:ph` and an empty `p:spPr`, so position and style inherit. odp
   layouts are the file's `presentation-page-layout`s plus the built-ins not
   taken; a new slide takes the master of the slide before it.
+- The usual layout, a title over a content, is found by its kind, as a name is
+  in the language of the file: `type="obj"` in a pptx, the placeholders in an
+  odp. Its template has `data-odr-usual`.
 - `insertSlide` and `insertTextBox` name the frames and paragraphs they
   create (editing decision 16), so later ops can type into them; a count that
   differs from the layout's placeholders throws, because the page drew a
@@ -47,7 +50,7 @@ and text boxes on slides and drawing pages. The op envelope is in
 
 ## The page
 
-Gestures: `slideLayouts`, `insertSlide`, `insertTextBox`, `removeSlide`,
+Gestures: `slideLayouts`, `usualSlideLayout`, `insertSlide`, `insertTextBox`, `removeSlide`,
 `moveSlide` and `currentSlide` on a presentation or drawing view;
 `sheetNames`, `insertSheet`, `removeSheet` and `moveSheet` on a workbook
 view. A call without a target takes the selected or current slide or sheet,

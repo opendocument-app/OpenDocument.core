@@ -130,6 +130,7 @@ add_executable(odr_test
         "src/internal/odf/odf_numbering_test.cpp"
         "src/internal/odf/odf_page_background_test.cpp"
         "src/internal/odf/odf_page_layout_test.cpp"
+        "src/internal/odf/odf_slide_layout_test.cpp"
         "src/internal/odf/odf_presentation_test.cpp"
         "src/internal/odf/odf_sheet_charts_test.cpp"
         "src/internal/odf/odf_sheet_columns_test.cpp"

@@ -40,6 +40,8 @@ public:
   /// A slide outside the root per layout of every master, in
   /// `p:sldLayoutIdLst` order, as @ref insert_slide makes it.
   [[nodiscard]] std::vector<ElementIdentifier> slide_layouts() const;
+  /// The index in @ref slide_layouts of a title over a content.
+  [[nodiscard]] std::optional<std::uint32_t> usual_slide_layout() const;
   /// A text box outside the root as @ref insert_text_box makes it.
   [[nodiscard]] ElementIdentifier text_box_layout() const;
   /// A copy of the @p layout -th of @ref slide_layouts at @p index: a new part
@@ -106,6 +108,7 @@ private:
   /// what `slide_layouts` and `text_box_layout` hold, outside the package
   std::vector<std::unique_ptr<pugi::xml_document>> m_layouts_xml;
   std::vector<std::pair<ElementIdentifier, AbsPath>> m_slide_layouts;
+  std::optional<std::uint32_t> m_usual_slide_layout;
   ElementIdentifier m_text_box_layout{null_element_id};
   std::unordered_map<ElementIdentifier, const LayoutStyle *> m_slide_styles;
   std::unordered_map<ElementIdentifier, Color> m_slide_backgrounds;

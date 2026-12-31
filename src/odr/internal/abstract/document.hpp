@@ -205,6 +205,10 @@ public:
   /// one per layout; none where the engine cannot insert a slide.
   [[nodiscard]] virtual std::vector<ElementIdentifier>
   presentation_slide_layouts() const = 0;
+  /// The index of the layout of a title over a content, by what the file says
+  /// of its kind and not by its name; none where no layout is of that kind.
+  [[nodiscard]] virtual std::optional<std::uint32_t>
+  presentation_usual_slide_layout() const = 0;
 
   /// A frame outside the root as @ref presentation_insert_text_box makes it;
   /// null where it makes none.

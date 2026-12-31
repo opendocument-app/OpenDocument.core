@@ -19,6 +19,7 @@ struct SlideLayoutSource final {
   std::string name;
   pugi::xml_node node; ///< null for a built-in the file does not state
   const BlankSlideLayout *builtin{nullptr};
+  bool usual{false}; ///< holds a title and a content
 };
 
 /// The layouts of @p styles (`office:styles`), named by `style:display-name`,

@@ -141,6 +141,9 @@ odf::list_slide_layouts(const pugi::xml_node styles) {
     });
   };
 
+  const std::vector<std::string> usual_objects = objects_of(*std::ranges::find(
+      blank_slide_layouts, BlankSlideLayoutKind::title_and_content,
+      &BlankSlideLayout::kind));
   for (const pugi::xml_node node :
        styles.children("style:presentation-page-layout")) {
     if (for_handout_or_notes(node)) {
@@ -154,14 +157,18 @@ odf::list_slide_layouts(const pugi::xml_node styles) {
     if (const auto count = count_named(name); count > 0) {
       name += fmt::format(" ({})", count + 1);
     }
-    result.push_back(
-        {.name = std::move(name), .node = node, .builtin = nullptr});
+    result.push_back({.name = std::move(name),
+                      .node = node,
+                      .builtin = nullptr,
+                      .usual = objects_of(node) == usual_objects});
   }
   for (const BlankSlideLayout &builtin : blank_slide_layouts) {
     if (count_named(std::string(builtin.name)) == 0) {
-      result.push_back({.name = std::string(builtin.name),
-                        .node = pugi::xml_node(),
-                        .builtin = &builtin});
+      result.push_back(
+          {.name = std::string(builtin.name),
+           .node = pugi::xml_node(),
+           .builtin = &builtin,
+           .usual = builtin.kind == BlankSlideLayoutKind::title_and_content});
     }
   }
   return result;

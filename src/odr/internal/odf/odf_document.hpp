@@ -77,6 +77,8 @@ public:
   /// A slide outside the root per layout, as `presentation_insert_slide`
   /// makes it.
   [[nodiscard]] std::vector<ElementIdentifier> slide_layouts() const;
+  /// The index in @ref slide_layouts of a title over a content.
+  [[nodiscard]] std::optional<std::uint32_t> usual_slide_layout() const;
   /// A text box outside the root as the adapter's text-box insert makes it.
   [[nodiscard]] ElementIdentifier text_box_layout() const;
   /// The `style:presentation-page-layout` of the @p index -th layout. A
@@ -114,6 +116,7 @@ private:
   /// what `slide_layouts` and `text_box_layout` hold, outside the package
   pugi::xml_document m_layouts_xml;
   std::vector<SlideLayout> m_slide_layouts;
+  std::optional<std::uint32_t> m_usual_slide_layout;
   ElementIdentifier m_text_box_layout{null_element_id};
 };
 
