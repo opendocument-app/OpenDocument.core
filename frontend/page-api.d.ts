@@ -846,7 +846,7 @@ export interface PenStyle {
 }
 
 export interface InsertCommentRequest {
-  /** One line without tabs, empty when unstated. */
+  /** One line: a line break or a tab becomes a space. Empty when unstated. */
   text?: string;
   /** Empty when unstated. */
   author?: string;
