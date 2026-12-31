@@ -216,6 +216,9 @@ export interface EditingCapabilities {
   scope: EditingScope;
   /** The calls of {@link OdrEditing} that this page takes. */
   gestures: EditGesture[];
+  /** The calls it would take in the scope `document`, for a host that shows
+   * what a wider scope adds. */
+  documentGestures: EditGesture[];
   /** The keys {@link OdrEditing.format} takes. */
   formats: FormatKey[];
 }

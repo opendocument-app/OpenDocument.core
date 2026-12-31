@@ -39,8 +39,8 @@ export class SheetStrokes extends Part<SheetEditing> {
   private lastMinted = 0;
 
   readonly calls: Strokes = {
-    offered: () =>
-      this.api.editing.scope() !== "paragraph" &&
+    offered: (scope) =>
+      scope !== "paragraph" &&
       this.context.root.getAttribute("data-odr-inserts") === null,
     ready: (detail) => {
       if (!this.api.editing.isEnabled()) {
@@ -50,7 +50,7 @@ export class SheetStrokes extends Part<SheetEditing> {
         ? "readOnly"
         : this.api.editing.scope() === "paragraph"
           ? "outOfScope"
-          : !this.calls.offered()
+          : !this.calls.offered(this.api.editing.scope())
             ? "unsupportedEdit"
             : null;
       if (reason !== null) {

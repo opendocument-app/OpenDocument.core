@@ -62,6 +62,9 @@ export class Capabilities extends Part<Viewport> {
           editable: stated === "true",
           scope: this.api.editing.scope(),
           gestures: gestures.filter(this.api.editing.supports),
+          documentGestures: gestures.filter(
+            (name) => this.parts.editing?.supportsIn(name, "document") ?? false,
+          ),
           formats: this.api.editing.formats(),
         };
       }

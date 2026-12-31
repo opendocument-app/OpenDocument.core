@@ -1,6 +1,6 @@
 // The pen and the eraser, for the editor whose `strokes` says where lines go
 // (`docs/design/object-editing.md` decision 6):
-// - `offered()`: whether this page has a use for the tools
+// - `offered(scope)`: whether this page has a use for the tools
 // - `ready(detail)`: whether one can be armed now, refusing where not
 // - `layerAt(event)`: the element a press at @p event draws in, or the one
 //   whose lines the eraser takes; null where the page keeps the press

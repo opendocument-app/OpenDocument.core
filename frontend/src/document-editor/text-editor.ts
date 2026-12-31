@@ -156,7 +156,7 @@ export class TextEditor extends Installed {
           .filter((key) => this.model.offers("data-odr-formats", key)),
       shiftIndent: this.format.shiftIndent,
       strokes: this.strokes.calls,
-      supports: (gesture) => {
+      supports: (gesture, scope) => {
         // hosts tell a sheet by these
         if (/^(insert|delete)(Rows|Columns)$/.test(gesture)) {
           return false;
@@ -191,7 +191,7 @@ export class TextEditor extends Installed {
         if (needs === undefined && inserts === undefined) {
           return true;
         }
-        if (this.api.editing.scope() === "paragraph") {
+        if (scope === "paragraph") {
           return false;
         }
         if (needs !== undefined) {

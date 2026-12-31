@@ -13,8 +13,8 @@ export class PenStrokes extends Part<TextEditor> {
   }
 
   readonly calls: Strokes = {
-    offered: () =>
-      this.api.editing.scope() !== "paragraph" &&
+    offered: (scope) =>
+      scope !== "paragraph" &&
       this.model.offers("data-odr-inserts", "stroke") &&
       (this.model.pages().length > 0 || this.textRoot() !== null),
     ready: (detail) => {

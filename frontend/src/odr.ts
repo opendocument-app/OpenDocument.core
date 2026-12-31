@@ -5,6 +5,7 @@ import type {
   CellPosition,
   CellsStaleDetail,
   EditGesture,
+  EditingScope,
   EditRefusedDetail,
   EditRefusedReason,
   EditSelection,
@@ -254,7 +255,7 @@ export interface Stroke extends PenStyle {
 
 /// Where the lines of the pen go. See `editing/pen.ts`.
 export interface Strokes {
-  offered(): boolean;
+  offered(scope: EditingScope): boolean;
   ready(detail: Refusal): boolean;
   layerAt(event: MouseEvent): HTMLElement | null;
   insert(layer: HTMLElement, stroke: Stroke): void;
@@ -270,7 +271,7 @@ export interface Editor extends Gestures {
   operations(): Op[];
   /// The edit still open, which a save takes too.
   pending?(): Op[];
-  supports?(gesture: EditGesture): boolean;
+  supports?(gesture: EditGesture, scope: EditingScope): boolean;
   formats?(): FormatKey[];
   enable?(): void;
   disable?(): void;
@@ -406,6 +407,8 @@ export interface PageModule {
 }
 
 export interface Editing {
+  /// `odr.editing.supports` in @p scope.
+  supportsIn(gesture: EditGesture, scope: EditingScope): boolean;
   attach(editor: Editor): void;
   sentLog(
     invert: (op: Op) => Op | null,
