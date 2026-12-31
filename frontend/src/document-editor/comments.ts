@@ -138,18 +138,18 @@ export class Comments extends Part<TextEditor> {
     if (!this.owner.gestures.structureAllowed(detail, "comment")) {
       return false;
     }
-    const text = request.text ?? "";
+    let text = request.text ?? "";
     const author = request.author ?? "";
     if (
       typeof text !== "string" ||
       typeof author !== "string" ||
-      // one run, as the page names it
-      /[\r\n\t]/.test(text) ||
       this.owner.model.selectedPage() !== null
     ) {
       this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
+    // one run, as the page names it
+    text = text.replace(/[\r\n\t]+/g, " ").trim();
     const at = this.owner.caret.rangeOf({});
     if (at === null || this.owner.model.outOfScope(at)) {
       this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);

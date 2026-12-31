@@ -763,12 +763,15 @@
         reset();
         caret(byId(14).firstChild, 1);
         check(
-          "a slide or a second line takes no comment",
-          !odr.editing.insertComment({ text: "note" }) &&
-            !(caret(byId(3).firstChild, 1),
-              odr.editing.insertComment({ text: "a\nb" })) &&
-            ops().length === 0,
+          "a slide takes no comment",
+          !odr.editing.insertComment({ text: "note" }) && ops().length === 0,
           refusals
+        );
+        caret(byId(3).firstChild, 1);
+        check(
+          "a line break and a tab in one become a space",
+          odr.editing.insertComment({ text: "a\r\nb\t\tc\n" }) && ops()[0].text === "a b c",
+          ops()
         );
 
         reset();
