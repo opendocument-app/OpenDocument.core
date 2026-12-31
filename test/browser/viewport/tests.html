@@ -145,13 +145,12 @@
           "view/raw=" + (view.width / raw.width).toFixed(6),
         );
         var page = win.document.querySelector(".odr-page");
-        if (page !== null) {
-          check(
-            label + ": getPageRect is the box of the page",
+        check(
+          label + ": getPageRect is the box of the page",
+          win.odr.getPageRect(0) !== null &&
             JSON.stringify(win.odr.getPageRect(0)) ===
               JSON.stringify(win.odr.getViewportRect(page)),
-          );
-        }
+        );
         check(
           label + ": a non-element gives null",
           win.odr.getViewportRect(null) === null &&

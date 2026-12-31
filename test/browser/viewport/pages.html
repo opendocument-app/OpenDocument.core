@@ -83,7 +83,7 @@
         ["left", "top", "width", "height"].every(function (side) { return rect[side] === box[side]; }), rect);
       check("a page that does not show has none", odr.getPageRect(0) === null);
       check("nor does an index past the pages",
-        [-1, 4, 0.5, null].every(function (index) { return odr.getPageRect(index) === null; }));
+        [-1, 4, 0.5, null, "item"].every(function (index) { return odr.getPageRect(index) === null; }));
 
       note("switching");
       check("setPage takes an index", odr.setPage(3) === true);
