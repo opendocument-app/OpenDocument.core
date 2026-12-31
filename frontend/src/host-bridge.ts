@@ -51,6 +51,8 @@ interface Answer {
 const calls: Call[] = [
   "getCapabilities",
   "getActivity",
+  "setLinksToHost",
+  "focusEntry",
   "getZoom",
   "isZoomFitted",
   "setZoom",
@@ -312,6 +314,7 @@ class HostBridge extends Installed {
     odr.onTextScaleChange = forward("textScaleChange");
     odr.onChunksLoaded = forward("chunksLoaded");
     odr.onPrintReady = forward("printReady");
+    odr.onLinkPress = forward("linkPress");
     odr.onPositionReached = forward("positionReached");
     odr.onReady = forward("ready");
     odr.onTransaction = forward("transaction");

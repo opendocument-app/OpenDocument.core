@@ -100,6 +100,16 @@ export interface Odr {
     options?: TimeoutOptions | null,
   ): Promise<boolean>;
 
+  /** Whether `onLinkPress` is called for links out of the document and the
+   * entries of an archive, instead of the browser following them. Off until a
+   * host asks for it, as one whose web view tells it of navigations needs none.
+   * Links within the document stay the page's. While editing, only a click with
+   * Ctrl or Cmd is told. */
+  setLinksToHost(enabled: boolean): void;
+  /** Puts the focus on an entry of an archive, by the `href` that
+   * `onLinkPress` gave. False where there is none. */
+  focusEntry(href: string): boolean;
+
   /** Loads all that a print needs. Await it before printing. It never rejects.
    * With `page`, the print shows only that page, slide or sheet, until it is
    * over or this is called again. */
@@ -159,6 +169,9 @@ export interface Odr {
   onPositionReached?: (detail: PositionReachedDetail) => void;
   /** Called when a `preparePrint` ended. */
   onPrintReady?: (detail: PrintReadyDetail) => void;
+  /** Called when a link out of the document or an entry of an archive was
+   * pressed, after `setLinksToHost(true)`. */
+  onLinkPress?: (detail: LinkPressDetail) => void;
   /** Called when a `chunks.loadAll` ended. */
   onChunksLoaded?: (detail: ChunksLoadedDetail) => void;
   /** Called when the hits or the selected one changed. */
@@ -316,6 +329,20 @@ export interface PageChangeDetail {
 
 export interface PositionReachedDetail {
   reached: boolean;
+}
+
+export interface LinkPressDetail {
+  /** `link` for an address with `http`, `https`, `mailto` or `tel`, `entry` for
+   * a file of an archive. */
+  kind: "link" | "entry";
+  /** As the page states it. For an entry, where `HtmlConfig` has it: its path
+   * in the archive, or a `data:` URL with all of it. Comes from the file, so
+   * check it before opening it. */
+  href: string;
+  /** Whether an entry is to be saved instead of opened. */
+  save: boolean;
+  /** The file name to save it under, else null. */
+  name: string | null;
 }
 
 export interface PrintReadyDetail {

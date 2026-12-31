@@ -70,6 +70,7 @@ export class Viewport extends Installed {
     this.seeker.start();
     this.turns.start();
     this.boxes.start();
+    this.links.start();
 
     this.pages.startPageHeight();
     this.pages.openPage();

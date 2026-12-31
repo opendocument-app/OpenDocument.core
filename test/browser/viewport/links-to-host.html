@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>links a host follows</title>
+  </head>
+  <body>
+    <a id="web" href="https://example.org/a?b"><b id="inner">web</b></a>
+    <a id="mail" href="mailto:someone@example.org">mail</a>
+    <a id="inside" href="#place">inside</a>
+    <a id="script" href="javascript:void window.ran = true">script</a>
+    <p id="place">place</p>
+    <!-- as `filesystem.cpp` lists an archive -->
+    <table class="odr-files">
+      <tbody>
+        <tr>
+          <td class="odr-files-name"><a id="open" href="a/b.odt" title="b.odt">a/b.odt</a></td>
+          <td class="odr-files-action"><a id="save" href="a/b.odt" download="b.odt">&darr;</a></td>
+        </tr>
+        <tr>
+          <td class="odr-files-name">c.txt</td>
+          <td class="odr-files-action"><a id="inline" href="data:text/plain;base64,YQ==" download="c.txt">&darr;</a></td>
+        </tr>
+      </tbody>
+    </table>
+    <div id="report"></div>
+    <script src="checks.js"></script>
+    <script>
+      var pressed = [];
+      window.odr = { onLinkPress: function (detail) { pressed.push(detail); } };
+      // nothing here leaves the page
+      window.addEventListener("click", function (event) {
+        left = !event.defaultPrevented;
+        event.preventDefault();
+      });
+      var left = false;
+      function press(id, init) {
+        pressed = [];
+        document.getElementById(id).dispatchEvent(
+          new MouseEvent("click", Object.assign({ bubbles: true, cancelable: true }, init))
+        );
+        return pressed.map(function (one) { return [one.kind, one.href, one.save, one.name].join(" "); }).join();
+      }
+    </script>
+    <script src="viewport.js"></script>
+    <script>
+      check("links are the browser's", press("web") === "" && left && press("open") === "" && left);
+
+      odr.setLinksToHost(true);
+      odr.setLinksToHost(true);
+      check("until the host asks for them", press("inner") === "link https://example.org/a?b false " && !left, pressed);
+      check("an address to write to", press("mail") === "link mailto:someone@example.org false " && !left, pressed);
+      check("an entry to open", press("open") === "entry a/b.odt false " && !left, pressed);
+      check("one to save, with its name", press("save") === "entry a/b.odt true b.odt" && !left, pressed);
+      check("one the page holds", press("inline") === "entry data:text/plain;base64,YQ== true c.txt", pressed);
+      check("a link in the document stays the page's", press("inside") === "", pressed);
+      check("and a script is none", press("script") === "" && window.ran === undefined, pressed);
+
+      odr.editing = { isEnabled: function () { return true; } };
+      check("while editing a click is for the text", press("web") === "" && !left, pressed);
+      check("and with Ctrl for the link", press("web", { ctrlKey: true }) !== "", pressed);
+      delete odr.editing;
+
+      check("an entry takes the focus", odr.focusEntry("a/b.odt") === true && document.activeElement.id === "open", document.activeElement.id);
+      check("one there is not does not", odr.focusEntry("a") === false && odr.focusEntry('"]') === false);
+
+      odr.setLinksToHost(false);
+      check("and the browser gets them back", press("web") === "" && left);
+    </script>
+  </body>
+</html>
