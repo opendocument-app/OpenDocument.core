@@ -1,10 +1,60 @@
 // Links into the document.
 
 import { withoutHash } from "./hash.ts";
-import { Part } from "../lifecycle.ts";
+import { Part, type Stop } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
+/// The entries of an archive.
+const ENTRY = ".odr-files a[href]";
+
 export class Links extends Part<Viewport> {
+  private toHost: Stop | null = null;
+
+  private readonly report = (event: MouseEvent) => {
+    const link = (event.target as Element).closest("a[href]");
+    if (link === null || event.defaultPrevented || !this.context.has(link)) {
+      return;
+    }
+    const href = link.getAttribute("href")!;
+    const entry = link.matches(ENTRY);
+    if (!entry && !/^(https?|mailto|tel):/i.test(href)) {
+      return;
+    }
+    event.preventDefault();
+    // a plain click places the caret, or selects the cell
+    if (this.api.editing?.isEnabled() && !event.ctrlKey && !event.metaKey) {
+      return;
+    }
+    const name = link.getAttribute("download");
+    this.context.emit("onLinkPress", {
+      kind: entry ? "entry" : "link",
+      href,
+      save: name !== null,
+      name,
+    });
+  };
+
+  start() {
+    this.api.setLinksToHost = (enabled) => {
+      this.toHost?.();
+      this.toHost = enabled
+        ? this.context.listen(document, "click", this.report)
+        : null;
+    };
+
+    this.api.focusEntry = (href) => {
+      const entry = this.context
+        .findAll(`${ENTRY}:not([download])`)
+        .find((link) => link.getAttribute("href") === href);
+      if (entry === undefined) {
+        return false;
+      }
+      entry.focus({ preventScroll: true });
+      this.context.port.reveal(entry, { block: "nearest" });
+      return true;
+    };
+  }
+
   // The element @p hash names, as written or percent-encoded.
   private hashedElement(hash: string): HTMLElement | null {
     const id = hash.slice(1);
