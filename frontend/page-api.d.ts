@@ -167,8 +167,9 @@ export interface Odr {
   /** Called when the page did not take an edit. The same refusal is told once
    * within two seconds. */
   onEditRefused?: (detail: EditRefusedDetail) => void;
-  /** Called while editing when the selection shows another style: a key for
-   * each property on which all that is selected agrees. */
+  /** Called while editing when the selection shows another style, or goes into
+   * a table or out of it: a key for each property on which all that is selected
+   * agrees. */
   onSelectionChange?: (detail: SelectionStyle) => void;
   /** Called when other formula cells show an outdated result. */
   onCellsStale?: (detail: CellsStaleDetail) => void;
@@ -729,6 +730,9 @@ export interface SelectionStyle {
   /** The number the item starts the count at, null where it counts on. */
   listStart?: number | null;
   listLabel?: ListLabel | { format: "none" };
+  /** Set where the selection starts in a table that takes `insertTableRow` and
+   * the like. Only in a text document. */
+  table?: true;
   /** As `#rrggbb`, null for none. Only in a sheet. */
   fill?: string | null;
 }
