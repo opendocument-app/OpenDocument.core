@@ -1,12 +1,26 @@
 // Turning to a page, by a call, a key, the caret or the scroll, and telling
 // who follows the current one.
 
-import type { PageChangeDetail } from "../../page-api";
+import type { PageChangeDetail, PageInfo } from "../../page-api";
 import { type SourcePoint } from "../odr.ts";
 import { hashedIndex } from "./hash.ts";
 import { defaultTimeout } from "./time-limit.ts";
 import { Part, type Stop } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
+
+/// @p page as a host lists it. The size is the stated one, which a page that
+/// does not show has too.
+function pageInfo(page: Element): PageInfo {
+  const id = page.getAttribute("data-odr-page");
+  const style = getComputedStyle(page);
+  const size = (length: string) =>
+    /^[\d.]+px$/.test(length) ? parseFloat(length) : null;
+  return {
+    id: id !== null && /^\d+$/.test(id) ? Number(id) : id,
+    width: size(style.width),
+    height: size(style.height),
+  };
+}
 
 export class Turns extends Part<Viewport> {
   private get fit() {
@@ -339,6 +353,8 @@ export class Turns extends Part<Viewport> {
 
   start() {
     this.api.getPageCount = () => this.pageList.length;
+
+    this.api.getPages = () => Array.from(this.pageList, pageInfo);
 
     // The shown page under `single`, the one the reader is on under
     // `continuous`; null without pages.

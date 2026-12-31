@@ -73,6 +73,8 @@ export interface Odr {
   /** The number of pages, slides or sheets, 0 in a view without. It grows while
    * a text is being paginated. */
   getPageCount(): number;
+  /** The pages, slides or sheets in order, for a host that lists them. */
+  getPages(): PageInfo[];
   /** The index of the current page, from 0: the one shown, or where all show,
    * the one at the top of the window. Once less than half of that one is left,
    * it is the next. Null without pages. */
@@ -227,6 +229,18 @@ export interface EditingCapabilities {
  * window. Left out, the top of the window stays. */
 export type ZoomFocus =
   { x: number; y: number } | { clientX: number; clientY: number };
+
+export interface PageInfo {
+  /** Stays with the page as others are inserted, moved or removed: the element
+   * of a slide or drawing page, or the place of a
+   * pdf page in the file. Null for a sheet and a page of a text, and for a
+   * slide of a render that is not editable. */
+  id: ElementId | null;
+  /** In CSS pixels without the zoom. Null where the page has no fixed size and
+   * does not show. */
+  width: number | null;
+  height: number | null;
+}
 
 /** A box in CSS pixels of the window. */
 export interface ViewportRect {
