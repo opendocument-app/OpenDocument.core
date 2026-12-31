@@ -5,8 +5,15 @@ import type { Op } from "../src/odr.ts";
 import { coalesced, inverseOf, overlaps } from "../src/sheet-editor/ops.ts";
 import type { NamedSheet } from "../src/sheet-editor/ops.ts";
 
-const one: NamedSheet = { getAttribute: () => "one" };
-const two: NamedSheet = { getAttribute: () => "two" };
+function sheet(name: string, id: number): NamedSheet {
+  return {
+    getAttribute: (attribute) =>
+      attribute === "data-odr-sheet" ? String(id) : name,
+  };
+}
+
+const one = sheet("one", 0);
+const two = sheet("two", 1);
 
 function setCell(sheet: number, from: number, value: number): Op {
   return { op: "setCell", sheet, column: 0, row: 0, from, value };
@@ -91,7 +98,7 @@ test("a sheet's log holds the row ops of the others, not their values", () => {
     { table: one, ops: [{ op: "insertStroke", sheet: 0 }] },
   ];
   assert.deepEqual(coalesced(history, one, new WeakMap()), [
-    { ...insert, sheetName: "two", otherSheet: true },
+    { ...insert, sheetName: "two", sheetId: 1, otherSheet: true },
   ]);
   assert.equal(coalesced(history, null, new WeakMap()).length, 4);
 });

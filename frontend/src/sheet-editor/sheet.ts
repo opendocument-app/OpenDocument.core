@@ -17,6 +17,7 @@ import { SheetLog } from "./log.ts";
 import { STRUCTURE_OPS, STYLE_OPS } from "./ops.ts";
 import { CellOverlay } from "./overlay.ts";
 import type { Resume } from "./overlay.ts";
+import type { MovedReader } from "./readers.ts";
 import { SheetSelection } from "./selection.ts";
 import type { SheetEditing } from "./sheet-editing.ts";
 import { Structure } from "./structure.ts";
@@ -140,8 +141,12 @@ export class SheetEditor {
     return this.formulas.load();
   }
 
-  repaint() {
-    this.formulas.repaint();
+  linked() {
+    return this.formulas.linked();
+  }
+
+  repaint(entries?: MovedReader[]) {
+    this.formulas.repaint(entries);
   }
 
   setOptions(value: Partial<SheetOptions> | null) {

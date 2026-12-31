@@ -120,9 +120,47 @@
       odr.editing.enable();
       odr.editing.loadFormulas().then(function (loaded) {
         check("the module loads", loaded);
+        function type(text) {
+          var input = document.querySelector(".odr-sheet-editor");
+          input.value = text;
+          input.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+          );
+        }
         function formula() {
           return odrFrontend.home.parts.sheets.all[0].formulaAt(0, 0);
         }
+        var told = [];
+        odr.onCellsStale = function (detail) {
+          told.push(detail);
+        };
+        var reading = odr.sheets[0].cellAt(0, 0);
+        odr.setPage(1);
+        odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
+        odrFrontend.home.parts.editing.editAt(1, 0);
+        type("8");
+        check("a cell that no formula reads marks none", told.length === 0, told);
+        odr.editing.undo();
+        odrFrontend.home.parts.editing.editAt(0, 0);
+        type("8");
+        check(
+          "a formula of another sheet that reads the cell is stale",
+          reading.classList.contains("odr-sheet-stale") &&
+            told.length === 1 &&
+            told[0].sheet === 0 &&
+            told[0].cells.length === 1 &&
+            told[0].cells[0].column === 0 &&
+            told[0].cells[0].row === 0,
+          told,
+        );
+        odr.editing.undo();
+        check(
+          "undo takes the mark back",
+          !reading.classList.contains("odr-sheet-stale") &&
+            told.length === 2 &&
+            told[1].cells.length === 0,
+          told,
+        );
         odr.setPage(1);
         odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         check("insert on the other sheet", odr.editing.insertRows());

@@ -1,6 +1,7 @@
 // The editors of the page, one per sheet, and calls to each or to the one of
 // the sheet the reader is in.
 
+import { markLinked } from "./readers.ts";
 import type { SheetEditor } from "./sheet.ts";
 import { Part } from "../lifecycle.ts";
 import type { SheetEditing } from "./sheet-editing.ts";
@@ -25,7 +26,14 @@ export class Editors extends Part<SheetEditing> {
   readonly ofTable = new WeakMap<HTMLElement, SheetEditor>();
 
   /// Has every sheet compute its formulas, or mark their results stale.
-  readonly repaintAll = this.onEach("repaint");
+  /// An edit of one reaches the formulas of the others.
+  readonly repaintAll = () => {
+    const linked = this.all.map((editor) => editor.linked());
+    markLinked(linked);
+    this.all.forEach((editor, i) => {
+      editor.repaint(linked[i].entries);
+    });
+  };
 
   /// Has every sheet read its formulas off the page, ahead of an edit that
   /// moves what they name.
