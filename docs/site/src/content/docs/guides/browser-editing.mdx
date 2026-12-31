@@ -157,6 +157,10 @@ const saved = new Blob([doc.save()]);
 </TabItem>
 </Tabs>
 
+`edit` takes the operations whole or not at all. Where it refuses them,
+`editFitting` (`edit_fitting` in C++ and Python) applies those that fit and
+returns the ones it left out.
+
 If `edit` worked and `save` failed, only repeat `save`. The document has the
 edits already, and the same operations would apply twice. If `edit` failed,
 the page no longer has the operations, so keep the string until it worked.

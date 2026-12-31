@@ -212,6 +212,11 @@ void odr_python::bind_document(py::module_ &m) {
         return "SheetPosition(" + position.to_string() + ")";
       });
 
+  py::class_<odr::RefusedEdit>(m, "RefusedEdit")
+      .def("index", &odr::RefusedEdit::index)
+      .def("op", &odr::RefusedEdit::op)
+      .def("message", &odr::RefusedEdit::message);
+
   py::class_<odr::Recalculation>(m, "Recalculation")
       .def("changed", &odr::Recalculation::changed,
            "The formula cells whose result changed, or that had none before.")
@@ -458,6 +463,9 @@ void odr_python::bind_document(py::module_ &m) {
           },
           py::arg("operations"),
           "Apply the operations our browser-side editor produces.")
+      .def("edit_fitting", &odr::Document::edit_fitting, py::arg("operations"),
+           "Apply what can be applied of operations that `edit` refuses, and "
+           "return the ones left out.")
       .def("element_by_id", &odr::Document::element_by_id,
            py::arg("identifier"), keep_self_alive)
       // Structural edits. Each raises for an engine that cannot write, and for

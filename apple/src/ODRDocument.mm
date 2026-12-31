@@ -67,6 +67,23 @@ std::vector<double> doubles_of(NSArray<NSNumber *> *values) {
 
 @end
 
+@interface ODRRefusedEdit ()
+- (instancetype)initWithEdit:(const odr::RefusedEdit &)edit;
+@end
+
+@implementation ODRRefusedEdit
+
+- (instancetype)initWithEdit:(const odr::RefusedEdit &)edit {
+  if ((self = [super init])) {
+    _index = edit.index();
+    _op = odr::apple::to_nsstring(edit.op());
+    _message = odr::apple::to_nsstring(edit.message());
+  }
+  return self;
+}
+
+@end
+
 @interface ODRRecalculation ()
 - (instancetype)initWithResult:(const odr::Recalculation &)result;
 @end
@@ -177,6 +194,18 @@ std::vector<double> doubles_of(NSArray<NSNumber *> *values) {
   return guarded(error, [&] {
     _handle->edit(to_string(operations));
     return YES;
+  });
+}
+
+- (nullable NSArray<ODRRefusedEdit *> *)editFitting:(NSString *)operations
+                                              error:(NSError **)error {
+  return guarded(error, [&]() -> NSArray<ODRRefusedEdit *> * {
+    NSMutableArray<ODRRefusedEdit *> *const array = [NSMutableArray array];
+    for (const odr::RefusedEdit &edit :
+         _handle->edit_fitting(to_string(operations))) {
+      [array addObject:[[ODRRefusedEdit alloc] initWithEdit:edit]];
+    }
+    return [array copy];
   });
 }
 

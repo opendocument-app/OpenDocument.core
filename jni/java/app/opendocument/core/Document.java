@@ -1,5 +1,7 @@
 package app.opendocument.core;
 
+import java.util.List;
+
 /**
  * A decoded document. Mirrors {@code odr::Document}. What only one {@link DocumentType} answers
  * is on its handle: {@link #asSpreadsheet}, {@link #asPresentation}, {@link #asDrawing} and {@link
@@ -98,6 +100,15 @@ public class Document extends NativeResource {
   /** Applies the operations our browser-side editor produces. */
   public void edit(String diff) {
     editNative(handle(), diff);
+  }
+
+  /**
+   * Applies what it can of operations that {@link #edit(String)} refuses, and answers the ones it
+   * left out. It skips a refused operation that only sets a property or a cell, and leaves out all
+   * that follow any other.
+   */
+  public List<RefusedEdit> editFitting(String operations) {
+    return List.of(editFittingNative(handle(), operations));
   }
 
   /**
@@ -307,6 +318,8 @@ public class Document extends NativeResource {
   private native int[] recalculateNative(long handle);
 
   private native void editNative(long handle, String diff);
+
+  private native RefusedEdit[] editFittingNative(long handle, String operations);
 
   private native boolean isEditableNative(long handle);
 

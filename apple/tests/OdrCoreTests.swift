@@ -1219,6 +1219,24 @@ final class TextFileEditTests: XCTestCase {
     XCTAssertEqual(String(data: edited, encoding: .utf8), "rewritten")
   }
 
+  func testEditFittingAnswersWhatItLeftOut() throws {
+    let path = try write("a,b\nc,d\n", as: "table.csv")
+    let document = try DecodedFile.decode(path: path).asCsvFile().document()
+    let cell = { (column: Int, type: String) in
+      #"{"op":"setCell","sheet":0,"column":\#(column),"row":0,"#
+        + #""from":{"type":"empty"},"#
+        + #""value":{"type":"\#(type)","text":"edited"}}"#
+    }
+
+    let refused = try document.editFitting(
+      operations: #"{"version":3,"ops":[\#(cell(0, "picture")),\#(cell(1, "string"))]}"#)
+
+    XCTAssertEqual(refused.map(\.index), [0])
+    XCTAssertEqual(refused.first?.op, "setCell")
+    XCTAssertEqual(
+      String(data: try document.saveToMemory(), encoding: .utf8)?.hasPrefix("a,edited"), true)
+  }
+
   func testEditsAndSavesLikeADocument() throws {
     let path = try write("hello text file\n", as: "note.txt")
     let file = try DecodedFile.decode(path: path).asTextFile()

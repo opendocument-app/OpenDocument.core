@@ -140,6 +140,24 @@ class DocumentTest {
   }
 
   @Test
+  void editFittingAnswersWhatItLeftOut() throws IOException {
+    Document document = openDocument();
+    long text = document.rootElement().firstChild().firstChild().identifier();
+    String insert = "{\"op\":\"insertText\",\"id\":" + text + ",\"text\":\"fits \",\"offset\":";
+
+    List<RefusedEdit> refused =
+        document.editFitting(
+            "{\"version\":3,\"ops\":[" + insert + "0}," + insert + "9999}," + insert + "0}]}");
+
+    assertEquals(2, refused.size());
+    assertEquals(1, refused.get(0).index());
+    assertEquals("insertText", refused.get(0).op());
+    assertFalse(refused.get(0).message().isEmpty());
+    String content = document.rootElement().firstChild().firstChild().asText().content();
+    assertTrue(content.startsWith("fits "));
+  }
+
+  @Test
   void saveToMemoryRoundTripsAnEdit() throws IOException {
     Document document = openDocument();
 

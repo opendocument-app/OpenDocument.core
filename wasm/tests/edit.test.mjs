@@ -68,6 +68,35 @@ describe("edit", () => {
     }
   });
 
+  it("applies the edits that fit and answers the others", () => {
+    const doc = odr.open(new TextEncoder().encode("a,b\nc,d\n"), {
+      name: "table.csv",
+    });
+    const write = (column, type) => ({
+      op: "setCell",
+      sheet: 0,
+      column,
+      row: 0,
+      from: { type: "empty" },
+      value: { type, text: "edited" },
+    });
+    try {
+      const refused = doc.editFitting(
+        JSON.stringify({
+          version: 3,
+          ops: [write(0, "picture"), write(1, "string")],
+        }),
+      );
+      assert.equal(refused.length, 1);
+      assert.equal(refused[0].index, 0);
+      assert.equal(refused[0].op, "setCell");
+      assert.ok(refused[0].message);
+      assert.match(new TextDecoder().decode(doc.save()), /^a,edited/);
+    } finally {
+      doc.close();
+    }
+  });
+
   it("reports what this document can do", () => {
     const doc = odr.open(minimalOdt());
     try {

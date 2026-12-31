@@ -138,6 +138,11 @@ export class Document {
     return this;
   }
 
+  // Applies what it can of a diff `edit` refuses, and answers what it left out.
+  editFitting(diff) {
+    return unwrap(this.#core.editFitting(this.#handle, diff));
+  }
+
   // Applies one transaction a connected page submitted, rolling back reversible edits on failure,
   // and answers `{revision, ids, ops, inverse}`; see `odr.editing.connect`.
   applyTransaction(transaction) {

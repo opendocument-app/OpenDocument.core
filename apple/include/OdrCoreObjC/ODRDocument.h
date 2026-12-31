@@ -23,6 +23,23 @@ NS_SWIFT_NAME(SheetPosition)
 
 @end
 
+/// An operation that `-[ODRDocument editFitting:error:]` left out —
+/// `odr::RefusedEdit`.
+NS_SWIFT_NAME(RefusedEdit)
+@interface ODRRefusedEdit : NSObject
+
+- (instancetype)init NS_UNAVAILABLE;
++ (instancetype)new NS_UNAVAILABLE;
+
+/// Its place among the operations.
+@property(nonatomic, readonly) uint32_t index;
+/// Its name, such as `setCell`; empty where it states none.
+@property(nonatomic, readonly) NSString *op;
+/// Why, in English, for a log.
+@property(nonatomic, readonly) NSString *message;
+
+@end
+
 /// What `-[ODRDocument recalculateWithError:]` did — `odr::Recalculation`.
 /// Each list is in reading order.
 NS_SWIFT_NAME(Recalculation)
@@ -92,6 +109,12 @@ NS_SWIFT_NAME(Document)
 /// of this.
 - (BOOL)edit:(NSString *)operations
        error:(NSError **)error NS_SWIFT_NAME(edit(operations:));
+/// Applies what it can of operations that `edit` refuses, and answers the ones
+/// it left out. It skips a refused operation that only sets a property or a
+/// cell, and leaves out all that follow any other.
+- (nullable NSArray<ODRRefusedEdit *> *)editFitting:(NSString *)operations
+                                              error:(NSError **)error
+    NS_SWIFT_NAME(editFitting(operations:));
 
 /// Recalculates stale formulas and stores their results; save does this after
 /// edits. Empty for a document that is no spreadsheet.
