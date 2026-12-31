@@ -197,7 +197,8 @@ export interface Odr {
   /** Called when `editing.setTool` armed another tool or none, and when
    * leaving the edit mode puts the tool down. */
   onDrawingToolChange?: (detail: DrawingToolChangeDetail) => void;
-  /** Called when other formula cells show an outdated result. */
+  /** Called when other formula cells show an outdated result, once for each
+   * sheet that has another set of them, also one that does not show. */
   onCellsStale?: (detail: CellsStaleDetail) => void;
   /** Called with an edit to send to the session, where `connect` got no
    * `submit`. */

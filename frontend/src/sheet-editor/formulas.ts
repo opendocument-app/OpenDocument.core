@@ -10,7 +10,7 @@ import type { SheetEvaluator } from "./evaluator.ts";
 import type { SheetLog } from "./log.ts";
 import { arrayOf, positionsOf } from "./ranges.ts";
 import { boxesOf, markDependents, movedReaders } from "./readers.ts";
-import type { Reader } from "./readers.ts";
+import type { LinkedSheet, MovedReader, Reader } from "./readers.ts";
 
 export class Formulas {
   /// Null where the page carries none, or it does not run.
@@ -20,11 +20,12 @@ export class Formulas {
   private readonly sheet: EditedSheet;
   private readonly log: SheetLog;
   private loading: Promise<boolean> | null = null;
-  /// What each formula cell reads, off `data-odr-reads`. Only the rectangles
-  /// in this sheet, because an edit here names a position in it.
+  /// What each formula cell reads, off `data-odr-reads`.
   private readers: Reader[] | null = null;
   private stale: HTMLTableCellElement[] = [];
   private staleKey = "";
+  /// The formula cells marked the last time, by an edit of another sheet too.
+  private marked = new Set<HTMLTableCellElement>();
 
   constructor(sheet: EditedSheet, log: SheetLog) {
     this.sheet = sheet;
@@ -92,7 +93,7 @@ export class Formulas {
       moves: [],
       array,
       at,
-      reads: boxesOf(stated || "", this.sheet.id),
+      ...boxesOf(stated || "", this.sheet.id),
     };
   }
 
@@ -175,18 +176,38 @@ export class Formulas {
     this.stale = [];
   }
 
+  /// The sheet as the log leaves it, for `markLinked`.
+  linked(): LinkedSheet {
+    const ops = this.log.coalesced();
+    return {
+      id: this.sheet.id,
+      written: ops
+        .filter((op) => op.op === "setCell")
+        .map((op) => ({ column: op.column, row: op.row })),
+      entries: this.moved(ops),
+    };
+  }
+
   /// The marks follow the log, not the last write, so an undo takes back what
   /// it made stale and a save clears them with the log. A formula cell
   /// reading a marked one is marked too. Where the page computes, a marked
-  /// cell shows its result instead, and only one without an answer is stale.
-  repaint() {
+  /// cell shows its result instead, and only one without an answer is stale, as
+  /// one that reads another sheet. @p entries come marked; without them, the log
+  /// has not moved since.
+  repaint(entries?: MovedReader[]) {
     const ops = this.log.coalesced();
-    const entries = this.moved(ops);
-    markDependents(entries);
+    if (entries === undefined) {
+      entries = this.moved(ops);
+      entries.forEach((entry) => {
+        entry.marked ||= this.marked.has(entry.cell);
+      });
+      markDependents(entries);
+    }
 
     this.clearStale();
 
     const marked = entries.filter((entry) => entry.marked);
+    this.marked = new Set(marked.map((entry) => entry.cell));
     if (marked.length > 0) {
       this.load();
     }

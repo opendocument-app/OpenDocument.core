@@ -108,7 +108,12 @@ export function coalesced<Written>(
         continue;
       }
       if (!all && structure) {
-        op = { ...op, sheetName: statedName(step.table!), otherSheet };
+        op = {
+          ...op,
+          sheetName: statedName(step.table!),
+          sheetId: Number(step.table!.getAttribute("data-odr-sheet")),
+          otherSheet,
+        };
       }
       if (structure || op.op.endsWith("Sheet")) {
         byKey.clear();

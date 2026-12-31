@@ -119,6 +119,8 @@ a page with no host computes too.
   deep, as a long chain would overflow the wasm stack. A cell without an
   answer, or one reading what the page does not hold, stays stale and is
   reported through `odr.onCellsStale`.
+- The page computes a sheet from that sheet alone. A formula reading a cell
+  that an edit reached on another sheet is stale until the save computes it.
 - A boolean result takes the words the page's boolean cells show, else the
   document language's (`number_format::boolean_words`).
 - The page's log carries the formulas, and a row or column op moves them as

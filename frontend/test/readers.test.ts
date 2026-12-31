@@ -6,6 +6,7 @@ import type { CellBox } from "../src/sheet-editor/ranges.ts";
 import {
   boxesOf,
   markDependents,
+  markLinked,
   movedReaders,
 } from "../src/sheet-editor/readers.ts";
 import type { Reader, WrittenFormula } from "../src/sheet-editor/readers.ts";
@@ -19,18 +20,22 @@ function reader(cell: string, row: number, ...reads: CellBox[]) {
     array: null,
     at: { column: 1, row },
     reads,
+    elsewhere: [],
   };
   return result;
 }
 
 const none = new WeakMap<Op, WrittenFormula<string>>();
 
-test("the stated reads are the ones on the sheet itself", () => {
-  assert.deepEqual(boxesOf("0,1,2,3,4 1,0,0,0,0 0,0,0,0,*", 0), [
-    [1, 2, 3, 4],
-    [0, 0, 0, Infinity],
-  ]);
-  assert.deepEqual(boxesOf("", 0), []);
+test("the stated reads are told by the sheet they are on", () => {
+  assert.deepEqual(boxesOf("0,1,2,3,4 1,0,0,0,0 0,0,0,0,*", 0), {
+    reads: [
+      [1, 2, 3, 4],
+      [0, 0, 0, Infinity],
+    ],
+    elsewhere: [{ sheet: 1, box: [0, 0, 0, 0] }],
+  });
+  assert.deepEqual(boxesOf("", 0), { reads: [], elsewhere: [] });
 });
 
 test("a write marks its readers, and theirs", () => {
@@ -97,4 +102,57 @@ test("a row op of another sheet moves the formula's text alone", () => {
   assert.deepEqual(entry.reads, [[0, 0, 0, 0]]);
   assert.deepEqual(entry.moves, [op]);
   assert.equal(entry.marked, true);
+});
+
+test("a row op of another sheet moves what is read there", () => {
+  const readers = [
+    {
+      ...reader("a", 0),
+      elsewhere: [
+        { sheet: 1, box: [0, 0, 5, 5] as CellBox },
+        { sheet: 1, box: [0, 0, 0, 0] as CellBox },
+        { sheet: 2, box: [0, 0, 5, 5] as CellBox },
+      ],
+    },
+  ];
+  const op = {
+    op: "deleteRows",
+    row: 0,
+    count: 1,
+    otherSheet: true,
+    sheetId: 1,
+  };
+  const [entry] = movedReaders(readers, [op], none, 0);
+  assert.deepEqual(entry.elsewhere, [
+    { sheet: 1, box: [0, 0, 4, 4] },
+    { sheet: 2, box: [0, 0, 5, 5] },
+  ]);
+});
+
+test("a write reaches formulas across sheets, and back", () => {
+  const away = (cell: string, row: number, sheet: number, box: CellBox) => ({
+    ...reader(cell, row),
+    elsewhere: [{ sheet, box }],
+  });
+  const sheets = [
+    {
+      id: 0,
+      readers: [
+        away("of 1", 0, 1, [0, 0, 0, 9]),
+        reader("beside", 1, [1, 1, 0, 0]),
+        away("loop", 2, 1, [1, 1, 0, 0]),
+        away("apart", 3, 1, [0, 0, 20, 20]),
+      ],
+    },
+    { id: 1, readers: [away("of beside", 0, 0, [1, 1, 1, 1])] },
+  ].map(({ id, readers }) => ({
+    id,
+    written: id === 1 ? [{ column: 0, row: 3 }] : [],
+    entries: movedReaders<string>(readers, [], none, id),
+  }));
+  markLinked(sheets);
+  assert.deepEqual(
+    sheets.map((sheet) => sheet.entries.map((entry) => entry.marked)),
+    [[true, true, true, false], [true]],
+  );
 });
