@@ -1415,6 +1415,17 @@
       check("and undone apart from that text", odr.editing.undo() && run(11).textContent === "first rune ", run(11).textContent);
       document.body.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
 
+      // a save while the browser has written what it has not told of yet
+      reset();
+      select(run(11).firstChild, 5);
+      document.body.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+      run(11).firstChild.data = "first rune ";
+      var took = JSON.parse(odr.editing.takeOperations()).ops;
+      check("taking the edits takes an open composition", took.length === 1 && took[0].text === "e", took);
+      check("and leaves none", ops().length === 0 && odr.editing.undo() === false, ops());
+      document.body.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+      check("also as it ends", ops().length === 0, ops());
+
       // an empty line: the browser writes where the caret is, so a run has to
       // hold it
       function composition(type) {

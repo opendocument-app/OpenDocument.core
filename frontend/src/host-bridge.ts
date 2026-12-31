@@ -131,6 +131,7 @@ const calls: Call[] = [
   "editing.redo",
   "editing.getOperations",
   "editing.committed",
+  "editing.takeOperations",
   "editing.loadFormulas",
   "editing.setSheetOptions",
   "editing.getSheetOptions",

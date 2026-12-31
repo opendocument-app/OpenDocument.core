@@ -145,7 +145,8 @@ The host takes the log from `odr.editing.getOperations()`, never
 re-translates for a save, and calls `odr.editing.committed()` after a
 successful save. Every op carries its sheet, so logs of separate sheet views
 concatenate. An open editor counts: `getOperations()` states its edit without
-closing it or touching the page, and `committed()` writes that edit into the
+closing it or touching the page, and `committed()` (or `takeOperations()`, both
+in one call) writes that edit into the
 cell. Escape in between drops it.
 
 ### 7. Host events are flat `odr.on*` callbacks, and the host owns the wording

@@ -106,13 +106,12 @@ has an example.
 
 ## 3. Take the edits and save
 
-Ask the page for its operations, and hand the string over as it is. Switch the
-editor off until the save is done, because the last step clears everything the
-page has recorded:
+Take the operations from the page, and hand the string over as it is. The
+page's log starts over with this call, so the next save only carries what is
+new, and the user can go on typing:
 
 ```js
-odr.editing.disable();
-const operations = odr.editing.getOperations();
+const operations = odr.editing.takeOperations();
 ```
 
 <Tabs syncKey="language">
@@ -158,16 +157,14 @@ const saved = new Blob([doc.save()]);
 </TabItem>
 </Tabs>
 
-Then tell the page. Its log starts over, and the next save only carries what is
-new:
-
-```js
-odr.editing.committed();
-odr.editing.enable();
-```
-
 If `edit` worked and `save` failed, only repeat `save`. The document has the
-edits already, and the same operations would apply twice.
+edits already, and the same operations would apply twice. If `edit` failed,
+the page no longer has the operations, so keep the string until it worked.
+
+To leave the page's log and its undo history alone until the file is written,
+call `getOperations()`, and `committed()` once the save is done. What the user
+types between the two is dropped, so switch the editor off with
+`odr.editing.disable()` in the meantime.
 
 Use the operations with the version of the library that rendered the page. Their
 format can change between releases, so they are no format to store.
