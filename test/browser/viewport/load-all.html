@@ -104,6 +104,21 @@
         chunk(9);
         ready = odr.preparePrint({ timeout: Infinity });
         check("no limit is none", (await ready).complete === true);
+        var other = chunk(11);
+        var printed = function () {
+          return document.body.hasAttribute("data-odr-print-page") &&
+            Array.from(document.querySelectorAll(".odr-page-printed"), function (page) { return page.id; }).join();
+        };
+        ready = await odr.preparePrint({ page: 0 });
+        check("one page loads no other", ready.complete === true && other.textContent === "" && printed() === "", printed());
+        ready = await odr.preparePrint({ page: 1 });
+        check("and is the one printed", ready.complete === true && other.textContent === "loaded 11" && printed() === "later", printed());
+        window.dispatchEvent(new Event("afterprint"));
+        check("until the print is over", printed() === false && document.querySelector(".odr-page-printed") === null);
+        await odr.preparePrint({ page: 1 });
+        ready = await odr.preparePrint({ page: 7 });
+        check("a page there is not is told, and all print", ready.complete === false && printed() === false, ready);
+        other.remove();
         var late = chunk(10);
         await odr.preparePrint({ timeout: 0 });
         await odr.chunks.loadAll();

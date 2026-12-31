@@ -90,9 +90,10 @@ export interface Odr {
     options?: TimeoutOptions | null,
   ): Promise<boolean>;
 
-  /** Loads all that a print needs. Await it before printing. It never
-   * rejects. */
-  preparePrint(options?: TimeoutOptions | null): Promise<PrintReadyDetail>;
+  /** Loads all that a print needs. Await it before printing. It never rejects.
+   * With `page`, the print shows only that page, slide or sheet, until it is
+   * over or this is called again. */
+  preparePrint(options?: PrintOptions | null): Promise<PrintReadyDetail>;
   readonly chunks: OdrChunks;
 
   /** Highlights every occurrence of a text, selects the first and answers how
@@ -257,6 +258,13 @@ export interface PagePosition {
 export interface TimeoutOptions {
   /** The most to wait, in milliseconds. 30000 when unstated. */
   timeout?: number;
+}
+
+export interface PrintOptions extends TimeoutOptions {
+  /** The index of the only page to print, such as `getPage()` answers. All
+   * when unstated, or where there is no such page, which is then not
+   * `complete`. */
+  page?: number | null;
 }
 
 export interface PageChangeDetail {

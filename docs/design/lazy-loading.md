@@ -97,7 +97,8 @@ since the decode reads the whole XML anyway.
 ### 7. Print and load-all at level 3
 
 `beforeprint` cannot wait, so a host awaits `odr.preparePrint({timeout})`,
-which loads every chunk, font and image and answers `{complete}` (also
+which loads every chunk, font and image (with `page`, those of the one page the
+print then shows) and answers `{complete}` (also
 `onPrintReady`/`printReady`). `odr.chunks.loadAll()` loads the chunks
 alone and reports `onChunksLoaded`/`chunksLoaded`.
 
