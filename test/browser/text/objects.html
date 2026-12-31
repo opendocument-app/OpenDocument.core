@@ -678,6 +678,23 @@
         odr.editing.undo();
         check("and undo brings it back", byId(ops()[0].id) === added, ops());
 
+        // the calls of a sheet, for a host with one pair of buttons
+        reset();
+        caret(byId(10).firstChild, 0);
+        odr.editing.insertTable({ rows: 2, columns: 2 });
+        var lines = byId(ops()[0].id);
+        caret(byId(ops()[0].paragraphs[0]), 0);
+        check("rows and columns of a table by the names of a sheet",
+          odr.editing.insertRows("below") && lines.rows.length === 3 && ops()[1].row === 1 &&
+            odr.editing.deleteRows() && lines.rows.length === 2 &&
+            odr.editing.insertColumns() && lines.rows[0].cells.length === 3 && ops()[3].column === 0 &&
+            odr.editing.deleteColumns() && lines.rows[0].cells.length === 2, ops());
+        caret(byId(3).firstChild, 1);
+        check("outside a table they are refused",
+          !odr.editing.insertRows() && !odr.editing.deleteColumns(), refusals);
+        check("and are not offered, which tells a sheet",
+          !odr.editing.supports("insertRows") && !odr.editing.supports("deleteColumns"));
+
         // a comment goes to what is selected and not in its place
         function selectFrom(node, offset, endNode, endOffset) {
           var range = document.createRange();
