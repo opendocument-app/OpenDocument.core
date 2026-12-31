@@ -166,6 +166,25 @@ export class Pages extends Part<Viewport> {
     return found;
   }
 
+  // The page the reader is on: the top one, or the next where that shows more
+  // and less than half of the top one is left. One taller than the viewport
+  // counts as whole once it fills it.
+  readPage(): Element | null {
+    const page = this.topPage();
+    const next = page && this.pageList[this.pageIndex(page) + 1];
+    if (!page || !next) {
+      return page;
+    }
+    const port = this.context.port;
+    const box = this.owner.boxes.boxOf(page);
+    const shows = (at: { top: number; bottom: number }) =>
+      Math.min(at.bottom, port.bottom) - Math.max(at.top, port.top);
+    return shows(box) < Math.min(box.height, port.height) / 2 &&
+      shows(this.owner.boxes.boxOf(next)) > shows(box)
+      ? next
+      : page;
+  }
+
   startPageHeight() {
     this.context.own(() => {
       if (this.currentPage !== null) {

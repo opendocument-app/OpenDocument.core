@@ -83,6 +83,13 @@
           window.scrollTo(0, window.scrollY + document.getElementById("p2").getBoundingClientRect().bottom - 1);
           check("the page after a foot a pixel into view is the current one", odr.getPage() === 3, odr.getPage());
 
+          var foot = Math.min(1200, window.innerHeight) / 2;
+          window.scrollTo(0, window.scrollY + document.getElementById("p1").getBoundingClientRect().bottom - foot - 20);
+          check("a page with half of it left stays current", odr.getPage() === 1, odr.getPage());
+          window.scrollTo(0, window.scrollY + 40);
+          check("with less it hands over to the next", odr.getPage() === 2, odr.getPage());
+          check("while the position stays in the top one", odr.getPosition().page === 1, odr.getPosition());
+
           odr.setPage(1);
           odr.setZoom(0.5);
           odr.setPage(2);
