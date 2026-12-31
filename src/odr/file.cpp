@@ -185,6 +185,40 @@ FileTypeCapabilities DecodedFile::capabilities() const {
   return result;
 }
 
+std::optional<Document> DecodedFile::find_document() const {
+  if (is_document_file()) {
+    return as_document_file().document();
+  }
+  // a text in an encoding nothing decodes
+  if (!is_decodable()) {
+    return std::nullopt;
+  }
+  if (is_csv_file()) {
+    return as_csv_file().document();
+  }
+  if (is_markdown_file()) {
+    return as_markdown_file().document();
+  }
+  return std::nullopt;
+}
+
+EditableContent
+DecodedFile::editable_content(const std::optional<Document> &document) const {
+  if (is_pdf_file()) {
+    return as_pdf_file().is_annotatable() ? EditableContent::marks
+                                          : EditableContent::none;
+  }
+  if (is_text_file()) {
+    return as_text_file().is_savable() ? EditableContent::text
+                                       : EditableContent::none;
+  }
+  return document.has_value() && document->is_editable() &&
+                 document->is_savable(encryption_state() ==
+                                      EncryptionState::decrypted)
+             ? EditableContent::document
+             : EditableContent::none;
+}
+
 bool DecodedFile::is_text_file() const {
   return std::dynamic_pointer_cast<internal::abstract::TextFile>(m_impl) !=
          nullptr;

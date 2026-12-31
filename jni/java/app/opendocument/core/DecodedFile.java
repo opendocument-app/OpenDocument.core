@@ -52,6 +52,25 @@ public class DecodedFile extends NativeResource {
     return capabilitiesNative(handle());
   }
 
+  /**
+   * The document of a document file, a csv or a markdown file, or {@code null}. Each call decodes
+   * it again.
+   */
+  public Document findDocument() {
+    long h = findDocumentNative(handle());
+    return h == 0 ? null : new Document(h);
+  }
+
+  /**
+   * What can be changed in this file.
+   *
+   * @param document what {@link #findDocument()} gave, so that it is not decoded twice
+   */
+  public EditableContent editableContent(Document document) {
+    return EditableContent.fromNative(
+        editableContentNative(handle(), document == null ? 0 : document.handle()));
+  }
+
   public boolean isDecodable() {
     return isDecodableNative(handle());
   }
@@ -139,6 +158,10 @@ public class DecodedFile extends NativeResource {
   private native long decryptNative(long handle, String password);
 
   private native FileTypeCapabilities capabilitiesNative(long handle);
+
+  private native long findDocumentNative(long handle);
+
+  private native int editableContentNative(long handle, long document);
 
   private native boolean isDecodableNative(long handle);
 

@@ -3,6 +3,7 @@ package app.opendocument.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,6 +32,20 @@ class FileTest {
       DocumentFile documentFile = file.asDocumentFile();
       assertEquals(DocumentType.TEXT, documentFile.documentType());
       assertEquals(DocumentType.TEXT, documentFile.fileMeta().documentType);
+    }
+  }
+
+  @Test
+  void editableContent() throws IOException {
+    for (Path path : new Path[] {TestFiles.odtFile(tempDir), TestFiles.csvFile(tempDir)}) {
+      try (DecodedFile file = Odr.open(path.toString());
+          Document document = file.findDocument()) {
+        assertEquals(EditableContent.DOCUMENT, file.editableContent(document));
+      }
+    }
+    try (DecodedFile file = Odr.open(TestFiles.txtFile(tempDir).toString())) {
+      assertNull(file.findDocument());
+      assertEquals(EditableContent.TEXT, file.editableContent(null));
     }
   }
 

@@ -179,6 +179,27 @@ Java_app_opendocument_core_DecodedFile_encryptionStateNative(JNIEnv *env,
 }
 
 extern "C" JNIEXPORT jlong JNICALL
+Java_app_opendocument_core_DecodedFile_findDocumentNative(JNIEnv *env, jobject,
+                                                          jlong handle) {
+  return guarded(env, [&]() -> jlong {
+    std::optional<odr::Document> document = decoded(handle).find_document();
+    return document.has_value() ? make_handle(*std::move(document)) : 0;
+  });
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_app_opendocument_core_DecodedFile_editableContentNative(
+    JNIEnv *env, jobject, jlong handle, jlong document_handle) {
+  return guarded(env, [&] {
+    std::optional<odr::Document> document;
+    if (document_handle != 0) {
+      document = *from_handle<odr::Document>(document_handle);
+    }
+    return static_cast<jint>(decoded(handle).editable_content(document));
+  });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
 Java_app_opendocument_core_DecodedFile_decryptNative(JNIEnv *env, jobject,
                                                      jlong handle,
                                                      jstring password) {

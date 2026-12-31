@@ -123,6 +123,11 @@ ODR_SAME_ENUM(ODREncryptionStateNotEncrypted,
 ODR_SAME_ENUM(ODREncryptionStateEncrypted, odr::EncryptionState::encrypted);
 ODR_SAME_ENUM(ODREncryptionStateDecrypted, odr::EncryptionState::decrypted);
 
+ODR_SAME_ENUM(ODREditableContentNone, odr::EditableContent::none);
+ODR_SAME_ENUM(ODREditableContentText, odr::EditableContent::text);
+ODR_SAME_ENUM(ODREditableContentDocument, odr::EditableContent::document);
+ODR_SAME_ENUM(ODREditableContentMarks, odr::EditableContent::marks);
+
 ODR_SAME_ENUM(ODRDocumentTypeUnknown, odr::DocumentType::unknown);
 ODR_SAME_ENUM(ODRDocumentTypeText, odr::DocumentType::text);
 ODR_SAME_ENUM(ODRDocumentTypePresentation, odr::DocumentType::presentation);
@@ -510,6 +515,26 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
             capabilitiesWithHandle:_handle->capabilities()];
       },
       nil);
+}
+
+- (nullable ODRDocument *)findDocumentWithError:(NSError **)error {
+  return guarded(error, [&]() -> ODRDocument * {
+    std::optional<odr::Document> document = _handle->find_document();
+    return document.has_value()
+               ? [ODRDocument documentWithHandle:*std::move(document)]
+               : nil;
+  });
+}
+
+- (ODREditableContent)editableContentWithDocument:
+    (nullable ODRDocument *)document {
+  return guarded_value(
+      [&] {
+        return static_cast<ODREditableContent>(_handle->editable_content(
+            document != nil ? std::optional<odr::Document>([document handle])
+                            : std::nullopt));
+      },
+      ODREditableContentNone);
 }
 
 - (BOOL)isTextFile {

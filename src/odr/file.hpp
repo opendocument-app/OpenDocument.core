@@ -227,6 +227,14 @@ enum class EncryptionState {
   decrypted,
 };
 
+/// What a user can change in a file so that it can be written back.
+enum class EditableContent {
+  none,
+  text,     ///< the whole text, with @ref TextFile::edit
+  document, ///< with @ref Document::edit
+  marks,    ///< annotations, with @ref PdfFile::annotate
+};
+
 /// Collection of document types.
 enum class DocumentType {
   unknown,
@@ -410,9 +418,19 @@ public:
   /// @brief What can be done with this file.
   ///
   /// Refines @ref capabilities_by_file_type with what is known about this file.
-  /// `edit`/`save`/`encrypt` stay as declared — ask @ref Document::is_editable
-  /// / @ref Document::is_savable for those.
+  /// `edit`/`save`/`encrypt` stay as declared — ask @ref editable_content for
+  /// those.
   [[nodiscard]] FileTypeCapabilities capabilities() const;
+
+  /// The document of a document file, a csv or a markdown file. Nothing for
+  /// any other file, and for a text in an encoding that cannot be decoded.
+  /// Each call decodes it again.
+  /// @throws FileEncryptedError before @ref decrypt.
+  [[nodiscard]] std::optional<Document> find_document() const;
+  /// What can be changed in this file. @p document is what @ref find_document
+  /// gave, so that it is not decoded twice.
+  [[nodiscard]] EditableContent
+  editable_content(const std::optional<Document> &document) const;
 
   [[nodiscard]] bool is_text_file() const;
   [[nodiscard]] bool is_csv_file() const;

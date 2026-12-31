@@ -112,6 +112,11 @@ export class Document {
     return unwrap(this.#core.readPath(this.#handle, path));
   }
 
+  // What can be changed in this file, as an `EditableContent`.
+  editableContent() {
+    return unwrap(this.#core.editableContent(this.#handle));
+  }
+
   // `capabilities()` narrowed to this document.
   isEditable() {
     return unwrap(this.#core.isEditable(this.#handle));

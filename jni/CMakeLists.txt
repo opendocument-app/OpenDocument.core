@@ -88,6 +88,7 @@ add_jar(odr_java
         "java/app/opendocument/core/DrawingLine.java"
         "java/app/opendocument/core/DrawingPath.java"
         "java/app/opendocument/core/DrawingTransform.java"
+        "java/app/opendocument/core/EditableContent.java"
         "java/app/opendocument/core/Element.java"
         "java/app/opendocument/core/ElementType.java"
         "java/app/opendocument/core/EncryptionState.java"

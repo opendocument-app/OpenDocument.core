@@ -107,6 +107,13 @@ TEST(EnumOrdinals, encryption_state) {
   EXPECT_EQ(ordinal(EncryptionState::decrypted), 3);
 }
 
+TEST(EnumOrdinals, editable_content) {
+  EXPECT_EQ(ordinal(EditableContent::none), 0);
+  EXPECT_EQ(ordinal(EditableContent::text), 1);
+  EXPECT_EQ(ordinal(EditableContent::document), 2);
+  EXPECT_EQ(ordinal(EditableContent::marks), 3);
+}
+
 TEST(EnumOrdinals, document_type) {
   EXPECT_EQ(ordinal(DocumentType::unknown), 0);
   EXPECT_EQ(ordinal(DocumentType::text), 1);
