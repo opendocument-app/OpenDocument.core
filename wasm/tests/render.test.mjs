@@ -43,6 +43,34 @@ describe("render", () => {
     }
   });
 
+  it("renders with another config and keeps the edits", () => {
+    const doc = odr.open(minimalOdt("hello"), { editable: true });
+    try {
+      const id = Number(
+        doc.render(0).html.match(/<x-s [^>]*data-odr-id="(\d+)"/)[1],
+      );
+      doc.edit(
+        JSON.stringify({
+          version: 3,
+          ops: [{ op: "setText", id, from: "hello", text: "edited" }],
+        }),
+      );
+
+      const { html } = doc.configure({ editable: false }).render(0);
+      assert.match(html, /edited/);
+      assert.doesNotMatch(html, /<x-s [^>]*data-odr-id/);
+
+      assert.throws(() => doc.configure({ pageRangeBegin: -1 }), OdrError);
+      assert.doesNotMatch(doc.render(0).html, /<x-s [^>]*data-odr-id/);
+      assert.match(
+        doc.configure({ editable: true }).render(0).html,
+        /<x-s [^>]*data-odr-id/,
+      );
+    } finally {
+      doc.close();
+    }
+  });
+
   it("passes pagination options to the rendered view", () => {
     const doc = odr.open(minimalOdt(), {
       textDocumentPagination: true,

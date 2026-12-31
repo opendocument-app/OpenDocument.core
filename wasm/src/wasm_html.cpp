@@ -112,6 +112,16 @@ Session &warm(const Handle handle) {
   return s;
 }
 
+emscripten::val configure(const Handle handle, const emscripten::val &config) {
+  return guarded([&] {
+    Session &s = session(handle);
+    s.config = to_html_config(config);
+    s.service.reset();
+    s.views.clear();
+    return ok();
+  });
+}
+
 emscripten::val list_views(const Handle handle) {
   return guarded([&] {
     const Session &s = warm(handle);
@@ -377,6 +387,7 @@ HtmlConfig wasm::to_html_config(const emscripten::val &value) {
 } // namespace odr
 
 EMSCRIPTEN_BINDINGS(odr_html) {
+  emscripten::function("configure", &odr::wasm::configure);
   emscripten::function("listViews", &odr::wasm::list_views);
   emscripten::function("renderView", &odr::wasm::render_view);
   emscripten::function("readPath", &odr::wasm::read_path);
