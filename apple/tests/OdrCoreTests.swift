@@ -244,7 +244,7 @@ final class HtmlTests: XCTestCase {
   func testAFailedRollbackHasACodeOfItsOwn() throws {
     let document = try DecodedFile.decode(path: try Fixture.odt()).asDocumentFile().document()
     let session = try HtmlTranslator.translate(document: document, config: HtmlConfig()).editSession()
-    let first = try XCTUnwrap(try document.rootElement()?.firstChild)
+    let first = try XCTUnwrap(try document.rootElement().firstChild)
     let table =
       #"{"op":"insertTable","before":\#(first.identifier),"rows":2,"columns":1,"id":"0:1","paragraphs":["0:2","0:3"]}"#
     _ = try session.apply(#"{"version":3,"ops":[\#(table)]}"#)
