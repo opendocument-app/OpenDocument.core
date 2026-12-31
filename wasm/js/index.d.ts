@@ -795,6 +795,10 @@ export declare class Document {
   /** @throws OdrError `WrongPassword` */
   decrypt(password: string): this;
 
+  /** Takes `config` in place of the one given to `open`, for `listViews`,
+   * `render` and `read` from now on. The file is not decoded again, and edits
+   * stay. What `config` does not name has its default, not its earlier value. */
+  configure(config?: HtmlConfig): this;
   listViews(): View[];
   /** With the default `embedImages` and `embedFonts`, `html` is self-contained and can go
    * straight into a `blob:` iframe. */

@@ -95,6 +95,12 @@ export class Document {
     return this;
   }
 
+  // The document stays decoded; what was rendered is discarded.
+  configure(config = {}) {
+    unwrap(this.#core.configure(this.#handle, config));
+    return this;
+  }
+
   listViews() {
     return unwrap(this.#core.listViews(this.#handle));
   }
