@@ -497,6 +497,17 @@
             window.getSelection().anchorNode === byId(ops()[1].paragraphs[0]),
           ops()
         );
+        var told = [];
+        odr.onSelectionChange = function (style) { told.push(style.table === true); };
+        var landed = window.getSelection().anchorNode;
+        [landed, byId(3).firstChild, landed, byId(18).firstChild].forEach(function (node) {
+          caret(node, 0);
+          document.dispatchEvent(new Event("selectionchange"));
+        });
+        check("the host hears whether the caret is in a table, which none on a slide is",
+          told.join() === "true,false,true,false", told);
+        odr.onSelectionChange = null;
+        caret(landed, 0);
         window.getSelection().anchorNode.setAttribute("data-odr-first-line", "1in");
         odr.editing.insertTableRow({});
         check(

@@ -5,11 +5,25 @@ import type {
   InsertTableRequest,
 } from "../../page-api";
 import { isCollapsed, leadsNothing } from "./caret.ts";
+import type { Span } from "./caret.ts";
 import { listOf } from "./lists.ts";
 import { runsOf } from "./model.ts";
 import { deleteCellsAt, tableGrid } from "./tables.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
+
+/// The cell @p at starts in and its table; null outside a table whose rows and
+/// columns can change, as on a slide.
+export function cellAt(at: Span | null) {
+  const cell = at?.start.paragraph?.closest("td") ?? null;
+  const table = cell?.closest("table") ?? null;
+  return cell === null ||
+    table === null ||
+    !table.hasAttribute("data-odr-id") ||
+    table.closest("[data-odr-page]") !== null
+    ? null
+    : { cell, table };
+}
 
 export class TableGestures extends Part<TextEditor> {
   /// A table of @p request `{rows, columns}` (2 by 2) at the caret, as Word
@@ -88,16 +102,10 @@ export class TableGestures extends Part<TextEditor> {
       if (!this.owner.gestures.structureAllowed(detail, "table")) {
         return false;
       }
-      const at = this.owner.caret.rangeOf({});
-      const paragraph = at === null ? null : at.start.paragraph;
-      const cell = paragraph === null ? null : paragraph.closest("td");
-      const table = cell === null ? null : cell.closest("table");
-      let grid =
-        table === null ||
-        !table.hasAttribute("data-odr-id") ||
-        table.closest("[data-odr-page]") !== null
-          ? null
-          : tableGrid(table);
+      const at = cellAt(this.owner.caret.rangeOf({}));
+      const cell = at?.cell;
+      const table = at?.table;
+      let grid = table === undefined ? null : tableGrid(table);
       const limit = rows ? 1000 : 63;
       if (
         grid === null ||

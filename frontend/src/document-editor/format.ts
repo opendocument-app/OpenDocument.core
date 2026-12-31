@@ -14,6 +14,7 @@ import { merged } from "./coalesce.ts";
 import { listLabelOf, listOf, listStartOf } from "./lists.ts";
 import type { LevelLabel } from "./lists.ts";
 import { wordAround } from "./marks.ts";
+import { cellAt } from "./table-gestures.ts";
 import { indentOf } from "./model.ts";
 import { alignments, alignOf, copyKey, setParagraphStyle } from "./styles.ts";
 import type { ParagraphStyle, TextKey, TextStyle } from "./styles.ts";
@@ -400,6 +401,9 @@ export class Format extends Part<TextEditor> {
     const summary: SelectionStyle = this.owner.marks.summaryOf(
       this.owner.marks.coveredRuns(covering),
     );
+    if (cellAt(at) !== null) {
+      summary.table = true;
+    }
     const paragraphs = paragraphsAt(at);
     if (paragraphs !== null) {
       let align = alignOf(paragraphs[0]);
