@@ -281,6 +281,11 @@ export class Passes extends Part<Pagination> {
     }
   }
 
+  // From the attribute, as a pass reports before it queues the next.
+  isBusy(): boolean {
+    return this.root.hasAttribute("aria-busy");
+  }
+
   restartLater(delay: number) {
     if (this.timer) {
       this.timer();
@@ -464,8 +469,14 @@ export class Passes extends Part<Pagination> {
       return;
     }
     this.frame = this.context.frame(() => {
-      this.step();
-      this.busy();
+      try {
+        this.step();
+      } finally {
+        this.busy();
+      }
+      if (!this.isBusy()) {
+        this.owner.tell();
+      }
     });
     this.busy();
   };

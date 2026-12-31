@@ -176,7 +176,8 @@ export interface Odr {
   onChunksLoaded?: (detail: ChunksLoadedDetail) => void;
   /** Called when the hits or the selected one changed. */
   onSearchChange?: (detail: SearchChangeDetail) => void;
-  /** Called as pages are laid out, and when pagination starts or stops. */
+  /** Called as pages are laid out, when that is done for now, and when
+   * pagination starts or stops. */
   onPaginationChange?: (detail: PaginationState) => void;
   /** Called at each slide and step of a show, and when it stops. */
   onPresentationChange?: (detail: PresentationChangeDetail) => void;
@@ -423,6 +424,13 @@ export interface PaginationState {
   enabled: boolean;
   /** Whether pages show now. A search and a print turn them off for a while. */
   active: boolean;
+  /** Whether the text is visible. It is hidden until its first pages fill the
+   * window. */
+  shown: boolean;
+  /** Whether layout work is queued. False once the pages around the reader are
+   * done, also where `complete` stays false, and true again when the reader or
+   * an edit asks for more. */
+  busy: boolean;
   complete: boolean;
   pageCount: number;
   processedBlocks: number;

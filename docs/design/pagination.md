@@ -75,7 +75,7 @@ page API sees pages as they appear.
   so neither the source nor an unfitted page is painted. A pass that throws
   shows it at once; a CSS animation shows it after five seconds without a
   script. `aria-busy="true"` marks queued layout; screenshot tests wait for
-  it to clear.
+  it to clear. `getState()` tells a host both, as `shown` and `busy`.
 - **Fitting.** Automatic fitting in an iframe recalculates as pages appear.
   At the top level, `fit_width_by_view` is needed for the script to manage
   fitting.
