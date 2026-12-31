@@ -63,6 +63,19 @@
       check("#page=2 opens at the second page", odr.getPage() === 1, odr.getPage());
       check("and shows it alone", shown() === "p1", shown());
       check("the count is every page", odr.getPageCount() === 4, odr.getPageCount());
+      ["7", "3:1"].forEach(function (id, i) {
+        var page = document.getElementById("p" + i);
+        page.setAttribute("data-odr-page", id);
+        page.style.cssText = "width:10in;height:5in";
+      });
+      document.body.style.zoom = 0.5;
+      var listed = odr.getPages();
+      document.body.style.zoom = "";
+      check("a list names each page, a hidden one with its size too",
+        listed.length === 4 && listed[0].id === 7 && listed[1].id === "3:1" && listed[2].id === null &&
+          [0, 1].every(function (i) { return listed[i].width === 960 && listed[i].height === 480; }) &&
+          listed[2].width === 300, listed);
+      ["p0", "p1"].forEach(function (id) { document.getElementById(id).removeAttribute("style"); });
       check("opening reports no change", changes.length === 0, changes);
 
       note("switching");
