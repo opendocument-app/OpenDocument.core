@@ -204,6 +204,15 @@ export class EditingMode extends Installed {
           (template) => template.getAttribute("data-odr-name")!,
         ),
 
+      /// The index of the layout a new slide usually has; null where the file
+      /// has none of that kind.
+      usualSlideLayout: () => {
+        const at = this.context
+          .findAll("template.odr-slide-template")
+          .findIndex((template) => template.hasAttribute("data-odr-usual"));
+        return at < 0 ? null : at;
+      },
+
       /// Inserts a slide of the `layout`-th layout (0) at `index`, else after
       /// the selected slide, else last. False where refused.
       insertSlide: (request) =>

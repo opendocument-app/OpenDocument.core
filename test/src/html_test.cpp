@@ -131,6 +131,7 @@ TEST(html, an_editable_presentation_carries_its_edit_templates) {
               6);
     EXPECT_NE(editable.find(R"(data-odr-name="Two Content")"),
               std::string::npos);
+    EXPECT_EQ(occurrences(editable, R"(data-odr-usual="")"), 1);
     EXPECT_EQ(occurrences(editable, R"(class="odr-text-box-template")"), 1);
     // the slide, then one per layout
     EXPECT_EQ(occurrences(editable, R"( data-odr-page=")"), 7);

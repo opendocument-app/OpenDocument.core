@@ -607,9 +607,11 @@ void write_edit_templates(const Document &document, const WritingState &state) {
     return;
   }
   ElementIdentifier box_id = null_element_id;
+  std::optional<std::uint32_t> usual_layout;
   if (const abstract::PresentationView *slides = impl.presentation_view();
       slides != nullptr) {
     box_id = slides->presentation_text_box_layout();
+    usual_layout = slides->presentation_usual_slide_layout();
   } else if (const abstract::DrawingView *pages = impl.drawing_view();
              pages != nullptr) {
     box_id = pages->drawing_text_box_layout();
@@ -637,15 +639,18 @@ void write_edit_templates(const Document &document, const WritingState &state) {
       paragraphs.push_back(
           util::document::first_paragraph_in(child).identifier());
     }
-    out.write_element_begin(
-        "template", HtmlElementOptions()
-                        .set_class("odr-slide-template")
-                        .set_attributes(HtmlAttributesVector{
-                            {"data-odr-layout", std::to_string(layout)},
-                            {"data-odr-name",
-                             xml::escape_attribute(layouts[layout].name())},
-                            {"data-odr-frames", identifiers(frames)},
-                            {"data-odr-paragraphs", identifiers(paragraphs)}}));
+    HtmlAttributesVector attributes{
+        {"data-odr-layout", std::to_string(layout)},
+        {"data-odr-name", xml::escape_attribute(layouts[layout].name())},
+        {"data-odr-frames", identifiers(frames)},
+        {"data-odr-paragraphs", identifiers(paragraphs)}};
+    if (layout == usual_layout) {
+      attributes.emplace_back("data-odr-usual", "");
+    }
+    out.write_element_begin("template",
+                            HtmlElementOptions()
+                                .set_class("odr-slide-template")
+                                .set_attributes(std::move(attributes)));
     translate_slide(layouts[layout], template_state);
     out.write_element_end("template");
   }

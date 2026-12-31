@@ -625,6 +625,9 @@ export interface OdrEditing {
   /** The names of the layouts that `insertSlide` takes by index. Empty where
    * the page inserts no slide. */
   slideLayouts(): string[];
+  /** The index of the layout with a title and a content, which a new slide
+   * usually has, in whatever language it is named. Null where there is none. */
+  usualSlideLayout(): number | null;
   /** The index of the slide that a call without a `page` works on. Null outside
    * a presentation. */
   currentSlide(): number | null;

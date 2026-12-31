@@ -891,6 +891,13 @@ void Document::load_slide_layouts_() {
         name += " (" + std::to_string(count + 1) + ")";
       }
 
+      // [ECMA-376] 19.7.15 `ST_SlideLayoutType`: a title and an object
+      if (!m_usual_slide_layout.has_value() &&
+          std::string_view(style.layout.attribute("type").value()) == "obj") {
+        m_usual_slide_layout =
+            static_cast<std::uint32_t>(m_slide_layouts.size());
+      }
+
       pugi::xml_document &xml = new_xml();
       write_placeholder_slide(xml, style.layout,
                               text_placeholders(style.layout, style.master));
@@ -916,6 +923,10 @@ void Document::load_slide_layouts_() {
 std::vector<ElementIdentifier> Document::slide_layouts() const {
   return std::ranges::to<std::vector<ElementIdentifier>>(
       std::views::keys(m_slide_layouts));
+}
+
+std::optional<std::uint32_t> Document::usual_slide_layout() const {
+  return m_usual_slide_layout;
 }
 
 ElementIdentifier Document::text_box_layout() const {
@@ -1885,6 +1896,10 @@ public:
   [[nodiscard]] std::vector<ElementIdentifier>
   presentation_slide_layouts() const override {
     return m_document->slide_layouts();
+  }
+  [[nodiscard]] std::optional<std::uint32_t>
+  presentation_usual_slide_layout() const override {
+    return m_document->usual_slide_layout();
   }
   [[nodiscard]] ElementIdentifier
   presentation_text_box_layout() const override {

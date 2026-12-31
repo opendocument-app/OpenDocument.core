@@ -155,6 +155,10 @@ void Document::load_layouts_(const pugi::xml_node body) {
                                            width, height);
       pugi::xml_node page = pages.append_child("draw:page");
       write_slide(page, source.name, master, layout, styles);
+      if (source.usual && !m_usual_slide_layout.has_value()) {
+        m_usual_slide_layout =
+            static_cast<std::uint32_t>(m_slide_layouts.size());
+      }
       m_slide_layouts.push_back(
           {.slide = parse_slide_tree(m_element_registry, page),
            .node = source.node,
@@ -176,6 +180,10 @@ void Document::load_layouts_(const pugi::xml_node body) {
 std::vector<ElementIdentifier> Document::slide_layouts() const {
   return std::ranges::to<std::vector<ElementIdentifier>>(
       std::views::transform(m_slide_layouts, &SlideLayout::slide));
+}
+
+std::optional<std::uint32_t> Document::usual_slide_layout() const {
+  return m_usual_slide_layout;
 }
 
 ElementIdentifier Document::text_box_layout() const {
@@ -3106,6 +3114,10 @@ public:
   [[nodiscard]] std::vector<ElementIdentifier>
   presentation_slide_layouts() const override {
     return m_document->slide_layouts();
+  }
+  [[nodiscard]] std::optional<std::uint32_t>
+  presentation_usual_slide_layout() const override {
+    return m_document->usual_slide_layout();
   }
   [[nodiscard]] ElementIdentifier
   presentation_text_box_layout() const override {
