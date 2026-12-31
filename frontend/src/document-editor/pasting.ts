@@ -17,20 +17,18 @@ import type {
 import { followsField, precedesField } from "./edits.ts";
 import { deepestFor, listOf } from "./lists.ts";
 import type { ParagraphList } from "./lists.ts";
+import { fitted, textWidthAt } from "./pictures.ts";
 import type { Picture } from "./pictures.ts";
 import type { ElementStep } from "./steps.ts";
 import { alignOf, copyKey, setParagraphStyle } from "./styles.ts";
 import type { TextKey, TextStyle } from "./styles.ts";
-import { centimetres, hexOf, pixels, storable } from "./values.ts";
+import { hexOf, storable } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
 
 function collapsedAt(caret: Place): Span {
   return { start: caret, end: caret };
 }
-
-// 16cm, for a text that is not laid out itself, as in pages
-const TEXT_WIDTH = 605;
 
 /// Whether the paragraph of @p caret holds something on that side of it.
 function holdsBeside(caret: Place, side: "before" | "after") {
@@ -349,15 +347,7 @@ export class Pasting extends Part<TextEditor> {
 
   /// Puts in @p picture, no wider than the text.
   private writePicture(caret: Place, picture: Picture) {
-    const width = pixels(picture.width, 0);
-    const room =
-      parseFloat(getComputedStyle(caret.paragraph).width) || TEXT_WIDTH;
-    const scale = Math.min(room / width, 1);
-    const fitting: Picture = {
-      ...picture,
-      width: centimetres(width * scale),
-      height: centimetres(pixels(picture.height, 0) * scale),
-    };
+    const fitting = fitted(picture, textWidthAt(caret.paragraph));
     return this.owner.edits.insertAt(collapsedAt(caret), (anchor, where) =>
       this.owner.pictures.insertImage(anchor, where, fitting),
     );

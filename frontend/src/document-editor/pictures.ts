@@ -10,6 +10,7 @@ import {
   refreshLineBox,
 } from "./model.ts";
 import type { ElementStep, Where } from "./steps.ts";
+import { imageSize } from "./image-size.ts";
 import { centimetres, FIXED_LENGTH, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
@@ -43,6 +44,68 @@ function pictureFrame(image: Picture, id: ElementId, style: string) {
   picture.setAttribute("src", `data:${image.type};base64,${image.data}`);
   frame.appendChild(picture);
   return frame;
+}
+
+// 16cm, for a text that is not laid out itself, as in pages
+const TEXT_WIDTH = 605;
+
+/// The width a picture at @p paragraph has, in CSS pixels.
+export function textWidthAt(paragraph: Element) {
+  return parseFloat(getComputedStyle(paragraph).width) || TEXT_WIDTH;
+}
+
+/// @p image no larger than @p width by @p height in CSS pixels, in its
+/// proportions.
+export function fitted(
+  image: Picture,
+  width: number,
+  height = Infinity,
+): Picture {
+  const own = {
+    width: pixels(image.width, 0),
+    height: pixels(image.height, 0),
+  };
+  const scale = Math.min(width / own.width, height / own.height, 1);
+  return {
+    ...image,
+    width: centimetres(own.width * scale),
+    height: centimetres(own.height * scale),
+  };
+}
+
+/// The size @p request states, a side left out in the proportions of the file,
+/// both at 96 pixels to an inch. Null where it states none.
+function sizeOf(request: InsertImageRequest) {
+  const width = request.width ?? null;
+  const height = request.height ?? null;
+  const stated = [width, height].filter((length) => length !== null);
+  if (
+    !stated.every(
+      (length) =>
+        typeof length === "string" &&
+        FIXED_LENGTH.test(length) &&
+        parseFloat(length) > 0,
+    )
+  ) {
+    return null;
+  }
+  if (width !== null && height !== null) {
+    return { width, height };
+  }
+  const own = imageSize(request.data, request.type);
+  if (own === null) {
+    return null;
+  }
+  const scale =
+    width !== null
+      ? pixels(width, 0) / own.width
+      : height !== null
+        ? pixels(height, 0) / own.height
+        : 1;
+  return {
+    width: width ?? centimetres(own.width * scale),
+    height: height ?? centimetres(own.height * scale),
+  };
 }
 
 /// The `insertImage` op of @p image, yet to be placed.
@@ -134,7 +197,8 @@ export class Pictures extends Part<TextEditor> {
   }
 
   /// A picture of @p request `{data, type, width, height}`, `data` base64 and
-  /// the lengths CSS in a fixed unit: in a document of pages, on the
+  /// the lengths CSS in a fixed unit; without either, the size of the file, no
+  /// larger than the page or wider than the text. In a document of pages, on the
   /// `page`-th or `gesturePage`, at `x` and `y` or in its middle; in text, at
   /// the caret, in place of what it covers.
   insertPicture(request: InsertImageRequest) {
@@ -146,22 +210,14 @@ export class Pictures extends Part<TextEditor> {
       typeof request.data === "string" &&
       request.data !== "" &&
       request.data.length <= IMAGE_DATA_LIMIT &&
-      IMAGE_TYPES.includes(request.type) &&
-      [request.width, request.height].every(
-        (length) => typeof length === "string" && FIXED_LENGTH.test(length),
-      ) &&
-      parseFloat(request.width) > 0 &&
-      parseFloat(request.height) > 0;
-    if (!valid) {
+      IMAGE_TYPES.includes(request.type);
+    const size = valid ? sizeOf(request) : null;
+    if (size === null) {
       this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
-    const image: Picture = {
-      data: request.data,
-      type: request.type,
-      width: request.width,
-      height: request.height,
-    };
+    const fits = (request.width ?? request.height ?? null) === null;
+    let image: Picture = { data: request.data, type: request.type, ...size };
 
     const index = request.page ?? null;
     if (index !== null || this.owner.model.pages().length > 0) {
@@ -172,6 +228,14 @@ export class Pictures extends Part<TextEditor> {
       if (page === null || page === undefined) {
         this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
+      }
+      if (fits) {
+        const shown = getComputedStyle(page);
+        image = fitted(
+          image,
+          parseFloat(shown.width),
+          parseFloat(shown.height),
+        );
       }
       // in the middle of the page by default
       const centred = (side: "width" | "height") => {
@@ -199,6 +263,9 @@ export class Pictures extends Part<TextEditor> {
     if (at === null || this.owner.model.outOfScope(at)) {
       this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
       return false;
+    }
+    if (fits) {
+      image = fitted(image, textWidthAt(at.start.paragraph));
     }
     this.owner.state.gesture += 1;
     const caret = this.owner.edits.insertAt(at, (anchor, where) =>
