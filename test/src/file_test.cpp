@@ -592,3 +592,51 @@ TEST(File, atomic_writes_follow_existing_symlinks_and_reject_dangling_ones) {
       FileWriteError);
   EXPECT_TRUE(std::filesystem::is_symlink(link.disk_path().value().path()));
 }
+
+TEST(File, editable_content_is_what_can_be_written_back) {
+  const auto of = [](const DecodedFile &file) {
+    return file.editable_content(file.find_document());
+  };
+  const auto from = [](const std::string &content, const char *name) {
+    return open(File::from_memory(content, name));
+  };
+
+  EXPECT_EQ(of(from("plain", "a.txt")), EditableContent::text);
+  EXPECT_EQ(of(from("{\"a\": 1}", "a.json")), EditableContent::none);
+  EXPECT_EQ(of(open(TestData::test_file_path("odr-public/odt/about.odt"))),
+            EditableContent::document);
+  EXPECT_EQ(of(open(TestData::test_file_path("odr-public/pdf/style-various-1."
+                                             "pdf"))),
+            EditableContent::marks);
+}
+
+TEST(File, a_csv_and_a_markdown_file_have_a_document) {
+  for (const FileType type :
+       {FileType::comma_separated_values, FileType::markdown}) {
+    DecodeOptions options;
+    options.as_file_type = type;
+    const DecodedFile file = open(File::from_memory("a,b\nc,d\n"), options);
+    const std::optional<Document> document = file.find_document();
+
+    ASSERT_TRUE(document.has_value());
+    EXPECT_EQ(file.editable_content(document), EditableContent::document);
+  }
+}
+
+TEST(File, a_text_without_a_document_answers_none) {
+  const DecodedFile file = open(File::from_memory("plain", "a.txt"));
+
+  EXPECT_FALSE(file.find_document().has_value());
+}
+
+TEST(File, a_decrypted_document_can_be_edited) {
+  const std::string path =
+      TestData::test_file_path("odr-public/docx/encrypted.docx");
+  const DecodedFile file = open(path);
+  EXPECT_THROW(std::ignore = file.find_document(), FileEncryptedError);
+
+  const DecodedFile decrypted = file.decrypt(
+      TestData::test_file("odr-public/docx/encrypted.docx").password.value());
+  EXPECT_EQ(decrypted.editable_content(decrypted.find_document()),
+            EditableContent::document);
+}

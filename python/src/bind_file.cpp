@@ -163,6 +163,12 @@ void odr_python::bind_file(py::module_ &m) {
       .value("encrypted", odr::EncryptionState::encrypted)
       .value("decrypted", odr::EncryptionState::decrypted);
 
+  py::enum_<odr::EditableContent>(m, "EditableContent")
+      .value("none", odr::EditableContent::none)
+      .value("text", odr::EditableContent::text)
+      .value("document", odr::EditableContent::document)
+      .value("marks", odr::EditableContent::marks);
+
   py::enum_<odr::DocumentType>(m, "DocumentType")
       .value("unknown", odr::DocumentType::unknown)
       .value("text", odr::DocumentType::text)
@@ -282,6 +288,14 @@ void odr_python::bind_file(py::module_ &m) {
            py::call_guard<py::gil_scoped_release>())
       .def("is_decodable", &odr::DecodedFile::is_decodable)
       .def("capabilities", &odr::DecodedFile::capabilities)
+      .def(
+          "find_document", &odr::DecodedFile::find_document,
+          "The document of a document file, a csv or a markdown file, or None. "
+          "Each call decodes it again.")
+      .def("editable_content", &odr::DecodedFile::editable_content,
+           py::arg("document"),
+           "What can be changed in this file. `document` is what "
+           "`find_document` gave.")
       .def("is_text_file", &odr::DecodedFile::is_text_file)
       .def("is_csv_file", &odr::DecodedFile::is_csv_file)
       .def("is_markdown_file", &odr::DecodedFile::is_markdown_file)

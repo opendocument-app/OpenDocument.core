@@ -277,3 +277,17 @@ def test_image_read_rejects_archive_corruption():
     image = pyodr.open(archive.as_filesystem().open("/image.png")).as_image_file()
     with pytest.raises(RuntimeError, match="stream read failed"):
         image.read()
+
+
+def test_editable_content(odt_path, txt_path, tmp_path):
+    def of(path):
+        file = pyodr.open(str(path))
+        document = file.find_document()
+        return document is not None, file.editable_content(document)
+
+    csv = tmp_path / "table.csv"
+    csv.write_text("a,b\nc,d\n")
+
+    assert of(odt_path) == (True, pyodr.EditableContent.document)
+    assert of(csv) == (True, pyodr.EditableContent.document)
+    assert of(txt_path) == (False, pyodr.EditableContent.text)

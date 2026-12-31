@@ -1,5 +1,6 @@
 #include <odr_wasm.hpp>
 
+#include <odr/document.hpp>
 #include <odr/file.hpp>
 #include <odr/odr.hpp>
 
@@ -9,6 +10,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -128,6 +130,19 @@ emscripten::val file_type(const Handle handle) {
   });
 }
 
+/// `DecodedFile::editable_content` of the session's document.
+emscripten::val editable_content(const Handle handle) {
+  return guarded([&] {
+    Session &s = session(handle);
+    std::optional<Document> document;
+    if (has_document(s) && s.file.is_decodable()) {
+      document = document_of(s);
+    }
+    return ok(emscripten::val(
+        static_cast<std::int32_t>(s.file.editable_content(document))));
+  });
+}
+
 /// Whether this file can take annotations, the counterpart of `isEditable`.
 emscripten::val is_annotatable(const Handle handle) {
   return guarded([&] {
@@ -228,6 +243,7 @@ EMSCRIPTEN_BINDINGS(odr_file) {
   emscripten::function("decrypt", &odr::wasm::decrypt);
   emscripten::function("fileType", &odr::wasm::file_type);
   emscripten::function("fileName", &odr::wasm::file_name);
+  emscripten::function("editableContent", &odr::wasm::editable_content);
   emscripten::function("isAnnotatable", &odr::wasm::is_annotatable);
   emscripten::function("permissions", &odr::wasm::permissions);
   emscripten::function("annotate", &odr::wasm::annotate);

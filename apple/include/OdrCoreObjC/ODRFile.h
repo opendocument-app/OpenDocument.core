@@ -122,6 +122,18 @@ typedef NS_ENUM(NSInteger, ODREncryptionState) {
   ODREncryptionStateDecrypted,
 } NS_SWIFT_NAME(EncryptionState);
 
+/// What a user can change in a file so that it can be written back —
+/// `odr::EditableContent`.
+typedef NS_ENUM(NSInteger, ODREditableContent) {
+  ODREditableContentNone = 0,
+  /// The whole text, with `-[ODRTextFile edit:error:]`.
+  ODREditableContentText,
+  /// With `-[ODRDocument edit:error:]`.
+  ODREditableContentDocument,
+  /// Annotations of a pdf.
+  ODREditableContentMarks,
+} NS_SWIFT_NAME(EditableContent);
+
 /// A text encoding. Only some can be decoded — see
 /// `Odr.isDecodable(textEncoding:)`; the rest can only be named.
 typedef NS_ENUM(NSInteger, ODRTextEncoding) {
@@ -350,6 +362,15 @@ NS_SWIFT_NAME(DecodedFile)
 
 /// What can be done with *this* file. Refines the format-level answer.
 @property(nonatomic, readonly) ODRFileTypeCapabilities *capabilities;
+
+/// The document of a document file, a csv or a markdown file, and `nil` without
+/// an error for any other. Each call decodes it again.
+- (nullable ODRDocument *)findDocumentWithError:(NSError **)error
+    NS_SWIFT_NAME(findDocument()) __attribute__((swift_error(nonnull_error)));
+/// What can be changed in this file.
+/// @param document What `findDocument` gave, so that it is not decoded twice.
+- (ODREditableContent)editableContentWithDocument:
+    (nullable ODRDocument *)document NS_SWIFT_NAME(editableContent(document:));
 
 @property(nonatomic, readonly) BOOL isTextFile;
 /// A csv holds a text file rather than being one, so `isTextFile` is `NO`.

@@ -1250,6 +1250,17 @@ final class TextFileEditTests: XCTestCase {
     try file.save(to: saved)
     XCTAssertEqual(try String(contentsOfFile: saved, encoding: .utf8), "rewritten")
   }
+
+  func testEditableContent() throws {
+    let csv = try DecodedFile.decode(path: write("a,b\nc,d\n", as: "table.csv"))
+    let document = try csv.findDocument()
+    XCTAssertNotNil(document)
+    XCTAssertEqual(csv.editableContent(document: document), .document)
+
+    let text = try DecodedFile.decode(path: write("plain", as: "note.txt"))
+    XCTAssertNil(try text.findDocument())
+    XCTAssertEqual(text.editableContent(document: nil), .text)
+  }
 }
 
 final class PdfAnnotationTests: XCTestCase {

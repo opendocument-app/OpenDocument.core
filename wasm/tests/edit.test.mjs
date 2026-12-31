@@ -108,6 +108,24 @@ describe("edit", () => {
     }
   });
 
+  it("answers what can be changed in a file", () => {
+    const { EditableContent } = odr.enums;
+    const text = (content) => new TextEncoder().encode(content);
+    for (const [bytes, name, expected] of [
+      [minimalOdt(), "a.odt", EditableContent.document],
+      [text("a,b\nc,d\n"), "a.csv", EditableContent.document],
+      [text("plain"), "a.txt", EditableContent.text],
+      [minimalPdf(), "a.pdf", EditableContent.marks],
+    ]) {
+      const doc = odr.open(bytes, { name });
+      try {
+        assert.equal(doc.editableContent(), expected, name);
+      } finally {
+        doc.close();
+      }
+    }
+  });
+
   it("applies a diff and saves the document it renders", () => {
     const doc = odr.open(minimalOdt("hello"), { editable: true });
     try {

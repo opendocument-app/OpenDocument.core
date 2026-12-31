@@ -56,6 +56,12 @@ const pinned = {
   PdfLineCap: { butt: 0, round: 1, projecting_square: 2 },
   PdfLineJoin: { miter: 0, round: 1, bevel: 2 },
   PdfPathSegmentType: { line: 0, cubic: 1 },
+  EditableContent: {
+    none: 0,
+    text: 1,
+    document: 2,
+    marks: 3,
+  },
   EncryptionState: {
     unknown: 0,
     not_encrypted: 1,

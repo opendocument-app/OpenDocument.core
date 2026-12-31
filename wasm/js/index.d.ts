@@ -21,6 +21,7 @@ export interface EnumTables {
   PdfLineCap: Record<string, number>;
   PdfLineJoin: Record<string, number>;
   PdfPathSegmentType: Record<string, number>;
+  EditableContent: Record<string, number>;
   EncryptionState: Record<string, number>;
   LogLevel: Record<string, number>;
 }
@@ -804,6 +805,11 @@ export declare class Document {
   text(): string;
   read(path: string): Content;
 
+  /** What a user can change in this file so that it can be written back, as an
+   * `EditableContent`: `document` or `text` with `edit`, `marks` with
+   * `annotate`. It answers `isEditable`, `isSavable` and `isAnnotatable` in
+   * one. */
+  editableContent(): number;
   /** `capabilities()` narrowed to this document. */
   isEditable(): boolean;
   isSavable(encrypted?: boolean): boolean;

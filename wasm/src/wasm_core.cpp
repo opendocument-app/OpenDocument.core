@@ -174,6 +174,11 @@ emscripten::val enum_tables() {
   result.set("PdfPathSegmentType",
              table(entry("line", PdfPathSegmentType::line),
                    entry("cubic", PdfPathSegmentType::cubic)));
+  result.set("EditableContent",
+             table(entry("none", EditableContent::none),
+                   entry("text", EditableContent::text),
+                   entry("document", EditableContent::document),
+                   entry("marks", EditableContent::marks)));
   result.set("EncryptionState",
              table(entry("unknown", EncryptionState::unknown),
                    entry("not_encrypted", EncryptionState::not_encrypted),
