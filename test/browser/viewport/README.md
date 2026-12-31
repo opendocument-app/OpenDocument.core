@@ -57,6 +57,10 @@ function argument limit, and checks selection and navigation.
 `white-space.html` renames `white-space-collapse` in the stylesheets, so the
 fallback for an engine without it is what renders.
 
+`check-print.cjs` is what a print shows: the document's backgrounds, and
+neither search hits, the marks on a sheet nor a slide show. It needs no
+server.
+
 `links.html` clicks fragment links in a `srcdoc` frame, which must stay on its
 document, and in a page with a URL of its own, which the browser scrolls.
 

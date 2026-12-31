@@ -405,6 +405,16 @@
    width. The ruler collapses rather than `display:none`, which would take the
    cells out of their rows and shift every column left. */
   @media print {
+    --odr-sheet-wash: transparent !important;
+    --odr-sheet-wash-pinned: transparent !important;
+    --odr-sheet-wash-selected: transparent !important;
+    --odr-sheet-focus: transparent !important;
+    --odr-sheet-refused: transparent !important;
+    --odr-sheet-stale: transparent !important;
+    background: none;
+    .odr-sheet-editor {
+      display: none;
+    }
     .odr-sheet-head {
       display: none;
     }

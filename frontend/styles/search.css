@@ -5,4 +5,10 @@
   mark.current {
     background: orange;
   }
+  @media print {
+    mark.highlight {
+      background: none;
+      color: inherit;
+    }
+  }
 }
