@@ -79,7 +79,11 @@
       check("no tool while editing is off", odr.editing.setTool("pen") === false && odr.editing.getTool() === null);
       odr.editing.enable();
       check("a page takes the tools", odr.editing.supports("setTool"));
+      var tools = [];
+      odr.onDrawingToolChange = function (event) { tools.push(event.tool); };
       check("the pen arms", odr.editing.setTool("pen") === true && odr.editing.getTool() === "pen");
+      odr.editing.setTool("pen");
+      check("the host hears of it once", tools.join() === "pen", tools);
       check("a pen it cannot draw with is refused",
         odr.editing.setPen({ color: "red" }) === false && odr.editing.setPen({ width: "0pt" }) === false &&
           odr.editing.setPen({ width: "1585pt" }) === false);
@@ -200,8 +204,8 @@
       odr.onEditChange = undefined;
       odr.editing.setTool("pen");
       odr.editing.disable();
-      check("leaving the mode puts the pen down",
-        odr.editing.getTool() === null &&
+      check("leaving the mode puts the pen down, and says so",
+        odr.editing.getTool() === null && tools[tools.length - 1] === null &&
           !document.body.classList.contains("odr-drawing"));
       odr.editing.enable();
       document.body.setAttribute("data-odr-editing-scope", "paragraph");
