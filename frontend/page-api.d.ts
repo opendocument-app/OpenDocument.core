@@ -73,8 +73,9 @@ export interface Odr {
   /** The number of pages, slides or sheets, 0 in a view without. It grows while
    * a text is being paginated. */
   getPageCount(): number;
-  /** The index of the current page, from 0: the one shown, or the one at the
-   * top of the window where all show. Null without pages. */
+  /** The index of the current page, from 0: the one shown, or where all show,
+   * the one at the top of the window. Once less than half of that one is left,
+   * it is the next. Null without pages. */
   getPage(): number | null;
   /** Goes to a page, counted from 0. False for an index that names none. A page
    * that pagination has not reached answers true and is shown once it is

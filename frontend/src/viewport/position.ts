@@ -193,7 +193,7 @@ export class Position extends Part<Viewport> {
       }
       let page = this.owner.single
         ? this.owner.pages.currentPage
-        : this.owner.turns.readPage();
+        : (this.owner.turns.heldPage() ?? this.owner.pages.topPage());
       if (page === null && this.owner.pageList.length > 0) {
         page = this.owner.pageList[this.owner.pageList.length - 1];
       }

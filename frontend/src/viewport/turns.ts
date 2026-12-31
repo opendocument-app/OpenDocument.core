@@ -129,13 +129,18 @@ export class Turns extends Part<Viewport> {
     this.owner.chunks.showChunk(element);
   }
 
-  // The current page under `continuous`: while the place turned to is held,
-  // that page, whatever the browser scrolls to in between.
-  readPage(): Element | null {
+  // The page turned to while its place is held, whatever the browser scrolls
+  // to in between; else null.
+  heldPage(): Element | null {
     return this.owner.hold.restoring &&
       this.owner.hold.held?.element === this.pages.currentPage
       ? this.pages.currentPage
-      : this.pages.topPage();
+      : null;
+  }
+
+  // The current page under `continuous`.
+  readPage(): Element | null {
+    return this.heldPage() ?? this.pages.readPage();
   }
 
   private readonly track = () => {
@@ -335,7 +340,7 @@ export class Turns extends Part<Viewport> {
   start() {
     this.api.getPageCount = () => this.pageList.length;
 
-    // The shown page under `single`, the one at the top of the viewport under
+    // The shown page under `single`, the one the reader is on under
     // `continuous`; null without pages.
     this.api.getPage = () => {
       const page = this.single ? this.pages.currentPage : this.readPage();
