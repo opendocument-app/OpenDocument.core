@@ -157,6 +157,10 @@ export class TextEditor extends Installed {
       shiftIndent: this.format.shiftIndent,
       strokes: this.strokes.calls,
       supports: (gesture) => {
+        // hosts tell a sheet by these
+        if (/^(insert|delete)(Rows|Columns)$/.test(gesture)) {
+          return false;
+        }
         if (gesture === "shiftIndent") {
           return (
             this.model.offers("data-odr-formats", "indent") ||
@@ -229,6 +233,17 @@ export class TextEditor extends Installed {
           return this.pictures.insertPicture(request || {});
         });
       },
+      // the names a sheet has for them
+      insertRows: (where) =>
+        this.tableGestures.tableGesture(true, true, {
+          after: where === "below",
+        }),
+      deleteRows: () => this.tableGestures.tableGesture(true, false, {}),
+      insertColumns: (where) =>
+        this.tableGestures.tableGesture(false, true, {
+          after: where === "right",
+        }),
+      deleteColumns: () => this.tableGestures.tableGesture(false, false, {}),
       insertComment: (request) => {
         this.composition.finishComposition();
         return this.model.withView(() => {

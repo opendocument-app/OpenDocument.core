@@ -530,15 +530,17 @@ export interface OdrEditing {
   setSheetOptions?(options: Partial<SheetOptions> | null): void;
   /** Only in an editable spreadsheet. */
   getSheetOptions?(): SheetOptions;
-  /** Inserts as many rows as are selected, above them when unstated. Only in a
-   * spreadsheet. */
+  /** Inserts as many rows as are selected in a sheet, above them when unstated.
+   * In a table of a text, one row at the caret, as `insertTableRow` does. For
+   * this call and the next three, `supports` is true in a spreadsheet alone. */
   insertRows(where?: "above" | "below"): boolean;
-  /** Removes the selected rows. Only in a spreadsheet. */
+  /** Removes the selected rows of a sheet, or as `removeTableRow` does. */
   deleteRows(): boolean;
-  /** Inserts as many columns as are selected, left of them when unstated. Only
-   * in a spreadsheet. */
+  /** Inserts as many columns as are selected in a sheet, left of them when
+   * unstated. In a table of a text, one column at the caret. */
   insertColumns(where?: "left" | "right"): boolean;
-  /** Removes the selected columns. Only in a spreadsheet. */
+  /** Removes the selected columns of a sheet, or as `removeTableColumn`
+   * does. */
   deleteColumns(): boolean;
   /** The names of all sheets, in order. Empty where the page does not hold the
    * whole workbook, or is not editable. */
