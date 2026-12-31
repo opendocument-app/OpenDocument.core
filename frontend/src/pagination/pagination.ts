@@ -159,6 +159,8 @@ export class Pagination extends Installed {
   readonly state = (): PaginationState => ({
     enabled: this.options.enabled,
     active: this.flow.active,
+    shown: !this.flow.opening,
+    busy: this.passes.isBusy(),
     complete: this.flow.active && this.flow.index === this.flow.queue.length,
     pageCount: this.flow.pages.length,
     processedBlocks: this.flow.index,
@@ -167,12 +169,16 @@ export class Pagination extends Installed {
   });
 
   report() {
-    const detail = this.state();
-    this.context.dispatch("odr-pagination-change", detail);
+    this.context.dispatch("odr-pagination-change", this.state());
     if (this.flow.opening && !this.flow.active) {
       this.reveal();
     }
-    this.context.emit("onPaginationChange", detail);
+    this.tell();
+  }
+
+  /// Tells the host the state, where nothing changed for the page itself.
+  tell() {
+    this.context.emit("onPaginationChange", this.state());
   }
 
   private reveal() {

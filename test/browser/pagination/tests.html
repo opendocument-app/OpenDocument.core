@@ -105,10 +105,18 @@
       check(!w.odr.getCapabilities().pages, "an unpaginated text offers no pages");
       var paginated = d.querySelector("[data-odr-pagination]");
       check(!paginated.hasAttribute("aria-busy"), "disabled is never busy");
+      check(
+        api.getState().shown && !api.getState().busy,
+        "the state of a disabled one is shown and not busy",
+      );
+      var told = [];
+      w.odr.onPaginationChange = function (state) {
+        told.push(state);
+      };
       api.setOptions({ enabled: true, animate: false });
       check(
-        paginated.getAttribute("aria-busy") === "true",
-        "queued layout marks the root aria-busy",
+        paginated.getAttribute("aria-busy") === "true" && api.getState().busy,
+        "queued layout marks the root aria-busy and the state busy",
       );
       await until(function () {
         return api.getState().pageCount >= 4;
@@ -129,6 +137,18 @@
         !paginated.hasAttribute("aria-busy"),
         "idle beyond the viewport clears aria-busy",
       );
+      var last = told[told.length - 1];
+      check(
+        !partial.busy && last.shown && !last.busy && !last.complete,
+        "the host is told that layout is done for now",
+      );
+      check(
+        told.filter(function (state) {
+          return !state.busy;
+        }).length === 1,
+        "and only once",
+      );
+      w.odr.onPaginationChange = null;
       check(
         w.odr.getPageCount() === partial.pageCount,
         "viewport sees newly generated pages",

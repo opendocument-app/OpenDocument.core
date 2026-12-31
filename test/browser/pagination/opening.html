@@ -36,7 +36,7 @@
         '<!doctype html><base href="' +
         location.href +
         '"><link rel="stylesheet" href="document.css">' +
-        "<script>window.onerror=function(){window.thrown=true};" +
+        "<script>window.onerror=function(){window.thrown=true};window.seen=[];window.odr={onPaginationChange:function(s){seen.push(s)}};" +
         faults[fault] +
         "<\/script>" +
         '<body><div data-odr-pagination="true">' +
@@ -53,6 +53,10 @@
     function visible(frame) {
       var root = frame.contentDocument.querySelector("[data-odr-pagination]");
       return root !== null && getComputedStyle(root).visibility === "visible";
+    }
+    function agrees(frame) {
+      var state = frame.contentWindow.odr.pagination.getState();
+      return state.shown === visible(frame) && !state.busy;
     }
     try {
       var frames = {};
@@ -72,6 +76,16 @@
       check(
         frames.step.contentWindow.thrown === true && visible(frames.step),
         "a first pass that throws as it lays out shows the document",
+      );
+      check(
+        frames.none.contentWindow.seen.some(function (state) {
+          return !state.shown && state.busy;
+        }) && agrees(frames.none),
+        "the state is not shown and busy until then, and settles",
+      );
+      check(
+        agrees(frames.start) && agrees(frames.step),
+        "the state of one that throws is shown and not busy",
       );
     } catch (error) {
       check(false, "harness: " + error.message);
