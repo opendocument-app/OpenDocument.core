@@ -8,6 +8,7 @@
 #include <optional>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -77,6 +78,8 @@ public:
   /// @throws std::invalid_argument for an envelope or an op it refuses, which
   /// leaves the document as it was; EditRollbackFailed where that failed.
   nlohmann::json apply(const nlohmann::json &envelope);
+  /// `Document::edit_fitting`.
+  std::vector<RefusedEdit> apply_fitting(const nlohmann::json &envelope);
 
 private:
   Document m_document;

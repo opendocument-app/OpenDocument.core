@@ -1173,11 +1173,9 @@ nlohmann::json list_level_json(const ListLevel &level) {
 
 } // namespace
 
-EditReplay::EditReplay(Document document,
-                       std::shared_ptr<abstract::CreatedNames> created)
-    : m_document{std::move(document)}, m_created{std::move(created)} {}
+namespace {
 
-nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
+void check_envelope(const nlohmann::json &envelope) {
   if (!envelope.is_object() ||
       envelope.value("version", nlohmann::json{}) != 3) {
     throw std::invalid_argument("unsupported edit version");
@@ -1185,6 +1183,22 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
   if (!envelope.contains("ops") || !envelope.at("ops").is_array()) {
     throw std::invalid_argument("edit operations must be an array");
   }
+}
+
+/// Whether the ops after @p name mean the same without it: it sets something
+/// in place, where any other moves or names what they edit.
+bool stands_alone(const std::string_view name) {
+  return name.starts_with("set") && name != "setText";
+}
+
+} // namespace
+
+EditReplay::EditReplay(Document document,
+                       std::shared_ptr<abstract::CreatedNames> created)
+    : m_document{std::move(document)}, m_created{std::move(created)} {}
+
+nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
+  check_envelope(envelope);
 
   Replay replay(m_document, *m_created, m_merged_lists);
   std::vector<nlohmann::json> inverses;
@@ -1243,6 +1257,35 @@ nlohmann::json EditReplay::apply(const nlohmann::json &envelope) {
     }
   }
   return {{"ids", std::move(ids)}, {"inverse", std::move(inverse)}};
+}
+
+std::vector<RefusedEdit>
+EditReplay::apply_fitting(const nlohmann::json &envelope) {
+  check_envelope(envelope);
+
+  Replay replay(m_document, *m_created, m_merged_lists);
+  std::vector<RefusedEdit> refused;
+  bool stopped = false;
+  std::uint32_t index = 0;
+  for (const nlohmann::json &op : envelope.at("ops")) {
+    std::string name;
+    if (op.is_object() && op.contains("op") && op.at("op").is_string()) {
+      name = op.at("op").get<std::string>();
+    }
+    if (stopped) {
+      refused.emplace_back(index, std::move(name),
+                           "it follows an operation that was refused");
+    } else {
+      try {
+        std::ignore = replay.apply(op);
+      } catch (const std::exception &error) {
+        stopped = !stands_alone(name);
+        refused.emplace_back(index, std::move(name), error.what());
+      }
+    }
+    ++index;
+  }
+  return refused;
 }
 
 } // namespace odr::internal

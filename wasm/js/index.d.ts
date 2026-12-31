@@ -230,6 +230,16 @@ export interface EditResult {
   inverse: object[] | null;
 }
 
+/** An operation that `Document.editFitting` left out. */
+export interface RefusedEdit {
+  /** Its place among the operations. */
+  index: number;
+  /** Its name, such as `setCell`; empty where it states none. */
+  op: string;
+  /** Why, in English, for a log. */
+  message: string;
+}
+
 /** What `Document.insertTextBox` made. */
 export interface InsertedTextBox {
   id: number;
@@ -807,6 +817,12 @@ export declare class Document {
    * text file takes its `setContent` envelope, and the next render shows it.
    * @throws OdrError `NoDocumentFile` for a file that is neither */
   edit(diff: string): this;
+  /** Applies what it can of a diff that `edit` refuses, and answers the
+   * operations it left out. It skips a refused operation that only sets a
+   * property or a cell, and leaves out all that follow any other. A plain text
+   * file takes its one operation or throws, as in `edit`.
+   * @throws OdrError for what is no version-3 envelope */
+  editFitting(diff: string): RefusedEdit[];
   /** Applies one transaction a connected page submitted
    * (`odr.editing.connect`), rolling back reversible edits on failure.
    * A failed rollback invalidates the session; reload the document.

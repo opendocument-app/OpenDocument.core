@@ -33,6 +33,36 @@ jobject make_list_level(JNIEnv *env, const odr::ListLevel &level) {
       checked_integer<jint>(level.start()));
 }
 
+jobjectArray make_refused_edits(JNIEnv *env,
+                                const std::vector<odr::RefusedEdit> &edits) {
+  jclass cls = env->FindClass("app/opendocument/core/RefusedEdit");
+  if (cls == nullptr) {
+    return nullptr;
+  }
+  jobjectArray result =
+      env->NewObjectArray(checked_integer<jsize>(edits.size()), cls, nullptr);
+  env->DeleteLocalRef(cls);
+  if (result == nullptr) {
+    return nullptr;
+  }
+  for (std::size_t i = 0; i < edits.size(); ++i) {
+    jstring op = to_jstring(env, edits[i].op());
+    jstring message = to_jstring(env, edits[i].message());
+    jobject edit = odr_jni::new_object(
+        env, "app/opendocument/core/RefusedEdit",
+        "(ILjava/lang/String;Ljava/lang/String;)V",
+        checked_integer<jint>(edits[i].index()), op, message);
+    if (edit == nullptr) {
+      return nullptr;
+    }
+    env->SetObjectArrayElement(result, checked_integer<jsize>(i), edit);
+    env->DeleteLocalRef(edit);
+    env->DeleteLocalRef(message);
+    env->DeleteLocalRef(op);
+  }
+  return result;
+}
+
 jobjectArray make_list_levels(JNIEnv *env,
                               const std::vector<odr::ListLevel> &levels) {
   jclass cls = env->FindClass("app/opendocument/core/ListLevel");
@@ -138,6 +168,17 @@ Java_app_opendocument_core_Document_editNative(JNIEnv *env, jobject,
                                                jlong handle, jstring diff) {
   guarded(env, [&] {
     from_handle<odr::Document>(handle)->edit(to_string(env, diff));
+  });
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_app_opendocument_core_Document_editFittingNative(JNIEnv *env, jobject,
+                                                      jlong handle,
+                                                      jstring operations) {
+  return guarded(env, [&] {
+    return make_refused_edits(env,
+                              from_handle<odr::Document>(handle)->edit_fitting(
+                                  to_string(env, operations)));
   });
 }
 

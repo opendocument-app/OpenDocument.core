@@ -1117,3 +1117,28 @@ def test_a_comment_reads_as_an_annotation(tmp_path):
     assert added.author() == "Bo"
     with pytest.raises(ValueError):
         document.append_annotation(paragraph.as_paragraph(), "", "", "a\nb")
+
+
+def test_edit_fitting_answers_what_it_left_out():
+    document = pyodr.create_document(pyodr.FileType.opendocument_spreadsheet)
+
+    def write(column, kind):
+        return {
+            "op": "setCell",
+            "sheet": 0,
+            "column": column,
+            "row": 0,
+            "from": {"type": "empty"},
+            "value": {"type": kind, "text": "written"},
+        }
+
+    ops = [
+        write(0, "picture"),
+        write(1, "string"),
+    ]
+    refused = document.edit_fitting(json.dumps({"version": 3, "ops": ops}))
+
+    assert [(edit.index(), edit.op()) for edit in refused] == [(0, "setCell")]
+    assert refused[0].message()
+    sheet = document.root_element().first_child().as_sheet()
+    assert walk_text(sheet.cell(1, 0)) == ["written"]

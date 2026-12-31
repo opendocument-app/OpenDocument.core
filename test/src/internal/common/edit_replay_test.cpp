@@ -14,6 +14,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using namespace odr;
@@ -306,6 +307,34 @@ TEST(EditReplay, a_refusal_takes_back_every_op_before_it) {
                std::invalid_argument);
 }
 
+TEST(EditReplay, fitting_stops_at_any_other_refusal) {
+  const Document document = text_document();
+  const auto insert = [&](const std::uint32_t offset) {
+    return nlohmann::json{{"op", "insertText"},
+                          {"id", run_id(document, 0, 0)},
+                          {"offset", offset},
+                          {"text", "x"}};
+  };
+
+  const std::vector<RefusedEdit> refused = document.edit_fitting(
+      envelope({insert(0), insert(99), insert(0), 5}).dump());
+
+  ASSERT_EQ(refused.size(), 3);
+  EXPECT_EQ(refused[0].index(), 1);
+  EXPECT_EQ(refused[1].index(), 2);
+  EXPECT_EQ(refused[2].op(), "");
+  EXPECT_EQ(texts(document), (std::vector<std::string>{"xone two", "three"}));
+}
+
+TEST(EditReplay, fitting_refuses_what_is_no_envelope) {
+  const Document document = text_document();
+  for (const char *operations : {"", "[]", R"({"version":2,"ops":[]})"}) {
+    EXPECT_THROW(std::ignore = document.edit_fitting(operations),
+                 std::invalid_argument);
+  }
+  EXPECT_TRUE(document.edit_fitting(R"({"version":3,"ops":[]})").empty());
+}
+
 TEST(EditReplay, a_split_into_a_removed_paragraph_brings_it_back) {
   const Document document = text_document();
   const ElementIdentifier first = paragraph_id(document, 0);
@@ -418,6 +447,30 @@ TEST(EditReplay, a_cell_write_takes_back_through_its_from) {
 
   replay.apply(envelope(result.at("inverse")));
   EXPECT_EQ(cell_text(document, 0, 1, 2), "");
+}
+
+TEST(EditReplay, fitting_skips_a_refused_set_and_goes_on) {
+  const Document document = one_sheet();
+  const auto cell = [](const std::uint32_t column, const std::string &type) {
+    return nlohmann::json{{"op", "setCell"},
+                          {"sheet", 0},
+                          {"column", column},
+                          {"row", 2},
+                          {"from", {{"type", "empty"}}},
+                          {"value", {{"type", type}, {"text", "x"}}}};
+  };
+  const std::string operations =
+      envelope({cell(1, "string"), cell(2, "picture"), cell(3, "string")})
+          .dump();
+
+  const std::vector<RefusedEdit> refused = document.edit_fitting(operations);
+
+  ASSERT_EQ(refused.size(), 1);
+  EXPECT_EQ(refused[0].index(), 1);
+  EXPECT_EQ(refused[0].op(), "setCell");
+  EXPECT_FALSE(refused[0].message().empty());
+  EXPECT_EQ(cell_text(document, 0, 1, 2), "x");
+  EXPECT_EQ(cell_text(document, 0, 3, 2), "x");
 }
 
 TEST(EditReplay, a_removed_sheet_comes_back) {

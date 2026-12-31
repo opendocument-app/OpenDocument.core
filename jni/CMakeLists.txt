@@ -110,6 +110,7 @@ add_jar(odr_java
         "java/app/opendocument/core/MarkdownFile.java"
         "java/app/opendocument/core/Presentation.java"
         "java/app/opendocument/core/Recalculation.java"
+        "java/app/opendocument/core/RefusedEdit.java"
         "java/app/opendocument/core/SourceLocation.java"
         "java/app/opendocument/core/Frame.java"
         "java/app/opendocument/core/GradientFill.java"

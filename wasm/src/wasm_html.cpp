@@ -202,6 +202,29 @@ emscripten::val read_path(const Handle handle, const std::string &path) {
   });
 }
 
+/// `[{index, op, message}]`, the operations left out.
+emscripten::val edit_fitting(const Handle handle, const std::string &diff) {
+  return guarded([&] {
+    Session &s = session(handle);
+    emscripten::val refused = emscripten::val::array();
+    if (s.file.is_text_file()) {
+      s.file.as_text_file().edit(diff, s.logger);
+    } else {
+      for (const RefusedEdit &edit : document_of(s).edit_fitting(diff)) {
+        emscripten::val entry = emscripten::val::object();
+        entry.set("index", edit.index());
+        entry.set("op", edit.op());
+        entry.set("message", edit.message());
+        refused.call<void>("push", entry);
+      }
+    }
+    // an envelope may add a sheet or a slide, which is a new view
+    s.service.reset();
+    s.views.clear();
+    return ok(refused);
+  });
+}
+
 /// Applies what the rendered page's `odr.generateDiff()` collected.
 emscripten::val edit(const Handle handle, const std::string &diff) {
   return guarded([&] {
@@ -381,6 +404,7 @@ EMSCRIPTEN_BINDINGS(odr_html) {
   emscripten::function("renderView", &odr::wasm::render_view);
   emscripten::function("readPath", &odr::wasm::read_path);
   emscripten::function("edit", &odr::wasm::edit);
+  emscripten::function("editFitting", &odr::wasm::edit_fitting);
   emscripten::function("applyTransaction", &odr::wasm::apply_transaction);
   emscripten::function("editRevision", &odr::wasm::edit_revision);
 }

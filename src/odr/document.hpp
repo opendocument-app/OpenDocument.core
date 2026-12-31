@@ -6,6 +6,7 @@
 
 #include <odr/sheet_position.hpp>
 
+#include <cstdint>
 #include <iosfwd>
 #include <memory>
 #include <optional>
@@ -40,6 +41,26 @@ class Spreadsheet;
 class Table;
 class Text;
 class TextDocument;
+
+/// An operation that @ref Document::edit_fitting left out.
+class RefusedEdit final {
+public:
+  RefusedEdit() noexcept = default;
+  RefusedEdit(std::uint32_t index, std::string op,
+              std::string message) noexcept;
+
+  /// Its place among the operations.
+  [[nodiscard]] std::uint32_t index() const noexcept;
+  /// Its name, such as `setCell`; empty where it states none.
+  [[nodiscard]] const std::string &op() const noexcept;
+  /// Why, in English, for a log.
+  [[nodiscard]] const std::string &message() const noexcept;
+
+private:
+  std::uint32_t m_index{0};
+  std::string m_op;
+  std::string m_message;
+};
 
 /// What @ref Spreadsheet::recalculate did. Each list is sorted by sheet, then
 /// in reading order.
@@ -116,6 +137,14 @@ public:
   /// the edits before the refusal could not be taken back.
   void edit(std::string_view operations,
             const Logger &logger = Logger::null()) const;
+  /// Applies what it can of an envelope that @ref edit refuses, so that one
+  /// bad operation does not cost all of them. It skips a refused operation
+  /// that only sets a property or a cell, as `setCell` does. After any other,
+  /// what follows could land in the wrong place, so it leaves out the rest.
+  /// Answers what it left out; empty where all of it applied.
+  /// @throws std::invalid_argument for what is no version-3 envelope.
+  [[nodiscard]] std::vector<RefusedEdit>
+  edit_fitting(std::string_view operations) const;
 
   [[nodiscard]] Element root_element() const;
 

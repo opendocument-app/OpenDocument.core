@@ -174,6 +174,18 @@ void Document::edit(const std::string_view operations,
       .apply(nlohmann::json::parse(operations));
 }
 
+std::vector<RefusedEdit>
+Document::edit_fitting(const std::string_view operations) const {
+  nlohmann::json envelope;
+  try {
+    envelope = nlohmann::json::parse(operations);
+  } catch (const nlohmann::json::exception &error) {
+    throw std::invalid_argument(error.what());
+  }
+  return internal::EditReplay(*this, m_impl->created_names())
+      .apply_fitting(envelope);
+}
+
 Element Document::root_element() const {
   return {m_impl->element_view(), m_impl->element_editor(),
           m_impl->root_element()};
@@ -946,6 +958,16 @@ std::vector<SheetPosition> Document::unresolved_formulas() const {
 Recalculation Document::recalculate() const {
   return Spreadsheet(*this).recalculate();
 }
+
+RefusedEdit::RefusedEdit(const std::uint32_t index, std::string op,
+                         std::string message) noexcept
+    : m_index{index}, m_op{std::move(op)}, m_message{std::move(message)} {}
+
+std::uint32_t RefusedEdit::index() const noexcept { return m_index; }
+
+const std::string &RefusedEdit::op() const noexcept { return m_op; }
+
+const std::string &RefusedEdit::message() const noexcept { return m_message; }
 
 Recalculation::Recalculation(std::vector<SheetPosition> changed,
                              std::vector<SheetPosition> circular,
