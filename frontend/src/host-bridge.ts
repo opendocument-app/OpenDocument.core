@@ -145,6 +145,7 @@ const calls: Call[] = [
   "editing.moveSheet",
   "editing.slideLayouts",
   "editing.currentSlide",
+  "editing.hasCaret",
   "editing.insertSlide",
   "editing.removeSlide",
   "editing.moveSlide",

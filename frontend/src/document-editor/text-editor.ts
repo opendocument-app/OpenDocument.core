@@ -206,6 +206,7 @@ export class TextEditor extends Installed {
       removeSlide: this.slides.removeSlide,
       moveSlide: this.slides.moveSlide,
       currentSlide: this.slides.currentSlide,
+      hasCaret: () => this.caret.insertRange() !== null,
       removeTable: this.tableGestures.removeTable,
       insertTable: (request) => {
         this.composition.finishComposition();

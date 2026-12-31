@@ -291,6 +291,7 @@ export interface Editor extends Gestures {
   precedes?(points: [Point, Point]): boolean;
   resolveSelection?(selection: EditSelection): ShownSelection | null;
   currentSlide?(): number | null;
+  hasCaret?(): boolean;
   strokes?: Strokes;
 }
 

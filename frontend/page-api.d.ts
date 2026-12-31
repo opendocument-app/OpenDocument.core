@@ -562,12 +562,17 @@ export interface OdrEditing {
    * goes in the middle. */
   insertTextBox(request?: InsertTextBoxRequest | null): boolean;
 
+  /** Whether `insertTable`, `insertComment`, `paste` and in a text
+   * `insertImage` have a place to go to: the selection, or the last caret where
+   * a control of the host took the selection away. Only in a document that is
+   * no spreadsheet, and only while editing. */
+  hasCaret(): boolean;
   /** Puts the content of a clipboard in place of the selection, as a paste
    * does. Without `html` it is text alone. Only in a document that is no
    * spreadsheet. */
   paste(request: PasteRequest): boolean;
   /** Inserts a picture, on a slide or a drawing page, or in a text at the
-   * caret. */
+   * caret, see `hasCaret`. */
   insertImage(request: InsertImageRequest): boolean;
   /** Arms a drawing tool, or none with null. Another name throws. */
   setTool(tool?: DrawingTool | null): boolean;

@@ -92,7 +92,7 @@ export class Pasting extends Part<TextEditor> {
     return this.owner.model.withView(() => {
       this.owner.composition.recordWritten();
       this.owner.state.gesture += 1;
-      const at = this.owner.caret.rangeOf({});
+      const at = this.owner.caret.insertRange();
       let refused: EditRefusedReason | null;
       if (!this.api.editing.isEnabled()) {
         refused = "readOnly";

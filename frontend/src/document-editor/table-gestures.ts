@@ -41,7 +41,7 @@ export class TableGestures extends Part<TextEditor> {
       [rows, 1000],
       [columns, 63],
     ];
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.insertRange();
     const paragraph = at === null ? null : at.start.paragraph;
     if (
       !counts.every(
