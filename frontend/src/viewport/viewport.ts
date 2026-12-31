@@ -2,6 +2,7 @@
 // reader is at in it.
 
 import { Installed } from "../lifecycle.ts";
+import { Activity } from "./activity.ts";
 import { Zoom } from "./zoom.ts";
 import { ColorScheme } from "./color-scheme.ts";
 import { ChunkCalls } from "./chunk-calls.ts";
@@ -34,6 +35,7 @@ export class Viewport extends Installed {
 
   // An image view, whose picture stands in the middle as a page alone does.
   readonly picture = this.body.classList.contains("odr-picture");
+  readonly activity = new Activity(this);
   readonly zoom = new Zoom(this);
   readonly colorScheme = new ColorScheme(this);
   readonly chunkCalls = new ChunkCalls(this);
@@ -58,6 +60,7 @@ export class Viewport extends Installed {
   }
 
   start() {
+    this.activity.start();
     this.zoom.start();
     this.colorScheme.start();
     this.chunkCalls.start();

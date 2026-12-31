@@ -43,6 +43,9 @@ export interface Odr {
   /** Tells what this page offers, so a host can hide the controls it has no use
    * for. {@link Odr.onReady} hands over the same. */
   getCapabilities(): PageCapabilities;
+  /** Tells what the user is in the middle of. A host asks before it renders
+   * anew, or before a swipe turns the page. */
+  getActivity(): PageActivity;
 
   /** The zoom applied. 1 is actual size, without the browser's own zoom. */
   getZoom(): number;
@@ -186,6 +189,18 @@ export interface Odr {
   /** Called when the page can no longer record or stream the edits. `code` is
    * an `ErrorCode`, and `message` is English, for a log. */
   onError?: (code: number, message: string) => void;
+}
+
+/** What {@link Odr.getActivity} answers. */
+export interface PageActivity {
+  /** A word is being composed, as on a phone's keyboard, and not yet
+   * written. */
+  composing: boolean;
+  /** A button, a finger or the pen is held down. */
+  pressed: boolean;
+  /** Whether a swipe is free to turn the page: no text is selected or being
+   * composed, no drawing or annotation tool is armed, and no show runs. */
+  swipeable: boolean;
 }
 
 /** What {@link Odr.getCapabilities} answers. */
