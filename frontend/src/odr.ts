@@ -594,9 +594,19 @@ export interface PageEvents {
   "odr-sheet-select": CustomEvent<null>;
 }
 
+/// What WebKit sends for the pinch of a trackpad.
+export interface PinchEvent extends MouseEvent {
+  scale: number;
+}
+
+interface PinchEvents {
+  gesturestart: PinchEvent;
+  gesturechange: PinchEvent;
+}
+
 declare global {
   interface DocumentEventMap extends PageEvents {}
-  interface HTMLElementEventMap extends PageEvents {}
+  interface HTMLElementEventMap extends PageEvents, PinchEvents {}
 
   interface Window {
     /// Every bundle carries `lifecycle.ts`; the first one's is the page's.
