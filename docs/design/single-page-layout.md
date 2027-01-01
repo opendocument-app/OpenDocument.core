@@ -53,8 +53,9 @@ layouts, so a host builds its own controls.
 - The index is 0-based and is the position among the `.odr-page` elements.
   It equals a pdf page's `data-odr-page` and a sheet's `data-odr-sheet`,
   but not a slide's `data-odr-page`, which is an element id.
-- In `continuous`, the current page is the one at the top of the viewport, or
+- In `continuous`, the current page is the one at the top of the screen, or
   the next once less than half of the top one shows, as pdf viewers report it.
+  Under a pinch zoom, that is the part of the window zoomed in on.
   An edit of "the current slide" then never takes one that is all but scrolled
   away. `getPosition()` still counts from the top page.
 - In `single`, arrows, PageUp/PageDown and Home/End turn pages unless the

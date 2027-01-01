@@ -61,6 +61,9 @@ fallback for an engine without it is what renders.
 neither search hits, the marks on a sheet nor a slide show. It needs no
 server.
 
+`check-pinch.cjs` pinches over the DevTools protocol, which only chromium has:
+the current page and the slide of an edit are the ones zoomed in on.
+
 `links.html` clicks fragment links in a `srcdoc` frame, which must stay on its
 document, and in a page with a URL of its own, which the browser scrolls.
 
