@@ -6,10 +6,10 @@ import type { Note } from "./comments.ts";
 import type { Box } from "./frames.ts";
 import { paragraphAfter } from "./model.ts";
 import type { Picture } from "./pictures.ts";
-import type { Step } from "./steps.ts";
+import type { Side, Step, Where } from "./steps.ts";
 import { setParagraphStyle } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 function attached(element: HTMLElement) {
   if (element.parentNode === null) {
@@ -18,7 +18,7 @@ function attached(element: HTMLElement) {
   return element;
 }
 
-export class Remote extends Part<TextEditor> {
+export class Remote extends Part<DocumentEditor> {
   private get removed() {
     return this.owner.removed;
   }
@@ -28,7 +28,7 @@ export class Remote extends Part<TextEditor> {
   private remoteStep(op: Op): Step | null {
     switch (op.op) {
       case "setText":
-        return this.owner.steps.setRunText(
+        return this.owner.runSteps.setRunText(
           this.checkedRun(op.id, 0, op.from, op.from),
           op.text,
         );
@@ -42,7 +42,7 @@ export class Remote extends Part<TextEditor> {
           null,
         );
         const text = run.textContent;
-        return this.owner.steps.setRunText(
+        return this.owner.runSteps.setRunText(
           run,
           op.op === "insertText"
             ? text.slice(0, at) + op.text + text.slice(at)
@@ -51,44 +51,19 @@ export class Remote extends Part<TextEditor> {
       }
       case "insertRun":
         if (op.parent !== undefined) {
-          return this.owner.steps.appendRun(
+          return this.owner.runSteps.appendRun(
             this.removed.byId(op.parent),
             op.text,
             op.id,
           );
         }
-        return op.after !== undefined
-          ? this.owner.steps.insertRun(
-              this.removed.byId(op.after),
-              "after",
-              op.text,
-              op.id,
-            )
-          : this.owner.steps.insertRun(
-              this.removed.byId(op.before),
-              "before",
-              op.text,
-              op.id,
-            );
+        return this.owner.runSteps.insertRun(
+          ...(this.anchorOf(op) as [HTMLElement, Side]),
+          op.text,
+          op.id,
+        );
       case "insertLineBreak":
-        if (op.parent !== undefined) {
-          return this.owner.steps.insertLineBreak(
-            this.removed.byId(op.parent),
-            "parent",
-            op.id,
-          );
-        }
-        return op.after !== undefined
-          ? this.owner.steps.insertLineBreak(
-              this.removed.byId(op.after),
-              "after",
-              op.id,
-            )
-          : this.owner.steps.insertLineBreak(
-              this.removed.byId(op.before),
-              "before",
-              op.id,
-            );
+        return this.owner.runSteps.insertLineBreak(...this.anchorOf(op), op.id);
       case "insertTable":
         return this.owner.tables.insertTableBefore(
           this.removed.byId(op.before),
@@ -103,7 +78,7 @@ export class Remote extends Part<TextEditor> {
       case "deleteColumns":
         return this.owner.tables.remoteTableStep(op);
       case "insertStroke":
-        return this.owner.strokes.insertStroke(
+        return this.owner.strokes.insertStrokeStep(
           op.page === undefined
             ? this.removed.byId(op.paragraph)
             : this.pageById(op.page),
@@ -112,55 +87,23 @@ export class Remote extends Part<TextEditor> {
         );
       case "insertImage":
         if (op.page !== undefined) {
-          return this.owner.pictures.placeImage(
+          return this.owner.pictures.placeImageStep(
             this.pageById(op.page),
             op as Op & Picture,
             op.id,
           );
         }
-        if (op.parent !== undefined) {
-          return this.owner.pictures.insertImage(
-            this.removed.byId(op.parent),
-            "parent",
-            op as Op & Picture,
-            op.id,
-          );
-        }
-        return op.after !== undefined
-          ? this.owner.pictures.insertImage(
-              this.removed.byId(op.after),
-              "after",
-              op as Op & Picture,
-              op.id,
-            )
-          : this.owner.pictures.insertImage(
-              this.removed.byId(op.before),
-              "before",
-              op as Op & Picture,
-              op.id,
-            );
+        return this.owner.pictures.insertImageStep(
+          ...this.anchorOf(op),
+          op as Op & Picture,
+          op.id,
+        );
       case "insertAnnotation":
-        if (op.parent !== undefined) {
-          return this.owner.comments.insertAnnotation(
-            this.removed.byId(op.parent),
-            "parent",
-            op as Op & Note,
-            op.id,
-          );
-        }
-        return op.after !== undefined
-          ? this.owner.comments.insertAnnotation(
-              this.removed.byId(op.after),
-              "after",
-              op as Op & Note,
-              op.id,
-            )
-          : this.owner.comments.insertAnnotation(
-              this.removed.byId(op.before),
-              "before",
-              op as Op & Note,
-              op.id,
-            );
+        return this.owner.comments.insertAnnotationStep(
+          ...this.anchorOf(op),
+          op as Op & Note,
+          op.id,
+        );
       case "removeElement":
         return this.removed.removeElement(attached(this.removed.byId(op.id)));
       case "restoreElement":
@@ -174,7 +117,7 @@ export class Remote extends Part<TextEditor> {
         const paragraph = this.removed.byId(op.paragraph);
         const after =
           op.after === undefined ? null : this.removed.byId(op.after);
-        const back = this.removed.removed.get(String(op.id));
+        const back = this.removed.elements.get(String(op.id));
         return back === undefined
           ? this.owner.paragraphs.splitParagraph(paragraph, after, op.id)
           : this.owner.paragraphs.unmergeParagraph(paragraph, after, back);
@@ -188,16 +131,18 @@ export class Remote extends Part<TextEditor> {
         return this.owner.paragraphs.mergeParagraph(merged);
       }
       case "insertSlide":
-        return this.owner.slides.slideInsertion(op.index, op.layout, op);
+        return this.owner.slides.insertSlideStep(op.index, op.layout, op);
       case "removeSlide":
-        return this.owner.slides.slideRemoval(attached(this.pageById(op.page)));
+        return this.owner.slides.removeSlideStep(
+          attached(this.pageById(op.page)),
+        );
       case "moveSlide":
-        return this.owner.slides.slideMove(
+        return this.owner.slides.moveSlideStep(
           attached(this.pageById(op.page)),
           op.index,
         );
       case "insertTextBox":
-        return this.owner.slides.textBoxInsertion(
+        return this.owner.slides.insertTextBoxStep(
           this.pageById(op.page),
           op as Op & Box,
           op,
@@ -210,7 +155,10 @@ export class Remote extends Part<TextEditor> {
       case "setParagraphStyle":
         return setParagraphStyle(this.removed.byId(op.id), op.style);
       case "setFrameBox":
-        return this.owner.frames.setFrameBox(this.removed.byId(op.id), op.box);
+        return this.owner.frames.setFrameBoxStep(
+          this.removed.byId(op.id),
+          op.box,
+        );
       case "setParagraphList": {
         const listing = this.owner.listChanges.setParagraphList(
           this.removed.byId(op.id),
@@ -246,6 +194,17 @@ export class Remote extends Part<TextEditor> {
     }
   }
 
+  /// The element @p op puts something at, and on which side of it.
+  private anchorOf(op: Op): [HTMLElement, Where] {
+    const where =
+      op.parent !== undefined
+        ? "parent"
+        : op.after !== undefined
+          ? "after"
+          : "before";
+    return [this.removed.byId(op[where]), where];
+  }
+
   /// The run @p id, checked to hold @p expected at @p offset, and to be
   /// exactly @p whole unless that is null. A page that differs from the
   /// session must not apply an edit made on text it does not show.
@@ -271,7 +230,7 @@ export class Remote extends Part<TextEditor> {
   private pageById(id: ElementId) {
     const page =
       this.context.find<HTMLElement>(`[data-odr-page="${id}"]`) ??
-      this.removed.removed.get(String(id));
+      this.removed.elements.get(String(id));
     if (!page?.hasAttribute("data-odr-page")) {
       throw new Error(`no page ${id}`);
     }
@@ -283,7 +242,7 @@ export class Remote extends Part<TextEditor> {
   readonly applyRemote = (ops: Op[]): boolean => {
     this.owner.marks.dropPending();
     // its offset may not hold any more
-    this.owner.state.composedMark = null;
+    this.owner.composition.composedMark = null;
     return this.owner.model.withView(() => {
       const applied: Step[] = [];
       try {

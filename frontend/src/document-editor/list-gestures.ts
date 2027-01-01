@@ -1,7 +1,7 @@
 // Making a list, and moving in one.
 
 import type { FormatStyle, ListType } from "../../page-api";
-import { isCollapsed, pointIn } from "./caret.ts";
+import { caretSpan, isCollapsed, pointIn, startOf } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import {
   deepestFor,
@@ -19,7 +19,7 @@ import { isOrdered } from "./numbering.ts";
 import { setParagraphStyle } from "./styles.ts";
 import { centimetres } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 // a marker that a space typed after it, at a paragraph's start, makes a list
 const listMarkers: Record<string, ListType> = {
@@ -29,7 +29,7 @@ const listMarkers: Record<string, ListType> = {
   "1)": "ordered",
 };
 
-export class ListGestures extends Part<TextEditor> {
+export class ListGestures extends Part<DocumentEditor> {
   /// Puts @p paragraph into @p list for a gesture. A new list stands where the
   /// paragraph or the list it was in stood; in a text document the paragraph
   /// loses its own indents, which would win over the level's.
@@ -129,14 +129,14 @@ export class ListGestures extends Part<TextEditor> {
   /// where @p delta is -1, out of their list from the top level: Tab and
   /// Shift+Tab.
   shiftLevels(paragraphs: HTMLElement[], delta: number, at: Span) {
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const first = listOf(paragraphs[0]);
     if (
       delta > 0 &&
       deepestFor(paragraphs[0], styleNameOf(topListOf(paragraphs[0]))) <
         first!.level + 1
     ) {
-      this.owner.model.refuse(null, "range", at);
+      this.owner.model.refuse("range", at);
       return false;
     }
     paragraphs.forEach((paragraph) => {
@@ -189,7 +189,7 @@ export class ListGestures extends Part<TextEditor> {
     }
     const typed = caret.run.textContent.slice(0, caret.offset);
     const type = listMarkers[typed.slice(0, -1)];
-    const at = { start: caret, end: caret };
+    const at = caretSpan(caret);
     const first = this.owner.history.done.length;
     if (
       !typed.endsWith(" ") ||
@@ -200,8 +200,13 @@ export class ListGestures extends Part<TextEditor> {
       return null;
     }
     // in the gesture `format` opened, so one undo takes both back
-    this.owner.history.done[first].caretBefore = caret;
-    const marker = { run: caret.run, offset: 0, paragraph };
-    return this.owner.edits.replaceRange({ start: marker, end: caret }, "");
+    this.owner.history.done[first].selectionBefore = {
+      anchor: caret,
+      focus: caret,
+    };
+    return this.owner.edits.replaceRange(
+      { start: startOf(caret.run), end: caret },
+      "",
+    );
   }
 }

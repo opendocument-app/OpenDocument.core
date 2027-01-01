@@ -8,10 +8,12 @@ import { elementOf } from "../dom.ts";
 import type { Op } from "../odr.ts";
 import {
   besideText,
+  caretSpan,
   isCollapsed,
   openingAt,
   placeOf,
   pointIn,
+  startOf,
 } from "./caret.ts";
 import type { Place, RunPlace, Span } from "./caret.ts";
 import type { TextChange } from "./coalesce.ts";
@@ -25,8 +27,9 @@ import {
 } from "./model.ts";
 import type { StepSelection } from "./model.ts";
 import type { NodePlace } from "./steps.ts";
+import type { TextStyle } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// A run the browser may write into, with where it sat and what it held.
 interface WatchedRun {
@@ -56,17 +59,13 @@ interface Held {
   style: string | null;
 }
 
-export class Composition extends Part<TextEditor> {
+export class Composition extends Part<DocumentEditor> {
   private get edits() {
     return this.owner.edits;
   }
 
   private get model() {
     return this.owner.model;
-  }
-
-  private get state() {
-    return this.owner.state;
   }
 
   // the runs the browser may write into, each with the text it held before
@@ -81,6 +80,9 @@ export class Composition extends Part<TextEditor> {
   private committing: Commit | null = null;
 
   private held: Held[] = [];
+
+  /// The pending mark for composed text and where that starts, or null.
+  composedMark: { mark: TextStyle; start: RunPlace } | null = null;
 
   /// Puts the caret into @p run, which holds no text. The browser keeps none in
   /// an empty run and would write beside it; it takes the `<br>` away as it
@@ -113,10 +115,10 @@ export class Composition extends Part<TextEditor> {
       ? this.model.viewAdapter()?.caretBeside(selection.getRangeAt(0))
       : null;
     if (!beside) {
-      return this.owner.caret.rangeOf({});
+      return this.owner.caret.spanOf({});
     }
     const place = placeOf(beside.startContainer, beside.startOffset, "start");
-    return place === null ? null : { start: place, end: place };
+    return place === null ? null : caretSpan(place);
   }
 
   /// Makes a run at the caret, or at the end of @p paragraph where that is
@@ -132,33 +134,34 @@ export class Composition extends Part<TextEditor> {
         ? null
         : openingAt(point.startContainer, point.startOffset, home);
     // the text goes with it in one undo
-    this.compositionGesture ??= this.state.gesture + 1;
-    this.state.gesture = this.compositionGesture;
+    this.compositionGesture ??= this.owner.history.gesture + 1;
+    this.owner.history.gesture = this.compositionGesture;
     const append = () =>
-      this.owner.history.perform(this.owner.steps.appendRun(home, "")).run;
+      this.owner.history.perform(this.owner.runSteps.appendRun(home, ""))
+        .element;
     const split = opening !== null && !opening.last;
     // a log of that scope holds no paragraph operation
     const refused = split && this.api.editing.scope() === "paragraph";
     if (refused) {
-      this.model.refuse(null, "outOfScope", null);
+      this.model.refuse("outOfScope", null);
     }
     if (!split || refused) {
-      return { run: append(), offset: 0, paragraph: home };
+      return startOf(append());
     }
     if (!opening.exact) {
-      this.model.refuse(null, "range", null);
+      this.model.refuse("range", null);
     }
     const paragraphs = this.owner.paragraphs;
     this.owner.history.perform(paragraphs.splitParagraph(home, opening.after));
     const run = append();
     this.owner.history.perform(paragraphs.mergeParagraph(home));
-    return { run, offset: 0, paragraph: home };
+    return startOf(run);
   }
 
   /// Gives the browser a run to write into where the caret stands in none: no
   /// operation can name text beside the runs.
   private openRun() {
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     if (at !== null && !isCollapsed(at)) {
       return;
     }
@@ -263,28 +266,28 @@ export class Composition extends Part<TextEditor> {
   /// writes beside the runs. Where that is refused the text goes to one end, as
   /// a composition cannot be cancelled.
   private narrowToRun() {
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     if (
       !at ||
-      (at.lineBreak === undefined &&
+      (at.object === undefined &&
         at.boundary !== true &&
         at.start.run === at.end.run &&
         at.start.paragraph === at.end.paragraph)
     ) {
       return;
     }
-    const run = at.lineBreak === undefined ? at.start.run : null;
+    const run = at.object === undefined ? at.start.run : null;
     const kept = run === null ? "" : run.textContent.slice(at.start.offset);
-    this.state.gesture += 1;
+    const gesture = this.owner.history.beginGesture();
     const outside = this.model.outOfScope(at);
     const caret = outside ? null : this.edits.replaceRange(at, kept);
     if (caret === null) {
-      this.model.refuse(null, outside ? "outOfScope" : "range", at);
+      this.model.refuse(outside ? "outOfScope" : "range", at);
       this.edits.restore(at.start.run === null ? at.end : at.start);
       return;
     }
     // the first text goes with it in one undo
-    this.compositionGesture = this.state.gesture;
+    this.compositionGesture = gesture;
     this.edits.restore(caret);
     if (kept !== "") {
       const range = document.createRange();
@@ -326,21 +329,18 @@ export class Composition extends Part<TextEditor> {
       }
     }
     if (!at || this.model.outOfScope(at)) {
-      this.model.refuse(null, at ? "outOfScope" : "range", at);
+      this.model.refuse(at ? "outOfScope" : "range", at);
       return false;
     }
     let caret = null as Place | null;
     if (!isCollapsed(at) || at.start.run === null) {
       const run =
-        at.lineBreak === undefined && at.boundary !== true
-          ? at.start.run
-          : null;
+        at.object === undefined && at.boundary !== true ? at.start.run : null;
       const from = at.start.offset;
       const until = run === at.end.run ? at.end.offset : undefined;
       const kept = run === null ? "" : run.textContent.slice(from, until);
       this.model.withView(() => {
-        this.state.gesture += 1;
-        this.compositionGesture = this.state.gesture;
+        this.compositionGesture = this.owner.history.beginGesture();
         // the browser writes over what is left selected, in its run
         caret = this.edits.replaceRange(at, kept);
         if (caret?.run === null) {
@@ -352,7 +352,7 @@ export class Composition extends Part<TextEditor> {
       });
       if (!caret) {
         this.compositionGesture = null;
-        this.model.refuse(null, "range", at);
+        this.model.refuse("range", at);
         return false;
       }
       const to = from + kept.length;
@@ -463,7 +463,7 @@ export class Composition extends Part<TextEditor> {
   /// All runs of the paragraph: beside an empty run the browser writes into the
   /// next one that holds text.
   private watchSelection() {
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     if (at) {
       runsOf(at.start.paragraph).forEach(this.watch);
       runsOf(at.end.paragraph).forEach(this.watch);
@@ -504,7 +504,7 @@ export class Composition extends Part<TextEditor> {
     const at = this.committing!;
     const view = this.model.viewAdapter();
     this.committing = null;
-    this.state.gesture = at.gesture;
+    this.owner.history.gesture = at.gesture;
     this.model.withView(() => {
       this.edits.restore(
         this.edits.replaceRange(
@@ -568,12 +568,8 @@ export class Composition extends Part<TextEditor> {
     if (changes.length === 0) {
       return;
     }
-    if (this.compositionGesture === null) {
-      this.state.gesture += 1;
-      this.compositionGesture = this.state.gesture;
-    } else {
-      this.state.gesture = this.compositionGesture;
-    }
+    this.compositionGesture ??= this.owner.history.gesture + 1;
+    this.owner.history.gesture = this.compositionGesture;
     this.owner.history.record({
       selectionBefore: before,
       selectionAfter: this.model.viewAdapter()
@@ -582,7 +578,7 @@ export class Composition extends Part<TextEditor> {
       ops: changes.reduce<Op[]>(
         (ops, change) =>
           ops.concat(
-            this.owner.steps.textOps(
+            this.owner.runSteps.textOps(
               idOf(change.run),
               change.before,
               change.after,
@@ -610,10 +606,10 @@ export class Composition extends Part<TextEditor> {
     this.release();
     this.composing = false;
     this.committing = null;
-    this.state.composedMark = null;
+    this.composedMark = null;
     if (this.api.editing.isEnabled()) {
-      const mark = this.owner.marks.pendingApplies(this.owner.caret.rangeOf({}))
-        ? this.state.pending
+      const mark = this.owner.marks.pendingApplies(this.owner.caret.spanOf({}))
+        ? this.owner.marks.pending
         : null;
       if (!this.beginComposition()) {
         this.abortComposition(event);
@@ -621,9 +617,9 @@ export class Composition extends Part<TextEditor> {
       }
       this.composing = true;
       this.watchSelection();
-      const at = mark === null ? null : this.owner.caret.rangeOf({});
+      const at = mark === null ? null : this.owner.caret.spanOf({});
       if (at !== null && at.start.run !== null) {
-        this.state.composedMark = { mark: mark!, start: at.start };
+        this.composedMark = { mark: mark!, start: at.start };
         this.owner.marks.dropPending();
       }
     }
@@ -676,9 +672,9 @@ export class Composition extends Part<TextEditor> {
   /// Puts the mark that waited for the composed text on it, as one undo with
   /// the text.
   private markComposed() {
-    const composed = this.state.composedMark;
-    this.state.composedMark = null;
-    const at = composed === null ? null : this.owner.caret.rangeOf({});
+    const composed = this.composedMark;
+    this.composedMark = null;
+    const at = composed === null ? null : this.owner.caret.spanOf({});
     if (
       at === null ||
       !isCollapsed(at) ||
@@ -689,10 +685,10 @@ export class Composition extends Part<TextEditor> {
       return;
     }
     // a save may have emptied the log since
-    this.state.gesture =
+    this.owner.history.gesture =
       this.owner.history.done.length > 0
         ? this.owner.history.done[this.owner.history.done.length - 1].gesture!
-        : this.state.gesture + 1;
+        : this.owner.history.gesture + 1;
     this.model.withView(() => {
       const marked = this.owner.marks.markRange(
         { start: composed!.start, end: at.start },
@@ -728,13 +724,10 @@ export class Composition extends Part<TextEditor> {
       at.end.run !== null
     ) {
       // a view keeps one gesture for all of a composition
-      this.compositionGesture ??= this.state.gesture;
+      this.compositionGesture ??= this.owner.history.gesture;
       this.committing = {
         // the start may be stated as the end of the run before
-        start:
-          at.start.run === at.end.run
-            ? at.start
-            : { run: at.end.run, offset: 0, paragraph: at.end.paragraph },
+        start: at.start.run === at.end.run ? at.start : startOf(at.end.run),
         end: at.end,
         gesture: this.compositionGesture,
       };

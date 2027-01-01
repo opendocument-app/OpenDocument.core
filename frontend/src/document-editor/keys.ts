@@ -3,9 +3,9 @@
 import { paragraphsAt } from "./caret.ts";
 import { listOf } from "./lists.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
-export class Keys extends Part<TextEditor> {
+export class Keys extends Part<DocumentEditor> {
   // Escape in a text box on a slide selects the box, so Delete takes it
   readonly onEscape = (event: KeyboardEvent) => {
     if (
@@ -37,7 +37,7 @@ export class Keys extends Part<TextEditor> {
     ) {
       return;
     }
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     const paragraphs = at === null ? null : paragraphsAt(at);
     // a control the host put on the page keeps its Tab
     const target = event.target;
@@ -64,12 +64,10 @@ export class Keys extends Part<TextEditor> {
       return;
     }
     if (this.owner.model.outOfScope(at!)) {
-      this.owner.model.refuse(null, "outOfScope", at);
+      this.owner.model.refuse("outOfScope", at);
       return;
     }
-    this.owner.composition.finishComposition();
-    this.owner.model.withView(() => {
-      this.owner.composition.recordWritten();
+    this.owner.composition.apart(() => {
       if (list !== null) {
         this.owner.listGestures.shiftLevels(
           paragraphs,
@@ -78,10 +76,10 @@ export class Keys extends Part<TextEditor> {
         );
         return;
       }
-      this.owner.state.gesture += 1;
+      this.owner.history.beginGesture();
       const caret = this.owner.input.typeOver(at!, "\t", at!);
       if (caret === null) {
-        this.owner.model.refuse(null, "range", at);
+        this.owner.model.refuse("range", at);
         return;
       }
       this.owner.edits.restore(caret);

@@ -10,7 +10,7 @@ import {
 } from "./model.ts";
 import type { Step, Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// Where an element sat when the page took it away.
 export interface RemovedFrom {
@@ -79,15 +79,23 @@ function pastBlanks(node: Node | null) {
   return node;
 }
 
-export class Removed extends Part<TextEditor> {
+export class Removed extends Part<DocumentEditor> {
   // what the page took away, by id: a restore puts that back, not a copy
-  readonly removed = new Map<string, Removable>();
+  readonly elements = new Map<string, Removable>();
+
+  took(id: ElementId, element: Removable) {
+    this.elements.set(String(id), element);
+  }
+
+  returned(id: ElementId) {
+    this.elements.delete(String(id));
+  }
 
   /// The element @p id names in the model, or in what the page took away: the
   /// session may have ordered an edit there first. Throws where there is none.
   byId(id: ElementId) {
     let found = this.owner.model.addressed(id);
-    this.removed.forEach((element) => {
+    this.elements.forEach((element) => {
       // what a merge left of a paragraph holds nothing the session knows
       if (found === null && element.odrRemovedFrom!.moved === undefined) {
         found =
@@ -113,7 +121,7 @@ export class Removed extends Part<TextEditor> {
       ops: [{ op: "removeElement", id: idOf(element) }],
       apply: () => {
         leaving(element);
-        this.removed.set(String(idOf(element)), element);
+        this.took(idOf(element), element);
         parent.removeChild(element);
         if (styled !== null) {
           parent.removeChild(styled);
@@ -123,7 +131,7 @@ export class Removed extends Part<TextEditor> {
         }
       },
       revert: () => {
-        this.removed.delete(String(idOf(element)));
+        this.returned(idOf(element));
         putBack(parent, element, at);
         if (styled !== null) {
           parent.insertBefore(styled, element.nextSibling);
@@ -139,9 +147,9 @@ export class Removed extends Part<TextEditor> {
   /// holds it.
   restoreStep(id: ElementId): Step {
     let key = String(id);
-    let found = this.removed.get(key);
+    let found = this.elements.get(key);
     if (found === undefined) {
-      this.removed.forEach((candidate, candidateKey) => {
+      this.elements.forEach((candidate, candidateKey) => {
         if (
           found === undefined &&
           candidate.querySelector(`[data-odr-id="${key}"]`) !== null
@@ -168,7 +176,7 @@ export class Removed extends Part<TextEditor> {
         if (paragraph !== null) {
           refreshLineBox(paragraph);
         }
-        this.removed.delete(key);
+        this.elements.delete(key);
       },
       revert: () => {
         element.parentNode!.removeChild(element);
@@ -178,7 +186,7 @@ export class Removed extends Part<TextEditor> {
         if (paragraph !== null) {
           refreshLineBox(paragraph);
         }
-        this.removed.set(key, element);
+        this.elements.set(key, element);
       },
     };
   }

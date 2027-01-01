@@ -7,7 +7,7 @@ import { idOf, indentOf } from "./model.ts";
 import type { Step } from "./steps.ts";
 import { centimetres, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 export type TextKey =
   | "bold"
@@ -40,11 +40,6 @@ export function copyKey<T, K extends keyof T>(to: T, from: T, key: K) {
 
 // the values of `align`, which `setParagraphStyle` carries
 export const alignments: Alignment[] = ["left", "center", "right", "justify"];
-
-/// The first family of a computed `font-family`, unquoted.
-function familyOf(computed: string) {
-  return firstFamily(computed);
-}
 
 /// Where @p run sits against the baseline: `vertical-align` is not
 /// inherited, so a wrapper up to the paragraph may state it.
@@ -153,7 +148,7 @@ export function setParagraphStyle(
   };
 }
 
-export class Styles extends Part<TextEditor> {
+export class Styles extends Part<DocumentEditor> {
   /// The style @p run shows, as the wire spells it; computed, so what a
   /// wrapper or the paragraph gives it counts.
   styleOf(run: Element): ShownTextStyle {
@@ -165,7 +160,7 @@ export class Styles extends Part<TextEditor> {
       parseFloat(computed.fontSize) /
       (this.api.getTextScale ? this.api.getTextScale() : 1);
     return {
-      font: familyOf(computed.fontFamily),
+      font: firstFamily(computed.fontFamily),
       position: positionOf(run),
       bold: weight === "bold" || weight === "bolder" || Number(weight) >= 600,
       italic:

@@ -2,18 +2,13 @@
 
 import type { Op } from "../odr.ts";
 import type { ElementId, InsertImageRequest } from "../../page-api";
-import {
-  idOf,
-  lineBoxOf,
-  pageIdOf,
-  paragraphOf,
-  refreshLineBox,
-} from "./model.ts";
+import { pageIdOf } from "./model.ts";
+import { insertedBeside } from "./steps.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { imageSize } from "./image-size.ts";
 import { centimetres, FIXED_LENGTH, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// A picture file, `data` in base64, and its size as CSS lengths.
 export interface Picture {
@@ -125,10 +120,10 @@ export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif"];
 /// 10 MiB, base64-encoded, as core takes it
 export const IMAGE_DATA_LIMIT = Math.floor((10 * 1024 * 1024) / 3) * 4;
 
-export class Pictures extends Part<TextEditor> {
+export class Pictures extends Part<DocumentEditor> {
   /// A picture of @p image (`{data, type, width, height}`) as a character,
   /// placed as `insertLineBreak` places a line break.
-  insertImage(
+  insertImageStep(
     anchor: HTMLElement,
     where: Where,
     image: Picture,
@@ -140,33 +135,12 @@ export class Pictures extends Part<TextEditor> {
       id,
       "position:relative;display:inline-block;",
     );
-    const paragraph = where === "parent" ? anchor : paragraphOf(anchor)!;
-    const op = imageOp(image, id);
-    op[where] = idOf(anchor);
-    return {
-      element: frame,
-      ops: [op],
-      apply() {
-        const parent = where === "parent" ? anchor : anchor.parentNode!;
-        const before =
-          where === "parent"
-            ? lineBoxOf(anchor)
-            : where === "after"
-              ? anchor.nextSibling
-              : anchor;
-        parent.insertBefore(frame, before);
-        refreshLineBox(paragraph);
-      },
-      revert() {
-        frame.parentNode!.removeChild(frame);
-        refreshLineBox(paragraph);
-      },
-    };
+    return insertedBeside(anchor, where, imageOp(image, id), [frame]);
   }
 
   /// A picture of @p image on the slide or drawing page @p page, at
   /// `image.x` and `image.y`.
-  placeImage(
+  placeImageStep(
     page: HTMLElement,
     image: Picture,
     given?: ElementId,
@@ -203,7 +177,7 @@ export class Pictures extends Part<TextEditor> {
   /// the caret, in place of what it covers.
   insertPicture(request: InsertImageRequest) {
     const detail = { type: request.type ?? null };
-    if (!this.owner.gestures.structureAllowed(detail, "picture")) {
+    if (!this.owner.objectGestures.structureAllowed(detail, "picture")) {
       return false;
     }
     const valid =
@@ -223,7 +197,7 @@ export class Pictures extends Part<TextEditor> {
     if (index !== null || this.owner.model.pages().length > 0) {
       const page =
         index === null
-          ? this.owner.gestures.gesturePage()
+          ? this.owner.objectGestures.gesturePage()
           : this.owner.model.pages()[index];
       if (page === null || page === undefined) {
         this.parts.editing.refuse("unsupportedEdit", detail);
@@ -253,26 +227,28 @@ export class Pictures extends Part<TextEditor> {
         this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
-      this.owner.state.gesture += 1;
-      const placed = this.owner.history.perform(this.placeImage(page, image));
+      this.owner.history.beginGesture();
+      const placed = this.owner.history.perform(
+        this.placeImageStep(page, image),
+      );
       this.owner.caret.selectWhole(placed.element);
       return true;
     }
 
-    const at = this.owner.caret.insertRange();
+    const at = this.owner.caret.insertSpan();
     if (at === null || this.owner.model.outOfScope(at)) {
-      this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
+      this.owner.model.refuse(at === null ? "range" : "outOfScope", at);
       return false;
     }
     if (fits) {
       image = fitted(image, textWidthAt(at.start.paragraph));
     }
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const caret = this.owner.edits.insertAt(at, (anchor, where) =>
-      this.insertImage(anchor, where, image),
+      this.insertImageStep(anchor, where, image),
     );
     if (caret === null) {
-      this.owner.model.refuse(null, "range", at);
+      this.owner.model.refuse("range", at);
       return false;
     }
     this.owner.edits.restore(caret);

@@ -7,7 +7,13 @@ import type {
   EditRefusedReason,
   PasteRequest,
 } from "../../page-api";
-import { holdsContent, pointIn, showsNothing } from "./caret.ts";
+import {
+  besideRuns,
+  caretSpan,
+  holdsContent,
+  pointIn,
+  showsNothing,
+} from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import { readHtml, withoutPictures, withoutTables } from "./clipboard-html.ts";
 import type {
@@ -25,11 +31,7 @@ import { alignOf, copyKey, setParagraphStyle } from "./styles.ts";
 import type { TextKey, TextStyle } from "./styles.ts";
 import { storable } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
-
-function collapsedAt(caret: Place): Span {
-  return { start: caret, end: caret };
-}
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// Whether the paragraph of @p caret holds something on that side of it.
 function holdsBeside(caret: Place, side: "before" | "after") {
@@ -47,7 +49,7 @@ function holdsBeside(caret: Place, side: "before" | "after") {
   return holdsContent(range);
 }
 
-export class Pasting extends Part<TextEditor> {
+export class Pasting extends Part<DocumentEditor> {
   /// Puts @p request in place of what @p at covers. Answers why it refuses,
   /// null where it does not.
   paste(at: Span, request: PasteRequest): EditRefusedReason | null {
@@ -86,12 +88,10 @@ export class Pasting extends Part<TextEditor> {
   }
 
   /// The host's `odr.editing.paste`.
-  readonly pasteRequest = (request: PasteRequest) => {
-    this.owner.composition.finishComposition();
-    return this.owner.model.withView(() => {
-      this.owner.composition.recordWritten();
-      this.owner.state.gesture += 1;
-      const at = this.owner.caret.insertRange();
+  readonly pasteRequest = (request: PasteRequest) =>
+    this.owner.composition.apart(() => {
+      this.owner.history.beginGesture();
+      const at = this.owner.caret.insertSpan();
       let refused: EditRefusedReason | null;
       if (!this.api.editing.isEnabled()) {
         refused = "readOnly";
@@ -103,11 +103,10 @@ export class Pasting extends Part<TextEditor> {
         refused = this.paste(at, request);
       }
       if (refused !== null) {
-        this.owner.model.refuse(null, refused, at);
+        this.owner.model.refuse(refused, at);
       }
       return refused === null;
     });
-  };
 
   /// A paste is its lines: the first replaces the selection, each one after
   /// it opens a paragraph.
@@ -127,9 +126,9 @@ export class Pasting extends Part<TextEditor> {
       return false;
     }
     for (let i = 1; i < lines.length; ++i) {
-      caret = this.owner.edits.splitAt(collapsedAt(caret));
+      caret = this.owner.edits.splitAt(caretSpan(caret));
       if (caret !== null && lines[i] !== "") {
-        caret = this.owner.edits.replaceRange(collapsedAt(caret), lines[i]);
+        caret = this.owner.edits.replaceRange(caretSpan(caret), lines[i]);
       }
       if (caret === null) {
         // the lines before this one stand; a host replays onto a fresh decode
@@ -173,7 +172,7 @@ export class Pasting extends Part<TextEditor> {
     for (let i = 0; i < blocks.length; ++i) {
       const block = blocks[i];
       if (!opened || (head && block.kind === "table")) {
-        caret = this.owner.edits.splitAt(collapsedAt(caret));
+        caret = this.owner.edits.splitAt(caretSpan(caret));
         if (caret === null) {
           return null;
         }
@@ -259,10 +258,8 @@ export class Pasting extends Part<TextEditor> {
     const columns = table.cells[0].length;
     return paragraphs.every((paragraph, index) => {
       const row = table.cells[Math.floor(index / columns)];
-      const start = { paragraph, run: null, offset: 0 };
-      return (
-        this.insertBlocks(collapsedAt(start), row[index % columns]) !== null
-      );
+      const start = caretSpan(besideRuns(paragraph));
+      return this.insertBlocks(start, row[index % columns]) !== null;
     });
   }
 
@@ -272,7 +269,7 @@ export class Pasting extends Part<TextEditor> {
       if (inline.kind === "text") {
         at = this.writeText(at, inline.text, inline.style);
       } else if (inline.kind === "break") {
-        at = this.owner.edits.breakLineAt(collapsedAt(at));
+        at = this.owner.edits.breakLineAt(caretSpan(at));
       } else {
         at = this.writePicture(at, inline.picture);
       }
@@ -294,22 +291,17 @@ export class Pasting extends Part<TextEditor> {
       run !== null &&
       (run.textContent === "" || this.changeOf(run, style) === null)
     ) {
-      after = this.owner.edits.replaceRange(collapsedAt(caret), text);
+      after = this.owner.edits.replaceRange(caretSpan(caret), text);
     } else {
       after = this.owner.edits.insertAt(
-        collapsedAt(caret),
+        caretSpan(caret),
         (anchor, where): ElementStep => {
           const step =
             where === "parent"
-              ? this.owner.steps.appendRun(anchor, text)
-              : this.owner.steps.insertRun(anchor, where, text);
-          run = step.run;
-          return {
-            element: step.run,
-            ops: step.ops,
-            apply: step.apply,
-            revert: step.revert,
-          };
+              ? this.owner.runSteps.appendRun(anchor, text)
+              : this.owner.runSteps.insertRun(anchor, where, text);
+          run = step.element;
+          return step;
         },
       );
       if (after !== null) {
@@ -349,8 +341,8 @@ export class Pasting extends Part<TextEditor> {
   /// Puts in @p picture, no wider than the text.
   private writePicture(caret: Place, picture: Picture) {
     const fitting = fitted(picture, textWidthAt(caret.paragraph));
-    return this.owner.edits.insertAt(collapsedAt(caret), (anchor, where) =>
-      this.owner.pictures.insertImage(anchor, where, fitting),
+    return this.owner.edits.insertAt(caretSpan(caret), (anchor, where) =>
+      this.owner.pictures.insertImageStep(anchor, where, fitting),
     );
   }
 }

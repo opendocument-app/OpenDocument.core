@@ -1,5 +1,5 @@
 import { define } from "../odr.ts";
-import { TextEditor } from "./text-editor.ts";
+import { DocumentEditor } from "./document-editor.ts";
 
 // A view with no addressed page, paragraph or run is not this editor's: a
 // sheet's editing is an overlay, and its cells state no id. A new document
@@ -12,7 +12,7 @@ define({
   name: "document-editor",
   install(context) {
     if (context.find(edited) !== null) {
-      new TextEditor(context).start();
+      new DocumentEditor(context).start();
     }
   },
 });

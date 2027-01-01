@@ -6,7 +6,7 @@ import { Counter, isOrdered } from "./numbering.ts";
 import type { ListLevel } from "./numbering.ts";
 import type { Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// How an item is counted, its `data-odr-count`.
 export interface ListCount extends ListLevel {
@@ -147,7 +147,7 @@ export function isBare(paragraph: HTMLElement) {
 }
 
 /// Whether @p definition marks @p type at @p level.
-function marks(definition: ListDefinition, type: ListType, level: number) {
+function marksAs(definition: ListDefinition, type: ListType, level: number) {
   const at = definition.levels[level];
   return at !== undefined && isOrdered(at.format) === (type === "ordered");
 }
@@ -226,7 +226,7 @@ export function listLabelOf(paragraph: Element): LevelLabel | undefined {
     : { format: count.format };
 }
 
-export class Lists extends Part<TextEditor> {
+export class Lists extends Part<DocumentEditor> {
   private due = false;
 
   /// Writes every list marker again: once a gesture under way ends, as each of
@@ -364,7 +364,7 @@ export class Lists extends Part<TextEditor> {
       if (
         list.style !== undefined
           ? definition.style === list.style
-          : marks(definition, list.type, list.level) &&
+          : marksAs(definition, list.type, list.level) &&
             (i === 0 || joinable(definition, list.level))
       ) {
         return definition;

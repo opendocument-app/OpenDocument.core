@@ -8,7 +8,7 @@ import { idOf } from "./model.ts";
 import type { Step } from "./steps.ts";
 import { centimetres, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 type BoxKey = "x" | "y" | "width" | "height";
 
@@ -23,6 +23,13 @@ const boxProperties: Record<BoxKey, "left" | "top" | "width" | "height"> = {
   width: "width",
   height: "height",
 };
+
+/// Writes @p box into the style of @p frame.
+function assignBox(frame: HTMLElement, box: Partial<Box>) {
+  (Object.keys(box) as BoxKey[]).forEach((key) => {
+    frame.style[boxProperties[key]] = box[key]!;
+  });
+}
 
 /// Whether @p frame takes a place as well as a size: one the page places
 /// itself, as on a slide, not one in the flow of the text, nor one an odf
@@ -66,11 +73,9 @@ function drawHandles(frame: HTMLElement, whole: boolean) {
 /// How far a finger strays in a tap, in pixels on screen.
 const tapSlop = 8;
 
-export class Frames extends Part<TextEditor> {
-  private get state() {
-    return this.owner.state;
-  }
-
+export class Frames extends Part<DocumentEditor> {
+  /// The handles on the frame held whole or the caret is in, or null.
+  private handles: HTMLElement | null = null;
   /// Whether the handles are for a frame held whole.
   private whole = false;
   /// Whether a finger is what presses, as far as the page has seen.
@@ -79,7 +84,7 @@ export class Frames extends Part<TextEditor> {
   private activePage: HTMLElement | null = null;
 
   /// States @p box, lengths by `setFrameBox` key, on @p frame.
-  setFrameBox(frame: HTMLElement, box: Partial<Box>): Step {
+  setFrameBoxStep(frame: HTMLElement, box: Partial<Box>): Step {
     const before: Partial<Box> = {};
     const from: Partial<Box> = {};
     const shown = this.owner.model.shownOf(frame)!;
@@ -96,18 +101,13 @@ export class Frames extends Part<TextEditor> {
         ? before[key]
         : centimetres(laidOut[key]);
     });
-    const assign = (lengths: Partial<Box>) => {
-      (Object.keys(lengths) as BoxKey[]).forEach((key) => {
-        frame.style[boxProperties[key]] = lengths[key]!;
-      });
-    };
     return {
       ops: [{ op: "setFrameBox", id: idOf(frame), from, box }],
       apply() {
-        assign(box);
+        assignBox(frame, box);
       },
       revert() {
-        assign(before);
+        assignBox(frame, before);
       },
     };
   }
@@ -133,28 +133,25 @@ export class Frames extends Part<TextEditor> {
       : held.tagName !== "BR" && held.tagName !== "TABLE"
         ? this.owner.model.shownOf(held)
         : null;
-    if (
-      (this.state.handles?.parentNode ?? null) === frame &&
-      this.whole === whole
-    ) {
+    if ((this.handles?.parentNode ?? null) === frame && this.whole === whole) {
       return;
     }
-    if (this.state.handles !== null) {
-      this.state.handles.parentNode!.removeChild(this.state.handles);
-      this.state.handles = null;
+    if (this.handles !== null) {
+      this.handles.parentNode!.removeChild(this.handles);
+      this.handles = null;
     }
     if (frame === null) {
       return;
     }
     this.whole = whole;
-    this.state.handles = drawHandles(frame, whole);
+    this.handles = drawHandles(frame, whole);
     this.sizeHandles();
-    frame.appendChild(this.state.handles);
+    frame.appendChild(this.handles);
   }
 
   /// Has the handles keep their size on screen, as `document.css` draws them.
   readonly sizeHandles = () => {
-    const handles = this.state.handles;
+    const handles = this.handles;
     if (handles !== null) {
       handles.classList.toggle("odr-frame-handles-touch", this.touch);
       handles.style.setProperty(
@@ -175,17 +172,14 @@ export class Frames extends Part<TextEditor> {
       this.sizeHandles();
     }
     const kind =
-      this.state.handles !== null && event.button === 0
+      this.handles !== null && event.button === 0
         ? (event.target as Element).getAttribute("data-odr-handle")
         : null;
-    if (
-      kind === null ||
-      !this.state.handles!.contains(event.target as Element)
-    ) {
+    if (kind === null || !this.handles!.contains(event.target as Element)) {
       return;
     }
     event.preventDefault();
-    const frame = this.state.handles!.parentNode as HTMLElement;
+    const frame = this.handles!.parentNode as HTMLElement;
     // the box as the renderer wrote it, which layout rounds to pixels
     const start = {
       x: event.clientX,
@@ -229,31 +223,26 @@ export class Frames extends Part<TextEditor> {
         box.width = centimetres(to.width);
         box.height = centimetres(to.height);
       }
-      (Object.keys(boxProperties) as BoxKey[]).forEach((key) => {
-        frame.style[boxProperties[key]] =
-          box![key] === undefined ? before[key] : box![key];
-      });
+      assignBox(frame, { ...before, ...box });
     };
     const end = this.context.own(() => {
       target.removeEventListener("pointermove", follow);
       target.removeEventListener("pointerup", release);
       target.removeEventListener("pointercancel", release);
-      (Object.keys(boxProperties) as BoxKey[]).forEach((key) => {
-        frame.style[boxProperties[key]] = before[key];
-      });
+      assignBox(frame, before);
     });
     const release = (ended: PointerEvent) => {
       end();
       const moved = box !== null && Object.keys(box).length > 0;
       if (ended.type === "pointerup" && moved) {
-        this.state.gesture += 1;
+        this.owner.history.beginGesture();
         if (this.api.editing.scope() === "paragraph") {
-          this.owner.model.refuse(null, "outOfScope", null);
+          this.owner.model.refuse("outOfScope", null);
           return;
         }
         this.owner.model.withView(() => {
           this.owner.history.perform(
-            this.setFrameBox(this.owner.model.modelOf(frame)!, box!),
+            this.setFrameBoxStep(this.owner.model.modelOf(frame)!, box!),
           );
         });
         return;
@@ -263,8 +252,8 @@ export class Frames extends Part<TextEditor> {
         return;
       }
       if (ended.type === "pointerup" && kind === "move") {
-        this.state.handles!.parentNode!.removeChild(this.state.handles!);
-        this.state.handles = null;
+        this.handles!.parentNode!.removeChild(this.handles!);
+        this.handles = null;
         const at = caretAt(ended.clientX, ended.clientY);
         if (at !== null) {
           window.getSelection()!.collapse(...at);

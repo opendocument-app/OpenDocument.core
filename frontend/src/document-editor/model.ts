@@ -1,6 +1,6 @@
-// The text editor, which `start.ts` attaches to `odr.editing`. It owns the
-// edit: it cancels what the browser was about to do and splices the source
-// itself, so the markup stays what the renderer wrote. See
+// The text editor, which `document-editor.ts` attaches to `odr.editing`. It
+// owns the edit: it cancels what the browser was about to do and splices the
+// source itself, so the markup stays what the renderer wrote. See
 // `docs/design/document-editing.md`.
 //
 // This part is the document in the page: its runs, paragraphs and pages, and
@@ -13,7 +13,7 @@ import { placeOf, pointIn } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import { pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// A selection between places of the document's own elements.
 interface PlaceSelection {
@@ -247,7 +247,7 @@ export function indentOf(paragraph: Element) {
   return pixels(window.getComputedStyle(paragraph).marginLeft, 0);
 }
 
-export class Model extends Part<TextEditor> {
+export class Model extends Part<DocumentEditor> {
   readonly root = this.context.root;
 
   // gestures under way, and whether one changed the log: a host hears of a
@@ -290,6 +290,7 @@ export class Model extends Part<TextEditor> {
   // numbers, and replay tells the two apart by the type. A page that is not
   // connected draws its client, as the document remembers every id it created.
   private lastMinted = 0;
+  private client = Math.floor(Math.random() * 0x7fffffff);
 
   /// What holds the document's elements: the page, or the source a view
   /// projects.
@@ -380,9 +381,10 @@ export class Model extends Part<TextEditor> {
     selection.addRange(range);
   }
 
-  /// Has the ids this page mints go on after those of its client on the page.
-  mintPastShown() {
-    const prefix = `${this.owner.state.client}:`;
+  /// Has this page mint the ids of @p client, past those of it on the page.
+  mintAs(client: number) {
+    this.client = client;
+    const prefix = `${client}:`;
     ["data-odr-id", "data-odr-page"].forEach((name) => {
       this.modelRoot()
         .querySelectorAll(`[${name}^="${prefix}"]`)
@@ -396,7 +398,7 @@ export class Model extends Part<TextEditor> {
   }
 
   mint() {
-    return `${this.owner.state.client}:${++this.lastMinted}`;
+    return `${this.client}:${++this.lastMinted}`;
   }
 
   /// The element @p id names in the model, the page or the source a view
@@ -423,10 +425,7 @@ export class Model extends Part<TextEditor> {
     );
   }
 
-  refuse(event: Event | null, reason: EditRefusedReason, at: Span | null) {
-    if (event?.cancelable) {
-      event.preventDefault();
-    }
+  refuse(reason: EditRefusedReason, at: Span | null) {
     // the id keeps two refusals apart, so the same key in one run and then in
     // another is heard twice
     this.parts.editing.refuse(reason, {

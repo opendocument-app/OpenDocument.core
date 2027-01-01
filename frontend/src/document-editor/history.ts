@@ -7,9 +7,19 @@ import { inverseOf, invertOp, redoOf } from "./inverse.ts";
 import { leaving } from "./removed.ts";
 import type { Step } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
-export class History extends Part<TextEditor> {
+/// The steps of the gesture @p log ends with, in the order they are in.
+function lastGesture(log: Step[]) {
+  const gesture = log[log.length - 1]?.gesture;
+  let first = log.length;
+  while (first > 0 && log[first - 1].gesture === gesture) {
+    --first;
+  }
+  return log.slice(first);
+}
+
+export class History extends Part<DocumentEditor> {
   // a step holds the operations it puts on the wire and the two halves of
   // taking it back; `done` is what a save reads, `undone` what redo replays
   readonly done: Step[] = [];
@@ -17,6 +27,13 @@ export class History extends Part<TextEditor> {
   readonly sent = this.parts.editing.sentLog(invertOp, (ops) =>
     this.owner.remote.applyRemote(ops),
   );
+
+  /// The gesture under way: undo and redo take all steps of one together.
+  gesture = 0;
+
+  beginGesture() {
+    return ++this.gesture;
+  }
 
   perform<T extends Step | null>(step: T): T {
     if (step === null) {
@@ -29,7 +46,7 @@ export class History extends Part<TextEditor> {
   /// Puts @p step on the log without applying it: the page shows it already.
   /// A connected page sends its ops at once.
   record<T extends Step>(step: T): T {
-    step.gesture = this.owner.state.gesture;
+    step.gesture = this.gesture;
     this.done.push(step);
     this.undone.length = 0;
     this.sent.remember(this.parts.editing.submit(step.ops), step.ops, () => {
@@ -67,7 +84,7 @@ export class History extends Part<TextEditor> {
     step.revert();
     made.forEach((each) => {
       if (each.element?.parentNode === null) {
-        this.owner.removed.removed.set(String(each.id), each.element);
+        this.owner.removed.took(each.id, each.element);
       }
     });
   }
@@ -75,7 +92,7 @@ export class History extends Part<TextEditor> {
   private applyAgain(step: Step) {
     step.apply();
     this.madeBy(step).forEach((id) => {
-      this.owner.removed.removed.delete(String(id));
+      this.owner.removed.returned(id);
     });
   }
 
@@ -90,33 +107,19 @@ export class History extends Part<TextEditor> {
   }
 
   /// Takes back the last gesture; false where there is none.
-  readonly undo = () => {
-    this.owner.composition.finishComposition();
-    return this.owner.model.withView(() => {
-      this.owner.composition.recordWritten();
-      if (this.done.length === 0) {
+  readonly undo = () =>
+    this.owner.composition.apart(() => {
+      const steps = lastGesture(this.done);
+      if (steps.length === 0) {
         return false;
-      }
-      const taken = this.done[this.done.length - 1].gesture;
-      const steps: Step[] = [];
-      for (
-        let at = this.done.length - 1;
-        at >= 0 && this.done[at].gesture === taken;
-        --at
-      ) {
-        steps.unshift(this.done[at]);
       }
       const inverse = this.api.editing.isConnected() ? inverseOf(steps) : [];
       if (inverse === null) {
         this.parts.editing.refuse("unsupportedEdit", null);
         return false;
       }
-      let step!: Step;
-      while (
-        this.done.length > 0 &&
-        this.done[this.done.length - 1].gesture === taken
-      ) {
-        step = this.done.pop()!;
+      for (const step of steps.slice().reverse()) {
+        this.done.pop();
         this.takeBack(step);
         this.undone.push(step);
       }
@@ -127,58 +130,42 @@ export class History extends Part<TextEditor> {
           this.done.push(step);
         }
       });
-      if (step.caretBefore !== undefined) {
-        this.owner.edits.restore(step.caretBefore);
-      } else {
-        this.owner.model.restoreSelection(step.selectionBefore);
-      }
+      this.owner.model.restoreSelection(steps[0].selectionBefore);
       this.parts.editing.changed();
       this.owner.frames.markFrames();
       return true;
     });
-  };
 
   /// Does the gesture last taken back again; false where there is none.
-  readonly redo = () => {
-    this.owner.composition.finishComposition();
-    return this.owner.model.withView(() => {
-      this.owner.composition.recordWritten();
-      if (this.undone.length === 0) {
+  readonly redo = () =>
+    this.owner.composition.apart(() => {
+      // the step taken back last is the one to do first
+      const steps = lastGesture(this.undone).reverse();
+      if (steps.length === 0) {
         return false;
-      }
-      const given = this.undone[this.undone.length - 1].gesture;
-      const steps: Step[] = [];
-      let at = this.undone.length - 1;
-      for (; at >= 0 && this.undone[at].gesture === given; --at) {
-        steps.push(this.undone[at]);
       }
       const again = this.api.editing.isConnected() ? redoOf(steps) : [];
       if (again === null) {
         this.parts.editing.refuse("unsupportedEdit", null);
         return false;
       }
-      let step!: Step;
-      while (
-        this.undone.length > 0 &&
-        this.undone[this.undone.length - 1].gesture === given
-      ) {
-        step = this.undone.pop()!;
+      for (const step of steps) {
+        this.undone.pop();
         this.applyAgain(step);
         this.done.push(step);
       }
       this.sent.remember(this.parts.editing.submit(again), again, () => {
-        for (let i = steps.length - 1; i >= 0; --i) {
-          this.takeBack(steps[i]);
-          this.done.splice(this.done.lastIndexOf(steps[i]), 1);
-          this.undone.push(steps[i]);
+        for (const step of steps.slice().reverse()) {
+          this.takeBack(step);
+          this.done.splice(this.done.lastIndexOf(step), 1);
+          this.undone.push(step);
         }
       });
-      this.owner.model.restoreSelection(step.selectionAfter);
+      this.owner.model.restoreSelection(steps[steps.length - 1].selectionAfter);
       this.parts.editing.changed();
       this.owner.frames.markFrames();
       return true;
     });
-  };
 
   readonly operations = () => {
     const ops: Op[] = [];

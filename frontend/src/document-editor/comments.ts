@@ -2,18 +2,19 @@
 
 import type { Op } from "../odr.ts";
 import type { ElementId, InsertCommentRequest } from "../../page-api";
-import { gapOf, holdsContent, paragraphsAt } from "./caret.ts";
-import type { Span } from "./caret.ts";
 import {
-  idOf,
-  lineBoxOf,
-  paragraphOf,
-  refreshLineBox,
-  runsOf,
-} from "./model.ts";
+  besideRuns,
+  caretSpan,
+  gapOf,
+  holdsContent,
+  paragraphsAt,
+} from "./caret.ts";
+import type { Span } from "./caret.ts";
+import { runsOf } from "./model.ts";
+import { insertedBeside } from "./steps.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// What a comment holds.
 export interface Note {
@@ -38,19 +39,15 @@ function caretAfter(at: Span): Span {
   const paragraphs = opens ? paragraphsAt(at) : null;
   if (paragraphs !== null && paragraphs.length > 1) {
     // no run is the paragraph's end, past a picture that closes it
-    end = {
-      run: null,
-      offset: 0,
-      paragraph: paragraphs[paragraphs.length - 2],
-    };
+    end = besideRuns(paragraphs[paragraphs.length - 2]);
   }
-  return { start: end, end };
+  return caretSpan(end);
 }
 
-export class Comments extends Part<TextEditor> {
+export class Comments extends Part<DocumentEditor> {
   /// A comment of @p note (`{author, date, text}`), placed as
   /// `insertLineBreak` places a line break; marked up as the render marks one.
-  insertAnnotation(
+  insertAnnotationStep(
     anchor: HTMLElement,
     where: Where,
     note: Note,
@@ -95,7 +92,6 @@ export class Comments extends Part<TextEditor> {
     }
     text.appendChild(document.createElement(note.text ? "wbr" : "br"));
 
-    const paragraph = where === "parent" ? anchor : paragraphOf(anchor)!;
     const op: Op = {
       op: "insertAnnotation",
       id,
@@ -109,33 +105,14 @@ export class Comments extends Part<TextEditor> {
     if (runId !== null) {
       op.run = runId;
     }
-    op[where] = idOf(anchor);
-    return {
-      element: marker,
-      ops: [op],
-      apply() {
-        const parent = where === "parent" ? anchor : anchor.parentNode!;
-        const before =
-          where === "parent"
-            ? lineBoxOf(anchor)
-            : where === "after"
-              ? anchor.nextSibling
-              : anchor;
-        parent.insertBefore(marker, before);
-        refreshLineBox(paragraph);
-      },
-      revert() {
-        marker.parentNode!.removeChild(marker);
-        refreshLineBox(paragraph);
-      },
-    };
+    return insertedBeside(anchor, where, op, [marker]);
   }
 
   /// A comment of @p request `{text, author}` at the caret, or after what is
   /// selected, dated now; text pages only.
   insertComment(request: InsertCommentRequest) {
     const detail = {};
-    if (!this.owner.gestures.structureAllowed(detail, "comment")) {
+    if (!this.owner.objectGestures.structureAllowed(detail, "comment")) {
       return false;
     }
     let text = request.text ?? "";
@@ -150,9 +127,9 @@ export class Comments extends Part<TextEditor> {
     }
     // one run, as the page names it
     text = text.replace(/[\r\n\t]+/g, " ").trim();
-    const at = this.owner.caret.insertRange();
+    const at = this.owner.caret.insertSpan();
     if (at === null || this.owner.model.outOfScope(at)) {
-      this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
+      this.owner.model.refuse(at === null ? "range" : "outOfScope", at);
       return false;
     }
     const note = {
@@ -160,12 +137,12 @@ export class Comments extends Part<TextEditor> {
       date: `${new Date().toISOString().slice(0, 19)}Z`,
       text,
     };
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const caret = this.owner.edits.insertAt(caretAfter(at), (anchor, where) =>
-      this.insertAnnotation(anchor, where, note),
+      this.insertAnnotationStep(anchor, where, note),
     );
     if (caret === null) {
-      this.owner.model.refuse(null, "range", at);
+      this.owner.model.refuse("range", at);
       return false;
     }
     this.owner.edits.restore(caret);

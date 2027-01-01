@@ -60,4 +60,14 @@ export function centimetres(px: number) {
   return `${String(Math.round((px * 2540) / 96) / 1000)}cm`;
 }
 
+/// Whether @p value is a whole number from @p least to @p most.
+export function isCount(
+  value: unknown,
+  least: number,
+  most: number,
+): value is number {
+  const count = value as number;
+  return Number.isInteger(count) && count >= least && count <= most;
+}
+
 export const FIXED_LENGTH = /^-?(\d+(\.\d+)?|\.\d+)(cm|mm|in|pt|pc|px)$/;

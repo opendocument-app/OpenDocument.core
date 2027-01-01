@@ -1,14 +1,15 @@
 // What the reader types, deletes and pastes, turned into steps.
 
 import { elementOf } from "../dom.ts";
-import { gapOf, holdsContent, isCollapsed } from "./caret.ts";
+import type { EditRefusedReason } from "../../page-api";
+import { besideRuns, gapOf, holdsContent, isCollapsed } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import { extending } from "./deleting.ts";
 import { aligning, toggling } from "./format.ts";
 import { isBare, listOf } from "./lists.ts";
 import { runsOf } from "./model.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 function empty() {
   return "";
@@ -19,7 +20,7 @@ function past(from: number, to: number, start: number, end: number) {
   return from < start ? from - start : Math.max(0, to - end);
 }
 
-export class Input extends Part<TextEditor> {
+export class Input extends Part<DocumentEditor> {
   private get edits() {
     return this.owner.edits;
   }
@@ -59,12 +60,12 @@ export class Input extends Part<TextEditor> {
   private readonly onBeforeInput = (event: InputEvent) => {
     if (
       this.api.editing.isEnabled() &&
-      this.owner.browserEdit.reshapes(event)
+      this.owner.revertedEdit.reshapes(event)
     ) {
       this.owner.composition.recordWritten();
-      this.owner.browserEdit.watch(
+      this.owner.revertedEdit.watch(
         event.inputType,
-        this.owner.caret.rangeOf(event),
+        this.owner.caret.spanOf(event),
       );
       return;
     }
@@ -76,7 +77,7 @@ export class Input extends Part<TextEditor> {
   };
 
   private readonly onInput = (event: Event) => {
-    const edit = this.owner.browserEdit.takeBack();
+    const edit = this.owner.revertedEdit.takeBack();
     if (edit === null) {
       this.owner.composition.onInput(event);
       return;
@@ -130,12 +131,13 @@ export class Input extends Part<TextEditor> {
   private beforeInput(event: InputEvent, stated?: Span | null) {
     // what the browser wrote before this is a gesture of its own
     this.owner.composition.recordWritten();
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const type = event.inputType;
-    const at = stated === undefined ? this.owner.caret.rangeOf(event) : stated;
+    const at = stated === undefined ? this.owner.caret.spanOf(event) : stated;
 
     if (!this.api.editing.isEnabled()) {
-      this.model.refuse(event, "readOnly", at);
+      event.preventDefault();
+      this.model.refuse("readOnly", at);
       return;
     }
 
@@ -157,140 +159,125 @@ export class Input extends Part<TextEditor> {
     }
     this.owner.composition.release();
 
+    event.preventDefault();
+    const refused = this.answer(event, at);
+    if (refused !== null) {
+      this.model.refuse(refused, at);
+    }
+  }
+
+  /// Does what the cancelled @p event asks for at @p at. Answers why it
+  /// refuses, null where it does not.
+  private answer(event: InputEvent, at: Span | null): EditRefusedReason | null {
+    const type = event.inputType;
     // a selected object goes with a delete and takes no text
     const whole = this.owner.caret.objectAt(at);
-    if (at === null || whole !== null) {
-      if (whole !== null) {
-        event.preventDefault();
-        if (type.startsWith("delete")) {
-          this.owner.gestures.removeWhole(whole);
-        }
-        return;
+    if (whole !== null) {
+      if (type.startsWith("delete")) {
+        this.owner.objectGestures.removeWhole(whole);
       }
-      this.model.refuse(event, "range", at);
-      return;
+      return null;
     }
-
+    if (at === null) {
+      return "range";
+    }
     if (type === "insertParagraph") {
-      if (this.api.editing.scope() === "paragraph") {
-        this.model.refuse(event, "outOfScope", at);
-        return;
-      }
-      // Enter in an empty item ends the list there, as Word does
-      if (isCollapsed(at) && isBare(at.start.paragraph)) {
-        event.preventDefault();
-        const paragraph = at.start.paragraph;
-        // a nested one goes a level higher first
-        if (listOf(paragraph)!.level > 0) {
-          this.owner.listGestures.shiftLevels([paragraph], -1, at);
-          return;
-        }
-        this.owner.history.perform(
-          this.owner.listChanges.setParagraphList(paragraph, null),
-        );
-        this.edits.restore({ paragraph, run: null, offset: 0 });
-        return;
-      }
-      const split = this.edits.splitAt(at);
-      if (split === null) {
-        this.model.refuse(event, "range", at);
-        return;
-      }
-      event.preventDefault();
-      this.edits.restore(split);
-      return;
+      return this.insertParagraph(at);
     }
-
     if (type === "insertLineBreak") {
-      if (this.model.outOfScope(at)) {
-        this.model.refuse(event, "outOfScope", at);
-        return;
-      }
-      const broken = this.edits.breakLineAt(at);
-      if (broken === null) {
-        this.model.refuse(event, "range", at);
-        return;
-      }
-      event.preventDefault();
-      this.edits.restore(broken);
-      return;
+      return this.model.outOfScope(at)
+        ? "outOfScope"
+        : this.land(this.edits.breakLineAt(at));
     }
-
     if (type === "insertFromPaste") {
-      const data = event.dataTransfer;
-      const plain = this.plainPaste;
-      this.plainPaste = false;
-      const refused =
-        data === null
-          ? "unsupportedEdit"
-          : this.owner.pasting.paste(at, {
-              text: data.getData("text/plain"),
-              html: plain ? "" : data.getData("text/html"),
-            });
-      if (refused !== null) {
-        this.model.refuse(event, refused, at);
-        return;
-      }
-      event.preventDefault();
-      return;
+      return this.paste(event.dataTransfer, at);
     }
 
     const property = toggling[type];
-    if (property !== undefined) {
-      // the browser's own mark is never taken
-      event.preventDefault();
+    const align = aligning[type];
+    if (property !== undefined || align !== undefined) {
       // a chord is the shortcuts class, and a host may keep it
       if (!this.context.takesKeys("shortcuts")) {
-        return;
+        return null;
       }
       // The host draws no button for a key, so it cannot offer less here.
       // The chord keeps the gate `format` no longer carries.
       if (this.api.editing.scope() === "paragraph") {
-        this.model.refuse(event, "outOfScope", at);
-        return;
+        return "outOfScope";
       }
-      this.owner.format.toggle(property, at);
-      return;
-    }
-
-    const alignment = aligning[type];
-    if (alignment !== undefined) {
-      event.preventDefault();
-      if (!this.context.takesKeys("shortcuts")) {
-        return;
+      if (property !== undefined) {
+        this.owner.format.toggle(property, at);
+      } else {
+        this.owner.format.format({ align }, at);
       }
-      if (this.api.editing.scope() === "paragraph") {
-        this.model.refuse(event, "outOfScope", at);
-        return;
-      }
-      this.owner.format.format({ align: alignment }, at);
-      return;
+      return null;
     }
 
     const text = this.replacing[type];
-    if (text === undefined) {
-      this.model.refuse(event, "unsupportedEdit", at);
-      return;
-    }
+    return text === undefined
+      ? "unsupportedEdit"
+      : this.replace(type, text(event), at);
+  }
 
+  /// Puts the caret where an edit left it, null where the range refused it.
+  private land(caret: Place | null): EditRefusedReason | null {
+    if (caret === null) {
+      return "range";
+    }
+    this.edits.restore(caret);
+    return null;
+  }
+
+  /// Enter.
+  private insertParagraph(at: Span) {
+    if (this.api.editing.scope() === "paragraph") {
+      return "outOfScope";
+    }
+    const paragraph = at.start.paragraph;
+    if (!isCollapsed(at) || !isBare(paragraph)) {
+      return this.land(this.edits.splitAt(at));
+    }
+    // in an empty item it ends the list there, as Word does; a nested one goes
+    // a level higher first
+    if (listOf(paragraph)!.level > 0) {
+      this.owner.listGestures.shiftLevels([paragraph], -1, at);
+      return null;
+    }
+    this.owner.history.perform(
+      this.owner.listChanges.setParagraphList(paragraph, null),
+    );
+    return this.land(besideRuns(paragraph));
+  }
+
+  private paste(data: DataTransfer | null, at: Span) {
+    const plain = this.plainPaste;
+    this.plainPaste = false;
+    return data === null
+      ? "unsupportedEdit"
+      : this.owner.pasting.paste(at, {
+          text: data.getData("text/plain"),
+          html: plain ? "" : data.getData("text/html"),
+        });
+  }
+
+  /// Typing and every delete: @p typed goes over what @p at, or the key of
+  /// @p type there, covers.
+  private replace(type: string, typed: string, at: Span) {
     // Backspace at the start of an item takes its marker away first
     const opening = at.start.paragraph;
     if (
       type === "deleteContentBackward" &&
       isCollapsed(at) &&
-      opening !== null &&
       listOf(opening) !== null &&
       (at.start.run === null ||
         (at.start.offset === 0 &&
           runsOf(opening)[0] === at.start.run &&
           !holdsContent(gapOf(opening, null, at.start.run))))
     ) {
-      event.preventDefault();
       this.owner.history.perform(
         this.owner.listChanges.setParagraphList(opening, null),
       );
-      this.edits.restore(at.start);
-      return;
+      return this.land(at.start);
     }
 
     const covering =
@@ -299,25 +286,18 @@ export class Input extends Part<TextEditor> {
         : this.owner.deleting.extendForDelete(at, extending[type]);
     if (covering === null) {
       // nothing to take: the key does nothing rather than being refused
-      event.preventDefault();
-      return;
+      return null;
     }
     // a delete at a paragraph's start reaches into the one before it
     if (this.model.outOfScope(covering)) {
-      this.model.refuse(event, "outOfScope", at);
-      return;
+      return "outOfScope";
     }
-
-    const caret = this.typeOver(covering, text(event), at);
-    if (caret === null) {
-      this.model.refuse(event, "range", at);
-      return;
-    }
-    event.preventDefault();
-    this.edits.restore(
-      (type === "insertText" && this.owner.listGestures.listShortcut(caret)) ||
-        caret,
-    );
+    const caret = this.typeOver(covering, typed, at);
+    const listed =
+      caret !== null && type === "insertText"
+        ? this.owner.listGestures.listShortcut(caret)
+        : null;
+    return this.land(listed ?? caret);
   }
 
   /// Writes @p typed over @p covering, in the style marked at @p at for the
