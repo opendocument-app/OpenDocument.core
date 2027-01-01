@@ -77,6 +77,13 @@
           listed[2].width === 300, listed);
       ["p0", "p1"].forEach(function (id) { document.getElementById(id).removeAttribute("style"); });
       check("opening reports no change", changes.length === 0, changes);
+      var box = document.getElementById("p1").getBoundingClientRect();
+      var rect = odr.getPageRect(1);
+      check("the box of the page shown", rect !== null && rect.width > 0 &&
+        ["left", "top", "width", "height"].every(function (side) { return rect[side] === box[side]; }), rect);
+      check("a page that does not show has none", odr.getPageRect(0) === null);
+      check("nor does an index past the pages",
+        [-1, 4, 0.5, null, "item"].every(function (index) { return odr.getPageRect(index) === null; }));
 
       note("switching");
       check("setPage takes an index", odr.setPage(3) === true);

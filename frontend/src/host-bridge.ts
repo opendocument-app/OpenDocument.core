@@ -64,6 +64,7 @@ const calls: Call[] = [
   "setTextScale",
   "getPageCount",
   "getPages",
+  "getPageRect",
   "getPage",
   "setPage",
   "getPosition",

@@ -82,6 +82,10 @@ export interface Odr {
   getPageCount(): number;
   /** The pages, slides or sheets in order, for a host that lists them. */
   getPages(): PageInfo[];
+  /** The box of a page in CSS pixels of the window, at any zoom, for a host that
+   * takes a picture of it. It moves as the reader scrolls. Null for an index
+   * that names no page, and for a page that does not show. */
+  getPageRect(index: number): ViewportRect | null;
   /** The index of the current page, from 0: the one shown, or where all show,
    * the one at the top of the window. Once less than half of that one is left,
    * it is the next. Null without pages. */
