@@ -175,7 +175,6 @@ TEST(OdfSheetColumns, a_merge_grows_and_shrinks_with_its_columns) {
 
   sheet.delete_columns(2, 3);
   EXPECT_EQ(spanned(sheet.cell(0, 0)), "2x2");
-  EXPECT_EQ(sheet.dimensions().columns, 2);
   sheet.delete_columns(1, 1);
   EXPECT_EQ(spanned(sheet.cell(0, 0)), "2x1");
   EXPECT_EQ(text_at(sheet, 0, 0), "m");

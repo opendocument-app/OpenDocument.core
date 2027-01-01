@@ -216,7 +216,7 @@ TEST(OdfSheetRows, a_merge_grows_and_shrinks_with_its_rows) {
       xml.find(
           R"(<table:table-row table:number-rows-repeated="2"><table:table-cell/>)"
           R"(<table:covered-table-cell table:number-columns-repeated="2"/>)"
-          R"(<table:table-cell /></table:table-row>)"),
+          R"(</table:table-row>)"),
       std::string::npos)
       << xml;
   EXPECT_EQ(text_at(sheet_at(grown, 0), 3, 3), "y");

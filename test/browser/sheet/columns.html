@@ -109,7 +109,7 @@
       note("merges");
       refusals.length = 0;
       odrFrontend.home.parts.sheets.current().pin({ column: 6, row: 0 });
-      var merge = odr.sheet.cellAt(5, 1);
+      var merge = odr.sheet.cellAt(5, 2);
       var shown = row(0);
       check("an insert inside a merge grows it", odr.editing.insertColumns("left") === true && merge.getAttribute("colspan") === "3", merge.outerHTML);
       check("and every cell keeps its place", odr.sheet.positionOf(odr.sheet.cellAt(0, 0)) !== null && row(0) !== shown, row(0));
