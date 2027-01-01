@@ -30,7 +30,7 @@ export interface Item {
 }
 
 /// Where a page starts.
-interface Checkpoint {
+export interface Checkpoint {
   item: Item;
   offset: number;
   pendingBreak: boolean;
