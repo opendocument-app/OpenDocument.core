@@ -276,10 +276,10 @@ export class ReadAloud extends Installed {
         if (this.state === null) {
           return false;
         }
-        const token = ++this.generation;
         const root = this.state.root;
         const back = this.state.history.pop();
         if (back !== undefined) {
+          const token = ++this.generation;
           // as the block reads now, an edit since included
           const first = back.block.first;
           (first.isConnected && root.contains(first)
@@ -304,8 +304,10 @@ export class ReadAloud extends Installed {
         }
         const at = this.state.current ?? this.state.held;
         if (at === null) {
+          // still finding where to start
           return false;
         }
+        const token = ++this.generation;
         this.blocks
           .blockBefore(root, at.block.first)
           .then((block) => this.blocks.grow(root, block))

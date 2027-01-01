@@ -349,7 +349,8 @@ export class Tables extends Part<TextEditor> {
       ":scope > col, :scope > colgroup > col",
     );
     const definitions: Node[] = [];
-    for (let k = 0; columns.length > 0 && k < count; ++k) {
+    // a file may state fewer columns than its rows have cells
+    for (let k = 0; like < columns.length && k < count; ++k) {
       definitions.push(columns[like].cloneNode(false));
     }
     return {
