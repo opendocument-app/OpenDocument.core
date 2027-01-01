@@ -34,7 +34,8 @@ run(
       x: 300,
       y: 700,
       scaleFactor: 4,
-      gestureSourceType: "touch",
+      // a touch one does nothing in headless linux
+      gestureSourceType: "mouse",
     });
     const zoomed = await view();
     assert.ok(zoomed.scale > 2 && zoomed.top > 400, JSON.stringify(zoomed));
