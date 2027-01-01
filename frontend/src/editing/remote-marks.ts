@@ -3,10 +3,10 @@
 // `docs/design/collaborative-editing.md`, presence item 5.
 
 import { elementOf } from "../dom.ts";
-import { define } from "../odr.ts";
+import { define } from "../lifecycle.ts";
 import type { Edge, OutlineBox, ScreenRect, ShownSelection } from "../odr.ts";
 import { Installed, type Stop } from "../lifecycle.ts";
-import type { Port } from "../port.ts";
+import type { Port } from "../base/port.ts";
 
 interface ScreenPoint {
   left: number;

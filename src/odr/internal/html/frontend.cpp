@@ -107,6 +107,10 @@ constexpr Asset text_scale_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset document_editor_js_asset{
     HtmlResourceType::js, "text/javascript", "document-editor.js",
     frontend_assets::document_editor_js};
+/// What the other scripts are built on, so a page carries it ahead of its
+/// first.
+constexpr Asset base_js_asset{HtmlResourceType::js, "text/javascript",
+                              "base.js", frontend_assets::base_js};
 /// The mode, the refusals and the log a save reads, generic over the formats,
 /// and what is drawn over the text without touching it: other participants'
 /// carets and selections.
@@ -159,6 +163,12 @@ constexpr Asset host_bridge_js_asset{HtmlResourceType::js, "text/javascript",
                                      "host-bridge.js",
                                      frontend_assets::host_bridge_js};
 
+bool is_located(const Asset &asset, const HtmlResources &resources) {
+  return std::ranges::any_of(resources, [&asset](const auto &entry) {
+    return entry.first.is_shipped() && entry.first.name() == asset.name;
+  });
+}
+
 /// Appends @p asset to @p resources; `nullopt` to embed it.
 HtmlResourceLocation locate(const Asset &asset, const HtmlConfig &config,
                             HtmlResources &resources) {
@@ -183,6 +193,9 @@ HtmlResources locate_all(const std::span<const Asset> assets,
     // a fragment has its styles inside
     if (config.fragment && asset.type == HtmlResourceType::css) {
       continue;
+    }
+    if (asset.type == HtmlResourceType::js) {
+      locate(base_js_asset, config, resources);
     }
     locate(asset, config, resources);
   }
@@ -269,6 +282,10 @@ void write_error_codes(const WritingState &state) {
 }
 
 void write_script(const Asset &asset, const WritingState &state) {
+  if (asset.name != base_js_asset.name &&
+      !is_located(base_js_asset, state.resources())) {
+    write_script(base_js_asset, state);
+  }
   const HtmlResourceLocation location =
       locate(asset, state.config(), state.resources());
   if (state.config().fragment) {

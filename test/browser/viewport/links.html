@@ -22,7 +22,7 @@
           '<a id="numbered" href="#page=2">two</a></div>' +
           '<div class="odr-page" id="p2"><span id="a b">here</span></div>' +
           '<div class="odr-page" id="p3">three</div><div class="odr-page" id="p4">four</div></div>' +
-          '<script src="viewport.js"><\/script>'
+          '<script src="base.js"><\/script><script src="viewport.js"><\/script>'
         );
       }
       function frame(layout, then) {
@@ -77,7 +77,7 @@
 
       var own = document.createElement("iframe");
       own.src = URL.createObjectURL(
-        new Blob([view("single").replace("viewport.js", new URL("viewport.js", location.href).href)], { type: "text/html" })
+        new Blob([view("single").replace(/(base|viewport)\.js/g, function (name) { return new URL(name, location.href).href; })], { type: "text/html" })
       );
       own.onload = function () {
         own.contentDocument.getElementById("link").click();

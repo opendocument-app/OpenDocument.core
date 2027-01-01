@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import "./base.ts";
 import { isPenWidth } from "../src/editing/pen.ts";
 
 test("a pen is as wide as the core writes a line", () => {

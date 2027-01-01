@@ -42,6 +42,7 @@
         return pressed.map(function (one) { return [one.kind, one.href, one.save, one.name].join(" "); }).join();
       }
     </script>
+    <script src="base.js"></script>
     <script src="viewport.js"></script>
     <script>
       check("links are the browser's", press("web") === "" && left && press("open") === "" && left);

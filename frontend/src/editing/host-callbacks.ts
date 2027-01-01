@@ -1,6 +1,6 @@
 // What a host hears: the callbacks, and why an edit was refused.
 
-import { type Refusal, odr } from "../odr.ts";
+import type { Page, Refusal } from "../odr.ts";
 import type { EditRefusedDetail, EditRefusedReason, Odr } from "../../page-api";
 import { Part } from "../lifecycle.ts";
 import type { Editing } from "./editing.ts";
@@ -38,7 +38,10 @@ export class HostCallbacks extends Part<Editing> {
   // script, or into the fragment. The message stays here: it is for a console,
   // and nothing in this library is localised.
   readonly codes = (this.api.errorCodes =
-    this.stated() ?? this.api.errorCodes ?? odr.errorCodes ?? {});
+    this.stated() ??
+    this.api.errorCodes ??
+    (window.odr as unknown as Page).errorCodes ??
+    {});
 
   private stated(): Record<string, number> | null {
     const element = this.context.find("script.odr-error-codes");

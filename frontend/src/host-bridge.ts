@@ -4,8 +4,7 @@
 // also calls the API of this page (`editing.md` decision 2).
 
 import type { Odr } from "../page-api";
-import { Installed } from "./lifecycle.ts";
-import { define } from "./odr.ts";
+import { Installed, define } from "./lifecycle.ts";
 import type { Page } from "./odr.ts";
 
 type Methods = Record<string, (...args: unknown[]) => unknown>;

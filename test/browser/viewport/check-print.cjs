@@ -9,7 +9,9 @@ const read = (name) => fs.readFileSync(path.join(assets, name), "utf8");
 const html = (styles, body, scripts = []) =>
   `<!doctype html>${styles.map((name) => `<style>${read(name)}</style>`).join("")}` +
   `<body class="odr-document">${body}` +
-  scripts.map((name) => `<script>${read(name)}</script>`).join("");
+  (scripts.length ? ["base.js", ...scripts] : [])
+    .map((name) => `<script>${read(name)}</script>`)
+    .join("");
 
 run(
   async ({ page }) => {

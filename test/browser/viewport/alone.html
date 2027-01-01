@@ -25,7 +25,7 @@
               return '<div class="odr-page-outer odr-page" style="width:300px;height:' + height + 'px"></div>';
             })
             .join("") +
-          '</div><script src="viewport.js"><\/script>';
+          '</div><script src="base.js"><\/script><script src="viewport.js"><\/script>';
         frame.src = URL.createObjectURL(new Blob([html], { type: "text/html" })) + (hash || "");
         return new Promise(function (resolve) {
           frame.onload = function () {

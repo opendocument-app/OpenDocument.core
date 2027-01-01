@@ -114,7 +114,12 @@
           };
         }
 
+        var base = document.createElement("script");
+        base.src = "base.js";
+        base.async = false;
+        document.head.appendChild(base);
         var script = document.createElement("script");
+        script.async = false;
         script.src = "viewport.js";
         script.onload = function () {
           window.__ready = true;

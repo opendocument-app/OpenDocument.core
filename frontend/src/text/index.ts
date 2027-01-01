@@ -1,7 +1,7 @@
 // The plain-text editor, which attaches to `odr.editing` like every other
 // format's. See `docs/design/txt-editing.md`.
 
-import { define } from "../odr.ts";
+import { define } from "../lifecycle.ts";
 import { PlainTextEditor } from "./plain-text-editor.ts";
 
 define({

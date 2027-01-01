@@ -1,7 +1,6 @@
 // The place the reader is at, held while the scale or the width changes.
 
-import { Part } from "../lifecycle.ts";
-import { Room } from "../port.ts";
+import { Part, Room } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
 interface ViewportPoint {

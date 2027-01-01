@@ -5,7 +5,7 @@ import type { Boundary } from "../odr.ts";
 import type { UtterancePiece, Utterance } from "./utterances.ts";
 import { Part } from "../lifecycle.ts";
 import type { Stop } from "../lifecycle.ts";
-import type { Port } from "../port.ts";
+import type { Port } from "../base/port.ts";
 import type { ReadAloud } from "./read-aloud.ts";
 
 interface PlacedRect {
