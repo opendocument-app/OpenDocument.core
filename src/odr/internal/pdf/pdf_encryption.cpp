@@ -312,6 +312,12 @@ Authenticator::create(const Dictionary &encrypt, const std::string &file_id0) {
     }
     d.m_stream_method = *stream_method;
     d.m_string_method = *string_method;
+    // An AESV2 key has 128 bits; `/Length` is defined for V 2 and 3 only
+    // (ISO 32000-2 Tables 20 and 25).
+    if (d.m_stream_method == EncryptionMethod::aes_v2 ||
+        d.m_string_method == EncryptionMethod::aes_v2) {
+      d.m_key_length = 16;
+    }
   } else {
     // V 1/2: RC4 throughout.
     d.m_stream_method = EncryptionMethod::rc4;

@@ -651,11 +651,20 @@ std::shared_ptr<Function> parse_function_impl(const Object &object,
   if (depth >= 64) {
     return nullptr;
   }
-  const Object resolved = context.resolve(object);
+  Object resolved = context.resolve(object);
   if (!resolved.is_dictionary()) {
     return nullptr;
   }
-  const Dictionary &dict = resolved.as_dictionary();
+  Dictionary &dict = resolved.as_dictionary();
+  for (auto &[key, value] : dict) {
+    value = context.resolve(value);
+    // A child function stays a reference, which `load_stream` needs.
+    if (value.is_array() && key != "Functions") {
+      for (Object &item : value.as_array()) {
+        item = context.resolve(item);
+      }
+    }
+  }
   if (!dict.get("FunctionType").is_integer()) {
     return nullptr;
   }

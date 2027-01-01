@@ -95,7 +95,8 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
                       const std::string &font_name = "TestFont",
                       const std::string &glyph1_charstring = width_50_endchar,
                       const std::vector<std::string> &global_subrs = {},
-                      const std::vector<std::string> &local_subrs = {}) {
+                      const std::vector<std::string> &local_subrs = {},
+                      const std::string &encoding = {}) {
   const std::string cs_notdef(1, static_cast<char>(14));
   const std::string charstrings = build_index({cs_notdef, glyph1_charstring});
 
@@ -133,6 +134,11 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
     dict_int(d, 600);
     dict_int(d, 800);
     d += static_cast<char>(5); // FontBBox
+    if (!encoding.empty()) {
+      // right after the charset, before the Private DICT
+      dict_int(d, static_cast<std::int32_t>(charset_off + charset.size()));
+      d += static_cast<char>(16); // Encoding
+    }
     dict_int(d, static_cast<std::int32_t>(charset_off));
     d += static_cast<char>(15); // charset
     dict_int(d, static_cast<std::int32_t>(cs_off));
@@ -153,8 +159,9 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
   const std::uint32_t cs_off = prefix;
   const std::uint32_t charset_off =
       cs_off + static_cast<std::uint32_t>(charstrings.size());
-  const std::uint32_t priv_off =
-      charset_off + static_cast<std::uint32_t>(charset.size());
+  const std::uint32_t priv_off = charset_off +
+                                 static_cast<std::uint32_t>(charset.size()) +
+                                 static_cast<std::uint32_t>(encoding.size());
 
   const std::string top_dict_index =
       build_index({top_dict(cs_off, charset_off, priv_off)});
@@ -170,6 +177,7 @@ std::string build_cff(const std::uint16_t glyph1_sid = 391,
   out += global_subr_index;
   out += charstrings;
   out += charset;
+  out += encoding;
   out += private_dict;
   out += local_subr_index;
   return out;
@@ -418,6 +426,38 @@ TEST(CffFontTest, SelectsGlyphByName) {
   // A CID-keyed charset holds CIDs, so it names nothing.
   const CffFont cid_keyed{build_cid_keyed_cff()};
   EXPECT_EQ(cid_keyed.glyph_for_name("A"), 0);
+}
+
+TEST(CffFontTest, ReadsTheBuiltInEncoding) {
+  const auto font = [](const std::string &encoding) {
+    return CffFont(
+        build_cff(391, "TestFont", width_50_endchar, {}, {}, encoding));
+  };
+  EXPECT_EQ(font("").encoded_glyph_name(39), "quoteright"); // StandardEncoding
+  // format 0: one code for glyph 1
+  const CffFont codes = font(std::string("\x00\x01\x0c", 3));
+  EXPECT_EQ(codes.encoded_glyph_name(12), "myglyph");
+  EXPECT_EQ(codes.encoded_glyph_name(39), "");
+  // format 1 with a range past the glyphs, and a supplement: 65 is SID 391
+  const CffFont ranges =
+      font(std::string("\x81\x01\x0c\x05\x01\x41\x01\x87", 8));
+  EXPECT_EQ(ranges.encoded_glyph_name(12), "myglyph");
+  EXPECT_EQ(ranges.encoded_glyph_name(13), "");
+  EXPECT_EQ(ranges.encoded_glyph_name(65), "myglyph");
+}
+
+TEST(CffFontTest, ABrokenEncodingKeepsTheFont) {
+  const auto font = [](const std::string &encoding) {
+    return CffFont(
+        build_cff(391, "TestFont", width_50_endchar, {}, {}, encoding));
+  };
+  const CffFont unknown = font("\x02");
+  EXPECT_EQ(unknown.glyph_for_name("myglyph"), 1);
+  EXPECT_EQ(unknown.encoded_glyph_name(39), "quoteright"); // StandardEncoding
+  // more ranges than the file holds
+  const CffFont cut = font(std::string("\x01\xff\x0c\x00", 4));
+  EXPECT_EQ(cut.glyph_for_name("myglyph"), 1);
+  EXPECT_EQ(cut.encoded_glyph_name(12), "myglyph");
 }
 
 TEST(CffFontTest, MaterializesIsoAdobePredefinedCharset) {

@@ -5,6 +5,7 @@
 #include <odr/internal/util/number_util.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -56,7 +57,8 @@ void dict_number(std::string &out, const double value) {
     dict_int(out, *integer);
     return;
   }
-  const std::string text = fmt::format("{:.17g}", value);
+  // CoreText refuses a font with a real of 18 characters or more.
+  const std::string text = fmt::format("{:.9g}", value);
   std::vector<std::uint8_t> nibbles;
   for (std::size_t i = 0; i < text.size(); ++i) {
     const char c = text[i];
@@ -152,7 +154,8 @@ namespace odr::internal::font {
 std::string cff::build_cff(const std::string_view name,
                            const std::span<const BuilderGlyph> glyphs,
                            const double default_width,
-                           const double nominal_width, const FontBBox bbox) {
+                           const double nominal_width, const FontBBox bbox,
+                           const util::math::Transform2D &font_matrix) {
   if (glyphs.empty() || glyphs.size() > 65000 ||
       glyphs.front().name != ".notdef") {
     throw std::runtime_error("cff: invalid name-keyed glyph set");
@@ -197,6 +200,9 @@ std::string cff::build_cff(const std::string_view name,
       build_index({std::string(name.empty() ? "ODRType1" : name)});
   const std::string global_subrs = build_index({});
 
+  const std::array matrix{font_matrix.a, font_matrix.b, font_matrix.c,
+                          font_matrix.d, font_matrix.e, font_matrix.f};
+
   // Top DICT, with the offsets to charset / CharStrings / Private filled once
   // the layout is known. Fixed-width offset integers keep the size constant.
   const auto top_dict = [&](const std::uint32_t charset_off,
@@ -208,6 +214,13 @@ std::string cff::build_cff(const std::string_view name,
     dict_int(d, bbox.x_max);
     dict_int(d, bbox.y_max);
     dict_operator(d, 5); // FontBBox
+    if (matrix != std::array{0.001, 0., 0., 0.001, 0., 0.} &&
+        font_matrix.inverse().has_value()) {
+      for (const double value : matrix) {
+        dict_number(d, value);
+      }
+      dict_operator(d, 1207); // FontMatrix
+    }
     dict_int_fixed(d, static_cast<std::int32_t>(charset_off));
     dict_operator(d, 15); // charset
     dict_int_fixed(d, static_cast<std::int32_t>(charstrings_off));

@@ -196,4 +196,5 @@ ordering and spacing are already correct and stay as they are.
 - Bidi and vertical writing (`Identity-V`, `/W2`, `/DW2`): text extraction
   and space inference assume horizontal text.
 - CCITT uncompressed mode; JBIG2 MMR, Huffman, refinement and halftone.
+- The predefined Expert encoding of a CFF program reads as StandardEncoding.
 - XMP metadata.

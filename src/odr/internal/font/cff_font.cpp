@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <map>
 #include <optional>
 #include <span>
@@ -254,7 +255,10 @@ bool CffFont::is_cff(const std::string_view data) {
          static_cast<std::uint8_t>(data[3]) <= 4;
 }
 
-CffFont::CffFont(std::string data) : m_data{std::move(data)} { parse(); }
+CffFont::CffFont(std::string data, std::map<std::int32_t, std::string> encoding)
+    : m_data{std::move(data)}, m_encoding{std::move(encoding)} {
+  parse();
+}
 
 std::vector<CffFont::Range> CffFont::read_index(const std::uint32_t offset,
                                                 std::uint32_t &end) const {
@@ -374,6 +378,19 @@ void CffFont::parse_top_dict(const Range top_dict) {
     parse_charset(charset);
   } else if (!m_cid_keyed) {
     load_predefined_charset(charset);
+  }
+
+  // 0 is StandardEncoding; the predefined Expert encoding (1) is not modelled.
+  // A broken encoding keeps the codes read so far: the glyphs do not need it.
+  if (const auto it = dict.find(op_encoding);
+      it != dict.end() && !m_cid_keyed) {
+    try {
+      if (const std::uint32_t encoding = dict_offset(it->second.at(0));
+          encoding > 1) {
+        parse_encoding(encoding);
+      }
+    } catch (const std::exception &) {
+    }
   }
 }
 
@@ -507,6 +524,36 @@ void CffFont::parse_charset(const std::uint32_t offset) {
     }
   } else {
     throw std::runtime_error("cff: unknown charset format");
+  }
+}
+
+void CffFont::parse_encoding(const std::uint32_t offset) {
+  const std::string_view d = at(m_data, offset);
+  const std::uint8_t format = u8(d, 0);
+  const std::uint8_t count = u8(d, 1);
+  std::size_t p = 2;
+  std::uint16_t gid = 1; // glyph 0 is implicit
+  if ((format & 0x7f) == 0) {
+    for (; gid <= count; ++gid) {
+      m_encoding[u8(d, p++)] = glyph_name(gid);
+    }
+  } else if ((format & 0x7f) == 1) {
+    for (std::uint8_t i = 0; i < count; ++i) {
+      const std::uint8_t first = u8(d, p++);
+      const std::uint8_t n_left = u8(d, p++);
+      for (std::uint32_t j = 0; j <= n_left; ++j, ++gid) {
+        m_encoding[first + j] = glyph_name(gid);
+      }
+    }
+  } else {
+    throw std::runtime_error("cff: unknown Encoding format");
+  }
+  if ((format & 0x80) != 0) {
+    const std::uint8_t supplements = u8(d, p++);
+    for (std::uint8_t i = 0; i < supplements; ++i, p += 3) {
+      m_encoding[u8(d, p)] =
+          string_for_sid(static_cast<std::uint16_t>(read_be(d, p + 1, 2)));
+    }
   }
 }
 
@@ -740,6 +787,18 @@ std::uint16_t CffFont::glyph_for_name(const std::string_view name) const {
     }
   }
   return 0;
+}
+
+std::string_view CffFont::encoded_glyph_name(const std::uint8_t code) const {
+  if (m_cid_keyed) {
+    return {};
+  }
+  if (m_encoding.empty()) {
+    return pdf::base_encoding_table(pdf::BaseEncoding::standard)[code];
+  }
+  const auto it = m_encoding.find(code);
+  return it != m_encoding.end() ? std::string_view(it->second)
+                                : std::string_view();
 }
 
 std::uint16_t CffFont::cid_for_glyph(const std::uint16_t glyph) const {

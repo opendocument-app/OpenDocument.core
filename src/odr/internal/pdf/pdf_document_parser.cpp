@@ -261,10 +261,12 @@ std::optional<std::uint32_t> font_code(const Object &object,
 }
 
 /// Parse a simple-font `/Encoding` (ISO 32000-1 9.6.6): a base-encoding name,
-/// or a dictionary overlaying `/Differences` onto `/BaseEncoding`. `nullopt`
-/// for an encoding we cannot represent.
+/// or a dictionary overlaying `/Differences` onto `/BaseEncoding`, else onto
+/// the built-in encoding of @p program, which may be null. `nullopt` for an
+/// encoding we cannot represent.
 std::optional<Encoding> parse_encoding(DocumentParser &parser,
-                                       const Object &encoding_object) {
+                                       const Object &encoding_object,
+                                       const abstract::Font *program) {
   const Object resolved = parser.resolve_object_copy(encoding_object);
 
   if (resolved.is_name()) {
@@ -283,16 +285,16 @@ std::optional<Encoding> parse_encoding(DocumentParser &parser,
 
   const Dictionary &dictionary = resolved.as_dictionary();
 
-  // No `/BaseEncoding` means "the font's built-in encoding"; reading that from
-  // the font program is not wired here. Default to StandardEncoding, the right
-  // base for the non-symbolic Latin fonts this path targets.
+  // StandardEncoding fills the codes a built-in encoding leaves out.
   auto base = BaseEncoding::standard;
+  bool built_in = program != nullptr;
   if (dictionary.has_key("BaseEncoding")) {
     const Object &base_object = dictionary["BaseEncoding"];
     if (base_object.is_name()) {
       if (const auto named = base_encoding_from_name(base_object.as_name());
           named.has_value()) {
         base = *named;
+        built_in = false;
       } else {
         // An explicitly named base we cannot represent: bail out rather than
         // silently translating every byte through the wrong (Standard) table.
@@ -304,6 +306,13 @@ std::optional<Encoding> parse_encoding(DocumentParser &parser,
   }
 
   Encoding encoding(base);
+  for (std::uint32_t code = 0; built_in && code <= 0xFF; ++code) {
+    const auto byte = static_cast<std::uint8_t>(code);
+    if (const std::string_view name = program->encoded_glyph_name(byte);
+        !name.empty()) {
+      encoding.set_difference(byte, std::string(name));
+    }
+  }
 
   if (dictionary.has_key("Differences")) {
     const Object differences =
@@ -440,8 +449,8 @@ void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
       // Type1 (`/FontFile`): translate the font to a CFF, then read it as a
       // CffFont so the whole CFF path (re-encode / wrap / reverse map) applies.
       const font::type1::Type1Font type1_font(data);
-      program =
-          std::make_shared<font::cff::CffFont>(font::type1::to_cff(type1_font));
+      program = std::make_shared<font::cff::CffFont>(
+          font::type1::to_cff(type1_font), type1_font.encoding());
     }
     font.embedded_font = program;
     embedded_fonts.emplace(std::move(program_key), std::move(program));
@@ -740,7 +749,8 @@ void parse_font_dictionary(State &state, const Dictionary &dictionary,
       // `/BaseEncoding` + `/Differences`. The text-extraction fallback for
       // fonts without a `ToUnicode` CMap. Type3 fonts map codes to their
       // `/CharProcs` glyph names through the same `/Differences` mechanism.
-      font.encoding = parse_encoding(parser, dictionary["Encoding"]);
+      font.encoding = parse_encoding(parser, dictionary["Encoding"],
+                                     font.embedded_font.get());
     }
     if (is_type3) {
       // Type3 glyphs are drawn by their char procs, not substituted; the
@@ -839,43 +849,6 @@ void bind_parser_io(Context &context, DocumentParser &parser) {
   };
 }
 
-/// Resolve a `/SMask` or stencil `/Mask` sub-image into a base-sized alpha
-/// plane (ISO 32000-1 11.6.5.2 / 8.9.6.3). Empty when `mask` is not a stream
-/// reference or its codec is undecodable, leaving the base image opaque.
-std::vector<std::uint8_t> resolve_mask_alpha(DocumentParser &parser,
-                                             const Object &mask,
-                                             const std::int32_t base_width,
-                                             const std::int32_t base_height,
-                                             const bool stencil) {
-  if (!mask.is_reference()) {
-    return {};
-  }
-  const IndirectObject &object = parser.read_object(mask.as_reference());
-  if (!object.object.is_dictionary()) {
-    return {};
-  }
-  const Dictionary &dictionary = object.object.as_dictionary();
-  Object filter;
-  if (dictionary.has_key("Filter")) {
-    filter = parser.deep_resolve_object_copy(dictionary["Filter"]);
-  }
-  Object decode_parms;
-  if (dictionary.has_key("DecodeParms")) {
-    decode_parms = parser.deep_resolve_object_copy(dictionary["DecodeParms"]);
-  }
-  DecodeResult result =
-      decode(filter, decode_parms, parser.read_object_stream(object), {},
-             parser.logger());
-  if (result.stopped_at_filter.has_value()) {
-    return {}; // an image codec past its decoder's reach
-  }
-  return decode_mask_alpha(
-      result.data, image_int(parser, dictionary, "Width", 0),
-      image_int(parser, dictionary, "Height", 0),
-      image_int(parser, dictionary, "BitsPerComponent", stencil ? 1 : 8),
-      image_decode(parser, dictionary), stencil, base_width, base_height);
-}
-
 /// The `/JBIG2Globals` stream a `JBIG2Decode` filter names (ISO 32000-1
 /// 7.4.7). One we cannot read leaves the bytes empty: the decoder then fails
 /// and the image is skipped, rather than the document.
@@ -912,6 +885,44 @@ DecodeOptions jbig2_decode_options(DocumentParser &parser,
     take(resolved);
   }
   return options;
+}
+
+/// Resolve a `/SMask` or stencil `/Mask` sub-image into a base-sized alpha
+/// plane (ISO 32000-1 11.6.5.2 / 8.9.6.3). Empty when `mask` is not a stream
+/// reference or its codec is undecodable, leaving the base image opaque.
+std::vector<std::uint8_t> resolve_mask_alpha(DocumentParser &parser,
+                                             const Object &mask,
+                                             const std::int32_t base_width,
+                                             const std::int32_t base_height,
+                                             const bool stencil) {
+  if (!mask.is_reference()) {
+    return {};
+  }
+  const IndirectObject &object = parser.read_object(mask.as_reference());
+  if (!object.object.is_dictionary()) {
+    return {};
+  }
+  const Dictionary &dictionary = object.object.as_dictionary();
+  Object filter;
+  if (dictionary.has_key("Filter")) {
+    filter = parser.deep_resolve_object_copy(dictionary["Filter"]);
+  }
+  Object decode_parms;
+  if (dictionary.has_key("DecodeParms")) {
+    decode_parms = parser.deep_resolve_object_copy(dictionary["DecodeParms"]);
+  }
+  DecodeResult result =
+      decode(filter, decode_parms, parser.read_object_stream(object),
+             jbig2_decode_options(parser, dictionary.get("DecodeParms")),
+             parser.logger());
+  if (result.stopped_at_filter.has_value()) {
+    return {}; // an image codec past its decoder's reach
+  }
+  return decode_mask_alpha(
+      result.data, image_int(parser, dictionary, "Width", 0),
+      image_int(parser, dictionary, "Height", 0),
+      image_int(parser, dictionary, "BitsPerComponent", stencil ? 1 : 8),
+      image_decode(parser, dictionary), stencil, base_width, base_height);
 }
 
 /// Decode an `/ImageMask true` stencil (ISO 32000-1 8.9.6.2).

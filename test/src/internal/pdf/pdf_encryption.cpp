@@ -159,6 +159,26 @@ TEST(PdfEncryption, qpdf_aes_128_r4) {
   EXPECT_NE(content.find(kMarker), std::string::npos);
 }
 
+// `/Length` is defined for V 2 and 3 only; an AESV2 key has 128 bits.
+TEST(PdfEncryption, aes_128_ignores_the_top_level_length) {
+  const std::string owner(32, 'o');
+  const std::string key = standard_security::compute_key_r2_r4(
+      "user", owner, -4, "id", 4, 16, true);
+  Dictionary encrypt = aesv2_encrypt(
+      owner, standard_security::compute_u_r2_r4(key, "id", 4), true);
+  for (const bool stated : {true, false}) {
+    SCOPED_TRACE(stated);
+    if (stated) {
+      encrypt["Length"] = Object(Integer{40});
+    } else {
+      encrypt.holder().erase("Length");
+    }
+    const auto authenticator = Authenticator::create(encrypt, "id");
+    ASSERT_TRUE(authenticator.has_value());
+    EXPECT_TRUE(authenticator->authenticate("user").has_value());
+  }
+}
+
 TEST(PdfEncryption, named_unencrypted_crypt_filter) {
   const std::string owner(32, 'o');
   const std::string key = standard_security::compute_key_r2_r4(

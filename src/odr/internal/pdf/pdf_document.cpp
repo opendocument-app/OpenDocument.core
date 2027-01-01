@@ -131,12 +131,12 @@ std::uint16_t Font::glyph_for_code(const std::uint32_t code) const {
   // Simple Type1/CFF (ISO 32000-1 9.6.6.2): the name selects the glyph in the
   // font program. Subset producers name glyphs `gidNNNNN`, which no glyph list
   // translates, so the charset is the only link that reaches them.
-  if (encoding.has_value()) {
-    if (const std::uint16_t glyph = embedded_font->glyph_for_name(
-            encoding->glyph_name(static_cast<std::uint8_t>(code)));
-        glyph != 0) {
-      return glyph;
-    }
+  const auto byte = static_cast<std::uint8_t>(code);
+  if (const std::uint16_t glyph = embedded_font->glyph_for_name(
+          encoding.has_value() ? encoding->glyph_name(byte)
+                               : embedded_font->encoded_glyph_name(byte));
+      glyph != 0) {
+    return glyph;
   }
   const auto glyph_for_encoded_unicode = [&]() -> std::uint16_t {
     if (!encoding.has_value()) {
