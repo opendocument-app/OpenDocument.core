@@ -9,8 +9,8 @@ import { evaluatorOf } from "./evaluator.ts";
 import type { SheetEvaluator } from "./evaluator.ts";
 import type { SheetLog } from "./log.ts";
 import { arrayOf, positionsOf } from "./ranges.ts";
-import { boxesOf, markDependents, movedReaders } from "./readers.ts";
-import type { LinkedSheet, Reader } from "./readers.ts";
+import { boxesOf, markDependents, movedFormulaCells } from "./formula-cells.ts";
+import type { FormulaCell, LinkedSheet } from "./formula-cells.ts";
 
 /// A sheet as its log leaves it, and the log.
 interface LoggedSheet extends LinkedSheet {
@@ -26,7 +26,7 @@ export class Formulas {
   private readonly log: SheetLog;
   private loading: Promise<boolean> | null = null;
   /// What each formula cell reads, off `data-odr-reads`.
-  private readers: Reader[] | null = null;
+  private cells: FormulaCell[] | null = null;
   private stale: HTMLTableCellElement[] = [];
   private staleKey = "";
   /// The formula cells marked the last time, by an edit of another sheet too.
@@ -72,7 +72,7 @@ export class Formulas {
   /// does: the file spelled them in the language of whoever saved it.
   private shownBooleanWords() {
     const shown = ["", ""];
-    this.sheet.table
+    this.sheet.element
       .querySelectorAll('td[data-odr-type="boolean"]')
       .forEach((cell) => {
         const i = cell.getAttribute("data-odr-value") === "1" ? 0 : 1;
@@ -85,7 +85,7 @@ export class Formulas {
 
   /// Every formula, including one with no reads: ROW() and COLUMN() still
   /// change when their own cell moves.
-  private readerOf(cell: HTMLTableCellElement): Reader | null {
+  private formulaCellOf(cell: HTMLTableCellElement): FormulaCell | null {
     const at = this.sheet.api.positionOf(cell);
     const stated = cell.getAttribute("data-odr-reads");
     const array = arrayOf(cell);
@@ -103,32 +103,37 @@ export class Formulas {
   }
 
   /// The formula cells as the page held them ahead of the log, read once.
-  readersOf() {
-    if (this.readers !== null) {
-      return this.readers;
+  formulaCells() {
+    if (this.cells !== null) {
+      return this.cells;
     }
-    const readers: Reader[] = [];
-    const cells = this.sheet.table.querySelectorAll<HTMLTableCellElement>(
+    const cells: FormulaCell[] = [];
+    const stated = this.sheet.element.querySelectorAll<HTMLTableCellElement>(
       "td[data-odr-formula]",
     );
-    for (const cell of cells) {
-      const entry = this.readerOf(cell);
+    for (const cell of stated) {
+      const entry = this.formulaCellOf(cell);
       if (entry !== null) {
-        readers.push(entry);
+        cells.push(entry);
       }
     }
-    this.readers = readers;
-    return readers;
+    this.cells = cells;
+    return cells;
   }
 
   /// The formula cells as @p ops, by default the log, leave them.
   moved(ops = this.log.coalesced()) {
-    return movedReaders(this.readersOf(), ops, this.log.written, this.sheet.id);
+    return movedFormulaCells(
+      this.formulaCells(),
+      ops,
+      this.log.written,
+      this.sheet.id,
+    );
   }
 
   /// The formula of @p entry after its row and column ops, null where the
   /// page cannot move it. The ops wait in the entry until the module loads.
-  private movedFormula(entry: Reader) {
+  private movedFormula(entry: FormulaCell) {
     const evaluator = this.evaluator;
     return entry.moves.reduce<string | null>(
       (formula, op) =>
@@ -141,7 +146,7 @@ export class Formulas {
   committed() {
     const ops = this.log.coalesced();
     // what the formula cells and the names read, where the saved rows put it
-    this.readers = this.moved(ops);
+    this.cells = this.moved(ops);
     if (this.evaluator !== null) {
       this.evaluator.saved(ops);
     }

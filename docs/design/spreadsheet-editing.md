@@ -215,7 +215,7 @@ the evaluator computes.
 
 A whole-document view holds every sheet in one page.
 
-- Every `.odr-sheet` has a `SheetTable` (`spreadsheet/sheet.ts`) and a
+- Every `.odr-sheet` has a `SheetView` (`spreadsheet/sheet.ts`) and a
   `SheetEditor` (`sheet-editor/sheet.ts`) of its own, with its pin, selection,
   row index, grid, overlay and formula state. What the editors share, the
   history first, is in `sheet-editor/history.ts`.

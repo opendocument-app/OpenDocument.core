@@ -108,7 +108,7 @@
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
       check("a pinned cell is a selection of one", odrFrontend.home.parts.sheets.current().selectedCells().length === 1);
       check("and is not washed", document.querySelectorAll(".odr-sheet-selected").length === 0);
-      check("the focus spans a rectangle", odrFrontend.home.parts.sheets.current().select({ column: 1, row: 2 }) === true);
+      check("the focus spans a rectangle", odrFrontend.home.parts.sheets.current().extendTo({ column: 1, row: 2 }) === true);
       var range = odrFrontend.home.parts.sheets.current().selection();
       check(
         "from the pin to the focus",
@@ -128,7 +128,7 @@
       document.querySelector(".odr-sheet").addEventListener("odr-sheet-select", function () {
         ++moves;
       });
-      odrFrontend.home.parts.sheets.current().select({ column: 1, row: 2 });
+      odrFrontend.home.parts.sheets.current().extendTo({ column: 1, row: 2 });
       check("a focus that stays moves nothing", moves === 0);
       odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 0 });
       check("a new pin drops the rectangle", odrFrontend.home.parts.sheets.current().selectedCells().length === 1);
@@ -190,7 +190,7 @@
 
       note("the text keys");
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
-      odrFrontend.home.parts.sheets.current().select({ column: 1, row: 0 });
+      odrFrontend.home.parts.sheets.current().extendTo({ column: 1, row: 0 });
       check("the two cells disagree on bold", last().bold === undefined, last());
       check("a toggle over a mixed selection turns on", odr.editing.toggle("bold") === true);
       check("the plain cell is bold", Number(computed(cell(0, 0)).fontWeight) >= 600);
@@ -317,7 +317,7 @@
 
       note("align null");
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 2 });
-      odrFrontend.home.parts.sheets.current().select({ column: 2, row: 2 });
+      odrFrontend.home.parts.sheets.current().extendTo({ column: 2, row: 2 });
       odr.editing.format({ align: "center" });
       check("a number cell takes center", computed(cell(0, 2)).textAlign === "center");
       check("null is an alignment the op carries", odr.editing.format({ align: null }) === true);

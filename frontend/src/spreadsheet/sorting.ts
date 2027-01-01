@@ -56,10 +56,10 @@ export class SheetSorting {
   // breaks the column index, so a merged sheet gets no sort control. Nor does
   // one whose rows load as the reader comes near: a sort needs them all.
   offerControls() {
-    const table = this.markup.table;
+    const element = this.markup.element;
     if (
       this.cells.merged ||
-      table.querySelector("[data-odr-chunk-src]") !== null
+      element.querySelector("[data-odr-chunk-src]") !== null
     ) {
       return;
     }
@@ -73,7 +73,7 @@ export class SheetSorting {
     });
 
     this.markup.context.listen(
-      table,
+      element,
       "click",
       (event) => this.clicked(event),
       true,

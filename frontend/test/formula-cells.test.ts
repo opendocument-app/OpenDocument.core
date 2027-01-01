@@ -7,13 +7,16 @@ import {
   boxesOf,
   markDependents,
   markLinked,
-  movedReaders,
-} from "../src/sheet-editor/readers.ts";
-import type { Reader, WrittenFormula } from "../src/sheet-editor/readers.ts";
+  movedFormulaCells,
+} from "../src/sheet-editor/formula-cells.ts";
+import type {
+  FormulaCell,
+  WrittenFormula,
+} from "../src/sheet-editor/formula-cells.ts";
 
 /// A formula in column B that reads @p reads.
-function reader(cell: string, row: number, ...reads: CellBox[]) {
-  const result: Reader<string> = {
+function formulaCell(cell: string, row: number, ...reads: CellBox[]) {
+  const result: FormulaCell<string> = {
     cell,
     formula: cell,
     moves: [],
@@ -38,14 +41,14 @@ test("the stated reads are told by the sheet they are on", () => {
   assert.deepEqual(boxesOf("", 0), { reads: [], elsewhere: [] });
 });
 
-test("a write marks its readers, and theirs", () => {
-  const readers = [
-    reader("sum", 0, [0, 0, 0, 3]),
-    reader("of sum", 1, [1, 1, 0, 0]),
-    reader("other", 2, [0, 0, 9, 9]),
+test("a write marks the formulas that read it, and theirs", () => {
+  const cells = [
+    formulaCell("sum", 0, [0, 0, 0, 3]),
+    formulaCell("of sum", 1, [1, 1, 0, 0]),
+    formulaCell("other", 2, [0, 0, 9, 9]),
   ];
-  const entries = movedReaders(
-    readers,
+  const entries = movedFormulaCells(
+    cells,
     [{ op: "setCell", column: 0, row: 2 }],
     none,
     0,
@@ -69,8 +72,8 @@ test("a write takes the formula of its cell, and brings its own", () => {
     value: { type: "formula", formula: "A5" },
   };
   const written = new WeakMap([[op, { cell: "old", reads: "0,0,0,4,4" }]]);
-  const readers = [reader("old", 0, [0, 0, 0, 0])];
-  const entries = movedReaders(readers, [op], written, 0);
+  const cells = [formulaCell("old", 0, [0, 0, 0, 0])];
+  const entries = movedFormulaCells(cells, [op], written, 0);
   assert.equal(entries.length, 1);
   assert.equal(entries[0].formula, "A5");
   assert.deepEqual(entries[0].reads, [[0, 0, 4, 4]]);
@@ -78,12 +81,12 @@ test("a write takes the formula of its cell, and brings its own", () => {
 });
 
 test("a row op moves a formula and its reads, and leaves the page's", () => {
-  const readers = [
-    reader("gone", 0, [0, 0, 5, 5]),
-    reader("kept", 4, [0, 0, 0, 0], [0, 0, 0, 5]),
+  const cells = [
+    formulaCell("gone", 0, [0, 0, 5, 5]),
+    formulaCell("kept", 4, [0, 0, 0, 0], [0, 0, 0, 5]),
   ];
   const op = { op: "deleteRows", row: 0, count: 1 };
-  const entries = movedReaders(readers, [op], none, 0);
+  const entries = movedFormulaCells(cells, [op], none, 0);
   assert.deepEqual(
     entries.map((entry) => entry.cell),
     ["kept"],
@@ -91,13 +94,18 @@ test("a row op moves a formula and its reads, and leaves the page's", () => {
   assert.deepEqual(entries[0].at, { column: 1, row: 3 });
   assert.deepEqual(entries[0].reads, [[0, 0, 0, 4]]);
   assert.deepEqual(entries[0].moves, [op]);
-  assert.deepEqual(readers[1].at, { column: 1, row: 4 });
-  assert.deepEqual(readers[1].moves, []);
+  assert.deepEqual(cells[1].at, { column: 1, row: 4 });
+  assert.deepEqual(cells[1].moves, []);
 });
 
 test("a row op of another sheet moves the formula's text alone", () => {
   const op = { op: "deleteRows", row: 0, count: 1, otherSheet: true };
-  const [entry] = movedReaders([reader("a", 0, [0, 0, 0, 0])], [op], none, 0);
+  const [entry] = movedFormulaCells(
+    [formulaCell("a", 0, [0, 0, 0, 0])],
+    [op],
+    none,
+    0,
+  );
   assert.deepEqual(entry.at, { column: 1, row: 0 });
   assert.deepEqual(entry.reads, [[0, 0, 0, 0]]);
   assert.deepEqual(entry.moves, [op]);
@@ -105,9 +113,9 @@ test("a row op of another sheet moves the formula's text alone", () => {
 });
 
 test("a row op of another sheet moves what is read there", () => {
-  const readers = [
+  const cells = [
     {
-      ...reader("a", 0),
+      ...formulaCell("a", 0),
       elsewhere: [
         { sheet: 1, box: [0, 0, 5, 5] as CellBox },
         { sheet: 1, box: [0, 0, 0, 0] as CellBox },
@@ -122,7 +130,7 @@ test("a row op of another sheet moves what is read there", () => {
     otherSheet: true,
     sheetId: 1,
   };
-  const [entry] = movedReaders(readers, [op], none, 0);
+  const [entry] = movedFormulaCells(cells, [op], none, 0);
   assert.deepEqual(entry.elsewhere, [
     { sheet: 1, box: [0, 0, 4, 4] },
     { sheet: 2, box: [0, 0, 5, 5] },
@@ -131,24 +139,24 @@ test("a row op of another sheet moves what is read there", () => {
 
 test("a write reaches formulas across sheets, and back", () => {
   const away = (cell: string, row: number, sheet: number, box: CellBox) => ({
-    ...reader(cell, row),
+    ...formulaCell(cell, row),
     elsewhere: [{ sheet, box }],
   });
   const sheets = [
     {
       id: 0,
-      readers: [
+      cells: [
         away("of 1", 0, 1, [0, 0, 0, 9]),
-        reader("beside", 1, [1, 1, 0, 0]),
+        formulaCell("beside", 1, [1, 1, 0, 0]),
         away("loop", 2, 1, [1, 1, 0, 0]),
         away("apart", 3, 1, [0, 0, 20, 20]),
       ],
     },
-    { id: 1, readers: [away("of beside", 0, 0, [1, 1, 1, 1])] },
-  ].map(({ id, readers }) => ({
+    { id: 1, cells: [away("of beside", 0, 0, [1, 1, 1, 1])] },
+  ].map(({ id, cells }) => ({
     id,
     written: id === 1 ? [{ column: 0, row: 3 }] : [],
-    entries: movedReaders<string>(readers, [], none, id),
+    entries: movedFormulaCells<string>(cells, [], none, id),
   }));
   markLinked(sheets);
   assert.deepEqual(

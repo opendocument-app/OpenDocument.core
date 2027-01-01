@@ -2,7 +2,7 @@
 
 import { typingIn } from "../dom.ts";
 import type { SheetOptions } from "../../page-api";
-import type { Cells } from "./cells.ts";
+import type { CellWriter } from "./cell-writes.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formatting } from "./formatting.ts";
 import type { CellOverlay } from "./overlay.ts";
@@ -17,7 +17,7 @@ const CHORDS: Record<string, SheetToggle | undefined> = {
 
 export class Gestures {
   private readonly sheet: EditedSheet;
-  private readonly cells: Cells;
+  private readonly writer: CellWriter;
   private readonly overlay: CellOverlay;
   private readonly formatting: Formatting;
   private readonly structure: Structure;
@@ -27,13 +27,13 @@ export class Gestures {
 
   constructor(
     sheet: EditedSheet,
-    cells: Cells,
+    writer: CellWriter,
     overlay: CellOverlay,
     formatting: Formatting,
     structure: Structure,
   ) {
     this.sheet = sheet;
-    this.cells = cells;
+    this.writer = writer;
     this.overlay = overlay;
     this.formatting = formatting;
     this.structure = structure;
@@ -51,13 +51,13 @@ export class Gestures {
       }, true);
     }
     // `spreadsheet` moves the pin; a move past the cut is refused here
-    context.listen(sheet.table, "odr-sheet-move-refused", (event) => {
+    context.listen(sheet.element, "odr-sheet-move-refused", (event) => {
       if (this.sheet.mode.isEnabled()) {
         const at = event.detail;
         sheet.refuseCut(at.column, at.row);
       }
     });
-    context.listen(sheet.table, "dblclick", (event) => {
+    context.listen(sheet.element, "dblclick", (event) => {
       const at = this.sheet.mode.isEnabled()
         ? this.targetPosition(event)
         : null;
@@ -65,7 +65,7 @@ export class Gestures {
         overlay.edit(at.column, at.row, null);
       }
     });
-    context.listen(sheet.table, "click", (event) => {
+    context.listen(sheet.element, "click", (event) => {
       this.click(event);
     });
     if (context.takesKeys("shortcuts")) {
@@ -131,11 +131,11 @@ export class Gestures {
       this.overlay.edit(at.column!, at.row!, null);
     } else if (clears) {
       if (this.sheet.mode.scope() === "paragraph") {
-        if (!this.cells.refuseAt(at.column!, at.row!)) {
-          this.cells.write(at.column!, at.row!, { type: "empty" });
+        if (!this.writer.refuseAt(at.column!, at.row!)) {
+          this.writer.write(at.column!, at.row!, { type: "empty" });
         }
       } else {
-        this.cells.clear(this.sheet.api.selectedCells());
+        this.writer.clear(this.sheet.api.selectedCells());
       }
     } else if (event.key.length === 1) {
       this.overlay.edit(at.column!, at.row!, event.key);
@@ -217,8 +217,8 @@ export class Gestures {
     if (at === null) {
       return;
     }
-    if (this.cells.lockAt(at.column, at.row) !== null) {
-      this.cells.refuseAt(at.column, at.row);
+    if (this.writer.lockAt(at.column, at.row) !== null) {
+      this.writer.refuseAt(at.column, at.row);
       return;
     }
     if (this.tapEdits()) {

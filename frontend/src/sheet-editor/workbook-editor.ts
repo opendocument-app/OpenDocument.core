@@ -1,28 +1,31 @@
-// The sheet's editor, attached to `odr.editing`: the cell overlay, the locks,
-// the `setCell` and `setCellStyle` ops. The mode itself is `editing`'s.
+// The editor of a workbook, attached to `odr.editing`: the cell overlay, the
+// locks, the `setCell` and `setCellStyle` ops. The mode itself is `editing`'s.
 // Every sheet of the page gets an editor of `sheet.ts` to itself. One
 // history holds the steps of all of them in the order taken, because an op on
 // one sheet can move what a formula on another names
 // (`spreadsheet-editing.md`).
 
-import type { CellSelection } from "../../page-api";
+import type { CellSelection as SheetPresence } from "../../page-api";
 import type { Op } from "../odr.ts";
 import { coalesced } from "./ops.ts";
 import { Installed } from "../lifecycle.ts";
 import { Editors } from "./editors.ts";
 import { History } from "./history.ts";
-import { Sheets } from "./sheets.ts";
+import { SheetOps } from "./sheet-ops.ts";
 import { Remote } from "./remote.ts";
 import { SheetStrokes } from "./strokes.ts";
-import { Values } from "./values.ts";
+import { TypedInput } from "./typed-input.ts";
 
-export class SheetEditing extends Installed {
+export class WorkbookEditor extends Installed {
   readonly editors = new Editors(this);
   readonly history = new History(this);
-  readonly sheets = new Sheets(this);
+  readonly sheetOps = new SheetOps(this);
   readonly remote = new Remote(this);
   readonly strokes = new SheetStrokes(this);
-  readonly values = new Values(this);
+  readonly typedInput = new TypedInput(this);
+  /// Whether the file format has styles, which a csv has not.
+  readonly takesStyles =
+    this.context.root.getAttribute("data-odr-sheet-styles") !== "false";
 
   start() {
     this.context.own(() => {
@@ -38,7 +41,7 @@ export class SheetEditing extends Installed {
         ".odr-sheet.odr-page-current",
       );
       const left = this.editors.all.find(
-        (editor) => editor.overlay.isOpen() && editor.sheet.table !== shown,
+        (editor) => editor.overlay.isOpen() && editor.sheet.element !== shown,
       );
       if (shown !== null && left !== undefined) {
         left.overlay.finish();
@@ -46,8 +49,7 @@ export class SheetEditing extends Installed {
         this.parts.sheets!.activate(shown);
       }
     });
-    const tables = this.context.findAll<HTMLElement>(".odr-sheet");
-    this.sheets.bindSheets(tables);
+    this.sheetOps.bindSheets(this.context.findAll<HTMLElement>(".odr-sheet"));
 
     /// Loads the evaluator the page carries, which an edit or `enable` does
     /// too. Resolves to whether the page computes its formula cells.
@@ -56,16 +58,16 @@ export class SheetEditing extends Installed {
         this.editors.all.map((editor) => editor.formulas.load()),
       ).then((loaded) => loaded.includes(true));
     /// Merged into what is set, on every sheet; an unknown key throws.
-    this.api.editing.setSheetOptions = this.sheets.setSheetOptions;
+    this.api.editing.setSheetOptions = this.sheetOps.setSheetOptions;
     this.api.editing.getSheetOptions = () =>
       this.editors.active().gestures.getOptions();
     /// The lock on the cell at (@p column, @p row), or null where it has none.
     this.parts.editing.lockAt = (column, row) =>
-      this.editors.active().cells.lockAt(column, row);
+      this.editors.active().writer.lockAt(column, row);
     /// Whether the cell at (@p column, @p row) refuses a write, which is also
     /// what tells the host.
     this.parts.editing.refuseAt = (column, row) =>
-      this.editors.active().cells.refuseAt(column, row);
+      this.editors.active().writer.refuseAt(column, row);
     /// Opens the editor over a cell, as a double click does.
     this.parts.editing.editAt = (column, row) =>
       this.editors.active().overlay.edit(column, row, null);
@@ -94,7 +96,7 @@ export class SheetEditing extends Installed {
       acknowledged: this.history.sent.acknowledged,
       applyRemote: this.remote.applyRemote,
       presence: () => this.editors.active().selection.presence(),
-      resolveSelection: (selection: CellSelection) =>
+      resolveSelection: (selection: SheetPresence) =>
         selection.sheet === undefined
           ? null
           : (this.editors
@@ -102,11 +104,11 @@ export class SheetEditing extends Installed {
               ?.selection.resolveSelection(selection) ?? null),
       rebase: this.history.sent.rebase,
       rollback: this.remote.rollback,
-      insertSheet: this.sheets.sheetGesture("insertSheet"),
-      removeSheet: this.sheets.sheetGesture("removeSheet"),
-      moveSheet: this.sheets.sheetGesture("moveSheet"),
+      insertSheet: this.sheetOps.sheetGesture("insertSheet"),
+      removeSheet: this.sheetOps.sheetGesture("removeSheet"),
+      moveSheet: this.sheetOps.sheetGesture("moveSheet"),
       formats: () =>
-        this.values.styles
+        this.takesStyles
           ? [
               "bold",
               "italic",
@@ -120,10 +122,10 @@ export class SheetEditing extends Installed {
           : [],
       supports: (gesture) => {
         if (gesture.endsWith("Sheet")) {
-          return this.sheets.takesSheetOps();
+          return this.sheetOps.takesSheetOps();
         }
         return (
-          (gesture !== "format" && gesture !== "toggle") || this.values.styles
+          (gesture !== "format" && gesture !== "toggle") || this.takesStyles
         );
       },
       format: (style) => this.editors.active().formatting.format(style),

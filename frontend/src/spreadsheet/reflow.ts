@@ -55,7 +55,7 @@ export class SheetReflow {
 
   constructor(markup: SheetMarkup, cells: SheetCells) {
     this.cells = cells;
-    markup.context.listen(markup.table, "odr-chunk-near", (event) => {
+    markup.context.listen(markup.element, "odr-chunk-near", (event) => {
       this.waiting.forEach((tr) => {
         if ((event.target as Element).contains(tr)) {
           this.waiting.delete(tr);

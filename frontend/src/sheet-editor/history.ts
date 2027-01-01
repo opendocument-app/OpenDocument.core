@@ -4,13 +4,13 @@
 import type { Op, SentLog } from "../odr.ts";
 import { inverseOf } from "./ops.ts";
 import { Part } from "../lifecycle.ts";
-import type { SheetEditing } from "./sheet-editing.ts";
+import type { WorkbookEditor } from "./workbook-editor.ts";
 
-/// An edit on the undo history, on the sheet of `table`, or on the sheets
+/// An edit on the undo history, on the sheet of `element`, or on the sheets
 /// themselves where that is null.
 export interface HistoryEntry {
   sheet: number;
-  table: HTMLElement | null;
+  element: HTMLElement | null;
   ops: Op[];
   /// Runs an undo or a redo.
   replay(move: () => void): void;
@@ -18,16 +18,16 @@ export interface HistoryEntry {
   redo(): void;
 }
 
-export class History extends Part<SheetEditing> {
+export class History extends Part<WorkbookEditor> {
   entries: HistoryEntry[] = [];
   undone: HistoryEntry[] = [];
   /// the steps before it hold another participant's edits, which undo does
   /// not reach
   floor = 0;
-  connected = false;
+  private connected = false;
   /// while the page applies another participant's ops: what the editors
   /// record then is not sent
-  remote = false;
+  applyingRemote = false;
   /// the ops whose `from` leaves out some of what they replaced
   readonly partial = new WeakSet<Op>();
   /// a drawn line is `<client>:<n>`, as an element the text editor creates
@@ -54,7 +54,7 @@ export class History extends Part<SheetEditing> {
   record(entry: HistoryEntry) {
     this.entries.push(entry);
     this.undone = [];
-    if (!this.remote) {
+    if (!this.applyingRemote) {
       this.sent.remember(
         this.parts.editing.submit(entry.ops),
         entry.ops,
@@ -69,7 +69,7 @@ export class History extends Part<SheetEditing> {
   /// Runs @p apply as a step that no cell reads, and records it; @p ahead runs
   /// before an undo or a redo.
   run(
-    step: Pick<HistoryEntry, "sheet" | "table" | "ops">,
+    step: Pick<HistoryEntry, "sheet" | "element" | "ops">,
     apply: () => void,
     revert: () => void,
     ahead: () => void = () => {},

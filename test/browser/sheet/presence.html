@@ -167,7 +167,7 @@
             same(told().selection, cells(cell(1, 0), cell(1, 0), false)) && told().base === 3,
             told()
           );
-          odrFrontend.home.parts.sheets.current().select({ column: 2, row: 3 });
+          odrFrontend.home.parts.sheets.current().extendTo({ column: 2, row: 3 });
           return frames();
         })
         .then(function () {

@@ -47,7 +47,7 @@ export class GridLayers {
     this.bounds = bounds;
     this.geometry = geometry;
 
-    const table = markup.table;
+    const sheet = markup.element;
     this.below = element("div", "odr-sheet-grid-below");
     const belowLines = element("div", "odr-sheet-grid-lines");
     this.belowColumns = element("div", "odr-sheet-grid-columns");
@@ -65,16 +65,16 @@ export class GridLayers {
     this.mark = element("div", "odr-sheet-grid-pin");
     this.measure = element("span", "odr-sheet-grid-measure");
     this.gutter.appendChild(this.measure);
-    table.appendChild(this.below);
-    table.appendChild(this.right);
-    table.insertBefore(this.ruler, markup.head.nextSibling);
-    table.appendChild(this.mark);
+    sheet.appendChild(this.below);
+    sheet.appendChild(this.right);
+    sheet.insertBefore(this.ruler, markup.head.nextSibling);
+    sheet.appendChild(this.mark);
     markup.below = this.below;
     markup.context.own(() => {
       [this.below, this.right, this.ruler, this.mark].forEach((layer) => {
         layer.remove();
       });
-      table.classList.remove("odr-sheet-grid");
+      sheet.classList.remove("odr-sheet-grid");
       markup.widen(-this.widened);
     });
   }
@@ -90,7 +90,7 @@ export class GridLayers {
       return false;
     }
     this.markup.context.setStyle(
-      this.markup.table,
+      this.markup.element,
       "--odr-sheet-gutter",
       `${needed}px`,
     );
@@ -144,12 +144,12 @@ export class GridLayers {
     below.style.width = `${content + extraWidth}px`;
     below.style.height = `${extraRows * height}px`;
     this.markup.context.setStyle(
-      this.markup.table,
+      this.markup.element,
       "--odr-grid-width",
       `${width}px`,
     );
     this.markup.context.setStyle(
-      this.markup.table,
+      this.markup.element,
       "--odr-grid-height",
       `${height}px`,
     );

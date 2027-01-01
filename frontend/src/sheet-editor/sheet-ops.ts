@@ -6,7 +6,7 @@ import type { Op } from "../odr.ts";
 import { isIndex } from "./editors.ts";
 import { SheetEditor } from "./sheet.ts";
 import { Part } from "../lifecycle.ts";
-import type { SheetEditing } from "./sheet-editing.ts";
+import type { WorkbookEditor } from "./workbook-editor.ts";
 
 /// What a host's sheet gesture asks for.
 interface SheetRequest {
@@ -15,7 +15,7 @@ interface SheetRequest {
   name?: string;
 }
 
-export class Sheets extends Part<SheetEditing> {
+export class SheetOps extends Part<WorkbookEditor> {
   private get editors() {
     return this.owner.editors;
   }
@@ -30,11 +30,11 @@ export class Sheets extends Part<SheetEditing> {
   /// The next `data-odr-sheet`, which a sheet keeps wherever it moves.
   private nextId = 0;
 
-  /// Gives every one of @p tables its editor.
-  bindSheets(tables: HTMLElement[]) {
-    this.editors.all = tables.map((table, index) => {
-      const editor = new SheetEditor(this.owner, table);
-      this.editors.ofTable.set(table, editor);
+  /// Gives every one of @p elements its editor.
+  bindSheets(elements: HTMLElement[]) {
+    this.editors.all = elements.map((element, index) => {
+      const editor = new SheetEditor(this.owner, element);
+      this.editors.ofElement.set(element, editor);
       // a page of the whole workbook may have had its sheets moved
       if (this.template !== null) {
         editor.sheet.index = index;
@@ -62,10 +62,10 @@ export class Sheets extends Part<SheetEditing> {
   private followSheets() {
     this.parts.sheets!.follow();
     this.editors.all = this.parts.sheets!.all.map((api, index) => {
-      let editor = this.editors.ofTable.get(api.table);
+      let editor = this.editors.ofElement.get(api.element);
       if (editor === undefined) {
-        editor = new SheetEditor(this.owner, api.table);
-        this.editors.ofTable.set(api.table, editor);
+        editor = new SheetEditor(this.owner, api.element);
+        this.editors.ofElement.set(api.element, editor);
         editor.gestures.setOptions(this.sheetOptions);
         if (this.api.editing.isEnabled()) {
           editor.enable();
@@ -76,20 +76,20 @@ export class Sheets extends Part<SheetEditing> {
     });
   }
 
-  private takeSheet(table: HTMLElement) {
-    this.parts.sheets!.of(table)!.pin(null);
-    table.remove();
+  private takeSheet(element: HTMLElement) {
+    this.parts.sheets!.of(element)!.pin(null);
+    element.remove();
     this.followSheets();
   }
 
-  /// Puts @p table at @p index among the other sheets.
-  private placeSheet(table: HTMLElement, index: number) {
+  /// Puts @p element at @p index among the other sheets.
+  private placeSheet(element: HTMLElement, index: number) {
     const others = this.editors.all
-      .map((editor) => editor.sheet.table)
-      .filter((other) => other !== table);
+      .map((editor) => editor.sheet.element)
+      .filter((other) => other !== element);
     const last = others[others.length - 1];
     last.parentNode!.insertBefore(
-      table,
+      element,
       index < others.length ? others[index] : last.nextSibling,
     );
     this.followSheets();
@@ -98,7 +98,7 @@ export class Sheets extends Part<SheetEditing> {
   /// Runs @p apply as the step that @p op is.
   private sheetStep(op: Op, apply: () => void, revert: () => void) {
     this.owner.history.run(
-      { sheet: op.sheet ?? op.index, table: null, ops: [op] },
+      { sheet: op.sheet ?? op.index, element: null, ops: [op] },
       apply,
       revert,
       this.editors.close,
@@ -132,39 +132,39 @@ export class Sheets extends Part<SheetEditing> {
     if (this.template === null) {
       return null;
     }
-    let table: HTMLElement;
+    let element: HTMLElement;
     if (op.op === "insertSheet") {
       const name = this.sheetName(op.name);
       if (name === null || !isIndex(op.index, this.editors.all.length + 1)) {
         return null;
       }
-      table = document
+      element = document
         .importNode(this.template.content, true)
         .querySelector<HTMLElement>(".odr-sheet")!;
-      table.setAttribute("data-odr-sheet", String(this.nextId++));
-      table.setAttribute("data-odr-sheet-name", name);
+      element.setAttribute("data-odr-sheet", String(this.nextId++));
+      element.setAttribute("data-odr-sheet-name", name);
       this.sheetStep(
         { op: "insertSheet", index: op.index, name },
         () => {
-          this.placeSheet(table, op.index);
+          this.placeSheet(element, op.index);
         },
         () => {
-          this.takeSheet(table);
+          this.takeSheet(element);
         },
       );
       const chunks = this.parts.chunks;
       if (chunks !== undefined) {
-        table
+        element
           .querySelectorAll<HTMLElement>(".odr-chunk")
           .forEach(chunks.observe);
       }
-      return table;
+      return element;
     }
     if (!isIndex(op.sheet, this.editors.all.length)) {
       return null;
     }
-    table = this.editors.all[op.sheet].sheet.table;
-    // a table that leaves its place blurs the cell editor, which would commit
+    element = this.editors.all[op.sheet].sheet.element;
+    // an element that leaves its place blurs the cell editor, which would commit
     this.editors.all[op.sheet].overlay.close();
     if (op.op === "removeSheet") {
       const kept = (this.template.getAttribute("data-odr-kept") || "").split(
@@ -172,20 +172,20 @@ export class Sheets extends Part<SheetEditing> {
       );
       if (
         this.editors.all.length === 1 ||
-        kept.includes(table.getAttribute("data-odr-sheet")!)
+        kept.includes(element.getAttribute("data-odr-sheet")!)
       ) {
         return null;
       }
       this.sheetStep(
         { op: "removeSheet", sheet: op.sheet },
         () => {
-          this.takeSheet(table);
+          this.takeSheet(element);
         },
         () => {
-          this.placeSheet(table, op.sheet);
+          this.placeSheet(element, op.sheet);
         },
       );
-      return table;
+      return element;
     }
     if (!isIndex(op.index, this.editors.all.length)) {
       return null;
@@ -194,14 +194,14 @@ export class Sheets extends Part<SheetEditing> {
       this.sheetStep(
         { op: "moveSheet", sheet: op.sheet, index: op.index },
         () => {
-          this.placeSheet(table, op.index);
+          this.placeSheet(element, op.index);
         },
         () => {
-          this.placeSheet(table, op.sheet);
+          this.placeSheet(element, op.sheet);
         },
       );
     }
-    return table;
+    return element;
   }
 
   /// A host's sheet gesture. Without a `sheet` it is about the active one.
@@ -220,20 +220,20 @@ export class Sheets extends Part<SheetEditing> {
         op.sheet = request.sheet ?? current.sheet.index;
         op.index = request.index;
       }
-      const table = this.runSheetOp(op);
-      if (table === null) {
+      const element = this.runSheetOp(op);
+      if (element === null) {
         this.parts.editing.refuse("unsupportedEdit", {
           sheet: op.sheet === undefined ? null : op.sheet,
         });
         return false;
       }
       if (kind !== "removeSheet") {
-        this.parts.sheets!.activate(table);
+        this.parts.sheets!.activate(element);
         // under a single-page layout, the sheet becomes the one shown
         if (this.parts.chunks !== undefined) {
-          this.parts.chunks.show(table);
+          this.parts.chunks.show(element);
         }
-        this.context.port.reveal(table, { block: "nearest" });
+        this.context.port.reveal(element, { block: "nearest" });
       }
       return true;
     };

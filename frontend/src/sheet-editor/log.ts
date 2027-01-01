@@ -3,7 +3,7 @@
 import type { MadeCells, Op } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import { coalesced } from "./ops.ts";
-import type { WrittenFormula } from "./readers.ts";
+import type { WrittenFormula } from "./formula-cells.ts";
 
 /// A change already on the page.
 export interface Step {
@@ -37,7 +37,7 @@ export class SheetLog {
   coalesced() {
     return coalesced(
       this.sheet.page.history.entries,
-      this.sheet.table,
+      this.sheet.element,
       this.written,
     );
   }
@@ -53,7 +53,7 @@ export class SheetLog {
     const api = this.sheet.api;
     this.sheet.page.history.record({
       sheet: this.sheet.index,
-      table: this.sheet.table,
+      element: this.sheet.element,
       replay: this.replay,
       ops,
       undo: () => {

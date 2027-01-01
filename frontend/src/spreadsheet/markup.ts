@@ -4,26 +4,26 @@ import type { Context } from "../lifecycle.ts";
 
 export class SheetMarkup {
   readonly context: Context;
-  readonly table: HTMLElement;
+  readonly element: HTMLElement;
   readonly head: HTMLTableElement;
   readonly headerRow: HTMLTableRowElement;
   readonly chunks: HTMLCollectionOf<HTMLTableElement>;
   /// The layer the grid draws below the rows, null where it draws none.
   below: HTMLElement | null = null;
 
-  constructor(context: Context, table: HTMLElement) {
+  constructor(context: Context, element: HTMLElement) {
     this.context = context;
-    this.table = table;
-    this.head = table.querySelector<HTMLTableElement>(".odr-sheet-head")!;
+    this.element = element;
+    this.head = element.querySelector<HTMLTableElement>(".odr-sheet-head")!;
     this.headerRow = this.head.tHead!.rows[0];
-    this.chunks = table.getElementsByClassName(
+    this.chunks = element.getElementsByClassName(
       "odr-sheet-rows",
     ) as HTMLCollectionOf<HTMLTableElement>;
   }
 
   // Every row of every chunk, in the order the page shows them.
   bodyRows() {
-    return this.table.querySelectorAll<HTMLTableRowElement>(
+    return this.element.querySelectorAll<HTMLTableRowElement>(
       ".odr-sheet-rows>tbody>tr",
     );
   }
@@ -38,7 +38,7 @@ export class SheetMarkup {
     chunk.className = "odr-sheet-rows odr-chunk odr-chunk-near";
     chunk.appendChild(this.cloneColumns());
     chunk.appendChild(document.createElement("tbody"));
-    this.table.insertBefore(chunk, this.below);
+    this.element.insertBefore(chunk, this.below);
     const chunks = this.context.parts.chunks;
     if (chunks !== undefined) {
       chunks.observe(chunk);
@@ -59,10 +59,13 @@ export class SheetMarkup {
   // changes it by @p pixels.
   widen(pixels: number) {
     const width = parseFloat(
-      this.table.style.getPropertyValue("--odr-sheet-width"),
+      this.element.style.getPropertyValue("--odr-sheet-width"),
     );
     if (!isNaN(width)) {
-      this.table.style.setProperty("--odr-sheet-width", `${width + pixels}px`);
+      this.element.style.setProperty(
+        "--odr-sheet-width",
+        `${width + pixels}px`,
+      );
     }
   }
 

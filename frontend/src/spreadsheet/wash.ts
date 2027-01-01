@@ -16,10 +16,10 @@ export class ColumnWash {
     document.head.appendChild(this.style);
     markup.context.own(() => this.style.remove());
 
-    const table = markup.table;
+    const element = markup.element;
     this.scoped = markup.context.scope();
-    this.scoped += table.hasAttribute("data-odr-sheet")
-      ? `.odr-sheet[data-odr-sheet="${table.getAttribute("data-odr-sheet")}"]`
+    this.scoped += element.hasAttribute("data-odr-sheet")
+      ? `.odr-sheet[data-odr-sheet="${element.getAttribute("data-odr-sheet")}"]`
       : ".odr-sheet";
   }
 

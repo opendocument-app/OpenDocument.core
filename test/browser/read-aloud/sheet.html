@@ -99,7 +99,7 @@
         })
         .then(function () {
           check("stop takes the outline", box() === null);
-          odrFrontend.home.parts.sheets.current().table.querySelectorAll(".odr-sheet-row-header")[1].click();
+          odrFrontend.home.parts.sheets.current().element.querySelectorAll(".odr-sheet-row-header")[1].click();
           host.start("selection");
           return host.spoken();
         })

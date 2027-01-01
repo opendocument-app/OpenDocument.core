@@ -5,7 +5,7 @@ import type { MadeCells, Op, SelectedCell } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { SheetLog } from "./log.ts";
 import type { CellOverlay } from "./overlay.ts";
-import type { SheetSelection } from "./selection.ts";
+import type { SelectionReport } from "./selection-report.ts";
 import {
   TOGGLES,
   internedColors,
@@ -22,13 +22,13 @@ export class Formatting {
   private readonly sheet: EditedSheet;
   private readonly log: SheetLog;
   private readonly overlay: CellOverlay;
-  private readonly selection: SheetSelection;
+  private readonly selection: SelectionReport;
 
   constructor(
     sheet: EditedSheet,
     log: SheetLog,
     overlay: CellOverlay,
-    selection: SheetSelection,
+    selection: SelectionReport,
   ) {
     this.sheet = sheet;
     this.log = log;
@@ -76,8 +76,8 @@ export class Formatting {
   }
 
   /// Applies another participant's style @p op; false where it cannot.
-  apply(op: Op) {
-    if (!this.sheet.page.values.styles || !valid(op.style)) {
+  applyRemote(op: Op) {
+    if (!this.sheet.page.takesStyles || !valid(op.style)) {
       return false;
     }
     const api = this.sheet.api;
@@ -101,7 +101,7 @@ export class Formatting {
     }
     const cells = this.sheet.api.selectedCells();
     if (
-      !this.sheet.page.values.styles ||
+      !this.sheet.page.takesStyles ||
       cells.length === 0 ||
       Object.keys(style).length === 0 ||
       !valid(style)

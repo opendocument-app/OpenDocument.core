@@ -88,7 +88,7 @@ export class SheetKeyboard {
   }
 
   private widenTo(position: CellPosition) {
-    if (!this.selection.select(position)) {
+    if (!this.selection.extendTo(position)) {
       return false;
     }
     this.grid.reveal(position.column, position.row);
@@ -132,7 +132,7 @@ export class SheetKeyboard {
           ? this.widenTo(to)
           : this.selection.goToCell(to.column, to.row))
       ) {
-        this.markup.table.dispatchEvent(
+        this.markup.element.dispatchEvent(
           new CustomEvent("odr-sheet-move-refused", { detail: to }),
         );
       }

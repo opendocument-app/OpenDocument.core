@@ -75,7 +75,7 @@ export class CellSelection {
   // The rectangle the pin and the focus span, a header's row or column across
   // the rendered extent, null where nothing is pinned. `rows` are the first
   // and the last one shown, which `selectedRows` lists.
-  selectionOf(): SheetSelection | null {
+  range(): SheetSelection | null {
     const at = this.pinnedPosition();
     if (at === null) {
       return null;
@@ -108,7 +108,7 @@ export class CellSelection {
 
   // The rows of the selection, in the order the sheet shows them.
   selectedRows() {
-    const range = this.selectionOf();
+    const range = this.range();
     const result: number[] = [];
     if (range !== null) {
       const last = this.cells.placeOf(range.rows[1]);
@@ -124,7 +124,7 @@ export class CellSelection {
   }
 
   selectedCells() {
-    const range = this.selectionOf();
+    const range = this.range();
     return range === null
       ? []
       : this.cells.cellsIn(range.columns, this.selectedRows());
@@ -143,12 +143,12 @@ export class CellSelection {
         this.selected.push(cell.cell);
       }
     }
-    this.markup.table.dispatchEvent(new CustomEvent("odr-sheet-select"));
+    this.markup.element.dispatchEvent(new CustomEvent("odr-sheet-select"));
   }
 
   // Moves the focus to @p position, the pin staying where it is. False where
   // no cell is pinned or the sheet holds none there.
-  select(position: CellPosition) {
+  extendTo(position: CellPosition) {
     const at = this.pinnedPosition();
     if (at === null || at.column === null || at.row === null) {
       return false;
@@ -222,7 +222,7 @@ export class CellSelection {
   rowsChanged() {
     if (
       this.pinnedRow !== null &&
-      !this.markup.table.contains(this.pinnedRow)
+      !this.markup.element.contains(this.pinnedRow)
     ) {
       this.pin(null);
     } else {
@@ -235,7 +235,7 @@ export class CellSelection {
   columnsChanged() {
     if (
       this.pinnedCell !== null &&
-      !this.markup.table.contains(this.pinnedCell)
+      !this.markup.element.contains(this.pinnedCell)
     ) {
       this.pin(null);
       return;

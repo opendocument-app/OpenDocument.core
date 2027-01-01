@@ -52,7 +52,7 @@ export class SheetBounds {
       const stated = this.pairOf(name);
       if (stated !== null) {
         const edited = this.edited(stated);
-        this.markup.table.setAttribute(
+        this.markup.element.setAttribute(
           name,
           `${edited.columns},${edited.rows}`,
         );
@@ -66,7 +66,7 @@ export class SheetBounds {
   }
 
   private pairOf(name: string): [number, number] | null {
-    const value = this.markup.table.getAttribute(name);
+    const value = this.markup.element.getAttribute(name);
     if (value === null) {
       return null;
     }

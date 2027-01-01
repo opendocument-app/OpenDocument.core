@@ -67,10 +67,10 @@ export class SheetGeometry {
   // both the rect and the scroll, so the ratio of the two takes it out.
   view() {
     const port = this.markup.context.port;
-    const box = this.markup.table.getBoundingClientRect();
+    const box = this.markup.element.getBoundingClientRect();
     let factor =
-      this.markup.table.offsetWidth > 0
-        ? box.width / this.markup.table.offsetWidth
+      this.markup.element.offsetWidth > 0
+        ? box.width / this.markup.element.offsetWidth
         : 1;
     if (!(factor > 0)) {
       factor = 1;

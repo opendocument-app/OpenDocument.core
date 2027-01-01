@@ -24,7 +24,7 @@ export class SheetClipboard {
   // Copying with nothing selected but cells copies them, tab-separated; text
   // the reader selected is the browser's to copy.
   private copy(event: ClipboardEvent) {
-    const range = this.selection.selectionOf();
+    const range = this.selection.range();
     const selection = window.getSelection();
     if (
       range === null ||

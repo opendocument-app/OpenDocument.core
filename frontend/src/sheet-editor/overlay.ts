@@ -3,11 +3,10 @@
 
 import type { CellPosition, EditRefusedReason } from "../../page-api";
 import type { MadeCells, Op } from "../odr.ts";
-import type { Cells } from "./cells.ts";
+import type { CellWriter, WrittenValue } from "./cell-writes.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formulas } from "./formulas.ts";
 import { movedPosition } from "./ranges.ts";
-import type { WrittenValue } from "./values.ts";
 
 /// Resumes an editor past the ops that ran, null for ones not known.
 export type Resume = (ops: Op[] | null) => void;
@@ -17,7 +16,7 @@ type Refuse = (reason: EditRefusedReason, column: number, row: number) => void;
 export class CellOverlay {
   private readonly sheet: EditedSheet;
   private readonly formulas: Formulas;
-  private readonly cells: Cells;
+  private readonly writer: CellWriter;
   private overlay: HTMLTextAreaElement | null = null;
   /// The rows and columns an edit past the content made for its cell, until
   /// a write takes them into its history or the edit ends without one.
@@ -28,10 +27,10 @@ export class CellOverlay {
   /// The value of the open editor as `pending` last gave it out, and its text.
   private given: { text: string; value: WrittenValue } | null = null;
 
-  constructor(sheet: EditedSheet, formulas: Formulas, cells: Cells) {
+  constructor(sheet: EditedSheet, formulas: Formulas, writer: CellWriter) {
     this.sheet = sheet;
     this.formulas = formulas;
-    this.cells = cells;
+    this.writer = writer;
     sheet.page.context.port.onResize(() => {
       if (this.overlay !== null) {
         this.place(
@@ -90,7 +89,7 @@ export class CellOverlay {
   /// The raise is put back down: the overlay shows what it would have.
   edit(column: number, row: number, typed: string | null) {
     this.finish();
-    if (!this.sheet.mode.isEnabled() || this.cells.refuseAt(column, row)) {
+    if (!this.sheet.mode.isEnabled() || this.writer.refuseAt(column, row)) {
       return false;
     }
     let cell = this.sheet.api.cellAt(column, row);
@@ -128,8 +127,8 @@ export class CellOverlay {
     this.overlay.value =
       typed ??
       (stated !== null
-        ? `=${this.sheet.page.values.localized(input!)}`
-        : this.sheet.page.values.spell(value!));
+        ? `=${this.sheet.page.typedInput.localized(input!)}`
+        : this.sheet.page.typedInput.spell(value!));
     this.opened = typed === null ? this.overlay.value : null;
     // in the page first, so `place` can measure the lines it holds
     this.sheet.page.context.root.appendChild(this.overlay);
@@ -191,7 +190,7 @@ export class CellOverlay {
             : movedPosition(ops, this.sheet.index, at);
       if (
         to !== null &&
-        this.sheet.table.isConnected &&
+        this.sheet.element.isConnected &&
         this.edit(to.column, to.row, typed) &&
         typed !== null
       ) {
@@ -215,7 +214,7 @@ export class CellOverlay {
     const text = this.overlay!.value;
     const at = this.editingAt!;
     if (!text.startsWith("=")) {
-      return this.sheet.page.values.parse(text);
+      return this.sheet.page.typedInput.parse(text);
     }
     if (this.sheet.mode.scope() === "paragraph") {
       refused("outOfScope", at.column, at.row);
@@ -227,7 +226,7 @@ export class CellOverlay {
       return null;
     }
     const expression = evaluator.toFile(
-      this.sheet.page.values.delocalized(text.slice(1)),
+      this.sheet.page.typedInput.delocalized(text.slice(1)),
     );
     if (expression === null) {
       refused("formulaInvalid", at.column, at.row);
@@ -249,7 +248,7 @@ export class CellOverlay {
       return [];
     }
     const at = this.editingAt!;
-    if (this.cells.holds(at.column, at.row, value)) {
+    if (this.writer.holds(at.column, at.row, value)) {
       return [];
     }
     this.given = { text: this.overlay!.value, value };
@@ -259,7 +258,7 @@ export class CellOverlay {
         sheet: this.sheet.index,
         column: at.column,
         row: at.row,
-        from: this.cells.valueBefore(at.column, at.row),
+        from: this.writer.valueBefore(at.column, at.row),
         value,
       },
     ];
@@ -274,7 +273,7 @@ export class CellOverlay {
     this.given = null;
     this.opened = taken.text;
     const at = this.editingAt!;
-    if (this.cells.write(at.column, at.row, taken.value, this.created)) {
+    if (this.writer.write(at.column, at.row, taken.value, this.created)) {
       this.created = null;
     }
   }
@@ -299,7 +298,7 @@ export class CellOverlay {
     this.created = null;
     this.close();
     if (
-      !(typed && this.cells.write(at.column, at.row, value!, made)) &&
+      !(typed && this.writer.write(at.column, at.row, value!, made)) &&
       made !== null
     ) {
       this.sheet.api.unmaterialize(made);

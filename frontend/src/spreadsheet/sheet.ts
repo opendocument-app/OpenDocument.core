@@ -20,7 +20,7 @@ import { SheetSorting } from "./sorting.ts";
 import { CellValues } from "./values.ts";
 import { ColumnWash } from "./wash.ts";
 
-export class SheetTable {
+export class SheetView {
   // What the script beside this one, and a host, ask of the sheet: positions
   // the way an op names them, and the pin. `spreadsheet-editing.md` decision 8.
   readonly api: Sheet;
@@ -29,10 +29,10 @@ export class SheetTable {
   /// order their listeners go on.
   constructor(
     context: Context,
-    table: HTMLElement,
+    element: HTMLElement,
     activate: (sheet: Sheet) => void,
   ) {
-    const markup = new SheetMarkup(context, table);
+    const markup = new SheetMarkup(context, element);
     const cells = new SheetCells(markup);
     const wash = new ColumnWash(markup, cells);
     const raised = new RaisedCell();
@@ -71,7 +71,7 @@ export class SheetTable {
     );
 
     this.api = {
-      table,
+      element,
       refresh: () => grid.refresh(),
       cellAt: (column, row) => cells.cellAt(column, row),
       cellsIn: (columns, rows) => cells.cellsIn(columns, rows),
@@ -85,8 +85,8 @@ export class SheetTable {
       showValue: (column, row, value) => values.showValue(column, row, value),
       reflowRows: (rows) => reflow.reflowRows(rows),
       together: (work) => reflow.together(work),
-      selection: () => selection.selectionOf(),
-      select: (position) => selection.select(position),
+      selection: () => selection.range(),
+      extendTo: (position) => selection.extendTo(position),
       rectOf: (columns, rows) => grid.rectOf(columns, rows),
       selectedCells: () => selection.selectedCells(),
       selectedRows: () => selection.selectedRows(),

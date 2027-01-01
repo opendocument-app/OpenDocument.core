@@ -1,20 +1,20 @@
 // The editors of the page, one per sheet, and what all of them do at once.
 
-import { markLinked } from "./readers.ts";
+import { markLinked } from "./formula-cells.ts";
 import type { SheetEditor } from "./sheet.ts";
 import { Part } from "../lifecycle.ts";
-import type { SheetEditing } from "./sheet-editing.ts";
+import type { WorkbookEditor } from "./workbook-editor.ts";
 
 export function isIndex(value: number, end: number) {
   return Number.isInteger(value) && value >= 0 && value < end;
 }
 
-export class Editors extends Part<SheetEditing> {
+export class Editors extends Part<WorkbookEditor> {
   /// In the order of the sheets.
   all: SheetEditor[] = [];
 
-  /// The editor of each table, one the page has taken out too.
-  readonly ofTable = new WeakMap<HTMLElement, SheetEditor>();
+  /// The editor of each sheet by its element, one the page has taken out too.
+  readonly ofElement = new WeakMap<HTMLElement, SheetEditor>();
 
   /// Has every sheet compute its formulas, or mark their results stale.
   /// An edit of one reaches the formulas of the others.
@@ -30,7 +30,7 @@ export class Editors extends Part<SheetEditing> {
   /// moves what they name.
   readonly captureFormulas = () => {
     this.all.forEach((editor) => {
-      editor.formulas.readersOf();
+      editor.formulas.formulaCells();
     });
   };
 

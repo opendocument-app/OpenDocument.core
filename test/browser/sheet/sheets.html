@@ -70,7 +70,7 @@
       }
 
       note("every sheet its own");
-      check("each sheet is bound", odr.sheets.length === 2 && odrFrontend.home.parts.sheets.all[0].table === sheets[0] && odrFrontend.home.parts.sheets.all[1].table === sheets[1]);
+      check("each sheet is bound", odr.sheets.length === 2 && odrFrontend.home.parts.sheets.all[0].element === sheets[0] && odrFrontend.home.parts.sheets.all[1].element === sheets[1]);
       check("the sheet shown is the one answering", odr.sheet === odr.sheets[0]);
       check("and offers what is declared", Object.keys(odr.sheet).sort().join() === "cellAt,hasGrid,pinned,positionOf,setGrid", Object.keys(odr.sheet));
       check("each draws its own grid", sheets[0].querySelector(".odr-sheet-grid-below") !== null && sheets[1].querySelector(".odr-sheet-grid-below") !== null);

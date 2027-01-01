@@ -42,12 +42,12 @@ export class SheetCells {
 
   constructor(markup: SheetMarkup) {
     this.markup = markup;
-    const table = markup.table;
-    this.merged = table.querySelector("td[colspan],td[rowspan]") !== null;
+    const element = markup.element;
+    this.merged = element.querySelector("td[colspan],td[rowspan]") !== null;
 
     // the position map is built off the rows the page has, and a chunk that
     // loads later may bring a merge
-    markup.context.listen(table, "odr-chunk-filled", (event) => {
+    markup.context.listen(element, "odr-chunk-filled", (event) => {
       this.index = null;
       this.merged ||=
         (event.target as Element).querySelector("td[colspan],td[rowspan]") !==
@@ -136,9 +136,9 @@ export class SheetCells {
   }
 
   // Where a `td` sits, the way an op names it. Null for anything else - a
-  // header, a cell of another table, one an edit took away.
+  // header, a cell of another sheet, one an edit took away.
   positionOf(cell: Element | null): CellPosition | null {
-    if (cell?.tagName !== "TD" || !this.markup.table.contains(cell)) {
+    if (cell?.tagName !== "TD" || !this.markup.element.contains(cell)) {
       return null;
     }
     if (this.merged) {
@@ -198,7 +198,7 @@ export class SheetCells {
       return false;
     }
     const cells =
-      this.markup.table.querySelectorAll<HTMLTableCellElement>("td[rowspan]");
+      this.markup.element.querySelectorAll<HTMLTableCellElement>("td[rowspan]");
     for (const cell of cells) {
       const top = rowOf(cell.parentElement as HTMLTableRowElement);
       if (top < row && top + Number(cell.getAttribute("rowspan")) > row) {
@@ -211,7 +211,7 @@ export class SheetCells {
   // Whether a `colspan` starting left of @p column reaches it, so an edge
   // there would cut a merge.
   colspanReaches(column: number) {
-    const cells = this.markup.table.querySelectorAll("td[colspan]");
+    const cells = this.markup.element.querySelectorAll("td[colspan]");
     for (const cell of cells) {
       const left = this.positionOf(cell)!.column;
       if (

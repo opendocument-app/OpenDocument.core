@@ -494,7 +494,7 @@ export interface MadeCells {
 
 /// One sheet, which the editor beside `spreadsheet` works on.
 export interface Sheet extends OdrSheet {
-  readonly table: HTMLElement;
+  readonly element: HTMLElement;
   refresh(): void;
   pin(position: CellPosition | null): boolean;
   pinned(): PinnedCell | null;
@@ -510,7 +510,7 @@ export interface Sheet extends OdrSheet {
   reflowRows(rows: number[]): void;
   together(work: () => void): void;
   selection(): SheetSelection | null;
-  select(position: CellPosition): boolean;
+  extendTo(position: CellPosition): boolean;
   rectOf(columns: [number, number], rows: [number, number]): ScreenRect | null;
   selectedCells(): SelectedCell[];
   selectedRows(): number[];
@@ -546,11 +546,11 @@ export interface Sheets {
   readonly all: Sheet[];
   /// Takes the sheets the page holds now, and binds a new one.
   follow(): void;
-  of(table: Element): Sheet | null;
+  of(element: Element): Sheet | null;
   /// The one `odr.sheet` answers for, null on a page without any.
   current(): Sheet | null;
-  /// Makes the sheet @p table is the current one.
-  activate(table: Element): void;
+  /// Makes the sheet @p element is the current one.
+  activate(element: Element): void;
 }
 
 // ------------------------------------------------------------------- page
@@ -598,7 +598,7 @@ export interface PageEvents {
   "odr-pagination-change": CustomEvent<PaginationState>;
   "odr-pagination-leave": CustomEvent<null>;
   "odr-search-state": CustomEvent<{ active: boolean }>;
-  /// On the table of the sheet: a move of the pin past what the page renders.
+  /// On the element of the sheet: a move of the pin past what the page renders.
   "odr-sheet-move-refused": CustomEvent<CellPosition>;
   "odr-sheet-select": CustomEvent<null>;
 }

@@ -6,10 +6,44 @@ import type { CellValue, MadeCells, Op, SelectedCell } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formulas } from "./formulas.ts";
 import type { SheetLog, Step } from "./log.ts";
-import { formulaOf, fromValue, same } from "./values.ts";
-import type { CellFormula, WrittenValue } from "./values.ts";
+import { same } from "./typed-input.ts";
 
-export class Cells {
+/// What `setCell` writes into a cell.
+export type WrittenValue = CellValue | { type: "formula"; formula: string };
+
+/// What a formula cell states, both null for another cell.
+interface StatedFormula {
+  formula: string | null;
+  reads: string | null;
+}
+
+/// What a cell held as an op's `from`: its formula where it states one,
+/// else its value as `setCell` spells one.
+function fromValue(before: CellValue, formula: StatedFormula): WrittenValue {
+  if (formula.formula !== null) {
+    return { type: "formula", formula: formula.formula };
+  }
+  switch (before.type) {
+    case "empty":
+    case "number":
+    case "date":
+    case "time":
+    case "string":
+      return before;
+    default:
+      return { type: "string", text: before.text || "" };
+  }
+}
+
+/// The formula a cell states, and what it reads, both null for none.
+function formulaOf(cell: Element): StatedFormula {
+  return {
+    formula: cell.getAttribute("data-odr-formula"),
+    reads: cell.getAttribute("data-odr-reads"),
+  };
+}
+
+export class CellWriter {
   private readonly sheet: EditedSheet;
   private readonly log: SheetLog;
   private readonly formulas: Formulas;
@@ -98,10 +132,10 @@ export class Cells {
       return null;
     }
     // the log replays from the formulas the file states
-    this.formulas.readersOf();
+    this.formulas.formulaCells();
     const formulaBefore = formulaOf(cell);
     const evaluator = this.formulas.evaluator!;
-    const formula: CellFormula =
+    const formula: StatedFormula =
       value.type === "formula"
         ? {
             formula: value.formula,
@@ -119,7 +153,7 @@ export class Cells {
 
     // what a repaint computes for the cell, and what an undo puts back
     const apply = (
-      state: CellFormula,
+      state: StatedFormula,
       show: CellValue,
       result: CellValue | undefined,
     ) => {
@@ -183,7 +217,7 @@ export class Cells {
   }
 
   /// Applies another participant's `setCell` @p op; false where it cannot.
-  apply(op: Op) {
+  applyRemote(op: Op) {
     if (op.value.type === "formula" && this.formulas.ready() === null) {
       return false;
     }

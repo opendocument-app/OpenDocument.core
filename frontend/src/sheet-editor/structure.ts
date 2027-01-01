@@ -7,21 +7,21 @@ import type { SheetLog } from "./log.ts";
 import type { Axis } from "./ops.ts";
 import type { CellOverlay } from "./overlay.ts";
 import { cutsArray, runsOf } from "./ranges.ts";
-import type { SheetSelection } from "./selection.ts";
+import type { SelectionReport } from "./selection-report.ts";
 
 export class Structure {
   private readonly sheet: EditedSheet;
   private readonly log: SheetLog;
   private readonly formulas: Formulas;
   private readonly overlay: CellOverlay;
-  private readonly selection: SheetSelection;
+  private readonly selection: SelectionReport;
 
   constructor(
     sheet: EditedSheet,
     log: SheetLog,
     formulas: Formulas,
     overlay: CellOverlay,
-    selection: SheetSelection,
+    selection: SelectionReport,
   ) {
     this.sheet = sheet;
     this.log = log;
@@ -54,7 +54,7 @@ export class Structure {
     if (!this.sheet.takesEdit()) {
       return false;
     }
-    this.formulas.readersOf();
+    this.formulas.formulaCells();
     const range = this.sheet.api.selection();
     const span =
       range === null ? null : axis === "row" ? range.rows : range.columns;
@@ -92,7 +92,7 @@ export class Structure {
     if (
       count < 1 ||
       cuts ||
-      !this.moveLines(axis, insert, runs as RowRun[], after)
+      !this.editLines(axis, insert, runs as RowRun[], after)
     ) {
       const detail: Refusal = { sheet: this.sheet.index };
       detail[axis] = index;
@@ -104,21 +104,21 @@ export class Structure {
   }
 
   /// Applies another participant's @p op along @p axis; false where it cannot.
-  apply(op: Op, axis: Axis) {
-    this.formulas.readersOf();
+  applyRemote(op: Op, axis: Axis) {
+    this.formulas.formulaCells();
     // the grid past the content is empty: nothing moves
     const index = op[axis];
     const api = this.sheet.api;
     if (axis === "row" ? api.inGrid(0, index) : api.inGrid(index, 0)) {
       return true;
     }
-    return this.moveLines(axis, op.op.startsWith("insert"), [
+    return this.editLines(axis, op.op.startsWith("insert"), [
       { index, count: op.count },
     ]);
   }
 
   /// Inserts or deletes the rows or columns of @p runs as one step.
-  private moveLines(
+  private editLines(
     axis: Axis,
     insert: boolean,
     runs: RowRun[],

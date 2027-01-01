@@ -41,7 +41,7 @@ export class SheetGrid {
     context.port.onScroll(refresh);
     context.listen(window, "load", refresh);
     context.port.onResize(refresh);
-    context.listen(markup.table, "odr-chunk-filled", refresh);
+    context.listen(markup.element, "odr-chunk-filled", refresh);
     this.setGrid(true);
   }
 
@@ -237,11 +237,11 @@ export class SheetGrid {
     this.on = next;
     if (this.on) {
       this.layers ??= new GridLayers(this.markup, this.bounds, this.geometry);
-      this.markup.table.classList.add("odr-sheet-grid");
+      this.markup.element.classList.add("odr-sheet-grid");
       this.grow();
       this.layout();
     } else {
-      this.markup.table.classList.remove("odr-sheet-grid");
+      this.markup.element.classList.remove("odr-sheet-grid");
       this.mark(null);
     }
     return this.on;

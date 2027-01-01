@@ -5,7 +5,7 @@ import type { ElementId } from "../../page-api";
 import type { Op, Stroke, Strokes } from "../odr.ts";
 import { isIndex } from "./editors.ts";
 import { Part } from "../lifecycle.ts";
-import type { SheetEditing } from "./sheet-editing.ts";
+import type { WorkbookEditor } from "./workbook-editor.ts";
 
 /// A drawn line that was taken, and where it stood.
 interface ErasedStroke {
@@ -28,11 +28,11 @@ function putBack(taken: ErasedStroke) {
   );
 }
 
-function layerOf(table: Element) {
-  return table.querySelector<HTMLElement>(".odr-sheet-shapes");
+function layerOf(element: Element) {
+  return element.querySelector<HTMLElement>(".odr-sheet-shapes");
 }
 
-export class SheetStrokes extends Part<SheetEditing> {
+export class SheetStrokes extends Part<WorkbookEditor> {
   /// where each erased line sat, by its id, for a restore another participant
   /// sends
   private readonly erased = new Map<ElementId, ErasedStroke>();
@@ -61,14 +61,14 @@ export class SheetStrokes extends Part<SheetEditing> {
       return true;
     },
     layerAt(event) {
-      const table = (event.target as Element).closest(".odr-sheet");
-      return table === null ||
+      const element = (event.target as Element).closest(".odr-sheet");
+      return element === null ||
         (event.target as Element).closest(
           ".odr-sheet-head,.odr-sheet-row-header," +
             ".odr-sheet-grid-ruler,.odr-sheet-grid-gutter",
         ) !== null
         ? null
-        : layerOf(table);
+        : layerOf(element);
     },
     insert: (layer, stroke) => {
       this.insertStroke(
@@ -80,36 +80,36 @@ export class SheetStrokes extends Part<SheetEditing> {
     erase: (frames) => this.eraseStrokes(frames),
   };
 
-  /// Runs @p apply as the step on @p table that @p ops are.
+  /// Runs @p apply as the step on @p element that @p ops are.
   private strokeStep(
-    table: HTMLElement,
+    element: HTMLElement,
     ops: Op[],
     apply: () => void,
     revert: () => void,
   ) {
     this.owner.history.run(
-      { sheet: this.indexOf(table), table, ops },
+      { sheet: this.indexOf(element), element, ops },
       apply,
       revert,
     );
   }
 
-  private indexOf(table: HTMLElement) {
-    return this.owner.editors.ofTable.get(table)!.sheet.index;
+  private indexOf(element: HTMLElement) {
+    return this.owner.editors.ofElement.get(element)!.sheet.index;
   }
 
   /// Draws @p stroke in @p layer as the element @p id.
   private insertStroke(layer: HTMLElement, stroke: Stroke, id: string) {
-    const table = layer.closest<HTMLElement>(".odr-sheet")!;
+    const element = layer.closest<HTMLElement>(".odr-sheet")!;
     const frame = this.parts.editing.strokeFrame(stroke);
     frame.setAttribute("data-odr-id", id);
     this.strokeStep(
-      table,
+      element,
       [
         {
           op: "insertStroke",
           id,
-          sheet: this.indexOf(table),
+          sheet: this.indexOf(element),
           points: stroke.points,
           color: stroke.color,
           width: stroke.width,
@@ -157,7 +157,7 @@ export class SheetStrokes extends Part<SheetEditing> {
         return false;
       }
       this.insertStroke(
-        layerOf(this.owner.editors.all[op.sheet].sheet.table)!,
+        layerOf(this.owner.editors.all[op.sheet].sheet.element)!,
         op as Op & Stroke,
         op.id,
       );
