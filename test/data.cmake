@@ -17,9 +17,9 @@ odr_test_data(
 odr_test_data(
         PATH "reference-output/odr-public"
         URL "https://github.com/opendocument-app/OpenDocument.test.output.git"
-        REVISION "dba41d8fcd13baaec75d0a744f28532d710f5296")
+        REVISION "6a6d95a8298d673c564c9430e7363d271d903001")
 
 odr_test_data(
         PATH "reference-output/odr-private"
         URL "https://github.com/opendocument-app/OpenDocument.test-private.output.git"
-        REVISION "7c83234eb6e9a1a9c21226f71f58f4d33454c812")
+        REVISION "323a995753d1d3112c17283f74709ddd47d1ab09")
