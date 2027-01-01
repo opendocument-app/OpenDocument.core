@@ -292,9 +292,7 @@ export class Input extends Part<DocumentEditor> {
     }
 
     const covering =
-      extending[type] === undefined
-        ? at
-        : this.owner.deleting.extendForDelete(at, extending[type]);
+      extending[type] === undefined ? at : this.owner.deleting.reach(type, at);
     if (covering === null) {
       // nothing to take: the key does nothing rather than being refused
       return null;

@@ -79,8 +79,8 @@ Rules the checks follow:
   check sets the selection first. `extendForDelete` covers a Backspace whose
   range the browser did not state: one character, or the paragraph boundary
   at the caret.
-- Word and line deletes are not extended. Where a browser states no range for
-  `deleteWordBackward`, nothing happens.
+- A word or line delete without a stated range goes as far as the selection of
+  the browser does, and stays in its paragraph.
 - Two identical refusals within two seconds are one event (`editing.js`), and
   a refusal is keyed by its run.
 - Each group asserts the operations as well as the text: which ops, in which
