@@ -24,8 +24,9 @@ after `npm ci` here, and so does CI.
 later, which runs TypeScript as it is. That is why an import states the `.ts`.
 
 A bundle is one feature, and `src/odr/internal/html/frontend.cpp` decides which
-view gets which. Bundles share nothing but the `Context`: what two of them
-import is in both.
+view gets which. `base.js` comes ahead of the first: it has the page lifecycle,
+which the others reach through `src/lifecycle.ts`. Of anything else that two of
+them import, each has a copy.
 
 `cmake/bundles.cmake` lists the scripts and the stylesheets and runs esbuild, a
 single program that needs no Node. It bundles, minifies, and rewrites syntax

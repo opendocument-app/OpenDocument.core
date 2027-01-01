@@ -545,6 +545,8 @@ TEST(html, a_reading_view_carries_read_aloud) {
     const std::string page = render(path, config);
     EXPECT_EQ(occurrences(page, "search.js\""), 1);
     EXPECT_EQ(occurrences(page, "read-aloud.js\""), 1);
+    EXPECT_EQ(occurrences(page, "base.js\""), 1);
+    EXPECT_LT(page.find("base.js\""), page.find("search.js\""));
     // after the walker it takes
     EXPECT_LT(page.find("search.js\""), page.find("read-aloud.js\""));
   }
