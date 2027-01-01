@@ -243,19 +243,27 @@
           check("at the session's revision", odr.editing.revision() === 15);
           check("and this page's undo history ends there", odr.editing.undo() === false);
 
-          odr.editing.receive({ type: "transaction", revision: 16, ops: [{ op: "removeElement", id: "9:1" }] });
+          caretIn(run(11).firstChild, 5);
+          odr.editing.receive({ type: "transaction", revision: 16, ops: [{ op: "insertText", id: 11, offset: 1, text: "__" }] });
+          check(
+            "the caret stays with its text",
+            window.getSelection().anchorNode === run(11).firstChild && window.getSelection().anchorOffset === 7,
+            [window.getSelection().anchorNode.nodeName, window.getSelection().anchorOffset]
+          );
+          odr.editing.receive({ type: "transaction", revision: 17, ops: [{ op: "deleteText", id: 11, offset: 1, text: "__" }] });
+          odr.editing.receive({ type: "transaction", revision: 18, ops: [{ op: "removeElement", id: "9:1" }] });
           check("a removal is shown", texts() === "helloXYworld!|", texts());
-          odr.editing.receive({ type: "transaction", revision: 17, ops: [{ op: "restoreElement", id: "9:1" }] });
+          odr.editing.receive({ type: "transaction", revision: 19, ops: [{ op: "restoreElement", id: "9:1" }] });
           check("and its restore", texts() === "helloXYworld!|new", texts());
           odr.editing.receive({
             type: "transaction",
-            revision: 18,
+            revision: 20,
             ops: [{ op: "mergeParagraph", paragraph: 10, next: "9:2" }],
           });
           check("a merge is shown", texts() === "helloXYworld!new", texts());
           odr.editing.receive({
             type: "transaction",
-            revision: 19,
+            revision: 21,
             ops: [{ op: "splitParagraph", paragraph: 10, after: 21, id: "9:2" }],
           });
           check(
@@ -266,7 +274,7 @@
           );
           odr.editing.receive({
             type: "transaction",
-            revision: 20,
+            revision: 22,
             ops: [{ op: "insertLineBreak", after: "9:1", id: "9:3" }],
           });
           var remoteBreak = document.querySelector('br[data-odr-id="9:3"]');
@@ -279,7 +287,7 @@
           );
           odr.editing.receive({
             type: "transaction",
-            revision: 21,
+            revision: 23,
             ops: [{ op: "removeElement", id: "9:3" }],
           });
           check(
@@ -289,7 +297,7 @@
           );
           odr.editing.receive({
             type: "transaction",
-            revision: 22,
+            revision: 24,
             ops: [{ op: "restoreElement", id: "9:3" }],
           });
           check(
@@ -300,14 +308,14 @@
           );
           odr.editing.receive({
             type: "transaction",
-            revision: 23,
+            revision: 25,
             ops: [{ op: "removeElement", id: "9:3" }],
           });
           check(
             "a transaction naming what the page lacks is not taken",
             odr.editing.receive({
               type: "transaction",
-              revision: 24,
+              revision: 26,
               ops: [
                 { op: "insertText", id: 21, offset: 0, text: "?" },
                 { op: "insertText", id: 999, offset: 0, text: "?" },
