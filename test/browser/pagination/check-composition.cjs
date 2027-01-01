@@ -25,7 +25,7 @@ run(
       await page.waitForTimeout(250);
       await page.click("#edit");
       const before = await doc.evaluate((action) => {
-        const view = odrFrontend.home.parts.documentView;
+        const view = odrFrontend.home.parts.fragments;
         let runs = view.source.querySelectorAll("x-s[data-odr-id]");
         const first = runs[0];
         let last = first;
@@ -58,8 +58,8 @@ run(
       });
       if (action === "scope" || action === "field") {
         const state = await doc.evaluate(() => ({
-          text: odrFrontend.home.parts.documentView.source.textContent,
-          composing: odrFrontend.home.parts.documentView.isComposing(),
+          text: odrFrontend.home.parts.fragments.source.textContent,
+          composing: odrFrontend.home.parts.fragments.isComposing(),
           ops: JSON.parse(odr.generateDiff()).ops,
           refusals,
         }));
@@ -72,7 +72,7 @@ run(
       } else {
         assert.equal(
           await doc.evaluate(() =>
-            odrFrontend.home.parts.documentView.isComposing(),
+            odrFrontend.home.parts.fragments.isComposing(),
           ),
           true,
         );
@@ -102,12 +102,12 @@ run(
         );
         assert.equal(
           await doc.evaluate(() =>
-            odrFrontend.home.parts.documentView.isComposing(),
+            odrFrontend.home.parts.fragments.isComposing(),
           ),
           false,
         );
         const text = await doc.evaluate(
-          () => odrFrontend.home.parts.documentView.source.textContent,
+          () => odrFrontend.home.parts.fragments.source.textContent,
         );
         assert.equal(
           text,
@@ -124,7 +124,7 @@ run(
             .join(""),
         ),
         await doc.evaluate(
-          () => odrFrontend.home.parts.documentView.source.textContent,
+          () => odrFrontend.home.parts.fragments.source.textContent,
         ),
       );
       console.log("PASS native composition: " + action);
@@ -138,7 +138,7 @@ run(
     );
     await page.click("#edit");
     const replacement = await doc.evaluate(() => {
-      const view = odrFrontend.home.parts.documentView;
+      const view = odrFrontend.home.parts.fragments;
       const source = Array.from(
         view.source.querySelectorAll("x-s[data-odr-id]"),
       ).find((run) => run.textContent.length > 1000);

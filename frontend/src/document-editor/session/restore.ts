@@ -11,6 +11,7 @@ import {
   putBack,
   refreshLineBox,
 } from "../model.ts";
+import type { Model } from "../model.ts";
 import { followedByContent, splitLevel } from "../paragraphs.ts";
 import type { Removable } from "../removed.ts";
 import { undoAll } from "../steps.ts";
@@ -18,9 +19,18 @@ import type { Step, Undo } from "../steps.ts";
 import { Part } from "../../lifecycle.ts";
 import type { DocumentEditor } from "../document-editor.ts";
 
+/// @p parent, or the paragraph that has its id now: a split taken back and done
+/// again makes another.
+function homeOf(parent: Node, model: Model) {
+  const id = parent.isConnected
+    ? null
+    : (parent as Element).getAttribute("data-odr-id");
+  return (id === null ? null : model.addressed(id)) ?? parent;
+}
+
 /// Puts @p element back where it left, as the core does: ahead of what
 /// followed it, wherever that went meanwhile. Throws where that is gone.
-function putReturning(element: Removable) {
+function putReturning(element: Removable, model: Model) {
   let from = element.odrRemovedFrom!;
   while (
     from.next?.parentNode === null &&
@@ -32,8 +42,7 @@ function putReturning(element: Removable) {
   if (next?.parentNode === null && !isLineBox(next)) {
     throw new Error("what followed the element is gone");
   }
-  const parent = next === null ? null : next.parentNode;
-  putBack(parent ?? from.parent, element, next);
+  putBack(next?.parentNode ?? homeOf(from.parent, model), element, next);
 }
 
 export class Restore extends Part<DocumentEditor> {
@@ -66,7 +75,7 @@ export class Restore extends Part<DocumentEditor> {
     return {
       ops: [],
       apply: () => {
-        putReturning(element);
+        putReturning(element, this.owner.model);
         paragraph = element.nodeName === "X-P" ? null : paragraphOf(element);
         if (styled !== null) {
           element.parentNode!.insertBefore(styled, element.nextSibling);
@@ -127,12 +136,12 @@ export class Restore extends Part<DocumentEditor> {
       this.owner.lists.renumber();
     };
 
-    function putHeld(element: Removable) {
-      putReturning(element);
+    const putHeld = (element: Removable) => {
+      putReturning(element, this.owner.model);
       undoLog.push(() => {
         element.parentNode!.removeChild(element);
       });
-    }
+    };
 
     return {
       ops: [],

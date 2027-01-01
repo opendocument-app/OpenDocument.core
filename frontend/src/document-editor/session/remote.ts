@@ -247,6 +247,7 @@ export class Remote extends Part<DocumentEditor> {
       const applied: Step[] = [];
       try {
         for (const op of ops) {
+          this.owner.sending.follow(op);
           const step = this.remoteStep(op);
           if (step !== null) {
             step.apply();

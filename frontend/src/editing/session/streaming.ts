@@ -56,11 +56,9 @@ export class Streaming extends Part<Editing> {
       }
       pending[i].ops = mine.ops!;
       remote = theirs.ops!;
-      // a transaction's inverse runs where the remote ops past it do
       this.editor?.rebase?.({
         transaction: pending[i].id,
-        ops: remote,
-        transform: this.session.transform!,
+        ops: pending[i].ops,
       });
     }
     return { ops: remote, conflict: -1 };

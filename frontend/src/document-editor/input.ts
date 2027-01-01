@@ -368,8 +368,8 @@ export class Input extends Part<DocumentEditor> {
   }
 
   listenToInput() {
-    if (this.parts.documentView) {
-      this.parts.documentView.finishComposition =
+    if (this.parts.fragments) {
+      this.parts.fragments.finishComposition =
         this.owner.composition.finishComposition;
     }
     this.context.listen(

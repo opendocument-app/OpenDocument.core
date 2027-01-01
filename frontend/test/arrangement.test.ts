@@ -5,9 +5,9 @@ import {
   arranged,
   changes,
   takesLast,
-} from "../src/pdf-annotation/pages/arrangement.ts";
+} from "../src/pdf-editor/pages/arrangement.ts";
 import { named } from "../src/indices.ts";
-import type { Entry, PageChange } from "../src/pdf-annotation/types.ts";
+import type { Entry, PageChange } from "../src/pdf-editor/types.ts";
 
 function ops(...list: PageChange[]): Entry[] {
   return list.map((op, i) => ({ ...op, id: i + 1, type: "page" }));

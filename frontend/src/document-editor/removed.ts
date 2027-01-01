@@ -102,6 +102,27 @@ export class Removed extends Part<DocumentEditor> {
     };
   }
 
+  /// Moves the places at the end of @p element to @p tail, which a split made:
+  /// past the cut, as the core has it. Answers what takes that back.
+  moveEnds(element: Element, tail: Element): Undo {
+    const moved: { element: Removable; from: RemovedFrom }[] = [];
+    this.elements.forEach((each) => {
+      const from = each.odrRemovedFrom!;
+      if (
+        from.parent === element &&
+        (from.next === null || isLineBox(from.next))
+      ) {
+        moved.push({ element: each, from });
+        each.odrRemovedFrom = { ...from, parent: tail, next: null };
+      }
+    });
+    return () => {
+      moved.forEach((each) => {
+        each.element.odrRemovedFrom = each.from;
+      });
+    };
+  }
+
   /// The element @p id names in the model, or in what the page took away: the
   /// session may have ordered an edit there first. Throws where there is none.
   byId(id: ElementId) {

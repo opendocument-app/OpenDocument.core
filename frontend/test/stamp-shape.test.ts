@@ -6,8 +6,8 @@ import {
   adjustment,
   placement,
   stampOf,
-} from "../src/pdf-annotation/marks/stamp-shape.ts";
-import type { Box, Size } from "../src/pdf-annotation/types.ts";
+} from "../src/pdf-editor/marks/stamp-shape.ts";
+import type { Box, Size } from "../src/pdf-editor/types.ts";
 
 const page: Size = [600, 800];
 const stamp = stampOf([[10, 20, 110, 70]]);

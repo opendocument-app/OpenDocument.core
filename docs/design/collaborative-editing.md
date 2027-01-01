@@ -80,7 +80,9 @@ both ways      {type: "presence", ...}                         // see Presence
   broadcasts.
 - A pushed transaction that arrives while the page has its own unanswered
   ones is ordered before them: the page transforms both ways and shows the
-  result. A refusal takes back the transaction and every one queued after it.
+  result. A refusal takes back the transaction and every one queued after it,
+  by the inverses of their ops as rewritten: an edit of both may leave nothing
+  to take back.
   Where the page's transform finds a conflict it takes the work back at once
   and reports `EditConflict`; an acknowledgement then means page and session
   disagree, and ends the connection.
@@ -292,6 +294,9 @@ reason over our own code; none has one yet.
   acknowledged edit survives a restart and exports without clients.
 - Collaborative undo: a local inverse transformed past what others did since,
   instead of clearing history on a pushed transaction.
+- A `restoreElement` does not say where it puts the element, so the transform
+  sees no conflict with a split or a merge right there, and the two pages can
+  order that place differently.
 - Inverses for `deleteRows` and `deleteColumns`.
 - Tests of disconnects, lost acknowledgements and incompatible clients;
   native WebView and browser in one session; self-hosting, upgrade and

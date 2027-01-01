@@ -11,6 +11,12 @@ wait until the checks deliver them, so edits cross; 400 random ones must leave
 both pages showing what the session holds. Their presence goes straight to
 the other page, often ahead of the transactions it was taken after.
 
+`random-sharing.html` connects two copies of `shared-page.html`, which take
+random gestures of every kind: typing, Enter, line breaks, formats, paste, undo
+and redo. Edits cross and conflict, and both pages must end the same.
+`random-sharing.html?seed=N` repeats a run, and `&runs=M` plays as many from
+there on.
+
 `presence.html` plays the host of one connected page: what it sends of its
 selection and when, and where it shows the others' as edits move them.
 

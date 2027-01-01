@@ -152,7 +152,7 @@ TEST(PdfAnnotation, only_highlight_multiplies) {
 }
 
 // The quad is the text, so an underline and a squiggle hang below it and only
-// a strike-out crosses it. `pdf-annotation.js` draws the same three shapes for
+// a strike-out crosses it. `pdf-editor.js` draws the same three shapes for
 // the view, and the two have to agree.
 TEST(PdfAnnotation, an_underline_and_a_squiggle_stay_under_the_quad) {
   // Every y the appearance stream names, in pdf user space.

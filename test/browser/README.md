@@ -14,7 +14,7 @@ node test/browser/run.cjs [dir...]  # runs them headless, as CI does
 |---|---|---|
 | [`viewport`](viewport/README.md) | 8731 | `viewport.js`: zoom, pages, chunks, search, printing |
 | [`sheet`](sheet/README.md) | 8732 | the sheet scripts: overflow, grid, editing, formulas |
-| [`annotation`](annotation/README.md) | 8733 | `pdf-annotation.js` |
+| [`annotation`](annotation/README.md) | 8733 | `pdf-editor.js` |
 | [`text`](text/README.md) | 8734 | the text editor, collaboration and presence |
 | [`pagination`](pagination/README.md) | 8735 | `pagination.js` and editing across pages |
 | [`bridge`](bridge/README.md) | 8736 | `host-bridge.js` |
@@ -22,7 +22,7 @@ node test/browser/run.cjs [dir...]  # runs them headless, as CI does
 | [`read-aloud`](read-aloud/README.md) | 8738 | `read-aloud.js` |
 | [`plaintext`](plaintext/README.md) | 8739 | the `.txt` editor |
 | [`lifecycle`](lifecycle/README.md) | 8740 | documents created and destroyed by a host |
-| [`document-view`](document-view/README.md) | 8756 | `document-view.js` with a projection |
+| [`fragments`](fragments/README.md) | 8756 | `fragments.js` with a projection |
 
 `page-api.cjs` needs no browser: it holds `page-api.d.ts`, which declares the API
 of a page for its host, against the calls and callbacks of `host-bridge.ts`. The
