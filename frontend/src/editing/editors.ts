@@ -2,7 +2,7 @@
 
 import type { Editor, Op } from "../odr.ts";
 import { Part } from "../lifecycle.ts";
-import type { EditingMode } from "./editing.ts";
+import type { Editing } from "./editing.ts";
 
 /// The members of an editor that are calls.
 type EditorCall = {
@@ -18,7 +18,7 @@ type EditorArgument<K extends EditorCall> = Editor[K] extends
   ? A
   : never;
 
-export class Editors extends Part<EditingMode> {
+export class Editors extends Part<Editing> {
   readonly all: Editor[] = [];
 
   /// Whether any editor answered @p name, given @p argument where there is
@@ -62,14 +62,14 @@ export class Editors extends Part<EditingMode> {
         );
       }
     }
-    this.owner.host.refuse("unsupportedEdit", null);
+    this.owner.callbacks.refuse("unsupportedEdit", null);
     return false;
   }
 
   /// Tells the host that a log moved.
   readonly changed = () => {
     const count = this.operations().length;
-    this.owner.host.fire("onEditChange", {
+    this.owner.callbacks.fire("onEditChange", {
       dirty: count > 0,
       operations: count,
       canUndo: this.ask("canUndo"),

@@ -180,7 +180,7 @@ export class Position extends Part<Viewport> {
     };
   }
 
-  start() {
+  offer() {
     // Where the reader is, for `setPosition` in this or another render of the
     // same file. `{text, y}` in a text, `{page, x, y}` in a view of pages.
     this.api.getPosition = () => {

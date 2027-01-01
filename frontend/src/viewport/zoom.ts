@@ -1,7 +1,7 @@
 // The zoom calls of a host.
 
 import type { PinchEvent } from "../odr.ts";
-import { point } from "./hold.ts";
+import { pointOf } from "./hold.ts";
 import { Part, type Stop } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
@@ -53,7 +53,7 @@ export class Zoom extends Part<Viewport> {
     }
   };
 
-  start() {
+  offer() {
     this.api.setPointerZoom = (enabled) => {
       this.stops.splice(0).forEach((stop) => {
         stop();
@@ -88,7 +88,7 @@ export class Zoom extends Part<Viewport> {
       }
       this.fit.pin(Math.min(maxZoom, Math.max(minZoom, next)));
       // read now, unlike a resize, which arrives relaid out
-      this.owner.hold.apply(this.owner.hold.anchor(point(focus)));
+      this.owner.hold.apply(this.owner.hold.anchor(pointOf(focus)));
       return this.fit.applied();
     };
 
@@ -100,7 +100,7 @@ export class Zoom extends Part<Viewport> {
 
     this.api.resetZoom = (focus) => {
       this.fit.pin(null);
-      const target = this.owner.hold.anchor(point(focus));
+      const target = this.owner.hold.anchor(pointOf(focus));
       if (this.fit.measures) {
         this.fit.refit();
       }

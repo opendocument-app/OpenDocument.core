@@ -8,20 +8,20 @@ import { strokeFrame } from "./strokes.ts";
 import { characterOffset, insertedText, textDifference } from "./text.ts";
 import { Installed } from "../lifecycle.ts";
 import { Colors } from "./colors.ts";
-import { Connection } from "./connection.ts";
+import { Outbox } from "./outbox.ts";
 import { Editors } from "./editors.ts";
-import { Host } from "./host.ts";
+import { HostCallbacks } from "./host-callbacks.ts";
 import { Mode } from "./mode.ts";
 import { Pen } from "./pen.ts";
 import { Presence } from "./presence.ts";
 import { Streaming } from "./streaming.ts";
 
-export class EditingMode extends Installed {
+export class Editing extends Installed {
   private readonly body = this.context.root;
   readonly colors = new Colors(this);
-  readonly connection = new Connection(this);
+  readonly outbox = new Outbox(this);
   readonly editors = new Editors(this);
-  readonly host = new Host(this);
+  readonly callbacks = new HostCallbacks(this);
   readonly mode = new Mode(this);
   readonly pen = new Pen(this);
   readonly presence = new Presence(this);
@@ -72,7 +72,7 @@ export class EditingMode extends Installed {
   };
 
   start() {
-    this.host.start();
+    this.callbacks.start();
     this.pen.start();
     this.presence.start();
     this.context.own(() => {
@@ -103,15 +103,15 @@ export class EditingMode extends Installed {
       /// The style the selection shows, a key per property the covered runs
       /// agree on; raised by an editor as the selection moves.
       selectionChanged: (style) => {
-        this.host.fire("onSelectionChange", style);
+        this.callbacks.fire("onSelectionChange", style);
       },
 
-      refuse: this.host.refuse,
+      refuse: this.callbacks.refuse,
 
       /// The cells the edits so far left computing an old input. Raised
       /// whenever the set changes, which an undo does too.
       stale: (detail) => {
-        this.host.fire("onCellsStale", detail);
+        this.callbacks.fire("onCellsStale", detail);
       },
 
       /// The log a host's save button reads; an editor calls it when its log
@@ -389,13 +389,11 @@ export class EditingMode extends Installed {
       /// Goes back to recording only; what is still unanswered stays applied.
       disconnect: this.streaming.disconnect,
 
-      isConnected: () => this.connection.session !== null,
+      isConnected: () => this.outbox.session !== null,
 
       /// The revision of the session the page last heard of.
       revision: () =>
-        this.connection.session === null
-          ? null
-          : this.connection.session.revision,
+        this.outbox.session === null ? null : this.outbox.session.revision,
 
       /// What the host pushes, as an object or its JSON: `ack` of the
       /// transaction in flight with the session's revision, `refuse` of it, or

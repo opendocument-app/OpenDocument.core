@@ -41,7 +41,7 @@ export class Capabilities extends Part<Viewport> {
     this.context.emit("onReady", this.api.getCapabilities());
   };
 
-  startReady() {
+  start() {
     if (document.readyState === "loading") {
       this.context.listen(document, "DOMContentLoaded", this.ready);
     } else {
@@ -49,7 +49,7 @@ export class Capabilities extends Part<Viewport> {
     }
   }
 
-  start() {
+  offer() {
     // What this page offers, so a host shows no control it has no use for.
     // `editing` is null in a render without it; `editable` is false where the
     // document refuses edits. `gestures` names the calls of `odr.editing` that

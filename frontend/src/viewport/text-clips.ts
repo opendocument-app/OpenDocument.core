@@ -16,7 +16,7 @@ export class TextClips extends Part<Viewport> {
     }
   };
 
-  startTextClips() {
+  start() {
     if (document.fonts && "addEventListener" in document.fonts) {
       document.fonts.ready.then(this.redrawTextClips);
       // a page that loads later brings fonts of its own

@@ -138,7 +138,7 @@ export class Presence extends Part<DocumentEditor> {
   }
 
   /// The ranges, caret and outlined boxes @p selection shows now, for
-  /// `highlight.ts`.
+  /// `remote-marks.ts`.
   readonly shownSelection = (
     selection: Partial<SlideSelection>,
   ): ShownSelection => {

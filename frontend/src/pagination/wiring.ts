@@ -1,4 +1,4 @@
-// Progressive page projection. The source DOM never becomes a page fragment.
+// `odr.pagination`, and what the pagination listens to.
 
 import type { PaginationOptions } from "../../page-api";
 import { type ChangeRecord } from "./edits.ts";
@@ -6,7 +6,7 @@ import { Part } from "../lifecycle.ts";
 import { Room } from "../port.ts";
 import type { Pagination } from "./pagination.ts";
 
-export class Calls extends Part<Pagination> {
+export class Wiring extends Part<Pagination> {
   private get passes() {
     return this.owner.passes;
   }
@@ -17,7 +17,7 @@ export class Calls extends Part<Pagination> {
     this.owner.view.connect({
       active: () => this.owner.flow.active,
       point: this.owner.place.projectedPoint,
-      reach: this.passes.reach,
+      shownAt: this.passes.shownAt,
       update: this.owner.edits.update,
       pause: this.passes.pause,
     });

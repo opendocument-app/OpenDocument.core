@@ -33,7 +33,7 @@ export class Context {
   readonly api: Page;
   /// The same for the scripts, which keep its members after destroy: the one
   /// that called the host back goes on.
-  inner: Page;
+  scriptApi: Page;
   /// What the features share beside it.
   readonly parts = {} as Parts;
 
@@ -48,7 +48,7 @@ export class Context {
   constructor(root: HTMLElement, api: Page, registry: Registry) {
     this.registry = registry;
     this.root = root;
-    this.api = this.inner = api;
+    this.api = this.scriptApi = api;
     // a render states it, so that a page without scripts is styled
     if (!root.classList.contains(ROOT)) {
       root.classList.add(ROOT);
@@ -335,7 +335,7 @@ export class Context {
           errors.push(error);
         }
       });
-    this.inner = Object.defineProperties(
+    this.scriptApi = Object.defineProperties(
       {},
       Object.getOwnPropertyDescriptors(this.api),
     ) as Page;
@@ -359,7 +359,7 @@ export class Installed {
   }
 
   get api(): Page {
-    return this.context.inner;
+    return this.context.scriptApi;
   }
 
   get parts(): Parts {

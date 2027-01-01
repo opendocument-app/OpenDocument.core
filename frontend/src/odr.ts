@@ -122,7 +122,7 @@ export interface SourceSelection {
 export interface Projection {
   active(): boolean;
   point(point: SourcePoint): Boundary | null;
-  reach(element: Element | null, offset?: number): Element | null;
+  shownAt(element: Element | null, offset?: number): Element | null;
   update(records: MutationRecord[], selection: SourceSelection | null): void;
   pause(): void;
 }
@@ -157,7 +157,7 @@ export interface DocumentView {
   select(range: Range | StaticRange): void;
   selectWhole(element: Element): void;
   shown(element: Element | null | undefined): Element | null;
-  reach(element: Element | null, offset?: number): Element | null;
+  shownAt(element: Element | null, offset?: number): Element | null;
   inputRange<T extends Range | StaticRange>(range: T): T | Range | null;
   /// The source's point for a caret in a page beside the runs, null for any
   /// other range.
@@ -171,7 +171,7 @@ export interface DocumentView {
   finishComposition?(): void;
 }
 
-// -------------------------------------------------------------- highlight
+// ----------------------------------------------------------- remote marks
 
 export type Edge = "top" | "bottom" | "left" | "right";
 
@@ -190,7 +190,7 @@ export interface OutlineBox {
   dashed?: boolean;
 }
 
-/// Where a mark shows. See `highlight.ts`.
+/// Where a mark shows. See `remote-marks.ts`.
 export interface ShownSelection {
   ranges?: Range[];
   caret?: Range | null;
@@ -207,7 +207,7 @@ export interface Mark {
   reveal?: (() => void) | null;
 }
 
-export interface Highlight {
+export interface RemoteMarks {
   set(key: string, mark: Mark): void;
   remove(key: string): void;
   keys(): string[];
@@ -582,7 +582,7 @@ export interface Parts {
   chunkScripts?: ChunkScripts;
   documentView?: DocumentView;
   editing: Editing;
-  highlight?: Highlight;
+  remoteMarks?: RemoteMarks;
   sheets?: Sheets;
 }
 

@@ -1,11 +1,11 @@
 // The editing mode, and what is drawn over the text.
 import { define } from "../odr.ts";
-import { EditingMode } from "./editing.ts";
-import "./highlight.ts";
+import { Editing } from "./editing.ts";
+import "./remote-marks.ts";
 
 define({
   name: "editing",
   install(context) {
-    new EditingMode(context).start();
+    new Editing(context).start();
   },
 });

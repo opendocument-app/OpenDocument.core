@@ -93,7 +93,7 @@ run(
       odr.readAloud.start("start");
       const range = document.createRange();
       range.selectNodeContents(document.querySelector("#peer"));
-      odrFrontend.home.parts.highlight.set("peer", {
+      odrFrontend.home.parts.remoteMarks.set("peer", {
         color: "red",
         label: "Peer",
         resolve: () => ({ target: range }),

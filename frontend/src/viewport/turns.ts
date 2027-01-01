@@ -95,7 +95,7 @@ export class Turns extends Part<Viewport> {
     // a settling run would scroll back to where the reader was, and what it
     // guards against would move @p page
     let late = this.owner.hold.shifting;
-    this.owner.hold.taken();
+    this.owner.hold.release();
     this.owner.chunks.showChunk(page);
     if (this.single) {
       [
@@ -153,8 +153,8 @@ export class Turns extends Part<Viewport> {
       : null;
   }
 
-  // The current page under `continuous`.
-  readPage(): Element | null {
+  // The current page under `continuous`: the one held, else the one on screen.
+  pageNow(): Element | null {
     return this.heldPage() ?? this.pages.readPage();
   }
 
@@ -165,7 +165,7 @@ export class Turns extends Part<Viewport> {
     this.tracking = true;
     this.context.timeout(() => {
       this.tracking = false;
-      const page = this.readPage();
+      const page = this.pageNow();
       if (page !== null && page !== this.pages.currentPage) {
         this.pages.mark(page);
         this.pageChanged();
@@ -283,7 +283,7 @@ export class Turns extends Part<Viewport> {
     }
   }
 
-  startTurns() {
+  start() {
     if (this.owner.paginationRoot === null && this.pageList.length === 0) {
       return;
     }
@@ -352,7 +352,7 @@ export class Turns extends Part<Viewport> {
     }
   }
 
-  start() {
+  offer() {
     this.api.getPageCount = () => this.pageList.length;
 
     this.api.getPages = () => Array.from(this.pageList, pageInfo);
@@ -360,7 +360,7 @@ export class Turns extends Part<Viewport> {
     // The shown page under `single`, the one the reader is on under
     // `continuous`; null without pages.
     this.api.getPage = () => {
-      const page = this.single ? this.pages.currentPage : this.readPage();
+      const page = this.single ? this.pages.currentPage : this.pageNow();
       return page === null ? null : this.pages.pageIndex(page);
     };
 

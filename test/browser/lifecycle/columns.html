@@ -147,7 +147,7 @@
         window.odrFrontend.registry.define({ name: "check", install: function (context) { parts = context.parts; } });
         one.api.destroy();
         one.api = odr.create(one.root);
-        parts.highlight.set("mark", {
+        parts.remoteMarks.set("mark", {
           color: "red",
           label: "far",
           resolve: function () {

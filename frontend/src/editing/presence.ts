@@ -11,7 +11,7 @@ import type {
 } from "../../page-api";
 import { caretAfter, moved } from "./selection.ts";
 import { Part } from "../lifecycle.ts";
-import type { EditingMode } from "./editing.ts";
+import type { Editing } from "./editing.ts";
 
 interface PeerState extends Peer {
   /// The revision of its own edit that last moved it.
@@ -31,14 +31,14 @@ const COLORS = [
   "#b06000",
 ];
 
-export class Presence extends Part<EditingMode> {
-  private get connection() {
-    return this.owner.connection;
+export class Presence extends Part<Editing> {
+  private get outbox() {
+    return this.owner.outbox;
   }
 
   /// Of a page that is connected.
   private get session() {
-    return this.connection.session!;
+    return this.outbox.session!;
   }
 
   // Where the other participants are, as each last said and moved since by
@@ -54,8 +54,8 @@ export class Presence extends Part<EditingMode> {
   private readonly sendPresence = () => {
     this.presenceFrame = false;
     if (
-      this.connection.session === null ||
-      this.connection.unanswered().length > 0 ||
+      this.outbox.session === null ||
+      this.outbox.unanswered().length > 0 ||
       this.session.outgoing !== null
     ) {
       return;
@@ -86,7 +86,7 @@ export class Presence extends Part<EditingMode> {
   };
 
   readonly schedulePresence = () => {
-    if (this.connection.session !== null && !this.presenceFrame) {
+    if (this.outbox.session !== null && !this.presenceFrame) {
       this.presenceFrame = true;
       this.context.frame(this.sendPresence);
     }
@@ -102,19 +102,19 @@ export class Presence extends Part<EditingMode> {
     return null;
   }
 
-  /// Hands every peer to `highlight.ts`, which asks the editor each time it
+  /// Hands every peer to `remote-marks.ts`, which asks the editor each time it
   /// draws where the selection shows: `{ranges, caret, boxes}`.
   private readonly drawPeers = () => {
     this.drawFrame = false;
     const editor = this.resolver();
-    if (this.parts.highlight === undefined || editor === null) {
+    if (this.parts.remoteMarks === undefined || editor === null) {
       return;
     }
     const keys: Record<string, boolean> = {};
     this.peers.forEach((peer) => {
       const key = `peer-${String(peer.client).replace(/[^0-9A-Za-z_-]/g, "_")}`;
       keys[key] = true;
-      this.parts.highlight!.set(key, {
+      this.parts.remoteMarks!.set(key, {
         color: peer.color,
         label: peer.name,
         where: JSON.stringify(peer.selection),
@@ -128,9 +128,9 @@ export class Presence extends Part<EditingMode> {
         },
       });
     });
-    this.parts.highlight.keys().forEach((key) => {
+    this.parts.remoteMarks.keys().forEach((key) => {
       if (key.startsWith("peer-") && !keys[key]) {
-        this.parts.highlight!.remove(key);
+        this.parts.remoteMarks!.remove(key);
       }
     });
     if (this.followed !== null && this.peers.has(this.followed)) {
@@ -223,7 +223,7 @@ export class Presence extends Part<EditingMode> {
       this.session.ahead.set(message.client, message);
       return true;
     }
-    const since = this.connection.appliedSince(message.base);
+    const since = this.outbox.appliedSince(message.base);
     if (peer === undefined) {
       peer = { client: message.client, movedAt: -1 } as PeerState;
       this.peers.set(message.client, peer);
@@ -244,7 +244,7 @@ export class Presence extends Part<EditingMode> {
 
   /// Takes the presence updates that waited for the revision they name.
   takeAhead() {
-    const session = this.connection.session;
+    const session = this.outbox.session;
     if (session === null) {
       return;
     }

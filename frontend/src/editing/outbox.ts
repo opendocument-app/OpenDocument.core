@@ -1,11 +1,11 @@
-// The connection to a session, and the transactions on their way to it. See
+// The session while one is connected, and the transactions on their way to it. See
 // `docs/design/collaborative-editing.md` decision 3.
 
 import type { Op, Transform } from "../odr.ts";
 import type { EditHost, RemotePresenceMessage } from "../../page-api";
 import type { MovePosition } from "./selection.ts";
 import { Part } from "../lifecycle.ts";
-import type { EditingMode } from "./editing.ts";
+import type { Editing } from "./editing.ts";
 
 interface Transaction {
   id: number;
@@ -47,7 +47,7 @@ const later =
 // may have to be moved past
 const HISTORY = 200;
 
-export class Connection extends Part<EditingMode> {
+export class Outbox extends Part<Editing> {
   /// The host this page streams its transactions to, while one is connected:
   /// the one transaction it waits on, the ones queued behind it and the one
   /// the running task gathers.

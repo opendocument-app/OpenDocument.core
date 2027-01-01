@@ -1,5 +1,5 @@
-// Marks drawn over the page that the editor never sees, a tint of ranges and a
-// caret with a label. See
+// The selections of the other participants, drawn over the page where the editor
+// never sees them: a tint of ranges and a caret with a label. See
 // `docs/design/collaborative-editing.md`, presence item 5.
 
 import { elementOf } from "../dom.ts";
@@ -153,7 +153,7 @@ function placeMarker(mark: DrawnMark, away: Away | null, port: Port) {
   marker.style.transform = `translate(${left}px,${top}px)`;
 }
 
-class Highlights extends Installed {
+class RemoteMarks extends Installed {
   // past `<body>`, which is the editable root, and fixed, so a scroll in any
   // container only moves what it places
   private layer: HTMLElement | null = null;
@@ -385,7 +385,7 @@ class Highlights extends Installed {
 
   start() {
     this.context.own(() => {
-      this.parts.highlight!.keys().forEach(this.parts.highlight!.remove);
+      this.parts.remoteMarks!.keys().forEach(this.parts.remoteMarks!.remove);
       if (this.layer !== null) {
         this.layer.remove();
         this.rules!.remove();
@@ -410,7 +410,7 @@ class Highlights extends Installed {
 
     this.context.listen(this.context.root, "odr-chunk-filled", this.schedule);
 
-    this.parts.highlight = {
+    this.parts.remoteMarks = {
       /// Marks under @p key, a CSS identifier, in @p mark's `color`: what its
       /// `resolve` answers each time the layer draws, `{ranges, caret, boxes}`,
       /// DOM ranges to tint, a collapsed range or null for a caret labelled
@@ -467,8 +467,8 @@ class Highlights extends Installed {
 }
 
 define({
-  name: "highlight",
+  name: "remote-marks",
   install(context) {
-    new Highlights(context).start();
+    new RemoteMarks(context).start();
   },
 });

@@ -5,7 +5,7 @@ import { Installed } from "../lifecycle.ts";
 import { Activity } from "./activity.ts";
 import { Zoom } from "./zoom.ts";
 import { ColorScheme } from "./color-scheme.ts";
-import { ChunkCalls } from "./chunk-calls.ts";
+import { ChunkApi } from "./chunk-api.ts";
 import { Print } from "./print.ts";
 import { Position } from "./position.ts";
 import { Capabilities } from "./capabilities.ts";
@@ -38,7 +38,7 @@ export class Viewport extends Installed {
   readonly activity = new Activity(this);
   readonly zoom = new Zoom(this);
   readonly colorScheme = new ColorScheme(this);
-  readonly chunkCalls = new ChunkCalls(this);
+  readonly chunkApi = new ChunkApi(this);
   readonly print = new Print(this);
   readonly position = new Position(this);
   readonly capabilities = new Capabilities(this);
@@ -59,29 +59,35 @@ export class Viewport extends Installed {
     return this.context.whole ? window.location.hash : "";
   }
 
-  start() {
-    this.activity.start();
-    this.zoom.start();
-    this.colorScheme.start();
-    this.chunkCalls.start();
-    this.print.start();
-    this.position.start();
-    this.capabilities.start();
-    this.seeker.start();
-    this.turns.start();
-    this.boxes.start();
-    this.links.start();
+  // Every call is on the api before anything of the view runs.
+  private offer() {
+    this.activity.offer();
+    this.zoom.offer();
+    this.colorScheme.offer();
+    this.chunkApi.offer();
+    this.print.offer();
+    this.position.offer();
+    this.capabilities.offer();
+    this.seeker.offer();
+    this.turns.offer();
+    this.boxes.offer();
+    this.links.offer();
+  }
 
-    this.pages.startPageHeight();
+  start() {
+    this.offer();
+
+    this.activity.start();
+    this.pages.start();
     this.pages.openPage();
-    this.hold.startHold();
+    this.hold.start();
     this.seeker.startInterrupts();
-    this.chunks.startChunks();
-    this.textClips.startTextClips();
-    this.turns.startTurns();
+    this.chunks.start();
+    this.textClips.start();
+    this.turns.start();
     this.seeker.startSeeking();
-    this.links.startLinks();
+    this.links.start();
     this.turns.askForHashedPage();
-    this.capabilities.startReady();
+    this.capabilities.start();
   }
 }

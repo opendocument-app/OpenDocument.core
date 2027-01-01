@@ -130,7 +130,7 @@ export class Print extends Part<Viewport> {
     });
   }
 
-  start() {
+  offer() {
     // Loads what a print needs, as `beforeprint` cannot wait for it: every
     // chunk, and the fonts and images of the page. Always resolves, and reports
     // to `odr.onPrintReady`, at the latest after `timeout` milliseconds (30000):

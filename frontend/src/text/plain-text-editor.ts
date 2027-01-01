@@ -22,7 +22,7 @@ const rangeDeletes = [
   "deleteEntireSoftLine",
 ];
 
-export class TextEditor extends Installed {
+export class PlainTextEditor extends Installed {
   readonly textBody: HTMLElement;
   readonly lines: Lines;
   past: Change[] = [];
@@ -487,7 +487,7 @@ export class TextEditor extends Installed {
     };
   }
 
-  /// Where @p selection shows now, for `highlight.ts`.
+  /// Where @p selection shows now, for `remote-marks.ts`.
   shownSelection(selection: FileTextSelection): ShownSelection {
     const ranges: Range[] = [];
     let caret: Range | null = null;

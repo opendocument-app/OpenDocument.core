@@ -431,7 +431,7 @@ export class Passes extends Part<Pagination> {
 
   /// What shows the text at @p offset of the block @p element. Null where it
   /// is not laid out yet, which this asks for; null as @p element ends that.
-  readonly reach = (
+  readonly shownAt = (
     element: Element | null,
     offset?: number,
   ): HTMLElement | null => {

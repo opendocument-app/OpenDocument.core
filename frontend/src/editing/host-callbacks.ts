@@ -3,7 +3,7 @@
 import { type Refusal, odr } from "../odr.ts";
 import type { EditRefusedDetail, EditRefusedReason, Odr } from "../../page-api";
 import { Part } from "../lifecycle.ts";
-import type { EditingMode } from "./editing.ts";
+import type { Editing } from "./editing.ts";
 
 /// The callbacks that take one detail.
 type HostCallback = Exclude<
@@ -13,7 +13,7 @@ type HostCallback = Exclude<
 
 type HostDetail<K extends HostCallback> = Parameters<NonNullable<Odr[K]>>[0];
 
-export const messages = {
+export const refusalMessages = {
   newLine: "a line break inside a paragraph is not supported",
   formula: "cell holds a formula",
   rich: "cell holds more than text",
@@ -31,7 +31,7 @@ export const messages = {
   EditConflict: "another participant's edit took what this one changed",
 };
 
-export class Host extends Part<EditingMode> {
+export class HostCallbacks extends Part<Editing> {
   private lastRefusal: { key: string; at: number } | null = null;
 
   // The codes are `odr::ErrorCode`, written into the page ahead of this
@@ -47,10 +47,10 @@ export class Host extends Part<EditingMode> {
 
   /// Falls back to `readOnly` for a reason no script here states.
   refusal(reason: EditRefusedReason) {
-    const known = Object.prototype.hasOwnProperty.call(messages, reason)
+    const known = Object.prototype.hasOwnProperty.call(refusalMessages, reason)
       ? reason
       : "readOnly";
-    return { code: this.codes[known] || 0, message: messages[known] };
+    return { code: this.codes[known] || 0, message: refusalMessages[known] };
   }
 
   fire<K extends HostCallback>(name: K, event: HostDetail<K>) {
