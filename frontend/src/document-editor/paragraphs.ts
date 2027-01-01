@@ -2,7 +2,6 @@
 
 import type { Op } from "../odr.ts";
 import type { ElementId } from "../../page-api";
-import { merges } from "./inverse.ts";
 import {
   idOf,
   isLineBox,
@@ -15,7 +14,7 @@ import {
 } from "./model.ts";
 import { leaving, putReturning } from "./removed.ts";
 import type { Removable, RemovedFrom } from "./removed.ts";
-import { undoAll } from "./steps.ts";
+import { merges, undoAll } from "./steps.ts";
 import type { ElementStep, Step, Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";

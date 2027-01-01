@@ -14,7 +14,6 @@ import {
   startOf,
   takingObject,
 } from "./caret.ts";
-import type { RunPlace, Span } from "./caret.ts";
 import { addressedIn } from "./edits.ts";
 import {
   breaksOf,
@@ -22,6 +21,7 @@ import {
   paragraphOf,
   trailingBreakOf,
 } from "./model.ts";
+import type { RunPlace, Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 

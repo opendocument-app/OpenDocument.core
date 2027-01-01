@@ -15,7 +15,6 @@ import {
   showsNothing,
   startOf,
 } from "./caret.ts";
-import type { Place, Span } from "./caret.ts";
 import {
   FIELD,
   isListBox,
@@ -24,6 +23,7 @@ import {
   paragraphOf,
   runsOf,
 } from "./model.ts";
+import type { Place, Span } from "./model.ts";
 import { styledLineOf } from "./removed.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";

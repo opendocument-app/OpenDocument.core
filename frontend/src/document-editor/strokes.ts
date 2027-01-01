@@ -58,7 +58,7 @@ export class PenStrokes extends Part<DocumentEditor> {
       this.owner.history.beginGesture();
       // one after the other, or an undo would put one ahead of a neighbour
       // still gone; the view may show others after the first
-      this.model.withView(() => {
+      this.owner.history.withView(() => {
         frames.map(this.model.modelOf).forEach((frame) => {
           this.owner.history.perform(this.owner.removed.removeElement(frame!));
         });

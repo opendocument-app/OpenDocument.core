@@ -31,8 +31,53 @@ export class History extends Part<DocumentEditor> {
   /// The gesture under way: undo and redo take all steps of one together.
   gesture = 0;
 
+  // calls of `withView` under way, and whether one changed the log: a host
+  // hears of a gesture once, as reading the log takes in all of it
+  private held = 0;
+  private unheard = false;
+
   beginGesture() {
     return ++this.gesture;
+  }
+
+  /// Runs @p action as one change of the page: the view follows at its end, and
+  /// the steps it logs get the selection before and after it.
+  withView<T>(action: () => T): T {
+    const view = this.owner.stepSelections.view();
+    const before = view.capture();
+    const first = this.done.length;
+    if (this.held === 0) {
+      this.owner.lists.hold();
+    }
+    ++this.held;
+    view.begin();
+    try {
+      return action();
+    } finally {
+      if (this.held === 1) {
+        this.owner.lists.settle();
+      }
+      const after = view.capture();
+      for (let i = first; i < this.done.length; ++i) {
+        if (!this.done[i].selectionBefore) {
+          this.done[i].selectionBefore = before;
+          this.done[i].selectionAfter = after;
+        }
+      }
+      view.end();
+      --this.held;
+      if (this.held === 0 && this.unheard) {
+        this.logChanged();
+      }
+    }
+  }
+
+  private logChanged() {
+    this.unheard = this.held > 0;
+    if (!this.unheard) {
+      this.parts.editing.changed();
+      this.owner.emptyFrames.mark(this.owner.model.selectedPage());
+    }
   }
 
   perform<T extends Step | null>(step: T): T {
@@ -53,7 +98,7 @@ export class History extends Part<DocumentEditor> {
       step.revert();
       this.done.splice(this.done.lastIndexOf(step), 1);
     });
-    this.owner.model.logChanged();
+    this.logChanged();
     return step;
   }
 
@@ -107,65 +152,63 @@ export class History extends Part<DocumentEditor> {
   }
 
   /// Takes back the last gesture; false where there is none.
-  readonly undo = () =>
-    this.owner.composition.apart(() => {
-      const steps = lastGesture(this.done);
-      if (steps.length === 0) {
-        return false;
-      }
-      const inverse = this.api.editing.isConnected() ? inverseOf(steps) : [];
-      if (inverse === null) {
-        this.parts.editing.refuse("unsupportedEdit", null);
-        return false;
-      }
-      for (const step of steps.slice().reverse()) {
-        this.done.pop();
-        this.takeBack(step);
-        this.undone.push(step);
-      }
-      this.sent.remember(this.parts.editing.submit(inverse), inverse, () => {
-        for (const step of steps) {
-          this.applyAgain(step);
-          this.undone.splice(this.undone.lastIndexOf(step), 1);
-          this.done.push(step);
-        }
-      });
-      this.owner.model.restoreSelection(steps[0].selectionBefore);
-      this.parts.editing.changed();
-      this.owner.frames.markFrames();
-      return true;
-    });
-
-  /// Does the gesture last taken back again; false where there is none.
-  readonly redo = () =>
-    this.owner.composition.apart(() => {
-      // the step taken back last is the one to do first
-      const steps = lastGesture(this.undone).reverse();
-      if (steps.length === 0) {
-        return false;
-      }
-      const again = this.api.editing.isConnected() ? redoOf(steps) : [];
-      if (again === null) {
-        this.parts.editing.refuse("unsupportedEdit", null);
-        return false;
-      }
+  undo() {
+    const steps = lastGesture(this.done);
+    if (steps.length === 0) {
+      return false;
+    }
+    const inverse = this.api.editing.isConnected() ? inverseOf(steps) : [];
+    if (inverse === null) {
+      this.parts.editing.refuse("unsupportedEdit", null);
+      return false;
+    }
+    for (const step of steps.slice().reverse()) {
+      this.done.pop();
+      this.takeBack(step);
+      this.undone.push(step);
+    }
+    this.sent.remember(this.parts.editing.submit(inverse), inverse, () => {
       for (const step of steps) {
-        this.undone.pop();
         this.applyAgain(step);
+        this.undone.splice(this.undone.lastIndexOf(step), 1);
         this.done.push(step);
       }
-      this.sent.remember(this.parts.editing.submit(again), again, () => {
-        for (const step of steps.slice().reverse()) {
-          this.takeBack(step);
-          this.done.splice(this.done.lastIndexOf(step), 1);
-          this.undone.push(step);
-        }
-      });
-      this.owner.model.restoreSelection(steps[steps.length - 1].selectionAfter);
-      this.parts.editing.changed();
-      this.owner.frames.markFrames();
-      return true;
     });
+    this.owner.stepSelections.restore(steps[0].selectionBefore);
+    this.parts.editing.changed();
+    this.owner.emptyFrames.mark();
+    return true;
+  }
+
+  /// Does the gesture last taken back again; false where there is none.
+  redo() {
+    // the step taken back last is the one to do first
+    const steps = lastGesture(this.undone).reverse();
+    if (steps.length === 0) {
+      return false;
+    }
+    const again = this.api.editing.isConnected() ? redoOf(steps) : [];
+    if (again === null) {
+      this.parts.editing.refuse("unsupportedEdit", null);
+      return false;
+    }
+    for (const step of steps) {
+      this.undone.pop();
+      this.applyAgain(step);
+      this.done.push(step);
+    }
+    this.sent.remember(this.parts.editing.submit(again), again, () => {
+      for (const step of steps.slice().reverse()) {
+        this.takeBack(step);
+        this.done.splice(this.done.lastIndexOf(step), 1);
+        this.undone.push(step);
+      }
+    });
+    this.owner.stepSelections.restore(steps[steps.length - 1].selectionAfter);
+    this.parts.editing.changed();
+    this.owner.emptyFrames.mark();
+    return true;
+  }
 
   readonly operations = () => {
     const ops: Op[] = [];

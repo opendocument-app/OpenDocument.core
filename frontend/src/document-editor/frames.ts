@@ -1,5 +1,5 @@
 // The frames of a page: their boxes, the handles on the selected one, and the
-// marks of the active and the empty ones.
+// mark of the active one.
 
 import { caretAt, elementOf } from "../dom.ts";
 import { pictureOf } from "./caret.ts";
@@ -240,7 +240,7 @@ export class Frames extends Part<DocumentEditor> {
           this.owner.model.refuse("outOfScope", null);
           return;
         }
-        this.owner.model.withView(() => {
+        this.owner.history.withView(() => {
           this.owner.history.perform(
             this.setFrameBoxStep(this.owner.model.modelOf(frame)!, box!),
           );
@@ -297,7 +297,7 @@ export class Frames extends Part<DocumentEditor> {
       : null;
     // a slide or a text box just inserted is entered before it was marked
     if (page !== this.activePage) {
-      this.markFrames(page);
+      this.owner.emptyFrames.mark(page);
       this.activePage = page;
     }
     const node = page === null ? null : window.getSelection()!.anchorNode;
@@ -315,37 +315,5 @@ export class Frames extends Part<DocumentEditor> {
       frame.classList.add("odr-text-frame-active");
     }
     this.activeFrame = frame;
-  }
-
-  // a lazy slide fills after the mode was turned on
-  readonly onChunkFilled = (event: Event) => {
-    if (this.api.editing.isEnabled()) {
-      this.markFrames(event.target as HTMLElement);
-    }
-  };
-
-  unmarkFrames() {
-    this.context
-      .findAll(".odr-text-frame-empty")
-      .forEach((frame) => frame.classList.remove("odr-text-frame-empty"));
-  }
-
-  /// Marks the empty frames of @p page, or of every page where it is
-  /// undefined; a null page is none.
-  markFrames(page?: HTMLElement | null) {
-    const scopes =
-      page === undefined
-        ? this.owner.model.pages()
-        : page === null
-          ? []
-          : [page];
-    scopes.forEach((scope) => {
-      scope.querySelectorAll(".odr-text-frame").forEach((frame) => {
-        const empty = Array.from(frame.querySelectorAll("x-p")).every(
-          (paragraph) => paragraph.textContent === "",
-        );
-        frame.classList.toggle("odr-text-frame-empty", empty);
-      });
-    });
   }
 }

@@ -1,8 +1,7 @@
 // Making a list, and moving in one.
 
-import type { FormatStyle, ListType } from "../../page-api";
-import { caretSpan, isCollapsed, pointIn, startOf } from "./caret.ts";
-import type { Place, Span } from "./caret.ts";
+import type { FormatStyle } from "../../page-api";
+import { isCollapsed, pointIn } from "./caret.ts";
 import {
   deepestFor,
   definitionOf,
@@ -14,20 +13,13 @@ import {
   topListOf,
 } from "./lists.ts";
 import type { ParagraphList } from "./lists.ts";
-import { indentOf, runsOf } from "./model.ts";
+import { indentOf } from "./model.ts";
+import type { Span } from "./model.ts";
 import { isOrdered } from "./numbering.ts";
 import { setParagraphStyle } from "./styles.ts";
 import { centimetres } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
-
-// a marker that a space typed after it, at a paragraph's start, makes a list
-const listMarkers: Record<string, ListType> = {
-  "-": "unordered",
-  "*": "unordered",
-  "1.": "ordered",
-  "1)": "ordered",
-};
 
 export class ListGestures extends Part<DocumentEditor> {
   /// Puts @p paragraph into @p list for a gesture. A new list stands where the
@@ -170,43 +162,5 @@ export class ListGestures extends Part<DocumentEditor> {
     });
     this.reselect(at);
     return true;
-  }
-
-  /// Makes the paragraph a list item where @p caret follows a marker and the
-  /// space just typed after it, as markdown and Word do, and answers the
-  /// caret then; null where it does not. Undo brings the marker back.
-  listShortcut(caret: Place): Place | null {
-    const paragraph = caret.paragraph;
-    if (
-      caret.run === null ||
-      listOf(paragraph) !== null ||
-      runsOf(paragraph)[0] !== caret.run ||
-      !this.context.takesKeys("shortcuts") ||
-      !this.owner.model.offers("data-odr-formats", "list") ||
-      this.api.editing.scope() === "paragraph"
-    ) {
-      return null;
-    }
-    const typed = caret.run.textContent.slice(0, caret.offset);
-    const type = listMarkers[typed.slice(0, -1)];
-    const at = caretSpan(caret);
-    const first = this.owner.history.done.length;
-    if (
-      !typed.endsWith(" ") ||
-      type === undefined ||
-      this.listTargets([paragraph], { list: type }, at) === null ||
-      !this.owner.format.format({ list: type }, at)
-    ) {
-      return null;
-    }
-    // in the gesture `format` opened, so one undo takes both back
-    this.owner.history.done[first].selectionBefore = {
-      anchor: caret,
-      focus: caret,
-    };
-    return this.owner.edits.replaceRange(
-      { start: startOf(caret.run), end: caret },
-      "",
-    );
   }
 }

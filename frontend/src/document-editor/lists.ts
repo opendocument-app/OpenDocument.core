@@ -227,20 +227,28 @@ export function listLabelOf(paragraph: Element): LevelLabel | undefined {
 }
 
 export class Lists extends Part<DocumentEditor> {
+  // whether a gesture is under way, and whether a step of it asked for markers
+  private held = false;
   private due = false;
 
   /// Writes every list marker again: once a gesture under way ends, as each of
   /// its steps may ask for it.
   renumber() {
-    if (this.owner.model.inGesture()) {
+    if (this.held) {
       this.due = true;
     } else {
       this.writeMarkers();
     }
   }
 
+  /// Has `renumber` wait for `settle`.
+  hold() {
+    this.held = true;
+  }
+
   /// Writes the markers a gesture left to its end.
   settle() {
+    this.held = false;
     if (this.due) {
       this.due = false;
       this.writeMarkers();

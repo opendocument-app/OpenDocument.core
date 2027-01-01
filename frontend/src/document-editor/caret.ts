@@ -17,44 +17,9 @@ import {
   runOf,
   runsOf,
 } from "./model.ts";
+import type { Edge, Place, RunEdge, RunPlace, Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
-
-/// A run and the paragraph it is in; without a run, the paragraph's edge.
-interface Edge {
-  run: HTMLElement | null;
-  paragraph: HTMLElement;
-}
-
-export interface RunEdge extends Edge {
-  run: HTMLElement;
-}
-
-/// A place in a run: an offset into its text.
-export interface RunPlace extends RunEdge {
-  offset: number;
-  after?: undefined;
-}
-
-/// A place in a paragraph and in none of its runs.
-interface ParagraphPlace extends Edge {
-  run: null;
-  offset: number;
-  /// What an edit put in, right after which the caret goes.
-  after?: HTMLElement;
-}
-
-export type Place = RunPlace | ParagraphPlace;
-
-/// What an edit covers.
-export interface Span {
-  start: Place;
-  end: Place;
-  /// Set where it is a paragraph boundary alone. See `paragraphBoundary`.
-  boundary?: true;
-  /// The line break or picture it takes, and nothing else.
-  object?: HTMLElement;
-}
 
 /// What states the ranges an event is about, none where it has no such.
 type RangeSource = Partial<Pick<InputEvent, "getTargetRanges">>;

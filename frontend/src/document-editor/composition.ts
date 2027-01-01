@@ -15,7 +15,6 @@ import {
   pointIn,
   startOf,
 } from "./caret.ts";
-import type { Place, RunPlace, Span } from "./caret.ts";
 import type { TextChange } from "./coalesce.ts";
 import {
   idOf,
@@ -25,7 +24,8 @@ import {
   runOf,
   runsOf,
 } from "./model.ts";
-import type { StepSelection } from "./model.ts";
+import type { Place, RunPlace, Span } from "./model.ts";
+import type { StepSelection } from "./step-selection.ts";
 import type { NodePlace } from "./steps.ts";
 import type { TextStyle } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
@@ -305,7 +305,7 @@ export class Composition extends Part<DocumentEditor> {
         this.holdBeside();
         return true;
       }
-      this.model.withView(() => {
+      this.owner.history.withView(() => {
         this.narrowToRun();
         this.openRun();
       });
@@ -317,7 +317,7 @@ export class Composition extends Part<DocumentEditor> {
     }
     const at = this.covered();
     if (!at && this.caretPoint()?.collapsed) {
-      const opened = this.model.withView(() => {
+      const opened = this.owner.history.withView(() => {
         const place = this.makeRun(null);
         if (place !== null) {
           this.edits.restore(place);
@@ -339,7 +339,7 @@ export class Composition extends Part<DocumentEditor> {
       const from = at.start.offset;
       const until = run === at.end.run ? at.end.offset : undefined;
       const kept = run === null ? "" : run.textContent.slice(from, until);
-      this.model.withView(() => {
+      this.owner.history.withView(() => {
         this.compositionGesture = this.owner.history.beginGesture();
         // the browser writes over what is left selected, in its run
         caret = this.edits.replaceRange(at, kept);
@@ -358,7 +358,7 @@ export class Composition extends Part<DocumentEditor> {
       const to = from + kept.length;
       if (kept !== "" && !view.selectInFragment(run!, from, to)) {
         // it lies on two pages
-        this.model.withView(() => {
+        this.owner.history.withView(() => {
           const end: Place = {
             run: run!,
             offset: to,
@@ -425,7 +425,7 @@ export class Composition extends Part<DocumentEditor> {
   /// Runs @p gesture as an edit of its own, after what a composition wrote.
   apart<T>(gesture: () => T): T {
     this.finishComposition();
-    return this.model.withView(() => {
+    return this.owner.history.withView(() => {
       this.recordWritten();
       return gesture();
     });
@@ -456,7 +456,7 @@ export class Composition extends Part<DocumentEditor> {
       // the first one's is what undo goes back to
       selection: this.unrecorded.length
         ? null
-        : (this.model.viewAdapter() ?? this.model.plainView).capture(),
+        : this.owner.stepSelections.view().capture(),
     });
   };
 
@@ -505,7 +505,7 @@ export class Composition extends Part<DocumentEditor> {
     const view = this.model.viewAdapter();
     this.committing = null;
     this.owner.history.gesture = at.gesture;
-    this.model.withView(() => {
+    this.owner.history.withView(() => {
       this.edits.restore(
         this.edits.replaceRange(
           { start: at.start, end: view ? at.end : at.start },
@@ -635,7 +635,7 @@ export class Composition extends Part<DocumentEditor> {
       if (view) {
         view.compositionSync();
       }
-      this.model.withView(this.recordWritten);
+      this.owner.history.withView(this.recordWritten);
       if (view && !(event as InputEvent).isComposing) {
         view.compositionEnd();
         this.compositionGesture = null;
@@ -659,7 +659,7 @@ export class Composition extends Part<DocumentEditor> {
       if (view) {
         view.compositionSync();
       }
-      this.model.withView(this.recordWritten);
+      this.owner.history.withView(this.recordWritten);
       if (view) {
         view.compositionEnd();
       }
@@ -689,7 +689,7 @@ export class Composition extends Part<DocumentEditor> {
       this.owner.history.done.length > 0
         ? this.owner.history.done[this.owner.history.done.length - 1].gesture!
         : this.owner.history.gesture + 1;
-    this.model.withView(() => {
+    this.owner.history.withView(() => {
       const marked = this.owner.marks.markRange(
         { start: composed!.start, end: at.start },
         composed!.mark,

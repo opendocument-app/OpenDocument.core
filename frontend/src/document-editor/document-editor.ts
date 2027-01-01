@@ -2,7 +2,6 @@
 
 import type { ShownSelection } from "../odr.ts";
 import type { EditGesture, EditSelection, FormatKey } from "../../page-api";
-import { paragraphKeys, properties } from "./format.ts";
 import { Installed } from "../lifecycle.ts";
 import { RevertedEdit } from "./reverted-edit.ts";
 import { Caret } from "./caret.ts";
@@ -10,7 +9,8 @@ import { Comments } from "./comments.ts";
 import { Composition } from "./composition.ts";
 import { Deleting } from "./deleting.ts";
 import { Edits } from "./edits.ts";
-import { Format } from "./format.ts";
+import { Format, paragraphKeys } from "./format.ts";
+import { EmptyFrames } from "./empty-frames.ts";
 import { Frames } from "./frames.ts";
 import { ObjectGestures } from "./object-gestures.ts";
 import { History } from "./history.ts";
@@ -30,7 +30,8 @@ import { Removed } from "./removed.ts";
 import { Slides } from "./slides.ts";
 import { RunSteps } from "./run-steps.ts";
 import { PenStrokes } from "./strokes.ts";
-import { Styles } from "./styles.ts";
+import { StepSelections } from "./step-selection.ts";
+import { properties, Styles } from "./styles.ts";
 import { TableGestures } from "./table-gestures.ts";
 import { Tables } from "./tables.ts";
 
@@ -41,6 +42,7 @@ export class DocumentEditor extends Installed {
   readonly composition = new Composition(this);
   readonly deleting = new Deleting(this);
   readonly edits = new Edits(this);
+  readonly emptyFrames = new EmptyFrames(this);
   readonly format = new Format(this);
   readonly frames = new Frames(this);
   readonly objectGestures = new ObjectGestures(this);
@@ -60,6 +62,7 @@ export class DocumentEditor extends Installed {
   readonly removed = new Removed(this);
   readonly slides = new Slides(this);
   readonly runSteps = new RunSteps(this);
+  readonly stepSelections = new StepSelections(this);
   readonly strokes = new PenStrokes(this);
   readonly styles = new Styles(this);
   readonly tableGestures = new TableGestures(this);
@@ -91,19 +94,19 @@ export class DocumentEditor extends Installed {
     this.context.listen(
       this.context.root,
       "odr-chunk-filled",
-      this.frames.onChunkFilled,
+      this.emptyFrames.onChunkFilled,
     );
     this.input.listenToInput();
   }
 
   start() {
-    this.context.own(() => this.frames.unmarkFrames());
+    this.context.own(() => this.emptyFrames.unmark());
     this.context.own(() => this.composition.release());
     this.listen();
     this.parts.editing.attach({
       enable: () => {
         this.model.root.setAttribute("contenteditable", "true");
-        this.frames.markFrames();
+        this.emptyFrames.mark();
         this.frames.markActiveFrame();
         this.frames.markSelectedFrame();
       },
@@ -143,10 +146,10 @@ export class DocumentEditor extends Installed {
       rebase: this.history.sent.rebase,
       rollback: (transactions) => {
         this.marks.dropPending();
-        const taken = this.model.withView(() =>
+        const taken = this.history.withView(() =>
           this.history.sent.rollback(transactions),
         );
-        this.frames.markFrames();
+        this.emptyFrames.mark();
         return taken;
       },
       formats: () =>
@@ -255,8 +258,8 @@ export class DocumentEditor extends Installed {
         ),
       canUndo: () => this.history.done.length > 0,
       canRedo: () => this.history.undone.length > 0,
-      undo: this.history.undo,
-      redo: this.history.redo,
+      undo: () => this.composition.apart(() => this.history.undo()),
+      redo: () => this.composition.apart(() => this.history.redo()),
       committed: () => {
         this.composition.finishComposition();
         this.marks.dropPending();

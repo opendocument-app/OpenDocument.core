@@ -1,14 +1,8 @@
 // What takes an operation back.
 
 import type { Op } from "../odr.ts";
-import type { ElementId } from "../../page-api";
+import { continuations, merges } from "./steps.ts";
 import type { Step } from "./steps.ts";
-
-// the run a merge's paragraph ended with, which its inverse splits after
-export const merges = new WeakMap<Op, ElementId | null>();
-// `setListStart`s that make a list continue another, whose style it takes
-// and which it may join; as in the core, no op takes that back
-export const continuations = new WeakSet<Op>();
 
 /// The op that takes @p op back, null for one that has none. See
 /// `docs/design/editing.md`.

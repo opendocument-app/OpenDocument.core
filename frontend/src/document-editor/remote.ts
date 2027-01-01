@@ -243,7 +243,7 @@ export class Remote extends Part<DocumentEditor> {
     this.owner.marks.dropPending();
     // its offset may not hold any more
     this.owner.composition.composedMark = null;
-    return this.owner.model.withView(() => {
+    return this.owner.history.withView(() => {
       const applied: Step[] = [];
       try {
         for (const op of ops) {
@@ -261,7 +261,7 @@ export class Remote extends Part<DocumentEditor> {
       }
       this.owner.history.done.length = 0;
       this.owner.history.undone.length = 0;
-      this.owner.frames.markFrames();
+      this.owner.emptyFrames.mark();
       return true;
     });
   };
