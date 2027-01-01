@@ -68,3 +68,45 @@ test("two styles keep the first old value and the last new one", () => {
     ],
   );
 });
+
+test("text that is back to what it was is no edit", () => {
+  const erase: Op = { op: "deleteText", id: "7:1", offset: 2, text: "c" };
+  texts.set(erase, { before: "abc", after: "ab" });
+  assert.deepEqual(coalesce([typed("7:1", "ab", 2, "c"), erase]), []);
+});
+
+const split = (paragraph: number, after: number | string, id: string): Op => ({
+  op: "splitParagraph",
+  paragraph,
+  after,
+  id,
+});
+const merge = (paragraph: number | string, next: string): Op => ({
+  op: "mergeParagraph",
+  paragraph,
+  next,
+});
+
+test("a merge takes back the split before it, and one inside another", () => {
+  const inner: Op = { op: "splitParagraph", paragraph: "7:1", id: "7:2" };
+  const ops = [split(1, 2, "7:1"), inner, merge("7:1", "7:2"), merge(1, "7:1")];
+  assert.deepEqual(coalesce(ops), []);
+});
+
+test("the run a split cut off stays, as later edits name it", () => {
+  const run: Op = { op: "insertRun", after: 2, id: "7:1", text: "b" };
+  assert.deepEqual(coalesce([run, split(1, 2, "7:2"), merge(1, "7:2")]), [run]);
+});
+
+test("a split stays where an edit in between names its paragraphs", () => {
+  const style = (id: number | string): Op => ({
+    op: "setParagraphStyle",
+    id,
+    from: { align: null },
+    style: { align: "right" },
+  });
+  for (const between of [style(1), style("7:1"), split(1, 2, "7:3")]) {
+    const ops = [split(1, 3, "7:1"), between, merge(1, "7:1")];
+    assert.deepEqual(coalesce(ops), ops);
+  }
+});
