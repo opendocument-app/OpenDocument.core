@@ -16,15 +16,15 @@ export interface ReadBlock {
   last: Node;
 }
 
-/// `offset` is where in the text of its node the piece starts.
-export interface PartPiece extends ReadPiece {
+/// A piece within an utterance; `offset` is where in its node it starts.
+export interface UtterancePiece extends ReadPiece {
   offset: number;
 }
 
-export interface Spoken {
+export interface Utterance {
   id: string;
   text: string;
-  pieces: PartPiece[];
+  pieces: UtterancePiece[];
   block: ReadBlock;
   from: number;
   to: number;
@@ -49,7 +49,7 @@ type SentenceSegmenter = new (
 
 /// Where a part of @p text from @p from ends: all of it where it fits,
 /// else the end of the last sentence that does, else of the last word.
-function partEnd(text: string, from: number) {
+function utteranceEnd(text: string, from: number) {
   if (text.length - from <= LIMIT) {
     return text.length;
   }
@@ -97,9 +97,9 @@ let counter = 0;
 
 /// An utterance: the part of @p block from @p from, each piece of its
 /// text with the node it came from and where in that node it starts.
-export function part(block: ReadBlock, from: number): Spoken {
-  const to = partEnd(block.text, from);
-  const pieces: PartPiece[] = [];
+export function utteranceFrom(block: ReadBlock, from: number): Utterance {
+  const to = utteranceEnd(block.text, from);
+  const pieces: UtterancePiece[] = [];
   block.pieces.forEach((piece) => {
     if (piece.end <= from || piece.begin >= to) {
       return;
