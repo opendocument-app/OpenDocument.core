@@ -314,10 +314,18 @@
         odr.editing.moveSlide({ page: [1, 2], index: 1 }) === true && ops().length === count);
       check("they do not fit past the end",
         odr.editing.moveSlide({ page: [0, 1], index: 3 }) === false && ops().length === count);
+      caretIn(order[0].querySelector("x-p"));
+      var heard = 0;
+      odr.onEditChange = function () {
+        ++heard;
+      };
       check("they go together",
         odr.editing.removeSlide({ page: [0, 2] }) === true && slides().length === 2 &&
           slides()[0] === order[1] && slides()[1] === order[3] && ops().length === count + 2);
+      check("and tell the host once", heard === 1, heard);
+      odr.onEditChange = null;
       odr.editing.undo();
+      check("the caret comes back too", order[0].contains(window.getSelection().anchorNode));
       check("and come back in place",
         slides().length === 4 && slides().every(function (slide, i) { return slide === order[i]; }) &&
           ops().length === count);

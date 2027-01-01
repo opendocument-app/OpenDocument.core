@@ -207,20 +207,21 @@ export class TextEditor extends Installed {
         );
       },
       paste: this.pasting.pasteRequest,
-      insertSlide: this.slides.insertSlide,
-      insertTextBox: this.slides.insertTextBox,
-      removeSlide: this.slides.removeSlide,
-      moveSlide: this.slides.moveSlide,
+      insertSlide: (request) =>
+        this.composition.apart(() => this.slides.insertSlide(request ?? {})),
+      insertTextBox: (request) =>
+        this.composition.apart(() => this.slides.insertTextBox(request ?? {})),
+      removeSlide: (request) =>
+        this.composition.apart(() => this.slides.removeSlide(request ?? {})),
+      moveSlide: (request) =>
+        this.composition.apart(() => this.slides.moveSlide(request ?? {})),
       currentSlide: this.slides.currentSlide,
       hasCaret: () => this.caret.insertRange() !== null,
       removeTable: this.tableGestures.removeTable,
-      insertTable: (request) => {
-        this.composition.finishComposition();
-        return this.model.withView(() => {
-          this.composition.recordWritten();
-          return this.tableGestures.insertTable(request ?? {});
-        });
-      },
+      insertTable: (request) =>
+        this.composition.apart(() =>
+          this.tableGestures.insertTable(request ?? {}),
+        ),
       insertTableRow: (request) =>
         this.tableGestures.tableGesture(true, true, request),
       removeTableRow: () => this.tableGestures.tableGesture(true, false, {}),
@@ -228,13 +229,10 @@ export class TextEditor extends Installed {
         this.tableGestures.tableGesture(false, true, request),
       removeTableColumn: () =>
         this.tableGestures.tableGesture(false, false, {}),
-      insertImage: (request) => {
-        this.composition.finishComposition();
-        return this.model.withView(() => {
-          this.composition.recordWritten();
-          return this.pictures.insertPicture(request || {});
-        });
-      },
+      insertImage: (request) =>
+        this.composition.apart(() =>
+          this.pictures.insertPicture(request || {}),
+        ),
       // the names a sheet has for them
       insertRows: (where) =>
         this.tableGestures.tableGesture(true, true, {
@@ -246,27 +244,18 @@ export class TextEditor extends Installed {
           after: where === "right",
         }),
       deleteColumns: () => this.tableGestures.tableGesture(false, false, {}),
-      insertComment: (request) => {
-        this.composition.finishComposition();
-        return this.model.withView(() => {
-          this.composition.recordWritten();
-          return this.comments.insertComment(request ?? {});
-        });
-      },
-      format: (style) => {
-        this.composition.finishComposition();
-        return this.model.withView(() => {
-          this.composition.recordWritten();
-          return this.format.format(style, this.caret.rangeOf({}));
-        });
-      },
-      toggle: (property) => {
-        this.composition.finishComposition();
-        return this.model.withView(() => {
-          this.composition.recordWritten();
-          return this.format.toggle(property, this.caret.rangeOf({}));
-        });
-      },
+      insertComment: (request) =>
+        this.composition.apart(() =>
+          this.comments.insertComment(request ?? {}),
+        ),
+      format: (style) =>
+        this.composition.apart(() =>
+          this.format.format(style, this.caret.rangeOf({})),
+        ),
+      toggle: (property) =>
+        this.composition.apart(() =>
+          this.format.toggle(property, this.caret.rangeOf({})),
+        ),
       canUndo: () => this.history.done.length > 0,
       canRedo: () => this.history.undone.length > 0,
       undo: this.history.undo,

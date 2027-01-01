@@ -97,7 +97,11 @@ export class Streaming extends Part<EditingMode> {
     const streams = this.editors.all.some(
       (editor) => typeof editor.connect === "function",
     );
-    if (!streams || this.editors.operations().length > 0) {
+    if (
+      !this.owner.mode.editable ||
+      !streams ||
+      this.editors.operations().length > 0
+    ) {
       return false;
     }
     this.connection.session = {

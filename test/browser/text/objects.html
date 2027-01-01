@@ -569,6 +569,18 @@
         odr.editing.undo();
         check("and undo brings them back", cells() === 9, ops());
 
+        var col = table.querySelector("col:last-of-type");
+        var group = col.parentNode;
+        col.remove();
+        caret(table.rows[0].cells[2].querySelector("x-p"), 0);
+        check(
+          "a column past the stated ones",
+          odr.editing.insertTableColumn({ after: true }) === true && cells() === 12,
+          cells()
+        );
+        odr.editing.undo();
+        group.appendChild(col);
+
         table.rows[0].cells[1].colSpan = 3;
         table.rows[0].removeChild(table.rows[0].cells[2]);
         table.rows[0].removeChild(table.rows[0].cells[0]);

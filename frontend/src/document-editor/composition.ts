@@ -422,6 +422,15 @@ export class Composition extends Part<TextEditor> {
     this.release();
   };
 
+  /// Runs @p gesture as an edit of its own, after what a composition wrote.
+  apart<T>(gesture: () => T): T {
+    this.finishComposition();
+    return this.model.withView(() => {
+      this.recordWritten();
+      return gesture();
+    });
+  }
+
   private readonly watch = (run: HTMLElement) => {
     if (this.unrecorded.some((each) => each.run === run)) {
       return;
