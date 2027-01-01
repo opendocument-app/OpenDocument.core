@@ -14,6 +14,109 @@ generated list already. A breaking change says **Breaking** first.
 The release run writes these entries here under the version and deletes the
 files. A release with no entries is refused.
 
+## v7.19.0 - 2027-01-01
+
+### Text documents and presentations
+
+- `odr.editing.insertComment` turns line breaks and tabs of its text into
+  spaces instead of refusing it.
+- The headers and footers of a `.docx` are shown on its pages, with those of a
+  first page that differs. They are read-only, and a page number in them stays
+  empty, as in an `.odt`. `PageLayout::margin` of such a document is the one up
+  to the header or footer.
+- A text document with a header or footer prints with the margin up to the body
+  on every sheet, not only on the first.
+- A slide show plays the iris, ellipse, pinwheel and fan transitions of an
+  `.odp`, and the circle, diamond, wheel and wedge ones of a `.pptx`. They were
+  fades. `SlideTransitionEffect` has a value for each.
+- A line spacing in percent also opens up Hindi and other Indic, Thai, Khmer,
+  Burmese, Chinese, Japanese and Korean text, whose fonts are taller than Latin
+  ones: 120% came out as single spacing or less.
+
+### Host page API
+
+- With all pages in one column, `odr.getPage()` answers the next page once less
+  than half of the one at the top of the window shows. So do the page counter,
+  the slide that `odr.editing` works on without a `page`, and the slide a show
+  starts at. `getPosition()` is unchanged.
+- `odr.onDrawingToolChange({tool})` tells which drawing tool of `odr.editing`
+  is armed, also where leaving the edit mode puts it down.
+- `odr.getCapabilities().editing.documentGestures` lists the calls the page
+  would take with the whole document in reach, for a host that shows under the
+  scope `paragraph` what a wider scope adds.
+- `insertComment`, `insertTable`, `insertImage` and `paste` of `odr.editing`
+  go to the last caret where a dialog of the host took the selection away.
+  `odr.editing.hasCaret()` tells whether there is one.
+- `odr.setLinksToHost(true)` hands links out of the document and the entries of
+  an archive to `odr.onLinkPress`, for a host whose web view does not tell it
+  of navigations. `odr.focusEntry(href)` puts the focus back on an entry.
+- `odr.setPage` finishes a cell that is open for editing on the sheet it turns
+  away from. Its editor stayed over the other sheet.
+- `odr.getActivity()` tells whether the user is composing a word or holding a
+  press, and whether a swipe may turn the page.
+- `odr.getPages()` lists the pages, slides or sheets with their size and, in
+  an editable render, an id that stays with a slide as others are moved.
+- `odr.getPageRect(index)` answers where a page, slide or sheet is in the
+  window. A host looked its element up to take a picture of it.
+- `odr.pagination.getState()` has `shown`, whether the first pages fill the
+  window and are visible, and `busy`, whether layout work is queued. A host
+  read the markup for both.
+- `odr.editing.insertImage` takes a picture without `width` and `height`: it
+  gets the size of the file, no wider than the text and no larger than the page.
+  With only one of them, the other follows from the proportions of the file.
+- `odr.setPointerZoom(true)` has Ctrl with the wheel and the pinch of a
+  trackpad zoom the document around the pointer instead of the web view.
+- `odr.preparePrint({page})` has the next print show one page, slide or sheet
+  alone, and loads no other.
+- `odr.onSelectionChange` states `table: true` where the selection starts in a
+  table of a text whose rows and columns can change, and is also called when
+  only that changes.
+- `insertRows`, `deleteRows`, `insertColumns` and `deleteColumns` of
+  `odr.editing` also work on the table at the caret of a text, so a host needs
+  no second set of calls.
+- `odr.editing.takeOperations()` answers the edits and starts the page's log
+  over, as `getOperations()` and `committed()` do in two calls. What the user
+  types in between can no longer get lost.
+- `odr.editing.usualSlideLayout()` answers the index of the layout with a title
+  and a content, whatever the language of the file. A host compared the names.
+
+### API, files and saving
+
+- `Document::edit_fitting` applies what it can of operations that `edit`
+  refuses, and returns the ones it left out. All bindings have it.
+- `DecodedFile::find_document` gives the document of a document file, a `.csv`
+  or a Markdown file, and nothing for any other. `DecodedFile::editable_content`
+  answers what of a file can be changed and written back: its document, its text,
+  its marks or nothing. All bindings have both; in wasm, `editableContent`.
+
+### Editing
+
+- **Breaking**: an edit that is refused after a part that cannot be taken back
+  throws `EditRollbackFailed`, with a code of its own, where it was a
+  `std::invalid_argument` that only its message told apart. It is
+  `ODRError.editRollbackFailed` in Swift, `OdrException.EditRollbackFailed` in
+  Java and `EditRollbackFailedError` in Python.
+- In a WebView before Chrome 76, Enter, Shift+Enter, Backspace and Delete are
+  saved as they show. Enter inside a line lost the text before the caret, and
+  Backspace at the start of a paragraph lost the paragraph. Other edits of these
+  keys across paragraphs were not saved.
+
+### HTML
+
+- A print keeps the backgrounds of a document, such as a highlight, the fill of
+  a cell or of a slide. Search hits, the marks on a sheet, the block read
+  aloud, the selections of other participants and a slide show are left out.
+
+### Bindings
+
+- wasm: `Document.configure` renders an open document with another
+  `HtmlConfig`, without decoding the file again. Edits stay.
+
+### Spreadsheets
+
+- An edit marks the formulas on other sheets that read the cell as outdated,
+  and `odr.onCellsStale` tells of them. They looked up to date before.
+
 ## v7.18.0 - 2026-12-27
 
 ### Editing
