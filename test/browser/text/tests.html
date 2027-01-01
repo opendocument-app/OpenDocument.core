@@ -2096,6 +2096,75 @@
         JSON.stringify(ops())
       );
 
+      note("a word or a line goes where no range is stated");
+      [
+        ["deleteWordBackward", 5, ""],
+        ["deleteWordForward", 0, ""],
+        ["deleteSoftLineBackward", 3, "TAIL"],
+        ["deleteSoftLineForward", 3, "HEAD"],
+        ["deleteHardLineForward", 3, "HEAD"],
+      ].forEach(function (c) {
+        reset();
+        var was = run(31).textContent;
+        var below = paragraph(30).nextElementSibling.textContent;
+        select(run(31).firstChild, c[1]);
+        input(c[0]);
+        var left = { "": "", TAIL: was.slice(3), HEAD: was.slice(0, 3) }[c[2]];
+        check(
+          c[0] + " takes it",
+          paragraph(30).textContent === left,
+          was + " -> " + paragraph(30).textContent
+        );
+        check("and no more", paragraph(30).nextElementSibling.textContent === below);
+        odr.editing.undo();
+        check("an undo brings it back", paragraph(30).textContent === was);
+      });
+      // as Chromium states Ctrl+K on a Mac
+      reset();
+      var under = paragraph(30).nextElementSibling;
+      var kept = under.textContent;
+      select(run(31).firstChild, 3);
+      input("deleteHardLineForward", null, {
+        targetRanges: [
+          new StaticRange({
+            startContainer: run(31).firstChild,
+            startOffset: 3,
+            endContainer: under,
+            endOffset: under.childNodes.length,
+          }),
+        ],
+      });
+      check(
+        "a line delete stated into the next paragraph leaves that one",
+        under.isConnected && under.textContent === kept && paragraph(30).textContent.length === 3,
+        paragraph(30).textContent + "|" + under.textContent
+      );
+      [
+        [1, "otwo", true],
+        [3, "onetwo", false],
+      ].forEach(function (c) {
+        reset();
+        var ahead = run(96).firstChild;
+        var next = run(97).firstChild;
+        select(ahead, c[0]);
+        input("deleteHardLineForward", null, {
+          targetRanges: [
+            new StaticRange({
+              startContainer: ahead,
+              startOffset: c[0],
+              endContainer: next,
+              endOffset: 1,
+            }),
+          ],
+        });
+        check(
+          "one stated past a line break from " + c[0] + " leaves what follows it",
+          paragraph(95).textContent === c[1] &&
+            (paragraph(95).querySelector('br[data-odr-id="101"]') !== null) === c[2],
+          paragraph(95).innerHTML
+        );
+      });
+
       // Typing over a selected line break replaces it.
       reset();
       lines = paragraph(95);

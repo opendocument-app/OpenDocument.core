@@ -25,12 +25,27 @@ import type { RunPlace, Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
-// A delete whose range the browser did not state is one character, in the
-// direction the key names. The word and line deletes are not on this list:
-// guessing where a word ends would take away text the reader did not name.
+// The direction of a delete whose range the browser may not state: one
+// character, or as far as the browser's own selection goes by `units`.
 export const extending: Record<string, number> = {
   deleteContentBackward: -1,
   deleteContentForward: 1,
+  deleteWordBackward: -1,
+  deleteWordForward: 1,
+  deleteSoftLineBackward: -1,
+  deleteSoftLineForward: 1,
+  deleteHardLineBackward: -1,
+  deleteHardLineForward: 1,
+};
+
+const units: Record<string, string> = {
+  deleteWordBackward: "word",
+  deleteWordForward: "word",
+  deleteSoftLineBackward: "lineboundary",
+  deleteSoftLineForward: "lineboundary",
+  // WebKit means the line on the screen by it
+  deleteHardLineBackward: "lineboundary",
+  deleteHardLineForward: "paragraphboundary",
 };
 
 /// The line break or picture between @p run and the run beside it on the
@@ -58,6 +73,43 @@ function objectBeside(run: HTMLElement, direction: number) {
 }
 
 export class Deleting extends Part<DocumentEditor> {
+  /// What the delete @p type takes at @p at, where that is a caret: up to the
+  /// end of the word or line, or `extendForDelete` at the end of a paragraph.
+  reach(type: string, at: Span): Span | null {
+    const unit = units[type];
+    // Chromium states a delete to the end of a line down into the next one,
+    // past a line break or into the next paragraph
+    if (/LineForward$/.test(type) && this.context.selection()?.isCollapsed) {
+      at = { start: at.start, end: at.start };
+    }
+    if (unit !== undefined && isCollapsed(at)) {
+      const span = this.selectedBy(unit, extending[type]);
+      if (
+        span !== null &&
+        !isCollapsed(span) &&
+        span.start.paragraph === at.start.paragraph &&
+        span.end.paragraph === at.start.paragraph
+      ) {
+        return span;
+      }
+    }
+    return this.extendForDelete(at, extending[type]);
+  }
+
+  /// What the selection covers once it goes on by @p unit. It stays as it is.
+  private selectedBy(unit: string, direction: number) {
+    const selection = this.context.selection();
+    if (selection === null || !selection.isCollapsed) {
+      return null;
+    }
+    const node = selection.anchorNode!;
+    const offset = selection.anchorOffset;
+    selection.modify("extend", direction < 0 ? "backward" : "forward", unit);
+    const span = this.owner.caret.spanOf({});
+    selection.collapse(node, offset);
+    return span;
+  }
+
   /// Grows a collapsed range by the one character a delete key takes, or by
   /// the line break or paragraph boundary it stands at - which takes no
   /// character. Null where there is nothing to take.
