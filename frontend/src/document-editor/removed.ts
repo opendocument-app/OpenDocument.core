@@ -61,6 +61,11 @@ function pastBlanks(node: Node | null) {
   return node;
 }
 
+/// Whether @p next, what followed a place, was the end of its paragraph.
+function isEnd(next: Node | null) {
+  return next === null || isLineBox(next);
+}
+
 export class Removed extends Part<DocumentEditor> {
   // what the page took away, by id: a restore puts that back, not a copy
   readonly elements = new Map<string, Removable>();
@@ -84,7 +89,7 @@ export class Removed extends Part<DocumentEditor> {
     }[] = [];
     this.elements.forEach((element) => {
       const from = element.odrRemovedFrom!;
-      const last = from.next === null || isLineBox(from.next);
+      const last = isEnd(from.next);
       const first = from.parent === paragraph;
       if (!last || !(first ? moved.length > 0 : from.parent === next)) {
         return;
@@ -95,7 +100,13 @@ export class Removed extends Part<DocumentEditor> {
     });
     return () => {
       changes.forEach((change) => {
-        if (change.element.odrRemovedFrom === change.now) {
+        // a split and a merge since leave another object for the same place
+        const from = change.element.odrRemovedFrom!;
+        if (
+          from.parent === change.now.parent &&
+          (from.next === change.now.next ||
+            (isEnd(from.next) && isEnd(change.now.next)))
+        ) {
           change.element.odrRemovedFrom = change.from;
         }
       });
@@ -108,10 +119,7 @@ export class Removed extends Part<DocumentEditor> {
     const moved: { element: Removable; from: RemovedFrom }[] = [];
     this.elements.forEach((each) => {
       const from = each.odrRemovedFrom!;
-      if (
-        from.parent === element &&
-        (from.next === null || isLineBox(from.next))
-      ) {
+      if (from.parent === element && isEnd(from.next)) {
         moved.push({ element: each, from });
         each.odrRemovedFrom = { ...from, parent: tail, next: null };
       }
