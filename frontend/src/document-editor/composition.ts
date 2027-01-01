@@ -635,7 +635,7 @@ export class Composition extends Part<DocumentEditor> {
     this.owner.history.record({
       selectionBefore: before,
       selectionAfter: this.model.viewAdapter()
-        ? this.parts.documentView!.capture()
+        ? this.parts.fragments!.capture()
         : null,
       ops: changes.reduce<Op[]>(
         (ops, change) =>

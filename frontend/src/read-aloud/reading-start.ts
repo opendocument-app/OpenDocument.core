@@ -73,7 +73,7 @@ export class ReadingStart extends Part<ReadAloud> {
     if (sheet !== null) {
       return sheet.element;
     }
-    const view = this.parts.documentView;
+    const view = this.parts.fragments;
     return view?.source ?? this.context.root;
   }
 
@@ -122,7 +122,7 @@ export class ReadingStart extends Part<ReadAloud> {
   }
 
   private inSource(root: Element, node: Node, offset: number) {
-    const view = this.parts.documentView;
+    const view = this.parts.fragments;
     if (view !== undefined && view.active() && !view.source.contains(node)) {
       const point = view.sourceBoundary(view.sourcePoint(node, offset));
       if (point === null) {
@@ -143,7 +143,7 @@ export class ReadingStart extends Part<ReadAloud> {
   /// The first text in reading order that shows, or a chunk in view that has
   /// not loaded; else the page shown, else the first text after the view.
   firstInView(root: Element): Node | null {
-    const view = this.parts.documentView;
+    const view = this.parts.fragments;
     const paginated =
       view !== undefined && view.active() && view.source === root;
     const port = shownOf(root, this.context.port);

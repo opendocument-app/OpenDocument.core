@@ -282,7 +282,7 @@ what is unstated, which keeps the style of the place.
 
 A paginated or reflowed renderer shows fragments of the source, which stays
 connected in `.odr-pagination-original` and remains the model.
-`document-view.ts` maps between them, for the other bundles; it is inactive
+`fragments.ts` maps between them, for the other bundles; it is inactive
 until a renderer connects.
 
 - A logical point is a source run or paragraph, a UTF-16 offset and an

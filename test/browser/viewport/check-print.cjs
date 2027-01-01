@@ -165,7 +165,7 @@ run(
             <div class="odr-pagination-inner" style="margin-bottom:50px"><div class="odr-pagination-body"></div></div>
           </div>
         </template></div>`,
-        ["document-view.js", "pagination.js", "viewport.js"],
+        ["fragments.js", "pagination.js", "viewport.js"],
       ),
     );
     await page.evaluate(() => odr.preparePrint({ page: 30, keep: true }));

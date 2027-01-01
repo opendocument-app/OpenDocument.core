@@ -12,16 +12,16 @@ it does so again on the same root.
 - `text.html`: `search.js`, `fonts.js` and `text-scale.js`, and two documents
   side by side.
 - `viewport.html`: `viewport.js`, with pages, one page at a time, and chunks.
-- `pagination.html`: `document-view.js` and `pagination.js`, with a pass that
+- `pagination.html`: `fragments.js` and `pagination.js`, with a pass that
   throws.
 - `spreadsheet.html`: `spreadsheet.js`, with the pin, the grid and a sort.
 - `editing.html`: `editing.js`, with an editor of the check, and a session.
 - `sheet-editor.html`: `sheet-editor.js`, with an open cell, edits and two
   locales.
 - `document-editor.html`: `document-editor.js`, with typing and a text box.
-- `pdf-annotation.html`: `pdf-annotation.js`, with marks, page ops and a stroke
+- `pdf-editor.html`: `pdf-editor.js`, with marks, page ops and a stroke
   under way.
-- `plaintext.html`: `text.js`, and two documents side by side.
+- `plaintext.html`: `plain-text.js`, and two documents side by side.
 - `read-aloud.html`: `read-aloud.js`, with two documents read at once.
 - `presentation.html`: `presentation.js`, with a show that runs on destroy, also
   over the viewport of one page at a time.

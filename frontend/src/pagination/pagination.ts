@@ -2,7 +2,7 @@
 // pagination works on. The source DOM never becomes a page fragment.
 
 import type { PaginationOptions, PaginationState } from "../../page-api";
-import { type DocumentView, type TextMap } from "../odr.ts";
+import { type Fragments, type TextMap } from "../odr.ts";
 import { Installed } from "../lifecycle.ts";
 import { Clipboard } from "./clipboard.ts";
 import { Edits } from "./edits.ts";
@@ -69,7 +69,7 @@ interface Flow {
 
 export class Pagination extends Installed {
   // What the view is made of.
-  readonly view: DocumentView = this.parts.documentView!;
+  readonly view: Fragments = this.parts.fragments!;
 
   readonly root: HTMLElement = this.context.find<HTMLElement>(
     "[data-odr-pagination]",

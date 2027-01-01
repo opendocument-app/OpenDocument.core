@@ -1,4 +1,4 @@
-# `pdf-annotation.js` checks
+# `pdf-editor.js` checks
 
 Run with `test/browser/annotation/serve` (see [`../README.md`](../README.md)).
 `tests.html` stands in for a rendered pdf view: two `.p` pages laid out in

@@ -64,7 +64,7 @@ export class StepSelections extends Part<DocumentEditor> {
       return;
     }
     if (!("run" in at.anchor)) {
-      this.parts.documentView!.restore(at as SourceSelection);
+      this.parts.fragments!.restore(at as SourceSelection);
       return;
     }
     const places = at as PlaceSelection;

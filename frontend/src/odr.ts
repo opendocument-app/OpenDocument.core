@@ -125,7 +125,7 @@ export interface Projection {
   pause(): void;
 }
 
-export interface DocumentView {
+export interface Fragments {
   readonly source: HTMLElement;
   active(): boolean;
   textMap(node: Node): TextMap;
@@ -590,7 +590,7 @@ export interface Parts {
   fold?(text: string): string;
   chunks?: Chunks;
   chunkScripts?: ChunkScripts;
-  documentView?: DocumentView;
+  fragments?: Fragments;
   editing: Editing;
   remoteMarks?: RemoteMarks;
   sheets?: Sheets;

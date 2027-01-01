@@ -471,7 +471,7 @@ void write_body_end(const Document &document, const WritingState &state) {
   }
   write_editing_script(state);
   if (document.document_type() == DocumentType::text) {
-    write_document_view_script(state);
+    write_fragments_script(state);
     write_pagination_script(state);
     write_text_scale_script(state);
   }

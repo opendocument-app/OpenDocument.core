@@ -72,7 +72,7 @@ void write_base_script(const WritingState &state);
 /// document view, and ahead of the editors below, which attach to it.
 void write_editing_script(const WritingState &state);
 /// Source/view mapping for text renderers.
-void write_document_view_script(const WritingState &state);
+void write_fragments_script(const WritingState &state);
 /// The text editor, attached to the mode. Written where the config edits, but
 /// not for a sheet, whose editor is @ref write_sheet_editing_script.
 void write_document_script(const WritingState &state);
