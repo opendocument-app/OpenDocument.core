@@ -2,20 +2,9 @@
 <meta charset="utf-8" />
 <title>Pagination checks</title>
 <pre id="results">Running…</pre>
+<script src="results.js"></script>
 <script>
   (async function () {
-    var lines = [],
-      failures = 0;
-    function check(ok, message) {
-      lines.push((ok ? "PASS " : "FAIL ") + message);
-      if (!ok) ++failures;
-      document.getElementById("results").textContent = lines.join("\n");
-    }
-    function delay(ms) {
-      return new Promise(function (resolve) {
-        setTimeout(resolve, ms);
-      });
-    }
     async function until(predicate) {
       for (var i = 0; i < 200; ++i) {
         if (predicate()) return;
@@ -1178,6 +1167,6 @@
     } catch (error) {
       check(false, error.stack);
     }
-    document.body.setAttribute("data-test-result", failures ? "fail" : "pass");
+    finish();
   })();
 </script>

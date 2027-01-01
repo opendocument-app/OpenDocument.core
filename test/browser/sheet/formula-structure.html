@@ -5,37 +5,22 @@
     <title>position-sensitive formula checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <body class="odr-body" data-odr-editable="true"
         data-odr-formula-syntax="ooxml" data-odr-formula-settings='{"dialect":"excel"}'>
-    <div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-name="s">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" /><col style="width:80px" /><col style="width:80px" />
-        <col style="width:80px" /><col style="width:80px" /><col style="width:80px" />
-        <thead><tr><th class="odr-sheet-corner"></th>
-          <th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th>
-          <th class="odr-sheet-column-header">C</th><th class="odr-sheet-column-header">D</th>
-          <th class="odr-sheet-column-header">E</th>
-        </tr></thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" /><col style="width:80px" /><col style="width:80px" />
-        <col style="width:80px" /><col style="width:80px" /><col style="width:80px" />
-        <tbody>
-          <tr><th class="odr-sheet-row-header">1</th>
-            <td class="odr-value-type-float" data-odr-formula="ROW()">1</td>
-            <td class="odr-value-type-float" data-odr-formula="ROW(A1)" data-odr-reads="0,0,0,0,0">1</td>
-            <td class="odr-value-type-float" data-odr-formula="COLUMN()">3</td>
-            <td class="odr-value-type-float" data-odr-formula="COLUMN(B1)" data-odr-reads="0,1,1,0,0">2</td>
-            <td class="odr-value-type-float" data-odr-formula='CELL("row",A1)' data-odr-reads="0,0,*,0,*">1</td>
-          </tr>
-          <tr><th class="odr-sheet-row-header">2</th>
-            <td class="odr-value-type-float" data-odr-formula="SUM(A1:E1)" data-odr-reads="0,0,4,0,0">8</td>
-            <td></td><td></td><td></td><td></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        [
+          { text: 1, formula: "ROW()" },
+          { text: 1, formula: "ROW(A1)", reads: "0,0,0,0,0" },
+          { text: 3, formula: "COLUMN()" },
+          { text: 2, formula: "COLUMN(B1)", reads: "0,1,1,0,0" },
+          { text: 1, formula: 'CELL("row",A1)', reads: "0,0,*,0,*" },
+        ],
+        [{ text: 8, formula: "SUM(A1:E1)", reads: "0,0,4,0,0" }, "", "", "", ""],
+      ], { name: "s", plain: true });
+    </script>
     <div id="report"></div>
     <script src="error-codes.js"></script>
     <script src="base.js"></script>

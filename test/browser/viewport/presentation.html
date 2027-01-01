@@ -54,11 +54,6 @@
       function shownText() {
         return overlay() === null ? null : overlay().textContent;
       }
-      function key(name, init) {
-        var event = new KeyboardEvent("keydown", Object.assign({ key: name, bubbles: true, cancelable: true }, init || {}));
-        document.body.dispatchEvent(event);
-        return event.defaultPrevented;
-      }
       function after(then) {
         setTimeout(then, 50);
       }
@@ -93,11 +88,11 @@
         check("on black, in the dark theme too", ground === "rgb(0, 0, 0)", ground);
 
         note("stepping");
-        check("ArrowRight is taken", key("ArrowRight"));
+        check("ArrowRight is taken", press("ArrowRight"));
         after(function () {
           check("and skips the hidden slide", shownText() === "three" && odr.presentation.state().slide === 2, shownText());
           check("the view follows", odr.getPage() === 2, odr.getPage());
-          check("Space goes on", key(" "));
+          check("Space goes on", press(" "));
           after(function () {
             check("to the last slide", shownText() === "four", shownText());
             check(
@@ -105,21 +100,21 @@
               overlay().querySelector("[contenteditable], .odr-frame-handles") === null,
             );
             check("past the last, next is refused", odr.presentation.next() === false);
-            check("Backspace goes back", key("Backspace"));
+            check("Backspace goes back", press("Backspace"));
             after(function () {
               check("past the hidden one", shownText() === "three", shownText());
               check("previous goes back to the first", odr.presentation.previous() === true);
               after(function () {
                 check("the first", shownText() === "one", shownText());
                 check("before the first, previous is refused", odr.presentation.previous() === false);
-                check("a chord is the host's", !key("ArrowRight", { metaKey: true }));
+                check("a chord is the host's", !press("ArrowRight", { metaKey: true }));
 
                 note("stopping");
-                check("Escape stops", key("Escape"));
+                check("Escape stops", press("Escape"));
                 check("the overlay is gone", overlay() === null);
                 check("the state is null", odr.presentation.state() === null);
                 check("the host is told", changes[changes.length - 1].running === false, changes[changes.length - 1]);
-                check("keys are the view's again", !key("Escape") && overlay() === null);
+                check("keys are the view's again", !press("Escape") && overlay() === null);
 
                 note("a start on a hidden slide");
                 odr.presentation.start(1);
@@ -160,7 +155,7 @@
             check("going on, the slide pushes the last one out", layers() === 2 && playing() === 2, [layers(), playing()]);
             var moving = overlay().firstChild.lastChild.getBoundingClientRect().left - overlay().firstChild.getBoundingClientRect().left;
             check("coming in from the right", moving > 0, moving);
-            check("a step in between ends it at once", key("ArrowRight"));
+            check("a step in between ends it at once", press("ArrowRight"));
             after(function () {
               check("and shows the next slide alone", layers() === 1 && playing() === 0 && shownText() === "four", [layers(), playing(), shownText()]);
               odr.presentation.previous();

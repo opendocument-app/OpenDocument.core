@@ -36,23 +36,8 @@
     <script src="document-editor.js"></script>
     <script src="pagination.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      function byId(id) {
-        return document.querySelector('[data-odr-id="' + id + '"]');
-      }
-      function input(type, data) {
-        document.body.dispatchEvent(
-          new InputEvent("beforeinput", { inputType: type, data: data === undefined ? null : data, bubbles: true, cancelable: true })
-        );
-      }
-      function wait(ms) {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, ms);
-        });
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
       var source = null;
       function marks() {
         return Array.from(source.querySelectorAll(".odr-list-marker"), function (marker) {

@@ -47,11 +47,11 @@
         return host.spoken();
       }).then(function () {
         odr.readAloud.next();
-        return host.until(function () {
+        return until(function () {
           return odr.readAloud.current() !== null && odr.readAloud.current().text === "loaded first";
         });
       }).then(function () {
-        return host.frames();
+        return frames();
       }).then(function () {
         var rect = document.getElementById("chunk").getBoundingClientRect();
         check(

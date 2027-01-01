@@ -21,7 +21,7 @@ run(async ({ page }) => {
     nativeVirtualKeyCode: 13,
   });
   assert.equal(
-    await page.evaluate(() => sheetEditor() !== null),
+    await page.evaluate(() => editor() !== null),
     true,
     "the editor stays open",
   );

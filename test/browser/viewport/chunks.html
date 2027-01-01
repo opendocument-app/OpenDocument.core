@@ -23,6 +23,7 @@
     <script src="base.js"></script>
     <script src="viewport.js"></script>
     <script>
+      var once = (condition, then) => until(condition).then(then);
       var near = document.getElementById("near");
       var far = document.getElementById("far");
 
@@ -32,16 +33,6 @@
             return line.textContent;
           })
           .join("|");
-      }
-      function once(condition, then) {
-        var tries = 0;
-        (function poll() {
-          if (condition() || ++tries > 100) {
-            then();
-          } else {
-            setTimeout(poll, 20);
-          }
-        })();
       }
 
       check("a chunk far from the viewport loads nothing", far.getAttribute("data-odr-chunk-src") === "chunk-2.js" && far.childElementCount === 0);

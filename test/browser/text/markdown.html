@@ -29,22 +29,9 @@
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason);
-      };
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-      function select(from, to) {
-        var text = document.querySelector('x-s[data-odr-id="3"]').firstChild;
-        var range = document.createRange();
-        range.setStart(text, from);
-        range.setEnd(text, to);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-      }
+      var refusals = recorded("onEditRefused", (event) => event.reason);
       // a refusal repeated within two seconds is reported once, so each
       // check reads the answer
       function refused(action) {
@@ -53,14 +40,14 @@
 
       note("a markdown body");
       check("the mode turns on", odr.editing.enable() === true);
-      select(0, 3);
+      selectRuns(3, 0, 3, 3);
       check("bold is taken", odr.editing.toggle("bold") === true, refusals);
       check(
         "and logged",
         ops()[ops().length - 1].op === "setTextStyle",
         ops()
       );
-      select(0, 3);
+      selectRuns(3, 0, 3, 3);
       check(
         "underline is not",
         refused(function () {
@@ -119,10 +106,10 @@
         refusals
       );
       var logged = ops().length;
-      select(0, 3);
+      selectRuns(3, 0, 3, 3);
       odr.editing.toggle("underline");
       check("and nothing more is logged", ops().length === logged, ops());
-      select(0, 3);
+      selectRuns(3, 0, 3, 3);
       check("a list is taken", odr.editing.toggle("orderedList") === true);
       check(
         "and logged, with no indent, which the file cannot hold",

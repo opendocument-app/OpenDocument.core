@@ -5,6 +5,7 @@
     <title>sheet iteration checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <body
     class="odr-body odr-gridlines-soft"
@@ -16,47 +17,17 @@
     <!-- An ods that iterates: A1 and B1 read each other and D1, C1 reads A1,
          A2 grows without end, and B2 draws a number, which reads all of the
          sheet as a volatile cell does. -->
-    <div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-name="S">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 100px" />
-        <col style="width: 100px" />
-        <col style="width: 100px" />
-        <col style="width: 100px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-            <th class="odr-sheet-column-header">C</th>
-            <th class="odr-sheet-column-header">D</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 100px" />
-        <col style="width: 100px" />
-        <col style="width: 100px" />
-        <col style="width: 100px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td data-odr-formula="of:=[.B1]/2+[.D1]" data-odr-reads="0,1,1,0,0 0,3,3,0,0" style="max-width:0;white-space:nowrap"></td>
-            <td data-odr-formula="of:=[.A1]" data-odr-reads="0,0,0,0,0" style="max-width:0;white-space:nowrap"></td>
-            <td data-odr-formula="of:=[.A1]*10" data-odr-reads="0,0,0,0,0" style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td data-odr-formula="of:=[.A2]+[.D1]" data-odr-reads="0,0,0,1,1 0,3,3,0,0" style="max-width:0;white-space:nowrap"></td>
-            <td data-odr-formula="of:=RAND()" data-odr-reads="0,0,*,0,*" style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        [
+          { formula: "of:=[.B1]/2+[.D1]", reads: "0,1,1,0,0 0,3,3,0,0" },
+          { formula: "of:=[.A1]", reads: "0,0,0,0,0" },
+          { formula: "of:=[.A1]*10", reads: "0,0,0,0,0" },
+          "",
+        ],
+        [{ formula: "of:=[.A2]+[.D1]", reads: "0,0,0,1,1 0,3,3,0,0" }, { formula: "of:=RAND()", reads: "0,0,*,0,*" }, "", ""],
+      ], { name: "S", width: 100 });
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -67,17 +38,8 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      function text(column, row) {
-        return odr.sheet.cellAt(column, row).textContent;
-      }
       function stale(column, row) {
         return odr.sheet.cellAt(column, row).classList.contains("odr-sheet-stale");
-      }
-      function type(column, row, typed) {
-        odrFrontend.home.parts.editing.editAt(column, row);
-        var editor = document.querySelector(".odr-sheet-editor");
-        editor.value = typed;
-        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       }
 
       odr.editing.enable();
@@ -85,7 +47,7 @@
         check("the page computes", computes === true);
 
         // as LibreOffice computes the same cells: 2 - 2^-10
-        type(3, 0, "1");
+        write(3, 0, "1");
         check("a cycle computes until no cell changes by the difference", odrFrontend.home.parts.sheets.current().valueAt(0, 0).number === 1.9990234375, JSON.stringify(odrFrontend.home.parts.sheets.current().valueAt(0, 0)));
         check("both of its cells", odrFrontend.home.parts.sheets.current().valueAt(1, 0).number === 1.9990234375);
         check("and what reads it", odrFrontend.home.parts.sheets.current().valueAt(2, 0).number === 19.990234375, text(2, 0));

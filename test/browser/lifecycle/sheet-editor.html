@@ -14,33 +14,17 @@
     <div id="report"></div>
     <script src="checks.js"></script>
     <script src="lifecycle.js"></script>
+    <script src="sheet-helpers.js"></script>
     <script src="base.js"></script>
     <script src="editing.js"></script>
     <script src="spreadsheet.js"></script>
     <script src="sheet-editor.js"></script>
     <script>
       function sheet(index, name) {
-        var cols = '<col class="odr-sheet-gutter"><col style="width: 80px"><col style="width: 80px">';
-        var rows = [3, 1, 2]
-          .map(function (value, i) {
-            return '<tr><th class="odr-sheet-row-header">' + (i + 1) + '</th><td class="odr-value-type-float">' + value +
-              "</td><td>" + name + value + "</td></tr>";
-          })
-          .join("");
-        return '<div class="odr-sheet" data-odr-sheet="' + index + '" data-odr-sheet-extent="2,3" data-odr-sheet-max="6,2000"' +
-          ' data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter: 14px; --odr-sheet-width: 174px;">' +
-          '<table class="odr-sheet-head">' + cols + '<thead><tr><th class="odr-sheet-corner"></th>' +
-          '<th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead></table>' +
-          '<table class="odr-sheet-rows odr-chunk odr-chunk-near">' + cols + "<tbody>" + rows + "</tbody></table></div>";
+        return sheetMarkup(index, [[3, name + 3], [1, name + 1], [2, name + 2]], { grid: "6,2000", plain: true });
       }
       function sheets(name) {
-        var root = rootOf(sheet(0, name) + sheet(1, name));
-        root.setAttribute("data-odr-keyboard", "navigation shortcuts");
-        root.setAttribute("data-odr-editable", "true");
-        return root;
-      }
-      function key(name) {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+        return editable(rootOf(sheet(0, name) + sheet(1, name)));
       }
 
       function typed(api, text) {

@@ -28,9 +28,6 @@
       function shows() {
         return document.querySelectorAll(".odr-presentation").length;
       }
-      function key(name) {
-        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
-      }
 
       window.addEventListener("load", async function () {
         await lifecycle("a show", {
@@ -39,7 +36,7 @@
           use: async function (api) {
             check("starts", api.presentation.start(0) && shows() === 1);
             await wait(50);
-            key("ArrowRight");
+            press("ArrowRight");
             await wait(50);
             check("takes the keys", api.presentation.state().slide === 1, api.presentation.state());
           },

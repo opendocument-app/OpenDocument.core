@@ -5,50 +5,17 @@
     <title>sheet read-only checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <!-- A read-only render: no `data-odr-editable` and no `sheet-editor.js`. -->
   <body class="odr-body odr-gridlines-soft" data-odr-keyboard="navigation shortcuts">
-    <div class="odr-sheet" data-odr-sheet="0">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-            <th class="odr-sheet-column-header">C</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td style="max-width:0;white-space:nowrap">a1</td>
-            <td style="max-width:0;white-space:nowrap">b1</td>
-            <td style="max-width:0;white-space:nowrap">say "hi"</td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td style="max-width:0;white-space:nowrap">a2</td>
-            <td colspan="2" style="max-width:0;white-space:nowrap">merged</td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">3</th>
-            <td style="max-width:0;white-space:nowrap">a3</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap">c3</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        ["a1", "b1", "say \"hi\""],
+        ["a2", { text: "merged", colspan: 2 }],
+        ["a3", "", "c3"],
+      ]);
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -58,9 +25,6 @@
     <script src="checks.js"></script>
     <script>
       var sheet = odrFrontend.home.parts.sheets.current();
-      function cell(column, row) {
-        return sheet.cellAt(column, row);
-      }
       function pointer(type, target, buttons) {
         target.dispatchEvent(
           new PointerEvent(type, {
@@ -78,18 +42,6 @@
         pointer("pointermove", to, 1);
         pointer("pointerup", to, 0);
       }
-      function press(key, modifiers) {
-        modifiers = modifiers || {};
-        document.body.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: key,
-            shiftKey: !!modifiers.shift,
-            ctrlKey: !!modifiers.ctrl,
-            bubbles: true,
-            cancelable: true,
-          })
-        );
-      }
       function copied() {
         var event = new ClipboardEvent("copy", {
           clipboardData: new DataTransfer(),
@@ -103,10 +55,6 @@
         var at = sheet.selection();
         return at === null ? null : [at.columns, at.rows].join(" ");
       }
-      function pinned() {
-        var at = sheet.pinned();
-        return at === null ? null : at.column + "," + at.row;
-      }
 
       check("the page is read-only", odr.editing.isEnabled() === false);
 
@@ -118,7 +66,7 @@
       check("the click that ends a drag keeps the range", range() === "0,1 0,1", range());
       check("copy writes the range tab-separated, a merge once", copied() === "a1\tb1\na2\tmerged", copied());
 
-      press("ArrowRight", { shift: true });
+      press("ArrowRight", { shiftKey: true });
       check("shift with an arrow widens it", range() === "0,2 0,1", range());
       check(
         "a quote is quoted, and a position a merge covers is empty",
@@ -135,11 +83,11 @@
       press("ArrowDown");
       press("Tab");
       check("tab moves right", pinned() === "1,2", pinned());
-      press("Tab", { shift: true });
+      press("Tab", { shiftKey: true });
       check("shift with tab moves left", pinned() === "0,2", pinned());
-      press("End", { ctrl: true });
+      press("End", { ctrlKey: true });
       check("ctrl with end goes to the last cell", pinned() === "2,2", pinned());
-      press("Home", { ctrl: true });
+      press("Home", { ctrlKey: true });
       check("ctrl with home to the first", pinned() === "0,0", pinned());
       press("ArrowUp");
       check("an arrow past the edge stays", pinned() === "0,0", pinned());

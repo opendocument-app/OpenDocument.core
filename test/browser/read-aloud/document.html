@@ -115,13 +115,13 @@
         })
         .then(function (text) {
           check("a new start reads from the start again", text === "Title" && host.sent[0].flush === true, host.sent);
-          return host.until(function () {
+          return until(function () {
             return host.sent.length >= 2;
           });
         })
         .then(function () {
           check("and sends the next as soon as the first goes out", host.sent[1].text === "First paragraph.", host.sent);
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check("the block is highlighted", host.highlight("odr-read-block") === "Title", host.highlight("odr-read-block"));
@@ -129,7 +129,7 @@
           odr.search("paragraph");
           var count = host.sent.length;
           odr.readAloud.done(odr.readAloud.current().id);
-          return host.until(function () {
+          return until(function () {
             return host.sent.length > count;
           }).then(function () {
             check("is not read again from the split", host.sent[count].text === "line one line two", host.sent.slice(count));
@@ -137,7 +137,7 @@
             var first = document.getElementById("first");
             first.normalize();
             host.start("start");
-            return host.until(function () {
+            return until(function () {
               return host.sent.length >= 2;
             }).then(function () {
               var made = document.createElement("br");
@@ -147,7 +147,7 @@
               var put = made.previousSibling.length - 1;
               count = host.sent.length;
               odr.readAloud.done(odr.readAloud.current().id);
-              return host.until(function () {
+              return until(function () {
                 return host.sent.length > count;
               }).then(function () {
                 check("nor from a break put into it", host.sent[count].text === "line one line two", host.sent.slice(count));
@@ -158,11 +158,11 @@
             });
           }).then(function () {
             host.start("start");
-            return host.until(function () {
+            return until(function () {
               return host.sent.length >= 2;
             });
           }).then(function () {
-            return host.frames();
+            return frames();
           });
         })
         .then(function () {
@@ -177,12 +177,12 @@
           var at = odr.readAloud.current();
           check("the host says where it is", odr.readAloud.progress(at.id, 1, 4));
           check("and of nothing else", !odr.readAloud.progress("r0", 1, 4) && !odr.readAloud.done("r0"));
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check("and that is highlighted", host.highlight("odr-read-word") === "itl", host.highlight("odr-read-word"));
           odr.readAloud.done(odr.readAloud.current().id);
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check(
@@ -193,12 +193,12 @@
           check("the word goes with it", host.highlight("odr-read-word") === null);
           var at = odr.readAloud.current();
           odr.readAloud.progress(at.id, 6, 15);
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check("a word across two runs", host.highlight("odr-read-word") === "paragraph", host.highlight("odr-read-word"));
           document.getElementById("second").firstChild.appendData("!");
-          return host.frames();
+          return frames();
         })
         .then(function () {
           var at = odr.readAloud.current();
@@ -211,7 +211,7 @@
           note("steps");
           var count = host.sent.length;
           odr.readAloud.next();
-          return host.until(function () {
+          return until(function () {
             return host.sent.length > count;
           }).then(function () {
             return count;
@@ -226,7 +226,7 @@
           );
           count = host.sent.length;
           odr.readAloud.previous();
-          return host.until(function () {
+          return until(function () {
             return host.sent.length > count;
           }).then(function () {
             return count;
@@ -237,7 +237,7 @@
           check("previous goes back", told.flush === true && told.text === "First paragraph.!", told);
           count = host.sent.length;
           odr.readAloud.previous();
-          return host.until(function () {
+          return until(function () {
             return host.sent.length > count;
           }).then(function () {
             return count;
@@ -247,7 +247,7 @@
           check("and back again", host.sent[count].text === "Title" && host.sent[count].flush === true, host.sent.slice(count));
           var count = host.sent.length;
           odr.readAloud.previous();
-          return host.until(function () {
+          return until(function () {
             return host.sent.length > count;
           }).then(function () {
             return count;
@@ -256,7 +256,7 @@
         .then(function (count) {
           check("before the first it reads the first again", host.sent[count].text === "Title", host.sent.slice(count));
           odr.readAloud.stop();
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check(
@@ -273,7 +273,7 @@
           check("from the selection, at the start of its block", text === "First paragraph.!", text);
           var count = host.sent.length;
           odr.readAloud.previous();
-          return host.until(function () {
+          return until(function () {
             return host.sent.length > count;
           }).then(function () {
             check("previous goes back past where it started, over an empty paragraph", host.sent[count].text === "Title", host.sent.slice(count));
@@ -312,7 +312,7 @@
           check("with no text in view, from the first after it", text === "The end.", text);
           window.scrollTo(0, 0);
           host.start("start");
-          return host.until(function () {
+          return until(function () {
             return odr.readAloud.current() !== null && odr.readAloud.current().text === "Title";
           });
         })
@@ -320,12 +320,12 @@
           document.getElementById("last").scrollIntoView({ block: "start" });
           window.dispatchEvent(new WheelEvent("wheel", { deltaY: 100 }));
           odr.readAloud.next();
-          return host.until(function () {
+          return until(function () {
             return odr.readAloud.current().text === "First paragraph.!";
           });
         })
         .then(function () {
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check(

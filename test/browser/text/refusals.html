@@ -8,7 +8,7 @@
   <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
     <!-- Transactions the session refuses after another participant's edit
          landed. Needs `ODR_PAGE_WASM` for `serve`. -->
-    <div class="odr-text-flow">
+    <div class="odr-text-flow" id="flow">
       <x-p style="display:block" data-odr-id="10"><x-s data-odr-id="11">hello</x-s><wbr></x-p>
       <x-p style="display:block" data-odr-id="20"><x-s data-odr-id="21">world</x-s><wbr></x-p>
       <x-p style="display:block" data-odr-id="30"><x-s data-odr-id="31">third</x-s><wbr></x-p>
@@ -23,31 +23,8 @@
     <script src="document-editor.js"></script>
     <script src="odr-page.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      function byId(id) {
-        return document.querySelector('[data-odr-id="' + id + '"]');
-      }
-      function input(type, data) {
-        document.body.dispatchEvent(
-          new InputEvent("beforeinput", { inputType: type, data: data === undefined ? null : data, bubbles: true, cancelable: true })
-        );
-      }
-      function wait(ms) {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, ms);
-        });
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-      function texts() {
-        return Array.from(document.querySelectorAll("x-p"), function (each) {
-          return each.textContent;
-        }).join("|");
-      }
-      function select(from, fromOffset, to, toOffset) {
-        window.getSelection().setBaseAndExtent(byId(from).firstChild, fromOffset, byId(to).firstChild, toOffset);
-      }
       var sent = [];
       var revision = 0;
       function peerCaret() {
@@ -66,14 +43,14 @@
       odrFrontend.home.parts.editing
         .module()
         .then(function () {
-          return wait(0);
+          return wait();
         })
         .then(function () {
           note("a deletion across paragraphs");
-          select(11, 2, 31, 2);
+          selectRuns(11, 2, 31, 2);
           input("deleteContentBackward");
           check("goes", texts() === "heird|fourth", texts());
-          return wait(0);
+          return wait();
         })
         .then(function () {
           check(
@@ -96,10 +73,10 @@
             base: revision,
             selection: { ranges: [{ anchor: { element: 21, offset: 3 }, focus: { element: 21, offset: 3 } }] },
           });
-          select(21, 0, 21, 0);
+          selectRuns(21, 0);
           input("insertText", "ab");
           check("moves with what is typed before it", peerCaret() === 5, odr.editing.peers());
-          return wait(0);
+          return wait();
         })
         .then(function () {
           odr.editing.receive({ type: "refuse", id: sent[sent.length - 1].id });

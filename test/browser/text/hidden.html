@@ -23,6 +23,7 @@
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
       var flow = document.getElementById("flow");
       var source = flow.innerHTML;
@@ -32,29 +33,6 @@
         flow.innerHTML = source;
         odr.editing.committed();
         odr.editing.enable();
-      }
-      function byId(id) {
-        return document.querySelector('[data-odr-id="' + id + '"]');
-      }
-      function select(from, start, to, end) {
-        window
-          .getSelection()
-          .setBaseAndExtent(
-            byId(from).firstChild,
-            start,
-            byId(to).firstChild,
-            end
-          );
-      }
-      function input(type, data) {
-        document.body.dispatchEvent(
-          new InputEvent("beforeinput", {
-            inputType: type,
-            data: data === undefined ? null : data,
-            bubbles: true,
-            cancelable: true,
-          })
-        );
       }
       function texts() {
         return [3, 5, 7, 8]
@@ -70,7 +48,7 @@
         "takes no room",
         byId(2).offsetHeight === 0 && byId(7).offsetWidth === 0
       );
-      select(5, 0, 5, 0);
+      selectRuns(5, 0);
       input("deleteContentBackward");
       check(
         "Backspace joins no paragraph to one that does not show",
@@ -79,12 +57,12 @@
       );
 
       reset();
-      select(7, 0, 7, 0);
+      selectRuns(7, 0);
       input("insertText", "x");
       check("typing goes beside it", texts() === "unseen,after,lead,xtail", texts());
 
       reset();
-      select(3, 0, 5, 5);
+      selectRuns(3, 0, 5, 5);
       input("insertText", "x");
       check(
         "and so does what replaces a selection that starts in it",

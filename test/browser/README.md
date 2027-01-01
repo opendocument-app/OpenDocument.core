@@ -39,7 +39,20 @@ documentation build runs it.
 - A page loads the scripts in the order the library writes them:
   `editing.js` first. `document-editor.js` is the text editor,
   `sheet-editor.js` the sheet editor.
-- Each page prints its own report with a count (`checks.js`).
+- Each page prints its own report with a count (`checks.js`), except in
+  `pagination`, whose pages say when they are done (`results.js`).
+- What pages share is in a few files of plain functions. A page writes its own
+  only where it checks something else:
+
+  | File | Holds |
+  |---|---|
+  | `checks.js` | `check`, `press`, `wait`, `until`, `ops`, `recorded` (what a callback is told) |
+  | `text-helpers.js` | `select`, `input`, `texts`, and how another participant shows |
+  | `sheet-helpers.js` | `buildSheet`, which writes the sheet of a page, `cell`, `editor`, `write` |
+  | `lifecycle/lifecycle.js`, `plaintext/lines.js`, `read-aloud/host.js` | the same for one directory |
+
+  `sheet-helpers.js` goes ahead of the sheet, the others after the scripts under
+  check.
 - Pages that compute formulas or transform ops load `odr-page.js`, which the
   wasm build writes (`wasm/page`). Pass it to `serve`:
   `ODR_PAGE_WASM=<build-wasm>/wasm/page/odr-page.js test/browser/<dir>/serve`.

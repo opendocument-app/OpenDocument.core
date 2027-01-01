@@ -65,13 +65,13 @@
         return host.spoken();
       }).then(function () {
         odr.readAloud.next();
-        return host.until(function () {
+        return until(function () {
           return odr.readAloud.current() !== null && odr.readAloud.current().text === "A hyphen-ated word ends";
         });
       }).then(function () {
         var at = odr.readAloud.current();
         odr.readAloud.progress(at.id, 2, 13);
-        return host.frames();
+        return frames();
       }).then(function () {
         check(
           "a word across two lines is highlighted on both",

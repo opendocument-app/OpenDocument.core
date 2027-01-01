@@ -25,27 +25,11 @@
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason + " " + event.code);
-      };
+      var refusals = recorded("onEditRefused", (event) => event.reason + " " + event.code);
 
       var paragraph = document.querySelector('x-p[data-odr-id="2"]');
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-      function input(type, data) {
-        var before = refusals.length;
-        var event = new InputEvent("beforeinput", {
-          inputType: type,
-          data: data,
-          bubbles: true,
-          cancelable: true,
-        });
-        document.body.dispatchEvent(event);
-        return refusals.length > before ? "refused" : "taken";
-      }
 
       note("an empty document");
       check("the mode turns on", odr.editing.enable() === true);

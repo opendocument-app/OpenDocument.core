@@ -32,9 +32,6 @@
     <script src="checks.js"></script>
     <script>
       var text = document.getElementById("text");
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
       function last() {
         return ops()[ops().length - 1];
       }
@@ -63,11 +60,6 @@
           pointer("pointermove", id, points[i], points[i + 1]);
         }
         pointer("pointerup", id, points[points.length - 2], points[points.length - 1]);
-      }
-      function near(actual, expected) {
-        return actual.length === expected.length && actual.every(function (value, i) {
-          return Math.abs(value - expected[i]) < 0.6;
-        });
       }
 
       odr.editing.enable();

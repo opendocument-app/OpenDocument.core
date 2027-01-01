@@ -35,11 +35,6 @@
         });
         return root;
       }
-      function pointer(page, type, x, y) {
-        page.scrollIntoView();
-        var rect = page.getBoundingClientRect();
-        page.dispatchEvent(new PointerEvent(type, { clientX: rect.left + x, clientY: rect.top + y, bubbles: true, cancelable: true, pointerId: 1, button: 0 }));
-      }
       function draw(page) {
         pointer(page, "pointerdown", 40, 40);
         pointer(page, "pointermove", 90, 60);

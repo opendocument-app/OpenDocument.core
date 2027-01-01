@@ -5,6 +5,7 @@
     <title>sheet cut checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <!-- Two rows and two columns of a sheet three columns wide and five rows
        high, as `translate_sheet` writes one the limits cut. -->
@@ -13,37 +14,12 @@
     data-odr-editable="true"
     data-odr-keyboard="navigation shortcuts"
   >
-    <div class="odr-sheet" data-odr-sheet="1" data-odr-cut="3,5">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td style="max-width:0;white-space:nowrap">one</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(1, [
+        ["one", ""],
+        ["", ""],
+      ], { cut: "3,5" });
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -53,19 +29,7 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event);
-      };
-      function editor() {
-        return document.querySelector(".odr-sheet-editor");
-      }
-      function press(target, key, modifiers) {
-        modifiers = modifiers || {};
-        target.dispatchEvent(
-          new KeyboardEvent("keydown", { key: key, shiftKey: !!modifiers.shift, bubbles: true })
-        );
-      }
+      var refusals = recorded("onEditRefused");
       function last() {
         return refusals[refusals.length - 1];
       }
@@ -83,7 +47,7 @@
       );
 
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
-      press(document.body, "ArrowDown");
+      press("ArrowDown");
       check("an arrow past the last row keeps the pin", odr.sheet.pinned().row === 1);
       check(
         "and is refused at the position it aimed at",
@@ -91,16 +55,16 @@
       );
 
       odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
-      press(document.body, "ArrowRight", { shift: true });
+      press("ArrowRight", { shiftKey: true });
       check("a shift arrow past the last column too", refusals.length === 3 && last().column === 2 && last().row === 0);
 
       odrFrontend.home.parts.editing.editAt(1, 1);
       editor().value = "x";
-      press(editor(), "Enter");
+      press("Enter");
       check("a commit writes, and the move after it is refused", refusals.length === 4 && last().row === 2);
 
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
-      press(document.body, "ArrowUp");
+      press("ArrowUp");
       check("the edge of the sheet itself refuses nothing", refusals.length === 4);
     </script>
   </body>

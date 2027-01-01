@@ -42,7 +42,7 @@
         };
       }
       function undoKey() {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+        press("z", { ctrlKey: true });
       }
 
       window.addEventListener("load", async function () {

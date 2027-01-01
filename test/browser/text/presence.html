@@ -39,37 +39,8 @@
     <script src="document-editor.js"></script>
     <script src="odr-page.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      function run(id) {
-        return document.querySelector('x-s[data-odr-id="' + id + '"]');
-      }
-      function caretAt(id, offset) {
-        var range = document.createRange();
-        range.setStart(run(id).firstChild, offset);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-      }
-      function type(id, offset, text) {
-        caretAt(id, offset);
-        document.body.dispatchEvent(
-          new InputEvent("beforeinput", {
-            inputType: "insertText",
-            data: text,
-            bubbles: true,
-            cancelable: true,
-          })
-        );
-      }
-      /// After the frames a presence update and a redraw wait for.
-      function frames() {
-        return new Promise(function (resolve) {
-          requestAnimationFrame(function () {
-            requestAnimationFrame(function () {
-              setTimeout(resolve, 0);
-            });
-          });
-        });
-      }
       function at(element, offset) {
         return { element: element, offset: offset };
       }
@@ -86,52 +57,6 @@
           base: base,
           selection: selection,
         };
-      }
-      function peer(client) {
-        return (
-          odr.editing.peers().filter(function (each) {
-            return each.client === client;
-          })[0] || null
-        );
-      }
-      function same(a, b) {
-        return JSON.stringify(a) === JSON.stringify(b);
-      }
-      function caretOf(client) {
-        return document.querySelector('[data-odr-highlight="peer-' + client + '"]');
-      }
-      /// Where a caret at @p offset into run @p id sits on screen.
-      function rectAt(id, offset) {
-        var range = document.createRange();
-        range.setStart(run(id).firstChild, offset);
-        var rects = range.getClientRects();
-        return rects[rects.length - 1];
-      }
-      function placedAt(client, id, offset) {
-        var shown = caretOf(client);
-        var rect = rectAt(id, offset);
-        if (shown === null || shown.style.display === "none") {
-          return false;
-        }
-        var moved = /translate\(([-0-9.]+)px, *([-0-9.]+)px\)/.exec(shown.style.transform);
-        return (
-          moved !== null &&
-          Math.abs(Number(moved[1]) - rect.left) < 1 &&
-          Math.abs(Number(moved[2]) - rect.top) < 1
-        );
-      }
-      function tinted(client) {
-        if (typeof CSS === "undefined" || CSS.highlights === undefined) {
-          return null;
-        }
-        var highlight = CSS.highlights.get("odr-peer-" + client);
-        var texts = [];
-        if (highlight !== undefined) {
-          highlight.forEach(function (range) {
-            texts.push(range.toString());
-          });
-        }
-        return texts.join(",");
       }
 
       var sent = [];
@@ -154,7 +79,7 @@
       }
 
       odr.editing.enable();
-      caretAt(11, 2);
+      selectRuns(11, 2);
       var module = odrFrontend.home.parts.editing.module();
       var connected = odr.editing.connect({
         client: 5,
@@ -197,7 +122,7 @@
         })
         .then(function () {
           type(11, 5, "!");
-          caretAt(11, 1);
+          selectRuns(11, 1);
           return frames();
         })
         .then(function () {
@@ -228,7 +153,7 @@
           return frames();
         })
         .then(function () {
-          check("its caret sits at its focus", placedAt(7, 21, 4), caretOf(7) && caretOf(7).style.cssText);
+          check("its caret sits at its focus", caretStandsAt(7, run(21).firstChild, 4), caretOf(7) && caretOf(7).style.cssText);
           check("its range is tinted", tinted(7) === null || tinted(7) === "orl", tinted(7));
 
           type(21, 0, "X");
@@ -242,7 +167,7 @@
           return frames();
         })
         .then(function () {
-          check("and the caret follows", placedAt(7, 21, 6) && (tinted(7) === null || tinted(7) === "orl"), tinted(7));
+          check("and the caret follows", caretStandsAt(7, run(21).firstChild, 6) && (tinted(7) === null || tinted(7) === "orl"), tinted(7));
           check("a repeated update is dropped", odr.editing.receive(presence(7, 1, 1, span(11, 0, 0))) && same(peer(7).selection, span(21, 3, 6)));
           check(
             "one taken before what is unanswered is moved past it",
@@ -331,7 +256,7 @@
             bridged.push(message);
           };
           odr.editing.connect({ client: 6, revision: 6 });
-          caretAt(11, 1);
+          selectRuns(11, 1);
           return frames().then(function () {
             check(
               "without a submit, presence goes to onPresence",

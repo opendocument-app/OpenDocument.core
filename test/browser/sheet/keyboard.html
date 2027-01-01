@@ -5,6 +5,7 @@
     <title>sheet keyboard checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <!-- An empty `data-odr-keyboard`, as a config with both key classes off
        writes it: the host owns the arrows and the chords. -->
@@ -13,37 +14,12 @@
     data-odr-editable="true"
     data-odr-keyboard=""
   >
-    <div class="odr-sheet" data-odr-sheet="0">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td style="max-width:0;white-space:nowrap">one</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        ["one", ""],
+        ["", ""],
+      ]);
+    </script>
 
     <div id="report"></div>
     <!-- the table the library writes into a page, ahead of the script
@@ -55,49 +31,30 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      function editor() {
-        return document.querySelector(".odr-sheet-editor");
-      }
-      function press(target, key, modifiers) {
-        modifiers = modifiers || {};
-        target.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: key,
-            shiftKey: !!modifiers.shift,
-            ctrlKey: !!modifiers.ctrl,
-            bubbles: true,
-          })
-        );
-        document.body.offsetHeight;
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-
       check("the page takes neither class", odrFrontend.home.takesKeys("navigation") === false && odrFrontend.home.takesKeys("shortcuts") === false);
       check("the mode still turns on", odr.editing.enable() === true);
 
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
-      press(document.body, "ArrowRight");
+      press("ArrowRight");
       check("an arrow leaves the pin where it is", odr.sheet.pinned().column === 0);
-      press(document.body, "Escape");
+      press("Escape");
       check("escape does not clear the pin", odr.sheet.pinned() !== null);
-      press(document.body, "x");
+      press("x");
       check("a printable key opens no editor", editor() === null);
-      press(document.body, "Delete");
+      press("Delete");
       check("and delete writes nothing", ops().length === 0);
 
       // The commands stay: no config takes a host's way in away.
       check("the host still opens the editor", odrFrontend.home.parts.editing.editAt(1, 0) === true && editor() !== null);
       editor().value = "typed";
-      press(editor(), "Enter");
+      press("Enter");
       check("the open editor keeps its own keys", editor() === null && ops().length === 1);
 
       check("undo is still a command", odr.editing.undo() === true && ops().length === 0);
       odrFrontend.home.parts.editing.editAt(1, 0);
       editor().value = "again";
-      press(editor(), "Enter");
-      press(document.body, "z", { ctrl: true });
+      press("Enter");
+      press("z", { ctrlKey: true });
       check("but the chord is not taken", ops().length === 1);
     </script>
   </body>

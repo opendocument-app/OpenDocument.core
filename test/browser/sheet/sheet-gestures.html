@@ -9,49 +9,27 @@
     <style>
       @media screen{[data-odr-page-current] .odr-page:not(.odr-page-current){display:none}}
     </style>
+    <script src="sheet-helpers.js"></script>
   </head>
   <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts" data-odr-page-layout="single">
     <!-- A workbook with two sheets, edited as a whole (`structure-editing.md`). -->
-    <div class="odr-sheet odr-page" data-odr-sheet="0" data-odr-sheet-name="one" data-odr-sheet-extent="2,2" data-odr-sheet-max="6,8" data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter:30px;--odr-sheet-width:190px">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" /><col style="width: 80px" /><col style="width: 80px" />
-        <thead><tr><th class="odr-sheet-corner"></th><th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" /><col style="width: 80px" /><col style="width: 80px" />
-        <tbody>
-          <tr><th class="odr-sheet-row-header">1</th><td>a1</td><td>b1</td></tr>
-          <tr><th class="odr-sheet-row-header">2</th><td>a2</td><td>b2</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="odr-sheet odr-page" data-odr-sheet="1" data-odr-sheet-name="two" data-odr-sheet-extent="2,2" data-odr-sheet-max="6,8" data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter:30px;--odr-sheet-width:190px">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" /><col style="width: 80px" /><col style="width: 80px" />
-        <thead><tr><th class="odr-sheet-corner"></th><th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" /><col style="width: 80px" /><col style="width: 80px" />
-        <tbody>
-          <tr><th class="odr-sheet-row-header">1</th><td>x1</td><td>y1</td></tr>
-          <tr><th class="odr-sheet-row-header">2</th><td>x2</td><td>y2</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        ["a1", "b1"],
+        ["a2", "b2"],
+      ], { class: "odr-page", name: "one", grid: "6,8", plain: true });
+      buildSheet(1, [
+        ["x1", "y1"],
+        ["x2", "y2"],
+      ], { class: "odr-page", name: "two", grid: "6,8", plain: true });
+    </script>
 
     <!-- what `write_sheet_template` writes; the second sheet cannot be removed -->
-    <template class="odr-sheet-template" data-odr-kept="1">
-      <div class="odr-sheet odr-page" data-odr-sheet="0" data-odr-sheet-name="Sheet1" data-odr-sheet-extent="1,1" data-odr-sheet-max="6,8" data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter:30px;--odr-sheet-width:110px">
-        <table class="odr-sheet-head">
-          <col class="odr-sheet-gutter" /><col style="width: 80px" />
-          <thead><tr><th class="odr-sheet-corner"></th><th class="odr-sheet-column-header">A</th></tr></thead>
-        </table>
-        <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-          <col class="odr-sheet-gutter" /><col style="width: 80px" />
-          <tbody><tr><th class="odr-sheet-row-header">1</th><td></td></tr></tbody>
-        </table>
-      </div>
-    </template>
+    <template class="odr-sheet-template" data-odr-kept="1"></template>
+    <script>
+      document.querySelector("template").innerHTML =
+        sheetMarkup(0, [[""]], { class: "odr-page", name: "Sheet1", grid: "6,8", plain: true });
+    </script>
 
     <div id="report" style="margin-top:40px"></div>
     <script src="error-codes.js"></script>
@@ -62,31 +40,17 @@
     <script src="viewport.js"></script>
     <script src="checks.js"></script>
     <script>
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
       function names() {
         return odr.editing.sheetNames().join(" ");
       }
-      function press(target, key) {
-        target.dispatchEvent(new KeyboardEvent("keydown", { key: key, bubbles: true }));
-      }
       function write(text) {
         odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
-        press(document.body, "q");
+        press("q");
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = text;
-        press(editor, "Enter");
+        press("Enter");
       }
-      var refused = [];
-      odr.onEditRefused = function (detail) {
-        refused.push(detail);
-      };
-      function settled() {
-        return new Promise(function (resolve) {
-          window.setTimeout(resolve, 0);
-        });
-      }
+      var refused = recorded("onEditRefused");
 
       note("before the mode is on");
       check("the page takes the gestures", ["insertSheet", "removeSheet", "moveSheet"].every(odr.editing.supports));
@@ -136,7 +100,7 @@
       odr.setPage(0);
       var before = ops().length;
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
-      press(document.body, "q");
+      press("q");
       document.querySelector(".odr-sheet-editor").value = "left open";
       odr.setPage(1);
       check(
@@ -148,13 +112,13 @@
       );
       odr.editing.undo();
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
-      press(document.body, "q");
+      press("q");
       odr.setPage(1);
       check("and stays open where its sheet does", document.querySelector(".odr-sheet-editor") !== null);
       press(document.querySelector(".odr-sheet-editor"), "Escape");
 
       note("what is refused");
-      refused = [];
+      refused.length = 0;
       check(
         "a taken name, a bad one and a place past the end",
         !odr.editing.insertSheet({ name: "TWO" }) &&
@@ -167,11 +131,11 @@
       );
 
       note("removing the sheet shown");
-      settled()
+      wait()
         .then(function () {
           odr.setPage(0);
           check("takes the one shown", odr.editing.removeSheet() === true && names() === "one two", names());
-          return settled();
+          return wait();
         })
         .then(function () {
           check("and shows the one now in its place", odr.getPage() === 0 && odr.sheet === odr.sheets[0], odr.getPage());

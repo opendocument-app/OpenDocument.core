@@ -33,18 +33,9 @@
     <script src="base.js"></script>
     <script src="viewport.js"></script>
     <script>
+      var once = (condition, then) => until(condition).then(then);
       function topOf(id) {
         return document.getElementById(id).getBoundingClientRect().top;
-      }
-      function once(condition, then) {
-        var tries = 0;
-        (function poll() {
-          if (condition() || ++tries > 100) {
-            then();
-          } else {
-            setTimeout(poll, 20);
-          }
-        })();
       }
       function frames(count, then) {
         requestAnimationFrame(function () {

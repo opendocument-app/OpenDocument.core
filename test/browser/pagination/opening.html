@@ -2,23 +2,12 @@
 <meta charset="utf-8" />
 <title>Pagination opening checks</title>
 <pre id="results">Running…</pre>
+<script src="results.js"></script>
 <script>
   // A paginated document is hidden until its first pages are fitted. A first
   // pass that throws shows what it leaves at once, not after the stylesheet's
   // five second fallback.
   (async function () {
-    var lines = [],
-      failures = 0;
-    function check(ok, message) {
-      lines.push((ok ? "PASS " : "FAIL ") + message);
-      if (!ok) ++failures;
-      document.getElementById("results").textContent = lines.join("\n");
-    }
-    function delay(ms) {
-      return new Promise(function (resolve) {
-        setTimeout(resolve, ms);
-      });
-    }
     var faults = {
       none: "",
       start:
@@ -88,8 +77,8 @@
         "the state of one that throws is shown and not busy",
       );
     } catch (error) {
-      check(false, "harness: " + error.message);
+      check(false, error.stack);
     }
-    document.body.setAttribute("data-test-result", failures ? "fail" : "pass");
+    finish();
   })();
 </script>

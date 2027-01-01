@@ -2,27 +2,9 @@
 <meta charset="utf-8" />
 <title>Text scale checks</title>
 <pre id="results">Running…</pre>
+<script src="results.js"></script>
 <script>
   (async function () {
-    var lines = [],
-      failures = 0;
-    function check(ok, message) {
-      lines.push((ok ? "PASS " : "FAIL ") + message);
-      if (!ok) ++failures;
-      document.getElementById("results").textContent = lines.join("\n");
-    }
-    function delay(ms) {
-      return new Promise(function (resolve) {
-        setTimeout(resolve, ms);
-      });
-    }
-    async function until(predicate) {
-      for (var i = 0; i < 400; ++i) {
-        if (predicate()) return true;
-        await delay(20);
-      }
-      return false;
-    }
     async function load(frame) {
       document.body.appendChild(frame);
       await until(function () {
@@ -302,10 +284,8 @@
         "and the text opens at it",
       );
     } catch (error) {
-      check(false, "threw " + (error && error.stack ? error.stack : error));
+      check(false, error.stack);
     }
-    lines.push(failures ? failures + " failed" : "all passed");
-    document.getElementById("results").textContent = lines.join("\n");
-    document.body.setAttribute("data-test-result", failures ? "fail" : "pass");
+    finish();
   })();
 </script>

@@ -5,6 +5,7 @@
     <title>sheet csv checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <!-- A csv states no style, and `translate` says so on `<body>`. -->
   <body
@@ -13,32 +14,11 @@
     data-odr-keyboard="navigation shortcuts"
     data-odr-sheet-styles="false"
   >
-    <div class="odr-sheet" data-odr-sheet="0">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td style="max-width:0;white-space:nowrap">a</td>
-            <td style="max-width:0;white-space:nowrap">b</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        ["a", "b"],
+      ]);
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -48,16 +28,7 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason);
-      };
-      function editor() {
-        return document.querySelector(".odr-sheet-editor");
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
+      var refusals = recorded("onEditRefused", (event) => event.reason);
 
       check("the mode turns on", odr.editing.enable() === true);
       check("the page takes rows, and no format",

@@ -32,19 +32,13 @@
         subtree: true,
       });
 
-      function settled() {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, 100);
-        });
-      }
-
     </script>
     <script src="base.js"></script>
     <script src="viewport.js"></script>
     <script>
       note("text clips");
       document.fonts.ready
-        .then(settled)
+        .then(() => wait(100))
         .then(function () {
           check(
             "the fonts of the page draw the text clips again",
@@ -53,7 +47,7 @@
           );
           touched = [];
           document.fonts.dispatchEvent(new Event("loadingdone"));
-          return settled();
+          return wait(100);
         })
         .then(function () {
           check(

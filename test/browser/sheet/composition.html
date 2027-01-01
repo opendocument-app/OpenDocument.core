@@ -5,11 +5,11 @@
     <title>sheet fixture: a composition</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
-    <script src="build-sheet.js"></script>
+    <script src="sheet-helpers.js"></script>
   </head>
   <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts" data-odr-formula-syntax="opendocument">
     <script>
-      buildSheet(0, [["a1", "b1"], ["a2", "b2"]]);
+      buildSheet(0, [["a1", "b1"], ["a2", "b2"]], { grid: "16384,1048576" });
     </script>
     <div id="report"></div>
     <script src="error-codes.js"></script>

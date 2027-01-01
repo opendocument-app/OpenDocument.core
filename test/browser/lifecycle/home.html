@@ -26,11 +26,6 @@
         errors.push(event.message);
       });
       window.addEventListener("load", async function () {
-        function wait(ms) {
-          return new Promise(function (resolve) {
-            setTimeout(resolve, ms);
-          });
-        }
         await wait(50);
         check("the page has its document", ready === 1 && odr.search("some") === 1);
         check("which keeps another off its <body>", (function () {

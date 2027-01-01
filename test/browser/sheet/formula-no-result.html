@@ -13,31 +13,18 @@
     data-odr-formula-syntax="opendocument"
     data-odr-formula-settings='{"dialect":"libreoffice","nullDate":0}'
   >
-    <script src="build-sheet.js"></script>
+    <script src="sheet-helpers.js"></script>
     <script>
       // B1 and D1 are `t="e"` without a `v`, D1 with a formula
       buildSheet(0, [
         [
           1,
-          { text: "", attributes: { "data-odr-type": "error" } },
-          {
-            text: 1,
-            attributes: {
-              "data-odr-formula": "of:=SUM([.A1:.B1])+[.D1]",
-              "data-odr-reads": "0,0,1,0,0 0,3,3,0,0",
-            },
-          },
-          {
-            text: "",
-            attributes: {
-              "data-odr-type": "error",
-              "data-odr-formula": "of:=[.E1]*2",
-              "data-odr-reads": "0,4,4,0,0",
-            },
-          },
+          { type: "error" },
+          { text: 1, formula: "of:=SUM([.A1:.B1])+[.D1]", reads: "0,0,1,0,0 0,3,3,0,0" },
+          { type: "error", formula: "of:=[.E1]*2", reads: "0,4,4,0,0" },
           4,
         ],
-      ]);
+      ], { grid: "16384,1048576" });
     </script>
 
     <div id="report"></div>
@@ -50,16 +37,6 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      function write(column, row, typed) {
-        odrFrontend.home.parts.editing.editAt(column, row);
-        var editor = document.querySelector(".odr-sheet-editor");
-        editor.value = typed;
-        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      }
-      function text(column, row) {
-        return odr.sheet.cellAt(column, row).textContent;
-      }
-
       odr.editing.enable();
       odr.editing.loadFormulas().then(function (computes) {
         check("the page computes", computes === true);

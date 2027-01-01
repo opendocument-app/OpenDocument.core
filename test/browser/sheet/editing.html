@@ -5,6 +5,7 @@
     <title>sheet editing checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
     <!-- A sheet as `translate_sheet` writes one, with the styles it hoists into
@@ -12,68 +13,20 @@
          where the next cell shows something. B3 holds a formula over A1:A2,
          C3 a run of its own, D3 a link. B5 holds a formula over B3, so an
          edit into A1 reaches B5 through B3. -->
-    <div class="odr-sheet" data-odr-sheet="2">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-            <th class="odr-sheet-column-header">C</th>
-            <th class="odr-sheet-column-header">D</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td style="max-width:0;white-space:nowrap;clip-path:inset(0 -80px 0 0)">a string that runs on</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap">stop</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">12.5</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">3</th>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td class="odr-value-type-float odr-locked" data-odr-lock="formula" data-odr-formula="of:=SUM([.A1:.A2])" data-odr-reads="2,0,0,0,1" style="max-width:0;white-space:nowrap">7</td>
-            <td style="max-width:0;white-space:nowrap"><x-p><x-s style="font-weight:bold">bold</x-s></x-p></td>
-            <td class="odr-locked" data-odr-lock="rich" style="max-width:0;white-space:nowrap"><x-p><a href="https://x.example"><x-s>x</x-s></a></x-p></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">4</th>
-            <td style="max-width:0;white-space:nowrap">edit me</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">5</th>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td class="odr-value-type-float odr-locked" data-odr-lock="formula" data-odr-formula="of:=[.B3]*2" data-odr-reads="2,1,1,2,2" style="max-width:0;white-space:nowrap">14</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(2, [
+        [{ text: "a string that runs on", style: "max-width:0;white-space:nowrap;clip-path:inset(0 -80px 0 0)" }, "", "stop", ""],
+        [12.5, "", "", ""],
+        [
+          "",
+          { text: 7, lock: "formula", formula: "of:=SUM([.A1:.A2])", reads: "2,0,0,0,1" },
+          { html: '<x-p><x-s style="font-weight:bold">bold</x-s></x-p>' },
+          { html: '<x-p><a href="https://x.example"><x-s>x</x-s></a></x-p>', lock: "rich" },
+        ],
+        ["edit me", "", "", ""],
+        ["", { text: 14, lock: "formula", formula: "of:=[.B3]*2", reads: "2,1,1,2,2" }, "", ""],
+      ]);
+    </script>
 
     <div id="report"></div>
     <!-- the table the library writes into a page, ahead of the script
@@ -85,45 +38,9 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason + " " + event.code + " at " + event.column + "," + event.row);
-      };
-      var staleEvents = [];
-      odr.onCellsStale = function (event) {
-        staleEvents.push(event);
-      };
-      function staleNow() {
-        return Array.prototype.slice
-          .call(document.querySelectorAll(".odr-sheet-stale"))
-          .map(function (td) {
-            var at = odr.sheet.positionOf(td);
-            return at.column + "," + at.row;
-          })
-          .join(" ");
-      }
+      var refusals = recorded("onEditRefused", (event) => event.reason + " " + event.code + " at " + event.column + "," + event.row);
+      var staleEvents = recorded("onCellsStale");
 
-      function editor() {
-        return document.querySelector(".odr-sheet-editor");
-      }
-      function press(target, key, modifiers) {
-        modifiers = modifiers || {};
-        target.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: key,
-            shiftKey: !!modifiers.shift,
-            ctrlKey: !!modifiers.ctrl,
-            bubbles: true,
-          })
-        );
-        document.body.offsetHeight;
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-      function cell(column, row) {
-        return odr.sheet.cellAt(column, row);
-      }
       // The cut `translate_sheet` states as `clip-path:inset(0 <right> 0 0)`.
       function inset(cell) {
         var match = /inset\(([^)]*)\)/.exec(cell.style.clipPath);
@@ -152,15 +69,15 @@
           Math.abs(editor().getBoundingClientRect().top - zoomed.top) < 1
       );
       document.body.style.zoom = "";
-      press(editor(), "Escape");
+      press("Escape");
       odrFrontend.home.parts.editing.editAt(0, 3);
-      press(editor(), "Escape");
+      press("Escape");
       check("escape closes it", editor() === null);
       check("and the cell is as it was", cell(0, 3).textContent === "edit me" && ops().length === 0);
 
       odrFrontend.home.parts.editing.editAt(0, 3);
       editor().value = "12.5";
-      press(editor(), "Enter");
+      press("Enter");
       check("enter commits", editor() === null && cell(0, 3).textContent === "12.5");
       check("a number is aligned as one", cell(0, 3).classList.contains("odr-value-type-float"));
       check(
@@ -179,7 +96,7 @@
 
       odrFrontend.home.parts.editing.editAt(0, 3);
       editor().value = "'12";
-      press(editor(), "Enter");
+      press("Enter");
       check("a leading quote forces a string", cell(0, 3).textContent === "12");
       check("which is not aligned as a number", !cell(0, 3).classList.contains("odr-value-type-float"));
       check(
@@ -193,7 +110,7 @@
       );
       odrFrontend.home.parts.editing.editAt(0, 3);
       check("a string that reads as a number opens with its quote", editor().value === "'12");
-      press(editor(), "Enter");
+      press("Enter");
       check(
         "so committing it unchanged keeps it a string",
         !cell(0, 3).classList.contains("odr-value-type-float") && ops()[0].value.type === "string"
@@ -201,21 +118,21 @@
 
       odrFrontend.home.parts.editing.editAt(0, 3);
       editor().value = "done";
-      press(editor(), "Tab");
+      press("Tab");
       var right = odr.sheet.pinned();
       check("tab commits and moves right", right.column === 1 && right.row === 3);
       check("the last write is what the op says", ops()[0].value.text === "done");
 
-      refusals = [];
+      refusals.length = 0;
       odrFrontend.home.parts.editing.editAt(2, 1);
       editor().value = "=SUM(A1:A2)";
-      press(editor(), "Enter");
+      press("Enter");
       check("a typed formula is refused", refusals.length === 1 && refusals[0] === "formulaInput 1006 at 2,1");
       check("and the editor stays open", editor() !== null && editor().value === "=SUM(A1:A2)");
-      press(editor(), "Escape");
+      press("Escape");
       check("the cell was not written", cell(2, 1).textContent === "" && ops().length === 1);
 
-      refusals = [];
+      refusals.length = 0;
       check("a formula cell cannot be edited", odrFrontend.home.parts.editing.editAt(1, 2) === false && editor() === null);
       check("and says why", refusals.length === 1 && refusals[0] === "formula 1002 at 1,2");
       check("the cell is outlined for the tap it answers", cell(1, 2).classList.contains("odr-sheet-refused"));
@@ -223,7 +140,7 @@
 
       odrFrontend.home.parts.editing.editAt(2, 2);
       editor().value = "plain";
-      press(editor(), "Enter");
+      press("Enter");
       check(
         "the run a write goes through keeps its style",
         cell(2, 2).textContent === "plain" &&
@@ -231,14 +148,14 @@
       );
 
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
-      press(document.body, "ArrowRight");
+      press("ArrowRight");
       check("an arrow moves the pin", odr.sheet.pinned().column === 1 && odr.sheet.pinned().row === 1);
-      press(document.body, "x");
+      press("x");
       check("a printable key opens the editor on what it typed", editor() !== null && editor().value === "x");
-      press(editor(), "Escape");
+      press("Escape");
 
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
-      press(document.body, "Delete");
+      press("Delete");
       check("delete clears the cell", cell(0, 1).textContent === "");
       check(
         "as an op stating nothing",
@@ -249,13 +166,13 @@
       check("a string starts out cut where its neighbour ends", inset(spilling) === -80);
       odrFrontend.home.parts.editing.editAt(1, 0);
       editor().value = "stop it";
-      press(editor(), "Enter");
+      press("Enter");
       check(
         "filling that neighbour cuts it at its own edge",
         spilling.style.overflow === "hidden" && spilling.style.clipPath === "none"
       );
       odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
-      press(document.body, "Delete");
+      press("Delete");
       check(
         "emptying it lets the string run up to the next cell showing something",
         spilling.style.overflow === "visible" &&
@@ -271,10 +188,10 @@
       // zoom is not.
       document.body.style.zoom = "0.5";
       odrFrontend.home.parts.sheets.current().pin({ column: 2, row: 0 });
-      press(document.body, "Delete");
+      press("Delete");
       odrFrontend.home.parts.editing.editAt(2, 0);
       editor().value = "stop";
-      press(editor(), "Enter");
+      press("Enter");
       check(
         "the cut is measured in layout pixels under a body zoom",
         Math.round(inset(spilling)) ===
@@ -295,13 +212,10 @@
 
       // The log a host reads: the change event, undo and redo, and the reset a
       // save leaves behind.
-      var changes = [];
       function last() {
         return changes[changes.length - 1];
       }
-      odr.onEditChange = function (event) {
-        changes.push(event);
-      };
+      var changes = recorded("onEditChange");
       odr.editing.enable();
       odr.editing.committed();
       check(
@@ -311,7 +225,7 @@
 
       odrFrontend.home.parts.editing.editAt(3, 0);
       editor().value = "one";
-      press(editor(), "Enter");
+      press("Enter");
       check(
         "a commit reports the log",
         last().dirty === true &&
@@ -322,7 +236,7 @@
 
       odrFrontend.home.parts.editing.editAt(3, 0);
       editor().value = "two";
-      press(editor(), "Enter");
+      press("Enter");
       check(
         "a second write into the same cell is still one op",
         ops().length === 1 && ops()[0].value.text === "two"
@@ -338,25 +252,25 @@
       check("there is nothing further to take back", odr.editing.undo() === false);
 
       check("redo puts it back", odr.editing.redo() === true && cell(3, 0).textContent === "one");
-      press(document.body, "z", { ctrl: true });
+      press("z", { ctrlKey: true });
       check("ctrl+z is undo", cell(3, 0).textContent === "");
-      press(document.body, "z", { ctrl: true, shift: true });
+      press("z", { ctrlKey: true, shiftKey: true });
       check("ctrl+shift+z is redo", cell(3, 0).textContent === "one");
 
       var box = document.body.appendChild(document.createElement("input"));
-      press(box, "z", { ctrl: true });
+      press("z", { ctrlKey: true }, box);
       check("a chord in another input is that input's", cell(3, 0).textContent === "one");
       box.remove();
 
       // What an edit leaves stale: the cells reading it, and those reading them.
       odr.editing.committed();
-      staleEvents = [];
+      staleEvents.length = 0;
       check("a formula cell hands out its expression", odrFrontend.home.parts.sheets.current().formulaAt(1, 2) === "of:=SUM([.A1:.A2])");
       check("and a cell holding none hands out nothing", odrFrontend.home.parts.sheets.current().formulaAt(0, 0) === null);
 
       odrFrontend.home.parts.editing.editAt(0, 1);
       editor().value = "99";
-      press(editor(), "Enter");
+      press("Enter");
       check("writing an input marks the formula reading it", staleNow() === "1,2 1,4");
       check(
         "and the host is told, once",
@@ -369,7 +283,7 @@
 
       odrFrontend.home.parts.editing.editAt(3, 4);
       editor().value = "nothing reads this";
-      press(editor(), "Enter");
+      press("Enter");
       check("a write nothing reads leaves the set as it was", staleNow() === "1,2 1,4");
       check("so the host hears nothing further", staleEvents.length === 1);
 
@@ -449,7 +363,7 @@
 
       odrFrontend.home.parts.editing.editAt(3, 0);
       editor().value = "one";
-      press(editor(), "Enter");
+      press("Enter");
       odr.editing.committed();
       check(
         "a save clears both stacks",
@@ -477,7 +391,7 @@
       check("a fine pointer selects a cell rather than opening it", editor() === null);
       doubleClick(cell(0, 0));
       check("and opens it on the double click", editor() !== null);
-      press(editor(), "Escape");
+      press("Escape");
 
       pointer("coarse");
       click(cell(0, 0));
@@ -485,7 +399,7 @@
         "a coarse pointer opens it on one click",
         editor() !== null && editor().value === "a string that runs on"
       );
-      press(editor(), "Escape");
+      press("Escape");
 
       check("the locked cell is the one this uses", odrFrontend.home.parts.editing.lockAt(1, 2) === "formula");
       click(cell(1, 2));

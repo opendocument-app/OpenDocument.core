@@ -84,7 +84,7 @@
         })
         .then(function (text) {
           check("from the pinned cell", text === "r2", text);
-          return host.frames();
+          return frames();
         })
         .then(function () {
           var cell = odr.sheet.cellAt(1, 1).getBoundingClientRect();
@@ -96,7 +96,7 @@
           );
           check("and its text highlighted", host.highlight("odr-read-block") === "r2", host.highlight("odr-read-block"));
           odr.readAloud.stop();
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check("stop takes the outline", box() === null);
@@ -121,7 +121,7 @@
           odr.readAloud.stop();
           document.body.style.width = "4000px";
           window.scrollTo(1500, 0);
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check("the cells are scrolled out sideways", odr.sheet.cellAt(2, 0).getBoundingClientRect().right < 0);

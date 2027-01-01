@@ -20,11 +20,6 @@
       function page(i) {
         return peers[i].contentWindow;
       }
-      function settled() {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, 0);
-        });
-      }
       /// Until @p frame's page ran its script: an iframe is `about:blank`,
       /// and complete, before it navigates.
       function loaded(frame) {
@@ -153,7 +148,7 @@
         } else {
           window.erase(id, 1 + pick(length));
         }
-        return settled();
+        return wait();
       }
 
       function drain() {
@@ -168,7 +163,7 @@
             busy = true;
           }
         }
-        return settled().then(function () {
+        return wait().then(function () {
           return busy ? drain() : undefined;
         });
       }
@@ -211,7 +206,7 @@
             return page(i).odrFrontend.home.parts.editing.module();
           }));
         })
-        .then(settled)
+        .then(wait)
         .then(function () {
           note("random edits, crossing in random order");
           var steps = [];
@@ -229,7 +224,7 @@
               } else if (inbox[i].length > 0) {
                 down(i);
               }
-              return settled();
+              return wait();
             });
           }, Promise.resolve());
         })
@@ -248,11 +243,11 @@
 
           note("a refusal after another participant's edit");
           page(0).type(11, page(0).run(11).textContent.length, "X");
-          return settled();
+          return wait();
         })
         .then(function () {
           page(1).type(11, 0, "Q");
-          return settled();
+          return wait();
         })
         .then(function () {
           up(1);
@@ -274,7 +269,7 @@
 
           note("a conflict the page finds");
           page(0).type(21, 0, "Z");
-          return settled();
+          return wait();
         })
         .then(function () {
           process({ base: accepted.length, ops: [{ op: "removeElement", id: 21 }] }, -1);
@@ -298,7 +293,7 @@
         .then(function () {
           converged("and both pages agree again");
           page(0).type(11, 0, "!");
-          return settled().then(drain);
+          return wait().then(drain);
         })
         .then(function () {
           converged("editing goes on");

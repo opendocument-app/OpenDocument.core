@@ -20,24 +20,18 @@
     <script>
       // a text, then a slide with a text box; the ids are of each document
       function text(name) {
-        var root = rootOf(
-          '<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">' + name + "</x-s><wbr></x-p></div>" +
+        return editable(rootOf(
+          textMarkup(name) +
             '<div class="odr-pages"><div class="odr-page-outer" style="position:relative;width:14cm;height:6cm;" data-odr-page="11">' +
             '<div class="odr-text-frame" style="position:absolute;left:2cm;top:1cm;width:8cm;height:3cm;" data-odr-id="12">' +
             '<x-p style="display:block;" data-odr-id="13"><x-s data-odr-id="14">box</x-s><wbr></x-p></div></div></div>',
-        );
-        root.setAttribute("data-odr-editable", "true");
-        root.setAttribute("data-odr-keyboard", "navigation shortcuts");
-        return root;
+        ));
       }
       function select(node, from, to) {
         window.getSelection().setBaseAndExtent(node, from, node, to === undefined ? from : to);
       }
       function run(root) {
         return root.querySelector('[data-odr-id="3"]');
-      }
-      function type(root, text) {
-        root.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true }));
       }
       function ops(api) {
         return JSON.parse(api.generateDiff()).ops;
@@ -89,7 +83,7 @@
             check("marks the empty box", frame.classList.contains("odr-text-frame-empty"));
             select(frame.querySelector("x-p"), 0);
             await wait(20);
-            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+            press("Escape");
             await wait(20);
             var handle = root.querySelector('[data-odr-handle="se"]');
             check("draws the handles", handle !== null);

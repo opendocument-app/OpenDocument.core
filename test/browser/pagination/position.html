@@ -2,26 +2,11 @@
 <meta charset="utf-8" />
 <title>Reading position checks</title>
 <pre id="results">Running…</pre>
+<script src="results.js"></script>
 <script>
   // The reading position of `docs/design/reading-position.md`, taken in one
   // layout of a text and gone to in another, each in a frame of its own.
   (async function () {
-    var lines = [],
-      failures = 0;
-    function check(ok, message, value) {
-      lines.push(
-        (ok ? "PASS " : "FAIL ") +
-          message +
-          (ok || value === undefined ? "" : ": " + JSON.stringify(value)),
-      );
-      if (!ok) ++failures;
-      document.getElementById("results").textContent = lines.join("\n");
-    }
-    function delay(ms) {
-      return new Promise(function (resolve) {
-        setTimeout(resolve, ms);
-      });
-    }
     var picture =
       "data:image/svg+xml," +
       encodeURIComponent(
@@ -459,8 +444,8 @@
       await delay(1500);
       check(ended === true, "no limit is none", ended);
     } catch (error) {
-      check(false, "harness: " + error.message);
+      check(false, error.stack);
     }
-    document.body.setAttribute("data-test-result", failures ? "fail" : "pass");
+    finish();
   })();
 </script>

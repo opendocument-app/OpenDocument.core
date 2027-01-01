@@ -1,4 +1,5 @@
-// The report the check pages print, and the summary line to read at a glance.
+// The report the check pages print, and the summary line to read at a glance,
+// with what a page of any kind needs to drive an editor and wait for it.
 (function () {
   "use strict";
 
@@ -80,5 +81,86 @@
       new MouseEvent("dblclick", { bubbles: true, detail: 2 }),
     );
     document.body.offsetHeight;
+  };
+
+  /// A key as the browser sends it: to what holds the focus. @p more are
+  /// fields of the event. Returns whether the page kept it from the browser.
+  window.press = function (key, more, target) {
+    return !(target || document.activeElement || document.body).dispatchEvent(
+      new KeyboardEvent(
+        "keydown",
+        Object.assign({ key: key, bubbles: true, cancelable: true }, more),
+      ),
+    );
+  };
+
+  window.wait = function (ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, ms || 0);
+    });
+  };
+
+  /// After the frames an update and a redraw wait for.
+  window.frames = function () {
+    return new Promise(function (resolve) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          setTimeout(resolve, 0);
+        });
+      });
+    });
+  };
+
+  /// Resolves with `condition()` once it holds, or after a few seconds.
+  window.until = function (condition) {
+    return new Promise(function (resolve) {
+      var tries = 0;
+      (function poll() {
+        var value = condition();
+        if (value || ++tries > 250) {
+          resolve(value);
+        } else {
+          setTimeout(poll, 20);
+        }
+      })();
+    });
+  };
+
+  window.same = function (a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+  };
+
+  /// Whether two lists of lengths are the same but for rounding.
+  window.near = function (actual, expected) {
+    return (
+      actual.length === expected.length &&
+      actual.every(function (value, i) {
+        return Math.abs(value - expected[i]) < 0.6;
+      })
+    );
+  };
+
+  /// The operations in the log.
+  window.ops = function () {
+    return JSON.parse(odr.editing.getOperations()).ops;
+  };
+
+  /// The list of what the page tells the callback @p name, each as @p say
+  /// puts it.
+  window.recorded = function (name, say) {
+    var list = [];
+    odr[name] = function (detail) {
+      list.push(say ? say(detail) : detail);
+    };
+    return list;
+  };
+
+  /// Another participant as the page knows it, or null.
+  window.peer = function (client) {
+    return (
+      odr.editing.peers().filter(function (each) {
+        return each.client === client;
+      })[0] || null
+    );
   };
 })();

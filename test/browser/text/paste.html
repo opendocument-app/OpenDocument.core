@@ -35,11 +35,11 @@
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
       const flow = document.getElementById("flow");
       const pages = document.getElementById("pages");
-      let refusals = [];
-      odr.onEditRefused = (event) => refusals.push(event.reason);
+      var refusals = recorded("onEditRefused", (event) => event.reason);
 
       function reset(withSlide) {
         odr.editing.disable();
@@ -47,10 +47,8 @@
         pages.innerHTML = withSlide ? slide : "";
         odr.editing.committed();
         odr.editing.enable();
-        refusals = [];
+        refusals.length = 0;
       }
-      const byId = (id) => document.querySelector(`[data-odr-id="${id}"]`);
-      const ops = () => JSON.parse(odr.editing.getOperations()).ops;
       function put(id, offset, end) {
         const element = byId(id);
         const node = element.firstChild;
