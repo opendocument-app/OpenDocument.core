@@ -19,7 +19,7 @@ function fixture({ enabled = true, fit = "auto", width = "", pin = "" } = {}) {
     </style><body><div data-odr-pagination="${enabled}" data-odr-page-fit="${fit}" data-odr-page-fit-width="${width}" data-odr-page-animation="false">
       <div class="odr-pagination-original"><div class="odr-text-flow" id="source"><x-p>First paragraph</x-p><x-p>Second paragraph</x-p></div></div>
       ${template("root", 560)}${template("wide-first", 800)}${template("wide", 800)}
-    </div>${["base.js", "document-view.js", "pagination.js", "viewport.js"]
+    </div>${["base.js", "fragments.js", "pagination.js", "viewport.js"]
       .map((name) => `<script>${read(name)}</script>`)
       .join("")}`;
 }
@@ -61,7 +61,7 @@ run(
         const wide = document.createElement("x-p");
         wide.setAttribute("data-odr-master-page", "wide");
         wide.textContent = "Wider layout";
-        odrFrontend.home.parts.documentView.source
+        odrFrontend.home.parts.fragments.source
           .querySelector(".odr-text-flow")
           .appendChild(wide);
         odr.pagination.refresh();

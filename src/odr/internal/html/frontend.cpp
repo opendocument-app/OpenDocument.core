@@ -90,9 +90,9 @@ constexpr Asset search_css_asset{HtmlResourceType::css, "text/css",
 constexpr Asset search_dark_css_asset{HtmlResourceType::css, "text/css",
                                       "search-dark.css",
                                       frontend_assets::search_dark_css};
-constexpr Asset document_view_js_asset{HtmlResourceType::js, "text/javascript",
-                                       "document-view.js",
-                                       frontend_assets::document_view_js};
+constexpr Asset fragments_js_asset{HtmlResourceType::js, "text/javascript",
+                                   "fragments.js",
+                                   frontend_assets::fragments_js};
 constexpr Asset pagination_js_asset{HtmlResourceType::js, "text/javascript",
                                     "pagination.js",
                                     frontend_assets::pagination_js};
@@ -141,22 +141,23 @@ constexpr Asset page_js_asset{HtmlResourceType::js, "text/javascript",
                               "odr-page.js", frontend_assets::odr_page_js};
 /// Every input is applied to the line `<div>`s by hand, so the line numbers
 /// stay in step and undo/redo replay changes instead of the browser's history.
-constexpr Asset text_js_asset{HtmlResourceType::js, "text/javascript",
-                              "text.js", frontend_assets::text_js};
+constexpr Asset plain_text_js_asset{HtmlResourceType::js, "text/javascript",
+                                    "plain-text.js",
+                                    frontend_assets::plain_text_js};
 /// The zoom api, and the fit where the css could not state it.
 constexpr Asset viewport_js_asset{HtmlResourceType::js, "text/javascript",
                                   "viewport.js", frontend_assets::viewport_js};
 /// The annotation overlays, and what `setOptions` writes into css.
-constexpr Asset pdf_annotation_css_asset{HtmlResourceType::css, "text/css",
-                                         "pdf-annotation.css",
-                                         frontend_assets::pdf_annotation_css};
+constexpr Asset pdf_editor_css_asset{HtmlResourceType::css, "text/css",
+                                     "pdf-editor.css",
+                                     frontend_assets::pdf_editor_css};
 /// `odr.annotation`: the pending markup a viewer draws, and the payload
 /// `PdfFile::annotate` takes. Geometry is kept in page-box points and mapped
 /// to pdf user space only on the way out, through the `data-odr-space` each
 /// page carries.
-constexpr Asset pdf_annotation_js_asset{HtmlResourceType::js, "text/javascript",
-                                        "pdf-annotation.js",
-                                        frontend_assets::pdf_annotation_js};
+constexpr Asset pdf_editor_js_asset{HtmlResourceType::js, "text/javascript",
+                                    "pdf-editor.js",
+                                    frontend_assets::pdf_editor_js};
 /// Sends the `odr.on*` callbacks to `HtmlConfig::host_message_handler`, and
 /// takes calls from `HtmlConfig::host_origin`.
 constexpr Asset host_bridge_js_asset{HtmlResourceType::js, "text/javascript",
@@ -445,8 +446,8 @@ void html::write_editing_script(const WritingState &state) {
   write_script(editing_js_asset, state);
 }
 
-void html::write_document_view_script(const WritingState &state) {
-  write_script(document_view_js_asset, state);
+void html::write_fragments_script(const WritingState &state) {
+  write_script(fragments_js_asset, state);
 }
 
 void html::write_pagination_script(const WritingState &state) {
@@ -494,15 +495,15 @@ void html::write_page_script(const WritingState &state) {
 }
 
 void html::write_text_script(const WritingState &state) {
-  write_script(text_js_asset, state);
+  write_script(plain_text_js_asset, state);
 }
 
 void html::write_pdf_annotation_style(const WritingState &state) {
-  write_style(pdf_annotation_css_asset, state);
+  write_style(pdf_editor_css_asset, state);
 }
 
 void html::write_pdf_annotation_script(const WritingState &state) {
-  write_script(pdf_annotation_js_asset, state);
+  write_script(pdf_editor_js_asset, state);
 }
 
 void html::write_viewport_script(const WritingState &state) {
@@ -547,7 +548,7 @@ HtmlResources html::locate_document_resources(const HtmlConfig &config,
   }
   assets.push_back(editing_js_asset);
   if (type == DocumentType::text) {
-    assets.insert(assets.end(), {document_view_js_asset, pagination_js_asset,
+    assets.insert(assets.end(), {fragments_js_asset, pagination_js_asset,
                                  text_scale_js_asset});
   }
   if (type == DocumentType::spreadsheet) {
@@ -583,7 +584,7 @@ HtmlResources html::locate_filesystem_resources(const HtmlConfig &config) {
 HtmlResources html::locate_text_resources(const HtmlConfig &config) {
   std::vector<Asset> assets{text_css_asset,   search_css_asset,
                             search_js_asset,  read_aloud_js_asset,
-                            editing_js_asset, text_js_asset};
+                            editing_js_asset, plain_text_js_asset};
   static constexpr std::array dark{text_dark_css_asset, search_dark_css_asset};
   if (config.editable && config.collaborative_editing &&
       carries_page_module()) {
@@ -612,9 +613,9 @@ HtmlResources html::locate_viewport_resources(const HtmlConfig &config) {
 }
 
 HtmlResources html::locate_pdf_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{
-      search_css_asset,         search_js_asset,   read_aloud_js_asset,
-      pdf_annotation_css_asset, viewport_js_asset, pdf_annotation_js_asset};
+  static constexpr std::array assets{search_css_asset,    search_js_asset,
+                                     read_aloud_js_asset, pdf_editor_css_asset,
+                                     viewport_js_asset,   pdf_editor_js_asset};
   HtmlResources resources = locate_all(assets, config);
   locate_host_bridge(config, resources);
   return resources;

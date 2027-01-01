@@ -1,13 +1,13 @@
 # source/view editing checks
 
-The text editor through `document-view.js` with a projection connected, which
+The text editor through `fragments.js` with a projection connected, which
 the text checks never do. This is a script, not a page: native typing and IME
 composition need trusted input, which only a browser driver can send
 (`Input.imeSetComposition` over CDP).
 
 ```bash
-test/browser/document-view/serve
-node test/browser/document-view/check.cjs
+test/browser/fragments/serve
+node test/browser/fragments/check.cjs
 ```
 
 `BROWSER=firefox` runs every check but composition (see

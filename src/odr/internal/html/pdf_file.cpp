@@ -1062,7 +1062,7 @@ std::string wrap_effects(std::string fragment, const double alpha,
   return std::move(g).str();
 }
 
-/// Names a saved mark for `pdf-annotation.js`: its object, and what it is, in
+/// Names a saved mark for `pdf-editor.js`: its object, and what it is, in
 /// page-box points, as the script holds a pending one.
 std::string mark_attributes(const pdf::AnnotationMark &annotation_mark,
                             const pdf::ObjectReference &reference,

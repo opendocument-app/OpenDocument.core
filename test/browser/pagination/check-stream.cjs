@@ -14,7 +14,7 @@ run(async ({ page }) => {
     .frames()
     .find((frame) => frame.url().includes("demo-document"));
   await doc.waitForFunction(
-    () => window.odr && odrFrontend.home.parts.documentView,
+    () => window.odr && odrFrontend.home.parts.fragments,
   );
   await doc.evaluate(() => {
     window.streamed = [];
@@ -41,11 +41,11 @@ run(async ({ page }) => {
   const caretAt = (paragraph, offset) =>
     doc.evaluate(
       ([paragraph, offset]) => {
-        const run = odrFrontend.home.parts.documentView.source
+        const run = odrFrontend.home.parts.fragments.source
           .querySelectorAll("x-p")
           [paragraph].querySelector("x-s[data-odr-id]");
         document.body.focus();
-        odrFrontend.home.parts.documentView.restore({
+        odrFrontend.home.parts.fragments.restore({
           anchor: { element: run, offset },
           focus: { element: run, offset },
         });
@@ -67,10 +67,10 @@ run(async ({ page }) => {
   await page.keyboard.press("Backspace");
   await settle();
   await doc.evaluate(() => {
-    const run = odrFrontend.home.parts.documentView.source
+    const run = odrFrontend.home.parts.fragments.source
       .querySelectorAll("x-p")[0]
       .querySelector("x-s[data-odr-id]");
-    odrFrontend.home.parts.documentView.restore({
+    odrFrontend.home.parts.fragments.restore({
       anchor: { element: run, offset: 0 },
       focus: { element: run, offset: 1 },
     });
@@ -89,7 +89,7 @@ run(async ({ page }) => {
 
   // another participant's transaction, pushed while nothing is unanswered
   const pushed = await doc.evaluate(() => {
-    const run = odrFrontend.home.parts.documentView.source.querySelector(
+    const run = odrFrontend.home.parts.fragments.source.querySelector(
       "x-p x-s[data-odr-id]",
     );
     const name = run.getAttribute("data-odr-id");
@@ -124,10 +124,10 @@ run(async ({ page }) => {
     transactions: window.streamed,
     revision: odr.editing.revision(),
     paragraphs: Array.from(
-      odrFrontend.home.parts.documentView.source.querySelectorAll("x-p"),
+      odrFrontend.home.parts.fragments.source.querySelectorAll("x-p"),
     ).map((p) => p.textContent),
     runs: Array.from(
-      odrFrontend.home.parts.documentView.source.querySelectorAll(
+      odrFrontend.home.parts.fragments.source.querySelectorAll(
         "x-s[data-odr-id]",
       ),
     ).map((run) => ({

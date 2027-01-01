@@ -178,7 +178,7 @@ async function checkPlace(page, cdp, paginated, place) {
     await page.evaluate(
       ([html, paginated]) => {
         const flow = paginated
-          ? odrFrontend.home.parts.documentView.source.querySelector(
+          ? odrFrontend.home.parts.fragments.source.querySelector(
               ".odr-text-flow",
             )
           : document.getElementById("flow");

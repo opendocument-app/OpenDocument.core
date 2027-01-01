@@ -274,11 +274,11 @@ export class Model extends Part<DocumentEditor> {
   /// What holds the document's elements: the page, or the source a view
   /// projects.
   modelRoot() {
-    return this.viewAdapter() ? this.parts.documentView!.source : this.root;
+    return this.viewAdapter() ? this.parts.fragments!.source : this.root;
   }
 
   viewAdapter() {
-    return this.parts.documentView?.active() ? this.parts.documentView : null;
+    return this.parts.fragments?.active() ? this.parts.fragments : null;
   }
 
   /// The page the selection starts in, or null.

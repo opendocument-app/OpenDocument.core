@@ -65,7 +65,7 @@ export class Painting extends Part<ReadAloud> {
   /// Where the pages a paginated view projects show a point of its source,
   /// null where they do not yet.
   private shown(node: Node, offset: number): Boundary | null {
-    const view = this.parts.documentView;
+    const view = this.parts.fragments;
     if (view === undefined || !view.active() || !view.source.contains(node)) {
       return [node, offset];
     }

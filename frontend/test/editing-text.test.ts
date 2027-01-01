@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { characterOffset, textDifference } from "../src/editing/text.ts";
-import { offsetBefore, shiftedBy } from "../src/text/ops.ts";
+import { offsetBefore, shiftedBy } from "../src/plain-text/ops.ts";
 
 test("a repeated character is put in once", () => {
   assert.deepEqual(textDifference("aa", "aaa"), {

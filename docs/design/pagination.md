@@ -1,7 +1,7 @@
 # Text pagination and the reading view
 
 Status: built. `pagination.js` lays a text document out as pages in the
-browser, projecting the source through `document-view.js`; slides, sheets and
+browser, projecting the source through `fragments.js`; slides, sheets and
 pdf pages have physical boundaries already. The editor and the viewport stay
 separate scripts.
 

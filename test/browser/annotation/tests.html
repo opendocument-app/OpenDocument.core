@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8" />
 <title>pdf annotation checks</title>
-<link rel="stylesheet" href="pdf-annotation.css" />
+<link rel="stylesheet" href="pdf-editor.css" />
 <style>
   body {
     margin: 0;
@@ -99,7 +99,7 @@
 <!-- as in WebKit, which has no `text-justify` -->
 <script>CSS.supports = () => false;</script>
 <script src="base.js"></script>
-<script src="pdf-annotation.js"></script>
+<script src="pdf-editor.js"></script>
 <script>
   function near(a, b, tolerance) {
     return Math.abs(a - b) <= (tolerance === undefined ? 0.75 : tolerance);
