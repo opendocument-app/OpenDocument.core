@@ -79,7 +79,7 @@ export function pointIn(place: Pick<RunPlace, "run" | "offset">): Boundary {
 /// The offset into @p run's text that (@p container, @p offset) names. The
 /// browser counts characters inside a text node and children inside an
 /// element, either of which may sit under a nested wrapper.
-function offsetInRun(run: Element, container: Node, offset: number) {
+export function offsetInRun(run: Element, container: Node, offset: number) {
   let counted = 0;
   if (container.nodeType === 1) {
     let child = container.firstChild;

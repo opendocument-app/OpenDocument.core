@@ -24,6 +24,7 @@
     <div id="out" contenteditable="false"><div id="report"></div></div>
     <script src="error-codes.js"></script>
     <script src="base.js"></script>
+    <script src="search.js"></script>
     <script src="editing.js"></script>
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
@@ -217,7 +218,16 @@
             window.getSelection().anchorNode === run(11).firstChild && window.getSelection().anchorOffset === 7,
             [window.getSelection().anchorNode.nodeName, window.getSelection().anchorOffset]
           );
+          odr.search("ello");
+          select(run(11).querySelector("mark").firstChild, 1, run(11).querySelector("mark").nextSibling, 2);
           odr.editing.receive({ type: "transaction", revision: 17, ops: [{ op: "deleteText", id: 11, offset: 1, text: "__" }] });
+          check(
+            "and a selection in text a search marked",
+            run(11).querySelector("mark") === null &&
+              window.getSelection().toString() === "lloXY" &&
+              window.getSelection().anchorOffset === 2,
+            [window.getSelection().toString(), window.getSelection().anchorOffset]
+          );
           odr.editing.receive({ type: "transaction", revision: 18, ops: [{ op: "removeElement", id: "9:1" }] });
           check("a removal is shown", texts() === "helloXYworld!|", texts());
           odr.editing.receive({ type: "transaction", revision: 19, ops: [{ op: "restoreElement", id: "9:1" }] });
