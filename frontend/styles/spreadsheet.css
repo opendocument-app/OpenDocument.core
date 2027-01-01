@@ -414,7 +414,8 @@
     --odr-sheet-refused: transparent !important;
     --odr-sheet-stale: transparent !important;
     background: none;
-    .odr-sheet-editor {
+    .odr-sheet-editor,
+    .odr-sheet-waiting {
       display: none;
     }
     .odr-sheet-head {
