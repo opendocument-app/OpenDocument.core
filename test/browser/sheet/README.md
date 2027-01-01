@@ -91,12 +91,13 @@ A page holds one `.odr-sheet`, except `sheets.html`, which holds two.
   cell that open on their value and write nothing when committed unchanged.
 - `rows.html`: inserted and deleted rows. The labels below move, a new row
   is plain, an undo puts a row back with what it held, and writes on either
-  side of a row op stay apart in the log. An edge inside a merge refuses.
+  side of a row op stay apart in the log. A merge grows and shrinks with an
+  edit inside it, and a delete of its first row alone refuses.
   The stale marks follow the formula cells as the rows move them, a save
   takes the moves in, and the chords act on a header selection only.
 - `columns.html`: the same for inserted and deleted columns: the headers
-  are lettered again, a new column states no width, and a `colspan` an edge
-  falls inside refuses.
+  are lettered again, a new column states no width, and a `colspan` grows
+  and shrinks as a `rowspan` does.
 - `formulas.html`: the live results of the evaluator in the page. An edit
   computes the formula cells that read it, in the format of each cell. A
   date, a boolean and an error take their type, and a formula without an

@@ -56,6 +56,7 @@ export class SheetView {
     const columnEdits = new ColumnEdits(
       markup,
       cells,
+      bounds,
       raised,
       grid,
       selection,
@@ -92,8 +93,6 @@ export class SheetView {
       selectedRows: () => selection.selectedRows(),
       rowBeside: (row, by) => cells.rowBeside(row, by),
       insertRows: (row, count, after) => rowEdits.insertRows(row, count, after),
-      deleteRows: (row, count) => rowEdits.deleteRows(row, count),
-      restoreRows: (row, rows, after) => rowEdits.restoreRows(row, rows, after),
       deleteRuns: (runs) => rowEdits.deleteRuns(runs),
       restoreRuns: (runs, after) => rowEdits.restoreRuns(runs, after),
       insertColumns: (column, count, width) =>

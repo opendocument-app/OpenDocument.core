@@ -22,6 +22,12 @@ std::string abc() {
                         row(string_cell("c")));
 }
 
+/// The rows and columns @p cell spans, as `2x1`.
+std::string spanned(const SheetCell &cell) {
+  const TableDimensions span = cell.span();
+  return std::to_string(span.rows) + "x" + std::to_string(span.columns);
+}
+
 } // namespace
 
 TEST(OdfSheetRows, an_insert_moves_the_rows_below_down) {
@@ -187,14 +193,63 @@ TEST(OdfSheetRows, a_named_range_moves) {
             std::string::npos);
 }
 
-TEST(OdfSheetRows, an_edit_cutting_a_merge_refuses) {
+TEST(OdfSheetRows, a_merge_grows_and_shrinks_with_its_rows) {
+  const std::string merged =
+      R"(<table:table-cell table:number-columns-spanned="2")"
+      R"( table:number-rows-spanned="2"><text:p>m</text:p></table:table-cell>)"
+      R"(<table:covered-table-cell/>)";
+  const Document document = document_of(flat_spreadsheet(table(
+      "s",
+      row(string_cell("a") + merged + string_cell("x")) +
+          row(string_cell("b") +
+              R"(<table:covered-table-cell table:number-columns-repeated="2"/>)" +
+              string_cell("y")) +
+          row(string_cell("c")))));
+  const Sheet sheet = sheet_at(document, 0);
+
+  sheet.insert_rows(1, 2);
+  EXPECT_EQ(spanned(sheet.cell(1, 0)), "4x2");
+  const Document grown = document_of(saved(document));
+  EXPECT_EQ(spanned(sheet_at(grown, 0).cell(1, 0)), "4x2");
+  const std::string xml = saved(document);
+  EXPECT_NE(
+      xml.find(
+          R"(<table:table-row table:number-rows-repeated="2"><table:table-cell/>)"
+          R"(<table:covered-table-cell table:number-columns-repeated="2"/>)"
+          R"(<table:table-cell /></table:table-row>)"),
+      std::string::npos)
+      << xml;
+  EXPECT_EQ(text_at(sheet_at(grown, 0), 3, 3), "y");
+
+  // the last rows of it and one below
+  sheet.delete_rows(2, 3);
+  EXPECT_EQ(spanned(sheet.cell(1, 0)), "2x2");
+  EXPECT_EQ(text_at(sheet, 1, 0), "m");
+  EXPECT_EQ(sheet.dimensions().rows, 2);
+  sheet.delete_rows(1, 1);
+  EXPECT_EQ(spanned(sheet.cell(1, 0)), "1x2");
+}
+
+TEST(OdfSheetRows, a_merge_ending_the_sheet_keeps_its_rows) {
+  const Document document = document_of(flat_spreadsheet(
+      table("s", row(R"(<table:table-cell table:number-rows-spanned="2"/>)") +
+                     row("<table:covered-table-cell/>"))));
+  const Sheet sheet = sheet_at(document, 0);
+
+  sheet.insert_rows(0, 1);
+  EXPECT_EQ(sheet.dimensions().rows, 3);
+  EXPECT_EQ(spanned(sheet.cell(0, 1)), "2x1");
+  sheet.insert_rows(2, 1);
+  EXPECT_EQ(sheet.dimensions().rows, 4);
+  EXPECT_EQ(spanned(sheet.cell(0, 1)), "3x1");
+}
+
+TEST(OdfSheetRows, a_delete_taking_the_start_of_a_merge_refuses) {
   const Document document = document_of(flat_spreadsheet(table(
       "s", row(R"(<table:table-cell table:number-rows-spanned="2"/>)") +
                row("<table:covered-table-cell/>") + row(string_cell("c")))));
   const Sheet sheet = sheet_at(document, 0);
 
-  EXPECT_THROW(sheet.insert_rows(1, 1), UnsupportedOperation);
-  EXPECT_THROW(sheet.delete_rows(1, 1), UnsupportedOperation);
   EXPECT_THROW(sheet.delete_rows(0, 1), UnsupportedOperation);
   EXPECT_EQ(text_at(sheet, 0, 2), "c");
 

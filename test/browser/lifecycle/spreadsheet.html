@@ -70,7 +70,7 @@
         grown.children[1].setAttribute("data-odr-cut", "5,3");
         context = create(grown);
         context.parts.sheets.all[0].insertRows(3, 1);
-        context.parts.sheets.all[1].deleteRows(0, 1);
+        context.parts.sheets.all[1].deleteRuns([{ index: 0, count: 1 }]);
         context.parts.sheets.all[1].insertColumns(0, 1);
         context.destroy();
         var stated = grown.children[1].getAttribute("data-odr-cut");

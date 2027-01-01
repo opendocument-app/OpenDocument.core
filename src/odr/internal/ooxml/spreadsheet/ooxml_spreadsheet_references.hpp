@@ -71,6 +71,15 @@ void move_chart(pugi::xml_node chart, const formula::SheetEdit &edit);
 /// of it.
 [[nodiscard]] bool cuts(const std::string &ref, const formula::SheetEdit &edit);
 
+/// Whether the edit cannot go through the merge @p ref: a delete of its first
+/// row or column and not all of it, or an insert growing it past @p limit.
+[[nodiscard]] bool breaks_merge(const std::string &ref,
+                                const formula::SheetEdit &edit,
+                                std::uint32_t limit);
+
+/// Whether @p ref names one cell, be it as a range.
+[[nodiscard]] bool is_single_cell(const std::string &ref);
+
 /// Whether the edit would change part of the place of @p pivot
 /// (`pivotTableDefinition`), or remove all of it, as Excel refuses to.
 [[nodiscard]] bool cuts_pivot(pugi::xml_node pivot,

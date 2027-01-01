@@ -1826,9 +1826,9 @@ public:
                          const std::uint32_t count) override {
     const pugi::xml_node sheet_node = get_node(element_id);
     const std::vector<Run> runs = row_runs(sheet_node);
-    if (merge_reaches_over(runs, row)) {
-      throw UnsupportedOperation();
-    }
+    const formula::SheetEdit edit{
+        .sheet = sheet_name(element_id), .index = row, .count = count};
+    const std::vector<Merge> merges = merges_across(runs, edit);
     const Run *trailing = !runs.empty() && row_states_nothing(runs.back().node)
                               ? &runs.back()
                               : nullptr;
@@ -1840,17 +1840,18 @@ public:
       throw UnsupportedOperation();
     }
 
-    const std::vector<SheetPosition> touched = move_references(
-        sheet_node.parent(),
-        {.sheet = sheet_name(element_id), .index = row, .count = count});
+    const std::vector<SheetPosition> touched =
+        move_references(sheet_node.parent(), edit);
 
+    resize_merges(merges, edit);
     if (row < stated_end) {
       const pugi::xml_node at = cut(row_runs(sheet_node), row, rows_repeated);
       const pugi::xml_node added =
           at.parent().insert_child_before("table:table-row", at);
       set_repeat(added, rows_repeated, count);
-      append_empty_cells(
-          added, m_registry->sheet_element_at(element_id).dimensions.columns);
+      append_cells_below(
+          added, merges,
+          m_registry->sheet_element_at(element_id).dimensions.columns);
       if (trailing != nullptr) {
         const std::uint32_t kept = trailing->end - trailing->begin;
         if (kept > count) {
@@ -1875,16 +1876,16 @@ public:
     const std::uint32_t end = static_cast<std::uint32_t>(
         std::min<std::uint64_t>(static_cast<std::uint64_t>(row) + count,
                                 std::numeric_limits<std::uint32_t>::max()));
-    if (merge_reaches_over(runs, row) || merge_reaches_over(runs, end)) {
-      throw UnsupportedOperation();
-    }
+    const formula::SheetEdit edit{.sheet = sheet_name(element_id),
+                                  .index = row,
+                                  .count = count,
+                                  .insert = false};
+    const std::vector<Merge> merges = merges_across(runs, edit);
 
     const std::vector<SheetPosition> touched =
-        move_references(sheet_node.parent(), {.sheet = sheet_name(element_id),
-                                              .index = row,
-                                              .count = count,
-                                              .insert = false});
+        move_references(sheet_node.parent(), edit);
 
+    resize_merges(merges, edit);
     if (const std::uint32_t rows_end = runs.empty() ? 0 : runs.back().end;
         row < rows_end) {
       // the far end first: the cut at `row` then reads the runs as they are
@@ -1916,13 +1917,14 @@ public:
                             const std::uint32_t count) override {
     const pugi::xml_node sheet_node = get_node(element_id);
     const std::vector<Run> rows = row_runs(sheet_node);
+    const formula::SheetEdit edit{.sheet = sheet_name(element_id),
+                                  .axis = formula::Axis::column,
+                                  .index = column,
+                                  .count = count};
+    const std::vector<Merge> merges = merges_across(rows, edit);
     std::uint32_t stated_end = 0;
     for (const Run &row : rows) {
-      const std::vector<Run> cells = cell_runs(row.node);
-      if (span_reaches(cells, column)) {
-        throw UnsupportedOperation();
-      }
-      for (const Run &cell : cells) {
+      for (const Run &cell : cell_runs(row.node)) {
         if (!states_nothing(cell.node)) {
           stated_end = std::max(stated_end, cell.end);
         }
@@ -1934,13 +1936,16 @@ public:
     }
 
     const std::vector<SheetPosition> touched =
-        move_references(sheet_node.parent(), {.sheet = sheet_name(element_id),
-                                              .axis = formula::Axis::column,
-                                              .index = column,
-                                              .count = count});
+        move_references(sheet_node.parent(), edit);
 
+    resize_merges(merges, edit);
     for (const Run &row : rows) {
-      insert_run(cell_runs(row.node), "table:table-cell", column, count);
+      const bool covered = std::ranges::any_of(merges, [&](const Merge &merge) {
+        return merge.rows.begin < row.end && merge.rows.end > row.begin;
+      });
+      insert_run(cell_runs(row.node),
+                 covered ? "table:covered-table-cell" : "table:table-cell",
+                 column, count);
     }
     insert_run(column_runs(sheet_node), "table:table-column", column, count);
 
@@ -1958,20 +1963,17 @@ public:
     const std::uint32_t end = static_cast<std::uint32_t>(
         std::min<std::uint64_t>(std::uint64_t{column} + count,
                                 std::numeric_limits<std::uint32_t>::max()));
-    for (const Run &row : rows) {
-      const std::vector<Run> cells = cell_runs(row.node);
-      if (span_reaches(cells, column) || span_reaches(cells, end)) {
-        throw UnsupportedOperation();
-      }
-    }
+    const formula::SheetEdit edit{.sheet = sheet_name(element_id),
+                                  .axis = formula::Axis::column,
+                                  .index = column,
+                                  .count = count,
+                                  .insert = false};
+    const std::vector<Merge> merges = merges_across(rows, edit);
 
     const std::vector<SheetPosition> touched =
-        move_references(sheet_node.parent(), {.sheet = sheet_name(element_id),
-                                              .axis = formula::Axis::column,
-                                              .index = column,
-                                              .count = count,
-                                              .insert = false});
+        move_references(sheet_node.parent(), edit);
 
+    resize_merges(merges, edit);
     std::vector<Run> removed;
     for (const Run &row : rows) {
       const auto cells =
@@ -2042,18 +2044,6 @@ public:
       }
     }
     return result;
-  }
-
-  /// Whether a `table:number-columns-spanned` starting left of @p column
-  /// reaches it.
-  static bool span_reaches(const std::vector<Run> &cells,
-                           const std::uint32_t column) {
-    return std::ranges::any_of(cells, [&](const Run &cell) {
-      return cell.begin < column &&
-             cell.begin + cell.node.attribute("table:number-columns-spanned")
-                              .as_uint(1) >
-                 column;
-    });
   }
 
   /// Moves content and chart references; reads all affected parts before
@@ -2135,26 +2125,83 @@ public:
     return result;
   }
 
-  /// Whether a `table:number-rows-spanned` starting above @p row reaches it.
-  static bool merge_reaches_over(const std::vector<Run> &runs,
-                                 const std::uint32_t row) {
-    for (const Run &run : runs) {
-      if (run.begin >= row) {
-        break;
-      }
-      for (const pugi::xml_node cell : run.node.children("table:table-cell")) {
-        if (run.begin + cell.attribute("table:number-rows-spanned").as_uint(1) >
-            row) {
-          return true;
+  /// A merged cell, and the rows and columns it is over.
+  struct Merge final {
+    pugi::xml_node node;
+    Run rows;
+    Run columns;
+  };
+
+  /// The merged cells an edit of the rows or columns from @p at on goes
+  /// through, which grow or shrink with it.
+  /// @throws UnsupportedOperation where a delete takes the first row or column
+  /// of one and not all of it.
+  static std::vector<Merge> merges_across(const std::vector<Run> &rows,
+                                          const formula::SheetEdit &edit) {
+    const std::uint64_t end = std::uint64_t{edit.index} + edit.count;
+    std::vector<Merge> result;
+    for (const Run &row : rows) {
+      for (const Run &cell : cell_runs(row.node)) {
+        const Merge merge{
+            .node = cell.node,
+            .rows = {.begin = row.begin,
+                     .end = row.end - 1 + spanned_(cell.node, true)},
+            .columns = {.begin = cell.begin,
+                        .end = cell.end - 1 + spanned_(cell.node, false)}};
+        const bool along_rows = edit.axis == formula::Axis::row;
+        if (spanned_(cell.node, along_rows) <= 1) {
+          continue;
+        }
+        const Run &along = along_rows ? merge.rows : merge.columns;
+        if (along.begin < edit.index && along.end > edit.index) {
+          result.push_back(merge);
+        } else if (!edit.insert && along.begin >= edit.index &&
+                   along.begin < end && along.end > end) {
+          throw UnsupportedOperation();
         }
       }
     }
-    return false;
+    return result;
   }
 
-  /// Whether @p cell states no more than a style.
+  /// Grows or shrinks @p merges with @p edit.
+  static void resize_merges(const std::vector<Merge> &merges,
+                            const formula::SheetEdit &edit) {
+    const bool along_rows = edit.axis == formula::Axis::row;
+    for (const Merge &merge : merges) {
+      const std::uint32_t span = spanned_(merge.node, along_rows);
+      const std::uint32_t left =
+          (along_rows ? merge.rows : merge.columns).end - edit.index;
+      set_spanned_(merge.node, along_rows,
+                   edit.insert ? span + edit.count
+                               : span - std::min(left, edit.count));
+    }
+  }
+
+  /// Fills @p row with empty cells, covered ones below @p merges.
+  static void append_cells_below(pugi::xml_node row, std::vector<Merge> merges,
+                                 const std::uint32_t columns) {
+    std::ranges::sort(merges, {},
+                      [](const Merge &merge) { return merge.columns.begin; });
+    std::uint32_t column = 0;
+    for (const Merge &merge : merges) {
+      if (merge.columns.begin > column) {
+        append_empty_cells(row, merge.columns.begin - column);
+      }
+      set_repeat(row.append_child("table:covered-table-cell"), columns_repeated,
+                 merge.columns.end - merge.columns.begin);
+      column = merge.columns.end;
+    }
+    if (columns > column) {
+      append_empty_cells(row, columns - column);
+    }
+  }
+
+  /// Whether @p cell states no more than a style. A covered one belongs to a
+  /// merged cell.
   static bool states_nothing(const pugi::xml_node cell) {
-    return !cell.first_child() && !cell.attribute("office:value-type") &&
+    return std::string_view(cell.name()) != "table:covered-table-cell" &&
+           !cell.first_child() && !cell.attribute("office:value-type") &&
            !cell.attribute("table:formula") &&
            cell.attribute("table:number-rows-spanned").as_uint(1) <= 1 &&
            cell.attribute("table:number-columns-spanned").as_uint(1) <= 1;

@@ -127,14 +127,14 @@ export class Structure {
     this.sheet.page.editors.captureFormulas();
     const index = runs[0].index;
     const count = runs[0].count;
-    let taken: ColumnSlice | TakenRows[] | HTMLTableRowElement[] | null;
+    let taken: ColumnSlice | TakenRows[] | null;
     if (axis === "column") {
       taken = insert
         ? this.sheet.api.insertColumns(index, count)
         : this.sheet.api.deleteColumns(index, count);
     } else if (insert) {
-      taken = this.sheet.api.insertRows(index, count, after);
-      taken = taken === null ? null : [{ index, rows: taken }];
+      const made = this.sheet.api.insertRows(index, count, after);
+      taken = made === null ? null : [made];
     } else {
       taken = this.sheet.api.deleteRuns(runs);
     }

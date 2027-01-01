@@ -1801,7 +1801,8 @@ public:
     // decided before anything is written
     for (const pugi::xml_node merge :
          sheet_node.child("mergeCells").children("mergeCell")) {
-      if (cuts(merge.attribute("ref").value(), edit)) {
+      if (breaks_merge(merge.attribute("ref").value(), edit,
+                       rows_edited ? row_limit : column_limit)) {
         throw UnsupportedOperation();
       }
     }
@@ -1952,7 +1953,8 @@ public:
                 move_addresses(merge.attribute("ref").value(), edit, sheet.name,
                                formula::Syntax::ooxml);
             moved.has_value()) {
-          if (moved->empty()) {
+          // Excel repairs a file that merges a single cell
+          if (moved->empty() || is_single_cell(*moved)) {
             merges.remove_child(merge);
           } else {
             merge.attribute("ref").set_value(moved->c_str());
@@ -1997,7 +1999,17 @@ public:
     for (const auto &[position, cell] : sheet.cells) {
       if (const std::optional<TablePosition> at = move_position(position, edit);
           at.has_value()) {
-        m_registry->sheet_cell_element_at(cell.element_id).position = *at;
+        ElementRegistry::SheetCell &element =
+            m_registry->sheet_cell_element_at(cell.element_id);
+        element.position = *at;
+        std::uint32_t &span =
+            rows_edited ? element.span.rows : element.span.columns;
+        const std::uint32_t first =
+            rows_edited ? position.row : position.column;
+        if (const auto moved = edit.span(first, first + span - 1);
+            moved.has_value()) {
+          span = moved->second - moved->first + 1;
+        }
         cells.emplace(*at, cell);
       }
     }

@@ -76,6 +76,16 @@ export class SheetBounds {
       : null;
   }
 
+  /// Whether the format's grid holds @p count rows.
+  holdsRows(count: number) {
+    return this.maximum === null || count <= this.maximum[1];
+  }
+
+  /// Whether the format's grid holds @p count columns.
+  holdsColumns(count: number) {
+    return this.maximum === null || count <= this.maximum[0];
+  }
+
   cellWidth() {
     return this.defaultSize![0];
   }

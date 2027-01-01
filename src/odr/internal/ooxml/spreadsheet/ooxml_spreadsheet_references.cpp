@@ -844,12 +844,39 @@ void ooxml::spreadsheet::move_chart(const pugi::xml_node chart,
   }
 }
 
+namespace {
+
+/// The first and last row or column of @p ref along @p axis.
+std::pair<std::uint32_t, std::uint32_t> extent_of(const std::string &ref,
+                                                  const formula::Axis axis) {
+  const TableRange range(ref.contains(':') ? ref : ref + ":" + ref);
+  return axis == formula::Axis::row
+             ? std::pair(range.from().row, range.to().row)
+             : std::pair(range.from().column, range.to().column);
+}
+
+} // namespace
+
+bool ooxml::spreadsheet::breaks_merge(const std::string &ref,
+                                      const formula::SheetEdit &edit,
+                                      const std::uint32_t limit) {
+  const auto [first, last] = extent_of(ref, edit.axis);
+  if (edit.insert) {
+    return first < edit.index && edit.index <= last &&
+           std::uint64_t{last} + edit.count >= limit;
+  }
+  return first >= edit.index && cuts(ref, edit);
+}
+
+bool ooxml::spreadsheet::is_single_cell(const std::string &ref) {
+  const auto [top, bottom] = extent_of(ref, formula::Axis::row);
+  const auto [left, right] = extent_of(ref, formula::Axis::column);
+  return top == bottom && left == right;
+}
+
 bool ooxml::spreadsheet::cuts(const std::string &ref,
                               const formula::SheetEdit &edit) {
-  const TableRange range(ref.contains(':') ? ref : ref + ":" + ref);
-  const bool rows = edit.axis == formula::Axis::row;
-  const std::uint32_t first = rows ? range.from().row : range.from().column;
-  const std::uint32_t last = rows ? range.to().row : range.to().column;
+  const auto [first, last] = extent_of(ref, edit.axis);
   if (edit.insert) {
     return first < edit.index && edit.index <= last;
   }

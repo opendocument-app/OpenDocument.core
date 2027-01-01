@@ -879,24 +879,26 @@ export declare class Document {
   setColumnStyle(sheet: number, column: number, style: CellStyle): this;
   /**
    * Inserts `count` empty rows at `row`, shifting cells and references.
-   * @throws OdrError `UnsupportedOperation` if the edit cuts a merge or
+   * @throws OdrError `UnsupportedOperation` if the edit
    * pushes a cell off-grid.
    */
   insertRows(sheet: number, row: number, count: number): this;
   /**
    * Deletes `count` rows at `row`; deleted references become `#REF!`.
-   * @throws OdrError `UnsupportedOperation` if the edit cuts a merge.
+   * @throws OdrError `UnsupportedOperation` if the edit takes only
+   * the start of a merge.
    */
   deleteRows(sheet: number, row: number, count: number): this;
   /**
    * Inserts `count` empty columns at `column`, shifting cells and references.
-   * @throws OdrError `UnsupportedOperation` if the edit cuts a merge or
+   * @throws OdrError `UnsupportedOperation` if the edit
    * pushes a cell off-grid.
    */
   insertColumns(sheet: number, column: number, count: number): this;
   /**
    * Deletes `count` columns at `column`; deleted references become `#REF!`.
-   * @throws OdrError `UnsupportedOperation` if the edit cuts a merge.
+   * @throws OdrError `UnsupportedOperation` if the edit takes only
+   * the start of a merge.
    */
   deleteColumns(sheet: number, column: number, count: number): this;
   /**

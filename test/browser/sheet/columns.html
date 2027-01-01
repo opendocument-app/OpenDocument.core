@@ -109,8 +109,19 @@
       note("merges");
       refusals.length = 0;
       odrFrontend.home.parts.sheets.current().pin({ column: 6, row: 0 });
-      check("an edge inside a merge refuses", odr.editing.insertColumns("left") === false && refusals.join() === "unsupportedEdit at 6", refusals.join());
-      check("and so does a delete cutting it", odr.editing.deleteColumns() === false);
+      var merge = odr.sheet.cellAt(5, 1);
+      var shown = row(0);
+      check("an insert inside a merge grows it", odr.editing.insertColumns("left") === true && merge.getAttribute("colspan") === "3", merge.outerHTML);
+      check("and every cell keeps its place", odr.sheet.positionOf(odr.sheet.cellAt(0, 0)) !== null && row(0) !== shown, row(0));
+      check("an undo shrinks it again", odr.editing.undo() && merge.getAttribute("colspan") === "2" && row(0) === shown, row(0));
+      check("and a redo grows it", odr.editing.redo() && merge.getAttribute("colspan") === "3");
+      odr.editing.undo();
+      check("a delete of its last column shrinks it", odr.editing.deleteColumns() === true && !merge.hasAttribute("colspan"), merge.outerHTML);
+      check("an undo grows it again", odr.editing.undo() && merge.getAttribute("colspan") === "2" && row(0) === shown, row(0));
+      check("none of them is refused", refusals.length === 0, refusals.join());
+      odrFrontend.home.parts.sheets.current().pin({ column: 5, row: 0 });
+      check("a delete of its first column alone refuses", odr.editing.deleteColumns() === false && refusals.join() === "unsupportedEdit at 5", refusals.join());
+      odrFrontend.home.parts.sheets.current().pin({ column: 6, row: 0 });
       check("an edge after it does not", odr.editing.insertColumns("right") === true && row(0) === "1,4,5,2,3,x,y,,z", row(0));
 
       note("delete");

@@ -48,7 +48,12 @@ export class CellMaker {
     const addRows = Math.max(0, row - this.bounds.contentRows + 1);
     const cells =
       addColumns * this.bounds.contentRows + addRows * (columns + addColumns);
-    if (cells > materializeBudget) {
+    // the file grows no merged cell for a write beside it
+    if (
+      cells > materializeBudget ||
+      this.cells.mergesOver("column", columns).length > 0 ||
+      this.cells.mergesOver("row", this.bounds.contentRows).length > 0
+    ) {
       return null;
     }
     const made: MadeCells = {
@@ -70,12 +75,13 @@ export class CellMaker {
       }
     }
     if (addRows > 0) {
-      made.rows = this.rowEdits.insertRows(made.rowsAt, addRows);
-      if (made.rows === null) {
+      const added = this.rowEdits.insertRows(made.rowsAt, addRows);
+      if (added === null) {
         this.unmaterialize(made);
         return null;
       }
-      made.rows.forEach((tr) => {
+      made.rows = [added];
+      added.rows.forEach((tr) => {
         tr.style.height = `${this.bounds.cellHeight()}px`;
       });
     }
@@ -89,7 +95,9 @@ export class CellMaker {
   unmaterialize(made: MadeCells) {
     const at = this.selection.pinnedPosition();
     if (made.rows !== null) {
-      made.rows = this.rowEdits.deleteRows(made.rowsAt, made.rowCount);
+      made.rows = this.rowEdits.deleteRuns([
+        { index: made.rowsAt, count: made.rowCount },
+      ]);
     }
     if (made.columns !== null) {
       made.columns = this.columnEdits.deleteColumns(
@@ -109,7 +117,7 @@ export class CellMaker {
       this.columnEdits.restoreColumns(made.columnsAt, made.columns);
     }
     if (made.rows !== null) {
-      this.rowEdits.restoreRows(made.rowsAt, made.rows);
+      this.rowEdits.restoreRuns(made.rows);
     }
     if (at !== null && this.cells.cellAt(at.column, at.row) !== null) {
       this.selection.pinAt(at);

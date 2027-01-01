@@ -110,6 +110,12 @@ bool contains(const std::string &xml, const std::string &part) {
   return xml.find(part) != std::string::npos;
 }
 
+/// The rows and columns @p cell spans, as `2x1`.
+std::string spanned(const SheetCell &cell) {
+  const TableDimensions span = cell.span();
+  return std::to_string(span.rows) + "x" + std::to_string(span.columns);
+}
+
 } // namespace
 
 TEST(OoxmlSpreadsheetRows, an_insert_numbers_the_rows_below_again) {
@@ -221,13 +227,43 @@ TEST(OoxmlSpreadsheetRows, a_shared_group_losing_its_master_is_written_out) {
       contains(sheet_xml(document), R"(<c r="B2"><f>A2*2</f><v>0</v></c>)"));
 }
 
-TEST(OoxmlSpreadsheetRows, a_merge_moves_and_one_the_edit_cuts_refuses) {
+TEST(OoxmlSpreadsheetRows, a_merge_grows_and_shrinks_with_the_edit) {
+  const Document document = decode(workbook(
+      abc, R"(<mergeCells count="1"><mergeCell ref="A2:B3"/></mergeCells>)"));
+  const Sheet sheet = first_sheet(document);
+  const SheetCell cell = sheet.cell(0, 1);
+
+  sheet.insert_rows(2, 2);
+  EXPECT_TRUE(contains(sheet_xml(document), R"(<mergeCell ref="A2:B5"/>)"));
+  EXPECT_EQ(spanned(cell), "4x2");
+  sheet.insert_columns(1, 1);
+  EXPECT_TRUE(contains(sheet_xml(document), R"(<mergeCell ref="A2:C5"/>)"));
+  EXPECT_EQ(spanned(cell), "4x3");
+  sheet.delete_rows(3, 5);
+  EXPECT_TRUE(contains(sheet_xml(document), R"(<mergeCell ref="A2:C3"/>)"));
+  EXPECT_EQ(spanned(cell), "2x3");
+
+  sheet.delete_rows(2, 1);
+  sheet.delete_columns(1, 2);
+  EXPECT_FALSE(contains(sheet_xml(document), "mergeCell"));
+  EXPECT_EQ(spanned(cell), "1x1");
+}
+
+TEST(OoxmlSpreadsheetRows, a_merge_the_edit_cannot_go_through_refuses) {
+  const Document document = decode(workbook(
+      abc,
+      R"(<mergeCells count="1"><mergeCell ref="C1:C1048576"/></mergeCells>)"));
+
+  EXPECT_THROW(first_sheet(document).insert_rows(1, 1), UnsupportedOperation);
+  EXPECT_THROW(first_sheet(document).delete_rows(0, 1), UnsupportedOperation);
+}
+
+TEST(OoxmlSpreadsheetRows, a_merge_moves_and_goes_with_its_rows) {
   const Document document = decode(workbook(
       abc, R"(<mergeCells count="1"><mergeCell ref="B2:C3"/></mergeCells>)"));
   const Sheet sheet = first_sheet(document);
 
-  EXPECT_THROW(sheet.insert_rows(2, 1), UnsupportedOperation);
-  EXPECT_THROW(sheet.delete_rows(2, 1), UnsupportedOperation);
+  EXPECT_THROW(sheet.delete_rows(1, 1), UnsupportedOperation);
 
   sheet.insert_rows(1, 1);
   EXPECT_TRUE(contains(sheet_xml(document), R"(<mergeCell ref="B3:C4"/>)"));
