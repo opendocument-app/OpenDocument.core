@@ -1,6 +1,6 @@
 // The keys and clicks of a sheet, and the policy a host sets for them.
 
-import { coarsePointer, typingIn } from "../dom.ts";
+import { coarsePointer, isComposingKey, typingIn } from "../dom.ts";
 import type { SheetOptions } from "../../page-api";
 import type { CellWriter } from "./cell-writes.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
@@ -109,6 +109,7 @@ export class Gestures {
       event.ctrlKey ||
       event.metaKey ||
       event.altKey ||
+      isComposingKey(event) ||
       typingIn(event.target)
     ) {
       return;

@@ -81,10 +81,15 @@ export class WaitingField {
       "position:absolute;box-sizing:border-box;width:10px;margin:0;padding:0;" +
       "border:0;resize:none;overflow:hidden;opacity:0;pointer-events:none";
     const opens = (event: Event) => {
-      if (
-        this.field === field &&
-        (event.type === "compositionstart" || field.value !== "")
-      ) {
+      // it is the editor already
+      if (this.field !== field) {
+        return;
+      }
+      // Option with Enter would replace the cell by an empty line
+      if (field.value === "\n") {
+        field.value = "";
+      }
+      if (event.type === "compositionstart" || field.value !== "") {
         this.field = null;
         this.open(field);
       }

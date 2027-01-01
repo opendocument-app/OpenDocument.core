@@ -26,6 +26,12 @@ export function typingIn(target: EventTarget | null) {
   );
 }
 
+/// Whether an input method takes the key. WebKit tells by the code alone, as
+/// Chrome does of the key that starts a composition.
+export function isComposingKey(event: KeyboardEvent) {
+  return event.isComposing || event.keyCode === 229;
+}
+
 /// Whether the page is used by touch first. An android WebView can deny it.
 export function coarsePointer() {
   return (

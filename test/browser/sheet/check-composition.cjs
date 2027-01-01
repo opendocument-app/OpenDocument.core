@@ -73,6 +73,19 @@ run(
 
     await load();
     await select(0, 0);
+    // Chrome on macOS names the letter
+    await taken("k", "KeyK");
+    assert.equal(await isOpen(), false, "the key is the input method's");
+    await compose("か");
+    await commit("か");
+    assert.equal(await page.evaluate(() => editor().value), "か");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => document.execCommand("insertLineBreak"));
+    assert.equal(await isOpen(), false, "a line break opens nothing");
+    console.log("PASS keys that are not the sheet's");
+
+    await load();
+    await select(0, 0);
     await compose("k");
     await taken("Escape");
     await compose("");

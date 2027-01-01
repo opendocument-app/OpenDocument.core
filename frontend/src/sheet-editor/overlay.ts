@@ -1,6 +1,7 @@
 // The overlay a cell is edited in: a textarea placed over the cell, what it
 // holds, and how it is committed.
 
+import { isComposingKey } from "../dom.ts";
 import type { CellPosition, EditRefusedReason } from "../../page-api";
 import type { Stop } from "../lifecycle.ts";
 import type { MadeCells, Op } from "../odr.ts";
@@ -379,8 +380,7 @@ export class CellOverlay {
   private key(event: KeyboardEvent) {
     // Typing is the overlay's, not the sheet's underneath it.
     event.stopPropagation();
-    // the key is the input method's; WebKit tells by the code alone
-    if (event.isComposing || event.keyCode === 229) {
+    if (isComposingKey(event)) {
       return;
     }
     if (event.key === "Escape") {
