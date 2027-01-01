@@ -849,43 +849,6 @@ void bind_parser_io(Context &context, DocumentParser &parser) {
   };
 }
 
-/// Resolve a `/SMask` or stencil `/Mask` sub-image into a base-sized alpha
-/// plane (ISO 32000-1 11.6.5.2 / 8.9.6.3). Empty when `mask` is not a stream
-/// reference or its codec is undecodable, leaving the base image opaque.
-std::vector<std::uint8_t> resolve_mask_alpha(DocumentParser &parser,
-                                             const Object &mask,
-                                             const std::int32_t base_width,
-                                             const std::int32_t base_height,
-                                             const bool stencil) {
-  if (!mask.is_reference()) {
-    return {};
-  }
-  const IndirectObject &object = parser.read_object(mask.as_reference());
-  if (!object.object.is_dictionary()) {
-    return {};
-  }
-  const Dictionary &dictionary = object.object.as_dictionary();
-  Object filter;
-  if (dictionary.has_key("Filter")) {
-    filter = parser.deep_resolve_object_copy(dictionary["Filter"]);
-  }
-  Object decode_parms;
-  if (dictionary.has_key("DecodeParms")) {
-    decode_parms = parser.deep_resolve_object_copy(dictionary["DecodeParms"]);
-  }
-  DecodeResult result =
-      decode(filter, decode_parms, parser.read_object_stream(object), {},
-             parser.logger());
-  if (result.stopped_at_filter.has_value()) {
-    return {}; // an image codec past its decoder's reach
-  }
-  return decode_mask_alpha(
-      result.data, image_int(parser, dictionary, "Width", 0),
-      image_int(parser, dictionary, "Height", 0),
-      image_int(parser, dictionary, "BitsPerComponent", stencil ? 1 : 8),
-      image_decode(parser, dictionary), stencil, base_width, base_height);
-}
-
 /// The `/JBIG2Globals` stream a `JBIG2Decode` filter names (ISO 32000-1
 /// 7.4.7). One we cannot read leaves the bytes empty: the decoder then fails
 /// and the image is skipped, rather than the document.
@@ -922,6 +885,44 @@ DecodeOptions jbig2_decode_options(DocumentParser &parser,
     take(resolved);
   }
   return options;
+}
+
+/// Resolve a `/SMask` or stencil `/Mask` sub-image into a base-sized alpha
+/// plane (ISO 32000-1 11.6.5.2 / 8.9.6.3). Empty when `mask` is not a stream
+/// reference or its codec is undecodable, leaving the base image opaque.
+std::vector<std::uint8_t> resolve_mask_alpha(DocumentParser &parser,
+                                             const Object &mask,
+                                             const std::int32_t base_width,
+                                             const std::int32_t base_height,
+                                             const bool stencil) {
+  if (!mask.is_reference()) {
+    return {};
+  }
+  const IndirectObject &object = parser.read_object(mask.as_reference());
+  if (!object.object.is_dictionary()) {
+    return {};
+  }
+  const Dictionary &dictionary = object.object.as_dictionary();
+  Object filter;
+  if (dictionary.has_key("Filter")) {
+    filter = parser.deep_resolve_object_copy(dictionary["Filter"]);
+  }
+  Object decode_parms;
+  if (dictionary.has_key("DecodeParms")) {
+    decode_parms = parser.deep_resolve_object_copy(dictionary["DecodeParms"]);
+  }
+  DecodeResult result =
+      decode(filter, decode_parms, parser.read_object_stream(object),
+             jbig2_decode_options(parser, dictionary.get("DecodeParms")),
+             parser.logger());
+  if (result.stopped_at_filter.has_value()) {
+    return {}; // an image codec past its decoder's reach
+  }
+  return decode_mask_alpha(
+      result.data, image_int(parser, dictionary, "Width", 0),
+      image_int(parser, dictionary, "Height", 0),
+      image_int(parser, dictionary, "BitsPerComponent", stencil ? 1 : 8),
+      image_decode(parser, dictionary), stencil, base_width, base_height);
 }
 
 /// Decode an `/ImageMask true` stencil (ISO 32000-1 8.9.6.2).

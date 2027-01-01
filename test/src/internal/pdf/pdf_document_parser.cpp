@@ -1352,6 +1352,42 @@ TEST(DocumentParser, differences_extend_the_built_in_encoding) {
   EXPECT_EQ(font->to_unicode("\x01\x0c\x41"), "ABA");
 }
 
+// The segments of a mask may live in its `/JBIG2Globals`, here the page header.
+TEST(DocumentParser, a_jbig2_mask_reads_its_globals) {
+  const auto segment = [](const char type, const std::string &data) {
+    return std::string("\0\0\0\0", 4) + type + std::string("\0\1\0\0\0", 5) +
+           static_cast<char>(data.size()) + data;
+  };
+  // 2 x 2 pixels, resolution, black by default, no stripes
+  const std::string page("\0\0\0\2\0\0\0\2\0\0\0\0\0\0\0\0\4\0\0", 19);
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Resources << /XObject << /Im0 4 0 R /Im1 7 0 R >> >> >>")
+      .stream_object("/Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 "
+                     "/ColorSpace /DeviceGray /SMask 5 0 R",
+                     "abcd")
+      .stream_object("/Subtype /Image /Width 2 /Height 2 /BitsPerComponent 1 "
+                     "/ColorSpace /DeviceGray /Filter /JBIG2Decode "
+                     "/DecodeParms << /JBIG2Globals 6 0 R >>",
+                     segment(49, "")) // end of page
+      .stream_object("", segment(48, page))
+      .stream_object("/Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 "
+                     "/ColorSpace /DeviceGray",
+                     "abcd")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const auto &images = first_page(*document)->resources->x_object;
+  EXPECT_FALSE(images.at("Im1")->image().data.empty());
+  // colour type 6 (RGBA) in the PNG header, against 2 or 3 without a mask
+  ASSERT_GT(images.at("Im0")->image().data.size(), 25);
+  EXPECT_EQ(images.at("Im0")->image().data[25], 6);
+  EXPECT_NE(images.at("Im1")->image().data[25], 6);
+}
+
 TEST(DocumentParser, a_page_tree_node_named_again_is_skipped) {
   // each node names the next twice, which makes 2^40 pages
   PdfFileBuilder builder;
