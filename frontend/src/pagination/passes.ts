@@ -9,6 +9,24 @@ function force(value: string): boolean {
   return /^(page|always|left|right|recto|verso)$/.test(value);
 }
 
+/// Whether @p node is a page break of its own.
+function isBreak(node: Element): boolean {
+  return node.hasAttribute("data-odr-page-break");
+}
+
+/// Whether @p node is a paragraph of text alone, which can go on over pages.
+function splits(node: Element): boolean {
+  return (
+    node.nodeName === "X-P" &&
+    !node.hasAttribute("data-odr-source-bookmark") &&
+    !Array.from(
+      node.querySelectorAll(
+        'img, svg, table, [data-odr-source-bookmark], [contenteditable="false"], [data-odr-frame]',
+      ),
+    ).some((n) => !n.closest(".odr-stroke"))
+  );
+}
+
 export class Passes extends Part<Pagination> {
   private get fill() {
     return this.owner.fill;
@@ -101,6 +119,89 @@ export class Passes extends Part<Pagination> {
     this.owner.report();
   });
 
+  /// Adds the page that @p item has to start on, if it may not go on the
+  /// current one.
+  private turnPage(item: Item, style: CSSStyleDeclaration) {
+    const current = this.flow.current!;
+    if (item.needsPage) {
+      this.fill.page(current.next);
+      item.needsPage = false;
+      return;
+    }
+    const master =
+      !item.offset && item.node.getAttribute("data-odr-master-page");
+    const breaks =
+      this.owner.options.explicitBreaks &&
+      (this.flow.pendingBreak ||
+        item.node.hasAttribute("data-odr-flow-break") ||
+        force(style.breakBefore));
+    if (isBreak(item.node) || !(master || breaks || current.oversized)) {
+      return;
+    }
+    if (current.count > 0) {
+      this.fill.page(
+        master
+          ? master + (master === current.master ? "" : "-first")
+          : current.next,
+      );
+    } else if (
+      master &&
+      master !== current.master &&
+      this.owner.templates[`${master}-first`]
+    ) {
+      current.node.remove();
+      this.flow.pages.pop();
+      this.fill.page(`${master}-first`);
+    }
+  }
+
+  /// Puts what is left of @p item on one page, which grows where it is taller.
+  private placeWhole(item: Item, style: CSSStyleDeclaration) {
+    const clone = this.owner.source.fragment(
+      item,
+      item.offset,
+      item.map.length,
+    );
+    this.flow.current!.body.appendChild(clone);
+    const inFlow = style.position !== "absolute" && style.position !== "fixed";
+    if (inFlow && !this.fill.fits()) {
+      if (this.flow.current!.count > 0) {
+        clone.remove();
+        this.fill.page(this.flow.current!.next).body.appendChild(clone);
+      }
+      if (!this.fill.fits()) {
+        const page = this.flow.current!;
+        page.oversized = true;
+        ++this.flow.oversized;
+        page.node.style.minHeight = `${page.node.offsetHeight}px`;
+        page.node.style.height = "auto";
+        page.body.style.flex = "0 0 auto";
+        page.node.setAttribute("data-odr-oversized", "");
+      }
+    }
+    this.fill.accept(item, clone, item.map.length);
+    if (!inFlow) {
+      --this.flow.current!.count;
+    }
+  }
+
+  /// Ends the opening once the pages fill the viewport or no more will come,
+  /// else hides them again.
+  private endOpening() {
+    if (!this.flow.opening) {
+      return;
+    }
+    if (
+      this.flow.index === this.flow.queue.length ||
+      this.fill.written() >= this.context.port.height ||
+      !this.near()
+    ) {
+      this.flow.opening = false;
+    } else {
+      this.root.classList.remove("odr-pagination-shown");
+    }
+  }
+
   /// Lays out for a frame's budget, and whatever that takes up to @p required,
   /// however far from the viewport.
   readonly step = this.owner.revealing(
@@ -146,90 +247,22 @@ export class Passes extends Part<Pagination> {
           (stillNear() || short())
         ) {
           const item = this.flow.queue[this.flow.index];
-          const node = item.node;
-          const style = getComputedStyle(node);
+          const style = getComputedStyle(item.node);
           item.after ??= force(style.breakAfter);
-          const master =
-            !item.offset && node.getAttribute("data-odr-master-page");
-          const marker = node.hasAttribute("data-odr-page-break");
-          const breaks =
-            this.owner.options.explicitBreaks &&
-            (this.flow.pendingBreak ||
-              node.hasAttribute("data-odr-flow-break") ||
-              force(style.breakBefore));
-          if (item.needsPage) {
-            this.fill.page(this.flow.current.next);
-            item.needsPage = false;
-          } else if (
-            !marker &&
-            (master || breaks || this.flow.current.oversized)
-          ) {
-            if (this.flow.current.count > 0) {
-              this.fill.page(
-                master
-                  ? master +
-                      (master === this.flow.current.master ? "" : "-first")
-                  : this.flow.current.next,
-              );
-            } else if (
-              master &&
-              master !== this.flow.current.master &&
-              this.owner.templates[`${master}-first`]
-            ) {
-              this.flow.current.node.remove();
-              this.flow.pages.pop();
-              this.fill.page(`${master}-first`);
-            }
-          }
-          const simple =
-            node.nodeName === "X-P" &&
-            !node.hasAttribute("data-odr-source-bookmark") &&
-            !Array.from(
-              node.querySelectorAll(
-                'img, svg, table, [data-odr-source-bookmark], [contenteditable="false"], [data-odr-frame]',
-              ),
-            ).some((n) => !n.closest(".odr-stroke"));
-          if (simple && this.fill.paragraph(item)) {
-            if (item.offset === item.map.length) {
-              this.flow.pendingBreak =
-                this.owner.options.explicitBreaks && item.after;
-              ++this.flow.index;
-            } else {
-              this.flow.pendingBreak = false;
-            }
-          } else if (marker) {
+          this.turnPage(item, style);
+          let done = true;
+          let breaks = item.after;
+          if (splits(item.node) && this.fill.paragraph(item)) {
+            done = item.offset === item.map.length;
+          } else if (isBreak(item.node)) {
             this.owner.tails.dropTail(item);
-            this.flow.pendingBreak = this.owner.options.explicitBreaks;
-            ++this.flow.index;
+            breaks = true;
           } else {
-            const clone = this.owner.source.fragment(
-              item,
-              item.offset,
-              item.map.length,
-            );
-            this.flow.current.body.appendChild(clone);
-            const inFlow =
-              style.position !== "absolute" && style.position !== "fixed";
-            if (inFlow && !this.fill.fits()) {
-              if (this.flow.current.count > 0) {
-                clone.remove();
-                this.fill.page(this.flow.current.next).body.appendChild(clone);
-              }
-              if (!this.fill.fits()) {
-                this.flow.current.oversized = true;
-                ++this.flow.oversized;
-                this.flow.current.node.style.minHeight = `${this.flow.current.node.offsetHeight}px`;
-                this.flow.current.node.style.height = "auto";
-                this.flow.current.body.style.flex = "0 0 auto";
-                this.flow.current.node.setAttribute("data-odr-oversized", "");
-              }
-            }
-            this.fill.accept(item, clone, item.map.length);
-            if (!inFlow) {
-              --this.flow.current.count;
-            }
-            this.flow.pendingBreak =
-              this.owner.options.explicitBreaks && item.after;
+            this.placeWhole(item, style);
+          }
+          this.flow.pendingBreak =
+            done && this.owner.options.explicitBreaks && breaks;
+          if (done) {
             ++this.flow.index;
           }
           if (performance.now() >= deadline && !short()) {
@@ -259,17 +292,7 @@ export class Passes extends Part<Pagination> {
         // the host stopped it
         return;
       }
-      if (this.flow.opening) {
-        if (
-          this.flow.index === this.flow.queue.length ||
-          this.fill.written() >= this.context.port.height ||
-          !this.near()
-        ) {
-          this.flow.opening = false;
-        } else {
-          this.root.classList.remove("odr-pagination-shown");
-        }
-      }
+      this.endOpening();
       if (this.flow.index < this.flow.queue.length && this.near()) {
         this.schedule();
       }
@@ -431,7 +454,7 @@ export class Passes extends Part<Pagination> {
 
   /// What shows the text at @p offset of the block @p element. Null where it
   /// is not laid out yet, which this asks for; null as @p element ends that.
-  readonly reach = (
+  readonly shownAt = (
     element: Element | null,
     offset?: number,
   ): HTMLElement | null => {

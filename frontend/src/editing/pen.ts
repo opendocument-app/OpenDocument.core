@@ -19,7 +19,7 @@ import {
 import type { ErasableLine, ScreenPoint } from "./strokes.ts";
 import { Part } from "../lifecycle.ts";
 import { pixels } from "../document-editor/values.ts";
-import type { EditingMode } from "./editing.ts";
+import type { Editing } from "./editing.ts";
 
 interface PenDrawing extends Stroke {
   pointer: number;
@@ -76,7 +76,7 @@ export function isPenWidth(width: string) {
   );
 }
 
-export class Pen extends Part<EditingMode> {
+export class Pen extends Part<Editing> {
   // "pen", "eraser" or null, and what the pen draws with
   private tool: DrawingTool | null = null;
   private pen: PenStyle = { color: "#1a73e8", width: "2pt" };
@@ -87,12 +87,7 @@ export class Pen extends Part<EditingMode> {
   private drawing: PenDrawing | EraserPass | null = null;
 
   strokes() {
-    for (let i = this.owner.editors.all.length - 1; i >= 0; --i) {
-      if (this.owner.editors.all[i].strokes !== undefined) {
-        return this.owner.editors.all[i].strokes!;
-      }
-    }
-    return null;
+    return this.owner.editor?.strokes ?? null;
   }
 
   setTool(next: DrawingTool | null) {
@@ -101,7 +96,7 @@ export class Pen extends Part<EditingMode> {
     }
     if (next !== null) {
       if (this.strokes() === null) {
-        this.owner.host.refuse("unsupportedEdit", { tool: next });
+        this.owner.callbacks.refuse("unsupportedEdit", { tool: next });
         return false;
       }
       if (!this.strokes()!.ready({ tool: next })) {
@@ -114,7 +109,7 @@ export class Pen extends Part<EditingMode> {
     this.tool = next;
     this.context.root.classList.toggle("odr-drawing", this.tool !== null);
     if (changed) {
-      this.owner.host.fire("onDrawingToolChange", { tool: next });
+      this.owner.callbacks.fire("onDrawingToolChange", { tool: next });
     }
     return true;
   }

@@ -22,7 +22,7 @@ export interface Anchor {
 }
 
 // `{x, y}`, or the `clientX`/`clientY` of a mouse or touch event.
-export function point(
+export function pointOf(
   value?: Partial<ViewportPoint & Pick<Touch, "clientX" | "clientY">> | null,
 ): ViewportPoint | null {
   if (!value) {
@@ -169,15 +169,15 @@ export class Hold extends Part<Viewport> {
     this.apply(target);
   };
 
-  taken() {
+  release() {
     ++this.settling;
     this.restoring = false;
     this.shifting = false;
   }
 
-  startHold() {
+  start() {
     this.room.take();
-    this.owner.fit.startFit();
+    this.owner.fit.start();
     this.remember();
 
     this.context.port.onScroll(this.remember);

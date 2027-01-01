@@ -11,7 +11,7 @@ export class Activity extends Part<Viewport> {
     this.pressed = false;
   };
 
-  private listen() {
+  start() {
     const root = this.context.root;
     const early = { capture: true, passive: true };
     // some keyboards end a composition without telling
@@ -65,8 +65,7 @@ export class Activity extends Part<Viewport> {
     this.context.listen(window, "dragend", this.onRelease, true);
   }
 
-  start() {
-    this.listen();
+  offer() {
     this.api.getActivity = () => {
       const selection = this.context.selection();
       return {

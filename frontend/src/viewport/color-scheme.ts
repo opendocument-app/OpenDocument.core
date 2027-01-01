@@ -4,7 +4,7 @@ import { Part } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
 export class ColorScheme extends Part<Viewport> {
-  start() {
+  offer() {
     // Overrides `prefers-color-scheme` for a `system` render; `null` restores it.
     // An Android webview reports the app's theme, not the reader's choice.
     this.api.setColorScheme = (scheme) => {

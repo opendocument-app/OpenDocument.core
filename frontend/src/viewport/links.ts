@@ -34,7 +34,7 @@ export class Links extends Part<Viewport> {
     });
   };
 
-  start() {
+  offer() {
     this.api.setLinksToHost = (enabled) => {
       this.toHost?.();
       this.toHost = enabled
@@ -73,7 +73,7 @@ export class Links extends Part<Viewport> {
     return id === "" ? null : this.context.find(`[id="${CSS.escape(id)}"]`);
   }
 
-  startLinks() {
+  start() {
     // On the document, as a chunk and a page box bring links later.
     this.context.listen(document, "click", (event) => {
       const link = (event.target as Element).closest('a[href^="#"]');

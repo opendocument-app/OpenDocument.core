@@ -1,9 +1,9 @@
 // The colours of the document.
 
 import { Part } from "../lifecycle.ts";
-import type { EditingMode } from "./editing.ts";
+import type { Editing } from "./editing.ts";
 
-export class Colors extends Part<EditingMode> {
+export class Colors extends Part<Editing> {
   /// The css colour that shows @p node's text at automatic, as the next
   /// render will (`data-odr-automatic-color`).
   readonly automaticColor = (node: Element) => {

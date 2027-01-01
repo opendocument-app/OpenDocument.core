@@ -12,9 +12,18 @@ import {
   textLength,
 } from "./leaves.ts";
 import { Part } from "../lifecycle.ts";
+import { blocksOf } from "../source-blocks.ts";
 import type { Viewport } from "./viewport.ts";
 
 export class Position extends Part<Viewport> {
+  // The blocks of the text this view shows, in order, or null in a view of
+  // pages.
+  textBlocks(): Element[] | null {
+    const original = this.context.find(".odr-pagination-original");
+    const plain = this.context.find(".odr-text-body, .odr-xml");
+    return original ? blocksOf(original) : plain && [plain];
+  }
+
   // The box of the character of @p leaf at @p offset, or of the atom it is.
   leafBox(leaf: Leaf, offset: number): ViewportRect {
     if (leaf.nodeType !== Node.TEXT_NODE) {
@@ -180,14 +189,14 @@ export class Position extends Part<Viewport> {
     };
   }
 
-  start() {
+  offer() {
     // Where the reader is, for `setPosition` in this or another render of the
     // same file. `{text, y}` in a text, `{page, x, y}` in a view of pages.
     this.api.getPosition = () => {
       if (this.owner.seeker.seeking !== null) {
         return { ...this.owner.seeker.seeking.position };
       }
-      const blocks = this.owner.leaves.textBlocks();
+      const blocks = this.textBlocks();
       if (blocks !== null) {
         return this.textPosition(blocks);
       }

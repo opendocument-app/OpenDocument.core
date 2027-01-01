@@ -4,13 +4,13 @@ import type { ChunksLoadedDetail } from "../../page-api";
 import { Part } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
-export class ChunkCalls extends Part<Viewport> {
+export class ChunkApi extends Part<Viewport> {
   private readonly load = (element: Element): Promise<void> => {
     const chunk = element.closest(".odr-chunk");
     return chunk === null ? Promise.resolve() : this.owner.chunks.load(chunk);
   };
 
-  start() {
+  offer() {
     // `window.odr` has what the chunk scripts call there already
     const given = this.api.chunks;
     this.context.own(() => {

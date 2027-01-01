@@ -71,13 +71,13 @@ test("what called the host back goes on after destroy", () => {
     name: "a",
     install(given) {
       context = given;
-      given.inner.setPage = () => {
+      given.scriptApi.setPage = () => {
         given.emit("onPageChange", null!);
-        after = given.inner.getPageCount();
+        after = given.scriptApi.getPageCount();
         given.emit("onPageChange", null!);
         return true;
       };
-      given.inner.getPageCount = () => 3;
+      given.scriptApi.getPageCount = () => 3;
     },
   });
   const members = api({

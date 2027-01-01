@@ -603,8 +603,8 @@ class SourceView extends Installed {
         this.restore(this.wholeSelection(element));
       },
       shown: this.shown,
-      /// See `reach` of `pagination.js`.
-      reach: (element, offset) => this.projection!.reach(element, offset),
+      /// See `Passes.shownAt`.
+      shownAt: (element, offset) => this.projection!.shownAt(element, offset),
       inputRange: (r) => {
         if (!this.active()) {
           return r;

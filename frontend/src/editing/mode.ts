@@ -1,9 +1,9 @@
 // Whether the page can be edited, and whether it is being edited.
 
 import { Part } from "../lifecycle.ts";
-import type { EditingMode } from "./editing.ts";
+import type { Editing } from "./editing.ts";
 
-export class Mode extends Part<EditingMode> {
+export class Mode extends Part<Editing> {
   // An absent `data-odr-editable` is a render offering no editing, and answers
   // `readOnly` like a document that refuses one.
   readonly editable =
@@ -12,8 +12,8 @@ export class Mode extends Part<EditingMode> {
   editing = false;
 
   private modeChange(reason: "readOnly" | null) {
-    const refused = reason ? this.owner.host.refusal(reason) : null;
-    this.owner.host.fire("onEditModeChange", {
+    const refused = reason ? this.owner.callbacks.refusal(reason) : null;
+    this.owner.callbacks.fire("onEditModeChange", {
       editing: this.editing,
       editable: this.editable,
       reason: reason || null,
@@ -32,7 +32,7 @@ export class Mode extends Part<EditingMode> {
     if (!this.editing) {
       this.editing = true;
       this.context.root.classList.add("odr-editing");
-      this.owner.editors.tell("enable");
+      this.owner.editor?.enable?.();
       this.modeChange(null);
     }
     return true;
@@ -41,10 +41,10 @@ export class Mode extends Part<EditingMode> {
   readonly disable = () => {
     if (this.editing) {
       // while an editor still takes what is open
-      this.owner.editors.tell("finish");
+      this.owner.editor?.finish?.();
       this.editing = false;
       this.owner.pen.setTool(null);
-      this.owner.editors.tell("disable");
+      this.owner.editor?.disable?.();
       this.context.root.classList.remove("odr-editing");
       this.modeChange(null);
     }

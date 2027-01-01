@@ -1,5 +1,5 @@
 // The pages of a text and how far they are laid out, which every part of the
-// pagination works on.
+// pagination works on. The source DOM never becomes a page fragment.
 
 import type { PaginationOptions, PaginationState } from "../../page-api";
 import { type DocumentView, type TextMap } from "../odr.ts";
@@ -7,7 +7,7 @@ import { Installed } from "../lifecycle.ts";
 import { Clipboard } from "./clipboard.ts";
 import { Edits } from "./edits.ts";
 import { Fill } from "./fill.ts";
-import { Calls } from "./calls.ts";
+import { Wiring } from "./wiring.ts";
 import { Passes } from "./passes.ts";
 import { Tails } from "./tails.ts";
 import { Place } from "./place.ts";
@@ -30,7 +30,7 @@ export interface Item {
 }
 
 /// Where a page starts.
-interface Checkpoint {
+export interface Checkpoint {
   item: Item;
   offset: number;
   pendingBreak: boolean;
@@ -110,7 +110,7 @@ export class Pagination extends Installed {
   readonly clipboard = new Clipboard(this);
   readonly edits = new Edits(this);
   readonly fill = new Fill(this);
-  readonly calls = new Calls(this);
+  readonly wiring = new Wiring(this);
   readonly passes = new Passes(this);
   readonly tails = new Tails(this);
   readonly place = new Place(this);
@@ -119,7 +119,7 @@ export class Pagination extends Installed {
   start() {
     this.setUp();
     this.context.own(() => this.close());
-    this.calls.start();
+    this.wiring.start();
   }
 
   /// Shows the source as it was.

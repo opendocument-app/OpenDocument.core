@@ -11,9 +11,8 @@ import type {
   SessionMessage,
   TransactionMessage,
 } from "../../page-api";
-import { messages } from "./host.ts";
 import { Part } from "../lifecycle.ts";
-import type { EditingMode } from "./editing.ts";
+import type { Editing } from "./editing.ts";
 
 /// What `rebase` answers: `conflict` is -1 for none.
 interface Rebased {
@@ -22,18 +21,18 @@ interface Rebased {
   reason?: string | null;
 }
 
-export class Streaming extends Part<EditingMode> {
-  private get connection() {
-    return this.owner.connection;
+export class Streaming extends Part<Editing> {
+  private get outbox() {
+    return this.owner.outbox;
   }
 
   /// Of a page that is connected.
   private get session() {
-    return this.connection.session!;
+    return this.outbox.session!;
   }
 
-  private get editors() {
-    return this.owner.editors;
+  private get editor() {
+    return this.owner.editor;
   }
 
   /// Rewrites the unanswered transactions to run after @p remote, which the
@@ -42,7 +41,7 @@ export class Streaming extends Part<EditingMode> {
   /// session refuses that one, and the page takes it back with all after it;
   /// @p remote then runs after the ones before it.
   private rebase(remote: Op[]): Rebased {
-    const pending = this.connection.unanswered();
+    const pending = this.outbox.unanswered();
     for (let i = 0; i < pending.length; ++i) {
       const mine = this.session.transform!(pending[i].ops, remote, true);
       const theirs = this.session.transform!(remote, pending[i].ops, false);
@@ -58,7 +57,7 @@ export class Streaming extends Part<EditingMode> {
       pending[i].ops = mine.ops!;
       remote = theirs.ops!;
       // a transaction's inverse runs where the remote ops past it do
-      this.editors.tell("rebase", {
+      this.editor?.rebase?.({
         transaction: pending[i].id,
         ops: remote,
         transform: this.session.transform!,
@@ -67,49 +66,41 @@ export class Streaming extends Part<EditingMode> {
     return { ops: remote, conflict: -1 };
   }
 
-  /// Takes back @p transactions, newest first; false where an editor could
+  /// Takes back @p transactions, newest first; false where the editor could
   /// not, which ends the connection.
   private rollback(transactions: number[]) {
-    let taken = true;
-    for (const editor of this.editors.all) {
-      if (
-        typeof editor.rollback === "function" &&
-        !editor.rollback(transactions)
-      ) {
-        taken = false;
-      }
-    }
-    if (!taken) {
-      this.context.emit(
-        "onError",
-        this.owner.host.codes.unnameableEdit || 0,
-        messages.unnameableEdit,
-      );
-      this.disconnect();
-    }
-    return taken;
+    return (
+      (this.editor?.rollback?.(transactions) ?? true) ||
+      this.fail("unnameableEdit")
+    );
+  }
+
+  /// Tells the host that the page left the state of the session, and ends the
+  /// connection.
+  private fail(reason: "unnameableEdit" | "EditConflict") {
+    const refused = this.owner.callbacks.refusal(reason);
+    this.context.emit("onError", refused.code, refused.message);
+    this.disconnect();
+    return false;
   }
 
   readonly connect = (host?: EditHost) => {
     host ??= {};
-    // an editor that streams says so; one that does not would drop every
-    // edit, and edits made before connecting never reach the session
-    const streams = this.editors.all.some(
-      (editor) => typeof editor.connect === "function",
-    );
+    // an editor without `connect` would drop every edit, and edits made
+    // before connecting never reach the session
     if (
       !this.owner.mode.editable ||
-      !streams ||
-      this.editors.operations().length > 0
+      this.editor?.connect === undefined ||
+      this.editor.operations().length > 0
     ) {
       return false;
     }
-    this.connection.session = {
+    this.outbox.session = {
       submit:
         typeof host.submit === "function"
           ? host.submit
           : (message: TransactionMessage | PresenceMessage) => {
-              this.owner.host.fire(
+              this.owner.callbacks.fire(
                 message.type === "presence" ? "onPresence" : "onTransaction",
                 message,
               );
@@ -142,7 +133,7 @@ export class Streaming extends Part<EditingMode> {
       presenceSeen: new Map(),
       ahead: new Map(),
     };
-    const connected = this.connection.session;
+    const connected = this.outbox.session;
     const loading = this.parts.editing.module();
     if (loading !== null) {
       loading.then((instance) => {
@@ -164,27 +155,27 @@ export class Streaming extends Part<EditingMode> {
         }
       });
     }
-    this.editors.tell("connect", connected.client);
+    this.editor.connect(connected.client);
     this.owner.presence.schedulePresence();
     return true;
   };
 
   /// Goes back to recording only; what is still unanswered stays applied.
   readonly disconnect = () => {
-    if (this.connection.session !== null) {
-      this.connection.session = null;
+    if (this.outbox.session !== null) {
+      this.outbox.session = null;
       this.owner.presence.clearPeers();
-      this.editors.tell("disconnect");
+      this.editor?.disconnect?.();
     }
   };
 
   /// Sends @p ops, which the page applied; answers the id of the transaction they
   /// travel in, null where nothing is connected.
   readonly submit = (ops: Op[]) => {
-    if (this.connection.session === null || ops.length === 0) {
+    if (this.outbox.session === null || ops.length === 0) {
       return null;
     }
-    const id = this.connection.gather(ops);
+    const id = this.outbox.gather(ops);
     this.owner.presence.movePeers(ops);
     return id;
   };
@@ -198,22 +189,16 @@ export class Streaming extends Part<EditingMode> {
   private takeAck(message: AckMessage) {
     if (this.session.refused.includes(message.id)) {
       // the page and the session disagree on what conflicts
-      this.context.emit(
-        "onError",
-        this.owner.host.codes.EditConflict || 0,
-        messages.EditConflict,
-      );
-      this.disconnect();
-      return false;
+      return this.fail("EditConflict");
     }
     if (!this.answers(message.id)) {
       return false;
     }
-    this.connection.remember(message.revision, this.session.inFlight!.ops);
+    this.outbox.remember(message.revision, this.session.inFlight!.ops);
     this.session.revision = message.revision;
     this.session.inFlight = null;
-    this.editors.tell("acknowledged", message.id);
-    this.connection.send();
+    this.editor?.acknowledged?.(message.id);
+    this.outbox.send();
     this.owner.presence.takeAhead();
     this.owner.presence.schedulePresence();
     return true;
@@ -228,52 +213,44 @@ export class Streaming extends Part<EditingMode> {
       return false;
     }
     // an open composition is a step too, and goes out before the rest
-    this.editors.tell("settle");
+    this.editor?.settle?.();
     // transactions sent after it were made on top of it, so they go too
-    this.connection.flush();
-    if (this.connection.session === null) {
+    this.outbox.flush();
+    if (this.outbox.session === null) {
       return false;
     }
-    const taken = this.connection
-      .unanswered()
-      .map((transaction) => transaction.id);
+    const taken = this.outbox.unanswered().map((transaction) => transaction.id);
     this.session.inFlight = null;
     this.session.queue = [];
     if (!this.rollback(taken)) {
       return false;
     }
-    this.owner.host.refuse("unsupportedEdit", {
+    this.owner.callbacks.refuse("unsupportedEdit", {
       transaction: message.id,
       detail: message.reason === undefined ? null : message.reason,
     });
-    this.editors.changed();
+    this.owner.changed();
     return true;
   }
 
   private takeTransaction(message: RemoteTransactionMessage) {
-    this.editors.tell("settle");
-    this.connection.flush();
+    this.editor?.settle?.();
+    this.outbox.flush();
     // each call of the host may end the connection
-    if (this.connection.session === null) {
+    if (this.outbox.session === null) {
       return false;
     }
     let remote: Rebased = { ops: message.ops, conflict: -1 };
-    if (this.connection.unanswered().length > 0) {
+    if (this.outbox.unanswered().length > 0) {
       if (this.session.transform === null) {
         // the session ordered it before what this page has unanswered,
         // and the page has no transform: the host renders it again
-        this.context.emit(
-          "onError",
-          this.owner.host.codes.unnameableEdit || 0,
-          messages.unnameableEdit,
-        );
-        this.disconnect();
-        return false;
+        return this.fail("unnameableEdit");
       }
       remote = this.rebase(message.ops);
     }
     if (remote.conflict !== -1) {
-      const pending = this.connection.unanswered();
+      const pending = this.outbox.unanswered();
       const dropped = pending.slice(remote.conflict);
       if (dropped[0] === this.session.inFlight) {
         this.session.refused.push(this.session.inFlight.id);
@@ -286,27 +263,21 @@ export class Streaming extends Part<EditingMode> {
       if (!this.rollback(ids)) {
         return false;
       }
-      this.owner.host.refuse("EditConflict", {
+      this.owner.callbacks.refuse("EditConflict", {
         transaction: ids[0],
         detail: remote.reason,
       });
-      if (this.connection.session === null) {
+      if (this.outbox.session === null) {
         return false;
       }
     }
-    if (!this.editors.ask("applyRemote", remote.ops)) {
-      this.context.emit(
-        "onError",
-        this.owner.host.codes.unnameableEdit || 0,
-        messages.unnameableEdit,
-      );
-      this.disconnect();
-      return false;
+    if (!this.editor?.applyRemote?.(remote.ops)) {
+      return this.fail("unnameableEdit");
     }
-    if (this.connection.session === null) {
+    if (this.outbox.session === null) {
       return true;
     }
-    this.connection.remember(message.revision, message.ops);
+    this.outbox.remember(message.revision, message.ops);
     this.session.revision = message.revision;
     this.owner.presence.movePeers(remote.ops);
     this.owner.presence.followAuthor(
@@ -314,9 +285,9 @@ export class Streaming extends Part<EditingMode> {
       message.revision,
       remote.ops,
     );
-    this.connection.send();
+    this.outbox.send();
     this.owner.presence.takeAhead();
-    this.editors.changed();
+    this.owner.changed();
     return true;
   }
 
@@ -327,7 +298,7 @@ export class Streaming extends Part<EditingMode> {
       message = JSON.parse(message);
     }
     if (
-      this.connection.session === null ||
+      this.outbox.session === null ||
       message === null ||
       typeof message !== "object"
     ) {

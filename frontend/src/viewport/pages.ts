@@ -186,7 +186,7 @@ export class Pages extends Part<Viewport> {
       : page;
   }
 
-  startPageHeight() {
+  start() {
     this.context.own(() => {
       if (this.currentPage !== null) {
         this.currentPage.classList.remove("odr-page-current");

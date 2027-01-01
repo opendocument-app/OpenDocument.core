@@ -167,7 +167,7 @@ export class Fit extends Part<Viewport> {
     this.context.emit("onZoomChange", this.applied(), this.pinned === null);
   }
 
-  startFit() {
+  start() {
     this.adjustsText = this.textAdjustHolds();
     this.paginationFit();
     if (this.measures && this.pinned === null) {

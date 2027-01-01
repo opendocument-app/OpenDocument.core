@@ -45,7 +45,7 @@ export class Seeker extends Part<Viewport> {
   ): Anchor | null | undefined {
     let element: Element | null = block;
     if (this.parts.documentView?.active()) {
-      element = this.parts.documentView.reach(block, offset);
+      element = this.parts.documentView.shownAt(block, offset);
       if (element === null) {
         return null;
       }
@@ -191,7 +191,7 @@ export class Seeker extends Part<Viewport> {
       this.owner.pages.want(null);
     }
     if (ended.place && this.parts.documentView?.active()) {
-      this.parts.documentView.reach(null);
+      this.parts.documentView.shownAt(null);
     }
     if (ended.resolve === null) {
       return;
@@ -242,7 +242,7 @@ export class Seeker extends Part<Viewport> {
     limit: number,
     resolve: ((reached: boolean) => void) | null,
   ) {
-    this.owner.hold.taken();
+    this.owner.hold.release();
     if (this.owner.pages.wantedPage !== null) {
       this.owner.pages.want(null);
     }
@@ -258,7 +258,7 @@ export class Seeker extends Part<Viewport> {
       return false;
     }
     const mapped = this.parts.documentView!.mapping(shown)!;
-    const blocks = this.owner.leaves.textBlocks()!;
+    const blocks = this.owner.position.textBlocks()!;
     const index = blocks.indexOf(mapped.source);
     const offset =
       mapped.start + this.parts.documentView!.offsetIn(shown, target, 0);
@@ -277,7 +277,7 @@ export class Seeker extends Part<Viewport> {
 
   // Anything the reader does ends the re-assertion of `hold.ts`.
   readonly interrupted = () => {
-    this.owner.hold.taken();
+    this.owner.hold.release();
     this.endSeek();
   };
 
@@ -318,7 +318,7 @@ export class Seeker extends Part<Viewport> {
         this.context.port.scrollY <= 0 &&
         (!this.owner.single || this.owner.pages.currentIndex === 0);
       const blocks =
-        this.seeking === null && !top ? this.owner.leaves.textBlocks() : null;
+        this.seeking === null && !top ? this.owner.position.textBlocks() : null;
       if (blocks === null) {
         return;
       }
@@ -338,7 +338,7 @@ export class Seeker extends Part<Viewport> {
     });
   }
 
-  start() {
+  offer() {
     // Goes to what `getPosition` answered, once it is laid out, and holds it
     // until the page stands still or the reader does anything. Resolves whether
     // it got there, at the latest after `timeout` milliseconds (30000).
@@ -355,7 +355,7 @@ export class Seeker extends Part<Viewport> {
         !!position && isFraction(position.x) && isFraction(position.y);
       if (valid && position.text !== undefined) {
         const blocks = whole(position.text)
-          ? this.owner.leaves.textBlocks()
+          ? this.owner.position.textBlocks()
           : null;
         place = blocks && blockAt(blocks, position.text);
         valid = place !== null;

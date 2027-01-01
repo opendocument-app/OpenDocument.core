@@ -87,7 +87,7 @@ export class Chunks extends Part<Viewport> {
     }
   };
 
-  startChunks() {
+  start() {
     if (typeof IntersectionObserver === "function") {
       // The document as the root, because a frame from another origin ignores the
       // margin of the implicit one; a browser that takes no document as a root
