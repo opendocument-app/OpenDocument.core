@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <exception>
 #include <map>
 #include <optional>
 #include <span>
@@ -380,11 +381,15 @@ void CffFont::parse_top_dict(const Range top_dict) {
   }
 
   // 0 is StandardEncoding; the predefined Expert encoding (1) is not modelled.
+  // A broken encoding keeps the codes read so far: the glyphs do not need it.
   if (const auto it = dict.find(op_encoding);
       it != dict.end() && !m_cid_keyed) {
-    if (const std::uint32_t encoding = dict_offset(it->second.at(0));
-        encoding > 1) {
-      parse_encoding(encoding);
+    try {
+      if (const std::uint32_t encoding = dict_offset(it->second.at(0));
+          encoding > 1) {
+        parse_encoding(encoding);
+      }
+    } catch (const std::exception &) {
     }
   }
 }

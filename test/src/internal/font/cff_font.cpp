@@ -444,7 +444,20 @@ TEST(CffFontTest, ReadsTheBuiltInEncoding) {
   EXPECT_EQ(ranges.encoded_glyph_name(12), "myglyph");
   EXPECT_EQ(ranges.encoded_glyph_name(13), "");
   EXPECT_EQ(ranges.encoded_glyph_name(65), "myglyph");
-  EXPECT_THROW((void)font("\x02"), std::runtime_error);
+}
+
+TEST(CffFontTest, ABrokenEncodingKeepsTheFont) {
+  const auto font = [](const std::string &encoding) {
+    return CffFont(
+        build_cff(391, "TestFont", width_50_endchar, {}, {}, encoding));
+  };
+  const CffFont unknown = font("\x02");
+  EXPECT_EQ(unknown.glyph_for_name("myglyph"), 1);
+  EXPECT_EQ(unknown.encoded_glyph_name(39), "quoteright"); // StandardEncoding
+  // more ranges than the file holds
+  const CffFont cut = font(std::string("\x01\xff\x0c\x00", 4));
+  EXPECT_EQ(cut.glyph_for_name("myglyph"), 1);
+  EXPECT_EQ(cut.encoded_glyph_name(12), "myglyph");
 }
 
 TEST(CffFontTest, MaterializesIsoAdobePredefinedCharset) {
