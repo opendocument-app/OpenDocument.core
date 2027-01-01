@@ -680,7 +680,7 @@ TEST(html, a_text_page_prints_with_its_margins_on_the_sheet) {
             std::string::npos);
 
   config.text_document_margin = false;
-  EXPECT_EQ(render_odt(config).find("@page{"), std::string::npos);
+  EXPECT_EQ(render_odt(config).find("<style>@page{"), std::string::npos);
 }
 
 TEST(html, a_text_page_with_a_frame_on_the_page_prints_whole) {
@@ -712,7 +712,7 @@ TEST(html, a_text_page_with_a_frame_on_the_page_prints_whole) {
   };
 
   const std::string page = render("page");
-  EXPECT_NE(page.find("@page{margin:0}"), std::string::npos);
+  EXPECT_NE(page.find("<style>@page{margin:0}"), std::string::npos);
   EXPECT_EQ(page.find(".odr-page-inner{margin:0!important}"),
             std::string::npos);
   EXPECT_NE(render("paragraph").find(".odr-page-inner{margin:0!important}"),
