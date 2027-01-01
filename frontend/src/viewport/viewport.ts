@@ -19,7 +19,6 @@ import { Turns } from "./turns.ts";
 import { Fit } from "./fit.ts";
 import { Boxes } from "./boxes.ts";
 import { ChunkTexts } from "./chunk-text.ts";
-import { Leaves } from "./leaves.ts";
 
 export class Viewport extends Installed {
   readonly body = this.context.root;
@@ -52,7 +51,6 @@ export class Viewport extends Installed {
   readonly fit = new Fit(this);
   readonly boxes = new Boxes(this);
   readonly texts = new ChunkTexts(this);
-  readonly leaves = new Leaves(this);
 
   /// The hash of the URL, which speaks to the document of the whole page only.
   hash(): string {

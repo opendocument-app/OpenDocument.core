@@ -2,31 +2,11 @@
 
 import { type Item } from "./pagination.ts";
 import { Part } from "../lifecycle.ts";
+import { blocksOf } from "../source-blocks.ts";
 import type { Pagination } from "./pagination.ts";
 
 export class Source extends Part<Pagination> {
   sources = new WeakMap<Node, Item>();
-
-  private nodes(): HTMLElement[] {
-    const result: HTMLElement[] = [];
-    this.owner.original
-      .querySelectorAll(".odr-text-flow, .odr-page-inner")
-      .forEach((container) => {
-        const content =
-          container.querySelector(":scope > .odr-page-body") ?? container;
-        content.childNodes.forEach((node) => {
-          if (
-            node.nodeType === 1 &&
-            !(node as HTMLElement).matches(
-              ".odr-page-header, .odr-page-footer, style, script, template",
-            )
-          ) {
-            result.push(node as HTMLElement);
-          }
-        });
-      });
-    return result;
-  }
 
   // Legacy fallback page boxes must not become paragraph boundaries in the model.
   normalizeSource() {
@@ -60,7 +40,7 @@ export class Source extends Part<Pagination> {
   collect(): Item[] {
     const known = this.sources;
     this.sources = new WeakMap();
-    return this.nodes().map((node) => {
+    return blocksOf(this.owner.original).map((node) => {
       const item =
         known.get(node) ??
         ({

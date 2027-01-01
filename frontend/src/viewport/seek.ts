@@ -258,7 +258,7 @@ export class Seeker extends Part<Viewport> {
       return false;
     }
     const mapped = this.parts.documentView!.mapping(shown)!;
-    const blocks = this.owner.leaves.textBlocks()!;
+    const blocks = this.owner.position.textBlocks()!;
     const index = blocks.indexOf(mapped.source);
     const offset =
       mapped.start + this.parts.documentView!.offsetIn(shown, target, 0);
@@ -318,7 +318,7 @@ export class Seeker extends Part<Viewport> {
         this.context.port.scrollY <= 0 &&
         (!this.owner.single || this.owner.pages.currentIndex === 0);
       const blocks =
-        this.seeking === null && !top ? this.owner.leaves.textBlocks() : null;
+        this.seeking === null && !top ? this.owner.position.textBlocks() : null;
       if (blocks === null) {
         return;
       }
@@ -355,7 +355,7 @@ export class Seeker extends Part<Viewport> {
         !!position && isFraction(position.x) && isFraction(position.y);
       if (valid && position.text !== undefined) {
         const blocks = whole(position.text)
-          ? this.owner.leaves.textBlocks()
+          ? this.owner.position.textBlocks()
           : null;
         place = blocks && blockAt(blocks, position.text);
         valid = place !== null;
