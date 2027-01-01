@@ -22,6 +22,9 @@ private func temporaryDirectory() throws -> String {
   return directory.path
 }
 
+/// Half an emoji, as a cut in the middle of a character leaves it.
+private let unpairedSurrogate = NSString(characters: [0xD83D], length: 1) as String
+
 final class LibraryTests: XCTestCase {
   func testLibraryIdentifiesItself() {
     XCTAssertFalse(Odr.identification.isEmpty)
@@ -182,6 +185,17 @@ final class FileNameTests: XCTestCase {
     let file = try File(path: try write("# title\n", as: "cache-7"), name: "readme.md")
     XCTAssertEqual(file.name, "readme.md")
     XCTAssertEqual(try DecodedFile.decode(file: file).fileType, .markdown)
+  }
+
+  func testANameCutInsideACharacterIsRepaired() throws {
+    let file = try File(path: try write("hello", as: "cache-8"), name: unpairedSurrogate)
+    XCTAssertEqual(file.name, "\u{FFFD}")
+  }
+
+  func testAPathCutInsideACharacterIsRefused() {
+    XCTAssertThrowsError(try File(path: unpairedSurrogate)) { error in
+      XCTAssertEqual(error.localizedDescription, "unpaired UTF-16 surrogate")
+    }
   }
 
   /// A file inside a package is named by its entry, not by the package.
@@ -840,6 +854,14 @@ final class DocumentSaveTests: XCTestCase {
     XCTAssertThrowsError(try text.setStyle(style)) { error in
       XCTAssertEqual((error as NSError).code, ODRError.unsupportedOperation.rawValue)
     }
+  }
+
+  func testSetContentRefusesAnUnpairedSurrogate() throws {
+    let root = try XCTUnwrap(try document().rootElement())
+    let text = try XCTUnwrap(root.firstDescendant(ofType: Text.self))
+
+    XCTAssertThrowsError(try text.setContent(unpairedSurrogate))
+    XCTAssertEqual(text.content, "Portrait ")
   }
 
   func testSetStyleAlignsAParagraph() throws {
@@ -1531,6 +1553,13 @@ final class MeasureTests: XCTestCase {
     for invalid in ["", "invalid", "1e999px"] {
       XCTAssertNil(Measure(string: invalid), invalid)
     }
+  }
+
+  /// What has no error to report takes the default instead.
+  func testAnUnpairedSurrogateDoesNotCrash() {
+    XCTAssertEqual(Measure(magnitude: 2.5, unit: unpairedSurrogate).stringValue, "2.5")
+    XCTAssertNil(HtmlConfig(outputPath: unpairedSurrogate).outputPath)
+    XCTAssertTrue(Logger.stdio(name: unpairedSurrogate, level: .error).willLog(.fatal))
   }
 }
 

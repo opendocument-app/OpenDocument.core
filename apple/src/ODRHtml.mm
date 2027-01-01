@@ -248,7 +248,12 @@ to_font_sources(NSArray<ODRHtmlFontSource *> *sources) {
 }
 
 - (instancetype)initWithOutputPath:(NSString *)outputPath {
-  return [self initWithNativeConfig:odr::HtmlConfig(to_string(outputPath))];
+  return [self
+      initWithNativeConfig:guarded_value(
+                               [&] {
+                                 return odr::HtmlConfig(to_string(outputPath));
+                               },
+                               odr::HtmlConfig())];
 }
 
 - (instancetype)initWithNativeConfig:(const odr::HtmlConfig &)config {

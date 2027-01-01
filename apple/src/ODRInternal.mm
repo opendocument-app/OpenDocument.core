@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <exception>
 #include <sstream>
+#include <stdexcept>
 
 NSErrorDomain const ODRErrorDomain = @"app.opendocument.OdrCore.ErrorDomain";
 
@@ -25,6 +26,10 @@ std::string apple::to_string(NSString *string) {
   }
   const NSUInteger length =
       [string lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+  // Foundation answers 0 for a string it cannot encode
+  if (length == 0 && string.length != 0) {
+    throw std::invalid_argument("unpaired UTF-16 surrogate");
+  }
   std::string result(length, '\0');
   NSUInteger used = 0;
   [string getBytes:result.data()
