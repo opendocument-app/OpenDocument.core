@@ -253,23 +253,13 @@ export class PlainTextEditor extends Installed {
       end = stated;
     }
     selection.setBaseAndExtent(
-      ...this.lines.pointIn(this.lines.getLine(caret.line)!, caret.offset),
-      ...this.lines.pointIn(this.lines.getLine(end.line)!, end.offset),
+      ...this.lines.pointIn(caret),
+      ...this.lines.pointIn(end),
     );
   }
 
   placeCursorAt(position: LinePosition) {
-    const point = this.lines.pointIn(
-      this.lines.getLine(position.line)!,
-      position.offset,
-    );
-    const range = document.createRange();
-    range.setStart(point[0], point[1]);
-    range.collapse(true);
-
-    const selection = window.getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
+    window.getSelection()!.collapse(...this.lines.pointIn(position));
   }
 
   doChange(change: Change) {
@@ -583,10 +573,7 @@ export class PlainTextEditor extends Installed {
       range.startOffset,
     );
 
-    if (
-      range.startContainer !== range.endContainer ||
-      range.startOffset !== range.endOffset
-    ) {
+    if (!range.collapsed) {
       this.removeTextAction("backward");
     }
 
@@ -614,28 +601,15 @@ export class PlainTextEditor extends Installed {
       return;
     }
     const range = selection.getRangeAt(0);
-    const startPosition = this.lines.getPosition(
-      range.startContainer,
-      range.startOffset,
-    );
-    const endPosition = this.lines.getPosition(
-      range.endContainer,
-      range.endOffset,
-    );
-    const isSelected =
-      range.startContainer !== range.endContainer ||
-      range.startOffset !== range.endOffset;
-
-    const from = isSelected
-      ? startPosition
-      : mode === "forward"
-        ? startPosition
-        : this.adjacentCharacter(startPosition, -1);
-    const to = isSelected
-      ? endPosition
-      : mode === "forward"
-        ? this.adjacentCharacter(endPosition, 1)
-        : endPosition;
+    let from = this.lines.getPosition(range.startContainer, range.startOffset);
+    let to = this.lines.getPosition(range.endContainer, range.endOffset);
+    if (range.collapsed) {
+      if (mode === "forward") {
+        to = this.adjacentCharacter(to, 1);
+      } else {
+        from = this.adjacentCharacter(from, -1);
+      }
+    }
 
     if (from.line === to.line && from.offset === to.offset) {
       return;

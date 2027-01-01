@@ -176,76 +176,41 @@ export class Lines {
     return { line: lineNr, offset };
   }
 
+  /// The text from @p from on up to @p to, which is not before it.
   getText(from: LinePosition, to: LinePosition) {
-    let result = "";
-    let line = this.getLine(from.line)!;
+    const texts: string[] = [];
+    let line = this.getLine(from.line);
     for (let lineNr = from.line; lineNr <= to.line; ++lineNr) {
-      if (lineNr > from.line) {
-        result += "\n";
-        line = this.nextLine(line)!;
-      }
-      const lineText = this.getLineText(line);
-      if (from.line === to.line) {
-        result += lineText.slice(from.offset, to.offset);
-      } else if (lineNr === from.line) {
-        result += lineText.slice(from.offset);
-      } else if (lineNr === to.line) {
-        result += lineText.slice(0, to.offset);
-      } else {
-        result += lineText;
-      }
+      texts.push(this.getLineText(line!));
+      line = this.nextLine(line!);
     }
-    return result;
+    const last = texts.length - 1;
+    // the end first, as both may be on one line
+    texts[last] = texts[last].slice(0, to.offset);
+    texts[0] = texts[0].slice(from.offset);
+    return texts.join("\n");
   }
 
+  /// Answers where @p text, put in at @p position, ends.
   insertText(position: LinePosition, text: string): LinePosition {
-    const textLines = text.split("\n");
-
+    const added = text.split("\n");
+    const last = added.length - 1;
+    const offset = added[last].length + (last === 0 ? position.offset : 0);
     let line = this.getLine(position.line)!;
-    const originalText = this.getLineText(line);
-
-    if (textLines.length === 1) {
-      this.setLineText(
-        line,
-        originalText.slice(0, position.offset) +
-          textLines[0] +
-          originalText.slice(position.offset),
-      );
-      return {
-        line: position.line,
-        offset: position.offset + textLines[0].length,
-      };
+    const before = this.getLineText(line);
+    added[0] = before.slice(0, position.offset) + added[0];
+    added[last] += before.slice(position.offset);
+    this.setLineText(line, added[0]);
+    for (let i = 1; i <= last; ++i) {
+      const next = document.createElement("div");
+      line.parentNode!.insertBefore(next, line.nextElementSibling);
+      this.setLineText(next, added[i]);
+      line = next;
     }
-
-    for (let i = 0; i < textLines.length; ++i) {
-      if (i > 0) {
-        line.parentNode!.insertBefore(
-          document.createElement("div"),
-          line.nextElementSibling,
-        );
-        line = line.nextElementSibling!;
-      }
-
-      if (i === 0) {
-        this.setLineText(
-          line,
-          originalText.slice(0, position.offset) + textLines[i],
-        );
-      } else if (i === textLines.length - 1) {
-        this.setLineText(
-          line,
-          textLines[i] + originalText.slice(position.offset),
-        );
-      } else {
-        this.setLineText(line, textLines[i]);
-      }
+    if (last > 0) {
+      this.renumber();
     }
-
-    this.renumber();
-    return {
-      line: position.line + textLines.length - 1,
-      offset: textLines[textLines.length - 1].length,
-    };
+    return { line: position.line + last, offset };
   }
 
   removeText(from: LinePosition, to: LinePosition) {
@@ -302,14 +267,13 @@ export class Lines {
   /// The DOM point at @p offset into the whole text, null past its end.
   pointAt(offset: number) {
     const position = this.positionAt(offset);
-    return position === null
-      ? null
-      : this.pointIn(this.getLine(position.line)!, position.offset);
+    return position === null ? null : this.pointIn(position);
   }
 
-  /// The DOM point at @p offset of @p line, across its search marks.
-  pointIn(line: Element, offset: number): Boundary {
-    let left = offset;
+  /// The DOM point at @p position, across the search marks of its line.
+  pointIn(position: LinePosition): Boundary {
+    const line = this.getLine(position.line)!;
+    let left = position.offset;
     const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       if (left <= (walker.currentNode as Text).data.length) {
