@@ -11,7 +11,8 @@ const { chromium, firefox } = require(
   process.env.PLAYWRIGHT_MODULE || "playwright",
 );
 
-/// A page is done once its count stands still this long.
+/// A page is done once it waits for nothing and its count stands still this
+/// long.
 const QUIET = 1500;
 /// `pagination/position.html` alone takes most of a minute.
 const TIMEOUT = 180000;
@@ -86,10 +87,13 @@ async function check(browser, url) {
     while (Date.now() < end) {
       const now = await page.evaluate(() => {
         const summary = document.getElementById("summary");
-        return summary === null ? null : summary.textContent;
+        return {
+          summary: summary === null ? null : summary.textContent,
+          waiting: window.waiting > 0,
+        };
       });
-      if (now !== last) {
-        last = now;
+      if (now.summary !== last || now.waiting) {
+        last = now.summary;
         since = Date.now();
       } else if (last !== null && Date.now() - since > QUIET) {
         done = true;

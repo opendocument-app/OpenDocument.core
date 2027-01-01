@@ -84,7 +84,8 @@
       odr.setPage(0);
       changes = changes.slice(0, 1);
 
-      window.scrollTo(0, window.scrollY + topOf("p3") + 10);
+      // past the frames the page turned to is held for
+      frames(40, () => window.scrollTo(0, window.scrollY + topOf("p3") + 10));
       once(
         function () {
           return location.hash === "#page=4";

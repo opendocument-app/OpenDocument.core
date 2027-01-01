@@ -94,10 +94,22 @@
     );
   };
 
-  window.wait = function (ms) {
-    return new Promise(function (resolve) {
-      setTimeout(resolve, ms || 0);
+  // `run.cjs` reads it: a page that waits is not done.
+  window.waiting = 0;
+  function waited(promise) {
+    window.waiting += 1;
+    return promise.then(function (value) {
+      window.waiting -= 1;
+      return value;
     });
+  }
+
+  window.wait = function (ms) {
+    return waited(
+      new Promise(function (resolve) {
+        setTimeout(resolve, ms || 0);
+      }),
+    );
   };
 
   /// After the frames an update and a redraw wait for.
@@ -113,17 +125,19 @@
 
   /// Resolves with `condition()` once it holds, or after a few seconds.
   window.until = function (condition) {
-    return new Promise(function (resolve) {
-      var tries = 0;
-      (function poll() {
-        var value = condition();
-        if (value || ++tries > 250) {
-          resolve(value);
-        } else {
-          setTimeout(poll, 20);
-        }
-      })();
-    });
+    return waited(
+      new Promise(function (resolve) {
+        var tries = 0;
+        (function poll() {
+          var value = condition();
+          if (value || ++tries > 250) {
+            resolve(value);
+          } else {
+            setTimeout(poll, 20);
+          }
+        })();
+      }),
+    );
   };
 
   window.same = function (a, b) {
