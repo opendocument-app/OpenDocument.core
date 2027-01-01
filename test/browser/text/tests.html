@@ -2114,6 +2114,28 @@
         lines.textContent + " " + JSON.stringify(ops())
       );
 
+      // Between two line breaks stands no run.
+      reset();
+      select(run(31).firstChild, 2);
+      input("insertLineBreak");
+      input("insertLineBreak");
+      lines = paragraph(30);
+      var second = lines.querySelectorAll("br[data-odr-id]")[1];
+      select(lines, Array.prototype.indexOf.call(lines.childNodes, second));
+      var held = lines.innerHTML;
+      check(
+        "a letter between two line breaks is taken",
+        input("insertText", "x") === "taken" &&
+          /<br[^>]*><x-s[^>]*>x<\/x-s>(<x-s><\/x-s>)?<br/.test(lines.innerHTML),
+        lines.innerHTML
+      );
+      odr.editing.undo();
+      check(
+        "and goes in one undo",
+        lines.innerHTML === held,
+        [held, lines.innerHTML]
+      );
+
       // At the start of a run the break goes before it, and in a paragraph
       // holding no run it is the paragraph's.
       reset();

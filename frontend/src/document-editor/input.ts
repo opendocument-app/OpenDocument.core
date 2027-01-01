@@ -202,7 +202,11 @@ export class Input extends Part<DocumentEditor> {
       return null;
     }
     if (at === null) {
-      return "range";
+      const place =
+        type === "insertText" ? this.owner.composition.runAtCaret() : null;
+      return place === null
+        ? "range"
+        : this.replace(type, this.replacing[type](event), caretSpan(place));
     }
     if (type === "insertParagraph") {
       return this.insertParagraph(at);

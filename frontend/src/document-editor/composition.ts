@@ -9,8 +9,11 @@ import type { Op } from "../odr.ts";
 import {
   besideText,
   caretSpan,
+  gapOf,
+  holdsField,
   isCollapsed,
   openingAt,
+  type Opening,
   placeOf,
   pointIn,
   startOf,
@@ -121,8 +124,44 @@ export class Composition extends Part<DocumentEditor> {
     return place === null ? null : caretSpan(place);
   }
 
+  /// Puts an empty run into @p home at @p opening, null for its end. An
+  /// operation inserts between two objects only by a split there.
+  private putRun(home: HTMLElement, opening: Opening | null): RunPlace {
+    const paragraphs = this.owner.paragraphs;
+    const split = opening !== null && !opening.last;
+    if (split) {
+      this.owner.history.perform(
+        paragraphs.splitParagraph(home, opening.after),
+      );
+    }
+    const run = this.owner.history.perform(
+      this.owner.runSteps.appendRun(home, ""),
+    ).element;
+    if (split) {
+      this.owner.history.perform(paragraphs.mergeParagraph(home));
+    }
+    return startOf(run);
+  }
+
+  /// A run for a key at a caret that no run takes, as between two line breaks.
+  /// Null where an operation cannot put one exactly there.
+  runAtCaret(): RunPlace | null {
+    const point = this.caretPoint();
+    const home = paragraphOf(point?.startContainer);
+    if (point === null || !point.collapsed || home === null) {
+      return null;
+    }
+    const opening = openingAt(point.startContainer, point.startOffset, home);
+    return opening.exact &&
+      !holdsField(gapOf(home, null, null)) &&
+      // a log of that scope holds no paragraph operation
+      (opening.last || this.api.editing.scope() !== "paragraph")
+      ? this.putRun(home, opening)
+      : null;
+  }
+
   /// Makes a run at the caret, or at the end of @p paragraph where that is
-  /// given. An operation inserts between two objects only by a split there.
+  /// given.
   private makeRun(paragraph: HTMLElement | null): RunPlace | null {
     const point = paragraph === null ? this.caretPoint() : null;
     const home = paragraph ?? paragraphOf(point?.startContainer);
@@ -136,26 +175,16 @@ export class Composition extends Part<DocumentEditor> {
     // the text goes with it in one undo
     this.compositionGesture ??= this.owner.history.gesture + 1;
     this.owner.history.gesture = this.compositionGesture;
-    const append = () =>
-      this.owner.history.perform(this.owner.runSteps.appendRun(home, ""))
-        .element;
     const split = opening !== null && !opening.last;
     // a log of that scope holds no paragraph operation
     const refused = split && this.api.editing.scope() === "paragraph";
     if (refused) {
       this.model.refuse("outOfScope", null);
     }
-    if (!split || refused) {
-      return startOf(append());
-    }
-    if (!opening.exact) {
+    if (split && !refused && !opening.exact) {
       this.model.refuse("range", null);
     }
-    const paragraphs = this.owner.paragraphs;
-    this.owner.history.perform(paragraphs.splitParagraph(home, opening.after));
-    const run = append();
-    this.owner.history.perform(paragraphs.mergeParagraph(home));
-    return startOf(run);
+    return this.putRun(home, refused ? null : opening);
   }
 
   /// Gives the browser a run to write into where the caret stands in none: no
