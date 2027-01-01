@@ -171,6 +171,27 @@ jobs:
           pip install dist/*.whl
           python -m pytest python/tests -v
 
+      # Here, because the page they edit is rendered by core, and core replays
+      # the edits. The other browser checks are in `wasm.yml`.
+      - name: setup node
+        if: runner.os == 'Linux'
+        uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6
+        with:
+          node-version: 24
+      - name: check editing across pages
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/playwright" playwright@1.56.1
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/playwright/node_modules/playwright"
+          export TMPDIR="$RUNNER_TEMP"
+          python test/browser/pagination/make-demo.py
+          node test/browser/run.cjs pagination
+          for check in editing stream; do
+            python "test/browser/pagination/replay-$check.py" "$RUNNER_TEMP/check-$check.cjs.json"
+          done
+
       - name: upload wheels
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

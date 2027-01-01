@@ -32,7 +32,8 @@ and open work. Run with `test/browser/pagination/serve` (see
 
 ## Script checks
 
-These drive the generated demo with Playwright, with the server running.
+These drive the generated demo with Playwright, with the server running. CI
+runs them in `python.yml`, which has the `pyodr` they need.
 
 ```bash
 node test/browser/pagination/check-editing.cjs /tmp/paginated-edit.json
